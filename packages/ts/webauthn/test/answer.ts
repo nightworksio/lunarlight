@@ -6,6 +6,7 @@ import { base64url, fromBase64url } from '@nightworksio/lunarlight-crypto';
 
 import { type Fields, drawing, fields, list, text } from '../../tools/vectors.ts';
 import {
+    AndroidAttest,
     AppAttest,
     AppKey,
     AuthenticationResponse,
@@ -51,6 +52,13 @@ export async function answer(input: Fields): Promise<unknown> {
             return assertion(fields(rest, ['configuration', 'key', 'assertion', 'client_data_hash']));
         case 'app-attest/key':
             return AppKey.fromJson(text(fields(rest, ['key'])['key'])).toJson();
+        case 'android-attest/configuration':
+            AndroidAttest.fromJson(text(fields(rest, ['configuration'])['configuration']));
+            return true;
+        case 'android-attest/attestation':
+            return androidAttestation(
+                fields(rest, ['configuration', 'chain', 'challenge', 'now']),
+            );
         default:
             throw new TypeError(`no kind of case ${String(kind)}`);
     }
@@ -83,6 +91,24 @@ async function attestation(input: Fields): Promise<unknown> {
         receipt: base64url(attested.receipt),
         validation_category: attested.validationCategory ?? null,
         bundle_version: attested.bundleVersion ?? null,
+    };
+}
+
+async function androidAttestation(input: Fields): Promise<unknown> {
+    const check = AndroidAttest.fromJson(text(input['configuration']));
+    const chain = list(input['chain']).map((certificate) => {
+        const written = fromBase64url(text(certificate));
+        if (written === undefined) {
+            throw new TypeError('a certificate is not base64url');
+        }
+        return written;
+    });
+    const attested = await check.attest(chain, bytes(input, 'challenge'), moment(input));
+    return {
+        key: base64url(attested.key.toSpki()),
+        package: attested.package,
+        version: Number(attested.version),
+        security_level: attested.securityLevel,
     };
 }
 

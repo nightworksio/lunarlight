@@ -386,14 +386,15 @@ function roots(value: unknown): Roots {
     for (const format of FORMATS) {
         const listed = members[format];
         if (listed !== undefined) {
-            read[format] = texts(listed).map((written) =>
-                readOr('roots', () =>
-                    x509.Certificate.read(fromBase64(written) ?? refuse('roots')),
-                ),
-            );
+            read[format] = texts(listed).map(root);
         }
     }
     return read;
+}
+
+/** The root `written` writes, a certificate in DER in base64 with its padding, as every configuration writes one. */
+export function root(written: string): x509.Certificate {
+    return readOr('roots', () => x509.Certificate.read(fromBase64(written) ?? refuse('roots')));
 }
 
 /** `value` as a text. */

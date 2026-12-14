@@ -12,6 +12,9 @@
 // Where the relying party is given Google's status list, a chain one of whose certificates the list
 // names is refused, after the signature and before the chain is checked to the roots, so that a
 // revoked key is refused as that whether its chain reaches a root or not.
+//
+// The description is read here for Android's key attestation outside Web Authentication too, which
+// also reads the app it names.
 
 import { same } from '@nightworksio/lunarlight-bytes';
 import { type Verify, der } from '@nightworksio/lunarlight-crypto';
@@ -29,22 +32,28 @@ import {
 import { refuse } from './error.ts';
 import type { Attestation } from './record.ts';
 
-/** The extension the key's description is written in. */
-const KEY_DESCRIPTION = '1.3.6.1.4.1.11129.2.1.17';
+/** The extension the key's description is written in. @internal */
+export const KEY_DESCRIPTION = '1.3.6.1.4.1.11129.2.1.17';
 
 /** The authorizations read here, by their numbers. */
 const PURPOSE = 1;
 const ALL_APPLICATIONS = 600;
 const ORIGIN = 702;
+const APPLICATION = 709;
 
 /** The security level of software, below the trusted environment (1) and a secure chip (2). */
 const SOFTWARE = 0;
 
-/** What a list of authorizations says, as far as it is read here. @internal */
+/**
+ * What a list of authorizations says, as far as it is read here: the key's purposes, its origin,
+ * whether any app may use it, and the app it was made for, each time it is written, which a reader
+ * of that app holds to once. @internal
+ */
 export interface Authorizations {
     readonly purpose: readonly Uint8Array<ArrayBuffer>[] | undefined;
     readonly origin: Uint8Array<ArrayBuffer> | undefined;
     readonly allApplications: boolean;
+    readonly applications: readonly Uint8Array<ArrayBuffer>[];
 }
 
 /** What a key's description says, as far as it is read here. @internal */
@@ -143,24 +152,43 @@ export function readDescription(value: Uint8Array<ArrayBuffer>): Description | u
  */
 export function madeToSign(description: Description): boolean {
     const lists = [description.software, description.hardware];
-    const origins = lists.flatMap((list) => (list.origin === undefined ? [] : [list.origin]));
     const purposes = lists.flatMap((list) => (list.purpose === undefined ? [] : [list.purpose]));
-    return (
-        origins.length > 0 &&
-        origins.every(generated) &&
-        purposes.length > 0 &&
-        purposes.every(signs)
-    );
+    return madeByKeystore(description) && purposes.length > 0 && purposes.every(signs);
+}
+
+/**
+ * Whether the keystore made the key rather than took it in from outside, as both lists together
+ * say: each that names the key's origin names a generated key's, and one of them names it.
+ * @internal
+ */
+export function madeByKeystore(description: Description): boolean {
+    const lists = [description.software, description.hardware];
+    const origins = lists.flatMap((list) => (list.origin === undefined ? [] : [list.origin]));
+    return origins.length > 0 && origins.every(generated);
+}
+
+/** Whether the secure hardware itself says the keystore made the key. @internal */
+export function generatedInHardware(description: Description): boolean {
+    const { origin } = description.hardware;
+    return origin !== undefined && generated(origin);
+}
+
+/**
+ * The content of each field naming the app the key was made for, the operating system's and the
+ * hardware's, in that order: an `OCTET STRING` holding the app's `AttestationApplicationId`.
+ * @internal
+ */
+export function applications(description: Description): Uint8Array<ArrayBuffer>[] {
+    return [...description.software.applications, ...description.hardware.applications];
 }
 
 /** Whether the key is kept and was attested in the phone's secure hardware, which made it to sign. @internal */
 export function inHardware(description: Description): boolean {
-    const { origin, purpose } = description.hardware;
+    const { purpose } = description.hardware;
     return (
         description.attested !== SOFTWARE &&
         description.kept !== SOFTWARE &&
-        origin !== undefined &&
-        generated(origin) &&
+        generatedInHardware(description) &&
         purpose !== undefined &&
         signs(purpose)
     );
@@ -191,10 +219,11 @@ export function level(content: Uint8Array<ArrayBuffer> | undefined): number | un
 export function readAuthorizations(
     content: Uint8Array<ArrayBuffer> | undefined,
 ): Authorizations | undefined {
-    const fields = content === undefined ? undefined : fieldsOf(content);
-    if (fields === undefined) {
+    const read = content === undefined ? undefined : fieldsOf(content);
+    if (read === undefined) {
         return undefined;
     }
+    const [fields, applications] = read;
     const [purposed, all, originated] = [PURPOSE, ALL_APPLICATIONS, ORIGIN].map((number) =>
         fields.get(number),
     );
@@ -207,19 +236,20 @@ export function readAuthorizations(
     ) {
         return undefined;
     }
-    return { purpose, origin, allApplications: all !== undefined };
+    return { purpose, origin, allApplications: all !== undefined, applications };
 }
 
 /**
  * The contents of the fields read here of an `AuthorizationList`'s `content`, by their tags'
- * numbers: nothing where a field is not tagged in the context's class and constructed, or one read
- * here is written twice.
+ * numbers, and of each field naming the app, however often it is written: nothing where a field is
+ * not tagged in the context's class and constructed, or one read here is written twice.
  */
 function fieldsOf(
     content: Uint8Array<ArrayBuffer>,
-): Map<number, Uint8Array<ArrayBuffer>> | undefined {
+): [Map<number, Uint8Array<ArrayBuffer>>, Uint8Array<ArrayBuffer>[]] | undefined {
     const list = new der.Reader(content);
     const read = new Map<number, Uint8Array<ArrayBuffer>>();
+    const applications: Uint8Array<ArrayBuffer>[] = [];
     while (!list.empty()) {
         const field = list.any();
         if (
@@ -236,8 +266,11 @@ function fieldsOf(
             }
             read.set(number, field.content);
         }
+        if (number === APPLICATION) {
+            applications.push(field.content);
+        }
     }
-    return read;
+    return [read, applications];
 }
 
 /** The contents of the integers of the `SET OF INTEGER` that is the whole of `bytes`. @internal */

@@ -36,6 +36,10 @@
  *   {@link APP_ATTESTATION_ROOT} and answered as the {@link AppKey} the server keeps, and the
  *   assertions the app signs with it afterwards, each counted, for the App IDs and the
  *   {@link Environment}s it takes.
+ * - {@link AndroidAttest}, Android's key attestation outside Web Authentication, its counterpart for
+ *   an app's key in an Android phone's keystore: the chain the keystore answers, checked to
+ *   {@link ANDROID_ATTESTATION_ROOTS} or the caller's, for a key made with the server's challenge
+ *   for an app it takes, kept at the {@link SecurityLevel} it takes or above.
  * - {@link AuthenticatorData}, the authenticator's data read within bounds.
  * - Each refusal is a {@link WebAuthnError} whose kind is the same in every language. The kinds are
  *   for the caller's logs: a person is shown one refusal whatever the kind, since one that tells a
@@ -48,6 +52,15 @@
  * status list, which is the one list of revoked certificates read here.
  */
 
+export {
+    ANDROID_ATTESTATION_ROOTS,
+    type AndroidApp,
+    AndroidAttest,
+    type AndroidAttestConfiguration,
+    type AndroidAttested,
+    SECURITY_LEVELS,
+    type SecurityLevel,
+} from './androidAttest.ts';
 export {
     APP_ATTESTATION_ROOT,
     type AppAsserted,

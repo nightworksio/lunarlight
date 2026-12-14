@@ -85,3 +85,26 @@ store(asserted.key.toJson());
 Production alone is taken unless `environments` says otherwise, and the
 receipt Apple wrote beside an attestation is handed back for the caller to
 send to Apple.
+
+Android's key attestation is its counterpart for an app's key in an
+Android phone's keystore: the chain `getCertificateChain()` answers,
+checked to Google's roots for a key made with the server's challenge, for
+an app taken by its package name and the SHA-256 of each certificate it is
+signed with, kept in the trusted environment or above.
+
+```ts
+import { AndroidAttest } from '@nightworksio/lunarlight-webauthn';
+
+const check = AndroidAttest.of({
+    apps: [{ package: 'com.example.app', signatures: [signingCertificateSha256] }],
+});
+
+// The chain, each certificate's DER, and the challenge this server drew
+// and answers once.
+const attested = await check.attest(chain, challenge, new Date());
+store(attested.key.toSpki());
+```
+
+`securityLevel: 'strong_box'` takes a key in StrongBox alone, `roots`
+replaces Google's, and `statusList`, Google's status list as the caller
+fetched it, refuses a chain any of whose certificates it names.

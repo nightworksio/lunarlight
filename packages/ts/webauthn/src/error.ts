@@ -10,6 +10,8 @@ const SAYS = {
         'the configuration is not a JSON object of the names a configuration has, each of its type',
     rp_id: "the relying party's id is not a domain written in lower case",
     app_id: 'the App IDs are none, or one is not a Team ID, a dot and a bundle ID, or is given twice',
+    android_apps:
+        "the Android apps are none, or one is not a package name with its signing certificates' SHA-256, or is given twice",
     origins:
         "the origins are none, or one is not an https origin, http on localhost or an Android app's, or is given twice",
     top_origins: 'a top origin is not an https origin or http on localhost, or is given twice',
@@ -66,8 +68,10 @@ const SAYS = {
     cert_info: 'what the TPM signed is not of this key and this ceremony',
     nonce: 'the certificate Apple made for the passkey is of another ceremony',
     key_description:
-        "the Android key's description is unreadable, of another ceremony, or of a key not kept for signing for this relying party",
+        "the Android key's description is unreadable, of another challenge, or of a key not made as it must be",
     software: 'the Android key is kept in software',
+    security_level: 'the Android key is kept below the security level taken',
+    android_app: 'the Android key was made for no app taken',
     attestation_signature: "the attestation's signature does not hold",
     revoked: "a certificate of the Android key's chain is one Google's status list names",
     chain: "the attestation's certificates are not a chain",
@@ -121,6 +125,11 @@ const EXPLAINED: Readonly<Partial<Record<Kind, readonly [string, string, string]
         'An App ID is not one App Attest names an app by.',
         UNBUILT,
         "List each App ID once, as the app's Team ID, a dot and its bundle ID: ABCDE12345.com.example.app.",
+    ],
+    android_apps: [
+        'An Android app is not one a key attestation names an app by.',
+        UNBUILT,
+        'List each app once, by its package name and the SHA-256 of each certificate it is signed with, in base64url.',
     ],
     origins: [
         'An origin is one no browser writes.',

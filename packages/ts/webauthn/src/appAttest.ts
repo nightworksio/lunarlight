@@ -20,7 +20,7 @@
 // extensions follow, and each is answered where it is written. An app for macOS, named by its
 // code-signing requirement, is not read: no App ID a check takes is written as one.
 
-import { fromBase64, joined, same, sha256, utf8 } from '@nightworksio/lunarlight-bytes';
+import { joined, same, sha256, utf8 } from '@nightworksio/lunarlight-bytes';
 import { Document } from '@nightworksio/lunarlight-cbor';
 import { type Verify, x509 } from '@nightworksio/lunarlight-crypto';
 import { verify as verified } from '@nightworksio/lunarlight-crypto-rustcrypto';
@@ -40,7 +40,7 @@ import { AuthenticatorData } from './authData.ts';
 import { MOST_CONFIGURATION_BYTES } from './bounds.ts';
 import { readOr, refuse } from './error.ts';
 import { JsonObject } from './object.ts';
-import { list, listedOnce, texts } from './settings.ts';
+import { list, listedOnce, root, texts } from './settings.ts';
 
 /**
  * Apple App Attestation Root CA, the root every App Attest chain reaches, as Apple publishes it at
@@ -337,8 +337,8 @@ function launchedBy(extensions: Uint8Array<ArrayBuffer> | undefined): Launched {
     let validationCategory: number | undefined;
     let bundleVersion: string | undefined;
     if (extensions !== undefined) {
-        const root = readOr('authenticator_data', () => Document.read(extensions).root());
-        const members = root.map() ?? refuse('authenticator_data');
+        const item = readOr('authenticator_data', () => Document.read(extensions).root());
+        const members = item.map() ?? refuse('authenticator_data');
         for (const [name, value] of members.pairs()) {
             const named = name.text();
             if (named === CATEGORY) {
@@ -364,8 +364,8 @@ function launchedBy(extensions: Uint8Array<ArrayBuffer> | undefined): Launched {
  * once and nothing else. @internal
  */
 export function statement(written: Uint8Array<ArrayBuffer>): [X5c, Uint8Array<ArrayBuffer>] {
-    const root = readOr('attestation_statement', () => Document.read(written).root());
-    const members = root.map() ?? refuse('attestation_statement');
+    const item = readOr('attestation_statement', () => Document.read(written).root());
+    const members = item.map() ?? refuse('attestation_statement');
     let x5c: X5c | undefined;
     let receipt: Uint8Array<ArrayBuffer> | undefined;
     for (const [name, value] of members.pairs()) {
@@ -390,8 +390,8 @@ export function statement(written: Uint8Array<ArrayBuffer>): [X5c, Uint8Array<Ar
 export function readAssertion(
     assertion: Uint8Array<ArrayBuffer>,
 ): [Uint8Array<ArrayBuffer>, Uint8Array<ArrayBuffer>] {
-    const root = readOr('assertion', () => Document.read(assertion).root());
-    const members = root.map() ?? refuse('assertion');
+    const item = readOr('assertion', () => Document.read(assertion).root());
+    const members = item.map() ?? refuse('assertion');
     let signature: Uint8Array<ArrayBuffer> | undefined;
     let authData: Uint8Array<ArrayBuffer> | undefined;
     for (const [name, value] of members.pairs()) {
@@ -407,11 +407,6 @@ export function readAssertion(
     return signature === undefined || authData === undefined
         ? refuse('assertion')
         : [signature, authData];
-}
-
-/** The root `written` writes, a certificate in DER in base64 with padding. */
-function root(written: string): x509.Certificate {
-    return readOr('roots', () => x509.Certificate.read(fromBase64(written) ?? refuse('roots')));
 }
 
 /** `value` as a certificate already read. */

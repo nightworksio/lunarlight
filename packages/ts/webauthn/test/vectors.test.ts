@@ -18,6 +18,8 @@ test('every vector of every kind is answered', async () => {
         'app-attest/attestation/',
         'app-attest/assertion/',
         'app-attest/key/',
+        'android-attest/configuration/',
+        'android-attest/attestation/',
     ]) {
         expect(
             all.some((vector) => vector.path.startsWith(part)),
