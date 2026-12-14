@@ -25,17 +25,43 @@ const BRIEFER: Duration = Duration::from_millis(100);
 /// A body of a mebibyte, which is sent whole, and read up to.
 const MEBIBYTE: usize = 1_048_576;
 
+/// How a host reads a header's byte past ASCII. An adapter that is handed
+/// the host's text and not its bytes cannot read it otherwise, so a suite
+/// is told which reading its host makes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HeaderBytes {
+    /// Each byte as the character of its own number, as Fetch reads it.
+    Latin1,
+    /// The bytes as UTF-8, and a byte that is no part of a character as
+    /// U+FFFD, as workerd reads them.
+    Utf8,
+}
+
+impl HeaderBytes {
+    /// What the service's `X-Note` reads as: `caf` and the byte `0xE9`,
+    /// which is `é` in Latin-1 and no character in UTF-8.
+    const fn cafe(self) -> &'static str {
+        match self {
+            Self::Latin1 => "caf\u{e9}",
+            Self::Utf8 => "caf\u{fffd}",
+        }
+    }
+}
+
 /// Runs the suite of every host that connects by itself with `client`,
 /// which makes the adapter's client under a policy, against the service at
-/// `service`, and answers what failed, a line for each, or
+/// `service`, on a host that reads a header's byte past ASCII as `reads`
+/// says, and answers what failed, a line for each, or
 /// [`CONFORMS`](super::CONFORMS).
 pub async fn egress_conformance<H: Http>(
     client: impl Fn(Policy) -> Result<H, Unkept>,
     service: &str,
+    reads: HeaderBytes,
 ) -> String {
     let mut suite = Suite {
         client,
         service,
+        reads,
         failures: Vec::new(),
     };
     match suite.run().await {
@@ -47,6 +73,7 @@ pub async fn egress_conformance<H: Http>(
 struct Suite<'s, C> {
     client: C,
     service: &'s str,
+    reads: HeaderBytes,
     failures: Vec<String>,
 }
 
@@ -137,9 +164,10 @@ impl<H: Http, C: Fn(Policy) -> Result<H, Unkept>> Suite<'_, C> {
                 value.unwrap_or_default()
             };
             self.check("a header", &header("x-test"), "yes");
-            // A byte past ASCII is read as the character of its own number,
-            // as Fetch reads it, on every host.
-            self.check("a header past ASCII", &header("x-note"), "caf\u{e9}");
+            // The service writes a byte past ASCII, which is read as the
+            // host reads it.
+            let cafe = self.reads.cafe();
+            self.check("a header past ASCII", &header("x-note"), cafe);
         }
         let large = "a".repeat(MEBIBYTE);
         let request = Request {
