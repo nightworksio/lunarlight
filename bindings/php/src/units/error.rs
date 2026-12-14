@@ -134,19 +134,24 @@ impl UnitsError {
 }
 
 impl UnitsError {
-    /// The crate's refusal, to be thrown.
+    /// The crate's refusal, to be thrown. One of a kind PHP has no case for
+    /// yet is an `Error` that names it, which no build of the extension's
+    /// own crate makes: it is made before it is known to be needed, as a
+    /// closure for it would be code no refusal runs.
     pub(crate) fn thrown(error: units::Error) -> PhpException {
-        let Some(reason) = Reason::of(error) else {
-            return failure::failed(
-                "the crate refused for a reason PHP has no case for",
-                error.kind(),
-            );
-        };
+        let unknown = failure::failed(
+            "the crate refused for a reason PHP has no case for",
+            error.kind(),
+        );
         let meant = match error {
             units::Error::Unit { meant: Some(meant) } => Unit::named(meant),
             _ => None,
         };
-        Made::new(Self { reason, meant }, error.to_string()).thrown()
+        let made = Reason::of(error).map(|reason| {
+            let fields = Self { reason, meant };
+            Made::new(fields, error.to_string())
+        });
+        made.map_or(unknown, Made::thrown)
     }
 }
 
@@ -272,18 +277,23 @@ impl TimeError {
 }
 
 impl TimeError {
-    /// The crate's refusal, to be thrown.
+    /// The crate's refusal, to be thrown. One of a kind PHP has no case for
+    /// yet is an `Error` that names it, which no build of the extension's
+    /// own crate makes: it is made before it is known to be needed, as a
+    /// closure for it would be code no refusal runs.
     pub(crate) fn thrown(error: time::Error) -> PhpException {
-        let Some(reason) = TimeReason::of(error) else {
-            return failure::failed(
-                "the crate refused for a reason PHP has no case for",
-                error.kind(),
-            );
-        };
+        let unknown = failure::failed(
+            "the crate refused for a reason PHP has no case for",
+            error.kind(),
+        );
         let meant = match error {
             time::Error::Unit { meant: Some(meant) } => TimeUnit::named(meant),
             _ => None,
         };
-        Made::new(Self { reason, meant }, error.to_string()).thrown()
+        let made = TimeReason::of(error).map(|reason| {
+            let fields = Self { reason, meant };
+            Made::new(fields, error.to_string())
+        });
+        made.map_or(unknown, Made::thrown)
     }
 }
