@@ -166,6 +166,7 @@ describe('tokens', () => {
         expect(end('a/style>b</style>', 'text', 'style')).toBe(9);
         expect(end('a</TEXTAREA>', 'escapable', 'textarea')).toBe(1);
         expect(end('a<xscript>b</script>', 'script', 'script')).toBe(11);
+        expect(end('a<script>b</script>c</script>', 'script', 'script')).toBe(10);
         expect(end('<!--<script>->a</script>b</script>', 'script', 'script')).toBe(25);
         expect(end('<!--<script></title>-->x</title>', 'escapable', 'title')).toBe(12);
         expect(end('<!--<script></style>-->x</style>', 'text', 'style')).toBe(12);
