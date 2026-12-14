@@ -41,7 +41,7 @@ import { type Trust, type X5c, certificates, rooted } from './attestation.ts';
 import { MOST_CONFIGURATION_BYTES } from './bounds.ts';
 import { WebAuthnError, refuse } from './error.ts';
 import { JsonObject } from './object.ts';
-import { list, listedOnce, root, texts } from './settings.ts';
+import { list, listedOnce, root, rootsOnce, texts } from './settings.ts';
 import { StatusList } from './status.ts';
 
 /**
@@ -188,10 +188,7 @@ export class AndroidAttest {
         if (apps.length === 0 || !apps.every(holds) || !listedOnce(packages, () => true)) {
             refuse('android_apps');
         }
-        const twice = roots.some((one, at) =>
-            roots.slice(0, at).some((other) => same(other.der(), one.der())),
-        );
-        if (roots.length === 0 || twice) {
+        if (roots.length === 0 || !rootsOnce(roots)) {
             refuse('roots');
         }
         return new AndroidAttest(apps, securityLevel, trusting, roots, statusList);
@@ -267,8 +264,7 @@ export class AndroidAttest {
      * the secure hardware says the phone's bootloader is locked and it booted verified
      * (`root_of_trust`); the app is one taken (`android_app`); no certificate is on the status list
      * (`revoked`); and the chain reaches a root (`chain`, `no_root`). It rejects with a
-     * `WebAuthnError` of that check, and of `unverifiable` where the verifier would not check a
-     * signature.
+     * `WebAuthnError` of that check.
      */
     async attest(
         chain: readonly Uint8Array[],

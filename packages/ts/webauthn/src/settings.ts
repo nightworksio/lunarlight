@@ -196,10 +196,7 @@ export function built(configuration: Configuration): Settings {
             roots.length > 0 &&
             (!readsChains(format) ||
                 !settings.formats.includes(format) ||
-                !roots.every(
-                    (root, at) =>
-                        !roots.slice(0, at).some((other) => same(other.der(), root.der())),
-                ))
+                !rootsOnce(roots))
         );
     });
     const rootless = settings.formats.some(
@@ -425,6 +422,13 @@ function word<T extends string>(value: unknown, words: readonly T[]): T {
 /** Whether every item of `items` is `fit` and none is given twice. */
 export function listedOnce<T>(items: readonly T[], fit: (item: T) => boolean): boolean {
     return items.every((item, at) => fit(item) && !items.slice(0, at).includes(item));
+}
+
+/** Whether no root of `roots` is given twice, a root being the same where its DER is. */
+export function rootsOnce(roots: readonly x509.Certificate[]): boolean {
+    return roots.every(
+        (root, at) => !roots.slice(0, at).some((other) => same(other.der(), root.der())),
+    );
 }
 
 /**

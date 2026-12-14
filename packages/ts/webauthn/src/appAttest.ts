@@ -40,7 +40,7 @@ import { AuthenticatorData } from './authData.ts';
 import { MOST_CONFIGURATION_BYTES } from './bounds.ts';
 import { readOr, refuse } from './error.ts';
 import { JsonObject } from './object.ts';
-import { list, listedOnce, root, texts } from './settings.ts';
+import { list, listedOnce, root, rootsOnce, texts } from './settings.ts';
 
 /**
  * Apple App Attestation Root CA, the root every App Attest chain reaches, as Apple publishes it at
@@ -163,10 +163,7 @@ export class AppAttest {
         if (environments.length === 0 || !listedOnce(environments, () => true)) {
             refuse('configuration');
         }
-        const twice = roots.some((one, at) =>
-            roots.slice(0, at).some((other) => same(other.der(), one.der())),
-        );
-        if (roots.length === 0 || twice) {
+        if (roots.length === 0 || !rootsOnce(roots)) {
             refuse('roots');
         }
         return new AppAttest(appIds, environments, roots);
@@ -229,7 +226,8 @@ export class AppAttest {
      * nonce (`nonce`); its key is the key id's (`key_id`); the data is of an App ID taken
      * (`rp_id_hash`); its counter is 0 (`counter`); its environment is taken (`environment`); and
      * its credential id is the key id (`key_id`). It rejects with a `WebAuthnError` of the first
-     * check that fails, and of `unverifiable` where the verifier would not check a signature.
+     * check that fails; a verifier that would not check a certificate's signature leaves the chain
+     * unchecked, so it is refused as `chain`.
      */
     async attest(
         keyId: Uint8Array,
