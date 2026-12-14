@@ -105,9 +105,16 @@ def compared(given: dict[str, Any]) -> Any:
 
 
 def learning(given: dict[str, Any]) -> Any:
+    now: list[datetime] = []
+    learned = learned_as(given, now)
+    return [stepped(learned, now, step) for step in given["steps"]]
+
+
+def learned_as(given: dict[str, Any], now: list[datetime]) -> Learned:
+    """The values a vector learns, set as it says; its clock reads ``now``,
+    which the steps move."""
     held = given["learned"]
     learned = Learned(held["shortest"], **rules(given))
-    now: list[datetime] = []
     if "timed" in held:
         now.append(millis(held["timed"]))
         learned = learned.timed(lambda: now[0])
@@ -119,34 +126,34 @@ def learning(given: dict[str, Any]) -> Any:
         learned = learned.retained(held["retained"])
     if held.get("spelled") is True:
         learned = learned.spelled()
-    answers: list[Any] = []
-    for step in given["steps"]:
-        ((what, one),) = step.items()
-        if what == "keep":
-            learned.keep(Secret(one["value"], one.get("name")))
-            answers.append(None)
-        elif what == "keep_until":
-            learned.keep_until(Secret(one["value"], one.get("name")), millis(one["expires"]))
-            answers.append(None)
-        elif what == "sent":
-            segments = [
-                Secret(piece["secret"]["value"], piece["secret"].get("name")) if "secret" in piece else piece["plain"]
-                for piece in one
-            ]
-            learned.sent(SecretText(segments))
-            answers.append(None)
-        elif what == "at":
-            now[0] = millis(one)
-            answers.append(None)
-        elif what == "crowded":
-            answers.append(learned.crowded())
-        elif what == "text":
-            report = Report()
-            text = learned.redactor().text(one, report)
-            answers.append({"text": text, "report": dict(report)})
-        else:
-            raise AssertionError(f"{what} is no step")
-    return answers
+    return learned
+
+
+def stepped(learned: Learned, now: list[datetime], step: dict[str, Any]) -> Any:
+    """What one step of a vector answers: what is held, or ``None`` for a
+    step that answers nothing."""
+    ((what, one),) = step.items()
+    if what == "keep":
+        learned.keep(Secret(one["value"], one.get("name")))
+    elif what == "keep_until":
+        learned.keep_until(Secret(one["value"], one.get("name")), millis(one["expires"]))
+    elif what == "sent":
+        segments = [
+            Secret(piece["secret"]["value"], piece["secret"].get("name")) if "secret" in piece else piece["plain"]
+            for piece in one
+        ]
+        learned.sent(SecretText(segments))
+    elif what == "at":
+        now[0] = millis(one)
+    elif what == "crowded":
+        return learned.crowded()
+    elif what == "text":
+        report = Report()
+        text = learned.redactor().text(one, report)
+        return {"text": text, "report": dict(report)}
+    else:
+        raise AssertionError(f"{what} is no step")
+    return None
 
 
 def streamed(stream: Stream, pieces: list[bytes]) -> dict[str, Any]:
