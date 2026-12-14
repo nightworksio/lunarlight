@@ -493,7 +493,8 @@ pub(super) const ROWS: &[Component] = &[
     // A Worker, through `worker`, and through the crates the kit's Workers
     // adapters reach the runtime with: `js-sys`, `wasm-bindgen` and its
     // futures, and `send_wrapper`'s claim that a value is used on the
-    // thread it was made on.
+    // thread it was made on. Its test has node serve an application in
+    // workerd, the ban it lifts.
     Component {
         outside: Some(&[
             "http",
@@ -503,6 +504,7 @@ pub(super) const ROWS: &[Component] = &[
             "wasm-bindgen-futures",
             "worker",
         ]),
+        bans: Bans::Lifts(&["std::process::Command"]),
         ..Row::new("lunarlight-moth-workers", Layer::MothHosts, Role::Host)
     },
     // A Spin component, through `wasip2`'s `wasi:http` and the world of
