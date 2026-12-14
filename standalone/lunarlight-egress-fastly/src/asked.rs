@@ -71,15 +71,12 @@ impl Asked {
             "http" => false,
             _ => return Err(refused("Fastly sends HTTP and HTTPS alone")),
         };
-        // `url` reads no URL of these schemes without a host, and knows the
-        // port of each, so neither refusal is met through it.
-        let (domain, host) = url
-            .host()
-            .map(|host| (matches!(host, Host::Domain(_)), host.to_string()))
-            .ok_or_else(|| refused("its URL names no host"))?;
-        let port = url
-            .port_or_known_default()
-            .ok_or_else(|| refused("its URL names no port"))?;
+        // `url` reads no URL of these schemes without a host, so the empty
+        // one is never taken; and a URL that names no port is sent to its
+        // scheme's own.
+        let domain = matches!(url.host(), Some(Host::Domain(_)));
+        let host = url.host_str().unwrap_or_default().to_owned();
+        let port = url.port().unwrap_or(if secure { 443 } else { 80 });
         url.set_fragment(None);
         let authority = url[Position::BeforeHost..Position::AfterPort].to_owned();
         let headers = request
