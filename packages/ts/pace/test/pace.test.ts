@@ -4,6 +4,7 @@ import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 import { expect, test } from 'vitest';
 
 import { Scripted } from '../../tools/flows.ts';
+import { rejected } from '../../tools/thrown.ts';
 import { AtOnce, Budget, Pace, Rate } from '../src/index.ts';
 import { NOTES, answer, request } from './scripted.ts';
 
@@ -22,12 +23,7 @@ function answering(count: number, body = '[]'): Scripted {
 
 /** The error `work` was refused with. */
 async function refusal(work: Promise<unknown>): Promise<HttpError> {
-    try {
-        await work;
-    } catch (error) {
-        return error as HttpError;
-    }
-    throw new Error('it was answered');
+    return (await rejected(work)) as HttpError;
 }
 
 /** What `pace` let through, read and is spent on. */

@@ -5,6 +5,7 @@ import { SecretText } from '@nightworksio/lunarlight-secret';
 import { expect, test } from 'vitest';
 
 import { Scripted } from '../../tools/flows.ts';
+import { rejected } from '../../tools/thrown.ts';
 import { drawing } from '../../tools/vectors.ts';
 import {
     Backoff,
@@ -42,16 +43,6 @@ function clockAt(at = 0): StoppedClock {
 async function sent(breaking: Breaking, sending = request()): Promise<number | [string, string]> {
     const told = await heard(breaking.send, sending);
     return typeof told === 'number' ? told : [told.kind, told.reason];
-}
-
-/** What `work` threw. */
-async function thrown(work: unknown): Promise<unknown> {
-    try {
-        await work;
-    } catch (error) {
-        return error;
-    }
-    throw new Error('it did not throw');
 }
 
 /**
@@ -133,13 +124,13 @@ test('a request whose header cannot be written is refused before the breaker is 
     const held = new Held();
     const breaking = new Breaking(http.send, clockAt(), held, TRIP);
     const unwritten = { ...request(), headers: [['User-Agent', SecretText.of('bot\n1')]] as const };
-    expect(await thrown(breaking.send(unwritten))).toBeInstanceOf(HeaderError);
+    expect(await rejected(breaking.send(unwritten))).toBeInstanceOf(HeaderError);
     expect(http.sent).toHaveLength(0);
     expect(held.breaker()).toBe(Breaker.CLOSED);
     // Open, the breaker is not what refuses it either.
     expect(await sent(breaking)).toBe(503);
     expect(await sent(breaking)).toBe(500);
-    expect(await thrown(breaking.send(unwritten))).toBeInstanceOf(HeaderError);
+    expect(await rejected(breaking.send(unwritten))).toBeInstanceOf(HeaderError);
     http.finish();
 });
 
@@ -168,7 +159,7 @@ test('a trial closes it and one at a time is let through', async () => {
     clock.advance(10 * SECOND + 500);
     const trial = await breaking.admit();
     expect(trial.kind).toBe('trial');
-    const trying = (await thrown(breaking.admit())) as Tripped;
+    const trying = (await rejected(breaking.admit())) as Tripped;
     expect([trying.kind, trying.until?.getTime(), trying.message]).toEqual([
         'trying',
         15_500,
@@ -318,7 +309,7 @@ test('anything else a sender throws tells nothing of the service, and gives the 
     const clock = clockAt(60 * SECOND);
     const kept = new FakeKept(halfOpen());
     const breaking = new Breaking(http.send, clock, kept, TRIP);
-    expect(await thrown(breaking.send(request()))).toBe(thrownBySender);
+    expect(await rejected(breaking.send(request()))).toBe(thrownBySender);
     // The trial was given back, so another goes at once, and closes it.
     expect(kept.breaker().trialUntil).toBeUndefined();
     expect(await sent(breaking)).toBe(200);
@@ -333,7 +324,7 @@ test('a store that fails as the trial is given back leaves what the sender threw
     const kept = new FakeKept(halfOpen());
     kept.failWrites(new KeptError('the store is read-only'), 1);
     const breaking = new Breaking(http.send, clockAt(60 * SECOND), kept, TRIP);
-    expect(await thrown(breaking.send(request()))).toBe(thrownBySender);
+    expect(await rejected(breaking.send(request()))).toBe(thrownBySender);
     expect(kept.writes).toBe(2);
     expect(kept.breaker().trialUntil).toBe(65 * SECOND);
     http.finish();
@@ -345,7 +336,7 @@ test('inside a retrying sender a refused request is not sent again', async () =>
     const held = new Held();
     const breaking = new Breaking(http.send, clock, held, TRIP);
     const retrying = new Retrying(breaking.send, clock, new StoppedTimer(clock));
-    const error = (await thrown(retrying.send(request()))) as HttpError;
+    const error = (await rejected(retrying.send(request()))) as HttpError;
     expect([error.kind, error.attempts]).toEqual(['refused', 3]);
     expect(http.sent).toHaveLength(2);
     http.finish();
@@ -375,7 +366,7 @@ test('a store that cannot be read refuses every request, and prints no credentia
         expect(reason.startsWith("the breaker's state could not be kept: ")).toBe(true);
         expect(reason).not.toContain('hunter2');
     }
-    const tripped = (await thrown(breaking.admit())) as Tripped;
+    const tripped = (await rejected(breaking.admit())) as Tripped;
     expect([tripped.kind, tripped.until, tripped.cause?.kind]).toEqual([
         'unkept',
         undefined,
@@ -391,7 +382,7 @@ test("whatever a store rejects with is taken as its failure, in the store's word
     ] as const) {
         const kept = new FakeKept();
         kept.failReads(rejected);
-        const tripped = (await thrown(
+        const tripped = (await rejected(
             new Breaking(new Scripted().send, clockAt(), kept, TRIP).admit(),
         )) as Tripped;
         expect(tripped.cause).toBeInstanceOf(KeptError);
@@ -420,7 +411,7 @@ test('a store that loses every change refuses the request', async () => {
     const kept = new FakeKept(halfOpen());
     kept.lose(Number.MAX_SAFE_INTEGER, halfOpen());
     const breaking = new Breaking(http.send, clockAt(60 * SECOND), kept, TRIP);
-    const tripped = (await thrown(breaking.admit())) as Tripped;
+    const tripped = (await rejected(breaking.admit())) as Tripped;
     expect(tripped.message).toBe(
         "the breaker's state could not be kept: the breaker was changed by another each of the 8 times it was read",
     );
@@ -439,7 +430,7 @@ test('a store that fails after the request went leaves the answer', async () => 
     for (const status of [503, 503, 200]) {
         expect(await sent(breaking)).toBe(status);
     }
-    const settled = (await thrown(
+    const settled = (await rejected(
         breaking.settle(await breaking.admit(), { kind: 'failed' }),
     )) as KeptError;
     expect(settled.message).toBe('the store is read-only');
@@ -451,8 +442,8 @@ test('a clock that reads no time is thrown on as it came, and refuses nothing', 
     const http = new Scripted();
     const broken = { now: () => new Date(Number.NaN) };
     const breaking = new Breaking(http.send, broken, new Held(halfOpen()), TRIP);
-    expect(await thrown(breaking.admit())).toBeInstanceOf(RangeError);
-    expect(await thrown(breaking.send(request()))).toBeInstanceOf(RangeError);
+    expect(await rejected(breaking.admit())).toBeInstanceOf(RangeError);
+    expect(await rejected(breaking.send(request()))).toBeInstanceOf(RangeError);
     http.finish();
 });
 
@@ -461,7 +452,7 @@ test('a breaker open past the latest date is open until the latest date', async 
     const http = answering(503);
     const breaking = new Breaking(http.send, clockAt(), new Held(), endless);
     await sent(breaking);
-    const tripped = (await thrown(breaking.admit())) as Tripped;
+    const tripped = (await rejected(breaking.admit())) as Tripped;
     // The last millisecond of the latest second a timestamp holds, as a date holds no finer.
     expect(tripped.message).toBe('the breaker is open until 9999-12-30T22:00:00.999Z');
     expect(tripped.until?.getTime()).toBe(253_402_207_200_999);

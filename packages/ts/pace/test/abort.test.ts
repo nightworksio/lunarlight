@@ -4,6 +4,7 @@ import type { HttpRequest, HttpResponse, Send, Sending } from '@nightworksio/lun
 import { expect, test } from 'vitest';
 
 import { Scripted } from '../../tools/flows.ts';
+import { rejected } from '../../tools/thrown.ts';
 import { AtOnce, Backoff, Breaking, Held, Pace, Rate, Retrying, Trip } from '../src/index.ts';
 import { answer, answering, request } from './scripted.ts';
 
@@ -37,16 +38,6 @@ function keeping(): { readonly send: Send; readonly signals: (AbortSignal | unde
     return { send, signals };
 }
 
-/** What `work` was rejected with. */
-async function rejection(work: Promise<unknown>): Promise<unknown> {
-    try {
-        await work;
-    } catch (error) {
-        return error;
-    }
-    throw new Error('it was answered');
-}
-
 test('every sender hands the signal to the sender it wraps', async () => {
     const [clock, timer] = time();
     const kept = keeping();
@@ -76,7 +67,7 @@ test('a request given up before it is sent is sent by none of them', async () =>
         Retrying.once(http.send).send,
         new Breaking(http.send, clock, new Held(), trip).send,
     ]) {
-        expect(await rejection(send(request(), sending))).toBe(GIVEN_UP);
+        expect(await rejected(send(request(), sending))).toBe(GIVEN_UP);
     }
     expect([http.sent, pace.sent()]).toEqual([[], 0]);
 });
@@ -88,7 +79,7 @@ test('a request given up while it waits for its turn is not counted, and its tur
     const pace = new Pace(http.send, clock, aborting(timer, giving), new Rate(SECOND));
     expect((await pace.send(request())).status).toBe(200);
     // The second waits a second for its turn, and is given up as it waits.
-    expect(await rejection(pace.send(request(), { signal: giving.signal }))).toBe(GIVEN_UP);
+    expect(await rejected(pace.send(request(), { signal: giving.signal }))).toBe(GIVEN_UP);
     expect(pace.sent()).toBe(1);
     // The second's wait moved the clock on a second, and its turn was given back, so the third
     // takes it and waits no more.
@@ -119,7 +110,7 @@ test('a turn a later request waits behind is left empty, so the rate is never pa
     const second = held.send(request(), { signal: giving.signal });
     const third = held.send(request());
     giving.abort(GIVEN_UP);
-    expect(await rejection(second)).toBe(GIVEN_UP);
+    expect(await rejected(second)).toBe(GIVEN_UP);
     release();
     expect((await third).status).toBe(200);
     // The third took the turn after the second's, which stays empty.
@@ -146,7 +137,7 @@ test('a request given up while it waits for a place leaves the queue', async () 
     const second = held.send(request('PUT'), { signal: giving.signal });
     const third = held.send(request('POST'));
     giving.abort(GIVEN_UP);
-    expect(await rejection(second)).toBe(GIVEN_UP);
+    expect(await rejected(second)).toBe(GIVEN_UP);
     finish();
     expect([(await first).status, (await third).status]).toEqual([200, 201]);
     expect(sent).toEqual(['GET', 'POST']);
@@ -163,7 +154,7 @@ test('a request given up while it waits to be sent again is not sent again', asy
     const giving = new AbortController();
     const http = new Scripted(answer(503));
     const retrying = new Retrying(http.send, clock, aborting(timer, giving));
-    expect(await rejection(retrying.send(request(), { signal: giving.signal }))).toBe(GIVEN_UP);
+    expect(await rejected(retrying.send(request(), { signal: giving.signal }))).toBe(GIVEN_UP);
     expect(http.sent).toHaveLength(1);
     expect(timer.waits()).toHaveLength(1);
     http.finish();
