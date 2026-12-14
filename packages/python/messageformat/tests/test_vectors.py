@@ -117,11 +117,44 @@ def conformance(call: Call) -> Resolved | None:
     kinds = {"test:function": (True, True), "test:format": (True, False), "test:select": (False, True)}
     if call.name not in kinds:
         return None
-    writes, chooses = kinds[call.name]
+    kind_writes, kind_chooses = kinds[call.name]
     operand = call.operand or {}
+    written = operand_number(operand)
+    options = called_options(operand, call.options)
+    text, keys = rounded(written, options.get("decimalPlaces", ""))
+    fails = options.get("fails", "")
+    can_write, can_choose = FAILS.get(fails, (True, True))
+    writes, chooses = kind_writes and can_write, kind_chooses and can_choose
+    resolved: Resolved = {
+        "value": {"number": written},
+        "options": options,
+        "chooses": keys if chooses else None,
+        "errors": [] if fails in FAILS else ["bad_option"],
+    }
+    if writes:
+        resolved["text"] = text
+    else:
+        resolved["text_error"] = "bad_option"
+    return resolved
+
+
+FAILS: dict[str, tuple[bool, bool]] = {
+    "": (True, True),
+    "never": (True, True),
+    "format": (False, True),
+    "select": (True, False),
+    "always": (False, False),
+}
+"""What the conformance functions' ``fails`` option leaves one able to do,
+by its value: write, and choose."""
+
+
+def operand_number(operand: dict[str, Any]) -> str:
+    """The number a conformance function is called on, as text, and a bad
+    operand where the operand holds none."""
     held = operand.get("value")
     if isinstance(held, dict) and isinstance(held.get("number"), str):
-        written = held["number"]
+        written: str = held["number"]
     elif isinstance(held, str):
         written = held
     else:
@@ -131,43 +164,32 @@ def conformance(call: Call) -> Resolved | None:
         PluralRules.cardinal("en").category(written)
     except ValueError:
         raise FunctionError("bad_operand") from None
+    return written
+
+
+def called_options(operand: dict[str, Any], given: dict[str, Any]) -> dict[str, str]:
+    """The options a conformance function is called with: the operand's
+    own, where every one of them is a text, under those ``given``."""
     options: dict[str, str] = {}
     if isinstance(operand.get("options"), dict) and all(isinstance(one, str) for one in operand["options"].values()):
         options.update(operand["options"])
-    options.update(call.options)
+    options.update(given)
+    return options
+
+
+def rounded(written: str, places: str) -> tuple[str, list[str]]:
+    """``written`` as a conformance function writes it to ``places`` decimal
+    places, and the keys it chooses for it, which only 1 has; a bad option
+    where ``places`` is neither 0 nor 1."""
     whole, _, fraction = written.partition(".")
     fraction = fraction or "0"
-    places = options.get("decimalPlaces", "")
     if places in ("", "0"):
         text, keys = whole, ["1"]
     elif places == "1":
         text, keys = f"{whole}.{fraction[:1]}", ["1.0", "1"]
     else:
         raise FunctionError("bad_option")
-    keys = keys if written == "1" else []
-    found: list[str] = []
-    fails = options.get("fails", "")
-    if fails in ("", "never"):
-        pass
-    elif fails == "format":
-        writes = False
-    elif fails == "select":
-        chooses = False
-    elif fails == "always":
-        writes, chooses = False, False
-    else:
-        found.append("bad_option")
-    resolved: Resolved = {
-        "value": {"number": written},
-        "options": options,
-        "chooses": keys if chooses else None,
-        "errors": found,
-    }
-    if writes:
-        resolved["text"] = text
-    else:
-        resolved["text_error"] = "bad_option"
-    return resolved
+    return text, keys if written == "1" else []
 
 
 def written(asked: dict[str, Any], syntax: str, expected: dict[str, Any]) -> Any:
