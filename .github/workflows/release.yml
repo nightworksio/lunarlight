@@ -9,7 +9,8 @@
 #
 # It builds the Python extension's wheels and source distribution and each
 # Python package, which PyPI takes by trusted publishing once they may be
-# uploaded, from 0.1.0 (the job pypi).
+# uploaded, from 0.1.0 (the job pypi), and the Go module, which its own
+# repository takes from 0.1.0 (the job go-publish).
 #
 # Every night, and when started by hand, the same is built from main and
 # packed, and nothing is attached (release.sh's DRY_RUN), so a build a
@@ -243,3 +244,100 @@ jobs:
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:
           packages-dir: dist
+
+  # The Go module as it is published (go.sh module): its packages without
+  # their tests, the engine built from the tag, which the tests answer the
+  # vectors with first, and the licence, kept as an artifact.
+  go-module:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.release.tag_name || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: packages/go/go.mod
+          cache: false
+      - run: .github/scripts/go.sh wasm vectors module "${RUNNER_TEMP}/lunarlight-go"
+      - if: github.event_name == 'release'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: ${{ runner.temp }}/lunarlight-go/internal/native/lunarlight.wasm
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: go-module
+          path: ${{ runner.temp }}/lunarlight-go
+          if-no-files-found: error
+
+  # The module's own repository, github.com/nightworksio/lunarlight-go,
+  # takes the module as one commit on main and its tag, v<version>, which
+  # Go's proxy serves it from; from 2.0.0 the module's path ends in its
+  # major version, as Go asks. A deploy key of that repository alone, which
+  # the environment go holds, writes it. Nothing is pushed before 0.1.0, as
+  # no crate is published before it: version.go says 0.0, and this job
+  # pushes only where it says another.
+  go-publish:
+    if: github.event_name == 'release'
+    needs: go-module
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: go
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.release.tag_name }}
+          persist-credentials: false
+      - id: gate
+        run: |
+          set -euo pipefail
+          version="$(sed -n 's/^const Version = "\(.*\)"$/\1/p' packages/go/version.go)"
+          module="$(awk '$1 == "module" { print $2 }' packages/go/go.mod)"
+          major="${version%%.*}"
+          if [[ "$TAG" != "v${version}" ]]; then
+            echo "go: the release is ${TAG}, and version.go says ${version}" >&2
+            exit 1
+          fi
+          if [[ "$major" -ge 2 && "$module" != */v"${major}" ]]; then
+            echo "go: v${version} is published as ${module}/v${major}, which go.mod does not say" >&2
+            exit 1
+          fi
+          if [[ "$version" == 0.0.* ]]; then
+            echo "push=" >> "$GITHUB_OUTPUT"
+          else
+            echo "push=yes" >> "$GITHUB_OUTPUT"
+          fi
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+      - if: steps.gate.outputs.push == 'yes'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: go-module
+          path: ${{ runner.temp }}/lunarlight-go
+      - if: steps.gate.outputs.push == 'yes'
+        env:
+          KEY: ${{ secrets.GO_MODULE_DEPLOY_KEY }}
+          VERSION: ${{ steps.gate.outputs.version }}
+        run: |
+          set -euo pipefail
+          key="${RUNNER_TEMP}/go-module-key"
+          (umask 077 && printf '%s\n' "$KEY" > "$key")
+          export GIT_SSH_COMMAND="ssh -i ${key} -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes"
+          mirror="${RUNNER_TEMP}/mirror"
+          git clone --quiet --depth 1 git@github.com:nightworksio/lunarlight-go.git "$mirror"
+          cd "$mirror"
+          git checkout --quiet -B main
+          git rm -r --quiet --ignore-unmatch -- .
+          cp -R "${RUNNER_TEMP}/lunarlight-go/." .
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit --quiet -m "lunarlight-go v${VERSION}"
+          git tag "v${VERSION}"
+          git push --quiet origin main "v${VERSION}"
+          rm -f "$key"
