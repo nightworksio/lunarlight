@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# The gates of lunarlight-native, the Python extension, and of the Python
+# packages over it. The extension is a workspace of its own under
+# bindings/python, because PyO3 builds against a Python, which no gate of
+# the main workspace asks a machine to have; each cargo step here reads it
+# by its manifest, by the main workspace's rustfmt.toml, clippy.toml and
+# deny.toml. The packages are one uv workspace under packages/python, whose
+# lockfile pins every tool they are tested, linted and typed with. Its
+# advisories are advisories.sh's, which reads every Cargo lockfile.
+#
+# usage: python.sh [<step>...]
+#   fmt clippy deny features vectors lint, in the order given. `check`, the
+#   default, is every step but features.
+#
+# vectors builds the extension into the packages' environment, as uv builds
+# it with maturin, and runs every package's tests, which answer the vectors
+# of each component and show that nothing prints a secret. lint is ruff
+# over the packages and the extension's own Python, and mypy, strict, over
+# each package with its tests. features is clippy once with each feature
+# alone, by cargo hack, so a component a build takes alone builds clean by
+# itself. It needs uv, and features needs cargo-hack.
+set -euo pipefail
+
+cd "$(dirname "$0")/../.."
+
+manifest=(--manifest-path bindings/python/Cargo.toml)
+packages=(secret redact statement locale messageformat webhook)
+
+step() {
+  local name="$1"
+  echo "python: ${name}"
+  case "$name" in
+    fmt)
+      cargo fmt --check "${manifest[@]}"
+      (cd packages/python && uv run --locked ruff format --check . ../../bindings/python/python)
+      ;;
+    clippy) cargo clippy "${manifest[@]}" --all-targets --locked -- -D warnings ;;
+    deny) cargo deny "${manifest[@]}" --locked check --config deny.toml bans licenses sources ;;
+    features) cargo hack clippy "${manifest[@]}" --each-feature --all-targets --locked -- -D warnings ;;
+    vectors)
+      (cd packages/python && uv sync --all-packages --locked && uv run --locked pytest)
+      ;;
+    lint)
+      (
+        cd packages/python
+        uv run --locked ruff check . ../../bindings/python/python
+        uv run --locked mypy ../../bindings/python/python/lunarlight_native testing
+        for package in "${packages[@]}"; do
+          uv run --locked mypy "${package}/src" "${package}/tests"
+        done
+      )
+      ;;
+    check) for each in fmt clippy deny vectors lint; do step "$each"; done ;;
+    *)
+      echo "python: there is no step ${name}" >&2
+      exit 2
+      ;;
+  esac
+}
+
+if [[ "$#" -eq 0 ]]; then
+  set -- check
+fi
+for each in "$@"; do
+  step "$each"
+done

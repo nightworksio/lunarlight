@@ -350,6 +350,14 @@ egress-fastly *STEPS:
 php-ext *STEPS:
     .github/scripts/php-ext.sh {{STEPS}}
 
+# Not part of `ci`, and part of CI: lunarlight-native is a workspace of its
+# own, which PyO3 builds against a Python, and the packages over it are a
+# uv workspace. python.sh names the steps: `just python vectors` runs one.
+
+# The gates of lunarlight-native and the Python packages.
+python *STEPS:
+    .github/scripts/python.sh {{STEPS}}
+
 # The shared vectors through every implementation that exists.
 vectors:
     vectors/run.sh

@@ -108,6 +108,19 @@
       "member": "binaryen-version_{version}/bin/wasm-opt",
       "why": "Exactly this one: bindings/wasm/build.sh shrinks the module with it and refuses another, since each module's budget is measured with it. The release of 134 is tagged `version_134.a`, and the command is linked statically."
     },
+    "maturin": {
+      "version": "1.16.0",
+      "url": "https://github.com/PyO3/maturin/releases/download/v{version}/maturin-x86_64-unknown-linux-musl.tar.gz",
+      "sha256": "804add817bf3b8a3760324ace2e2c39c345f7a99b3ace1296aeed1abc3a1d8c4",
+      "member": "maturin",
+      "why": "What builds lunarlight-native's wheels and its source distribution: python.yml and release.yml hand this version to maturin-action, and release.yml runs it for the source distribution."
+    },
+    "uv": {
+      "version": "0.13.15",
+      "url": "https://github.com/astral-sh/uv/releases/download/{version}/uv-x86_64-unknown-linux-gnu.tar.gz",
+      "sha256": "0bfe1e1319fcf977189b2cae1e39de6525f9412714a580b5c6d209d03e7dceab",
+      "member": "uv-x86_64-unknown-linux-gnu/uv"
+    },
     "cbindgen": {
       "version": "0.29.4",
       "url": "https://github.com/mozilla/cbindgen/releases/download/{version}/cbindgen-ubuntu22.04",
