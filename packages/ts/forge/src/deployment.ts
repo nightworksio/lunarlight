@@ -91,15 +91,13 @@ const GITLAB_STATES: ReadonlyMap<string, DeploymentState> = new Map<string, Depl
     ['skipped', 'skipped'],
 ]);
 
-/** The state `forge` names `said`. */
+/** The state `forge` names `said`: GitLab's or GitHub's, as Forgejo has no deployments. */
 function stateNamed(forge: Forge, said: string): DeploymentState {
-    if (forge === 'gitlab') {
-        return GITLAB_STATES.get(said) ?? 'other';
-    }
-    if (forge === 'github') {
-        return GITHUB_STATES.find((state) => state === said) ?? 'other';
-    }
-    return said === 'success' ? 'success' : 'other';
+    const named =
+        forge === 'gitlab'
+            ? GITLAB_STATES.get(said)
+            : GITHUB_STATES.find((state) => state === said);
+    return named ?? 'other';
 }
 
 /** What a deployment holds. */

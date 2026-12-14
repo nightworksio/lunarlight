@@ -69,37 +69,35 @@ export class Queueing implements Flow<undefined> {
     readonly #repository: Repository;
     readonly #number: number;
     readonly #head: string | undefined;
-    readonly #first: Stage;
-    #stage: Stage;
+    #stage: Stage = 'node';
 
     /** @internal */
     constructor(repository: Repository, number: number, head: string | undefined) {
         this.#repository = repository;
         this.#number = number;
         this.#head = head;
-        if (repository.forge() === 'gitlab') {
-            this.#first = head === undefined ? 'cancel' : 'added';
-        } else {
-            this.#first = 'node';
-        }
-        this.#stage = this.#first;
     }
 
+    /**
+     * GitHub's and Forgejo's pull request read for its node first; GitLab's merge request added to
+     * its merge train at the head, or its merge cancelled where none is given.
+     */
     start(): HttpRequest {
-        this.#stage = this.#first;
         const api = this.#repository.api();
         const below = this.#repository.url();
-        switch (this.#stage) {
-            case 'added': {
-                const body = bodyOf({ sha: this.#head ?? '', auto_merge: true });
-                const url = `${below}/merge_trains/merge_requests/${String(this.#number)}`;
-                return api.request('POST', url, body);
-            }
-            case 'cancel':
-                return this.#cancel(CANCEL);
-            default:
-                return api.request('GET', `${below}/pulls/${String(this.#number)}`);
+        const head = this.#head;
+        if (this.#repository.forge() !== 'gitlab') {
+            this.#stage = 'node';
+            return api.request('GET', `${below}/pulls/${String(this.#number)}`);
         }
+        if (head === undefined) {
+            this.#stage = 'cancel';
+            return this.#cancel(CANCEL);
+        }
+        this.#stage = 'added';
+        const body = bodyOf({ sha: head, auto_merge: true });
+        const url = `${below}/merge_trains/merge_requests/${String(this.#number)}`;
+        return api.request('POST', url, body);
     }
 
     /**
