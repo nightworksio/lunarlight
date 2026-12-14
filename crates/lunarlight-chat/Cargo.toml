@@ -17,6 +17,8 @@ problem = ["dep:lunarlight-problem"]
 [dependencies]
 # The time a post tells of, which Discord shows in its embed.
 jiff.workspace = true
+# The clock a Teams bot's token is checked at, which the caller hands over.
+lunarlight-clock.workspace = true
 # The key each message of a thread is sent under, a digest of the post's
 # key and the message's place.
 lunarlight-crypto.workspace = true

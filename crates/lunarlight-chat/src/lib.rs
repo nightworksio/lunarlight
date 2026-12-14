@@ -58,8 +58,8 @@
 //! - What a chat sends in, a [`Command`] or a [`Press`], is read by an
 //!   [`Inbox`] once `lunarlight-webhook` has vouched for the delivery: a
 //!   Slack, Discord or Matrix delivery verified under
-//!   [`Inbox::scheme`], or a Teams bot's token checked under
-//!   [`Inbox::rules`] with the keys [`Inbox::endorsed`] keeps.
+//!   [`Inbox::scheme`], or a Teams bot's token checked by
+//!   [`Inbox::check_token`] with the keys [`Inbox::endorsed`] keeps.
 //!   [`Inbox::acknowledgement`] is what it is answered with at once, and
 //!   [`Target::answer`] writes the answer its [`Reply`] goes through.
 //!

@@ -6,17 +6,19 @@
 //! one says is ever believed: [`Inbox::read`] takes the
 //! [`Verified`] that `lunarlight_webhook::verify` answered under the
 //! scheme [`Inbox::scheme`] names, or, from a Teams bot, the token
-//! [`Inbox::rules`] checked with the keys [`Inbox::endorsed`] keeps. What
+//! [`Inbox::check_token`] checked with the keys [`Inbox::endorsed`] keeps. What
 //! it reads is the same for every service: a [`Command`] or a [`Press`],
 //! where it was given and by whom, and the [`Reply`] its answer goes
 //! through, which [`Target::answer`](crate::Target::answer) writes.
 
-use lunarlight_crypto::JwkSet;
+use lunarlight_clock::Clock;
+use lunarlight_crypto::{JwkSet, Verifier};
+use lunarlight_http::Headers;
 use lunarlight_http::base::origin_of;
 use lunarlight_json::{Document, Limits, New, Node, Options, Value, parse_unique};
 use lunarlight_secret::Secret;
-use lunarlight_webhook::openid::{BotFramework, IdToken, Rules, SERVICE_URL};
-use lunarlight_webhook::{ProofKind, Scheme, Verified, vendors};
+use lunarlight_webhook::openid::{BotFramework, IdToken, SERVICE_URL};
+use lunarlight_webhook::{Refused, Scheme, Verified, vendors};
 
 use crate::bot::Cloud;
 use crate::error::{Error, Kind};
@@ -74,13 +76,13 @@ pub enum Seen {
 }
 
 /// What vouches for a delivery: the [`Verified`] that
-/// `lunarlight_webhook::verify` answered, or the token a Teams bot's
-/// [`Rules`] checked.
+/// `lunarlight_webhook::verify` answered, or the token of a Teams bot's
+/// delivery that [`Inbox::check_token`] checked.
 #[derive(Debug, Clone, Copy)]
 pub enum Vouched<'a> {
     /// A delivery verified under its service's scheme.
     Delivery(&'a Verified),
-    /// A bearer token checked under a Teams bot's rules.
+    /// A Teams bot's bearer token, checked under the Bot Framework's rules.
     Token(&'a IdToken),
 }
 
@@ -436,8 +438,8 @@ impl Inbox {
 
     /// The scheme `lunarlight_webhook::verify` checks a delivery under,
     /// with the app's signing secret, the application's public key or the
-    /// homeserver's token. A Teams bot's deliveries carry a token, checked
-    /// under its [`rules`](Self::rules), and have none.
+    /// homeserver's token. A Teams bot's deliveries carry a token, which
+    /// [`check_token`](Self::check_token) checks, and have none.
     #[must_use]
     pub const fn scheme(&self) -> Option<Scheme<'static>> {
         match self.taking {
@@ -448,17 +450,36 @@ impl Inbox {
         }
     }
 
-    /// The rules a Teams bot's token is checked under: those of
-    /// `lunarlight-webhook`'s [`BotFramework`] for the bot, of its cloud's
-    /// [`bot_framework`](Cloud::bot_framework). The keys it is checked
-    /// with are those of the key set the framework's
+    /// The token a Teams bot's delivery `headers` carries, checked as
+    /// `lunarlight-webhook`'s [`BotFramework::verify`] checks one for the
+    /// bot, of its cloud's [`bot_framework`](Cloud::bot_framework): the
+    /// bearer token of its one `Authorization`, the delivery's missing,
+    /// repeated and malformed refused there. It is checked with `keys`,
+    /// those of the key set the framework's
     /// [`metadata`](BotFramework::metadata) document names that
-    /// [`endorsed`](Self::endorsed) keeps. Other services sign the
-    /// delivery, and have none.
+    /// [`endorsed`](Self::endorsed) keeps, as `verifier` checks a
+    /// signature, at the time `clock` tells. What it answers is what
+    /// [`read`](Self::read) takes as [`Vouched::Token`].
+    ///
+    /// Nothing for every other service, which signs its deliveries under
+    /// its [`scheme`](Self::scheme).
+    ///
+    /// # Errors
+    ///
+    /// The future answers why the delivery is refused, as
+    /// [`BotFramework::verify`] does.
     #[must_use]
-    pub fn rules(&self) -> Option<Rules> {
+    pub fn check_token(
+        &self,
+        verifier: &impl Verifier,
+        headers: &Headers,
+        keys: &JwkSet,
+        clock: &impl Clock,
+    ) -> Option<impl Future<Output = Result<IdToken, Refused>> + Send> {
         match &self.taking {
-            Taking::Teams { app, cloud, .. } => Some(cloud.bot_framework().rules(app.as_str())),
+            Taking::Teams { app, cloud, .. } => {
+                Some(cloud.bot_framework().verify(verifier, headers, app, keys, clock))
+            }
             _ => None,
         }
     }
@@ -482,9 +503,11 @@ impl Inbox {
     }
 
     /// What the delivery `body` asks, `vouched` for as its service vouches
-    /// for one: a delivery verified under the [`scheme`](Self::scheme), or
-    /// a Teams activity's token checked under the [`rules`](Self::rules),
-    /// whose `serviceurl` claim names the service the activity does.
+    /// for one: a delivery verified under the [`scheme`](Self::scheme), as
+    /// [`Verified::scheme`] names it, or a Teams activity's token that
+    /// [`check_token`](Self::check_token) checked, issued by the inbox's
+    /// cloud for its bot, whose `serviceurl` claim names the service the
+    /// activity does.
     ///
     /// Slack, Discord and Teams send one in each delivery; a Matrix
     /// transaction carries the commands of many events, and none where it
@@ -494,8 +517,9 @@ impl Inbox {
     ///
     /// [`Kind::Unvouched`] where `vouched` is not for this service: a
     /// delivery verified under another scheme, a token for a service other
-    /// than Teams, or one that vouches for another service URL than the
-    /// activity names, or one off the service's origin; [`Kind::Unread`]
+    /// than Teams, one another issuer issued or one for another bot, or one
+    /// that vouches for another service URL than the activity names, or
+    /// one off the service's origin; [`Kind::Unread`]
     /// where the body is longer than [`MOST_DELIVERY_BYTES`], is not what
     /// the service sends in, or names no place or member, or a Slack
     /// response URL that is not Slack's.
@@ -505,7 +529,7 @@ impl Inbox {
         let unread = || Error::of(Kind::Unread, vendor);
         match (&self.taking, vouched) {
             (Taking::Slack { hooks }, Vouched::Delivery(verified)) => {
-                if !signed_under(verified, &vendors::SLACK) {
+                if !checked_under(verified, &vendors::SLACK) {
                     return Err(unvouched());
                 }
                 slack::read(hooks, body)
@@ -513,7 +537,7 @@ impl Inbox {
                     .ok_or_else(unread)
             }
             (Taking::Discord { application }, Vouched::Delivery(verified)) => {
-                if !signed_under(verified, &vendors::DISCORD) {
+                if !checked_under(verified, &vendors::DISCORD) {
                     return Err(unvouched());
                 }
                 discord::read(application, body)
@@ -521,12 +545,20 @@ impl Inbox {
                     .ok_or_else(unread)
             }
             (Taking::Matrix { prefix, own }, Vouched::Delivery(verified)) => {
-                if verified.proof() != ProofKind::Presented {
+                if !checked_under(verified, &vendors::MATRIX_APPSERVICE) {
                     return Err(unvouched());
                 }
                 matrix::read(prefix, own, body).ok_or_else(unread)
             }
-            (Taking::Teams { origin, .. }, Vouched::Token(token)) => {
+            (Taking::Teams { app, cloud, origin }, Vouched::Token(token)) => {
+                // A token checked under other rules, another cloud's or
+                // another bot's, vouches for no activity of this one.
+                let audience = token.claim("aud");
+                if token.issuer() != cloud.bot_framework().issuer()
+                    || audience.as_deref() != Some(app.as_str())
+                {
+                    return Err(unvouched());
+                }
                 let vouched = token.claim(SERVICE_URL);
                 teams::read(origin, vouched.as_deref(), body).map(|read| vec![read])
             }
@@ -575,14 +607,11 @@ impl Inbox {
     }
 }
 
-/// Whether `verified` was signed under `scheme`: what its id begins with
-/// names the scheme, as `lunarlight-webhook` writes it.
-fn signed_under(verified: &Verified, scheme: &Scheme<'_>) -> bool {
-    verified.proof() == ProofKind::Signed
-        && verified
-            .id()
-            .and_then(|id| id.strip_prefix(scheme.name()))
-            .is_some_and(|rest| rest.starts_with(':'))
+/// Whether `verified` was checked under `scheme`, as `lunarlight-webhook`
+/// names the scheme it checked a delivery under: a credential that signs
+/// nothing names no id, and its scheme alone tells it from another's.
+fn checked_under(verified: &Verified, scheme: &Scheme<'_>) -> bool {
+    verified.scheme() == scheme.name()
 }
 
 /// Whether `id` is a Matrix user id: `@`, a localpart, `:` and a server.

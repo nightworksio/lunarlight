@@ -19,6 +19,8 @@ const SLACK_SIGNATURE: &str = "v0=a2114d57b48eac39b9ad189dd8316235a7b4a8d21a10bd
 const RESPONSE: &str = "https://hooks.slack.com/commands/T1DC2JH3J/397700885554/96rGlfmibIGlgcZRskXaIFfN";
 const APPLICATION: &str = "1566100000000000001";
 const SERVICE: &str = "https://smba.trafficmanager.net/emea/";
+/// The bot the Bot Framework vectors' tokens are issued for.
+const BOT: &str = "b07f0000-1111-2222-3333-444455556666";
 
 /// Slack's example, verified as Slack signed it.
 fn slack_verified() -> Verified {
@@ -120,10 +122,20 @@ fn each_service_is_checked_under_its_own_scheme_or_rules() {
         matrix.scheme().map(|scheme| scheme.name()),
         Some("matrix_appservice")
     );
-    assert!(Inbox::slack().rules().is_none());
-    let teams = Inbox::teams("b07f0000-1111-2222-3333-444455556666", Cloud::Public).unwrap();
+    let (verifier, headers, keys) = (RustCrypto::verifying(), Headers::new(), JwkSet::default());
+    let clock = FakeClock::at("2027-01-15T08:00:00Z".parse::<Timestamp>().unwrap());
+    assert!(Inbox::slack().check_token(&verifier, &headers, &keys, &clock).is_none());
+    assert!(matrix.check_token(&verifier, &headers, &keys, &clock).is_none());
+    let teams = Inbox::teams(BOT, Cloud::Public).unwrap();
     assert!(teams.scheme().is_none());
-    assert!(teams.rules().is_some());
+    // A delivery that carries no token is refused as the webhook refuses it.
+    let checking = teams.check_token(&verifier, &headers, &keys, &clock).unwrap();
+    assert_eq!(
+        answered(checking).unwrap().unwrap_err(),
+        Refused::Missing {
+            what: "authorization".to_owned(),
+        }
+    );
 }
 
 #[test]
@@ -159,6 +171,66 @@ fn a_delivery_vouched_for_by_another_scheme_is_not_read() {
         assert_eq!(error.reason(), Kind::Unvouched, "{:?}", inbox.vendor());
     }
     assert!(mx.read(Vouched::Delivery(&matrix), body.as_bytes()).unwrap().is_empty());
+    // Another token that signs nothing is presented as the homeserver's
+    // is, and names no id: its scheme tells it apart.
+    let headers = Headers::received([("X-Gitlab-Token", "hs-token")]);
+    let keys = Keys::from(Secret::new("hs-token".to_owned()));
+    let clock = FakeClock::at("2027-01-15T08:00:00Z".parse::<Timestamp>().unwrap());
+    let checked = verify(
+        &RustCrypto::verifying(),
+        &vendors::GITLAB_TOKEN,
+        &headers,
+        body.as_bytes(),
+        &keys,
+        &clock,
+    );
+    let gitlab = answered(checked).unwrap().unwrap();
+    assert_eq!((gitlab.proof(), gitlab.id()), (matrix.proof(), matrix.id()));
+    let error = mx.read(Vouched::Delivery(&gitlab), body.as_bytes()).unwrap_err();
+    assert_eq!(error.reason(), Kind::Unvouched);
+}
+
+/// The token of the Bot Framework vector `text` of `lunarlight-webhook`,
+/// checked under the rules of `cloud` for the bot `app`.
+fn bot_framework_token(text: &str, cloud: BotFramework, app: &str) -> IdToken {
+    let vector: Json = serde_json::from_str(&text.replace("<>", "")).unwrap();
+    let input = &vector["input"];
+    let written = input["headers"][0][1].as_str().unwrap();
+    let token = written.strip_prefix("Bearer ").unwrap();
+    let set = input["bot_framework"]["jwks"].to_string();
+    let keys = BotFramework::endorsed(set.as_bytes(), TEAMS_CHANNEL).unwrap();
+    let verifier =
+        RustCrypto::verifying().taking_rsa_from(lunarlight_webhook::openid::FEWEST_RSA_BITS);
+    let clock = FakeClock::at("2027-01-15T08:00:00Z".parse::<Timestamp>().unwrap());
+    answered(cloud.rules(app).check(&verifier, token, &keys, &clock))
+        .unwrap()
+        .unwrap()
+}
+
+#[test]
+fn a_token_checked_under_another_cloud_s_or_bot_s_rules_vouches_for_nothing() {
+    let teams = Inbox::teams(BOT, Cloud::Public).unwrap();
+    let body = activity().to_string();
+    let accepted = bot_framework_token(
+        include_str!("../../../../vectors/webhook/bot-framework/accepted.json"),
+        BotFramework::Public,
+        BOT,
+    );
+    assert!(teams.read(Vouched::Token(&accepted), body.as_bytes()).is_ok());
+    let government = bot_framework_token(
+        include_str!("../../../../vectors/webhook/bot-framework/accepted-in-us-government.json"),
+        BotFramework::UsGovernment,
+        BOT,
+    );
+    let another_bot = bot_framework_token(
+        include_str!("../../../../vectors/webhook/bot-framework/another-app.json"),
+        BotFramework::Public,
+        "b07f0000-9999-2222-3333-444455556666",
+    );
+    for token in [&government, &another_bot] {
+        let error = teams.read(Vouched::Token(token), body.as_bytes()).unwrap_err();
+        assert_eq!(error.reason(), Kind::Unvouched, "{}", token.issuer());
+    }
 }
 
 #[test]

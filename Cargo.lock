@@ -1921,6 +1921,7 @@ name = "lunarlight-chat"
 version = "0.0.0"
 dependencies = [
  "jiff",
+ "lunarlight-clock",
  "lunarlight-crypto",
  "lunarlight-crypto-rustcrypto",
  "lunarlight-http",

@@ -618,14 +618,8 @@ mod runner {
                 let keys = inbox
                     .endorsed(set.as_bytes())
                     .map_err(|error| refused(&error))?;
-                let token = delivered
-                    .headers
-                    .iter()
-                    .find(|(name, _)| name.eq_ignore_ascii_case("authorization"))
-                    .and_then(|(_, value)| value.strip_prefix("Bearer "))
-                    .unwrap();
-                let rules = inbox.rules().unwrap();
-                let checked = answered(rules.check(&verifier, token, &keys, &clock))
+                let checking = inbox.check_token(&verifier, &headers, &keys, &clock).unwrap();
+                let checked = answered(checking)
                     .unwrap()
                     .map_err(|refusal| json!({ "refused": refusal.name() }))?;
                 inbox.read(Vouched::Token(&checked), body)
