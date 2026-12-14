@@ -1,0 +1,27 @@
+{
+  "component": "json",
+  "case": "rpc/answers/the-most-code",
+  "input": {
+    "text": "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":9007199254740991,\"message\":\"most\"},\"id\":1}"
+  },
+  "expect": {
+    "ok": {
+      "one": {
+        "answer": {
+          "version": "2.0",
+          "id": {
+            "number": "1"
+          },
+          "fault": {
+            "code": 9007199254740991,
+            "message": "most",
+            "span": [
+              25,
+              67
+            ]
+          }
+        }
+      }
+    }
+  }
+}
