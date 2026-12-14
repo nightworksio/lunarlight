@@ -176,6 +176,45 @@ impl<H> Node<H> {
         })
     }
 
+    /// The child `segment` leads to, where there is one; otherwise none,
+    /// and `segment` is made to lead to `made`, the node made next.
+    fn lead(&mut self, segment: Segment, made: usize) -> Option<usize> {
+        match segment {
+            Segment::Fixed(text) => {
+                if let Some(child) = self.fixed.get(text) {
+                    return Some(*child);
+                }
+                self.fixed.insert(text.to_owned(), made);
+            }
+            Segment::Patterned {
+                shape,
+                text,
+                matcher,
+            } => {
+                if let Some(child) = self.patterned.iter().find(|child| child.shape == shape) {
+                    return Some(child.node);
+                }
+                // After every child as specific, so that of two alike the
+                // one added first is tried first.
+                let place = self
+                    .patterned
+                    .iter()
+                    .position(|child| child.text < text)
+                    .unwrap_or(self.patterned.len());
+                self.patterned.insert(
+                    place,
+                    Patterned {
+                        shape,
+                        text,
+                        matcher,
+                        node: made,
+                    },
+                );
+            }
+        }
+        None
+    }
+
     /// Adds each method answered here to `allowed`, where it is not there
     /// yet, and `HEAD` where a `GET` is answered.
     fn allow(&self, allowed: &mut Vec<Method>) {
@@ -217,10 +256,7 @@ impl<H> Router<H> {
         written: &str,
         handler: H,
     ) -> Result<(), RouteError> {
-        let template = PathTemplate::new(written).map_err(|fault| RouteError::Template {
-            written: written.to_owned(),
-            fault,
-        })?;
+        let template = PathTemplate::new(written).map_err(|fault| unparsed(written, fault))?;
         let segments = segments(written)?;
         if let Some(at) = self.reached(&segments)
             && self
@@ -237,16 +273,16 @@ impl<H> Router<H> {
         for segment in segments {
             at = self.child(at, segment);
         }
-        let Some(node) = self.nodes.get_mut(at) else {
-            return Ok(());
-        };
-        let place = node.routes.len();
-        node.routes.push(Route {
+        let route = Route {
             method,
             template: Arc::new(template),
             handler,
+        };
+        let added = self.nodes.get_mut(at).map(|node| {
+            node.routes.push(route);
+            node.routes.len().saturating_sub(1)
         });
-        self.added.push((at, place));
+        self.added.extend(added.map(|place| (at, place)));
         self.deepest = self.deepest.max(template_depth(written));
         Ok(())
     }
@@ -277,12 +313,16 @@ impl<H> Router<H> {
             return Found::Unrouted;
         };
         let mut allowed = Vec::new();
-        let mut pending = vec![(0_usize, 0_usize)];
-        while let Some((at, depth)) = pending.pop() {
+        // The nodes still to try, each with how many of the path's pieces
+        // lead to it.
+        let mut pending: Vec<_> = self
+            .nodes
+            .first()
+            .map(|root| (root, 0))
+            .into_iter()
+            .collect();
+        while let Some((node, depth)) = pending.pop() {
             *steps = steps.saturating_add(1);
-            let Some(node) = self.nodes.get(at) else {
-                continue;
-            };
             let Some(piece) = pieces.get(depth) else {
                 if let Some(route) = node.answering(method) {
                     return Found::Route(route);
@@ -296,12 +336,12 @@ impl<H> Router<H> {
             for child in node.patterned.iter().rev() {
                 *steps = steps.saturating_add(1);
                 if child.matcher.matches(piece).is_some() {
-                    pending.push((child.node, next));
+                    pending.extend(self.nodes.get(child.node).map(|node| (node, next)));
                 }
             }
             let text = piece.get(SLASH.len_utf8()..).unwrap_or_default();
             if let Some(child) = node.fixed.get(text) {
-                pending.push((*child, next));
+                pending.extend(self.nodes.get(*child).map(|node| (node, next)));
             }
         }
         if allowed.is_empty() {
@@ -334,44 +374,16 @@ impl<H> Router<H> {
     /// table has none.
     fn child(&mut self, at: usize, segment: Segment) -> usize {
         let made = self.nodes.len();
-        let Some(node) = self.nodes.get_mut(at) else {
-            return at;
-        };
-        match segment {
-            Segment::Fixed(text) => {
-                if let Some(child) = node.fixed.get(text) {
-                    return *child;
-                }
-                node.fixed.insert(text.to_owned(), made);
-            }
-            Segment::Patterned {
-                shape,
-                text,
-                matcher,
-            } => {
-                if let Some(child) = node.patterned.iter().find(|child| child.shape == shape) {
-                    return child.node;
-                }
-                // After every child as specific, so that of two alike the
-                // one added first is tried first.
-                let place = node
-                    .patterned
-                    .iter()
-                    .position(|child| child.text < text)
-                    .unwrap_or(node.patterned.len());
-                node.patterned.insert(
-                    place,
-                    Patterned {
-                        shape,
-                        text,
-                        matcher,
-                        node: made,
-                    },
-                );
-            }
+        if let Some(child) = self
+            .nodes
+            .get_mut(at)
+            .and_then(|node| node.lead(segment, made))
+        {
+            child
+        } else {
+            self.nodes.push(Node::new());
+            made
         }
-        self.nodes.push(Node::new());
-        made
     }
 }
 
@@ -390,6 +402,15 @@ enum Segment<'t> {
     },
 }
 
+/// The refusal of the template `written`, which `fault` says is no path
+/// template.
+fn unparsed(written: &str, fault: TemplateError) -> RouteError {
+    RouteError::Template {
+        written: written.to_owned(),
+        fault,
+    }
+}
+
 /// The segments of the template `written`, which is a path template.
 ///
 /// # Errors
@@ -404,12 +425,8 @@ fn segments(written: &str) -> Result<Vec<Segment<'_>>, RouteError> {
             segments.push(Segment::Fixed(segment));
             continue;
         }
-        let matcher = PathTemplate::new(&format!("{SLASH}{segment}")).map_err(|fault| {
-            RouteError::Template {
-                written: written.to_owned(),
-                fault,
-            }
-        })?;
+        let matcher = PathTemplate::new(&format!("{SLASH}{segment}"))
+            .map_err(|fault| unparsed(written, fault))?;
         let (shape, text) = unnamed(segment);
         segments.push(Segment::Patterned {
             shape,
