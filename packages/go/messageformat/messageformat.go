@@ -156,8 +156,17 @@ func unreadable(err error) error {
 	return &UnreadableError{said: said, Problems: problems(said.Detail())}
 }
 
-// raised is a refusal to evaluate as an [*UnevaluableError], and any other
-// failure as it is.
+// The kinds the engine refuses a number or a count that is none with:
+// what was handed over cannot be read, which is a request, refused in the
+// words the engine says it in.
+const (
+	notANumber = "not_a_number"
+	notACount  = "not_a_count"
+)
+
+// raised is a refusal to evaluate as an [*UnevaluableError], a number or a
+// count that is none as an error of kind [lunarlight.Request], and any
+// other failure as it is.
 func raised(err error) error {
 	var said *lunarlight.Error
 	if !errors.As(err, &said) {
@@ -166,6 +175,8 @@ func raised(err error) error {
 	switch said.Kind() {
 	case "division_by_zero", "too_deep":
 		return &UnevaluableError{said: said}
+	case notANumber, notACount:
+		return lunarlight.NewError(lunarlight.Request, said.Error(), said.Detail())
 	default:
 		return err
 	}
