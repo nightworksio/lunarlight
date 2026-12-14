@@ -9,5 +9,25 @@ repository.workspace = true
 authors.workspace = true
 publish.workspace = true
 
+[features]
+default = ["problem"]
+# A refusal and a route that cannot be added convert into a
+# `lunarlight_problem::Problem`. On by default, as an application answers
+# each error as a problem; the crate of problems stays an optional
+# dependency, as it is of every crate, for an application that answers
+# otherwise.
+problem = ["dep:lunarlight-problem"]
+
+[dependencies]
+# The method, the target, the headers and the response a host hands over.
+http.workspace = true
+# The path templates routes are written as, the strict decoder of a path's
+# values and a query's, and the headers received a verifier reads.
+lunarlight-http = { workspace = true, features = ["http"] }
+# The future a handler's answer is boxed as, which every port's twin
+# answers.
+lunarlight-port.workspace = true
+lunarlight-problem = { workspace = true, optional = true }
+
 [lints]
 workspace = true

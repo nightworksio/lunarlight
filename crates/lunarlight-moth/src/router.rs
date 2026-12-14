@@ -1,0 +1,480 @@
+//! The route table: each route a method and a path template of
+//! `lunarlight-http`'s, found for a request's path in steps the table
+//! bounds, whatever the path.
+//!
+//! The table is a tree of segments. A segment of a template that holds no
+//! parameter is found by its text, and one that does, `{id}` or
+//! `{name}.json`, by matching it as a template of one segment; two
+//! templates share each segment they write alike, the names of their
+//! parameters aside. A path is read from the root one segment at a time,
+//! and where several children match a segment the most specific is tried
+//! first: text before a parameter, and of two segments with parameters
+//! the one with more text, then the one added first. A child that leads to
+//! no route gives way to the next, so `/a/{x}/c` answers `/a/b/c` beside
+//! `/a/b/d`.
+//!
+//! Each node of the tree is the child of one node alone and is reached at
+//! one depth alone, so a search visits each node once at most, and tests
+//! each segment with parameters once at most: however many ways a path
+//! could be read, finding it takes no more steps than twice the nodes of
+//! the table. A path with more segments than the deepest route is refused
+//! before a step is taken.
+
+use std::collections::BTreeMap;
+use std::fmt;
+use std::sync::Arc;
+
+use http::Method;
+use lunarlight_http::{PathTemplate, TemplateError};
+
+/// What parts the segments of a path and of a template.
+const SLASH: char = '/';
+
+/// What opens a parameter in a template.
+const OPEN: char = '{';
+
+/// What closes one.
+const CLOSE: char = '}';
+
+/// Why a route was not added to an application.
+///
+/// The template is the application's own, so it is shown: no request
+/// writes it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum RouteError {
+    /// The template is not a path template of `lunarlight-http`'s.
+    Template {
+        /// The template, as it was written.
+        written: String,
+        /// What is wrong with it.
+        fault: TemplateError,
+    },
+    /// The method is routed already to a template written alike, its
+    /// parameters perhaps named otherwise: no path could tell the two
+    /// routes apart.
+    Repeated {
+        /// The method.
+        method: Method,
+        /// The template, as it was written.
+        written: String,
+    },
+}
+
+impl RouteError {
+    /// The error's kind, in `snake_case`: what a caller matches on,
+    /// whatever the message is worded as.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        match self {
+            Self::Template { .. } => "template",
+            Self::Repeated { .. } => "repeated",
+        }
+    }
+}
+
+impl fmt::Display for RouteError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Template { written, fault } => {
+                write!(f, "`{written}` is not a path template: {fault}")
+            }
+            Self::Repeated { method, written } => write!(
+                f,
+                "{method} is routed already to a template written as `{written}` is"
+            ),
+        }
+    }
+}
+
+impl std::error::Error for RouteError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Template { fault, .. } => Some(fault),
+            Self::Repeated { .. } => None,
+        }
+    }
+}
+
+/// One route: a method, its template and what answers it.
+pub(crate) struct Route<H> {
+    /// The method it answers.
+    pub(crate) method: Method,
+    /// Its template, shared with each request it answers.
+    pub(crate) template: Arc<PathTemplate>,
+    /// What answers it.
+    pub(crate) handler: H,
+}
+
+/// What a path and a method find in a table.
+pub(crate) enum Found<'r, H> {
+    /// The route that answers them.
+    Route(&'r Route<H>),
+    /// No route's template matches the path.
+    Unrouted,
+    /// Routes match the path, none of them for the method: these methods
+    /// are answered there, each once, in the order they were found.
+    Unallowed(Vec<Method>),
+}
+
+/// The route table.
+pub(crate) struct Router<H> {
+    /// Every node; the root is the first.
+    nodes: Vec<Node<H>>,
+    /// Where each route is, by its node and its place there, in the order
+    /// the routes were added.
+    added: Vec<(usize, usize)>,
+    /// The most segments of any route's template.
+    deepest: usize,
+}
+
+/// A node of the table: the routes that end there, and its children.
+struct Node<H> {
+    /// The children of a segment with no parameter, by its text.
+    fixed: BTreeMap<String, usize>,
+    /// The children of a segment with parameters, most specific first.
+    patterned: Vec<Patterned>,
+    /// The routes whose template ends here, one for each method.
+    routes: Vec<Route<H>>,
+}
+
+/// A child of a segment with parameters.
+struct Patterned {
+    /// The segment as it is written with its parameters unnamed, `{}.json`:
+    /// what two templates that share the segment write alike.
+    shape: String,
+    /// How many bytes of the segment are text, outside its parameters: the
+    /// more there are, the more specific the segment.
+    text: usize,
+    /// The segment as a template of one segment, which a path's segment,
+    /// with the `/` before it, matches.
+    matcher: PathTemplate,
+    /// The child.
+    node: usize,
+}
+
+impl<H> Node<H> {
+    const fn new() -> Self {
+        Self {
+            fixed: BTreeMap::new(),
+            patterned: Vec::new(),
+            routes: Vec::new(),
+        }
+    }
+
+    /// The route here that answers `method`: its own, or for a `HEAD` the
+    /// `GET` beside it, as RFC 9110 §9.3.2 has a server answer a `HEAD` as
+    /// it would the `GET`.
+    fn answering(&self, method: &Method) -> Option<&Route<H>> {
+        let routed = |wanted: &Method| self.routes.iter().find(|route| route.method == *wanted);
+        routed(method).or_else(|| {
+            if *method == Method::HEAD {
+                routed(&Method::GET)
+            } else {
+                None
+            }
+        })
+    }
+
+    /// Adds each method answered here to `allowed`, where it is not there
+    /// yet, and `HEAD` where a `GET` is answered.
+    fn allow(&self, allowed: &mut Vec<Method>) {
+        for route in &self.routes {
+            let mut methods = vec![route.method.clone()];
+            if route.method == Method::GET {
+                methods.push(Method::HEAD);
+            }
+            for method in methods {
+                if !allowed.contains(&method) {
+                    allowed.push(method);
+                }
+            }
+        }
+    }
+}
+
+impl<H> Router<H> {
+    /// A table with no route.
+    pub(crate) fn new() -> Self {
+        Self {
+            nodes: vec![Node::new()],
+            added: Vec::new(),
+            deepest: 0,
+        }
+    }
+
+    /// Adds the route of `method` and the template `written`, answered by
+    /// `handler`.
+    ///
+    /// # Errors
+    ///
+    /// [`RouteError::Template`] where `written` is not a path template, and
+    /// [`RouteError::Repeated`] where `method` is routed already to a
+    /// template written alike. A route refused leaves the table as it was.
+    pub(crate) fn add(
+        &mut self,
+        method: Method,
+        written: &str,
+        handler: H,
+    ) -> Result<(), RouteError> {
+        let template = PathTemplate::new(written).map_err(|fault| RouteError::Template {
+            written: written.to_owned(),
+            fault,
+        })?;
+        let segments = segments(written)?;
+        if let Some(at) = self.reached(&segments)
+            && self
+                .nodes
+                .get(at)
+                .is_some_and(|node| node.routes.iter().any(|route| route.method == method))
+        {
+            return Err(RouteError::Repeated {
+                method,
+                written: written.to_owned(),
+            });
+        }
+        let mut at = 0;
+        for segment in segments {
+            at = self.child(at, segment);
+        }
+        let Some(node) = self.nodes.get_mut(at) else {
+            return Ok(());
+        };
+        let place = node.routes.len();
+        node.routes.push(Route {
+            method,
+            template: Arc::new(template),
+            handler,
+        });
+        self.added.push((at, place));
+        self.deepest = self.deepest.max(template_depth(written));
+        Ok(())
+    }
+
+    /// Every route, in the order it was added.
+    pub(crate) fn routes(&self) -> impl Iterator<Item = &Route<H>> {
+        self.added.iter().filter_map(move |(at, place)| {
+            self.nodes
+                .get(*at)
+                .and_then(|node| node.routes.get(*place))
+        })
+    }
+
+    /// How many nodes the table has, its root among them: half the most
+    /// steps a search of it takes.
+    #[cfg(test)]
+    pub(crate) fn nodes(&self) -> usize {
+        self.nodes.len()
+    }
+
+    /// What `method` and `path` find, adding each step taken to `steps`: a
+    /// node visited and a segment with parameters tested are a step each.
+    ///
+    /// `path` is the path alone, as a request writes it. A path that does
+    /// not start with `/`, the `*` of `OPTIONS *` among them, is routed
+    /// nowhere, and so is one with a `.` or `..` segment, encoded or not, as
+    /// no template has one.
+    pub(crate) fn find(&self, method: &Method, path: &str, steps: &mut usize) -> Found<'_, H> {
+        let Some(pieces) = pieces(path, self.deepest) else {
+            return Found::Unrouted;
+        };
+        let mut allowed = Vec::new();
+        let mut pending = vec![(0_usize, 0_usize)];
+        while let Some((at, depth)) = pending.pop() {
+            *steps = steps.saturating_add(1);
+            let Some(node) = self.nodes.get(at) else {
+                continue;
+            };
+            let Some(piece) = pieces.get(depth) else {
+                if let Some(route) = node.answering(method) {
+                    return Found::Route(route);
+                }
+                node.allow(&mut allowed);
+                continue;
+            };
+            let next = depth.saturating_add(1);
+            // The last pushed is the first tried: the least specific child
+            // goes in first, and the segment of text last.
+            for child in node.patterned.iter().rev() {
+                *steps = steps.saturating_add(1);
+                if child.matcher.matches(piece).is_some() {
+                    pending.push((child.node, next));
+                }
+            }
+            let text = piece.get(SLASH.len_utf8()..).unwrap_or_default();
+            if let Some(child) = node.fixed.get(text) {
+                pending.push((*child, next));
+            }
+        }
+        if allowed.is_empty() {
+            Found::Unrouted
+        } else {
+            Found::Unallowed(allowed)
+        }
+    }
+
+    /// The node `segments` lead to from the root, where the table has
+    /// one.
+    fn reached(&self, segments: &[Segment]) -> Option<usize> {
+        let mut at = 0;
+        for segment in segments {
+            let node = self.nodes.get(at)?;
+            at = match segment {
+                Segment::Fixed(text) => *node.fixed.get(*text)?,
+                Segment::Patterned { shape, .. } => {
+                    node.patterned
+                        .iter()
+                        .find(|child| child.shape == *shape)?
+                        .node
+                }
+            };
+        }
+        Some(at)
+    }
+
+    /// The child of the node `at` that `segment` leads to, made where the
+    /// table has none.
+    fn child(&mut self, at: usize, segment: Segment) -> usize {
+        let made = self.nodes.len();
+        let Some(node) = self.nodes.get_mut(at) else {
+            return at;
+        };
+        match segment {
+            Segment::Fixed(text) => {
+                if let Some(child) = node.fixed.get(text) {
+                    return *child;
+                }
+                node.fixed.insert(text.to_owned(), made);
+            }
+            Segment::Patterned {
+                shape,
+                text,
+                matcher,
+            } => {
+                if let Some(child) = node.patterned.iter().find(|child| child.shape == shape) {
+                    return child.node;
+                }
+                // After every child as specific, so that of two alike the
+                // one added first is tried first.
+                let place = node
+                    .patterned
+                    .iter()
+                    .position(|child| child.text < text)
+                    .unwrap_or(node.patterned.len());
+                node.patterned.insert(
+                    place,
+                    Patterned {
+                        shape,
+                        text,
+                        matcher,
+                        node: made,
+                    },
+                );
+            }
+        }
+        self.nodes.push(Node::new());
+        made
+    }
+}
+
+/// One segment of a template, as the table holds it.
+enum Segment<'t> {
+    /// A segment with no parameter: its text.
+    Fixed(&'t str),
+    /// A segment with parameters.
+    Patterned {
+        /// The segment with its parameters unnamed.
+        shape: String,
+        /// How many bytes of it are text.
+        text: usize,
+        /// The segment as a template of one segment.
+        matcher: PathTemplate,
+    },
+}
+
+/// The segments of the template `written`, which is a path template.
+///
+/// # Errors
+///
+/// [`RouteError::Template`] where a segment is no template of one segment,
+/// which no segment of a path template is.
+fn segments(written: &str) -> Result<Vec<Segment<'_>>, RouteError> {
+    let rest = written.get(SLASH.len_utf8()..).unwrap_or_default();
+    let mut segments = Vec::new();
+    for segment in rest.split(SLASH) {
+        if !segment.contains(OPEN) {
+            segments.push(Segment::Fixed(segment));
+            continue;
+        }
+        let matcher = PathTemplate::new(&format!("{SLASH}{segment}")).map_err(|fault| {
+            RouteError::Template {
+                written: written.to_owned(),
+                fault,
+            }
+        })?;
+        let (shape, text) = unnamed(segment);
+        segments.push(Segment::Patterned {
+            shape,
+            text,
+            matcher,
+        });
+    }
+    Ok(segments)
+}
+
+/// `segment` with each parameter's name left out, `{id}.json` as
+/// `{}.json`, and how many bytes of it are text.
+fn unnamed(segment: &str) -> (String, usize) {
+    let mut shape = String::with_capacity(segment.len());
+    let mut text = 0_usize;
+    let mut inside = false;
+    for character in segment.chars() {
+        match (inside, character) {
+            (false, OPEN) => {
+                inside = true;
+                shape.push(OPEN);
+            }
+            (true, CLOSE) => {
+                inside = false;
+                shape.push(CLOSE);
+            }
+            (true, _) => {}
+            (false, other) => {
+                text = text.saturating_add(other.len_utf8());
+                shape.push(other);
+            }
+        }
+    }
+    (shape, text)
+}
+
+/// How many segments the template `written` has.
+fn template_depth(written: &str) -> usize {
+    written.matches(SLASH).count()
+}
+
+/// Each segment of `path` with the `/` before it, where the path starts
+/// with `/` and has no more segments than `deepest`.
+///
+/// Its segments are counted first, so that a path longer than any route is
+/// not read any further.
+fn pieces(path: &str, deepest: usize) -> Option<Vec<&str>> {
+    if !path.starts_with(SLASH) {
+        return None;
+    }
+    let count = path.matches(SLASH).count();
+    if count > deepest {
+        return None;
+    }
+    let mut pieces = Vec::with_capacity(count);
+    let mut from = 0;
+    for (at, _) in path.match_indices(SLASH).skip(1) {
+        pieces.push(path.get(from..at)?);
+        from = at;
+    }
+    pieces.push(path.get(from..)?);
+    Some(pieces)
+}
+
+#[cfg(test)]
+mod tests;

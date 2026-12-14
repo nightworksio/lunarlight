@@ -1,0 +1,149 @@
+//! A refusal and a route that cannot be added, explained.
+
+use lunarlight_problem::{Code, Explain, Problem};
+
+use crate::refusal::Refusal;
+use crate::router::RouteError;
+
+/// What it means that a request was refused: nothing it asked for was
+/// done.
+const UNDONE: &str = "The request was not acted on.";
+
+/// What it means that a request was refused for a fault of the
+/// application's: nothing was done, and sending it again changes nothing.
+const FAULTED: &str = "The request was not acted on: the fault is the application's.";
+
+/// Each refusal says what of the request was not as the application reads
+/// it, and how to send it so that it is; the refusal's own sentence is the
+/// detail, which names a parameter and never a value the request wrote.
+impl Explain for Refusal {
+    fn explain(&self, code: Code) -> Problem {
+        let (what, means, todo) = match self {
+            Self::NotFound => (
+                "Nothing is found at the request's path.",
+                UNDONE,
+                "Check the path against the routes the application answers.",
+            ),
+            Self::MethodNotAllowed { .. } => (
+                "The request's method is not answered at its path.",
+                UNDONE,
+                "Send it with one of the methods the answer's Allow names.",
+            ),
+            Self::Parameter { .. } => (
+                "A value in the request's path does not decode to text.",
+                UNDONE,
+                "Write each value of the path in UTF-8, with each `%` the start of an escape.",
+            ),
+            Self::Query => (
+                "The request's query cannot be read as a form.",
+                UNDONE,
+                "Write the query as a form writes one: each name and value in UTF-8, with each `%` the start of an escape.",
+            ),
+            Self::Missing { .. } => (
+                "The request's query lacks a value the application needs.",
+                UNDONE,
+                "Send the query with the value the detail names.",
+            ),
+            Self::Unreadable { .. } => (
+                "A value of the request is not one the application reads.",
+                UNDONE,
+                "Send the value the detail names in the form the application reads it in.",
+            ),
+            Self::Text => (
+                "The request's body is not text.",
+                UNDONE,
+                "Send the body as UTF-8 text.",
+            ),
+            Self::Unnamed { .. } => (
+                "The application asked for a value its route does not have.",
+                FAULTED,
+                "Report it to whoever runs the application: a handler asks for a parameter its route's template does not name.",
+            ),
+        };
+        Problem::new(code, what, means, todo).with_detail(&self.to_string())
+    }
+}
+
+/// A route that cannot be added is the application's own fault, found as
+/// it is built and before it answers anything.
+impl Explain for RouteError {
+    fn explain(&self, code: Code) -> Problem {
+        let todo = match self {
+            Self::Template { .. } => {
+                "Write the route's template as a path template: the detail says what is wrong with it."
+            }
+            Self::Repeated { .. } => {
+                "Route the method to one of the two templates alone, or tell them apart by their text."
+            }
+        };
+        Problem::new(
+            code,
+            "A route of the application cannot be added.",
+            "The application is not built, and answers nothing until it is.",
+            todo,
+        )
+        .with_detail(&self.to_string())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use http::Method;
+    use lunarlight_http::TemplateError;
+
+    use super::*;
+
+    lunarlight_problem::codes! {
+        index: "https://acme.example/errors",
+        REFUSED = "ACME-1" { status: 400, title: "Refused", docs: "See the detail." }
+    }
+
+    #[test]
+    fn each_refusal_explains_itself_with_its_own_sentence_as_the_detail() {
+        let name = || "id".to_owned();
+        for (refusal, what, means) in [
+            (Refusal::NotFound, "Nothing is found", UNDONE),
+            (
+                Refusal::MethodNotAllowed {
+                    allowed: vec![Method::GET],
+                },
+                "The request's method",
+                UNDONE,
+            ),
+            (Refusal::Parameter { name: name() }, "A value in the request's path", UNDONE),
+            (Refusal::Query, "The request's query cannot", UNDONE),
+            (Refusal::Missing { name: name() }, "The request's query lacks", UNDONE),
+            (Refusal::Unreadable { name: name() }, "A value of the request", UNDONE),
+            (Refusal::Text, "The request's body", UNDONE),
+            (Refusal::Unnamed { name: name() }, "The application asked", FAULTED),
+        ] {
+            let explained = refusal.explain(REFUSED);
+            assert_eq!(explained.code(), REFUSED);
+            assert!(explained.what().starts_with(what), "{}", explained.what());
+            assert_eq!(explained.means(), means);
+            assert!(!explained.todo().is_empty());
+            // The detail is withheld as every problem's is, which leaves a
+            // sentence of the refusal's own as it is.
+            assert_eq!(explained.detail(), Some(refusal.to_string().as_str()), "{what}");
+        }
+    }
+
+    #[test]
+    fn a_route_that_cannot_be_added_says_how_to_write_it() {
+        let template = RouteError::Template {
+            written: "notes".to_owned(),
+            fault: TemplateError::Relative,
+        }
+        .explain(REFUSED);
+        assert_eq!(template.what(), "A route of the application cannot be added.");
+        assert!(template.todo().starts_with("Write the route's template"));
+        assert!(template.detail().is_some_and(|detail| detail.contains("`notes`")));
+        let repeated = RouteError::Repeated {
+            method: Method::GET,
+            written: "/notes/{id}".to_owned(),
+        }
+        .explain(REFUSED);
+        assert!(repeated.todo().starts_with("Route the method"));
+        assert!(repeated.means().starts_with("The application is not built"));
+    }
+}

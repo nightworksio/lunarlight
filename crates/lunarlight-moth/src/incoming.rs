@@ -1,0 +1,117 @@
+//! A request as its route's handler is given it.
+
+use std::fmt;
+use std::sync::Arc;
+
+use http::request::Parts;
+use http::{Extensions, HeaderMap, Method, Uri, Version};
+use lunarlight_http::PathTemplate;
+
+/// A request a route answers, as its extractors read it: what the `http`
+/// crate holds of it, its whole body, and the values its path gives the
+/// route's parameters.
+pub struct Incoming {
+    parts: Parts,
+    body: Vec<u8>,
+    template: Arc<PathTemplate>,
+    values: Vec<(String, String)>,
+}
+
+impl Incoming {
+    /// The request of `parts` and `body`, which `template` matched with
+    /// `values`, each as the path writes it.
+    pub(crate) const fn new(
+        parts: Parts,
+        body: Vec<u8>,
+        template: Arc<PathTemplate>,
+        values: Vec<(String, String)>,
+    ) -> Self {
+        Self {
+            parts,
+            body,
+            template,
+            values,
+        }
+    }
+
+    /// Its method.
+    #[must_use]
+    pub const fn method(&self) -> &Method {
+        &self.parts.method
+    }
+
+    /// Its target, as it was received.
+    #[must_use]
+    pub const fn uri(&self) -> &Uri {
+        &self.parts.uri
+    }
+
+    /// The version of HTTP it came by.
+    #[must_use]
+    pub const fn version(&self) -> Version {
+        self.parts.version
+    }
+
+    /// Its headers.
+    #[must_use]
+    pub const fn headers(&self) -> &HeaderMap {
+        &self.parts.headers
+    }
+
+    /// What the host and the pipeline put beside it.
+    #[must_use]
+    pub const fn extensions(&self) -> &Extensions {
+        &self.parts.extensions
+    }
+
+    /// Its whole body.
+    #[must_use]
+    pub fn body(&self) -> &[u8] {
+        &self.body
+    }
+
+    /// The template of the route that answers it.
+    #[must_use]
+    pub fn template(&self) -> &PathTemplate {
+        &self.template
+    }
+
+    /// The value its path gives the parameter `name`, as the path writes
+    /// it, encoded; none where the template has no such parameter.
+    #[must_use]
+    pub fn value(&self, name: &str) -> Option<&str> {
+        named(&self.values, name)
+    }
+
+    /// The value of each parameter, by its name, in the order the template
+    /// names them.
+    pub(crate) fn values(&self) -> impl Iterator<Item = (&str, &str)> {
+        borrowed(&self.values)
+    }
+}
+
+/// The first value of `name` among `pairs` of a name and a value.
+pub(crate) fn named<'p>(pairs: &'p [(String, String)], name: &str) -> Option<&'p str> {
+    pairs
+        .iter()
+        .find(|(named, _)| named == name)
+        .map(|(_, value)| value.as_str())
+}
+
+/// Each of `pairs` of a name and a value, borrowed, in their order.
+pub(crate) fn borrowed(pairs: &[(String, String)]) -> impl Iterator<Item = (&str, &str)> {
+    pairs
+        .iter()
+        .map(|(name, value)| (name.as_str(), value.as_str()))
+}
+
+/// Its method and its route's template alone: its target, its headers
+/// and its body may carry a credential.
+impl fmt::Debug for Incoming {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Incoming")
+            .field("method", self.method())
+            .field("template", &self.template.as_str())
+            .finish_non_exhaustive()
+    }
+}
