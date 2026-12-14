@@ -59,8 +59,8 @@ fn an_empty_value_is_a_value_rather_than_an_absence() {
 
 #[test]
 fn a_key_carrying_a_digit_a_dot_or_a_dash_is_read_as_a_key() {
-    let file = read("UN_SONARR_0_URL=\nspring.profile=dev\nmy-key=v\n");
-    assert_eq!(get(&file, "UN_SONARR_0_URL"), Some(""));
+    let file = read("APP_X_0_URL=\nspring.profile=dev\nmy-key=v\n");
+    assert_eq!(get(&file, "APP_X_0_URL"), Some(""));
     assert_eq!(get(&file, "spring.profile"), Some("dev"));
     assert_eq!(get(&file, "my-key"), Some("v"));
 }
@@ -133,12 +133,12 @@ fn a_new_setting_is_added_at_the_end_with_the_file_s_line_end() {
 fn a_value_holding_a_reference_is_written_so_nothing_expands_it() {
     let mut file = read("# keys\nWIREGUARD_PRIVATE_KEY=secret\n");
     let planted = "${WIREGUARD_PRIVATE_KEY}$it's\"";
-    file.put("SONARR_API_KEY", planted).unwrap();
+    file.put("APP_X_API_KEY", planted).unwrap();
     assert_eq!(
         file.text(),
-        "# keys\nWIREGUARD_PRIVATE_KEY=secret\nSONARR_API_KEY=\"\\${WIREGUARD_PRIVATE_KEY}\\$it's\\\"\"\n"
+        "# keys\nWIREGUARD_PRIVATE_KEY=secret\nAPP_X_API_KEY=\"\\${WIREGUARD_PRIVATE_KEY}\\$it's\\\"\"\n"
     );
-    let value = file.get("SONARR_API_KEY").unwrap();
+    let value = file.get("APP_X_API_KEY").unwrap();
     assert_eq!((value.text(), value.refers()), (planted, false));
 }
 
