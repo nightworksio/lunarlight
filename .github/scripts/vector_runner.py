@@ -347,6 +347,85 @@ def stepped(given) -> dict:
         answers.append({"breaker": dict(stepping.breaker)})
     return {"steps": answers}
 
+# A token bucket: kept as the one instant it is full again, in whole
+# milliseconds since 1970, from 0 to MOST_INSTANT, and paced by a rate of
+# one request each `every_ms` with room for `burst`, a burst of none being
+# one. Rust's sums stop at 2^64 - 1, so the bucket's whole is held there.
+
+MOST_WIDE = 2**64 - 1
+
+
+def kept_bucket(value) -> dict:
+    """The bucket `value` keeps, refused as unreadable where it is none: an
+    object of `full_at_ms` alone, a whole number no later than MOST_INSTANT."""
+    if not isinstance(value, dict) or set(value) != {"full_at_ms"}:
+        raise Refused("unreadable")
+    full_at = value["full_at_ms"]
+    if isinstance(full_at, bool) or not isinstance(full_at, int) or not 0 <= full_at <= MOST_INSTANT:
+        raise Refused("unreadable")
+    return {"full_at_ms": full_at}
+
+
+def kept_bucket_case(given) -> dict:
+    (value,) = fields(given, "kept")
+    return {"bucket": kept_bucket(value)}
+
+
+def peeked(every: int, burst: int, full_at: int, now: int, cost: int) -> tuple[dict, int]:
+    """What taking `cost` at `now` comes to, and the instant the bucket is
+    full at after it where it is taken. A cost the bucket refuses leaves it
+    as it was, and one past what it holds when full never goes."""
+    held = burst or 1
+    if every == 0:
+        return {"admitted": True, "remaining": held, "wait_ms": 0, "full_in_ms": 0}, full_at
+    whole_ms = min(every * held, MOST_WIDE)
+    start = max(full_at, now)
+    following = min(start + every * cost, MOST_INSTANT)
+    ahead = max(following - now, 0)
+    if cost <= held and ahead <= whole_ms:
+        remaining = min((whole_ms - ahead) // every, MOST_COUNT)
+        return {"admitted": True, "remaining": remaining, "wait_ms": 0, "full_in_ms": ahead}, following
+    left = max(whole_ms - (start - now), 0)
+    return {
+        "admitted": False,
+        "remaining": min(left // every, MOST_COUNT),
+        "wait_ms": max(ahead - whole_ms, 0) if cost <= held else None,
+        "full_in_ms": start - now,
+    }, full_at
+
+
+def filled(given) -> dict:
+    """A bucket taken from, peeked at and given back to, step by step."""
+    if not isinstance(given, dict) or not {"rate", "steps"} <= set(given) <= {"rate", "bucket", "steps"}:
+        raise Unrunnable("the input is not an object of rate, bucket and steps")
+    every, burst = (whole(value) for value in fields(given["rate"], "every_ms", "burst"))
+    if burst > MOST_COUNT:
+        raise Unrunnable(f"{burst} is no count of 32 bits")
+    held = given.get("bucket")
+    full_at = 0 if held is None else kept_bucket(held)["full_at_ms"]
+    answers = []
+    for number, step in enumerate(given["steps"]):
+        if not isinstance(step, dict) or "event" not in step:
+            raise Unrunnable(f"step {number} is not a step")
+        cost = whole(step.get("cost"))
+        if step["event"] == "give_back":
+            if set(step) != {"event", "cost"}:
+                raise Unrunnable(f"step {number} gives back at a time")
+            full_at = max(full_at - every * cost, 0)
+            answers.append({"bucket": {"full_at_ms": full_at}})
+            continue
+        if step["event"] not in ("take", "peek") or set(step) != {"at_ms", "event", "cost"}:
+            raise Unrunnable(f"step {number} is not a take, a peek or a giving back")
+        at = step["at_ms"]
+        if isinstance(at, bool) or not isinstance(at, int):
+            raise Unrunnable(f"step {number}'s at_ms is no whole number")
+        # An instant before 1970 is 1970 to the bucket.
+        taken, after = peeked(every, burst, full_at, max(at, 0), cost)
+        if step["event"] == "take":
+            full_at = after
+        answers.append({"taken": taken, "bucket": {"full_at_ms": full_at}})
+    return {"steps": answers}
+
 
 # Every kind this runner answers, by the directory that tells it. Any other
 # is refused, never answered as one of these.
@@ -358,6 +437,8 @@ KINDS = {
         "breaker": stepped,
         "kept": kept,
         "target": target,
+        "bucket": filled,
+        "kept-bucket": kept_bucket_case,
     }
 }
 
