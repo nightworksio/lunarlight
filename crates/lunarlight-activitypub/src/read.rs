@@ -13,7 +13,7 @@
 //! the one the next reader sees.
 
 use lunarlight_http::MediaReading;
-use lunarlight_json::{Document, Node, Options, Value};
+use lunarlight_json::{Document, Node, Options, Value, parse_object};
 
 use crate::Ids;
 use crate::error::{Error, Kind};
@@ -74,26 +74,18 @@ impl Rules {
 
 /// `body` read as a JSON object within `limits`, with no key written twice.
 pub(crate) fn object(body: &[u8], limits: Limits) -> Result<Document<'_>, Error> {
-    if body.len() > limits.most_bytes() {
-        return Err(Kind::TooLarge.into());
-    }
-    let text = std::str::from_utf8(body).map_err(|_| Kind::NotJson)?;
     let options = Options::new().limits(
         lunarlight_json::Limits::default()
             .bytes(limits.most_bytes())
             .depth(limits.most_depth()),
     );
-    // The text is no longer than the limit, which is checked above, so the
-    // parser never finds it too long.
-    let document =
-        lunarlight_json::parse_unique(text, &options).map_err(|error| match error.reason() {
-            lunarlight_json::Kind::TooDeep { .. } => Kind::TooDeep,
-            lunarlight_json::Kind::Repeated => Kind::Repeated,
-            _ => Kind::NotJson,
-        })?;
-    if !matches!(document.root().value(), Value::Object(_)) {
-        return Err(Kind::NotObject.into());
-    }
+    let document = parse_object(body, &options).map_err(|error| match error.reason() {
+        lunarlight_json::Kind::TooLarge { .. } => Kind::TooLarge,
+        lunarlight_json::Kind::TooDeep { .. } => Kind::TooDeep,
+        lunarlight_json::Kind::Repeated => Kind::Repeated,
+        lunarlight_json::Kind::NotAnObject => Kind::NotObject,
+        _ => Kind::NotJson,
+    })?;
     Ok(document)
 }
 
