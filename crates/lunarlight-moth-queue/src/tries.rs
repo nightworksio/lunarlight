@@ -310,13 +310,9 @@ impl AsideKind {
             Self::Lapsed => "lapsed",
         }
     }
-
-    /// The kind whose name is `name`, where there is one.
-    #[must_use]
-    pub fn named(name: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|kind| kind.name() == name)
-    }
 }
+
+lunarlight_named::named!(AsideKind);
 
 /// Why a message was set aside: its kind, and the reason it was given,
 /// with every credential in it withheld.

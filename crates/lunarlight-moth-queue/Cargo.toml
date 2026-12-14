@@ -36,6 +36,8 @@ lunarlight-moth.workspace = true
 lunarlight-pace.workspace = true
 # The boxed future a consumer of any type of message answers.
 lunarlight-port.workspace = true
+# The kind of an aside found by the word a dead letter keeps.
+lunarlight-named.workspace = true
 # Each error explained, with the `problem` feature.
 lunarlight-problem = { workspace = true, optional = true }
 # The draws that spread a wait, and the bytes of a drawn id.

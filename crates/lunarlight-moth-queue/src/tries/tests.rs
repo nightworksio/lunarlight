@@ -205,6 +205,8 @@ fn each_verdict_and_kind_has_its_name() {
         assert_eq!(AsideKind::named(kind.name()), Some(kind));
     }
     assert_eq!(AsideKind::named("dead"), None);
+    assert_eq!(AsideKind::nearest("too-long"), Some(AsideKind::TooLong));
+    assert_eq!(AsideKind::nearest("dead"), None);
     let kinds = [
         Failure::again("down").kind(),
         Failure::after("limited", SECOND).kind(),
