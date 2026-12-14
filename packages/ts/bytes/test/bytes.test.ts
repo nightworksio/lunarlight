@@ -16,6 +16,7 @@ import {
     fromLenientBase64,
     halves,
     hex,
+    isDigit,
     joined,
     JSON_DEPTH,
     jsonObject,
@@ -391,6 +392,17 @@ test('a count is a whole number, and not negative, refused in the words of what 
             new RangeError(`the pages is a count, not ${written}`),
         );
     }
+});
+
+test('a digit is one of ASCII alone, and nothing past the text is one', () => {
+    expect([0x2f, 0x30, 0x39, 0x3a, 0xff10, undefined].map(isDigit)).toEqual([
+        false,
+        true,
+        true,
+        false,
+        false,
+        false,
+    ]);
 });
 
 test('a whole number within bounds is one from the least to the most, both held', () => {

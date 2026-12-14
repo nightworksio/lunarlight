@@ -133,6 +133,14 @@ export function isWhite(character: string): boolean {
     return WHITE.has(character);
 }
 
+/**
+ * Whether `code`, a byte of UTF-8 or a code unit of UTF-16, is an ASCII digit, as Rust's
+ * `u8::is_ascii_digit` says: none past the text is one.
+ */
+export function isDigit(code: number | undefined): code is number {
+    return code !== undefined && code >= 0x30 && code <= 0x39;
+}
+
 /** `text` without Unicode's white space at its end, as Rust's `trim_end`. */
 export function trimmedWhiteEnd(text: string): string {
     return text.slice(0, endOf(text, isWhite));

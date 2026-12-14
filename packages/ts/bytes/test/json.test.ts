@@ -2,7 +2,7 @@
 
 import { expect, test } from 'vitest';
 
-import { jsonMembers, jsonObject, jsonTree, utf8 } from '../src/index.ts';
+import { isList, jsonMembers, jsonObject, jsonTree, utf8 } from '../src/index.ts';
 
 const read = (text: string): unknown => jsonTree(utf8(text))?.[0];
 
@@ -81,4 +81,10 @@ test('the members of an object are those of an object alone', () => {
         undefined,
         undefined,
     ]);
+});
+
+test('a list is told from every other value, read-only or not', () => {
+    const held: readonly number[] | { readonly a: number } = [1];
+    expect(isList(held)).toBe(true);
+    expect([isList({ a: 1 }), isList('a'), isList(null)]).toEqual([false, false, false]);
 });

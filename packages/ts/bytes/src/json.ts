@@ -86,6 +86,14 @@ export function jsonMembers(value: unknown): Readonly<Record<string, unknown>> |
 }
 
 /**
+ * Whether `value` is a list: `Array.isArray`, which does not narrow a union that holds a read-only
+ * list to the list it holds, as this does.
+ */
+export function isList(value: unknown): value is readonly unknown[] {
+    return Array.isArray(value);
+}
+
+/**
  * Whether `text` nests more than {@link JSON_DEPTH} lists and objects, outside of its strings. It
  * is walked a code unit at a time: no character that matters is past ASCII.
  */
