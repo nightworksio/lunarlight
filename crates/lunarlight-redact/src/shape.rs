@@ -435,12 +435,13 @@ impl Shape {
     /// digits and signs of a path's segment that follows it, so it ends at
     /// the next `/`, `?`, `#`, space or quote: `/hooks/` names the segment
     /// after `/hooks`, and `/bot` what follows `bot` in a segment that begins
-    /// with it. A `/`
-    /// of the prefix is also found as JSON and a URL in a query write it,
-    /// `\/` and `%2F`, as the shapes that ship find theirs. The prefix is
-    /// matched as it is written, case and all; one that begins with `/` or a
-    /// host is not found inside a longer name, as `/hooks/` is not in
-    /// `/webhooks/`.
+    /// with it. A `/` of the prefix is also found as JSON and a URL in a
+    /// query write it, `\/` and `%2F`, as the shapes that ship find theirs.
+    /// The prefix is matched as it is written, case and all, with no
+    /// boundary before it: only one that begins with `/` is never found
+    /// inside a longer segment, as `/hooks/` is not in `/webhooks/`, while
+    /// `bots.example/bot` is found in `evilbots.example/bot`, which takes
+    /// more than was named and never less.
     ///
     /// What follows the prefix goes whatever it reads as: the caller named
     /// the place, and a value there that reads as a word is still the value.
