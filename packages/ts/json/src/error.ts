@@ -56,6 +56,6 @@ export class JsonError extends RefusedOnLine<Reason> {
 
     /** @internal */
     constructor(kind: Reason, bytes: Uint8Array, at: number, limit = 0) {
-        super(kind, SAYS[kind](limit), bytes, at);
+        super(kind, SAYS[kind](limit), bytes, at, 'all');
     }
 }
