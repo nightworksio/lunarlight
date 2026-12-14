@@ -139,10 +139,7 @@ fn spelled(secret: &Secret<String>, cased: impl Fn(String) -> Vec<String>) -> Ve
     }
     texts
         .into_iter()
-        .map(|text| match secret.name() {
-            Some(name) => Secret::named(name, text),
-            None => Secret::new(text),
-        })
+        .map(|text| Secret::named_if(secret.name(), text))
         .collect()
 }
 
