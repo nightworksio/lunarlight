@@ -16,7 +16,10 @@
 //!
 //! A binding with no handle of its own, as the wasm module is, holds each
 //! secret its host hands over beside the request as one of these for the
-//! call, so a request's JSON holds no credential in any binding.
+//! call, so a request's JSON holds no credential in any binding. It reads
+//! each as a text of its own, which [`held`] makes the handle's value
+//! without a copy, so the handle wipes the one copy the binding made when
+//! it is dropped, and none is left in memory the allocator hands out again.
 //!
 //! A secret is bytes, as a key that is no text is; its name, which is shown
 //! wherever its value would be, is text. A text that holds a secret takes
@@ -52,6 +55,15 @@ impl Secret {
     /// of the secret itself.
     #[must_use]
     pub fn new(value: &[u8], name: Option<&str>) -> Self {
+        Self(lunarlight_secret::Secret::named_if(name, value))
+    }
+
+    /// The secret whose value is the text `value`, named `name` where it
+    /// has a name. The text's own bytes become the value, with no copy
+    /// made, so the handle wipes them when it is dropped: the way a binding
+    /// holds a text it read from its host.
+    #[must_use]
+    pub fn of_text(value: String, name: Option<&str>) -> Self {
         Self(lunarlight_secret::Secret::named_if(name, value))
     }
 
@@ -109,6 +121,28 @@ impl fmt::Debug for Secret {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         fmt::Debug::fmt(&self.0, f)
     }
+}
+
+/// The secrets a host hands beside a request, each the text at its place in
+/// `values`, named the name at the same place in `names` where it is given
+/// one, held as [`Secret::of_text`] holds a text: each value the binding
+/// read is wiped when its handle is dropped.
+#[must_use]
+pub fn held(values: Vec<String>, names: &[Option<String>]) -> Vec<Secret> {
+    values
+        .into_iter()
+        .enumerate()
+        .map(|(place, value)| {
+            let name = names.get(place).and_then(Option::as_deref);
+            Secret::of_text(value, name)
+        })
+        .collect()
+}
+
+/// `held`, lent to a call, which takes each secret by reference.
+#[must_use]
+pub fn lent(held: &[Secret]) -> Vec<&Secret> {
+    held.iter().collect()
 }
 
 /// A text as a request writes one: plain, or its pieces, where a secret is
@@ -232,6 +266,20 @@ mod tests {
         assert_eq!(bytes.redacted(), "[REDACTED]");
         assert_eq!(format!("{bytes:?}"), "[REDACTED]");
         assert_eq!(bytes.expose(), [0, 0xff]);
+    }
+
+    #[test]
+    fn the_texts_a_host_hands_are_held_each_under_the_name_at_its_place() {
+        let texts = vec!["hunter2".to_owned(), "second".to_owned()];
+        let kept = held(texts, &[Some("TOKEN".to_owned())]);
+        let handed = lent(&kept);
+        assert_eq!(handed.len(), 2);
+        assert!(handed[0].same(&Secret::new(b"hunter2", Some("TOKEN"))));
+        assert!(handed[1].same(&Secret::new(b"second", None)));
+        assert!(held(Vec::new(), &[]).is_empty());
+        let one = Secret::of_text("hunter2".to_owned(), Some("TOKEN"));
+        assert_eq!(format!("{one:?}"), "[REDACTED:TOKEN]");
+        assert_eq!(one.expose(), b"hunter2");
     }
 
     #[test]
