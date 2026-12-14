@@ -18,7 +18,7 @@ mod component {
     use lunarlight_moth_spin::{Host, HostQueue, HostSql};
     use lunarlight_rand::SystemRandom;
     use lunarlight_schedule::{Cron, Schedule};
-    use lunarlight_store::{Answer, Migration, Sql, StoreError, Statement, Value, migrate};
+    use lunarlight_store::{Answer, Migration, Sql, Statement, StoreError, Value, migrate};
 
     /// The table of the marks, by name.
     const MARKS: &str =
@@ -39,7 +39,9 @@ mod component {
         }
 
         fn read(node: Node<'_>) -> Result<Self, Unfit> {
-            let name = node.as_str().ok_or_else(|| Unfit::new("it is no mark's name"))?;
+            let name = node
+                .as_str()
+                .ok_or_else(|| Unfit::new("it is no mark's name"))?;
             Ok(Self(name.to_owned()))
         }
     }
@@ -87,7 +89,10 @@ mod component {
     /// The count of the mark in the path, `0` where it has none.
     async fn read(context: Arc<Context>, path: Path) -> Result<String, StatusCode> {
         let dialect = context.sql.dialect();
-        let text = format!("SELECT count FROM example_marks WHERE name = {}", dialect.at(1));
+        let text = format!(
+            "SELECT count FROM example_marks WHERE name = {}",
+            dialect.at(1)
+        );
         let name = path.get("name").unwrap_or_default();
         let read = Statement::query(text, vec![name.into()]);
         let answers = context.sql.transaction(vec![read]).await;

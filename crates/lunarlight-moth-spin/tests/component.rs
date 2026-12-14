@@ -12,6 +12,10 @@ fn an_application_is_served_and_ticked_in_spin_over_its_sqlite() {
 #[test]
 #[ignore = "it needs node, spin, its cron trigger and a Postgres server"]
 fn an_application_is_served_and_ticked_in_spin_over_postgres() {
-    lunarlight_testkit::conforms_in_node!("tests/spin.mjs", env!("CARGO_TARGET_TMPDIR"), "postgres")
-        .unwrap();
+    lunarlight_testkit::conforms_in_node!(
+        "tests/spin.mjs",
+        env!("CARGO_TARGET_TMPDIR"),
+        "postgres"
+    )
+    .unwrap();
 }

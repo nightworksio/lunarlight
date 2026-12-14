@@ -78,7 +78,10 @@ fn a_request_that_is_no_http_request_is_refused_by_what_is_wrong() {
     let mut sent = head(None, &[]);
     sent.method = "GET POST".to_owned();
     assert_eq!(sent.request(Vec::new()).err(), Some(Unreceived::Method));
-    assert_eq!(head(Some("/a b"), &[]).request(Vec::new()).err(), Some(Unreceived::Target));
+    assert_eq!(
+        head(Some("/a b"), &[]).request(Vec::new()).err(),
+        Some(Unreceived::Target)
+    );
     let mut sent = head(None, &[]);
     sent.scheme = Some("not a scheme".to_owned());
     assert_eq!(sent.request(Vec::new()).err(), Some(Unreceived::Target));
@@ -92,14 +95,23 @@ fn a_request_that_is_no_http_request_is_refused_by_what_is_wrong() {
     sent.authority = Some("a\nb".to_owned());
     assert_eq!(sent.request(Vec::new()).err(), Some(Unreceived::Field));
     let fields: &[(&str, &[u8])] = &[("bad name", b"x")];
-    assert_eq!(head(None, fields).request(Vec::new()).err(), Some(Unreceived::Field));
+    assert_eq!(
+        head(None, fields).request(Vec::new()).err(),
+        Some(Unreceived::Field)
+    );
     let fields: &[(&str, &[u8])] = &[("x-line", b"a\nb")];
-    assert_eq!(head(None, fields).request(Vec::new()).err(), Some(Unreceived::Field));
+    assert_eq!(
+        head(None, fields).request(Vec::new()).err(),
+        Some(Unreceived::Field)
+    );
 }
 
 #[test]
 fn a_refusal_names_what_was_wrong_and_never_quotes_it() {
-    assert_eq!(Unreceived::Method.to_string(), "its method is no method's name");
+    assert_eq!(
+        Unreceived::Method.to_string(),
+        "its method is no method's name"
+    );
     assert_eq!(
         Unreceived::Target.to_string(),
         "its scheme, its authority or its target is no part of a URI"
@@ -112,7 +124,13 @@ fn a_refusal_names_what_was_wrong_and_never_quotes_it() {
 
 #[test]
 fn a_head_shows_its_method_and_the_names_of_its_fields_alone() {
-    let sent = head(Some("/?token=tok-4f9a"), &[("authorization", b"Bearer tok-4f9a")]);
+    let sent = head(
+        Some("/?token=tok-4f9a"),
+        &[("authorization", b"Bearer tok-4f9a")],
+    );
     let shown = format!("{sent:?}");
-    assert_eq!(shown, "Head { method: \"GET\", fields: [\"authorization\"], .. }");
+    assert_eq!(
+        shown,
+        "Head { method: \"GET\", fields: [\"authorization\"], .. }"
+    );
 }

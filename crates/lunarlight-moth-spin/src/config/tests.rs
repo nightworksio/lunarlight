@@ -39,10 +39,13 @@ fn the_database_is_the_one_its_address_names() {
     assert_eq!(config.backend, Backend::sqlite("notes"));
     let url = "postgres://app:hunter2@db.example/app";
     let config = configured(&[("DATABASE_URL", url)]).unwrap();
-    assert_eq!(config.backend, Backend::Postgres {
+    assert_eq!(
+        config.backend,
+        Backend::Postgres {
             address: address(url),
             roots: None,
-        });
+        }
+    );
     let url = "postgresql://db.example/app";
     assert_eq!(
         Backend::from_address(address(url)),
@@ -89,7 +92,10 @@ fn an_address_of_no_database_this_host_opens_is_refused_by_its_name_alone() {
             }
         );
     }
-    assert_eq!(Backend::from_address(address("sqlite://notes")), Ok(Backend::sqlite("notes")));
+    assert_eq!(
+        Backend::from_address(address("sqlite://notes")),
+        Ok(Backend::sqlite("notes"))
+    );
 }
 
 #[test]

@@ -48,7 +48,11 @@ mod tests {
             Level::Error,
             "the job sync failed: postgres://app:hunter2@db.example/app refused",
         );
-        assert!(written.to_string().starts_with("error the job sync failed: "));
+        assert!(
+            written
+                .to_string()
+                .starts_with("error the job sync failed: ")
+        );
         assert!(!written.to_string().contains("hunter2"));
         let ran = shipped(Level::Info, "the job sync ran");
         assert_eq!(ran.to_string(), "info the job sync ran");

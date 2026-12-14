@@ -188,7 +188,7 @@ macro_rules! export {
             }
 
             $crate::__private::wasip2::http::proxy::export!(Component);
-            $crate::__private::cron::export!(Component with_types_in $crate::__private::cron);
+    $crate::__private::cron::export!(Component with_types_in $crate::__private::cron);
         };
     };
 }

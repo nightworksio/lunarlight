@@ -25,7 +25,9 @@ use std::time::{Duration, SystemTime};
 use lunarlight_clock::Clock;
 use lunarlight_moth::{App, JobError};
 use lunarlight_moth_queue::{AppQueues, Polled, SqlQueue};
-use lunarlight_store::{Answer, MigrateError, Migration, Sql, Statement, StoreError, Value, migrate};
+use lunarlight_store::{
+    Answer, MigrateError, Migration, Sql, Statement, StoreError, Value, migrate,
+};
 
 use crate::config::Polling;
 
@@ -132,7 +134,10 @@ impl Ticked {
                 ),
             ));
         }
-        let broke = self.broke.iter().filter(|broke| !matches!(broke, Broke::Job(_)));
+        let broke = self
+            .broke
+            .iter()
+            .filter(|broke| !matches!(broke, Broke::Job(_)));
         lines.extend(broke.map(|broke| (true, broke.to_string())));
         lines
     }
