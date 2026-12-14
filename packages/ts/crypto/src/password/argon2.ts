@@ -138,15 +138,19 @@ export function blake2b(bytes: Uint8Array, length: number): Bytes {
             put(state, 14, ~high(state, 14), ~low(state, 14));
         }
         for (let turn = 0; turn < 12; turn += 1) {
-            round(state, (at) => at, (view, into, from, step, quarter) => {
-                add(view, into, high(view, from), low(view, from));
-                // The first and the third sum of a quarter add a word of the message.
-                if (step % 2 === 0) {
-                    const at = 16 * (turn % 10) + 2 * quarter + step / 2;
-                    const word = Number.parseInt(SIGMA.charAt(at), 16);
-                    add(view, into, high(message, word), low(message, word));
-                }
-            });
+            round(
+                state,
+                (at) => at,
+                (view, into, from, step, quarter) => {
+                    add(view, into, high(view, from), low(view, from));
+                    // The first and the third sum of a quarter add a word of the message.
+                    if (step % 2 === 0) {
+                        const at = 16 * (turn % 10) + 2 * quarter + step / 2;
+                        const word = Number.parseInt(SIGMA.charAt(at), 16);
+                        add(view, into, high(message, word), low(message, word));
+                    }
+                },
+            );
         }
         for (let word = 0; word < 8; word += 1) {
             put(

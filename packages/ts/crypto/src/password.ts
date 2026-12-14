@@ -220,13 +220,7 @@ export class Limits {
 
 /** Why a hash is not read or made, by the name a vector expects. */
 export type PasswordReason =
-    | 'malformed'
-    | 'unsupported'
-    | 'too_costly'
-    | 'invalid'
-    | 'too_long'
-    | 'nul_byte'
-    | 'unsalted';
+    'malformed' | 'unsupported' | 'too_costly' | 'invalid' | 'too_long' | 'nul_byte' | 'unsalted';
 
 const SAYS: Readonly<Record<PasswordReason, string>> = {
     malformed: 'the text is not a password hash in a form that is read here',
@@ -564,10 +558,7 @@ export class PasswordHash extends HoldsSecret {
         } else {
             throw new PasswordError('malformed');
         }
-        if (
-            !valid(read.hashing) ||
-            !lengthsFit(read.hashing, read.salt.length, read.hash.length)
-        ) {
+        if (!valid(read.hashing) || !lengthsFit(read.hashing, read.salt.length, read.hash.length)) {
             throw new PasswordError('invalid');
         }
         if (!within(read.hashing, limits)) {
