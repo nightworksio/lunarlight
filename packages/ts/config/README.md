@@ -67,7 +67,9 @@ marker.check(written.replace('value', 'mine')).standing; // 'changed'
   `line` and the `column`, in characters on the lines the format reads, where
   the file is the reason, and the `path` of the setting it is about where it
   is about one, as `get` reaches it; and never quotes the file, that path
-  included, which the caller shows where it chooses.
+  included, which the caller shows where it chooses. A TOML refusal carries
+  its reason's `fix`, a short sentence that says how the file's author puts
+  it right.
 - `ConfigError.toml(text, span, message)` reads a TOML reader's refusal of
   a program's own settings, its span of UTF-8 bytes and its words, into
   the line, the column and the key path of the setting there, through
