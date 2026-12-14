@@ -229,10 +229,13 @@ pub fn versions() -> String {
 /// crate of it asks for.
 #[must_use]
 pub fn versions_of(carried: &[&str]) -> String {
-    let versions: serde_json::Map<String, serde_json::Value> = carried
-        .iter()
-        .map(|component| ((*component).to_owned(), VERSION.into()))
-        .collect();
+    // Each is inserted rather than collected: a map collected from pairs
+    // sorts them first, with a sort a module would carry for this alone,
+    // and the map orders its keys either way.
+    let mut versions = serde_json::Map::new();
+    for component in carried {
+        versions.insert((*component).to_owned(), VERSION.into());
+    }
     failure::written(&versions)
 }
 
