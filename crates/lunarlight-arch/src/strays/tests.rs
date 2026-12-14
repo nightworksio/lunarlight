@@ -198,7 +198,7 @@ fn named(http: &ScriptedHttp) -> usize { http.sent().len() }
 fn said() -> &'static str { \"Replay::new(cassette)\" }
 fn kind() -> Replay { todo() }
 #[test]
-fn uses() { let replay = kind(); let typed: ScriptedHttp = make(); }
+fn uses() { let replay = kind(); let typed: ScriptedHttp = make(); let fakes = Vec::<Replay>::new(); }
 ";
     assert_eq!(held(&[test_file("tests/a.rs", text)]), [] as [&str; 0]);
 }
@@ -216,6 +216,26 @@ impl Conversation {
 fn uses() { let made = Conversation::default(); made.run(); }
 ";
     assert_eq!(held(&[test_file("tests/a.rs", text)]), ["uses"]);
+}
+
+/// A function hands back a fake only where the type after its `->` names
+/// one, or `Self` in an `impl`. One that makes a fake and answers anything
+/// else, or that names a fake in a bound of its generics alone, is held
+/// itself, and what calls it is not.
+#[test]
+fn a_function_hands_back_a_fake_by_its_return_type_alone() {
+    let text = "\
+impl Conversation {
+    fn sent() -> usize { let http = ScriptedHttp::default(); send(&http) }
+}
+fn drive<C>(client: C) where C: From<ScriptedHttp> { let http = ScriptedHttp::default(); send(&http); }
+#[test]
+fn uses() { assert_eq!(Conversation::sent(), 1); drive(Client); }
+";
+    assert_eq!(
+        held(&[test_file("tests/a.rs", text)]),
+        ["Conversation::sent", "drive"]
+    );
 }
 
 #[test]
