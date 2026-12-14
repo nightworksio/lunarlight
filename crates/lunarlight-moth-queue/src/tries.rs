@@ -5,7 +5,7 @@ use std::fmt;
 use std::time::Duration;
 
 use lunarlight_backoff::Backoff;
-use lunarlight_moth::Failure;
+use lunarlight_moth::{Failure, GivenUpKind};
 use lunarlight_secret::withheld::Quoted;
 
 /// How many times a message is tried in all, how long it waits before
@@ -71,32 +71,25 @@ impl Tries {
     /// where it was not.
     #[must_use]
     pub fn decide(&self, attempt: u32, failure: &Failure, draw: Option<u16>) -> Verdict {
-        let reason = failure.reason();
-        if !failure.passes() {
-            return Verdict::Aside(Aside::new(AsideKind::Refused, reason));
-        }
-        if attempt >= self.most() {
-            let said = format!(
-                "its last try, {attempt} of {}, failed: {reason}",
-                self.most()
-            );
-            return Verdict::Aside(Aside::new(AsideKind::Spent, said));
-        }
-        match failure.named() {
-            Some(after) if after > self.longest_named => {
-                let said = format!(
-                    "it asked to wait {}s, longer than the {}s its queue waits: {reason}",
-                    after.as_secs(),
-                    self.longest_named.as_secs()
-                );
-                Verdict::Aside(Aside::new(AsideKind::TooLong, said))
+        let decided = failure.decide(
+            attempt,
+            self.most(),
+            &self.backoff,
+            self.longest_named,
+            draw,
+        );
+        match decided {
+            Ok(after) => Verdict::Again { after },
+            Err(given_up) => {
+                let kind = match given_up.kind() {
+                    GivenUpKind::Refused => AsideKind::Refused,
+                    GivenUpKind::TooLong => AsideKind::TooLong,
+                    // A try given up for a reason the core has no kind of
+                    // here is set aside as a try spent.
+                    _ => AsideKind::Spent,
+                };
+                Verdict::Aside(Aside::new(kind, given_up))
             }
-            Some(after) => Verdict::Again { after },
-            // A try numbered from 1 is the failure numbered from 0 that
-            // the backoff counts: the first waits its first wait.
-            None => Verdict::Again {
-                after: self.backoff.wait(attempt.saturating_sub(1), draw),
-            },
         }
     }
 }

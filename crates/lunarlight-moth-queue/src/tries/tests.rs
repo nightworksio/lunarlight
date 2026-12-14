@@ -100,7 +100,7 @@ fn a_wait_longer_than_the_queue_waits_sets_the_message_aside() {
         aside(&verdict),
         (
             AsideKind::TooLong,
-            "it asked to wait 46800s, longer than the 43200s its queue waits: busy"
+            "it asked to wait 46800s, longer than the 43200s it may wait: busy"
         )
     );
 }
