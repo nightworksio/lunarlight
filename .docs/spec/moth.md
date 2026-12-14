@@ -433,9 +433,9 @@ answered; `moth-queue` keeps the consumers of its queues so, and
   received ones, for a verifier.
 - A `Json` body is taken from a request whose one `Content-Type` is JSON,
   so that a form another site posts is not read as one. It is read as a
-  stranger's text is, through `json`'s parser, within the depth, the
-  length and the members the application's limits give and each member
-  named once, and then into the application's type through `json`'s
+  stranger's text is, through `json`'s parser, within the length and the
+  depth the application's limits give, and each member named once, and
+  then into the application's type through `json`'s
   strict reader, which reads a struct from an object alone.
 - A handler answers with a text (`200`, `text/plain`), bytes (`200`,
   `application/octet-stream`), `Json` of a type of the application's
