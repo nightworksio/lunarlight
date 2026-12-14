@@ -4,12 +4,13 @@
 # `uv run pytest` runs every package's tests.
 
 [tool.uv.workspace]
-members = ["secret", "redact"]
+members = ["secret", "redact", "statement"]
 
 [tool.uv.sources]
 lunarlight-native = { path = "../../bindings/python" }
 lunarlight-secret = { workspace = true }
 lunarlight-redact = { workspace = true }
+lunarlight-statement = { workspace = true }
 
 [dependency-groups]
 test = ["pytest==9.2.0"]
@@ -21,14 +22,14 @@ default-groups = ["test", "lint"]
 [tool.pytest.ini_options]
 addopts = ["--import-mode=importlib", "--strict-markers", "--strict-config"]
 pythonpath = ["testing"]
-testpaths = ["secret/tests", "redact/tests"]
+testpaths = ["secret/tests", "redact/tests", "statement/tests"]
 xfail_strict = true
 
 [tool.mypy]
 python_version = "3.11"
 strict = true
 explicit_package_bases = true
-mypy_path = ["secret/src", "redact/src", "testing"]
+mypy_path = ["secret/src", "redact/src", "statement/src", "testing"]
 
 [tool.ruff]
 line-length = 120

@@ -10,6 +10,7 @@ resolution-markers = [
 members = [
     "lunarlight-redact",
     "lunarlight-secret",
+    "lunarlight-statement",
 ]
 
 [manifest.dependency-groups]
@@ -244,6 +245,17 @@ requires-dist = [
 name = "lunarlight-secret"
 version = "0.0.0"
 source = { editable = "secret" }
+
+[[package]]
+name = "lunarlight-statement"
+version = "0.0.0"
+source = { editable = "statement" }
+dependencies = [
+    { name = "lunarlight-native" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "lunarlight-native", directory = "../../bindings/python" }]
 
 [[package]]
 name = "mypy"
