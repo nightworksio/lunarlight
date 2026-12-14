@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "jwk-write/no-keys",
+  "input": {
+    "keys": []
+  },
+  "expect": {
+    "ok": "{\"keys\":[]}"
+  }
+}

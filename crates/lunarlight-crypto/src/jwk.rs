@@ -147,6 +147,79 @@ impl Jwk {
         })
     }
 
+    /// The JWK of the public key `key`, with no `kid`, `alg` or `use`, for
+    /// a set that is published; nothing for an ML-DSA key, which JWS gives
+    /// no form.
+    #[must_use]
+    pub fn public_of(key: PublicKey) -> Option<Self> {
+        key.jwk_members()?;
+        Some(Self {
+            id: None,
+            algorithm: None,
+            usage: None,
+            key: Held::Public(key),
+        })
+    }
+
+    /// The same key, named `id` by its `kid`.
+    #[must_use]
+    pub fn with_id(mut self, id: &str) -> Self {
+        self.id = Some(id.to_owned());
+        self
+    }
+
+    /// The same key, for `algorithm` alone by its `alg`: its JWS name, and
+    /// none where JWS gives it none, since a JWK names an algorithm by that
+    /// name alone.
+    #[must_use]
+    pub fn with_algorithm(mut self, algorithm: Algorithm) -> Self {
+        self.algorithm = algorithm.jws().map(str::to_owned);
+        self
+    }
+
+    /// The same key, for `usage` alone by its `use`: `sig` for a key that
+    /// signs, `enc` for one that encrypts.
+    #[must_use]
+    pub fn with_usage(mut self, usage: &str) -> Self {
+        self.usage = Some(usage.to_owned());
+        self
+    }
+
+    /// The key as a set publishes it: the public members its type requires,
+    /// and its `kid`, `alg` and `use` where it has them, in the order of
+    /// their names and with no whitespace, and nothing for a shared key or
+    /// an ML-DSA key, neither of which is published.
+    ///
+    /// A private key is written as its public half alone, so a set read from
+    /// a private keystore is published without a private member in it. The
+    /// members are in one order, so the same set is the same bytes in every
+    /// language, and a cache or a signature over it holds.
+    #[must_use]
+    pub fn to_public_json(&self) -> Option<String> {
+        let mut members: Vec<(&str, String)> = self
+            .public()?
+            .jwk_members()?
+            .into_iter()
+            .map(|(name, value)| (name, quoted(&value)))
+            .collect();
+        let named = [
+            ("alg", self.algorithm()),
+            ("kid", self.id()),
+            ("use", self.usage()),
+        ];
+        members.extend(
+            named
+                .into_iter()
+                .filter_map(|(name, value)| Some((name, quoted(value?)))),
+        );
+        members.sort_unstable_by_key(|(name, _)| *name);
+        let written: Vec<String> = members
+            .iter()
+            .map(|(name, value)| format!(r#""{name}":{value}"#))
+            .collect();
+        Some(format!("{{{}}}", written.join(",")))
+    }
+
     /// The key's id, its `kid`, where it has one.
     #[must_use]
     pub fn id(&self) -> Option<&str> {
@@ -302,6 +375,34 @@ impl JwkSet {
         Ok(set)
     }
 
+    /// A set of `keys`, in their order, to be published with
+    /// [`JwkSet::to_json`].
+    #[must_use]
+    pub fn of(keys: impl IntoIterator<Item = Jwk>) -> Self {
+        Self {
+            keys: keys.into_iter().collect(),
+            skipped: Vec::new(),
+        }
+    }
+
+    /// The same set with `key` after its keys.
+    #[must_use]
+    pub fn with(mut self, key: Jwk) -> Self {
+        self.keys.push(key);
+        self
+    }
+
+    /// The set as an issuer publishes it, `{"keys":[…]}`: each key as
+    /// [`Jwk::to_public_json`] writes it, in the order of the set, with no
+    /// whitespace, and a key that is not published, a shared key or an
+    /// ML-DSA key, left out. What was passed over when the set was read is
+    /// not written either.
+    #[must_use]
+    pub fn to_json(&self) -> String {
+        let keys: Vec<String> = self.keys.iter().filter_map(Jwk::to_public_json).collect();
+        format!(r#"{{"keys":[{}]}}"#, keys.join(","))
+    }
+
     /// The first key whose `kid` is `id`.
     #[must_use]
     pub fn find(&self, id: &str) -> Option<&Jwk> {
@@ -354,6 +455,11 @@ impl<'a> IntoIterator for &'a JwkSet {
     fn into_iter(self) -> Self::IntoIter {
         self.keys.iter()
     }
+}
+
+/// `text` as a JSON string, quoted and escaped as JSON writes it.
+fn quoted(text: &str) -> String {
+    Value::String(text.to_owned()).to_string()
 }
 
 /// The key of type `RSA` `object` holds: public where it has no `d`, and

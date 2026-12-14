@@ -151,6 +151,13 @@
 //!   or null, in the order of the set, and the `kid` of each member that was
 //!   passed over, or null where it wrote none as text. The errors are `json`
 //!   and `too_large`.
+//! - `jwk-write/…`: `input` is `{ "keys" }`, a list of JWKs, each read as
+//!   `jwk-set/` reads a member and made a set in their order. `expect` is `{
+//!   "ok": "<the set as it is published>" }`: `{"keys":[…]}` with no
+//!   whitespace, each key that has public members as those its type
+//!   requires and its `kid`, `alg` and `use` where it has them, in the
+//!   order of their names, each value written as JSON writes a string, and
+//!   a shared key left out.
 //! - `jws/…`: `input` is `{ "token", "accepted", "jwks" }`: a token in the
 //!   compact form, the JWS names of the algorithms accepted, and the set its
 //!   key is looked for in, and `most`, the most bytes it is read from, where
@@ -310,7 +317,9 @@
 //! those of RFC 7515's appendices A.1 to A.3 and RFC 8037's A.4, and others
 //! signed by OpenSSL with the same keys; those of `claims/` are A.1's, and
 //! A.1's with a part written anew; the sets of `jwk-set/` named after
-//! an RFC are RFC 7517's appendix A. The VAPID keys are RFC 7515's A.3 and
+//! an RFC are RFC 7517's appendix A, and the keys of `jwk-write/` RFC 7517's
+//! appendix A, RFC 8037's appendix A and RFC 7515's A.3, each set written
+//! as Python's `json` writes the rule above. The VAPID keys are RFC 7515's A.3 and
 //! RFC 8291's section 5; `vapid/token/rfc8292` holds the claims of RFC
 //! 8292's section 2.4, whose token `verify/rfc8292-vapid` checks by the
 //! key it prints. The ECDSA cases over the other curve's hash are RFC
@@ -918,6 +927,14 @@ mod runner {
         ("coded-seal/", |_, input, _| coded_seal(input)),
         ("coded-open/", |_, input, _| coded_open(input)),
         ("jwk-set/", |_, input, _| jwk_set(input)),
+        ("jwk-write/", |_, input, _| {
+            let keys = input["keys"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|key| Jwk::read(key.to_string().as_bytes()).unwrap());
+            Ok(json!(JwkSet::of(keys).to_json()))
+        }),
         ("jws/", |_, input, _| jws(input)),
         ("claims/", |_, input, _| {
             Compact::read(text(&input["token"]))

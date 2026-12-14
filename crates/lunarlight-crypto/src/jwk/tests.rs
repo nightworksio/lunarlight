@@ -389,3 +389,97 @@ fn a_set_is_an_object_with_a_list_of_keys_within_its_limits() {
         "too deep to parse"
     );
 }
+
+#[test]
+fn rfc_7517_s_public_set_is_written_with_its_members_in_the_order_of_their_names() {
+    let set = JwkSet::read(RFC7517_A1.as_bytes()).unwrap();
+    let written = set.to_json();
+    let ec = r#"{"crv":"P-256","kid":"1","kty":"EC","use":"enc","x":"MKBCTNIcKUSDii11ySs3526iDZ8AiTo7Tu6KPAqv7D4","y":"4Etl6SRW2YiLUrN5vfvVHuhp7x8PxltmWWlbbM4IFyM"}"#;
+    assert!(written.starts_with(&format!(r#"{{"keys":[{ec},{{"alg":"RS256","e":"AQAB","kid":"2011-04-29","kty":"RSA","n":"0vx7ago"#)));
+    assert!(written.ends_with(r#"JzKnqDKgw"}]}"#));
+    let again = JwkSet::read(written.as_bytes()).unwrap();
+    assert_eq!(again.to_json(), written, "a written set reads back as itself");
+}
+
+#[test]
+fn a_private_set_is_written_as_its_public_halves_alone() {
+    let public = JwkSet::read(RFC7517_A1.as_bytes()).unwrap();
+    let private = JwkSet::read(RFC7517_A2.as_bytes()).unwrap();
+    let written = private.to_json();
+    for member in ["\"d\"", "\"p\"", "\"q\"", "\"dp\"", "\"dq\"", "\"qi\""] {
+        assert!(!written.contains(member), "{member} is written");
+    }
+    let keys: Vec<_> = JwkSet::read(written.as_bytes())
+        .unwrap()
+        .iter()
+        .map(|key| key.public().cloned())
+        .collect();
+    let expected: Vec<_> = public.iter().map(|key| key.public().cloned()).collect();
+    assert_eq!(keys, expected);
+}
+
+#[test]
+fn a_shared_key_is_never_published() {
+    let set = JwkSet::read(RFC7517_A3.as_bytes()).unwrap();
+    assert_eq!(set.to_json(), r#"{"keys":[]}"#);
+    assert!(set.iter().all(|key| key.to_public_json().is_none()));
+    assert_eq!(JwkSet::default().to_json(), r#"{"keys":[]}"#);
+}
+
+#[test]
+fn a_key_is_published_with_the_id_algorithm_and_use_it_is_given() {
+    let key = PublicKey::from_pem(ED_SPKI).unwrap();
+    let bare = Jwk::public_of(key.clone()).unwrap();
+    assert_eq!(bare.to_public_json(), key.to_jwk());
+    assert_eq!((bare.id(), bare.algorithm(), bare.usage()), (None, None, None));
+    let named = bare
+        .with_id("a \"quoted\"\nkey é")
+        .with_algorithm(Algorithm::Ed25519)
+        .with_usage("sig");
+    let x = encode_x(&key);
+    assert_eq!(
+        named.to_public_json().unwrap(),
+        format!(
+            r#"{{"alg":"EdDSA","crv":"Ed25519","kid":"a \"quoted\"\nkey é","kty":"OKP","use":"sig","x":"{x}"}}"#
+        )
+    );
+    assert!(named.fits(Algorithm::Ed25519));
+    let unnamed = Jwk::public_of(key)
+        .unwrap()
+        .with_algorithm(Algorithm::EcdsaP256Sha384);
+    assert_eq!(unnamed.algorithm(), None, "JWS gives it no name");
+}
+
+/// The `x` of an Ed25519 key's JWK.
+fn encode_x(key: &PublicKey) -> String {
+    let jwk: serde_json::Value = serde_json::from_str(&key.to_jwk().unwrap()).unwrap();
+    jwk["x"].as_str().unwrap().to_owned()
+}
+
+#[test]
+fn a_set_is_made_of_keys_in_the_order_they_are_given() {
+    let ec = Jwk::public_of(PublicKey::from_pem(EC_SPKI).unwrap())
+        .unwrap()
+        .with_id("ec");
+    let rsa = Jwk::public_of(PublicKey::from_pem(RSA_SPKI).unwrap())
+        .unwrap()
+        .with_id("rsa");
+    let set = JwkSet::of([ec.clone()]).with(rsa.clone());
+    assert_eq!(
+        set.to_json(),
+        format!(
+            r#"{{"keys":[{},{}]}}"#,
+            ec.to_public_json().unwrap(),
+            rsa.to_public_json().unwrap()
+        )
+    );
+    let ids: Vec<_> = set.iter().map(Jwk::id).collect();
+    assert_eq!(ids, [Some("ec"), Some("rsa")]);
+    assert_eq!(set.skipped(), 0);
+}
+
+#[test]
+fn an_ml_dsa_key_has_no_jwk_to_publish() {
+    let key = PublicKey::ml_dsa(KeyKind::MlDsa44, &[7; crate::ML_DSA_44_LENGTH]).unwrap();
+    assert!(Jwk::public_of(key).is_none());
+}

@@ -410,27 +410,41 @@ impl PublicKey {
     /// caller's to add.
     #[must_use]
     pub fn to_jwk(&self) -> Option<String> {
+        let members = self.jwk_members()?;
+        let written: Vec<String> = members
+            .iter()
+            .map(|(name, value)| format!(r#""{name}":"{value}""#))
+            .collect();
+        Some(format!("{{{}}}", written.join(",")))
+    }
+
+    /// The members of the key's JWK that its type requires, each by its
+    /// name and its value, in the order of their names, and nothing for an
+    /// ML-DSA key. No value needs escaping in JSON: each is base64url or
+    /// the name of a curve or a type.
+    pub(crate) fn jwk_members(&self) -> Option<Vec<(&'static str, String)>> {
         match &self.0 {
-            Public::Ed25519(key) => Some(format!(
-                r#"{{"crv":"Ed25519","kty":"OKP","x":"{}"}}"#,
-                encode_base64url(key)
-            )),
-            Public::Rsa { modulus, exponent } => Some(format!(
-                r#"{{"e":"{}","kty":"RSA","n":"{}"}}"#,
-                encode_base64url(exponent),
-                encode_base64url(modulus)
-            )),
+            Public::Ed25519(key) => Some(vec![
+                ("crv", "Ed25519".to_owned()),
+                ("kty", "OKP".to_owned()),
+                ("x", encode_base64url(key)),
+            ]),
+            Public::Rsa { modulus, exponent } => Some(vec![
+                ("e", encode_base64url(exponent)),
+                ("kty", "RSA".to_owned()),
+                ("n", encode_base64url(modulus)),
+            ]),
             Public::Ec { curve, point } => {
                 let (x, y) = point
                     .get(1..)
                     .and_then(|coordinates| coordinates.split_at_checked(curve.length()))
                     .unwrap_or_default();
-                Some(format!(
-                    r#"{{"crv":"{}","kty":"EC","x":"{}","y":"{}"}}"#,
-                    curve.jwk(),
-                    encode_base64url(x),
-                    encode_base64url(y)
-                ))
+                Some(vec![
+                    ("crv", curve.jwk().to_owned()),
+                    ("kty", "EC".to_owned()),
+                    ("x", encode_base64url(x)),
+                    ("y", encode_base64url(y)),
+                ])
             }
             Public::MlDsa { .. } => None,
         }

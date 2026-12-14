@@ -34,6 +34,10 @@ What is here:
 - `Jwk` and `JwkSet`, the keys of RFC 7517, bounded by `Limits`. A
   set passes over a member it cannot use, as RFC 7517 allows, so one
   key of a kind not read here does not stop the others from being found.
+  A set is written as an issuer publishes it (`JwkSet::to_json`): each
+  key's public members with its `kid`, `alg` and `use`, in the order of
+  their names, so the same set is the same bytes in every language, and
+  never a private member or a shared key.
 - `jws`, a JSON Web Signature in its compact form: what is signed, a
   JWT's header and its claims written in the order the caller gives
   them, a token read within bounds with its `alg` and `crit` checked and

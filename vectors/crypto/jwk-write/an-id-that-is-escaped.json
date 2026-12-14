@@ -1,0 +1,19 @@
+{
+  "component": "crypto",
+  "case": "jwk-write/an-id-that-is-escaped",
+  "input": {
+    "keys": [
+      {
+        "kty": "EC",
+        "crv": "P-256",
+        "x": "MKBCTNIcKUSDii11ySs3526iDZ8AiTo7Tu6KPAqv7D4",
+        "y": "4Etl6SRW2YiLUrN5vfvVHuhp7x8PxltmWWlbbM4IFyM",
+        "use": "enc",
+        "kid": "a \"quoted\" \\ key\n\twith \u0001 and é and 🔑"
+      }
+    ]
+  },
+  "expect": {
+    "ok": "{\"keys\":[{\"crv\":\"P-256\",\"kid\":\"a \\\"quoted\\\" \\\\ key\\n\\twith \\u0001 and é and 🔑\",\"kty\":\"EC\",\"use\":\"enc\",\"x\":\"MKBCTNIcKUSDii11ySs3526iDZ8AiTo7Tu6KPAqv7D4\",\"y\":\"4Etl6SRW2YiLUrN5vfvVHuhp7x8PxltmWWlbbM4IFyM\"}]}"
+  }
+}
