@@ -243,6 +243,17 @@ fn what_a_value_is_sealed_for_is_its_purpose_and_its_bound_data() {
 }
 
 #[test]
+fn each_cipher_derives_a_key_of_its_own() {
+    let sealing = Sealing::new("token", b"bound");
+    assert_eq!(sealing.info().concat(), b"token");
+    assert_eq!(
+        sealing.with_cipher(Cipher::ChaCha20Poly1305).info().concat(),
+        b"token\0ChaCha20-Poly1305"
+    );
+    assert_eq!(Sealing::new("", b"").info().concat(), b"");
+}
+
+#[test]
 fn a_cipher_is_named_as_its_standard_writes_it_and_found_by_that_name() {
     let names: Vec<_> = Cipher::ALL.into_iter().map(Cipher::name).collect();
     assert_eq!(names, ["AES-256-GCM", "ChaCha20-Poly1305"]);

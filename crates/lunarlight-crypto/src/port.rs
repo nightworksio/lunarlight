@@ -162,6 +162,21 @@ impl<'a> Sealing<'a> {
         self.cipher = cipher;
         self
     }
+
+    /// The info HKDF-SHA256 derives the sealing's key with, in parts read
+    /// one after the other: the purpose, and for ChaCha20-Poly1305 a zero
+    /// byte and the cipher's name. One shared key and purpose so never key
+    /// two algorithms, as one key is held to one algorithm (NIST SP 800-57,
+    /// section 5.2). AES-256-GCM's info is the purpose alone, its other
+    /// parts empty, and the zero byte keeps a purpose that ends in the
+    /// cipher's name from running into it.
+    #[must_use]
+    pub const fn info(&self) -> [&'a [u8]; 3] {
+        match self.cipher {
+            Cipher::Aes256Gcm => [self.purpose.as_bytes(), b"", b""],
+            Cipher::ChaCha20Poly1305 => [self.purpose.as_bytes(), b"\0", b"ChaCha20-Poly1305"],
+        }
+    }
 }
 
 lunarlight_port::port! {
@@ -170,13 +185,13 @@ lunarlight_port::port! {
     /// Every implementation writes the same bytes, so a value one seals another
     /// opens: the [`Cipher`] the sealing names, AES-256-GCM or
     /// ChaCha20-Poly1305, under the 32 bytes HKDF-SHA256 (RFC 5869) derives
-    /// from the key's bytes with no salt and the purpose as its info, with the
-    /// bound data as the associated data. The sealed value is the
+    /// from the key's bytes with no salt and [`Sealing::info`] as its info,
+    /// with the bound data as the associated data. The sealed value is the
     /// [`NONCE_LENGTH`] bytes of a nonce drawn at random for it, the ciphertext,
     /// and the [`TAG_LENGTH`] bytes of the tag, which is how a value kept on
-    /// disk carries its own nonce. The key is derived the same for either
-    /// cipher, so the cipher is not bound in: a value is opened with the one it
-    /// was sealed with.
+    /// disk carries its own nonce. Each cipher has a key of its own, as the
+    /// info names ChaCha20-Poly1305, so one key never seals under two
+    /// algorithms, and a value opens with the one it was sealed with alone.
     ///
     /// A reference to a sealer, a `Box` of one and an `Arc` of one are each a
     /// sealer.
