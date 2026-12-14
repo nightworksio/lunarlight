@@ -2,7 +2,11 @@
 // vulnerabilities, whose REST listing GitLab deprecated. A query is a request and an answer as a
 // REST call is, sent with the same headers and token.
 
-import type { HttpRequest, HttpResponse } from '@nightworksio/lunarlight-http';
+import {
+    type HttpRequest,
+    type HttpResponse,
+    graphqlEndpoint,
+} from '@nightworksio/lunarlight-http';
 import type { Node } from '@nightworksio/lunarlight-json';
 
 import type { Api } from './api.ts';
@@ -13,16 +17,14 @@ import type { Forge } from './forge.ts';
 import { listed, maybe, members, root, textIn } from './read.ts';
 
 /**
- * The endpoint beside `api`'s REST API: a GitHub Enterprise Server's `https://ghe.example/api/v3`
- * answers GraphQL at `https://ghe.example/api/graphql`, and api.github.com and a GHE.com tenant's
+ * The endpoint beside `api`'s REST API, as the http package writes one where the API's version
+ * would be: a GitHub Enterprise Server's `https://ghe.example/api/v3` answers GraphQL at
+ * `https://ghe.example/api/graphql`, and api.github.com and a GHE.com tenant's
  * `https://api.acme.ghe.com` at `/graphql`; a GitLab's `https://git.example/api/v4` at
  * `https://git.example/api/graphql`.
  */
 export function endpoint(api: Api): string {
-    const base = api.base();
-    const version = api.forge() === 'gitlab' ? '/v4' : '/v3';
-    const above = base.endsWith(version) ? base.slice(0, -version.length) : base;
-    return `${above}/graphql`;
+    return graphqlEndpoint(api.base(), api.forge() === 'gitlab' ? 'v4' : 'v3');
 }
 
 /** The request asking `api`'s GraphQL endpoint `query` with `variables`. */
