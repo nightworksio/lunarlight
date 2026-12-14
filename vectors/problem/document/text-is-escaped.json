@@ -1,0 +1,33 @@
+{
+  "component": "problem",
+  "case": "document/text-is-escaped",
+  "input": {
+    "problem": {
+      "declared": {
+        "code": "ACME_E0001",
+        "status": 409,
+        "title": "The order has already shipped",
+        "docs": "Return it instead.",
+        "index": "https://acme.example/errors"
+      },
+      "what": "Order 7 shipped to \"Zoë\\Café\".\nIt left at 08:00.\t\u0001",
+      "means": "It can no longer be changed: \u2028 ✓",
+      "todo": "Return it at /returns/7 </script>."
+    }
+  },
+  "expect": {
+    "ok": {
+      "document": {
+        "type": "https://acme.example/errors#acme_e0001",
+        "title": "The order has already shipped",
+        "status": 409,
+        "detail": "Order 7 shipped to \"Zoë\\Café\".\nIt left at 08:00.\t\u0001",
+        "code": "ACME_E0001",
+        "means": "It can no longer be changed: \u2028 ✓",
+        "todo": "Return it at /returns/7 </script>.",
+        "severity": "error"
+      },
+      "exit": 1
+    }
+  }
+}
