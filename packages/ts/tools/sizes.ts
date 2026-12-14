@@ -79,6 +79,10 @@ const BUDGETS: Readonly<Record<string, number>> = {
     forge: 20_450,
     // Discord's and Slack's sessions, the WebSocket addresses and Retry-After.
     gateway: 9_500,
+    // The reader of a glob into its steps, the matcher that walks a path once, the sweep that
+    // compares two globs pair by pair, a class's characters as ranges, and the walk that keeps
+    // each place's trail of what its wildcards took; UTF-8's lengths are `bytes`'.
+    glob: 4_400,
     handoff: 600,
     // Addresses and ranges read step for step as the Rust crate reads them, IANA's special-purpose
     // registries, whole, which are near 900 of it, and whether an address is public.

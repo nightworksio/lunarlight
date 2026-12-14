@@ -1,0 +1,422 @@
+// A glob, read once and matched against paths.
+
+import { byteLength, longerThan, wellFormed } from '@nightworksio/lunarlight-bytes';
+
+import { type Accepts, type Captures, captured } from './captures.ts';
+import { ESCAPE, SLASH, readClass } from './class.ts';
+import { GlobError } from './error.ts';
+import { Options, type Settings } from './options.ts';
+import { meets } from './overlap.ts';
+import { type Read, type Token, isRun, token } from './tokens.ts';
+
+/** What stands for any run of characters within one segment. */
+const STAR = '*';
+/** What stands for any one character of a segment. */
+const ONE = '?';
+/** The segment that stands for any number of segments. */
+const DEEP = '**';
+/** What opens a class, where classes are read. */
+const OPEN = '[';
+/** What opens a named slot, where slots are read. */
+const SLOT_OPEN = '{';
+/** What closes a named slot. */
+const SLOT_CLOSE = '}';
+/** What a slot's name is written with. */
+const NAMED = /^[A-Za-z0-9_]$/u;
+
+/** Each token that holds nothing but its kind, made once. */
+const STAR_TOKEN: Token = token('star');
+const ONE_TOKEN: Token = token('one');
+const REST_TOKEN: Token = token('rest');
+
+/** The token of the character `character`. */
+function itself(character: string): Token {
+    return token('char', { character });
+}
+
+/**
+ * The name of the slot `characters` hold from `at`, just past its `{`, up to its `}`, and the place
+ * past it; `undefined` where they hold no name and its `}`.
+ */
+function slot(characters: readonly string[], at: number): readonly [string, number] | undefined {
+    let name = '';
+    for (let on = at; on < characters.length; on += 1) {
+        const written = characters[on] ?? '';
+        if (written === SLOT_CLOSE && name !== '') {
+            return [name, on + 1];
+        }
+        if (!NAMED.test(written)) {
+            return undefined;
+        }
+        name += written;
+    }
+    return undefined;
+}
+
+/**
+ * The tokens of one segment, read as `settings` say, added to `tokens`.
+ *
+ * @throws {GlobError} where `settings` are strict, `unclosed` for a class that never closes and
+ * `backward` for a range whose end is below its start
+ */
+function segment(text: string, settings: Settings, tokens: Token[]): void {
+    const characters = Array.from(text);
+    let on = 0;
+    while (on < characters.length) {
+        const written = characters[on] ?? '';
+        on += 1;
+        let step = itself(written);
+        if (written === STAR) {
+            step = STAR_TOKEN;
+        } else if (written === ONE) {
+            step = ONE_TOKEN;
+        } else if (written === ESCAPE && settings.escapes) {
+            // A `\` that ends its segment escapes nothing, and stands for itself.
+            step = itself(characters[on] ?? ESCAPE);
+            on += 1;
+        } else if (written === OPEN && settings.classes) {
+            const read = readClass(characters, on, settings.escapes);
+            if (read === undefined && settings.strict) {
+                throw new GlobError('unclosed');
+            }
+            if (read !== undefined) {
+                const [found, after] = read;
+                if (settings.strict && found.backward()) {
+                    throw new GlobError('backward');
+                }
+                step = token('class', { class: found });
+                on = after;
+            }
+        } else if (written === SLOT_OPEN && settings.slots) {
+            const read = slot(characters, on);
+            if (read !== undefined) {
+                step = token('slot', { name: read[0] });
+                on = read[1];
+            }
+        }
+        // A run of stars is one star: both take the same runs.
+        if (!(step === STAR_TOKEN && tokens.at(-1) === STAR_TOKEN)) {
+            tokens.push(step);
+        }
+    }
+}
+
+/** The characters the tokens of `tokens` spell before the first that is no character. */
+function spelt(tokens: readonly Token[]): string[] {
+    const characters: string[] = [];
+    for (const token of tokens) {
+        if (token.kind !== 'char') {
+            break;
+        }
+        characters.push(token.character);
+    }
+    return characters;
+}
+
+/** Why `path`, read from a directory, does not stay below it, or nothing where it does. */
+function leaves(path: string): 'absolute' | 'backslash' | 'parent' | undefined {
+    if (/^[A-Za-z]:/u.test(path) || path.startsWith(SLASH) || path.startsWith(ESCAPE)) {
+        return 'absolute';
+    }
+    if (path.includes(ESCAPE)) {
+        return 'backslash';
+    }
+    return path.split(SLASH).includes('..') ? 'parent' : undefined;
+}
+
+/**
+ * Whether `path`, read from a directory, stays below it.
+ *
+ * A path that stays below is relative, parted by `/`, and climbs through no `..`. One that starts
+ * at the root of a file system, with `/` or `\` or a drive such as `C:`, leaves, and so does one
+ * with a `..` segment, even where a segment before it would take it back: `a/../b` is refused
+ * rather than worked out, since what `a` is, a link among them, is the file system's to say. A `\`
+ * anywhere is refused, as one file system reads it as a separator and another as a character of a
+ * name. Empty and `.` segments stay where they are, and are let through.
+ *
+ * @throws {GlobError} the first of `absolute`, `backslash` and `parent` that `path` breaks, in that
+ * order
+ */
+export function staysBelow(path: string): void {
+    const kind = leaves(path);
+    if (kind !== undefined) {
+        throw new GlobError(kind);
+    }
+}
+
+/**
+ * A pattern over paths: `*` stands for any run of characters within one segment, `?` for any one
+ * character of a segment, and a segment that is `**` alone for any number of segments.
+ *
+ * A path is matched whole, as it is written: segments are parted by `/`, case counts, and nothing
+ * is normalised, so `./a` is not `a`. Every other character, `[`, `]`, `\`, `!` and `{` among them,
+ * stands for itself, unless {@link Options.classes} reads `[...]` as a class,
+ * {@link Options.escapes} reads `\` as an escape or {@link Options.slots} reads `{name}` as a named
+ * slot. A leading `.` is a character like any other, so `*` and a class take `.env`.
+ *
+ * `**` is a deep segment only where it is a whole segment, and only with {@link Options.deep},
+ * which is on by default, as gitignore reads it: `**` first is any directory, the root included,
+ * between two segments any number of segments, none among them, last everything below, and alone
+ * every path. Any other run of stars, `a**` or `***`, is one `*`.
+ *
+ * A glob holds at most {@link MOST_BYTES} of UTF-8, unless its {@link Limits} say otherwise.
+ * Matching never backtracks: it walks the path once, keeping every place in the glob the path so
+ * far can have reached, so it takes time in proportion to the glob's length times the path's,
+ * whatever the glob holds. A named slot keeps a place for each place it may have started at, so it
+ * costs as many times more as {@link Limits.mostSlot} says. A half of a character, which no UTF-8
+ * holds, is read as U+FFFD, in a glob and in a path, as Rust holds a string.
+ */
+export class Glob {
+    readonly #written: string;
+    readonly #read: Read;
+    readonly #bytes: number;
+    readonly #base: string;
+    readonly #depth: number | undefined;
+    readonly #product: number;
+
+    private constructor(
+        written: string,
+        read: Read,
+        base: string,
+        depth: number | undefined,
+        product: number,
+    ) {
+        this.#written = written;
+        this.#read = read;
+        this.#bytes = byteLength(written);
+        this.#base = base;
+        this.#depth = depth;
+        this.#product = product;
+    }
+
+    /**
+     * The path glob `text`, read with `new Options()`.
+     *
+     * @throws {GlobError} `too_long` where it is longer than {@link MOST_BYTES}
+     */
+    static new(text: string): Glob {
+        return Glob.with(text, new Options());
+    }
+
+    /**
+     * The glob `text`, read as `options` say.
+     *
+     * @throws {GlobError} `too_long` where it is longer than its limits take, where it is confined,
+     * the reason it leaves its root, and where it is strict, a class that is written wrongly
+     */
+    static with(text: string, options: Options): Glob {
+        const settings = options.settings();
+        const most = settings.limits.mostBytes();
+        if (longerThan(text, most)) {
+            throw new GlobError('too_long', byteLength(text), most);
+        }
+        if (settings.confined) {
+            staysBelow(text);
+        }
+        const written = wellFormed(text);
+        const tokens: Token[] = [];
+        const read: Read = {
+            tokens,
+            segments: settings.segments,
+            confined: settings.confined,
+            slot: settings.limits.mostSlot(),
+        };
+        const product = settings.limits.mostProduct();
+        if (!settings.segments) {
+            segment(written, settings, tokens);
+            return new Glob(written, read, spelt(tokens).join(''), undefined, product);
+        }
+        const segments = written.split(SLASH);
+        const literal: string[] = [];
+        let wild = false;
+        let deep = false;
+        let directories = false;
+        for (const [at, piece] of segments.entries()) {
+            // The `/` before this segment, unless the `**/` before it took it.
+            if (at > 0 && !directories) {
+                tokens.push(itself(SLASH));
+            }
+            const whole = settings.deep && piece === DEEP;
+            directories = whole && at !== segments.length - 1;
+            if (whole) {
+                deep = true;
+                wild = true;
+                tokens.push(
+                    ...(directories
+                        ? [token('skip', { past: tokens.length + 3 }), REST_TOKEN, itself(SLASH)]
+                        : [REST_TOKEN]),
+                );
+                continue;
+            }
+            const from = tokens.length;
+            segment(piece, settings, tokens);
+            const characters = spelt(tokens.slice(from));
+            wild ||= characters.length !== tokens.length - from;
+            if (!wild) {
+                literal.push(characters.join(''));
+            }
+        }
+        return new Glob(
+            written,
+            read,
+            literal.join(SLASH),
+            deep ? undefined : segments.length,
+            product,
+        );
+    }
+
+    /** The glob, as it is written. */
+    toString(): string {
+        return this.#written;
+    }
+
+    /**
+     * Whether it holds no wildcard, so that it matches one path alone: the path written as the glob
+     * is, or, with escapes, as its characters spell it once each escape is read.
+     */
+    isLiteral(): boolean {
+        return this.#read.tokens.every((token) => token.kind === 'char');
+    }
+
+    /**
+     * How many characters every path it matches holds as the glob writes them: each character that
+     * stands for itself, an escaped one as the character it escapes, and each `/` that parts two
+     * segments, but the `/` after a deep `**`, which a path may not hold. A wildcard and a class
+     * count none. Beside {@link Glob.isLiteral}, it says how narrow a glob is: `src/*.rs` holds
+     * seven, and `*.rs` three.
+     */
+    literalCharacters(): number {
+        const tokens = this.#read.tokens;
+        const leaped = new Set(
+            tokens.flatMap((token) => (token.kind === 'skip' ? [token.past - 1] : [])),
+        );
+        return tokens.filter((token, at) => token.kind === 'char' && !leaped.has(at)).length;
+    }
+
+    /**
+     * Whether a path matches both this glob and `other`: worked out exactly, by walking the two
+     * globs side by side over every character either could take, so it takes time in proportion to
+     * the product of their lengths, memory in proportion to the length of `other`, and never tries a
+     * path.
+     *
+     * It judges by what each glob's wildcards and classes take: two confined globs that would share
+     * only a path that leaves their root are said to overlap, a named slot is a `*`, whatever a
+     * predicate would refuse and however long its text, and a glob read over a name is compared
+     * with one read over segments as each reads a `/`. Where the product of their lengths in bytes,
+     * each one more, is past the lower of their {@link Limits.mostProduct}, they are said to overlap
+     * without being compared: the cautious answer.
+     */
+    overlaps(other: Glob): boolean {
+        const product = (this.#bytes + 1) * (other.#bytes + 1);
+        return product > Math.min(this.#product, other.#product) || meets(this.#read, other.#read);
+    }
+
+    /**
+     * The directory every path it matches is in or is: its segments before the first that holds a
+     * wildcard, `src` of `src/**\/*.rs`, and the whole glob where it holds none. Empty where its
+     * first segment holds one. A class is a wildcard, and an escape is the character it escapes. A
+     * walk that looks for its paths starts here.
+     */
+    base(): string {
+        return this.#base;
+    }
+
+    /**
+     * How many segments every path it matches has, or `undefined` where a deep `**` lets a path have
+     * any number, or the glob is read over a name. A walk that looks for its paths goes no deeper.
+     */
+    depth(): number | undefined {
+        return this.#depth;
+    }
+
+    /**
+     * Whether the whole of `path` matches it. A confined glob matches no path that leaves its root,
+     * as {@link staysBelow} says. A named slot takes any text a `*` would, of at most
+     * {@link Limits.mostSlot} bytes.
+     */
+    matches(path: string): boolean {
+        const { tokens, segments, confined } = this.#read;
+        if (confined && leaves(path) !== undefined) {
+            return false;
+        }
+        // A slot's bound is kept by where it started, which only the walk that captures holds.
+        if (tokens.some((token) => token.kind === 'slot')) {
+            return this.captures(path) !== undefined;
+        }
+        // Every place in the glob the path so far can have reached. The place past the last token is
+        // the end.
+        let reached = new Uint8Array(tokens.length + 1);
+        let next = new Uint8Array(tokens.length + 1);
+        reached[0] = 1;
+        skipEmpty(tokens, reached);
+        for (const character of wellFormed(path)) {
+            next.fill(0);
+            const within = !segments || character !== SLASH;
+            for (let at = 0; at < tokens.length; at += 1) {
+                if (reached[at] !== 1) {
+                    continue;
+                }
+                const token = tokens[at];
+                if (token?.kind === 'rest' || (within && isRun(token))) {
+                    next[at] = 1;
+                }
+                if (
+                    (token?.kind === 'char' && token.character === character) ||
+                    (token?.kind === 'one' && within) ||
+                    (token?.kind === 'class' && token.class.takes(character, segments))
+                ) {
+                    next[at + 1] = 1;
+                }
+            }
+            skipEmpty(tokens, next);
+            if (!next.includes(1)) {
+                return false;
+            }
+            [reached, next] = [next, reached];
+        }
+        return reached[tokens.length] === 1;
+    }
+
+    /**
+     * What each wildcard took of `path`, where the whole of it matches, as {@link Glob.matches}
+     * says: each wildcard, the first first, takes as little as the rest of the glob lets it, so
+     * `*.*` over `a.b.c` takes `a` and `b.c`, and `**\/*.md` over `docs/a.md` takes `docs/` and `a`.
+     * A named slot takes what a `*` would; {@link Glob.capturesWith} asks a predicate of it.
+     */
+    captures(path: string): Captures | undefined {
+        return this.capturesWith(path, () => true);
+    }
+
+    /**
+     * What each wildcard took of `path`, as {@link Glob.captures} says, where each named slot takes
+     * only a text that `accepts` accepts, asked with the slot's name and the text:
+     * `lang/{locale}/*.php` matches `lang/nl/auth.php` where `accepts('locale', 'nl')` is true.
+     *
+     * It walks the path once, never backtracking, so it takes time in proportion to the glob's
+     * length times the path's, and for each slot {@link Limits.mostSlot} times more, and `accepts`
+     * is asked at most once for each slot and each text of at most that many bytes the slot may
+     * take.
+     */
+    capturesWith(path: string, accepts: Accepts): Captures | undefined {
+        if (this.#read.confined && leaves(path) !== undefined) {
+            return undefined;
+        }
+        return captured(this.#read, wellFormed(path), accepts);
+    }
+}
+
+/**
+ * Adds to `reached` every place past a token that may take nothing. Each such token leads only to
+ * places after it, so one pass from the first place to the last finds them all.
+ */
+function skipEmpty(tokens: readonly Token[], reached: Uint8Array): void {
+    for (let at = 0; at < tokens.length; at += 1) {
+        const token = tokens[at];
+        if (reached[at] === 1 && (isRun(token) || token?.kind === 'skip')) {
+            reached[at + 1] = 1;
+        }
+        if (reached[at] === 1 && token?.kind === 'skip') {
+            reached[token.past] = 1;
+        }
+    }
+}

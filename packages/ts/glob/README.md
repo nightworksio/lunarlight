@@ -1,0 +1,51 @@
+# @nightworksio/lunarlight-glob
+
+Globs over paths, `*`, `?` and `**`, matched in bounded time, what each
+wildcard took of a path, and paths kept below their root. It answers
+them as the Rust crate `lunarlight-glob` does, and the shared vectors in
+`vectors/glob` hold both to that.
+
+```ts
+import { Glob, Options } from '@nightworksio/lunarlight-glob';
+
+const rust = Glob.new('src/**/*.rs');
+rust.matches('src/glob/tests.rs'); // true
+rust.base(); // 'src'
+
+const claim = Glob.with('org/*', new Options().deep(false));
+claim.matches('org/repo/fork'); // false
+
+const lang = Glob.with('lang/{locale}/*.php', new Options().slots(true));
+const known = (_: string, locale: string) => ['en', 'nl'].includes(locale);
+lang.capturesWith('lang/nl/auth.php', known)?.named('locale'); // 'nl'
+lang.capturesWith('lang/vendor/auth.php', known); // undefined
+```
+
+A configuration names files by globs, an ownership file names the paths
+a team owns by them, and a check of a signed token holds a claim such as
+`org/repo` to one. Each is handed globs and paths it did not write, so
+the matcher answers in time it can bound: it walks a path once, never
+backtracking, in time in proportion to the glob's length times the
+path's.
+
+- `Glob.new` reads a path glob, and `Glob.with` a glob as its `Options`
+  say: whether `**` crosses directories, whether the glob is kept below
+  its root, whether it reads classes (`[a-z]`), escapes (`\*`) and named
+  slots (`{locale}`), whether a class written wrongly is refused, and
+  whether it is read over a name, in which `/` is a character like any
+  other. `Limits` bound how long a glob may be, how long two may be that
+  are compared, and how much of a path a slot takes, each in bytes of
+  UTF-8.
+- `matches` says whether a whole path matches, `base` and `depth` where
+  a walk that looks for its paths starts and stops, `isLiteral` and
+  `literalCharacters` how narrow a glob is, and `overlaps` whether one
+  path matches two globs, worked out exactly up to a bound.
+- `captures` says what each wildcard took of a path it matches, each
+  taking as little as the rest of the glob lets it, the first first, and
+  `capturesWith` holds each named slot to a predicate the caller gives.
+  A `Capture`'s `start` and `end` are in UTF-16 code units, as
+  `path.slice(start, end)` reads them.
+- `staysBelow` says whether a path read from a directory stays in it.
+
+A refusal is a `GlobError`, which says why by its `kind` and holds a
+number at most, so it may be printed anywhere.
