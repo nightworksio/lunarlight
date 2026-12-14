@@ -1,0 +1,36 @@
+{
+  "component": "crawl",
+  "case": "robots/bounds/a-question-within-its-steps-is-answered",
+  "input": {
+    "text": "User-agent: *\nDisallow: /a\nAllow: /ab\n",
+    "limits": {
+      "steps": 6
+    },
+    "agent": "x",
+    "paths": [
+      "/ab"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "availability": "read",
+      "cut": false,
+      "skipped": 0,
+      "sitemaps": [],
+      "named": false,
+      "crawl_delay_ms": null,
+      "verdicts": [
+        {
+          "path": "/ab",
+          "allowed": true,
+          "by": "matched",
+          "rule": {
+            "allow": true,
+            "pattern": "/ab",
+            "line": 3
+          }
+        }
+      ]
+    }
+  }
+}

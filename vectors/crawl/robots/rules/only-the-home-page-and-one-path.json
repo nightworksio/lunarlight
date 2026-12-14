@@ -1,0 +1,55 @@
+{
+  "component": "crawl",
+  "case": "robots/rules/only-the-home-page-and-one-path",
+  "input": {
+    "text": "User-agent: *\nDisallow: /\nAllow: /$\nAllow: /contact\n",
+    "agent": "x",
+    "paths": [
+      "/",
+      "/contact",
+      "/services"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "availability": "read",
+      "cut": false,
+      "skipped": 0,
+      "sitemaps": [],
+      "named": false,
+      "crawl_delay_ms": null,
+      "verdicts": [
+        {
+          "path": "/",
+          "allowed": true,
+          "by": "matched",
+          "rule": {
+            "allow": true,
+            "pattern": "/$",
+            "line": 3
+          }
+        },
+        {
+          "path": "/contact",
+          "allowed": true,
+          "by": "matched",
+          "rule": {
+            "allow": true,
+            "pattern": "/contact",
+            "line": 4
+          }
+        },
+        {
+          "path": "/services",
+          "allowed": false,
+          "by": "matched",
+          "rule": {
+            "allow": false,
+            "pattern": "/",
+            "line": 2
+          }
+        }
+      ]
+    }
+  }
+}

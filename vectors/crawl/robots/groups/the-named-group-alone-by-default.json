@@ -1,0 +1,40 @@
+{
+  "component": "crawl",
+  "case": "robots/groups/the-named-group-alone-by-default",
+  "input": {
+    "text": "User-agent: friendly\nAllow: /recipes/\n\nUser-agent: *\nDisallow: /\nCrawl-delay: 9\n",
+    "agent": "Friendly/1.0 (+https://friendly.example/bot)",
+    "paths": [
+      "/recipes/x",
+      "/private/x"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "availability": "read",
+      "cut": false,
+      "skipped": 0,
+      "sitemaps": [],
+      "named": true,
+      "crawl_delay_ms": null,
+      "verdicts": [
+        {
+          "path": "/recipes/x",
+          "allowed": true,
+          "by": "matched",
+          "rule": {
+            "allow": true,
+            "pattern": "/recipes/",
+            "line": 2
+          }
+        },
+        {
+          "path": "/private/x",
+          "allowed": true,
+          "by": "unmatched",
+          "rule": null
+        }
+      ]
+    }
+  }
+}

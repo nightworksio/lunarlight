@@ -1,0 +1,89 @@
+{
+  "component": "crawl",
+  "case": "robots/rules/a-wildcard-rule-is-no-ban-on-the-whole-site",
+  "input": {
+    "text": "User-agent: *\nContent-Signal: search=yes\n\nSitemap: https://x.example/sitemap.xml\nDisallow: /checkout/\nDisallow: /app/\nDisallow: /*.php$\nDisallow: /*account.php\nDisallow: /*action=\n",
+    "agent": "x",
+    "paths": [
+      "/",
+      "/contact",
+      "/index.php",
+      "/index.php/x",
+      "/checkout/cart",
+      "/shop/account.php",
+      "/p?action=buy"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "availability": "read",
+      "cut": false,
+      "skipped": 0,
+      "sitemaps": [
+        "https://x.example/sitemap.xml"
+      ],
+      "named": false,
+      "crawl_delay_ms": null,
+      "verdicts": [
+        {
+          "path": "/",
+          "allowed": true,
+          "by": "unmatched",
+          "rule": null
+        },
+        {
+          "path": "/contact",
+          "allowed": true,
+          "by": "unmatched",
+          "rule": null
+        },
+        {
+          "path": "/index.php",
+          "allowed": false,
+          "by": "matched",
+          "rule": {
+            "allow": false,
+            "pattern": "/*.php$",
+            "line": 7
+          }
+        },
+        {
+          "path": "/index.php/x",
+          "allowed": true,
+          "by": "unmatched",
+          "rule": null
+        },
+        {
+          "path": "/checkout/cart",
+          "allowed": false,
+          "by": "matched",
+          "rule": {
+            "allow": false,
+            "pattern": "/checkout/",
+            "line": 5
+          }
+        },
+        {
+          "path": "/shop/account.php",
+          "allowed": false,
+          "by": "matched",
+          "rule": {
+            "allow": false,
+            "pattern": "/*account.php",
+            "line": 8
+          }
+        },
+        {
+          "path": "/p?action=buy",
+          "allowed": false,
+          "by": "matched",
+          "rule": {
+            "allow": false,
+            "pattern": "/*action=",
+            "line": 9
+          }
+        }
+      ]
+    }
+  }
+}

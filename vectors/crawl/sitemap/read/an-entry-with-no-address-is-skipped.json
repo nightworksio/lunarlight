@@ -1,0 +1,22 @@
+{
+  "component": "crawl",
+  "case": "sitemap/read/an-entry-with-no-address-is-skipped",
+  "input": {
+    "text": "<urlset><url><lastmod>2026-01-01</lastmod></url><url><loc> </loc></url><url><loc>https://e.example/a</loc></url><note><loc>https://e.example/b</loc></note></urlset>"
+  },
+  "expect": {
+    "ok": {
+      "index": false,
+      "skipped": 2,
+      "entries": [
+        {
+          "loc": "https://e.example/a",
+          "lastmod": null,
+          "changefreq": null,
+          "priority": null,
+          "images": []
+        }
+      ]
+    }
+  }
+}

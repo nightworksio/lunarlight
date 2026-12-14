@@ -1,0 +1,35 @@
+{
+  "component": "crawl",
+  "case": "robots/groups/a-sitemap-or-another-record-ends-no-run",
+  "input": {
+    "text": "User-agent: a\nSitemap: https://example.com/s.xml\nContent-Signal: search=yes\nUser-agent: b\nDisallow: /x\n",
+    "agent": "a",
+    "paths": [
+      "/x"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "availability": "read",
+      "cut": false,
+      "skipped": 0,
+      "sitemaps": [
+        "https://example.com/s.xml"
+      ],
+      "named": true,
+      "crawl_delay_ms": null,
+      "verdicts": [
+        {
+          "path": "/x",
+          "allowed": false,
+          "by": "matched",
+          "rule": {
+            "allow": false,
+            "pattern": "/x",
+            "line": 5
+          }
+        }
+      ]
+    }
+  }
+}

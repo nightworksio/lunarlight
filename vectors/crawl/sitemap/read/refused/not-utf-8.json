@@ -1,0 +1,10 @@
+{
+  "component": "crawl",
+  "case": "sitemap/read/refused/not-utf-8",
+  "input": {
+    "base64": "PHVybHNldD7/PC91cmxzZXQ+"
+  },
+  "expect": {
+    "error": "encoding"
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "component": "crawl",
+  "case": "robots/rfc-9309/comments-are-not-read",
+  "input": {
+    "text": "# a comment on its own line\nUser-agent: * # every crawler\nallow: / # comment in line\ndisallow: /private # not this\n",
+    "agent": "x",
+    "paths": [
+      "/",
+      "/private/x"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "availability": "read",
+      "cut": false,
+      "skipped": 0,
+      "sitemaps": [],
+      "named": false,
+      "crawl_delay_ms": null,
+      "verdicts": [
+        {
+          "path": "/",
+          "allowed": true,
+          "by": "matched",
+          "rule": {
+            "allow": true,
+            "pattern": "/",
+            "line": 3
+          }
+        },
+        {
+          "path": "/private/x",
+          "allowed": false,
+          "by": "matched",
+          "rule": {
+            "allow": false,
+            "pattern": "/private",
+            "line": 4
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "component": "crawl",
+  "case": "sitemap/write/images-once-each-under-their-namespace",
+  "input": {
+    "entries": [
+      {
+        "loc": "https://e.example/a",
+        "images": [
+          "https://e.example/1.jpg",
+          "",
+          "https://e.example/1.jpg",
+          "https://cdn.example/2.png?w=1&h=2"
+        ]
+      },
+      {
+        "loc": "https://e.example/b"
+      }
+    ]
+  },
+  "expect": {
+    "ok": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\" xmlns:image=\"http://www.google.com/schemas/sitemap-image/1.1\">\n  <url><loc>https://e.example/a</loc><image:image><image:loc>https://e.example/1.jpg</image:loc></image:image><image:image><image:loc>https://cdn.example/2.png?w=1&amp;h=2</image:loc></image:image></url>\n  <url><loc>https://e.example/b</loc></url>\n</urlset>\n"
+  }
+}

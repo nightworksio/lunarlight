@@ -1,0 +1,22 @@
+{
+  "component": "crawl",
+  "case": "sitemap/read/an-index-says-nothing-of-a-page",
+  "input": {
+    "text": "<sitemapindex><sitemap><loc>https://e.example/s.xml</loc><priority>1</priority><changefreq>daily</changefreq><image:image xmlns:image=\"http://www.google.com/schemas/sitemap-image/1.1\"><image:loc>https://e.example/a.jpg</image:loc></image:image></sitemap><url><loc>https://e.example/x</loc></url></sitemapindex>"
+  },
+  "expect": {
+    "ok": {
+      "index": true,
+      "skipped": 0,
+      "entries": [
+        {
+          "loc": "https://e.example/s.xml",
+          "lastmod": null,
+          "changefreq": null,
+          "priority": null,
+          "images": []
+        }
+      ]
+    }
+  }
+}

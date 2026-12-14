@@ -1,0 +1,88 @@
+{
+  "component": "crawl",
+  "case": "robots/rfc-9309/a-path-and-a-rule-are-percent-encoded-alike",
+  "input": {
+    "text": "User-agent: *\nDisallow: /foo/bar?baz=quz\nDisallow: /foo/bar/ツ\nDisallow: /foo/bar/%62%61%7A\nAllow: /\n",
+    "agent": "x",
+    "paths": [
+      "/foo/bar?baz=quz",
+      "/foo/bar/%E3%83%84",
+      "/foo/bar/ツ",
+      "/foo/bar/baz",
+      "/foo/bar/%62az",
+      "/foo/bar/other"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "availability": "read",
+      "cut": false,
+      "skipped": 0,
+      "sitemaps": [],
+      "named": false,
+      "crawl_delay_ms": null,
+      "verdicts": [
+        {
+          "path": "/foo/bar?baz=quz",
+          "allowed": false,
+          "by": "matched",
+          "rule": {
+            "allow": false,
+            "pattern": "/foo/bar?baz=quz",
+            "line": 2
+          }
+        },
+        {
+          "path": "/foo/bar/%E3%83%84",
+          "allowed": false,
+          "by": "matched",
+          "rule": {
+            "allow": false,
+            "pattern": "/foo/bar/ツ",
+            "line": 3
+          }
+        },
+        {
+          "path": "/foo/bar/ツ",
+          "allowed": false,
+          "by": "matched",
+          "rule": {
+            "allow": false,
+            "pattern": "/foo/bar/ツ",
+            "line": 3
+          }
+        },
+        {
+          "path": "/foo/bar/baz",
+          "allowed": false,
+          "by": "matched",
+          "rule": {
+            "allow": false,
+            "pattern": "/foo/bar/%62%61%7A",
+            "line": 4
+          }
+        },
+        {
+          "path": "/foo/bar/%62az",
+          "allowed": false,
+          "by": "matched",
+          "rule": {
+            "allow": false,
+            "pattern": "/foo/bar/%62%61%7A",
+            "line": 4
+          }
+        },
+        {
+          "path": "/foo/bar/other",
+          "allowed": true,
+          "by": "matched",
+          "rule": {
+            "allow": true,
+            "pattern": "/",
+            "line": 5
+          }
+        }
+      ]
+    }
+  }
+}

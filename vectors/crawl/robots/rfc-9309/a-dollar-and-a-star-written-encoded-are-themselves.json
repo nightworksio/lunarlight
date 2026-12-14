@@ -1,0 +1,58 @@
+{
+  "component": "crawl",
+  "case": "robots/rfc-9309/a-dollar-and-a-star-written-encoded-are-themselves",
+  "input": {
+    "text": "User-agent: *\nDisallow: /path/file-with-a-%24.html\nDisallow: /path/foo-%2A.html\n",
+    "agent": "x",
+    "paths": [
+      "/path/file-with-a-$.html",
+      "/path/foo-*.html",
+      "/path/foo-bar.html",
+      "/path/file-with-a-.html"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "availability": "read",
+      "cut": false,
+      "skipped": 0,
+      "sitemaps": [],
+      "named": false,
+      "crawl_delay_ms": null,
+      "verdicts": [
+        {
+          "path": "/path/file-with-a-$.html",
+          "allowed": false,
+          "by": "matched",
+          "rule": {
+            "allow": false,
+            "pattern": "/path/file-with-a-%24.html",
+            "line": 2
+          }
+        },
+        {
+          "path": "/path/foo-*.html",
+          "allowed": false,
+          "by": "matched",
+          "rule": {
+            "allow": false,
+            "pattern": "/path/foo-%2A.html",
+            "line": 3
+          }
+        },
+        {
+          "path": "/path/foo-bar.html",
+          "allowed": true,
+          "by": "unmatched",
+          "rule": null
+        },
+        {
+          "path": "/path/file-with-a-.html",
+          "allowed": true,
+          "by": "unmatched",
+          "rule": null
+        }
+      ]
+    }
+  }
+}

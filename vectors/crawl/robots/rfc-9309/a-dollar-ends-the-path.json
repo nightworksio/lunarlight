@@ -1,0 +1,55 @@
+{
+  "component": "crawl",
+  "case": "robots/rfc-9309/a-dollar-ends-the-path",
+  "input": {
+    "text": "User-agent: *\nDisallow: /\nallow: /this/path/exactly$\n",
+    "agent": "x",
+    "paths": [
+      "/this/path/exactly",
+      "/this/path/exactly/",
+      "/this/path/exactly?x"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "availability": "read",
+      "cut": false,
+      "skipped": 0,
+      "sitemaps": [],
+      "named": false,
+      "crawl_delay_ms": null,
+      "verdicts": [
+        {
+          "path": "/this/path/exactly",
+          "allowed": true,
+          "by": "matched",
+          "rule": {
+            "allow": true,
+            "pattern": "/this/path/exactly$",
+            "line": 3
+          }
+        },
+        {
+          "path": "/this/path/exactly/",
+          "allowed": false,
+          "by": "matched",
+          "rule": {
+            "allow": false,
+            "pattern": "/",
+            "line": 2
+          }
+        },
+        {
+          "path": "/this/path/exactly?x",
+          "allowed": false,
+          "by": "matched",
+          "rule": {
+            "allow": false,
+            "pattern": "/",
+            "line": 2
+          }
+        }
+      ]
+    }
+  }
+}

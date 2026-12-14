@@ -1,0 +1,40 @@
+{
+  "component": "crawl",
+  "case": "robots/lines/each-line-end-ends-a-line",
+  "input": {
+    "text": "﻿# a file\r\n USER-AGENT : * # all of them\rdisallow\t:\t/private # not this\n\nnot a record\nAllow /private/x\n",
+    "agent": "x",
+    "paths": [
+      "/private/x",
+      "/public"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "availability": "read",
+      "cut": false,
+      "skipped": 0,
+      "sitemaps": [],
+      "named": false,
+      "crawl_delay_ms": null,
+      "verdicts": [
+        {
+          "path": "/private/x",
+          "allowed": false,
+          "by": "matched",
+          "rule": {
+            "allow": false,
+            "pattern": "/private",
+            "line": 3
+          }
+        },
+        {
+          "path": "/public",
+          "allowed": true,
+          "by": "unmatched",
+          "rule": null
+        }
+      ]
+    }
+  }
+}

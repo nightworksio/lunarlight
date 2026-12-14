@@ -1,0 +1,13 @@
+{
+  "component": "crawl",
+  "case": "sitemap/read/limits/larger-than-is-read",
+  "input": {
+    "text": "<urlset><url><loc>/a</loc></url><url><loc>/b</loc></url></urlset>",
+    "limits": {
+      "sitemap_bytes": 64
+    }
+  },
+  "expect": {
+    "error": "too_large"
+  }
+}

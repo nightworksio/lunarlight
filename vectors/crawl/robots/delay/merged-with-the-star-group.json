@@ -1,0 +1,21 @@
+{
+  "component": "crawl",
+  "case": "robots/delay/merged-with-the-star-group",
+  "input": {
+    "text": "User-agent: friendly\nAllow: /recipes/\n\nUser-agent: *\nDisallow: /\nCrawl-delay: 9\n",
+    "agent": "friendly",
+    "grouping": "merged",
+    "paths": []
+  },
+  "expect": {
+    "ok": {
+      "availability": "read",
+      "cut": false,
+      "skipped": 0,
+      "sitemaps": [],
+      "named": true,
+      "crawl_delay_ms": 9000,
+      "verdicts": []
+    }
+  }
+}

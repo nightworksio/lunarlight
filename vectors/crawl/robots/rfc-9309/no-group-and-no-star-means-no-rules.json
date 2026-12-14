@@ -1,0 +1,36 @@
+{
+  "component": "crawl",
+  "case": "robots/rfc-9309/no-group-and-no-star-means-no-rules",
+  "input": {
+    "text": "User-agent: otherbot\nDisallow: /\n",
+    "agent": "ExampleBot",
+    "paths": [
+      "/",
+      "/x"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "availability": "read",
+      "cut": false,
+      "skipped": 0,
+      "sitemaps": [],
+      "named": false,
+      "crawl_delay_ms": null,
+      "verdicts": [
+        {
+          "path": "/",
+          "allowed": true,
+          "by": "unmatched",
+          "rule": null
+        },
+        {
+          "path": "/x",
+          "allowed": true,
+          "by": "unmatched",
+          "rule": null
+        }
+      ]
+    }
+  }
+}

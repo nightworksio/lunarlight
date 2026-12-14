@@ -1,0 +1,36 @@
+{
+  "component": "crawl",
+  "case": "robots/bounds/a-text-within-its-bytes-is-read-whole",
+  "input": {
+    "text": "﻿User-agent: *\nDisallow: /admin\n",
+    "limits": {
+      "bytes": 31
+    },
+    "agent": "x",
+    "paths": [
+      "/admin"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "availability": "read",
+      "cut": false,
+      "skipped": 0,
+      "sitemaps": [],
+      "named": false,
+      "crawl_delay_ms": null,
+      "verdicts": [
+        {
+          "path": "/admin",
+          "allowed": false,
+          "by": "matched",
+          "rule": {
+            "allow": false,
+            "pattern": "/admin",
+            "line": 2
+          }
+        }
+      ]
+    }
+  }
+}

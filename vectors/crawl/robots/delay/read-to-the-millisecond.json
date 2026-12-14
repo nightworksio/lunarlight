@@ -1,0 +1,20 @@
+{
+  "component": "crawl",
+  "case": "robots/delay/read-to-the-millisecond",
+  "input": {
+    "text": "User-agent: *\nCrawl-delay: 1.2345\n",
+    "agent": "x",
+    "paths": []
+  },
+  "expect": {
+    "ok": {
+      "availability": "read",
+      "cut": false,
+      "skipped": 0,
+      "sitemaps": [],
+      "named": false,
+      "crawl_delay_ms": 1234,
+      "verdicts": []
+    }
+  }
+}

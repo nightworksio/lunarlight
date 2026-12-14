@@ -1,0 +1,44 @@
+{
+  "component": "crawl",
+  "case": "robots/rules/allow-wins-a-tie-and-the-first-of-two-alike-decides",
+  "input": {
+    "text": "User-agent: *\nDisallow: /a\nAllow: /a\nDisallow: /b\nDisallow: /b\n",
+    "agent": "x",
+    "paths": [
+      "/a",
+      "/b"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "availability": "read",
+      "cut": false,
+      "skipped": 0,
+      "sitemaps": [],
+      "named": false,
+      "crawl_delay_ms": null,
+      "verdicts": [
+        {
+          "path": "/a",
+          "allowed": true,
+          "by": "matched",
+          "rule": {
+            "allow": true,
+            "pattern": "/a",
+            "line": 3
+          }
+        },
+        {
+          "path": "/b",
+          "allowed": false,
+          "by": "matched",
+          "rule": {
+            "allow": false,
+            "pattern": "/b",
+            "line": 4
+          }
+        }
+      ]
+    }
+  }
+}

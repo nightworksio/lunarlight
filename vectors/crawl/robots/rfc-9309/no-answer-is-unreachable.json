@@ -1,0 +1,30 @@
+{
+  "component": "crawl",
+  "case": "robots/rfc-9309/no-answer-is-unreachable",
+  "input": {
+    "text": "",
+    "status": null,
+    "agent": "x",
+    "paths": [
+      "/"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "availability": "unreachable",
+      "cut": false,
+      "skipped": 0,
+      "sitemaps": [],
+      "named": false,
+      "crawl_delay_ms": null,
+      "verdicts": [
+        {
+          "path": "/",
+          "allowed": false,
+          "by": "unreachable",
+          "rule": null
+        }
+      ]
+    }
+  }
+}

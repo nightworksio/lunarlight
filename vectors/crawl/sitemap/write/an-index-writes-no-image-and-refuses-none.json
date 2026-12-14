@@ -1,0 +1,18 @@
+{
+  "component": "crawl",
+  "case": "sitemap/write/an-index-writes-no-image-and-refuses-none",
+  "input": {
+    "index": true,
+    "entries": [
+      {
+        "loc": "https://e.example/a",
+        "images": [
+          "￾"
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<sitemapindex xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n  <sitemap><loc>https://e.example/a</loc></sitemap>\n</sitemapindex>\n"
+  }
+}

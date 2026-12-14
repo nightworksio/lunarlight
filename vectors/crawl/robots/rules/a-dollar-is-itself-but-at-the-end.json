@@ -1,0 +1,58 @@
+{
+  "component": "crawl",
+  "case": "robots/rules/a-dollar-is-itself-but-at-the-end",
+  "input": {
+    "text": "User-agent: *\nDisallow: /a$b\nDisallow: /$\n",
+    "agent": "x",
+    "paths": [
+      "/a$b",
+      "/ab",
+      "/",
+      "/x"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "availability": "read",
+      "cut": false,
+      "skipped": 0,
+      "sitemaps": [],
+      "named": false,
+      "crawl_delay_ms": null,
+      "verdicts": [
+        {
+          "path": "/a$b",
+          "allowed": false,
+          "by": "matched",
+          "rule": {
+            "allow": false,
+            "pattern": "/a$b",
+            "line": 2
+          }
+        },
+        {
+          "path": "/ab",
+          "allowed": true,
+          "by": "unmatched",
+          "rule": null
+        },
+        {
+          "path": "/",
+          "allowed": false,
+          "by": "matched",
+          "rule": {
+            "allow": false,
+            "pattern": "/$",
+            "line": 3
+          }
+        },
+        {
+          "path": "/x",
+          "allowed": true,
+          "by": "unmatched",
+          "rule": null
+        }
+      ]
+    }
+  }
+}

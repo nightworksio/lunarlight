@@ -1,0 +1,29 @@
+{
+  "component": "crawl",
+  "case": "robots/groups/a-token-is-matched-whole",
+  "input": {
+    "text": "User-agent: examplebot/3.1\nDisallow: /\n\nUser-agent: /odd\nDisallow: /\n",
+    "agent": "examplebotter",
+    "paths": [
+      "/x"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "availability": "read",
+      "cut": false,
+      "skipped": 0,
+      "sitemaps": [],
+      "named": false,
+      "crawl_delay_ms": null,
+      "verdicts": [
+        {
+          "path": "/x",
+          "allowed": true,
+          "by": "unmatched",
+          "rule": null
+        }
+      ]
+    }
+  }
+}

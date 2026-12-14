@@ -1,0 +1,22 @@
+{
+  "component": "crawl",
+  "case": "sitemap/read/the-first-of-two-addresses-is-the-entry-s",
+  "input": {
+    "text": "<urlset><url><loc>https://e.example/a</loc><loc>https://e.example/b</loc></url></urlset>"
+  },
+  "expect": {
+    "ok": {
+      "index": false,
+      "skipped": 0,
+      "entries": [
+        {
+          "loc": "https://e.example/a",
+          "lastmod": null,
+          "changefreq": null,
+          "priority": null,
+          "images": []
+        }
+      ]
+    }
+  }
+}

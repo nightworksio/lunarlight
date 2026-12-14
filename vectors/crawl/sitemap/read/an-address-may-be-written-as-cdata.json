@@ -1,0 +1,22 @@
+{
+  "component": "crawl",
+  "case": "sitemap/read/an-address-may-be-written-as-cdata",
+  "input": {
+    "text": "<urlset><url><loc><![CDATA[https://e.example/?a=1&b=2]]></loc></url></urlset>"
+  },
+  "expect": {
+    "ok": {
+      "index": false,
+      "skipped": 0,
+      "entries": [
+        {
+          "loc": "https://e.example/?a=1&b=2",
+          "lastmod": null,
+          "changefreq": null,
+          "priority": null,
+          "images": []
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "component": "crawl",
+  "case": "robots/groups/a-run-of-user-agent-lines-is-one-group",
+  "input": {
+    "text": "User-agent: a\n\nUser-agent: b\nDisallow: /x\nUser-agent: c\nDisallow: /y\n",
+    "agent": "a",
+    "paths": [
+      "/x",
+      "/y"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "availability": "read",
+      "cut": false,
+      "skipped": 0,
+      "sitemaps": [],
+      "named": true,
+      "crawl_delay_ms": null,
+      "verdicts": [
+        {
+          "path": "/x",
+          "allowed": false,
+          "by": "matched",
+          "rule": {
+            "allow": false,
+            "pattern": "/x",
+            "line": 4
+          }
+        },
+        {
+          "path": "/y",
+          "allowed": true,
+          "by": "unmatched",
+          "rule": null
+        }
+      ]
+    }
+  }
+}

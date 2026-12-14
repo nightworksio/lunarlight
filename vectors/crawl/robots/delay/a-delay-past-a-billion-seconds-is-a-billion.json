@@ -1,0 +1,20 @@
+{
+  "component": "crawl",
+  "case": "robots/delay/a-delay-past-a-billion-seconds-is-a-billion",
+  "input": {
+    "text": "User-agent: a\nCrawl-delay: 123456789012345678901234567890.5\n",
+    "agent": "a",
+    "paths": []
+  },
+  "expect": {
+    "ok": {
+      "availability": "read",
+      "cut": false,
+      "skipped": 0,
+      "sitemaps": [],
+      "named": true,
+      "crawl_delay_ms": 1000000000000,
+      "verdicts": []
+    }
+  }
+}

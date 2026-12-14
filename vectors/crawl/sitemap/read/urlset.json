@@ -1,0 +1,39 @@
+{
+  "component": "crawl",
+  "case": "sitemap/read/urlset",
+  "input": {
+    "text": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\" xmlns:image=\"http://www.google.com/schemas/sitemap-image/1.1\">\n  <url>\n    <loc>https://www.example.com/</loc>\n    <lastmod>2005-01-01</lastmod>\n    <changefreq>monthly</changefreq>\n    <priority>0.8</priority>\n  </url>\n  <url>\n    <loc>http://www.example.com/catalog?item=12&amp;desc=vacation_hawaii</loc>\n    <changefreq>weekly</changefreq>\n  </url>\n  <url>\n    <loc>https://www.example.com/sample1.html</loc>\n    <image:image>\n      <image:loc>https://example.com/image.jpg</image:loc>\n    </image:image>\n    <image:image>\n      <image:loc>https://example.com/photo.jpg</image:loc>\n    </image:image>\n  </url>\n</urlset>\n"
+  },
+  "expect": {
+    "ok": {
+      "index": false,
+      "skipped": 0,
+      "entries": [
+        {
+          "loc": "https://www.example.com/",
+          "lastmod": "2005-01-01",
+          "changefreq": "monthly",
+          "priority": "0.8",
+          "images": []
+        },
+        {
+          "loc": "http://www.example.com/catalog?item=12&desc=vacation_hawaii",
+          "lastmod": null,
+          "changefreq": "weekly",
+          "priority": null,
+          "images": []
+        },
+        {
+          "loc": "https://www.example.com/sample1.html",
+          "lastmod": null,
+          "changefreq": null,
+          "priority": null,
+          "images": [
+            "https://example.com/image.jpg",
+            "https://example.com/photo.jpg"
+          ]
+        }
+      ]
+    }
+  }
+}

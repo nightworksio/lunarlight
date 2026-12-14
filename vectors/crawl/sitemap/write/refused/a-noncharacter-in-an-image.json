@@ -1,0 +1,17 @@
+{
+  "component": "crawl",
+  "case": "sitemap/write/refused/a-noncharacter-in-an-image",
+  "input": {
+    "entries": [
+      {
+        "loc": "https://e.example/a",
+        "images": [
+          "https://e.example/￾"
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "error": "unwritable"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "crawl",
+  "case": "sitemap/read/refused/an-entity-xml-does-not-define",
+  "input": {
+    "text": "<urlset><url><loc>&nbsp;</loc></url></urlset>"
+  },
+  "expect": {
+    "error": "xml"
+  }
+}

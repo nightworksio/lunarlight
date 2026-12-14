@@ -1,0 +1,10 @@
+{
+  "component": "crawl",
+  "case": "sitemap/read/refused/an-element-left-open",
+  "input": {
+    "text": "<urlset><url><loc>https://e.example/</loc></urlset>"
+  },
+  "expect": {
+    "error": "xml"
+  }
+}

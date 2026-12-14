@@ -1,0 +1,10 @@
+{
+  "component": "crawl",
+  "case": "sitemap/read/refused/deeper-than-is-read",
+  "input": {
+    "text": "<urlset><url><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></url></urlset>"
+  },
+  "expect": {
+    "error": "too_deep"
+  }
+}

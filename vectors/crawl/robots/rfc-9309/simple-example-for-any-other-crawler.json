@@ -1,0 +1,84 @@
+{
+  "component": "crawl",
+  "case": "robots/rfc-9309/simple-example-for-any-other-crawler",
+  "input": {
+    "text": "User-Agent: *\nDisallow: *.gif$\nDisallow: /example/\nAllow: /publications/\n\nUser-Agent: foobot\nDisallow:/\nAllow:/example/page.html\nAllow:/example/allowed.gif\n\nUser-Agent: barbot\nUser-Agent: bazbot\nDisallow: /example/page.html\n\nUser-Agent: quxbot\n\nEOF\n",
+    "agent": "otherbot",
+    "paths": [
+      "/example/page.html",
+      "/example/allowed.gif",
+      "/example/other.html",
+      "/publications/x",
+      "/images/a.gif",
+      "/"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "availability": "read",
+      "cut": false,
+      "skipped": 0,
+      "sitemaps": [],
+      "named": false,
+      "crawl_delay_ms": null,
+      "verdicts": [
+        {
+          "path": "/example/page.html",
+          "allowed": false,
+          "by": "matched",
+          "rule": {
+            "allow": false,
+            "pattern": "/example/",
+            "line": 3
+          }
+        },
+        {
+          "path": "/example/allowed.gif",
+          "allowed": false,
+          "by": "matched",
+          "rule": {
+            "allow": false,
+            "pattern": "/example/",
+            "line": 3
+          }
+        },
+        {
+          "path": "/example/other.html",
+          "allowed": false,
+          "by": "matched",
+          "rule": {
+            "allow": false,
+            "pattern": "/example/",
+            "line": 3
+          }
+        },
+        {
+          "path": "/publications/x",
+          "allowed": true,
+          "by": "matched",
+          "rule": {
+            "allow": true,
+            "pattern": "/publications/",
+            "line": 4
+          }
+        },
+        {
+          "path": "/images/a.gif",
+          "allowed": false,
+          "by": "matched",
+          "rule": {
+            "allow": false,
+            "pattern": "*.gif$",
+            "line": 2
+          }
+        },
+        {
+          "path": "/",
+          "allowed": true,
+          "by": "unmatched",
+          "rule": null
+        }
+      ]
+    }
+  }
+}

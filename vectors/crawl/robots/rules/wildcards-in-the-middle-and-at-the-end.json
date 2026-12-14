@@ -1,0 +1,98 @@
+{
+  "component": "crawl",
+  "case": "robots/rules/wildcards-in-the-middle-and-at-the-end",
+  "input": {
+    "text": "User-agent: *\nDisallow: /a/*/c.php$\nDisallow: /shop*\nDisallow: /x*y*\nDisallow: /q*z$\n",
+    "agent": "x",
+    "paths": [
+      "/a/b/c.php",
+      "/a/b/c.php5",
+      "/shop",
+      "/xay",
+      "/xa",
+      "/qaz",
+      "/qazz",
+      "/qa"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "availability": "read",
+      "cut": false,
+      "skipped": 0,
+      "sitemaps": [],
+      "named": false,
+      "crawl_delay_ms": null,
+      "verdicts": [
+        {
+          "path": "/a/b/c.php",
+          "allowed": false,
+          "by": "matched",
+          "rule": {
+            "allow": false,
+            "pattern": "/a/*/c.php$",
+            "line": 2
+          }
+        },
+        {
+          "path": "/a/b/c.php5",
+          "allowed": true,
+          "by": "unmatched",
+          "rule": null
+        },
+        {
+          "path": "/shop",
+          "allowed": false,
+          "by": "matched",
+          "rule": {
+            "allow": false,
+            "pattern": "/shop*",
+            "line": 3
+          }
+        },
+        {
+          "path": "/xay",
+          "allowed": false,
+          "by": "matched",
+          "rule": {
+            "allow": false,
+            "pattern": "/x*y*",
+            "line": 4
+          }
+        },
+        {
+          "path": "/xa",
+          "allowed": true,
+          "by": "unmatched",
+          "rule": null
+        },
+        {
+          "path": "/qaz",
+          "allowed": false,
+          "by": "matched",
+          "rule": {
+            "allow": false,
+            "pattern": "/q*z$",
+            "line": 5
+          }
+        },
+        {
+          "path": "/qazz",
+          "allowed": false,
+          "by": "matched",
+          "rule": {
+            "allow": false,
+            "pattern": "/q*z$",
+            "line": 5
+          }
+        },
+        {
+          "path": "/qa",
+          "allowed": true,
+          "by": "unmatched",
+          "rule": null
+        }
+      ]
+    }
+  }
+}

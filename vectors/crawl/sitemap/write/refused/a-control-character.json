@@ -1,0 +1,18 @@
+{
+  "component": "crawl",
+  "case": "sitemap/write/refused/a-control-character",
+  "input": {
+    "entries": [
+      {
+        "loc": "https://e.example/a"
+      },
+      {
+        "loc": "https://e.example/b",
+        "lastmod": "\u0001"
+      }
+    ]
+  },
+  "expect": {
+    "error": "unwritable"
+  }
+}

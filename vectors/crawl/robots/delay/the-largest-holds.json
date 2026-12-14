@@ -1,0 +1,20 @@
+{
+  "component": "crawl",
+  "case": "robots/delay/the-largest-holds",
+  "input": {
+    "text": "User-agent: a\nCrawl-delay: 2\nCrawl-delay: 7\nCrawl-delay: x\n\nUser-agent: a\nCrawl-delay: 5\n",
+    "agent": "a",
+    "paths": []
+  },
+  "expect": {
+    "ok": {
+      "availability": "read",
+      "cut": false,
+      "skipped": 0,
+      "sitemaps": [],
+      "named": true,
+      "crawl_delay_ms": 7000,
+      "verdicts": []
+    }
+  }
+}

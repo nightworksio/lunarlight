@@ -1,0 +1,55 @@
+{
+  "component": "crawl",
+  "case": "robots/rfc-9309/longest-match",
+  "input": {
+    "text": "User-Agent: foobot\nAllow: /example/page/\nDisallow: /example/page/disallowed.gif\n",
+    "agent": "foobot",
+    "paths": [
+      "/example/page/",
+      "/example/page/allowed.gif",
+      "/example/page/disallowed.gif"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "availability": "read",
+      "cut": false,
+      "skipped": 0,
+      "sitemaps": [],
+      "named": true,
+      "crawl_delay_ms": null,
+      "verdicts": [
+        {
+          "path": "/example/page/",
+          "allowed": true,
+          "by": "matched",
+          "rule": {
+            "allow": true,
+            "pattern": "/example/page/",
+            "line": 2
+          }
+        },
+        {
+          "path": "/example/page/allowed.gif",
+          "allowed": true,
+          "by": "matched",
+          "rule": {
+            "allow": true,
+            "pattern": "/example/page/",
+            "line": 2
+          }
+        },
+        {
+          "path": "/example/page/disallowed.gif",
+          "allowed": false,
+          "by": "matched",
+          "rule": {
+            "allow": false,
+            "pattern": "/example/page/disallowed.gif",
+            "line": 3
+          }
+        }
+      ]
+    }
+  }
+}

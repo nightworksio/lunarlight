@@ -1,0 +1,22 @@
+{
+  "component": "crawl",
+  "case": "sitemap/read/comments-and-instructions-are-passed-over",
+  "input": {
+    "text": "<?xml version=\"1.0\"?><!-- made by hand --><urlset><!-- one --><?keep it?><url><loc>https://e.example/</loc></url></urlset><!-- done -->"
+  },
+  "expect": {
+    "ok": {
+      "index": false,
+      "skipped": 0,
+      "entries": [
+        {
+          "loc": "https://e.example/",
+          "lastmod": null,
+          "changefreq": null,
+          "priority": null,
+          "images": []
+        }
+      ]
+    }
+  }
+}

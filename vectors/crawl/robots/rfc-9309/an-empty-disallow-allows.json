@@ -1,0 +1,36 @@
+{
+  "component": "crawl",
+  "case": "robots/rfc-9309/an-empty-disallow-allows",
+  "input": {
+    "text": "User-agent: ExampleBot\nDisallow:\n\nUser-agent: *\nDisallow: /\n",
+    "agent": "examplebot",
+    "paths": [
+      "/",
+      "/x"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "availability": "read",
+      "cut": false,
+      "skipped": 0,
+      "sitemaps": [],
+      "named": true,
+      "crawl_delay_ms": null,
+      "verdicts": [
+        {
+          "path": "/",
+          "allowed": true,
+          "by": "unmatched",
+          "rule": null
+        },
+        {
+          "path": "/x",
+          "allowed": true,
+          "by": "unmatched",
+          "rule": null
+        }
+      ]
+    }
+  }
+}

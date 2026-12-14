@@ -1,0 +1,30 @@
+{
+  "component": "crawl",
+  "case": "robots/rfc-9309/a-status-of-no-class-is-unreachable",
+  "input": {
+    "text": "User-agent: *\nAllow: /\n",
+    "status": 0,
+    "agent": "x",
+    "paths": [
+      "/"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "availability": "unreachable",
+      "cut": false,
+      "skipped": 0,
+      "sitemaps": [],
+      "named": false,
+      "crawl_delay_ms": null,
+      "verdicts": [
+        {
+          "path": "/",
+          "allowed": false,
+          "by": "unreachable",
+          "rule": null
+        }
+      ]
+    }
+  }
+}

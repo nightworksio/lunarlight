@@ -1,0 +1,25 @@
+{
+  "component": "crawl",
+  "case": "sitemap/read/limits/what-is-no-entry-does-not-count",
+  "input": {
+    "text": "<urlset><other/><other/><url><loc>/a</loc></url></urlset>",
+    "limits": {
+      "entries": 1
+    }
+  },
+  "expect": {
+    "ok": {
+      "index": false,
+      "skipped": 0,
+      "entries": [
+        {
+          "loc": "/a",
+          "lastmod": null,
+          "changefreq": null,
+          "priority": null,
+          "images": []
+        }
+      ]
+    }
+  }
+}

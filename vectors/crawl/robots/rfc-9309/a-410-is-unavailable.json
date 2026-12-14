@@ -1,0 +1,30 @@
+{
+  "component": "crawl",
+  "case": "robots/rfc-9309/a-410-is-unavailable",
+  "input": {
+    "text": "",
+    "status": 410,
+    "agent": "x",
+    "paths": [
+      "/"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "availability": "unavailable",
+      "cut": false,
+      "skipped": 0,
+      "sitemaps": [],
+      "named": false,
+      "crawl_delay_ms": null,
+      "verdicts": [
+        {
+          "path": "/",
+          "allowed": true,
+          "by": "unavailable",
+          "rule": null
+        }
+      ]
+    }
+  }
+}

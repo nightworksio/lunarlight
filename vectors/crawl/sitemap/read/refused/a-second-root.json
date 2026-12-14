@@ -1,0 +1,10 @@
+{
+  "component": "crawl",
+  "case": "sitemap/read/refused/a-second-root",
+  "input": {
+    "text": "<urlset/><urlset/>"
+  },
+  "expect": {
+    "error": "xml"
+  }
+}

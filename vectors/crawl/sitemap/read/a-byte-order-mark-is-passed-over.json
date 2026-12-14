@@ -1,0 +1,22 @@
+{
+  "component": "crawl",
+  "case": "sitemap/read/a-byte-order-mark-is-passed-over",
+  "input": {
+    "text": "﻿<urlset><url><loc>https://e.example/</loc></url></urlset>"
+  },
+  "expect": {
+    "ok": {
+      "index": false,
+      "skipped": 0,
+      "entries": [
+        {
+          "loc": "https://e.example/",
+          "lastmod": null,
+          "changefreq": null,
+          "priority": null,
+          "images": []
+        }
+      ]
+    }
+  }
+}

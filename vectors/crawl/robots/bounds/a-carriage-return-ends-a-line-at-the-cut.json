@@ -1,0 +1,43 @@
+{
+  "component": "crawl",
+  "case": "robots/bounds/a-carriage-return-ends-a-line-at-the-cut",
+  "input": {
+    "text": "User-agent: *\rDisallow: /a\rDisallow: /b",
+    "limits": {
+      "bytes": 27
+    },
+    "agent": "x",
+    "paths": [
+      "/a",
+      "/b"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "availability": "read",
+      "cut": true,
+      "skipped": 0,
+      "sitemaps": [],
+      "named": false,
+      "crawl_delay_ms": null,
+      "verdicts": [
+        {
+          "path": "/a",
+          "allowed": false,
+          "by": "matched",
+          "rule": {
+            "allow": false,
+            "pattern": "/a",
+            "line": 2
+          }
+        },
+        {
+          "path": "/b",
+          "allowed": true,
+          "by": "unmatched",
+          "rule": null
+        }
+      ]
+    }
+  }
+}

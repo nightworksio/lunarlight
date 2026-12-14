@@ -1,0 +1,32 @@
+{
+  "component": "crawl",
+  "case": "sitemap/read/limits/as-large-as-is-read",
+  "input": {
+    "text": "<urlset><url><loc>/a</loc></url><url><loc>/b</loc></url></urlset>",
+    "limits": {
+      "sitemap_bytes": 65
+    }
+  },
+  "expect": {
+    "ok": {
+      "index": false,
+      "skipped": 0,
+      "entries": [
+        {
+          "loc": "/a",
+          "lastmod": null,
+          "changefreq": null,
+          "priority": null,
+          "images": []
+        },
+        {
+          "loc": "/b",
+          "lastmod": null,
+          "changefreq": null,
+          "priority": null,
+          "images": []
+        }
+      ]
+    }
+  }
+}

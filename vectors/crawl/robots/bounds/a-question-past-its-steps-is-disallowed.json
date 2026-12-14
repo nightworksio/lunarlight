@@ -1,0 +1,32 @@
+{
+  "component": "crawl",
+  "case": "robots/bounds/a-question-past-its-steps-is-disallowed",
+  "input": {
+    "text": "User-agent: *\nDisallow: /a\nAllow: /ab\n",
+    "limits": {
+      "steps": 5
+    },
+    "agent": "x",
+    "paths": [
+      "/ab"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "availability": "read",
+      "cut": false,
+      "skipped": 0,
+      "sitemaps": [],
+      "named": false,
+      "crawl_delay_ms": null,
+      "verdicts": [
+        {
+          "path": "/ab",
+          "allowed": false,
+          "by": "spent",
+          "rule": null
+        }
+      ]
+    }
+  }
+}

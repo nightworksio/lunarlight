@@ -1,0 +1,29 @@
+{
+  "component": "crawl",
+  "case": "robots/groups/a-crawl-delay-ends-a-run-of-user-agent-lines",
+  "input": {
+    "text": "User-agent: rogerbot\nCrawl-delay: 30\n\nUser-agent: ahrefsbot\nCrawl-delay: 30\n\nUser-agent: *\nDisallow: /cart\n",
+    "agent": "rogerbot",
+    "paths": [
+      "/cart"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "availability": "read",
+      "cut": false,
+      "skipped": 0,
+      "sitemaps": [],
+      "named": true,
+      "crawl_delay_ms": 30000,
+      "verdicts": [
+        {
+          "path": "/cart",
+          "allowed": true,
+          "by": "unmatched",
+          "rule": null
+        }
+      ]
+    }
+  }
+}

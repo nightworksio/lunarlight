@@ -1,0 +1,10 @@
+{
+  "component": "crawl",
+  "case": "sitemap/read/refused/a-document-type-is-not-read",
+  "input": {
+    "text": "<!DOCTYPE urlset [<!ENTITY a \"aaaaaaaaaa\">]><urlset><url><loc>&a;</loc></url></urlset>"
+  },
+  "expect": {
+    "error": "xml"
+  }
+}

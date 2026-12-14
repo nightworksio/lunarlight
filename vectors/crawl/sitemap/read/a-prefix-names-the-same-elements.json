@@ -1,0 +1,22 @@
+{
+  "component": "crawl",
+  "case": "sitemap/read/a-prefix-names-the-same-elements",
+  "input": {
+    "text": "<s:urlset xmlns:s=\"http://www.sitemaps.org/schemas/sitemap/0.9\"><s:url><s:loc>https://e.example/</s:loc></s:url></s:urlset>"
+  },
+  "expect": {
+    "ok": {
+      "index": false,
+      "skipped": 0,
+      "entries": [
+        {
+          "loc": "https://e.example/",
+          "lastmod": null,
+          "changefreq": null,
+          "priority": null,
+          "images": []
+        }
+      ]
+    }
+  }
+}

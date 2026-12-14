@@ -1,0 +1,50 @@
+{
+  "component": "crawl",
+  "case": "robots/bounds/a-path-past-its-bytes-is-disallowed",
+  "input": {
+    "text": "User-agent: *\nAllow: /\n",
+    "limits": {
+      "path_bytes": 4
+    },
+    "agent": "x",
+    "paths": [
+      "/abc",
+      "/abcd",
+      "/é"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "availability": "read",
+      "cut": false,
+      "skipped": 0,
+      "sitemaps": [],
+      "named": false,
+      "crawl_delay_ms": null,
+      "verdicts": [
+        {
+          "path": "/abc",
+          "allowed": true,
+          "by": "matched",
+          "rule": {
+            "allow": true,
+            "pattern": "/",
+            "line": 2
+          }
+        },
+        {
+          "path": "/abcd",
+          "allowed": false,
+          "by": "too_long",
+          "rule": null
+        },
+        {
+          "path": "/é",
+          "allowed": false,
+          "by": "too_long",
+          "rule": null
+        }
+      ]
+    }
+  }
+}

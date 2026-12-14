@@ -1,0 +1,10 @@
+{
+  "component": "crawl",
+  "case": "sitemap/read/refused/nothing-is-no-sitemap",
+  "input": {
+    "text": " \n"
+  },
+  "expect": {
+    "error": "not_a_sitemap"
+  }
+}

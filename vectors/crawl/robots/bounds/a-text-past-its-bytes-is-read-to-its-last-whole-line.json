@@ -1,0 +1,39 @@
+{
+  "component": "crawl",
+  "case": "robots/bounds/a-text-past-its-bytes-is-read-to-its-last-whole-line",
+  "input": {
+    "text": "User-agent: *\nDisallow: /admin\n",
+    "limits": {
+      "bytes": 27
+    },
+    "agent": "x",
+    "paths": [
+      "/admin",
+      "/ad"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "availability": "read",
+      "cut": true,
+      "skipped": 0,
+      "sitemaps": [],
+      "named": false,
+      "crawl_delay_ms": null,
+      "verdicts": [
+        {
+          "path": "/admin",
+          "allowed": true,
+          "by": "unmatched",
+          "rule": null
+        },
+        {
+          "path": "/ad",
+          "allowed": true,
+          "by": "unmatched",
+          "rule": null
+        }
+      ]
+    }
+  }
+}

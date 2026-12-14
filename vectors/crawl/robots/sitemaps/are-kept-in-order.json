@@ -1,0 +1,24 @@
+{
+  "component": "crawl",
+  "case": "robots/sitemaps/are-kept-in-order",
+  "input": {
+    "text": "Sitemap: https://a.example/1.xml\nsitemap:https://a.example/2.xml # two\nSitemap:\nUser-agent: *\nSitemap: /3.xml\n",
+    "agent": "x",
+    "paths": []
+  },
+  "expect": {
+    "ok": {
+      "availability": "read",
+      "cut": false,
+      "skipped": 0,
+      "sitemaps": [
+        "https://a.example/1.xml",
+        "https://a.example/2.xml",
+        "/3.xml"
+      ],
+      "named": false,
+      "crawl_delay_ms": null,
+      "verdicts": []
+    }
+  }
+}

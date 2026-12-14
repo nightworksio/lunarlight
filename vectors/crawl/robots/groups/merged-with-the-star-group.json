@@ -1,0 +1,45 @@
+{
+  "component": "crawl",
+  "case": "robots/groups/merged-with-the-star-group",
+  "input": {
+    "text": "User-agent: friendly\nAllow: /recipes/\n\nUser-agent: *\nDisallow: /\nCrawl-delay: 9\n",
+    "agent": "friendly",
+    "grouping": "merged",
+    "paths": [
+      "/recipes/x",
+      "/private/x"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "availability": "read",
+      "cut": false,
+      "skipped": 0,
+      "sitemaps": [],
+      "named": true,
+      "crawl_delay_ms": 9000,
+      "verdicts": [
+        {
+          "path": "/recipes/x",
+          "allowed": true,
+          "by": "matched",
+          "rule": {
+            "allow": true,
+            "pattern": "/recipes/",
+            "line": 2
+          }
+        },
+        {
+          "path": "/private/x",
+          "allowed": false,
+          "by": "matched",
+          "rule": {
+            "allow": false,
+            "pattern": "/",
+            "line": 5
+          }
+        }
+      ]
+    }
+  }
+}

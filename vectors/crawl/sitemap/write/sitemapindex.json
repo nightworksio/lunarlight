@@ -1,0 +1,24 @@
+{
+  "component": "crawl",
+  "case": "sitemap/write/sitemapindex",
+  "input": {
+    "index": true,
+    "entries": [
+      {
+        "loc": "http://www.example.com/sitemap1.xml.gz",
+        "lastmod": "2004-10-01T18:23:17+00:00"
+      },
+      {
+        "loc": "http://www.example.com/sitemap2.xml.gz",
+        "changefreq": "daily",
+        "priority": "1.0",
+        "images": [
+          "https://e.example/a.jpg"
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<sitemapindex xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n  <sitemap><loc>http://www.example.com/sitemap1.xml.gz</loc><lastmod>2004-10-01T18:23:17+00:00</lastmod></sitemap>\n  <sitemap><loc>http://www.example.com/sitemap2.xml.gz</loc></sitemap>\n</sitemapindex>\n"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "component": "crawl",
+  "case": "sitemap/read/white-space-around-a-value-is-trimmed",
+  "input": {
+    "text": "<urlset><url><loc>\n  https://e.example/a\t</loc><lastmod> 2026-01-01 </lastmod><priority> </priority></url></urlset>"
+  },
+  "expect": {
+    "ok": {
+      "index": false,
+      "skipped": 0,
+      "entries": [
+        {
+          "loc": "https://e.example/a",
+          "lastmod": "2026-01-01",
+          "changefreq": null,
+          "priority": null,
+          "images": []
+        }
+      ]
+    }
+  }
+}

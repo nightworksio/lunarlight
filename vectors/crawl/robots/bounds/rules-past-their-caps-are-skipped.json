@@ -1,0 +1,63 @@
+{
+  "component": "crawl",
+  "case": "robots/bounds/rules-past-their-caps-are-skipped",
+  "input": {
+    "text": "User-agent: *\nDisallow: /a\nDisallow: /toolong\nDisallow: /*b*\nDisallow: /é\nDisallow: /c\nDisallow: /d\nDisallow: /e\n",
+    "limits": {
+      "rules": 2,
+      "rule_bytes": 6,
+      "wildcards": 1
+    },
+    "agent": "x",
+    "paths": [
+      "/a",
+      "/c",
+      "/d",
+      "/toolong"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "availability": "read",
+      "cut": false,
+      "skipped": 5,
+      "sitemaps": [],
+      "named": false,
+      "crawl_delay_ms": null,
+      "verdicts": [
+        {
+          "path": "/a",
+          "allowed": false,
+          "by": "matched",
+          "rule": {
+            "allow": false,
+            "pattern": "/a",
+            "line": 2
+          }
+        },
+        {
+          "path": "/c",
+          "allowed": false,
+          "by": "matched",
+          "rule": {
+            "allow": false,
+            "pattern": "/c",
+            "line": 6
+          }
+        },
+        {
+          "path": "/d",
+          "allowed": true,
+          "by": "unmatched",
+          "rule": null
+        },
+        {
+          "path": "/toolong",
+          "allowed": true,
+          "by": "unmatched",
+          "rule": null
+        }
+      ]
+    }
+  }
+}

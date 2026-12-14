@@ -1,0 +1,17 @@
+{
+  "component": "crawl",
+  "case": "sitemap/write/no-image-no-namespace",
+  "input": {
+    "entries": [
+      {
+        "loc": "https://e.example/a",
+        "images": [
+          ""
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n  <url><loc>https://e.example/a</loc></url>\n</urlset>\n"
+  }
+}

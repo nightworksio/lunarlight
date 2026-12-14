@@ -1,0 +1,15 @@
+{
+  "component": "crawl",
+  "case": "sitemap/write/nothing-written-closes-an-element",
+  "input": {
+    "entries": [
+      {
+        "loc": "https://e.example/</loc></url><url><loc>https://evil.example/",
+        "lastmod": "a]]>b\rc\td\ne"
+      }
+    ]
+  },
+  "expect": {
+    "ok": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n  <url><loc>https://e.example/&lt;/loc&gt;&lt;/url&gt;&lt;url&gt;&lt;loc&gt;https://evil.example/</loc><lastmod>a]]&gt;b&#13;c\td\ne</lastmod></url>\n</urlset>\n"
+  }
+}

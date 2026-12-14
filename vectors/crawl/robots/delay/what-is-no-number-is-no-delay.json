@@ -1,0 +1,20 @@
+{
+  "component": "crawl",
+  "case": "robots/delay/what-is-no-number-is-no-delay",
+  "input": {
+    "text": "User-agent: a\nCrawl-delay: -1\nCrawl-delay: 1.\nCrawl-delay: .5\nCrawl-delay: 5s\nCrawl-delay: 1e3\n",
+    "agent": "a",
+    "paths": []
+  },
+  "expect": {
+    "ok": {
+      "availability": "read",
+      "cut": false,
+      "skipped": 0,
+      "sitemaps": [],
+      "named": true,
+      "crawl_delay_ms": null,
+      "verdicts": []
+    }
+  }
+}

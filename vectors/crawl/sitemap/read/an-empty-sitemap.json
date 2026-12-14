@@ -1,0 +1,14 @@
+{
+  "component": "crawl",
+  "case": "sitemap/read/an-empty-sitemap",
+  "input": {
+    "text": "<urlset/>"
+  },
+  "expect": {
+    "ok": {
+      "index": false,
+      "skipped": 0,
+      "entries": []
+    }
+  }
+}

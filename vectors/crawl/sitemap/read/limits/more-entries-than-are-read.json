@@ -1,0 +1,13 @@
+{
+  "component": "crawl",
+  "case": "sitemap/read/limits/more-entries-than-are-read",
+  "input": {
+    "text": "<urlset><url><loc>/a</loc></url><url><loc>/b</loc></url></urlset>",
+    "limits": {
+      "entries": 1
+    }
+  },
+  "expect": {
+    "error": "too_many"
+  }
+}

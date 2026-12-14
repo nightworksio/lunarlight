@@ -1,0 +1,13 @@
+{
+  "component": "crawl",
+  "case": "sitemap/read/limits/an-entry-with-no-address-counts",
+  "input": {
+    "text": "<urlset><url/><url><loc>/a</loc></url></urlset>",
+    "limits": {
+      "entries": 1
+    }
+  },
+  "expect": {
+    "error": "too_many"
+  }
+}
