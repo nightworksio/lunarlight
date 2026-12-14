@@ -96,9 +96,7 @@ export function engine(options: Options): Engine {
 /** The module's gate for `values`, where a module is in use. */
 export function gateOf(values: readonly string[]): Finds | undefined {
     const module = taken.module();
-    return module === undefined
-        ? undefined
-        : through(() => new module.Gate([...values]));
+    return module === undefined ? undefined : through(() => new module.Gate([...values]));
 }
 
 /**
