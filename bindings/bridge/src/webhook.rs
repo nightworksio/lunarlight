@@ -89,7 +89,7 @@ use serde_json::{Value, json};
 
 use crate::failure::{Failure, read, written};
 use crate::secret::{Secret, Written, text, whole};
-use crate::task::{Declined, Desk, Step, suspended};
+use crate::task::{Desk, Step, suspended};
 
 /// What every signature is checked with: the pure implementation of the
 /// ports, taking an RSA key from the size every implementation of the
@@ -428,9 +428,13 @@ impl Seen for Asked {
             .0
             .call::<bool>(&question, "a store answers true or false");
         async move {
-            asking.await.map_err(|declined| match declined {
-                Declined::Unreadable => SeenError::new("the store's answer cannot be read"),
-                Declined::Kind(_) => SeenError::new("the store did not answer"),
+            // A store's failure is never quoted: what its kind says of
+            // it can name what it connects with.
+            asking.await.map_err(|declined| {
+                declined.either(
+                    || SeenError::new("the store's answer cannot be read"),
+                    |_| SeenError::new("the store did not answer"),
+                )
             })
         }
     }

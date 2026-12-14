@@ -44,6 +44,24 @@ pub(crate) enum Declined {
     Kind(String),
 }
 
+impl Declined {
+    /// What a port's call comes to without an answer: what `unreadable`
+    /// makes where the host's answer cannot be read, and what `failed`
+    /// makes of the kind the host's port refused or failed by. Each port
+    /// says what a kind means to it, and one whose engine has no word for
+    /// it says nothing of it.
+    pub(crate) fn either<E>(
+        self,
+        unreadable: impl FnOnce() -> E,
+        failed: impl FnOnce(String) -> E,
+    ) -> E {
+        match self {
+            Self::Unreadable => unreadable(),
+            Self::Kind(kind) => failed(kind),
+        }
+    }
+}
+
 impl Desk {
     fn held(&self) -> MutexGuard<'_, Held> {
         // Nothing that holds the lock can panic, so a poisoned lock holds

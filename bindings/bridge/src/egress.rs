@@ -56,7 +56,7 @@ use serde_json::{Value, json};
 
 use crate::failure::{Failure, read, read_object, written};
 use crate::secret::{Secret, Written, text};
-use crate::task::{Declined, Desk, Step, suspended};
+use crate::task::{Desk, Step, suspended};
 
 /// A policy as a host writes one.
 #[derive(Deserialize)]
@@ -293,11 +293,11 @@ impl Resolver for Asked {
             .0
             .call::<Vec<IpAddr>>(&question, "a resolver answers a list of addresses");
         async move {
-            asking.await.map_err(|declined| match declined {
-                Declined::Unreadable => Unresolved::new("the resolver's answer cannot be read"),
-                Declined::Kind(kind) => {
-                    Unresolved::new(format_args!("the host's resolver answered {kind}"))
-                }
+            asking.await.map_err(|declined| {
+                declined.either(
+                    || Unresolved::new("the resolver's answer cannot be read"),
+                    |kind| Unresolved::new(format_args!("the host's resolver answered {kind}")),
+                )
             })
         }
     }

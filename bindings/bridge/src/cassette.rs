@@ -71,7 +71,7 @@ use serde_json::{Value, json};
 use crate::failure::{Failure, read, read_object, written};
 use crate::redact::{Read, Rules, built};
 use crate::secret::{Secret, Written, handed, text};
-use crate::task::{Declined, Desk, Step, suspended};
+use crate::task::{Desk, Step, suspended};
 
 /// The methods a request is sent with, as HTTP spells them.
 const METHODS: [Method; 6] = [
@@ -574,21 +574,25 @@ impl Http for Sender {
             let expected = "a response, { status, headers, body }, its body text, base64 or null";
             match desk.call::<Received>(&question, expected).await {
                 Ok(received) => Ok(received.response()),
-                Err(Declined::Unreadable) => Err(HttpError::new(
-                    UnansweredKind::Broken,
-                    &url,
-                    "the host's answer cannot be read",
+                Err(declined) => Err(declined.either(
+                    || {
+                        HttpError::new(
+                            UnansweredKind::Broken,
+                            &url,
+                            "the host's answer cannot be read",
+                        )
+                    },
+                    |kind| {
+                        let why = UnansweredKind::ALL
+                            .into_iter()
+                            .find(|why| why.name() == kind);
+                        let why = why.unwrap_or_else(|| {
+                            desk.unreadable("the way a request went unanswered");
+                            UnansweredKind::Broken
+                        });
+                        HttpError::new(why, &url, "the host's client answered so")
+                    },
                 )),
-                Err(Declined::Kind(kind)) => {
-                    let why = UnansweredKind::ALL
-                        .into_iter()
-                        .find(|why| why.name() == kind);
-                    let why = why.unwrap_or_else(|| {
-                        desk.unreadable("the way a request went unanswered");
-                        UnansweredKind::Broken
-                    });
-                    Err(HttpError::new(why, &url, "the host's client answered so"))
-                }
             }
         }
     }
