@@ -6,7 +6,7 @@
 // years or months is refused rather than guessed at. A day is 24 hours and a week 7 days, as a
 // length of time that is not placed on a calendar has them.
 
-import { MOST_I64, trimmedEnd } from '@nightworksio/lunarlight-bytes';
+import { MOST_I64, trimmedEnd, upper } from '@nightworksio/lunarlight-bytes';
 import { type TimeUnit, readDecimalDuration } from '@nightworksio/lunarlight-units';
 
 /**
@@ -159,7 +159,7 @@ function readParts(
     while (rest !== '') {
         // Where there is no letter, there is none of `letters` either.
         const length = rest.search(LETTER);
-        const letter = rest.charAt(length).toUpperCase();
+        const letter = upper(rest.charAt(length));
         const left = letters.slice(next);
         // A letter that is not left is at -1, where there is nothing.
         const found = left.findIndex(([listed]) => listed === letter);
