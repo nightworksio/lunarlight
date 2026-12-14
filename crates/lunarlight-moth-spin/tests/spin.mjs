@@ -111,34 +111,36 @@ try {
   await race(listening());
 
   const failures = [];
-  const expect = (what, got, wanted) => {
+  // Notes where what was got is not what was wanted, so that the run tells each
+  // failure at its end rather than the first alone.
+  const checkEqual = (what, got, wanted) => {
     if (got !== wanted) failures.push(`${what}: ${JSON.stringify(got)}, not ${JSON.stringify(wanted)}`);
   };
 
   // A request is answered by the application.
   const hello = await ask("/hello");
-  expect("the greeting's status", hello.status, 200);
-  expect("the greeting", await hello.text(), "hello");
+  checkEqual("the greeting's status", hello.status, 200);
+  checkEqual("the greeting", await hello.text(), "hello");
   const head = await ask("/hello", { method: "HEAD" });
-  expect("the status of a HEAD of the greeting", head.status, 200);
-  expect("the body of a HEAD of the greeting", await head.text(), "");
+  checkEqual("the status of a HEAD of the greeting", head.status, 200);
+  checkEqual("the body of a HEAD of the greeting", await head.text(), "");
   const echo = await ask("/echo", { method: "POST", body: "ping" });
-  expect("the echo's status", echo.status, 200);
-  expect("the echo", await echo.text(), "ping");
+  checkEqual("the echo's status", echo.status, 200);
+  checkEqual("the echo", await echo.text(), "ping");
   const over = await ask("/echo", { method: "POST", body: "x".repeat(2048) });
-  expect("the status of a body past the limit", over.status, 413);
-  expect("the status of a path of no route", (await ask("/nowhere")).status, 404);
+  checkEqual("the status of a body past the limit", over.status, 413);
+  checkEqual("the status of a path of no route", (await ask("/nowhere")).status, 404);
 
   // A message sent is consumed at a tick. Its name is the run's own, so that a
   // server that holds the marks of an earlier run still says what this one did.
   const name = `sent-${Date.now()}`;
-  expect("the status of a message sent", (await ask(`/queue/${name}`, { method: "POST" })).status, 202);
+  checkEqual("the status of a message sent", (await ask(`/queue/${name}`, { method: "POST" })).status, 202);
   let consumed = "0";
   for (let tried = 0; tried < 60 && consumed === "0"; tried++) {
     await race(waited(500));
     consumed = await mark(name);
   }
-  expect("the mark of the message, after it was consumed", consumed, "1");
+  checkEqual("the mark of the message, after it was consumed", consumed, "1");
 
   // The job of each minute adds one to its mark once each minute, however many
   // instances tick: the mark rises one at a time, a minute apart.
