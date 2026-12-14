@@ -15,7 +15,9 @@ test('every spelling has a name, in the order they are answered in', () => {
         'YSBifio=',
         'YSBifio',
     ]);
-    expect(spelled('\u001f\b\f"\u{1F600}/', 'json')).toBe('\\u001f\\b\\f\\"\u{1F600}/');
+    expect(spelled('\u001f\b\f"\u{1F600}/\n\r\t\\', 'json')).toBe(
+        '\\u001f\\b\\f\\"\u{1F600}/\\n\\r\\t\\\\',
+    );
     expect(spelled('\u{FFFF}\u{FFFF}>', 'base64url')).toBe('77-_77-_Pg==');
 });
 
