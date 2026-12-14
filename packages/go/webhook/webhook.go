@@ -174,7 +174,7 @@ func (e *UnsignedError) Unwrap() error { return e.said }
 
 // refused is a refusal of the engine's as a [*RefusedError], and any
 // other failure as it is.
-func refused(err error, cause error) error {
+func refused(err, cause error) error {
 	var said *lunarlight.Error
 	if !errors.As(err, &said) || !slices.Contains(reasons, Reason(said.Kind())) {
 		return err
