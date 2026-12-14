@@ -84,7 +84,6 @@ ADR-0001's lists, runtimes, and decisions about an application's shape.
 - The kit's prerequisites for Moth are taken first: the `http` crate
   conversion (P9.94), the JSON Schema contract (P9.74), the code emitters
   (P9.93), the inbound rate limit (P9.96) and the store's lease (P9.97).
-- `lunarlight-arch`'s table gains Moth's rows, its outside-crate lists and
-  its host crates, and SPEC 2.2's diagram gains Moth's line when the
-  crates are made.
+- SPEC 2.2's diagram has Moth's three lines, and `lunarlight-arch`'s table
+  its rows, its outside-crate lists and its hosts' targets.
 - CI runs the conformance suite against five hosts.
