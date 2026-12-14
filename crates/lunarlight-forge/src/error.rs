@@ -69,8 +69,9 @@ pub enum Kind {
     /// moved on while the commit was made. Nothing was written; what is
     /// there now is read again before a write is tried again.
     Conflict,
-    /// What a write names is not there: the repository, the branch, or the
-    /// commit a branch is made from.
+    /// What a write names is not there: the repository, the branch, the
+    /// commit a branch is made from, the run or the job started again, the
+    /// variable, or the pull request handed to a merge queue.
     Missing,
     /// A webhook delivery's headers name no forge's event: none of
     /// `X-GitHub-Event`, `X-Gitlab-Event`, `X-Forgejo-Event` and
@@ -84,6 +85,11 @@ pub enum Kind {
     /// [`Error::crypto`] says, or the time it was signed at is too near the
     /// first or the last a timestamp holds for the JWT to begin and end.
     Unsigned,
+    /// The forge took the request and declined to do it, saying why in a
+    /// body it answered beside a success's status: GitHub's GraphQL API
+    /// does so for a merge queue's change it will not make, and GitLab's
+    /// older cancel of an automatic merge for one it has none of.
+    Declined,
     /// The forge answered with a status this does not read as an answer.
     Answered,
     /// Nothing answered, as the client's [`UnansweredKind`] says.
@@ -117,6 +123,7 @@ impl Kind {
             Self::NotAnEvent => "not_an_event",
             Self::NoToken => "no_token",
             Self::Unsigned => "unsigned",
+            Self::Declined => "declined",
             Self::Answered => "answered",
             Self::Unanswered(_) => "unanswered",
         }
@@ -151,10 +158,11 @@ impl fmt::Display for Kind {
             Self::RateLimited => "the forge's rate limit was reached",
             Self::NotAFile => "what is at the path is not a file",
             Self::Conflict => "the branch holds other than the write expected",
-            Self::Missing => "the repository, the branch or the commit the write names is not there",
+            Self::Missing => "what the write names is not there",
             Self::NotAnEvent => "the delivery's headers name no forge's event",
             Self::NoToken => "the forge answered with no token a header can carry",
             Self::Unsigned => "the app's JWT could not be signed",
+            Self::Declined => "the forge declined to do what was asked",
             Self::Answered => "the forge answered with a status that is no answer to what was asked",
             Self::Unanswered(_) => "nothing answered",
         })
@@ -351,6 +359,7 @@ mod tests {
             (Kind::NotAnEvent, "not_an_event"),
             (Kind::NoToken, "no_token"),
             (Kind::Unsigned, "unsigned"),
+            (Kind::Declined, "declined"),
             (Kind::Answered, "answered"),
             (Kind::Unanswered(UnansweredKind::TimedOut), "unanswered"),
         ];

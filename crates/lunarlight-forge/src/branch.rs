@@ -122,7 +122,7 @@ fn made(forge: Forge, body: &[u8]) -> Result<Option<Branch>, Error> {
 
 /// Whether `sha` is written as a commit's full object id: 40 hexadecimal
 /// digits for SHA-1, 64 for SHA-256, in lower case as git writes them.
-fn full_sha(sha: &str) -> bool {
+pub(crate) fn full_sha(sha: &str) -> bool {
     matches!(sha.len(), 40 | 64)
         && sha
             .bytes()

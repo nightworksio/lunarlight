@@ -1,5 +1,20 @@
 {
   "AGENT": "lunarlight-forge",
+  "ALERT_STATES": [
+    "open",
+    "fixed",
+    "dismissed",
+    "other"
+  ],
+  "ALERT_TOOLS": [
+    "code_scanning",
+    "dependency_scanning",
+    "secret_scanning",
+    "container_scanning",
+    "dast",
+    "fuzzing",
+    "other"
+  ],
   "APP_JWT_BACKDATED": 60,
   "APP_JWT_LASTS": 540,
   "CHECK_KINDS": [
@@ -12,6 +27,19 @@
     "failed"
   ],
   "CODEBERG_API": "https://codeberg.org/api/v1",
+  "DEPLOYMENT_STATES": [
+    "queued",
+    "pending",
+    "waiting",
+    "in_progress",
+    "success",
+    "failure",
+    "error",
+    "inactive",
+    "cancelled",
+    "skipped",
+    "other"
+  ],
   "ENTRY_KINDS": [
     "file",
     "executable",
@@ -24,6 +52,7 @@
     "release",
     "pull_request",
     "workflow_run",
+    "issue",
     "other"
   ],
   "FORGEJO_PAGE": 50,
@@ -37,6 +66,14 @@
   "GITHUB_PUSHED": 2048,
   "GITHUB_VERSION": "2022-11-28",
   "GITLAB_API": "https://gitlab.com/api/v4",
+  "ISSUE_ACTIONS": [
+    "opened",
+    "edited",
+    "closed",
+    "reopened",
+    "deleted",
+    "other"
+  ],
   "MOST_ANSWER_BYTES": 8388608,
   "MOST_APP_JWT": 600,
   "MOST_CHANGED": 100,
@@ -52,6 +89,10 @@
   "MOST_PUSHED": 2048,
   "MOST_SAID": 512,
   "MOST_TOKEN_REPOSITORIES": 500,
+  "OWNER_KINDS": [
+    "organization",
+    "user"
+  ],
   "PULL_ACTIONS": [
     "opened",
     "reopened",
@@ -65,5 +106,16 @@
     "edited",
     "deleted",
     "other"
+  ],
+  "SEVERITIES": [
+    "critical",
+    "high",
+    "medium",
+    "low",
+    "info",
+    "unknown",
+    "error",
+    "warning",
+    "note"
   ]
 }

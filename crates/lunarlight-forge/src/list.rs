@@ -8,7 +8,7 @@ use lunarlight_http::{
 use lunarlight_secret::SecretText;
 
 use crate::answer::checked;
-use crate::api::Forge;
+use crate::api::{Api, Forge};
 use crate::error::{Error, Kind};
 use crate::repository::Repository;
 
@@ -101,8 +101,8 @@ impl<T> Listed<T> {
 }
 
 /// The flow of a listing: every item, in the order the forge lists them,
-/// page by page, or nothing where the forge has no such repository, or
-/// shows none to the token.
+/// page by page, or nothing where the forge has no such repository or
+/// owner, or shows none to the token.
 ///
 /// The next page is the one the page's `Link` names as `next`, read as RFC
 /// 8288 writes it, wherever among its links and in whatever case, and
@@ -115,7 +115,7 @@ impl<T> Listed<T> {
 /// for. A page that lists nothing ends the listing.
 #[derive(Debug)]
 pub struct List<T> {
-    repository: Repository,
+    api: Api,
     read: Reader<T>,
     first: String,
     /// The page last asked for: one the forge led to is held as
@@ -150,10 +150,25 @@ impl<T> List<T> {
         Self::reading(repository, tail, Reader::Below(read, below.to_owned()))
     }
 
+    /// The listing whose first page is at `first`, below `api`, each page
+    /// read by `read`: what an owner lists, where no repository holds it.
+    pub(crate) fn of(api: &Api, first: String, read: ReadPage<T>) -> Self {
+        Self::at(api, first, Reader::Items(read))
+    }
+
+    /// The listing whose first page is at `first`, below `api`, each page
+    /// read by `read`, which is handed `below`, what the listing is of.
+    pub(crate) fn of_below(api: &Api, first: String, read: ReadBelow<T>, below: &str) -> Self {
+        Self::at(api, first, Reader::Below(read, below.to_owned()))
+    }
+
     fn reading(repository: &Repository, tail: &str, read: Reader<T>) -> Self {
-        let first = repository.below(tail);
+        Self::at(repository.api(), repository.below(tail), read)
+    }
+
+    fn at(api: &Api, first: String, read: Reader<T>) -> Self {
         Self {
-            repository: repository.clone(),
+            api: api.clone(),
             read,
             url: SecretText::plain(first.clone()),
             first,
@@ -171,7 +186,7 @@ impl<T> List<T> {
 
     /// The forge listing.
     pub(crate) const fn forge(&self) -> Forge {
-        self.repository.forge()
+        self.api.forge()
     }
 
     /// Whether the page last asked for is the first.
@@ -181,12 +196,12 @@ impl<T> List<T> {
 
     /// How many items a page asks for.
     pub(crate) fn page_size(&self) -> usize {
-        self.repository.api().read_within().page_on(self.forge())
+        self.api.read_within().page_on(self.forge())
     }
 
     /// A request for the page at `url`.
     fn page(&self, url: SecretText) -> Request {
-        self.repository.api().request(Method::Get, url)
+        self.api.request(Method::Get, url)
     }
 
     /// The request for `next`, the page after the one last asked for.
@@ -204,7 +219,7 @@ impl<T> List<T> {
     /// Where the forge refuses the page, or answers one that is too long or
     /// not a listing.
     pub(crate) fn read(&self, response: &Response) -> Result<(Page<T>, Vec<Weighed<T>>), Error> {
-        let forge = self.repository.forge();
+        let forge = self.api.forge();
         let body = checked(forge, response)?;
         let paged = |items, listed| Page {
             items,
@@ -242,7 +257,7 @@ impl<T> List<T> {
             })?;
         if let Some(next) = next {
             let url = next.expose();
-            let base = self.repository.api().base();
+            let base = self.api.base();
             // The base was read as the caller allowed when it was given:
             // it is read here again only to tell what is below it, which
             // is more than the page's origin that the next page is held to.
@@ -254,8 +269,8 @@ impl<T> List<T> {
         }
         // The links were read whole to find no next page among them.
         let unlinked = response.links().is_ok_and(|links| links.is_empty());
-        let forge = self.repository.forge();
-        let page = self.repository.api().read_within().page_on(forge);
+        let forge = self.api.forge();
+        let page = self.api.read_within().page_on(forge);
         let full = match forge {
             Forge::Forgejo => true,
             Forge::GitHub | Forge::GitLab => listed >= page,
@@ -268,7 +283,7 @@ impl<T> List<T> {
 
     /// What was found, `whole` where it is every item the forge lists.
     fn done(&mut self, whole: bool) -> Step<Option<Listed<T>>> {
-        let most = self.repository.api().read_within().most_items();
+        let most = self.api.read_within().most_items();
         let whole = whole && self.found.len() <= most;
         let mut items = std::mem::take(&mut self.found);
         items.truncate(most);
@@ -300,7 +315,7 @@ impl<T> Flow for List<T> {
         self.found.extend(page.items);
         self.found
             .extend(weighed.into_iter().filter_map(|(_, item)| item));
-        let limits = *self.repository.api().read_within();
+        let limits = *self.api.read_within();
         let next = match page.end {
             End::Cut => return Ok(self.done(false)),
             End::Last => None,

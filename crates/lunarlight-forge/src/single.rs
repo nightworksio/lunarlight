@@ -106,3 +106,41 @@ impl<T> Flow for Create<T> {
             .ok_or_else(|| Error::new(Kind::Malformed))
     }
 }
+
+/// The flow that asks the forge to do something and reads only whether it
+/// did: a run or a job started again, a variable written or removed.
+///
+/// Its request is not said to be repeatable: a run started again twice
+/// runs twice.
+#[derive(Debug)]
+pub struct Acting {
+    forge: Forge,
+    request: Request,
+}
+
+impl Acting {
+    pub(crate) const fn new(forge: Forge, request: Request) -> Self {
+        Self { forge, request }
+    }
+}
+
+impl Flow for Acting {
+    type Output = ();
+    type Error = Error;
+
+    fn start(&mut self) -> Request {
+        self.request.clone()
+    }
+
+    /// # Errors
+    ///
+    /// [`Kind::Missing`] where what it names is not there, or the token may
+    /// not see it, as each forge answers both with `404`; and where the
+    /// forge refuses otherwise, as [`checked`] says.
+    fn answer(&mut self, response: Response) -> Result<Step<Self::Output>, Error> {
+        if response.status == status::NOT_FOUND {
+            return Err(Error::answered(Kind::Missing, response.status, None));
+        }
+        checked(self.forge, &response).map(|_| Step::Done(()))
+    }
+}

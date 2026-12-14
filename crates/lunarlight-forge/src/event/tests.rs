@@ -146,6 +146,14 @@ fn each_forge_s_event_names_are_read_as_their_kind() {
         (Forge::Forgejo, "action_run_", EventKind::Other),
         (Forge::Forgejo, "pull_request_sync", EventKind::Other),
         (Forge::Forgejo, "Pipeline Hook", EventKind::Other),
+        (Forge::GitHub, "issues", EventKind::Issue),
+        (Forge::Forgejo, "issues", EventKind::Issue),
+        (Forge::GitLab, "Issue Hook", EventKind::Issue),
+        (Forge::GitLab, "Confidential Issue Hook", EventKind::Issue),
+        (Forge::GitHub, "issue", EventKind::Other),
+        (Forge::GitHub, "Issue Hook", EventKind::Other),
+        (Forge::Forgejo, "issue_comment", EventKind::Other),
+        (Forge::GitLab, "issues", EventKind::Other),
     ];
     for (forge, name, kind) in cases {
         assert_eq!(EventKind::named(forge, name), kind, "{forge:?} {name}");
@@ -153,7 +161,14 @@ fn each_forge_s_event_names_are_read_as_their_kind() {
     let names: Vec<&str> = EventKind::ALL.iter().map(|kind| kind.name()).collect();
     assert_eq!(
         names,
-        ["push", "release", "pull_request", "workflow_run", "other"]
+        [
+            "push",
+            "release",
+            "pull_request",
+            "workflow_run",
+            "issue",
+            "other"
+        ]
     );
 }
 

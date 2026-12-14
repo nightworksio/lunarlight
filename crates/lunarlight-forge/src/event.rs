@@ -1,6 +1,7 @@
 //! A forge's webhook deliveries: which forge sent one and which event it
-//! is, told by its headers, and its push, release, pull request or workflow
-//! run read from its body into one model, whichever forge wrote it.
+//! is, told by its headers, and its push, release, pull request, workflow
+//! run or issue read from its body into one model, whichever forge wrote
+//! it.
 //!
 //! Whether the delivery came from the forge is not told here. That is
 //! `lunarlight-webhook`'s to verify, by the forge's scheme in its catalogue
@@ -22,6 +23,7 @@
 //! read after. A caller that takes deliveries of one forge alone names it
 //! with [`Delivery::from_forge`], and reads no other forge's headers.
 
+mod issue;
 mod pull;
 mod push;
 mod release;
@@ -34,6 +36,7 @@ use crate::answer::json;
 use crate::api::Forge;
 use crate::error::{Error, Kind};
 
+pub use issue::{IssueAction, IssueEvent};
 pub use pull::{PullAction, PullEvent};
 pub use push::{Push, PushedCommit};
 pub use release::{ReleaseAction, ReleaseEvent};
@@ -101,17 +104,22 @@ pub enum EventKind {
     /// `workflow_run`, Forgejo's `workflow_run_*` and `action_run_*`, and
     /// GitLab's `Pipeline Hook`.
     WorkflowRun,
+    /// An issue opened, edited, closed, reopened or deleted: `issues`, and
+    /// GitLab's `Issue Hook` and `Confidential Issue Hook` alike, the issue
+    /// telling whether it is confidential.
+    Issue,
     /// Any other event, which is not read.
     Other,
 }
 
 impl EventKind {
     /// Every kind, in this order.
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::Push,
         Self::Release,
         Self::PullRequest,
         Self::WorkflowRun,
+        Self::Issue,
         Self::Other,
     ];
 
@@ -123,6 +131,7 @@ impl EventKind {
             Self::Release => "release",
             Self::PullRequest => "pull_request",
             Self::WorkflowRun => "workflow_run",
+            Self::Issue => "issue",
             Self::Other => "other",
         }
     }
@@ -140,6 +149,8 @@ impl EventKind {
             (Forge::GitLab, "Pipeline Hook") | (Forge::GitHub | Forge::Forgejo, "workflow_run") => {
                 Self::WorkflowRun
             }
+            (Forge::GitLab, "Issue Hook" | "Confidential Issue Hook")
+            | (Forge::GitHub | Forge::Forgejo, "issues") => Self::Issue,
             (Forge::Forgejo, _) if forgejo_run(name) => Self::WorkflowRun,
             _ => Self::Other,
         }
@@ -332,6 +343,7 @@ impl Delivery {
             EventKind::WorkflowRun => {
                 Ok(Event::WorkflowRun(run::read(forge, &self.name, within()?)?))
             }
+            EventKind::Issue => Ok(Event::Issue(issue::read(forge, within()?)?)),
             EventKind::Other => Ok(Event::Other),
         }
     }
@@ -349,6 +361,8 @@ pub enum Event {
     PullRequest(PullEvent),
     /// A CI run requested, started or ended.
     WorkflowRun(WorkflowRun),
+    /// An issue opened, edited, closed, reopened or deleted.
+    Issue(IssueEvent),
     /// An event not read here, of the [`EventKind::Other`] kind.
     Other,
 }

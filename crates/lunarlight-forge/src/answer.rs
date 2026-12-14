@@ -103,6 +103,12 @@ pub(crate) fn number<'de, D: Deserializer<'de>>(deserializer: D) -> Result<u64, 
     Ok(number)
 }
 
+/// `text`, where it holds something: a forge writes an empty text where
+/// it has nothing to say, as GitHub does of a deployment's description.
+pub(crate) fn given(text: Option<String>) -> Option<String> {
+    text.filter(|text| !text.is_empty())
+}
+
 /// A number a forge wrote that is read as [`number`] reads one, where it is
 /// one member of a body among others that may be left out.
 #[derive(Deserialize)]
@@ -175,8 +181,21 @@ fn said(response: &Response) -> Option<Quoted> {
         Value::String(text) => text,
         other => other.to_string(),
     };
-    let excerpt = Quoted::excerpt(&text, MOST_SAID);
+    kept(&text)
+}
+
+/// At most [`MOST_SAID`] characters of `text`, withheld before they are
+/// cut, where it says anything.
+fn kept(text: &str) -> Option<Quoted> {
+    let excerpt = Quoted::excerpt(text, MOST_SAID);
     (!excerpt.as_str().trim().is_empty()).then_some(excerpt)
+}
+
+/// A refusal the forge wrote in a body it answered beside `status`, a
+/// success's, saying `text`: [`Kind::Declined`], what it said kept as a
+/// refusal's is.
+pub(crate) fn declined(status: u16, text: &str) -> Error {
+    Error::answered(Kind::Declined, status, kept(text))
 }
 
 /// Whether `response` says the forge's rate limit was reached: a `429` on

@@ -1,7 +1,9 @@
 //! Layer 2, engines: GitHub's, GitLab's and Forgejo's REST APIs as
-//! requests and answers, for the issues, pull requests, commits and
-//! releases of a repository, the files on its branches, and what its checks
-//! came to; and their webhook deliveries, read into one model.
+//! requests and answers, for the issues, pull requests, commits, releases,
+//! tags, milestones, deployments, variables and security alerts of a
+//! repository, the files on its branches, and what its checks came to; for
+//! the packages and the activity of its owner; and their webhook
+//! deliveries, read into one model.
 //!
 //! Nothing here sends a request. A [`Flow`] asks for each request it needs
 //! sent and reads each answer, so the same code runs on any client, in any
@@ -59,6 +61,23 @@
 //!   branch protection and rulesets together; and [`Keeping`] keeps a
 //!   comment up to date, found by a marker it carries and the account that
 //!   wrote it, and edited in place, or made where there is none.
+//! - The rest of a repository and of its owner: [`Tag`]s, listed, or read
+//!   one at a time by [`Tagging`], which follows an annotated tag to its
+//!   commit; [`Milestone`]s; GitHub's and GitLab's [`Deployment`]s, and a
+//!   GitHub deployment's [`DeploymentStatus`]es, each read into one
+//!   [`DeploymentState`]; CI [`Variable`]s, listed, read and written, a
+//!   value shown by its length alone; a run or a job started again, as an
+//!   [`Acting`] that reads only whether the forge did it; a pull request
+//!   handed to its merge queue or taken out of it by [`Queueing`]; and the
+//!   [`Alerts`] of a repository's security tools, GitHub's code scanning,
+//!   Dependabot and secret scanning alerts and GitLab's [`Vulnerabilities`],
+//!   each an [`Alert`] read into one [`AlertTool`], [`AlertState`] and
+//!   [`Severity`], a secret's value never read. An [`Owner`], an
+//!   organization, a GitLab group or a user, lists its [`Package`]s and its
+//!   [`Activity`]. GitHub's merge queue and GitLab's vulnerabilities are
+//!   asked through each forge's GraphQL API, which alone offers them, with
+//!   the same token, and a refusal a GraphQL answer lists is
+//!   [`Kind::Declined`].
 //! - Webhook deliveries: [`Delivery`] tells which forge sent one and which
 //!   [`EventKind`] it is from its headers, `X-Forgejo-Event`,
 //!   `X-Gitea-Event`, `X-Gitlab-Event` and `X-GitHub-Event` read in that
@@ -68,9 +87,11 @@
 //!   with its reference, the commits before and after, its
 //!   [`PushedCommit`]s, every path they changed, and whether the forge cut
 //!   the list short, as GitHub, which lists at most [`GITHUB_PUSHED`] and
-//!   says nothing of the rest, may; a [`ReleaseEvent`]; a [`PullEvent`]; or
-//!   a [`WorkflowRun`], each action read into one [`ReleaseAction`] or
-//!   [`PullAction`] with the forge's own word kept beside it.
+//!   says nothing of the rest, may; a [`ReleaseEvent`]; a [`PullEvent`];
+//!   a [`WorkflowRun`]; or an [`IssueEvent`], GitLab's `Issue Hook` and
+//!   `Confidential Issue Hook` both an issue, each action read into one
+//!   [`ReleaseAction`], [`PullAction`] or [`IssueAction`] with the forge's
+//!   own word kept beside it.
 //! - A GitHub App's installation tokens: [`App`] signs the JWT the app
 //!   asserts itself with, through `lunarlight-crypto`'s
 //!   [`Signer`](lunarlight_crypto::Signer), RS256 and back-dated
@@ -142,6 +163,8 @@
 #![deny(clippy::arithmetic_side_effects)]
 
 mod account;
+mod activity;
+mod alert;
 mod answer;
 mod api;
 mod app;
@@ -149,27 +172,38 @@ mod branch;
 mod check;
 mod comment;
 mod commit;
+mod deployment;
 mod error;
 mod event;
 mod file;
+mod graphql;
 mod issue;
 mod keep;
 mod list;
+mod milestone;
+mod owner;
+mod package;
 mod poll;
 #[cfg(feature = "problem")]
 mod problem;
 mod pull;
+mod queue;
 mod release;
 mod repository;
+mod rerun;
 mod single;
 mod state;
 #[cfg(test)]
 mod tables;
 #[cfg(test)]
 mod testing;
+mod tag;
 mod tree;
+mod variable;
 
 pub use account::Account;
+pub use activity::Activity;
+pub use alert::{Alert, AlertState, AlertTool, Alerts, Severity, Vulnerabilities};
 pub use answer::MOST_SAID;
 pub use api::{
     AGENT, Api, CODEBERG_API, FORGEJO_PAGE, Forge, GITHUB_API, GITHUB_MEDIA, GITHUB_VERSION,
@@ -183,10 +217,12 @@ pub use branch::Branch;
 pub use check::{Check, CheckKind, CheckState, Checking, Required, Requiring};
 pub use comment::Comment;
 pub use commit::{Commit, Person};
+pub use deployment::{Deployment, DeploymentState, DeploymentStatus};
 pub use error::{Error, Kind};
 pub use event::{
-    Delivery, Event, EventKind, EventLimits, GITHUB_PUSHED, MOST_EVENT_BYTES, MOST_PUSHED,
-    PullAction, PullEvent, Push, PushedCommit, ReleaseAction, ReleaseEvent, WorkflowRun,
+    Delivery, Event, EventKind, EventLimits, GITHUB_PUSHED, IssueAction, IssueEvent,
+    MOST_EVENT_BYTES, MOST_PUSHED, PullAction, PullEvent, Push, PushedCommit, ReleaseAction,
+    ReleaseEvent, WorkflowRun,
 };
 pub use file::{
     Change, Committed, Committing, File, MOST_CHANGED, MOST_FILE_PATH, ReadFile, Revision,
@@ -195,10 +231,16 @@ pub use issue::{Issue, NewIssue};
 pub use keep::{Keeping, Kept, On};
 pub use list::{List, Listed};
 pub use lunarlight_http::{Cursor, Flow, Polled, Step, Validators, run};
+pub use milestone::Milestone;
+pub use owner::{Owner, OwnerKind};
+pub use package::Package;
 pub use poll::{Every, Judged, Poll, Pollable};
 pub use pull::{NewPull, PullRequest};
+pub use queue::Queueing;
 pub use release::{NewRelease, Release};
 pub use repository::{MOST_GITLAB_NAMES, MOST_NAME, MOST_NUMBER, MOST_PATH, Repository};
-pub use single::{Create, Get};
+pub use single::{Acting, Create, Get};
 pub use state::{State, Which};
+pub use tag::{Tag, Tagging};
 pub use tree::{Entry, EntryKind};
+pub use variable::Variable;

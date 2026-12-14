@@ -39,9 +39,14 @@ impl Explain for Error {
                 "Name the path of a file.",
             ),
             Kind::Missing => (
-                "The repository, the branch or the commit the write names is not there.",
+                "What the write names is not there: the repository, the branch, the commit, the run, the job, the variable or the pull request.",
                 "Nothing was written.",
-                "Make the branch, or name one that is there.",
+                "Make the branch, or name what is there.",
+            ),
+            Kind::Declined => (
+                "The forge declined to do what was asked.",
+                "Nothing was done.",
+                "Read what the forge said of it, put that right, then ask again.",
             ),
             Kind::Unsupported => (
                 "The forge's API cannot do what was asked.",
@@ -115,7 +120,8 @@ mod tests {
             (Kind::BadToken, "A credential could not be carried"),
             (Kind::Conflict, "The branch holds other"),
             (Kind::NotAFile, "What is at the path"),
-            (Kind::Missing, "The repository, the branch or the commit"),
+            (Kind::Missing, "What the write names is not there"),
+            (Kind::Declined, "The forge declined"),
             (Kind::NotAnEvent, "The delivery's headers name no event"),
             (Kind::Unsigned, "The app's JWT could not be signed"),
             (Kind::NoToken, "The forge answered with no token"),

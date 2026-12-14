@@ -18,18 +18,18 @@ use crate::state::{State, Which};
 /// An issue, as any of the forges describes it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Issue {
-    number: u64,
-    title: String,
-    body: Option<String>,
-    state: State,
-    author: Option<Account>,
-    labels: Vec<String>,
-    url: String,
-    created: Timestamp,
-    updated: Option<Timestamp>,
-    closed: Option<Timestamp>,
-    confidential: bool,
-    reason: Option<String>,
+    pub(crate) number: u64,
+    pub(crate) title: String,
+    pub(crate) body: Option<String>,
+    pub(crate) state: State,
+    pub(crate) author: Option<Account>,
+    pub(crate) labels: Vec<String>,
+    pub(crate) url: String,
+    pub(crate) created: Timestamp,
+    pub(crate) updated: Option<Timestamp>,
+    pub(crate) closed: Option<Timestamp>,
+    pub(crate) confidential: bool,
+    pub(crate) reason: Option<String>,
 }
 
 impl Issue {
@@ -159,7 +159,7 @@ impl NewIssue {
 
 /// An issue, as GitHub and Forgejo describe it.
 #[derive(Deserialize)]
-struct HubIssue {
+pub(crate) struct HubIssue {
     #[serde(deserialize_with = "number")]
     number: u64,
     title: String,
@@ -180,7 +180,7 @@ impl HubIssue {
     /// The issue, or nothing where it is a pull request: GitHub and Forgejo
     /// list pull requests among issues, and answer one asked for as an
     /// issue.
-    fn read(self) -> Result<Option<Issue>, Error> {
+    pub(crate) fn read(self) -> Result<Option<Issue>, Error> {
         if self.pull_request.is_some() {
             return Ok(None);
         }
