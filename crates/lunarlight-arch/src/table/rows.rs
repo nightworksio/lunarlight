@@ -509,9 +509,11 @@ pub(super) const ROWS: &[Component] = &[
     },
     // A Spin component, through `wasip2`'s `wasi:http` and the world of
     // Spin's cron trigger bound by `wit-bindgen`, as the kit's Spin adapters
-    // reach their host.
+    // reach their host. Its test has node serve an application in Spin, the
+    // ban it lifts.
     Component {
         outside: Some(&["http", "wasip2", "wit-bindgen"]),
+        bans: Bans::Lifts(&["std::process::Command"]),
         ..Row::new("lunarlight-moth-spin", Layer::MothHosts, Role::Host)
     },
     // A Fastly Compute service, through `fastly`. A workspace of its own,
