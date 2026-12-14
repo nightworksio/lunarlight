@@ -7,25 +7,27 @@
 //! holds is written as JSON as [`Cassette::exchanges`] says, and the file
 //! again as [`Cassette::written`] writes it.
 //!
-//! A request crosses as JSON and its body as bytes:
+//! A request crosses as JSON:
 //!
 //! ```text
 //! { "method": "POST",
 //!   "url": [{ "plain": "https://api.example/v1/notes?key=" }, { "secret": 0 }],
 //!   "headers": [["authorization", [{ "plain": "Bearer " }, { "secret": 1 }]],
 //!               ["content-type", "application/json"]],
+//!   "body": { "text": "{\"title\":\"a\"}" },
 //!   "sealed": false }
 //! ```
 //!
 //! The URL and each header's value are texts, plain or in pieces, where a
 //! credential is the secret handle at its place among those the call is
-//! handed; `sealed` is whether the body carries a secret, so that it is not
-//! recorded. A response answers `{ "status", "headers", "body" }`, its
-//! headers `[name, value]` pairs and its body `{ "text": "…" }`,
-//! `{ "base64": "…" }` where it is not UTF-8, or `null` where it was not
-//! kept. A request that went unanswered is a [`Failure`] of the way it went
-//! unanswered: `unsendable`, `refused`, `unconnected`, `broken` or
-//! `timed_out`.
+//! handed. The body is written as a cassette writes one, `{ "text": "…" }`
+//! or `{ "base64": "…" }`, or left out where there is none, and `sealed`
+//! is whether it carries a secret, so that it is not recorded. A response
+//! answers `{ "status", "headers", "body" }`, its headers `[name, value]`
+//! pairs and its body `{ "text": "…" }`, `{ "base64": "…" }` where it is
+//! not UTF-8, or `null` where it was not kept. A request that went
+//! unanswered is a [`Failure`] of the way it went unanswered:
+//! `unsendable`, `refused`, `unconnected`, `broken` or `timed_out`.
 //!
 //! A scrub is written as JSON, each part of it left out for what ships:
 //!
@@ -299,19 +301,20 @@ struct Sent {
     url: Written,
     #[serde(default)]
     headers: Vec<(String, Written)>,
+    body: Option<Form>,
     #[serde(default)]
     sealed: bool,
 }
 
-/// The request `sent` writes, with `body`, each secret it names taken from
-/// `secrets`.
+/// The request `sent` writes, each secret it names taken from `secrets`.
 ///
 /// # Errors
 ///
 /// A [`Failure`] of kind `request` where `sent` is not JSON of its shape,
-/// its method is none HTTP's client sends, or a text names a secret it was
-/// not handed or one whose value is not UTF-8.
-fn request(sent: &str, body: &[u8], secrets: &[&Secret]) -> Result<Request, Failure> {
+/// its method is none HTTP's client sends, its body is no base64 where it
+/// says it is, or a text names a secret it was not handed or one whose
+/// value is not UTF-8.
+fn request(sent: &str, secrets: &[&Secret]) -> Result<Request, Failure> {
     let sent: Sent = read(sent)?;
     let method = METHODS
         .into_iter()
@@ -322,7 +325,10 @@ fn request(sent: &str, body: &[u8], secrets: &[&Secret]) -> Result<Request, Fail
                 "the method is none of GET, HEAD, POST, PUT, PATCH and DELETE",
             )
         })?;
-    let mut request = Request::new(method, text(sent.url, secrets)?).body(body);
+    let body = sent.body.map(Form::bytes).transpose();
+    let body = body.map_err(|()| Failure::new(Failure::REQUEST, "the body is no base64"))?;
+    let url = text(sent.url, secrets)?;
+    let mut request = Request::new(method, url).body(body.unwrap_or_default());
     for (name, value) in sent.headers {
         request = request.header(name, text(value, secrets)?);
     }
@@ -438,9 +444,8 @@ impl Replay {
         Ok(Self(replay))
     }
 
-    /// The answer to the request `request` writes, with `body`, each secret
-    /// it names the one at its place in `secrets`: `{ "status", "headers",
-    /// "body" }`.
+    /// The answer to the request `request` writes, each secret it names the
+    /// one at its place in `secrets`: `{ "status", "headers", "body" }`.
     ///
     /// # Errors
     ///
@@ -448,8 +453,8 @@ impl Replay {
     /// where the cassette holds no answer to it, or the way it was recorded
     /// as unanswered; and of kind `request` where `request` is not JSON of
     /// its shape.
-    pub fn send(&self, request: &str, body: &[u8], secrets: &[&Secret]) -> Result<String, Failure> {
-        let request = self::request(request, body, secrets)?;
+    pub fn send(&self, request: &str, secrets: &[&Secret]) -> Result<String, Failure> {
+        let request = self::request(request, secrets)?;
         match poll_once(self.0.send(request)) {
             Poll::Ready(answer) => answer
                 .map(|response| answered(&response))
@@ -611,14 +616,20 @@ enum Form {
     Base64(String),
 }
 
+impl Form {
+    /// The bytes it writes, or nothing where it is no base64.
+    fn bytes(self) -> Result<Vec<u8>, ()> {
+        match self {
+            Self::Text(text) => Ok(text.into_bytes()),
+            Self::Base64(encoded) => STANDARD.decode(encoded).map_err(drop),
+        }
+    }
+}
+
 impl Received {
     /// The response it answers, or nothing where its body is no base64.
     fn response(self) -> Result<Response, ()> {
-        let body = match self.body {
-            None => None,
-            Some(Form::Text(text)) => Some(text.into_bytes()),
-            Some(Form::Base64(encoded)) => Some(STANDARD.decode(encoded).map_err(drop)?),
-        };
+        let body = self.body.map(Form::bytes).transpose()?;
         Ok(Response {
             status: self.status,
             headers: Headers::received(self.headers),
@@ -667,18 +678,18 @@ impl Recorder {
         })
     }
 
-    /// Sends the request `request` writes, with `body`, each secret it
-    /// names the one at its place in `secrets`, through the host's client,
-    /// and records it: it asks the host to send it, and is done with the
-    /// response, `{ "status", "headers", "body" }`.
+    /// Sends the request `request` writes, each secret it names the one at
+    /// its place in `secrets`, through the host's client, and records it:
+    /// it asks the host to send it, and is done with the response,
+    /// `{ "status", "headers", "body" }`.
     ///
     /// It is done with a [`Failure`] of the way the request went
     /// unanswered, where the host answers one or the request is one no
     /// client sends, and of kind `request` where `request` is not JSON of
     /// its shape or the host's answer cannot be read.
     #[must_use]
-    pub fn send(&self, request: &str, body: &[u8], secrets: &[&Secret]) -> Step<String> {
-        let request = match self::request(request, body, secrets) {
+    pub fn send(&self, request: &str, secrets: &[&Secret]) -> Step<String> {
+        let request = match self::request(request, secrets) {
             Ok(request) => request,
             Err(failure) => return Step::Done(Err(failure)),
         };

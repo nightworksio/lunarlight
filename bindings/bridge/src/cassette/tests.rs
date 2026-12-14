@@ -167,7 +167,8 @@ fn a_leak_is_refused_by_the_places_it_is_at_and_never_by_the_secret() {
     let places = refused.detail["places"].as_array().unwrap();
     assert!(!places.is_empty());
     let shown = refused.json();
-    assert!(!shown.contains("tok-9f8e") && !shown.contains("746f6b2d396638653764366335623461"), "{shown}");
+    let hexed = "746f6b2d396638653764366335623461";
+    assert!(!shown.contains("tok-9f8e") && !shown.contains(hexed), "{shown}");
 }
 
 #[test]
@@ -175,7 +176,7 @@ fn a_replay_answers_what_matches_and_says_what_strayed() {
     let replay = Replay::new(&one(), r#"{ "matching": { "paths": ["/v1/notes/{id}"] } }"#).unwrap();
     let answer = parsed(
         &replay
-            .send(&sent("https://api.example/v1/notes/8"), b"", &[])
+            .send(&sent("https://api.example/v1/notes/8"), &[])
             .unwrap(),
     );
     assert_eq!(answer["status"], 200);
@@ -185,7 +186,7 @@ fn a_replay_answers_what_matches_and_says_what_strayed() {
         json!([["content-type", "application/json"]])
     );
     let stray = replay
-        .send(&sent("https://api.example/v1/other"), b"", &[])
+        .send(&sent("https://api.example/v1/other"), &[])
         .unwrap_err();
     assert_eq!(stray.kind, "refused");
     let strayed = replay.finish().unwrap_err();
@@ -218,9 +219,9 @@ fn a_replay_takes_its_rules_and_refuses_what_it_cannot_read() {
         "headers": [["accept", "application/json"]],
     });
     for _ in 0..2 {
-        assert!(replay.send(&accepted.to_string(), b"", &[]).is_ok());
+        assert!(replay.send(&accepted.to_string(), &[]).is_ok());
     }
-    assert!(replay.send(&sent("https://api.example/v1/notes/7"), b"", &[]).is_err());
+    assert!(replay.send(&sent("https://api.example/v1/notes/7"), &[]).is_err());
     assert_eq!(replay.finish(), Ok(()));
     let template = Replay::new(&one(), r#"{ "matching": { "paths": ["relative"] } }"#);
     let template = template.unwrap_err();
@@ -235,9 +236,10 @@ fn a_request_takes_each_secret_by_its_place_and_a_method_http_sends() {
         "method": "POST",
         "url": [{ "plain": "https://api.example/v1/notes?key=" }, { "secret": 0 }],
         "headers": [["authorization", [{ "plain": "Bearer " }, { "secret": 0 }]]],
+        "body": { "text": "{}" },
         "sealed": true,
     });
-    let made = request(&written.to_string(), b"{}", &[&token]).unwrap();
+    let made = request(&written.to_string(), &[&token]).unwrap();
     assert_eq!(made.method, Method::Post);
     assert!(made.sealed);
     assert_eq!(made.body, b"{}");
@@ -246,16 +248,23 @@ fn a_request_takes_each_secret_by_its_place_and_a_method_http_sends() {
     assert!(!shown.contains("tok-9f8e"), "{shown}");
     for method in ["GET", "HEAD", "PUT", "PATCH", "DELETE"] {
         let given = json!({ "method": method, "url": "https://api.example/" });
-        assert!(request(&given.to_string(), b"", &[]).is_ok(), "{method}");
+        assert!(request(&given.to_string(), &[]).is_ok(), "{method}");
     }
     let lower = json!({ "method": "get", "url": "https://api.example/" });
-    let refused = request(&lower.to_string(), b"", &[]).unwrap_err();
+    let refused = request(&lower.to_string(), &[]).unwrap_err();
     assert_eq!(
         refused.message,
         "the method is none of GET, HEAD, POST, PUT, PATCH and DELETE"
     );
     let unhanded = json!({ "method": "GET", "url": [{ "secret": 0 }] });
-    assert_eq!(request(&unhanded.to_string(), b"", &[]).unwrap_err().kind, "request");
+    assert_eq!(request(&unhanded.to_string(), &[]).unwrap_err().kind, "request");
+    let put = |body: Value| {
+        json!({ "method": "PUT", "url": "https://api.example/", "body": body }).to_string()
+    };
+    let bytes = request(&put(json!({ "base64": "/wA=" })), &[]).unwrap();
+    assert_eq!(bytes.body, [0xff, 0]);
+    let refused = request(&put(json!({ "base64": "%" })), &[]).unwrap_err();
+    assert_eq!(refused.message, "the body is no base64");
 }
 
 /// A recorder that records by a clock standing at the start of 2027.
@@ -272,7 +281,7 @@ fn a_recorder_asks_the_host_to_send_and_hands_over_no_secret_it_sent() {
         "url": "https://api.example/v1/notes/7",
         "headers": [["authorization", [{ "plain": "Bearer " }, { "secret": 0 }]]],
     });
-    let task = asked(recorder.send(&signed.to_string(), b"", &[&token]));
+    let task = asked(recorder.send(&signed.to_string(), &[&token]));
     assert_eq!(task.question(), r#"{"call":"send","port":"http"}"#);
     let echoed = json!({ "ok": {
         "status": 200,
@@ -282,11 +291,11 @@ fn a_recorder_asks_the_host_to_send_and_hands_over_no_secret_it_sent() {
     let answer = parsed(&done(task.answer(&echoed.to_string())).unwrap());
     assert_eq!(answer["body"], json!({ "text": "your token is tok-9f8e7d6c5b4a" }));
     let binary = json!({ "ok": { "status": 204, "body": { "base64": "/wA=" } } });
-    let task = asked(recorder.send(&sent("https://api.example/v1/bytes"), b"", &[]));
+    let task = asked(recorder.send(&sent("https://api.example/v1/bytes"), &[]));
     let answer = parsed(&done(task.answer(&binary.to_string())).unwrap());
     assert_eq!(answer["body"], json!({ "base64": "/wA=" }));
     let unkept = json!({ "ok": { "status": 200, "body": null } });
-    let task = asked(recorder.send(&sent("https://api.example/v1/long"), b"", &[]));
+    let task = asked(recorder.send(&sent("https://api.example/v1/long"), &[]));
     assert_eq!(parsed(&done(task.answer(&unkept.to_string())).unwrap())["body"], Value::Null);
     let cassette = recorder.cassette().unwrap();
     let file = cassette.written().unwrap();
@@ -302,10 +311,10 @@ fn a_recorder_asks_the_host_to_send_and_hands_over_no_secret_it_sent() {
 #[test]
 fn a_recorder_records_how_a_request_went_unanswered() {
     let recorder = recorder(&json!({}), &[]);
-    let task = asked(recorder.send(&sent("https://api.example/"), b"", &[]));
+    let task = asked(recorder.send(&sent("https://api.example/"), &[]));
     let refused = done(task.answer(r#"{ "error": "timed_out" }"#)).unwrap_err();
     assert_eq!(refused.kind, "timed_out");
-    let task = asked(recorder.send(&sent("https://api.example/"), b"", &[]));
+    let task = asked(recorder.send(&sent("https://api.example/"), &[]));
     let unknown = done(task.answer(r#"{ "error": "gone" }"#)).unwrap_err();
     assert_eq!(
         (unknown.kind, unknown.message.as_str()),
@@ -314,10 +323,10 @@ fn a_recorder_records_how_a_request_went_unanswered() {
             "the answer cannot be read: the way a request went unanswered"
         )
     );
-    let task = asked(recorder.send(&sent("https://api.example/"), b"", &[]));
+    let task = asked(recorder.send(&sent("https://api.example/"), &[]));
     let unread = done(task.answer(r#"{ "ok": { "status": 200, "body": { "base64": "%" } } }"#));
     assert_eq!(unread.unwrap_err().kind, "request");
-    let task = asked(recorder.send(&sent("https://api.example/"), b"", &[]));
+    let task = asked(recorder.send(&sent("https://api.example/"), &[]));
     let unread = done(task.answer(r#"{ "ok": { "status": "200" } }"#));
     assert_eq!(unread.unwrap_err().kind, "request");
     let held = parsed(&recorder.cassette().unwrap().exchanges());
@@ -332,14 +341,14 @@ fn a_request_no_client_sends_is_refused_before_the_host_is_asked() {
         "url": "https://api.example/",
         "headers": [["bad name", "x"]],
     });
-    let refused = done(recorder.send(&broken.to_string(), b"", &[])).unwrap_err();
+    let refused = done(recorder.send(&broken.to_string(), &[])).unwrap_err();
     assert_eq!(refused.kind, "unsendable");
     assert!(recorder.host.taken().is_none());
-    let task = asked(recorder.send(&sent("https://api.example/"), b"", &[]));
+    let task = asked(recorder.send(&sent("https://api.example/"), &[]));
     let answer = done(task.answer(r#"{ "ok": { "status": 200, "body": { "text": "" } } }"#));
     assert!(answer.is_ok());
     assert_eq!(
-        done(recorder.send("{}", b"", &[])).unwrap_err().kind,
+        done(recorder.send("{}", &[])).unwrap_err().kind,
         "request"
     );
     let client = Sender(Arc::new(Host::default()));

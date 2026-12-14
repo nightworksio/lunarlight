@@ -60,9 +60,9 @@ fn replayed(input: &Value, cassette: &Cassette) -> Value {
             "method": asked["method"],
             "url": asked["url"],
             "headers": asked["headers"],
+            "body": { "text": asked["body"] },
         });
-        let body = asked["body"].as_str().unwrap().as_bytes();
-        let answer = replay.send(&request.to_string(), body, &[]);
+        let answer = replay.send(&request.to_string(), &[]);
         let now = unmatched(&replay);
         answers.push(match answer {
             Ok(text) => {
