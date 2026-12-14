@@ -11,13 +11,15 @@
 //! - every report this crate writes is valid against that file, read back
 //!   from the JSON it rendered, so the generator's reading of the types
 //!   cannot drift from serde's either (a required key that is `null`, say);
-//! - a document that is not a report is refused, so the two above are not
-//!   passed by a schema that accepts anything.
+//! - a document that is not a report is refused, at the place in the schema
+//!   that refuses it, so the two above are not passed by a schema that
+//!   accepts anything.
 //!
-//! The validator below knows the keywords the generated schema uses and
-//! panics on any other, so a keyword the generator starts to write is never
-//! silently unchecked.
+//! The file is read and documents are checked by `lunarlight-schema`, which
+//! refuses a schema with any keyword it does not take, so a keyword the
+//! generator starts to write is never silently unchecked.
 
+use lunarlight_schema::Schema;
 use lunarlight_secret::{Secret, SecretText};
 use serde_json::{Value, json};
 
@@ -55,124 +57,25 @@ pub(crate) fn every_key(schema: &mut schemars::Schema) {
     schema.insert("required".to_owned(), Value::Array(keys));
 }
 
-/// The published schema, read.
+/// The published schema, as JSON.
 fn published() -> Value {
     serde_json::from_str(PUBLISHED).unwrap()
 }
 
-/// What JSON Schema calls the type of `value`.
-fn kind(value: &Value) -> &'static str {
-    match value {
-        Value::Null => "null",
-        Value::Bool(_) => "boolean",
-        Value::Number(number) if number.is_f64() => "number",
-        Value::Number(_) => "integer",
-        Value::String(_) => "string",
-        Value::Array(_) => "array",
-        Value::Object(_) => "object",
-    }
+/// Where `document` is first off the published schema: the keyword it does
+/// not meet and that keyword's place in the schema. `None` where it is a
+/// report.
+fn refused(document: &Value) -> Option<(&'static str, String)> {
+    Schema::read(PUBLISHED)
+        .unwrap()
+        .check(&document.to_string())
+        .unwrap()
+        .map(|failure| (failure.keyword(), failure.at().to_owned()))
 }
 
-/// Every way `value`, found at `at`, breaks `schema`, which is `root` or a
-/// part of it.
-fn broken(root: &Value, schema: &Value, value: &Value, at: &str, found: &mut Vec<String>) {
-    for (keyword, rule) in schema.as_object().unwrap() {
-        match keyword.as_str() {
-            "$schema" | "$defs" | "title" | "description" | "format" => {}
-            "$ref" => {
-                let name = rule.as_str().unwrap().strip_prefix("#/$defs/").unwrap();
-                broken(root, &root["$defs"][name], value, at, found);
-            }
-            "type" => {
-                let allowed: Vec<&str> = match rule {
-                    Value::Array(several) => several.iter().filter_map(Value::as_str).collect(),
-                    one => one.as_str().into_iter().collect(),
-                };
-                if !allowed.contains(&kind(value)) {
-                    found.push(format!("{at} is {}", kind(value)));
-                }
-            }
-            "const" => {
-                if value != rule {
-                    found.push(format!("{at} is not {rule}"));
-                }
-            }
-            "minimum" => {
-                if value
-                    .as_f64()
-                    .is_some_and(|number| Some(number) < rule.as_f64())
-                {
-                    found.push(format!("{at} is below {rule}"));
-                }
-            }
-            "required" => absent(rule, value, at, found),
-            "properties" => properties(root, rule, value, at, found),
-            "items" => {
-                for (index, item) in value.as_array().into_iter().flatten().enumerate() {
-                    broken(root, rule, item, &format!("{at}[{index}]"), found);
-                }
-            }
-            "anyOf" => {
-                let any = rule.as_array().unwrap().iter().any(|alternative| {
-                    let mut inner = Vec::new();
-                    broken(root, alternative, value, at, &mut inner);
-                    inner.is_empty()
-                });
-                if !any {
-                    found.push(format!("{at} is none of the alternatives"));
-                }
-            }
-            "oneOf" => {
-                let matched = rule
-                    .as_array()
-                    .unwrap()
-                    .iter()
-                    .filter(|alternative| {
-                        let mut inner = Vec::new();
-                        broken(root, alternative, value, at, &mut inner);
-                        inner.is_empty()
-                    })
-                    .count();
-                if matched != 1 {
-                    found.push(format!("{at} is {matched} of the alternatives"));
-                }
-            }
-            unknown => panic!("the validator does not know the keyword {unknown}"),
-        }
-    }
-}
-
-/// Every key of `required` that `value`, found at `at`, lacks.
-fn absent(required: &Value, value: &Value, at: &str, found: &mut Vec<String>) {
-    // A value that is no object is refused by `type`, once.
-    let keys = value
-        .as_object()
-        .into_iter()
-        .flat_map(|_| required.as_array().unwrap());
-    for key in keys {
-        if value.get(key.as_str().unwrap()).is_none() {
-            found.push(format!("{at} has no {key}"));
-        }
-    }
-}
-
-/// Every way a member of `value`, found at `at`, breaks the schema
-/// `properties` gives for its key.
-fn properties(root: &Value, properties: &Value, value: &Value, at: &str, found: &mut Vec<String>) {
-    for (key, part) in properties.as_object().unwrap() {
-        if let Some(inner) = value.get(key) {
-            broken(root, part, inner, &format!("{at}.{key}"), found);
-        }
-    }
-}
-
-/// Every way `document` breaks the published schema, sorted.
-fn refused(document: &Value) -> Vec<String> {
-    let schema = published();
-    let mut found = Vec::new();
-    broken(&schema, &schema, document, "report", &mut found);
-    found.sort();
-    found
+/// The keyword `keyword` at `at`, as [`refused`] answers.
+fn off(keyword: &'static str, at: &str) -> Option<(&'static str, String)> {
+    Some((keyword, at.to_owned()))
 }
 
 /// A report that is valid, to break one key at a time.
@@ -252,60 +155,47 @@ fn every_report_this_crate_writes_is_valid() {
     );
     for report in [Report::new("doctor"), Report::new(""), specimen(), each] {
         let line: Value = serde_json::from_str(&report.json().to_string()).unwrap();
-        assert_eq!(refused(&line), [] as [&str; 0], "{line}");
+        assert_eq!(refused(&line), None, "{line}");
         let indented: Value = serde_json::from_str(&format!("{:#}", report.json())).unwrap();
         assert_eq!(indented, line);
         assert_eq!(serde_json::to_value(&report).unwrap(), line);
     }
-    assert_eq!(refused(&valid()), [] as [&str; 0]);
+    assert_eq!(refused(&valid()), None);
 }
 
 #[test]
 fn a_report_of_another_version_is_refused() {
-    assert_eq!(
-        refused(&with("/version", json!(2))),
-        ["report.version is not 1"]
-    );
-    assert_eq!(
-        refused(&with("/version", json!(-1))),
-        ["report.version is below 0", "report.version is not 1"]
-    );
-    assert_eq!(
-        refused(&with("/version", json!(1.5))),
-        ["report.version is not 1", "report.version is number"]
-    );
-    assert_eq!(
-        refused(&with("/version", json!("1"))),
-        ["report.version is not 1", "report.version is string"]
-    );
+    let constant = off("const", "/properties/version/const");
+    assert_eq!(refused(&with("/version", json!(2))), constant);
+    assert_eq!(refused(&with("/version", json!(-1))), constant);
+    let typed = off("type", "/properties/version/type");
+    assert_eq!(refused(&with("/version", json!(1.5))), typed);
+    assert_eq!(refused(&with("/version", json!("1"))), typed);
 }
 
 #[test]
 fn a_report_without_one_of_its_keys_is_refused() {
     for key in ["version", "name", "status", "checks"] {
-        assert_eq!(
-            refused(&without("", key)),
-            [format!("report has no \"{key}\"")]
-        );
+        assert_eq!(refused(&without("", key)), off("required", "/required"));
     }
     for key in [
         "id", "title", "status", "what", "means", "todo", "location", "evidence",
     ] {
         assert_eq!(
             refused(&without("/checks/0", key)),
-            [format!("report.checks[0] has no \"{key}\"")]
+            off("required", "/$defs/Checked/required")
         );
     }
     for key in ["file", "line", "column"] {
         assert_eq!(
             refused(&without("/checks/0/location", key)),
-            ["report.checks[0].location is none of the alternatives"]
+            off("anyOf", "/$defs/Checked/properties/location/anyOf")
         );
     }
     for key in ["name", "value"] {
         assert_eq!(
             refused(&without("/checks/0/evidence/1", key)),
-            [format!("report.checks[0].evidence[1] has no \"{key}\"")]
+            off("required", "/$defs/Evidence/required")
         );
     }
 }
@@ -313,68 +203,37 @@ fn a_report_without_one_of_its_keys_is_refused() {
 #[test]
 fn a_status_that_is_not_one_of_the_four_is_refused() {
     for status in Status::ALL {
-        assert_eq!(
-            refused(&with("/status", json!(status.as_str()))),
-            [] as [&str; 0]
-        );
+        assert_eq!(refused(&with("/status", json!(status.as_str()))), None);
         assert_eq!(
             refused(&with("/checks/0/status", json!(status.as_str()))),
-            [] as [&str; 0]
+            None
         );
     }
-    assert_eq!(
-        refused(&with("/status", json!("error"))),
-        ["report.status is 0 of the alternatives"]
-    );
-    assert_eq!(
-        refused(&with("/checks/0/status", json!("OK"))),
-        ["report.checks[0].status is 0 of the alternatives"]
-    );
-    assert_eq!(
-        refused(&with("/checks/0/status", Value::Null)),
-        ["report.checks[0].status is 0 of the alternatives"]
-    );
+    let none = off("oneOf", "/$defs/Status/oneOf");
+    assert_eq!(refused(&with("/status", json!("error"))), none);
+    assert_eq!(refused(&with("/checks/0/status", json!("OK"))), none);
+    assert_eq!(refused(&with("/checks/0/status", Value::Null)), none);
 }
 
 #[test]
 fn a_value_of_the_wrong_type_is_refused() {
-    assert_eq!(refused(&json!([])), ["report is array"]);
-    assert_eq!(
-        refused(&with("/name", Value::Null)),
-        ["report.name is null"]
-    );
-    assert_eq!(
-        refused(&with("/checks", json!({}))),
-        ["report.checks is object"]
-    );
-    assert_eq!(
-        refused(&with("/checks/0", json!("cache.kind"))),
-        ["report.checks[0] is string"]
-    );
-    assert_eq!(
-        refused(&with("/checks/0/id", json!(7))),
-        ["report.checks[0].id is integer"]
-    );
-    assert_eq!(
-        refused(&with("/checks/0/what", Value::Null)),
-        ["report.checks[0].what is null"]
-    );
-    assert_eq!(
-        refused(&with("/checks/0/means", json!(false))),
-        ["report.checks[0].means is boolean"]
-    );
-    assert_eq!(
-        refused(&with("/checks/0/evidence", Value::Null)),
-        ["report.checks[0].evidence is null"]
-    );
-    assert_eq!(
-        refused(&with("/checks/0/evidence/0/value", json!(12))),
-        ["report.checks[0].evidence[0].value is integer"]
-    );
-    assert_eq!(
-        refused(&with("/checks/0/location", Value::Null)),
-        [] as [&str; 0]
-    );
+    let checked = |property: &str| format!("/$defs/Checked/properties/{property}/type");
+    let evidence = |property: &str| format!("/$defs/Evidence/properties/{property}/type");
+    for (document, at) in [
+        (json!([]), "/type".to_owned()),
+        (with("/name", Value::Null), "/properties/name/type".to_owned()),
+        (with("/checks", json!({})), "/properties/checks/type".to_owned()),
+        (with("/checks/0", json!("cache.kind")), "/$defs/Checked/type".to_owned()),
+        (with("/checks/0/id", json!(7)), checked("id")),
+        (with("/checks/0/what", Value::Null), checked("what")),
+        (with("/checks/0/means", json!(false)), checked("means")),
+        (with("/checks/0/evidence", Value::Null), checked("evidence")),
+        (with("/checks/0/evidence/0/value", json!(12)), evidence("value")),
+        (with("/checks/0/evidence/1/name", Value::Null), evidence("name")),
+    ] {
+        assert_eq!(refused(&document), off("type", &at), "{document}");
+    }
+    assert_eq!(refused(&with("/checks/0/location", Value::Null)), None);
     for location in [
         json!("app.toml:9"),
         json!({ "file": null, "line": 9, "column": null }),
@@ -385,13 +244,9 @@ fn a_value_of_the_wrong_type_is_refused() {
     ] {
         assert_eq!(
             refused(&with("/checks/0/location", location)),
-            ["report.checks[0].location is none of the alternatives"]
+            off("anyOf", "/$defs/Checked/properties/location/anyOf")
         );
     }
-    assert_eq!(
-        refused(&with("/checks/0/evidence/1/name", Value::Null)),
-        ["report.checks[0].evidence[1].name is null"]
-    );
 }
 
 #[test]
@@ -408,17 +263,4 @@ fn the_schema_names_the_statuses_and_the_version_the_code_does() {
     spelled.sort_unstable();
     assert_eq!(spelled, ["fail", "ok", "skip", "warn"]);
     assert_eq!(schema["properties"]["version"]["const"], json!(VERSION));
-}
-
-#[test]
-#[should_panic(expected = "the validator does not know the keyword maxLength")]
-fn a_keyword_the_validator_does_not_know_is_not_passed_over() {
-    let schema = json!({ "maxLength": 3 });
-    broken(
-        &schema,
-        &schema,
-        &json!("report"),
-        "report",
-        &mut Vec::new(),
-    );
 }

@@ -2053,6 +2053,7 @@ dependencies = [
  "lunarlight-lines",
  "lunarlight-port",
  "lunarlight-problem",
+ "lunarlight-schema",
  "lunarlight-secret",
  "lunarlight-shown",
  "lunarlight-testkit",

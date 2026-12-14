@@ -52,6 +52,10 @@ boon.workspace = true
 # The published schema is generated from the same types, in the tests alone
 # (src/schema.rs): nothing that depends on this crate builds schemars.
 schemars.workspace = true
+# The published schema read, and every report checked against it, by the
+# workspace's own JSON Schema checker, which refuses a keyword it does not
+# take (src/schema.rs).
+lunarlight-schema.workspace = true
 # A future polled once, for the tests of checks that answer at once or never.
 lunarlight-testkit = { workspace = true, features = ["vectors"] }
 
