@@ -15,17 +15,7 @@ import { ForgeError } from './error.ts';
 import type { Forge, Which } from './forge.ts';
 import { Listing } from './listing.ts';
 import type { Moment } from './moment.ts';
-import {
-    at,
-    atAny,
-    items,
-    maybe,
-    maybeText,
-    members,
-    number,
-    root,
-    text,
-} from './read.ts';
+import { at, atAny, items, maybe, maybeText, members, number, root, text } from './read.ts';
 import type { Repository } from './repository.ts';
 
 /**
@@ -75,15 +65,7 @@ export const ALERT_STATES: readonly AlertState[] = ['open', 'fixed', 'dismissed'
  * severity, `warning` and `note`.
  */
 export type Severity =
-    | 'critical'
-    | 'high'
-    | 'medium'
-    | 'low'
-    | 'info'
-    | 'unknown'
-    | 'error'
-    | 'warning'
-    | 'note';
+    'critical' | 'high' | 'medium' | 'low' | 'info' | 'unknown' | 'error' | 'warning' | 'note';
 
 /** Every severity, in the order Rust lists them. */
 export const SEVERITIES: readonly Severity[] = [

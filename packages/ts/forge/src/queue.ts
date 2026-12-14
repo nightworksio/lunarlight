@@ -18,16 +18,7 @@ import { compact } from './compact.ts';
 import { ForgeError } from './error.ts';
 import { data, graphqlRequest } from './graphql.ts';
 import { numbered } from './names.ts';
-import {
-    malformed,
-    maybe,
-    maybeNumber,
-    maybeText,
-    members,
-    root,
-    text,
-    textIn,
-} from './read.ts';
+import { malformed, maybe, maybeNumber, maybeText, members, root, text, textIn } from './read.ts';
 import type { Repository } from './repository.ts';
 
 /**

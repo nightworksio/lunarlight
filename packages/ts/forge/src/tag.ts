@@ -20,17 +20,7 @@ import { type Forge, sizedBy } from './forge.ts';
 import { Listing } from './listing.ts';
 import type { Moment } from './moment.ts';
 import { blank, segment } from './names.ts';
-import {
-    atAny,
-    items,
-    malformed,
-    maybe,
-    maybeText,
-    members,
-    needed,
-    root,
-    text,
-} from './read.ts';
+import { atAny, items, malformed, maybe, maybeText, members, needed, root, text } from './read.ts';
 import type { Repository } from './repository.ts';
 
 /** A tag, as any of the forges describes it. */

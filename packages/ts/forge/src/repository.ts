@@ -463,7 +463,9 @@ export class Repository {
             const query = forge === 'github' ? 'recursive=1' : `recursive=true&per_page=${size}`;
             tail = `/git/trees/${segment(reference)}${at}?${query}`;
         }
-        return new Listing(this.#api, this.#url + tail, (on, body) => Entry.page(on, below ?? '', body));
+        return new Listing(this.#api, this.#url + tail, (on, body) =>
+            Entry.page(on, below ?? '', body),
+        );
     }
 
     /**

@@ -141,9 +141,10 @@ const made = await repository.openIssue(new NewIssue('It broke').body('Here is h
   they changed and whether the forge cut the list short (GitHub lists at
   most `GITHUB_PUSHED` and says nothing of the rest; GitLab and Forgejo
   say how many were pushed), a `ReleaseEvent`, a `PullEvent`, a
-  `WorkflowRun` or an `IssueEvent`, GitLab's `Issue Hook` and `Confidential
-  Issue Hook` alike, each action read into one with the forge's own word kept
-  in `said()`; an event of no kind read is `undefined`, its body unread.
+  `WorkflowRun` or an `IssueEvent`, GitLab's `Issue Hook` and
+  `Confidential Issue Hook` alike, each action read into one with the
+  forge's own word kept in `said()`; an event of no kind read is
+  `undefined`, its body unread.
   Whether the delivery came from its forge is the webhook package's to
   verify, by the scheme of the forge its headers name (`github`, `gitlab`
   or `forgejo_gitea`), before its body is read; a header names a forge

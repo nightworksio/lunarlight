@@ -10,17 +10,7 @@ import { Listing } from './listing.ts';
 import type { Moment } from './moment.ts';
 import { queried, segment } from './names.ts';
 import type { Owner } from './owner.ts';
-import {
-    atAny,
-    items,
-    maybe,
-    maybeText,
-    members,
-    number,
-    root,
-    text,
-    texts,
-} from './read.ts';
+import { atAny, items, maybe, maybeText, members, number, root, text, texts } from './read.ts';
 import type { Repository } from './repository.ts';
 
 /** What a package holds. */
@@ -203,14 +193,7 @@ function page(forge: Forge, body: string): Page<Package> {
 
 /** A version of the GitHub package `name` of the type `kind`, as GitHub lists them. */
 function hubVersion(kind: string, name: string, node: Node): Package {
-    const found = members(node, [
-        'id',
-        'name',
-        'html_url',
-        'created_at',
-        'updated_at',
-        'metadata',
-    ]);
+    const found = members(node, ['id', 'name', 'html_url', 'created_at', 'updated_at', 'metadata']);
     const metadata = maybe(found, 'metadata');
     const described =
         metadata === undefined ? undefined : members(metadata, ['package_type', 'container']);
