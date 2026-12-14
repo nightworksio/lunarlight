@@ -217,9 +217,11 @@ others are in [L1 values](l1.md).
   letters in either case. It reads a whole title into the same `Bump`,
   each part from the first taking the shortest run that lets the rest
   match, a version the whole run up to white space with a `v` before a
-  digit left off; `to` is `None` where the pattern names no `{to}`. Its
-  match is a table of each part against each character, so its time is
-  their product however many `*` it holds. A pattern past
+  digit left off; `to` is `None` where the pattern names no `{to}`. It
+  is matched as a `glob` over a name, its placeholders slots held to what
+  each takes, title and pattern lower-cased as ASCII, so its time is the
+  pattern's length times the title's, and the title's again for each
+  placeholder, however many `*` it holds. A pattern past
   `MOST_PATTERN_BYTES`, 1024, is refused as `too_long`; then one that
   leaves a `{` open as `unclosed`, names another placeholder as
   `unknown`, names one twice as `repeated` or names no `{package}` as
