@@ -81,17 +81,19 @@ fn a_refusal_is_said_in_s3_s_words_and_a_large_object_as_too_large() {
     let large = answered(files.read(&path(), 3)).unwrap().unwrap_err();
     assert_eq!(large.reason(), FilesErrorKind::TooLarge);
     assert_eq!(large.detail(), "the read takes at most 3 bytes");
+    http.finish().unwrap();
 }
 
 #[test]
 fn a_request_unanswered_is_a_refusal_that_names_no_credential() {
-    let http = ScriptedHttp::default();
+    let http = ScriptedHttp::default().strays_answered();
     let files = S3Files::new(S3Objects::new(&bucket(), keys(), &http, clock()).unwrap());
     let refused = answered(files.remove(&path())).unwrap().unwrap_err();
     assert_eq!(refused.reason(), FilesErrorKind::Refused);
     let shown = format!("{refused} {refused:?} {:?}", files.objects());
     assert!(!shown.contains("wJalrXUtnFEMI"), "{shown}");
     assert_eq!(files.objects().name(), "notes");
+    http.finish().unwrap();
 }
 
 #[test]
