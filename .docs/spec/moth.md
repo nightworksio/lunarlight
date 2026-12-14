@@ -778,9 +778,13 @@ is the one started first.
   well.
 - **At least once.** A step's work is done at least once: a runner that
   stops after the work and before its record leaves the work to be done
-  again. Each try has a key, of its workflow, its instance, its step and
-  the number of its try, and work that must not be done twice is keyed
-  by it.
+  again. Each try has a key, of its workflow, its instance, the
+  instance's start, its step and the number of its try, and work that
+  must not be done twice is keyed by it. The start is the same on every
+  run of one start of an instance and another for each start, a draw
+  the engine keeps in the instance's record, and on Workers the instant
+  the platform made the instance at, so an instance forgotten and
+  started again under its id never reuses a key.
 
 | Host | Its instances and steps | A run that sleeps |
 |------|-------------------------|-------------------|
