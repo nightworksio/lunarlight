@@ -54,7 +54,11 @@ fn a_migration_that_ran_as_it_is_is_done_and_the_rest_pending() {
     let none = planned(&migrations, &[]).unwrap();
     assert_eq!(
         states(&none),
-        [(1, State::Pending), (2, State::Pending), (4, State::Pending)]
+        [
+            (1, State::Pending),
+            (2, State::Pending),
+            (4, State::Pending)
+        ]
     );
 }
 
@@ -68,10 +72,17 @@ fn a_migration_changed_after_it_ran_is_told_by_its_text_or_its_name() {
     let entries = planned(&migrations, &[text, named]).unwrap();
     assert_eq!(
         states(&entries),
-        [(1, State::Changed), (2, State::Changed), (4, State::Pending)]
+        [
+            (1, State::Changed),
+            (2, State::Changed),
+            (4, State::Pending)
+        ]
     );
     // It is named as the program names it.
-    assert_eq!(entries.get(1).map(|entry| entry.name.as_str()), Some("tags"));
+    assert_eq!(
+        entries.get(1).map(|entry| entry.name.as_str()),
+        Some("tags")
+    );
     assert_eq!(
         entries.first().and_then(|entry| refusal(entry, true)),
         Some(MigrationError::Changed {
@@ -135,7 +146,11 @@ fn a_migration_begun_and_not_finished_is_unfinished_whatever_its_text() {
     let entries = planned(&migrations, &[begun]).unwrap();
     assert_eq!(
         states(&entries),
-        [(1, State::Unfinished), (2, State::Pending), (4, State::Pending)]
+        [
+            (1, State::Unfinished),
+            (2, State::Pending),
+            (4, State::Pending)
+        ]
     );
     assert_eq!(
         entries.first().and_then(|entry| refusal(entry, true)),
@@ -157,7 +172,10 @@ fn a_failed_write_is_settled_by_what_the_record_holds() {
     assert_eq!(settled(&row(&migrations, 1, DONE), notes, true), Ok(true));
     assert_eq!(settled(&row(&migrations, 1, DONE), notes, false), Ok(false));
     for ours in [true, false] {
-        assert_eq!(settled(&row(&migrations, 1, STARTED), notes, ours), unfinished);
+        assert_eq!(
+            settled(&row(&migrations, 1, STARTED), notes, ours),
+            unfinished
+        );
     }
     let mut other = row(&migrations, 1, DONE);
     other.checksum = "another text".to_owned();
@@ -224,7 +242,11 @@ fn the_checksum_is_recorded_as_sixty_four_digits() {
 #[test]
 fn its_own_statements_are_written_in_the_dialect() {
     assert_eq!(
-        own(Dialect::Sqlite, FORGET, vec!["app".into(), 1.into(), STARTED.into()]),
+        own(
+            Dialect::Sqlite,
+            FORGET,
+            vec!["app".into(), 1.into(), STARTED.into()]
+        ),
         Statement::change(
             "DELETE FROM moth_migrations WHERE history = ?1 AND version = ?2 AND state = ?3",
             vec!["app".into(), 1.into(), STARTED.into()]
@@ -322,7 +344,9 @@ fn each_error_has_its_kind_and_says_what_went_wrong() {
         (
             MigrationError::Unreached(away.clone()),
             "unreached",
-            format!("the record of the migrations, or their lease, could not be read or written: {away}"),
+            format!(
+                "the record of the migrations, or their lease, could not be read or written: {away}"
+            ),
         ),
         (
             MigrationError::Failed {
@@ -342,7 +366,9 @@ fn each_error_has_its_kind_and_says_what_went_wrong() {
                 error: away.clone(),
             },
             "failed",
-            format!("migration 3, \"notes\", failed, and what it changed before may be kept; it is recorded as begun: {away}"),
+            format!(
+                "migration 3, \"notes\", failed, and what it changed before may be kept; it is recorded as begun: {away}"
+            ),
         ),
     ] {
         assert_eq!(error.kind(), kind);

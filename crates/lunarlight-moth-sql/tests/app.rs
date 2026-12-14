@@ -37,7 +37,12 @@ mod app {
         let kv = SqlKv::new(Arc::clone(&sqlite), LEASES);
         kv.lay_out().await.unwrap();
         let lifetime = Duration::from_secs(300);
-        let leases = Leases::new(kv, FakeClock::default(), vec!["migrations".to_owned()], lifetime);
+        let leases = Leases::new(
+            kv,
+            FakeClock::default(),
+            vec!["migrations".to_owned()],
+            lifetime,
+        );
         let runner = Migrator::new(Arc::clone(&sqlite), leases.unwrap(), Prompt, "web-1");
         (sqlite, runner)
     }
@@ -53,7 +58,10 @@ mod app {
         let app = App::new(()).migrate(runner, list("CREATE TABLE notes (id INTEGER);"));
         let app = app.start().await.unwrap();
         let rows: Vec<(i64, String)> = Database::new(&*sqlite)
-            .rows("SELECT version, state FROM moth_migrations WHERE history = $1", ("app",))
+            .rows(
+                "SELECT version, state FROM moth_migrations WHERE history = $1",
+                ("app",),
+            )
             .await
             .unwrap();
         assert_eq!(rows, [(1, "done".to_owned())]);

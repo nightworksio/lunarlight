@@ -382,8 +382,7 @@ fn planned(migrations: &Migrations, recorded: &[Recorded]) -> Result<Vec<Entry>,
             (_, None) => State::Unlisted,
             (STARTED, Some(_)) => State::Unfinished,
             (_, Some(migration))
-                if migration.name() != row.name
-                    || migration.checksum() != row.checksum =>
+                if migration.name() != row.name || migration.checksum() != row.checksum =>
             {
                 State::Changed
             }
@@ -397,7 +396,10 @@ fn planned(migrations: &Migrations, recorded: &[Recorded]) -> Result<Vec<Entry>,
         });
     }
     for migration in migrations.list() {
-        if recorded.iter().all(|row| row.version != migration.version()) {
+        if recorded
+            .iter()
+            .all(|row| row.version != migration.version())
+        {
             entries.push(Entry {
                 version: migration.version(),
                 name: migration.name().to_owned(),
@@ -757,11 +759,17 @@ impl<S: Sql, K: Kv, C: Clock, T: Timer> Migrator<S, K, C, T> {
         let pending: Vec<&Migration> = migrations
             .list()
             .iter()
-            .filter(|migration| recorded.iter().all(|row| row.version != migration.version()))
+            .filter(|migration| {
+                recorded
+                    .iter()
+                    .all(|row| row.version != migration.version())
+            })
             .collect();
         let controlling = pending.iter().find(|migration| {
             let statements = migration.statements(dialect);
-            statements.iter().any(|statement| scan::controls(statement, dialect))
+            statements
+                .iter()
+                .any(|statement| scan::controls(statement, dialect))
         });
         if let Some(migration) = controlling {
             return Err(MigrationError::Control {

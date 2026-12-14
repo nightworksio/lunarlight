@@ -28,9 +28,15 @@ fn a_tuple_binds_its_values_in_order() {
     assert_eq!((1_i64,).values(), [Value::Integer(1)]);
     assert_eq!(
         (1_i64, "two", None::<i64>).values(),
-        [Value::Integer(1), Value::Text("two".to_owned()), Value::Null],
+        [
+            Value::Integer(1),
+            Value::Text("two".to_owned()),
+            Value::Null
+        ],
     );
-    let twelve = (1_i64, 2_i64, 3_i64, 4_i64, 5_i64, 6_i64, 7_i64, 8_i64, 9_i64, 10_i64, 11_i64, 12_i64);
+    let twelve = (
+        1_i64, 2_i64, 3_i64, 4_i64, 5_i64, 6_i64, 7_i64, 8_i64, 9_i64, 10_i64, 11_i64, 12_i64,
+    );
     assert_eq!(
         twelve.values(),
         (1..=12).map(Value::Integer).collect::<Vec<_>>()
@@ -42,7 +48,10 @@ fn each_type_is_read_from_its_value_alone() {
     assert_eq!(Value::field(Value::Null), Some(Value::Null));
     assert_eq!(i64::field(Value::Integer(-7)), Some(-7));
     assert_eq!(i64::field(Value::Text("7".to_owned())), None);
-    assert_eq!(String::field(Value::Text("a".to_owned())), Some("a".to_owned()));
+    assert_eq!(
+        String::field(Value::Text("a".to_owned())),
+        Some("a".to_owned())
+    );
     assert_eq!(String::field(Value::Bytes(vec![97])), None);
     assert_eq!(Vec::<u8>::field(Value::Bytes(vec![1])), Some(vec![1]));
     assert_eq!(Vec::<u8>::field(Value::Text("a".to_owned())), None);
@@ -69,7 +78,10 @@ fn a_narrower_integer_is_read_where_it_fits() {
     assert_eq!(u16::field(Value::Integer(65_536)), None);
     assert_eq!(u32::field(Value::Integer(4_294_967_295)), Some(u32::MAX));
     assert_eq!(u32::field(Value::Integer(-1)), None);
-    assert_eq!(u64::field(Value::Integer(i64::MAX)), Some(9_223_372_036_854_775_807));
+    assert_eq!(
+        u64::field(Value::Integer(i64::MAX)),
+        Some(9_223_372_036_854_775_807)
+    );
     assert_eq!(u64::field(Value::Integer(-1)), None);
     assert_eq!(u64::field(Value::Text("1".to_owned())), None);
     assert_eq!(u8::WANTED, "an integer that fits a u8");

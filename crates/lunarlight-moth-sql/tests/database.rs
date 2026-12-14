@@ -135,7 +135,10 @@ mod database {
     async fn a_change_answers_how_many_rows_it_changed() {
         let database = notes().await;
         let changed = database
-            .change("UPDATE notes SET rank = $1 WHERE owner = $2", (5_i64, "ada"))
+            .change(
+                "UPDATE notes SET rank = $1 WHERE owner = $2",
+                (5_i64, "ada"),
+            )
             .await
             .unwrap();
         assert_eq!(changed, 2);
@@ -152,7 +155,10 @@ mod database {
         let refused = database
             .together(&[
                 Bound::change("DELETE FROM notes WHERE id = $1", (1_i64,)),
-                Bound::change("INSERT INTO notes (id, owner, pinned) VALUES ($1, $2, 0)", (2_i64, "bo")),
+                Bound::change(
+                    "INSERT INTO notes (id, owner, pinned) VALUES ($1, $2, 0)",
+                    (2_i64, "bo"),
+                ),
             ])
             .await;
         assert!(matches!(refused, Err(SqlError::Store(_))), "{refused:?}");
@@ -205,7 +211,10 @@ mod database {
     async fn a_dollar_in_a_string_is_text() {
         let database = notes().await;
         let rows: Vec<(String, i64)> = database
-            .rows("SELECT '$1 and ''$2''', id FROM notes WHERE id = $1", (3_i64,))
+            .rows(
+                "SELECT '$1 and ''$2''', id FROM notes WHERE id = $1",
+                (3_i64,),
+            )
             .await
             .unwrap();
         assert_eq!(rows, [("$1 and '$2'".to_owned(), 3)]);
@@ -228,9 +237,6 @@ mod database {
         let changed = sendable(database.change("DELETE FROM notes WHERE id = $1", (3_i64,)));
         assert_eq!(changed.await, Ok(1));
         let together = sendable(database.together(&[Bound::rows("SELECT 1 AS one", ())]));
-        assert_eq!(
-            together.await.map(|answers| answers.len()),
-            Ok(1)
-        );
+        assert_eq!(together.await.map(|answers| answers.len()), Ok(1));
     }
 }

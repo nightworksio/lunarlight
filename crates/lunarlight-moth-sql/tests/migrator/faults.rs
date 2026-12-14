@@ -26,7 +26,9 @@ impl Sql for Failing<'_> {
         &self,
         statements: Vec<Statement>,
     ) -> impl Future<Output = Result<Vec<Answer>, StoreError>> + Send {
-        let fails = statements.iter().any(|statement| statement.sql.contains(self.on));
+        let fails = statements
+            .iter()
+            .any(|statement| statement.sql.contains(self.on));
         let sqlite = self.sqlite;
         async move {
             if fails {
@@ -41,13 +43,20 @@ impl Sql for Failing<'_> {
 async fn a_record_that_cannot_be_made_read_or_written_stops_the_run() {
     let away = StoreError::unavailable("the connection broke");
     for (on, ddl, kind) in [
-        ("CREATE TABLE IF NOT EXISTS moth_migrations", Ddl::Transactional, "layout"),
+        (
+            "CREATE TABLE IF NOT EXISTS moth_migrations",
+            Ddl::Transactional,
+            "layout",
+        ),
         ("SELECT version, name", Ddl::Transactional, "unreached"),
         ("INSERT INTO moth_migrations", Ddl::Kept, "unreached"),
         ("INSERT INTO moth_migrations", Ddl::Transactional, "failed"),
     ] {
         let (sqlite, timer) = (database().await, Passing::default());
-        let failing = Failing { sqlite: &sqlite, on };
+        let failing = Failing {
+            sqlite: &sqlite,
+            on,
+        };
         let runner = migrator(&failing, &sqlite, &timer, "web-1").ddl(ddl);
         let refused = runner.run(&list(&[NOTES])).await.unwrap_err();
         assert_eq!(refused.kind(), kind, "{on}: {refused:?}");
@@ -63,7 +72,9 @@ async fn a_record_that_cannot_be_made_read_or_written_stops_the_run() {
     };
     let repairer = migrator(&failing, &sqlite, &timer, "web-1");
     assert_eq!(
-        repairer.repair(&list(&[NOTES, TAGS]), 2, Repair::Done).await,
+        repairer
+            .repair(&list(&[NOTES, TAGS]), 2, Repair::Done)
+            .await,
         Err(MigrationError::Unreached(away.clone()))
     );
     let failing = Failing {
@@ -73,7 +84,9 @@ async fn a_record_that_cannot_be_made_read_or_written_stops_the_run() {
     // The table is made, so the layout is not asked for again.
     let repairer = migrator(&failing, &sqlite, &timer, "web-1");
     assert_eq!(
-        repairer.repair(&list(&[NOTES, TAGS]), 2, Repair::Undone).await,
+        repairer
+            .repair(&list(&[NOTES, TAGS]), 2, Repair::Undone)
+            .await,
         Ok(true)
     );
     let (fresh, timer) = (database().await, Passing::default());
@@ -227,8 +240,13 @@ impl Kv for Contested<'_> {
 async fn a_runner_that_loses_the_race_for_the_lease_waits_for_it() {
     let (sqlite, timer) = (database().await, Passing::default());
     let contested = Contested::new(&sqlite, &timer, true, None);
-    let leases =
-        Leases::new(&contested, &timer.clock, vec!["migrations".to_owned()], LIFETIME).unwrap();
+    let leases = Leases::new(
+        &contested,
+        &timer.clock,
+        vec!["migrations".to_owned()],
+        LIFETIME,
+    )
+    .unwrap();
     let runner = Migrator::new(&sqlite, leases, &timer, "web-2").patience(Duration::from_secs(4));
     assert_eq!(
         runner.run(&list(&[NOTES])).await,
@@ -241,8 +259,13 @@ async fn a_runner_that_loses_the_race_for_the_lease_waits_for_it() {
     // One that loses the race and does not wait has seen nobody hold it.
     let (sqlite, timer) = (database().await, Passing::default());
     let contested = Contested::new(&sqlite, &timer, true, None);
-    let leases =
-        Leases::new(&contested, &timer.clock, vec!["migrations".to_owned()], LIFETIME).unwrap();
+    let leases = Leases::new(
+        &contested,
+        &timer.clock,
+        vec!["migrations".to_owned()],
+        LIFETIME,
+    )
+    .unwrap();
     let hasty = Migrator::new(&sqlite, leases, &timer, "web-2").patience(Duration::ZERO);
     assert_eq!(
         hasty.run(&list(&[NOTES])).await,
@@ -255,8 +278,13 @@ async fn a_lease_that_cannot_be_renewed_stops_the_run_and_is_let_go() {
     let (sqlite, timer) = (database().await, Passing::default());
     // The first write takes the lease, and the second renews it.
     let contested = Contested::new(&sqlite, &timer, false, Some(2));
-    let leases =
-        Leases::new(&contested, &timer.clock, vec!["migrations".to_owned()], LIFETIME).unwrap();
+    let leases = Leases::new(
+        &contested,
+        &timer.clock,
+        vec!["migrations".to_owned()],
+        LIFETIME,
+    )
+    .unwrap();
     let runner = Migrator::new(&sqlite, leases, &timer, "web-1");
     assert_eq!(
         runner.run(&list(&[NOTES])).await,
@@ -309,7 +337,12 @@ async fn a_migration_recorded_by_another_runner_first_is_read_from_its_record() 
     // Done as it is written is done while this run holds the lease, and
     // the run goes on; begun is not known to have run, and stops it.
     let cases = [
-        (Ddl::Transactional, vec![(1, "done"), (2, "done")], done, vec!["notes", "tags"]),
+        (
+            Ddl::Transactional,
+            vec![(1, "done"), (2, "done")],
+            done,
+            vec!["notes", "tags"],
+        ),
         (Ddl::Kept, vec![(1, "started")], unfinished, Vec::new()),
     ];
     for (ddl, states, answer, made) in cases {

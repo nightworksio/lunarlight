@@ -92,7 +92,5 @@ pub use app::AppSql;
 pub use database::{Bound, Database, SqlError};
 pub use lunarlight_store::{Answer, Dialect, Sql, Value};
 pub use migration::{Migration, Migrations, SetError, checksum};
-pub use migrator::{
-    Applied, Ddl, Entry, Migrated, MigrationError, Migrator, Repair, State,
-};
+pub use migrator::{Applied, Ddl, Entry, Migrated, MigrationError, Migrator, Repair, State};
 pub use value::{Field, Param, Params, Row};

@@ -40,7 +40,11 @@ mod migrator {
         "CREATE TABLE tags (id INTEGER PRIMARY KEY, name TEXT NOT NULL);\nINSERT INTO tags (id, name) VALUES (1, 'first; and only');\n",
     );
 
-    const LINKS: (i64, &str, &str) = (3, "links", "CREATE TABLE links (note INTEGER, tag INTEGER);");
+    const LINKS: (i64, &str, &str) = (
+        3,
+        "links",
+        "CREATE TABLE links (note INTEGER, tag INTEGER);",
+    );
 
     const FLAGS: (i64, &str, &str) = (4, "flags", "CREATE TABLE flags (id INTEGER);");
 
@@ -195,10 +199,7 @@ mod migrator {
             .unwrap();
         assert_eq!(names, [("first; and only".to_owned(),)]);
         let entries = runner.status(&all).await.unwrap();
-        assert_eq!(
-            states(&entries),
-            [(1, "done"), (2, "done"), (3, "done")]
-        );
+        assert_eq!(states(&entries), [(1, "done"), (2, "done"), (3, "done")]);
         assert!(entries.iter().all(|entry| entry.ran_at.is_some()));
         assert!(free(&sqlite, &timer).await, "the lease was let go");
         assert_eq!(timer.waits(), Vec::<Duration>::new());
@@ -261,7 +262,10 @@ mod migrator {
         assert_eq!(tables(&sqlite).await, Vec::<String>::new());
         // web-1 stopped without letting it go, so it lapses at its time.
         timer.clock.advance(LIFETIME);
-        let taken = migrator(&sqlite, &sqlite, &timer, "web-2").run(&all).await.unwrap();
+        let taken = migrator(&sqlite, &sqlite, &timer, "web-2")
+            .run(&all)
+            .await
+            .unwrap();
         assert_eq!(taken.lapses, 1);
         assert_eq!(taken.ran.len(), 3);
     }
@@ -300,7 +304,9 @@ mod migrator {
         let (sqlite, timer) = (database().await, Passing::default());
         let key = ["migrations".to_owned(), "app".to_owned()];
         let kv = SqlKv::new(&sqlite, LEASES);
-        kv.set_if(&key, b"not a lease".to_vec(), None).await.unwrap();
+        kv.set_if(&key, b"not a lease".to_vec(), None)
+            .await
+            .unwrap();
         let runner = migrator(&sqlite, &sqlite, &timer, "web-1");
         assert_eq!(
             runner.run(&list(&[NOTES])).await,
@@ -319,7 +325,8 @@ mod migrator {
         let kv = FakeKv::default();
         let away = StoreError::unavailable("no answer in 5s");
         kv.fail_next(away.clone());
-        let leases = Leases::new(&kv, &timer.clock, vec!["migrations".to_owned()], LIFETIME).unwrap();
+        let leases =
+            Leases::new(&kv, &timer.clock, vec!["migrations".to_owned()], LIFETIME).unwrap();
         let runner = Migrator::new(&sqlite, leases, &timer, "web-1");
         assert_eq!(
             runner.run(&list(&[NOTES])).await,
@@ -333,7 +340,11 @@ mod migrator {
         let (sqlite, timer) = (database().await, Passing::default());
         let runner = migrator(&sqlite, &sqlite, &timer, "web-1");
         runner.run(&list(&[NOTES])).await.unwrap();
-        let changed = (1, "notes", "CREATE TABLE notes (id INTEGER PRIMARY KEY, title TEXT);");
+        let changed = (
+            1,
+            "notes",
+            "CREATE TABLE notes (id INTEGER PRIMARY KEY, title TEXT);",
+        );
         let refused = runner.run(&list(&[changed, TAGS])).await.unwrap_err();
         assert_eq!(
             refused,
@@ -345,7 +356,10 @@ mod migrator {
         assert!(refused.to_string().contains("\"notes\""), "{refused}");
         let renamed = (1, "posts", NOTES.2);
         assert_eq!(
-            runner.run(&list(&[renamed])).await.map_err(|error| error.kind()),
+            runner
+                .run(&list(&[renamed]))
+                .await
+                .map_err(|error| error.kind()),
             Err("changed")
         );
         // Nothing after it ran.
@@ -354,7 +368,10 @@ mod migrator {
         // A checkout that ends its lines otherwise changed nothing.
         let crlf = NOTES.2.replace('\n', "\r\n");
         let same = (1, "notes", crlf.as_str());
-        assert_eq!(runner.run(&list(&[same])).await.unwrap().ran, Vec::<Applied>::new());
+        assert_eq!(
+            runner.run(&list(&[same])).await.unwrap().ran,
+            Vec::<Applied>::new()
+        );
     }
 
     #[tokio::test]
@@ -446,11 +463,17 @@ mod migrator {
         // changed, or that the program does not list.
         let changed = (1, "notes", "CREATE TABLE notes (id INTEGER);");
         assert_eq!(
-            runner.run(&list(&[changed, TAGS, LINKS, FLAGS])).await.map_err(|error| error.kind()),
+            runner
+                .run(&list(&[changed, TAGS, LINKS, FLAGS]))
+                .await
+                .map_err(|error| error.kind()),
             Err("changed")
         );
         assert_eq!(
-            runner.run(&list(&[NOTES, TAGS, LINKS])).await.map_err(|error| error.kind()),
+            runner
+                .run(&list(&[NOTES, TAGS, LINKS]))
+                .await
+                .map_err(|error| error.kind()),
             Err("unlisted")
         );
     }
@@ -475,7 +498,10 @@ mod migrator {
     async fn a_migration_that_fails_is_rolled_back_with_its_record() {
         let (sqlite, timer) = (database().await, Passing::default());
         let runner = migrator(&sqlite, &sqlite, &timer, "web-1");
-        let failed = runner.run(&list(&[NOTES, BROKEN, LINKS])).await.unwrap_err();
+        let failed = runner
+            .run(&list(&[NOTES, BROKEN, LINKS]))
+            .await
+            .unwrap_err();
         let MigrationError::Failed {
             version: 2,
             ref name,
@@ -548,7 +574,10 @@ mod migrator {
         let runner = migrator(&sqlite, &sqlite, &timer, "web-1").ddl(Ddl::Kept);
         runner.run(&list(&[NOTES, BROKEN])).await.unwrap_err();
         Database::new(&sqlite)
-            .change("CREATE TABLE tags (id INTEGER PRIMARY KEY, name TEXT NOT NULL)", ())
+            .change(
+                "CREATE TABLE tags (id INTEGER PRIMARY KEY, name TEXT NOT NULL)",
+                (),
+            )
             .await
             .unwrap();
         let mended = list(&[NOTES, TAGS]);
@@ -556,7 +585,10 @@ mod migrator {
         assert_eq!(runner.repair(&mended, 2, Repair::Done).await, Ok(false));
         let entries = runner.status(&mended).await.unwrap();
         assert_eq!(states(&entries), [(1, "done"), (2, "done")]);
-        assert_eq!(runner.run(&mended).await.unwrap().ran, Vec::<Applied>::new());
+        assert_eq!(
+            runner.run(&mended).await.unwrap().ran,
+            Vec::<Applied>::new()
+        );
         assert_eq!(
             runner.repair(&mended, 9, Repair::Done).await,
             Err(MigrationError::Missing { version: 9 })
@@ -598,14 +630,22 @@ mod migrator {
             [Migration::new(1, "jobs", "CREATE TABLE jobs (id INTEGER);").unwrap()],
         )
         .unwrap();
-        assert_eq!(runner.run(&queue).await.unwrap().ran, applied(&[(1, "jobs")]));
+        assert_eq!(
+            runner.run(&queue).await.unwrap().ran,
+            applied(&[(1, "jobs")])
+        );
         assert_eq!(states(&runner.status(&queue).await.unwrap()), [(1, "done")]);
         assert_eq!(recorded(&sqlite).await, [(1, "done".to_owned())]);
     }
 
     #[tokio::test]
     async fn migrations_are_read_from_the_files_the_program_embeds() {
-        let embedded = migrations!("app", "tests/migrations", ["0002_tags.sql", "0001_notes.sql",]).unwrap();
+        let embedded = migrations!(
+            "app",
+            "tests/migrations",
+            ["0002_tags.sql", "0001_notes.sql",]
+        )
+        .unwrap();
         let names: Vec<&str> = embedded.list().iter().map(Migration::name).collect();
         assert_eq!(names, ["notes", "tags"]);
         let (sqlite, timer) = (database().await, Passing::default());
@@ -622,7 +662,6 @@ mod migrator {
             })
         );
     }
-
 
     #[tokio::test]
     async fn each_future_may_move_to_another_thread() {

@@ -81,10 +81,9 @@ impl fmt::Display for SqlError {
                 f,
                 "value {number} is given, and the statement names no parameter ${number}"
             ),
-            Self::Width { wanted, found } => write!(
-                f,
-                "a row of {found} columns was read as one of {wanted}"
-            ),
+            Self::Width { wanted, found } => {
+                write!(f, "a row of {found} columns was read as one of {wanted}")
+            }
             Self::Unfit { column, wanted } => {
                 write!(f, "column {column} of a row holds no {wanted}")
             }

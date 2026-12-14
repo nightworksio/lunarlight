@@ -85,7 +85,8 @@ impl Migration {
         };
         let stem = file.strip_suffix(".sql").ok_or_else(unnamed)?;
         let (digits, name) = stem.split_once('_').ok_or_else(unnamed)?;
-        if digits.is_empty() || !digits.bytes().all(|byte| byte.is_ascii_digit()) || name.is_empty() {
+        if digits.is_empty() || !digits.bytes().all(|byte| byte.is_ascii_digit()) || name.is_empty()
+        {
             return Err(unnamed());
         }
         let version = digits.parse().map_err(|_| unnamed())?;

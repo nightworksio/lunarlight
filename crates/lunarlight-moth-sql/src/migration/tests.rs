@@ -156,11 +156,8 @@ fn two_migrations_of_one_version_are_refused() {
 
 #[test]
 fn a_list_is_read_from_files() {
-    let list = Migrations::from_files(
-        "app",
-        [("0002_tags.sql", "B;"), ("0001_notes.sql", "A;")],
-    )
-    .unwrap();
+    let list =
+        Migrations::from_files("app", [("0002_tags.sql", "B;"), ("0001_notes.sql", "A;")]).unwrap();
     let names: Vec<&str> = list.list().iter().map(Migration::name).collect();
     assert_eq!(names, ["notes", "tags"]);
     assert_eq!(
