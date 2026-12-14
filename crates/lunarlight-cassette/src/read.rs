@@ -234,10 +234,17 @@ impl Cassette {
     }
 }
 
-/// The time `text` names, where it is written as the format writes it.
+/// The time `text` names, where it is written as the format writes it:
+/// whole seconds in UTC, from a year of four digits. A year before the
+/// first is written back with a sign and six digits, as it was read, so
+/// the year's first character is asked for apart.
 fn time(text: &str) -> Option<Timestamp> {
     let time: Timestamp = text.parse().ok()?;
-    (time.to_string() == text && time.subsec_nanosecond() == 0).then_some(time)
+    let digit = text
+        .bytes()
+        .next()
+        .is_some_and(|first| first.is_ascii_digit());
+    (digit && time.to_string() == text && time.subsec_nanosecond() == 0).then_some(time)
 }
 
 /// The way to go unanswered the format names `text`, where it names one.
