@@ -48,7 +48,7 @@ const OLDER_CANCEL = 'cancel_merge_when_pipeline_succeeds';
  * The statuses a GitLab answers a call it does not route with, by which one older than
  * {@link CANCEL} is told.
  */
-const UNROUTED = [404, 405];
+const UNROUTED: ReadonlySet<number> = new Set([404, 405]);
 
 /** What {@link OLDER_CANCEL} says where it cancelled the merge. */
 const CANCELLED = 'success';
@@ -108,7 +108,7 @@ export class Queueing implements Flow<undefined> {
     answer(response: HttpResponse): Step<undefined> {
         const forge = this.#repository.forge();
         const { status } = response;
-        if (this.#stage === 'cancel' && UNROUTED.includes(status)) {
+        if (this.#stage === 'cancel' && UNROUTED.has(status)) {
             this.#stage = 'older_cancel';
             return { act: 'send', request: this.#cancel(OLDER_CANCEL) };
         }

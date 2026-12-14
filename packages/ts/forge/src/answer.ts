@@ -7,6 +7,7 @@ import {
     rateLimited,
     succeeded,
 } from '@nightworksio/lunarlight-http';
+import type { Node } from '@nightworksio/lunarlight-json';
 
 import { excerpt } from '@nightworksio/lunarlight-secret';
 
@@ -127,12 +128,17 @@ function saidIn(response: HttpResponse): string | undefined {
         const found = members(root(bodyText(response.body)));
         const [message, error] = [maybe(found, 'message'), maybe(found, 'error')];
         const value = message ?? error;
-        words = value === undefined ? '' : value.kind === 'string' ? textIn(value) : compact(value);
+        words = value === undefined ? '' : wordsOf(value);
     } catch {
         // Whatever is not read as what the forge said is no words of its.
         return undefined;
     }
     return kept(words);
+}
+
+/** What `value` says: a string its text, and anything else written as compact JSON. */
+function wordsOf(value: Node): string {
+    return value.kind === 'string' ? textIn(value) : compact(value);
 }
 
 /**
