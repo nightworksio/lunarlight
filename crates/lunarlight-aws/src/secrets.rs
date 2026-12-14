@@ -19,7 +19,7 @@ use std::fmt;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use lunarlight_http::{Method, Request, Response};
-use lunarlight_json::{Document, New, Node, Options, Value, parse};
+use lunarlight_json::{Document, New, Node, Options, Value, parse_unique};
 use lunarlight_secret::withheld::Quoted;
 use lunarlight_secret::{Secret, SecretText};
 use zeroize::{Zeroize, Zeroizing};
@@ -395,9 +395,8 @@ fn refusal(status: u16, body: Option<&[u8]>) -> SecretsError {
 fn object(body: &[u8]) -> Option<Document<'_>> {
     let text = std::str::from_utf8(body).ok()?;
     let limits = lunarlight_json::Limits::default().bytes(MOST_ANSWER_BYTES);
-    let document = parse(text, &Options::new().limits(limits)).ok()?;
-    let is_object = matches!(document.root().value(), Value::Object(_));
-    (is_object && document.duplicates().next().is_none()).then_some(document)
+    let document = parse_unique(text, &Options::new().limits(limits)).ok()?;
+    matches!(document.root().value(), Value::Object(_)).then_some(document)
 }
 
 /// The text of the member `name` of `root`, where it has one.

@@ -31,7 +31,7 @@ use std::net::IpAddr;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use lunarlight_http::{Headers, Method, Response, Target, TargetError};
-use lunarlight_json::{Kind, Node, Options, Value, parse, quote_into, quoted};
+use lunarlight_json::{Kind, Node, Options, Value, parse_unique, quote_into, quoted};
 use lunarlight_secret::{Secret, SecretText};
 use zeroize::Zeroizing;
 
@@ -114,17 +114,15 @@ impl RequestPayload {
             .bytes(limits.most_bytes())
             .depth(limits.most_depth());
         // The text is no longer than the bytes JSON is given, as was checked
-        // above, so JSON refuses it for its depth or for what it says alone.
-        let document =
-            parse(source, &Options::new().limits(bounds)).map_err(|error| {
-                match error.reason() {
-                    Kind::TooDeep { .. } => PayloadError::TooDeep,
-                    _ => PayloadError::Unreadable,
-                }
-            })?;
-        if document.duplicates().next().is_some() {
-            return Err(PayloadError::Repeated);
-        }
+        // above, so JSON refuses it for its depth, for a key written twice,
+        // or for what it says alone.
+        let document = parse_unique(source, &Options::new().limits(bounds)).map_err(|error| {
+            match error.reason() {
+                Kind::TooDeep { .. } => PayloadError::TooDeep,
+                Kind::Repeated => PayloadError::Repeated,
+                _ => PayloadError::Unreadable,
+            }
+        })?;
         let root = document.root();
         let version = member(&root, "version").and_then(|node| node.as_str());
         let context = member(&root, "requestContext");
