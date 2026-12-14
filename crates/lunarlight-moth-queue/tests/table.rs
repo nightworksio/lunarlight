@@ -66,11 +66,7 @@ mod table {
     fn steady(attempts: u32) -> Tries {
         Tries {
             attempts,
-            backoff: Backoff {
-                first: Duration::from_secs(1),
-                longest: Duration::from_mins(1),
-                jitter: false,
-            },
+            backoff: Backoff::new(Duration::from_secs(1), Duration::from_mins(1)),
             ..Tries::STANDARD
         }
     }
