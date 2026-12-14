@@ -117,7 +117,7 @@ impl<'r> Agent<'r> {
                 && group
                     .names
                     .iter()
-                    .any(|name| matches!(name, Name::Token(held) if held == token))
+                    .any(|name| matches!(name, Name::Product(held) if held == token))
         };
         let star = |group: &Group| group.names.contains(&Name::Star);
         let any_named = robots.groups.iter().any(names);

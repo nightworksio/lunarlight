@@ -94,7 +94,7 @@ enum Name {
     Star,
     /// A product token, in lower case. It is empty where the line starts
     /// with no character a token is made of, and names no crawler then.
-    Token(String),
+    Product(String),
 }
 
 impl Name {
@@ -103,7 +103,7 @@ impl Name {
         if value.starts_with('*') {
             Self::Star
         } else {
-            Self::Token(token(value))
+            Self::Product(token(value))
         }
     }
 }
