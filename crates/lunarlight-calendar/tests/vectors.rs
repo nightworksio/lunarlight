@@ -13,15 +13,18 @@
 //!   <month>, <day>]`;
 //! - `days_in/…`: `input` is `{ "months": [[<year>, <month>], …] }`, and
 //!   each is answered as the days of that month, 0 for a month there is
-//!   not.
+//!   not;
+//! - `weekday/…`: `input` is `{ "days": [<count>, …] }`, and each count of
+//!   days from 1 January 1970 is answered as the day of the week it is,
+//!   from 0 for Monday to 6 for Sunday.
 //!
 //! `expect` is `{ "ok": [<answer>, …] }`, an answer for each item in turn.
-//! No case is refused: every count names a date, and every year and month
-//! a number of days.
+//! No case is refused: every count names a date and a weekday, and every
+//! year and month a number of days.
 
 #[cfg(test)]
 mod runner {
-    use lunarlight_calendar::{civil, days, days_in};
+    use lunarlight_calendar::{civil, days, days_in, weekday};
     use lunarlight_testkit::vectors::Vector;
     use serde_json::{Value as Json, json};
 
@@ -43,6 +46,10 @@ mod runner {
             Some("days_in") => list::<(i64, i64)>(input, "months")
                 .into_iter()
                 .map(|(year, month)| json!(days_in(year, month)))
+                .collect(),
+            Some("weekday") => list::<i64>(input, "days")
+                .into_iter()
+                .map(|count| json!(weekday(count)))
                 .collect(),
             _ => panic!("{case}: no such kind of case"),
         };

@@ -1,4 +1,4 @@
-use super::{civil, days, days_in};
+use super::{civil, days, days_in, weekday};
 
 #[test]
 fn the_calendar_counts_days_both_ways_across_every_century() {
@@ -58,5 +58,42 @@ fn a_months_days_are_the_gregorian_calendars_run_back_past_its_start() {
     }
     for month in [0, 13, -1] {
         assert_eq!(days_in(2024, month), 0, "{month}");
+    }
+}
+
+#[test]
+fn a_day_has_the_weekday_of_its_date() {
+    for (year, month, day, of_week) in [
+        (1970, 1, 1, 3),
+        (1969, 12, 31, 2),
+        (2026, 12, 21, 0),
+        (2000, 1, 1, 5),
+        (2000, 2, 29, 1),
+        (1582, 10, 15, 4),
+        (1, 1, 1, 0),
+        (9999, 12, 31, 4),
+    ] {
+        assert_eq!(
+            weekday(days(year, month, day)),
+            of_week,
+            "{year}-{month}-{day}"
+        );
+    }
+}
+
+#[test]
+fn each_day_is_the_weekday_after_the_one_before_and_an_era_repeats_them() {
+    let first = days(-400, 1, 1);
+    for count in first..days(401, 1, 1) {
+        assert_eq!(
+            weekday(count.saturating_add(1)),
+            weekday(count).saturating_add(1).rem_euclid(7),
+            "{count}"
+        );
+        assert_eq!(
+            weekday(count.saturating_add(146_097)),
+            weekday(count),
+            "{count}"
+        );
     }
 }

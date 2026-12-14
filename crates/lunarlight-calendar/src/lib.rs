@@ -1,5 +1,6 @@
 //! Layer 0, base: the proleptic Gregorian calendar as numbers, a date as
-//! the days from 1 January 1970 and back, and the days of a month.
+//! the days from 1 January 1970 and back, the days of a month, and the day
+//! of the week.
 //!
 //! A date is checked, compared and stepped through as a count of days:
 //! [`days`] counts the days from 1 January 1970 to a date, negative before
@@ -7,15 +8,17 @@
 //! algorithms. [`days_in`] is the days of a month in a year, and 0 for a
 //! month there is not: the one leap-year rule every component that holds a
 //! date to the calendar asks, `ident` a birth date in a personal number and
-//! `ical` the days a recurrence walks through.
+//! `ical` the days a recurrence walks through. [`weekday`] is the day of
+//! the week a count is, Monday as 0, the one rule `ical` walks a week by.
 //!
 //! ```rust
-//! use lunarlight_calendar::{civil, days, days_in};
+//! use lunarlight_calendar::{civil, days, days_in, weekday};
 //!
 //! assert_eq!(days(2000, 3, 1), 11_017);
 //! assert_eq!(civil(11_017), (2000, 3, 1));
 //! assert_eq!(days_in(2100, 2), 28);
 //! assert_eq!(days_in(2000, 2), 29);
+//! assert_eq!(weekday(days(2000, 3, 1)), 2);
 //! ```
 //!
 //! The days are counted in eras of 400 years, each of the same length, from
@@ -140,6 +143,23 @@ pub const fn days_in(year: i64, month: i64) -> i64 {
         2 => 28,
         _ => 0,
     }
+}
+
+/// The day of the week of the day `days` from 1 January 1970, from 0 for
+/// Monday to 6 for Sunday, in the order ISO 8601 counts a week in: 1
+/// January 1970 was a Thursday, 3. A week is seven days before 1970 as
+/// after it, so a count before it is a weekday too.
+///
+/// ```rust
+/// use lunarlight_calendar::weekday;
+///
+/// assert_eq!(weekday(0), 3);
+/// assert_eq!(weekday(4), 0);
+/// assert_eq!(weekday(-1), 2);
+/// ```
+#[must_use]
+pub const fn weekday(days: i64) -> i64 {
+    days.saturating_add(3).rem_euclid(7)
 }
 
 #[cfg(test)]
