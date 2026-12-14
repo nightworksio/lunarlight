@@ -29,6 +29,7 @@ lunarlight-ci = { path = "../crates/lunarlight-ci" }
 lunarlight-clock = { path = "../crates/lunarlight-clock" }
 lunarlight-codeowners = { path = "../crates/lunarlight-codeowners" }
 lunarlight-config = { path = "../crates/lunarlight-config" }
+lunarlight-crawl = { path = "../crates/lunarlight-crawl" }
 lunarlight-crypto = { path = "../crates/lunarlight-crypto" }
 # What `webhook::verify` checks a signature with: its Ed25519 alone, which is
 # all a vendor of the catalogue signs with besides HMAC.
@@ -680,6 +681,15 @@ bench = false
 [[bin]]
 name = "ident_phone"
 path = "fuzz_targets/ident_phone.rs"
+test = false
+doc = false
+bench = false
+
+# `crawl`'s reading of any text as a robots.txt, every path answered within
+# its bounds, and of any bytes as a sitemap, written back as its entries.
+[[bin]]
+name = "crawl_read"
+path = "fuzz_targets/crawl_read.rs"
 test = false
 doc = false
 bench = false

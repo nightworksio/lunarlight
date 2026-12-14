@@ -589,7 +589,8 @@ lunarlight/
                           messageformat, locale, glob, http, sse, version,
                           oauth, codeowners, oci, mail, gateway, activitypub,
                           forge, schedule, config, llm, token, ip, ci,
-                          lines, csv, units, registry, socket, aws, xml
+                          lines, csv, units, registry, socket, aws, xml,
+                          crawl
   deny.toml clippy.toml rustfmt.toml cliff.toml typos.toml lychee.toml justfile
   LICENSE.md (Hippocratic 3.0) NOTICE.md SECURITY.md CONTRIBUTING.md CODE_OF_CONDUCT.md
 ```
@@ -722,7 +723,10 @@ lunarlight/
   `Signature` header), `oauth_read` (a token endpoint's answer, a
   device's codes, a polling's wait, a revocation and a server's metadata
   from any status and body), `codeowners_read` (a file
-  as each forge reads it, and the owners of any path), `oci_reference`
+  as each forge reads it, and the owners of any path), `crawl_read` (any
+  text read as a robots.txt within its bounds, every path answered by a
+  rule the file has, and any bytes read as a sitemap and written back as
+  its entries), `oci_reference`
   (an image reference, a digest and a platform read and written back), three
   of `mail` (`mail_reply`, a server's replies however the bytes are cut,
   and a delivery over a connection that sends them, which ends, says
