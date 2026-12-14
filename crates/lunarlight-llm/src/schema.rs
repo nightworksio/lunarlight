@@ -175,9 +175,11 @@ impl Schema {
             lunarlight_json::parse(&written, &lunarlight_json::Options::new().limits(limits))
                 .and_then(|document| document.canonical(lunarlight_json::Integers::Rounded))
                 .map_err(|_| refused(&Pointer::root(), "type"))?;
-        // What the walk took, the reader an answer is checked by takes, or
-        // refuses by its place and keyword.
-        let checker = checker(&written, MOST_STEPS).map_err(|error| unread(&error))?;
+        // What the walk took, the reader an answer is checked by takes; one
+        // it refused would be refused at the root, by the references the
+        // walk follows its own way.
+        let checker =
+            checker(&written, MOST_STEPS).map_err(|_| refused(&Pointer::root(), "$ref"))?;
         Ok(Self {
             value,
             canonical,
@@ -251,7 +253,8 @@ impl Schema {
         let checker = if steps == MOST_STEPS {
             &*self.checker
         } else {
-            other = checker(&self.value.to_string(), steps).map_err(|error| unread(&error))?;
+            other = checker(&self.value.to_string(), steps)
+                .map_err(|_| refused(&Pointer::root(), "$ref"))?;
             &other
         };
         match checker.check(&text) {
@@ -277,13 +280,23 @@ impl Schema {
         // value it names by its bytes is there.
         let document =
             lunarlight_json::parse(text, &lunarlight_json::Options::new().limits(limits));
-        let Some(node) = document
+        let found = document
             .as_ref()
             .ok()
-            .and_then(|document| document.nodes().find(|node| node.span() == failure.span()))
-        else {
-            return off(Pointer::root(), failure.keyword());
-        };
+            .and_then(|document| document.nodes().find(|node| node.span() == failure.span()));
+        found.map_or(off(Pointer::root(), failure.keyword()), |node| {
+            self.missed_at(&node, failure, off)
+        })
+    }
+
+    /// Where `node`, the value of an answer `failure` names, is off the
+    /// schema, told as `off` tells it.
+    fn missed_at(
+        &self,
+        node: &lunarlight_json::Node<'_>,
+        failure: &Failure,
+        off: impl Fn(Pointer, &str) -> Error,
+    ) -> Error {
         match failure.keyword() {
             // `additionalProperties: false` is the schema no value meets,
             // applied to each member the schema does not name. That member
@@ -313,14 +326,8 @@ impl Schema {
                             .filter_map(Value::as_str)
                             .find(|name| node.get(Step::Key(name)).is_none())
                     });
-                let at = node.pointer();
-                off(
-                    match missing {
-                        Some(name) => at.child(name),
-                        None => at,
-                    },
-                    "required",
-                )
+                let at = missing.map_or_else(|| node.pointer(), |name| node.pointer().child(name));
+                off(at, "required")
             }
             keyword => off(node.pointer(), keyword),
         }
@@ -343,11 +350,6 @@ fn checker(
         .schemas(usize::MAX)
         .work(u64::try_from(steps).unwrap_or(u64::MAX));
     lunarlight_schema::Schema::read_all("", &[("", written)], &limits)
-}
-
-/// A schema the checker's reader refused, at its place and keyword.
-fn unread(error: &lunarlight_schema::Error) -> Error {
-    Error::new(Kind::BadSchema).placed(error.at().to_owned(), error.keyword().unwrap_or("$ref"))
 }
 
 /// A schema refused at `at` for its `keyword`.
