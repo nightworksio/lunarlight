@@ -336,7 +336,7 @@ final class NothingPrintsTest extends TestCase
             ],
             Json\RpcAnswer::class => [static fn(): object => self::rpc(self::answers()), self::SHOWN],
             Json\RpcFault::class => [
-                static fn(): object => self::present(self::rpc(self::answers())->fault()),
+                static fn(): object => self::present(self::answer()->fault()),
                 self::SHOWN,
             ],
             Json\RpcInvalid::class => [
@@ -858,6 +858,15 @@ final class NothingPrintsTest extends TestCase
     private static function rpc(Json\RpcBatched $read): object
     {
         return $read->items()[0];
+    }
+
+    /** The one answer `answers()` holds. */
+    private static function answer(): Json\RpcAnswer
+    {
+        $answer = self::rpc(self::answers());
+        self::assertInstanceOf(Json\RpcAnswer::class, $answer);
+
+        return $answer;
     }
 
     private static function der(): string

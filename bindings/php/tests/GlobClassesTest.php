@@ -167,7 +167,6 @@ final class GlobClassesTest extends TestCase
         $captures = self::present($glob->captures('docs/en/a/b/xy.md'));
         self::assertInstanceOf(Countable::class, $captures);
         self::assertCount(4, $captures);
-        self::assertSame(4, $captures->count());
         self::assertSame(
             [
                 [Wildcard::Slot, 'locale', 'en', 5, 7],

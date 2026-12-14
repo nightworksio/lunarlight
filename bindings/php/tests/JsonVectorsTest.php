@@ -297,7 +297,7 @@ final class JsonVectorsTest extends VectorsTestCase
             $value === null => NewValue::null(),
             \is_bool($value) => NewValue::bool($value),
             \is_string($value) => NewValue::string($value),
-            \is_array($value) => NewValue::array(array_map(self::written(...), $value)),
+            \is_array($value) && array_is_list($value) => NewValue::array(array_map(self::written(...), $value)),
             $value instanceof stdClass && isset($value->number) && \is_string($value->number)
                 => NewValue::number($value->number),
             $value instanceof stdClass && isset($value->raw) && \is_string($value->raw) => NewValue::raw($value->raw),

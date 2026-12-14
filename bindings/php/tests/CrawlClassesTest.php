@@ -19,7 +19,6 @@ use Lunarlight\Crawl\WriteReason;
 use Lunarlight\Tests\Support\Tables;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use RuntimeException;
 use stdClass;
 use TypeError;
 use ValueError;
@@ -264,7 +263,6 @@ final class CrawlClassesTest extends TestCase
             [$many->reason, $many->reason(), $many->kind(), $many->at, $many->sitemapLine, $many->limit],
         );
         self::assertSame('line 3: the sitemap holds more entries than are read', $many->getMessage());
-        self::assertInstanceOf(RuntimeException::class, $many);
         $large = self::refused(static fn(): mixed => Sitemap::read($text, new Limits()->sitemapBytes(4)));
         self::assertSame([Reason::TooLarge, 4, 4], [$large->reason, $large->at, $large->limit]);
         $encoding = self::refused(static fn(): mixed => Sitemap::read("<urlset>\xFF</urlset>"));
@@ -293,7 +291,6 @@ final class CrawlClassesTest extends TestCase
             [$unwritable->reason, $unwritable->reason(), $unwritable->kind(), $unwritable->entry, $unwritable->limit],
         );
         self::assertSame('entry 1 holds a character XML cannot hold', $unwritable->getMessage());
-        self::assertInstanceOf(RuntimeException::class, $unwritable);
         $entries = array_map(static fn(int $at): Entry => new Entry("/{$at}"), range(0, Limits::MOST_ENTRIES));
         $many = self::unwritten(Sitemap::urls($entries));
         self::assertSame(

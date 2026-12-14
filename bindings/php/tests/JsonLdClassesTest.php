@@ -16,7 +16,6 @@ use Lunarlight\JsonLd\Page;
 use Lunarlight\JsonLd\Script;
 use Lunarlight\Tests\Support\Tables;
 use PHPUnit\Framework\TestCase;
-use RuntimeException;
 use TypeError;
 use ValueError;
 
@@ -59,7 +58,9 @@ final class JsonLdClassesTest extends TestCase
         ];
         $stops = $tables['STOP_KINDS'];
         self::assertIsArray($stops);
-        foreach ($stops as [$kind]) {
+        foreach ($stops as $stop) {
+            self::assertIsArray($stop);
+            [$kind] = $stop;
             self::assertIsString($kind);
             self::assertSame($kind, $stopped[$kind]->stop?->kind());
         }
@@ -74,7 +75,9 @@ final class JsonLdClassesTest extends TestCase
             array_map(static fn(DurationReason $reason): string => $reason->value, DurationReason::cases()),
             array_map(static fn(mixed $kind): mixed => \is_array($kind) ? $kind[0] : null, $kinds),
         );
-        foreach ($kinds as [$kind, $says]) {
+        foreach ($kinds as $named) {
+            self::assertIsArray($named);
+            [$kind, $says] = $named;
             self::assertIsString($kind);
             $error = self::refusal(static fn(): mixed => Duration::read($refused[$kind]));
             self::assertInstanceOf(DurationError::class, $error);
@@ -264,7 +267,6 @@ final class JsonLdClassesTest extends TestCase
         self::assertSame('[1]', Script::text("\u{feff}[1]"));
         $error = self::refusal(static fn(): mixed => Script::text("[1,\n2"));
         self::assertInstanceOf(JsonError::class, $error);
-        self::assertInstanceOf(RuntimeException::class, $error);
         self::assertSame([Reason::End, 5, 2, null], [$error->reason, $error->at, $error->textLine, $error->limit]);
         self::assertSame('end', $error->kind());
         self::assertStringNotContainsString('[1', $error->getMessage());

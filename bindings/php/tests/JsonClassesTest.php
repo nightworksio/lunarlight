@@ -101,7 +101,9 @@ final class JsonClassesTest extends TestCase
         self::assertFalse($value->has('z'));
         $members = $value->members();
         self::assertSame(['a', 'b', 'd'], array_column($members, 0));
-        self::assertSame('x', $members[0][1][1]);
+        $list = $members[0][1];
+        self::assertIsArray($list);
+        self::assertSame('x', $list[1]);
         $inner = $value->member('b');
         self::assertInstanceOf(JsonObject::class, $inner);
         $one = $inner->member('c');
@@ -321,25 +323,26 @@ final class JsonClassesTest extends TestCase
             '{"jsonrpc":"2.0","method":"sum","params":{"a":1},"id":"x"}',
             $call->withNamed([['a', NewValue::number('1')]])->withId('x')->compact(),
         );
-        self::assertSame(
-            [-32_700, -32_600, -32_601, -32_602, -32_603],
-            [
-                RpcFailure::parseError()->code,
-                RpcFailure::invalidRequest()->code,
-                RpcFailure::methodNotFound()->code,
-                RpcFailure::invalidParams()->code,
-                RpcFailure::internalError()->code,
-            ],
-        );
+        $codes = [
+            RpcFailure::parseError()->code,
+            RpcFailure::invalidRequest()->code,
+            RpcFailure::methodNotFound()->code,
+            RpcFailure::invalidParams()->code,
+            RpcFailure::internalError()->code,
+        ];
+        // What the factories make is the code JSON-RPC names, and the constant of it, at once.
         self::assertSame(
             [
-                RpcFailure::PARSE_ERROR,
-                RpcFailure::INVALID_REQUEST,
-                RpcFailure::METHOD_NOT_FOUND,
-                RpcFailure::INVALID_PARAMS,
-                RpcFailure::INTERNAL_ERROR,
+                [-32_700, -32_600, -32_601, -32_602, -32_603],
+                [
+                    RpcFailure::PARSE_ERROR,
+                    RpcFailure::INVALID_REQUEST,
+                    RpcFailure::METHOD_NOT_FOUND,
+                    RpcFailure::INVALID_PARAMS,
+                    RpcFailure::INTERNAL_ERROR,
+                ],
             ],
-            [-32_700, -32_600, -32_601, -32_602, -32_603],
+            [$codes, $codes],
         );
         self::assertSame('Method not found', RpcFailure::methodNotFound()->message());
         self::assertSame('["a","b"]', Rpc::batch(['"a"', '"b"']));
