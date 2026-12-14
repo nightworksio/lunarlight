@@ -5,20 +5,38 @@ from __future__ import annotations
 
 import hmac
 from collections.abc import Callable, Iterable, Sequence
+from datetime import datetime
 from typing import Any, Final, NoReturn, final
 
 REDACTED: Final = "[REDACTED]"
 """What is shown in place of a secret's value, in every language."""
 
+REDACTED_PREFIX: Final = "[REDACTED"
+"""What every redaction opens with, named or not: what a scan for a place a
+value was taken out looks for, and what a text already redacted is told
+by."""
+
 NAMED: Final = "[REDACTED:"
-"""What a named secret is shown opening with, before its name and a ``]``: a
-search for ``[REDACTED`` finds both."""
+"""What a named secret is shown opening with, before its name and a ``]``:
+:data:`REDACTED_PREFIX` and a ``:``."""
 
 
 def redaction(name: str | None) -> str:
-    """How a secret named ``name`` is shown: ``[REDACTED:NAME]``, or
-    ``[REDACTED]`` where it has no name."""
+    """How a secret named ``name`` is shown: ``[REDACTED:NAME]``, with the
+    name as it is, or ``[REDACTED]`` where it has no name. It is what
+    :meth:`Secret.redacted` answers, for a caller that writes a redaction by
+    a name it holds no secret of."""
     return REDACTED if name is None else f"{NAMED}{name}]"
+
+
+def _instant(moment: datetime) -> datetime:
+    """``moment``, refused where it has no time zone: which instant it is
+    cannot be told."""
+    if not isinstance(moment, datetime):
+        raise TypeError("an instant is a datetime")
+    if moment.tzinfo is None:
+        raise ValueError("a moment without a time zone is no instant")
+    return moment
 
 
 def _held(value: str) -> Callable[[], str]:
@@ -70,13 +88,14 @@ class _Redacted:
 @final
 class Secret(_Redacted):
     """A secret's value, with the name its configuration gives it where it
-    has one.
+    has one, and when it stops being good where it is issued for a time.
 
     The value leaves through :meth:`expose` and nothing else.
     """
 
-    __slots__ = ("_name", "_value")
+    __slots__ = ("_expires", "_name", "_value")
 
+    _expires: datetime | None
     _name: str | None
     _value: Callable[[], str]
 
@@ -87,6 +106,7 @@ class Secret(_Redacted):
             raise TypeError("a secret's name is a str")
         object.__setattr__(self, "_value", _held(value))
         object.__setattr__(self, "_name", name)
+        object.__setattr__(self, "_expires", None)
 
     def __init_subclass__(cls, **kwargs: object) -> NoReturn:
         raise TypeError("a Secret is shown one way, which a subclass could change")
@@ -113,6 +133,29 @@ class Secret(_Redacted):
         the value would be, so it is never a part of the secret itself."""
         return self._name
 
+    def with_expires(self, at: datetime) -> Secret:
+        """The same secret, good until ``at`` and not from then on: a
+        credential issued for a time, such as a token minted for an hour.
+        The instant is no secret, and :attr:`expires` answers it, but the
+        secret is shown by its name alone, as every secret is. ``at`` has a
+        time zone: one without is refused with a ``ValueError``."""
+        held = Secret(self._value(), self._name)
+        object.__setattr__(held, "_expires", _instant(at))
+        return held
+
+    @property
+    def expires(self) -> datetime | None:
+        """When it stops being good, where it was issued for a time."""
+        return self._expires
+
+    def expired_at(self, now: datetime) -> bool:
+        """Whether it is no longer good at ``now``: from the instant it
+        expires on, that instant included, as a token valid until a time is
+        refused at it. A secret issued for no time never expires. ``now``
+        has a time zone: one without is refused with a ``ValueError``."""
+        at = _instant(now)
+        return self._expires is not None and at >= self._expires
+
     def expose(self) -> str:
         """The value, for the code that sends it and nothing else."""
         return self._value()
@@ -122,10 +165,14 @@ class Secret(_Redacted):
         return redaction(self._name)
 
     def same_as(self, other: Secret) -> bool:
-        """Whether ``other`` has the same name and the same value. Every byte
-        is compared whatever the first difference, so the time taken says
-        nothing of where they differ."""
-        return self._name == other._name and hmac.compare_digest(self._value().encode(), other._value().encode())
+        """Whether ``other`` has the same name, the same expiry and the same
+        value. Every byte is compared whatever the first difference, so the
+        time taken says nothing of where they differ."""
+        return (
+            self._name == other._name
+            and self._expires == other._expires
+            and hmac.compare_digest(self._value().encode(), other._value().encode())
+        )
 
 
 Segment = str | Secret

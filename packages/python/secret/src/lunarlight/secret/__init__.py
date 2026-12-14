@@ -6,8 +6,12 @@ Python would show a value, ``[REDACTED]`` or ``[REDACTED:NAME]``: their
 ``repr``, their ``str``, ``format`` and an f-string, and so a log line, a
 traceback's locals and ``pprint``. They refuse to be pickled, and are not
 JSON; the value leaves only through a method whose name starts with
-``expose``, so every place it does is found by that name. A class that is
-made from a secret, such as a key read from one, extends
+``expose``, so every place it does is found by that name. A secret issued
+for a time carries when it expires, which is no secret, and
+:meth:`Secret.expired_at` says whether it has passed at an instant the
+caller's clock told. :func:`redaction` writes what a secret of a name
+shows, and :data:`REDACTED_PREFIX` is what every redaction opens with. A
+class that is made from a secret, such as a key read from one, extends
 :class:`HoldsSecret` and is shown the same way, as is the :class:`Login`
 that :func:`login` finds in a URL.
 
@@ -26,7 +30,17 @@ from __future__ import annotations
 from typing import Final
 
 from ._names import ACCOUNT_WORDS, CREDENTIAL_WORDS, SECRET_HEADERS, WHOLE_WORDS, is_secret, plain_name
-from ._secret import NAMED, REDACTED, HoldsSecret, Secret, SecretText, Segment, redaction, without_secrets
+from ._secret import (
+    NAMED,
+    REDACTED,
+    REDACTED_PREFIX,
+    HoldsSecret,
+    Secret,
+    SecretText,
+    Segment,
+    redaction,
+    without_secrets,
+)
 from ._withheld import (
     JWT,
     KEY_LENGTH,
@@ -48,6 +62,7 @@ __all__ = [
     "KEY_LENGTH",
     "NAMED",
     "REDACTED",
+    "REDACTED_PREFIX",
     "SECRET_HEADERS",
     "VERSION",
     "WHOLE_WORDS",

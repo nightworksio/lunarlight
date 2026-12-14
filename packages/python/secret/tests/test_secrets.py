@@ -9,12 +9,14 @@ import json
 import logging
 import pickle
 import pprint
+from datetime import UTC, datetime, timedelta, timezone
 from typing import Any
 
 import pytest
 
 from lunarlight.secret import (
     REDACTED,
+    REDACTED_PREFIX,
     HoldsSecret,
     Login,
     Secret,
@@ -156,6 +158,58 @@ def test_two_secrets_are_the_same_by_name_and_value() -> None:
     assert not Secret(VALUE).same_as(Secret(VALUE + "x"))
     assert not Secret(VALUE, "A").same_as(Secret(VALUE, "B"))
     assert Secret(VALUE) != Secret(VALUE)
+
+
+def test_a_redaction_by_a_name_is_what_a_secret_of_that_name_shows() -> None:
+    assert redaction("STRIPE") == Secret.named("STRIPE", VALUE).redacted()
+    assert redaction(None) == REDACTED
+    for shown_one in (redaction("STRIPE"), redaction(""), REDACTED):
+        assert shown_one.startswith(REDACTED_PREFIX)
+
+
+UNTIL = datetime(2026, 12, 14, 13, tzinfo=UTC)
+
+
+def test_a_secret_expires_at_its_instant_and_from_then_on() -> None:
+    minted = Secret.named("TOKEN", VALUE).with_expires(UNTIL)
+    assert minted.expires == UNTIL
+    assert not minted.expired_at(UNTIL - timedelta(microseconds=1))
+    assert minted.expired_at(UNTIL)
+    assert minted.expired_at(UNTIL.astimezone(timezone(timedelta(hours=1))))
+    assert minted.expired_at(UNTIL + timedelta(seconds=1))
+    unlimited = Secret.named("TOKEN", VALUE)
+    assert unlimited.expires is None
+    assert not unlimited.expired_at(datetime.max.replace(tzinfo=UTC))
+
+
+def test_an_expiry_shows_nothing_more_and_keeps_the_name_and_the_value() -> None:
+    minted = Secret.named("TOKEN", VALUE).with_expires(UNTIL)
+    assert (minted.name, minted.expose(), str(minted), repr(minted)) == (
+        "TOKEN",
+        VALUE,
+        "[REDACTED:TOKEN]",
+        "[REDACTED:TOKEN]",
+    )
+    with pytest.raises(AttributeError):
+        minted._expires = None
+
+
+def test_secrets_are_the_same_by_their_expiry_too() -> None:
+    minted = Secret.named("TOKEN", VALUE).with_expires(UNTIL)
+    assert minted.same_as(Secret.named("TOKEN", VALUE).with_expires(UNTIL))
+    assert not minted.same_as(Secret.named("TOKEN", VALUE))
+    assert not Secret.named("TOKEN", VALUE).same_as(minted)
+    assert not minted.same_as(Secret.named("TOKEN", VALUE).with_expires(UNTIL + timedelta(seconds=1)))
+
+
+def test_a_moment_without_a_time_zone_is_no_instant() -> None:
+    naive = datetime(2026, 12, 14, 13)
+    with pytest.raises(ValueError, match="no instant"):
+        Secret(VALUE).with_expires(naive)
+    with pytest.raises(ValueError, match="no instant"):
+        Secret(VALUE).expired_at(naive)
+    with pytest.raises(TypeError):
+        Secret(VALUE).with_expires("2026-12-14T13:00:00Z")  # type: ignore[arg-type]
 
 
 def test_what_is_made_of_wrong_parts_is_refused() -> None:

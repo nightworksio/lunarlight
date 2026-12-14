@@ -7,6 +7,7 @@ from __future__ import annotations
 import itertools
 import re
 from collections.abc import Callable
+from datetime import datetime
 from typing import Any
 
 import pytest
@@ -20,6 +21,7 @@ from lunarlight.secret import (
     excerpt,
     is_secret,
     login,
+    redaction,
     withheld,
     withheld_by,
     withheld_text,
@@ -71,6 +73,15 @@ def taken_out(given: dict[str, Any]) -> str:
     return without_secrets(text, known, lambda held: held.redacted() if named else REDACTED)
 
 
+def expired(given: dict[str, Any]) -> dict[str, bool]:
+    """Whether a secret issued until the input's ``expires``, or for no
+    time where that is ``None``, has expired at its ``at``."""
+    expires, at = fields(given, "expires", "at")
+    secret = Secret.named("TOKEN", "hunter2")
+    held = secret if expires is None else secret.with_expires(datetime.fromisoformat(expires))
+    return {"expired": held.expired_at(datetime.fromisoformat(at))}
+
+
 def answer(case: str, given: dict[str, Any]) -> Any:
     """What this package answers for the input of ``case``."""
     kind = case.split("/")[0]
@@ -85,6 +96,11 @@ def answer(case: str, given: dict[str, Any]) -> Any:
         return {"ok": excerpt(said, most)}
     if kind == "without-secrets":
         return {"ok": taken_out(given)}
+    if kind == "redaction":
+        (name,) = fields(given, "redaction")
+        return {"ok": redaction(name)}
+    if kind == "expired":
+        return {"ok": expired(given)}
     raise AssertionError(f"{case}: no such kind of case")
 
 
@@ -108,6 +124,7 @@ def test_the_constants_are_the_crates() -> None:
     held = tables("secret")
     assert held["REDACTED"] == secret.REDACTED
     assert held["NAMED"] == secret.NAMED
+    assert held["REDACTED_PREFIX"] == secret.REDACTED_PREFIX
     assert list(secret.CREDENTIAL_WORDS) == held["CREDENTIAL_WORDS"]
     assert list(secret.ACCOUNT_WORDS) == held["ACCOUNT_WORDS"]
     assert list(secret.WHOLE_WORDS) == held["WHOLE_WORDS"]
