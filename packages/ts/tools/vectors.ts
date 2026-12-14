@@ -2,8 +2,9 @@
 // answered, in `test/answer.ts`, and everything around that is here, for Node and
 // for workerd alike.
 
-// By its source, as `engines.ts` takes bytes: Node runs a tool as it is written, and the tools are
-// no package that could find http by its name.
+// By their sources, as `engines.ts` takes bytes: Node runs a tool as it is written, and the tools
+// are no package that could find bytes or http by its name.
+import { fromHex } from '../bytes/src/index.ts';
 import { HeaderError } from '../http/src/index.ts';
 
 /** A vector, without its seams. */
@@ -106,6 +107,18 @@ export function number(value: unknown): number {
     return value;
 }
 
+/**
+ * The bytes `value` writes as hexadecimal digits, read as bytes' `fromHex` reads them: a vector
+ * whose hex is odd or holds anything but digits fails, rather than answering for other bytes.
+ */
+export function hexBytes(value: unknown): Uint8Array<ArrayBuffer> {
+    const read = fromHex(text(value));
+    if (read === undefined) {
+        throw new TypeError(`${JSON.stringify(value)} is no hexadecimal`);
+    }
+    return read;
+}
+
 /** `value` as a text, where it was not left out. */
 export function optional(value: unknown): string | undefined {
     return value === undefined ? undefined : text(value);
@@ -137,7 +150,7 @@ export function kinded(
  * vector says a message key and a salt were drawn from.
  */
 export function drawing(drawn: string): (bytes: Uint8Array<ArrayBuffer>) => void {
-    let left = Uint8Array.from(drawn.match(/../g) ?? [], (pair) => Number.parseInt(pair, 16));
+    let left = hexBytes(drawn);
     return (asked) => {
         if (left.length < asked.length) {
             throw new RangeError('no more bytes were drawn');

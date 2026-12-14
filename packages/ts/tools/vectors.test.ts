@@ -12,6 +12,7 @@ import {
     failures,
     fields,
     headerPlaces,
+    hexBytes,
     kinded,
     list,
     number,
@@ -176,6 +177,16 @@ test('drawn bytes are handed out in order, as many as each buffer holds, and no 
     expect(() => {
         none(new Uint8Array(1));
     }).toThrow('no more bytes were drawn');
+});
+
+test("a vector's hex is read in either case, and hex that is not whole digits fails", () => {
+    expect([...hexBytes('0aFf')]).toEqual([10, 255]);
+    expect([...hexBytes('')]).toEqual([]);
+    for (const bad of ['abc', '0x00', '0a 0b', 'zz']) {
+        expect(() => hexBytes(bad), bad).toThrow(`${JSON.stringify(bad)} is no hexadecimal`);
+    }
+    expect(() => hexBytes(10)).toThrow('10 is no text');
+    expect(() => drawing('0g')).toThrow('"0g" is no hexadecimal');
 });
 
 test('a vector is told its kind by the first directories of its place', () => {
