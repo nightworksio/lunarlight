@@ -4,8 +4,9 @@
 # vector holds whatever bytes its case needs, a table under a `data/` is
 # written by the script beside it, a fixture is what a test is handed as
 # it was published, a project in examples/ci is one kit.yml holds the
-# kit to, and the C header is what cbindgen writes from the crate, which
-# `c.sh header` holds it to, so none of those is counted.
+# kit to, the C header is what cbindgen writes from the crate, which
+# `c.sh header` holds it to, and a crate's tables.json is what its tables
+# test writes from the crate's constants, so none of those is counted.
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
@@ -20,6 +21,8 @@ while IFS= read -r -d '' file; do
     */data/*.txt) continue ;;
     # cbindgen writes it, one declaration for each function of the crate.
     bindings/c/lunarlight.h) continue ;;
+    # The tables test writes it, one line for each value the twins read.
+    crates/*/tables.json) continue ;;
     *.png | *.jpg | *.jpeg | *.gif | *.ico | *.svg | *.webp) continue ;;
     *) ;;
   esac
