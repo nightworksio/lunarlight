@@ -116,8 +116,10 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // its errors are `bytes`' `RefusedAt` each with a name of its own. Raised so that a jar sets a
     // cookie in steps a reader can follow: its text, its domain, its prefix and its bounds. Raised
     // for byte ranges: a `Range` and a `Content-Range` read and written, how a whole answers one,
-    // and what came back held to what was asked.
-    http: 19_800,
+    // and what came back held to what was asked. Raised for the client a request came from as the
+    // proxies a server trusts name it, `Forwarded` read as RFC 7239 writes it, and the headers a
+    // proxy drops; the addresses and ranges are `ip`'s.
+    http: 21_000,
     // The reader of a calendar's content lines, its events and their times, the writer with its
     // escapes and folds, and what each refusal says; recurrence rules read and walked period by
     // period, the file's own zones, the expansion with its exceptions and overrides, and the

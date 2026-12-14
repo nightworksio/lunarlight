@@ -6,11 +6,13 @@ and for how long, a structured field's dictionary, a host name, a base a
 credential may be sent below, a reference resolved against a base, the
 links a response points onward with and an RFC 3339 timestamp; a listing
 read back by a poll to where the poll before stopped; byte ranges read,
-written and answered; and a conversation
+written and answered; the client a request came from as the proxies a
+server trusts name it, and the headers a proxy drops; and a conversation
 with a service held as values, which sends nothing itself. It
 needs `@nightworksio/lunarlight-bytes`, `@nightworksio/lunarlight-calendar`,
-`@nightworksio/lunarlight-clock`, `@nightworksio/lunarlight-secret` and
-`@nightworksio/lunarlight-units`, and nothing of Node's: it runs in a Worker
+`@nightworksio/lunarlight-clock`, `@nightworksio/lunarlight-ip`,
+`@nightworksio/lunarlight-secret` and `@nightworksio/lunarlight-units`, and
+nothing of Node's: it runs in a Worker
 as it does in Node.
 
 ```ts
@@ -187,6 +189,15 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // 1767222000500000000n
   `416` with the whole's length. `rangeReceived` holds what came back to
   the range asked for, and a `PartError` says how it is not. Every
   position is a `bigint`, as 64 bits count it.
+- `forwardedClient` is the client a request came from: the address that
+  connected, where that is no proxy the caller trusts, and otherwise the
+  list of `Forwarded` or `X-Forwarded-For`, whichever the caller names,
+  read from the right while each address is one of the trusted `Range`s,
+  the first that is not being the client. An entry that cannot be read,
+  or names no address, stops the walk at the hop before it. A `Forwarded`
+  element is read as RFC 7239 writes one, and its `proto` and `host` come
+  with its address. `endToEnd` leaves out the headers of one connection,
+  those `HOP_BY_HOP` names and those `Connection` lists.
 - A `Flow` is a conversation with a service, held as values: `start` is the
   first `HttpRequest`, and `answer` reads each `HttpResponse` to a `Step`,
   `{ act: 'send', request }` or `{ act: 'done', found }`. It sends nothing,
@@ -281,7 +292,7 @@ The answers are those of `vectors/http/date/`, `retry-after/`,
 `structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/`,
 `link/`, `percent/`, `media/read/`, `cookie/`, `idempotency/`,
 `unanswered/`, `call/`, `authorization/read/`, `target/read/` and
-`range/`. The rest of the crate, its other fields, its request builders and
+`proxy/` and `range/`. The rest of the crate, its other fields, its request builders and
 its port for a client, is Rust's alone.
 
 ## Lunarlight

@@ -1,8 +1,9 @@
 // What this package answers for a vector of `vectors/http/date/`, `mail-date/`, `retry-after/`,
-// `structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/`, `announced/`, `link/`, `percent/`, `media/`, `cookie/`, `idempotency/`, `unanswered/`, `call/`, `authorization/`, `credential/`, `target/`, `poll/read/`, `range/` and `token/`, here and inside
+// `structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/`, `announced/`, `link/`, `percent/`, `media/`, `cookie/`, `idempotency/`, `unanswered/`, `call/`, `authorization/`, `credential/`, `target/`, `poll/read/`, `proxy/`, `range/` and `token/`, here and inside
 // workerd, as the Rust crate's `tests/vectors.rs` describes them.
 
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
+import { Address, Range } from '@nightworksio/lunarlight-ip';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 import { wholeMilliseconds } from '@nightworksio/lunarlight-units';
 
@@ -85,6 +86,9 @@ import {
     announcedLengthOf,
     rateLimitWait,
     rateLimited,
+    endToEnd,
+    type Forwarding,
+    forwardedClient,
     rangeAnswer,
     rangeReceived,
     resolve,
@@ -234,6 +238,9 @@ export function answer(input: Fields): unknown {
     }
     if (path.startsWith('range/')) {
         return range(input, path);
+    }
+    if (path.startsWith('proxy/')) {
+        return proxy(input, path);
     }
     if (path.startsWith('token/check/')) {
         fields(input, ['case', 'text']);
@@ -632,6 +639,34 @@ function shown(link: Link | WrittenLink): unknown {
 /** `value` as a text, or nothing where it is `null`. */
 function nullable(value: unknown): string | undefined {
     return value === null ? undefined : text(value);
+}
+
+/**
+ * What a case below `proxy/` answers: the client a request came from, as the proxies the caller
+ * trusts name it, or the headers a proxy passes on.
+ */
+function proxy(input: Fields, path: string): unknown {
+    if (path.startsWith('proxy/end-to-end/')) {
+        fields(input, ['case', 'headers']);
+        return endToEnd(headersOf(input));
+    }
+    fields(input, ['case', 'peer', 'headers', 'field', 'trusted']);
+    const field = text(input['field']);
+    if (field !== 'Forwarded' && field !== 'X-Forwarded-For') {
+        throw new TypeError(`${field} is no field a proxy names a client in`);
+    }
+    const forwarding: Forwarding = field;
+    const client = forwardedClient(
+        Address.read(text(input['peer'])),
+        headersOf(input),
+        forwarding,
+        list(input['trusted']).map((range) => Range.read(text(range))),
+    );
+    return {
+        address: client.address.toString(),
+        proto: client.proto ?? null,
+        host: client.host ?? null,
+    };
 }
 
 /**

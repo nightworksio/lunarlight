@@ -477,6 +477,9 @@ importers:
       '@nightworksio/lunarlight-clock':
         specifier: workspace:^
         version: link:../clock
+      '@nightworksio/lunarlight-ip':
+        specifier: workspace:^
+        version: link:../ip
       '@nightworksio/lunarlight-secret':
         specifier: workspace:^
         version: link:../secret
