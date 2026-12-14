@@ -1,0 +1,247 @@
+//! A value read for checking: what it says, and where it stands.
+//!
+//! A check asks the same value many times, from many schemas, so it is
+//! read once out of `json`'s tree into one of its own, with its numbers as
+//! decimals and each member that a later one of the same key hides left
+//! out, as every reader that keeps one of two keeps the later.
+
+use std::fmt;
+use std::ops::Range;
+
+use lunarlight_json::{Node, Value as Read};
+
+use crate::number::Decimal;
+
+/// A value, and the bytes it stands at.
+#[derive(Clone, PartialEq, Eq)]
+pub(crate) struct Json {
+    pub(crate) span: Range<usize>,
+    pub(crate) value: Value,
+}
+
+/// What a value says.
+#[derive(Clone, PartialEq, Eq)]
+pub(crate) enum Value {
+    Null,
+    Bool(bool),
+    /// A number as the decimal it is, and as it is written.
+    Number(Decimal, String),
+    String(String),
+    Array(Vec<Json>),
+    Object(Vec<Member>),
+}
+
+/// A member of an object: its key, where the key stands, and its value.
+#[derive(Clone, PartialEq, Eq)]
+pub(crate) struct Member {
+    pub(crate) key: String,
+    pub(crate) key_span: Range<usize>,
+    pub(crate) value: Json,
+}
+
+impl Json {
+    /// The value `node` is, with everything in it. It calls itself once for
+    /// each level, and `json` has read no deeper than the limits.
+    pub(crate) fn of(node: Node<'_>) -> Self {
+        let value = match node.value() {
+            Read::Null => Value::Null,
+            Read::Bool(value) => Value::Bool(value),
+            // `json` reads no number without a digit, so this is never zero
+            // for want of one.
+            Read::Number(written) => {
+                Value::Number(
+                    Decimal::read(written).unwrap_or_else(Decimal::zero),
+                    written.to_owned(),
+                )
+            }
+            Read::String(text) => Value::String(text.to_owned()),
+            Read::Array(array) => Value::Array(array.items().map(Self::of).collect()),
+            Read::Object(object) => Value::Object(
+                object
+                    .members()
+                    .filter(|member| !member.is_shadowed())
+                    .map(|member| Member {
+                        key: member.name().to_owned(),
+                        key_span: member.key().map_or(0..0, |key| key.span()),
+                        value: Self::of(member),
+                    })
+                    .collect(),
+            ),
+        };
+        Self {
+            span: node.span(),
+            value,
+        }
+    }
+
+    /// The name of its type, as `type` names it: an integer is a
+    /// `number` here, and `type` asks [`Decimal::is_integer`] apart.
+    pub(crate) const fn kind(&self) -> &'static str {
+        match self.value {
+            Value::Null => "null",
+            Value::Bool(_) => "boolean",
+            Value::Number(..) => "number",
+            Value::String(_) => "string",
+            Value::Array(_) => "array",
+            Value::Object(_) => "object",
+        }
+    }
+
+    /// The member of an object with `key`.
+    pub(crate) fn member(&self, key: &str) -> Option<&Json> {
+        match &self.value {
+            Value::Object(members) => members
+                .iter()
+                .find(|member| member.key == key)
+                .map(|member| &member.value),
+            _ => None,
+        }
+    }
+}
+
+/// Its kind and its bytes' range, and not what it says: a value may hold a
+/// credential.
+impl fmt::Debug for Json {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Json")
+            .field("kind", &self.kind())
+            .field("span", &self.span)
+            .finish()
+    }
+}
+
+/// Whether `one` and `other` are equal as JSON Schema compares values:
+/// numbers as numbers, so `1` is `1.0`, objects whatever the order of
+/// their members, and arrays item by item. `spend` is asked once for each
+/// pair of values compared, and stops the comparison where it refuses.
+pub(crate) fn equal<E>(
+    one: &Json,
+    other: &Json,
+    spend: &mut impl FnMut() -> Result<(), E>,
+) -> Result<bool, E> {
+    spend()?;
+    Ok(match (&one.value, &other.value) {
+        (Value::Null, Value::Null) => true,
+        (Value::Bool(one), Value::Bool(other)) => one == other,
+        (Value::Number(one, _), Value::Number(other, _)) => one.compare(other).is_eq(),
+        (Value::String(one), Value::String(other)) => one == other,
+        (Value::Array(one), Value::Array(other)) => {
+            if one.len() != other.len() {
+                return Ok(false);
+            }
+            for (left, right) in one.iter().zip(other) {
+                if !equal(left, right, spend)? {
+                    return Ok(false);
+                }
+            }
+            true
+        }
+        (Value::Object(one), Value::Object(other)) => {
+            if one.len() != other.len() {
+                return Ok(false);
+            }
+            for member in one {
+                let Some(theirs) = other.iter().find(|their| their.key == member.key) else {
+                    return Ok(false);
+                };
+                if !equal(&member.value, &theirs.value, spend)? {
+                    return Ok(false);
+                }
+            }
+            true
+        }
+        _ => false,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use lunarlight_json::{Options, parse};
+
+    use super::*;
+
+    fn read(text: &str) -> Json {
+        Json::of(parse(text, &Options::new()).unwrap().root())
+    }
+
+    fn same(one: &str, other: &str) -> bool {
+        let mut asked = 0;
+        let answer = equal(&read(one), &read(other), &mut || {
+            asked += 1;
+            Ok::<(), ()>(())
+        });
+        assert!(asked > 0);
+        answer.unwrap()
+    }
+
+    #[test]
+    fn values_are_equal_as_json_schema_compares_them() {
+        for (one, other) in [
+            ("null", "null"),
+            ("true", "true"),
+            ("1", "1.0"),
+            ("1e2", "100"),
+            ("\"a\"", "\"\\u0061\""),
+            ("[1, [2]]", "[1.0, [2e0]]"),
+            ("{\"a\": 1, \"b\": 2}", "{\"b\": 2, \"a\": 1}"),
+            ("{\"a\": 1, \"a\": 2}", "{\"a\": 2}"),
+            ("{}", "{}"),
+            ("[]", "[]"),
+        ] {
+            assert!(same(one, other), "{one} {other}");
+        }
+        for (one, other) in [
+            ("null", "false"),
+            ("true", "false"),
+            ("0", "false"),
+            ("1", "\"1\""),
+            ("[1]", "[1, 1]"),
+            ("[1, 2]", "[2, 1]"),
+            ("{\"a\": 1}", "{\"a\": 1, \"b\": 1}"),
+            ("{\"a\": 1}", "{\"b\": 1}"),
+            ("{\"a\": 1}", "{\"a\": 2}"),
+            ("[[1]]", "[[2]]"),
+            ("[]", "{}"),
+        ] {
+            assert!(!same(one, other), "{one} {other}");
+        }
+    }
+
+    #[test]
+    fn a_refusal_to_spend_stops_the_comparison() {
+        let mut left = 2;
+        let answer = equal(&read("[1, 2, 3]"), &read("[1, 2, 3]"), &mut || {
+            if left == 0 {
+                return Err("spent");
+            }
+            left -= 1;
+            Ok(())
+        });
+        assert_eq!(answer, Err("spent"));
+    }
+
+    #[test]
+    fn a_value_knows_where_it_stands_and_its_members_by_key() {
+        let value = read("{\"a\": [1], \"b\": 2, \"b\": \"x\"}");
+        assert_eq!(value.span, 0..28);
+        assert_eq!(value.kind(), "object");
+        assert_eq!(value.member("a").map(|a| a.span.clone()), Some(6..9));
+        assert_eq!(value.member("b").map(Json::kind), Some("string"));
+        assert!(value.member("c").is_none());
+        assert!(read("[]").member("a").is_none());
+        let Value::Object(members) = &value.value else {
+            panic!("an object");
+        };
+        assert_eq!(members.len(), 2);
+        assert_eq!(members.first().map(|a| a.key_span.clone()), Some(1..4));
+        assert_eq!(format!("{value:?}"), "Json { kind: \"object\", span: 0..28 }");
+        let kinds: Vec<&str> = ["null", "true", "1", "\"\"", "[]", "{}"]
+            .into_iter()
+            .map(|text| read(text).kind())
+            .collect();
+        assert_eq!(
+            kinds,
+            ["null", "boolean", "number", "string", "array", "object"]
+        );
+    }
+}

@@ -97,7 +97,7 @@ HTTP fixtures, and `doctor` reports.
 
 1. **Independence.** Each component is one crate (plus the extension's
    classes and a TS twin, where 2.3 says so). A component may depend only on components in a lower layer (2.2),
-   with the eight exceptions 2.2 lists. An architecture test reads
+   with the nine exceptions 2.2 lists. An architecture test reads
    `cargo metadata` and fails on an upward or sideways edge, and on a core
    crate that names an adapter as more than a dev-dependency where its row
    does not allow it. The table it
@@ -204,7 +204,7 @@ L0 base      secret · clock · rand · lines · glob · port · shown · backof
              named · ip · cbor · units · slack · bytes · calendar
 L1 values    http · socket · problem · locale · xml · json · yaml · sse
              version · codegen · schedule · csv · ident · gitconfig
-             crypto (+ crypto-rustcrypto)
+             schema · crypto (+ crypto-rustcrypto)
 L2 engines   redact · webhook · statement · messageformat · facts · markdown
              aws · feed · signature · oauth · codeowners · hls · ci · oci
              mail · gateway · forge · config · llm · token · webpush
@@ -226,7 +226,7 @@ tools        check
 ```
 
 A component may use anything in a lower layer, and nothing in its own layer
-or a higher one, with eight exceptions:
+or a higher one, with nine exceptions:
 
 1. An adapter (`crypto-rustcrypto`, `egress-reqwest`, `egress-tokio`,
    `egress-fetch`, `egress-spin`, `egress-workers`, `store-js`, `store-<backend>`, `store-fastly-kv` in a
@@ -241,8 +241,8 @@ or a higher one, with eight exceptions:
    the adapter over. `testkit`'s row lists `store-spin`, whose `Bucket`
    its fake bucket is written against, behind its `store-spin` feature.
 2. `http`, `socket`, `locale`, `xml`, `json`, `yaml`, `sse`, `version`,
-   `schedule`, `csv`, `ident`, `gitconfig` and `crypto` use `problem`, in
-   their own layer, behind their `problem` feature.
+   `schedule`, `csv`, `ident`, `gitconfig`, `schema` and `crypto` use
+   `problem`, in their own layer, behind their `problem` feature.
 3. `secret`, `clock` and `rand` may use `port`, in their own layer, to
    write their ports, and `clock` and `rand` do: `port` names nothing, so
    no circle can close through it.
@@ -265,6 +265,11 @@ or a higher one, with eight exceptions:
    layer, behind its `policy` feature: it reads the TLS a policy asks for,
    and its system resolver is the policy's `Resolver`. `egress` names no adapter and nothing that names
    `native`, so no circle can close through it.
+9. `schema` uses `json` and `http`, in its own layer: it reads every
+   document and every value checked through `json`, and resolves a `$ref`
+   and reads its fragment's percent-escapes as `http` resolves a reference
+   and reads them. Neither names a component of its layer but `problem`,
+   which names none, so no circle can close through them.
 
 What several components count alike is one component's, which each uses
 from below. `backoff` holds the token bucket (`Rate`, `Bucket`) that
@@ -307,7 +312,7 @@ Each layer's components are described in a file of their own:
 - [L1 values](.docs/spec/l1.md), and [those that read and write a written
   form](.docs/spec/l1-formats.md): `http`, `socket`, `problem`, `locale`,
   `xml`, `json`, `yaml`, `sse`, `version`, `codegen`, `schedule`, `csv`,
-  `ident`, `gitconfig`, `crypto` and `crypto-rustcrypto`.
+  `ident`, `gitconfig`, `schema`, `crypto` and `crypto-rustcrypto`.
 - [L2 engines](.docs/spec/l2.md), and [those that speak to
   services](.docs/spec/l2-services.md): `redact`, `webhook`, `statement`,
   `messageformat`, `facts`, `markdown`, `aws`, `feed`, `signature`,

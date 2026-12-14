@@ -1,0 +1,201 @@
+//! A schema's types, as a generator of code or a comparison of two
+//! contracts reads them.
+//!
+//! JSON Schema says what a value may be, and a type says what a value is:
+//! the two meet in a part of the language, which every generator of a
+//! client reads the same way. An object with `properties` is a struct, and
+//! a property not in `required` a field that may be left out, which is not
+//! the same as one that may be null: a client that writes `null` where a
+//! server reads a missing field, or the other way round, is told so. A
+//! `oneOf` or `anyOf` whose options are objects that each hold one string
+//! constant under one required name is a tagged union, and any other an
+//! untagged one; a `null` among its options, or beside another type in
+//! `type`, makes the rest nullable. Fields written beside a `oneOf` are
+//! fields of each of its options. An object with only
+//! `additionalProperties` is a map, and an array with `prefixItems` a
+//! tuple. An `enum`, a `const`, and a `oneOf` or `anyOf` of them, is a
+//! closed set of values, however it is spelled.
+//!
+//! What has no type, `not`, a condition, `contains`, `patternProperties`,
+//! `propertyNames` and the dependent keywords, is refused by its name and
+//! its place, as is a schema that holds itself without a name, at the
+//! schema reached again. The keywords that only narrow a value, a bound or
+//! a pattern, are read past: the type is the same.
+//!
+//! Each `$defs` member is a named type, by its name, and so is the value of
+//! each document that has a name, by the last segment of the name without
+//! its extension, where it says more than its `$defs`: a contract
+//! kept as a file for each type reads as the types it holds. A reference
+//! to a named type is [`Type::Named`], and the comparison of two models
+//! compares each named type once.
+
+mod read;
+
+/// The types of a schema: every named one, and the type of the document
+/// checked against.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Model {
+    pub(crate) definitions: Vec<Definition>,
+    pub(crate) entry: Type,
+}
+
+impl Model {
+    /// Every named type, in the order of their names' bytes.
+    #[must_use]
+    pub fn definitions(&self) -> &[Definition] {
+        &self.definitions
+    }
+
+    /// The type named `name`.
+    #[must_use]
+    pub fn definition(&self, name: &str) -> Option<&Definition> {
+        self.definitions
+            .iter()
+            .find(|definition| definition.name == name)
+    }
+
+    /// The type of the document the schema checks: a [`Type::Named`] where
+    /// that document's value is a named type.
+    #[must_use]
+    pub const fn entry(&self) -> &Type {
+        &self.entry
+    }
+}
+
+/// A named type.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Definition {
+    /// Its name: its key in `$defs`, or its document's.
+    pub name: String,
+    /// Its `description`, or its `title` where it has none.
+    pub doc: Option<String>,
+    /// What it is.
+    pub shape: Shape,
+}
+
+/// What a type is made of.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Shape {
+    /// Fields by name.
+    Struct(Struct),
+    /// One of several sets of fields, told apart by the constant under one
+    /// name.
+    Tagged(Tagged),
+    /// One of several types, told apart by which one a value is.
+    Untagged(Vec<Type>),
+    /// Another type under this name. A named type alone is one.
+    Alias(Type),
+}
+
+/// Fields by name, and what other members an object may have.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Struct {
+    /// The fields, in the order they are written.
+    pub fields: Vec<Field>,
+    /// What other members it may have.
+    pub rest: Rest,
+}
+
+/// What members an object may have beside its fields.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Rest {
+    /// None: `additionalProperties` is `false`.
+    Closed,
+    /// Any: `additionalProperties` is left out or `true`.
+    Open,
+    /// Any, each of this type.
+    Typed(Box<Type>),
+}
+
+/// A field of a struct.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Field {
+    /// Its name, as the JSON writes it.
+    pub name: String,
+    /// Its type. A field that may be null is [`Type::Nullable`].
+    pub ty: Type,
+    /// Whether it is always there: a field that is not may be left out.
+    pub required: bool,
+    /// Its `description`, or its `title` where it has none.
+    pub doc: Option<String>,
+}
+
+/// A union told apart by the constant under one name.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Tagged {
+    /// The name the constant is under.
+    pub tag: String,
+    /// The variants, in the order they are written.
+    pub variants: Vec<Variant>,
+}
+
+/// One variant of a tagged union.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Variant {
+    /// The constant its tag holds.
+    pub value: String,
+    /// Its `description`, or its `title` where it has none.
+    pub doc: Option<String>,
+    /// Its fields, but the tag.
+    pub fields: Struct,
+}
+
+/// A type.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Type {
+    /// Any value: a schema that says nothing of it.
+    Any,
+    /// `null` alone.
+    Null,
+    /// `true` or `false`.
+    Boolean,
+    /// A whole number, with its `format`.
+    Integer(Option<String>),
+    /// A number, with its `format`.
+    Number(Option<String>),
+    /// A string, with its `format`.
+    String(Option<String>),
+    /// One of these values, as `enum` or `const` writes them.
+    Enum(Vec<Constant>),
+    /// Items of one type.
+    List(Box<Type>),
+    /// Items each of its own type, by their place.
+    Tuple(Vec<Type>),
+    /// Members of one type, by any name.
+    Map(Box<Type>),
+    /// This type, or `null`.
+    Nullable(Box<Type>),
+    /// The named type of this name.
+    Named(String),
+    /// A struct or a union written in place, with no name of its own.
+    Inline(Box<Shape>),
+}
+
+/// A value of a closed set.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Constant {
+    /// `null`.
+    Null,
+    /// `true` or `false`.
+    Bool(bool),
+    /// A number, as the schema writes it.
+    Number(String),
+    /// A string.
+    String(String),
+}
+
+impl Constant {
+    /// Whether it is a string.
+    #[must_use]
+    pub const fn is_string(&self) -> bool {
+        matches!(self, Self::String(_))
+    }
+}
+
+impl Type {
+    /// Whether it is a closed set of strings and nothing else.
+    #[must_use]
+    pub fn is_strings(&self) -> bool {
+        matches!(self, Self::Enum(values) if !values.is_empty() && values.iter().all(Constant::is_string))
+    }
+}

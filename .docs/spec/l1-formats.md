@@ -288,6 +288,62 @@ others are in [L1 values](l1.md).
   coding declaration on Python's first two lines. It uses `shown`, in the
   layer below. The TypeScript package answers `vectors/codegen/`.
 
+## L1 `lunarlight-schema` (Rust only)
+
+- `Schema` reads a JSON Schema of draft 2020-12 from the documents a caller
+  hands over, each under a name: a path, resolved as RFC 3986 resolves a
+  reference against a base of a scheme nothing else uses, or a URI. A
+  `$ref` is resolved against its document's URI or its nearest `$id`, to a
+  document, or to a schema with an `$id`, and then by its fragment, a JSON
+  Pointer or an `$anchor`, read through `http`'s reference and
+  percent-decoding. A reference to anything not handed over is refused as
+  `remote`, and nothing is fetched; one to a value that is not a schema is
+  refused as `unresolved`.
+- The keywords taken are stated in `KEYWORDS`, in the order a check
+  applies them: every keyword of the core, applicator, validation,
+  meta-data, format-annotation and content vocabularies but `$dynamicRef`,
+  `$dynamicAnchor`, `$vocabulary`, `unevaluatedItems` and
+  `unevaluatedProperties`. A schema that uses any other keyword, anywhere,
+  whether a reference reaches it or not, is refused as `untaken` with the
+  keyword and its place, never read in part: a misspelling checks nothing.
+  `$schema` names 2020-12 or is refused as `dialect`. `format` and the
+  `content` keywords assert nothing, as 2020-12 reads them by default.
+- A pattern is read as the part of ECMA-262's `u` mode that every
+  language reads alike, and searched for by a machine of its own, in time
+  linear in the text: lookaround, backreferences, Unicode properties and
+  modifiers are refused as `pattern`. `\d`, `\w` and `\b` are ASCII's.
+- `check` holds a value to the schema and answers the first place it is
+  off: the keyword, its document and place, and the bytes of the value,
+  never the value. The keywords are applied in one order, members and items
+  as they are written, so the place is the same in every language. A
+  number is a decimal as it is written, never a double, so `multipleOf`
+  divides exactly and `1e400` is past every double; a length counts
+  characters. A schema that reaches itself without reading into the value
+  is refused as a `cycle` when it is read.
+- Everything is bounded by `Limits`: each document's bytes (1 MiB) and
+  depth (128), the documents (256) and schemas (10,000), each pattern's
+  instructions (2,000), how deep a check applies schemas within each other
+  (256), and the work of one check (10,000,000: each schema applied, each
+  pair of values compared, and each pattern's instructions for every
+  character searched).
+- `model` reads the schema into types: every `$defs` member is a named
+  type, and so is every named document that says more than its `$defs`,
+  by its file's name without its extension; a type is a struct, a
+  tagged or untagged union, an alias, a list, a tuple, a map, a closed set
+  of values, or nullable, with a field that may be left out told apart
+  from one that may be null. Fields beside a `oneOf` join each of its
+  options, and a constant every option holds under one required name tags
+  them. What has no type, `not`, a condition or a pattern of names, is
+  refused as `unmodelled` by its keyword and place.
+- `compare` lists what changed from one model to another, each named
+  type and the entry in turn, and says for each change whether it breaks a
+  client that reads values of that type, one that writes them, or both: a
+  field gone, retyped or now optional breaks a reader; one now required,
+  a value no longer taken or a closed object breaks a writer; a type,
+  field, value or variant added breaks neither.
+- The official JSON Schema Test Suite's cases for 2020-12 are vectors,
+  each case the suite's answers or the refusal of a keyword not taken.
+
 ## L1 `lunarlight-schedule`
 
 - `schedule` reads five-field cron expressions (numbers, `*`, ranges,

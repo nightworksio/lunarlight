@@ -1,0 +1,121 @@
+{
+  "DIALECT": "https://json-schema.org/draft/2020-12/schema",
+  "KEYWORDS": [
+    "$ref",
+    "type",
+    "const",
+    "enum",
+    "multipleOf",
+    "maximum",
+    "exclusiveMaximum",
+    "minimum",
+    "exclusiveMinimum",
+    "maxLength",
+    "minLength",
+    "pattern",
+    "maxItems",
+    "minItems",
+    "uniqueItems",
+    "prefixItems",
+    "items",
+    "contains",
+    "minContains",
+    "maxContains",
+    "maxProperties",
+    "minProperties",
+    "required",
+    "dependentRequired",
+    "properties",
+    "patternProperties",
+    "additionalProperties",
+    "propertyNames",
+    "dependentSchemas",
+    "allOf",
+    "anyOf",
+    "oneOf",
+    "not",
+    "if",
+    "then",
+    "else",
+    "$schema",
+    "$id",
+    "$anchor",
+    "$defs",
+    "$comment",
+    "title",
+    "description",
+    "default",
+    "deprecated",
+    "readOnly",
+    "writeOnly",
+    "examples",
+    "format",
+    "contentEncoding",
+    "contentMediaType",
+    "contentSchema"
+  ],
+  "KINDS": [
+    [
+      "json",
+      "the text is not JSON within the limits"
+    ],
+    [
+      "untaken",
+      "the keyword is not one this reader takes"
+    ],
+    [
+      "dialect",
+      "the schema is of another dialect than 2020-12"
+    ],
+    [
+      "invalid",
+      "the keyword holds what it does not take"
+    ],
+    [
+      "pattern",
+      "the pattern is not one this reader takes"
+    ],
+    [
+      "remote",
+      "the reference names a document that was not handed over"
+    ],
+    [
+      "unresolved",
+      "the reference names no schema of its document"
+    ],
+    [
+      "duplicate",
+      "the name is given twice"
+    ],
+    [
+      "cycle",
+      "the schema reaches itself without reading into the value"
+    ],
+    [
+      "too_large",
+      "the schema is larger than the limits take"
+    ],
+    [
+      "too_deep",
+      "the check nests deeper than the limits take"
+    ],
+    [
+      "too_much",
+      "the check does more work than the limits take"
+    ],
+    [
+      "unmodelled",
+      "the schema has no place in a model of types"
+    ]
+  ],
+  "LIMITS": {
+    "bytes": 1048576,
+    "depth": 128,
+    "documents": 256,
+    "most_depth": 512,
+    "nesting": 256,
+    "pattern": 2000,
+    "schemas": 10000,
+    "work": 10000000
+  }
+}

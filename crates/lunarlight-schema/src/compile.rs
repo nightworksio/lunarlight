@@ -1,0 +1,507 @@
+//! A schema read: every keyword of every schema found, each held as what
+//! a check asks of it, and every reference resolved.
+
+use std::fmt;
+
+use lunarlight_json::{Node, Options, Pointer, Value, parse};
+
+use crate::error::{Error, Kind};
+use crate::index::{Index, Text, uri_of};
+use crate::keyword::KEYWORDS;
+use crate::limits::Limits;
+use crate::number::{DIVISOR_DIGITS, Decimal};
+use crate::regex::{Refused, Regex};
+use crate::value::Json;
+
+/// The types `type` names, each a bit of a set.
+pub(crate) const TYPES: [(&str, u8); 7] = [
+    ("null", 1),
+    ("boolean", 2),
+    ("object", 4),
+    ("array", 8),
+    ("number", 16),
+    ("string", 32),
+    ("integer", 64),
+];
+
+/// One schema, read.
+pub(crate) enum Compiled {
+    /// `true`, which every value meets, or `false`, which none does.
+    Bool(bool),
+    /// An object of keywords.
+    Keywords(Box<Keywords>),
+}
+
+/// What each keyword of a schema asks, read once. A schema it names is
+/// named by its place among them all.
+#[derive(Default)]
+pub(crate) struct Keywords {
+    pub(crate) reference: Option<usize>,
+    pub(crate) types: Option<u8>,
+    pub(crate) constant: Option<Json>,
+    pub(crate) enumeration: Option<Vec<Json>>,
+    pub(crate) multiple_of: Option<Decimal>,
+    pub(crate) maximum: Option<Decimal>,
+    pub(crate) exclusive_maximum: Option<Decimal>,
+    pub(crate) minimum: Option<Decimal>,
+    pub(crate) exclusive_minimum: Option<Decimal>,
+    pub(crate) max_length: Option<u64>,
+    pub(crate) min_length: Option<u64>,
+    pub(crate) pattern: Option<Regex>,
+    pub(crate) max_items: Option<u64>,
+    pub(crate) min_items: Option<u64>,
+    pub(crate) unique_items: bool,
+    pub(crate) prefix_items: Vec<usize>,
+    pub(crate) items: Option<usize>,
+    pub(crate) contains: Option<usize>,
+    pub(crate) min_contains: Option<u64>,
+    pub(crate) max_contains: Option<u64>,
+    pub(crate) max_properties: Option<u64>,
+    pub(crate) min_properties: Option<u64>,
+    pub(crate) required: Vec<String>,
+    pub(crate) dependent_required: Vec<(String, Vec<String>)>,
+    pub(crate) properties: Vec<(String, usize)>,
+    pub(crate) pattern_properties: Vec<(Regex, usize)>,
+    pub(crate) additional_properties: Option<usize>,
+    pub(crate) property_names: Option<usize>,
+    pub(crate) dependent_schemas: Vec<(String, usize)>,
+    pub(crate) all_of: Vec<usize>,
+    pub(crate) any_of: Vec<usize>,
+    pub(crate) one_of: Vec<usize>,
+    pub(crate) not: Option<usize>,
+    pub(crate) when: Option<usize>,
+    pub(crate) then: Option<usize>,
+    pub(crate) otherwise: Option<usize>,
+    pub(crate) definitions: Vec<(String, usize)>,
+    pub(crate) title: Option<String>,
+    pub(crate) description: Option<String>,
+    pub(crate) format: Option<String>,
+    /// Every keyword it has, in the order they are written.
+    pub(crate) present: Vec<&'static str>,
+    /// The schemas it applies to the same value, which a cycle runs
+    /// through, in the order they are written.
+    pub(crate) in_place: Vec<usize>,
+}
+
+/// A schema, read from one document or several, every keyword of it taken
+/// and every reference within the documents it was read from.
+///
+/// It holds nothing of the texts it was read from, so it is read once and
+/// checks any number of values.
+pub struct Schema {
+    pub(crate) compiled: Vec<Compiled>,
+    /// Where each schema is: its document and the JSON Pointer to it.
+    pub(crate) places: Vec<(usize, Pointer)>,
+    /// The name of each document, as the caller gave it.
+    pub(crate) documents: Vec<String>,
+    /// The schema that is each document's own value.
+    pub(crate) roots: Vec<usize>,
+    /// The document checked against.
+    pub(crate) entry: usize,
+    pub(crate) limits: Limits,
+}
+
+impl Schema {
+    /// The schema `text` is, read within the default [`Limits`]. Its
+    /// document is named `""`, so a `$ref` can name only a place within it.
+    ///
+    /// # Errors
+    ///
+    /// As [`Schema::read_all`] says.
+    pub fn read(text: &str) -> Result<Self, Error> {
+        Self::read_all("", &[("", text)], &Limits::default())
+    }
+
+    /// The schema the document named `entry` is, read with every document
+    /// of `documents`, each a name and its text, within `limits`.
+    ///
+    /// A name is a URI, or a path resolved against one of a scheme no
+    /// other URI has, so `defs/Panel.json` names `../Code.json` as
+    /// `Code.json`. A `$ref` resolves against the URI of its document, or
+    /// of the nearest `$id` around it, to a document or a schema with an
+    /// `$id`, and then by its fragment, a JSON Pointer or an `$anchor`.
+    ///
+    /// # Errors
+    ///
+    /// [`Error`] of the kind [`Kind::Json`] where a document is not JSON
+    /// within the limits; [`Kind::Untaken`] where a schema anywhere in them
+    /// uses a keyword not taken; [`Kind::Dialect`], [`Kind::Invalid`] and
+    /// [`Kind::Pattern`] where one holds what it does not take;
+    /// [`Kind::Remote`] where a `$ref` names a document not handed over, or
+    /// `entry` is none of them; [`Kind::Unresolved`] where it names no
+    /// schema within one; [`Kind::Duplicate`] where two documents or `$id`s
+    /// name one URI, or an object has a key twice; [`Kind::Cycle`] where a
+    /// schema reaches itself without reading into the value; and
+    /// [`Kind::TooLarge`] where there are more documents, schemas or
+    /// instructions of a pattern than the limits take. Each is the first
+    /// found, in the order the documents are given and their text is
+    /// written.
+    pub fn read_all(
+        entry: &str,
+        documents: &[(&str, &str)],
+        limits: &Limits,
+    ) -> Result<Self, Error> {
+        if let Some((name, _)) = documents.get(limits.most_documents()) {
+            return Err(Error::new(Kind::TooLarge, name, "", None));
+        }
+        let options = Options::new().limits(limits.json());
+        let mut texts = Vec::with_capacity(documents.len());
+        for (name, text) in documents {
+            let document =
+                parse(text, &options).map_err(|error| Error::json(Some(*name), error.at()))?;
+            texts.push(Text {
+                name: *name,
+                uri: uri_of(name),
+                document,
+            });
+        }
+        let Some(first) = documents.iter().position(|(name, _)| *name == entry) else {
+            return Err(Error::new(Kind::Remote, entry, "", None));
+        };
+        let index = Index::new(&texts, *limits)?;
+        let mut compiled = Vec::with_capacity(index.places.len());
+        for id in 0..index.places.len() {
+            compiled.push(read_schema(&index, id)?);
+        }
+        let places: Vec<(usize, Pointer)> = index
+            .places
+            .iter()
+            .map(|place| (place.document, place.pointer.clone()))
+            .collect();
+        let schema = Self {
+            compiled,
+            places,
+            documents: documents.iter().map(|(name, _)| (*name).to_owned()).collect(),
+            entry: index.roots.get(first).copied().unwrap_or(0),
+            roots: index.roots.clone(),
+            limits: *limits,
+        };
+        schema.acyclic()?;
+        Ok(schema)
+    }
+
+    /// The limits it was read within, which a check is held to too.
+    #[must_use]
+    pub const fn limits(&self) -> Limits {
+        self.limits
+    }
+
+    /// An error of `kind` at the schema `id`, about `keyword`, at the
+    /// keyword's place where it names one.
+    pub(crate) fn error(&self, kind: Kind, id: usize, keyword: Option<&str>) -> Error {
+        let (document, at) = self
+            .places
+            .get(id)
+            .map_or((0, Pointer::root()), |(document, at)| (*document, at.clone()));
+        let name = self.documents.get(document).map_or("", String::as_str);
+        let at = match keyword {
+            Some(keyword) => at.child(keyword),
+            None => at,
+        };
+        Error::new(kind, name, &at.to_string(), keyword)
+    }
+
+    /// The keywords of the schema `id`, where it is an object.
+    pub(crate) fn keywords(&self, id: usize) -> Option<&Keywords> {
+        match self.compiled.get(id) {
+            Some(Compiled::Keywords(keywords)) => Some(keywords),
+            _ => None,
+        }
+    }
+
+    /// Refuses a schema that reaches itself through the schemas each
+    /// applies to the same value, at the first that is reached again, in
+    /// the order a walk from each schema in turn reaches them.
+    fn acyclic(&self) -> Result<(), Error> {
+        const UNSEEN: u8 = 0;
+        const OPEN: u8 = 1;
+        const DONE: u8 = 2;
+        let mut state = vec![UNSEEN; self.compiled.len()];
+        for start in 0..self.compiled.len() {
+            if state.get(start) != Some(&UNSEEN) {
+                continue;
+            }
+            let mut stack: Vec<(usize, usize)> = vec![(start, 0)];
+            if let Some(mark) = state.get_mut(start) {
+                *mark = OPEN;
+            }
+            while let Some((id, next)) = stack.last_mut() {
+                let edges = self.keywords(*id).map_or(&[][..], |keywords| &keywords.in_place);
+                let Some(&to) = edges.get(*next) else {
+                    if let Some(mark) = state.get_mut(*id) {
+                        *mark = DONE;
+                    }
+                    stack.pop();
+                    continue;
+                };
+                *next = next.saturating_add(1);
+                match state.get(to) {
+                    Some(&OPEN) => return Err(self.error(Kind::Cycle, to, None)),
+                    Some(&UNSEEN) => {
+                        if let Some(mark) = state.get_mut(to) {
+                            *mark = OPEN;
+                        }
+                        stack.push((to, 0));
+                    }
+                    _ => {}
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+/// How many schemas it holds and how many documents they were read from,
+/// and not what they say.
+impl fmt::Debug for Schema {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Schema")
+            .field("documents", &self.documents.len())
+            .field("schemas", &self.compiled.len())
+            .finish_non_exhaustive()
+    }
+}
+
+/// The schema `id` of `index`, read.
+fn read_schema(index: &Index<'_, '_>, id: usize) -> Result<Compiled, Error> {
+    let Some(place) = index.places.get(id) else {
+        return Ok(Compiled::Bool(true));
+    };
+    let object = match place.node.value() {
+        Value::Bool(value) => return Ok(Compiled::Bool(value)),
+        Value::Object(object) => object,
+        _ => return Ok(Compiled::Bool(true)),
+    };
+    let mut reader = Reader {
+        index,
+        document: place.document,
+        base: &place.base,
+        pointer: &place.pointer,
+        keywords: Keywords::default(),
+    };
+    for member in object.members() {
+        reader.member(member)?;
+    }
+    Ok(Compiled::Keywords(Box::new(reader.keywords)))
+}
+
+/// What reads the keywords of one schema.
+struct Reader<'i, 'd, 't> {
+    index: &'i Index<'d, 't>,
+    document: usize,
+    base: &'i str,
+    pointer: &'i Pointer,
+    keywords: Keywords,
+}
+
+impl Reader<'_, '_, '_> {
+    /// An error of `kind` at the keyword `key`, or at what is named `name`
+    /// within it.
+    fn error(&self, kind: Kind, key: &str, name: Option<&str>) -> Error {
+        let mut at = self.pointer.clone().child(key);
+        if let Some(name) = name {
+            at = at.child(name);
+        }
+        self.index.error(kind, self.document, &at, Some(key))
+    }
+
+    /// The schema `node` is, which the index found.
+    fn schema(&self, key: &str, node: Node<'_>) -> Result<usize, Error> {
+        self.index
+            .schema_at(self.document, node)
+            .ok_or_else(|| self.error(Kind::Invalid, key, None))
+    }
+
+    /// Each schema of the list or object `node`, with its name or index.
+    fn schemas(&self, key: &str, node: Node<'_>) -> Result<Vec<(String, usize)>, Error> {
+        node.children()
+            .enumerate()
+            .map(|(at, child)| {
+                let name = child.key().map_or_else(|| at.to_string(), |key| key.name().to_owned());
+                Ok((name, self.schema(key, child)?))
+            })
+            .collect()
+    }
+
+    /// The number `node` is.
+    fn number(&self, key: &str, node: Node<'_>) -> Result<Decimal, Error> {
+        match node.value() {
+            Value::Number(written) => Decimal::read(written),
+            _ => None,
+        }
+        .ok_or_else(|| self.error(Kind::Invalid, key, None))
+    }
+
+    /// The whole number not below zero `node` is.
+    fn count(&self, key: &str, node: Node<'_>) -> Result<u64, Error> {
+        self.number(key, node)?
+            .count()
+            .ok_or_else(|| self.error(Kind::Invalid, key, None))
+    }
+
+    /// The strings the array `node` holds.
+    fn strings(&self, key: &str, node: Node<'_>) -> Result<Vec<String>, Error> {
+        let Value::Array(array) = node.value() else {
+            return Err(self.error(Kind::Invalid, key, None));
+        };
+        array
+            .items()
+            .map(|item| {
+                item.as_str()
+                    .map(str::to_owned)
+                    .ok_or_else(|| self.error(Kind::Invalid, key, None))
+            })
+            .collect()
+    }
+
+    /// `pattern`, compiled.
+    fn regex(&self, key: &str, name: Option<&str>, pattern: &str) -> Result<Regex, Error> {
+        Regex::new(pattern, self.index.limits().most_pattern()).map_err(|refused| {
+            let kind = match refused {
+                Refused::Pattern => Kind::Pattern,
+                Refused::TooLarge => Kind::TooLarge,
+            };
+            self.error(kind, key, name)
+        })
+    }
+
+    /// The member `member` read into what it asks.
+    fn member(&mut self, member: Node<'_>) -> Result<(), Error> {
+        let key = member.name();
+        if let Some(known) = KEYWORDS.iter().find(|known| **known == key) {
+            self.keywords.present.push(*known);
+        }
+        let invalid = || self.error(Kind::Invalid, key, None);
+        let words = || member.as_str().map(str::to_owned);
+        match key {
+            "$ref" => {
+                let reference = member.as_str().ok_or_else(invalid)?;
+                let id = self
+                    .index
+                    .reference(self.base, reference)
+                    .map_err(|kind| self.error(kind, key, None))?;
+                self.keywords.reference = Some(id);
+                self.keywords.in_place.push(id);
+            }
+            "type" => self.keywords.types = Some(self.types(member)?),
+            "const" => self.keywords.constant = Some(Json::of(member)),
+            "enum" => {
+                let Value::Array(array) = member.value() else {
+                    return Err(invalid());
+                };
+                self.keywords.enumeration = Some(array.items().map(Json::of).collect());
+            }
+            "multipleOf" => {
+                let divisor = self.number(key, member)?;
+                if divisor.is_zero() || divisor.is_negative() {
+                    return Err(invalid());
+                }
+                if divisor.precision() > DIVISOR_DIGITS {
+                    return Err(self.error(Kind::TooLarge, key, None));
+                }
+                self.keywords.multiple_of = Some(divisor);
+            }
+            "maximum" => self.keywords.maximum = Some(self.number(key, member)?),
+            "exclusiveMaximum" => self.keywords.exclusive_maximum = Some(self.number(key, member)?),
+            "minimum" => self.keywords.minimum = Some(self.number(key, member)?),
+            "exclusiveMinimum" => self.keywords.exclusive_minimum = Some(self.number(key, member)?),
+            "maxLength" => self.keywords.max_length = Some(self.count(key, member)?),
+            "minLength" => self.keywords.min_length = Some(self.count(key, member)?),
+            "maxItems" => self.keywords.max_items = Some(self.count(key, member)?),
+            "minItems" => self.keywords.min_items = Some(self.count(key, member)?),
+            "maxContains" => self.keywords.max_contains = Some(self.count(key, member)?),
+            "minContains" => self.keywords.min_contains = Some(self.count(key, member)?),
+            "maxProperties" => self.keywords.max_properties = Some(self.count(key, member)?),
+            "minProperties" => self.keywords.min_properties = Some(self.count(key, member)?),
+            "pattern" => {
+                let pattern = member.as_str().ok_or_else(invalid)?;
+                self.keywords.pattern = Some(self.regex(key, None, pattern)?);
+            }
+            "uniqueItems" => {
+                let Value::Bool(unique) = member.value() else {
+                    return Err(invalid());
+                };
+                self.keywords.unique_items = unique;
+            }
+            "required" => self.keywords.required = self.strings(key, member)?,
+            "dependentRequired" => {
+                let Value::Object(object) = member.value() else {
+                    return Err(invalid());
+                };
+                for named in object.members() {
+                    let needs = self.strings(key, named)?;
+                    self.keywords.dependent_required.push((named.name().to_owned(), needs));
+                }
+            }
+            "prefixItems" => {
+                self.keywords.prefix_items =
+                    self.schemas(key, member)?.into_iter().map(|(_, id)| id).collect();
+            }
+            "items" => self.keywords.items = Some(self.schema(key, member)?),
+            "contains" => self.keywords.contains = Some(self.schema(key, member)?),
+            "properties" => self.keywords.properties = self.schemas(key, member)?,
+            "patternProperties" => {
+                for (name, id) in self.schemas(key, member)? {
+                    let regex = self.regex(key, Some(&name), &name)?;
+                    self.keywords.pattern_properties.push((regex, id));
+                }
+            }
+            "additionalProperties" => {
+                self.keywords.additional_properties = Some(self.schema(key, member)?);
+            }
+            "propertyNames" => self.keywords.property_names = Some(self.schema(key, member)?),
+            "dependentSchemas" => {
+                self.keywords.dependent_schemas = self.schemas(key, member)?;
+                let ids: Vec<usize> = self.keywords.dependent_schemas.iter().map(|(_, id)| *id).collect();
+                self.keywords.in_place.extend(ids);
+            }
+            "allOf" | "anyOf" | "oneOf" => {
+                let ids: Vec<usize> = self.schemas(key, member)?.into_iter().map(|(_, id)| id).collect();
+                self.keywords.in_place.extend(&ids);
+                match key {
+                    "allOf" => self.keywords.all_of = ids,
+                    "anyOf" => self.keywords.any_of = ids,
+                    _ => self.keywords.one_of = ids,
+                }
+            }
+            "not" | "if" | "then" | "else" => {
+                let id = self.schema(key, member)?;
+                self.keywords.in_place.push(id);
+                match key {
+                    "not" => self.keywords.not = Some(id),
+                    "if" => self.keywords.when = Some(id),
+                    "then" => self.keywords.then = Some(id),
+                    _ => self.keywords.otherwise = Some(id),
+                }
+            }
+            "$defs" => self.keywords.definitions = self.schemas(key, member)?,
+            "title" => self.keywords.title = words(),
+            "description" => self.keywords.description = words(),
+            "format" => self.keywords.format = words(),
+            _ => {}
+        }
+        Ok(())
+    }
+
+    /// The set of types `type` names, as one name or a list of them.
+    fn types(&self, member: Node<'_>) -> Result<u8, Error> {
+        let bit = |name: &str| {
+            TYPES
+                .iter()
+                .find(|(known, _)| *known == name)
+                .map(|(_, bit)| *bit)
+        };
+        let invalid = || self.error(Kind::Invalid, "type", None);
+        match member.value() {
+            Value::String(name) => bit(name).ok_or_else(invalid),
+            Value::Array(array) if !array.is_empty() => array.items().try_fold(0_u8, |set, item| {
+                let one = item.as_str().and_then(bit).ok_or_else(invalid)?;
+                Ok(set | one)
+            }),
+            _ => Err(invalid()),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

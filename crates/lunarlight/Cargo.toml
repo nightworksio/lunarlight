@@ -67,6 +67,7 @@ values = [
   "locale",
   "problem",
   "schedule",
+  "schema",
   "socket",
   "sse",
   "version",
@@ -250,6 +251,7 @@ problem = [
   "lunarlight-redact?/problem",
   "lunarlight-registry?/problem",
   "lunarlight-schedule?/problem",
+  "lunarlight-schema?/problem",
   "lunarlight-signature?/problem",
   "lunarlight-socket?/problem",
   "lunarlight-sse?/problem",
@@ -267,6 +269,7 @@ rand = ["dep:lunarlight-rand"]
 redact = ["dep:lunarlight-redact"]
 registry = ["dep:lunarlight-registry"]
 schedule = ["dep:lunarlight-schedule"]
+schema = ["dep:lunarlight-schema"]
 secret = ["dep:lunarlight-secret"]
 shown = ["dep:lunarlight-shown"]
 slack = ["dep:lunarlight-slack"]
@@ -357,6 +360,7 @@ lunarlight-rand = { workspace = true, optional = true }
 lunarlight-redact = { workspace = true, optional = true }
 lunarlight-registry = { workspace = true, optional = true }
 lunarlight-schedule = { workspace = true, optional = true }
+lunarlight-schema = { workspace = true, optional = true }
 lunarlight-secret = { workspace = true, optional = true }
 lunarlight-shown = { workspace = true, optional = true }
 lunarlight-signature = { workspace = true, optional = true }

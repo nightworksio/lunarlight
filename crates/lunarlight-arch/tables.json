@@ -67,6 +67,7 @@
     "redact": "Engines",
     "registry": "Engines",
     "schedule": "Values",
+    "schema": "Values",
     "secret": "Base",
     "shown": "Base",
     "signature": "Engines",
@@ -127,6 +128,11 @@
     ],
     "schedule": [
       "problem"
+    ],
+    "schema": [
+      "problem",
+      "json",
+      "http"
     ],
     "secret": [
       "port"

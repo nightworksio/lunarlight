@@ -1,0 +1,395 @@
+use super::*;
+use crate::Schema;
+
+/// The model of one schema.
+fn model(schema: &str) -> Model {
+    Schema::read(schema).unwrap().model().unwrap()
+}
+
+/// Each change from `before` to `after`, as a vector writes it.
+fn changes(before: &str, after: &str) -> Vec<(String, &'static str, bool, bool)> {
+    compare(&model(before), &model(after))
+        .into_iter()
+        .map(|change| {
+            (
+                change.at,
+                change.what.name(),
+                change.breaks_reader,
+                change.breaks_writer,
+            )
+        })
+        .collect()
+}
+
+fn one(at: &str, what: &'static str, reader: bool, writer: bool) -> (String, &'static str, bool, bool) {
+    (at.to_owned(), what, reader, writer)
+}
+
+/// A schema with one type, `Report`, of one field.
+fn report(field: &str, schema: &str, required: bool) -> String {
+    let required = if required { format!(r#""{field}""#) } else { String::new() };
+    format!(
+        r##"{{"$defs": {{"Report": {{"type": "object", "properties": {{"{field}": {schema}}}, "required": [{required}]}}}}, "$ref": "#/$defs/Report"}}"##
+    )
+}
+
+/// [`report`], beside a type `Set` of `schema`.
+fn beside_a_set(field: &str, schema: &str, set: &str) -> String {
+    format!(
+        r##"{{"$defs": {{"Set": {set}, "Report": {{"type": "object", "properties": {{"{field}": {schema}}}, "required": ["{field}"]}}}}, "$ref": "#/$defs/Report"}}"##
+    )
+}
+
+#[test]
+fn two_models_that_agree_change_nothing() {
+    let schema = report("binary", r#"{"type": "string"}"#, true);
+    assert!(changes(&schema, &schema).is_empty());
+}
+
+#[test]
+fn what_a_value_means_is_not_compared() {
+    // Rewording a description moves the contract's words and nothing a
+    // client codes against.
+    let before = report("binary", r#"{"type": "string"}"#, true);
+    let after = report(
+        "binary",
+        r#"{"type": "string", "description": "At length.", "title": "T", "default": "x", "examples": ["y"], "minLength": 1}"#,
+        true,
+    );
+    assert!(changes(&before, &after).is_empty());
+}
+
+#[test]
+fn a_nullable_value_or_a_union_reads_the_same_whichever_order_it_is_written_in() {
+    assert!(changes(r#"{"type": ["string", "null"]}"#, r#"{"type": ["null", "string"]}"#).is_empty());
+    assert!(
+        changes(
+            r##"{"oneOf": [{"type": "null"}, {"$ref": "#/$defs/Plan"}], "$defs": {"Plan": {}}}"##,
+            r##"{"oneOf": [{"$ref": "#/$defs/Plan"}, {"type": "null"}], "$defs": {"Plan": {}}}"##
+        )
+        .is_empty()
+    );
+}
+
+#[test]
+fn a_field_added_breaks_a_writer_only_where_it_is_required() {
+    let before = report("binary", r#"{"type": "string"}"#, true);
+    let optional = r##"{"$defs": {"Report": {"type": "object", "properties": {"binary": {"type": "string"}, "stack": {}}, "required": ["binary"]}}, "$ref": "#/$defs/Report"}"##;
+    assert_eq!(
+        changes(&before, optional),
+        [one("Report.stack", "added", false, false)]
+    );
+    let required = r##"{"$defs": {"Report": {"type": "object", "properties": {"binary": {"type": "string"}, "stack": {}}, "required": ["binary", "stack"]}}, "$ref": "#/$defs/Report"}"##;
+    assert_eq!(
+        changes(&before, required),
+        [one("Report.stack", "added", false, true)]
+    );
+}
+
+#[test]
+fn a_field_that_is_gone_is_named() {
+    let before = report("binary", r#"{"type": "string"}"#, true);
+    let after = report("stack", r#"{"type": "string"}"#, true);
+    assert_eq!(
+        changes(&before, &after),
+        [
+            one("Report.binary", "removed", true, false),
+            one("Report.stack", "added", false, true),
+        ]
+    );
+}
+
+#[test]
+fn a_field_gone_from_a_closed_object_breaks_its_writers_too() {
+    let before = r#"{"type": "object", "properties": {"a": {}, "b": {}}, "additionalProperties": false}"#;
+    let after = r#"{"type": "object", "properties": {"a": {}}, "additionalProperties": false}"#;
+    assert_eq!(changes(before, after), [one("#.b", "removed", true, true)]);
+}
+
+#[test]
+fn a_field_that_changed_type_is_retyped() {
+    let before = report("supported", r#"{"type": "array", "items": {"type": "integer", "format": "uint32"}}"#, true);
+    let after = report("supported", r#"{"type": "string"}"#, true);
+    assert_eq!(
+        changes(&before, &after),
+        [one("Report.supported", "retyped", true, true)]
+    );
+    let after = report("supported", r#"{"type": "array", "items": {"type": "integer", "format": "uint64"}}"#, true);
+    assert_eq!(
+        changes(&before, &after),
+        [one("Report.supported[]", "retyped", true, true)]
+    );
+}
+
+#[test]
+fn a_field_that_may_now_be_left_out_breaks_its_readers() {
+    let required = report("binary", r#"{"type": "string"}"#, true);
+    let optional = report("binary", r#"{"type": "string"}"#, false);
+    assert_eq!(
+        changes(&required, &optional),
+        [one("Report.binary", "now_optional", true, false)]
+    );
+    // And the other way round breaks a writer, which never sent it.
+    assert_eq!(
+        changes(&optional, &required),
+        [one("Report.binary", "now_required", false, true)]
+    );
+}
+
+#[test]
+fn a_value_that_may_now_be_null_breaks_its_readers() {
+    let before = report("binary", r#"{"type": "string"}"#, true);
+    let after = report("binary", r#"{"type": ["string", "null"]}"#, true);
+    assert_eq!(
+        changes(&before, &after),
+        [one("Report.binary", "now_nullable", true, false)]
+    );
+    assert_eq!(
+        changes(&after, &before),
+        [one("Report.binary", "no_longer_nullable", false, true)]
+    );
+    let retyped = report("binary", r#"{"type": ["integer", "null"]}"#, true);
+    assert_eq!(
+        changes(&before, &retyped),
+        [
+            one("Report.binary", "now_nullable", true, false),
+            one("Report.binary", "retyped", true, true),
+        ]
+    );
+}
+
+#[test]
+fn a_type_that_is_gone_is_named_rather_than_its_fields_one_by_one() {
+    let before = report("binary", r#"{"type": "string"}"#, true);
+    assert_eq!(
+        changes(&before, r#"{"type": "string"}"#),
+        [
+            one("Report", "removed", true, true),
+            one("#", "retyped", true, true),
+        ]
+    );
+    assert_eq!(
+        changes(r#"{"type": "string"}"#, &before),
+        [
+            one("Report", "added", false, false),
+            one("#", "retyped", true, true),
+        ]
+    );
+}
+
+/// A bare string that comes to name a closed set of strings still delivers
+/// a string, so nothing a reader parses fails; a writer may be sending a
+/// string the set does not hold.
+#[test]
+fn a_string_that_becomes_a_closed_set_of_strings_is_narrowed() {
+    let before = beside_a_set("reversal", r#"{"type": "string"}"#, r#"{"enum": ["x"]}"#);
+    let after = beside_a_set(
+        "reversal",
+        r##"{"$ref": "#/$defs/Set"}"##,
+        r#"{"oneOf": [{"const": "x"}]}"#,
+    );
+    assert_eq!(
+        changes(&before, &after),
+        [one("Report.reversal", "narrowed", false, true)]
+    );
+    assert_eq!(
+        changes(&after, &before),
+        [one("Report.reversal", "widened", true, false)]
+    );
+    let inline = beside_a_set("reversal", r#"{"enum": ["whole", "none"]}"#, r#"{"enum": ["x"]}"#);
+    assert_eq!(
+        changes(&before, &inline),
+        [one("Report.reversal", "narrowed", false, true)]
+    );
+}
+
+/// A reference is otherwise compared by the name it names: a string that
+/// comes to name a set with anything but strings in it, or a type that is
+/// no set at all, changed what arrives.
+#[test]
+fn a_string_that_becomes_anything_else_by_reference_is_retyped() {
+    let before = beside_a_set("reversal", r#"{"type": "string"}"#, r#"{"enum": ["x"]}"#);
+    for after in [
+        beside_a_set("reversal", r##"{"$ref": "#/$defs/Set"}"##, r#"{"enum": ["x", 1]}"#),
+        beside_a_set("reversal", r##"{"$ref": "#/$defs/Set"}"##, r#"{"type": "object"}"#),
+    ] {
+        let found: Vec<_> = changes(&before, &after)
+            .into_iter()
+            .filter(|change| change.0 == "Report.reversal")
+            .collect();
+        assert_eq!(found, [one("Report.reversal", "retyped", true, true)], "{after}");
+    }
+}
+
+/// Only a bare string narrows: a number does not become one by naming a set
+/// of strings.
+#[test]
+fn only_a_string_is_narrowed_to_a_set_of_strings() {
+    let before = beside_a_set("reversal", r#"{"type": "integer"}"#, r#"{"enum": ["x"]}"#);
+    let after = beside_a_set("reversal", r##"{"$ref": "#/$defs/Set"}"##, r#"{"enum": ["x"]}"#);
+    assert_eq!(
+        changes(&before, &after),
+        [one("Report.reversal", "retyped", true, true)]
+    );
+}
+
+#[test]
+fn a_value_taken_out_of_a_set_breaks_both_and_one_added_neither() {
+    let before = beside_a_set("reversal", r#"{"type": "string"}"#, r#"{"enum": ["whole", "none"]}"#);
+    let after = beside_a_set("reversal", r#"{"type": "string"}"#, r#"{"enum": ["whole"]}"#);
+    assert_eq!(
+        changes(&before, &after),
+        [one("Set = \"none\"", "value_removed", true, true)]
+    );
+    assert_eq!(
+        changes(&after, &before),
+        [one("Set = \"none\"", "value_added", false, false)]
+    );
+    assert_eq!(
+        changes(r#"{"enum": [1, 2.0]}"#, r#"{"enum": [2, 1.0, null]}"#),
+        [one("# = null", "value_added", false, false)]
+    );
+}
+
+#[test]
+fn a_whole_number_that_becomes_any_number_is_widened() {
+    assert_eq!(
+        changes(r#"{"type": "integer"}"#, r#"{"type": "number"}"#),
+        [one("#", "widened", true, false)]
+    );
+    assert_eq!(
+        changes(r#"{"type": "number"}"#, r#"{"type": "integer"}"#),
+        [one("#", "narrowed", false, true)]
+    );
+}
+
+#[test]
+fn a_variant_taken_out_breaks_both_and_one_added_neither() {
+    let variant = |value: &str| {
+        format!(r#"{{"properties": {{"kind": {{"const": "{value}"}}}}, "required": ["kind"]}}"#)
+    };
+    let before = format!(r#"{{"oneOf": [{}, {}]}}"#, variant("a"), variant("b"));
+    let after = format!(r#"{{"oneOf": [{}, {}]}}"#, variant("a"), variant("c"));
+    assert_eq!(
+        changes(&before, &after),
+        [
+            one("#(b)", "removed", true, true),
+            one("#(c)", "added", false, false),
+        ]
+    );
+    let changed = format!(
+        r#"{{"oneOf": [{}, {{"properties": {{"kind": {{"const": "b"}}, "n": {{}}}}, "required": ["kind", "n"]}}]}}"#,
+        variant("a")
+    );
+    assert_eq!(
+        changes(&before, &changed),
+        [one("#(b).n", "added", false, true)]
+    );
+}
+
+#[test]
+fn an_untagged_union_is_compared_option_by_option() {
+    assert_eq!(
+        changes(
+            r#"{"oneOf": [{"type": "string"}, {"type": "array", "items": {"type": "string"}}]}"#,
+            r#"{"oneOf": [{"type": "string"}, {"type": "array", "items": {"type": "boolean"}}]}"#
+        ),
+        [one("#|1[]", "retyped", true, true)]
+    );
+    assert_eq!(
+        changes(
+            r#"{"oneOf": [{"type": "string"}, {"type": "boolean"}]}"#,
+            r#"{"oneOf": [{"type": "string"}, {"type": "boolean"}, {"type": "integer"}]}"#
+        ),
+        [one("#", "retyped", true, true)]
+    );
+}
+
+#[test]
+fn maps_and_tuples_are_compared_by_what_they_hold() {
+    assert_eq!(
+        changes(
+            r#"{"additionalProperties": {"type": "string"}}"#,
+            r#"{"additionalProperties": {"type": "integer"}}"#
+        ),
+        [one("#{}", "retyped", true, true)]
+    );
+    assert_eq!(
+        changes(
+            r#"{"prefixItems": [{"type": "string"}, {"type": "string"}], "items": false}"#,
+            r#"{"prefixItems": [{"type": "string"}, {"type": ["string", "null"]}], "items": false}"#
+        ),
+        [one("#[1]", "now_nullable", true, false)]
+    );
+    assert_eq!(
+        changes(
+            r#"{"prefixItems": [{}], "items": false}"#,
+            r#"{"prefixItems": [{}, {}], "items": false}"#
+        ),
+        [one("#", "retyped", true, true)]
+    );
+}
+
+#[test]
+fn the_members_beside_a_struct_s_fields_may_be_closed_opened_or_typed() {
+    let struct_with = |rest: &str| {
+        format!(r#"{{"properties": {{"a": {{}}}}, "additionalProperties": {rest}}}"#)
+    };
+    let open = struct_with("true");
+    let closed = struct_with("false");
+    let typed = struct_with(r#"{"type": "string"}"#);
+    let retyped = struct_with(r#"{"type": "integer"}"#);
+    assert_eq!(changes(&open, &closed), [one("#", "closed", false, true)]);
+    assert_eq!(changes(&closed, &open), [one("#", "opened", false, false)]);
+    assert_eq!(changes(&typed, &closed), [one("#", "closed", false, true)]);
+    assert_eq!(changes(&closed, &typed), [one("#", "opened", false, false)]);
+    assert_eq!(changes(&open, &typed), [one("#", "narrowed", false, true)]);
+    assert_eq!(changes(&typed, &open), [one("#", "widened", true, false)]);
+    assert_eq!(changes(&typed, &retyped), [one("#{}", "retyped", true, true)]);
+}
+
+#[test]
+fn a_struct_that_becomes_a_union_is_retyped() {
+    assert_eq!(
+        changes(
+            r#"{"properties": {"a": {}}}"#,
+            r#"{"oneOf": [{"type": "string"}, {"type": "integer"}]}"#
+        ),
+        [one("#", "retyped", true, true)]
+    );
+}
+
+#[test]
+fn a_type_is_compared_once_by_its_name() {
+    let before = r##"{"$defs": {"A": {"type": "string"}}, "properties": {"x": {"$ref": "#/$defs/A"}, "y": {"$ref": "#/$defs/A"}}}"##;
+    let after = r##"{"$defs": {"A": {"type": "integer"}}, "properties": {"x": {"$ref": "#/$defs/A"}, "y": {"$ref": "#/$defs/A"}}}"##;
+    assert_eq!(changes(before, after), [one("A", "retyped", true, true)]);
+}
+
+#[test]
+fn each_kind_of_change_has_its_name() {
+    let all = [
+        (What::Added, "added"),
+        (What::Removed, "removed"),
+        (What::Retyped, "retyped"),
+        (What::Narrowed, "narrowed"),
+        (What::Widened, "widened"),
+        (What::NowOptional, "now_optional"),
+        (What::NowRequired, "now_required"),
+        (What::NowNullable, "now_nullable"),
+        (What::NoLongerNullable, "no_longer_nullable"),
+        (What::ValueAdded, "value_added"),
+        (What::ValueRemoved, "value_removed"),
+        (What::Opened, "opened"),
+        (What::Closed, "closed"),
+    ];
+    for (what, name) in all {
+        assert_eq!(what.name(), name);
+    }
+    assert_eq!(written(&Constant::Null), "null");
+    assert_eq!(written(&Constant::Bool(false)), "false");
+    assert_eq!(written(&Constant::Number("1.50".to_owned())), "1.50");
+    assert_eq!(written(&Constant::String("a\"b".to_owned())), r#""a\"b""#);
+    assert!(same(&Constant::Number("1".to_owned()), &Constant::Number("1.0".to_owned())));
+    assert!(!same(&Constant::Number("1".to_owned()), &Constant::String("1".to_owned())));
+}

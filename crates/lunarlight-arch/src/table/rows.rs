@@ -174,6 +174,17 @@ pub(super) const ROWS: &[Component] = &[
     // literals, and lines with doc comments. It names nothing but `shown`,
     // in the layer below, for the characters it escapes.
     core("lunarlight-codegen", Layer::Values),
+    // JSON Schema: a document checked against a schema, the schema read
+    // into a model of types, and two models compared. It converts its error
+    // behind the same feature, reads every document through `json`, and
+    // resolves a `$ref` and reads its fragment as `http` resolves a
+    // reference and reads a percent-escape, sideways edges SPEC 2.2 lists:
+    // neither `json` nor `http` names a crate of its layer but `problem`,
+    // which names none, so no circle can close through them.
+    Component {
+        siblings: &[PROBLEM, "lunarlight-json", "lunarlight-http"],
+        ..core("lunarlight-schema", Layer::Values)
+    },
     // Signing, verifying and sealing in pure Rust. The libraries it does
     // them with stay out of `crypto`, and out of the list of what a core
     // crate of the layer may name. It needs no runtime and no C compiler,

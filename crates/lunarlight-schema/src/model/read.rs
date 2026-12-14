@@ -1,0 +1,513 @@
+//! A schema read into its types.
+
+use std::collections::BTreeMap;
+
+use super::{Constant, Definition, Field, Model, Rest, Shape, Struct, Tagged, Type, Variant};
+use crate::compile::{Compiled, Keywords, Schema, TYPES};
+use crate::error::{Error, Kind};
+use crate::value::{Json, Value};
+
+/// The keywords that have no place in a type, refused by name.
+const UNMODELLED: [&str; 11] = [
+    "not",
+    "if",
+    "then",
+    "else",
+    "contains",
+    "minContains",
+    "maxContains",
+    "patternProperties",
+    "propertyNames",
+    "dependentSchemas",
+    "dependentRequired",
+];
+
+/// The keywords that say what a value is, beside which a `$ref` or a lone
+/// `allOf` would say it twice.
+const SHAPING: [&str; 11] = [
+    "type",
+    "const",
+    "enum",
+    "properties",
+    "additionalProperties",
+    "items",
+    "prefixItems",
+    "allOf",
+    "anyOf",
+    "oneOf",
+    "$ref",
+];
+
+/// The keywords a document's value may have and still be no type of its
+/// own, but a list of `$defs`.
+const ONLY_DEFINITIONS: [&str; 7] = [
+    "$schema",
+    "$id",
+    "$anchor",
+    "$defs",
+    "$comment",
+    "title",
+    "description",
+];
+
+impl Schema {
+    /// Its types: every named one, and the type of the document it checks.
+    ///
+    /// # Errors
+    ///
+    /// [`Error`] of the kind [`Kind::Unmodelled`] at a keyword or a shape
+    /// that has no type, [`Kind::Duplicate`] where two types have one name,
+    /// and [`Kind::TooDeep`] where types are written in place deeper than
+    /// the limits' nesting.
+    pub fn model(&self) -> Result<Model, Error> {
+        let mut names: BTreeMap<usize, String> = BTreeMap::new();
+        let mut taken: BTreeMap<String, usize> = BTreeMap::new();
+        let mut name = |id: usize, called: String| -> Result<(), Error> {
+            if taken.contains_key(&called) {
+                return Err(self.error(Kind::Duplicate, id, None));
+            }
+            taken.insert(called.clone(), id);
+            names.insert(id, called);
+            Ok(())
+        };
+        for id in 0..self.compiled.len() {
+            if let Some(document) = self.roots.iter().position(|root| *root == id) {
+                let stem = stem(self.documents.get(document).map_or("", String::as_str));
+                let typed = self
+                    .keywords(id)
+                    .is_some_and(|keywords| keywords.present.iter().any(|key| !ONLY_DEFINITIONS.contains(key)));
+                if typed && !stem.is_empty() {
+                    name(id, stem.to_owned())?;
+                }
+            }
+            if let Some(keywords) = self.keywords(id) {
+                for (called, definition) in &keywords.definitions {
+                    name(*definition, called.clone())?;
+                }
+            }
+        }
+        let mut reader = Reader {
+            schema: self,
+            names: &names,
+            visiting: Vec::new(),
+        };
+        let mut definitions = Vec::with_capacity(taken.len());
+        for (called, id) in &taken {
+            let shape = match reader.body(*id)? {
+                Type::Inline(shape) => *shape,
+                other => Shape::Alias(other),
+            };
+            definitions.push(Definition {
+                name: called.clone(),
+                doc: reader.doc(*id),
+                shape,
+            });
+        }
+        let entry = reader.refer(self.entry)?;
+        Ok(Model { definitions, entry })
+    }
+}
+
+/// The last segment of a document's name, without its extension.
+fn stem(name: &str) -> &str {
+    let last = name.rsplit('/').next().unwrap_or(name);
+    match last.rfind('.') {
+        Some(dot) if dot > 0 => last.get(..dot).unwrap_or(last),
+        _ => last,
+    }
+}
+
+/// One of the options of a union, with the fields written beside the union
+/// joined to its own.
+struct Branch {
+    id: usize,
+    properties: Vec<(String, usize)>,
+    required: Vec<String>,
+    additional: Option<usize>,
+}
+
+/// What reads the types of one schema.
+struct Reader<'s> {
+    schema: &'s Schema,
+    names: &'s BTreeMap<usize, String>,
+    /// The schemas being read in place, which a reference back to is a
+    /// type that holds itself with no name to hold it by.
+    visiting: Vec<usize>,
+}
+
+impl Reader<'_> {
+    fn refused(&self, id: usize, keyword: &str) -> Error {
+        self.schema.error(Kind::Unmodelled, id, Some(keyword))
+    }
+
+    /// The `description` of the schema `id`, or its `title`.
+    fn doc(&self, id: usize) -> Option<String> {
+        let keywords = self.schema.keywords(id)?;
+        keywords
+            .description
+            .clone()
+            .or_else(|| keywords.title.clone())
+    }
+
+    /// The type of the schema `id` where something refers to it: its name
+    /// where it has one, and otherwise its type read in place.
+    fn refer(&mut self, id: usize) -> Result<Type, Error> {
+        if let Some(name) = self.names.get(&id) {
+            return Ok(Type::Named(name.clone()));
+        }
+        // A type that holds itself is written by its name, and this one has
+        // none: it is refused at the schema reached again, as a cycle is.
+        if self.visiting.contains(&id) {
+            return Err(self.schema.error(Kind::Unmodelled, id, None));
+        }
+        if self.visiting.len() >= self.schema.limits.most_nesting() {
+            return Err(self.schema.error(Kind::TooDeep, id, None));
+        }
+        self.visiting.push(id);
+        let read = self.body(id);
+        self.visiting.pop();
+        read
+    }
+
+    /// The type the schema `id` itself says.
+    fn body(&mut self, id: usize) -> Result<Type, Error> {
+        let keywords = match self.schema.compiled.get(id) {
+            Some(Compiled::Keywords(keywords)) => keywords,
+            Some(Compiled::Bool(false)) => return Err(self.schema.error(Kind::Unmodelled, id, None)),
+            _ => return Ok(Type::Any),
+        };
+        if let Some(keyword) = keywords
+            .present
+            .iter()
+            .find(|key| UNMODELLED.contains(*key))
+        {
+            return Err(self.refused(id, keyword));
+        }
+        let shaping = |besides: &str| {
+            keywords
+                .present
+                .iter()
+                .any(|key| *key != besides && SHAPING.contains(key))
+        };
+        if let Some(reference) = keywords.reference {
+            if shaping("$ref") {
+                return Err(self.refused(id, "$ref"));
+            }
+            return self.refer(reference);
+        }
+        if !keywords.all_of.is_empty() {
+            return match keywords.all_of.as_slice() {
+                [only] if !shaping("allOf") => self.refer(*only),
+                _ => Err(self.refused(id, "allOf")),
+            };
+        }
+        if !keywords.one_of.is_empty() && !keywords.any_of.is_empty() {
+            return Err(self.refused(id, "anyOf"));
+        }
+        let options = if keywords.one_of.is_empty() {
+            &keywords.any_of
+        } else {
+            &keywords.one_of
+        };
+        if !options.is_empty() {
+            let keyword = if keywords.one_of.is_empty() { "anyOf" } else { "oneOf" };
+            return self.union(id, keywords, options, keyword);
+        }
+        if let Some(values) = &keywords.enumeration {
+            return self.constants(id, "enum", values);
+        }
+        if let Some(constant) = &keywords.constant {
+            return self.constants(id, "const", std::slice::from_ref(constant));
+        }
+        let Some(set) = keywords.types else {
+            if !keywords.properties.is_empty() || keywords.additional_properties.is_some() {
+                return self.object(keywords);
+            }
+            if !keywords.prefix_items.is_empty() || keywords.items.is_some() {
+                return self.array(id, keywords);
+            }
+            return Ok(Type::Any);
+        };
+        let mut types = Vec::new();
+        for (name, bit) in TYPES {
+            // A number holds every integer, so `["number", "integer"]` is a
+            // number.
+            let held = name == "integer" && set & 16 != 0;
+            if name == "null" || set & bit == 0 || held {
+                continue;
+            }
+            types.push(match name {
+                "boolean" => Type::Boolean,
+                "object" => self.object(keywords)?,
+                "array" => self.array(id, keywords)?,
+                "number" => Type::Number(keywords.format.clone()),
+                "string" => Type::String(keywords.format.clone()),
+                _ => Type::Integer(keywords.format.clone()),
+            });
+        }
+        let one = match types.len() {
+            0 => return Ok(Type::Null),
+            1 => types.pop().unwrap_or(Type::Any),
+            _ => Type::Inline(Box::new(Shape::Untagged(types))),
+        };
+        Ok(if set & 1 != 0 {
+            Type::Nullable(Box::new(one))
+        } else {
+            one
+        })
+    }
+
+    /// The closed set of `values`, which are each null, a boolean, a
+    /// number or a string.
+    fn constants(&self, id: usize, keyword: &str, values: &[Json]) -> Result<Type, Error> {
+        values
+            .iter()
+            .map(|value| match &value.value {
+                Value::Null => Ok(Constant::Null),
+                Value::Bool(one) => Ok(Constant::Bool(*one)),
+                Value::Number(_, written) => Ok(Constant::Number(written.clone())),
+                Value::String(text) => Ok(Constant::String(text.clone())),
+                Value::Array(_) | Value::Object(_) => Err(self.refused(id, keyword)),
+            })
+            .collect::<Result<Vec<_>, _>>()
+            .map(Type::Enum)
+    }
+
+    /// An array: a tuple where it has `prefixItems`, closed by `items:
+    /// false` or left open, and otherwise a list.
+    fn array(&mut self, id: usize, keywords: &Keywords) -> Result<Type, Error> {
+        if keywords.prefix_items.is_empty() {
+            return Ok(Type::List(Box::new(match keywords.items {
+                Some(items) => self.refer(items)?,
+                None => Type::Any,
+            })));
+        }
+        if let Some(items) = keywords.items
+            && !matches!(self.schema.compiled.get(items), Some(Compiled::Bool(false)))
+        {
+            return Err(self.refused(id, "items"));
+        }
+        let mut places = Vec::with_capacity(keywords.prefix_items.len());
+        for item in &keywords.prefix_items {
+            places.push(self.refer(*item)?);
+        }
+        Ok(Type::Tuple(places))
+    }
+
+    /// An object: a struct where it has `properties`, and otherwise a map.
+    fn object(&mut self, keywords: &Keywords) -> Result<Type, Error> {
+        if keywords.properties.is_empty() {
+            return Ok(match keywords.additional_properties {
+                Some(rest) => match self.schema.compiled.get(rest) {
+                    Some(Compiled::Bool(false)) => Type::Inline(Box::new(Shape::Struct(Struct {
+                        fields: Vec::new(),
+                        rest: Rest::Closed,
+                    }))),
+                    Some(Compiled::Bool(true)) => Type::Map(Box::new(Type::Any)),
+                    _ => Type::Map(Box::new(self.refer(rest)?)),
+                },
+                None => Type::Map(Box::new(Type::Any)),
+            });
+        }
+        let fields = self.fields(&keywords.properties, &keywords.required, &[])?;
+        let rest = self.rest(keywords.additional_properties)?;
+        Ok(Type::Inline(Box::new(Shape::Struct(Struct { fields, rest }))))
+    }
+
+    /// The fields of `properties`, but those named in `leaving`.
+    fn fields(
+        &mut self,
+        properties: &[(String, usize)],
+        required: &[String],
+        leaving: &[&str],
+    ) -> Result<Vec<Field>, Error> {
+        let mut fields = Vec::with_capacity(properties.len());
+        for (name, id) in properties {
+            if leaving.contains(&name.as_str()) {
+                continue;
+            }
+            fields.push(Field {
+                name: name.clone(),
+                ty: self.refer(*id)?,
+                required: required.contains(name),
+                doc: self.doc(*id),
+            });
+        }
+        Ok(fields)
+    }
+
+    /// What members beside its fields `additionalProperties` lets an
+    /// object have.
+    fn rest(&mut self, additional: Option<usize>) -> Result<Rest, Error> {
+        Ok(match additional {
+            None => Rest::Open,
+            Some(rest) => match self.schema.compiled.get(rest) {
+                Some(Compiled::Bool(false)) => Rest::Closed,
+                Some(Compiled::Bool(true)) => Rest::Open,
+                _ => Rest::Typed(Box::new(self.refer(rest)?)),
+            },
+        })
+    }
+
+    /// The union of `options`, the fields of `keywords` joined to each.
+    fn union(
+        &mut self,
+        id: usize,
+        keywords: &Keywords,
+        options: &[usize],
+        keyword: &str,
+    ) -> Result<Type, Error> {
+        let joined = !keywords.properties.is_empty();
+        let null = |option: &usize| {
+            self.schema
+                .keywords(*option)
+                .is_some_and(|keywords| keywords.types == Some(1))
+        };
+        let nullable = options.iter().any(null);
+        let present: Vec<usize> = options.iter().copied().filter(|option| !null(option)).collect();
+        if present.is_empty() {
+            return Ok(Type::Null);
+        }
+        let mut branches = Vec::with_capacity(present.len());
+        for option in &present {
+            let Some(own) = self.schema.keywords(*option) else {
+                if joined {
+                    return Err(self.refused(id, keyword));
+                }
+                branches.push(None);
+                continue;
+            };
+            if joined && own.reference.is_some() {
+                return Err(self.refused(id, keyword));
+            }
+            let mut properties = if joined {
+                keywords.properties.clone()
+            } else {
+                Vec::new()
+            };
+            for (name, schema) in &own.properties {
+                match properties.iter_mut().find(|(known, _)| known == name) {
+                    Some(slot) => slot.1 = *schema,
+                    None => properties.push((name.clone(), *schema)),
+                }
+            }
+            let mut required = if joined {
+                keywords.required.clone()
+            } else {
+                Vec::new()
+            };
+            required.extend(own.required.iter().cloned());
+            branches.push(Some(Branch {
+                id: *option,
+                properties,
+                required,
+                additional: own.additional_properties.or(if joined {
+                    keywords.additional_properties
+                } else {
+                    None
+                }),
+            }));
+        }
+        let shape = match self.tag_of(&branches) {
+            Some(tag) => {
+                let mut variants = Vec::with_capacity(branches.len());
+                for branch in branches.iter().flatten() {
+                    let value = branch
+                        .properties
+                        .iter()
+                        .find(|(name, _)| *name == tag)
+                        .and_then(|(_, schema)| self.constant(*schema))
+                        .unwrap_or_default();
+                    let fields = self.fields(&branch.properties, &branch.required, &[tag.as_str()])?;
+                    let rest = self.rest(branch.additional)?;
+                    variants.push(Variant {
+                        value,
+                        doc: self.doc(branch.id),
+                        fields: Struct { fields, rest },
+                    });
+                }
+                Shape::Tagged(Tagged { tag, variants })
+            }
+            None => {
+                let mut types = Vec::with_capacity(present.len());
+                for (option, branch) in present.iter().zip(&branches) {
+                    types.push(match branch {
+                        Some(branch) if joined => {
+                            let fields = self.fields(&branch.properties, &branch.required, &[])?;
+                            let rest = self.rest(branch.additional)?;
+                            Type::Inline(Box::new(Shape::Struct(Struct { fields, rest })))
+                        }
+                        _ => self.refer(*option)?,
+                    });
+                }
+                if types.iter().all(|one| matches!(one, Type::Enum(_))) {
+                    let mut values: Vec<Constant> = Vec::new();
+                    for value in types.drain(..).flat_map(|one| match one {
+                        Type::Enum(values) => values,
+                        _ => Vec::new(),
+                    }) {
+                        if !values.contains(&value) {
+                            values.push(value);
+                        }
+                    }
+                    types.push(Type::Enum(values));
+                }
+                if types.len() == 1 {
+                    let one = types.pop().unwrap_or(Type::Any);
+                    return Ok(if nullable {
+                        Type::Nullable(Box::new(one))
+                    } else {
+                        one
+                    });
+                }
+                Shape::Untagged(types)
+            }
+        };
+        let one = Type::Inline(Box::new(shape));
+        Ok(if nullable {
+            Type::Nullable(Box::new(one))
+        } else {
+            one
+        })
+    }
+
+    /// The string constant the schema `id` is, as `const` or a one-value
+    /// `enum` writes it.
+    fn constant(&self, id: usize) -> Option<String> {
+        let keywords = self.schema.keywords(id)?;
+        let value = match (&keywords.constant, &keywords.enumeration) {
+            (Some(constant), _) => constant,
+            (None, Some(values)) if values.len() == 1 => values.first()?,
+            _ => return None,
+        };
+        match &value.value {
+            Value::String(text) => Some(text.clone()),
+            _ => None,
+        }
+    }
+
+    /// The name every branch holds a string constant under and requires,
+    /// the first of the first branch's names that is: what tells the
+    /// variants of a tagged union apart.
+    fn tag_of(&self, branches: &[Option<Branch>]) -> Option<String> {
+        let first = branches.first()?.as_ref()?;
+        first.properties.iter().find_map(|(name, _)| {
+            branches
+                .iter()
+                .all(|branch| {
+                    branch.as_ref().is_some_and(|branch| {
+                        branch.required.contains(name)
+                            && branch
+                                .properties
+                                .iter()
+                                .find(|(known, _)| known == name)
+                                .is_some_and(|(_, schema)| self.constant(*schema).is_some())
+                    })
+                })
+                .then(|| name.clone())
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests;

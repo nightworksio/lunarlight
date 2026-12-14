@@ -1,0 +1,265 @@
+//! The vectors in `vectors/schema/`, answered by this crate.
+//!
+//! Every schema and every value is written as a string, the JSON text it
+//! is, so its members keep their order and its numbers their spelling in
+//! every language, and a span counts its bytes. `documents` is a list of
+//! `[name, text]`, and the schema checks against `entry`, or the first of
+//! them where there is none. `limits` sets any of `bytes`, `depth`,
+//! `documents`, `schemas`, `pattern`, `nesting` and `work` on the defaults.
+//!
+//! - `suite/`: the official JSON Schema Test Suite's cases of one of its
+//!   files. `input` is `{ "cases": [{ "description", "schema", "external"?:
+//!   [[uri, text]], "tests": [{ "description", "data" }] }] }`, the schema
+//!   named `""` and each external one by its URI; `expect` is `{ "ok": [ {
+//!   "valid": [bool] } | error ] }`, a case at a time.
+//! - `read/`: `input` is `{ "documents", "entry"?, "limits"? }`; `expect`
+//!   is `{ "ok": null }`, or the error reading them gives.
+//! - `check/`: `input` adds `"value"`, the text checked; `expect` is `{
+//!   "ok": null }` where it meets the schema, `{ "ok": { "keyword",
+//!   "document", "at", "span": [start, end] } }` where it is first off, or
+//!   an error.
+//! - `model/`: `input` is as `read/`'s; `expect` is `{ "ok": model }` or an
+//!   error. A model is `{ "definitions": [{ "name", "doc", "shape" }],
+//!   "entry": type }`. A type is `"any"`, `"null"`, `"boolean"`, `{
+//!   "integer" | "number" | "string": format }`, `{ "enum": [constant] }`
+//!   (a constant as JSON writes it, and a number as `{ "number": text }`),
+//!   `{ "list" | "map" | "nullable": type }`, `{ "tuple": [type] }`, `{
+//!   "named": name }` or `{ "inline": shape }`. A shape is `{ "struct": {
+//!   "fields": [{ "name", "type", "required", "doc" }], "rest": "closed" |
+//!   "open" | { "typed": type } } }`, `{ "tagged": { "tag", "variants": [{
+//!   "value", "doc", "fields": struct }] } }`, `{ "untagged": [type] }` or
+//!   `{ "alias": type }`.
+//! - `compare/`: `input` is `{ "before": documents, "after": documents }`;
+//!   `expect` is `{ "ok": [{ "at", "what", "reader", "writer" }] }`, `reader`
+//!   and `writer` whether the change breaks a client that reads or writes
+//!   values of that type.
+//!
+//! An error is `{ "error": kind, "document"?, "at"?, "keyword"? }`, each
+//! place it names that is not empty: no `document` where it is about the
+//! value checked or the document named `""`, no `at` where it is about a
+//! document's own value, and no `keyword` where it is about a whole schema.
+
+use lunarlight_schema::{
+    Constant, Error, Field, Limits, Model, Rest, Schema, Shape, Struct, Type, compare,
+};
+use lunarlight_testkit::vectors::{Vector, answer_vectors};
+use serde_json::{Map, Value as Json, json};
+
+#[test]
+fn every_vector_is_answered() {
+    let directory = concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/schema");
+    answer_vectors(directory, "schema", |vector: Vector| {
+        let answer = answered(&vector.case, &vector.input);
+        (vector.expect, answer)
+    })
+    .unwrap();
+}
+
+fn answered(case: &str, input: &Json) -> Json {
+    match case.split('/').next().unwrap_or_default() {
+        "suite" => suite(input),
+        "read" => outcome(read(input).map(|_| Json::Null)),
+        "check" => outcome(read(input).and_then(|schema| {
+            let failure = schema.check(text(&input["value"]))?;
+            Ok(failure.map_or(Json::Null, |failure| {
+                let span = failure.span();
+                json!({
+                    "keyword": failure.keyword(),
+                    "document": failure.document(),
+                    "at": failure.at(),
+                    "span": [span.start, span.end],
+                })
+            }))
+        })),
+        "model" => outcome(read(input).and_then(|schema| schema.model()).map(|model| written(&model))),
+        "compare" => {
+            let before = read(&json!({ "documents": input["before"].clone() })).and_then(|schema| schema.model());
+            let after = read(&json!({ "documents": input["after"].clone() })).and_then(|schema| schema.model());
+            outcome(before.and_then(|before| {
+                let after = after?;
+                Ok(compare(&before, &after)
+                    .into_iter()
+                    .map(|change| {
+                        json!({
+                            "at": change.at,
+                            "what": change.what.name(),
+                            "reader": change.breaks_reader,
+                            "writer": change.breaks_writer,
+                        })
+                    })
+                    .collect())
+            }))
+        }
+        other => panic!("no kind of vector `{other}`"),
+    }
+}
+
+/// The text a vector holds as a string.
+fn text(value: &Json) -> &str {
+    value.as_str().expect("JSON text is written as a string")
+}
+
+/// The schema `input` names, read.
+fn read(input: &Json) -> Result<Schema, Error> {
+    let documents: Vec<(&str, &str)> = input["documents"]
+        .as_array()
+        .expect("documents")
+        .iter()
+        .map(|pair| (text(&pair[0]), text(&pair[1])))
+        .collect();
+    let entry = input["entry"]
+        .as_str()
+        .unwrap_or_else(|| documents.first().map_or("", |(name, _)| *name));
+    Schema::read_all(entry, &documents, &limits(&input["limits"]))
+}
+
+/// The defaults, with what `given` sets set.
+fn limits(given: &Json) -> Limits {
+    let mut limits = Limits::new();
+    let Some(given) = given.as_object() else {
+        return limits;
+    };
+    for (key, value) in given {
+        let number = value.as_u64().expect("a limit is a whole number");
+        let size = usize::try_from(number).unwrap();
+        limits = match key.as_str() {
+            "bytes" => limits.bytes(size),
+            "depth" => limits.depth(size),
+            "documents" => limits.documents(size),
+            "schemas" => limits.schemas(size),
+            "pattern" => limits.pattern(size),
+            "nesting" => limits.nesting(size),
+            "work" => limits.work(number),
+            other => panic!("no limit `{other}`"),
+        };
+    }
+    limits
+}
+
+/// `{"ok": answer}`, or the error.
+fn outcome(answer: Result<Json, Error>) -> Json {
+    answer.map_or_else(|error| refused(&error), |answer| json!({ "ok": answer }))
+}
+
+/// An error as a vector expects it.
+fn refused(error: &Error) -> Json {
+    let mut written = Map::new();
+    written.insert("error".to_owned(), json!(error.kind()));
+    let places = [
+        ("document", error.document()),
+        ("at", Some(error.at())),
+        ("keyword", error.keyword()),
+    ];
+    for (key, place) in places {
+        if let Some(place) = place.filter(|place| !place.is_empty()) {
+            written.insert(key.to_owned(), json!(place));
+        }
+    }
+    Json::Object(written)
+}
+
+/// Each case of a file of the suite, answered.
+fn suite(input: &Json) -> Json {
+    let answers: Vec<Json> = input["cases"]
+        .as_array()
+        .expect("cases")
+        .iter()
+        .map(|case| {
+            let mut documents = vec![("", text(&case["schema"]))];
+            if let Some(external) = case["external"].as_array() {
+                documents.extend(external.iter().map(|pair| (text(&pair[0]), text(&pair[1]))));
+            }
+            match Schema::read_all("", &documents, &Limits::new()) {
+                Err(error) => refused(&error),
+                Ok(schema) => {
+                    let valid: Vec<Json> = case["tests"]
+                        .as_array()
+                        .expect("tests")
+                        .iter()
+                        .map(|test| match schema.check(text(&test["data"])) {
+                            Ok(failure) => json!(failure.is_none()),
+                            Err(error) => refused(&error),
+                        })
+                        .collect();
+                    json!({ "valid": valid })
+                }
+            }
+        })
+        .collect();
+    json!({ "ok": answers })
+}
+
+/// A model as a vector writes it.
+fn written(model: &Model) -> Json {
+    json!({
+        "definitions": model.definitions().iter().map(|definition| json!({
+            "name": definition.name,
+            "doc": definition.doc,
+            "shape": shape(&definition.shape),
+        })).collect::<Vec<_>>(),
+        "entry": ty(model.entry()),
+    })
+}
+
+fn ty(ty: &Type) -> Json {
+    match ty {
+        Type::Any => json!("any"),
+        Type::Null => json!("null"),
+        Type::Boolean => json!("boolean"),
+        Type::Integer(format) => json!({ "integer": format }),
+        Type::Number(format) => json!({ "number": format }),
+        Type::String(format) => json!({ "string": format }),
+        Type::Enum(values) => json!({ "enum": values.iter().map(constant).collect::<Vec<_>>() }),
+        Type::List(item) => json!({ "list": ty(item) }),
+        Type::Tuple(items) => json!({ "tuple": items.iter().map(ty).collect::<Vec<_>>() }),
+        Type::Map(value) => json!({ "map": ty(value) }),
+        Type::Nullable(inner) => json!({ "nullable": ty(inner) }),
+        Type::Named(name) => json!({ "named": name }),
+        Type::Inline(inner) => json!({ "inline": shape(inner) }),
+    }
+}
+
+fn constant(value: &Constant) -> Json {
+    match value {
+        Constant::Null => Json::Null,
+        Constant::Bool(one) => json!(one),
+        Constant::Number(written) => json!({ "number": written }),
+        Constant::String(text) => json!(text),
+    }
+}
+
+fn shape(shape: &Shape) -> Json {
+    match shape {
+        Shape::Struct(fields) => json!({ "struct": structure(fields) }),
+        Shape::Tagged(tagged) => json!({ "tagged": {
+            "tag": tagged.tag,
+            "variants": tagged.variants.iter().map(|variant| json!({
+                "value": variant.value,
+                "doc": variant.doc,
+                "fields": structure(&variant.fields),
+            })).collect::<Vec<_>>(),
+        } }),
+        Shape::Untagged(options) => json!({ "untagged": options.iter().map(ty).collect::<Vec<_>>() }),
+        Shape::Alias(alias) => json!({ "alias": ty(alias) }),
+    }
+}
+
+fn structure(fields: &Struct) -> Json {
+    json!({
+        "fields": fields.fields.iter().map(field).collect::<Vec<_>>(),
+        "rest": match &fields.rest {
+            Rest::Closed => json!("closed"),
+            Rest::Open => json!("open"),
+            Rest::Typed(rest) => json!({ "typed": ty(rest) }),
+        },
+    })
+}
+
+fn field(field: &Field) -> Json {
+    json!({
+        "name": field.name,
+        "type": ty(&field.ty),
+        "required": field.required,
+        "doc": field.doc,
+    })
+}

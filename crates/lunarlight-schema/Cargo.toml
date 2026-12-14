@@ -1,0 +1,32 @@
+[package]
+name = "lunarlight-schema"
+description = "A JSON document checked against a JSON Schema (2020-12), the schema read into a model of types, and two such models compared for what a change breaks"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[features]
+# `Error` converts into a `lunarlight_problem::Problem`. Off by default, so
+# that taking this crate never brings in the error model.
+problem = ["dep:lunarlight-problem"]
+
+[dependencies]
+# A reference resolved against its base as RFC 3986 resolves one, and the
+# percent-escapes of its fragment read.
+lunarlight-http.workspace = true
+# Every document and every value read, with the bytes of each value.
+lunarlight-json.workspace = true
+lunarlight-problem = { workspace = true, optional = true }
+
+[dev-dependencies]
+# Every vector answered, every wrong answer named at once, and the constants
+# written for the twins.
+lunarlight-testkit = { workspace = true, features = ["tables", "vectors"] }
+serde_json.workspace = true
+
+[lints]
+workspace = true
