@@ -57,30 +57,24 @@ mod runner {
         title: String,
         docs: String,
         index: Option<String>,
-        #[serde(default)]
-        severity: Level,
+        severity: Option<String>,
         exit: Option<u8>,
     }
 
-    #[derive(Deserialize, Default, Clone, Copy)]
-    #[serde(rename_all = "lowercase")]
-    enum Level {
-        Advisory,
-        Warning,
-        #[default]
-        Error,
-        Critical,
-    }
-
-    impl From<Level> for Severity {
-        fn from(level: Level) -> Self {
-            match level {
-                Level::Advisory => Self::Advisory,
-                Level::Warning => Self::Warning,
-                Level::Error => Self::Error,
-                Level::Critical => Self::Critical,
-            }
-        }
+    /// The severity a vector names by its word, as the crate writes it, and
+    /// the crate's default where it names none: the vectors hold the crate
+    /// to the words every language spells.
+    fn severity(word: Option<&str>) -> Severity {
+        let every = [
+            Severity::Advisory,
+            Severity::Warning,
+            Severity::Error,
+            Severity::Critical,
+        ];
+        word.map_or_else(Severity::default, |word| {
+            let named = every.into_iter().find(|severity| severity.as_str() == word);
+            named.unwrap_or_else(|| panic!("{word}: no such severity"))
+        })
     }
 
     /// A problem as a vector writes one.
@@ -107,7 +101,7 @@ mod runner {
             let declaration = Declaration {
                 code: kept(self.code),
                 status: self.status,
-                severity: self.severity.into(),
+                severity: severity(self.severity.as_deref()),
                 exit: self.exit.unwrap_or(FAILURE),
                 title: kept(self.title),
                 docs: kept(self.docs),
