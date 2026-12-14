@@ -2,64 +2,56 @@ use super::*;
 
 const BOTH: [Dialect; 2] = [Dialect::Sqlite, Dialect::Postgres];
 
-#[test]
-fn a_text_is_cut_where_each_statement_ends() {
-    for dialect in BOTH {
-        assert_eq!(
-            statements("CREATE TABLE a (id INTEGER);\nCREATE TABLE b (id INTEGER);\n", dialect),
-            ["CREATE TABLE a (id INTEGER)", "CREATE TABLE b (id INTEGER)"],
-        );
-        assert_eq!(statements("SELECT 1", dialect), ["SELECT 1"]);
-        assert_eq!(statements(";; SELECT 1 ;; SELECT 2 ;", dialect), ["SELECT 1", "SELECT 2"]);
-    }
-}
+/// The texts and the statements each is cut into, in the dialects each
+/// group names. Every group names SQLite, whose own parser holds the
+/// scanner to the same texts in lunarlight-store-sqlite's suite, so a case
+/// of SQLite's is written in that file and nowhere else.
+const CASES: &str = include_str!("cases.json");
 
 #[test]
-fn a_text_of_nothing_but_space_and_comments_holds_no_statement() {
-    for dialect in BOTH {
-        for text in ["", " \n", ";", "-- nothing", "/* nothing */ ;", "-- a\n;\n/* b */"] {
-            assert!(statements(text, dialect).is_empty(), "{text}");
+fn each_text_is_cut_where_its_case_says_in_each_dialect_it_names() {
+    let file: serde_json::Value = serde_json::from_str(CASES).unwrap();
+    let groups = file["groups"].as_array().unwrap();
+    assert!(!groups.is_empty());
+    for group in groups {
+        let dialects: Vec<Dialect> = group["dialects"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|dialect| match dialect.as_str() {
+                Some("sqlite") => Dialect::Sqlite,
+                Some("postgres") => Dialect::Postgres,
+                other => panic!("no dialect is named {other:?}"),
+            })
+            .collect();
+        assert!(dialects.contains(&Dialect::Sqlite), "{}", group["why"]);
+        for case in group["cases"].as_array().unwrap() {
+            let text = case["text"].as_str().unwrap();
+            let expected: Vec<&str> = case["statements"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|statement| statement.as_str().unwrap())
+                .collect();
+            for &dialect in &dialects {
+                assert_eq!(statements(text, dialect), expected, "{dialect:?}: {text}");
+            }
         }
     }
 }
 
 #[test]
-fn the_comments_around_a_statement_are_left_out_and_those_inside_kept() {
-    for dialect in BOTH {
-        assert_eq!(
-            statements("-- notes\nSELECT 1 /* one */ , 2 -- two\n; /* after */", dialect),
-            ["SELECT 1 /* one */ , 2"],
-        );
-    }
-}
-
-#[test]
-fn an_end_inside_a_string_a_name_or_a_comment_ends_nothing() {
-    for dialect in BOTH {
-        let text = "SELECT 'a;b', 'it''s; fine', \"c;d\" -- e;f\n, 1 /* g;h */; SELECT 2";
-        assert_eq!(
-            statements(text, dialect),
-            [
-                "SELECT 'a;b', 'it''s; fine', \"c;d\" -- e;f\n, 1",
-                "SELECT 2"
-            ],
-        );
-    }
+fn postgres_s_trigger_names_a_function_and_holds_no_body() {
     assert_eq!(
-        statements("SELECT `a;b`, [c;d]; SELECT 2", Dialect::Sqlite),
-        ["SELECT `a;b`, [c;d]", "SELECT 2"],
+        statements(
+            "CREATE TRIGGER t AFTER INSERT ON a EXECUTE FUNCTION f(); SELECT 2",
+            Dialect::Postgres
+        ),
+        [
+            "CREATE TRIGGER t AFTER INSERT ON a EXECUTE FUNCTION f()",
+            "SELECT 2"
+        ],
     );
-}
-
-#[test]
-fn a_quote_that_is_not_closed_runs_to_the_end_of_the_text() {
-    for dialect in BOTH {
-        assert_eq!(
-            statements("SELECT 'open; SELECT 2", dialect),
-            ["SELECT 'open; SELECT 2"]
-        );
-        assert_eq!(statements("SELECT 1 /* open; SELECT 2", dialect), ["SELECT 1"]);
-    }
 }
 
 #[test]
@@ -100,76 +92,6 @@ fn postgres_reads_its_own_quotes() {
 }
 
 #[test]
-fn sqlite_reads_its_own_quotes() {
-    let sqlite = Dialect::Sqlite;
-    // A comment of SQLite's ends at its first close, and a dollar opens no
-    // body.
-    assert_eq!(
-        statements("SELECT 1 /* a /* b */; SELECT 2", sqlite),
-        ["SELECT 1", "SELECT 2"],
-    );
-    assert_eq!(
-        statements("SELECT $$; SELECT 2", sqlite),
-        ["SELECT $$", "SELECT 2"]
-    );
-    // A name in brackets ends at its first close.
-    assert_eq!(
-        statements("SELECT [a]]; SELECT 2", sqlite),
-        ["SELECT [a]]", "SELECT 2"],
-    );
-    // A backslash takes nothing as its own in SQLite's strings.
-    assert_eq!(
-        statements("SELECT E'a\\'; SELECT 2", sqlite),
-        ["SELECT E'a\\'", "SELECT 2"],
-    );
-}
-
-#[test]
-fn a_trigger_of_sqlite_holds_its_body_whole() {
-    let sqlite = Dialect::Sqlite;
-    for (text, first) in [
-        (
-            "CREATE TRIGGER t AFTER INSERT ON a BEGIN DELETE FROM b; DELETE FROM c; END; SELECT 2",
-            "CREATE TRIGGER t AFTER INSERT ON a BEGIN DELETE FROM b; DELETE FROM c; END",
-        ),
-        (
-            "create temp trigger t after insert on a begin delete from b; end ; SELECT 2",
-            "create temp trigger t after insert on a begin delete from b; end",
-        ),
-        (
-            "CREATE TEMPORARY TRIGGER t AFTER INSERT ON a BEGIN SELECT CASE 1 WHEN 1 THEN 2 END; END; SELECT 2",
-            "CREATE TEMPORARY TRIGGER t AFTER INSERT ON a BEGIN SELECT CASE 1 WHEN 1 THEN 2 END; END",
-        ),
-    ] {
-        assert_eq!(statements(text, sqlite), [first, "SELECT 2"], "{text}");
-    }
-    // A table or a column named so, and a trigger dropped, hold no body.
-    assert_eq!(
-        statements("SELECT trigger FROM t; SELECT 2", sqlite),
-        ["SELECT trigger FROM t", "SELECT 2"],
-    );
-    assert_eq!(
-        statements("CREATE TABLE trigger (id); SELECT 2", sqlite),
-        ["CREATE TABLE trigger (id)", "SELECT 2"],
-    );
-    assert_eq!(
-        statements("DROP TRIGGER t; SELECT 2", sqlite),
-        ["DROP TRIGGER t", "SELECT 2"],
-    );
-    // Postgres's trigger names a function, and holds no body.
-    assert_eq!(
-        statements(
-            "CREATE TRIGGER t AFTER INSERT ON a EXECUTE FUNCTION f(); SELECT 2",
-            Dialect::Postgres
-        ),
-        [
-            "CREATE TRIGGER t AFTER INSERT ON a EXECUTE FUNCTION f()",
-            "SELECT 2"
-        ],
-    );
-}
-
-#[test]
 fn a_function_of_postgres_begun_atomic_holds_its_body_whole() {
     let postgres = Dialect::Postgres;
     assert_eq!(
@@ -189,12 +111,7 @@ fn a_function_of_postgres_begun_atomic_holds_its_body_whole() {
         ),
         ["CREATE PROCEDURE p() LANGUAGE sql BEGIN ATOMIC END", "SELECT 3"],
     );
-    // SQLite has no such body.
-    assert_eq!(
-        statements("SELECT begin atomic; END; SELECT 3", Dialect::Sqlite),
-        ["SELECT begin atomic", "END", "SELECT 3"],
-    );
-    // Nor is `ATOMIC` one where an end comes between it and a `BEGIN`.
+    // `ATOMIC` opens no body where an end comes between it and a `BEGIN`.
     assert_eq!(
         statements(
             "CREATE FUNCTION f() BEGIN ATOMIC SELECT begin; atomic END; END; SELECT 2",
@@ -293,12 +210,8 @@ fn a_number_past_the_largest_names_the_largest() {
 }
 
 #[test]
-fn text_past_ascii_is_read_whole() {
+fn a_parameter_past_ascii_is_read_whole() {
     for dialect in BOTH {
-        assert_eq!(
-            statements("SELECT 'h\u{e9}llo; \u{2713}' AS n\u{e4}me; SELECT 2", dialect),
-            ["SELECT 'h\u{e9}llo; \u{2713}' AS n\u{e4}me", "SELECT 2"],
-        );
         assert_eq!(
             numbered("SELECT \u{e9}$1, $1\u{e9}", dialect).1,
             BTreeSet::from([1])
@@ -342,50 +255,6 @@ fn highest(sql: &str, dialect: Dialect) -> usize {
         })
         .max()
         .unwrap_or(0)
-}
-
-#[test]
-fn a_text_of_sqlite_holds_one_statement_whatever_is_written_in_it() {
-    for sql in [
-        "SELECT 1",
-        "SELECT 1;",
-        ";; SELECT 1 ; ; -- done",
-        "SELECT 'a;b', 'it''s; fine', \"c;d\", `e;f`, [g;h]",
-        "SELECT 1 -- one; two\n, 2 /* three; 'four */ ; /* five",
-        "SELECT 3 - 1 / 2",
-        "SELECT 'unclosed; text",
-        "SELECT a AS trigger; ",
-        "SELECT h\u{e9}llo;",
-        "UPDATE notes SET end = 1;",
-        "CREATE TRIGGER t AFTER INSERT ON notes BEGIN DELETE FROM a; DELETE FROM b; END",
-        "CREATE TEMPORARY TRIGGER t AFTER INSERT ON notes BEGIN DELETE FROM a; END;",
-        "create temp trigger t after insert on notes begin delete from a; end;",
-        "CREATE TRIGGER t AFTER INSERT ON notes BEGIN SELECT CASE 1 WHEN 1 THEN 2 END; END;",
-        "CREATE TRIGGER t AFTER INSERT ON notes BEGIN DELETE FROM a; END x; DELETE FROM b",
-    ] {
-        assert_eq!(statements(sql, Dialect::Sqlite).len(), 1, "{sql}");
-    }
-}
-
-#[test]
-fn a_second_statement_of_sqlite_is_found() {
-    for sql in [
-        "DELETE FROM notes; DELETE FROM notes",
-        "DELETE FROM notes;;x",
-        "SELECT '' ; SELECT ''",
-        "SELECT 1 -- one\n; SELECT 2",
-        "SELECT 1 /* one */ ; SELECT 2",
-        "SELECT 1 / 2; SELECT 2",
-        "SELECT a, b, c, trigger; SELECT 2",
-        "DROP TRIGGER t; SELECT 2",
-        "CREATE TABLE trigger (id); SELECT 2",
-        "SELECT 1; END; SELECT 2",
-        "SELECT $1; SELECT ?2",
-        "CREATE TRIGGER t AFTER INSERT ON notes BEGIN DELETE FROM a; END; DELETE FROM notes",
-        "CREATE TRIGGER t AFTER INSERT ON notes BEGIN DELETE FROM a; end ; DELETE FROM notes",
-    ] {
-        assert!(statements(sql, Dialect::Sqlite).len() > 1, "{sql}");
-    }
 }
 
 #[test]

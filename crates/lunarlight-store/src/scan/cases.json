@@ -1,0 +1,230 @@
+{
+  "about": "Texts of SQL and the statements scan::statements cuts each into, in each dialect a group names. Every group names SQLite, and lunarlight-store-sqlite's suite hands each text to SQLite's own parser too, over the tables of `schema`: each statement SQLite prepares from it, one after the other, has to be the one scan cuts at its place, and where SQLite refuses a text (`sqlite_refuses`), the statement scan cuts there has to be refused alone for the same.",
+  "schema": [
+    "CREATE TABLE a (id INTEGER)",
+    "CREATE TABLE b (id INTEGER)",
+    "CREATE TABLE c (id INTEGER)",
+    "CREATE TABLE notes (id INTEGER, \"end\" INTEGER)",
+    "CREATE TABLE t (\"a\", \"b\", \"c\", \"e\", \"begin\", \"trigger\", \"a;b\", \"c;d\", \"e;f\", \"g;h\", \"héllo\")",
+    "CREATE TRIGGER kept AFTER INSERT ON a BEGIN SELECT 1; END"
+  ],
+  "groups": [
+    {
+      "why": "A text is cut where each statement ends.",
+      "dialects": ["sqlite", "postgres"],
+      "cases": [
+        {
+          "text": "CREATE TABLE x (id INTEGER);\nCREATE TABLE y (id INTEGER);\n",
+          "statements": ["CREATE TABLE x (id INTEGER)", "CREATE TABLE y (id INTEGER)"]
+        },
+        { "text": "SELECT 1", "statements": ["SELECT 1"] },
+        { "text": "SELECT 1;", "statements": ["SELECT 1"] },
+        { "text": ";; SELECT 1 ; ; -- done", "statements": ["SELECT 1"] },
+        { "text": ";; SELECT 1 ;; SELECT 2 ;", "statements": ["SELECT 1", "SELECT 2"] }
+      ]
+    },
+    {
+      "why": "A text of nothing but space and comments holds no statement.",
+      "dialects": ["sqlite", "postgres"],
+      "cases": [
+        { "text": "", "statements": [] },
+        { "text": " \n", "statements": [] },
+        { "text": ";", "statements": [] },
+        { "text": "-- nothing", "statements": [] },
+        { "text": "/* nothing */ ;", "statements": [] },
+        { "text": "-- a\n;\n/* b */", "statements": [] }
+      ]
+    },
+    {
+      "why": "The comments around a statement are left out, and those inside it kept.",
+      "dialects": ["sqlite", "postgres"],
+      "cases": [
+        {
+          "text": "-- notes\nSELECT 1 /* one */ , 2 -- two\n; /* after */",
+          "statements": ["SELECT 1 /* one */ , 2"]
+        }
+      ]
+    },
+    {
+      "why": "An end inside a string, a quoted name or a comment ends nothing.",
+      "dialects": ["sqlite", "postgres"],
+      "cases": [
+        {
+          "text": "SELECT 'a;b', 'it''s; fine', \"c;d\" -- e;f\n, 1 /* g;h */ FROM t; SELECT 2",
+          "statements": ["SELECT 'a;b', 'it''s; fine', \"c;d\" -- e;f\n, 1 /* g;h */ FROM t", "SELECT 2"]
+        }
+      ]
+    },
+    {
+      "why": "A backquote and a bracket quote a name in SQLite, and an end inside one ends nothing.",
+      "dialects": ["sqlite"],
+      "cases": [
+        {
+          "text": "SELECT `a;b`, [c;d] FROM t; SELECT 2",
+          "statements": ["SELECT `a;b`, [c;d] FROM t", "SELECT 2"]
+        },
+        {
+          "text": "SELECT 'a;b', 'it''s; fine', \"c;d\", `e;f`, [g;h] FROM t",
+          "statements": ["SELECT 'a;b', 'it''s; fine', \"c;d\", `e;f`, [g;h] FROM t"]
+        }
+      ]
+    },
+    {
+      "why": "An end inside a comment ends nothing, and one after a comment or an empty string does.",
+      "dialects": ["sqlite"],
+      "cases": [
+        {
+          "text": "SELECT 1 -- one; two\n, 2 /* three; 'four */ ; /* five",
+          "statements": ["SELECT 1 -- one; two\n, 2"]
+        },
+        { "text": "SELECT '' ; SELECT ''", "statements": ["SELECT ''", "SELECT ''"] },
+        { "text": "SELECT 1 -- one\n; SELECT 2", "statements": ["SELECT 1", "SELECT 2"] },
+        { "text": "SELECT 1 /* one */ ; SELECT 2", "statements": ["SELECT 1", "SELECT 2"] }
+      ]
+    },
+    {
+      "why": "A quote that is not closed runs to the end of the text, and so does a comment. SQLite refuses the quote.",
+      "dialects": ["sqlite", "postgres"],
+      "cases": [
+        { "text": "SELECT 'open; SELECT 2", "statements": ["SELECT 'open; SELECT 2"], "sqlite_refuses": true },
+        { "text": "SELECT 1 /* open; SELECT 2", "statements": ["SELECT 1"] }
+      ]
+    },
+    {
+      "why": "A quote that is not closed is refused in SQLite all the same, and holds the one statement.",
+      "dialects": ["sqlite"],
+      "cases": [
+        { "text": "SELECT 'unclosed; text", "statements": ["SELECT 'unclosed; text"], "sqlite_refuses": true }
+      ]
+    },
+    {
+      "why": "A comment of SQLite's ends at its first close, a dollar opens no body, and a backslash takes nothing as its own in a string.",
+      "dialects": ["sqlite"],
+      "cases": [
+        { "text": "SELECT 1 /* a /* b */; SELECT 2", "statements": ["SELECT 1", "SELECT 2"] },
+        { "text": "SELECT $$; SELECT 2", "statements": ["SELECT $$", "SELECT 2"] },
+        { "text": "SELECT E'a\\' FROM t; SELECT 2", "statements": ["SELECT E'a\\' FROM t", "SELECT 2"] }
+      ]
+    },
+    {
+      "why": "A name in brackets ends at its first close, and the close after it is one SQLite refuses.",
+      "dialects": ["sqlite"],
+      "cases": [
+        { "text": "SELECT [a]]; SELECT 2", "statements": ["SELECT [a]]", "SELECT 2"], "sqlite_refuses": true }
+      ]
+    },
+    {
+      "why": "A slash is no comment, and a statement of one word ends where the next begins.",
+      "dialects": ["sqlite"],
+      "cases": [
+        { "text": "SELECT 3 - 1 / 2", "statements": ["SELECT 3 - 1 / 2"] },
+        { "text": "SELECT 1 / 2; SELECT 2", "statements": ["SELECT 1 / 2", "SELECT 2"] },
+        { "text": "SELECT 1; END; SELECT 2", "statements": ["SELECT 1", "END", "SELECT 2"] },
+        { "text": "DELETE FROM notes; DELETE FROM notes", "statements": ["DELETE FROM notes", "DELETE FROM notes"] },
+        { "text": "UPDATE notes SET end = 1;", "statements": ["UPDATE notes SET end = 1"] },
+        { "text": "SELECT $1; SELECT ?2", "statements": ["SELECT $1", "SELECT ?2"] }
+      ]
+    },
+    {
+      "why": "What follows two ends is a statement of its own, which SQLite refuses where it is none.",
+      "dialects": ["sqlite"],
+      "cases": [
+        { "text": "DELETE FROM notes;;x", "statements": ["DELETE FROM notes", "x"], "sqlite_refuses": true }
+      ]
+    },
+    {
+      "why": "A trigger of SQLite's holds its body whole, closed by an END that follows an end.",
+      "dialects": ["sqlite"],
+      "cases": [
+        {
+          "text": "CREATE TRIGGER t AFTER INSERT ON a BEGIN DELETE FROM b; DELETE FROM c; END; SELECT 2",
+          "statements": ["CREATE TRIGGER t AFTER INSERT ON a BEGIN DELETE FROM b; DELETE FROM c; END", "SELECT 2"]
+        },
+        {
+          "text": "create temp trigger t after insert on a begin delete from b; end ; SELECT 2",
+          "statements": ["create temp trigger t after insert on a begin delete from b; end", "SELECT 2"]
+        },
+        {
+          "text": "CREATE TEMPORARY TRIGGER t AFTER INSERT ON a BEGIN SELECT CASE 1 WHEN 1 THEN 2 END; END; SELECT 2",
+          "statements": ["CREATE TEMPORARY TRIGGER t AFTER INSERT ON a BEGIN SELECT CASE 1 WHEN 1 THEN 2 END; END", "SELECT 2"]
+        },
+        {
+          "text": "CREATE TRIGGER t AFTER INSERT ON notes BEGIN DELETE FROM a; DELETE FROM b; END",
+          "statements": ["CREATE TRIGGER t AFTER INSERT ON notes BEGIN DELETE FROM a; DELETE FROM b; END"]
+        },
+        {
+          "text": "CREATE TEMPORARY TRIGGER t AFTER INSERT ON notes BEGIN DELETE FROM a; END;",
+          "statements": ["CREATE TEMPORARY TRIGGER t AFTER INSERT ON notes BEGIN DELETE FROM a; END"]
+        },
+        {
+          "text": "create temp trigger t after insert on notes begin delete from a; end;",
+          "statements": ["create temp trigger t after insert on notes begin delete from a; end"]
+        },
+        {
+          "text": "CREATE TRIGGER t AFTER INSERT ON notes BEGIN SELECT CASE 1 WHEN 1 THEN 2 END; END;",
+          "statements": ["CREATE TRIGGER t AFTER INSERT ON notes BEGIN SELECT CASE 1 WHEN 1 THEN 2 END; END"]
+        },
+        {
+          "text": "CREATE TRIGGER t AFTER INSERT ON notes BEGIN DELETE FROM a; END; DELETE FROM notes",
+          "statements": ["CREATE TRIGGER t AFTER INSERT ON notes BEGIN DELETE FROM a; END", "DELETE FROM notes"]
+        },
+        {
+          "text": "CREATE TRIGGER t AFTER INSERT ON notes BEGIN DELETE FROM a; end ; DELETE FROM notes",
+          "statements": ["CREATE TRIGGER t AFTER INSERT ON notes BEGIN DELETE FROM a; end", "DELETE FROM notes"]
+        }
+      ]
+    },
+    {
+      "why": "An END that follows no end closes no body, so the trigger runs on to the end of the text, and SQLite refuses the word after it.",
+      "dialects": ["sqlite"],
+      "cases": [
+        {
+          "text": "CREATE TRIGGER t AFTER INSERT ON notes BEGIN DELETE FROM a; END x; DELETE FROM b",
+          "statements": ["CREATE TRIGGER t AFTER INSERT ON notes BEGIN DELETE FROM a; END x; DELETE FROM b"],
+          "sqlite_refuses": true
+        }
+      ]
+    },
+    {
+      "why": "A column or an alias named trigger, a table named so and a trigger dropped hold no body.",
+      "dialects": ["sqlite"],
+      "cases": [
+        { "text": "SELECT trigger FROM t; SELECT 2", "statements": ["SELECT trigger FROM t", "SELECT 2"] },
+        { "text": "SELECT a AS trigger FROM t; ", "statements": ["SELECT a AS trigger FROM t"] },
+        {
+          "text": "SELECT a, b, c, trigger FROM t; SELECT 2",
+          "statements": ["SELECT a, b, c, trigger FROM t", "SELECT 2"]
+        },
+        { "text": "CREATE TABLE trigger (id); SELECT 2", "statements": ["CREATE TABLE trigger (id)", "SELECT 2"] },
+        { "text": "DROP TRIGGER kept; SELECT 2", "statements": ["DROP TRIGGER kept", "SELECT 2"] }
+      ]
+    },
+    {
+      "why": "SQLite has no body begun BEGIN ATOMIC.",
+      "dialects": ["sqlite"],
+      "cases": [
+        {
+          "text": "SELECT begin atomic FROM t; END; SELECT 3",
+          "statements": ["SELECT begin atomic FROM t", "END", "SELECT 3"]
+        }
+      ]
+    },
+    {
+      "why": "Text past ASCII is read whole.",
+      "dialects": ["sqlite", "postgres"],
+      "cases": [
+        {
+          "text": "SELECT 'héllo; ✓' AS näme; SELECT 2",
+          "statements": ["SELECT 'héllo; ✓' AS näme", "SELECT 2"]
+        }
+      ]
+    },
+    {
+      "why": "A name past ASCII is one word.",
+      "dialects": ["sqlite"],
+      "cases": [
+        { "text": "SELECT héllo FROM t;", "statements": ["SELECT héllo FROM t"] }
+      ]
+    }
+  ]
+}

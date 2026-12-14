@@ -54,6 +54,9 @@ serde_json = { workspace = true, optional = true }
 # sealed store asks of one. It names this crate in turn, so it is used from
 # `tests/`, which build against the crate as a caller does.
 lunarlight-testkit = { workspace = true, features = ["clock", "crypto", "rand"] }
+# The cases of `scan` are JSON, so SQLite's own parser reads the same ones in
+# lunarlight-store-sqlite's suite.
+serde_json.workspace = true
 
 [[test]]
 name = "sealed"
