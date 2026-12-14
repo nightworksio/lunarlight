@@ -11,7 +11,9 @@
 //! - [`parse`] reads RFC 8259 JSON into a [`Document`]: each [`Node`] has
 //!   its span, and each string and key its raw spelling and what it says.
 //!   A key repeated in an object is kept and reported by
-//!   [`Document::duplicates`], never dropped.
+//!   [`Document::duplicates`], never dropped. [`parse_unique`] reads the
+//!   same and refuses a text with a key twice, for a reader of a
+//!   stranger's JSON, which two readers could read as saying two things.
 //! - [`Document::set`], [`put`](Document::put), [`insert`](Document::insert),
 //!   [`remove`](Document::remove) and [`rename`](Document::rename) plan an
 //!   edit by path as [`Edits`], which a caller applies with
@@ -130,6 +132,6 @@ pub use error::{Error, Kind};
 pub use lunarlight_units::time::Unit;
 pub use new::New;
 pub use options::{Indent, Limits, LineEnd, Options};
-pub use parse::parse;
+pub use parse::{parse, parse_unique};
 pub use pointer::{Pointer, PointerError, PointerKind};
 pub use session::Session;

@@ -18,6 +18,11 @@ const UNCANONICAL: &str = "The JSON has no canonical form.";
 /// would.
 const UNSIGNED: &str = "Nothing was hashed or signed.";
 
+/// What it means that an object has a key twice where each is asked for
+/// once: readers differ on which of the two values they take, so nothing
+/// was taken from it, to read or to hash or sign over.
+const TWICE: &str = "Nothing was read, hashed or signed from it.";
+
 /// A text refused for this reason, explained without the place: an
 /// [`Error`](crate::Error) is explained so, with the line it names as the
 /// detail.
@@ -63,8 +68,8 @@ impl Explain for Kind {
                 "Apply the edits to the text they were planned on.",
             ),
             Kind::Repeated => (
-                UNCANONICAL,
-                UNSIGNED,
+                "An object in the JSON has a key more than once.",
+                TWICE,
                 "Give each member of an object a key of its own.",
             ),
             Kind::Overflow | Kind::Inexact => (
@@ -216,8 +221,8 @@ mod tests {
         says([
             (
                 canonical(r#"{"a": 1, "a": 2}"#),
-                UNCANONICAL,
-                UNSIGNED,
+                "An object in the JSON has a key more than once.",
+                TWICE,
                 "Give each member",
             ),
             (
@@ -233,6 +238,18 @@ mod tests {
                 "Write the number",
             ),
         ]);
+    }
+
+    #[test]
+    fn a_text_read_with_a_key_twice_says_nothing_was_taken_from_it() {
+        let twice = crate::parse_unique(r#"{"a": {"b": 1, "b": 2}}"#, &Options::new())
+            .expect_err("a key twice");
+        says([(
+            twice,
+            "An object in the JSON has a key more than once.",
+            TWICE,
+            "Give each member",
+        )]);
     }
 
     /// Each error explains itself as its line says: what went wrong, what

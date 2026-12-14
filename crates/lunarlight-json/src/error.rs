@@ -60,9 +60,10 @@ pub enum Kind {
     /// A replacement is not within the text, does not start and end on a
     /// character's boundary, or overlaps another.
     Range,
-    /// An object to be written canonically has a key more than once. RFC
-    /// 8785 asks for each key once, and readers differ on which value of
-    /// two they keep.
+    /// An object has a key more than once where each key is asked for
+    /// once: in a text read by [`parse_unique`](crate::parse_unique), or a
+    /// value to be written canonically, as RFC 8785 asks. Readers differ on
+    /// which value of two they keep.
     Repeated,
     /// A number to be written canonically is past the largest double, so
     /// it has no canonical form.
@@ -143,7 +144,9 @@ impl Reason for Kind {
 /// value that is, the end of a text that ends too soon, or where the text
 /// passes a limit. For an edit, it is the start of the value where the path
 /// stops, or of the replacement that does not fit. For a canonical form,
-/// the number that has none, or the key that repeats an earlier one.
+/// the number that has none; for it and for a text read by
+/// [`parse_unique`](crate::parse_unique), the key that repeats an earlier
+/// one.
 pub type Error = Refusal<Kind>;
 
 #[cfg(test)]

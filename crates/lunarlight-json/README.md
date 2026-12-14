@@ -13,7 +13,9 @@ an edit is a list of byte ranges to replace.
 - `parse` reads RFC 8259 JSON into a `Document`: each `Node` has
   its span, and each string and key its raw spelling and what it says.
   A key repeated in an object is kept and reported by
-  `Document::duplicates`, never dropped.
+  `Document::duplicates`, never dropped. `parse_unique` reads the
+  same and refuses a text with a key twice, for a reader of a
+  stranger's JSON, which two readers could read as saying two things.
 - `Document::set`, `put`, `insert`,
   `remove` and `rename` plan an
   edit by path as `Edits`, which a caller applies with

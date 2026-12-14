@@ -69,6 +69,30 @@ pub fn parse<'t>(text: &'t str, options: &Options) -> Result<Document<'t>, Error
     })
 }
 
+/// Reads `text` as [`parse`] reads it, and refuses it where an object has
+/// a key more than once.
+///
+/// Of two members with one key, some readers take the first and others the
+/// last, so a stranger's text that has one says two things, and whoever
+/// reads it after this reader may be told the other. A caller that reads a
+/// delivery, an answer or a key set it did not write reads it here, within
+/// the size and the depth of its own limits, in one call.
+///
+/// # Errors
+///
+/// As [`parse`], and [`Kind::Repeated`] at the later key of the first key
+/// an object has twice, in the order they are written.
+pub fn parse_unique<'t>(text: &'t str, options: &Options) -> Result<Document<'t>, Error> {
+    let document = parse(text, options)?;
+    if let Some((_, later)) = document.duplicates().next() {
+        let at = later
+            .key()
+            .map_or(later.span().start, |key| key.span().start);
+        return Err(Error::new(Kind::Repeated, text, at));
+    }
+    Ok(document)
+}
+
 /// What the reader looks for next.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Want {

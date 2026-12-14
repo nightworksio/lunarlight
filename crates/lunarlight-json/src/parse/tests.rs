@@ -193,3 +193,36 @@ fn a_reader_is_held_to_its_limits_and_options_in_the_document() {
     let document = parse("[]", &options).expect("it is JSON");
     assert_eq!(document.limits, Limits::default().bytes(10).depth(3));
 }
+
+#[test]
+fn a_unique_reader_refuses_a_key_twice_at_the_first_later_key() {
+    let refused = |text: &str| {
+        let error = parse_unique(text, &Options::new()).expect_err("a key twice");
+        (error.reason(), error.at(), error.line())
+    };
+    // The later of the first pair, by where it is written, deep or not.
+    assert_eq!(
+        refused("{\"a\": {\"x\": 1,\n \"x\": 2}, \"a\": 3}"),
+        (Kind::Repeated, 16, 2)
+    );
+    assert_eq!(refused(r#"{"a": 1, "b": 2, "a": 3}"#), (Kind::Repeated, 17, 1));
+    // Keys are compared by what they say, as `parse` compares them.
+    assert_eq!(refused(r#"[{"é": 1, "é": 2}]"#), (Kind::Repeated, 15, 1));
+    // One key in each of two objects is no key twice.
+    let read = parse_unique(r#"[{"a": 1}, {"a": 2}]"#, &Options::new()).expect("each once");
+    assert_eq!(read.root().children().count(), 2);
+    assert!(read.duplicates().next().is_none());
+}
+
+#[test]
+fn a_unique_reader_is_held_to_the_limits_before_it_looks_for_a_key_twice() {
+    let options = Options::new().limits(Limits::default().bytes(20).depth(2));
+    let error = parse_unique(r#"{"a": 1, "a": 2, "b": 3}"#, &options).expect_err("too long");
+    assert_eq!(error.reason(), Kind::TooLarge { limit: 20 });
+    let error = parse_unique(r#"{"a":[[1]],"a":1}"#, &options).expect_err("too deep");
+    assert_eq!(error.reason(), Kind::TooDeep { limit: 2 });
+    let error = parse_unique("{\"a\": 1, \"a\"", &Options::new()).expect_err("not JSON");
+    assert_eq!(error.reason(), Kind::End);
+    let read = parse_unique(r#"{"a": [1], "b": 2}"#, &options).expect("within");
+    assert_eq!(read.limits, Limits::default().bytes(20).depth(2));
+}
