@@ -13,13 +13,16 @@
 //!
 //! A named slot is the exception: whether it may end where it does depends
 //! on where it started, which the caller's predicate is asked of, so a slot
-//! keeps a place for each byte it may have started at, up to its bound.
+//! keeps a place for each byte it may have started at, up to its bound. A
+//! word is not: whether it ends where it does is told by the character
+//! after it alone, so it keeps two places, one before it has taken a
+//! character and one after, and costs what a `*` costs.
 
 use std::collections::HashSet;
 use std::ops::Range;
 use std::rc::Rc;
 
-use super::{Glob, SLASH, Token, stays_below};
+use super::{Glob, SLASH, Token, in_word, stays_below};
 
 /// What a wildcard of a glob is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -35,8 +38,8 @@ pub enum Wildcard<'a> {
     /// `**/` takes each with the `/` after it, so that its text is what
     /// stands in its place, none at all among them.
     Deep,
-    /// A named slot, `{name}`, with [`Options::slots`](crate::Options::slots),
-    /// with its name.
+    /// A named slot, `{name}`, or a word, `{name:word}`, with
+    /// [`Options::slots`](crate::Options::slots), with its name.
     Slot(&'a str),
 }
 
@@ -156,7 +159,8 @@ impl Glob {
     /// `a` and `b.c`, and `**/*.md` over `docs/a.md` takes `docs/` and `a`.
     ///
     /// A named slot takes what a `*` would; [`Glob::captures_with`] asks a
-    /// predicate of it.
+    /// predicate of it. A word takes the whole run up to white space, a `/`
+    /// over paths, or the end.
     #[must_use]
     pub fn captures<'a>(&'a self, path: &'a str) -> Option<Captures<'a>> {
         self.captures_with(path, |_| true)
@@ -172,11 +176,19 @@ impl Glob {
     /// shortest text on, so a predicate that takes a run only where white
     /// space or the end follows it has the slot take the whole run.
     ///
+    /// A word is never asked: it takes the whole run up to white space, a
+    /// `/` over paths, or the end, whatever `accepts` would say.
+    ///
     /// It walks the path once, never backtracking, so it takes time in
     /// proportion to the glob's length times the path's, and for each slot
-    /// [`Limits::most_slot`](crate::Limits::most_slot) times more, and
+    /// [`Limits::most_slot`](crate::Limits::most_slot) times more: a slot
+    /// keeps a place for each byte it may have started at, as the predicate
+    /// is asked of where it started, so where the bound is as long as the
+    /// path, the time is the glob's length times the square of the path's.
     /// `accepts` is asked at most once for each slot and each text of at
-    /// most that many bytes the slot may take.
+    /// most that many bytes the slot may take. A word costs what a `*`
+    /// costs, so a glob of words and other wildcards alone is matched in
+    /// time in proportion to its length times the path's.
     pub fn captures_with<'a>(
         &'a self,
         path: &'a str,
@@ -186,23 +198,7 @@ impl Glob {
             return None;
         }
         let spans = self.spans();
-        let mut marked = vec![false; self.tokens.len().saturating_add(1)];
-        for &(_, first, past) in &spans {
-            for place in [first, past] {
-                if let Some(mark) = marked.get_mut(place) {
-                    *mark = true;
-                }
-            }
-        }
-        let mut walk = Walk {
-            glob: self,
-            path,
-            accepts: &mut accepts,
-            marked,
-            seen: vec![0; self.tokens.len().saturating_add(1)],
-            slots: HashSet::new(),
-            step: 1,
-        };
+        let mut walk = self.walk_of(path, &spans, &mut accepts);
         let trail = walk.walk()?;
         let marks: Vec<usize> = (0..walk.marked.len())
             .filter(|place| walk.marked.get(*place) == Some(&true))
@@ -226,6 +222,47 @@ impl Glob {
             .map(|taken| Captures { taken })
     }
 
+    /// The walk of `path`, each place at which one of `spans` starts or ends
+    /// marked, each slot asked of `accepts`.
+    fn walk_of<'g, 'f>(
+        &'g self,
+        path: &'g str,
+        spans: &[(Wildcard<'_>, usize, usize)],
+        accepts: &'f mut dyn FnMut(Candidate<'_>) -> bool,
+    ) -> Walk<'g, 'f> {
+        let mut marked = vec![false; self.tokens.len().saturating_add(1)];
+        for &(_, first, past) in spans {
+            for place in [first, past] {
+                if let Some(mark) = marked.get_mut(place) {
+                    *mark = true;
+                }
+            }
+        }
+        Walk {
+            glob: self,
+            path,
+            accepts,
+            marked,
+            seen: vec![0; self.tokens.len().saturating_add(1)],
+            slots: HashSet::new(),
+            step: 1,
+            #[cfg(test)]
+            steps: 0,
+        }
+    }
+
+    /// How many places the walk of `path` reached, each as many times as
+    /// it was reached, every slot's text accepted: what the tests hold the
+    /// walk's time to.
+    #[cfg(test)]
+    fn steps(&self, path: &str) -> usize {
+        let spans = self.spans();
+        let mut accepts = |_: Candidate<'_>| true;
+        let mut walk = self.walk_of(path, &spans, &mut accepts);
+        let _ = walk.walk();
+        walk.steps
+    }
+
     /// Each wildcard, with the place it starts at and the place past it: a
     /// `**/` spans its leap, its run and its `/`.
     fn spans(&self) -> Vec<(Wildcard<'_>, usize, usize)> {
@@ -243,7 +280,7 @@ impl Glob {
                 Token::Class(_) => (Wildcard::Class, next),
                 Token::Rest => (Wildcard::Deep, next),
                 Token::Skip(past) => (Wildcard::Deep, past),
-                Token::Slot(slot) => {
+                Token::Slot(slot) | Token::Word(slot) => {
                     let name = self.slots.get(slot).map_or("", String::as_str);
                     (Wildcard::Slot(name), next)
                 }
@@ -331,6 +368,9 @@ struct Walk<'g, 'f> {
     /// The step, which counts from one, so that no place was seen in it
     /// before it starts.
     step: usize,
+    /// How many places the walk reached, each as many times as it was.
+    #[cfg(test)]
+    steps: usize,
 }
 
 impl Walk<'_, '_> {
@@ -387,6 +427,7 @@ impl Walk<'_, '_> {
                 let long = after.saturating_sub(trail.last().unwrap_or_default());
                 (within && long <= self.glob.slot).then_some((place, false))
             }
+            Token::Word(_) => in_word(character, segments).then_some((place, false)),
             Token::Skip(_) => None,
         }
     }
@@ -405,6 +446,10 @@ impl Walk<'_, '_> {
     ) {
         let mut ahead = vec![Next::Reach(place, trail, arrives)];
         while let Some(next) = ahead.pop() {
+            #[cfg(test)]
+            {
+                self.steps = self.steps.saturating_add(1);
+            }
             let (place, trail, arrives) = match next {
                 Next::Keep(place, trail) => {
                     reached.push((place, trail));
@@ -420,7 +465,7 @@ impl Walk<'_, '_> {
             } else {
                 trail.last().unwrap_or_default()
             };
-            if !self.first(place, token, started) {
+            if !self.first(place, token, started, arrives) {
                 continue;
             }
             let trail = if arrives && self.marked.get(place) == Some(&true) {
@@ -455,15 +500,34 @@ impl Walk<'_, '_> {
                         ahead.push(Next::Reach(next, trail, true));
                     }
                 }
+                Some(Token::Word(_)) => {
+                    // A word takes a character at least, and then every one
+                    // it can: the character after it alone says whether it
+                    // ends here.
+                    let rest = self.path.get(at..).unwrap_or_default();
+                    let segments = self.glob.segments;
+                    let more = rest
+                        .chars()
+                        .next()
+                        .is_some_and(|character| in_word(character, segments));
+                    if arrives || more {
+                        reached.push((place, trail));
+                    } else {
+                        ahead.push(Next::Reach(next, trail, true));
+                    }
+                }
             }
         }
     }
 
     /// Whether `place`, holding `token`, is reached for the first time in
-    /// this step: for a slot, from `started`.
-    fn first(&mut self, place: usize, token: Option<Token>, started: usize) -> bool {
-        if let Some(Token::Slot(_)) = token {
-            return self.slots.insert((place, started));
+    /// this step: for a slot, from `started`, and for a word, as the path
+    /// `arrives` at it or has taken a character of it.
+    fn first(&mut self, place: usize, token: Option<Token>, started: usize, arrives: bool) -> bool {
+        match token {
+            Some(Token::Slot(_)) => return self.slots.insert((place, started)),
+            Some(Token::Word(_)) => return self.slots.insert((place, usize::from(arrives))),
+            _ => {}
         }
         match self.seen.get_mut(place) {
             Some(seen) if *seen != self.step => {

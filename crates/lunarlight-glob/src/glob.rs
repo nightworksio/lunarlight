@@ -42,6 +42,8 @@ const ESCAPE: char = '\\';
 const SLOT_OPEN: char = '{';
 /// What closes a named slot.
 const SLOT_CLOSE: char = '}';
+/// What follows a slot's name where the slot is a word: `{name:word}`.
+const WORD: &str = ":word";
 
 /// How long a glob may be, and how long two may be that are compared.
 ///
@@ -281,6 +283,13 @@ impl Options {
     /// default, so that a glob means the same to every reader that does not
     /// ask for slots, and a name with braces in it is matched as it is
     /// written.
+    ///
+    /// `{name:word}` is a word: the whole run of one or more characters up
+    /// to white space, a `/` over paths, or the end, never part of one, as
+    /// a version in a title is, `{to:word}` in `* to {to:word}`. Whether it
+    /// may end where it does is told by the character after it alone, so
+    /// it costs what a `*` costs, however long the path: it is never asked
+    /// of a predicate, and takes any number of bytes.
     #[must_use]
     pub const fn slots(mut self, slots: bool) -> Self {
         self.syntax.slots = slots;
@@ -319,6 +328,16 @@ enum Token {
     /// A run of characters, as [`Token::Star`] takes it, named by the slot
     /// of this place in [`Glob`]'s slots.
     Slot(usize),
+    /// A word: the whole run of one or more characters up to white space,
+    /// a `/` over paths, or the end, named by the slot of this place in
+    /// [`Glob`]'s slots.
+    Word(usize),
+}
+
+/// Whether a word takes `character`: anything but white space, and over
+/// paths, but a `/`.
+fn in_word(character: char, segments: bool) -> bool {
+    !(character.is_whitespace() || (segments && character == SLASH))
 }
 
 /// A class, `[a-z]` or `[!.]`: the characters it is written with, each a
@@ -464,15 +483,21 @@ struct Parts {
     slots: Vec<String>,
 }
 
-/// The name of the slot `characters` hold after its `{`, up to its `}`, and
-/// the characters after it; `None` where they hold no name and its `}`.
-fn slot(mut characters: Chars<'_>) -> Option<(String, Chars<'_>)> {
+/// The name of the slot `characters` hold after its `{`, up to its `}`,
+/// whether it is a word, and the characters after it; `None` where they
+/// hold no name and its `}`.
+fn slot(mut characters: Chars<'_>) -> Option<(String, bool, Chars<'_>)> {
     let mut name = String::new();
     loop {
+        let rest = characters.as_str();
         match characters.next()? {
-            SLOT_CLOSE if !name.is_empty() => return Some((name, characters)),
+            SLOT_CLOSE if !name.is_empty() => return Some((name, false, characters)),
             character if character.is_ascii_alphanumeric() || character == '_' => {
                 name.push(character);
+            }
+            _ if !name.is_empty() => {
+                let after = rest.strip_prefix(WORD)?.strip_prefix(SLOT_CLOSE)?;
+                return Some((name, true, after.chars()));
             }
             _ => return None,
         }
@@ -514,10 +539,15 @@ fn segment(
                 }
             }
             SLOT_OPEN if options.syntax.slots => match slot(characters.clone()) {
-                Some((name, after)) => {
+                Some((name, word, after)) => {
                     characters = after;
                     parts.slots.push(name);
-                    Token::Slot(parts.slots.len().saturating_sub(1))
+                    let at = parts.slots.len().saturating_sub(1);
+                    if word {
+                        Token::Word(at)
+                    } else {
+                        Token::Slot(at)
+                    }
                 }
                 None => Token::Char(SLOT_OPEN),
             },
@@ -561,7 +591,8 @@ fn segment(
 /// members, and its members are part of the glob's length. A run of `**`
 /// segments costs no more than one. A named slot keeps a place for each
 /// byte it may have started at, so it costs as many times more as
-/// [`Limits::most_slot`] says.
+/// [`Limits::most_slot`] says; a word, `{name:word}`, costs what a `*`
+/// costs.
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub struct Glob {
     written: String,
@@ -750,9 +781,9 @@ impl Glob {
     /// It judges by what each glob's wildcards and classes take: two
     /// [`confined`](Options::confined) globs that would share only a path
     /// that leaves their root are said to overlap, a named slot is a `*`,
-    /// whatever a predicate would refuse and however long its text, and a
-    /// glob read over a name is compared with one read over segments as each
-    /// reads a `/`.
+    /// whatever a predicate would refuse and however long its text, so is a
+    /// word, whatever follows it, and a glob read over a name is compared
+    /// with one read over segments as each reads a `/`.
     ///
     /// Where the product of their lengths in bytes, each one more, is past
     /// the lower of their [`Limits::most_product`], they are said to
@@ -791,14 +822,15 @@ impl Glob {
     ///
     /// A confined glob matches no path that leaves its root, as
     /// [`stays_below`] says, so `*/x` never takes `../x`. A named slot
-    /// takes any text a `*` would, of at most [`Limits::most_slot`] bytes.
+    /// takes any text a `*` would, of at most [`Limits::most_slot`] bytes,
+    /// and a word the whole run up to white space, a `/` or the end.
     #[must_use]
     pub fn matches(&self, path: &str) -> bool {
         if self.confined && stays_below(path).is_err() {
             return false;
         }
-        // A slot's bound is kept by where it started, which only the walk
-        // that captures holds.
+        // A slot's bound is kept by where it started, and a word's end by
+        // the character after it, which only the walk that captures holds.
         if !self.slots.is_empty() {
             return self.captures(path).is_some();
         }
@@ -824,7 +856,9 @@ impl Glob {
                             .get(at)
                             .is_some_and(|class| class.takes(character, self.segments)),
                     ),
-                    Token::Star | Token::Slot(_) => (!self.segments || character != SLASH, false),
+                    Token::Star | Token::Slot(_) | Token::Word(_) => {
+                        (!self.segments || character != SLASH, false)
+                    }
                     Token::Skip(_) => (false, false),
                     Token::Rest => (true, false),
                 };
@@ -853,7 +887,7 @@ impl Glob {
             }
             let leap = match *token {
                 Token::Skip(past) => Some(past),
-                Token::Star | Token::Rest | Token::Slot(_) => None,
+                Token::Star | Token::Rest | Token::Slot(_) | Token::Word(_) => None,
                 Token::Char(_) | Token::One | Token::Class(_) => continue,
             };
             for place in [Some(at.saturating_add(1)), leap].into_iter().flatten() {

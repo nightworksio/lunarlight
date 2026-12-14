@@ -77,6 +77,92 @@ fn each_wildcard_says_what_it_took() {
 }
 
 #[test]
+fn a_word_takes_the_whole_run_up_to_white_space_a_slash_or_the_end() {
+    let title = glob("* to {to:word}*", slots().segments(false));
+    assert_eq!(
+        taken(&title, "bump a to 1.2 now"),
+        Some(took(&[("*", "bump a"), ("{to}", "1.2"), ("*", " now")]))
+    );
+    assert_eq!(
+        taken(&title, "a to b to 3/4"),
+        Some(took(&[("*", "a"), ("{to}", "b"), ("*", " to 3/4")]))
+    );
+    // Never part of a run, and never nothing.
+    let tight = glob("{a:word}..{b:word}", slots().segments(false));
+    assert_eq!(taken(&tight, "1..2"), None);
+    assert_eq!(taken(&glob("x{w:word}", slots()), "x"), None);
+    for space in ["\t", "\u{a0}", "\u{2003}"] {
+        let path = format!("a{space}b");
+        assert_eq!(
+            taken(&glob("{w:word}*", slots()), &path),
+            Some(took(&[("{w}", "a"), ("*", &path[1..])])),
+            "{space:?}"
+        );
+    }
+    // Over paths, a `/` ends it as white space does; over a name it is a
+    // character like any other.
+    let path = glob("{w:word}/*", slots());
+    assert_eq!(
+        taken(&path, "a.b/c"),
+        Some(took(&[("{w}", "a.b"), ("*", "c")]))
+    );
+    let name = glob("{w:word}", slots().segments(false));
+    assert_eq!(taken(&name, "a/b"), Some(took(&[("{w}", "a/b")])));
+    assert_eq!(taken(&glob("{w:word}", slots()), "a/b"), None);
+    // It is a slot to what is captured, never asked, and of any length.
+    let long = "x".repeat(MOST_SLOT * 4);
+    let word = glob("{w:word}", slots());
+    let captured = word.captures_with(&long, |_| false).unwrap();
+    assert_eq!(captured.named("w"), Some(long.as_str()));
+    assert_eq!(
+        captured.get(0).map(|c| c.wildcard()),
+        Some(Wildcard::Slot("w"))
+    );
+    assert!(word.matches(&long));
+    // Written otherwise, the braces stand for themselves.
+    for written in ["{w:words}", "{w:word", "{:word}", "{w:Word}", "{w word}"] {
+        let read = glob(written, slots());
+        assert!(read.is_literal(), "{written:?}");
+        assert!(read.matches(written), "{written:?}");
+    }
+    assert!(glob("{w:word}", Options::new()).is_literal());
+}
+
+/// A word costs what a `*` costs: the places a walk reaches grow with the
+/// path's length times the glob's, where a slot's grow with the square of
+/// the path's.
+#[test]
+fn a_word_is_walked_in_time_in_proportion_to_the_path() {
+    let options = slots()
+        .segments(false)
+        .limits(Limits::new().slot(MOST_SLOT * 64));
+    let words = glob("*{a:word}*{b:word}*{c:word}", options);
+    let slots = glob("*{a}*{b}*{c}", options);
+    for (short, long) in [("x", "x".repeat(4096)), ("x y", "x y ".repeat(1024))] {
+        let one = words.steps(short).max(1);
+        for path in [&long[..1024], &long[..2048], long.as_str()] {
+            let steps = words.steps(path);
+            let tokens = words.tokens.len().saturating_add(1);
+            let bound = tokens
+                .saturating_mul(path.len().saturating_add(1))
+                .saturating_mul(4);
+            assert!(steps >= path.len(), "{steps} {path:?}");
+            assert!(
+                steps <= bound,
+                "{steps} past {bound} for {} bytes",
+                path.len()
+            );
+            assert!(steps > one);
+        }
+    }
+    // A slot, asked of where it started, keeps a place for each start.
+    let path = "x".repeat(1024);
+    let quadratic = path.len().saturating_mul(path.len()) / 2;
+    assert!(slots.steps(&path) > quadratic, "{}", slots.steps(&path));
+    assert!(words.steps(&path).saturating_mul(64) < quadratic);
+}
+
+#[test]
 fn each_wildcard_takes_as_little_as_the_rest_lets_it_the_first_first() {
     let dotted = glob("*.*", Options::new());
     assert_eq!(
@@ -437,13 +523,21 @@ fn reference(
                     after,
                 )
             }
+            Token::Word(_) => {
+                // The whole run of what a word takes, and no part of it.
+                let end = rest
+                    .char_indices()
+                    .find(|(_, character)| !in_word(*character, glob.segments))
+                    .map_or(rest.len(), |(at, _)| at);
+                ((end > 0).then(|| &rest[..end]).into_iter().collect(), after)
+            }
         };
         let name = match *token {
             Token::One => "?".to_owned(),
             Token::Class(_) => "[]".to_owned(),
             Token::Star => "*".to_owned(),
             Token::Rest | Token::Skip(_) => "**".to_owned(),
-            Token::Slot(slot) => format!("{{{}}}", glob.slots[slot]),
+            Token::Slot(slot) | Token::Word(slot) => format!("{{{}}}", glob.slots[slot]),
             Token::Char(_) => unreachable!(),
         };
         texts.into_iter().find_map(|text| {
@@ -456,6 +550,38 @@ fn reference(
         return None;
     }
     walk(glob, 0, path, accepts)
+}
+
+/// Every short glob of words beside other wildcards against every short
+/// path with white space in it: what the walk captures is what trying every
+/// split finds first, and a word is never asked.
+#[test]
+fn every_short_glob_of_words_captures_what_trying_every_split_finds_first() {
+    let globs = every(&["a", " ", "/", "*", "?", "{w:word}", "{s}"], 3);
+    let paths = every(&["a", " ", "/"], 4);
+    let mut found: usize = 0;
+    for options in [Options::new(), Options::new().segments(false)] {
+        let options = options.slots(true);
+        for written in &globs {
+            let read = glob(written, options);
+            for path in &paths {
+                let expected = reference(&read, path, &|_, _, _| true);
+                let asked = |candidate: Candidate<'_>| {
+                    assert_eq!(candidate.name(), "s", "{written:?} {path:?}");
+                    true
+                };
+                let captured = read.captures_with(path, asked).map(|found| words(&found));
+                assert_eq!(captured, expected, "{written:?} {path:?} {options:?}");
+                assert_eq!(
+                    read.matches(path),
+                    expected.is_some(),
+                    "{written:?} {path:?}"
+                );
+                found = found.saturating_add(usize::from(expected.is_some()));
+            }
+        }
+    }
+    assert!(found > 1_000, "{found}");
 }
 
 /// Every short glob of each wildcard against every short path: what the

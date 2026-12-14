@@ -148,6 +148,77 @@ fn a_confined_glob_writes_no_path_that_leaves_its_root() {
     );
 }
 
+#[test]
+fn a_word_is_written_whole_with_what_ends_it_after_it() {
+    let title = glob("* to {to:word}*", slots().segments(false));
+    assert_eq!(
+        filled(&title, "bump a to 1.2 now", &[("to", "2.0")]),
+        Ok("bump a to 2.0 now".to_owned())
+    );
+    assert_eq!(
+        filled(&title, "bump a to 1.2", &[("to", "v/2")]),
+        Ok("bump a to v/2".to_owned())
+    );
+    for value in ["", "2 0", "2\u{a0}0"] {
+        assert_eq!(
+            filled(&title, "bump a to 1.2", &[("to", value)]),
+            Err(Error::Untaken),
+            "{value:?}"
+        );
+    }
+    // What follows a word may not go on with it.
+    let glued = glob("{a:word}x", slots());
+    let spaced_out = glob("{a:word} x", slots());
+    let captures = spaced_out.captures("1 x").unwrap();
+    assert_eq!(glued.fill(&captures, &[]), Err(Error::Untaken));
+    let spaced = glob("{a:word} {b:word}", slots());
+    assert_eq!(spaced.fill(&captures, &[("b", "y")]), Ok("1 y".to_owned()));
+    let ended = glob("{a:word}/x", slots());
+    assert_eq!(ended.fill(&captures, &[]), Ok("1/x".to_owned()));
+    // Over paths, it holds no `/`; with no text, it cannot be written.
+    let path = glob("{dir:word}/x", slots());
+    assert_eq!(filled(&path, "a/x", &[("dir", "a/b")]), Err(Error::Slash));
+    let literal = glob("x", slots());
+    let none = literal.captures("x").unwrap();
+    assert_eq!(path.fill(&none, &[]), Err(Error::Unfilled));
+    assert_eq!(path.fill(&none, &[("dir", "b")]), Ok("b/x".to_owned()));
+    // It is of any length.
+    let long = "x".repeat(4096);
+    assert_eq!(
+        filled(&path, "a/x", &[("dir", &long)]),
+        Ok(format!("{long}/x"))
+    );
+}
+
+/// Every short glob of words writes back each short path it captures, and
+/// given a value for its words writes a path it matches or says why it
+/// cannot.
+#[test]
+fn every_short_glob_of_words_writes_back_what_it_captured() {
+    let globs = every(&["a", " ", "/", "*", "?", "{w:word}"], 3);
+    let paths = every(&["a", " ", "/"], 4);
+    for options in [Options::new(), Options::new().segments(false)] {
+        for written in &globs {
+            let read = glob(written, options.slots(true));
+            for path in &paths {
+                let Some(captures) = read.captures(path) else {
+                    continue;
+                };
+                assert_eq!(read.fill(&captures, &[]), Ok(path.clone()), "{written:?}");
+                for value in ["", "b", "a b", "a/"] {
+                    match read.fill(&captures, &[("w", value)]) {
+                        Ok(again) => assert!(read.matches(&again), "{written:?} {again:?}"),
+                        Err(error) => assert!(
+                            matches!(error, Error::Slash | Error::Untaken),
+                            "{written:?} {path:?} {value:?} {error:?}"
+                        ),
+                    }
+                }
+            }
+        }
+    }
+}
+
 /// Every short glob writes back each short path it captures, and given a
 /// value for its slots writes a path it matches or says why it cannot.
 #[test]
