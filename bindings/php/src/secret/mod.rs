@@ -166,7 +166,11 @@ impl Secret {
     /// A `ValueError` where the value is not UTF-8, which says nothing of
     /// it.
     pub(crate) fn text(&self) -> Result<lunarlight_secret::Secret<String>, PhpException> {
-        let value = String::from_utf8(self.0.expose().clone())
+        // The bytes are copied only once they are known to be text, straight
+        // into the new secret: a copy made first would be dropped unzeroized
+        // with the error where they are not.
+        let value = std::str::from_utf8(self.0.expose())
+            .map(str::to_owned)
             .map_err(|_| failure::value_error("a secret in a text is UTF-8"))?;
         Ok(match self.0.name() {
             Some(name) => lunarlight_secret::Secret::named(name, value),
