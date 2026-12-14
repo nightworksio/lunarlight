@@ -106,6 +106,45 @@ impl PrivateKey {
         Self::sec1(der.expose(), der.name()).map_err(|error| error.named(der.name()))
     }
 
+    /// The elliptic curve key on `curve` whose private value is `private`,
+    /// big-endian at the curve's length, and whose public point is `point`,
+    /// uncompressed, written into PKCS#8 as OpenSSL writes one: RFC 5915's
+    /// structure with the point and without the curve, which PKCS#8 names
+    /// around it. It is named after the secret.
+    ///
+    /// It is how a key worked out from its scalar is held, as a key drawn
+    /// from random bytes is. The point is read as [`PublicKey::ec`] reads
+    /// one, and is not held to the private value here: as with a key read
+    /// from PKCS#8, the implementation that signs with it refuses one whose
+    /// point is not its own.
+    ///
+    /// # Errors
+    ///
+    /// Where `point` is not a point of the curve's length, as
+    /// [`PublicKey::ec`] refuses it, and then [`Reason::Invalid`] where
+    /// `private` is not as long as the curve's private values.
+    pub fn from_ec(
+        curve: Curve,
+        private: &Secret<Vec<u8>>,
+        point: &[u8],
+    ) -> Result<Self, KeyError> {
+        let name = private.name();
+        Self::ec(curve, private.expose(), point, name).map_err(|error| error.named(name))
+    }
+
+    /// The Ed25519 key whose seed is `seed`, written into PKCS#8 as RFC 8410
+    /// and OpenSSL write one: the seed alone, which the public key is
+    /// worked out from. It is named after the secret.
+    ///
+    /// # Errors
+    ///
+    /// [`Reason::Invalid`] where `seed` is not [`ED25519_SEED_LENGTH`]
+    /// bytes.
+    pub fn from_ed25519(seed: &Secret<Vec<u8>>) -> Result<Self, KeyError> {
+        let name = seed.name();
+        Self::ed25519(seed.expose(), name).map_err(|error| error.named(name))
+    }
+
     /// The key PKCS#8 `der` holds, named `name`.
     fn pkcs8(mut der: Zeroizing<Vec<u8>>, name: Option<&str>) -> Result<Self, KeyError> {
         let kind = kind_of(&der)?;

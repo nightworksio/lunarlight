@@ -378,6 +378,59 @@ fn an_ec_and_an_ed25519_key_are_written_as_openssl_writes_them() {
 }
 
 #[test]
+fn a_key_made_from_its_parts_is_the_one_openssl_writes_named_after_its_secret() {
+    let ec = base64(EC_PKCS8);
+    let (private, point) = (ec[36..68].to_vec(), ec[ec.len() - 65..].to_vec());
+    let key =
+        PrivateKey::from_ec(Curve::P256, &Secret::named("EC", private.clone()), &point).unwrap();
+    assert_eq!(*key.pkcs8_der().expose(), ec);
+    assert_eq!(
+        (key.kind(), key.name()),
+        (KeyKind::Ec(Curve::P256), Some("EC"))
+    );
+    let unnamed = PrivateKey::from_ec(Curve::P256, &Secret::new(private.clone()), &point);
+    assert_eq!(unnamed.unwrap().name(), None);
+
+    let ed = base64(ED_PKCS8);
+    let seed = ed[ed.len() - 32..].to_vec();
+    let key = PrivateKey::from_ed25519(&Secret::named("ED", seed)).unwrap();
+    assert_eq!(*key.pkcs8_der().expose(), ed);
+    assert_eq!((key.kind(), key.name()), (KeyKind::Ed25519, Some("ED")));
+}
+
+#[test]
+fn a_key_is_not_made_from_parts_no_key_has_and_the_refusal_names_the_secret() {
+    let ec = base64(EC_PKCS8);
+    let (private, point) = (ec[36..68].to_vec(), ec[ec.len() - 65..].to_vec());
+    let refused = |answer: Result<PrivateKey, KeyError>| {
+        let error = answer.unwrap_err();
+        (error.reason(), error.name().map(str::to_owned))
+    };
+    let named = |bytes: &[u8]| Secret::named("KEY", bytes.to_vec());
+    let short = refused(PrivateKey::from_ec(
+        Curve::P256,
+        &named(&private[1..]),
+        &point,
+    ));
+    assert_eq!(short, (Reason::Invalid, Some("KEY".to_owned())));
+    // A point of the other curve's length is no point of this one.
+    let other = refused(PrivateKey::from_ec(Curve::P384, &named(&private), &point));
+    assert_eq!(other, (Reason::Invalid, Some("KEY".to_owned())));
+    let mut compressed = point[..33].to_vec();
+    compressed[0] = 0x02;
+    let compressed = refused(PrivateKey::from_ec(
+        Curve::P256,
+        &named(&private),
+        &compressed,
+    ));
+    assert_eq!(compressed, (Reason::Unsupported, Some("KEY".to_owned())));
+    let seed = refused(PrivateKey::from_ed25519(&named(&[7; 33])));
+    assert_eq!(seed, (Reason::Invalid, Some("KEY".to_owned())));
+    let unnamed = PrivateKey::from_ed25519(&Secret::new(vec![7; 31])).unwrap_err();
+    assert_eq!((unnamed.reason(), unnamed.name()), (Reason::Invalid, None));
+}
+
+#[test]
 fn a_shared_key_is_a_secret_that_is_not_empty() {
     let key = SharedKey::from_text(&Secret::named("HOOK", "Jefe".to_owned())).unwrap();
     assert_eq!(*key.secret().expose(), b"Jefe");
