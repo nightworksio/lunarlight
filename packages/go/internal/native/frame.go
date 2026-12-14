@@ -154,11 +154,15 @@ func (f *Frame) failure() error {
 	return lunarlight.NewError(kind, string(message), said)
 }
 
+// pastTheEnd is the fault of an answer that points past the end of the
+// engine's memory, which a sound engine never gives.
+const pastTheEnd = "the engine answered past the end of its memory"
+
 // u32 is the number of four bytes at at.
 func (f *Frame) u32(at uint32) (uint32, error) {
 	value, ok := f.inst.memory.ReadUint32Le(at)
 	if !ok {
-		return 0, fault("the engine answered past the end of its memory")
+		return 0, fault(pastTheEnd)
 	}
 	return value, nil
 }
@@ -168,7 +172,7 @@ func (f *Frame) u32(at uint32) (uint32, error) {
 func (f *Frame) read(ptr, size uint32) ([]byte, error) {
 	view, ok := f.inst.memory.Read(ptr, size)
 	if !ok {
-		return nil, fault("the engine answered past the end of its memory")
+		return nil, fault(pastTheEnd)
 	}
 	return bytes.Clone(view), nil
 }
@@ -422,7 +426,7 @@ func (f *Frame) TakeHandle(free string) (*Handle, error) {
 func (f *Frame) ReadBool() (bool, error) {
 	value, ok := f.inst.memory.ReadByte(f.inst.scratch + slotBool)
 	if !ok {
-		return false, fault("the engine answered past the end of its memory")
+		return false, fault(pastTheEnd)
 	}
 	return value != 0, nil
 }
@@ -432,7 +436,7 @@ func (f *Frame) ReadBool() (bool, error) {
 func (f *Frame) ReadU8() (uint8, error) {
 	value, ok := f.inst.memory.ReadByte(f.inst.scratch + slotBool)
 	if !ok {
-		return 0, fault("the engine answered past the end of its memory")
+		return 0, fault(pastTheEnd)
 	}
 	return value, nil
 }
@@ -446,7 +450,7 @@ func (f *Frame) ReadSize() (uint32, error) {
 func (f *Frame) ReadF64() (float64, error) {
 	value, ok := f.inst.memory.ReadFloat64Le(f.inst.scratch + slotF64)
 	if !ok {
-		return 0, fault("the engine answered past the end of its memory")
+		return 0, fault(pastTheEnd)
 	}
 	return value, nil
 }
