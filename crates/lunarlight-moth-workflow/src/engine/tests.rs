@@ -332,6 +332,16 @@ fn a_step_that_fails_for_good_fails_its_instance_which_keeps_why() {
         reason.as_str().ends_with("the card was refused"),
         "{reason}"
     );
+    // It is kept apart from the instances a pass lists, and its id is
+    // taken until it is forgotten.
+    assert_eq!(
+        shared.keys(),
+        [
+            "moth-workflow|orders|failed|o-1",
+            "moth-workflow|orders|steps|o-1|charge-1/1"
+        ]
+    );
+    assert_eq!(started(&engine, "o-1"), Started::Already);
     assert_eq!(
         answered(engine.run_due(&workflows)).unwrap().unwrap(),
         Ran::default()
@@ -860,6 +870,77 @@ fn an_instance_still_open_is_not_forgotten() {
             .unwrap()
     );
     assert_eq!(status(&engine, "o-1"), Some(Status::Running));
+}
+
+#[test]
+fn forgetting_an_instance_does_not_let_go_of_one_started_meanwhile() {
+    let (shared, log) = (Shared::new(), Log::default());
+    let engine = shared.engine("a");
+    started(&engine, "o-1");
+    let workflows = workflows(&log, Duration::ZERO, None);
+    assert_eq!(
+        answered(engine.run_due(&workflows)).unwrap().unwrap().done,
+        1
+    );
+    // Once this forgetting read that `o-1` is under way no more, another
+    // forgets it and it is started again.
+    let again = |kv: &FakeKv| {
+        let done = key("orders", "done", "o-1");
+        let mark = kept_at(kv, &done).unwrap();
+        assert!(
+            answered(kv.delete_if(&done, mark.versionstamp))
+                .unwrap()
+                .unwrap()
+        );
+        let kept = Kept {
+            failed: None,
+            wake: 0,
+            input: b"again".to_vec(),
+        };
+        let at = key("orders", "instances", "o-1");
+        answered(kv.set_if(&at, kept.written(), None))
+            .unwrap()
+            .unwrap();
+    };
+    let meddling = Meddling::new(&shared.kv, "instances", again).engine(&shared.clock);
+    let forgot = answered(meddling.forget(&name(), &id("o-1"))).unwrap();
+    assert_eq!(forgot, Ok(false));
+    assert_eq!(status(&engine, "o-1"), Some(Status::Running));
+}
+
+#[test]
+fn a_failed_instance_is_forgotten_at_the_versionstamp_it_was_read_at() {
+    let (shared, log) = (Shared::new(), Log::default());
+    let engine = shared.engine("a");
+    started(&engine, "o-1");
+    let refused: fn() -> Failure = || Failure::never("refused");
+    let workflows = workflows(&log, Duration::ZERO, Some(refused));
+    assert_eq!(
+        answered(engine.run_due(&workflows))
+            .unwrap()
+            .unwrap()
+            .failed,
+        1
+    );
+    // A failed record written again after it is read is not deleted.
+    let rewritten = |kv: &FakeKv| {
+        let at = key("orders", "failed", "o-1");
+        let found = kept_at(kv, &at).unwrap();
+        let expected = Some(found.versionstamp);
+        answered(kv.set_if(&at, found.value, expected))
+            .unwrap()
+            .unwrap();
+    };
+    let meddling = Meddling::new(&shared.kv, "failed", rewritten).engine(&shared.clock);
+    let forgot = answered(meddling.forget(&name(), &id("o-1"))).unwrap();
+    assert_eq!(forgot, Ok(false));
+    assert!(matches!(status(&engine, "o-1"), Some(Status::Failed(_))));
+    assert!(
+        answered(engine.forget(&name(), &id("o-1")))
+            .unwrap()
+            .unwrap()
+    );
+    assert_eq!(shared.keys(), Vec::<String>::new());
 }
 
 #[test]

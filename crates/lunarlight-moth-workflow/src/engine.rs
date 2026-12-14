@@ -4,12 +4,21 @@
 //! What is kept, under `moth-workflow` and the workflow's name:
 //!
 //! - `instances` and the id: the instance that has not come to its end,
-//!   whether it failed, the instant it is due at, and its input. A runner
-//!   lists these, and no more, to find the instances that are due.
+//!   the instant it is due at, and its input. A runner lists these, and no
+//!   more, to find the instances that are due.
+//! - `failed` and the id: the instance that failed, why, and its input,
+//!   kept apart so that a runner's pass does not list it again and again,
+//!   and so that it is not started again under its id until it is
+//!   forgotten.
 //! - `steps`, the id and a step's key: what each try and each sleep of the
 //!   instance recorded, once.
 //! - `done` and the id: that the instance came to its end, so that it is
 //!   not started again under its id. It is never listed.
+//!
+//! An instance's record is at `instances` or `failed`, never both but for
+//! the moment a failure moves it, and a mark at `failed` or `done` is
+//! read after a start writes its record, so that a start racing an
+//! instance's end does not start it again.
 //!
 //! And under `moth-workflow` and `_leases`, which no workflow's name can
 //! be, the lease of each instance, as `lunarlight-store`'s `Leases` keeps
@@ -78,7 +87,8 @@ fn instant(millis: i64) -> SystemTime {
 /// An instance as its record keeps it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Kept {
-    /// Why it failed, where it did; it is run no more.
+    /// Why it failed, where it did; it is run no more, and kept at
+    /// `failed`.
     failed: Option<String>,
     /// The instant it is due at, in milliseconds since the Unix epoch.
     wake: i64,
@@ -140,7 +150,7 @@ pub enum Came {
     /// Another runner holds it, or took it over while it ran.
     Elsewhere,
     /// There was nothing to run: no such instance, one not yet due, or
-    /// one that failed before.
+    /// one that came to its end, or failed, before.
     Idle,
 }
 
@@ -408,7 +418,7 @@ where
         }
         // A record written as the instance came to its end, by a start that
         // read no mark of it before, is let go of rather than run again.
-        let ended = self.ended_mark(workflow.as_str(), id.as_str()).await;
+        let ended = self.marked(workflow.as_str(), id.as_str()).await;
         if !matches!(ended, Ok(false)) {
             let deleted = match ended {
                 Ok(_) => self.kv.delete_if(&at, found.versionstamp).await,
@@ -423,7 +433,8 @@ where
                 "its runners stopped {lapses} times in a row while they ran it"
             ));
             (
-                self.ended(&at, found.versionstamp, kept, &stopped).await,
+                self.ended(workflow, id, found.versionstamp, kept, &stopped)
+                    .await,
                 held,
             )
         } else {
@@ -450,7 +461,10 @@ where
             };
             let came = match ran {
                 Ok(()) => self.finished(workflow, id, &at, found.versionstamp).await,
-                Err(stopped) => self.ended(&at, found.versionstamp, kept, &stopped).await,
+                Err(stopped) => {
+                    self.ended(workflow, id, found.versionstamp, kept, &stopped)
+                        .await
+                }
             };
             (came, held)
         };
@@ -490,70 +504,85 @@ where
         Ok(Came::Done)
     }
 
-    /// Writes what came of a run that stopped as `stopped` says into the
-    /// record at `at`, read at `versionstamp` as `kept`: due again at its
-    /// instant where it sleeps, and failed with its words where the stop
-    /// ends it.
+    /// Writes what came of a run of the instance `id` of `workflow` that
+    /// stopped as `stopped` says, its record read at `versionstamp` as
+    /// `kept`: due again at its instant where it sleeps, and moved to
+    /// `failed` with its words where the stop ends it.
     async fn ended(
         &self,
-        at: &[String],
+        workflow: &WorkflowName,
+        id: &InstanceId,
         versionstamp: Versionstamp,
         kept: Kept,
         stopped: &Stop,
     ) -> Result<Came, Stop> {
-        let (kept, came) = match stopped.reason() {
+        let at = key(workflow.as_str(), "instances", id.as_str());
+        match stopped.reason() {
             StopKind::Asleep => {
                 let wake = stopped.until().map_or(kept.wake, millis);
-                (Kept { wake, ..kept }, Came::Asleep)
+                let kept = Kept { wake, ..kept };
+                let written = self
+                    .kv
+                    .set_if(&at, kept.written(), Some(versionstamp))
+                    .await
+                    .map_err(Stop::unreached)?;
+                Ok(written.map_or(Came::Elsewhere, |_| Came::Asleep))
             }
-            StopKind::Lost => return Ok(Came::Elsewhere),
-            reason if !reason.ends() => return Err(stopped.clone()),
+            StopKind::Lost => Ok(Came::Elsewhere),
+            reason if !reason.ends() => Err(stopped.clone()),
             _ => {
+                // The failed record is written first: a runner that stops
+                // between the two leaves the instance open, and the run
+                // after it fails it again, finding the record written.
                 let failed = Some(stopped.to_string());
-                (Kept { failed, ..kept }, Came::Failed)
+                let kept = Kept { failed, ..kept };
+                let to = key(workflow.as_str(), "failed", id.as_str());
+                self.kv
+                    .set_if(&to, kept.written(), None)
+                    .await
+                    .map_err(Stop::unreached)?;
+                let moved = self
+                    .kv
+                    .delete_if(&at, versionstamp)
+                    .await
+                    .map_err(Stop::unreached)?;
+                Ok(if moved { Came::Failed } else { Came::Elsewhere })
             }
-        };
-        let written = self
-            .kv
-            .set_if(at, kept.written(), Some(versionstamp))
-            .await
-            .map_err(Stop::unreached)?;
-        Ok(if written.is_some() {
-            came
-        } else {
-            Came::Elsewhere
-        })
+        }
     }
 
-    /// Whether the instance `id` of `workflow` came to its end before: a
-    /// record of it kept now is one written after, which is not run.
-    async fn ended_mark(&self, workflow: &str, id: &str) -> Result<bool, StoreError> {
-        let done = self.kv.get(&key(workflow, "done", id)).await?;
-        Ok(done.is_some())
+    /// Whether the instance `id` of `workflow` came to its end, or failed,
+    /// before: a record of it at `instances` now is one a start wrote
+    /// after, which is not run.
+    async fn marked(&self, workflow: &str, id: &str) -> Result<bool, StoreError> {
+        for what in ["done", "failed"] {
+            if self.kv.get(&key(workflow, what, id)).await?.is_some() {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     /// Deletes each value under `prefix`, at the versionstamp it is read
     /// at.
     async fn removed(&self, prefix: &[String]) -> Result<(), StoreError> {
         for pair in self.kv.list(prefix).await? {
-            self.deleted(&pair.key).await?;
+            if let Some(found) = self.kv.get(&pair.key).await? {
+                self.kv.delete_if(&pair.key, found.versionstamp).await?;
+            }
         }
         Ok(())
     }
 
-    /// Deletes the value at `key`, at the versionstamp it is read at, and
-    /// answers whether there was one.
-    async fn deleted(&self, key: &[String]) -> Result<bool, StoreError> {
-        match self.kv.get(key).await? {
-            Some(found) => self.kv.delete_if(key, found.versionstamp).await,
-            None => Ok(false),
-        }
-    }
-
     /// Lets go of everything kept of the instance `id` of `workflow`, where
-    /// it came to its end or failed: its record, its steps and its mark,
-    /// so that it may be started again under its id. One that has not is
-    /// left as it is, and `false` answered.
+    /// it came to its end or failed: its failed record or its mark, and
+    /// its steps, so that it may be started again under its id. One that
+    /// has not, or is under way again, is left as it is, and `false`
+    /// answered.
+    ///
+    /// Each is deleted at the versionstamp it was first read at, and only
+    /// where that read found it: a start that comes in between, once
+    /// another forgot the instance, is not let go of with it.
     ///
     /// # Errors
     ///
@@ -564,23 +593,32 @@ where
         id: &InstanceId,
     ) -> Result<bool, InstanceError> {
         let (name, id) = (workflow.as_str(), id.as_str());
-        let at = key(name, "instances", id);
         let unreached = InstanceError::unreached;
-        if let Some(found) = self.kv.get(&at).await.map_err(unreached)? {
-            let failed = Kept::read(&found.value).is_some_and(|kept| kept.failed.is_some());
-            if !failed {
-                return Ok(false);
-            }
+        let failed = key(name, "failed", id);
+        let found = self.kv.get(&failed).await.map_err(unreached)?;
+        let found = found
+            .filter(|found| Kept::read(&found.value).is_some_and(|kept| kept.failed.is_some()));
+        let done = key(name, "done", id);
+        let marked = self.kv.get(&done).await.map_err(unreached)?;
+        if found.is_none() && marked.is_none() {
+            return Ok(false);
         }
-        let record = self.deleted(&at).await.map_err(unreached)?;
-        let mark = self
-            .deleted(&key(name, "done", id))
-            .await
-            .map_err(unreached)?;
+        let open = key(name, "instances", id);
+        if self.kv.get(&open).await.map_err(unreached)?.is_some() {
+            return Ok(false);
+        }
+        // The steps go first, while the mark still keeps a start out.
         self.removed(&key(name, "steps", id))
             .await
             .map_err(unreached)?;
-        Ok(record || mark)
+        let mut forgot = false;
+        for (at, found) in [(failed, found), (done, marked)] {
+            if let Some(found) = found {
+                let deleted = self.kv.delete_if(&at, found.versionstamp).await;
+                forgot |= deleted.map_err(unreached)?;
+            }
+        }
+        Ok(forgot)
     }
 }
 
@@ -622,7 +660,7 @@ where
         // read of no mark and the write would otherwise be started again
         // from its first step. A mark found now is that instance's, and
         // the record just written is let go of.
-        let ended = self.ended_mark(name, id).await;
+        let ended = self.marked(name, id).await;
         if !matches!(ended, Ok(false)) {
             // A record left where the delete fails is let go of by the run
             // that finds the mark.
@@ -639,12 +677,14 @@ where
     ) -> Result<Option<Status>, InstanceError> {
         let (name, id) = (workflow.as_str(), id.as_str());
         let unreached = |error: StoreError| InstanceError::unreached(error);
-        let Some(found) = self
-            .kv
-            .get(&key(name, "instances", id))
-            .await
-            .map_err(unreached)?
-        else {
+        let mut record = None;
+        for what in ["instances", "failed"] {
+            record = self.kv.get(&key(name, what, id)).await.map_err(unreached)?;
+            if record.is_some() {
+                break;
+            }
+        }
+        let Some(found) = record else {
             let done = self
                 .kv
                 .get(&key(name, "done", id))
