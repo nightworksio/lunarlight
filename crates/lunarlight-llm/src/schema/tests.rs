@@ -66,6 +66,11 @@ fn a_name_is_what_every_provider_takes() {
             "{name}"
         );
     }
+    // Two schemas are one where they are written alike and named alike.
+    assert_eq!(schema, Schema::new(object(json!({}))).unwrap());
+    assert_ne!(schema, schema.clone().named("other").unwrap());
+    let string = object(json!({ "a": { "type": "string" } }));
+    assert_ne!(schema, Schema::new(string).unwrap());
     assert!(schema.named(&"a".repeat(MOST_NAME)).is_ok());
 }
 
