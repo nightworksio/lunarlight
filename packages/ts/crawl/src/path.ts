@@ -10,7 +10,7 @@
 // counted as the Rust crate counts them, so that a question is spent at the same step in every
 // language.
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { upperHex, utf8 } from '@nightworksio/lunarlight-bytes';
 
 /** The steps a question has left, which each step of the matcher takes one of. */
 export interface Steps {
@@ -44,7 +44,7 @@ function hexAt(bytes: string, at: number): number | undefined {
 
 /** `byte` as `%` and two hexadecimal digits in capitals. */
 function percent(byte: number): string {
-    return `%${byte.toString(16).toUpperCase().padStart(2, '0')}`;
+    return `%${upperHex(byte, 2)}`;
 }
 
 /**
