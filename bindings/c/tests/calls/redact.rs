@@ -5,6 +5,7 @@
 use std::ptr;
 
 use lunarlight_bridge::redact as bridge;
+use lunarlight_bridge::secret::Secret as Held;
 use lunarlight_c::redact::learned::{
     lunarlight_gate_check, lunarlight_learned_crowded, lunarlight_learned_keep,
     lunarlight_learned_new, lunarlight_learned_told, lunarlight_told_now, lunarlight_told_set,
@@ -15,11 +16,19 @@ use lunarlight_c::redact::{
     lunarlight_redactor_stream, lunarlight_redactor_text, lunarlight_redactor_texts,
     lunarlight_stream_finish, lunarlight_stream_push,
 };
+use lunarlight_c::secret::LunarlightSecrets;
 use serde_json::{Value, json};
 
 use super::surface::redact::{Alike, Gate, Learned, Redactor, Told, spellings};
+use super::surface::secret::Secret;
 use super::surface::{self, called, checked};
 use super::{NOT_UTF8, NOWHERE, answered, declined, nowhere, said};
+
+/// No secrets at all.
+const NONE: LunarlightSecrets = LunarlightSecrets {
+    ptr: ptr::null(),
+    len: 0,
+};
 
 /// The refusal the engine tells of `kind` about `about`, read and freed.
 fn refusal(
@@ -122,8 +131,8 @@ const TEXTS: [&str; 4] = [
 #[test]
 fn a_batch_of_texts_is_answered_as_each_text_is() {
     let rules = r#"{ "marker": "[GONE]" }"#;
-    let redactor = Redactor::new(rules).unwrap();
-    let bridged = bridge::Redactor::new(rules).unwrap();
+    let redactor = Redactor::new(rules, &[]).unwrap();
+    let bridged = bridge::Redactor::new(rules, &[]).unwrap();
     let texts = json!(TEXTS).to_string();
     let batch = answered(|out, failure| {
         // SAFETY: the batch is lent for the call.
@@ -173,7 +182,7 @@ fn a_redactor_that_is_not_there_is_refused_by_every_call() {
     assert_eq!(said(&declined(stream)), ("request", "the redactor is null"));
     let unmade = called(|out, failure| {
         // SAFETY: the rules are lent for the call.
-        unsafe { lunarlight_redactor_new(NOT_UTF8.as_ptr(), 2, out, failure) }
+        unsafe { lunarlight_redactor_new(NOT_UTF8.as_ptr(), 2, NONE, out, failure) }
     });
     assert_eq!(
         said(&declined(unmade)),
@@ -181,7 +190,7 @@ fn a_redactor_that_is_not_there_is_refused_by_every_call() {
     );
     let lost = nowhere(|failure| {
         // SAFETY: the rules are lent for the call.
-        unsafe { lunarlight_redactor_new(b"{}".as_ptr(), 2, None, failure) }
+        unsafe { lunarlight_redactor_new(b"{}".as_ptr(), 2, NONE, None, failure) }
     });
     assert_eq!(said(&lost), ("request", NOWHERE));
     let pushed = called(|out, failure| {
@@ -195,7 +204,7 @@ fn a_redactor_that_is_not_there_is_refused_by_every_call() {
 
 #[test]
 fn a_stream_answers_as_the_text_does_wherever_it_is_cut() {
-    let redactor = Redactor::new("{}").unwrap();
+    let redactor = Redactor::new("{}", &[]).unwrap();
     let mut stream = redactor.stream(Some(64));
     let mut said = stream.push(b"Authorization: Bearer abcdefghij");
     said.extend(stream.push(b"klmnop\n"));
@@ -210,7 +219,7 @@ fn a_stream_answers_as_the_text_does_wherever_it_is_cut() {
         serde_json::from_str::<Value>(&stream.report()).unwrap(),
         whole["report"]
     );
-    let bridged = bridge::Redactor::new("{}").unwrap();
+    let bridged = bridge::Redactor::new("{}", &[]).unwrap();
     for text in TEXTS {
         assert_eq!(redactor.taken(text), bridged.taken(text));
     }
@@ -244,21 +253,20 @@ fn what_is_learned_is_removed_by_the_redactor_and_found_by_the_gate_it_hands_out
     let told = Told::new();
     told.set(1_000.0);
     assert_eq!(told.now().to_bits(), 1_000.0_f64.to_bits());
-    let learned = Learned::new(r#"{ "marker": "[GONE]" }"#, 4)
+    let learned = Learned::new(r#"{ "marker": "[GONE]" }"#, 4, &[])
         .unwrap()
         .told(&told)
         .margin(1.0)
         .unwrap()
         .retained(60.0)
         .unwrap();
+    learned.keep(&Secret::new(b"hunter2", Some("DB"))).unwrap();
     learned
-        .keep(r#"{ "value": "hunter2", "name": "DB" }"#)
+        .keep_until(&Secret::new(b"swordfish", None), 2.0)
         .unwrap();
+    let minted = Secret::new(b"tok_abcdef", None);
     learned
-        .keep_until(r#"{ "value": "swordfish" }"#, 2.0)
-        .unwrap();
-    learned
-        .sent(r#"[{ "plain": "Bearer " }, { "secret": { "value": "tok_abcdef" } }]"#)
+        .sent(r#"[{ "plain": "Bearer " }, { "secret": 0 }]"#, &[&minted])
         .unwrap();
     let said: Value = serde_json::from_str(
         &learned
@@ -276,35 +284,57 @@ fn what_is_learned_is_removed_by_the_redactor_and_found_by_the_gate_it_hands_out
     );
     let gate = learned.gate().unwrap();
     assert!(gate.finds(b"a tok_abcdef") && !gate.finds(b"abc"));
-    let bridged = bridge::Gate::new(r#"["hunter2"]"#).unwrap();
-    let gate = Gate::new(r#"["hunter2"]"#).unwrap();
+    let bridged = bridge::Gate::new(&[&Held::new(b"hunter2", None)]).unwrap();
+    let gate = Gate::new(&[&Secret::new(b"hunter2", None)]).unwrap();
     for text in ["fine", "a hunter2"] {
         assert_eq!(gate.check(text), bridged.check(text));
     }
-    let redactor = Redactor::new("{}").unwrap();
-    let bridged_redactor = bridge::Redactor::new("{}").unwrap();
+    let redactor = Redactor::new("{}", &[]).unwrap();
+    let bridged_redactor = bridge::Redactor::new("{}", &[]).unwrap();
     assert_eq!(
         gate.redacted(&redactor, "a hunter2"),
         bridged.redacted(&bridged_redactor, "a hunter2")
     );
-    let crowded = Learned::new("{}", 4)
+    let crowded = Learned::new("{}", 4, &[])
         .unwrap()
         .crowded_past(1)
         .unwrap()
         .spelled();
     assert_eq!(crowded.crowded(), None);
-    crowded.keep(r#"{ "value": "hunter2" }"#).unwrap();
-    crowded.keep(r#"{ "value": "swordfish" }"#).unwrap();
+    crowded.keep(&Secret::new(b"hunter2", None)).unwrap();
+    crowded.keep(&Secret::new(b"swordfish", None)).unwrap();
     assert_eq!(crowded.crowded(), Some(2));
+}
+
+#[test]
+fn a_value_the_rules_know_is_a_handle_the_redactor_is_lent() {
+    let rules = r#"{ "known": [0] }"#;
+    let known = Secret::new(b"hunter2", Some("DB"));
+    let redactor = Redactor::new(rules, &[&known]).unwrap();
+    let held = Held::new(b"hunter2", Some("DB"));
+    let bridged = bridge::Redactor::new(rules, &[&held]).unwrap();
+    assert_eq!(redactor.text("a hunter2"), bridged.text("a hunter2"));
+    let said: Value = serde_json::from_str(&redactor.text("a hunter2")).unwrap();
+    assert_eq!(said["report"], json!({ "known:DB": 1 }));
+    let learned = Learned::new(rules, 4, &[&known]).unwrap();
+    let learned = learned.redactor().unwrap();
+    assert_eq!(learned.text("a hunter2"), redactor.text("a hunter2"));
+    for refused in [
+        Redactor::new(rules, &[]).err(),
+        Redactor::new(r#"{ "known": [{ "value": "hunter2" }] }"#, &[]).err(),
+        Learned::new(rules, 4, &[]).err(),
+    ] {
+        assert_eq!(refused.unwrap().kind, "request");
+    }
 }
 
 #[test]
 fn what_values_learned_are_made_of_is_refused_as_the_bridge_refuses_it() {
     assert_eq!(
-        said(&Learned::new("{}", 0).err().unwrap()),
+        said(&Learned::new("{}", 0, &[]).err().unwrap()),
         ("request", "the shortest value is 0")
     );
-    let learned = Learned::new("{}", 4).unwrap();
+    let learned = Learned::new("{}", 4, &[]).unwrap();
     for refused in [
         learned.margin(f64::NAN).err(),
         learned.retained(f64::NAN).err(),
@@ -312,21 +342,21 @@ fn what_values_learned_are_made_of_is_refused_as_the_bridge_refuses_it() {
     ] {
         assert_eq!(refused.unwrap().kind, "request");
     }
-    assert_eq!(learned.keep("{").unwrap_err().kind, "request");
-    assert_eq!(learned.keep_until("[]", 1.0).unwrap_err().kind, "request");
-    learned
-        .keep_until(r#"{ "value": "hunter2" }"#, f64::NAN)
-        .unwrap();
-    assert_eq!(learned.sent("{").unwrap_err().kind, "request");
-    assert_eq!(Gate::new("{").err().unwrap().kind, "request");
-    let kept = checked(|failure| {
-        // SAFETY: the secret is lent for the call.
-        unsafe { lunarlight_learned_keep(None, b"{}".as_ptr(), 2, failure) }
-    });
+    let unreadable = Secret::new(b"\xff", None);
+    assert_eq!(learned.keep(&unreadable).unwrap_err().kind, "request");
+    let hunter = Secret::new(b"hunter2", None);
+    learned.keep_until(&hunter, f64::NAN).unwrap();
+    assert_eq!(learned.sent("{", &[]).unwrap_err().kind, "request");
+    let unhanded = r#"[{ "secret": 0 }]"#;
+    assert_eq!(learned.sent(unhanded, &[]).unwrap_err().kind, "request");
+    assert_eq!(Gate::new(&[&unreadable]).err().unwrap().kind, "request");
+    let kept = checked(|failure| lunarlight_learned_keep(None, hunter.0.lent(), failure));
     assert_eq!(
         said(&declined(kept)),
         ("request", "the learned handle is null")
     );
+    let unkept = checked(|failure| lunarlight_learned_keep(learned.0.lent(), None, failure));
+    assert_eq!(said(&declined(unkept)), ("request", "the secret is null"));
     let told = called(|out, failure| lunarlight_learned_told(learned.0.lent(), None, out, failure));
     assert_eq!(said(&declined(told)), ("request", "the clock is null"));
     let crowded =
@@ -334,7 +364,7 @@ fn what_values_learned_are_made_of_is_refused_as_the_bridge_refuses_it() {
     assert_eq!(said(&declined(crowded)), ("request", NOWHERE));
     let unmade = called(|out, failure| {
         // SAFETY: the rules are lent for the call.
-        unsafe { lunarlight_learned_new(NOT_UTF8.as_ptr(), 2, 4, out, failure) }
+        unsafe { lunarlight_learned_new(NOT_UTF8.as_ptr(), 2, 4, NONE, out, failure) }
     });
     assert_eq!(
         said(&declined(unmade)),

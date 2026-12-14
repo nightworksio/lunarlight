@@ -22,16 +22,20 @@ use lunarlight_c::redact::{
 };
 use serde_json::{Value, json};
 
+use super::secret::{Secret, handles, lent};
 use super::{Failure, Owned, bytes, called, checked, text};
 
 /// A redactor, made once from its rules and used for every text.
 pub struct Redactor(pub Owned<LunarlightRedactor>);
 
 impl Redactor {
-    pub fn new(rules: &str) -> Result<Self, Failure> {
+    pub fn new(rules: &str, secrets: &[&Secret]) -> Result<Self, Failure> {
+        let handles = handles(secrets);
         called(|out, failure| {
-            // SAFETY: the rules are lent for the call.
-            unsafe { lunarlight_redactor_new(rules.as_ptr(), rules.len(), out, failure) }
+            // SAFETY: the rules and the handles are lent for the call.
+            unsafe {
+                lunarlight_redactor_new(rules.as_ptr(), rules.len(), lent(&handles), out, failure)
+            }
         })
         .map(|made| Self(Owned::new(made, lunarlight_redactor_free)))
     }
@@ -129,10 +133,11 @@ impl Stream {
 pub struct Gate(pub Owned<LunarlightGate>);
 
 impl Gate {
-    pub fn new(secrets: &str) -> Result<Self, Failure> {
+    pub fn new(secrets: &[&Secret]) -> Result<Self, Failure> {
+        let handles = handles(secrets);
         called(|out, failure| {
-            // SAFETY: the secrets are lent for the call.
-            unsafe { lunarlight_gate_new(secrets.as_ptr(), secrets.len(), out, failure) }
+            // SAFETY: the handles are lent for the call.
+            unsafe { lunarlight_gate_new(lent(&handles), out, failure) }
         })
         .map(|made| Self(Owned::new(made, lunarlight_gate_free)))
     }
@@ -210,10 +215,20 @@ impl Learned {
         Self(Owned::new(made, lunarlight_learned_free))
     }
 
-    pub fn new(rules: &str, shortest: u32) -> Result<Self, Failure> {
+    pub fn new(rules: &str, shortest: u32, secrets: &[&Secret]) -> Result<Self, Failure> {
+        let handles = handles(secrets);
         called(|out, failure| {
-            // SAFETY: the rules are lent for the call.
-            unsafe { lunarlight_learned_new(rules.as_ptr(), rules.len(), shortest, out, failure) }
+            // SAFETY: the rules and the handles are lent for the call.
+            unsafe {
+                lunarlight_learned_new(
+                    rules.as_ptr(),
+                    rules.len(),
+                    shortest,
+                    lent(&handles),
+                    out,
+                    failure,
+                )
+            }
         })
         .map(Self::made)
     }
@@ -246,34 +261,29 @@ impl Learned {
         )
     }
 
-    pub fn keep(&self, secret: &str) -> Result<(), Failure> {
+    pub fn keep(&self, secret: &Secret) -> Result<(), Failure> {
+        checked(|failure| lunarlight_learned_keep(self.0.lent(), secret.0.lent(), failure))
+    }
+
+    pub fn keep_until(&self, secret: &Secret, expires: f64) -> Result<(), Failure> {
         checked(|failure| {
-            // SAFETY: the secret is lent for the call.
-            unsafe {
-                lunarlight_learned_keep(self.0.lent(), secret.as_ptr(), secret.len(), failure)
-            }
+            lunarlight_learned_keep_until(self.0.lent(), secret.0.lent(), expires, failure)
         })
     }
 
-    pub fn keep_until(&self, secret: &str, expires: f64) -> Result<(), Failure> {
+    pub fn sent(&self, text: &str, secrets: &[&Secret]) -> Result<(), Failure> {
+        let handles = handles(secrets);
         checked(|failure| {
-            // SAFETY: the secret is lent for the call.
+            // SAFETY: the text and the handles are lent for the call.
             unsafe {
-                lunarlight_learned_keep_until(
+                lunarlight_learned_sent(
                     self.0.lent(),
-                    secret.as_ptr(),
-                    secret.len(),
-                    expires,
+                    text.as_ptr(),
+                    text.len(),
+                    lent(&handles),
                     failure,
                 )
             }
-        })
-    }
-
-    pub fn sent(&self, text: &str) -> Result<(), Failure> {
-        checked(|failure| {
-            // SAFETY: the text is lent for the call.
-            unsafe { lunarlight_learned_sent(self.0.lent(), text.as_ptr(), text.len(), failure) }
         })
     }
 

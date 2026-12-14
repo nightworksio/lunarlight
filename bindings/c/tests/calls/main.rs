@@ -28,6 +28,16 @@ mod redact;
 mod secret;
 #[cfg(all(test, feature = "statement"))]
 mod statement;
+#[cfg(all(
+    test,
+    any(
+        feature = "cassette",
+        feature = "egress",
+        feature = "messageformat",
+        feature = "webhook"
+    )
+))]
+mod task;
 #[cfg(all(test, feature = "webhook"))]
 mod webhook;
 

@@ -5,25 +5,20 @@
 //! A message is written with a request, and asks the host for each call of
 //! an application's own function the request names, through the question
 //! loop: `lunarlight_message_format` answers `ASKS` with a task where it
-//! asks, and `lunarlight_message_task_answer` takes the task on.
+//! asks, and `lunarlight_task_answer` takes the task on.
 
 use std::mem::MaybeUninit;
 
 use lunarlight_bridge::messageformat::{self, Message, PluralForms, PluralRules};
-use lunarlight_bridge::Task;
 
 use crate::abi::{
     LunarlightBuffer, LunarlightFailure, LunarlightStatus, LunarlightStr, answered, called, handed,
     held, text, told,
 };
-use crate::task::{self, Asking};
+use crate::task::{self, LunarlightTask};
 
 /// A message that was read, and has nothing wrong with it.
 pub struct LunarlightMessage(Message);
-
-/// A message being written, which waits for the host to answer a call of
-/// one of the application's functions.
-pub struct LunarlightMessageTask(Task<String>);
 
 /// The plural rules of a locale, cardinal (`1 file`) or ordinal (`1st`).
 pub struct LunarlightPluralRules(PluralRules);
@@ -158,7 +153,7 @@ pub unsafe extern "C" fn lunarlight_message_format(
     request: *const u8,
     request_len: usize,
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
-    task: Option<&mut MaybeUninit<Option<Box<LunarlightMessageTask>>>>,
+    task: Option<&mut MaybeUninit<Option<Box<LunarlightTask>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
@@ -169,73 +164,10 @@ pub unsafe extern "C" fn lunarlight_message_format(
     })
 }
 
-/// What `task` asks, as JSON, which lasts as long as the task.
-#[unsafe(no_mangle)]
-pub extern "C" fn lunarlight_message_task_question(
-    task: Option<&LunarlightMessageTask>,
-    out: Option<&mut MaybeUninit<LunarlightStr>>,
-    failure: Option<&mut MaybeUninit<LunarlightFailure>>,
-) -> LunarlightStatus {
-    task::question(task, out, failure)
-}
-
-/// Takes `task` on with the answer the JSON at `answer` writes, and answers
-/// as `lunarlight_message_format` does. The task is taken whatever the
-/// call comes to, and is not freed by the host after.
-///
-/// # Safety
-///
-/// Each pointer is null or valid for what it is, as of every function,
-/// and `task` is not used again.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn lunarlight_message_task_answer(
-    task: Option<Box<LunarlightMessageTask>>,
-    answer: *const u8,
-    answer_len: usize,
-    out: Option<&mut MaybeUninit<LunarlightBuffer>>,
-    next: Option<&mut MaybeUninit<Option<Box<LunarlightMessageTask>>>>,
-    failure: Option<&mut MaybeUninit<LunarlightFailure>>,
-) -> LunarlightStatus {
-    // SAFETY: the caller lends `answer_len` bytes at `answer`, and uses
-    // `task` no more, as `task::answer` asks.
-    unsafe { task::answer(task, answer, answer_len, out, next, failure) }
-}
-
-/// Frees `task`, which then asks nothing more. A null `task` is nothing to
-/// free.
-#[unsafe(no_mangle)]
-pub extern "C" fn lunarlight_message_task_free(task: Option<Box<LunarlightMessageTask>>) {
-    drop(task);
-}
-
 /// Frees `message`. A null `message` is nothing to free.
 #[unsafe(no_mangle)]
 pub extern "C" fn lunarlight_message_free(message: Option<Box<LunarlightMessage>>) {
     drop(message);
-}
-
-impl Asking for LunarlightMessageTask {
-    type Answer = String;
-    type Out = LunarlightBuffer;
-
-    fn of(task: Task<String>) -> Self {
-        Self(task)
-    }
-
-    fn task(&self) -> &Task<String> {
-        &self.0
-    }
-
-    fn taken(self) -> Task<String> {
-        self.0
-    }
-
-    fn done(
-        out: &mut MaybeUninit<LunarlightBuffer>,
-        answer: String,
-    ) -> Result<LunarlightStatus, lunarlight_bridge::Failure> {
-        answered(Some(out), answer)
-    }
 }
 
 /// The rules by which the locale at `locale` counts.

@@ -52,20 +52,8 @@ typedef struct LunarlightIdToken LunarlightIdToken;
 // out.
 typedef struct LunarlightLearned LunarlightLearned;
 
-// A dial or a handshake being judged, which waits for the host's resolver
-// to say what a name stands for.
-typedef struct LunarlightLookupTask LunarlightLookupTask;
-
 // A message that was read, and has nothing wrong with it.
 typedef struct LunarlightMessage LunarlightMessage;
-
-// A message being written, which waits for the host to answer a call of
-// one of the application's functions.
-typedef struct LunarlightMessageTask LunarlightMessageTask;
-
-// A delivery being accepted once, which waits for the host's store to say
-// whether it has seen it.
-typedef struct LunarlightOnceTask LunarlightOnceTask;
 
 // What a `Plural-Forms` field says.
 typedef struct LunarlightPluralForms LunarlightPluralForms;
@@ -94,15 +82,18 @@ typedef struct LunarlightReport LunarlightReport;
 // one.
 typedef struct LunarlightSecret LunarlightSecret;
 
-// A request being recorded, which waits for the host's client to send it.
-typedef struct LunarlightSendTask LunarlightSendTask;
-
 // A chunked scrubber, which answers as the text does wherever its input
 // is cut.
 typedef struct LunarlightStream LunarlightStream;
 
 // A well-formed language tag (RFC 5646), such as `nl-BE`.
 typedef struct LunarlightTag LunarlightTag;
+
+// An operation that asks the host, waiting for its answer: writing a
+// message with the application's own functions, accepting a delivery
+// once, looking a name up for the address check, or sending a request a
+// recorder records.
+typedef struct LunarlightTask LunarlightTask;
 
 // A clock the host tells the time, since it cannot be called back: it sets
 // the time before it calls in, and every handle of the values learned that
@@ -169,7 +160,8 @@ enum LunarlightStatus lunarlight_versions(struct LunarlightBuffer *out,
 
 // A buffer of `len` bytes, each 0, for a host that cannot reach the
 // library's memory otherwise, as a host of the WebAssembly build cannot:
-// it writes its input there, lends it to a call, and frees it.
+// it writes its input there, lends it to a call, and frees it. A length
+// no buffer can be made of is the host's mistake, and refused.
 enum LunarlightStatus lunarlight_buffer_new(size_t len,
                                             struct LunarlightBuffer *out,
                                             struct LunarlightFailure *failure);
@@ -289,7 +281,8 @@ enum LunarlightStatus lunarlight_recorder_new(const uint8_t *recording,
 // for the call, through the host's client, and records it: `ASKS` with
 // the task that waits for the host's client written to `task`, and once
 // it is answered `DONE` with the response written to `out`. The host
-// sends the request it lent here, its secrets as it holds them.
+// sends the request it lent here, its secrets as it holds them. A request
+// whose task is freed has no answer, and is left out of what is recorded.
 //
 // # Safety
 //
@@ -299,7 +292,7 @@ enum LunarlightStatus lunarlight_recorder_send(const struct LunarlightRecorder *
                                                size_t request_len,
                                                struct LunarlightSecrets secrets,
                                                struct LunarlightBuffer *out,
-                                               struct LunarlightSendTask **task,
+                                               struct LunarlightTask **task,
                                                struct LunarlightFailure *failure);
 
 // What was recorded, scrubbed, as a cassette the host frees.
@@ -310,31 +303,6 @@ enum LunarlightStatus lunarlight_recorder_cassette(const struct LunarlightRecord
 // Frees `recorder`, and what it recorded. A null `recorder` is nothing to
 // free.
 void lunarlight_recorder_free(struct LunarlightRecorder *recorder);
-
-// What `task` asks, as JSON, which lasts as long as the task.
-enum LunarlightStatus lunarlight_send_task_question(const struct LunarlightSendTask *task,
-                                                    struct LunarlightStr *out,
-                                                    struct LunarlightFailure *failure);
-
-// Takes `task` on with the answer the JSON at `answer` writes, and answers
-// as `lunarlight_recorder_send` does. The task is taken whatever the call
-// comes to, and is not freed by the host after.
-//
-// # Safety
-//
-// Each pointer is null or valid for what it is, as of every function,
-// and `task` is not used again.
-enum LunarlightStatus lunarlight_send_task_answer(struct LunarlightSendTask *task,
-                                                  const uint8_t *answer,
-                                                  size_t answer_len,
-                                                  struct LunarlightBuffer *out,
-                                                  struct LunarlightSendTask **next,
-                                                  struct LunarlightFailure *failure);
-
-// Frees `task`, which then asks nothing more: its request, which has no
-// answer, is left out of what is recorded. A null `task` is nothing to
-// free.
-void lunarlight_send_task_free(struct LunarlightSendTask *task);
 
 // The report the JSON at `report` writes, each secret of its evidence the
 // one at its place among the handles of `secrets`, which are lent for the
@@ -439,13 +407,14 @@ enum LunarlightStatus lunarlight_egress_dialing(const struct LunarlightEgress *e
                                                 const uint8_t *dial,
                                                 size_t dial_len,
                                                 struct LunarlightBuffer *out,
-                                                struct LunarlightLookupTask **task,
+                                                struct LunarlightTask **task,
                                                 struct LunarlightFailure *failure);
 
 // The WebSocket's handshake the JSON at `handshake` writes, as the policy
-// lets it be sent, each secret of its headers the one at its place among
-// the handles of `secrets`, which are lent for the call: `DONE` with
-// `{ "url", "addresses" }` written to `out`, or `ASKS` with the task that
+// lets it be sent, each secret of its URL and its headers the one at its
+// place among the handles of `secrets`, which are lent for the call:
+// `DONE` with `{ "url", "addresses" }` written to `out`, the URL plain or
+// in pieces with each secret by its place, or `ASKS` with the task that
 // waits for the host's resolver written to `task`.
 //
 // # Safety
@@ -456,35 +425,11 @@ enum LunarlightStatus lunarlight_egress_opening(const struct LunarlightEgress *e
                                                 size_t handshake_len,
                                                 struct LunarlightSecrets secrets,
                                                 struct LunarlightBuffer *out,
-                                                struct LunarlightLookupTask **task,
+                                                struct LunarlightTask **task,
                                                 struct LunarlightFailure *failure);
 
 // Frees `egress`. A null `egress` is nothing to free.
 void lunarlight_egress_free(struct LunarlightEgress *egress);
-
-// What `task` asks, as JSON, which lasts as long as the task.
-enum LunarlightStatus lunarlight_lookup_task_question(const struct LunarlightLookupTask *task,
-                                                      struct LunarlightStr *out,
-                                                      struct LunarlightFailure *failure);
-
-// Takes `task` on with the answer the JSON at `answer` writes, and answers
-// as `lunarlight_egress_dialing` does. The task is taken whatever the call
-// comes to, and is not freed by the host after.
-//
-// # Safety
-//
-// Each pointer is null or valid for what it is, as of every function,
-// and `task` is not used again.
-enum LunarlightStatus lunarlight_lookup_task_answer(struct LunarlightLookupTask *task,
-                                                    const uint8_t *answer,
-                                                    size_t answer_len,
-                                                    struct LunarlightBuffer *out,
-                                                    struct LunarlightLookupTask **next,
-                                                    struct LunarlightFailure *failure);
-
-// Frees `task`, which then asks nothing more. A null `task` is nothing to
-// free.
-void lunarlight_lookup_task_free(struct LunarlightLookupTask *task);
 
 // The tag the bytes at `text` write.
 //
@@ -800,32 +745,8 @@ enum LunarlightStatus lunarlight_message_format(const struct LunarlightMessage *
                                                 const uint8_t *request,
                                                 size_t request_len,
                                                 struct LunarlightBuffer *out,
-                                                struct LunarlightMessageTask **task,
+                                                struct LunarlightTask **task,
                                                 struct LunarlightFailure *failure);
-
-// What `task` asks, as JSON, which lasts as long as the task.
-enum LunarlightStatus lunarlight_message_task_question(const struct LunarlightMessageTask *task,
-                                                       struct LunarlightStr *out,
-                                                       struct LunarlightFailure *failure);
-
-// Takes `task` on with the answer the JSON at `answer` writes, and answers
-// as `lunarlight_message_format` does. The task is taken whatever the
-// call comes to, and is not freed by the host after.
-//
-// # Safety
-//
-// Each pointer is null or valid for what it is, as of every function,
-// and `task` is not used again.
-enum LunarlightStatus lunarlight_message_task_answer(struct LunarlightMessageTask *task,
-                                                     const uint8_t *answer,
-                                                     size_t answer_len,
-                                                     struct LunarlightBuffer *out,
-                                                     struct LunarlightMessageTask **next,
-                                                     struct LunarlightFailure *failure);
-
-// Frees `task`, which then asks nothing more. A null `task` is nothing to
-// free.
-void lunarlight_message_task_free(struct LunarlightMessageTask *task);
 
 // Frees `message`. A null `message` is nothing to free.
 void lunarlight_message_free(struct LunarlightMessage *message);
@@ -1002,13 +923,15 @@ enum LunarlightStatus lunarlight_redact_check_shape(const uint8_t *shape,
                                                     size_t shape_len,
                                                     struct LunarlightFailure *failure);
 
-// The redactor the rules written at `rules` describe.
+// The redactor the rules written at `rules` describe, each value they
+// know the one at its place among the handles of `secrets`.
 //
 // # Safety
 //
 // Each pointer is null or valid for what it is, as of every function.
 enum LunarlightStatus lunarlight_redactor_new(const uint8_t *rules,
                                               size_t rules_len,
+                                              struct LunarlightSecrets secrets,
                                               struct LunarlightRedactor **out,
                                               struct LunarlightFailure *failure);
 
@@ -1166,13 +1089,12 @@ enum LunarlightStatus lunarlight_redact_refused(const uint8_t *kind,
                                                 struct LunarlightFailure *refusal,
                                                 struct LunarlightFailure *failure);
 
-// A gate for the JSON list of texts at `secrets`.
+// A gate for the secrets whose handles `secrets` lends, each a text.
 //
 // # Safety
 //
 // Each pointer is null or valid for what it is, as of every function.
-enum LunarlightStatus lunarlight_gate_new(const uint8_t *secrets,
-                                          size_t secrets_len,
+enum LunarlightStatus lunarlight_gate_new(struct LunarlightSecrets secrets,
                                           struct LunarlightGate **out,
                                           struct LunarlightFailure *failure);
 
@@ -1215,8 +1137,10 @@ enum LunarlightStatus lunarlight_gate_redacted(const struct LunarlightGate *gate
 // Frees `gate`. A null `gate` is nothing to free.
 void lunarlight_gate_free(struct LunarlightGate *gate);
 
-// Values learned for a redactor of the rules at `rules`, none of them yet,
-// each left alone where it is shorter than `shortest` characters.
+// Values learned for a redactor of the rules at `rules`, each value they
+// know the one at its place among the handles of `secrets`, none of them
+// learned yet, each left alone where it is shorter than `shortest`
+// characters.
 //
 // # Safety
 //
@@ -1224,6 +1148,7 @@ void lunarlight_gate_free(struct LunarlightGate *gate);
 enum LunarlightStatus lunarlight_learned_new(const uint8_t *rules,
                                              size_t rules_len,
                                              uint32_t shortest,
+                                             struct LunarlightSecrets secrets,
                                              struct LunarlightLearned **out,
                                              struct LunarlightFailure *failure);
 
@@ -1256,32 +1181,24 @@ enum LunarlightStatus lunarlight_learned_spelled(const struct LunarlightLearned 
                                                  struct LunarlightLearned **out,
                                                  struct LunarlightFailure *failure);
 
-// Holds the secret the JSON at `secret` writes, `{ "value", "name" }`, for
-// as long as the process runs.
-//
-// # Safety
-//
-// Each pointer is null or valid for what it is, as of every function.
+// Holds the secret `secret`, by its name, for as long as the process
+// runs. The handle is lent and not given: it is still the host's after.
 enum LunarlightStatus lunarlight_learned_keep(const struct LunarlightLearned *learned,
-                                              const uint8_t *secret,
-                                              size_t secret_len,
+                                              const struct LunarlightSecret *secret,
                                               struct LunarlightFailure *failure);
 
-// Holds the secret the JSON at `secret` writes until it can no longer be
-// valid: it expires `expires` milliseconds after the Unix epoch.
-//
-// # Safety
-//
-// Each pointer is null or valid for what it is, as of every function.
+// Holds the secret `secret`, by its name, until it can no longer be
+// valid: it expires `expires` milliseconds after the Unix epoch. The
+// handle is lent and not given: it is still the host's after.
 enum LunarlightStatus lunarlight_learned_keep_until(const struct LunarlightLearned *learned,
-                                                    const uint8_t *secret,
-                                                    size_t secret_len,
+                                                    const struct LunarlightSecret *secret,
                                                     double expires,
                                                     struct LunarlightFailure *failure);
 
 // Holds every secret of the text the JSON at `text` writes until it can no
-// longer be valid: a list of `{ "plain": text }` and
-// `{ "secret": { "value", "name" } }`.
+// longer be valid: plain, or a list of `{ "plain": text }` and
+// `{ "secret": place }`, each secret the one at its place among the
+// handles of `secrets`, by its name.
 //
 // # Safety
 //
@@ -1289,6 +1206,7 @@ enum LunarlightStatus lunarlight_learned_keep_until(const struct LunarlightLearn
 enum LunarlightStatus lunarlight_learned_sent(const struct LunarlightLearned *learned,
                                               const uint8_t *text,
                                               size_t text_len,
+                                              struct LunarlightSecrets secrets,
                                               struct LunarlightFailure *failure);
 
 // Whether more values are held than are many, told once each time it
@@ -1432,7 +1350,8 @@ enum LunarlightStatus lunarlight_webhook_vendors(struct LunarlightBuffer *out,
                                                  struct LunarlightFailure *failure);
 
 // Verifies the delivery the JSON at `request` describes, whose body is the
-// bytes at `body`.
+// bytes at `body`, with the keys and the headers' secrets it names among
+// `secrets`.
 //
 // # Safety
 //
@@ -1441,17 +1360,19 @@ enum LunarlightStatus lunarlight_webhook_verify(const uint8_t *request,
                                                 size_t request_len,
                                                 const uint8_t *body,
                                                 size_t body_len,
+                                                struct LunarlightSecrets secrets,
                                                 struct LunarlightVerified **out,
                                                 struct LunarlightFailure *failure);
 
 // Verifies the token pushed with the delivery the JSON at `request`
-// describes.
+// describes, whose headers' secrets it names among `secrets`.
 //
 // # Safety
 //
 // Each pointer is null or valid for what it is, as of every function.
 enum LunarlightStatus lunarlight_webhook_verify_token(const uint8_t *request,
                                                       size_t request_len,
+                                                      struct LunarlightSecrets secrets,
                                                       struct LunarlightVerified **out,
                                                       struct LunarlightFailure *failure);
 
@@ -1465,16 +1386,18 @@ enum LunarlightStatus lunarlight_webhook_check_jwks(const uint8_t *jwks,
                                                     size_t jwks_len,
                                                     struct LunarlightFailure *failure);
 
-// What was proven, as JSON: `{ "proof", "id", "until" }`.
+// What was proven, as JSON: `{ "scheme", "proof", "id", "until" }`.
 enum LunarlightStatus lunarlight_verified_proven(const struct LunarlightVerified *verified,
                                                  struct LunarlightBuffer *out,
                                                  struct LunarlightFailure *failure);
 
-// The delivery, unless the host's store was told of it before, which the
-// store is asked as a question: `DONE` with the delivery written to
-// `out`, or `ASKS` with the task that waits for the store written to
-// `task`. It is remembered until the instant in RFC 3339 at `until`. The
-// delivery is lent and not given: `verified` is still the host's after.
+// Accepts the delivery unless the host's store was told of it before,
+// which the store is asked as a question: `DONE` with what was proven
+// written to `out` as JSON, `{ "scheme", "proof", "id", "until" }`, or
+// `ASKS` with the task that waits for the store written to `task`. It is
+// remembered until the instant in RFC 3339 at `until`. The delivery is
+// lent and not given: `verified` is still the host's after, and is the
+// delivery accepted.
 //
 // # Safety
 //
@@ -1482,36 +1405,12 @@ enum LunarlightStatus lunarlight_verified_proven(const struct LunarlightVerified
 enum LunarlightStatus lunarlight_verified_once(const struct LunarlightVerified *verified,
                                                const uint8_t *until,
                                                size_t until_len,
-                                               struct LunarlightVerified **out,
-                                               struct LunarlightOnceTask **task,
+                                               struct LunarlightBuffer *out,
+                                               struct LunarlightTask **task,
                                                struct LunarlightFailure *failure);
 
 // Frees `verified`. A null `verified` is nothing to free.
 void lunarlight_verified_free(struct LunarlightVerified *verified);
-
-// What `task` asks, as JSON, which lasts as long as the task.
-enum LunarlightStatus lunarlight_once_task_question(const struct LunarlightOnceTask *task,
-                                                    struct LunarlightStr *out,
-                                                    struct LunarlightFailure *failure);
-
-// Takes `task` on with the answer the JSON at `answer` writes, and answers
-// as `lunarlight_verified_once` does. The task is taken whatever the call
-// comes to, and is not freed by the host after.
-//
-// # Safety
-//
-// Each pointer is null or valid for what it is, as of every function,
-// and `task` is not used again.
-enum LunarlightStatus lunarlight_once_task_answer(struct LunarlightOnceTask *task,
-                                                  const uint8_t *answer,
-                                                  size_t answer_len,
-                                                  struct LunarlightVerified **out,
-                                                  struct LunarlightOnceTask **next,
-                                                  struct LunarlightFailure *failure);
-
-// Frees `task`, which then asks nothing more. A null `task` is nothing to
-// free.
-void lunarlight_once_task_free(struct LunarlightOnceTask *task);
 
 // The refusal of the kind named at `kind` about what the JSON at `about`
 // describes, `{ "what", "timing" }`, as the engine tells it, written into
@@ -1550,36 +1449,41 @@ enum LunarlightStatus lunarlight_webhook_is_token_algorithm(const uint8_t *name,
                                                             struct LunarlightFailure *failure);
 
 // Checks the ID token the JSON at `request` presents against the rules it
-// states.
+// states, the token and the values it names among `secrets`.
 //
 // # Safety
 //
 // Each pointer is null or valid for what it is, as of every function.
 enum LunarlightStatus lunarlight_webhook_check_id_token(const uint8_t *request,
                                                         size_t request_len,
+                                                        struct LunarlightSecrets secrets,
                                                         struct LunarlightIdToken **out,
                                                         struct LunarlightFailure *failure);
 
 // The ID token the JSON at `request` presents held to the rules it states
-// with no key: `{ "issuer", "key_id" }`, as JSON. Nothing is proven.
+// with no key, the token and the values it names among `secrets`:
+// `{ "issuer", "key_id" }`, as JSON. Nothing is proven.
 //
 // # Safety
 //
 // Each pointer is null or valid for what it is, as of every function.
 enum LunarlightStatus lunarlight_webhook_screen_id_token(const uint8_t *request,
                                                          size_t request_len,
+                                                         struct LunarlightSecrets secrets,
                                                          struct LunarlightBuffer *out,
                                                          struct LunarlightFailure *failure);
 
 // Checks the token Microsoft's Bot Framework sent with the delivery the
-// JSON at `request` describes, under the rules of its cloud for its bot,
-// with the keys of its set endorsed for its channel.
+// JSON at `request` describes, whose headers' secrets it names among
+// `secrets`, under the rules of its cloud for its bot, with the keys of
+// its set endorsed for its channel.
 //
 // # Safety
 //
 // Each pointer is null or valid for what it is, as of every function.
 enum LunarlightStatus lunarlight_webhook_check_bot_framework(const uint8_t *request,
                                                              size_t request_len,
+                                                             struct LunarlightSecrets secrets,
                                                              struct LunarlightIdToken **out,
                                                              struct LunarlightFailure *failure);
 
@@ -1609,7 +1513,8 @@ enum LunarlightStatus lunarlight_id_token_verified(const struct LunarlightIdToke
 void lunarlight_id_token_free(struct LunarlightIdToken *token);
 
 // The headers that sign the delivery the JSON at `request` describes,
-// whose body is the bytes at `body`, as a JSON list of `[name, value]`.
+// whose body is the bytes at `body`, with the key it names among
+// `secrets`, as a JSON list of `[name, value]`.
 //
 // # Safety
 //
@@ -1618,6 +1523,7 @@ enum LunarlightStatus lunarlight_webhook_sign(const uint8_t *request,
                                               size_t request_len,
                                               const uint8_t *body,
                                               size_t body_len,
+                                              struct LunarlightSecrets secrets,
                                               struct LunarlightBuffer *out,
                                               struct LunarlightFailure *failure);
 
@@ -1631,6 +1537,32 @@ enum LunarlightStatus lunarlight_webhook_refused_to_sign(const uint8_t *kind,
                                                          size_t kind_len,
                                                          struct LunarlightFailure *refusal,
                                                          struct LunarlightFailure *failure);
+
+// What `task` asks, as JSON, which lasts as long as the task.
+enum LunarlightStatus lunarlight_task_question(const struct LunarlightTask *task,
+                                               struct LunarlightStr *out,
+                                               struct LunarlightFailure *failure);
+
+// Takes `task` on with the answer the JSON at `answer` writes, and answers
+// as the operation that handed it over does: `DONE` with its answer
+// written to `out`, `FAILED`, or `ASKS` with the next task written to
+// `next`. The task is taken whatever the call comes to, and is not freed
+// by the host after.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function,
+// and `task` is not used again.
+enum LunarlightStatus lunarlight_task_answer(struct LunarlightTask *task,
+                                             const uint8_t *answer,
+                                             size_t answer_len,
+                                             struct LunarlightBuffer *out,
+                                             struct LunarlightTask **next,
+                                             struct LunarlightFailure *failure);
+
+// Frees `task`, which then asks nothing more. A null `task` is nothing to
+// free.
+void lunarlight_task_free(struct LunarlightTask *task);
 
 #ifdef __cplusplus
 }  // extern "C"

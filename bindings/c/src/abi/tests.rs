@@ -37,6 +37,26 @@ fn a_panic_is_told_as_a_fault_and_goes_no_further() {
 }
 
 #[test]
+fn a_thread_is_inside_a_call_for_as_long_as_it_runs_however_it_ends() {
+    assert!(!inside());
+    let status = called(None, || {
+        assert!(inside(), "the call's own work is inside it");
+        Ok(LunarlightStatus::Done)
+    });
+    assert_eq!(status, LunarlightStatus::Done);
+    assert!(!inside());
+    assert_eq!(called(None, || panic!("hunter2")), LunarlightStatus::Failed);
+    assert!(!inside(), "a panic leaves the call it broke off");
+    let nested = called(None, || {
+        let inner = called(None, || Ok(LunarlightStatus::Done));
+        assert_eq!(inner, LunarlightStatus::Done);
+        assert!(inside(), "a call inside a call leaves the outer one inside");
+        Ok(LunarlightStatus::Asks)
+    });
+    assert_eq!(nested, LunarlightStatus::Asks);
+}
+
+#[test]
 fn a_status_is_told_as_it_is_and_a_failure_where_it_is_handed_one() {
     for status in [LunarlightStatus::Done, LunarlightStatus::Asks] {
         assert_eq!(called(None, || Ok(status)), status);

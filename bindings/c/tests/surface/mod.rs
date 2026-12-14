@@ -30,6 +30,21 @@ pub mod secret;
 pub mod statement;
 #[cfg(feature = "webhook")]
 pub mod webhook;
+#[cfg(any(
+    feature = "cassette",
+    feature = "egress",
+    feature = "messageformat",
+    feature = "webhook"
+))]
+mod task;
+
+#[cfg(any(
+    feature = "cassette",
+    feature = "egress",
+    feature = "messageformat",
+    feature = "webhook"
+))]
+pub use task::{Step, Task, stepped};
 
 use std::mem::MaybeUninit;
 use std::{slice, str};
@@ -37,53 +52,6 @@ use std::{slice, str};
 pub use lunarlight_bridge::Failure;
 use lunarlight_c::abi::{lunarlight_buffer_free, lunarlight_failure_free};
 use lunarlight_c::{LunarlightBuffer, LunarlightFailure, LunarlightStatus, LunarlightStr};
-
-/// What an operation that may ask the host comes to at each step.
-pub enum Step<T: Asking> {
-    /// It is done, with its answer or its failure.
-    Done(Result<T, Failure>),
-    /// It asks the host, and goes on when the task is answered.
-    Asks(Task<T>),
-}
-
-/// What an operation that may ask answers, with the task that waits for
-/// the host to answer it.
-pub trait Asking: Sized {
-    /// The library's handle of the task.
-    type Handle;
-
-    /// The step `task` comes to, answered with `answer`.
-    fn answer(task: Box<Self::Handle>, answer: &str) -> Step<Self>;
-
-    /// Frees `task`, unanswered.
-    fn free(task: Box<Self::Handle>);
-}
-
-/// An operation that waits for the host to answer its question.
-pub struct Task<T: Asking> {
-    handle: Option<Box<T::Handle>>,
-    question: String,
-}
-
-impl<T: Asking> Task<T> {
-    /// What it asks, as JSON.
-    pub fn question(&self) -> &str {
-        &self.question
-    }
-
-    /// The next step, once the question is answered with `answer`.
-    pub fn answer(mut self, answer: &str) -> Step<T> {
-        T::answer(self.handle.take().unwrap(), answer)
-    }
-}
-
-impl<T: Asking> Drop for Task<T> {
-    fn drop(&mut self) {
-        if let Some(handle) = self.handle.take() {
-            T::free(handle);
-        }
-    }
-}
 
 /// A call's out-parameter, as a C caller declares one: written by the call
 /// where it is done, and read by no one before.
@@ -178,43 +146,6 @@ pub fn text_or_none(buffer: LunarlightBuffer) -> Option<String> {
 /// A handle the library handed over, which a call that is done writes.
 pub fn handle<H>(handle: Option<Box<H>>) -> Box<H> {
     handle.expect("a call that is done hands its handle over")
-}
-
-/// The step the call `call` comes to, which writes the answer to its first
-/// pointer and the task to its second, with the call `question` that reads
-/// what a task asks and `done`, which reads the answer.
-pub fn stepped<T: Asking, A>(
-    call: impl FnOnce(
-        Option<&mut Out<A>>,
-        Option<&mut Out<Option<Box<T::Handle>>>>,
-        Option<&mut Out<LunarlightFailure>>,
-    ) -> LunarlightStatus,
-    question: impl FnOnce(
-        Option<&T::Handle>,
-        Option<&mut Out<LunarlightStr>>,
-        Option<&mut Out<LunarlightFailure>>,
-    ) -> LunarlightStatus,
-    done: impl FnOnce(A) -> T,
-) -> Step<T> {
-    let mut out = Out::uninit();
-    let mut task = Out::uninit();
-    let mut failure = Out::uninit();
-    match call(Some(&mut out), Some(&mut task), Some(&mut failure)) {
-        // SAFETY: a step that is done wrote its answer.
-        LunarlightStatus::Done => Step::Done(Ok(done(unsafe { out.assume_init() }))),
-        // SAFETY: a step that failed wrote its failure.
-        LunarlightStatus::Failed => Step::Done(Err(failed(unsafe { failure.assume_init() }))),
-        LunarlightStatus::Asks => {
-            // SAFETY: a step that asks wrote its task.
-            let handle = self::handle(unsafe { task.assume_init() });
-            let asked = called(|out, failure| question(Some(&handle), out, failure)).unwrap();
-            let question = kept(asked).to_owned();
-            Step::Asks(Task {
-                handle: Some(handle),
-                question,
-            })
-        }
-    }
 }
 
 /// A handle the library handed over, freed by its own `_free` when it is

@@ -6,22 +6,21 @@
 //! test sends. A recorder sends each request through the host's own
 //! client: `lunarlight_recorder_send` answers `ASKS` with a task whose
 //! question asks the host to send the request it lent, and
-//! `lunarlight_send_task_answer` takes the task on with what came of it. A
+//! `lunarlight_task_answer` takes the task on with what came of it. A
 //! request's secrets, and a scrub's, are `LunarlightSecret`s lent in a
 //! list and named by their places in it, so no credential crosses as text.
 
 use std::mem::MaybeUninit;
 
 use lunarlight_bridge::cassette::{Cassette, Recorder, Replay};
-use lunarlight_bridge::{Failure, Task};
 
 use crate::abi::{
-    LunarlightBuffer, LunarlightFailure, LunarlightStatus, LunarlightStr, answered, called, handed,
-    held, secrets, text,
+    LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, called, handed, held, secrets,
+    text,
 };
 use crate::redact::learned::LunarlightTold;
 use crate::secret::LunarlightSecrets;
-use crate::task::{self, Asking};
+use crate::task::{self, LunarlightTask};
 
 /// Recorded HTTP exchanges.
 pub struct LunarlightCassette(Cassette);
@@ -33,9 +32,6 @@ pub struct LunarlightReplay(Replay);
 /// A recorder, which sends each request through the host's own client and
 /// records it with what came of it.
 pub struct LunarlightRecorder(Recorder);
-
-/// A request being recorded, which waits for the host's client to send it.
-pub struct LunarlightSendTask(Task<String>);
 
 /// The cassette the text of a file at `text` holds, read within the limits
 /// the JSON at `limits` writes.
@@ -220,7 +216,8 @@ pub unsafe extern "C" fn lunarlight_recorder_new(
 /// for the call, through the host's client, and records it: `ASKS` with
 /// the task that waits for the host's client written to `task`, and once
 /// it is answered `DONE` with the response written to `out`. The host
-/// sends the request it lent here, its secrets as it holds them.
+/// sends the request it lent here, its secrets as it holds them. A request
+/// whose task is freed has no answer, and is left out of what is recorded.
 ///
 /// # Safety
 ///
@@ -232,7 +229,7 @@ pub unsafe extern "C" fn lunarlight_recorder_send(
     request_len: usize,
     secrets: LunarlightSecrets,
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
-    task: Option<&mut MaybeUninit<Option<Box<LunarlightSendTask>>>>,
+    task: Option<&mut MaybeUninit<Option<Box<LunarlightTask>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
@@ -263,68 +260,4 @@ pub extern "C" fn lunarlight_recorder_cassette(
 #[unsafe(no_mangle)]
 pub extern "C" fn lunarlight_recorder_free(recorder: Option<Box<LunarlightRecorder>>) {
     drop(recorder);
-}
-
-/// What `task` asks, as JSON, which lasts as long as the task.
-#[unsafe(no_mangle)]
-pub extern "C" fn lunarlight_send_task_question(
-    task: Option<&LunarlightSendTask>,
-    out: Option<&mut MaybeUninit<LunarlightStr>>,
-    failure: Option<&mut MaybeUninit<LunarlightFailure>>,
-) -> LunarlightStatus {
-    task::question(task, out, failure)
-}
-
-/// Takes `task` on with the answer the JSON at `answer` writes, and answers
-/// as `lunarlight_recorder_send` does. The task is taken whatever the call
-/// comes to, and is not freed by the host after.
-///
-/// # Safety
-///
-/// Each pointer is null or valid for what it is, as of every function,
-/// and `task` is not used again.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn lunarlight_send_task_answer(
-    task: Option<Box<LunarlightSendTask>>,
-    answer: *const u8,
-    answer_len: usize,
-    out: Option<&mut MaybeUninit<LunarlightBuffer>>,
-    next: Option<&mut MaybeUninit<Option<Box<LunarlightSendTask>>>>,
-    failure: Option<&mut MaybeUninit<LunarlightFailure>>,
-) -> LunarlightStatus {
-    // SAFETY: the caller lends `answer_len` bytes at `answer`, and uses
-    // `task` no more, as `task::answer` asks.
-    unsafe { task::answer(task, answer, answer_len, out, next, failure) }
-}
-
-/// Frees `task`, which then asks nothing more: its request, which has no
-/// answer, is left out of what is recorded. A null `task` is nothing to
-/// free.
-#[unsafe(no_mangle)]
-pub extern "C" fn lunarlight_send_task_free(task: Option<Box<LunarlightSendTask>>) {
-    drop(task);
-}
-
-impl Asking for LunarlightSendTask {
-    type Answer = String;
-    type Out = LunarlightBuffer;
-
-    fn of(task: Task<String>) -> Self {
-        Self(task)
-    }
-
-    fn task(&self) -> &Task<String> {
-        &self.0
-    }
-
-    fn taken(self) -> Task<String> {
-        self.0
-    }
-
-    fn done(
-        out: &mut MaybeUninit<LunarlightBuffer>,
-        answer: String,
-    ) -> Result<LunarlightStatus, Failure> {
-        answered(Some(out), answer)
-    }
 }

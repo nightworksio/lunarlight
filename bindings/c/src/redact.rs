@@ -5,7 +5,10 @@
 //! A redactor is made once and asked of every text, of a batch of texts at
 //! once, of a value written as JSON, or of a stream of bytes. The gate, the
 //! values learned while the process runs and the clock they are let go of
-//! by are in [`learned`].
+//! by are in [`learned`]. A value the rules know, one a gate looks for and
+//! one the values learned keep is lent as a secret handle, which the JSON
+//! names by its place among the handles of `secrets`, so no credential
+//! crosses as text.
 
 pub mod learned;
 
@@ -15,8 +18,9 @@ use lunarlight_bridge::redact::{self, Alike, Redactor, Stream};
 
 use crate::abi::{
     LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, bytes, called, handed, held,
-    numbers, refused, text,
+    numbers, refused, secrets, text,
 };
+use crate::secret::LunarlightSecrets;
 
 /// A redactor, made once from its rules and used for every text.
 pub struct LunarlightRedactor(pub(crate) Redactor);
@@ -57,7 +61,8 @@ pub unsafe extern "C" fn lunarlight_redact_check_shape(
     })
 }
 
-/// The redactor the rules written at `rules` describe.
+/// The redactor the rules written at `rules` describe, each value they
+/// know the one at its place among the handles of `secrets`.
 ///
 /// # Safety
 ///
@@ -66,13 +71,16 @@ pub unsafe extern "C" fn lunarlight_redact_check_shape(
 pub unsafe extern "C" fn lunarlight_redactor_new(
     rules: *const u8,
     rules_len: usize,
+    secrets: LunarlightSecrets,
     out: Option<&mut MaybeUninit<Option<Box<LunarlightRedactor>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
         // SAFETY: the caller lends `rules_len` bytes at `rules`.
         let rules = unsafe { text(rules, rules_len) }?;
-        handed(out, LunarlightRedactor(Redactor::new(rules)?))
+        // SAFETY: the caller lends the handles `secrets` points to.
+        let secrets = unsafe { self::secrets(secrets) }?;
+        handed(out, LunarlightRedactor(Redactor::new(rules, &secrets)?))
     })
 }
 

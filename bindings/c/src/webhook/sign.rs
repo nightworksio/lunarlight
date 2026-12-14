@@ -1,6 +1,7 @@
 //! Signing a delivery as its vendor would, in a build with `webhook-sign`,
 //! over the bridge's `webhook` module, whose doc writes the request and the
-//! answer.
+//! answer. The key a delivery is signed with is lent as a secret handle,
+//! which the request names by its place among the handles of `secrets`.
 
 use std::mem::MaybeUninit;
 use std::ptr;
@@ -8,11 +9,14 @@ use std::ptr;
 use lunarlight_bridge::webhook;
 
 use crate::abi::{
-    LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, bytes, called, refused, text,
+    LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, bytes, called, refused,
+    secrets, text,
 };
+use crate::secret::LunarlightSecrets;
 
 /// The headers that sign the delivery the JSON at `request` describes,
-/// whose body is the bytes at `body`, as a JSON list of `[name, value]`.
+/// whose body is the bytes at `body`, with the key it names among
+/// `secrets`, as a JSON list of `[name, value]`.
 ///
 /// # Safety
 ///
@@ -23,6 +27,7 @@ pub unsafe extern "C" fn lunarlight_webhook_sign(
     request_len: usize,
     body: *const u8,
     body_len: usize,
+    secrets: LunarlightSecrets,
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
@@ -31,7 +36,9 @@ pub unsafe extern "C" fn lunarlight_webhook_sign(
         let request = unsafe { text(request, request_len) }?;
         // SAFETY: the caller lends `body_len` bytes at `body`.
         let body = unsafe { bytes(body, body_len) }?;
-        answered(out, webhook::sign(request, body)?)
+        // SAFETY: the caller lends the handles `secrets` points to.
+        let secrets = unsafe { self::secrets(secrets) }?;
+        answered(out, webhook::sign(request, body, &secrets)?)
     })
 }
 

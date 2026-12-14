@@ -1,19 +1,17 @@
 //! The bridge's `messageformat` module, through the C ABI.
 
 use lunarlight_c::messageformat::{
-    LunarlightMessage, LunarlightMessageTask, LunarlightPluralForms, LunarlightPluralRules,
-    lunarlight_message_arguments, lunarlight_message_check, lunarlight_message_compare,
-    lunarlight_message_format, lunarlight_message_free, lunarlight_message_parse,
-    lunarlight_message_task_answer, lunarlight_message_task_free, lunarlight_message_task_question,
-    lunarlight_plural_forms_categories, lunarlight_plural_forms_evaluate,
-    lunarlight_plural_forms_form, lunarlight_plural_forms_free,
+    LunarlightMessage, LunarlightPluralForms, LunarlightPluralRules, lunarlight_message_arguments,
+    lunarlight_message_check, lunarlight_message_compare, lunarlight_message_format,
+    lunarlight_message_free, lunarlight_message_parse, lunarlight_plural_forms_categories,
+    lunarlight_plural_forms_evaluate, lunarlight_plural_forms_form, lunarlight_plural_forms_free,
     lunarlight_plural_forms_from_header, lunarlight_plural_forms_parse,
     lunarlight_plural_forms_written, lunarlight_plural_rules_cardinal,
-    lunarlight_plural_rules_category, lunarlight_plural_rules_free,
-    lunarlight_plural_rules_ordinal, lunarlight_plural_rules_samples,
+    lunarlight_plural_rules_category, lunarlight_plural_rules_free, lunarlight_plural_rules_ordinal,
+    lunarlight_plural_rules_samples,
 };
 
-use super::{Asking, Failure, Owned, Step, called, kept, stepped, text};
+use super::{Failure, Owned, Step, called, kept, stepped, text};
 
 /// A message that was read.
 pub struct Message(pub Owned<LunarlightMessage>);
@@ -75,38 +73,8 @@ impl Message {
                     )
                 }
             },
-            |task, out, failure| lunarlight_message_task_question(task, out, failure),
-            text,
+            |answer| answer,
         )
-    }
-}
-
-impl Asking for String {
-    type Handle = LunarlightMessageTask;
-
-    fn answer(task: Box<LunarlightMessageTask>, answer: &str) -> Step<Self> {
-        stepped(
-            |out, next, failure| {
-                // SAFETY: the answer is lent for the call, which takes the
-                // task.
-                unsafe {
-                    lunarlight_message_task_answer(
-                        Some(task),
-                        answer.as_ptr(),
-                        answer.len(),
-                        out,
-                        next,
-                        failure,
-                    )
-                }
-            },
-            |task, out, failure| lunarlight_message_task_question(task, out, failure),
-            text,
-        )
-    }
-
-    fn free(task: Box<LunarlightMessageTask>) {
-        lunarlight_message_task_free(Some(task));
     }
 }
 

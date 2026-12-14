@@ -7,7 +7,7 @@ use lunarlight_c::{LunarlightBuffer, LunarlightStatus, lunarlight_versions};
 use serde_json::{Value, json};
 
 use super::surface::{self, Out};
-use super::{NOWHERE, answered, nowhere, said};
+use super::{NOWHERE, answered, declined, nowhere, said};
 
 #[test]
 fn every_component_carried_is_named_with_the_version_of_the_build() {
@@ -50,6 +50,11 @@ fn a_buffer_for_the_host_s_input_is_made_of_zeros_and_freed() {
     let empty = surface::called(|out, failure| lunarlight_buffer_new(0, out, failure)).unwrap();
     assert!(!empty.ptr.is_null(), "an empty answer is not an absent one");
     assert_eq!(surface::bytes_or_none(empty), Some(vec![]));
+    let huge = surface::called(|out, failure| lunarlight_buffer_new(usize::MAX, out, failure));
+    assert_eq!(
+        said(&declined(huge)),
+        ("request", "no buffer of that many bytes can be made")
+    );
     // SAFETY: a null pointer is nothing to free.
     unsafe { lunarlight_buffer_free(ptr::null_mut(), 0) };
 }

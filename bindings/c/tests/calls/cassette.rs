@@ -1,7 +1,7 @@
 //! `cassette`: a cassette read, scrubbed and replayed through the C ABI as
 //! the bridge does it, a recorder that asks the host to send each request
-//! and hands over no secret it sent, and a handle, a task or a text that
-//! is not there refused.
+//! and hands over no secret it sent, and a handle or a text that is not
+//! there refused.
 
 use std::ptr;
 
@@ -12,13 +12,12 @@ use lunarlight_c::cassette::{
     lunarlight_cassette_scrubbed, lunarlight_cassette_written, lunarlight_recorder_cassette,
     lunarlight_recorder_free, lunarlight_recorder_new, lunarlight_recorder_send,
     lunarlight_replay_finish, lunarlight_replay_free, lunarlight_replay_new,
-    lunarlight_replay_send, lunarlight_send_task_answer, lunarlight_send_task_free,
-    lunarlight_send_task_question,
+    lunarlight_replay_send,
 };
 use lunarlight_c::secret::LunarlightSecrets;
 use serde_json::{Value, json};
 
-use super::surface::cassette::{Cassette, Recorder, Replay, Sent};
+use super::surface::cassette::{Cassette, Recorder, Replay};
 use super::surface::redact::Told;
 use super::surface::secret::Secret;
 use super::surface::{Failure, Out, Step, Task, called, checked};
@@ -70,7 +69,7 @@ fn refusal<T>(result: Result<T, Failure>) -> String {
 }
 
 /// The task the step asks with.
-fn asked(step: Step<Sent>) -> Task<Sent> {
+fn asked(step: Step<String>) -> Task<String> {
     match step {
         Step::Asks(task) => task,
         Step::Done(_) => panic!("a recorder asks the host to send"),
@@ -78,9 +77,9 @@ fn asked(step: Step<Sent>) -> Task<Sent> {
 }
 
 /// What the step comes to once it is done.
-fn done(step: Step<Sent>) -> Result<String, Failure> {
+fn done(step: Step<String>) -> Result<String, Failure> {
     match step {
-        Step::Done(done) => done.map(|sent| sent.0),
+        Step::Done(done) => done,
         Step::Asks(_) => panic!("a recorder asks the host once"),
     }
 }
@@ -240,17 +239,6 @@ fn a_handle_or_a_task_that_is_not_there_is_refused() {
         unsafe { lunarlight_recorder_new(b"{}".as_ptr(), 2, NONE, None, out, failure) }
     });
     assert_eq!(refusal(unclocked), "the clock is null");
-    let question = called(|out, failure| lunarlight_send_task_question(None, out, failure));
-    assert_eq!(refusal(question), "the task is null");
-    let mut next = Out::uninit();
-    let answer = called(|out, failure| {
-        // SAFETY: the answer is lent for the call.
-        unsafe {
-            lunarlight_send_task_answer(None, b"{}".as_ptr(), 2, out, Some(&mut next), failure)
-        }
-    });
-    assert_eq!(refusal(answer), "the task is null");
-    lunarlight_send_task_free(None);
     lunarlight_recorder_free(None);
     lunarlight_replay_free(None);
     lunarlight_cassette_free(None);

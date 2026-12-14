@@ -3,18 +3,16 @@
 //! test's own client.
 
 use lunarlight_c::cassette::{
-    LunarlightCassette, LunarlightRecorder, LunarlightReplay, LunarlightSendTask,
-    lunarlight_cassette_exchanges, lunarlight_cassette_free, lunarlight_cassette_read,
-    lunarlight_cassette_scrubbed, lunarlight_cassette_written, lunarlight_recorder_cassette,
-    lunarlight_recorder_free, lunarlight_recorder_new, lunarlight_recorder_send,
-    lunarlight_replay_finish, lunarlight_replay_free, lunarlight_replay_new,
-    lunarlight_replay_send, lunarlight_send_task_answer, lunarlight_send_task_free,
-    lunarlight_send_task_question,
+    LunarlightCassette, LunarlightRecorder, LunarlightReplay, lunarlight_cassette_exchanges,
+    lunarlight_cassette_free, lunarlight_cassette_read, lunarlight_cassette_scrubbed,
+    lunarlight_cassette_written, lunarlight_recorder_cassette, lunarlight_recorder_free,
+    lunarlight_recorder_new, lunarlight_recorder_send, lunarlight_replay_finish,
+    lunarlight_replay_free, lunarlight_replay_new, lunarlight_replay_send,
 };
 
 use super::redact::Told;
 use super::secret::{Secret, handles, lent};
-use super::{Asking, Failure, Owned, Step, called, checked, stepped, text};
+use super::{Failure, Owned, Step, called, checked, stepped, text};
 
 /// Recorded HTTP exchanges.
 pub struct Cassette(pub Owned<LunarlightCassette>);
@@ -107,9 +105,6 @@ impl Replay {
 /// A recorder, which asks the test to send each request.
 pub struct Recorder(pub Owned<LunarlightRecorder>);
 
-/// What a request the recorder sent comes to, as JSON.
-pub struct Sent(pub String);
-
 impl Recorder {
     pub fn new(recording: &str, secrets: &[&Secret], told: &Told) -> Result<Self, Failure> {
         let handles = handles(secrets);
@@ -129,7 +124,7 @@ impl Recorder {
         .map(|made| Self(Owned::new(made, lunarlight_recorder_free)))
     }
 
-    pub fn send(&self, request: &str, secrets: &[&Secret]) -> Step<Sent> {
+    pub fn send(&self, request: &str, secrets: &[&Secret]) -> Step<String> {
         let handles = handles(secrets);
         stepped(
             |out, task, failure| {
@@ -146,42 +141,12 @@ impl Recorder {
                     )
                 }
             },
-            |task, out, failure| lunarlight_send_task_question(task, out, failure),
-            |answer| Sent(text(answer)),
+            |answer| answer,
         )
     }
 
     pub fn cassette(&self) -> Result<Cassette, Failure> {
         called(|out, failure| lunarlight_recorder_cassette(self.0.lent(), out, failure))
             .map(|made| Cassette(Owned::new(made, lunarlight_cassette_free)))
-    }
-}
-
-impl Asking for Sent {
-    type Handle = LunarlightSendTask;
-
-    fn answer(task: Box<LunarlightSendTask>, answer: &str) -> Step<Self> {
-        stepped(
-            |out, next, failure| {
-                // SAFETY: the answer is lent for the call, which takes the
-                // task.
-                unsafe {
-                    lunarlight_send_task_answer(
-                        Some(task),
-                        answer.as_ptr(),
-                        answer.len(),
-                        out,
-                        next,
-                        failure,
-                    )
-                }
-            },
-            |task, out, failure| lunarlight_send_task_question(task, out, failure),
-            |answer| Self(text(answer)),
-        )
-    }
-
-    fn free(task: Box<LunarlightSendTask>) {
-        lunarlight_send_task_free(Some(task));
     }
 }

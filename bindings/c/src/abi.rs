@@ -9,16 +9,28 @@
 //! [`LunarlightStatus`], and writes why it failed into a
 //! [`LunarlightFailure`] where it is handed one.
 
+use std::cell::Cell;
 use std::mem::MaybeUninit;
-use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::panic::{self, AssertUnwindSafe, catch_unwind};
 use std::ptr;
+use std::sync::Once;
 
 use lunarlight_bridge::Failure;
-#[cfg(any(feature = "cassette", feature = "doctor", feature = "egress"))]
+#[cfg(any(
+    feature = "doctor",
+    feature = "egress",
+    feature = "redact",
+    feature = "webhook"
+))]
 use lunarlight_bridge::secret::Secret;
 use zeroize::Zeroize;
 
-#[cfg(any(feature = "cassette", feature = "doctor", feature = "egress"))]
+#[cfg(any(
+    feature = "doctor",
+    feature = "egress",
+    feature = "redact",
+    feature = "webhook"
+))]
 use crate::secret::{LunarlightSecret, LunarlightSecrets};
 
 /// What a call comes to.
@@ -122,14 +134,66 @@ impl LunarlightFailure {
 /// host reports it as one.
 pub const FAULT: &str = Failure::FAULT;
 
+thread_local! {
+    /// How many calls of the library this thread is inside of.
+    static INSIDE: Cell<usize> = const { Cell::new(0) };
+}
+
+/// Whether the library's panic hook is in place.
+static HOOKED: Once = Once::new();
+
+/// Whether this thread is inside a call of the library, where a panic is
+/// caught and told as a [`FAULT`] that quotes nothing of it.
+fn inside() -> bool {
+    INSIDE.with(Cell::get) > 0
+}
+
+/// Puts the library's panic hook in place, once: it writes nothing of a
+/// panic inside a call, whose payload may quote a value it was lent, where
+/// Rust's own hook writes it to standard error, and hands every other panic
+/// of the process to the hook that was there before it, so code beside the
+/// library is told of its panics as it would be without it.
+fn hooked() {
+    HOOKED.call_once(|| {
+        let before = panic::take_hook();
+        panic::set_hook(Box::new(move |info| {
+            if !inside() {
+                before(info);
+            }
+        }));
+    });
+}
+
+/// This thread inside a call, for as long as it is held.
+struct Inside;
+
+impl Inside {
+    fn entered() -> Self {
+        INSIDE.with(|depth| depth.set(depth.get().saturating_add(1)));
+        Self
+    }
+}
+
+impl Drop for Inside {
+    fn drop(&mut self) {
+        INSIDE.with(|depth| depth.set(depth.get().saturating_sub(1)));
+    }
+}
+
 /// What `work` comes to, as the host is told it: its status, or a failure
 /// written into `failure`, where the host hands one. A panic is caught here,
-/// at the boundary it cannot cross, and told as a [`FAULT`].
+/// at the boundary it cannot cross, and told as a [`FAULT`], and the
+/// library's hook writes nothing of it.
 pub(crate) fn called(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
     work: impl FnOnce() -> Result<LunarlightStatus, Failure>,
 ) -> LunarlightStatus {
-    let failed = match catch_unwind(AssertUnwindSafe(work)) {
+    hooked();
+    let caught = {
+        let _inside = Inside::entered();
+        catch_unwind(AssertUnwindSafe(work))
+    };
+    let failed = match caught {
         Ok(Ok(status)) => return status,
         Ok(Err(failed)) => failed,
         Err(_) => Failure::new(FAULT, Failure::FAULT_SAID),
@@ -239,7 +303,12 @@ pub(crate) unsafe fn text_or_none<'a>(
 /// Where the length is not 0 and the pointer is not null, it points to as
 /// many handles, which are not written while the call reads them, each
 /// null or one the library handed over and has not freed.
-#[cfg(any(feature = "cassette", feature = "doctor", feature = "egress"))]
+#[cfg(any(
+    feature = "doctor",
+    feature = "egress",
+    feature = "redact",
+    feature = "webhook"
+))]
 pub(crate) unsafe fn secrets<'a>(lent: LunarlightSecrets) -> Result<Vec<&'a Secret>, Failure> {
     let LunarlightSecrets { ptr, len } = lent;
     if len == 0 {
@@ -439,14 +508,25 @@ pub(crate) fn handed<H>(
 
 /// A buffer of `len` bytes, each 0, for a host that cannot reach the
 /// library's memory otherwise, as a host of the WebAssembly build cannot:
-/// it writes its input there, lends it to a call, and frees it.
+/// it writes its input there, lends it to a call, and frees it. A length
+/// no buffer can be made of is the host's mistake, and refused.
 #[unsafe(no_mangle)]
 pub extern "C" fn lunarlight_buffer_new(
     len: usize,
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || answered(out, vec![0; len]))
+    called(failure, || {
+        let mut held = Vec::new();
+        held.try_reserve_exact(len).map_err(|_| {
+            Failure::new(
+                Failure::REQUEST,
+                "no buffer of that many bytes can be made",
+            )
+        })?;
+        held.resize(len, 0);
+        answered(out, held)
+    })
 }
 
 /// Frees the buffer of `len` bytes at `ptr` the library handed over,
@@ -489,6 +569,65 @@ pub unsafe extern "C" fn lunarlight_failure_free(failure: Option<&mut Lunarlight
     }
     failure.kind = LunarlightStr::of("");
 }
+
+/// Holds `T` to `Send`: a handle is used from any thread, so each type the
+/// library hands over as one is checked to be sent between threads where
+/// it is built, and one that could not be fails the build.
+#[cfg(any(
+    feature = "doctor",
+    feature = "egress",
+    feature = "locale",
+    feature = "messageformat",
+    feature = "redact",
+    feature = "secret",
+    feature = "webhook"
+))]
+const fn sent<T: Send>() {}
+
+#[cfg(feature = "cassette")]
+const _: () = {
+    sent::<crate::cassette::LunarlightCassette>();
+    sent::<crate::cassette::LunarlightReplay>();
+    sent::<crate::cassette::LunarlightRecorder>();
+};
+#[cfg(feature = "doctor")]
+const _: () = sent::<crate::doctor::LunarlightReport>();
+#[cfg(feature = "egress")]
+const _: () = sent::<crate::egress::LunarlightEgress>();
+#[cfg(feature = "locale")]
+const _: () = {
+    sent::<crate::locale::LunarlightTag>();
+    sent::<crate::locale::LunarlightRange>();
+    sent::<crate::locale::LunarlightAcceptLanguage>();
+};
+#[cfg(feature = "messageformat")]
+const _: () = {
+    sent::<crate::messageformat::LunarlightMessage>();
+    sent::<crate::messageformat::LunarlightPluralRules>();
+    sent::<crate::messageformat::LunarlightPluralForms>();
+};
+#[cfg(feature = "redact")]
+const _: () = {
+    sent::<crate::redact::LunarlightRedactor>();
+    sent::<crate::redact::LunarlightStream>();
+    sent::<crate::redact::LunarlightAlike>();
+    sent::<crate::redact::learned::LunarlightGate>();
+    sent::<crate::redact::learned::LunarlightLearned>();
+    sent::<crate::redact::learned::LunarlightTold>();
+};
+#[cfg(feature = "secret")]
+const _: () = sent::<crate::secret::LunarlightSecret>();
+#[cfg(feature = "webhook")]
+const _: () = sent::<crate::webhook::LunarlightVerified>();
+#[cfg(feature = "webhook-id-token")]
+const _: () = sent::<crate::webhook::id_token::LunarlightIdToken>();
+#[cfg(any(
+    feature = "cassette",
+    feature = "egress",
+    feature = "messageformat",
+    feature = "webhook"
+))]
+const _: () = sent::<crate::task::LunarlightTask>();
 
 #[cfg(test)]
 mod tests;

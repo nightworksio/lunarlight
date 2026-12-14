@@ -1,6 +1,6 @@
 //! `egress`: a dial and a handshake judged through the C ABI as the
 //! bridge judges them, the host's resolver asked through a task, and a
-//! policy, a task or an answer that is not there refused.
+//! policy or an answer that is not there refused.
 
 use std::ptr;
 
@@ -9,13 +9,12 @@ use lunarlight_bridge::egress::Egress as Judged;
 use lunarlight_bridge::secret::Secret as Held;
 use lunarlight_c::egress::{
     lunarlight_egress_dialing, lunarlight_egress_free, lunarlight_egress_new,
-    lunarlight_egress_opening, lunarlight_lookup_task_answer, lunarlight_lookup_task_free,
-    lunarlight_lookup_task_question,
+    lunarlight_egress_opening,
 };
 use lunarlight_c::secret::LunarlightSecrets;
 use serde_json::json;
 
-use super::surface::egress::{Egress, Lookup};
+use super::surface::egress::Egress;
 use super::surface::secret::{Secret, lent};
 use super::surface::{Failure, Out, Step, called};
 use super::{NOT_UTF8, NOWHERE, UNREAD, declined, nowhere, said};
@@ -31,11 +30,11 @@ const TOKEN: &[u8] = b"tok-4f9a";
 
 /// What the step through the C ABI comes to, with each question it asks
 /// and the answer it is given.
-fn through(mut step: Step<Lookup>) -> (Vec<String>, Result<String, Failure>) {
+fn through(mut step: Step<String>) -> (Vec<String>, Result<String, Failure>) {
     let mut asked = Vec::new();
     loop {
         match step {
-            Step::Done(done) => return (asked, done.map(String::from)),
+            Step::Done(done) => return (asked, done),
             Step::Asks(task) => {
                 asked.push(task.question().to_owned());
                 step = task.answer(RESOLVED);
@@ -141,24 +140,6 @@ fn a_policy_a_task_or_an_answer_that_is_not_there_is_refused() {
     for refused in refused {
         assert_eq!(said(&declined(refused)), ("request", "the policy is null"));
     }
-    let question = called(|out, failure| lunarlight_lookup_task_question(None, out, failure));
-    assert_eq!(said(&declined(question)), ("request", "the task is null"));
-    let mut after = Out::uninit();
-    let answer = called(|out, failure| {
-        // SAFETY: the answer is lent for the call.
-        unsafe {
-            lunarlight_lookup_task_answer(
-                None,
-                RESOLVED.as_ptr(),
-                RESOLVED.len(),
-                out,
-                Some(&mut after),
-                failure,
-            )
-        }
-    });
-    assert_eq!(said(&declined(answer)), ("request", "the task is null"));
-    lunarlight_lookup_task_free(None);
     lunarlight_egress_free(None);
     let egress = Egress::new(POLICY).unwrap();
     let mut asks = Out::uninit();

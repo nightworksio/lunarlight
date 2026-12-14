@@ -2,7 +2,9 @@
 //! states, and the token Microsoft's Bot Framework sends with an activity
 //! under the framework's rules, in a build with `webhook-id-token`, over
 //! the bridge's `webhook` module, whose doc writes the request and every
-//! answer.
+//! answer. The token, and the values it is held to, are lent as secret
+//! handles, which the request names by their places among the handles of
+//! `secrets`.
 
 use std::mem::MaybeUninit;
 
@@ -11,8 +13,9 @@ use lunarlight_bridge::webhook::{self, IdToken};
 use super::LunarlightVerified;
 use crate::abi::{
     LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, answered_or_none, called,
-    handed, held, text, told,
+    handed, held, secrets, text, told,
 };
+use crate::secret::LunarlightSecrets;
 
 /// An ID token that was checked. What it says is asked for, and never
 /// shown.
@@ -39,7 +42,7 @@ pub unsafe extern "C" fn lunarlight_webhook_is_token_algorithm(
 }
 
 /// Checks the ID token the JSON at `request` presents against the rules it
-/// states.
+/// states, the token and the values it names among `secrets`.
 ///
 /// # Safety
 ///
@@ -48,18 +51,23 @@ pub unsafe extern "C" fn lunarlight_webhook_is_token_algorithm(
 pub unsafe extern "C" fn lunarlight_webhook_check_id_token(
     request: *const u8,
     request_len: usize,
+    secrets: LunarlightSecrets,
     out: Option<&mut MaybeUninit<Option<Box<LunarlightIdToken>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
         // SAFETY: the caller lends `request_len` bytes at `request`.
         let request = unsafe { text(request, request_len) }?;
-        handed(out, LunarlightIdToken(webhook::check_id_token(request)?))
+        // SAFETY: the caller lends the handles `secrets` points to.
+        let secrets = unsafe { self::secrets(secrets) }?;
+        let token = webhook::check_id_token(request, &secrets)?;
+        handed(out, LunarlightIdToken(token))
     })
 }
 
 /// The ID token the JSON at `request` presents held to the rules it states
-/// with no key: `{ "issuer", "key_id" }`, as JSON. Nothing is proven.
+/// with no key, the token and the values it names among `secrets`:
+/// `{ "issuer", "key_id" }`, as JSON. Nothing is proven.
 ///
 /// # Safety
 ///
@@ -68,19 +76,23 @@ pub unsafe extern "C" fn lunarlight_webhook_check_id_token(
 pub unsafe extern "C" fn lunarlight_webhook_screen_id_token(
     request: *const u8,
     request_len: usize,
+    secrets: LunarlightSecrets,
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
         // SAFETY: the caller lends `request_len` bytes at `request`.
         let request = unsafe { text(request, request_len) }?;
-        answered(out, webhook::screen_id_token(request)?)
+        // SAFETY: the caller lends the handles `secrets` points to.
+        let secrets = unsafe { self::secrets(secrets) }?;
+        answered(out, webhook::screen_id_token(request, &secrets)?)
     })
 }
 
 /// Checks the token Microsoft's Bot Framework sent with the delivery the
-/// JSON at `request` describes, under the rules of its cloud for its bot,
-/// with the keys of its set endorsed for its channel.
+/// JSON at `request` describes, whose headers' secrets it names among
+/// `secrets`, under the rules of its cloud for its bot, with the keys of
+/// its set endorsed for its channel.
 ///
 /// # Safety
 ///
@@ -89,13 +101,17 @@ pub unsafe extern "C" fn lunarlight_webhook_screen_id_token(
 pub unsafe extern "C" fn lunarlight_webhook_check_bot_framework(
     request: *const u8,
     request_len: usize,
+    secrets: LunarlightSecrets,
     out: Option<&mut MaybeUninit<Option<Box<LunarlightIdToken>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
         // SAFETY: the caller lends `request_len` bytes at `request`.
         let request = unsafe { text(request, request_len) }?;
-        handed(out, LunarlightIdToken(webhook::check_bot_framework(request)?))
+        // SAFETY: the caller lends the handles `secrets` points to.
+        let secrets = unsafe { self::secrets(secrets) }?;
+        let token = webhook::check_bot_framework(request, &secrets)?;
+        handed(out, LunarlightIdToken(token))
     })
 }
 

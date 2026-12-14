@@ -13,8 +13,9 @@ use lunarlight_bridge::redact::{Gate, Learned, Told};
 use super::LunarlightRedactor;
 use crate::abi::{
     LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, bytes, called, handed, held,
-    place, text, told,
+    place, secrets, text, told,
 };
+use crate::secret::{LunarlightSecret, LunarlightSecrets};
 
 /// What looks for known secrets, however a text writes them.
 pub struct LunarlightGate(Gate);
@@ -28,22 +29,21 @@ pub struct LunarlightLearned(Learned);
 /// was handed it tells the same.
 pub struct LunarlightTold(pub(crate) Told);
 
-/// A gate for the JSON list of texts at `secrets`.
+/// A gate for the secrets whose handles `secrets` lends, each a text.
 ///
 /// # Safety
 ///
 /// Each pointer is null or valid for what it is, as of every function.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn lunarlight_gate_new(
-    secrets: *const u8,
-    secrets_len: usize,
+    secrets: LunarlightSecrets,
     out: Option<&mut MaybeUninit<Option<Box<LunarlightGate>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
-        // SAFETY: the caller lends `secrets_len` bytes at `secrets`.
-        let secrets = unsafe { text(secrets, secrets_len) }?;
-        handed(out, LunarlightGate(Gate::new(secrets)?))
+        // SAFETY: the caller lends the handles `secrets` points to.
+        let secrets = unsafe { self::secrets(secrets) }?;
+        handed(out, LunarlightGate(Gate::new(&secrets)?))
     })
 }
 
@@ -120,8 +120,10 @@ pub extern "C" fn lunarlight_gate_free(gate: Option<Box<LunarlightGate>>) {
     drop(gate);
 }
 
-/// Values learned for a redactor of the rules at `rules`, none of them yet,
-/// each left alone where it is shorter than `shortest` characters.
+/// Values learned for a redactor of the rules at `rules`, each value they
+/// know the one at its place among the handles of `secrets`, none of them
+/// learned yet, each left alone where it is shorter than `shortest`
+/// characters.
 ///
 /// # Safety
 ///
@@ -131,13 +133,17 @@ pub unsafe extern "C" fn lunarlight_learned_new(
     rules: *const u8,
     rules_len: usize,
     shortest: u32,
+    secrets: LunarlightSecrets,
     out: Option<&mut MaybeUninit<Option<Box<LunarlightLearned>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
         // SAFETY: the caller lends `rules_len` bytes at `rules`.
         let rules = unsafe { text(rules, rules_len) }?;
-        handed(out, LunarlightLearned(Learned::new(rules, shortest)?))
+        // SAFETY: the caller lends the handles `secrets` points to.
+        let secrets = unsafe { self::secrets(secrets) }?;
+        let learned = Learned::new(rules, shortest, &secrets)?;
+        handed(out, LunarlightLearned(learned))
     })
 }
 
@@ -211,54 +217,42 @@ pub extern "C" fn lunarlight_learned_spelled(
     })
 }
 
-/// Holds the secret the JSON at `secret` writes, `{ "value", "name" }`, for
-/// as long as the process runs.
-///
-/// # Safety
-///
-/// Each pointer is null or valid for what it is, as of every function.
+/// Holds the secret `secret`, by its name, for as long as the process
+/// runs. The handle is lent and not given: it is still the host's after.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn lunarlight_learned_keep(
+pub extern "C" fn lunarlight_learned_keep(
     learned: Option<&LunarlightLearned>,
-    secret: *const u8,
-    secret_len: usize,
+    secret: Option<&LunarlightSecret>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
         let learned = held(learned, "the learned handle")?;
-        // SAFETY: the caller lends `secret_len` bytes at `secret`.
-        let secret = unsafe { text(secret, secret_len) }?;
-        learned.0.keep(secret)?;
+        learned.0.keep(&held(secret, "the secret")?.0)?;
         Ok(LunarlightStatus::Done)
     })
 }
 
-/// Holds the secret the JSON at `secret` writes until it can no longer be
-/// valid: it expires `expires` milliseconds after the Unix epoch.
-///
-/// # Safety
-///
-/// Each pointer is null or valid for what it is, as of every function.
+/// Holds the secret `secret`, by its name, until it can no longer be
+/// valid: it expires `expires` milliseconds after the Unix epoch. The
+/// handle is lent and not given: it is still the host's after.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn lunarlight_learned_keep_until(
+pub extern "C" fn lunarlight_learned_keep_until(
     learned: Option<&LunarlightLearned>,
-    secret: *const u8,
-    secret_len: usize,
+    secret: Option<&LunarlightSecret>,
     expires: f64,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
         let learned = held(learned, "the learned handle")?;
-        // SAFETY: the caller lends `secret_len` bytes at `secret`.
-        let secret = unsafe { text(secret, secret_len) }?;
-        learned.0.keep_until(secret, expires)?;
+        learned.0.keep_until(&held(secret, "the secret")?.0, expires)?;
         Ok(LunarlightStatus::Done)
     })
 }
 
 /// Holds every secret of the text the JSON at `text` writes until it can no
-/// longer be valid: a list of `{ "plain": text }` and
-/// `{ "secret": { "value", "name" } }`.
+/// longer be valid: plain, or a list of `{ "plain": text }` and
+/// `{ "secret": place }`, each secret the one at its place among the
+/// handles of `secrets`, by its name.
 ///
 /// # Safety
 ///
@@ -268,13 +262,16 @@ pub unsafe extern "C" fn lunarlight_learned_sent(
     learned: Option<&LunarlightLearned>,
     text: *const u8,
     text_len: usize,
+    secrets: LunarlightSecrets,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
         let learned = held(learned, "the learned handle")?;
         // SAFETY: the caller lends `text_len` bytes at `text`.
         let text = unsafe { self::text(text, text_len) }?;
-        learned.0.sent(text)?;
+        // SAFETY: the caller lends the handles `secrets` points to.
+        let secrets = unsafe { self::secrets(secrets) }?;
+        learned.0.sent(text, &secrets)?;
         Ok(LunarlightStatus::Done)
     })
 }

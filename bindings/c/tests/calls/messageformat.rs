@@ -5,7 +5,6 @@
 use lunarlight_bridge::messageformat as bridge;
 use lunarlight_c::messageformat::{
     lunarlight_message_arguments, lunarlight_message_compare, lunarlight_message_format,
-    lunarlight_message_task_answer, lunarlight_message_task_free, lunarlight_message_task_question,
     lunarlight_messageformat_is_function_error, lunarlight_messageformat_number,
     lunarlight_plural_forms_nplurals, lunarlight_plural_forms_written,
     lunarlight_plural_rules_categories, lunarlight_plural_rules_samples,
@@ -75,17 +74,7 @@ fn an_application_s_function_is_asked_through_a_task_and_answered_as_the_bridge_
 }
 
 #[test]
-fn a_task_that_is_not_there_is_refused_and_one_unanswered_is_freed() {
-    let question = called(|out, failure| lunarlight_message_task_question(None, out, failure));
-    assert_eq!(said(&declined(question)), ("request", "the task is null"));
-    let mut next = super::Out::uninit();
-    let answer = called(|out, failure| {
-        // SAFETY: the answer is lent for the call.
-        unsafe {
-            lunarlight_message_task_answer(None, b"{}".as_ptr(), 2, out, Some(&mut next), failure)
-        }
-    });
-    assert_eq!(said(&declined(answer)), ("request", "the task is null"));
+fn a_message_written_with_nowhere_for_its_task_or_of_no_text_is_refused() {
     let message = Message::parse("{$n :shop:price}", "mf2").unwrap();
     let request = json!({ "locale": "nl", "arguments": { "n": 2 }, "functions": true }).to_string();
     let nowhere = called(|out, failure| {
@@ -112,7 +101,6 @@ fn a_task_that_is_not_there_is_refused_and_one_unanswered_is_freed() {
         said(&declined(unread)),
         ("request", "the text is not UTF-8")
     );
-    lunarlight_message_task_free(None);
 }
 
 #[test]

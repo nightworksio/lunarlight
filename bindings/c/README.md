@@ -75,18 +75,25 @@ object of what else it says. The host frees it with
 handed in wrong, a null pointer and a text that is not UTF-8 among it,
 and `unanswered` are joined by one of this crate's, `fault`, of a call
 that broke off where the library panicked, which no code of it does on
-purpose: the panic is caught at the boundary, which it cannot cross.
-`wasm32-unknown-unknown` cannot unwind, so there a panic traps instead,
-and the host reports the trap as it would that fault.
+purpose: the panic is caught at the boundary, which it cannot cross,
+and the library's panic hook writes nothing of it, where Rust's own
+writes its payload to standard error; a panic outside a call goes to
+the hook that was there before. `wasm32-unknown-unknown` cannot unwind,
+so there a panic traps instead, and the host reports the trap as it
+would that fault.
 
 A handle is used by one call at a time, from any thread. One that a call
 changes, a stream, is lent as `LunarlightStream *`; one it only reads as
 a `const` pointer.
 
-A call that takes secrets, a doctor's evidence, a handshake's headers
-or a cassette's requests and scrubs, is lent them as a
-`LunarlightSecrets`, a list of handles its JSON names by their places,
-so no credential crosses as text.
+Every call that takes a credential is lent it as a `LunarlightSecret`
+handle in a `LunarlightSecrets`, a list of handles its JSON names by
+their places, so no credential crosses as text: a doctor's evidence, a
+handshake's URL and headers, a cassette's requests and scrubs, the
+values a redactor's rules know, a gate looks for and the values learned
+were sent, a webhook's keys and the headers it is verified by, the key
+a delivery is signed with, and an ID token and what it is held to. A
+value the values learned keep is lent as its own handle.
 
 ## The question loop
 
@@ -95,12 +102,15 @@ application's own functions, accepting a delivery once, looking a name
 up for the address check or sending a request a recorder records,
 answers `ASKS` with a task where it asks. The host reads the task's
 question, JSON that names the port and the call, asks its port, and
-hands the answer, `{ "ok": … }` or `{ "error": "<kind>" }`, to the
-task's `_answer`, which takes the task, whatever it comes to, and
-answers as the operation did: `DONE`, `FAILED`, or `ASKS` with the next
-task. A task the host gives up on is freed with its `_free`. The clock
-of the values learned, and a recorder's, is told the time, a
-`LunarlightTold`, since a C caller cannot be called back.
+hands the answer, `{ "ok": … }` or `{ "error": "<kind>" }`, to
+`lunarlight_task_answer`, which takes the task, whatever it comes to,
+and answers as the operation did: `DONE` with its answer as JSON,
+`FAILED`, or `ASKS` with the next task. Every operation hands over the
+one kind of task, a `LunarlightTask`, whose question is read with
+`lunarlight_task_question`, and one the host gives up on is freed with
+`lunarlight_task_free`. The clock of the values learned, and a
+recorder's, is told the time, a `LunarlightTold`, since a C caller
+cannot be called back.
 
 ## Versions
 
