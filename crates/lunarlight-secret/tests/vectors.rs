@@ -122,10 +122,7 @@ mod runner {
         let secrets: Vec<Secret<String>> = input
             .secrets
             .into_iter()
-            .map(|known| match known.name {
-                Some(name) => Secret::named(name, known.value),
-                None => Secret::new(known.value),
-            })
+            .map(|known| Secret::named_if(known.name.as_deref(), known.value))
             .collect();
         let taken = without_secrets(&input.text, &secrets, |secret| {
             if input.named {
