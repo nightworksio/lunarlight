@@ -2,6 +2,8 @@
 // did not state: a field a format has no place for is nothing, never a guess, and what a format
 // states that the model has no field for is kept by name in `raw`.
 
+import { byBytes } from '@nightworksio/lunarlight-bytes';
+
 import type { Account, Balance, Counterparty, Money, Remark, Statement } from '../statement.ts';
 import type { Day } from './date.ts';
 import { trim } from './text.ts';
@@ -103,20 +105,8 @@ export function written(open: Open): Statement {
         entries: open.entries.map((entry) => ({
             ...entry,
             raw: Object.fromEntries(
-                Array.from(entry.raw).sort(([one], [other]) => byPoints(one, other)),
+                Array.from(entry.raw).sort(([one], [other]) => byBytes(one, other)),
             ),
         })),
     };
-}
-
-/** The order of two texts by their code points, which is the order of their bytes in UTF-8. */
-function byPoints(one: string, other: string): number {
-    const [a, b] = [Array.from(one), Array.from(other)];
-    for (let at = 0; at < Math.min(a.length, b.length); at++) {
-        const difference = Number(a[at]?.codePointAt(0)) - Number(b[at]?.codePointAt(0));
-        if (difference !== 0) {
-            return difference;
-        }
-    }
-    return a.length - b.length;
 }
