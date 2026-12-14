@@ -84,7 +84,7 @@
       "url": "https://github.com/fastly/Viceroy/releases/download/v{version}/viceroy_v{version}_linux-amd64.tar.gz",
       "sha256": "d2e3e304958c5157cc3a06cc16318ca6f263d0573f37de4ddf3955636d3f96b6",
       "member": "viceroy",
-      "why": "Exactly this one: lunarlight-store-fastly-kv says what this version does with a race, and its tests and lunarlight-egress-fastly's run in it."
+      "why": "Exactly this one: lunarlight-store-fastly-kv says what this version does with a race, and its tests, lunarlight-egress-fastly's and lunarlight-moth-fastly's run in it."
     },
     "spin": {
       "version": "4.3.0",

@@ -27,15 +27,17 @@ updates:
       include: scope
 
   # The workspaces of their own, each with a lockfile no other entry reads:
-  # the fuzz targets, the Fastly adapters, ext-lunarlight and
-  # lunarlight-native. Each depends on crates of the main workspace by path,
-  # so an update here moves only what its own lockfile names.
+  # the fuzz targets, the Fastly adapters and Moth's Fastly host,
+  # ext-lunarlight and lunarlight-native. Each depends on crates of the main
+  # workspace by path, so an update here moves only what its own lockfile
+  # names.
   # ext-lunarlight's lockfile agrees with the main one on the crates they
   # share, and `lunarlight-arch` fails an update that parts them.
   - package-ecosystem: cargo
     directories:
       - /fuzz
       - /standalone/lunarlight-egress-fastly
+      - /standalone/lunarlight-moth-fastly
       - /standalone/lunarlight-store-fastly-kv
       - /bindings/php
       - /bindings/python

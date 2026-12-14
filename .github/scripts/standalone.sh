@@ -20,7 +20,8 @@
 # tests of its library run in it. A workspace may run more there, which
 # `hosted` below names by the workspace: egress-fastly runs the suite of
 # every host that connects by itself, built into a Compute program, against
-# tests/hosted/service.mjs of lunarlight-egress, which needs node
+# tests/hosted/service.mjs of lunarlight-egress, and moth-fastly serves its
+# example service and asks it over HTTP; each needs node
 # (tests/viceroy.mjs).
 #
 # The suite runs under nextest's default profile, and mutants under the
@@ -48,6 +49,7 @@ viceroy_wanted="$(../../.github/scripts/install-tool.sh --version viceroy)"
 hosted() {
   case "$name" in
     lunarlight-egress-fastly) cargo nextest run --locked --run-ignored only --test conformance ;;
+    lunarlight-moth-fastly) node tests/viceroy.mjs ;;
     *) ;;
   esac
 }

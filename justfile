@@ -326,7 +326,8 @@ deno-kv *ARGS:
 
 # Not part of `ci`, and part of CI: each is a workspace of its own, whose
 # tests run in the Viceroy install-tool.sh pins, on wasm32-wasip1, and
-# egress-fastly's hosted suite needs node as well. standalone.sh names the
+# egress-fastly's and moth-fastly's suites in Viceroy need node as well.
+# standalone.sh names the
 # steps: `just standalone lunarlight-store-fastly-kv fmt clippy` runs two
 # of one, and `just standalone` every step but the mutants of each
 # workspace lunarlight-arch's table lists, as CI does. The mutants are
