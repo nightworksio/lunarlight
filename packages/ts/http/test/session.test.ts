@@ -5,7 +5,7 @@ import { StoppedClock } from '@nightworksio/lunarlight-clock';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 import { expect, test } from 'vitest';
 
-import { driven, each } from '../../tools/flows.ts';
+import { driven, each, get } from '../../tools/flows.ts';
 import {
     type Flow,
     HANDED,
@@ -19,10 +19,6 @@ import {
     httpRequest,
     replacing,
 } from '../src/index.ts';
-
-function get(url: string): HttpRequest {
-    return httpRequest({ method: 'GET', url: SecretText.of(url) });
-}
 
 function signIn(): HttpRequest {
     return httpRequest({

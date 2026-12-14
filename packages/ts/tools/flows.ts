@@ -67,7 +67,7 @@ export function each(...urls: string[]): Flow<number[]> {
 }
 
 /** A `GET` of `url`, written as plain text. */
-function get(url: string): HttpRequest {
+export function get(url: string): HttpRequest {
     return httpRequest({ method: 'GET', url: SecretText.of(url) });
 }
 
