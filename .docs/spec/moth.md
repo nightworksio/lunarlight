@@ -43,6 +43,11 @@ What Moth is not:
 | `moth-<feature>` | a part that an application may leave out: `moth-sql`, `moth-queue`, `moth-workflow`, `moth-auth`, `moth-otel`, `moth-contract`, `moth-cli` | `moth`, kit components, and the outside crates its row lists |
 | `moth-<host>` | a host: `moth-tokio`, `moth-workers`, `moth-spin`, `moth-fastly`, `moth-lambda` | `moth`, the feature crates whose ports it gives, the kit's adapters for its host, and the outside crates its row lists |
 
+Each crate is published as a component is, as `lunarlight-` and its
+name: `lunarlight-moth`, `lunarlight-moth-sql`, `lunarlight-moth-tokio`
+and so on, in a directory of that name under `crates/`. This file calls
+each by its name alone, as the specification calls the components.
+
 Three rules hold the split, each enforced by `lunarlight-arch` as the
 kit's are:
 

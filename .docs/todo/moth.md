@@ -40,7 +40,8 @@ P9.96 and P9.100. Before P10.18: P9.97.
 - [ ] **P10.6 `moth-spin`.** (M) Spin over `spin-sdk`, with `egress-spin`,
       `store-spin`, Spin's SQLite and its cron trigger.
 - [ ] **P10.7 `moth-fastly`.** (M) Fastly Compute over `fastly`, with
-      `store-fastly-kv`.
+      `store-fastly-kv`, moving `lunarlight-moth-fastly` into a workspace
+      of its own when it takes `fastly`, as `store-fastly-kv` is.
 - [ ] **P10.8 `moth-lambda`.** (M) AWS Lambda over `lambda_runtime`, with
       `store-dynamodb`, SQS and EventBridge rules.
 - [ ] **P10.9 The test host and host conformance.** (L) A host in the
