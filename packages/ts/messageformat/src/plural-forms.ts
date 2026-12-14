@@ -1,5 +1,5 @@
 // gettext's `Plural-Forms`.
-import { debugQuoted, utf8 } from '@nightworksio/lunarlight-bytes';
+import { debugQuoted, MOST_U64, utf8 } from '@nightworksio/lunarlight-bytes';
 import { Tag } from '@nightworksio/lunarlight-locale';
 
 import { Unevaluable } from './error.ts';
@@ -11,7 +11,6 @@ import {
     MOST_DEPTH,
     MOST_FORMS,
     MOST_NODES,
-    U64,
     u64,
 } from './forms.ts';
 
@@ -80,7 +79,7 @@ export class PluralForms {
     static count(count: bigint | string): bigint {
         let read: bigint | undefined;
         if (typeof count === 'bigint') {
-            read = count >= 0n && count <= U64 ? count : undefined;
+            read = count >= 0n && count <= MOST_U64 ? count : undefined;
         } else {
             read = /^\d+$/.test(count) ? u64(count) : undefined;
         }

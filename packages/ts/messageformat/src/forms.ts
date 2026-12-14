@@ -11,7 +11,7 @@
 // A count and a value are 64-bit unsigned numbers, as C's `unsigned long` is where it has 64 bits:
 // `+`, `-` and `*` wrap around.
 import type { Tag } from '@nightworksio/lunarlight-locale';
-import { lossy, lower } from '@nightworksio/lunarlight-bytes';
+import { lossy, lower, MOST_U64 } from '@nightworksio/lunarlight-bytes';
 
 import { isDigit, item, width } from './chars.ts';
 import { Decimal } from './decimal.ts';
@@ -30,9 +30,6 @@ export const MOST_FORMS = 6;
 export const EVALUATED_DEPTH = 100;
 /** The counts the forms are matched by: each from 0 to this, which is what `msgfmt` checks a header with. */
 const COUNTED = 1000;
-
-/** The largest 64-bit unsigned number. */
-export const U64: bigint = (1n << 64n) - 1n;
 
 /** How tightly a choice binds: the loosest of all. */
 const CHOICE = 0;
@@ -200,7 +197,7 @@ function apply(operator: string, left: bigint, right: bigint): Evaluated {
 /** The number `digits` writes in decimal, or nothing where it is past 64 bits. */
 export function u64(digits: string): bigint | undefined {
     const number = BigInt(digits);
-    return number > U64 ? undefined : number;
+    return number > MOST_U64 ? undefined : number;
 }
 
 /** How many of the bytes from `at` are among `wanted`. */
