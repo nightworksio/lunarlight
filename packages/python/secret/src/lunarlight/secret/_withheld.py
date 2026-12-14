@@ -1,0 +1,477 @@
+"""Keeps a credential out of anything an operator is shown.
+
+A service that fails while authenticating says so with the credential in
+hand, and that sentence becomes an error's detail, a condition and a
+notification. So the withholding happens at the one place every such
+sentence passes through, rather than at each place that makes one.
+
+Two shapes arrive here, told apart by shape. A settings line is a name, a
+separator and a value, and its name is one word with a value after it. A
+sentence has a colon in it because English does, and reading the front of a
+sentence as a name is how a diagnosis loses its diagnosis. So where there is
+a name to read, the name decides and withholding is the default; where there
+is none, only the narrow rules that read as configuration wherever they
+appear fire.
+
+A character is a code point, as Rust counts one, and white space is
+Unicode's, so a line is cut into words where the Rust crate cuts it.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Callable
+from typing import Final, NamedTuple
+
+from . import _names as names
+from ._secret import REDACTED
+from ._unicode import WHITE, trimmed, words
+
+KEY_LENGTH: Final = 20
+"""The shortest run that reads as a key where it stands as a path segment of
+its own: longer than any word or version a path is built from, and shorter
+than the keys services put there."""
+
+JWT: Final = (
+    r"(?:^|[^A-Za-z0-9_-]|\\[nrt]|%[0-9A-Fa-f]{2})"
+    r"(eyJ[A-Za-z0-9_-]{11,}\.(?:[A-Za-z0-9_-]*\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+"
+    r"|eyJ[A-Za-z0-9_-]*\.[A-Za-z0-9_-]*))"
+)
+"""A JWT, as a pattern Python, JavaScript, PCRE and Rust read alike: what may
+stand before it, then the token itself as the first group. The redact
+package takes it as its ``jwt`` shape, so a token is the same token to every
+reader.
+
+The header is a JSON object, which every JOSE library writes opening
+``{"``, so it starts ``eyJ``, and names its algorithm, so it is fourteen
+characters at the least. A signed token is the header, a payload that
+starts ``eyJ`` too and a signature, which may be empty; an encrypted token
+is the header and four parts, the first of which may be empty, and is tried
+first. What stands before it is the start, a character base64url does not
+write, or an escape, ``\\n``, ``\\r``, ``\\t`` or a percent-encoded byte. It
+ends at its last part: a full stop after it is the sentence's."""
+
+_OPENING: Final = "eyJ"
+_SHORTEST_HEADER: Final = 14
+_BASE64URL: Final = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_")
+_HEX: Final = frozenset("0123456789abcdefABCDEF")
+_KEYED: Final = re.compile(r"[A-Za-z0-9]+")
+
+
+def _run(text: str, at: int) -> int:
+    """How many of the characters of ``text`` from ``at`` base64url writes."""
+    end = at
+    while end < len(text) and text[end] in _BASE64URL:
+        end += 1
+    return end - at
+
+
+def _begins(text: str, at: int) -> bool:
+    """Whether a token may begin at ``at``: at the start, after a character
+    base64url does not write, or after an escape whose last characters are
+    its own."""
+    if at == 0:
+        return True
+    before = text[at - 1]
+    if before not in _BASE64URL:
+        return True
+    back = text[max(at - 3, 0) : at]
+    escaped = before in "nrt" and back[-2:-1] == "\\"
+    encoded = len(back) == 3 and back[0] == "%" and back[1] in _HEX and before in _HEX
+    return escaped or encoded
+
+
+def _token(text: str, start: int) -> int | None:
+    """Where the token that starts at ``start`` ends, where one does: a
+    header and then the four parts of an encrypted token or the payload and
+    signature of a signed one."""
+    header = _run(text, start)
+    if header < _SHORTEST_HEADER:
+        return None
+    at = start + header
+    if text[at : at + 1] != ".":
+        return None
+    return _encrypted(text, at + 1) or _signed(text, at + 1)
+
+
+def _encrypted(text: str, at: int) -> int | None:
+    """Where an encrypted token's tag ends, from the encrypted key at ``at``,
+    empty or not, then three parts that are not empty."""
+    at += _run(text, at)
+    for _ in range(3):
+        if text[at : at + 1] != ".":
+            return None
+        run = _run(text, at + 1)
+        if run == 0:
+            return None
+        at += 1 + run
+    return at
+
+
+def _signed(text: str, at: int) -> int | None:
+    """Where a signed token's signature ends, from a payload at ``at`` that
+    starts ``eyJ``, a dot and a signature, empty or not."""
+    if not text.startswith(_OPENING, at):
+        return None
+    at += _run(text, at)
+    if text[at : at + 1] != ".":
+        return None
+    return at + 1 + _run(text, at + 1)
+
+
+def _jwt_in(text: str, start: int) -> tuple[int, int] | None:
+    """Where the first JWT in ``text`` at or after ``start`` is."""
+    at = text.find(_OPENING, start)
+    while at >= 0:
+        if _begins(text, at):
+            end = _token(text, at)
+            if end is not None:
+                return at, end
+        at = text.find(_OPENING, at + 1)
+    return None
+
+
+class Login(NamedTuple):
+    """An address that carries a login in front of its host."""
+
+    scheme: str
+    """What stands before ``://``."""
+    login: str
+    """The login, up to its closing ``@``."""
+    rest: str
+    """The rest, from that ``@`` on."""
+
+
+def _find(text: str, wanted: Callable[[str], bool], start: int = 0) -> int:
+    """Where in ``text`` from ``start`` the first character ``wanted`` takes
+    is, or its length where there is none."""
+    for at in range(start, len(text)):
+        if wanted(text[at]):
+            return at
+    return len(text)
+
+
+def login_ends(rest: str) -> int | None:
+    """Where the login ends in what follows an address's ``://``: at the
+    ``@`` that closes it, or nothing where the address carries none.
+
+    Where the authority holds no ``@``, an authority of
+    ``<name>:<password>`` followed in the same word by an ``@`` is a password
+    cut short by a ``/``, ``?`` or ``#`` it should have encoded, and the
+    login runs to the last ``@`` in front of the host. An authority without
+    a colon is a host, one whose colon is followed only by digits is a host
+    and its port, and one that opens on ``[`` is an IPv6 address.
+    """
+    ends = _find(rest, lambda character: character in "/?#")
+    authority = rest[:ends]
+    closes = authority.rfind("@")
+    if closes >= 0:
+        return closes
+    _, colon, password = authority.partition(":")
+    if not colon or authority.startswith("[") or all(character in "0123456789" for character in password):
+        return None
+    # The `@` has to stand in the same word and in front of any other address.
+    at = rest.find("@", ends)
+    if at < 0:
+        return None
+    between = rest[ends:at]
+    if any(character in WHITE for character in between) or "://" in between:
+        return None
+    # From there the host is read as an authority is, within the word.
+    host = rest[at + 1 :]
+    host = host[: _find(host, lambda character: character in "/?#" or character in WHITE)]
+    more = host.rfind("@")
+    return at if more < 0 else at + 1 + more
+
+
+def login(value: str) -> Login | None:
+    """Where a URL carries a login in front of its host: what stands before
+    ``://``, the login, and the rest from its ``@`` on. Read out of the
+    authority alone, so an ``@`` in a path or a query is not mistaken for
+    one, and at the last ``@`` in it, which is the one every client splits
+    on."""
+    scheme, found, rest = value.partition("://")
+    if not found:
+        return None
+    at = login_ends(rest)
+    return None if at is None else Login(scheme, rest[:at], rest[at:])
+
+
+def _reads_as_key(segment: str) -> bool:
+    """Whether a path segment reads as a key: long, of ASCII letters and
+    digits alone, and holding both."""
+    return (
+        len(segment.encode()) >= KEY_LENGTH
+        and _KEYED.fullmatch(segment) is not None
+        and any(character.isdigit() for character in segment)
+        and any(not character.isdigit() for character in segment)
+    )
+
+
+def _lines(text: str) -> list[str]:
+    """The lines of ``text`` as Rust reads them: cut at each line feed,
+    without a carriage return before it, and with no line after a last line
+    feed. A carriage return that ends the text is kept."""
+    every = text.split("\n")
+    last = every.pop()
+    ended = [line.removesuffix("\r") for line in every]
+    return ended if last == "" else [*ended, last]
+
+
+class Withholder:
+    """The rules, showing a marker in place of a value.
+
+    What a caller chooses is the marker, and the list a settings line is
+    read against, never the splitting: one line cannot be read as a setting
+    in one place and as a sentence in another.
+    """
+
+    __slots__ = ("_marker",)
+
+    _marker: str
+
+    def __init__(self) -> None:
+        self._marker = REDACTED
+
+    @classmethod
+    def of(cls, marker: str = REDACTED) -> Withholder | None:
+        """The rules, showing ``marker`` in place of a value, or ``None``
+        where the marker is blank: a value replaced by nothing reads as a
+        value that was never there."""
+        if trimmed(marker) == "":
+            return None
+        held = cls()
+        held._marker = marker
+        return held
+
+    @property
+    def marker(self) -> str:
+        """What is shown in place of a value."""
+        return self._marker
+
+    def withheld(self, line: str) -> str:
+        """One line of prose as it is safe to show, with the marker words
+        answering about names."""
+        return self.withheld_by(line, lambda name: not names.is_secret(name))
+
+    def withheld_text(self, text: str) -> str:
+        """Every line of ``text``, each withheld where it carries a
+        credential."""
+        return "\n".join(self.withheld(line) for line in _lines(text))
+
+    def excerpt(self, said: str, most: int) -> str:
+        """At most ``most`` characters of ``said``, withheld before it is
+        cut, so that a credential the cut goes through is withheld whole: a
+        URL's password is known by the ``@`` after it, which a cut before it
+        takes away.
+
+        Four times as many characters, and 1024 at the least, are withheld
+        before the cut, and the cut is withheld again, which may make the
+        excerpt longer. ``most`` is a count: a whole number, not negative.
+        """
+        if isinstance(most, bool) or not isinstance(most, int):
+            raise TypeError("the most characters of an excerpt is an int")
+        if most < 0:
+            raise ValueError("the most characters of an excerpt is not negative")
+        read = said[: max(4 * most, 1024)]
+        return self.withheld_text(self.withheld_text(read)[:most])
+
+    def withheld_by(self, given: str, vouched_for: Callable[[str], bool]) -> str:
+        """One line as it is safe to show: a setting whose name
+        ``vouched_for`` does not take keeps its name and loses its value.
+
+        The separator is whichever of ``:`` and ``=`` comes first, because
+        either can appear inside the other's value. What stands before it is
+        a name only where it is one and what follows is a value rather than
+        a clause; a sentence is read for the credentials inside it instead.
+        """
+        # A JWT is known by its shape wherever it stands, before the line is
+        # read for a name: no list vouches for one.
+        line = self._without_tokens(given)
+        at = _find(line, lambda character: character in ":=")
+        if at == len(line):
+            return line
+        name, separator, value = line[:at], line[at], line[at + 1 :]
+        # A name with nothing after it opens a block, and a value an earlier
+        # pass withheld has nothing left to take.
+        if trimmed(value) == "" or self._already_withheld(value):
+            return line
+        named = trimmed(name)
+        if names.hides_the_line(named):
+            return f"{name}{separator} {self._marker}"
+        if not names.reads_as_name(named) or not names.reads_as_setting(named, value) or vouched_for(named):
+            return self._withheld_within(line)
+        return f"{name}{separator} {self._marker}"
+
+    def without_query(self, value: str) -> str:
+        """A value with anything after its question mark withheld: an
+        address is worth showing and the key riding in its query string is
+        not, and which parameter holds it cannot be told."""
+        address, found, _ = value.partition("?")
+        return f"{address}?{self._marker}" if found else value
+
+    def without_credentials(self, value: str) -> str:
+        """A value with every place a URL can carry a credential in
+        withheld: the query, a fragment of parameters, the login in front of
+        each host, and a path segment that is a key."""
+        return self._without_fragment(self.without_query(self._addressed(value)))
+
+    def _without_fragment(self, value: str) -> str:
+        """A value with a fragment of parameters withheld wholesale, as a
+        query is: only in an address, and only where the fragment holds a
+        parameter, since ``#top`` is a place on a page."""
+        address, found, fragment = value.partition("#")
+        if found and "://" in address and "=" in fragment:
+            return f"{address}#{self._marker}"
+        return value
+
+    def _addressed(self, value: str) -> str:
+        return self._without_path_keys(self._without_logins(value))
+
+    def _without_logins(self, value: str) -> str:
+        """The value with the login in front of every host in it withheld,
+        whole: a token can be the name."""
+        shown: list[str] = []
+        rest = value
+        while True:
+            before, found, after = rest.partition("://")
+            if not found:
+                break
+            shown.append(f"{before}://")
+            at = login_ends(after)
+            if at is None:
+                rest = after
+            else:
+                shown.append(self._marker)
+                rest = after[at:]
+        shown.append(rest)
+        return "".join(shown)
+
+    def _without_path_keys(self, value: str) -> str:
+        """The value with every path segment that is a key withheld: one
+        after a segment that names a credential, and one that is long and
+        dense enough to read as a key on its own."""
+        scheme, found, rest = value.partition("://")
+        if not found:
+            return value
+        ends = _find(rest, lambda character: character in "?#")
+        authority, slash, path = rest[:ends].partition("/")
+        if not slash:
+            return value
+        after_a_name = False
+        segments: list[str] = []
+        for segment in path.split("/"):
+            named = names.names_a_key(segment)
+            keyed = (after_a_name and not named) or _reads_as_key(segment)
+            after_a_name = named
+            withheld = keyed and segment != "" and not self._already_withheld(segment)
+            segments.append(self._marker if withheld else segment)
+        return f"{scheme}://{authority}/{'/'.join(segments)}{rest[ends:]}"
+
+    def _already_withheld(self, value: str) -> bool:
+        """Whether what stands after a separator is the front of the marker,
+        left by an earlier pass."""
+        return self._marker.startswith(trimmed(value))
+
+    def _withheld_within(self, line: str) -> str:
+        """A line of prose, with any credential in it withheld. A line that
+        needed nothing is returned as it came, and one that did is rebuilt
+        from its words.
+
+        The rules for one word are applied in turn, each to what the one
+        before it left: the address rules first, the setting rule next, then
+        each pair of the word, and the query and fragment rules last.
+        """
+        safe: list[str] = []
+        redact_next = False
+        for token in words(line):
+            if redact_next:
+                redact_next = False
+                safe.append(token if self._already_withheld(token) else self._marker)
+                continue
+            header = token[:-1] if token.endswith(":") else None
+            if header is not None and names.hides_the_line(header):
+                safe.extend((token, self._marker))
+                break
+            addressed = self._addressed(token)
+            set_ = self._joined(addressed)
+            paired = self._paired(addressed if set_ is None else set_)
+            queried = self._queried(paired)
+            shown = self._without_fragment(paired if queried is None else queried)
+            if shown != token:
+                safe.append(shown)
+                continue
+            # `api_key: abc123`, where what stands in front of the colon is a
+            # field's name and not a sentence's word.
+            redact_next = header is not None and names.is_secret(header) and names.names_a_field(header)
+            safe.append(token)
+        rebuilt = " ".join(safe)
+        return rebuilt if self._marker in rebuilt else line
+
+    def _joined(self, token: str) -> str | None:
+        """One token that is a whole setting, ``api_key=abc123`` or
+        ``api_key:abc123``, withheld, from the first ``:`` or ``=`` whose
+        name is secret."""
+        for at in sorted(found for found in (token.find(":"), token.find("=")) if found >= 0):
+            if names.is_secret(token[:at]):
+                value = token[at + 1 :]
+                if value != "" and not self._already_withheld(value):
+                    return f"{token[: at + 1]}{self._marker}"
+                return None
+        return None
+
+    def _paired(self, word: str) -> str:
+        """A word of pairs, ``a=1&token=<token>``, with the value of every
+        pair whose name is secret withheld."""
+        return re.sub(r"[^&;]+", lambda pair: self._joined(pair.group(0)) or pair.group(0), word)
+
+    def _queried(self, token: str) -> str | None:
+        """One token carrying a query of parameters, with the query withheld
+        wholesale."""
+        _, found, query = token.partition("?")
+        return self.without_query(token) if found and "=" in query else None
+
+    def _without_tokens(self, text: str) -> str:
+        """``text`` with each JWT in it as the marker."""
+        shown: list[str] = []
+        at = 0
+        while (found := _jwt_in(text, at)) is not None:
+            start, end = found
+            shown.extend((text[at:start], self._marker))
+            at = end
+        shown.append(text[at:])
+        return "".join(shown)
+
+
+_STANDARD: Final = Withholder()
+
+
+def withheld(line: str) -> str:
+    """One line of prose as it is safe to show. See :meth:`Withholder.withheld`."""
+    return _STANDARD.withheld(line)
+
+
+def withheld_by(line: str, vouched_for: Callable[[str], bool]) -> str:
+    """One line, where ``vouched_for`` says which names keep their values."""
+    return _STANDARD.withheld_by(line, vouched_for)
+
+
+def withheld_text(text: str) -> str:
+    """Every line of ``text``, each withheld where it carries a credential."""
+    return _STANDARD.withheld_text(text)
+
+
+def excerpt(said: str, most: int) -> str:
+    """At most ``most`` characters of ``said``, withheld before it is cut.
+    See :meth:`Withholder.excerpt`."""
+    return _STANDARD.excerpt(said, most)
+
+
+def without_query(value: str) -> str:
+    """A value with anything after its question mark withheld."""
+    return _STANDARD.without_query(value)
+
+
+def without_credentials(value: str) -> str:
+    """A value with every place a URL can carry a credential in withheld."""
+    return _STANDARD.without_credentials(value)

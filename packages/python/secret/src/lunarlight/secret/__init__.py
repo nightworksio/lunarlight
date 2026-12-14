@@ -1,0 +1,73 @@
+"""A secret's value, which nothing prints, and the rules that keep a
+credential out of what an operator is shown.
+
+A :class:`Secret` and a :class:`SecretText` show their redaction wherever
+Python would show a value, ``[REDACTED]`` or ``[REDACTED:NAME]``: their
+``repr``, their ``str``, ``format`` and an f-string, and so a log line, a
+traceback's locals and ``pprint``. They refuse to be pickled, and are not
+JSON; the value leaves only through a method whose name starts with
+``expose``, so every place it does is found by that name. A class that is
+made from a secret, such as a key read from one, extends
+:class:`HoldsSecret` and is shown the same way.
+
+:func:`is_secret` is the one rule for a setting's name that holds a
+credential, and :class:`Withholder` with :func:`withheld` and the functions
+beside it take credentials out of another service's words before an
+operator is shown them, as the Rust crate ``lunarlight-secret`` does, with
+the answers ``vectors/secret/`` holds.
+
+The package is Python alone: what it holds is small, and crossing into a
+binding would cost more than the work.
+"""
+
+from __future__ import annotations
+
+from typing import Final
+
+from ._names import ACCOUNT_WORDS, CREDENTIAL_WORDS, SECRET_HEADERS, WHOLE_WORDS, is_secret, plain_name
+from ._secret import NAMED, REDACTED, HoldsSecret, Secret, SecretText, Segment, redaction, without_secrets
+from ._withheld import (
+    JWT,
+    KEY_LENGTH,
+    Login,
+    Withholder,
+    excerpt,
+    login,
+    withheld,
+    withheld_by,
+    withheld_text,
+    without_credentials,
+    without_query,
+)
+
+__all__ = [
+    "ACCOUNT_WORDS",
+    "CREDENTIAL_WORDS",
+    "JWT",
+    "KEY_LENGTH",
+    "NAMED",
+    "REDACTED",
+    "SECRET_HEADERS",
+    "VERSION",
+    "WHOLE_WORDS",
+    "HoldsSecret",
+    "Login",
+    "Secret",
+    "SecretText",
+    "Segment",
+    "Withholder",
+    "excerpt",
+    "is_secret",
+    "login",
+    "plain_name",
+    "redaction",
+    "withheld",
+    "withheld_by",
+    "withheld_text",
+    "without_credentials",
+    "without_query",
+    "without_secrets",
+]
+
+VERSION: Final = "0.0.0"
+"""The version of this package, which every package of one release shares."""

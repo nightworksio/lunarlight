@@ -1,0 +1,66 @@
+# lunarlight-secret
+
+A secret's value, which nothing prints, and the rules that keep a
+credential out of what an operator is shown: Lunarlight's `secret` for
+Python.
+
+```python
+from lunarlight.secret import Secret, SecretText
+
+key = Secret.named("STRIPE", "sk_live_…")
+print(key)                      # [REDACTED:STRIPE]
+header = SecretText.of("Bearer ").and_secret(key)
+print(f"sending {header}")      # sending Bearer [REDACTED:STRIPE]
+send(header.expose())           # the value, where it is sent
+```
+
+A `Secret` and a `SecretText` show their redaction wherever Python would
+show a value: their `repr`, their `str`, `format` and an f-string, and so a
+log line, a traceback's locals and `pprint`. They refuse to be pickled and
+are not JSON. The value leaves only through a method whose name starts with
+`expose`, so every place it does is found by that name. `same_as` compares
+two secrets in constant time.
+
+A class of your own that is made from a secret, such as a key read from one,
+extends `HoldsSecret`: it is shown as the secret's redaction, is not
+pickled, and lets the secret out only through a method of its own that
+reads it with `_expose_secret()`. Every Lunarlight package that takes a key
+takes it as a `Secret`.
+
+`without_secrets(text, secrets, stand_in)` takes the values of secrets out
+of a text that was never held in pieces, the longest first.
+
+## Withholding
+
+Another service's words often carry the credential it was handed: a driver
+that fails to connect quotes the URL, password and all. `withheld(line)`,
+`withheld_text(text)` and `excerpt(said, most)` take a credential out of
+such words before an operator is shown them, with the rules of the Rust
+crate `lunarlight-secret` and the answers `vectors/secret/` holds:
+
+```python
+from lunarlight.secret import withheld, is_secret
+
+withheld("connect failed: postgres://app:hunter2@db/app")
+# 'connect failed: postgres://[REDACTED]@db/app'
+is_secret("STRIPE_API_KEY")  # True
+```
+
+A settings line loses its value where its name holds a credential word
+(`is_secret`), and a sentence keeps its words but for an address's login, a
+query, a key in a path, a header whose value is a credential, a field
+written out mid-sentence and a JWT. `Withholder.of(marker)` shows another
+marker, and `withheld_by(line, vouched_for)` lets the names a caller
+vouches for keep their values. A character is a code point, as Rust counts
+one, and white space is Unicode's.
+
+The package is Python alone, and needs no other package of Lunarlight:
+what it holds is small, and crossing into a binding would cost more than
+the work.
+
+## Lunarlight
+
+One of [Lunarlight](../../../README.md)'s independent components. It is
+source-available under the
+[Hippocratic License 3.0](../../../LICENSE.md), which is not an open-source
+licence; [NOTICE.md](../../../NOTICE.md) says why.

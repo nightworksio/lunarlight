@@ -1,0 +1,130 @@
+"""Every vector of ``vectors/secret/``, whose shapes are written at the head
+of the crate's ``tests/vectors.rs``, and the constants of its
+``tables.json``. A case's kind is told by its first directory."""
+
+from __future__ import annotations
+
+import itertools
+import re
+from typing import Any
+
+import pytest
+
+from lunarlight import secret
+from lunarlight.secret import (
+    REDACTED,
+    Secret,
+    Withholder,
+    excerpt,
+    is_secret,
+    login,
+    withheld,
+    withheld_by,
+    withheld_text,
+    without_credentials,
+    without_query,
+    without_secrets,
+)
+from lunarlight_testing import answer_every, read, tables, vector
+
+WORDED = Withholder.of("(set, not shown)")
+
+
+def fields(given: dict[str, Any], *names: str) -> list[Any]:
+    """The values of ``given`` under ``names``, refusing a key the runner
+    does not know, as the crate's runner refuses one."""
+    unknown = set(given) - set(names)
+    if unknown:
+        raise AssertionError(f"does not know how to answer {sorted(unknown)}")
+    return [given.get(name) for name in names]
+
+
+def answered(line: str) -> dict[str, Any]:
+    """Every answer a vector of ``withheld/`` holds for ``line``."""
+    assert WORDED is not None
+    found = login(line)
+    return {
+        "withheld": withheld(line),
+        "text": withheld_text(line),
+        "query": without_query(line),
+        "credentials": without_credentials(line),
+        "none": withheld_by(line, lambda _: False),
+        "all": withheld_by(line, lambda _: True),
+        "secret": is_secret(line),
+        "login": None if found is None else list(found),
+        "worded": WORDED.withheld_text(line),
+        "marker": Withholder.of(line) is not None,
+    }
+
+
+def taken_out(given: dict[str, Any]) -> str:
+    """The text of a vector of ``without-secrets/`` with its secrets taken
+    out."""
+    text, secrets, named = fields(given, "text", "secrets", "named")
+    assert isinstance(named, bool)
+    known = []
+    for one in secrets:
+        value, name = fields(one, "value", "name")
+        known.append(Secret(value, name))
+    return without_secrets(text, known, lambda held: held.redacted() if named else REDACTED)
+
+
+def answer(case: str, given: dict[str, Any]) -> Any:
+    """What this package answers for the input of ``case``."""
+    kind = case.split("/")[0]
+    if kind == "setting":
+        (name,) = fields(given, "name")
+        return {"ok": {"secret": is_secret(name)}}
+    if kind == "withheld":
+        (lines,) = fields(given, "lines")
+        return {"ok": [answered(line) for line in lines]}
+    if kind == "excerpt":
+        said, most = fields(given, "said", "most")
+        return {"ok": excerpt(said, most)}
+    if kind == "without-secrets":
+        return {"ok": taken_out(given)}
+    raise AssertionError(f"{case}: no such kind of case")
+
+
+def test_every_vector_is_answered_as_it_expects() -> None:
+    def one(case_text: tuple[str, str]) -> tuple[Any, Any]:
+        case, text = case_text
+        given, expected = vector(text, "secret", case)
+        return expected, answer(case, given)
+
+    assert answer_every(((case, (case, text)) for case, text in read("secret")), one) > 20
+
+
+def test_an_input_the_runner_does_not_know_is_refused() -> None:
+    with pytest.raises(AssertionError, match="does not know how to answer"):
+        answer("setting/a", {"name": "a", "more": 1})
+    with pytest.raises(AssertionError, match="no such kind of case"):
+        answer("guess/a", {})
+
+
+def test_the_constants_are_the_crates() -> None:
+    held = tables("secret")
+    assert secret.REDACTED == held["REDACTED"]
+    assert secret.NAMED == held["NAMED"]
+    assert list(secret.CREDENTIAL_WORDS) == held["CREDENTIAL_WORDS"]
+    assert list(secret.ACCOUNT_WORDS) == held["ACCOUNT_WORDS"]
+    assert list(secret.WHOLE_WORDS) == held["WHOLE_WORDS"]
+    assert list(secret.SECRET_HEADERS) == held["SECRET_HEADERS"]
+    assert secret.KEY_LENGTH == held["KEY_LENGTH"]
+    assert secret.JWT == held["JWT"]
+
+
+def test_the_jwt_pattern_finds_what_the_withholder_finds() -> None:
+    """Every text of up to four of the crate's pieces of a token is taken
+    out by the withholder exactly where Python's own reading of the pattern
+    finds a token, so the rule it reads and the pattern it hands out are
+    one."""
+    pieces = tables("secret")["JWT_PIECES"]
+    pattern = re.compile(secret.JWT)
+    withholder = Withholder.of("#")
+    assert withholder is not None
+    for count in range(1, 5):
+        for parts in itertools.product(pieces, repeat=count):
+            text = "".join(parts)
+            found = pattern.sub(lambda match: match.group(0)[: match.start(1) - match.start(0)] + "#", text)
+            assert withholder._without_tokens(text) == found, text

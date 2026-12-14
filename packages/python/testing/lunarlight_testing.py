@@ -1,0 +1,187 @@
+"""What every package's vectors runner shares: the vectors read as every
+implementation reads them, and every case answered before the run fails.
+
+It reads ``vectors/<component>/`` and a crate's ``tables.json`` from the
+repository the packages sit in, when the test runs, as the Rust runners
+read them: a case is a file's path under the component's directory,
+without ``.json``, with ``/`` between its parts, and a file or directory
+whose name starts with a dot is passed over. It is test code, and ships in
+no package.
+"""
+
+from __future__ import annotations
+
+import base64
+import binascii
+import json
+import traceback
+from collections.abc import Callable, Iterable
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parents[3]
+"""The repository's root: this file is ``packages/python/testing/``'s."""
+
+SEAM = "<>"
+"""What a vector holds where a secret scanner would otherwise read an
+invented credential as a real one, in the components whose README says so."""
+
+CRATE_ONLY = "CRATE-ONLY.md"
+"""The file that marks a directory of vectors the crate alone answers."""
+
+DEEPEST = 16
+"""How deep the directories of one component's vectors go at the most."""
+
+MOST_FILES = 4096
+"""How many files one component's vectors hold at the most."""
+
+
+def files(component: str) -> list[tuple[str, bytes]]:
+    """Every file under ``vectors/<component>/``, each as its path under it
+    and its bytes, in the order of their paths."""
+    directory = ROOT / "vectors" / component
+    found: dict[str, Path] = {}
+
+    def walk(at: Path, prefix: str, depth: int) -> None:
+        if depth > DEEPEST:
+            raise AssertionError(f"{directory}: the directories are more than {DEEPEST} deep")
+        for entry in sorted(at.iterdir()):
+            if entry.name.startswith("."):
+                continue
+            name = f"{prefix}{entry.name}"
+            if entry.is_dir():
+                walk(entry, f"{name}/", depth + 1)
+            else:
+                found[name] = entry
+                if len(found) > MOST_FILES:
+                    raise AssertionError(f"{directory}: more than {MOST_FILES} files")
+
+    walk(directory, "", 0)
+    return [(name, found[name].read_bytes()) for name in sorted(found)]
+
+
+def read(component: str) -> list[tuple[str, str]]:
+    """Every vector of ``component``, each as its case and its text."""
+    return [
+        (name.removesuffix(".json"), raw.decode("utf-8"))
+        for name, raw in files(component)
+        if name.endswith(".json")
+    ]
+
+
+def shared(component: str) -> list[tuple[str, str]]:
+    """The vectors of ``component`` a binding answers: those :func:`read`
+    reads, but for each below a directory that holds a ``CRATE-ONLY.md``."""
+    below = [
+        name.removesuffix(CRATE_ONLY)
+        for name, _ in files(component)
+        if name == CRATE_ONLY or name.endswith(f"/{CRATE_ONLY}")
+    ]
+    return [(case, text) for case, text in read(component) if not any(case.startswith(one) for one in below)]
+
+
+def without_seams(text: str) -> str:
+    """``text`` without its seams, as every implementation reads a vector of
+    a component that has them."""
+    return text.replace(SEAM, "")
+
+
+def tables(crate: str) -> dict[str, Any]:
+    """The constants of ``lunarlight-<crate>``, as its ``tables.json`` writes
+    them."""
+    return json.loads((ROOT / "crates" / f"lunarlight-{crate}" / "tables.json").read_text("utf-8"))
+
+
+def body(given: dict[str, Any], key: str) -> bytes | None:
+    """The bytes of ``given`` under ``key``: its text, or where it is left
+    out, the base64 under ``<key>_base64``."""
+    text = given.get(key)
+    if isinstance(text, str):
+        return text.encode()
+    written = given.get(f"{key}_base64")
+    if not isinstance(written, str):
+        return None
+    try:
+        return base64.b64decode(written, validate=True)
+    except binascii.Error:
+        return None
+
+
+def texts(value: Any) -> list[str] | None:
+    """The texts of the JSON list ``value``: none where it is left out, and
+    nothing where it is neither a list of texts nor left out."""
+    if value is None:
+        return []
+    if isinstance(value, list) and all(isinstance(item, str) for item in value):
+        return list(value)
+    return None
+
+
+def repeated(answer: Any) -> Any:
+    """``answer``, a list of equal items, described as ``{times, value}``,
+    or nothing where it is no list, is empty, or its items differ."""
+    if not isinstance(answer, list) or not answer or any(item != answer[0] for item in answer):
+        return None
+    return {"times": len(answer), "value": answer[0]}
+
+
+def described(given: dict[str, Any], answer: Any) -> Any:
+    """``answer``, described as ``given`` was: ``levels`` counts the lists or
+    objects of one item that hold one another after the object of
+    ``under``, and ``value`` is what the innermost holds."""
+    within = given.get("within")
+    if within not in ("list", "object"):
+        return None
+    lists = within == "list"
+    value = answer
+    under = given.get("under")
+    if isinstance(under, str):
+        if not isinstance(answer, dict) or len(answer) != 1 or under not in answer:
+            return None
+        value = answer[under]
+    levels = 0
+    while True:
+        if lists and isinstance(value, list) and len(value) == 1:
+            value = value[0]
+        elif not lists and isinstance(value, dict) and len(value) == 1 and "a" in value:
+            value = value["a"]
+        else:
+            break
+        levels += 1
+    return {**given, "levels": levels, "value": value}
+
+
+def answer_every(cases: Iterable[tuple[str, Any]], answer: Callable[[Any], tuple[Any, Any]]) -> int:
+    """Answers every one of ``cases``, each a name and what ``answer`` is
+    handed, which gives what the vector expects and what was answered. A case
+    that raises is answered otherwise, and the others still run; the run
+    fails once, listing every case answered otherwise, or where there was no
+    case, which a directory that was moved would give."""
+    answered = 0
+    wrong: list[str] = []
+    for name, case in cases:
+        answered += 1
+        try:
+            expected, given = answer(case)
+        except Exception:  # noqa: BLE001 - a case that raises is reported with the others
+            wrong.append(f"{name}\n  raised:\n{traceback.format_exc()}")
+            continue
+        if expected != given:
+            wrong.append(
+                f"{name}\n<<< expected\n{json.dumps(expected, indent=2, ensure_ascii=False)}\n>>>\n"
+                f"<<< answered\n{json.dumps(given, indent=2, ensure_ascii=False)}\n>>>"
+            )
+    if answered == 0:
+        raise AssertionError("no case was read")
+    if wrong:
+        raise AssertionError(f"{len(wrong)} of {answered} cases answered otherwise:\n\n" + "\n\n".join(wrong))
+    return answered
+
+
+def vector(text: str, component: str, case: str) -> tuple[Any, Any]:
+    """The input and the expectation of one vector's ``text``, held to say it
+    is the ``component`` and ``case`` it is filed as."""
+    held = json.loads(text)
+    if held.get("component") != component or held.get("case") != case:
+        raise AssertionError(f"{case}: filed as {component}/{case}, says {held.get('component')}/{held.get('case')}")
+    return held["input"], held["expect"]
