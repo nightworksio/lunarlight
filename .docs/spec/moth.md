@@ -275,8 +275,12 @@ on for each part below):
   process the address that connected, Lambda its event's `sourceIp`,
   Fastly the client's address, and Workers and Spin the header their
   platform writes over the client's, `CF-Connecting-IP` and
-  `spin-client-addr`. No host reads a header a client may write, such as
-  `X-Forwarded-For`.
+  `spin-client-addr`, which each platform replaces where a client sends
+  it. No host reads a header a client may write, such as
+  `X-Forwarded-For`. A host's `Peer` is the address that connected to it,
+  so an application behind a proxy of its own limits by the proxy's
+  address unless its subject names the client by the header that proxy
+  writes, as `Peer::from_header` reads one.
 
 ### Starting
 
