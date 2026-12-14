@@ -340,3 +340,8 @@ reader it matches does (P9.52).
       schedule takes them from jiff in Rust and from calendar in TS.
       Change (the owner, 2026-12-14): one weekday rule in `calendar`,
       held by its vectors, and ical takes it in Rust and TS.
+- [ ] **Q23.21 Suites run together, in testkit.** (S) The Deno KV, D1
+      and Durable Objects examples each run several conformance suites
+      and answer "it conforms" or the failures, written three times.
+      Change (the owner, 2026-12-14): one helper in testkit, and every
+      example and host test takes it.
