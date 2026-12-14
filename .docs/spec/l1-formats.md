@@ -338,8 +338,12 @@ others are in [L1 values](l1.md).
   of values, or nullable, with a field that may be left out told apart
   from one that may be null. Fields beside a `oneOf` join each of its
   options, and a string constant each option holds under one required
-  name tags them where no two hold the same. What has no type, `not`, a condition or a pattern of names, is
-  refused as `unmodelled` by its keyword and place.
+  name tags them where no two hold the same. An option that is only a
+  `$ref` is read through for its tag, so a `oneOf` of references to
+  variants that each hold the tag is tagged, and where nothing tags them
+  it is the type it names. A `$ref` with a type beside it, `not`, a
+  condition or a pattern of names, what has no type, is refused as
+  `unmodelled` by its keyword and place.
 - `compare` lists what changed from one model to another, each named
   type and the entry in turn, and says for each change whether it breaks a
   client that reads values of that type, one that writes them, or both: a
