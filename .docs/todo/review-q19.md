@@ -335,3 +335,8 @@ reader it matches does (P9.52).
       runners of line readers (ical, gitconfig, csv and others) each
       write "an error's kind, and its line where it has one". Change (the
       owner, 2026-12-14): one helper in testkit, every runner takes it.
+- [ ] **Q23.20 ical takes its weekday from calendar.** (S) ical's
+      `days.rs` counts weekdays with its own Monday-based arithmetic;
+      schedule takes them from jiff in Rust and from calendar in TS.
+      Change (the owner, 2026-12-14): one weekday rule in `calendar`,
+      held by its vectors, and ical takes it in Rust and TS.
