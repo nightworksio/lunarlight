@@ -2,7 +2,11 @@
 //! work, and the consumer that brings the two together.
 
 use std::fmt;
+use std::future::Future;
+use std::pin::Pin;
+use std::task::{Context, Poll};
 
+use lunarlight_port::Boxed;
 use lunarlight_rand::{Random, draw};
 
 use crate::message::{Message, Unreadable, opened, read};
@@ -143,16 +147,50 @@ pub trait Handler<M>: Sync {
     ///
     /// [`Failure`] where the work was not done: whether trying again may
     /// do it, and why.
-    fn handle(&self, received: Received<M>) -> impl Future<Output = Result<(), Failure>> + Send;
+    fn handle(&self, received: Received<M>) -> Handling<'_>;
 }
 
 impl<M, F, Fut> Handler<M> for F
 where
     F: Fn(Received<M>) -> Fut + Sync,
-    Fut: Future<Output = Result<(), Failure>> + Send,
+    Fut: Future<Output = Result<(), Failure>> + Send + 'static,
 {
-    fn handle(&self, received: Received<M>) -> impl Future<Output = Result<(), Failure>> + Send {
-        self(received)
+    fn handle(&self, received: Received<M>) -> Handling<'_> {
+        Handling::new(self(received))
+    }
+}
+
+/// The work a handler is doing on a message: a future that can be sent,
+/// of whether the work was done, which a consumer waits for.
+///
+/// A handler is the application's own code, as often a closure as not,
+/// and no port of the outside world with a `Dyn…` twin and forwards: a
+/// closure is a handler, and a forward for `&` would be one twice. So its
+/// future is a type of its own, which a handler that borrows from itself
+/// makes as well as a closure does, and a consumer is held boxed whatever
+/// its handler is.
+pub struct Handling<'a>(Boxed<'a, Result<(), Failure>>);
+
+impl<'a> Handling<'a> {
+    /// The work `future` does.
+    #[must_use]
+    pub fn new(future: impl Future<Output = Result<(), Failure>> + Send + 'a) -> Self {
+        Self(Box::pin(future))
+    }
+}
+
+impl Future for Handling<'_> {
+    type Output = Result<(), Failure>;
+
+    fn poll(mut self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<Self::Output> {
+        self.0.as_mut().poll(context)
+    }
+}
+
+/// A future shows nothing of what it does.
+impl fmt::Debug for Handling<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Handling").finish_non_exhaustive()
     }
 }
 

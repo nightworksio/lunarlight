@@ -144,4 +144,6 @@ fn a_delivery_and_a_received_message_show_no_message() {
         Undrawn,
     );
     assert!(format!("{consumer:?}").contains("mail"));
+    let handling = Handling::new(async { Err(Failure::never("hunter2")) });
+    assert_eq!(format!("{handling:?}"), "Handling { .. }");
 }

@@ -24,7 +24,8 @@
 //!   [`DynSender`] and the [`Outgoing`] it is handed; [`SenderError`] is why
 //!   a sending failed.
 //! - [`Handler`], what does the work of a message, which any async
-//!   closure over a [`Received`] message is; [`Failure`], why it did not;
+//!   closure over a [`Received`] message is, and [`Handling`], the work
+//!   it is doing; [`Failure`], why it did not;
 //!   and [`Consumer`], a queue and its handler, which takes a host's
 //!   [`Delivery`] and answers a [`Verdict`]: done, tried again after a
 //!   wait, or set aside, with an [`Aside`] that says why.
@@ -116,7 +117,7 @@ mod tries;
 mod testing;
 
 pub use app::AppQueues;
-pub use consumer::{Consumer, Delivery, Handler, Received};
+pub use consumer::{Consumer, Delivery, Handler, Handling, Received};
 pub use message::{DeadLetter, Message, Unfit, Unreadable};
 pub use name::{MOST_ID_BYTES, MOST_NAME_BYTES, MessageId, Misnamed, MisnamedKind, QueueName};
 pub use once::Once;
