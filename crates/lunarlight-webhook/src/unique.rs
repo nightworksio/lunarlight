@@ -28,7 +28,9 @@ pub(crate) fn read(bytes: &[u8]) -> Result<Value, Unread> {
     let text = std::str::from_utf8(bytes).map_err(|_| Unread::NotJson)?;
     let limits = Limits::default().bytes(bytes.len());
     match parse_unique(text, &Options::new().limits(limits)) {
-        Ok(_) => serde_json::from_slice(bytes).map_err(|_| Unread::NotJson),
+        // Read from the text, which reads as the bytes do: a build then
+        // carries the one reader of JSON its other text is read with.
+        Ok(_) => serde_json::from_str(text).map_err(|_| Unread::NotJson),
         Err(error) if error.reason() == Kind::Repeated => Err(Unread::Repeated),
         Err(_) => Err(Unread::NotJson),
     }
