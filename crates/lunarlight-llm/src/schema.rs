@@ -39,14 +39,20 @@
 //! a model is held to by one provider and not by the next answers
 //! differently by where it is sent.
 //!
-//! An answer is checked against the schema as JSON Schema reads it, so a
-//! model that a provider holds less strictly, as a chat-completions server
-//! may, is still held to it: an `enum` and a `type` both hold, so a value
-//! of `null` meets an `enum` only where the `enum` lists it.
+//! An answer is checked against the schema by `lunarlight-schema`, as JSON
+//! Schema reads it, so a model that a provider holds less strictly, as a
+//! chat-completions server may, is still held to it: a `type` and an
+//! `enum` both hold, so a value of `null` meets an `enum` only where the
+//! `enum` lists it. A `$ref` names what that reader resolves it to, its
+//! percent-escapes read, so the walk bounds the schema the answer is
+//! checked against. The place an answer is off is named in the answer,
+//! made of the schema's property names and the indexes of arrays alone.
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use lunarlight_json::Pointer;
+use lunarlight_http::percent::decode_text;
+use lunarlight_json::{Pointer, Step};
+use lunarlight_schema::Failure;
 use serde_json::{Map, Value};
 
 use crate::error::{Error, Kind};
@@ -87,9 +93,10 @@ pub const MOST_ENUM: usize = 1_000;
 /// widths, and a check would take longer than any answer is worth.
 pub const MOST_TRIALS: usize = 256;
 
-/// The most steps a check takes by default, a step for each value of the
-/// answer each time it is checked against a schema: an answer as long as
-/// is read, against a schema of a few unions, takes fewer.
+/// The most steps a check takes by default, a step for each schema applied
+/// to a value of the answer and for each pair of values compared, a string
+/// looked up in an `enum` counted as one: an answer as long as is read,
+/// against a schema of a few unions, takes fewer.
 pub const MOST_STEPS: usize = 1 << 22;
 
 /// Where a reference may point: a schema the root names under `$defs`.
@@ -139,6 +146,9 @@ impl Schema {
             lunarlight_json::parse(&written, &lunarlight_json::Options::new().limits(limits))
                 .and_then(|document| document.canonical(lunarlight_json::Integers::Rounded))
                 .map_err(|_| refused(&Pointer::root(), "type"))?;
+        // What the walk took, the reader an answer is checked by takes, or
+        // refuses by its place and keyword.
+        checker(&written, written.len(), MOST_STEPS).map_err(|error| unread(&error))?;
         Ok(Self {
             value,
             canonical,
@@ -204,20 +214,101 @@ impl Schema {
 
     /// Whether `answer` meets the schema, checked in at most `steps`.
     pub(crate) fn check_within(&self, answer: &Value, steps: usize) -> Result<(), Error> {
-        let mut check = Check {
-            root: &self.value,
-            steps,
-            enums: BTreeMap::new(),
-        };
-        check
-            .meets(&self.value, answer, Pointer::root())
-            .map_err(|miss| match miss {
-                Miss::Off(at, keyword) => {
-                    Error::new(Kind::OffSchema).placed(at.to_string(), keyword)
-                }
-                Miss::Costly => Error::new(Kind::TooCostly),
-            })
+        let written = self.value.to_string();
+        let text = answer.to_string();
+        let checker =
+            checker(&written, written.len().max(text.len()), steps).map_err(|error| unread(&error))?;
+        match checker.check(&text) {
+            Ok(None) => Ok(()),
+            Ok(Some(failure)) => Err(self.missed(&text, &failure)),
+            // The answer is JSON, and the schema is within the subset, so a
+            // check stops short only for the work it was given.
+            Err(_) => Err(Error::new(Kind::TooCostly)),
+        }
     }
+
+    /// Where `text`, an answer written out, is off the schema as `failure`
+    /// says: the place in the answer, made of the schema's property names
+    /// and the indexes of arrays, and the keyword it does not meet.
+    fn missed(&self, text: &str, failure: &Failure) -> Error {
+        let off = |at: Pointer, keyword: &str| {
+            Error::new(Kind::OffSchema).placed(at.to_string(), keyword)
+        };
+        let limits = lunarlight_json::Limits::default()
+            .bytes(text.len())
+            .depth(lunarlight_schema::Limits::MOST_DEPTH);
+        // The checker read the same text within the same bounds, so the
+        // value it names by its bytes is there.
+        let document =
+            lunarlight_json::parse(text, &lunarlight_json::Options::new().limits(limits));
+        let Some(node) = document
+            .as_ref()
+            .ok()
+            .and_then(|document| document.nodes().find(|node| node.span() == failure.span()))
+        else {
+            return off(Pointer::root(), failure.keyword());
+        };
+        match failure.keyword() {
+            // `additionalProperties: false` is the schema no value meets,
+            // applied to each member the schema does not name. That member
+            // is refused at the object that holds it, never by its key: the
+            // key is what the model wrote, and may be anything, as long as
+            // anything, so it is never part of a place an error names.
+            "false" => off(
+                node.parent()
+                    .map_or_else(Pointer::root, |object| object.pointer()),
+                "additionalProperties",
+            ),
+            // A property that is missing is named where it would be: the
+            // first of its object's properties, in the schema's order, that
+            // the answer does not hold.
+            "required" => {
+                let object = failure
+                    .at()
+                    .strip_suffix("/required")
+                    .and_then(|at| self.value.pointer(at));
+                let missing = object
+                    .and_then(|object| object.get("properties"))
+                    .and_then(Value::as_object)
+                    .and_then(|properties| {
+                        properties
+                            .keys()
+                            .find(|name| node.get(Step::Key(name.as_str())).is_none())
+                    });
+                let at = node.pointer();
+                off(
+                    match missing {
+                        Some(name) => at.child(name.as_str()),
+                        None => at,
+                    },
+                    "required",
+                )
+            }
+            keyword => off(node.pointer(), keyword),
+        }
+    }
+}
+
+/// The schema `written`, read by `lunarlight-schema` to check answers of
+/// up to `bytes` against, each check doing at most `steps` of work. The
+/// walk has bounded how many schemas it holds and how deep they nest, so
+/// the reader is held to no fewer.
+fn checker(
+    written: &str,
+    bytes: usize,
+    steps: usize,
+) -> Result<lunarlight_schema::Schema, lunarlight_schema::Error> {
+    let limits = lunarlight_schema::Limits::new()
+        .bytes(bytes)
+        .depth(lunarlight_schema::Limits::MOST_DEPTH)
+        .schemas(usize::MAX)
+        .work(u64::try_from(steps).unwrap_or(u64::MAX));
+    lunarlight_schema::Schema::read_all("", &[("", written)], &limits)
+}
+
+/// A schema the checker's reader refused, at its place and keyword.
+fn unread(error: &lunarlight_schema::Error) -> Error {
+    Error::new(Kind::BadSchema).placed(error.at().to_owned(), error.keyword().unwrap_or("$ref"))
 }
 
 /// A schema refused at `at` for its `keyword`.
@@ -420,12 +511,15 @@ impl<'s> Walk<'s> {
         outer: Height,
     ) -> Result<Height, Error> {
         Self::only(map, at, &[])?;
+        // The name is read as the checker reads a fragment, its
+        // percent-escapes decoded, so both follow a reference to one schema.
         let named = map
             .get("$ref")
             .and_then(Value::as_str)
-            .and_then(|target| target.strip_prefix(DEFS));
-        let found = named.and_then(|name| Some((name, self.defs?.get_key_value(name)?)));
-        let Some((_, (name, def))) = found else {
+            .and_then(|target| target.strip_prefix(DEFS))
+            .and_then(|name| decode_text(name).ok());
+        let found = named.and_then(|name| self.defs?.get_key_value(name.as_str()));
+        let Some((name, def)) = found else {
             return Err(refused(at, "$ref"));
         };
         if self.following.contains(&name.as_str()) {
@@ -594,160 +688,6 @@ impl<'s> Walk<'s> {
         }
         Ok(Height::above(below, true))
     }
-}
-
-/// Why an answer does not pass a check: a place that does not meet the
-/// schema and the keyword it does not meet, or a check that took every
-/// step it had.
-enum Miss {
-    Off(Pointer, &'static str),
-    Costly,
-}
-
-/// A check of an answer against the valid schema `root`, with the steps it
-/// has left.
-struct Check<'r> {
-    root: &'r Value,
-    steps: usize,
-    /// Each `enum` of the schema met so far, as a set, by where its list
-    /// is in `root`.
-    enums: BTreeMap<*const Vec<Value>, Listed<'r>>,
-}
-
-/// The values of an `enum`, which are strings and perhaps `null`, as a set.
-///
-/// An answer holds as many strings as its bytes allow, each looked up in
-/// its `enum`, so a string is looked up in time that grows with the log of
-/// how many values are listed, and not with how many: a list read value by
-/// value made a 2 MiB answer against a thousand values take seconds.
-struct Listed<'r> {
-    texts: BTreeSet<&'r str>,
-    null: bool,
-}
-
-impl<'r> Listed<'r> {
-    fn of(values: &'r [Value]) -> Self {
-        Self {
-            texts: values.iter().filter_map(Value::as_str).collect(),
-            null: values.iter().any(Value::is_null),
-        }
-    }
-
-    /// Whether `value` is one of the values.
-    fn holds(&self, value: &Value) -> bool {
-        match value {
-            Value::String(text) => self.texts.contains(text.as_str()),
-            Value::Null => self.null,
-            _ => false,
-        }
-    }
-}
-
-impl<'r> Check<'r> {
-    /// Whether `value`, at `at` in an answer, meets `schema`, a part of the
-    /// root; the first place that does not, and the keyword it does not
-    /// meet.
-    ///
-    /// It recurses once for each schema within another, which the schema's
-    /// walk bounds by [`MOST_SCHEMA_DEPTH`], and takes a step each time,
-    /// which the steps it has bound however the unions multiply.
-    fn meets(&mut self, schema: &'r Value, value: &Value, at: Pointer) -> Result<(), Miss> {
-        self.steps = self.steps.checked_sub(1).ok_or(Miss::Costly)?;
-        let root = self.root;
-        // The walk took every reference only where `$defs` holds what it
-        // names, so a reference is always followed.
-        if let Some(def) = schema
-            .get("$ref")
-            .and_then(Value::as_str)
-            .and_then(|target| target.strip_prefix(DEFS))
-            .and_then(|name| root.get("$defs")?.get(name))
-        {
-            return self.meets(def, value, at);
-        }
-        if let Some(Value::Array(members)) = schema.get("anyOf") {
-            for member in members {
-                match self.meets(member, value, at.clone()) {
-                    Ok(()) => return Ok(()),
-                    Err(Miss::Costly) => return Err(Miss::Costly),
-                    Err(Miss::Off(..)) => {}
-                }
-            }
-            return Err(Miss::Off(at, "anyOf"));
-        }
-        // The walk took every schema that is neither a reference nor a
-        // union only with a type it knows; one without would be met by no
-        // value, as a type of no name is.
-        let typed = schema.get("type").and_then(typed).unwrap_or(Typed {
-            base: "",
-            nullable: false,
-        });
-        if let Some(Value::Array(listed)) = schema.get("enum")
-            && !self
-                .enums
-                .entry(std::ptr::from_ref(listed))
-                .or_insert_with(|| Listed::of(listed))
-                .holds(value)
-        {
-            return Err(Miss::Off(at, "enum"));
-        }
-        if value.is_null() && typed.nullable {
-            return Ok(());
-        }
-        match (typed.base, value) {
-            ("object", Value::Object(members)) => self.object(schema, members, at),
-            ("array", Value::Array(items)) => {
-                let items_schema = schema.get("items").unwrap_or(&Value::Null);
-                for (index, item) in items.iter().enumerate() {
-                    self.meets(items_schema, item, at.clone().child(index.to_string()))?;
-                }
-                Ok(())
-            }
-            ("string", Value::String(_))
-            | ("boolean", Value::Bool(_))
-            | ("number", Value::Number(_)) => Ok(()),
-            ("integer", Value::Number(number)) if whole(number) => Ok(()),
-            _ => Err(Miss::Off(at, "type")),
-        }
-    }
-
-    /// Whether `members`, an object at `at`, meets the object `schema`:
-    /// every property there, no other, and each meeting its own schema.
-    ///
-    /// A property the schema does not name is refused at the object, never
-    /// by its key: the key is what the model wrote, and may be anything, as
-    /// long as anything, so it is never part of a place an error names.
-    fn object(
-        &mut self,
-        schema: &'r Value,
-        members: &Map<String, Value>,
-        at: Pointer,
-    ) -> Result<(), Miss> {
-        let properties = schema.get("properties").and_then(Value::as_object);
-        let names = || properties.into_iter().flat_map(Map::keys);
-        if let Some(missing) = names().find(|name| !members.contains_key(*name)) {
-            return Err(Miss::Off(at.child(missing.as_str()), "required"));
-        }
-        if members
-            .keys()
-            .any(|name| !properties.is_some_and(|named| named.contains_key(name)))
-        {
-            return Err(Miss::Off(at, "additionalProperties"));
-        }
-        for (name, property) in properties.into_iter().flatten() {
-            let member = members.get(name).unwrap_or(&Value::Null);
-            self.meets(property, member, at.clone().child(name.as_str()))?;
-        }
-        Ok(())
-    }
-}
-
-/// Whether `number` is an integer as JSON Schema reads one: a number with
-/// no fraction, written `3` or `3.0`. Every integer JSON is read as is a
-/// whole `f64` too, so each number is judged as an `f64`.
-fn whole(number: &serde_json::Number) -> bool {
-    number
-        .as_f64()
-        .is_some_and(|float| float.is_finite() && float.fract() == 0.0)
 }
 
 #[cfg(test)]

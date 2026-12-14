@@ -26,6 +26,10 @@ lunarlight-http.workspace = true
 # each struct from an object alone.
 lunarlight-json = { workspace = true, features = ["serde"] }
 lunarlight-problem = { workspace = true, optional = true }
+# Every answer held to its schema as JSON Schema reads it, the place it is
+# off named by its bytes, and each `$ref` resolved as that reader resolves
+# it.
+lunarlight-schema.workspace = true
 lunarlight-secret.workspace = true
 serde = { workspace = true, features = ["derive", "std"] }
 # The bodies sent and the answers read are JSON, and so is the schema the

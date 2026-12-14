@@ -287,8 +287,8 @@ impl Limits {
     }
 
     /// The same limits, checking an answer against its schema in at most
-    /// `steps`, and at least one: a step for each value each time it is
-    /// checked against a schema.
+    /// `steps`, and at least one: a step for each schema applied to a value
+    /// of the answer and for each pair of values compared.
     #[must_use]
     pub fn steps(self, steps: usize) -> Self {
         Self {

@@ -363,9 +363,11 @@ fn an_answer_is_checked_as_json_schema_reads_it() {
         off(&|a| a["priority"] = json!("soon")),
         pair("/priority", "enum")
     );
+    // `type` is held before `enum`, as JSON Schema's keywords are applied
+    // in one order.
     assert_eq!(
         off(&|a| a["priority"] = json!(1)),
-        pair("/priority", "enum")
+        pair("/priority", "type")
     );
     assert_eq!(
         off(&|a| a["labels"] = json!(["bug", "art"])),
@@ -546,10 +548,10 @@ fn an_enum_past_the_bound_is_refused_before_it_is_compared() {
     );
 }
 
-/// Each `enum` is a set for the length of a check: every value of a long
-/// list is found, wherever it is listed, a value of another type is not,
-/// and `null` only where it is listed. The same list, reached through two
-/// references, is one set, and two lists are two.
+/// A string is looked up in an `enum` at once: every value of a long list
+/// is found, wherever it is listed, a value of another type is not, and
+/// `null` only where it is listed. The same list, reached through two
+/// references, and two lists, each answer for their own values.
 #[test]
 fn an_answer_s_strings_are_found_in_a_long_enum_and_nothing_else_is() {
     let values: Vec<String> = (0..500).map(|n| format!("value-{n:03}")).collect();
@@ -582,10 +584,39 @@ fn an_answer_s_strings_are_found_in_a_long_enum_and_nothing_else_is() {
     ] {
         assert_eq!(off(wrong), Some(at.to_owned()));
     }
-    let list: Vec<Value> = values.iter().map(|value| json!(value)).collect();
-    let listed = Listed::of(&list);
-    assert!(listed.holds(&json!("value-000")) && !listed.holds(&Value::Null));
-    assert!(!listed.holds(&json!(["value-000"])));
+    // Each of 1,000 strings takes three steps however long the list is, the
+    // schema of the items, the definition it names and the lookup, where a
+    // walk along the list would take hundreds.
+    let many = json!(vec![values.last().cloned(); 1_000]);
+    assert!(
+        schema
+            .check_within(&answer(many, json!([]), json!(null)), 10_000)
+            .is_ok()
+    );
+}
+
+#[test]
+fn a_reference_names_its_definition_by_its_percent_escapes_read() {
+    let mut spaced = object(json!({ "a": { "$ref": "#/$defs/two%20words" } }));
+    spaced["$defs"] = json!({ "two words": { "type": "string" } });
+    let schema = Schema::new(spaced).unwrap();
+    assert!(schema.check(&json!({ "a": "x" })).is_ok());
+    assert_eq!(
+        schema.check(&json!({ "a": 1 })).unwrap_err().at(),
+        Some("/a")
+    );
+    let mut written = object(json!({ "a": { "$ref": "#/$defs/two%20words" } }));
+    written["$defs"] = json!({ "two%20words": { "type": "string" } });
+    assert_eq!(
+        refused_at(written),
+        ("/properties/a".to_owned(), "$ref".to_owned())
+    );
+    let mut broken = object(json!({ "a": { "$ref": "#/$defs/100%" } }));
+    broken["$defs"] = json!({ "100%": { "type": "string" } });
+    assert_eq!(
+        refused_at(broken),
+        ("/properties/a".to_owned(), "$ref".to_owned())
+    );
 }
 
 /// A definition is walked once, where it is first reached, and its height
