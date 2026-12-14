@@ -49,8 +49,8 @@ fn a_whole_number_is_one_whatever_its_spelling() {
 #[test]
 fn numbers_compare_as_numbers() {
     let ascending = [
-        "-1e400", "-2", "-1.5", "-1", "-0.5", "0", "1e-400", "0.1", "0.125", "1", "1.0001",
-        "2", "10", "1e400",
+        "-1e400", "-2", "-1.5", "-1", "-0.5", "0", "1e-400", "0.1", "0.125", "1", "1.0001", "2",
+        "10", "1e400",
     ];
     for (at, low) in ascending.iter().enumerate() {
         for (other, high) in ascending.iter().enumerate() {

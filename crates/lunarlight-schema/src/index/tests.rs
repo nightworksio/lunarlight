@@ -27,7 +27,10 @@ fn a_document_is_reached_by_its_name_resolved_against_one_base() {
     assert_eq!(uri_of(""), "lunarlight:/");
     assert_eq!(uri_of("defs/Panel.json"), "lunarlight:/defs/Panel.json");
     assert_eq!(uri_of("./a.json"), "lunarlight:/a.json");
-    assert_eq!(uri_of("https://example.com/a.json#x"), "https://example.com/a.json");
+    assert_eq!(
+        uri_of("https://example.com/a.json#x"),
+        "https://example.com/a.json"
+    );
 }
 
 #[test]
@@ -118,13 +121,19 @@ fn a_document_may_be_handed_over_under_its_own_id() {
     assert_eq!(fails_at(&documents, r#""a""#), None);
     assert_eq!(
         fails_at(&documents, "1"),
-        Some(("https://example.com/pet.json".to_owned(), "/type".to_owned()))
+        Some((
+            "https://example.com/pet.json".to_owned(),
+            "/type".to_owned()
+        ))
     );
     let named = [("pet.json", r#"{"$id": "pet.json", "type": "null"}"#)];
     assert_eq!(fails_at(&named, "null"), None);
     // Another schema's URI is still a second name for it.
     let error = refused(&[("a.json", "{}"), ("b.json", r#"{"$id": "a.json"}"#)]);
-    assert_eq!(said(&error), ("duplicate", Some("b.json"), "/$id", Some("$id")));
+    assert_eq!(
+        said(&error),
+        ("duplicate", Some("b.json"), "/$id", Some("$id"))
+    );
 }
 
 #[test]
@@ -143,8 +152,15 @@ fn a_reference_to_what_was_not_handed_over_is_remote() {
 
 #[test]
 fn a_reference_to_no_schema_of_a_document_is_unresolved() {
-    for reference in ["#/nothing", "#/properties", "#nowhere", "#/$defs/a/0", "#%ZZ"] {
-        let schema = format!(r#"{{"$defs": {{"a": {{}}}}, "properties": {{}}, "$ref": "{reference}"}}"#);
+    for reference in [
+        "#/nothing",
+        "#/properties",
+        "#nowhere",
+        "#/$defs/a/0",
+        "#%ZZ",
+    ] {
+        let schema =
+            format!(r#"{{"$defs": {{"a": {{}}}}, "properties": {{}}, "$ref": "{reference}"}}"#);
         let error = refused(&[("", &schema)]);
         assert_eq!(
             said(&error),
@@ -204,8 +220,16 @@ fn a_keyword_not_taken_is_refused_wherever_it_is() {
         (r#"{"items": [{}]}"#, "/items", "items"),
     ] {
         let error = refused(&[("", schema)]);
-        let kind = if keyword == "items" { "invalid" } else { "untaken" };
-        assert_eq!(said(&error), (kind, Some(""), at, Some(keyword)), "{schema}");
+        let kind = if keyword == "items" {
+            "invalid"
+        } else {
+            "untaken"
+        };
+        assert_eq!(
+            said(&error),
+            (kind, Some(""), at, Some(keyword)),
+            "{schema}"
+        );
     }
 }
 
@@ -229,11 +253,19 @@ fn a_place_that_holds_schemas_holds_nothing_else() {
         (r#"{"allOf": []}"#, "/allOf", "allOf"),
         (r#"{"anyOf": {}}"#, "/anyOf", "anyOf"),
         (r#"{"properties": []}"#, "/properties", "properties"),
-        (r#"{"properties": {"a": null}}"#, "/properties/a", "properties"),
+        (
+            r#"{"properties": {"a": null}}"#,
+            "/properties/a",
+            "properties",
+        ),
         (r#"{"$defs": {"a": "b"}}"#, "/$defs/a", "$defs"),
     ] {
         let error = refused(&[("", schema)]);
-        assert_eq!(said(&error), ("invalid", Some(""), at, Some(keyword)), "{schema}");
+        assert_eq!(
+            said(&error),
+            ("invalid", Some(""), at, Some(keyword)),
+            "{schema}"
+        );
     }
     let error = refused(&[("", "1")]);
     assert_eq!(said(&error), ("invalid", Some(""), "", None));
@@ -248,7 +280,11 @@ fn an_id_is_a_uri_with_no_fragment_and_an_anchor_a_name() {
         (r#"{"$schema": 1}"#, "/$schema", "$schema"),
     ] {
         let error = refused(&[("", schema)]);
-        assert_eq!(said(&error), ("invalid", Some(""), at, Some(keyword)), "{schema}");
+        assert_eq!(
+            said(&error),
+            ("invalid", Some(""), at, Some(keyword)),
+            "{schema}"
+        );
     }
     assert!(Schema::read(r##"{"$id": "a.json#"}"##).is_ok());
 }
@@ -268,7 +304,12 @@ fn the_dialect_is_2020_12_with_or_without_an_empty_fragment() {
         let error = refused(&[("", &schema)]);
         assert_eq!(
             said(&error),
-            ("dialect", Some(""), "/properties/a/$schema", Some("$schema")),
+            (
+                "dialect",
+                Some(""),
+                "/properties/a/$schema",
+                Some("$schema")
+            ),
             "{dialect}"
         );
     }

@@ -73,9 +73,12 @@ impl Schema {
         for id in 0..self.compiled.len() {
             if let Some(document) = self.roots.iter().position(|root| *root == id) {
                 let stem = stem(self.documents.get(document).map_or("", String::as_str));
-                let typed = self
-                    .keywords(id)
-                    .is_some_and(|keywords| keywords.present.iter().any(|key| !ONLY_DEFINITIONS.contains(key)));
+                let typed = self.keywords(id).is_some_and(|keywords| {
+                    keywords
+                        .present
+                        .iter()
+                        .any(|key| !ONLY_DEFINITIONS.contains(key))
+                });
                 if typed && !stem.is_empty() {
                     name(id, stem.to_owned())?;
                 }
@@ -202,7 +205,9 @@ impl Reader<'_> {
     fn body(&mut self, id: usize) -> Result<Type, Error> {
         let keywords = match self.schema.compiled.get(id) {
             Some(Compiled::Keywords(keywords)) => keywords,
-            Some(Compiled::Bool(false)) => return Err(self.schema.error(Kind::Unmodelled, id, None)),
+            Some(Compiled::Bool(false)) => {
+                return Err(self.schema.error(Kind::Unmodelled, id, None));
+            }
             _ => return Ok(Type::Any),
         };
         if let Some(keyword) = keywords
@@ -239,7 +244,11 @@ impl Reader<'_> {
             &keywords.one_of
         };
         if !options.is_empty() {
-            let keyword = if keywords.one_of.is_empty() { "anyOf" } else { "oneOf" };
+            let keyword = if keywords.one_of.is_empty() {
+                "anyOf"
+            } else {
+                "oneOf"
+            };
             return self.union(id, keywords, options, keyword);
         }
         if let Some(values) = &keywords.enumeration {
@@ -344,7 +353,10 @@ impl Reader<'_> {
         }
         let fields = self.fields(&keywords.properties, &keywords.required, &[])?;
         let rest = self.rest(keywords.additional_properties)?;
-        Ok(Type::Inline(Box::new(Shape::Struct(Struct { fields, rest }))))
+        Ok(Type::Inline(Box::new(Shape::Struct(Struct {
+            fields,
+            rest,
+        }))))
     }
 
     /// The fields of `properties`, but those named in `leaving`.
@@ -393,7 +405,11 @@ impl Reader<'_> {
         let joined = !keywords.properties.is_empty();
         let null = |option: &usize| self.schema.keywords(*option).is_some_and(is_null);
         let nullable = options.iter().any(null);
-        let present: Vec<usize> = options.iter().copied().filter(|option| !null(option)).collect();
+        let present: Vec<usize> = options
+            .iter()
+            .copied()
+            .filter(|option| !null(option))
+            .collect();
         if present.is_empty() {
             return Ok(Type::Null);
         }
@@ -461,7 +477,8 @@ impl Reader<'_> {
                         .find(|(name, _)| *name == tag)
                         .and_then(|(_, schema)| self.constant(*schema))
                         .unwrap_or_default();
-                    let fields = self.fields(&branch.properties, &branch.required, &[tag.as_str()])?;
+                    let fields =
+                        self.fields(&branch.properties, &branch.required, &[tag.as_str()])?;
                     let rest = self.rest(branch.additional)?;
                     variants.push(Variant {
                         value,

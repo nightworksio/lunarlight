@@ -139,7 +139,10 @@ fn the_fields_beside_a_union_join_every_branch_and_a_constant_tags_them() {
                     value: "text".to_owned(),
                     doc: None,
                     fields: Struct {
-                        fields: vec![field("title", string(), true), field("body", string(), true)],
+                        fields: vec![
+                            field("title", string(), true),
+                            field("body", string(), true)
+                        ],
                         rest: Rest::Open,
                     },
                 },
@@ -170,11 +173,17 @@ fn a_constant_two_branches_hold_tags_nothing_apart() {
         ),
         inline(Shape::Untagged(vec![
             inline(Shape::Struct(Struct {
-                fields: vec![field("kind", words(&["a"]), true), field("x", string(), false)],
+                fields: vec![
+                    field("kind", words(&["a"]), true),
+                    field("x", string(), false)
+                ],
                 rest: Rest::Open,
             })),
             inline(Shape::Struct(Struct {
-                fields: vec![field("kind", words(&["a"]), true), field("y", Type::Integer(None), false)],
+                fields: vec![
+                    field("kind", words(&["a"]), true),
+                    field("y", Type::Integer(None), false)
+                ],
                 rest: Rest::Open,
             })),
         ]))
@@ -192,7 +201,11 @@ fn a_constant_two_branches_hold_tags_nothing_apart() {
         panic!("a tagged union");
     };
     assert_eq!(union.tag, "type");
-    let values: Vec<&str> = union.variants.iter().map(|variant| variant.value.as_str()).collect();
+    let values: Vec<&str> = union
+        .variants
+        .iter()
+        .map(|variant| variant.value.as_str())
+        .collect();
     assert_eq!(values, ["t", "u"]);
 }
 
@@ -260,7 +273,10 @@ fn a_tag_is_read_through_the_references_a_union_is_written_as() {
     let Shape::Struct(circle) = &model.definition("Circle").unwrap().shape else {
         panic!("a struct");
     };
-    assert_eq!(circle.fields.first().map(|field| &field.ty), Some(&words(&["circle"])));
+    assert_eq!(
+        circle.fields.first().map(|field| &field.ty),
+        Some(&words(&["circle"]))
+    );
 }
 
 #[test]
@@ -283,7 +299,11 @@ fn a_union_of_references_that_tag_nothing_names_each() {
             "items": {"$ref": "#/$defs/C", "type": "object"},
             "$defs": {"C": {"properties": {"kind": {"const": "a"}}, "required": ["kind"]}}}"##
         ),
-        ("unmodelled", "/items/$ref".to_owned(), Some("$ref".to_owned()))
+        (
+            "unmodelled",
+            "/items/$ref".to_owned(),
+            Some("$ref".to_owned())
+        )
     );
     // A named schema that says more beside its reference is refused in its
     // own turn, by name, as it is when the union is read without a tag.
@@ -299,7 +319,11 @@ fn a_union_of_references_that_tag_nothing_names_each() {
                 "C": {"properties": {"kind": {"const": "a"}}, "required": ["kind"]}
             }}"##
         ),
-        ("unmodelled", "/$defs/AB/not".to_owned(), Some("not".to_owned()))
+        (
+            "unmodelled",
+            "/$defs/AB/not".to_owned(),
+            Some("not".to_owned())
+        )
     );
 }
 
@@ -341,11 +365,19 @@ fn a_union_without_a_tag_is_untagged_and_a_null_option_makes_it_nullable() {
     );
     assert_eq!(
         entry(r#"{"anyOf": [{"type": "string"}, {"type": "null"}, {"type": "boolean"}]}"#),
-        Type::Nullable(Box::new(inline(Shape::Untagged(vec![string(), Type::Boolean]))))
+        Type::Nullable(Box::new(inline(Shape::Untagged(vec![
+            string(),
+            Type::Boolean
+        ]))))
     );
-    let model = model(r##"{"oneOf": [{"type": "null"}, {"$ref": "#/$defs/Plan"}], "$defs": {"Plan": {"type": "string"}}}"##);
+    let model = model(
+        r##"{"oneOf": [{"type": "null"}, {"$ref": "#/$defs/Plan"}], "$defs": {"Plan": {"type": "string"}}}"##,
+    );
     assert_eq!(model.entry(), &Type::Nullable(Box::new(named("Plan"))));
-    assert_eq!(model.definition("Plan").unwrap().shape, Shape::Alias(string()));
+    assert_eq!(
+        model.definition("Plan").unwrap().shape,
+        Shape::Alias(string())
+    );
     assert_eq!(entry(r#"{"oneOf": [{"type": "null"}]}"#), Type::Null);
 }
 
@@ -356,7 +388,10 @@ fn a_nullable_value_reads_the_same_whichever_order_it_is_written_in() {
         entry(r#"{"type": ["null", "string"]}"#)
     );
     assert_eq!(entry(r#"{"type": "null"}"#), Type::Null);
-    assert_eq!(entry(r#"{"type": ["number", "integer"]}"#), Type::Number(None));
+    assert_eq!(
+        entry(r#"{"type": ["number", "integer"]}"#),
+        Type::Number(None)
+    );
     assert_eq!(
         entry(r#"{"type": ["integer", "string"]}"#),
         inline(Shape::Untagged(vec![string(), Type::Integer(None)]))
@@ -365,12 +400,20 @@ fn a_nullable_value_reads_the_same_whichever_order_it_is_written_in() {
 
 #[test]
 fn a_closed_set_is_one_type_however_it_is_spelled() {
-    assert_eq!(entry(r#"{"type": "string", "enum": ["a", "b"]}"#), words(&["a", "b"]));
     assert_eq!(
-        entry(r#"{"oneOf": [{"type": "string", "const": "a", "description": "first"}, {"const": "b"}]}"#),
+        entry(r#"{"type": "string", "enum": ["a", "b"]}"#),
         words(&["a", "b"])
     );
-    assert_eq!(entry(r#"{"anyOf": [{"const": "a"}, {"const": "a"}]}"#), words(&["a"]));
+    assert_eq!(
+        entry(
+            r#"{"oneOf": [{"type": "string", "const": "a", "description": "first"}, {"const": "b"}]}"#
+        ),
+        words(&["a", "b"])
+    );
+    assert_eq!(
+        entry(r#"{"anyOf": [{"const": "a"}, {"const": "a"}]}"#),
+        words(&["a"])
+    );
     assert_eq!(
         entry(r#"{"enum": [null, true, 1.50]}"#),
         Type::Enum(vec![
@@ -397,7 +440,13 @@ fn a_closed_set_is_one_type_however_it_is_spelled() {
 fn a_set_of_words_is_told_from_a_set_with_something_else_beside_it() {
     assert!(words(&["a"]).is_strings());
     assert!(!words(&[]).is_strings());
-    assert!(!Type::Enum(vec![Constant::String("a".to_owned()), Constant::Number("1".to_owned())]).is_strings());
+    assert!(
+        !Type::Enum(vec![
+            Constant::String("a".to_owned()),
+            Constant::Number("1".to_owned())
+        ])
+        .is_strings()
+    );
     assert!(!string().is_strings());
 }
 
@@ -407,7 +456,10 @@ fn lists_tuples_and_maps_carry_what_they_hold() {
         entry(r#"{"type": "object", "additionalProperties": {"type": "integer"}}"#),
         Type::Map(Box::new(Type::Integer(None)))
     );
-    assert_eq!(entry(r#"{"type": "object"}"#), Type::Map(Box::new(Type::Any)));
+    assert_eq!(
+        entry(r#"{"type": "object"}"#),
+        Type::Map(Box::new(Type::Any))
+    );
     assert_eq!(
         entry(r#"{"additionalProperties": true}"#),
         Type::Map(Box::new(Type::Any))
@@ -419,7 +471,10 @@ fn lists_tuples_and_maps_carry_what_they_hold() {
             rest: Rest::Closed,
         }))
     );
-    assert_eq!(entry(r#"{"type": "array"}"#), Type::List(Box::new(Type::Any)));
+    assert_eq!(
+        entry(r#"{"type": "array"}"#),
+        Type::List(Box::new(Type::Any))
+    );
     assert_eq!(
         entry(r#"{"items": {"type": "boolean"}}"#),
         Type::List(Box::new(Type::Boolean))
@@ -452,7 +507,9 @@ fn a_struct_may_type_the_members_beside_its_fields() {
 #[test]
 fn a_field_named_after_a_keyword_is_read_as_a_field() {
     assert_eq!(
-        entry(r#"{"type": "object", "properties": {"const": {"type": "string"}}, "required": ["const"]}"#),
+        entry(
+            r#"{"type": "object", "properties": {"const": {"type": "string"}}, "required": ["const"]}"#
+        ),
         inline(Shape::Struct(Struct {
             fields: vec![field("const", string(), true)],
             rest: Rest::Open,
@@ -474,16 +531,44 @@ fn what_says_nothing_of_a_type_is_any_and_what_only_narrows_is_read_past() {
 fn what_has_no_type_is_refused_by_its_name() {
     for (schema, at, keyword) in [
         (r#"{"not": {}}"#, "/not", Some("not")),
-        (r#"{"properties": {"a": {"if": {}}}}"#, "/properties/a/if", Some("if")),
+        (
+            r#"{"properties": {"a": {"if": {}}}}"#,
+            "/properties/a/if",
+            Some("if"),
+        ),
         (r#"{"contains": {}}"#, "/contains", Some("contains")),
-        (r#"{"patternProperties": {"a": {}}}"#, "/patternProperties", Some("patternProperties")),
-        (r#"{"propertyNames": {}}"#, "/propertyNames", Some("propertyNames")),
-        (r#"{"dependentRequired": {}}"#, "/dependentRequired", Some("dependentRequired")),
-        (r#"{"dependentSchemas": {}}"#, "/dependentSchemas", Some("dependentSchemas")),
+        (
+            r#"{"patternProperties": {"a": {}}}"#,
+            "/patternProperties",
+            Some("patternProperties"),
+        ),
+        (
+            r#"{"propertyNames": {}}"#,
+            "/propertyNames",
+            Some("propertyNames"),
+        ),
+        (
+            r#"{"dependentRequired": {}}"#,
+            "/dependentRequired",
+            Some("dependentRequired"),
+        ),
+        (
+            r#"{"dependentSchemas": {}}"#,
+            "/dependentSchemas",
+            Some("dependentSchemas"),
+        ),
         (r#"{"properties": {"a": false}}"#, "/properties/a", None),
         (r#"{"allOf": [{}, {}]}"#, "/allOf", Some("allOf")),
-        (r#"{"allOf": [{}], "type": "string"}"#, "/allOf", Some("allOf")),
-        (r##"{"$ref": "#/$defs/A", "type": "string", "$defs": {"A": {}}}"##, "/$ref", Some("$ref")),
+        (
+            r#"{"allOf": [{}], "type": "string"}"#,
+            "/allOf",
+            Some("allOf"),
+        ),
+        (
+            r##"{"$ref": "#/$defs/A", "type": "string", "$defs": {"A": {}}}"##,
+            "/$ref",
+            Some("$ref"),
+        ),
         (r#"{"oneOf": [{}], "anyOf": [{}]}"#, "/anyOf", Some("anyOf")),
         (
             r##"{"oneOf": [
@@ -512,7 +597,11 @@ fn what_has_no_type_is_refused_by_its_name() {
             Some("not"),
         ),
         (r#"{"enum": []}"#, "/enum", Some("enum")),
-        (r#"{"properties": {"a": {"enum": []}}}"#, "/properties/a/enum", Some("enum")),
+        (
+            r#"{"properties": {"a": {"enum": []}}}"#,
+            "/properties/a/enum",
+            Some("enum"),
+        ),
     ] {
         assert_eq!(
             refused(schema),
@@ -525,7 +614,9 @@ fn what_has_no_type_is_refused_by_its_name() {
 #[test]
 fn an_all_of_with_one_entry_is_that_entry() {
     assert_eq!(
-        entry(r##"{"allOf": [{"$ref": "#/$defs/A"}], "description": "x", "$defs": {"A": {"type": "string"}}}"##),
+        entry(
+            r##"{"allOf": [{"$ref": "#/$defs/A"}], "description": "x", "$defs": {"A": {"type": "string"}}}"##
+        ),
         named("A")
     );
 }
@@ -560,7 +651,10 @@ fn each_document_with_a_type_of_its_own_is_named_by_its_file() {
             r#"{"type": "object", "properties": {"code": {"$ref": "../Code.json"}}}"#,
         ),
         ("Code.json", r#"{"type": "string", "enum": ["a"]}"#),
-        ("shared.json", r#"{"$defs": {"Id": {"type": "string"}}, "title": "Shared"}"#),
+        (
+            "shared.json",
+            r#"{"$defs": {"Id": {"type": "string"}}, "title": "Shared"}"#,
+        ),
     ])
     .unwrap();
     let names: Vec<&str> = model
@@ -570,8 +664,14 @@ fn each_document_with_a_type_of_its_own_is_named_by_its_file() {
         .collect();
     assert_eq!(names, ["Code", "Id", "Panel", "main"]);
     assert_eq!(model.entry(), &named("main"));
-    assert_eq!(model.definition("main").unwrap().shape, Shape::Alias(named("Panel")));
-    assert_eq!(model.definition("Code").unwrap().shape, Shape::Alias(words(&["a"])));
+    assert_eq!(
+        model.definition("main").unwrap().shape,
+        Shape::Alias(named("Panel"))
+    );
+    assert_eq!(
+        model.definition("Code").unwrap().shape,
+        Shape::Alias(words(&["a"]))
+    );
     assert_eq!(stem("a/b/c.schema.json"), "c.schema");
     assert_eq!(stem(".hidden"), ".hidden");
     assert_eq!(stem("https://example.com/Thing"), "Thing");

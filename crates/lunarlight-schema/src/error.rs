@@ -265,7 +265,12 @@ mod tests {
 
     #[test]
     fn an_error_names_its_place_and_keyword() {
-        let error = Error::new(Kind::Untaken, "a.json", "/properties/x/minimun", Some("minimun"));
+        let error = Error::new(
+            Kind::Untaken,
+            "a.json",
+            "/properties/x/minimun",
+            Some("minimun"),
+        );
         assert_eq!(error.reason(), Kind::Untaken);
         assert_eq!(error.kind(), "untaken");
         assert_eq!(error.document(), Some("a.json"));
@@ -299,7 +304,10 @@ mod tests {
             "the text is not JSON within the limits, in the value checked at byte 7"
         );
         let deep = Error::unfinished(Kind::TooDeep);
-        assert_eq!((deep.document(), deep.at(), deep.keyword()), (None, "", None));
+        assert_eq!(
+            (deep.document(), deep.at(), deep.keyword()),
+            (None, "", None)
+        );
         assert_eq!(
             deep.to_string(),
             "the check nests deeper than the limits take, in the value checked"

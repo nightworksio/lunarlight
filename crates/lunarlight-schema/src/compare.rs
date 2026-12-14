@@ -162,7 +162,12 @@ impl Comparer<'_> {
                 }
                 for variant in &now.variants {
                     if !was.variants.iter().any(|one| one.value == variant.value) {
-                        self.push(&format!("{at}({})", variant.value), What::Added, false, false);
+                        self.push(
+                            &format!("{at}({})", variant.value),
+                            What::Added,
+                            false,
+                            false,
+                        );
                     }
                 }
             }
@@ -201,7 +206,12 @@ impl Comparer<'_> {
         }
         for field in &after.fields {
             if !before.fields.iter().any(|one| one.name == field.name) {
-                self.push(&format!("{at}.{}", field.name), What::Added, false, field.required);
+                self.push(
+                    &format!("{at}.{}", field.name),
+                    What::Added,
+                    false,
+                    field.required,
+                );
             }
         }
         match (&before.rest, &after.rest) {
@@ -239,12 +249,22 @@ impl Comparer<'_> {
             (Type::Enum(was), Type::Enum(now)) => {
                 for value in was {
                     if !now.iter().any(|one| same(one, value)) {
-                        self.push(&format!("{at} = {}", written(value)), What::ValueRemoved, true, true);
+                        self.push(
+                            &format!("{at} = {}", written(value)),
+                            What::ValueRemoved,
+                            true,
+                            true,
+                        );
                     }
                 }
                 for value in now {
                     if !was.iter().any(|one| same(one, value)) {
-                        self.push(&format!("{at} = {}", written(value)), What::ValueAdded, false, false);
+                        self.push(
+                            &format!("{at} = {}", written(value)),
+                            What::ValueAdded,
+                            false,
+                            false,
+                        );
                     }
                 }
             }
@@ -264,9 +284,9 @@ impl Comparer<'_> {
     /// an alias of one in `model`.
     fn strings(&self, model: &Model, ty: &Type) -> bool {
         match ty {
-            Type::Named(name) => model
-                .definition(name)
-                .is_some_and(|definition| matches!(&definition.shape, Shape::Alias(alias) if alias.is_strings())),
+            Type::Named(name) => model.definition(name).is_some_and(
+                |definition| matches!(&definition.shape, Shape::Alias(alias) if alias.is_strings()),
+            ),
             other => other.is_strings(),
         }
     }

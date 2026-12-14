@@ -55,14 +55,20 @@ fn a_keyword_that_holds_what_it_does_not_take_is_refused_at_its_place() {
 #[test]
 fn a_whole_number_may_be_written_with_a_fraction_of_zero() {
     let schema = Schema::read(r#"{"minLength": 2.0, "maxItems": 1e1}"#).unwrap();
-    assert_eq!(schema.check(r#""a""#).unwrap().map(|one| one.keyword()), Some("minLength"));
+    assert_eq!(
+        schema.check(r#""a""#).unwrap().map(|one| one.keyword()),
+        Some("minLength")
+    );
     assert!(schema.check("[1, 2, 3]").unwrap().is_none());
 }
 
 #[test]
 fn a_divisor_of_more_digits_than_are_divided_exactly_is_too_large() {
     let error = refused(r#"{"multipleOf": 1.234567890123456789}"#);
-    assert_eq!(said(&error), ("too_large", Some(""), "/multipleOf", Some("multipleOf")));
+    assert_eq!(
+        said(&error),
+        ("too_large", Some(""), "/multipleOf", Some("multipleOf"))
+    );
     assert!(Schema::read(r#"{"multipleOf": 1.23456789012345678}"#).is_ok());
     assert!(Schema::read(r#"{"multipleOf": 1e-300}"#).is_ok());
 }
@@ -70,15 +76,26 @@ fn a_divisor_of_more_digits_than_are_divided_exactly_is_too_large() {
 #[test]
 fn a_pattern_is_refused_where_it_is_not_taken_or_too_large() {
     let error = refused(r#"{"pattern": "(?=a)"}"#);
-    assert_eq!(said(&error), ("pattern", Some(""), "/pattern", Some("pattern")));
+    assert_eq!(
+        said(&error),
+        ("pattern", Some(""), "/pattern", Some("pattern"))
+    );
     let error = refused(r#"{"patternProperties": {"^a": {}, "(?<=a)": {}}}"#);
     assert_eq!(
         said(&error),
-        ("pattern", Some(""), "/patternProperties/(?<=a)", Some("patternProperties"))
+        (
+            "pattern",
+            Some(""),
+            "/patternProperties/(?<=a)",
+            Some("patternProperties")
+        )
     );
     let limits = Limits::new().pattern(1);
     let error = Schema::read_all("", &[("", r#"{"pattern": "abcd"}"#)], &limits).unwrap_err();
-    assert_eq!(said(&error), ("too_large", Some(""), "/pattern", Some("pattern")));
+    assert_eq!(
+        said(&error),
+        ("too_large", Some(""), "/pattern", Some("pattern"))
+    );
 }
 
 #[test]
@@ -90,7 +107,10 @@ fn a_schema_that_reaches_itself_in_place_is_a_cycle() {
             r##"{"$defs": {"a": {"$ref": "#/$defs/b"}, "b": {"anyOf": [{"$ref": "#/$defs/a"}]}}}"##,
             "/$defs/a",
         ),
-        (r##"{"$defs": {"a": {"not": {"$ref": "#/$defs/a"}}}}"##, "/$defs/a"),
+        (
+            r##"{"$defs": {"a": {"not": {"$ref": "#/$defs/a"}}}}"##,
+            "/$defs/a",
+        ),
         (r##"{"if": {"$ref": "#"}}"##, ""),
         (r##"{"dependentSchemas": {"a": {"$ref": "#"}}}"##, ""),
     ] {
@@ -105,7 +125,12 @@ fn a_schema_that_reaches_itself_through_the_value_is_no_cycle() {
         r##"{"properties": {"next": {"$ref": "#"}}, "items": {"$ref": "#"}, "type": ["object", "array", "null"]}"##,
     )
     .unwrap();
-    assert!(schema.check(r#"{"next": {"next": [null, {}]}}"#).unwrap().is_none());
+    assert!(
+        schema
+            .check(r#"{"next": {"next": [null, {}]}}"#)
+            .unwrap()
+            .is_none()
+    );
     let failure = schema.check(r#"{"next": [1]}"#).unwrap().unwrap();
     assert_eq!(failure.at(), "/type");
     assert_eq!(failure.span(), 10..11);
@@ -156,7 +181,14 @@ fn annotations_are_kept_for_the_model_and_assert_nothing() {
     assert_eq!(keywords.format.as_deref(), Some("email"));
     assert_eq!(
         keywords.present,
-        ["title", "description", "format", "contentMediaType", "contentSchema", "deprecated"]
+        [
+            "title",
+            "description",
+            "format",
+            "contentMediaType",
+            "contentSchema",
+            "deprecated"
+        ]
     );
     assert!(schema.keywords(1).is_none());
     assert!(schema.keywords(2).is_none());

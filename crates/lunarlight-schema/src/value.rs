@@ -81,12 +81,10 @@ impl Json {
             Read::Bool(value) => Value::Bool(value),
             // `json` reads no number without a digit, so this is never zero
             // for want of one.
-            Read::Number(written) => {
-                Value::Number(
-                    Decimal::read(written).unwrap_or_else(Decimal::zero),
-                    written.to_owned(),
-                )
-            }
+            Read::Number(written) => Value::Number(
+                Decimal::read(written).unwrap_or_else(Decimal::zero),
+                written.to_owned(),
+            ),
             Read::String(text) => Value::String(text.to_owned()),
             Read::Array(array) => Value::Array(array.items().map(Self::of).collect()),
             Read::Object(object) => Value::Object(Members::of(
@@ -271,7 +269,11 @@ mod tests {
             ("\u{1f409}", 34),
             ("", 41),
         ] {
-            assert_eq!(many.member(key).map(|found| found.span.start), Some(at), "{key}");
+            assert_eq!(
+                many.member(key).map(|found| found.span.start),
+                Some(at),
+                "{key}"
+            );
         }
         assert!(many.member("b").is_none());
         let Value::Object(members) = &value.value else {
@@ -279,7 +281,10 @@ mod tests {
         };
         assert_eq!(members.list.len(), 2);
         assert_eq!(members.list.first().map(|a| a.key_span.clone()), Some(1..4));
-        assert_eq!(format!("{value:?}"), "Json { kind: \"object\", span: 0..28 }");
+        assert_eq!(
+            format!("{value:?}"),
+            "Json { kind: \"object\", span: 0..28 }"
+        );
         let kinds: Vec<&str> = ["null", "true", "1", "\"\"", "[]", "{}"]
             .into_iter()
             .map(|text| read(text).kind())

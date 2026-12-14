@@ -19,7 +19,10 @@ fn keyword(schema: &str, value: &str) -> Option<&'static str> {
 #[test]
 fn a_failure_names_its_place_and_bytes_and_never_the_value() {
     let schema = Schema::read(r#"{"properties": {"token": {"maxLength": 3}}}"#).unwrap();
-    let failure = schema.check(r#"{"token": "secret-value"}"#).unwrap().unwrap();
+    let failure = schema
+        .check(r#"{"token": "secret-value"}"#)
+        .unwrap()
+        .unwrap();
     assert_eq!(failure.keyword(), "maxLength");
     assert_eq!(failure.at(), "/properties/token/maxLength");
     assert_eq!(failure.document(), "");
@@ -45,8 +48,14 @@ fn a_false_schema_is_failed_at_its_own_place() {
 
 #[test]
 fn the_keywords_are_applied_in_one_order() {
-    assert_eq!(keyword(r#"{"minLength": 5, "type": "string"}"#, "1"), Some("type"));
-    assert_eq!(keyword(r#"{"minimum": 5, "multipleOf": 2}"#, "3"), Some("multipleOf"));
+    assert_eq!(
+        keyword(r#"{"minLength": 5, "type": "string"}"#, "1"),
+        Some("type")
+    );
+    assert_eq!(
+        keyword(r#"{"minimum": 5, "multipleOf": 2}"#, "3"),
+        Some("multipleOf")
+    );
     assert_eq!(keyword(r#"{"enum": [1], "const": 2}"#, "3"), Some("const"));
     assert_eq!(
         keyword(r#"{"allOf": [{"minimum": 9}], "maximum": 1}"#, "5"),
@@ -63,11 +72,23 @@ fn the_keywords_are_applied_in_one_order() {
 
 #[test]
 fn a_type_is_one_of_a_set_and_an_integer_any_whole_number() {
-    for (value, expected) in [("1", None), ("1.0", None), ("1e2", None), ("1.5", Some("type"))] {
-        assert_eq!(keyword(r#"{"type": "integer"}"#, value), expected, "{value}");
+    for (value, expected) in [
+        ("1", None),
+        ("1.0", None),
+        ("1e2", None),
+        ("1.5", Some("type")),
+    ] {
+        assert_eq!(
+            keyword(r#"{"type": "integer"}"#, value),
+            expected,
+            "{value}"
+        );
     }
     assert_eq!(keyword(r#"{"type": ["string", "null"]}"#, "null"), None);
-    assert_eq!(keyword(r#"{"type": ["string", "null"]}"#, "1"), Some("type"));
+    assert_eq!(
+        keyword(r#"{"type": ["string", "null"]}"#, "1"),
+        Some("type")
+    );
     assert_eq!(keyword(r#"{"type": "number"}"#, "1"), None);
     assert_eq!(keyword(r#"{"type": "boolean"}"#, "false"), None);
     assert_eq!(keyword(r#"{"type": "object"}"#, "[]"), Some("type"));
@@ -77,11 +98,20 @@ fn a_type_is_one_of_a_set_and_an_integer_any_whole_number() {
 #[test]
 fn numbers_are_compared_as_the_decimals_they_are_written_as() {
     assert_eq!(keyword(r#"{"multipleOf": 0.01}"#, "0.07"), None);
-    assert_eq!(keyword(r#"{"multipleOf": 0.01}"#, "0.075"), Some("multipleOf"));
+    assert_eq!(
+        keyword(r#"{"multipleOf": 0.01}"#, "0.075"),
+        Some("multipleOf")
+    );
     assert_eq!(keyword(r#"{"multipleOf": 0.1}"#, "1e400"), None);
     assert_eq!(keyword(r#"{"maximum": 1e400}"#, "1e399"), None);
-    assert_eq!(keyword(r#"{"exclusiveMaximum": 1}"#, "1.0"), Some("exclusiveMaximum"));
-    assert_eq!(keyword(r#"{"exclusiveMinimum": 1}"#, "1.0"), Some("exclusiveMinimum"));
+    assert_eq!(
+        keyword(r#"{"exclusiveMaximum": 1}"#, "1.0"),
+        Some("exclusiveMaximum")
+    );
+    assert_eq!(
+        keyword(r#"{"exclusiveMinimum": 1}"#, "1.0"),
+        Some("exclusiveMinimum")
+    );
     assert_eq!(keyword(r#"{"minimum": -1}"#, "-1.5"), Some("minimum"));
     assert_eq!(keyword(r#"{"const": 1}"#, "1.00"), None);
     assert_eq!(keyword(r#"{"enum": [0]}"#, "-0"), None);
@@ -91,7 +121,10 @@ fn numbers_are_compared_as_the_decimals_they_are_written_as() {
 fn a_length_is_counted_in_characters() {
     assert_eq!(keyword(r#"{"maxLength": 1}"#, "\"\u{1F600}\""), None);
     assert_eq!(keyword(r#"{"maxLength": 1}"#, r#""😀""#), None);
-    assert_eq!(keyword(r#"{"minLength": 2}"#, "\"\u{e9}\""), Some("minLength"));
+    assert_eq!(
+        keyword(r#"{"minLength": 2}"#, "\"\u{e9}\""),
+        Some("minLength")
+    );
 }
 
 #[test]
@@ -140,17 +173,29 @@ fn contains_counts_the_items_that_meet_it() {
         Some("minContains")
     );
     assert_eq!(
-        keyword(&format!(r#"{strings}, "maxContains": 1}}"#), r#"["a", "b"]"#),
+        keyword(
+            &format!(r#"{strings}, "maxContains": 1}}"#),
+            r#"["a", "b"]"#
+        ),
         Some("maxContains")
     );
-    assert_eq!(keyword(&format!(r#"{strings}, "minContains": 0}}"#), "[]"), None);
+    assert_eq!(
+        keyword(&format!(r#"{strings}, "minContains": 0}}"#), "[]"),
+        None
+    );
     assert_eq!(keyword(&format!("{strings}}}"), "{}"), None);
 }
 
 #[test]
 fn an_object_is_checked_by_count_name_and_member() {
-    assert_eq!(keyword(r#"{"maxProperties": 1}"#, r#"{"a": 1, "b": 2}"#), Some("maxProperties"));
-    assert_eq!(keyword(r#"{"minProperties": 1}"#, "{}"), Some("minProperties"));
+    assert_eq!(
+        keyword(r#"{"maxProperties": 1}"#, r#"{"a": 1, "b": 2}"#),
+        Some("maxProperties")
+    );
+    assert_eq!(
+        keyword(r#"{"minProperties": 1}"#, "{}"),
+        Some("minProperties")
+    );
     assert_eq!(
         failed(r#"{"required": ["a"]}"#, r#"{"b": 1}"#),
         Some(("required", "/required".to_owned(), 0..8))
@@ -159,13 +204,19 @@ fn an_object_is_checked_by_count_name_and_member() {
         failed(r#"{"dependentRequired": {"a": ["b"]}}"#, r#"{"a": 1}"#),
         Some(("dependentRequired", "/dependentRequired".to_owned(), 0..8))
     );
-    assert_eq!(keyword(r#"{"dependentRequired": {"a": ["b"]}}"#, r#"{"b": 1}"#), None);
+    assert_eq!(
+        keyword(r#"{"dependentRequired": {"a": ["b"]}}"#, r#"{"b": 1}"#),
+        None
+    );
     assert_eq!(
         failed(r#"{"propertyNames": {"maxLength": 2}}"#, r#"{"abc": 1}"#),
         Some(("maxLength", "/propertyNames/maxLength".to_owned(), 1..6))
     );
     assert_eq!(
-        failed(r#"{"dependentSchemas": {"a": {"required": ["b"]}}}"#, r#"{"a": 1}"#),
+        failed(
+            r#"{"dependentSchemas": {"a": {"required": ["b"]}}}"#,
+            r#"{"a": 1}"#
+        ),
         Some(("required", "/dependentSchemas/a/required".to_owned(), 0..8))
     );
 }
@@ -197,9 +248,18 @@ fn a_keyword_that_counts_its_schemas_answers_as_itself() {
         failed(r#"{"anyOf": [{"type": "string"}, {"type": "null"}]}"#, "1"),
         Some(("anyOf", "/anyOf".to_owned(), 0..1))
     );
-    assert_eq!(keyword(r#"{"oneOf": [{"minimum": 0}, {"maximum": 10}]}"#, "5"), Some("oneOf"));
-    assert_eq!(keyword(r#"{"oneOf": [{"minimum": 0}, {"maximum": 10}]}"#, "11"), None);
-    assert_eq!(keyword(r#"{"oneOf": [{"minimum": 20}, {"maximum": 10}]}"#, "15"), Some("oneOf"));
+    assert_eq!(
+        keyword(r#"{"oneOf": [{"minimum": 0}, {"maximum": 10}]}"#, "5"),
+        Some("oneOf")
+    );
+    assert_eq!(
+        keyword(r#"{"oneOf": [{"minimum": 0}, {"maximum": 10}]}"#, "11"),
+        None
+    );
+    assert_eq!(
+        keyword(r#"{"oneOf": [{"minimum": 20}, {"maximum": 10}]}"#, "15"),
+        Some("oneOf")
+    );
     assert_eq!(keyword(r#"{"not": {}}"#, "1"), Some("not"));
     assert_eq!(keyword(r#"{"not": false}"#, "1"), None);
     assert_eq!(
@@ -210,7 +270,8 @@ fn a_keyword_that_counts_its_schemas_answers_as_itself() {
 
 #[test]
 fn a_condition_chooses_the_schema_applied() {
-    let schema = r#"{"if": {"type": "string"}, "then": {"minLength": 2}, "else": {"type": "null"}}"#;
+    let schema =
+        r#"{"if": {"type": "string"}, "then": {"minLength": 2}, "else": {"type": "null"}}"#;
     assert_eq!(
         failed(schema, r#""a""#),
         Some(("minLength", "/then/minLength".to_owned(), 0..3))
@@ -229,14 +290,28 @@ fn a_check_is_held_to_the_work_and_nesting_the_limits_take() {
     let read = |limits: Limits| Schema::read_all("", &[("", r#"{"items": {}}"#)], &limits).unwrap();
     let error = read(Limits::new().work(2)).check("[1, 2]").unwrap_err();
     assert_eq!(error.kind(), "too_much");
-    assert_eq!((error.document(), error.at(), error.keyword()), (None, "", None));
-    assert!(read(Limits::new().work(3)).check("[1, 2]").unwrap().is_none());
+    assert_eq!(
+        (error.document(), error.at(), error.keyword()),
+        (None, "", None)
+    );
+    assert!(
+        read(Limits::new().work(3))
+            .check("[1, 2]")
+            .unwrap()
+            .is_none()
+    );
     let error = read(Limits::new().nesting(1)).check("[1]").unwrap_err();
     assert_eq!(error.kind(), "too_deep");
-    assert!(read(Limits::new().nesting(2)).check("[1]").unwrap().is_none());
+    assert!(
+        read(Limits::new().nesting(2))
+            .check("[1]")
+            .unwrap()
+            .is_none()
+    );
     // One for the schema, and the pattern's two instructions for each
     // character and one.
-    let pattern = Schema::read_all("", &[("", r#"{"pattern": "a"}"#)], &Limits::new().work(5)).unwrap();
+    let pattern =
+        Schema::read_all("", &[("", r#"{"pattern": "a"}"#)], &Limits::new().work(5)).unwrap();
     assert!(pattern.check(r#""a""#).unwrap().is_none());
     assert_eq!(pattern.check(r#""aaaa""#).unwrap_err().kind(), "too_much");
     // One for the schema, and one for a string looked up among the strings
@@ -249,7 +324,13 @@ fn a_check_is_held_to_the_work_and_nesting_the_limits_take() {
     )
     .unwrap();
     assert!(listed.check(r#""d""#).unwrap().is_none());
-    assert_eq!(listed.check(r#""e""#).unwrap().map(|failure| failure.keyword()), Some("enum"));
+    assert_eq!(
+        listed
+            .check(r#""e""#)
+            .unwrap()
+            .map(|failure| failure.keyword()),
+        Some("enum")
+    );
     assert!(listed.check("1").unwrap().is_none());
     assert_eq!(listed.check("null").unwrap_err().kind(), "too_much");
     // One for the schema, and one for each member looked up, by a name of
@@ -259,14 +340,23 @@ fn a_check_is_held_to_the_work_and_nesting_the_limits_take() {
     };
     let required = r#"{"required": ["a", "b", "c"]}"#;
     let value = r#"{"a": 1, "b": 2, "c": 3}"#;
-    assert_eq!(looked(required, 3).check(value).unwrap_err().kind(), "too_much");
+    assert_eq!(
+        looked(required, 3).check(value).unwrap_err().kind(),
+        "too_much"
+    );
     assert!(looked(required, 4).check(value).unwrap().is_none());
     let named = r#"{"properties": {"a": {}}, "additionalProperties": false}"#;
-    assert_eq!(looked(named, 3).check(r#"{"a": 1}"#).unwrap_err().kind(), "too_much");
+    assert_eq!(
+        looked(named, 3).check(r#"{"a": 1}"#).unwrap_err().kind(),
+        "too_much"
+    );
     assert!(looked(named, 4).check(r#"{"a": 1}"#).unwrap().is_none());
     // A class costs one for each of its ranges, for each character and one.
     let class = r#"{"pattern": "[ace]"}"#;
-    assert_eq!(looked(class, 8).check(r#""a""#).unwrap_err().kind(), "too_much");
+    assert_eq!(
+        looked(class, 8).check(r#""a""#).unwrap_err().kind(),
+        "too_much"
+    );
     assert!(looked(class, 9).check(r#""a""#).unwrap().is_none());
 }
 

@@ -342,8 +342,8 @@ impl Reader {
                 break;
             }
             let atom = self.class_atom(first)?;
-            let ranged = self.peek() == Some('-')
-                && self.peek_second().is_some_and(|after| after != ']');
+            let ranged =
+                self.peek() == Some('-') && self.peek_second().is_some_and(|after| after != ']');
             if ranged {
                 self.at = self.at.saturating_add(1);
                 let last = self.next().ok_or(Untaken)?;

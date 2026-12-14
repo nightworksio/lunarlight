@@ -85,8 +85,15 @@ pub(crate) enum Holds {
 /// Where `keyword` holds schemas. A keyword that is not taken holds none.
 pub(crate) fn holds(keyword: &str) -> Holds {
     match keyword {
-        "not" | "if" | "then" | "else" | "items" | "contains" | "additionalProperties"
-        | "propertyNames" | "contentSchema" => Holds::One,
+        "not"
+        | "if"
+        | "then"
+        | "else"
+        | "items"
+        | "contains"
+        | "additionalProperties"
+        | "propertyNames"
+        | "contentSchema" => Holds::One,
         "allOf" | "anyOf" | "oneOf" | "prefixItems" => Holds::List,
         "$defs" | "properties" | "patternProperties" | "dependentSchemas" => Holds::Named,
         _ => Holds::Nothing,
@@ -159,7 +166,12 @@ mod tests {
             .collect();
         assert_eq!(
             named,
-            ["properties", "patternProperties", "dependentSchemas", "$defs"]
+            [
+                "properties",
+                "patternProperties",
+                "dependentSchemas",
+                "$defs"
+            ]
         );
         assert_eq!(holds("const"), Holds::Nothing);
         assert_eq!(holds("unknown"), Holds::Nothing);

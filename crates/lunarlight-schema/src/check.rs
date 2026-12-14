@@ -114,7 +114,9 @@ impl Schema {
             schema: self,
             work: 0,
         };
-        Ok(run.apply(self.entry, &value, 1)?.map(|found| self.failure(found)))
+        Ok(run
+            .apply(self.entry, &value, 1)?
+            .map(|found| self.failure(found)))
     }
 
     /// `found`, with its place written out.
@@ -122,7 +124,9 @@ impl Schema {
         let (document, at) = self
             .places
             .get(found.id)
-            .map_or((0, Pointer::root()), |(document, at)| (*document, at.clone()));
+            .map_or((0, Pointer::root()), |(document, at)| {
+                (*document, at.clone())
+            });
         let at = if found.keyword == "false" {
             at
         } else {

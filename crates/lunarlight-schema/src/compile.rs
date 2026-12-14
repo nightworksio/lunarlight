@@ -177,7 +177,10 @@ impl Schema {
         let schema = Self {
             compiled,
             places,
-            documents: documents.iter().map(|(name, _)| (*name).to_owned()).collect(),
+            documents: documents
+                .iter()
+                .map(|(name, _)| (*name).to_owned())
+                .collect(),
             entry: index.roots.get(first).copied().unwrap_or(0),
             roots: index.roots.clone(),
             limits: *limits,
@@ -198,7 +201,9 @@ impl Schema {
         let (document, at) = self
             .places
             .get(id)
-            .map_or((0, Pointer::root()), |(document, at)| (*document, at.clone()));
+            .map_or((0, Pointer::root()), |(document, at)| {
+                (*document, at.clone())
+            });
         let name = self.documents.get(document).map_or("", String::as_str);
         let at = match keyword {
             Some(keyword) => at.child(keyword),
@@ -232,7 +237,9 @@ impl Schema {
                 *mark = OPEN;
             }
             while let Some((id, next)) = stack.last_mut() {
-                let edges = self.keywords(*id).map_or(&[][..], |keywords| &keywords.in_place);
+                let edges = self
+                    .keywords(*id)
+                    .map_or(&[][..], |keywords| &keywords.in_place);
                 let Some(&to) = edges.get(*next) else {
                     if let Some(mark) = state.get_mut(*id) {
                         *mark = DONE;
@@ -323,7 +330,9 @@ impl Reader<'_, '_, '_> {
         node.children()
             .enumerate()
             .map(|(at, child)| {
-                let name = child.key().map_or_else(|| at.to_string(), |key| key.name().to_owned());
+                let name = child
+                    .key()
+                    .map_or_else(|| at.to_string(), |key| key.name().to_owned());
                 Ok((name, self.schema(key, child)?))
             })
             .collect()
@@ -440,12 +449,17 @@ impl Reader<'_, '_, '_> {
                 };
                 for named in object.members() {
                     let needs = self.strings(key, named)?;
-                    self.keywords.dependent_required.push((named.name().to_owned(), needs));
+                    self.keywords
+                        .dependent_required
+                        .push((named.name().to_owned(), needs));
                 }
             }
             "prefixItems" => {
-                self.keywords.prefix_items =
-                    self.schemas(key, member)?.into_iter().map(|(_, id)| id).collect();
+                self.keywords.prefix_items = self
+                    .schemas(key, member)?
+                    .into_iter()
+                    .map(|(_, id)| id)
+                    .collect();
             }
             "items" => self.keywords.items = Some(self.schema(key, member)?),
             "contains" => self.keywords.contains = Some(self.schema(key, member)?),
@@ -470,11 +484,20 @@ impl Reader<'_, '_, '_> {
             "propertyNames" => self.keywords.property_names = Some(self.schema(key, member)?),
             "dependentSchemas" => {
                 self.keywords.dependent_schemas = self.schemas(key, member)?;
-                let ids: Vec<usize> = self.keywords.dependent_schemas.iter().map(|(_, id)| *id).collect();
+                let ids: Vec<usize> = self
+                    .keywords
+                    .dependent_schemas
+                    .iter()
+                    .map(|(_, id)| *id)
+                    .collect();
                 self.keywords.in_place.extend(ids);
             }
             "allOf" | "anyOf" | "oneOf" => {
-                let ids: Vec<usize> = self.schemas(key, member)?.into_iter().map(|(_, id)| id).collect();
+                let ids: Vec<usize> = self
+                    .schemas(key, member)?
+                    .into_iter()
+                    .map(|(_, id)| id)
+                    .collect();
                 self.keywords.in_place.extend(&ids);
                 match key {
                     "allOf" => self.keywords.all_of = ids,
@@ -512,10 +535,12 @@ impl Reader<'_, '_, '_> {
         let invalid = || self.error(Kind::Invalid, "type", None);
         match member.value() {
             Value::String(name) => bit(name).ok_or_else(invalid),
-            Value::Array(array) if !array.is_empty() => array.items().try_fold(0_u8, |set, item| {
-                let one = item.as_str().and_then(bit).ok_or_else(invalid)?;
-                Ok(set | one)
-            }),
+            Value::Array(array) if !array.is_empty() => {
+                array.items().try_fold(0_u8, |set, item| {
+                    let one = item.as_str().and_then(bit).ok_or_else(invalid)?;
+                    Ok(set | one)
+                })
+            }
             _ => Err(invalid()),
         }
     }

@@ -78,7 +78,13 @@ impl<'d, 't> Index<'d, 't> {
             let first = index.places.len();
             index.resources.insert(text.uri.clone(), first);
             index.roots.push(first);
-            index.walk(document, text.document.root(), Pointer::root(), &text.uri, None)?;
+            index.walk(
+                document,
+                text.document.root(),
+                Pointer::root(),
+                &text.uri,
+                None,
+            )?;
         }
         Ok(index)
     }
@@ -219,12 +225,7 @@ impl<'d, 't> Index<'d, 't> {
         };
         let key = hidden.name();
         let at = pointer.clone().child(key);
-        Err(self.error(
-            Kind::Duplicate,
-            document,
-            &at,
-            Some(keyword.unwrap_or(key)),
-        ))
+        Err(self.error(Kind::Duplicate, document, &at, Some(keyword.unwrap_or(key))))
     }
 
     /// The schema at `node`, given its place among them.
@@ -285,8 +286,7 @@ impl<'d, 't> Index<'d, 't> {
             .fold(place.pointer.clone(), |whole, token| whole.child(token));
         let text = self.texts.get(place.document).ok_or(Kind::Unresolved)?;
         let node = text.document.pointed(&whole).ok_or(Kind::Unresolved)?;
-        self.schema_at(place.document, node)
-            .ok_or(Kind::Unresolved)
+        self.schema_at(place.document, node).ok_or(Kind::Unresolved)
     }
 }
 

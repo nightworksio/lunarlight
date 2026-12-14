@@ -27,9 +27,7 @@ const UNMODELLED: &str = "No types were read from the schema.";
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
         let (what, means, todo) = match self.reason() {
-            Kind::Json if self.document().is_none() => {
-                ("The JSON cannot be read.", UNREAD, REPAIR)
-            }
+            Kind::Json if self.document().is_none() => ("The JSON cannot be read.", UNREAD, REPAIR),
             Kind::Json => ("The schema cannot be read.", UNREAD, REPAIR),
             Kind::Untaken => (
                 "The schema uses a keyword that is not taken.",
@@ -66,7 +64,11 @@ impl Explain for Error {
                 UNTAKEN,
                 "Read into the value before a schema refers back to itself.",
             ),
-            Kind::TooLarge => ("The schema is larger than this application takes.", LARGER, SPLIT),
+            Kind::TooLarge => (
+                "The schema is larger than this application takes.",
+                LARGER,
+                SPLIT,
+            ),
             Kind::TooDeep | Kind::TooMuch => (
                 "The value is larger than this application checks.",
                 UNFINISHED,

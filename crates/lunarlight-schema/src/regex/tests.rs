@@ -115,7 +115,10 @@ fn escapes_name_the_characters_they_say() {
     assert!(found("^\\0$", "\0"));
     assert!(found("^\\x41$", "A"));
     assert!(found("^\\u0041$", "A"));
-    assert!(found("^\\^\\$\\\\\\.\\*\\+\\?\\(\\)\\[\\]\\{\\}\\|\\/$", "^$\\.*+?()[]{}|/"));
+    assert!(found(
+        "^\\^\\$\\\\\\.\\*\\+\\?\\(\\)\\[\\]\\{\\}\\|\\/$",
+        "^$\\.*+?()[]{}|/"
+    ));
 }
 
 #[test]
@@ -172,7 +175,11 @@ fn what_is_not_taken_is_refused() {
         "[\\",
         "[a-",
     ] {
-        assert_eq!(Regex::new(pattern, 2_000), Err(Refused::Pattern), "{pattern}");
+        assert_eq!(
+            Regex::new(pattern, 2_000),
+            Err(Refused::Pattern),
+            "{pattern}"
+        );
     }
 }
 
@@ -205,7 +212,10 @@ fn a_pattern_compiles_to_no_more_instructions_than_the_limit() {
     assert_eq!(Regex::new("a{10}", 10), Err(Refused::TooLarge));
     assert_eq!(Regex::new("a{1000000000}", 2_000), Err(Refused::TooLarge));
     assert_eq!(Regex::new("(){1000000000}", 2_000), Err(Refused::TooLarge));
-    assert_eq!(Regex::new("(){0,1000000000}", 2_000), Err(Refused::TooLarge));
+    assert_eq!(
+        Regex::new("(){0,1000000000}", 2_000),
+        Err(Refused::TooLarge)
+    );
     assert_eq!(Regex::new("a", 1), Err(Refused::TooLarge));
 }
 
@@ -227,11 +237,17 @@ fn a_class_is_merged_and_complemented_over_every_code_point() {
     let all = Class::of(vec![(0, LAST)]);
     assert_eq!(all.complement().ranges().count(), 0);
     assert_eq!(
-        Class::of(Vec::new()).complement().ranges().collect::<Vec<_>>(),
+        Class::of(Vec::new())
+            .complement()
+            .ranges()
+            .collect::<Vec<_>>(),
         [(0, LAST)]
     );
     assert_eq!(
-        Class::of(vec![(0, 5)]).complement().ranges().collect::<Vec<_>>(),
+        Class::of(vec![(0, 5)])
+            .complement()
+            .ranges()
+            .collect::<Vec<_>>(),
         [(6, LAST)]
     );
     assert_eq!(Class::escaped('x'), None);

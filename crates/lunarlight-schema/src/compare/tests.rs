@@ -21,13 +21,22 @@ fn changes(before: &str, after: &str) -> Vec<(String, &'static str, bool, bool)>
         .collect()
 }
 
-fn one(at: &str, what: &'static str, reader: bool, writer: bool) -> (String, &'static str, bool, bool) {
+fn one(
+    at: &str,
+    what: &'static str,
+    reader: bool,
+    writer: bool,
+) -> (String, &'static str, bool, bool) {
     (at.to_owned(), what, reader, writer)
 }
 
 /// A schema with one type, `Report`, of one field.
 fn report(field: &str, schema: &str, required: bool) -> String {
-    let required = if required { format!(r#""{field}""#) } else { String::new() };
+    let required = if required {
+        format!(r#""{field}""#)
+    } else {
+        String::new()
+    };
     format!(
         r##"{{"$defs": {{"Report": {{"type": "object", "properties": {{"{field}": {schema}}}, "required": [{required}]}}}}, "$ref": "#/$defs/Report"}}"##
     )
@@ -61,7 +70,13 @@ fn what_a_value_means_is_not_compared() {
 
 #[test]
 fn a_nullable_value_or_a_union_reads_the_same_whichever_order_it_is_written_in() {
-    assert!(changes(r#"{"type": ["string", "null"]}"#, r#"{"type": ["null", "string"]}"#).is_empty());
+    assert!(
+        changes(
+            r#"{"type": ["string", "null"]}"#,
+            r#"{"type": ["null", "string"]}"#
+        )
+        .is_empty()
+    );
     assert!(
         changes(
             r##"{"oneOf": [{"type": "null"}, {"$ref": "#/$defs/Plan"}], "$defs": {"Plan": {}}}"##,
@@ -101,7 +116,8 @@ fn a_field_that_is_gone_is_named() {
 
 #[test]
 fn a_field_gone_from_a_closed_object_breaks_its_writers_too() {
-    let before = r#"{"type": "object", "properties": {"a": {}, "b": {}}, "additionalProperties": false}"#;
+    let before =
+        r#"{"type": "object", "properties": {"a": {}, "b": {}}, "additionalProperties": false}"#;
     let after = r#"{"type": "object", "properties": {"a": {}}, "additionalProperties": false}"#;
     assert_eq!(changes(before, after), [one("#.b", "removed", true, true)]);
 }
@@ -109,7 +125,9 @@ fn a_field_gone_from_a_closed_object_breaks_its_writers_too() {
 #[test]
 fn a_field_gone_under_typed_members_breaks_its_writers_unless_they_take_anything() {
     let with = |properties: &str, rest: &str| {
-        format!(r#"{{"type": "object", "properties": {{{properties}}}, "additionalProperties": {rest}}}"#)
+        format!(
+            r#"{{"type": "object", "properties": {{{properties}}}, "additionalProperties": {rest}}}"#
+        )
     };
     let typed = |properties: &str| with(properties, r#"{"type": "string"}"#);
     assert_eq!(
@@ -125,13 +143,21 @@ fn a_field_gone_under_typed_members_breaks_its_writers_unless_they_take_anything
 
 #[test]
 fn a_field_that_changed_type_is_retyped() {
-    let before = report("supported", r#"{"type": "array", "items": {"type": "integer", "format": "uint32"}}"#, true);
+    let before = report(
+        "supported",
+        r#"{"type": "array", "items": {"type": "integer", "format": "uint32"}}"#,
+        true,
+    );
     let after = report("supported", r#"{"type": "string"}"#, true);
     assert_eq!(
         changes(&before, &after),
         [one("Report.supported", "retyped", true, true)]
     );
-    let after = report("supported", r#"{"type": "array", "items": {"type": "integer", "format": "uint64"}}"#, true);
+    let after = report(
+        "supported",
+        r#"{"type": "array", "items": {"type": "integer", "format": "uint64"}}"#,
+        true,
+    );
     assert_eq!(
         changes(&before, &after),
         [one("Report.supported[]", "retyped", true, true)]
@@ -213,7 +239,11 @@ fn a_string_that_becomes_a_closed_set_of_strings_is_narrowed() {
         changes(&after, &before),
         [one("Report.reversal", "widened", true, false)]
     );
-    let inline = beside_a_set("reversal", r#"{"enum": ["whole", "none"]}"#, r#"{"enum": ["x"]}"#);
+    let inline = beside_a_set(
+        "reversal",
+        r#"{"enum": ["whole", "none"]}"#,
+        r#"{"enum": ["x"]}"#,
+    );
     assert_eq!(
         changes(&before, &inline),
         [one("Report.reversal", "narrowed", false, true)]
@@ -227,14 +257,26 @@ fn a_string_that_becomes_a_closed_set_of_strings_is_narrowed() {
 fn a_string_that_becomes_anything_else_by_reference_is_retyped() {
     let before = beside_a_set("reversal", r#"{"type": "string"}"#, r#"{"enum": ["x"]}"#);
     for after in [
-        beside_a_set("reversal", r##"{"$ref": "#/$defs/Set"}"##, r#"{"enum": ["x", 1]}"#),
-        beside_a_set("reversal", r##"{"$ref": "#/$defs/Set"}"##, r#"{"type": "object"}"#),
+        beside_a_set(
+            "reversal",
+            r##"{"$ref": "#/$defs/Set"}"##,
+            r#"{"enum": ["x", 1]}"#,
+        ),
+        beside_a_set(
+            "reversal",
+            r##"{"$ref": "#/$defs/Set"}"##,
+            r#"{"type": "object"}"#,
+        ),
     ] {
         let found: Vec<_> = changes(&before, &after)
             .into_iter()
             .filter(|change| change.0 == "Report.reversal")
             .collect();
-        assert_eq!(found, [one("Report.reversal", "retyped", true, true)], "{after}");
+        assert_eq!(
+            found,
+            [one("Report.reversal", "retyped", true, true)],
+            "{after}"
+        );
     }
 }
 
@@ -243,7 +285,11 @@ fn a_string_that_becomes_anything_else_by_reference_is_retyped() {
 #[test]
 fn only_a_string_is_narrowed_to_a_set_of_strings() {
     let before = beside_a_set("reversal", r#"{"type": "integer"}"#, r#"{"enum": ["x"]}"#);
-    let after = beside_a_set("reversal", r##"{"$ref": "#/$defs/Set"}"##, r#"{"enum": ["x"]}"#);
+    let after = beside_a_set(
+        "reversal",
+        r##"{"$ref": "#/$defs/Set"}"##,
+        r#"{"enum": ["x"]}"#,
+    );
     assert_eq!(
         changes(&before, &after),
         [one("Report.reversal", "retyped", true, true)]
@@ -252,8 +298,16 @@ fn only_a_string_is_narrowed_to_a_set_of_strings() {
 
 #[test]
 fn a_value_taken_out_of_a_set_breaks_both_and_one_added_neither() {
-    let before = beside_a_set("reversal", r#"{"type": "string"}"#, r#"{"enum": ["whole", "none"]}"#);
-    let after = beside_a_set("reversal", r#"{"type": "string"}"#, r#"{"enum": ["whole"]}"#);
+    let before = beside_a_set(
+        "reversal",
+        r#"{"type": "string"}"#,
+        r#"{"enum": ["whole", "none"]}"#,
+    );
+    let after = beside_a_set(
+        "reversal",
+        r#"{"type": "string"}"#,
+        r#"{"enum": ["whole"]}"#,
+    );
     assert_eq!(
         changes(&before, &after),
         [one("Set = \"none\"", "value_removed", true, true)]
@@ -349,9 +403,8 @@ fn maps_and_tuples_are_compared_by_what_they_hold() {
 
 #[test]
 fn the_members_beside_a_struct_s_fields_may_be_closed_opened_or_typed() {
-    let struct_with = |rest: &str| {
-        format!(r#"{{"properties": {{"a": {{}}}}, "additionalProperties": {rest}}}"#)
-    };
+    let struct_with =
+        |rest: &str| format!(r#"{{"properties": {{"a": {{}}}}, "additionalProperties": {rest}}}"#);
     let open = struct_with("true");
     let closed = struct_with("false");
     let typed = struct_with(r#"{"type": "string"}"#);
@@ -362,7 +415,10 @@ fn the_members_beside_a_struct_s_fields_may_be_closed_opened_or_typed() {
     assert_eq!(changes(&closed, &typed), [one("#", "opened", false, false)]);
     assert_eq!(changes(&open, &typed), [one("#", "narrowed", false, true)]);
     assert_eq!(changes(&typed, &open), [one("#", "widened", true, false)]);
-    assert_eq!(changes(&typed, &retyped), [one("#{}", "retyped", true, true)]);
+    assert_eq!(
+        changes(&typed, &retyped),
+        [one("#{}", "retyped", true, true)]
+    );
 }
 
 #[test]
@@ -407,6 +463,12 @@ fn each_kind_of_change_has_its_name() {
     assert_eq!(written(&Constant::Bool(false)), "false");
     assert_eq!(written(&Constant::Number("1.50".to_owned())), "1.50");
     assert_eq!(written(&Constant::String("a\"b".to_owned())), r#""a\"b""#);
-    assert!(same(&Constant::Number("1".to_owned()), &Constant::Number("1.0".to_owned())));
-    assert!(!same(&Constant::Number("1".to_owned()), &Constant::String("1".to_owned())));
+    assert!(same(
+        &Constant::Number("1".to_owned()),
+        &Constant::Number("1.0".to_owned())
+    ));
+    assert!(!same(
+        &Constant::Number("1".to_owned()),
+        &Constant::String("1".to_owned())
+    ));
 }

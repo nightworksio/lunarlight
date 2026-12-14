@@ -71,10 +71,16 @@ fn answered(case: &str, input: &Json) -> Json {
                 })
             }))
         })),
-        "model" => outcome(read(input).and_then(|schema| schema.model()).map(|model| written(&model))),
+        "model" => outcome(
+            read(input)
+                .and_then(|schema| schema.model())
+                .map(|model| written(&model)),
+        ),
         "compare" => {
-            let before = read(&json!({ "documents": input["before"].clone() })).and_then(|schema| schema.model());
-            let after = read(&json!({ "documents": input["after"].clone() })).and_then(|schema| schema.model());
+            let before = read(&json!({ "documents": input["before"].clone() }))
+                .and_then(|schema| schema.model());
+            let after = read(&json!({ "documents": input["after"].clone() }))
+                .and_then(|schema| schema.model());
             outcome(before.and_then(|before| {
                 let after = after?;
                 Ok(compare(&before, &after)
@@ -239,7 +245,9 @@ fn shape(shape: &Shape) -> Json {
                 "fields": structure(&variant.fields),
             })).collect::<Vec<_>>(),
         } }),
-        Shape::Untagged(options) => json!({ "untagged": options.iter().map(ty).collect::<Vec<_>>() }),
+        Shape::Untagged(options) => {
+            json!({ "untagged": options.iter().map(ty).collect::<Vec<_>>() })
+        }
         Shape::Alias(alias) => json!({ "alias": ty(alias) }),
     }
 }

@@ -290,9 +290,8 @@ impl Regex {
 
 /// Whether `assertion` is so at the place `at` of `chars`.
 fn holds(assertion: Assertion, at: usize, chars: &[char]) -> bool {
-    let word = |one: Option<&char>| {
-        one.is_some_and(|one| one.is_ascii_alphanumeric() || *one == '_')
-    };
+    let word =
+        |one: Option<&char>| one.is_some_and(|one| one.is_ascii_alphanumeric() || *one == '_');
     let before = at.checked_sub(1).and_then(|before| chars.get(before));
     let boundary = word(before) != word(chars.get(at));
     match assertion {

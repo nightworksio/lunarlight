@@ -69,7 +69,11 @@ impl Decimal {
                 exponent = exponent.saturating_neg();
             }
         }
-        Some(Self::made(negative, digits, exponent.saturating_sub(fraction)))
+        Some(Self::made(
+            negative,
+            digits,
+            exponent.saturating_sub(fraction),
+        ))
     }
 
     /// `digits` times ten to the `exponent`, written the one way.
@@ -164,7 +168,11 @@ impl Decimal {
             .lead()
             .cmp(&other.lead())
             .then_with(|| self.digits.cmp(&other.digits));
-        if self.negative { larger.reverse() } else { larger }
+        if self.negative {
+            larger.reverse()
+        } else {
+            larger
+        }
     }
 
     /// Whether it is `divisor` times a whole number. `divisor` is above
