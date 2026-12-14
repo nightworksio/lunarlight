@@ -68,13 +68,12 @@ export interface BotFrameworkDelivery {
     readonly cloud?: BotFrameworkCloud | undefined;
 }
 
-/** The cloud `given` names, refused where it names none. */
-export function cloudOf(given: BotFrameworkCloud | undefined): BotFrameworkCloud {
-    const named = given ?? 'public';
-    if (!Object.hasOwn(BOT_FRAMEWORK_CLOUDS, named)) {
-        throw new TypeError(`${JSON.stringify(named)} is no cloud of the Bot Framework`);
+/** The cloud `given` names, `public` where none is given, refused where it names none. */
+export function cloudOf(given: BotFrameworkCloud = 'public'): BotFrameworkCloud {
+    if (!Object.hasOwn(BOT_FRAMEWORK_CLOUDS, given)) {
+        throw new TypeError(`${JSON.stringify(given)} is no cloud of the Bot Framework`);
     }
-    return named;
+    return given;
 }
 
 /**
