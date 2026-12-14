@@ -14,8 +14,8 @@ default:
 # The rest each need a tool or a backend that `ci` does not ask a machine to
 # have, and each has a recipe of its own: the adapters' suites against their
 # backends (`postgres`, `dynamodb`, `workerd`, `wasmtime`, `spin`,
-# `deno-kv`), the TypeScript packages (`ts`), the fastly-kv and
-# ext-lunarlight workspaces (`fastly-kv`, `php-ext`), each crate built
+# `deno-kv`), the TypeScript packages (`ts`), the Fastly and
+# ext-lunarlight workspaces (`fastly-kv`, `egress-fastly`, `php-ext`), each crate built
 # by itself (`alone`), Moth's hosts, which need the target of each
 # (`moth-hosts`), and what runs nightly: the benchmarks (`bench`) and
 # the fuzz targets (`fuzz-each`).
@@ -332,6 +332,14 @@ deno-kv *ARGS:
 # The gates of the fastly-kv workspace, run from inside it.
 fastly-kv *STEPS:
     .github/scripts/fastly-kv.sh {{STEPS}}
+
+# Not part of `ci`, and part of CI, as fastly-kv is: a workspace of its own
+# whose tests run in Viceroy, and whose hosted suite needs node as well.
+# egress-fastly.sh names the steps, as fastly-kv.sh does.
+
+# The gates of the egress-fastly workspace, run from inside it.
+egress-fastly *STEPS:
+    .github/scripts/egress-fastly.sh {{STEPS}}
 
 # Not part of `ci`, and part of CI: ext-lunarlight is a workspace of its
 # own, which builds against PHP 8.4 with php-config and against libclang.

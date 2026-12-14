@@ -3,7 +3,7 @@
 # wasm32 builds of every core crate, the dependency audits, the shared
 # vectors, spelling, links, Markdown, the line cap, the sign-offs, the scripts and the workflows
 # themselves, the adapters against their real backends and runtimes, the
-# TypeScript packages, the fastly-kv workspace, each crate built by itself,
+# TypeScript packages, the Fastly workspaces, each crate built by itself,
 # and mutation testing in shards. Formatting, spelling, the workflows, the
 # suite, coverage, the dependency audits, the mutants and the vectors are
 # the kit's tiers (kit-rust.yml, kit-ts.yml), which the rust and ts jobs
@@ -63,6 +63,7 @@ jobs:
       actions: read
     outputs:
       fastly-kv: ${{ steps.bases.outputs.fastly-kv }}
+      egress-fastly: ${{ steps.bases.outputs.egress-fastly }}
       commits: ${{ steps.bases.outputs.commits }}
       ts: ${{ steps.bases.outputs.ts }}
     steps:
@@ -80,7 +81,7 @@ jobs:
           BRANCHES: ${{ github.ref_name }} ${{ github.event.repository.default_branch }}
         run: |
           set -euo pipefail
-          for tier in "fastly-kv=fastly-kv-mutants" "commits=commits" "ts=ts"; do
+          for tier in "fastly-kv=fastly-kv-mutants" "egress-fastly=egress-fastly-mutants" "commits=commits" "ts=ts"; do
             base="$BASE"
             # Whether a commit builds cannot change, so the commits a run
             # found broken are not asked again (green-base.sh, ANSWERED).
@@ -536,6 +537,80 @@ jobs:
           retention-days: 7
       - *save
 
+  # lunarlight-egress-fastly is a workspace of its own, which no other job
+  # reaches. egress-fastly.sh runs each gate from inside it: its tests in
+  # Viceroy, and the suite of every host that connects by itself, built into
+  # a Compute program and run in Viceroy against egress's service on node.
+  # `just egress-fastly` runs the same.
+  egress-fastly:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+        with:
+          target: standalone/lunarlight-egress-fastly/target
+          lock: standalone/lunarlight-egress-fastly/Cargo.lock
+      - run: rustup target add wasm32-wasip1
+      - run: .github/scripts/install-tool.sh cargo-nextest
+      - run: .github/scripts/install-tool.sh cargo-llvm-cov
+      - run: .github/scripts/install-tool.sh cargo-deny
+      - run: .github/scripts/install-tool.sh viceroy
+      - run: .github/scripts/egress-fastly.sh
+      - *save
+
+  # Every mutant of the egress-fastly workspace, made in place, as
+  # fastly-kv-mutants makes fastly-kv's: a push that left the workspace as
+  # it was mutates nothing of it.
+  egress-fastly-mutants:
+    needs: bases
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - id: changed
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ needs.bases.outputs.egress-fastly }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = push ] && git cat-file -e "${BEFORE}^{commit}" 2>/dev/null \
+            && git diff --quiet "$BEFORE" HEAD -- standalone/lunarlight-egress-fastly; then
+            echo "The push left standalone/lunarlight-egress-fastly as it was."
+            echo "mutate=no" >> "$GITHUB_OUTPUT"
+          else
+            echo "mutate=yes" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.changed.outputs.mutate == 'yes'
+        uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+        with:
+          target: ""
+          lock: standalone/lunarlight-egress-fastly/Cargo.lock
+      - if: steps.changed.outputs.mutate == 'yes'
+        run: .github/scripts/install-tool.sh cargo-nextest
+      - if: steps.changed.outputs.mutate == 'yes'
+        run: .github/scripts/install-tool.sh cargo-mutants
+      - if: steps.changed.outputs.mutate == 'yes'
+        run: .github/scripts/egress-fastly.sh mutants
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: egress-fastly-mutants
+          path: standalone/lunarlight-egress-fastly/mutants.out
+          retention-days: 7
+      - *save
+
   # The API documentation of every crate, every feature on, with every warning
   # an error: a link that leads nowhere or a doc that does not render is a
   # doc that misleads. `just docs` runs the same.
@@ -793,7 +868,7 @@ jobs:
   # Every job's result, as a table in the run's summary and as ci-report.json,
   # kept for a month (report.py). It fails where a job failed.
   report:
-    needs: [bases, clippy, reach, commits, rust, postgres, workerd, dynamodb, wasmtime, spin, deno-kv, ts, temporal, fastly-kv, fastly-kv-mutants, docs, bench, msrv, wasm, moth-hosts, c, miri, alone, unused, links, markdown, lines, signed-off, scripts]
+    needs: [bases, clippy, reach, commits, rust, postgres, workerd, dynamodb, wasmtime, spin, deno-kv, ts, temporal, fastly-kv, fastly-kv-mutants, egress-fastly, egress-fastly-mutants, docs, bench, msrv, wasm, moth-hosts, c, miri, alone, unused, links, markdown, lines, signed-off, scripts]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
