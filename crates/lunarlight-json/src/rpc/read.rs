@@ -52,10 +52,7 @@ impl<'d> Request<'d> {
     /// id `null`.
     #[must_use]
     pub const fn is_notification(&self) -> bool {
-        matches!(
-            (self.version, self.id),
-            (_, None) | (Version::One, Some(Id::Null))
-        )
+        self.version.notifies(self.id)
     }
 }
 

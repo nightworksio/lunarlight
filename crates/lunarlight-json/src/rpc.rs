@@ -72,6 +72,13 @@ impl Version {
             Self::Two => "2.0",
         }
     }
+
+    /// Whether a call in this version named by `id` is answered with
+    /// nothing: it has no id, or, in 1.0, the id `null`. A call that is
+    /// read and one that is written are told apart the same way.
+    pub(crate) const fn notifies(self, id: Option<Id<'_>>) -> bool {
+        matches!((self, id), (_, None) | (Self::One, Some(Id::Null)))
+    }
 }
 
 /// What a call is named by, which its answer repeats: a string, a number
