@@ -123,6 +123,7 @@
   "CREDENTIAL_LAST_WORDS": [
     "_pass"
   ],
+  "CROWDED": 4096,
   "DATABASES": [
     "mysql",
     "mysqldump",
@@ -145,6 +146,7 @@
   "LONGEST_EDGE": 56,
   "LONGEST_NAME": 64,
   "LOOK": 128,
+  "MARGIN_SECONDS": 600,
   "MOST_LAYERS": 3,
   "NAME": "private_key",
   "NESTED": "^[\\[{][\\[{ \\t]*(?:\\\\*[\"']|:?[A-Za-z0-9_.-]+[:=])",
@@ -247,6 +249,7 @@
     "failed",
     "skipped"
   ],
+  "RETAINED_SECONDS": 86400,
   "RUN": 128,
   "SEGMENT": "(?:[A-Za-z0-9._~!$*+=:@-]|%(?:[013-9A-Fa-f][0-9A-Fa-f]|2[0-9A-Ea-e]))+",
   "SHAPES": [

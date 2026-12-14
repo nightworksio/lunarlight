@@ -2,15 +2,15 @@
 //! themselves to, written into `tables.json` for their tests to read, each
 //! under the name of its constant: the words of a key, the shapes that ship,
 //! what a segment of a URL's path is written with, the parts of a private
-//! key's block, the bounds of a line, and what a line is made of to slow a
-//! rule down.
+//! key's block, the bounds of a line, what a line is made of to slow a
+//! rule down, and how long values learned are held and how many are many.
 
 use std::str;
 
 use lunarlight_testkit::tables::Tables;
 use serde_json::json;
 
-use crate::MOST_LAYERS;
+use crate::{Learned, MOST_LAYERS};
 use crate::block::{BODY, BODY_START, FULL, HEADER, LONGEST_EDGE, NAME, PATTERN, RUN, WITHIN};
 use crate::checksum::Checksum;
 use crate::fields::flags::{BETWEEN, DATABASES, LOGINS};
@@ -42,6 +42,7 @@ fn the_tables_are_the_constants() {
             "ESCAPED": ESCAPED,
             "CREDENTIAL_ENDINGS": CREDENTIAL_ENDINGS,
             "CREDENTIAL_LAST_WORDS": CREDENTIAL_LAST_WORDS,
+            "CROWDED": Learned::CROWDED,
             "DATABASES": DATABASES,
             "FULL": FULL,
             "HEADER": HEADER,
@@ -50,6 +51,7 @@ fn the_tables_are_the_constants() {
             "LONGEST_EDGE": LONGEST_EDGE,
             "LONGEST_NAME": LONGEST_NAME,
             "LOOK": LOOK,
+            "MARGIN_SECONDS": Learned::MARGIN.as_secs(),
             "MOST_LAYERS": MOST_LAYERS,
             "NAME": NAME,
             "NESTED": NESTED,
@@ -62,6 +64,7 @@ fn the_tables_are_the_constants() {
             "RANDOM": RANDOM,
             "READINGS": READINGS,
             "RESULTS": RESULTS,
+            "RETAINED_SECONDS": Learned::RETAINED.as_secs(),
             "RUN": RUN,
             "SEGMENT": SEGMENT,
             "SHAPES": SHAPES
