@@ -146,7 +146,10 @@ fn a_delivery_names_the_scheme_it_was_checked_under() {
     };
     // Two credentials that sign nothing name no id, and their schemes tell
     // them apart.
-    let matrix = checked(&vendors::MATRIX_APPSERVICE, &[("authorization", "Bearer hs-token")]);
+    let matrix = checked(
+        &vendors::MATRIX_APPSERVICE,
+        &[("authorization", "Bearer hs-token")],
+    );
     let gitlab = checked(&vendors::GITLAB_TOKEN, &[("x-gitlab-token", "hs-token")]);
     assert_eq!((matrix.proof(), matrix.id()), (ProofKind::Presented, None));
     assert_eq!((gitlab.proof(), gitlab.id()), (ProofKind::Presented, None));

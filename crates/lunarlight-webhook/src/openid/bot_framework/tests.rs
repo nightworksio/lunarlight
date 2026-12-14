@@ -46,18 +46,31 @@ fn verified(cloud: BotFramework, headers: &Headers, keys: &JwkSet) -> Result<IdT
 #[test]
 fn each_cloud_names_its_issuer_and_its_metadata() {
     assert_eq!(BotFramework::default(), BotFramework::Public);
-    assert_eq!(BotFramework::ALL, [BotFramework::Public, BotFramework::UsGovernment]);
+    assert_eq!(
+        BotFramework::ALL,
+        [BotFramework::Public, BotFramework::UsGovernment]
+    );
     for cloud in BotFramework::ALL {
         assert_eq!(BotFramework::named(cloud.name()), Some(cloud));
         assert!(cloud.issuer().starts_with("https://api.botframework."));
-        assert!(cloud.metadata().ends_with("/v1/.well-known/openidconfiguration"));
+        assert!(
+            cloud
+                .metadata()
+                .ends_with("/v1/.well-known/openidconfiguration")
+        );
     }
     assert_eq!(BotFramework::Public.name(), "public");
     assert_eq!(BotFramework::UsGovernment.name(), "us_government");
     assert_eq!(BotFramework::named("Public"), None);
     assert_eq!(BotFramework::named("us_government_dod"), None);
-    assert_eq!(BotFramework::Public.issuer(), "https://api.botframework.com");
-    assert_eq!(BotFramework::UsGovernment.issuer(), "https://api.botframework.us");
+    assert_eq!(
+        BotFramework::Public.issuer(),
+        "https://api.botframework.com"
+    );
+    assert_eq!(
+        BotFramework::UsGovernment.issuer(),
+        "https://api.botframework.us"
+    );
     assert_eq!(
         BotFramework::Public.metadata(),
         "https://login.botframework.com/v1/.well-known/openidconfiguration"
@@ -233,7 +246,11 @@ fn a_key_set_is_read_within_crypto_s_limits() {
     };
     assert!(BotFramework::endorsed(keys(limits.most_keys()).as_bytes(), "msteams").is_ok());
     assert_eq!(
-        BotFramework::endorsed(keys(limits.most_keys().saturating_add(1)).as_bytes(), "msteams").unwrap_err(),
+        BotFramework::endorsed(
+            keys(limits.most_keys().saturating_add(1)).as_bytes(),
+            "msteams"
+        )
+        .unwrap_err(),
         Refused::UnusableKey
     );
 }

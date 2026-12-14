@@ -42,7 +42,10 @@ mod tests {
     fn a_key_named_twice_is_refused_and_anything_else_is_read_as_serde_reads_it() {
         assert_eq!(read(br#"{"a":1,"b":[{"c":2}]}"#).unwrap()["b"][0]["c"], 2);
         assert_eq!(read(br#"{"aud":"a","aud":"b"}"#), Err(Unread::Repeated));
-        assert_eq!(read(br#"[{"x":1},{"y":{"z":1,"z":2}}]"#), Err(Unread::Repeated));
+        assert_eq!(
+            read(br#"[{"x":1},{"y":{"z":1,"z":2}}]"#),
+            Err(Unread::Repeated)
+        );
         assert_eq!(read(br#"{"a":1,"a":2}"#), Err(Unread::Repeated));
         assert_eq!(read(br#"[{"a":1},{"a":2}]"#).unwrap()[1]["a"], 2);
         assert_eq!(read(b"{"), Err(Unread::NotJson));
