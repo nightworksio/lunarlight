@@ -40,7 +40,10 @@ fn seen(request: &Request, header: Option<&str>) -> Json {
 
 /// The answer to a vector below `session/signed/`.
 pub(crate) fn answer(input: &Input) -> Json {
-    let setup = input.session.as_ref().expect("the vector names its session");
+    let setup = input
+        .session
+        .as_ref()
+        .expect("the vector names its session");
     let jar = Jar::new(FakeClock::default());
     let header = setup.header.as_deref();
     let mut session = match setup.opening.as_str() {
@@ -77,6 +80,9 @@ pub(crate) fn answer(input: &Input) -> Json {
         };
         runs.push(outcome);
     }
-    assert!(answers.next().is_none(), "the vector answers more than was sent");
+    assert!(
+        answers.next().is_none(),
+        "the vector answers more than was sent"
+    );
     json!({ "ok": { "sent": sent, "runs": runs } })
 }

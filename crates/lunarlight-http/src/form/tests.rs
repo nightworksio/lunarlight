@@ -31,7 +31,10 @@ fn a_form_is_read_as_the_url_standard_reads_one() {
     // A field is cut at its first `=`.
     assert_eq!(pairs("a==b=c"), [pair("a", "=b=c")]);
     // A `%` that starts no escape is itself, and no UTF-8 is U+FFFD.
-    assert_eq!(pairs("a=%zz%4&b=%FF%C3%A9"), [pair("a", "%zz%4"), pair("b", "\u{fffd}\u{e9}")]);
+    assert_eq!(
+        pairs("a=%zz%4&b=%FF%C3%A9"),
+        [pair("a", "%zz%4"), pair("b", "\u{fffd}\u{e9}")]
+    );
     assert!(pairs("").is_empty());
     assert_eq!(pairs("caf\u{e9}=\u{e9}"), [pair("caf\u{e9}", "\u{e9}")]);
 }
@@ -43,7 +46,10 @@ fn a_field_given_twice_is_kept_twice_and_no_one_value_is_read_of_it() {
     assert_eq!(all, ["a", "c"]);
     assert_eq!(form.all("TO").count(), 0);
     let refused = form.get("to").unwrap_err();
-    assert_eq!((refused.reason(), refused.kind()), (FormKind::Repeated, "repeated"));
+    assert_eq!(
+        (refused.reason(), refused.kind()),
+        (FormKind::Repeated, "repeated")
+    );
     assert_eq!(form.repeated(), Some("to"));
     assert_eq!(form.get("bcc"), Ok(None));
     let once = Form::read(b"to=a&cc=b", Limits::new()).unwrap();
@@ -60,9 +66,15 @@ fn a_form_past_its_bounds_is_refused_before_it_is_read_further() {
     let exact = Limits::new().bytes(written.len()).fields(3);
     assert_eq!(Form::read(written, exact).unwrap().fields().count(), 3);
     let long = Form::read(written, exact.bytes(10)).unwrap_err();
-    assert_eq!((long.reason(), long.kind()), (FormKind::TooLong, "too_long"));
+    assert_eq!(
+        (long.reason(), long.kind()),
+        (FormKind::TooLong, "too_long")
+    );
     let many = Form::read(written, exact.fields(2)).unwrap_err();
-    assert_eq!((many.reason(), many.kind()), (FormKind::TooMany, "too_many"));
+    assert_eq!(
+        (many.reason(), many.kind()),
+        (FormKind::TooMany, "too_many")
+    );
     // Empty parts are no fields, and count for nothing.
     assert!(Form::read(b"&&&a=1&&&", Limits::new().fields(1)).is_ok());
     assert!(Form::read(b"", Limits::new().fields(0).bytes(0)).is_ok());
@@ -71,7 +83,10 @@ fn a_form_past_its_bounds_is_refused_before_it_is_read_further() {
 #[test]
 fn the_limits_are_a_mebibyte_and_a_thousand_fields_unless_set() {
     let limits = Limits::new();
-    assert_eq!((limits.most_bytes(), limits.most_fields()), (1024 * 1024, 1000));
+    assert_eq!(
+        (limits.most_bytes(), limits.most_fields()),
+        (1024 * 1024, 1000)
+    );
     assert_eq!(Limits::default(), limits);
     let set = limits.bytes(10).fields(2);
     assert_eq!((set.most_bytes(), set.most_fields()), (10, 2));
@@ -81,15 +96,24 @@ fn the_limits_are_a_mebibyte_and_a_thousand_fields_unless_set() {
 fn a_form_shows_its_names_and_no_value() {
     let form = Form::read(b"user=ada&password=hunter2", Limits::new()).unwrap();
     let shown = format!("{form:?}");
-    assert!(shown.contains("user") && shown.contains("password"), "{shown}");
-    assert!(!shown.contains("ada") && !shown.contains("hunter2"), "{shown}");
+    assert!(
+        shown.contains("user") && shown.contains("password"),
+        "{shown}"
+    );
+    assert!(
+        !shown.contains("ada") && !shown.contains("hunter2"),
+        "{shown}"
+    );
 }
 
 #[test]
 fn an_error_says_its_kind_and_no_field() {
     for (kind, said) in [
         (FormKind::TooLong, "the form is longer than is read"),
-        (FormKind::TooMany, "the form holds more fields than are read"),
+        (
+            FormKind::TooMany,
+            "the form holds more fields than are read",
+        ),
         (
             FormKind::Repeated,
             "more than one field has the name asked for, so which is meant cannot be told",

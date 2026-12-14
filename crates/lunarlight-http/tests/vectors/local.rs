@@ -20,7 +20,10 @@ pub(crate) struct Place {
 
 /// The answer to a vector below `local/`.
 pub(crate) fn answer(input: &Input) -> Json {
-    let place = input.listening.as_ref().expect("the vector names where it listens");
+    let place = input
+        .listening
+        .as_ref()
+        .expect("the vector names where it listens");
     let mut listening = Listening::here(place.port);
     if place.encrypted {
         listening = listening.encrypted();

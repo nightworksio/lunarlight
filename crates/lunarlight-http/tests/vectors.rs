@@ -588,7 +588,10 @@ mod runner {
         }
         if case.starts_with("base/graphql/") {
             let base = input.base.as_deref().expect("the vector names a base");
-            let version = input.version.as_deref().expect("the vector names a version");
+            let version = input
+                .version
+                .as_deref()
+                .expect("the vector names a version");
             return json!({ "ok": graphql_endpoint(base, version) });
         }
         if case.starts_with("base/below/") {

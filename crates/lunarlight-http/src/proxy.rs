@@ -206,7 +206,9 @@ pub fn end_to_end(headers: &Headers) -> Headers {
         .collect();
     headers.without(|name| {
         HOP_BY_HOP.iter().any(|hop| name.eq_ignore_ascii_case(hop))
-            || listed.iter().any(|listed| name.eq_ignore_ascii_case(listed))
+            || listed
+                .iter()
+                .any(|listed| name.eq_ignore_ascii_case(listed))
     })
 }
 
@@ -336,9 +338,7 @@ fn node(text: &str, obfuscated: bool) -> Option<IpAddr> {
                         .bytes()
                         .all(|byte| byte.is_ascii_alphanumeric() || b"._-".contains(&byte))
             }
-            None => {
-                (1..=5).contains(&port.len()) && port.bytes().all(|byte| byte.is_ascii_digit())
-            }
+            None => (1..=5).contains(&port.len()) && port.bytes().all(|byte| byte.is_ascii_digit()),
         },
     };
     ported.then_some(address.to_canonical())
@@ -356,7 +356,10 @@ fn scheme(text: &str) -> Option<String> {
 /// bracketed IPv6 one, and a port where there is one.
 fn authority(text: String) -> Option<String> {
     let (host, _) = host_and_port(&text).ok()?;
-    let read = match host.strip_prefix('[').and_then(|host| host.strip_suffix(']')) {
+    let read = match host
+        .strip_prefix('[')
+        .and_then(|host| host.strip_suffix(']'))
+    {
         Some(address) => lunarlight_ip::read(address).is_ok_and(|address| address.is_ipv6()),
         None => lunarlight_ip::read(host).is_ok() || HostName::new(host).is_ok(),
     };

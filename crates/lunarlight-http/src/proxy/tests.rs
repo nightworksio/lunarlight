@@ -48,7 +48,10 @@ fn forwarded(peer: &str, values: &[&str]) -> Client {
 #[test]
 fn the_client_is_whoever_connected_where_that_is_not_a_trusted_proxy() {
     assert_eq!(listed("192.168.1.20", &["1.2.3.4"]), ip("192.168.1.20"));
-    assert_eq!(forwarded("192.168.1.20", &["for=1.2.3.4"]).address(), ip("192.168.1.20"));
+    assert_eq!(
+        forwarded("192.168.1.20", &["for=1.2.3.4"]).address(),
+        ip("192.168.1.20")
+    );
     let nobody = client(
         ip(PROXY),
         &Headers::received([("X-Forwarded-For", "1.2.3.4")]),
@@ -60,8 +63,14 @@ fn the_client_is_whoever_connected_where_that_is_not_a_trusted_proxy() {
 
 #[test]
 fn a_trusted_proxy_is_believed_for_the_rightmost_entry_it_sent() {
-    assert_eq!(listed(PROXY, &["6.6.6.6, 192.168.1.20"]), ip("192.168.1.20"));
-    assert_eq!(listed(PROXY, &["6.6.6.6", "192.168.1.21 , "]), ip("192.168.1.21"));
+    assert_eq!(
+        listed(PROXY, &["6.6.6.6, 192.168.1.20"]),
+        ip("192.168.1.20")
+    );
+    assert_eq!(
+        listed(PROXY, &["6.6.6.6", "192.168.1.21 , "]),
+        ip("192.168.1.21")
+    );
     assert_eq!(listed(PROXY, &["[fe80::1]:51000"]), ip("fe80::1"));
     assert_eq!(listed(PROXY, &["[fe80::1]"]), ip("fe80::1"));
     assert_eq!(listed(PROXY, &["fe80::1"]), ip("fe80::1"));
@@ -75,8 +84,14 @@ fn the_walk_goes_on_through_every_trusted_proxy() {
         let trusted = trusted(&["10.0.0.0/8", "2001:db8::/32"]);
         client(ip(peer), &headers, Forwarding::XForwardedFor, &trusted).address()
     };
-    assert_eq!(walked("10.0.0.1", "6.6.6.6, 192.0.2.7, 10.0.0.3, 10.0.0.2"), ip("192.0.2.7"));
-    assert_eq!(walked("10.0.0.1", "192.0.2.7, 2001:db8::5"), ip("192.0.2.7"));
+    assert_eq!(
+        walked("10.0.0.1", "6.6.6.6, 192.0.2.7, 10.0.0.3, 10.0.0.2"),
+        ip("192.0.2.7")
+    );
+    assert_eq!(
+        walked("10.0.0.1", "192.0.2.7, 2001:db8::5"),
+        ip("192.0.2.7")
+    );
     // Where every entry is a trusted proxy, the leftmost is the client.
     assert_eq!(walked("10.0.0.1", "10.0.0.9, 10.0.0.2"), ip("10.0.0.9"));
 }
@@ -111,14 +126,23 @@ fn an_entry_naming_nobody_readable_stops_the_walk_at_the_hop_before_it() {
 
 #[test]
 fn an_address_mapped_into_ipv6_is_read_as_itself() {
-    assert_eq!(listed("::ffff:10.80.96.3", &["192.168.1.20"]), ip("192.168.1.20"));
-    assert_eq!(listed("::ffff:192.168.1.9", &["1.2.3.4"]), ip("192.168.1.9"));
+    assert_eq!(
+        listed("::ffff:10.80.96.3", &["192.168.1.20"]),
+        ip("192.168.1.20")
+    );
+    assert_eq!(
+        listed("::ffff:192.168.1.9", &["1.2.3.4"]),
+        ip("192.168.1.9")
+    );
     assert_eq!(listed(PROXY, &["::ffff:192.168.1.20"]), ip("192.168.1.20"));
 }
 
 #[test]
 fn only_the_header_the_caller_names_is_read() {
-    let headers = Headers::received([("Forwarded", "for=6.6.6.6"), ("X-Forwarded-For", "192.0.2.7")]);
+    let headers = Headers::received([
+        ("Forwarded", "for=6.6.6.6"),
+        ("X-Forwarded-For", "192.0.2.7"),
+    ]);
     let trusted = trusted(&["10.0.0.0/8"]);
     let by = |forwarding| client(ip("10.0.0.1"), &headers, forwarding, &trusted).address();
     assert_eq!(by(Forwarding::XForwardedFor), ip("192.0.2.7"));
@@ -129,29 +153,56 @@ fn only_the_header_the_caller_names_is_read() {
 
 #[test]
 fn a_forwarded_element_names_its_client_with_the_scheme_and_host_it_asked_for() {
-    let named = forwarded("10.0.0.1", &[r#"for=192.0.2.60;proto=HTTPS;host="api.example:8443";by=203.0.113.43"#]);
+    let named = forwarded(
+        "10.0.0.1",
+        &[r#"for=192.0.2.60;proto=HTTPS;host="api.example:8443";by=203.0.113.43"#],
+    );
     assert_eq!(named.address(), ip("192.0.2.60"));
     assert_eq!(named.proto(), Some("https"));
     assert_eq!(named.host(), Some("api.example:8443"));
-    let quoted = forwarded("10.0.0.1", &[r#"For="[2001:db8:cafe::17]:4711";Host="[::1]""#]);
+    let quoted = forwarded(
+        "10.0.0.1",
+        &[r#"For="[2001:db8:cafe::17]:4711";Host="[::1]""#],
+    );
     assert_eq!(quoted.address(), ip("2001:db8:cafe::17"));
     assert_eq!(quoted.host(), Some("[::1]"));
     assert_eq!(quoted.proto(), None);
-    assert_eq!(forwarded("10.0.0.1", &[r#"for="192.0.2.43:_port""#]).address(), ip("192.0.2.43"));
-    assert_eq!(forwarded("10.0.0.1", &["for=192.0.2.43;"]).address(), ip("192.0.2.43"));
-    assert_eq!(forwarded("10.0.0.1", &[";;for=192.0.2.43"]).address(), ip("192.0.2.43"));
-    assert_eq!(forwarded("10.0.0.1", &[r#"for="\192.0.2.43""#]).address(), ip("192.0.2.43"));
+    assert_eq!(
+        forwarded("10.0.0.1", &[r#"for="192.0.2.43:_port""#]).address(),
+        ip("192.0.2.43")
+    );
+    assert_eq!(
+        forwarded("10.0.0.1", &["for=192.0.2.43;"]).address(),
+        ip("192.0.2.43")
+    );
+    assert_eq!(
+        forwarded("10.0.0.1", &[";;for=192.0.2.43"]).address(),
+        ip("192.0.2.43")
+    );
+    assert_eq!(
+        forwarded("10.0.0.1", &[r#"for="\192.0.2.43""#]).address(),
+        ip("192.0.2.43")
+    );
 }
 
 #[test]
 fn forwarded_elements_are_walked_as_a_list_across_fields() {
-    let walked = forwarded("10.0.0.1", &["for=6.6.6.6, for=192.0.2.7;proto=http", "for=10.0.0.2;proto=https"]);
+    let walked = forwarded(
+        "10.0.0.1",
+        &[
+            "for=6.6.6.6, for=192.0.2.7;proto=http",
+            "for=10.0.0.2;proto=https",
+        ],
+    );
     assert_eq!(walked.address(), ip("192.0.2.7"));
     assert_eq!(walked.proto(), Some("http"));
     let trusted_last = forwarded("10.0.0.1", &["for=10.0.0.9;host=a.example, for=10.0.0.2"]);
     assert_eq!(trusted_last.address(), ip("10.0.0.9"));
     assert_eq!(trusted_last.host(), Some("a.example"));
-    assert_eq!(forwarded("10.0.0.1", &[" , for=192.0.2.7 ,, "]).address(), ip("192.0.2.7"));
+    assert_eq!(
+        forwarded("10.0.0.1", &[" , for=192.0.2.7 ,, "]).address(),
+        ip("192.0.2.7")
+    );
 }
 
 #[test]
@@ -184,13 +235,20 @@ fn a_forwarded_element_that_cannot_be_read_stops_the_walk() {
         r#"for="192.0.2.43"x"#,
         "=192.0.2.43",
     ] {
-        assert_eq!(forwarded("10.0.0.1", &[value]).address(), ip("10.0.0.1"), "{value:?}");
+        assert_eq!(
+            forwarded("10.0.0.1", &[value]).address(),
+            ip("10.0.0.1"),
+            "{value:?}"
+        );
     }
 }
 
 #[test]
 fn what_follows_an_element_that_cannot_be_read_is_read_as_it_was_written() {
-    assert_eq!(forwarded("10.0.0.1", &["for=junk, for=192.0.2.7"]).address(), ip("192.0.2.7"));
+    assert_eq!(
+        forwarded("10.0.0.1", &["for=junk, for=192.0.2.7"]).address(),
+        ip("192.0.2.7")
+    );
     assert_eq!(
         forwarded("10.0.0.1", &[r#"for="a,b", for=192.0.2.7"#]).address(),
         ip("192.0.2.7")

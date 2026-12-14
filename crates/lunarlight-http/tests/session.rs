@@ -66,8 +66,14 @@ fn ran<F: Flow>(
     answers: Vec<Response>,
 ) -> (Vec<Seen>, Result<F::Output, F::Error>) {
     let ran = driven(flow, &mut answers.into_iter());
-    let sent = ran.sent.iter().map(|request| seen(request, named)).collect();
-    let came = ran.came.expect("the flow asked for no more than was answered");
+    let sent = ran
+        .sent
+        .iter()
+        .map(|request| seen(request, named))
+        .collect();
+    let came = ran
+        .came
+        .expect("the flow asked for no more than was answered");
     (sent, came)
 }
 
@@ -113,7 +119,10 @@ fn a_session_is_signed_in_to_once_and_its_cookie_carried_on_each_request() {
         vec![answer(200, &[])],
     );
     assert_eq!(found, Ok(vec![200]));
-    assert_eq!(sent, [line("GET https://api.example/c", Some("SESSION=s1"), None)]);
+    assert_eq!(
+        sent,
+        [line("GET https://api.example/c", Some("SESSION=s1"), None)]
+    );
 }
 
 #[test]
@@ -181,7 +190,10 @@ fn a_refused_sign_in_fails_the_flow_with_its_status() {
 fn a_sign_in_that_opens_no_session_fails_the_flow() {
     for (headers, carried) in [
         (&[][..], None),
-        (&[("Set-Cookie", "SESSION=s1; Domain=elsewhere.example")][..], None),
+        (
+            &[("Set-Cookie", "SESSION=s1; Domain=elsewhere.example")][..],
+            None,
+        ),
         (&[("Set-Cookie", "SESSION=s1")][..], Some("X-Token")),
     ] {
         let mut session = Session::signing_in(jar(), sign_in());
@@ -236,8 +248,7 @@ fn a_session_read_from_a_body_is_written_as_its_reader_writes_it() {
         seen(&flow.start(), "Authorization").0,
         "POST https://api.example/login"
     );
-    let Ok(Step::Send(carrying)) = flow.answer(response(200, &[], "token=t1"))
-    else {
+    let Ok(Step::Send(carrying)) = flow.answer(response(200, &[], "token=t1")) else {
         panic!("the flow sends its request once signed in");
     };
     let token = carrying.headers.get("Authorization").unwrap();
@@ -257,7 +268,10 @@ fn a_session_read_from_a_body_is_written_as_its_reader_writes_it() {
 fn a_session_handed_by_a_refusal_is_kept_and_carried() {
     let session = Session::handed(jar(), "X-Session-Id");
     let (sent, found) = ran(
-        &mut session.signed(each(&["https://rpc.example/rpc", "https://rpc.example/rpc"])),
+        &mut session.signed(each(&[
+            "https://rpc.example/rpc",
+            "https://rpc.example/rpc",
+        ])),
         "X-Session-Id",
         vec![
             answer(409, &[("X-Session-Id", "id1")]),
@@ -355,7 +369,10 @@ fn a_session_forgotten_is_signed_in_to_before_the_next_request() {
     ran(
         &mut session.signed(each(&["https://api.example/a"])),
         "-",
-        vec![answer(204, &[("Set-Cookie", "SESSION=s1")]), answer(200, &[])],
+        vec![
+            answer(204, &[("Set-Cookie", "SESSION=s1")]),
+            answer(200, &[]),
+        ],
     )
     .1
     .unwrap();
@@ -364,7 +381,10 @@ fn a_session_forgotten_is_signed_in_to_before_the_next_request() {
     let (sent, _) = ran(
         &mut session.signed(each(&["https://api.example/a"])),
         "-",
-        vec![answer(204, &[("Set-Cookie", "SESSION=s2")]), answer(200, &[])],
+        vec![
+            answer(204, &[("Set-Cookie", "SESSION=s2")]),
+            answer(200, &[]),
+        ],
     );
     assert_eq!(sent[0].0, "POST https://api.example/login");
     assert_eq!(sent[1].1.as_deref(), Some("SESSION=s2"));
@@ -438,7 +458,10 @@ fn a_session_and_its_flow_show_no_cookie_and_no_token() {
     let handed = format!("{:?}", Session::handed(jar(), "X-Session-Id"));
     assert!(handed.contains("handed"), "{handed}");
     let cookies = format!("{:?}", Session::signing_in(jar(), sign_in()));
-    assert!(cookies.contains("cookies") && cookies.contains("sign in"), "{cookies}");
+    assert!(
+        cookies.contains("cookies") && cookies.contains("sign in"),
+        "{cookies}"
+    );
     let idle = format!("{:?}", session.signed(each(&["https://api.example/a"])));
     assert!(idle.contains("idle"), "{idle}");
     let mut signing = Session::signing_in(jar(), sign_in());

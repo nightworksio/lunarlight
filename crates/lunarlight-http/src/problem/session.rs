@@ -76,7 +76,11 @@ mod tests {
         ] {
             let explained = error.explain(SIGNED_OUT);
             assert_eq!(explained.code(), SIGNED_OUT);
-            assert!(explained.what().starts_with("The service opened no session"));
+            assert!(
+                explained
+                    .what()
+                    .starts_with("The service opened no session")
+            );
             assert!(explained.means().contains("not sent"));
             assert!(explained.todo().starts_with(todo), "{}", explained.todo());
             assert_eq!(explained.detail(), Some(error.to_string().as_str()));

@@ -128,7 +128,11 @@ impl Listening {
     pub fn admits(&self, headers: &Headers) -> Result<(), NotHere> {
         let mut hosts = headers.all("host");
         let host = hosts.next().ok_or(NotHere(NotHereKind::Host))?;
-        let default = if self.encrypted { HTTPS_PORT } else { HTTP_PORT };
+        let default = if self.encrypted {
+            HTTPS_PORT
+        } else {
+            HTTP_PORT
+        };
         if hosts.next().is_some() || !self.answers(&host.expose(), default) {
             return Err(NotHere(NotHereKind::Host));
         }

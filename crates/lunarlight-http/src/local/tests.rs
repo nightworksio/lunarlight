@@ -5,7 +5,10 @@ use crate::{Headers, HostName};
 /// is let through, and the kind it is refused for otherwise.
 fn refused(listening: &Listening, headers: &[(&str, &str)]) -> Option<&'static str> {
     let headers = Headers::received(headers.iter().copied());
-    listening.admits(&headers).err().map(|refused| refused.kind())
+    listening
+        .admits(&headers)
+        .err()
+        .map(|refused| refused.kind())
 }
 
 fn host(listening: &Listening, value: &str) -> Option<&'static str> {
@@ -65,7 +68,10 @@ fn a_host_without_a_port_names_the_port_of_the_scheme_served() {
     assert_eq!(host(&Listening::here(80), "localhost"), None);
     assert_eq!(host(&Listening::here(443), "localhost"), Some("host"));
     assert_eq!(host(&Listening::here(443).encrypted(), "localhost"), None);
-    assert_eq!(host(&Listening::here(80).encrypted(), "localhost"), Some("host"));
+    assert_eq!(
+        host(&Listening::here(80).encrypted(), "localhost"),
+        Some("host")
+    );
 }
 
 #[test]
@@ -94,11 +100,17 @@ fn a_request_names_one_host() {
     let here = Listening::here(8080);
     assert_eq!(refused(&here, &[]), Some("host"));
     assert_eq!(
-        refused(&here, &[("Host", "localhost:8080"), ("host", "localhost:8080")]),
+        refused(
+            &here,
+            &[("Host", "localhost:8080"), ("host", "localhost:8080")]
+        ),
         Some("host")
     );
     assert_eq!(
-        refused(&here, &[("Host", "attacker.example:8080"), ("Origin", "nonsense")]),
+        refused(
+            &here,
+            &[("Host", "attacker.example:8080"), ("Origin", "nonsense")]
+        ),
         Some("host")
     );
 }

@@ -242,7 +242,10 @@ fn a_value_received_as_bytes_is_read_a_character_for_each_byte() {
     assert_eq!(read(&headers, "x-said").as_deref(), Some("caf\u{c3}\u{a9}"));
     assert_eq!(read(&headers, "x-high").as_deref(), Some("\u{80}\u{ff}a"));
     // Held as received headers are: a secret unless known to carry none.
-    assert_eq!(headers.to_string().lines().nth(2), Some("Content-Type: text/plain"));
+    assert_eq!(
+        headers.to_string().lines().nth(2),
+        Some("Content-Type: text/plain")
+    );
     assert!(!headers.to_string().contains("caf"));
     // Each character's number is the byte it was read from.
     let back: Vec<u8> = read(&headers, "x-high")
