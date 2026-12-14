@@ -19,7 +19,8 @@
 //! path, in order and none over another, and a slot held to a predicate
 //! takes only what it accepts, of a path the glob matches, the predicate
 //! asked of each text where its range says with the rest of the path after
-//! it.
+//! it. Each path captured is written back by `fill` as itself, and given
+//! other values for its slots as a path the glob matches, or refused.
 
 #![no_main]
 
@@ -146,6 +147,25 @@ fn checked(glob: &str, path: &str, deep: bool, segments: bool) -> bool {
 fn captured(glob: &Glob, path: &str, matched: bool) {
     let captures = glob.captures(path);
     assert_eq!(captures.is_some(), matched, "{glob:?} {path:?}");
+    if let Some(captures) = &captures {
+        // Written back, the path is itself, and with each slot given the
+        // path's first segment, one the glob matches or a refusal.
+        assert_eq!(glob.fill(captures, &[]).as_deref(), Ok(path), "{glob:?}");
+        let segment = path.split('/').next().unwrap_or_default();
+        let values: Vec<(&str, &str)> = captures
+            .iter()
+            .filter_map(|capture| match capture.wildcard() {
+                Wildcard::Slot(name) => Some((name, segment)),
+                _ => None,
+            })
+            .collect();
+        match glob.fill(captures, &values) {
+            Ok(again) => assert!(glob.matches(&again), "{glob:?} {again:?}"),
+            Err(error) => {
+                let _ = error.to_string();
+            }
+        }
+    }
     let mut end = 0;
     for capture in captures.iter().flat_map(|captures| captures.iter()) {
         let range = capture.range();
