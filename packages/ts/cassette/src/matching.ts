@@ -1,4 +1,4 @@
-import { same, textOf } from '@nightworksio/lunarlight-bytes';
+import { same, sameAscii, textOf } from '@nightworksio/lunarlight-bytes';
 import { formFields } from '@nightworksio/lunarlight-http';
 
 import { type Body, bytesOf } from './body.ts';
@@ -6,7 +6,6 @@ import { type Asked, address } from './cassette.ts';
 import { alone, covers } from './marker.ts';
 import { parsed } from './parse.ts';
 import type { Sent } from './sent.ts';
-import { sameName } from './text.ts';
 
 /** Whether a body that was sent is the one that was recorded, as a test decides it. */
 export type SameBody = (recorded: Body, sent: Uint8Array) => boolean;
@@ -185,7 +184,7 @@ function sameEach(recorded: readonly string[], asked: readonly string[]): boolea
 
 function sameHeader(name: string, recorded: Asked, request: Sent): boolean {
     const of = (headers: readonly (readonly [string, string])[]) =>
-        headers.filter(([held]) => sameName(held, name)).map(([, value]) => value);
+        headers.filter(([held]) => sameAscii(held, name)).map(([, value]) => value);
     return sameEach(of(recorded.headers), of(request.headers));
 }
 

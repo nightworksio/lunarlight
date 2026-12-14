@@ -5,6 +5,7 @@ import {
     lossy,
     lower,
     same,
+    sameAscii,
     textOf,
     utf8,
 } from '@nightworksio/lunarlight-bytes';
@@ -19,7 +20,6 @@ import { carries, held, masked } from '../src/credentials.ts';
 import { Given, Ids } from '../src/ids.ts';
 import { Marked, alone, covers, outside } from '../src/marker.ts';
 import { parsed } from '../src/parse.ts';
-import { sameName } from '../src/text.ts';
 import { answered, answeredWith, asked, askedWith, exchange } from './make.ts';
 
 /** The character at `point`, written so that no source file holds one nobody sees. */
@@ -75,8 +75,8 @@ test('bytes are UTF-8, Base64 and a form as every writer writes them', () => {
 
 test('a name ignores the case of ASCII alone', () => {
     expect(lower('AZ az@[`{')).toBe('az az@[`{');
-    expect(sameName(`${at(0x212a)}ey`, 'key')).toBe(false);
-    expect(sameName('X-Key', 'x-KEY')).toBe(true);
+    expect(sameAscii(`${at(0x212a)}ey`, 'key')).toBe(false);
+    expect(sameAscii('X-Key', 'x-KEY')).toBe(true);
 });
 
 test('JSON is read as every reader of the format reads it', () => {

@@ -2,12 +2,16 @@
 //
 // A document that is parsed and written again has other spaces, other numbers and no member twice.
 // So it is changed as text: each value is found where it stands, and what is not changed is copied.
-import { trimmedWhite, trimmedWhiteEnd, trimmedWhiteStart } from '@nightworksio/lunarlight-bytes';
+import {
+    sameAscii,
+    trimmedWhite,
+    trimmedWhiteEnd,
+    trimmedWhiteStart,
+} from '@nightworksio/lunarlight-bytes';
 
 import { carries } from './credentials.ts';
 import { REDACTED, alone } from './marker.ts';
 import { parsed } from './parse.ts';
-import { sameName } from './text.ts';
 
 /** What is written in place of what a document says. */
 export interface Rewrite {
@@ -93,7 +97,7 @@ function string(core: string): string | undefined {
 }
 
 function isOneOf(name: string, of: readonly string[]): boolean {
-    return of.some((one) => sameName(name, one));
+    return of.some((one) => sameAscii(name, one));
 }
 
 function members(inner: string, by: Rewrite): string {

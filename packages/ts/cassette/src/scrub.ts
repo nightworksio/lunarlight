@@ -1,4 +1,4 @@
-import { textOf, trimmedWhite, utf8 } from '@nightworksio/lunarlight-bytes';
+import { sameAscii, textOf, trimmedWhite, utf8 } from '@nightworksio/lunarlight-bytes';
 import {
     Gate,
     type Options,
@@ -17,7 +17,6 @@ import { type Rewrite, rewritten as rewrittenJson } from './json.ts';
 import { leaks } from './leak.ts';
 import { Marked, REDACTED, alone, outside } from './marker.ts';
 import { parsed } from './parse.ts';
-import { sameName } from './text.ts';
 
 /**
  * The response headers that are kept: those that say something about the answer itself. Most
@@ -245,7 +244,7 @@ export class Scrub {
     #answered(answer: Answered, gate: Gate): Answered {
         const headers = answer.headers.filter(
             (header) =>
-                !ofTheWire(header) && this.#headers.some((name) => sameName(name, header[0])),
+                !ofTheWire(header) && this.#headers.some((name) => sameAscii(name, header[0])),
         );
         return new Answered(answer.status, headers, this.#keep(headers, answer.body, gate));
     }
@@ -256,7 +255,7 @@ export class Scrub {
         if (bytes === undefined) {
             return body;
         }
-        const compressed = headers.some(([name]) => sameName(name, 'content-encoding'));
+        const compressed = headers.some(([name]) => sameAscii(name, 'content-encoding'));
         if (bytes.length > this.#longest) {
             return { omitted: 'too_long' };
         }
@@ -312,9 +311,9 @@ function fromUrls(redactor: Redactor, recording: Recording): string[] {
 /** Whether a header says how long a body was, or how it was sent, and so nothing of the body. */
 function ofTheWire([name, value]: Header): boolean {
     return (
-        sameName(name, 'content-length') ||
-        sameName(name, 'transfer-encoding') ||
-        (sameName(name, 'content-encoding') && sameName(value, 'identity'))
+        sameAscii(name, 'content-length') ||
+        sameAscii(name, 'transfer-encoding') ||
+        (sameAscii(name, 'content-encoding') && sameAscii(value, 'identity'))
     );
 }
 
