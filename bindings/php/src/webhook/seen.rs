@@ -6,7 +6,6 @@ use ext_php_rs::builders::FunctionBuilder;
 use ext_php_rs::convert::FromZval;
 use ext_php_rs::flags::DataType;
 use ext_php_rs::types::{ZendObject, Zval};
-use ext_php_rs::zend::ClassEntry;
 
 use crate::interface;
 
@@ -43,7 +42,7 @@ impl<'a> FromZval<'a> for Seen<'a> {
 
     fn from_zval(value: &'a Zval) -> Option<Self> {
         let object = value.object()?;
-        let seen = ClassEntry::try_find(SEEN)?;
+        let seen = interface::declared(SEEN)?;
         object.instance_of(seen).then_some(Self(object))
     }
 }
