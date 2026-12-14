@@ -221,7 +221,7 @@ final class SecretClassesTest extends TestCase
         yield 'a count below zero' => [
             static fn(): mixed => $standard->excerpt('token: a', -1),
             ValueError::class,
-            'the most characters kept is a count',
+            'the most characters kept is a count from 0, not -1',
         ];
         yield 'a voucher that is no callable' => [
             // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
