@@ -2197,6 +2197,7 @@ dependencies = [
  "http",
  "jiff",
  "lunarlight-clock",
+ "lunarlight-ip",
  "lunarlight-named",
  "lunarlight-port",
  "lunarlight-problem",

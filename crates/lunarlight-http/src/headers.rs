@@ -213,6 +213,20 @@ impl Headers {
         self.refused
     }
 
+    /// These headers but each whose name `dropped` answers for, in order,
+    /// a refusal kept as it was: what a proxy passes on.
+    pub(crate) fn without(&self, dropped: impl Fn(&str) -> bool) -> Self {
+        Self {
+            held: self
+                .held
+                .iter()
+                .filter(|(name, _)| !dropped(name.as_str()))
+                .cloned()
+                .collect(),
+            refused: self.refused,
+        }
+    }
+
     /// Every value of the header `name`, in the order they were sent.
     pub fn all<'h>(&'h self, name: &str) -> impl Iterator<Item = &'h SecretText> {
         self.held

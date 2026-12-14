@@ -106,6 +106,10 @@
 //!   whole of known length, and whether what came back is the part that
 //!   was asked for, so a reader that seeks is never handed the wrong bytes
 //!   at the right place.
+//! - The client a request came from, as the [`proxy`]s a server trusts
+//!   name it in `Forwarded` or `X-Forwarded-For`, read from the right and
+//!   believed no further than they are trusted, and a message's headers
+//!   without those of one connection, which a proxy drops.
 //! - A [`Flow`], a conversation with a service of several requests held as
 //!   values, which [`run`] sends through any client and a caller may
 //!   drive by hand.
@@ -160,6 +164,7 @@ pub mod poll;
 mod port;
 #[cfg(feature = "problem")]
 mod problem;
+pub mod proxy;
 pub mod range;
 mod ratelimit;
 pub mod reference;

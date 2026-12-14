@@ -28,6 +28,9 @@ http = { workspace = true, optional = true }
 jiff.workspace = true
 # The time a cookie jar lets a cookie go by.
 lunarlight-clock.workspace = true
+# The addresses a proxy names a client by, and the ranges of the proxies a
+# caller trusts.
+lunarlight-ip.workspace = true
 # A kind found again by its name.
 lunarlight-named.workspace = true
 lunarlight-port.workspace = true
