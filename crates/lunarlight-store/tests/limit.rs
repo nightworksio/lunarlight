@@ -110,6 +110,17 @@ mod limit {
     }
 
     #[test]
+    fn a_limit_that_kept_nothing_is_given_nothing_back() {
+        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let limiter = Limiter::new(&kv, &clock, prefix());
+        let (open, pair) = (Limit::new("open", Rate::UNPACED.burst(3)), pair());
+        let refused = done(limiter.admit(&[(&open, "a"), (&pair, "a")], 3)).unwrap();
+        assert!(!refused.admitted());
+        assert_eq!(refused.limit(), Some(1));
+        assert_eq!(done(kv.list(&prefix())).unwrap(), []);
+    }
+
+    #[test]
     fn no_limits_let_every_request_through() {
         let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
         let limiter = Limiter::new(&kv, &clock, prefix());
