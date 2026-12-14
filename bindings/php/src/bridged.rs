@@ -121,7 +121,9 @@ pub(crate) struct Lent<'a>(Vec<Cow<'a, Secret>>);
 
 #[cfg(any(feature = "redact", feature = "webhook"))]
 impl<'a> Lent<'a> {
-    /// The place of `secret`, a handle the extension holds.
+    /// The place of `secret`, a handle the extension holds. Only webhook's
+    /// classes hold one.
+    #[cfg(feature = "webhook")]
     pub(crate) fn lend(&mut self, secret: &'a Secret) -> usize {
         self.add(Cow::Borrowed(secret))
     }
