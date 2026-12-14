@@ -552,11 +552,11 @@ class Learned:
 
     _native: native.Learned
 
-    MARGIN: Final = 10 * 60
+    MARGIN_SECONDS: Final = 10 * 60
     """How many seconds a value is held past its expiry, by default."""
-    RETAINED: Final = 24 * 60 * 60
+    RETAINED_SECONDS: Final = 24 * 60 * 60
     """How many seconds a value that was only sent is held, by default."""
-    CROWDED: Final = 4096
+    MANY: Final = 4096
     """How many values are many, by default."""
 
     def __init__(

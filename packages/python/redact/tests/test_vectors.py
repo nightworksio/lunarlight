@@ -250,6 +250,6 @@ def test_the_constants_are_the_crates() -> None:
     assert held["LONGEST"] == LONGEST_LINE
     assert MARKER == REDACTED
     assert [one.name for one in Shape.standard()] == [row[0] for row in held["SHAPES"]]
-    assert held["MARGIN_SECONDS"] == Learned.MARGIN
-    assert held["RETAINED_SECONDS"] == Learned.RETAINED
-    assert held["CROWDED"] == Learned.CROWDED
+    assert held["MARGIN_SECONDS"] == Learned.MARGIN_SECONDS
+    assert held["RETAINED_SECONDS"] == Learned.RETAINED_SECONDS
+    assert held["CROWDED"] == Learned.MANY
