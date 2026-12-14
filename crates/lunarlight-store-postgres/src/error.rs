@@ -22,13 +22,13 @@ pub(crate) fn unread(place: usize, error: Error) -> StoreError {
     let said = error
         .as_db_error()
         .map_or_else(|| named(&error), |database| database.message().to_owned());
-    told(error, &format!("statement {place}: {said}"))
+    told(error, &said).at_statement(place)
 }
 
 /// The statement at `place` failed as it ran.
 pub(crate) fn unrun(place: usize, error: Error) -> StoreError {
-    let reason = format!("statement {place}: {}", named(&error));
-    told(error, &reason)
+    let reason = named(&error);
+    told(error, &reason).at_statement(place)
 }
 
 /// The code of `error`, and not its message. Once a statement runs, Postgres

@@ -208,9 +208,8 @@ async fn answered(
     let prepared = prepared.map_err(|error| unread(place, closing.heard_from(error)))?;
     let (expected, given) = (prepared.params().len(), statement.params.len());
     if expected != given {
-        return Err(StoreError::refused(format_args!(
-            "statement {place}: it has {expected} parameters and was given {given} values"
-        )));
+        let why = format!("it has {expected} parameters and was given {given} values");
+        return Err(StoreError::refused(why).at_statement(place));
     }
     let bound: Vec<Bound<'_>> = statement.params.iter().map(Bound).collect();
     let bound: Vec<&(dyn ToSql + Sync)> = bound.iter().map(|value| value as _).collect();

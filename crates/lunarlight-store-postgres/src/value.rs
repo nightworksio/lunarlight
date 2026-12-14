@@ -107,8 +107,8 @@ fn typed(index: usize, name: &str, other: &Type, place: usize) -> StoreError {
         name: name.to_owned(),
         held: Unreadable::Type(other.to_string()),
     };
-    StoreError::refused(format_args!("statement {place}: {why}"))
-        .with_said(Said::new(why).with_column(column))
+    let refused = StoreError::refused(&why).with_said(Said::new(why).with_column(column));
+    refused.at_statement(place)
 }
 
 /// The value at `index` of `row`.
