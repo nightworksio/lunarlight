@@ -10,10 +10,10 @@ use lunarlight_bridge::Failure as Failed;
 use lunarlight_bridge::redact as bridge;
 use lunarlight_bridge::secret::Secret;
 use pyo3::prelude::*;
-use pyo3::types::PyBytes;
+use pyo3::types::{PyBytes, PyList};
 
 use crate::failure::{answered, guarded};
-use crate::secrets::{held, lent};
+use crate::secrets::{held, lent, named};
 
 /// Adds the classes and functions of `redact` to `module`.
 pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
@@ -41,9 +41,9 @@ impl Redactor {
     /// one at its place in `values`, named by the name at the same place in
     /// `names`, where it is given one.
     #[new]
-    #[pyo3(signature = (rules, values = Vec::new(), names = Vec::new()))]
-    fn new(rules: &str, values: Vec<String>, names: Vec<Option<String>>) -> PyResult<Self> {
-        let secrets = held(values, &names);
+    #[pyo3(signature = (rules, values = Vec::new(), names = None))]
+    fn new(rules: &str, values: Vec<String>, names: Option<&Bound<'_, PyList>>) -> PyResult<Self> {
+        let secrets = named(values, names)?;
         guarded(|| bridge::Redactor::new(rules, &lent(&secrets)).map(Self))
     }
 
@@ -176,14 +176,14 @@ impl Learned {
     /// know handed as a redactor's is, each value learned left alone where
     /// it is shorter than `shortest` characters.
     #[new]
-    #[pyo3(signature = (rules, shortest, values = Vec::new(), names = Vec::new()))]
+    #[pyo3(signature = (rules, shortest, values = Vec::new(), names = None))]
     fn new(
         rules: &str,
         shortest: u32,
         values: Vec<String>,
-        names: Vec<Option<String>>,
+        names: Option<&Bound<'_, PyList>>,
     ) -> PyResult<Self> {
-        let secrets = held(values, &names);
+        let secrets = named(values, names)?;
         guarded(|| bridge::Learned::new(rules, shortest, &lent(&secrets)).map(Self))
     }
 
@@ -245,9 +245,14 @@ impl Learned {
     /// `{ "plain": text }` and `{ "secret": place }`, each secret the one at
     /// its place in `values`, named by the name at the same place in
     /// `names`, held until it can no longer be valid.
-    #[pyo3(signature = (text, values = Vec::new(), names = Vec::new()))]
-    fn sent(&self, text: &str, values: Vec<String>, names: Vec<Option<String>>) -> PyResult<()> {
-        let secrets = held(values, &names);
+    #[pyo3(signature = (text, values = Vec::new(), names = None))]
+    fn sent(
+        &self,
+        text: &str,
+        values: Vec<String>,
+        names: Option<&Bound<'_, PyList>>,
+    ) -> PyResult<()> {
+        let secrets = named(values, names)?;
         guarded(|| self.0.sent(text, &lent(&secrets)))
     }
 
