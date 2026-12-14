@@ -59,6 +59,17 @@ export function contentEnd(ends: Ends, bytes: Uint8Array, start: number, end: nu
     return ends === 'all' && last === RETURN ? end - 1 : end;
 }
 
+/**
+ * Where the line whose content runs to `at` of `bytes` ends: past its line end, which is two bytes
+ * for `\r\n` and one for any other, or at the end of a text whose last line has none.
+ */
+function endPast(bytes: Uint8Array, at: number): number {
+    if (at === bytes.length) {
+        return at;
+    }
+    return bytes[at] === RETURN && bytes[at + 1] === NEWLINE ? at + 2 : at + 1;
+}
+
 /** The lines of `bytes`, first to last, as `ends` ends them. */
 export function* linesIn(bytes: Uint8Array, ends: Ends): Generator<Line, void, undefined> {
     let start = 0;
@@ -68,8 +79,7 @@ export function* linesIn(bytes: Uint8Array, ends: Ends): Generator<Line, void, u
             at++;
         }
         const last = at === bytes.length;
-        const crlf = bytes[at] === RETURN && bytes[at + 1] === NEWLINE;
-        const end = last ? at : at + (crlf ? 2 : 1);
+        const end = endPast(bytes, at);
         yield {
             number,
             content: [start, contentEnd(ends, bytes, start, end)],
