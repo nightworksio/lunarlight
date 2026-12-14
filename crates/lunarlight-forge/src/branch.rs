@@ -1,6 +1,7 @@
 //! A repository's branches: one read with the commit it is at, and one made
 //! from a commit.
 
+use lunarlight_crypto::is_lower_hex;
 use lunarlight_http::{Method, encode_segment};
 use serde::Deserialize;
 use serde_json::json;
@@ -123,10 +124,7 @@ fn made(forge: Forge, body: &[u8]) -> Result<Option<Branch>, Error> {
 /// Whether `sha` is written as a commit's full object id: 40 hexadecimal
 /// digits for SHA-1, 64 for SHA-256, in lower case as git writes them.
 pub(crate) fn full_sha(sha: &str) -> bool {
-    matches!(sha.len(), 40 | 64)
-        && sha
-            .bytes()
-            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+    matches!(sha.len(), 40 | 64) && is_lower_hex(sha)
 }
 
 impl Repository {
