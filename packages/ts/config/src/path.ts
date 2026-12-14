@@ -9,9 +9,9 @@ import { ConfigError } from './error.ts';
 import { Ini } from './ini.ts';
 import { Limits } from './limits.ts';
 import { IniValue } from './qt.ts';
-import { bare } from './toml-document.ts';
 import { Toml } from './toml-file.ts';
 import { TomlValue } from './toml-value.ts';
+import { bare } from './toml-walk.ts';
 
 /** The format of a file a value is reached in by a path, by the name every language gives it. */
 export type Format = 'yaml' | 'ini' | 'dotenv' | 'toml';

@@ -6,8 +6,9 @@ import { utf8 } from '@nightworksio/lunarlight-bytes';
 import { ConfigError, placed } from './error.ts';
 import { Limits } from './limits.ts';
 import { lineEnd, linesOf, taken } from './lines.ts';
-import { type Document, read, Refusal } from './toml-document.ts';
+import { read, Refusal } from './toml-document.ts';
 import { dottedKey, type TomlValue } from './toml-value.ts';
+import type { Document } from './toml-walk.ts';
 
 /** How many bytes of UTF-8 the first `at` UTF-16 units of `text` are. */
 function bytes(text: string, at: number): number {
