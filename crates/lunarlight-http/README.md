@@ -77,6 +77,10 @@ What is here:
 - `percent`-encoding: one encoder that keeps the bytes a `Kept` set
   names, a lenient decoder for a text a service wrote, and a strict one
   for a value that has to mean one thing.
+- A `Form`'s fields, the body a form posts or a query written as one,
+  read as the URL standard reads `application/x-www-form-urlencoded`
+  within bounds (`form`), each value a secret, and one value refused
+  where its name is given twice.
 - A `call` to a JSON API: `Request::json` sends JSON and asks for
   it, and `Response::json_body` hands the caller's JSON reader the
   body of a success, or a `CallError` that quotes what a refusal said,

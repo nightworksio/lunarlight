@@ -5,6 +5,7 @@ use lunarlight_testkit::FakeClock;
 use super::*;
 use crate::MediaReading;
 use crate::base::host_and_port;
+use crate::form::{Form, Limits as FormLimits};
 use crate::percent::decode_text;
 use crate::{Credential, Headers, IdempotencyKey, Jar, PathTemplate, Response, SetCookie, Target};
 
@@ -178,6 +179,32 @@ fn an_authority_that_cannot_be_read_says_which_part_and_not_what() {
         assert_eq!(explained.detail(), Some(detail));
         assert!(!format!("{explained:?}").contains("s3cr3t"));
     }
+}
+
+#[test]
+fn a_form_not_read_says_whose_it_is_to_mend() {
+    let read = |written: &[u8], limits| Form::read(written, limits).unwrap_err();
+    let unread = [
+        "A form could not be read.",
+        "Nothing of it is used.",
+        "Send a smaller form, or raise the limits it is read within.",
+    ];
+    for refused in [
+        read(b"a=1", FormLimits::new().bytes(2)),
+        read(b"a=1&b=2", FormLimits::new().fields(1)),
+    ] {
+        assert_eq!(parts(&refused.explain(REFUSED), &refused), unread);
+    }
+    let twice = Form::read(b"a=1&a=2", FormLimits::new()).unwrap();
+    let refused = twice.get("a").unwrap_err();
+    assert_eq!(
+        parts(&refused.explain(REFUSED), &refused),
+        [
+            "A form names a field more than once.",
+            "Its value is not used: which one is meant cannot be told.",
+            "Send the field once.",
+        ]
+    );
 }
 
 #[test]

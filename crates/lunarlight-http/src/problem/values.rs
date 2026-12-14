@@ -13,6 +13,7 @@ use crate::call::{CallError, CallKind};
 use crate::capped::TooLong;
 use crate::cookie::CookieError;
 use crate::credential::{Credential, CredentialError};
+use crate::form::{FormError, FormKind};
 use crate::headers::HeaderError;
 use crate::idempotency::IdempotencyKeyError;
 use crate::jar::JarError;
@@ -139,6 +140,27 @@ impl Explain for AuthorityError {
              a number of at most 65535 after it.",
         )
         .with_detail(&self.to_string())
+    }
+}
+
+/// A form past its bounds is the sender's to make smaller, or the
+/// reader's to read within wider ones; a field named twice is the
+/// sender's to send once.
+impl Explain for FormError {
+    fn explain(&self, code: Code) -> Problem {
+        let (what, means, todo) = match self.reason() {
+            FormKind::Repeated => (
+                "A form names a field more than once.",
+                "Its value is not used: which one is meant cannot be told.",
+                "Send the field once.",
+            ),
+            _ => (
+                "A form could not be read.",
+                "Nothing of it is used.",
+                "Send a smaller form, or raise the limits it is read within.",
+            ),
+        };
+        Problem::new(code, what, means, todo).with_detail(&self.to_string())
     }
 }
 
