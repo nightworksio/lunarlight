@@ -13,7 +13,10 @@ fn vars(more: &[(&str, &str)]) -> BTreeMap<String, String> {
     let set = [
         ("AWS_REGION", "eu-west-1"),
         ("AWS_ACCESS_KEY_ID", "AKIDEXAMPLE"),
-        ("AWS_SECRET_ACCESS_KEY", "wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY"),
+        (
+            "AWS_SECRET_ACCESS_KEY",
+            "wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY",
+        ),
         ("AWS_SESSION_TOKEN", "a-session-token"),
     ];
     set.iter()
@@ -41,7 +44,10 @@ fn the_host_reads_what_lambda_sets_and_shows_none_of_its_secrets() {
         assert!(!shown.contains(secret), "{shown}");
     }
     assert_eq!(
-        host.credentials.session_token.as_ref().map(|token| token.expose().as_str()),
+        host.credentials
+            .session_token
+            .as_ref()
+            .map(|token| token.expose().as_str()),
         Some("a-session-token")
     );
     let unexpiring = vars(&[("AWS_SESSION_TOKEN", "")]);
@@ -108,8 +114,13 @@ fn each_service_is_reached_where_a_variable_names_it() {
 
 fn host_in(region: &str) -> Host<ScriptedHttp, FakeClock, Undrawn> {
     let set = vars(&[("AWS_REGION", region)]);
-    Host::from_vars(|name| set.get(name).cloned(), ScriptedHttp::default(), clock(), Undrawn)
-        .unwrap()
+    Host::from_vars(
+        |name| set.get(name).cloned(),
+        ScriptedHttp::default(),
+        clock(),
+        Undrawn,
+    )
+    .unwrap()
 }
 
 #[test]

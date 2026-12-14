@@ -28,7 +28,11 @@ fn source(name: &str) -> Source {
 fn a_batch_of_sqs_messages_is_read_with_each_ones_try_and_queue() {
     let event = batch(&[
         message("m-1", Some("3"), NOTES),
-        message("m-2", None, "arn:aws-cn:sqs:cn-north-1:210987654321:jobs.fifo"),
+        message(
+            "m-2",
+            None,
+            "arn:aws-cn:sqs:cn-north-1:210987654321:jobs.fifo",
+        ),
     ]);
     let Event::Sqs(records) = read(&event) else {
         panic!("a batch is read as one");
@@ -68,8 +72,14 @@ fn a_batch_with_a_message_not_as_sqs_writes_one_is_unreadable() {
         (r#""receiptHandle":"handle-m-1","#, ""),
         (r#""messageId":"m-1","#, r#""messageId":1,"#),
         (r#""body":"{\"id\":\"m-1\"}","#, ""),
-        (r#""ApproximateReceiveCount":"1""#, r#""ApproximateReceiveCount":"one""#),
-        (r#""ApproximateReceiveCount":"1""#, r#""ApproximateReceiveCount":1"#),
+        (
+            r#""ApproximateReceiveCount":"1""#,
+            r#""ApproximateReceiveCount":"one""#,
+        ),
+        (
+            r#""ApproximateReceiveCount":"1""#,
+            r#""ApproximateReceiveCount":1"#,
+        ),
         (NOTES, "arn:aws:sqs:eu-west-1:123456789012"),
     ] {
         let broken = whole.replacen(from, to, 1);
@@ -85,7 +95,13 @@ fn records_of_another_service_or_none_are_no_batch() {
         r#"{{"Records":[{},{{"eventSource":"aws:sns"}}]}}"#,
         message("m-1", None, NOTES)
     );
-    for event in [s3, r#"{"Records":[]}"#, r#"{"Records":{}}"#, mixed.as_str(), "[]"] {
+    for event in [
+        s3,
+        r#"{"Records":[]}"#,
+        r#"{"Records":{}}"#,
+        mixed.as_str(),
+        "[]",
+    ] {
         assert_eq!(read(event.as_bytes()), Event::Other, "{event}");
     }
 }
@@ -147,8 +163,14 @@ fn a_scheduled_event_without_a_rule_or_a_time_is_unreadable_and_another_is_none(
         (r#""resources":[]"#, time),
         (r#""resources":[1]"#, time),
         (r#""resources":["app-tidy"]"#, time),
-        (r#""resources":["arn:aws:events:eu-west-1:123456789012:rule/"]"#, time),
-        (r#""resources":["arn:aws:events:eu-west-1:123456789012:bus/app-tidy"]"#, time),
+        (
+            r#""resources":["arn:aws:events:eu-west-1:123456789012:rule/"]"#,
+            time,
+        ),
+        (
+            r#""resources":["arn:aws:events:eu-west-1:123456789012:bus/app-tidy"]"#,
+            time,
+        ),
         (rule, ""),
         (rule, r#""time":"then""#),
         (rule, r#""time":1"#),

@@ -87,7 +87,10 @@ fn each_message_is_settled_in_sqs_as_its_verdict_says() {
         format!(r#"{{"QueueUrl":"{MAIL}","ReceiptHandle":"handle-m-2","VisibilityTimeout":30}}"#)
     );
     let letter = &asked.get(1).unwrap().1;
-    assert!(letter.starts_with(&format!(r#"{{"QueueUrl":"{DEAD}","#)), "{letter}");
+    assert!(
+        letter.starts_with(&format!(r#"{{"QueueUrl":"{DEAD}","#)),
+        "{letter}"
+    );
     for said in [
         r#"\"queue\":\"mail\",\"id\":\"m-3\",\"message\":{\"chore\":\"mop\"},\"attempts\":1"#,
         r#"\"aside\":\"refused\",\"reason\":\"there is no such chore\""#,
@@ -112,7 +115,10 @@ fn a_message_past_its_last_try_is_set_aside_unhandled() {
     let answer = answered(deliveries(&http).delivered(batch)).unwrap();
     assert_eq!(answer, failures(&[]));
     let letter = &asked(&http).first().unwrap().1;
-    assert!(letter.contains(r#"\"attempts\":6,\"aside\":\"lapsed\""#), "{letter}");
+    assert!(
+        letter.contains(r#"\"attempts\":6,\"aside\":\"lapsed\""#),
+        "{letter}"
+    );
     http.finish().unwrap();
 }
 
@@ -132,7 +138,9 @@ fn a_fifo_batch_after_its_first_failure_is_left_unhandled() {
         asked(&http),
         [(
             "AmazonSQS.ChangeMessageVisibility".to_owned(),
-            format!(r#"{{"QueueUrl":"{fifo}","ReceiptHandle":"handle-m-2","VisibilityTimeout":60}}"#)
+            format!(
+                r#"{{"QueueUrl":"{fifo}","ReceiptHandle":"handle-m-2","VisibilityTimeout":60}}"#
+            )
         )]
     );
     http.finish().unwrap();

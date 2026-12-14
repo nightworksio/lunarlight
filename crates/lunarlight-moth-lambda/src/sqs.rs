@@ -355,7 +355,9 @@ impl<H: Http, K: Clock> Sqs<H, K> {
     /// is the sender's, and unavailable where it is SQS's own.
     async fn put(&self, url: &str, fifo: bool, puts: &[Put<'_>]) -> Result<(), SenderError> {
         for batch in puts.chunks(MOST_IN_A_BATCH) {
-            let answer = self.call("SendMessageBatch", batched(url, fifo, batch)).await?;
+            let answer = self
+                .call("SendMessageBatch", batched(url, fifo, batch))
+                .await?;
             let document = parse(&answer, &Options::new())
                 .map_err(|_| SenderError::unavailable("SQS's answer is not JSON"))?;
             let failed = document.root().get(Step::Key("Failed"));
@@ -369,7 +371,9 @@ impl<H: Http, K: Clock> Sqs<H, K> {
                     "SQS did not take a message: {}",
                     code.unwrap_or("it gave no code")
                 );
-                let senders = first.get(Step::Key("SenderFault")).map(|fault| fault.value());
+                let senders = first
+                    .get(Step::Key("SenderFault"))
+                    .map(|fault| fault.value());
                 return Err(if senders == Some(Value::Bool(true)) {
                     SenderError::refused(said)
                 } else {
@@ -453,7 +457,11 @@ fn refusal(response: &Response) -> SenderError {
     let body = response.body.as_deref().unwrap_or_default();
     let named = std::str::from_utf8(body).ok().and_then(|body| {
         let document = parse(body, &Options::new()).ok()?;
-        let kind = document.root().get(Step::Key("__type"))?.as_str()?.to_owned();
+        let kind = document
+            .root()
+            .get(Step::Key("__type"))?
+            .as_str()?
+            .to_owned();
         // `com.amazonaws.sqs#QueueDoesNotExist`
         let name = kind.rsplit('#').next().unwrap_or_default().to_owned();
         let shown = |byte: u8| byte.is_ascii_alphanumeric() || byte == b'.';

@@ -22,7 +22,10 @@ type Fires = Arc<Mutex<Vec<SystemTime>>>;
 fn handed(id: &str, event: &str) -> Response {
     let headers = Headers::received([
         ("Lambda-Runtime-Aws-Request-Id", id),
-        ("Lambda-Runtime-Invoked-Function-Arn", "arn:aws:lambda:eu-west-1:1:function:app"),
+        (
+            "Lambda-Runtime-Invoked-Function-Arn",
+            "arn:aws:lambda:eu-west-1:1:function:app",
+        ),
     ]);
     Response::new(200, headers, event)
 }
@@ -130,7 +133,10 @@ fn a_request_is_answered_by_the_applications_routes() {
     let function = Lambda::new(app(&Fires::default())).unwrap().function();
     let answer = invoked(&function, &request("POST", "/echo", "x=1")).unwrap();
     assert!(answer.starts_with(r#"{"statusCode":200,"#), "{answer}");
-    assert!(answer.contains(r#""body":"/echo?x=1 a=1; b=2 hi there""#), "{answer}");
+    assert!(
+        answer.contains(r#""body":"/echo?x=1 a=1; b=2 hi there""#),
+        "{answer}"
+    );
     let missing = invoked(&function, &request("GET", "/nowhere", "")).unwrap();
     assert!(missing.starts_with(r#"{"statusCode":404,"#), "{missing}");
     let unheld = invoked(&function, &request("GET", "/a b", "")).unwrap();
@@ -157,7 +163,11 @@ fn each_invocation_is_stepped_through_the_runtime_api_to_its_answer() {
     let sqs_event = r#"{"Records":[{"messageId":"s-1","receiptHandle":"h-1","body":"{\"id\":\"m-1\",\"message\":{\"chore\":\"sweep\"}}","attributes":{"ApproximateReceiveCount":"1"},"eventSource":"aws:sqs","eventSourceARN":"arn:aws:sqs:eu-west-1:123456789012:app-mail"}]}"#;
     let next = format!("{RUNTIME}/invocation/next");
     let api = ScriptedHttp::default()
-        .answering(Get, next.clone(), handed("r-1", &request("GET", "/hello", "")))
+        .answering(
+            Get,
+            next.clone(),
+            handed("r-1", &request("GET", "/hello", "")),
+        )
         .answering(Post, format!("{RUNTIME}/invocation/r-1/response"), taken())
         .answering(Get, next.clone(), handed("r-2", sqs_event))
         .answering(Post, format!("{RUNTIME}/invocation/r-2/response"), taken())

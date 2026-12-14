@@ -7,8 +7,7 @@ use lunarlight_clock::Clock;
 use lunarlight_http::Http;
 use lunarlight_json::New;
 use lunarlight_moth_queue::{
-    Aside, AsideKind, DeadLetter, Delivery, MessageId, Once, QueueName, Queues, Unconsumed,
-    Verdict,
+    Aside, AsideKind, DeadLetter, Delivery, MessageId, Once, QueueName, Queues, Unconsumed, Verdict,
 };
 use lunarlight_port::Boxed;
 use lunarlight_store::Kv;
@@ -197,11 +196,7 @@ impl<H: Http + Send + 'static, K: Clock + Send + 'static> Deliveries<H, K> {
 
     /// What comes of `delivery` from `queue`: through the marks of work
     /// done where there are any.
-    async fn deliver(
-        &self,
-        queue: &QueueName,
-        delivery: Delivery,
-    ) -> Result<Verdict, Unconsumed> {
+    async fn deliver(&self, queue: &QueueName, delivery: Delivery) -> Result<Verdict, Unconsumed> {
         match &self.once {
             Some(once) => once.deliver(&self.queues, queue, delivery).await,
             None => self.queues.deliver(queue, delivery).await,

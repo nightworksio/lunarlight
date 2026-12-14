@@ -171,7 +171,10 @@ impl fmt::Display for Ended {
             Self::NotLambda(error) => write!(f, "this is no Lambda function: {error}"),
             Self::NoRuntime(error) => write!(f, "tokio's runtime could not be made: {error}"),
             Self::NoClient(error) => {
-                write!(f, "the client of the runtime API could not be built: {error}")
+                write!(
+                    f,
+                    "the client of the runtime API could not be built: {error}"
+                )
             }
             Self::Unstarted(failure) => write!(f, "the function did not start: {failure}"),
             Self::Stopped(stopped) => write!(f, "the function stopped: {stopped}"),

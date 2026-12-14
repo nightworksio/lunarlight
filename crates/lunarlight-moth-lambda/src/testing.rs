@@ -45,7 +45,9 @@ impl Message for Chore {
     }
 
     fn read(node: Node<'_>) -> Result<Self, Unfit> {
-        let chore = node.get(Step::Key("chore")).and_then(|chore| chore.as_str());
+        let chore = node
+            .get(Step::Key("chore"))
+            .and_then(|chore| chore.as_str());
         let chore = chore.ok_or_else(|| Unfit::new("it names no chore"))?;
         Ok(Self(chore.to_owned()))
     }

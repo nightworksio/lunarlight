@@ -295,7 +295,10 @@ impl<C: Send + Sync + 'static> Events<C> {
     /// it fired at, and `{}` where it did its work.
     async fn fire(&self, scheduled: Scheduled) -> Result<SecretText, Failure> {
         let unknown = || {
-            let said = format!("no job of the function is started by the rule {}", scheduled.rule);
+            let said = format!(
+                "no job of the function is started by the rule {}",
+                scheduled.rule
+            );
             Failure::new(UNKNOWN_JOB, said)
         };
         let Some(name) = scheduled.rule.strip_prefix(self.prefix.as_str()) else {

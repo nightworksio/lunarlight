@@ -29,7 +29,10 @@ fn told(api: &ScriptedHttp) -> String {
     let sent = api.sent();
     assert_eq!(sent.len(), 1);
     let request = sent.first().unwrap();
-    assert_eq!(request.url.expose().as_str(), format!("{RUNTIME}/init/error"));
+    assert_eq!(
+        request.url.expose().as_str(),
+        format!("{RUNTIME}/init/error")
+    );
     String::from_utf8(request.body.clone()).unwrap()
 }
 
@@ -37,10 +40,15 @@ fn told(api: &ScriptedHttp) -> String {
 fn a_function_built_and_started_takes_invocations_until_the_runtime_api_is_gone() {
     let gone = Response::new(503, Headers::new(), "");
     let api = ScriptedHttp::default().answering(Get, format!("{RUNTIME}/invocation/next"), gone);
-    let ended = answered(served(&runtime(), &api, host(), |host: Tested| async move {
-        assert_eq!(host.region(), "eu-west-1");
-        Lambda::new(App::new(()))
-    }))
+    let ended = answered(served(
+        &runtime(),
+        &api,
+        host(),
+        |host: Tested| async move {
+            assert_eq!(host.region(), "eu-west-1");
+            Lambda::new(App::new(()))
+        },
+    ))
     .unwrap();
     assert_eq!(ended.kind(), "stopped");
     assert!(matches!(ended, Ended::Stopped(Stopped::Refused(503))));
@@ -124,13 +132,20 @@ fn a_program_not_run_by_lambda_ends_before_anything_starts() {
     );
     assert!(matches!(ended, Ended::NotLambda(RuntimeError::Unset)));
     assert_eq!(ended.kind(), "not_lambda");
-    assert!(ended.to_string().starts_with("this is no Lambda function: "));
+    assert!(
+        ended
+            .to_string()
+            .starts_with("this is no Lambda function: ")
+    );
     let elsewhere = serve(
         |_: &str| Some("127.0.0.1:9001/elsewhere".to_owned()),
         Policy::STANDARD,
         |_: LambdaHost| async { Lambda::new(App::new(())) },
     );
-    assert!(matches!(elsewhere, Ended::NotLambda(RuntimeError::NotAnAddress)));
+    assert!(matches!(
+        elsewhere,
+        Ended::NotLambda(RuntimeError::NotAnAddress)
+    ));
 }
 
 #[test]
@@ -147,7 +162,10 @@ fn each_end_is_named_and_says_why() {
     assert_eq!(
         said,
         [
-            ("no_runtime", "tokio's runtime could not be made: no threads".to_owned()),
+            (
+                "no_runtime",
+                "tokio's runtime could not be made: no threads".to_owned()
+            ),
             (
                 "unstarted",
                 "the function did not start: Moth.Unstarted: no table".to_owned()
