@@ -5,6 +5,8 @@
 {
   // Prose is wrapped by the author, not by a column count.
   "MD013": false,
+  // Go is indented with tabs, as gofmt writes it, so a Go example keeps them.
+  "MD010": { "ignore_code_languages": ["go"] },
   // Shell examples keep their `$` prompt; it is how the command is read aloud.
   "MD014": false,
   // The same sub-heading recurs under different parents.
