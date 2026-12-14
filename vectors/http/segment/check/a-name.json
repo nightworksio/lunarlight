@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "segment/check/a-name",
+  "input": {
+    "text": "gemini-2.0-flash"
+  },
+  "expect": {
+    "ok": true
+  }
+}

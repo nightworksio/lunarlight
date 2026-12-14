@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "segment/check/three-dots",
+  "input": {
+    "text": "..."
+  },
+  "expect": {
+    "ok": true
+  }
+}

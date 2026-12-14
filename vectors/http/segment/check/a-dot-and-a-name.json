@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "segment/check/a-dot-and-a-name",
+  "input": {
+    "text": ".well-known"
+  },
+  "expect": {
+    "ok": true
+  }
+}

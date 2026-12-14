@@ -127,6 +127,10 @@
 //! A case of `token/check/` has `text` in its `input`, and `expect` is
 //! `{ "ok": <bool> }`, whether the text is a token of RFC 9110, whole.
 //!
+//! A case of `segment/check/` has `text` in its `input`, and `expect` is
+//! `{ "ok": <bool> }`, whether the text can be a whole segment of a path:
+//! not empty, `.` or `..`.
+//!
 //! A case of `media/read/` has `text` in its `input`, a field read as a
 //! media type, and may say `reading`: `strict`, as it is where it says
 //! nothing, or `lenient`. `expect` is `{ "ok": null }` where it is none,
@@ -633,6 +637,10 @@ mod runner {
             "token" => {
                 let text = input.text.as_deref().expect("the vector names a text");
                 json!({ "ok": lunarlight_http::is_token(text) })
+            }
+            "segment" => {
+                let text = input.text.as_deref().expect("the vector names a text");
+                json!({ "ok": lunarlight_http::is_segment_value(text) })
             }
             _ => return None,
         })

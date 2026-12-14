@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "segment/check/an-address",
+  "input": {
+    "text": "releases@example.org"
+  },
+  "expect": {
+    "ok": true
+  }
+}

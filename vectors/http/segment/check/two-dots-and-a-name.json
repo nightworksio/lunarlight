@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "segment/check/two-dots-and-a-name",
+  "input": {
+    "text": "..a"
+  },
+  "expect": {
+    "ok": true
+  }
+}

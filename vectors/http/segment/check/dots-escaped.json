@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "segment/check/dots-escaped",
+  "input": {
+    "text": "%2E%2E"
+  },
+  "expect": {
+    "ok": true
+  }
+}
