@@ -1,0 +1,25 @@
+{
+  "component": "forge",
+  "case": "pages/gitlab-alerts-errors-asking-to-wait",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "alerts": {}
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [
+          [
+            "Retry-After",
+            "30"
+          ]
+        ],
+        "body": "{\"errors\": [{\"message\": \"Too many requests\"}]}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "rate_limited"
+  }
+}

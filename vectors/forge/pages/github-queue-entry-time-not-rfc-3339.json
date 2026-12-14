@@ -1,0 +1,19 @@
+{
+  "component": "forge",
+  "case": "pages/github-queue-entry-time-not-rfc-3339",
+  "input": {
+    "forge": "github",
+    "call": {
+      "queue": "main"
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "{\"data\": {\"repository\": {\"mergeQueue\": {\"entries\": {\"nodes\": [{\"position\": 1, \"state\": \"QUEUED\", \"enqueuedAt\": \"then\", \"estimatedTimeToMerge\": 600, \"enqueuer\": {\"login\": \"ana\", \"type\": \"User\"}, \"headCommit\": {\"oid\": \"0123456789abcdef0123456789abcdef01234567\"}, \"pullRequest\": null}], \"pageInfo\": {\"hasNextPage\": false, \"endCursor\": null}}}}}}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

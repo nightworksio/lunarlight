@@ -1,0 +1,81 @@
+{
+  "component": "forge",
+  "case": "pages/gitlab-repositories-by-cursor",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "repositories": {
+        "organization": "group",
+        "subgroups": true
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "{\"data\": {\"owner\": {\"repositories\": {\"nodes\": [{\"id\": \"gid://gitlab/Project/7\", \"path\": \"app\", \"fullPath\": \"group/app\", \"description\": \"\", \"webUrl\": \"https://gitlab.com/group/app\", \"visibility\": \"internal\", \"archived\": true, \"forkedFrom\": {\"id\": \"gid://gitlab/Project/1\"}, \"repository\": {\"rootRef\": \"main\"}, \"topics\": [\"ops\", \"infra\"], \"createdAt\": \"2026-01-01T00:00:00Z\", \"updatedAt\": \"2026-01-02T00:00:00Z\"}], \"pageInfo\": {\"hasNextPage\": true, \"endCursor\": \"Nw\"}}}}}"
+      },
+      {
+        "status": 200,
+        "body": "{\"data\": {\"owner\": {\"repositories\": {\"nodes\": [{\"id\": \"gid://gitlab/Project/8\", \"path\": \"bare\", \"fullPath\": \"group/sub/bare\", \"description\": null, \"webUrl\": \"https://gitlab.com/group/sub/bare\", \"visibility\": null, \"archived\": null, \"forkedFrom\": null, \"repository\": null, \"topics\": null, \"createdAt\": null, \"updatedAt\": null}, {\"id\": \"gid://gitlab/Project/9\", \"path\": \"open\", \"fullPath\": \"group/open\", \"description\": \"Ops tooling\", \"webUrl\": \"https://gitlab.com/group/open\", \"visibility\": \"public\", \"archived\": false, \"forkedFrom\": null, \"repository\": {\"rootRef\": null}, \"topics\": [\"ops\"], \"createdAt\": \"2026-01-01T00:00:00Z\", \"updatedAt\": \"2026-01-02T00:00:00Z\"}], \"pageInfo\": {\"hasNextPage\": false, \"endCursor\": null}}}}}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": 7,
+          "name": "app",
+          "path": "group/app",
+          "description": null,
+          "url": "https://gitlab.com/group/app",
+          "visibility": "internal",
+          "archived": true,
+          "fork": true,
+          "default_branch": "main",
+          "topics": [
+            "ops",
+            "infra"
+          ],
+          "created": "2026-01-01T00:00:00Z",
+          "updated": "2026-01-02T00:00:00Z"
+        },
+        {
+          "id": 8,
+          "name": "bare",
+          "path": "group/sub/bare",
+          "description": null,
+          "url": "https://gitlab.com/group/sub/bare",
+          "visibility": "private",
+          "archived": false,
+          "fork": false,
+          "default_branch": null,
+          "topics": [],
+          "created": null,
+          "updated": null
+        },
+        {
+          "id": 9,
+          "name": "open",
+          "path": "group/open",
+          "description": "Ops tooling",
+          "url": "https://gitlab.com/group/open",
+          "visibility": "public",
+          "archived": false,
+          "fork": false,
+          "default_branch": null,
+          "topics": [
+            "ops"
+          ],
+          "created": "2026-01-01T00:00:00Z",
+          "updated": "2026-01-02T00:00:00Z"
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://gitlab.com/api/graphql",
+        "https://gitlab.com/api/graphql"
+      ]
+    }
+  }
+}

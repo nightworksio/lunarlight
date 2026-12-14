@@ -1,0 +1,24 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-organization-repositories",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "repositories": {
+        "organization": "forgejo",
+        "subgroups": true
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://codeberg.org/api/v1/orgs/forgejo/repos?limit=50",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

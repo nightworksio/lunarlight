@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "request/queue-of-dot-dot",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "queue": ".."
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

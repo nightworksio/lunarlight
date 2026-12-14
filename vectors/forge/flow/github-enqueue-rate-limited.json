@@ -1,0 +1,33 @@
+{
+  "component": "forge",
+  "case": "flow/github-enqueue-rate-limited",
+  "input": {
+    "forge": "github",
+    "call": {
+      "enqueue": {
+        "number": 5,
+        "head": "0123456789abcdef0123456789abcdef01234567"
+      }
+    },
+    "answers": [
+      {
+        "headers": [],
+        "status": 200,
+        "body": "{\"number\": 5, \"node_id\": \"PR_kw\"}"
+      },
+      {
+        "headers": [
+          [
+            "Retry-After",
+            "60"
+          ]
+        ],
+        "status": 200,
+        "body": "{\"data\": {\"enqueuePullRequest\": null}, \"errors\": [{\"type\": \"RATE_LIMITED\", \"message\": \"API rate limit exceeded\"}]}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "rate_limited"
+  }
+}

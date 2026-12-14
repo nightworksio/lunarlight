@@ -1,0 +1,73 @@
+{
+  "component": "forge",
+  "case": "pages/github-queue-by-cursor",
+  "input": {
+    "forge": "github",
+    "call": {
+      "queue": "main"
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "{\"data\": {\"repository\": {\"mergeQueue\": {\"entries\": {\"nodes\": [{\"position\": 1, \"state\": \"AWAITING_CHECKS\", \"enqueuedAt\": \"2026-03-01T10:00:00Z\", \"estimatedTimeToMerge\": 600, \"enqueuer\": {\"login\": \"ana\", \"type\": \"User\"}, \"headCommit\": {\"oid\": \"0123456789abcdef0123456789abcdef01234567\"}, \"pullRequest\": {\"number\": 7, \"url\": \"https://github.com/acme/app/pull/7\"}}], \"pageInfo\": {\"hasNextPage\": true, \"endCursor\": \"MQ\"}}}}}}"
+      },
+      {
+        "status": 200,
+        "body": "{\"data\": {\"repository\": {\"mergeQueue\": {\"entries\": {\"nodes\": [{\"position\": 2, \"state\": \"MERGEABLE\", \"enqueuedAt\": \"2026-03-01T10:00:00Z\", \"estimatedTimeToMerge\": null, \"enqueuer\": {\"login\": \"merger[bot]\", \"type\": \"Bot\"}, \"headCommit\": null, \"pullRequest\": {\"number\": 8, \"url\": \"https://github.com/acme/app/pull/8\"}}, {\"position\": 3, \"state\": \"LOCKED\", \"enqueuedAt\": \"2026-03-01T10:00:00Z\", \"estimatedTimeToMerge\": 600, \"enqueuer\": {\"login\": \"ana\", \"type\": \"User\"}, \"headCommit\": {\"oid\": \"0123456789abcdef0123456789abcdef01234567\"}, \"pullRequest\": null}, {\"position\": 4, \"state\": \"PAUSED\", \"enqueuedAt\": \"2026-03-01T10:00:00Z\", \"estimatedTimeToMerge\": 600, \"enqueuer\": {\"login\": \"ana\", \"type\": \"User\"}, \"headCommit\": {\"oid\": \"0123456789abcdef0123456789abcdef01234567\"}, \"pullRequest\": {\"number\": 10, \"url\": \"https://github.com/acme/app/pull/10\"}}], \"pageInfo\": {\"hasNextPage\": false, \"endCursor\": null}}}}}}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "number": 7,
+          "state": "checking",
+          "said": "AWAITING_CHECKS",
+          "position": 1,
+          "queued": "2026-03-01T10:00:00Z",
+          "estimate": 600,
+          "by": {
+            "login": "ana",
+            "bot": false
+          },
+          "head": "0123456789abcdef0123456789abcdef01234567",
+          "url": "https://github.com/acme/app/pull/7"
+        },
+        {
+          "number": 8,
+          "state": "mergeable",
+          "said": "MERGEABLE",
+          "position": 2,
+          "queued": "2026-03-01T10:00:00Z",
+          "estimate": null,
+          "by": {
+            "login": "merger[bot]",
+            "bot": true
+          },
+          "head": null,
+          "url": "https://github.com/acme/app/pull/8"
+        },
+        {
+          "number": 10,
+          "state": "other",
+          "said": "PAUSED",
+          "position": 4,
+          "queued": "2026-03-01T10:00:00Z",
+          "estimate": 600,
+          "by": {
+            "login": "ana",
+            "bot": false
+          },
+          "head": "0123456789abcdef0123456789abcdef01234567",
+          "url": "https://github.com/acme/app/pull/10"
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://api.github.com/graphql",
+        "https://api.github.com/graphql"
+      ]
+    }
+  }
+}

@@ -1,0 +1,82 @@
+{
+  "component": "forge",
+  "case": "pages/gitlab-queue-by-link",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "queue": "main"
+    },
+    "answers": [
+      {
+        "status": 200,
+        "link": "<https://gitlab.com/api/v4/projects/acme%2Fapp/merge_trains/main?scope=active&sort=asc&per_page=100&page=2>; rel=\"next\"",
+        "body": "[{\"id\": 110, \"merge_request\": {\"iid\": 59, \"web_url\": \"https://gitlab.com/acme/app/-/merge_requests/59\"}, \"user\": {\"username\": \"root\"}, \"status\": \"fresh\", \"created_at\": \"2026-02-06T08:39:14.883Z\", \"target_branch\": \"main\", \"duration\": 70}, {\"id\": 111, \"merge_request\": {\"iid\": 60}, \"user\": {\"username\": \"project_7_bot_1\"}, \"status\": \"stale\", \"created_at\": \"2026-02-06T08:40:00Z\"}]"
+      },
+      {
+        "status": 200,
+        "body": "[{\"id\": 112, \"merge_request\": {\"iid\": 61}, \"user\": null, \"status\": \"idle\", \"created_at\": \"2026-02-06T08:41:00Z\"}, {\"id\": 113, \"merge_request\": {\"iid\": 62}, \"status\": \"merging\", \"created_at\": \"2026-02-06T08:42:00Z\"}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "number": 59,
+          "state": "checking",
+          "said": "fresh",
+          "position": null,
+          "queued": "2026-02-06T08:39:14.883Z",
+          "estimate": null,
+          "by": {
+            "login": "root",
+            "bot": false
+          },
+          "head": null,
+          "url": "https://gitlab.com/acme/app/-/merge_requests/59"
+        },
+        {
+          "number": 60,
+          "state": "queued",
+          "said": "stale",
+          "position": null,
+          "queued": "2026-02-06T08:40:00Z",
+          "estimate": null,
+          "by": {
+            "login": "project_7_bot_1",
+            "bot": true
+          },
+          "head": null,
+          "url": null
+        },
+        {
+          "number": 61,
+          "state": "queued",
+          "said": "idle",
+          "position": null,
+          "queued": "2026-02-06T08:41:00Z",
+          "estimate": null,
+          "by": null,
+          "head": null,
+          "url": null
+        },
+        {
+          "number": 62,
+          "state": "merging",
+          "said": "merging",
+          "position": null,
+          "queued": "2026-02-06T08:42:00Z",
+          "estimate": null,
+          "by": null,
+          "head": null,
+          "url": null
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://gitlab.com/api/v4/projects/acme%2Fapp/merge_trains/main?scope=active&sort=asc&per_page=100",
+        "https://gitlab.com/api/v4/projects/acme%2Fapp/merge_trains/main?scope=active&sort=asc&per_page=100&page=2"
+      ]
+    }
+  }
+}

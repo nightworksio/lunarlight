@@ -29,13 +29,15 @@
 //!   `null` where it is longer than the request reads. `expect` is `{ "ok":
 //!   <found> }`: an item, or `null` where there is none.
 //! - `pages/…`: `input` adds `call`, a listing's, and `answers`, each `{
-//!   "status", "body" }` with any `link`, its `Link`, and may have `page`,
+//!   "status", "body" }` with any `link`, its `Link`, and any `headers`,
+//!   `[name, value]` pairs, and may have `page`,
 //!   `items` and `pages`, the limits. `expect` is `{ "ok": { "found",
 //!   "whole", "asked" } }`: the number of each issue or pull request, the
 //!   sha of each commit or the tag of each release found, or `null` where
 //!   the repository is not there; whether that is all the forge lists, or
 //!   `null` where the repository is not there; and
-//!   the URL of every page asked for.
+//!   the URL of every page asked for, which for a GraphQL connection is its
+//!   endpoint each time.
 //! - `poll/…`: a listing read back by a poll. `input` adds `call`, a
 //!   listing's, of issues, pull requests, commits, releases, an owner's
 //!   activity or alerts, `cursor`, what the poll before left: `{ "etag",
@@ -95,14 +97,17 @@
 //! - `variables` `{}`; `variable` and `delete_variable`: a name;
 //!   `create_variable` and `update_variable` `{ "name", "value" }`.
 //! - `rerun`, `rerun_failed`: a run's id; `rerun_job`: a job's id;
-//!   `enqueue` `{ "number", "head" }`; `dequeue`: a number.
+//!   `enqueue` `{ "number", "head" }`; `dequeue`: a number; `queue`: a
+//!   branch's name.
 //! - `alerts` `{ "tool", "which" }`, `tool` an alert tool's name, every
 //!   tool where it is left out.
 //! - `packages` `{ "organization", "user", "kind" }`, a GitLab project's
 //!   own where it names neither owner; `package_versions` `{
 //!   "organization", "user", "kind", "name" }`; `activity` `{
-//!   "organization", "user" }`. An owner is an organization or a user,
-//!   the other left out.
+//!   "organization", "user" }`; `repositories` `{ "organization", "user",
+//!   "subgroups" }`, `subgroups` `true` where a GitLab group's subgroups
+//!   are listed too, which may be left out. An owner is an organization or
+//!   a user, the other left out.
 //!
 //! An item is written as JSON, each time as RFC 3339 in UTC or `null`:
 //!
@@ -139,9 +144,14 @@
 //!   "summary", "package", "ecosystem", "path", "resolution", "url",
 //!   "created", "updated", "closed" }`;
 //! - a package: `{ "id", "name", "kind", "version", "tags", "repository",
-//!   "url", "created", "updated" }`; and an owner's activity: `{ "id",
+//!   "url", "created", "updated" }`; an owner's activity: `{ "id",
 //!   "said", "action", "actor", "repository", "repository_id", "ref",
-//!   "ref_kind", "created" }`.
+//!   "ref_kind", "created" }`; an owner's repository: `{ "id", "name",
+//!   "path", "description", "url", "visibility", "archived", "fork",
+//!   "default_branch", "topics", "created", "updated" }`; and an entry of
+//!   a merge queue: `{ "number", "state", "said", "position", "queued",
+//!   "estimate", "by", "head", "url" }`, `estimate` in whole seconds and
+//!   `by` an account.
 //!
 //! Each of these listings finds its items written whole among the `found`
 //! of `pages/…`. A write that reads only whether the forge did it, a

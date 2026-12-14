@@ -1,0 +1,21 @@
+{
+  "component": "forge",
+  "case": "pages/github-repository-id-past-most-number",
+  "input": {
+    "forge": "github",
+    "call": {
+      "repositories": {
+        "organization": "acme"
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "{\"data\": {\"owner\": {\"repositories\": {\"nodes\": [{\"databaseId\": 9007199254740992, \"name\": \"app\", \"nameWithOwner\": \"acme/app\", \"description\": \"The app\", \"url\": \"https://github.com/acme/app\", \"visibility\": \"PUBLIC\", \"isArchived\": false, \"isFork\": false, \"defaultBranchRef\": {\"name\": \"main\"}, \"repositoryTopics\": {\"nodes\": [{\"topic\": {\"name\": \"rust\"}}, {\"topic\": {\"name\": \"web\"}}]}, \"createdAt\": \"2026-01-01T00:00:00Z\", \"updatedAt\": \"2026-01-02T00:00:00Z\"}], \"pageInfo\": {\"hasNextPage\": false, \"endCursor\": null}}}}}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

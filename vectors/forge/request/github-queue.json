@@ -1,0 +1,32 @@
+{
+  "component": "forge",
+  "case": "request/github-queue",
+  "input": {
+    "forge": "github",
+    "call": {
+      "queue": "release/1.0"
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://api.github.com/graphql",
+      "headers": [
+        "Accept: application/vnd.github+json",
+        "X-GitHub-Api-Version: 2022-11-28",
+        "User-Agent: lunarlight-forge",
+        "Content-Type: application/json"
+      ],
+      "body": {
+        "query": "query($owner: String!, $name: String!, $branch: String!, $first: Int!, $after: String) { repository(owner: $owner, name: $name) { mergeQueue(branch: $branch) { entries(first: $first, after: $after) { nodes { position state enqueuedAt estimatedTimeToMerge enqueuer { login type: __typename } headCommit { oid } pullRequest { number url } } pageInfo { hasNextPage endCursor } } } } }",
+        "variables": {
+          "owner": "acme",
+          "name": "app",
+          "branch": "release/1.0",
+          "first": 100,
+          "after": null
+        }
+      }
+    }
+  }
+}

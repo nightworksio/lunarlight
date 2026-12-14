@@ -1,0 +1,25 @@
+{
+  "component": "forge",
+  "case": "pages/github-queue-rate-limited-with-403",
+  "input": {
+    "forge": "github",
+    "call": {
+      "queue": "main"
+    },
+    "answers": [
+      {
+        "status": 403,
+        "headers": [
+          [
+            "X-RateLimit-Remaining",
+            "0"
+          ]
+        ],
+        "body": "{\"errors\": [{\"type\": \"RATE_LIMITED\", \"code\": \"graphql_rate_limit\", \"message\": \"API rate limit already exceeded for user ID 1.\"}]}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "rate_limited"
+  }
+}

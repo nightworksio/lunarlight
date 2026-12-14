@@ -1,0 +1,25 @@
+{
+  "component": "forge",
+  "case": "pages/github-queue-errors-with-requests-left",
+  "input": {
+    "forge": "github",
+    "call": {
+      "queue": "main"
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [
+          [
+            "X-RateLimit-Remaining",
+            "4999"
+          ]
+        ],
+        "body": "{\"errors\": [{\"type\": \"NOT_FOUND\", \"message\": \"Could not resolve to a Repository with the name 'acme/app'.\"}]}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "declined"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "component": "forge",
+  "case": "pages/github-queue-secondary-rate-limit",
+  "input": {
+    "forge": "github",
+    "call": {
+      "queue": "main"
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "{\"errors\": [{\"message\": \"You have exceeded a secondary rate limit. Please wait a few minutes before you try again.\"}]}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "rate_limited"
+  }
+}

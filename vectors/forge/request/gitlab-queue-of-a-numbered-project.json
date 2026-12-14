@@ -1,0 +1,23 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-queue-of-a-numbered-project",
+  "input": {
+    "forge": "gitlab",
+    "project": 7,
+    "page": 20,
+    "call": {
+      "queue": "main"
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://gitlab.com/api/v4/projects/7/merge_trains/main?scope=active&sort=asc&per_page=20",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

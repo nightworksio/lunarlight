@@ -1,0 +1,21 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-queue",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "queue": "release/1.0"
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/merge_trains/release%2F1.0?scope=active&sort=asc&per_page=100",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

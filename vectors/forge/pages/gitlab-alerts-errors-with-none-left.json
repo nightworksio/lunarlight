@@ -1,0 +1,25 @@
+{
+  "component": "forge",
+  "case": "pages/gitlab-alerts-errors-with-none-left",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "alerts": {}
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [
+          [
+            "RateLimit-Remaining",
+            "0"
+          ]
+        ],
+        "body": "{\"errors\": [{\"message\": \"Too many requests\"}]}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "rate_limited"
+  }
+}

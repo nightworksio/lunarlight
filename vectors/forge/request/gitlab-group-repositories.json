@@ -1,0 +1,32 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-group-repositories",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "repositories": {
+        "organization": "group/sub"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://gitlab.com/api/graphql",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge",
+        "Content-Type: application/json"
+      ],
+      "body": {
+        "query": "query($login: ID!, $first: Int!, $after: String, $subgroups: Boolean!) { owner: namespace(fullPath: $login) { repositories: projects(first: $first, after: $after, includeSubgroups: $subgroups) { nodes { id path fullPath description webUrl visibility archived forkedFrom { id } repository { rootRef } topics createdAt updatedAt } pageInfo { hasNextPage endCursor } } } }",
+        "variables": {
+          "login": "group/sub",
+          "first": 100,
+          "after": null,
+          "subgroups": false
+        }
+      }
+    }
+  }
+}

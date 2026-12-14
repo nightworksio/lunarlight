@@ -6,9 +6,9 @@ use jiff::Timestamp;
 use lunarlight_forge::{
     Acting, Activity, Alert, Branch, Change, Checking, Comment, Commit, Committing, Create,
     Deployment, DeploymentStatus, Entry, Error, Finding, Flow, Get, InstallationToken, Issue,
-    Keeping, List, Listed, Milestone, Narrowing, NewIssue, NewPull, NewRelease, On, Package,
-    PullRequest, Queueing, ReadFile, Release, Repository, Requiring, Revision, Revoking, Tag,
-    Tagging, Variable, Which,
+    Keeping, List, Listed, Milestone, Narrowing, NewIssue, NewPull, NewRelease, On,
+    OwnedRepository, Package, PullRequest, QueueEntry, Queueing, ReadFile, Release, Repository,
+    Requiring, Revision, Revoking, Tag, Tagging, Variable, Which,
 };
 use lunarlight_http::{Request, Response};
 use lunarlight_testkit::exchange;
@@ -20,8 +20,8 @@ use crate::item::{
     branch, check, comment, commit, committed, entry, file, issue, kept, pull, release, required,
 };
 use crate::rest::{
-    Alerted, Deployed, Owned, Queued, Valued, activity, alert, deployment, deployment_status,
-    milestone, package, rest_flow, tag, variable,
+    Alerted, Deployed, Holding, Owned, Queued, Valued, activity, alert, deployment,
+    deployment_status, milestone, owned_repository, package, queue_entry, rest_flow, tag, variable,
 };
 
 #[derive(Deserialize, Default)]
@@ -167,10 +167,12 @@ pub(crate) enum Call {
     RerunJob(u64),
     Enqueue(Queued),
     Dequeue(u64),
+    Queue(String),
     Alerts(Alerted),
     Packages(Owned),
     PackageVersions(Owned),
     Activity(Owned),
+    Repositories(Holding),
 }
 
 /// A flow of any call.
@@ -208,9 +210,11 @@ pub(crate) enum Flowing {
     Variable(Get<Variable>),
     Acted(Acting),
     Queued(Queueing),
+    Queue(List<QueueEntry>),
     Alerts(List<Alert>),
     Packages(List<Package>),
     Activity(List<Activity>),
+    Repositories(List<OwnedRepository>),
 }
 
 pub(crate) fn text(text: Option<&String>) -> &str {
@@ -417,9 +421,11 @@ impl Flowing {
             Self::Variable(flow) => flow.start(),
             Self::Acted(flow) => flow.start(),
             Self::Queued(flow) => flow.start(),
+            Self::Queue(flow) => flow.start(),
             Self::Alerts(flow) => flow.start(),
             Self::Packages(flow) => flow.start(),
             Self::Activity(flow) => flow.start(),
+            Self::Repositories(flow) => flow.start(),
         }
     }
 
@@ -460,9 +466,11 @@ impl Flowing {
             Self::Variable(flow) => driven(flow, answers, one(variable)),
             Self::Acted(flow) => driven(flow, answers, |()| Json::Null),
             Self::Queued(flow) => driven(flow, answers, |()| Json::Null),
+            Self::Queue(flow) => driven(flow, answers, listed(queue_entry)),
             Self::Alerts(flow) => driven(flow, answers, listed(alert)),
             Self::Packages(flow) => driven(flow, answers, listed(package)),
             Self::Activity(flow) => driven(flow, answers, listed(activity)),
+            Self::Repositories(flow) => driven(flow, answers, listed(owned_repository)),
         }
     }
 }

@@ -1,0 +1,21 @@
+{
+  "component": "forge",
+  "case": "pages/github-repositories-next-without-cursor",
+  "input": {
+    "forge": "github",
+    "call": {
+      "repositories": {
+        "organization": "acme"
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "{\"data\": {\"owner\": {\"repositories\": {\"nodes\": [], \"pageInfo\": {\"hasNextPage\": true, \"endCursor\": null}}}}}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

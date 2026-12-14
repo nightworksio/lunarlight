@@ -1,0 +1,34 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-group-repositories-with-subgroups",
+  "input": {
+    "forge": "gitlab",
+    "api": "https://git.example/gitlab/api/v4",
+    "call": {
+      "repositories": {
+        "organization": "group",
+        "subgroups": true
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://git.example/gitlab/api/graphql",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge",
+        "Content-Type: application/json"
+      ],
+      "body": {
+        "query": "query($login: ID!, $first: Int!, $after: String, $subgroups: Boolean!) { owner: namespace(fullPath: $login) { repositories: projects(first: $first, after: $after, includeSubgroups: $subgroups) { nodes { id path fullPath description webUrl visibility archived forkedFrom { id } repository { rootRef } topics createdAt updatedAt } pageInfo { hasNextPage endCursor } } } }",
+        "variables": {
+          "login": "group",
+          "first": 100,
+          "after": null,
+          "subgroups": true
+        }
+      }
+    }
+  }
+}

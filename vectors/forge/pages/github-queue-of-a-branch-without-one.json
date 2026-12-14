@@ -1,0 +1,25 @@
+{
+  "component": "forge",
+  "case": "pages/github-queue-of-a-branch-without-one",
+  "input": {
+    "forge": "github",
+    "call": {
+      "queue": "main"
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "{\"data\": {\"repository\": {\"mergeQueue\": null}}}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": null,
+      "whole": null,
+      "asked": [
+        "https://api.github.com/graphql"
+      ]
+    }
+  }
+}

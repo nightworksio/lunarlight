@@ -1,0 +1,27 @@
+{
+  "component": "forge",
+  "case": "pages/gitlab-repositories-of-no-group",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "repositories": {
+        "organization": "gone"
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "{\"data\": {\"owner\": null}}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": null,
+      "whole": null,
+      "asked": [
+        "https://gitlab.com/api/graphql"
+      ]
+    }
+  }
+}

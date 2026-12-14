@@ -1,0 +1,25 @@
+{
+  "component": "forge",
+  "case": "pages/gitlab-queue-of-no-project",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "queue": "main"
+    },
+    "answers": [
+      {
+        "status": 404,
+        "body": "{\"message\": \"404 Project Not Found\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": null,
+      "whole": null,
+      "asked": [
+        "https://gitlab.com/api/v4/projects/acme%2Fapp/merge_trains/main?scope=active&sort=asc&per_page=100"
+      ]
+    }
+  }
+}

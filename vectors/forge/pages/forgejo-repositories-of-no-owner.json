@@ -1,0 +1,27 @@
+{
+  "component": "forge",
+  "case": "pages/forgejo-repositories-of-no-owner",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "repositories": {
+        "organization": "gone"
+      }
+    },
+    "answers": [
+      {
+        "status": 404,
+        "body": "{\"message\": \"GetOrgByName\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": null,
+      "whole": null,
+      "asked": [
+        "https://codeberg.org/api/v1/orgs/gone/repos?limit=50"
+      ]
+    }
+  }
+}

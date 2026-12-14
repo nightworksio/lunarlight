@@ -1,0 +1,21 @@
+{
+  "component": "forge",
+  "case": "pages/gitlab-repository-not-a-project-s-id",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "repositories": {
+        "user": "root"
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "{\"data\": {\"owner\": {\"repositories\": {\"nodes\": [{\"id\": \"gid://gitlab/Group/1\", \"path\": \"app\", \"fullPath\": \"group/app\", \"description\": \"Ops tooling\", \"webUrl\": \"https://gitlab.com/group/app\", \"visibility\": \"internal\", \"archived\": false, \"forkedFrom\": null, \"repository\": {\"rootRef\": \"main\"}, \"topics\": [\"ops\"], \"createdAt\": \"2026-01-01T00:00:00Z\", \"updatedAt\": \"2026-01-02T00:00:00Z\"}], \"pageInfo\": {\"hasNextPage\": false, \"endCursor\": null}}}}}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

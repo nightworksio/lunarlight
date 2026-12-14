@@ -1,0 +1,35 @@
+{
+  "component": "forge",
+  "case": "pages/github-repositories-rate-limited",
+  "input": {
+    "forge": "github",
+    "call": {
+      "repositories": {
+        "organization": "acme"
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [
+          [
+            "Date",
+            "Sun, 08 Nov 2026 22:00:00 GMT"
+          ],
+          [
+            "X-RateLimit-Remaining",
+            "0"
+          ],
+          [
+            "X-RateLimit-Reset",
+            "1794175500"
+          ]
+        ],
+        "body": "{\"errors\": [{\"type\": \"RATE_LIMITED\", \"code\": \"graphql_rate_limit\", \"message\": \"API rate limit already exceeded for user ID 1.\"}]}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "rate_limited"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "request/queue-of-no-branch",
+  "input": {
+    "forge": "github",
+    "call": {
+      "queue": ""
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

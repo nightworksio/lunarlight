@@ -1,0 +1,32 @@
+{
+  "component": "forge",
+  "case": "request/github-organization-repositories",
+  "input": {
+    "forge": "github",
+    "call": {
+      "repositories": {
+        "organization": "acme"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://api.github.com/graphql",
+      "headers": [
+        "Accept: application/vnd.github+json",
+        "X-GitHub-Api-Version: 2022-11-28",
+        "User-Agent: lunarlight-forge",
+        "Content-Type: application/json"
+      ],
+      "body": {
+        "query": "query($login: String!, $first: Int!, $after: String) { owner: repositoryOwner(login: $login) { repositories(first: $first, after: $after, ownerAffiliations: [OWNER], orderBy: { field: NAME, direction: ASC }) { nodes { databaseId name nameWithOwner description url visibility isArchived isFork defaultBranchRef { name } repositoryTopics(first: 20) { nodes { topic { name } } } createdAt updatedAt } pageInfo { hasNextPage endCursor } } } }",
+        "variables": {
+          "login": "acme",
+          "first": 100,
+          "after": null
+        }
+      }
+    }
+  }
+}

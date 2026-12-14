@@ -1,0 +1,81 @@
+{
+  "component": "forge",
+  "case": "pages/github-repositories-by-cursor",
+  "input": {
+    "forge": "github",
+    "call": {
+      "repositories": {
+        "organization": "acme"
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "{\"data\": {\"owner\": {\"repositories\": {\"nodes\": [{\"databaseId\": 1, \"name\": \"app\", \"nameWithOwner\": \"acme/app\", \"description\": \"The app\", \"url\": \"https://github.com/acme/app\", \"visibility\": \"PUBLIC\", \"isArchived\": false, \"isFork\": false, \"defaultBranchRef\": {\"name\": \"main\"}, \"repositoryTopics\": {\"nodes\": [{\"topic\": {\"name\": \"rust\"}}, {\"topic\": {\"name\": \"web\"}}]}, \"createdAt\": \"2026-01-01T00:00:00Z\", \"updatedAt\": \"2026-01-02T00:00:00Z\"}], \"pageInfo\": {\"hasNextPage\": true, \"endCursor\": \"MQ\"}}}}}"
+      },
+      {
+        "status": 200,
+        "body": "{\"data\": {\"owner\": {\"repositories\": {\"nodes\": [{\"databaseId\": 2, \"name\": \"secret\", \"nameWithOwner\": \"acme/secret\", \"description\": null, \"url\": \"https://github.com/acme/secret\", \"visibility\": \"INTERNAL\", \"isArchived\": true, \"isFork\": true, \"defaultBranchRef\": null, \"repositoryTopics\": {\"nodes\": []}, \"createdAt\": \"2026-01-01T00:00:00Z\", \"updatedAt\": \"2026-01-02T00:00:00Z\"}, {\"databaseId\": 3, \"name\": \"zeta\", \"nameWithOwner\": \"acme/zeta\", \"description\": \"\", \"url\": \"https://github.com/acme/zeta\", \"visibility\": \"SECRET\", \"isArchived\": false, \"isFork\": false, \"defaultBranchRef\": {\"name\": \"main\"}, \"repositoryTopics\": {\"nodes\": [{\"topic\": {\"name\": \"rust\"}}, {\"topic\": {\"name\": \"web\"}}]}, \"createdAt\": \"2026-01-01T00:00:00Z\", \"updatedAt\": \"2026-01-02T00:00:00Z\"}], \"pageInfo\": {\"hasNextPage\": false, \"endCursor\": null}}}}}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": 1,
+          "name": "app",
+          "path": "acme/app",
+          "description": "The app",
+          "url": "https://github.com/acme/app",
+          "visibility": "public",
+          "archived": false,
+          "fork": false,
+          "default_branch": "main",
+          "topics": [
+            "rust",
+            "web"
+          ],
+          "created": "2026-01-01T00:00:00Z",
+          "updated": "2026-01-02T00:00:00Z"
+        },
+        {
+          "id": 2,
+          "name": "secret",
+          "path": "acme/secret",
+          "description": null,
+          "url": "https://github.com/acme/secret",
+          "visibility": "internal",
+          "archived": true,
+          "fork": true,
+          "default_branch": null,
+          "topics": [],
+          "created": "2026-01-01T00:00:00Z",
+          "updated": "2026-01-02T00:00:00Z"
+        },
+        {
+          "id": 3,
+          "name": "zeta",
+          "path": "acme/zeta",
+          "description": null,
+          "url": "https://github.com/acme/zeta",
+          "visibility": "private",
+          "archived": false,
+          "fork": false,
+          "default_branch": "main",
+          "topics": [
+            "rust",
+            "web"
+          ],
+          "created": "2026-01-01T00:00:00Z",
+          "updated": "2026-01-02T00:00:00Z"
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://api.github.com/graphql",
+        "https://api.github.com/graphql"
+      ]
+    }
+  }
+}

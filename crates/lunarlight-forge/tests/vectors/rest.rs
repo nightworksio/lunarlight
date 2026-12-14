@@ -1,10 +1,10 @@
 //! The calls of a repository's tags, milestones, deployments, variables,
-//! runs, merge queue and alerts, and of an owner's packages and activity,
-//! with how each item they find is written.
+//! runs, merge queue and alerts, and of an owner's repositories, packages
+//! and activity, with how each item they find is written.
 
 use lunarlight_forge::{
     Activity, Alert, AlertTool, Deployment, DeploymentState, DeploymentStatus, Error, Milestone,
-    Owner, Package, Repository, Severity, Tag, Variable, Which,
+    OwnedRepository, Owner, Package, QueueEntry, Repository, Severity, Tag, Variable, Which,
 };
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
@@ -46,6 +46,15 @@ pub(crate) struct Owned {
     user: Option<String>,
     kind: Option<String>,
     name: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Holding {
+    organization: Option<String>,
+    user: Option<String>,
+    #[serde(default)]
+    subgroups: bool,
 }
 
 /// Which items `named` asks for: every one where it names none.
@@ -101,6 +110,7 @@ pub(crate) fn rest_flow(repository: &Repository, call: Call) -> Result<Flowing, 
         Call::RerunJob(id) => Flowing::Acted(repository.rerun_job(id)?),
         Call::Enqueue(queued) => Flowing::Queued(repository.enqueue(queued.number, &queued.head)?),
         Call::Dequeue(number) => Flowing::Queued(repository.dequeue(number)?),
+        Call::Queue(branch) => Flowing::Queue(repository.queue(&branch)?),
         Call::Alerts(alerted) => {
             let tool = alerted.tool.as_deref().map(|named| {
                 AlertTool::ALL
@@ -121,6 +131,20 @@ pub(crate) fn rest_flow(repository: &Repository, call: Call) -> Result<Flowing, 
             Flowing::Packages(named_owner(repository, &owned)?.package_versions(kind, name)?)
         }
         Call::Activity(owned) => Flowing::Activity(named_owner(repository, &owned)?.activity()?),
+        Call::Repositories(holding) => {
+            let named = Owned {
+                organization: holding.organization,
+                user: holding.user,
+                kind: None,
+                name: None,
+            };
+            let listed = named_owner(repository, &named)?.repositories();
+            Flowing::Repositories(if holding.subgroups {
+                listed.with_subgroups()
+            } else {
+                listed
+            })
+        }
         _ => panic!("a call of the rest of a repository is not this one"),
     })
 }
@@ -197,5 +221,25 @@ pub(crate) fn activity(activity: &Activity) -> Json {
         "actor": account(activity.actor()), "repository": activity.repository(),
         "repository_id": activity.repository_id(), "ref": activity.reference(),
         "ref_kind": activity.reference_kind(), "created": time(activity.created()),
+    })
+}
+
+pub(crate) fn owned_repository(repository: &OwnedRepository) -> Json {
+    json!({
+        "id": repository.id(), "name": repository.name(), "path": repository.path(),
+        "description": repository.description(), "url": repository.url(),
+        "visibility": repository.visibility().name(), "archived": repository.archived(),
+        "fork": repository.fork(), "default_branch": repository.default_branch(),
+        "topics": repository.topics(), "created": time(repository.created()),
+        "updated": time(repository.updated()),
+    })
+}
+
+pub(crate) fn queue_entry(entry: &QueueEntry) -> Json {
+    json!({
+        "number": entry.number(), "state": entry.state().name(), "said": entry.said(),
+        "position": entry.position(), "queued": time(Some(entry.queued())),
+        "estimate": entry.estimate().map(|estimate| estimate.as_secs()),
+        "by": account(entry.by()), "head": entry.head(), "url": entry.url(),
     })
 }

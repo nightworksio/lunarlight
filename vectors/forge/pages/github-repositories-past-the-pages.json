@@ -1,0 +1,46 @@
+{
+  "component": "forge",
+  "case": "pages/github-repositories-past-the-pages",
+  "input": {
+    "forge": "github",
+    "pages": 1,
+    "call": {
+      "repositories": {
+        "user": "octo"
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "{\"data\": {\"owner\": {\"repositories\": {\"nodes\": [{\"databaseId\": 1, \"name\": \"app\", \"nameWithOwner\": \"acme/app\", \"description\": \"The app\", \"url\": \"https://github.com/acme/app\", \"visibility\": \"PUBLIC\", \"isArchived\": false, \"isFork\": false, \"defaultBranchRef\": {\"name\": \"main\"}, \"repositoryTopics\": {\"nodes\": [{\"topic\": {\"name\": \"rust\"}}, {\"topic\": {\"name\": \"web\"}}]}, \"createdAt\": \"2026-01-01T00:00:00Z\", \"updatedAt\": \"2026-01-02T00:00:00Z\"}], \"pageInfo\": {\"hasNextPage\": true, \"endCursor\": \"MQ\"}}}}}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": 1,
+          "name": "app",
+          "path": "acme/app",
+          "description": "The app",
+          "url": "https://github.com/acme/app",
+          "visibility": "public",
+          "archived": false,
+          "fork": false,
+          "default_branch": "main",
+          "topics": [
+            "rust",
+            "web"
+          ],
+          "created": "2026-01-01T00:00:00Z",
+          "updated": "2026-01-02T00:00:00Z"
+        }
+      ],
+      "whole": false,
+      "asked": [
+        "https://api.github.com/graphql"
+      ]
+    }
+  }
+}
