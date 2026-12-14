@@ -66,7 +66,10 @@ impl Instances for WorkersWorkflows {
             let platform = JsValue::from_str(&platform_id(&workflow, &id));
             // The platform starts an instance of an id it has once, and
             // says so, or not, as it chooses: so it is asked first.
-            if called(&binding, "get", &[platform.clone()]).await.is_ok() {
+            if called(&binding, "get", std::slice::from_ref(&platform))
+                .await
+                .is_ok()
+            {
                 return Ok(Started::Already);
             }
             let params = Object::new();
