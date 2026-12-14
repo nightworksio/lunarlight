@@ -1,0 +1,12 @@
+{
+  "component": "config",
+  "case": "dotenv/set/a-plain-value-before-what-follows-its-closing-quote",
+  "input": {
+    "text": "A='x'junk\n",
+    "key": "A",
+    "value": "y"
+  },
+  "expect": {
+    "ok": "A=\"y\"junk\n"
+  }
+}

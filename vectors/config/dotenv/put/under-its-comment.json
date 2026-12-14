@@ -7,6 +7,6 @@
     "value": "new"
   },
   "expect": {
-    "ok": "# why\nKEY=new\n# other\nOTHER=x\n"
+    "ok": "# why\nKEY=new # was\n# other\nOTHER=x\n"
   }
 }

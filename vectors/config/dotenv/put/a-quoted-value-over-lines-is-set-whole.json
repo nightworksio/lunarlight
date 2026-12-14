@@ -7,6 +7,6 @@
     "value": "x"
   },
   "expect": {
-    "ok": "A=x\nB=2\n"
+    "ok": "A=x # note\nB=2\n"
   }
 }

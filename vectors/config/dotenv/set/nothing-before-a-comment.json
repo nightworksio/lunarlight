@@ -1,0 +1,12 @@
+{
+  "component": "config",
+  "case": "dotenv/set/nothing-before-a-comment",
+  "input": {
+    "text": "A=\"x\" # note\n",
+    "key": "A",
+    "value": ""
+  },
+  "expect": {
+    "ok": "A=\"\" # note\n"
+  }
+}
