@@ -5,5 +5,5 @@ import { type Vector, kinded } from '../../tools/vectors.ts';
 
 /** Every vector, its input holding its kind. */
 export function cases(): Vector[] {
-    return kinded(vectorsOf('csv'), () => 1);
+    return kinded(vectorsOf('csv'));
 }
