@@ -153,28 +153,7 @@ export class Index {
             throw this.error('invalid', document, pointer, keyword);
         }
         this.#distinct(document, node, pointer, undefined);
-        let own = base;
-        const id = memberOf(node, '$id');
-        if (id !== undefined) {
-            const at = pointer.child('$id');
-            const written = textOf(id);
-            if (written === undefined) {
-                throw this.error('invalid', document, at, '$id');
-            }
-            const [uri, fragment] = cut(resolved(own, written), '#');
-            if (fragment !== '') {
-                throw this.error('invalid', document, at, '$id');
-            }
-            // A document handed over under its own `$id` names one schema by one URI twice, which is
-            // no second name; only a URI recorded for another schema is.
-            const known = this.#resources.get(uri);
-            if (known === undefined) {
-                this.#resources.set(uri, this.places.length);
-            } else if (known !== this.places.length) {
-                throw this.error('duplicate', document, at, '$id');
-            }
-            own = uri;
-        }
+        const own = this.#identified(document, node, pointer, base);
         const placed = this.#place(document, node, pointer, own);
         for (const member of node.children) {
             const key = member.name();
@@ -183,27 +162,73 @@ export class Index {
                 throw this.error('untaken', document, at, key);
             }
             if (key === '$schema') {
-                const dialect = textOf(member);
-                if (dialect === undefined) {
-                    throw this.error('invalid', document, at, key);
-                }
-                if ((dialect.endsWith('#') ? dialect.slice(0, -1) : dialect) !== DIALECT) {
-                    throw this.error('dialect', document, at, key);
-                }
+                this.#dialect(document, member, at, key);
             } else if (key === '$anchor') {
-                const name = textOf(member);
-                if (name === undefined || !/^[A-Za-z_][A-Za-z0-9._-]*$/.test(name)) {
-                    throw this.error('invalid', document, at, key);
-                }
-                const named = JSON.stringify([own, name]);
-                if (this.#anchors.has(named)) {
-                    throw this.error('duplicate', document, at, key);
-                }
-                this.#anchors.set(named, placed);
+                this.#anchor(document, member, at, key, own, placed);
             } else {
                 this.#within(document, member, at, own, key);
             }
         }
+    }
+
+    /**
+     * The URI the references of the schema `node`, about to be placed, resolve against: its `$id`
+     * resolved against `base`, and recorded as the schema's, or `base` where it has none.
+     */
+    #identified(document: number, node: Node, pointer: Pointer, base: string): string {
+        const id = memberOf(node, '$id');
+        if (id === undefined) {
+            return base;
+        }
+        const at = pointer.child('$id');
+        const written = textOf(id);
+        if (written === undefined) {
+            throw this.error('invalid', document, at, '$id');
+        }
+        const [uri, fragment] = cut(resolved(base, written), '#');
+        if (fragment !== '') {
+            throw this.error('invalid', document, at, '$id');
+        }
+        // A document handed over under its own `$id` names one schema by one URI twice, which is
+        // no second name; only a URI recorded for another schema is.
+        const known = this.#resources.get(uri);
+        if (known === undefined) {
+            this.#resources.set(uri, this.places.length);
+        } else if (known !== this.places.length) {
+            throw this.error('duplicate', document, at, '$id');
+        }
+        return uri;
+    }
+
+    /** Refuses a `$schema`, the member `key` at `member`, that names a dialect other than the one taken. */
+    #dialect(document: number, member: Node, at: Pointer, key: string): void {
+        const dialect = textOf(member);
+        if (dialect === undefined) {
+            throw this.error('invalid', document, at, key);
+        }
+        if ((dialect.endsWith('#') ? dialect.slice(0, -1) : dialect) !== DIALECT) {
+            throw this.error('dialect', document, at, key);
+        }
+    }
+
+    /** The `$anchor`, the member `key` at `member`, recorded as a name of the schema `placed` within `base`. */
+    #anchor(
+        document: number,
+        member: Node,
+        at: Pointer,
+        key: string,
+        base: string,
+        placed: number,
+    ): void {
+        const name = textOf(member);
+        if (name === undefined || !/^[A-Za-z_][A-Za-z0-9._-]*$/.test(name)) {
+            throw this.error('invalid', document, at, key);
+        }
+        const named = JSON.stringify([base, name]);
+        if (this.#anchors.has(named)) {
+            throw this.error('duplicate', document, at, key);
+        }
+        this.#anchors.set(named, placed);
     }
 
     /** The schemas the member `key` holds, at `member`, found. */
