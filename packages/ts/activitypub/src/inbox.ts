@@ -23,6 +23,7 @@
 
 import { type Bytes, lower, trimmedWhite, utf8 } from '@nightworksio/lunarlight-bytes';
 import type { Clock } from '@nightworksio/lunarlight-clock';
+import { type Headers, type HttpRequest, headerValues } from '@nightworksio/lunarlight-http';
 
 import { Activity } from './activity.ts';
 import type { Owned } from './actor.ts';
@@ -31,9 +32,6 @@ import { checkContentDigest, checkDigest } from './digest.ts';
 import { ActivityPubError, refused } from './error.ts';
 import { fetch } from './fetch.ts';
 import { type Body, type Rules, bytesOf } from './read.ts';
-import type { Headers, HttpRequest } from '@nightworksio/lunarlight-http';
-
-import { all } from './request.ts';
 
 /** The names every delivery's signature covers, beside a digest where it has a body. */
 export const COVERED: readonly string[] = ['(request-target)', 'host', 'date'];
@@ -120,7 +118,7 @@ export class Inbox {
             headers: delivery.headers,
         };
         presented.meets(covered, this.#window, 0, request, clock.now().getTime());
-        const [host] = all(delivery.headers, 'host');
+        const [host] = headerValues(delivery.headers, 'host');
         if (host === undefined) {
             throw refusal('missing');
         }
@@ -147,7 +145,7 @@ async function digested(headers: Headers, body: Bytes): Promise<void> {
         ['digest', checkDigest],
         ['content-digest', checkContentDigest],
     ] as const) {
-        const lines = all(headers, name);
+        const lines = headerValues(headers, name);
         if (lines.length > 0) {
             carried = true;
             const wrong = await check(lines.join(', '), body, MOST_DIGEST);

@@ -1,11 +1,9 @@
-// A request made with the headers every one this package makes carries, and the headers a request
-// carries, read: every value of one.
+// A request made with the headers every one this package makes carries.
 //
 // Nothing here sends a request. A request reaches a host a stranger named, so send it through a
 // client that reaches only public addresses.
 
-import { lower } from '@nightworksio/lunarlight-bytes';
-import { type Headers, type HttpRequest, httpRequest } from '@nightworksio/lunarlight-http';
+import { type HttpRequest, httpRequest } from '@nightworksio/lunarlight-http';
 import { SecretText } from '@nightworksio/lunarlight-secret';
 
 /**
@@ -30,10 +28,4 @@ export function identified(
         ],
         mostBytes,
     });
-}
-
-/** Every value of the header `name`, in any case, in the order they were sent. */
-export function all(headers: Headers, name: string): string[] {
-    const wanted = lower(name);
-    return headers.filter(([held]) => lower(held) === wanted).map(([, value]) => value);
 }

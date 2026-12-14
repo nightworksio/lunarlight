@@ -14,13 +14,10 @@ import {
     trimmedEnd,
     trimmedWhite,
 } from '@nightworksio/lunarlight-bytes';
+import { type Headers, headerValues, split } from '@nightworksio/lunarlight-http';
 
 import { rfc2822 } from './date.ts';
 import { ActivityPubError } from './error.ts';
-import type { Headers } from '@nightworksio/lunarlight-http';
-
-import { all } from './request.ts';
-import { split } from '@nightworksio/lunarlight-http';
 
 const SENTENCES = {
     unsigned: 'the request carries no Signature header',
@@ -106,7 +103,7 @@ export class Presented {
 
     /** The signature the `Signature` header of `headers` carries, read within `bounds`. */
     static find(headers: Headers, bounds: Bounds): Presented {
-        const lines = all(headers, 'signature');
+        const lines = headerValues(headers, 'signature');
         const [line] = lines;
         if (line === undefined) {
             throw refusal('unsigned');
@@ -171,7 +168,7 @@ export class Presented {
 
 /** When the `Date` header of `headers` says the request was made. */
 function dated(headers: Headers): number {
-    const [written] = all(headers, 'date');
+    const [written] = headerValues(headers, 'date');
     if (written === undefined) {
         throw refusal('missing');
     }
@@ -358,7 +355,7 @@ function requestTarget(request: Target): string {
 
 /** Every value of the header `name`, each trimmed and with its folded lines made one, joined by `, `. */
 function joined(headers: Headers, name: string): string {
-    const values = all(headers, name).map((value) => unfolded(trimmed(value, SPACE)));
+    const values = headerValues(headers, name).map((value) => unfolded(trimmed(value, SPACE)));
     if (values.length === 0) {
         throw refusal('missing');
     }
