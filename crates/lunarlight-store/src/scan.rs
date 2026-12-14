@@ -12,9 +12,11 @@
 //! A text is read as each database reads it with its defaults. Postgres's
 //! strings take a backslash as their own (`standard_conforming_strings`
 //! on), but in an `E'…'` string, where it takes the character after it;
-//! its comments may hold comments of their own, and `$$` or `$tag$` opens
-//! a body that the same closes. SQLite's comments end at the first `*/`, a
-//! backquote and a bracket quote a name, and a `$` opens no body. Both
+//! its comments may hold comments of their own, a `--` comment ends at a
+//! carriage return as at a line feed, and `$$` or `$tag$` opens a body
+//! that the same closes. SQLite's comments end at the first `*/`, a `--`
+//! one at a line feed alone, a backquote and a bracket quote a name, and a
+//! `$` opens no body. Both
 //! close a string or a quoted name at a quote that is not written twice,
 //! but a name in brackets, which ends at its first `]`. A quote or a
 //! comment that is not closed runs to the end of the text.
@@ -184,7 +186,11 @@ impl<'a> Iterator for Tokens<'a> {
             self.rest = self.rest.trim_start();
             let first = self.rest.chars().next()?;
             if self.rest.starts_with("--") {
-                self.rest = self.rest.split_once('\n').map_or("", |(_, line)| line);
+                // Postgres ends a line at a carriage return as well; SQLite
+                // at a line feed alone.
+                let postgres = self.dialect == Dialect::Postgres;
+                let ends = |char: char| char == '\n' || (postgres && char == '\r');
+                self.rest = self.rest.split_once(ends).map_or("", |(_, line)| line);
             } else if self.rest.starts_with("/*") {
                 self.rest = self.uncommented();
             } else {

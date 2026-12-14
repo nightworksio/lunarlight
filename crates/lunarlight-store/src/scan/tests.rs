@@ -84,6 +84,12 @@ fn postgres_reads_its_own_quotes() {
         statements("SELECT e FROM t; SELECT 2", postgres),
         ["SELECT e FROM t", "SELECT 2"],
     );
+    // A line comment ends at a carriage return, as at a line feed.
+    assert_eq!(
+        statements("SELECT 1 --\r; DROP TABLE t", postgres),
+        ["SELECT 1", "DROP TABLE t"],
+    );
+    assert_eq!(highest("SELECT $1 --x\r, $2", postgres), 2);
     // A bracket and a backquote are characters of their own in Postgres.
     assert_eq!(
         statements("SELECT a[1]; SELECT `b;", postgres),

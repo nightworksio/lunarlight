@@ -98,10 +98,11 @@
       ]
     },
     {
-      "why": "A comment of SQLite's ends at its first close, a dollar opens no body, and a backslash takes nothing as its own in a string.",
+      "why": "A comment of SQLite's ends at its first close, a line comment at a line feed alone, a dollar opens no body, and a backslash takes nothing as its own in a string.",
       "dialects": ["sqlite"],
       "cases": [
         { "text": "SELECT 1 /* a /* b */; SELECT 2", "statements": ["SELECT 1", "SELECT 2"] },
+        { "text": "SELECT 1 --\r; SELECT 2", "statements": ["SELECT 1"] },
         { "text": "SELECT $$; SELECT 2", "statements": ["SELECT $$", "SELECT 2"] },
         { "text": "SELECT E'a\\' FROM t; SELECT 2", "statements": ["SELECT E'a\\' FROM t", "SELECT 2"] }
       ]
