@@ -13,6 +13,8 @@ publish.workspace = true
 # Where the job's CI wants the step's summary, and whether it reads
 # annotations of GitHub's kind.
 lunarlight-ci.workspace = true
+# A digest is written in lower-case hexadecimal digits, as crypto tells.
+lunarlight-crypto.workspace = true
 # One report of every check, written as text, annotations, the step's
 # summary and SARIF.
 lunarlight-doctor.workspace = true

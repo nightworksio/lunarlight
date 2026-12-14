@@ -4,6 +4,7 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
+use lunarlight_crypto::is_lower_hex;
 use serde_json::Value;
 
 /// A tool's pin: the version it is held to, and the SHA-256 of the release
@@ -92,10 +93,7 @@ const SHA256: &str = "SHA-256 of 64 lower-case hexadecimal digits";
 
 /// Whether `text` is a SHA-256 as the manifest writes one.
 fn is_digest(text: &str) -> bool {
-    text.len() == 64
-        && text
-            .bytes()
-            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+    text.len() == 64 && is_lower_hex(text)
 }
 
 /// Why a manifest could not be read.
