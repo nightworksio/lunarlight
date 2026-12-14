@@ -21,6 +21,7 @@ import {
     SchemaError,
     WORK,
 } from '../src/index.ts';
+import { held } from '../src/found.ts';
 import { holds, taken } from '../src/keyword.ts';
 import { same } from '../src/model.ts';
 
@@ -187,6 +188,36 @@ test('a refusal names its place and keyword', () => {
     expect([remote.kind, remote.document, remote.at]).toEqual(['remote', 'b.json', '']);
     const said = KINDS.map(([, words]) => words);
     expect(new Set(said).size).toBe(KINDS.length);
+});
+
+test('a keyword of the wrong shape is refused as invalid, at the keyword', () => {
+    for (const [text, at] of [
+        ['{"minimum": "x"}', '/minimum'],
+        ['{"minLength": -1}', '/minLength'],
+        ['{"required": 5}', '/required'],
+        ['{"required": [5]}', '/required'],
+        ['{"enum": 5}', '/enum'],
+        ['{"pattern": 5}', '/pattern'],
+        ['{"dependentRequired": 5}', '/dependentRequired'],
+        ['{"type": 5}', '/type'],
+        ['{"type": ["string", 5]}', '/type'],
+        ['{"type": []}', '/type'],
+        ['{"$id": 5}', '/$id'],
+        ['{"$schema": 5}', '/$schema'],
+        ['{"$ref": 5}', '/$ref'],
+        ['{"properties": 5}', '/properties'],
+        ['{"uniqueItems": 5}', '/uniqueItems'],
+        ['{"multipleOf": 0}', '/multipleOf'],
+    ] as const) {
+        const refused = refusal(() => Schema.read(text));
+        expect([refused.kind, refused.at], text).toEqual(['invalid', at]);
+    }
+});
+
+test('an index this package handed out names an item, and any other is its fault', () => {
+    expect(held(['a'], 0)).toBe('a');
+    expect(() => held(['a'], 1)).toThrow(RangeError);
+    expect(() => Schema.read('{}').place(1)).toThrow(RangeError);
 });
 
 test('a model names its types in the order of their code points, and finds each', () => {
