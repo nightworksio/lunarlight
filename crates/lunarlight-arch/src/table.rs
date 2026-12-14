@@ -19,32 +19,38 @@ mod rows;
 /// The layers of SPEC 2.2, lowest first.
 ///
 /// The order of the variants is the order of the layers: a crate may name a
-/// crate whose layer compares as less than its own. Which components exist
-/// in another language is SPEC 2.3's table, which the `spec` rules hold to
-/// the packages and the bindings, and is said there alone.
+/// crate whose layer compares as less than its own.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Layer {
     /// L0: `secret`, `clock`, `rand`, `lines`, `glob`, `port`, `shown`,
     /// `backoff`, `named`, `ip`, `cbor`, `units`, `slack`, `bytes`,
-    /// `calendar`.
+    /// `calendar`. `secret`, `clock`, `shown`, `backoff`, `calendar` and
+    /// `glob` also exist in TypeScript.
     Base,
     /// L1: `http`, `socket`, `problem`, `locale`, `xml`, `json`, `yaml`, `crypto`,
     /// `sse`, `version`, `schedule`, `codegen`, `csv`, `ident`, `gitconfig`,
-    /// `schema`, and the adapters of `crypto`, `crypto-rustcrypto` and
-    /// `crypto-native`.
+    /// `schema`, and the adapter of `crypto`. `http`, `problem`, `locale`,
+    /// `json`, `yaml`, `sse`, `schedule`, `codegen`, `schema` and `crypto`
+    /// also exist in TypeScript,
+    /// and so does the adapter, which signs and checks Ed25519, agrees keys
+    /// on P-256 and seals push messages there.
     Values,
     /// L2: `redact`, `webhook`, `statement`, `messageformat`, `facts`,
     /// `markdown`, `aws`, `feed`, `signature`, `oauth`, `codeowners`, `hls`,
     /// `ci`, `oci`, `mail`, `gateway`, `forge`, `config`, `llm`, `token`,
-    /// `webpush`, `ical`, `webauthn`, `registry`, `crawl`, `jsonld`, and
-    /// `aws-lambda`, the adapter of `aws`. These are the engines, and they
-    /// answer the shared vectors.
+    /// `webpush`, `ical`, `webauthn`, `registry`, `crawl`, `jsonld`. These
+    /// are the engines, and they answer the shared vectors.
+    /// `redact`, `webhook`, `statement`, `oauth`, `mail`, `gateway`, `forge`,
+    /// `config`, `messageformat`, `crawl` and `jsonld` also exist in
+    /// TypeScript.
     Engines,
     /// L3: `egress`, `pace`, `store`, `files`, `activitypub` and `chat`,
     /// the runtime adapters of `egress`, `store` and `files`, and `native`,
-    /// what the native adapters share.
+    /// what the native adapters share. `activitypub` also exists in
+    /// TypeScript.
     Edges,
-    /// L4: `testkit`, `cassette`, `doctor`.
+    /// L4: `testkit`, `cassette`, `doctor`. `cassette` and `doctor` also
+    /// exist in TypeScript.
     Proof,
     /// Above the five layers, Moth's core, `moth`: the router, an
     /// application's context and its extractors, the pipeline and the entry
@@ -426,6 +432,10 @@ pub const ALLOWS: &[Allows<Layer>] = &[
             "jiff",
             "serde",
             "serde_json",
+            // `wasi:http`'s response, which `testkit` answers the host
+            // that serves a test component through, behind its `component`
+            // feature and on wasm32-wasip2 alone.
+            "wasip2",
         ],
     },
 ];

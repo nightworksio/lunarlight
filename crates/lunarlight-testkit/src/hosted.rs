@@ -6,6 +6,10 @@
 //! programs of their own, which `node` drives. So a test that runs one is
 //! ignored where they are not installed, and asks only what the script
 //! wrote.
+//!
+//! A component a host serves over `wasi:http` answers it through `serve`,
+//! with the `component` feature on `wasm32-wasip2`, so each crate's
+//! component of the test answers alike.
 
 use std::fmt;
 use std::io;
@@ -31,6 +35,43 @@ macro_rules! conforms_in_node {
                 .output(),
         )
     };
+}
+
+/// Answers the host that serves a test component, over `wasi:http`, with
+/// what `said` answers when it is polled once, or that it waited: the body
+/// of the response is what the host's script reads.
+///
+/// No executor runs in a component: the host answers each call before the
+/// component runs on, so what the suite does is over by the time it is
+/// polled once. With the `component` feature, on `wasm32-wasip2`.
+#[cfg(all(feature = "component", target_os = "wasi", target_env = "p2"))]
+pub fn serve(
+    out: wasip2::exports::http::incoming_handler::ResponseOutparam,
+    said: impl std::future::Future<Output = String>,
+) {
+    let said = crate::answered(said).unwrap_or_else(|waiting| waiting.to_string());
+    answer(out, &said);
+}
+
+/// Answers `said`, or as much of it as the host takes: a part is not what
+/// the test waits for, so it fails on it.
+#[cfg(all(feature = "component", target_os = "wasi", target_env = "p2"))]
+fn answer(
+    out: wasip2::exports::http::incoming_handler::ResponseOutparam,
+    said: &str,
+) -> Option<()> {
+    use wasip2::exports::http::incoming_handler::ResponseOutparam;
+    use wasip2::http::types::{Fields, OutgoingBody, OutgoingResponse};
+
+    let response = OutgoingResponse::new(Fields::new());
+    let body = response.body().ok()?;
+    ResponseOutparam::set(out, Ok(response));
+    let stream = body.write().ok()?;
+    for part in said.as_bytes().chunks(4096) {
+        stream.blocking_write_and_flush(part).ok()?;
+    }
+    drop(stream);
+    OutgoingBody::finish(body, None).ok()
 }
 
 /// What a suite run inside a host answers its script: [`CONFORMS`] where

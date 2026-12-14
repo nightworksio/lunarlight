@@ -35,6 +35,9 @@ default = [
     "webhook",
 ]
 clock = ["dep:jiff", "dep:lunarlight-clock"]
+# How a test component answers the host that serves it, over `wasi:http`,
+# on wasm32-wasip2. Off by default: it is no port's fake.
+component = ["dep:wasip2"]
 # A coded body's header is read as the crate that codes for real reads it.
 crypto = ["dep:lunarlight-bytes", "dep:lunarlight-crypto", "dep:lunarlight-secret"]
 # The values a vector describes rather than writes out, read back from the
@@ -89,6 +92,9 @@ lunarlight-store-spin = { workspace = true, optional = true }
 lunarlight-webhook = { workspace = true, optional = true }
 serde = { workspace = true, features = ["derive", "std"], optional = true }
 serde_json = { workspace = true, optional = true }
+
+[target.'cfg(all(target_os = "wasi", target_env = "p2"))'.dependencies]
+wasip2 = { workspace = true, optional = true }
 
 [dev-dependencies]
 # The host's generator, which a store over the fake bucket draws its
