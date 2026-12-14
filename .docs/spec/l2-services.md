@@ -564,8 +564,9 @@ whose work is another service's requests and answers; the others are in
   question it answers: its kind, the options offered, and numbers from 0
   to 1.
 - A schema is held to the subset every provider's strict mode takes and
-  refused by its place and keyword otherwise. Every answer is checked
-  against it here, whatever the provider promised.
+  refused by its place and keyword otherwise, each `$ref` read as
+  `schema` resolves it. Every answer is checked against it here, by
+  `schema`'s checker, whatever the provider promised.
 - An answer is its JSON value, its usage, the provider's word for why the
   model stopped, and the model. A refusal's `Kind` tells apart a refused
   key, a rate limit with its wait, a spent budget, an overloaded
@@ -578,8 +579,9 @@ whose work is another service's requests and answers; the others are in
   wrote.
 - A schema is refused where one value could be tried against more than
   `MOST_TRIALS` schemas through its unions, and a check takes at most
-  `Limits::steps` steps, past which the answer is `too_costly`: a check
-  cannot cost more than its bound however the schema is drawn.
+  `Limits::steps` steps, `schema`'s work, past which the answer is
+  `too_costly`: a check cannot cost more than its bound however the
+  schema is drawn.
 - Nothing streams: every provider holds a structured answer without a
   stream, and neither binding streams one. A Bedrock request without a
   key is signed by its caller with `aws` (`BEDROCK_SERVICE`). Reads are
