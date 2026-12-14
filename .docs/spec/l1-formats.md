@@ -288,7 +288,7 @@ others are in [L1 values](l1.md).
   coding declaration on Python's first two lines. It uses `shown`, in the
   layer below. The TypeScript package answers `vectors/codegen/`.
 
-## L1 `lunarlight-schema` (Rust only)
+## L1 `lunarlight-schema` (Rust + TS)
 
 - `Schema` reads a JSON Schema of draft 2020-12 from the documents a caller
   hands over, each under a name: a path, resolved as RFC 3986 resolves a
@@ -343,6 +343,8 @@ others are in [L1 values](l1.md).
   field, value or variant added breaks neither.
 - The official JSON Schema Test Suite's cases for 2020-12 are vectors,
   each case the suite's answers or the refusal of a keyword not taken.
+  The TypeScript package answers `vectors/schema/` with its own code,
+  the pattern machine among it, and neither binding carries it.
 
 ## L1 `lunarlight-schedule`
 

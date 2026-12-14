@@ -206,6 +206,11 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // the wall clock around the week, and the stretches placed day by day and joined again where
     // the clocks bring two together.
     schedule: 4_600,
+    // A schema read, checked against and read into types: the index of every schema and the names
+    // it is reached by, each keyword read, the checker with its decimals, the linear-time pattern
+    // machine with its reader and classes, the model of types and its comparison. JSON, the pointer
+    // and the reference's resolution are `json`'s and `http`'s.
+    schema: 10_500,
     // With the withholder, which takes credentials and JWTs out of another service's words, the
     // JWT by the one rule the crate writes, and cuts an excerpt of them once they are withheld, and
     // known secrets taken out of a text, the longest first; its count is held to be one by `bytes`.

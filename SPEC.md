@@ -367,6 +367,7 @@ wraps a crate, called as the crate calls its port.
 | `calendar` | package | no | no | no | no | A date is three numbers, counted once for each date read, checked or stepped through, which crossing into a binding costs more than. |
 | `units` | package | yes | no | no | no | A size, a length of time or a rate is a number and a unit, a few bytes read or written for each limit or each figure shown, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. |
 | `csv` | package | no | no | no | no | A file a person uploads or downloads, read once or written a row at a time, which crossing into a binding costs more than. |
+| `schema` | package | no | no | no | no | A contract read once and many values checked against it, each a few kilobytes, which crossing into a binding costs more than; a generator reads the types in its own language. |
 | `ident` | package | no | no | no | no | An identifier is a few dozen characters a form or a file hands over, read once for each field, which crossing into a binding costs more than. |
 | `token` | package | no | no | no | no | A token is a few hundred bytes, made or read once for each request, which crossing into a binding costs more than; the package signs and checks with its `crypto`, as the crate does. |
 | `webpush` | package | no | no | no | no | A push is one request, written once for each message, which crossing into a binding costs more than; the package signs and seals with its `crypto-rustcrypto`, as the crate does through its ports. |

@@ -1,0 +1,222 @@
+import { inspect } from 'node:util';
+
+import { expect, test } from 'vitest';
+
+import { tables } from '../../tools/files.ts';
+import {
+    BYTES,
+    compare,
+    DEPTH,
+    DIALECT,
+    DOCUMENTS,
+    isStrings,
+    KEYWORDS,
+    KINDS,
+    Limits,
+    MOST_DEPTH,
+    NESTING,
+    PATTERN,
+    SCHEMAS,
+    Schema,
+    SchemaError,
+    WORK,
+} from '../src/index.ts';
+import { holds, taken } from '../src/keyword.ts';
+import { same } from '../src/model.ts';
+
+/** What `attempt` refuses. */
+function refusal(attempt: () => unknown): SchemaError {
+    try {
+        attempt();
+    } catch (error) {
+        if (error instanceof SchemaError) {
+            return error;
+        }
+        throw error;
+    }
+    throw new Error('nothing was refused');
+}
+
+test("the constants are the crate's", () => {
+    const table = tables('schema');
+    expect(table['DIALECT']).toBe(DIALECT);
+    expect(table['KEYWORDS']).toEqual(KEYWORDS);
+    expect(table['KINDS']).toEqual(KINDS);
+    expect(table['LIMITS']).toEqual({
+        bytes: BYTES,
+        depth: DEPTH,
+        documents: DOCUMENTS,
+        most_depth: MOST_DEPTH,
+        nesting: NESTING,
+        pattern: PATTERN,
+        schemas: SCHEMAS,
+        work: WORK,
+    });
+    expect(new Limits().toJSON()).toEqual({
+        bytes: BYTES,
+        depth: DEPTH,
+        documents: DOCUMENTS,
+        schemas: SCHEMAS,
+        pattern: PATTERN,
+        nesting: NESTING,
+        work: WORK,
+    });
+});
+
+test('every keyword is taken once, and says where it holds schemas', () => {
+    expect(new Set(KEYWORDS).size).toBe(KEYWORDS.length);
+    for (const refused of ['$dynamicRef', 'unevaluatedItems', 'definitions', 'minimun', '']) {
+        expect(taken(refused), refused).toBe(false);
+    }
+    const holding = (kind: string): string[] => KEYWORDS.filter((one) => holds(one) === kind);
+    expect(holding('one')).toEqual([
+        'items',
+        'contains',
+        'additionalProperties',
+        'propertyNames',
+        'not',
+        'if',
+        'then',
+        'else',
+        'contentSchema',
+    ]);
+    expect(holding('list')).toEqual(['prefixItems', 'allOf', 'anyOf', 'oneOf']);
+    expect(holding('named')).toEqual([
+        'properties',
+        'patternProperties',
+        'dependentSchemas',
+        '$defs',
+    ]);
+    expect(holds('unknown')).toBe('nothing');
+});
+
+test('each bound is set alone and read back, and the depth held below a stack', () => {
+    const limits = new Limits()
+        .bytes(1)
+        .depth(2)
+        .documents(3)
+        .schemas(4)
+        .pattern(5)
+        .nesting(6)
+        .work(7);
+    expect([
+        limits.mostBytes(),
+        limits.mostDepth(),
+        limits.mostDocuments(),
+        limits.mostSchemas(),
+        limits.mostPattern(),
+        limits.mostNesting(),
+        limits.mostWork(),
+    ]).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    expect([limits.json().mostBytes(), limits.json().mostDepth()]).toEqual([1, 2]);
+    const held = new Limits().depth(100_000).nesting(100_000);
+    expect([held.mostDepth(), held.mostNesting()]).toEqual([MOST_DEPTH, MOST_DEPTH]);
+    const at = new Limits().depth(512).nesting(511);
+    expect([at.mostDepth(), at.mostNesting()]).toEqual([512, 511]);
+    expect(() => new Limits().work(-1)).toThrow(RangeError);
+    expect(() => new Limits().bytes(1.5)).toThrow(RangeError);
+});
+
+test('a value is held to a schema, and the first place it is off named by its bytes', () => {
+    const schema = Schema.read(
+        '{"type": "object", "properties": {"age": {"type": "integer", "minimum": 0}}, "required": ["age"]}',
+    );
+    expect(schema.check('{"age": 42}')).toBeUndefined();
+    const failure = schema.check('{"age": -1}');
+    expect([failure?.keyword, failure?.at, failure?.span, failure?.document]).toEqual([
+        'minimum',
+        '/properties/age/minimum',
+        [8, 10],
+        '',
+    ]);
+    expect(String(failure)).toBe(
+        'the value at bytes 8..10 does not meet `minimum` at "/properties/age/minimum" in ""',
+    );
+    expect(schema.limits().toJSON()).toEqual(new Limits().toJSON());
+    expect(JSON.stringify(schema)).toBe('{"documents":1,"schemas":2}');
+    expect(inspect(schema)).toBe('Schema { documents: 1, schemas: 2 }');
+});
+
+test('nothing of a value or a schema is shown', () => {
+    const schema = Schema.read('{"properties": {"token": {"const": "s3cr3t", "maxLength": 1}}}');
+    expect(inspect(schema)).not.toContain('s3cr3t');
+    const failure = schema.check('{"token": "an0th3r"}');
+    expect(failure?.keyword).toBe('const');
+    expect(String(failure)).not.toContain('an0th3r');
+    expect(inspect(failure)).not.toContain('an0th3r');
+    const refused = refusal(() => schema.check('{"token": an0th3r}'));
+    expect(refused.message).not.toContain('an0th3r');
+});
+
+test('a refusal names its place and keyword', () => {
+    const untaken = refusal(() =>
+        Schema.readAll('a.json', [['a.json', '{"properties": {"x": {"minimun": 0}}}']]),
+    );
+    expect(untaken.name).toBe('SchemaError');
+    expect([untaken.kind, untaken.document, untaken.at, untaken.keyword, untaken.offset]).toEqual([
+        'untaken',
+        'a.json',
+        '/properties/x/minimun',
+        'minimun',
+        undefined,
+    ]);
+    expect(untaken.message).toBe(
+        'the keyword is not one this reader takes: `minimun`, in "a.json" at "/properties/x/minimun"',
+    );
+    const schema = refusal(() => Schema.readAll('a.json', [['a.json', '{']]));
+    expect([schema.kind, typeof schema.offset]).toEqual(['json', 'number']);
+    expect(schema.message).toMatch(
+        /^the text is not JSON within the limits, in "a\.json" at byte \d+$/,
+    );
+    const value = refusal(() => Schema.read('{}').check('['));
+    expect([value.kind, value.document]).toEqual(['json', undefined]);
+    expect(value.message).toMatch(
+        /^the text is not JSON within the limits, in the value checked at byte \d+$/,
+    );
+    const tight = new Limits().nesting(1);
+    const nested = Schema.readAll('', [['', '{"items": {"items": {}}}']], tight);
+    const deep = refusal(() => nested.check('[[1]]'));
+    expect([deep.kind, deep.document, deep.at, deep.keyword]).toEqual([
+        'too_deep',
+        undefined,
+        '',
+        undefined,
+    ]);
+    expect(deep.message).toBe('the check nests deeper than the limits take, in the value checked');
+    const remote = refusal(() => Schema.readAll('b.json', [['a.json', '{}']]));
+    expect([remote.kind, remote.document, remote.at]).toEqual(['remote', 'b.json', '']);
+    const said = KINDS.map(([, words]) => words);
+    expect(new Set(said).size).toBe(KINDS.length);
+});
+
+test('a model names its types in the order of their code points, and finds each', () => {
+    const model = Schema.read(
+        '{"$defs": {"🐲": {"type": "string"}, "Ａ": {"type": "number"}, "a": {"enum": ["red", "blue"]}}, "$ref": "#/$defs/a"}',
+    ).model();
+    expect(model.definitions().map((definition) => definition.name)).toEqual(['a', 'Ａ', '🐲']);
+    expect(model.definition('a')?.shape).toEqual({
+        kind: 'alias',
+        type: {
+            kind: 'enum',
+            values: [
+                { kind: 'string', text: 'red' },
+                { kind: 'string', text: 'blue' },
+            ],
+        },
+    });
+    expect(model.definition('b')).toBeUndefined();
+    expect(model.entry()).toEqual({ kind: 'named', name: 'a' });
+    const narrower = Schema.read(
+        '{"$defs": {"🐲": {"type": "string"}, "Ａ": {"type": "number"}, "a": {"enum": ["red"]}}, "$ref": "#/$defs/a"}',
+    ).model();
+    expect(compare(model, narrower)).toEqual([
+        { at: 'a = "blue"', what: 'value_removed', breaksReader: true, breaksWriter: true },
+    ]);
+    expect(isStrings({ kind: 'enum', values: [] })).toBe(false);
+    expect(isStrings({ kind: 'enum', values: [{ kind: 'null' }] })).toBe(false);
+    expect(isStrings({ kind: 'string', format: undefined })).toBe(false);
+    expect(same([1], [1, 2])).toBe(false);
+    expect(same([1], { 0: 1 })).toBe(false);
+    expect(same({ a: [1] }, { a: [1] })).toBe(true);
+    expect(same(null, {})).toBe(false);
+});

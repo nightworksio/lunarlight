@@ -703,6 +703,21 @@ importers:
         specifier: workspace:^
         version: link:../clock
 
+  schema:
+    dependencies:
+      '@nightworksio/lunarlight-bytes':
+        specifier: workspace:^
+        version: link:../bytes
+      '@nightworksio/lunarlight-http':
+        specifier: workspace:^
+        version: link:../http
+      '@nightworksio/lunarlight-json':
+        specifier: workspace:^
+        version: link:../json
+      '@nightworksio/lunarlight-secret':
+        specifier: workspace:^
+        version: link:../secret
+
   secret:
     dependencies:
       '@nightworksio/lunarlight-bytes':

@@ -1,0 +1,490 @@
+// A schema read into its types, as the Rust crate reads them.
+
+import type { Keywords, Schema } from './compile.ts';
+import type { SchemaError } from './error.ts';
+import { TYPES } from './keyword.ts';
+import {
+    type Constant,
+    type Definition,
+    type Field,
+    Model,
+    type Rest,
+    type Shape,
+    same,
+    type Type,
+    type Variant,
+} from './model.ts';
+import type { Held } from './value.ts';
+
+/** The keywords that have no place in a type, refused by name. */
+const UNMODELLED: readonly string[] = [
+    'not',
+    'if',
+    'then',
+    'else',
+    'contains',
+    'minContains',
+    'maxContains',
+    'patternProperties',
+    'propertyNames',
+    'dependentSchemas',
+    'dependentRequired',
+];
+
+/**
+ * The keywords that say what a value is, beside which a `$ref` or a lone `allOf` would say it
+ * twice.
+ */
+const SHAPING: readonly string[] = [
+    'type',
+    'const',
+    'enum',
+    'properties',
+    'additionalProperties',
+    'items',
+    'prefixItems',
+    'allOf',
+    'anyOf',
+    'oneOf',
+    '$ref',
+];
+
+/**
+ * The keywords a document's value may have and still be no type of its own, but a list of
+ * `$defs`.
+ */
+const ONLY_DEFINITIONS: readonly string[] = [
+    '$schema',
+    '$id',
+    '$anchor',
+    '$defs',
+    '$comment',
+    'title',
+    'description',
+];
+
+/** Any value. */
+const ANY: Type = { kind: 'any' };
+
+/** @internal The types of `schema`, as {@link Schema.model} says. */
+export function modelOf(schema: Schema): Model {
+    const names = new Map<number, string>();
+    const taken = new Map<string, number>();
+    const name = (id: number, called: string): void => {
+        if (taken.has(called)) {
+            throw schema.error('duplicate', id);
+        }
+        taken.set(called, id);
+        names.set(id, called);
+    };
+    for (let id = 0; id < schema.compiled.length; id += 1) {
+        const document = schema.roots.indexOf(id);
+        const keywords = schema.keywords(id);
+        if (document >= 0) {
+            const stem = stemOf(schema.documents[document] ?? '');
+            const typed =
+                keywords?.present.some((key) => !ONLY_DEFINITIONS.includes(key)) === true;
+            if (typed && stem !== '') {
+                name(id, stem);
+            }
+        }
+        for (const [called, definition] of keywords?.definitions ?? []) {
+            name(definition, called);
+        }
+    }
+    const reader = new Reader(schema, names);
+    const definitions = [...taken]
+        .sort(([one], [other]) => byCodePoints(one, other))
+        .map(([called, id]): Definition => {
+            const body = reader.body(id);
+            const shape: Shape =
+                body.kind === 'inline' ? body.shape : { kind: 'alias', type: body };
+            return { name: called, doc: reader.doc(id), shape };
+        });
+    return new Model(definitions, reader.refer(schema.entry));
+}
+
+/**
+ * How `one` and `other` are ordered by their code points, as the bytes of their UTF-8 order them
+ * and the Rust crate orders its names: below zero where `one` comes first.
+ */
+function byCodePoints(one: string, other: string): number {
+    const left = Array.from(one, (character) => character.codePointAt(0) ?? 0);
+    const right = Array.from(other, (character) => character.codePointAt(0) ?? 0);
+    for (const [at, code] of left.entries()) {
+        const theirs = right[at];
+        if (theirs === undefined) {
+            return 1;
+        }
+        if (code !== theirs) {
+            return code - theirs;
+        }
+    }
+    return left.length - right.length;
+}
+
+/** The last segment of a document's name, without its extension. */
+function stemOf(name: string): string {
+    const last = name.slice(name.lastIndexOf('/') + 1);
+    const dot = last.lastIndexOf('.');
+    return dot > 0 ? last.slice(0, dot) : last;
+}
+
+/** One of the options of a union, with the fields written beside the union joined to its own. */
+interface Branch {
+    readonly id: number;
+    readonly properties: readonly (readonly [string, number])[];
+    readonly required: readonly string[];
+    readonly additional: number | undefined;
+}
+
+/** What reads the types of one schema. */
+class Reader {
+    readonly #schema: Schema;
+    readonly #names: ReadonlyMap<number, string>;
+    /**
+     * The schemas being read in place, which a reference back to is a type that holds itself with
+     * no name to hold it by.
+     */
+    readonly #visiting: number[] = [];
+
+    constructor(schema: Schema, names: ReadonlyMap<number, string>) {
+        this.#schema = schema;
+        this.#names = names;
+    }
+
+    #refused(id: number, keyword: string): SchemaError {
+        return this.#schema.error('unmodelled', id, keyword);
+    }
+
+    /** The `description` of the schema `id`, or its `title`. */
+    doc(id: number): string | undefined {
+        const keywords = this.#schema.keywords(id);
+        return keywords?.description ?? keywords?.title;
+    }
+
+    /**
+     * The type of the schema `id` where something refers to it: its name where it has one, and
+     * otherwise its type read in place.
+     */
+    refer(id: number): Type {
+        const name = this.#names.get(id);
+        if (name !== undefined) {
+            return { kind: 'named', name };
+        }
+        // A type that holds itself is written by its name, and this one has none: it is refused at
+        // the schema reached again, as a cycle is.
+        if (this.#visiting.includes(id)) {
+            throw this.#schema.error('unmodelled', id);
+        }
+        if (this.#visiting.length >= this.#schema.limits().mostNesting()) {
+            throw this.#schema.error('too_deep', id);
+        }
+        this.#visiting.push(id);
+        const read = this.body(id);
+        this.#visiting.pop();
+        return read;
+    }
+
+    /** The type the schema `id` itself says. */
+    body(id: number): Type {
+        const keywords = this.#schema.compiled[id];
+        if (keywords === false) {
+            throw this.#schema.error('unmodelled', id);
+        }
+        if (keywords === undefined || keywords === true) {
+            return ANY;
+        }
+        const unmodelled = keywords.present.find((key) => UNMODELLED.includes(key));
+        if (unmodelled !== undefined) {
+            throw this.#refused(id, unmodelled);
+        }
+        const shaping = (besides: string): boolean =>
+            keywords.present.some((key) => key !== besides && SHAPING.includes(key));
+        if (keywords.reference !== undefined) {
+            if (shaping('$ref')) {
+                throw this.#refused(id, '$ref');
+            }
+            return this.refer(keywords.reference);
+        }
+        if (keywords.allOf.length > 0) {
+            const [only] = keywords.allOf;
+            if (keywords.allOf.length === 1 && only !== undefined && !shaping('allOf')) {
+                return this.refer(only);
+            }
+            throw this.#refused(id, 'allOf');
+        }
+        const { oneOf, anyOf } = keywords;
+        if (oneOf.length > 0 && anyOf.length > 0) {
+            throw this.#refused(id, 'anyOf');
+        }
+        const options = oneOf.length === 0 ? anyOf : oneOf;
+        if (options.length > 0) {
+            return this.#union(id, keywords, options, oneOf.length === 0 ? 'anyOf' : 'oneOf');
+        }
+        if (keywords.enumeration !== undefined) {
+            return this.#constants(id, 'enum', keywords.enumeration);
+        }
+        if (keywords.constant !== undefined) {
+            return this.#constants(id, 'const', [keywords.constant]);
+        }
+        const set = keywords.types;
+        if (set === undefined) {
+            if (keywords.properties.length > 0 || keywords.additionalProperties !== undefined) {
+                return this.#object(keywords);
+            }
+            if (keywords.prefixItems.length > 0 || keywords.items !== undefined) {
+                return this.#array(id, keywords);
+            }
+            return ANY;
+        }
+        const types: Type[] = [];
+        const { format } = keywords;
+        for (const [name, bit] of TYPES) {
+            // A number holds every integer, so `["number", "integer"]` is a number.
+            const held = name === 'integer' && (set & 16) !== 0;
+            if (name === 'null' || (set & bit) === 0 || held) {
+                continue;
+            }
+            switch (name) {
+                case 'boolean':
+                    types.push({ kind: 'boolean' });
+                    break;
+                case 'object':
+                    types.push(this.#object(keywords));
+                    break;
+                case 'array':
+                    types.push(this.#array(id, keywords));
+                    break;
+                case 'number':
+                    types.push({ kind: 'number', format });
+                    break;
+                case 'string':
+                    types.push({ kind: 'string', format });
+                    break;
+                default:
+                    types.push({ kind: 'integer', format });
+            }
+        }
+        const [only] = types;
+        if (only === undefined) {
+            return { kind: 'null' };
+        }
+        const one: Type =
+            types.length === 1
+                ? only
+                : { kind: 'inline', shape: { kind: 'untagged', options: types } };
+        return (set & 1) !== 0 ? { kind: 'nullable', inner: one } : one;
+    }
+
+    /** The closed set of `values`, which are each null, a boolean, a number or a string. */
+    #constants(id: number, keyword: string, values: readonly Held[]): Type {
+        return {
+            kind: 'enum',
+            values: values.map((value): Constant => {
+                const said = value.said;
+                switch (said.kind) {
+                    case 'null':
+                        return { kind: 'null' };
+                    case 'boolean':
+                        return { kind: 'bool', value: said.value };
+                    case 'number':
+                        return { kind: 'number', written: said.written };
+                    case 'string':
+                        return { kind: 'string', text: said.text };
+                    case 'array':
+                    case 'object':
+                        throw this.#refused(id, keyword);
+                }
+            }),
+        };
+    }
+
+    /**
+     * An array: a tuple where it has `prefixItems`, closed by `items: false` or left open, and
+     * otherwise a list.
+     */
+    #array(id: number, keywords: Keywords): Type {
+        const { prefixItems, items } = keywords;
+        if (prefixItems.length === 0) {
+            return { kind: 'list', item: items === undefined ? ANY : this.refer(items) };
+        }
+        if (items !== undefined && this.#schema.compiled[items] !== false) {
+            throw this.#refused(id, 'items');
+        }
+        return { kind: 'tuple', items: prefixItems.map((item) => this.refer(item)) };
+    }
+
+    /** An object: a struct where it has `properties`, and otherwise a map. */
+    #object(keywords: Keywords): Type {
+        const rest = keywords.additionalProperties;
+        if (keywords.properties.length > 0) {
+            const fields = this.#fields(keywords.properties, keywords.required, []);
+            return { kind: 'inline', shape: { kind: 'struct', fields, rest: this.#rest(rest) } };
+        }
+        if (rest === undefined) {
+            return { kind: 'map', value: ANY };
+        }
+        const compiled = this.#schema.compiled[rest];
+        if (compiled === false) {
+            return {
+                kind: 'inline',
+                shape: { kind: 'struct', fields: [], rest: { kind: 'closed' } },
+            };
+        }
+        return { kind: 'map', value: compiled === true ? ANY : this.refer(rest) };
+    }
+
+    /** The fields of `properties`, but those named in `leaving`. */
+    #fields(
+        properties: readonly (readonly [string, number])[],
+        required: readonly string[],
+        leaving: readonly string[],
+    ): Field[] {
+        return properties
+            .filter(([name]) => !leaving.includes(name))
+            .map(([name, id]) => ({
+                name,
+                type: this.refer(id),
+                required: required.includes(name),
+                doc: this.doc(id),
+            }));
+    }
+
+    /** What members beside its fields `additionalProperties` lets an object have. */
+    #rest(additional: number | undefined): Rest {
+        if (additional === undefined) {
+            return { kind: 'open' };
+        }
+        const compiled = this.#schema.compiled[additional];
+        if (compiled === false) {
+            return { kind: 'closed' };
+        }
+        return compiled === true
+            ? { kind: 'open' }
+            : { kind: 'typed', type: this.refer(additional) };
+    }
+
+    /** The union of `options`, the fields of `keywords` joined to each. */
+    #union(id: number, keywords: Keywords, options: readonly number[], keyword: string): Type {
+        const joined = keywords.properties.length > 0;
+        const isNull = (option: number): boolean => this.#schema.keywords(option)?.types === 1;
+        const nullable = options.some(isNull);
+        const present = options.filter((option) => !isNull(option));
+        if (present.length === 0) {
+            return { kind: 'null' };
+        }
+        const branches: (Branch | undefined)[] = [];
+        for (const option of present) {
+            const own = this.#schema.keywords(option);
+            if (own === undefined) {
+                if (joined) {
+                    throw this.#refused(id, keyword);
+                }
+                branches.push(undefined);
+                continue;
+            }
+            if (joined && own.reference !== undefined) {
+                throw this.#refused(id, keyword);
+            }
+            const properties: [string, number][] = joined
+                ? keywords.properties.map(([name, schema]): [string, number] => [name, schema])
+                : [];
+            for (const [name, schema] of own.properties) {
+                const slot = properties.find(([known]) => known === name);
+                if (slot === undefined) {
+                    properties.push([name, schema]);
+                } else {
+                    slot[1] = schema;
+                }
+            }
+            branches.push({
+                id: option,
+                properties,
+                required: [...(joined ? keywords.required : []), ...own.required],
+                additional:
+                    own.additionalProperties ??
+                    (joined ? keywords.additionalProperties : undefined),
+            });
+        }
+        const tag = this.#tagOf(branches);
+        let shape: Shape;
+        if (tag === undefined) {
+            const types: Type[] = [];
+            for (const [at, option] of present.entries()) {
+                const branch = branches[at];
+                if (branch !== undefined && joined) {
+                    const fields = this.#fields(branch.properties, branch.required, []);
+                    const rest = this.#rest(branch.additional);
+                    types.push({ kind: 'inline', shape: { kind: 'struct', fields, rest } });
+                } else {
+                    types.push(this.refer(option));
+                }
+            }
+            let merged = types;
+            if (types.every((one) => one.kind === 'enum')) {
+                const values: Constant[] = [];
+                const all = types.flatMap((one) => (one.kind === 'enum' ? one.values : []));
+                for (const value of all) {
+                    if (!values.some((known) => same(known, value))) {
+                        values.push(value);
+                    }
+                }
+                merged = [{ kind: 'enum', values }];
+            }
+            const [only] = merged;
+            if (merged.length === 1 && only !== undefined) {
+                return nullable ? { kind: 'nullable', inner: only } : only;
+            }
+            shape = { kind: 'untagged', options: merged };
+        } else {
+            const variants: Variant[] = [];
+            for (const branch of branches) {
+                if (branch === undefined) {
+                    continue;
+                }
+                const held = branch.properties.find(([name]) => name === tag)?.[1];
+                const value = this.#constant(held) ?? '';
+                const fields = this.#fields(branch.properties, branch.required, [tag]);
+                const rest = this.#rest(branch.additional);
+                variants.push({ value, doc: this.doc(branch.id), fields: { fields, rest } });
+            }
+            shape = { kind: 'tagged', tag, variants };
+        }
+        const one: Type = { kind: 'inline', shape };
+        return nullable ? { kind: 'nullable', inner: one } : one;
+    }
+
+    /** The string constant the schema `id` is, as `const` or a one-value `enum` writes it. */
+    #constant(id: number | undefined): string | undefined {
+        const keywords = id === undefined ? undefined : this.#schema.keywords(id);
+        if (keywords === undefined) {
+            return undefined;
+        }
+        const values = keywords.enumeration;
+        const value = keywords.constant ?? (values?.length === 1 ? values[0] : undefined);
+        if (value === undefined) {
+            return undefined;
+        }
+        const said = value.said;
+        return said.kind === 'string' ? said.text : undefined;
+    }
+
+    /**
+     * The name every branch holds a string constant under and requires, the first of the first
+     * branch's names that is: what tells the variants of a tagged union apart.
+     */
+    #tagOf(branches: readonly (Branch | undefined)[]): string | undefined {
+        const [first] = branches;
+        if (first === undefined) {
+            return undefined;
+        }
+        const tags = (branch: Branch | undefined, name: string): boolean =>
+            branch !== undefined &&
+            branch.required.includes(name) &&
+            this.#constant(branch.properties.find(([known]) => known === name)?.[1]) !== undefined;
+        return first.properties.map(([name]) => name).find((name) =>
+            branches.every((branch) => tags(branch, name)),
+        );
+    }
+}
