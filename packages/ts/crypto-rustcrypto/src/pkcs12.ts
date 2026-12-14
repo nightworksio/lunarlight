@@ -178,7 +178,9 @@ export async function bundled(
         SEQUENCE,
         write(SEQUENCE, write(SEQUENCE, SHA256, write(NULL)), write(OCTET_STRING, digest)),
         write(OCTET_STRING, macSalt),
-        counted(iterations),
+        // `macData` takes one iteration by default, and DER leaves out a value its field takes by
+        // default.
+        iterations === 1 ? new Uint8Array() : counted(iterations),
     );
     const authenticated = contentInfo(DATA, write(OCTET_STRING, safe));
     const bundle = write(SEQUENCE, integer(Uint8Array.of(3)), authenticated, macData);
