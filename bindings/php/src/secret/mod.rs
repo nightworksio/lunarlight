@@ -151,10 +151,7 @@ impl Secret {
 impl Secret {
     /// The secret whose value is `value`, named `name` where it has one.
     pub(crate) fn made(value: &[u8], name: Option<String>) -> Self {
-        Self(match name {
-            Some(name) => lunarlight_secret::Secret::named(name, value),
-            None => lunarlight_secret::Secret::new(value),
-        })
+        Self(lunarlight_secret::Secret::named_if(name.as_deref(), value))
     }
 
     /// The secret as one a text holds, whose value is text.
@@ -170,10 +167,7 @@ impl Secret {
         let value = std::str::from_utf8(self.0.expose())
             .map(str::to_owned)
             .map_err(|_| failure::value_error("a secret in a text is UTF-8"))?;
-        Ok(match self.0.name() {
-            Some(name) => lunarlight_secret::Secret::named(name, value),
-            None => lunarlight_secret::Secret::new(value),
-        })
+        Ok(lunarlight_secret::Secret::named_if(self.0.name(), value))
     }
 
     /// The secret of a text, as PHP holds one.
