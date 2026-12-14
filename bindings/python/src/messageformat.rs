@@ -16,10 +16,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<PluralRules>()?;
     module.add_class::<PluralForms>()?;
     module.add_function(wrap_pyfunction!(messageformat_number, module)?)?;
-    module.add_function(wrap_pyfunction!(
-        messageformat_is_function_error,
-        module
-    )?)?;
+    module.add_function(wrap_pyfunction!(messageformat_is_function_error, module)?)?;
     Ok(())
 }
 
