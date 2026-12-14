@@ -1,0 +1,326 @@
+package redact
+
+import (
+	"errors"
+	"slices"
+
+	lunarlight "github.com/nightworksio/lunarlight-go"
+	"github.com/nightworksio/lunarlight-go/internal/native"
+	"github.com/nightworksio/lunarlight-go/secret"
+)
+
+// component is the name the engine carries this package's engine by.
+const component = "redact"
+
+// Marker is what stands in place of what is removed, unless the rules name
+// another.
+const Marker = secret.Redacted
+
+// MostValues is how many values a redactor reads of one value, the value
+// itself included, before it refuses it with [ErrTooMany].
+const MostValues = 1_000_000
+
+// LongestLine is the longest line, in bytes, a [Stream] reads whole unless
+// it is told another: a credential in a longer one is redacted where it
+// falls within one window.
+const LongestLine = 65536
+
+// The kinds of the failures of this package, the names every language
+// shares.
+const (
+	// KindMarker is a marker the redactor cannot have.
+	KindMarker = "marker"
+	// KindPattern is a shape that cannot be made.
+	KindPattern = "pattern"
+	// KindKnown is known values too many, or too long, to look for at once.
+	KindKnown = "known"
+	// KindTooMany is a value that holds more than [MostValues] values.
+	KindTooMany = "too_many"
+	// KindLeak is a text that holds a secret a gate was given.
+	KindLeak = "leak"
+)
+
+// The errors a failure of each kind with nothing more to say is, to
+// errors.Is.
+var (
+	// ErrTooMany is a value that holds more values than a redactor reads.
+	ErrTooMany = lunarlight.NewError(KindTooMany, "", nil)
+	// ErrLeak is a text that holds a secret the gate was given. Its message
+	// names none.
+	ErrLeak = lunarlight.NewError(KindLeak, "", nil)
+)
+
+// RuleError is rules that cannot be made: a marker the redactor cannot
+// have, a shape's pattern that cannot be read, with its name and the
+// reason, or known values too many or too long to look for at once.
+type RuleError struct {
+	said *lunarlight.Error
+	// Marker is the marker refused, where the kind is [KindMarker].
+	Marker string
+	// Name is the shape's name, where the kind is [KindPattern].
+	Name string
+	// Reason is why the shape cannot be made, where the kind is
+	// [KindPattern].
+	Reason string
+}
+
+// Kind is [KindMarker], [KindPattern] or [KindKnown].
+func (e *RuleError) Kind() string { return e.said.Kind() }
+
+// Error is the message.
+func (e *RuleError) Error() string { return e.said.Error() }
+
+// Unwrap is the engine's failure the error is read from.
+func (e *RuleError) Unwrap() error { return e.said }
+
+// text is what detail says under name, as a text.
+func text(detail map[string]any, name string) string {
+	said, _ := detail[name].(string)
+	return said
+}
+
+// raised is err as this package refuses it: a [*RuleError] for rules that
+// cannot be made, and the engine's failure otherwise.
+func raised(err error) error {
+	var said *lunarlight.Error
+	if !errors.As(err, &said) {
+		return err
+	}
+	switch said.Kind() {
+	case KindMarker, KindPattern, KindKnown:
+		detail := said.Detail()
+		return &RuleError{said: said, Marker: text(detail, "marker"), Name: text(detail, "name"), Reason: text(detail, "reason")}
+	default:
+		return err
+	}
+}
+
+// Checksum is a sum the characters of a value hold to, asked of what a
+// shape's pattern finds.
+type Checksum string
+
+// The checksums the engine knows.
+const (
+	// IBAN is an international bank account number's.
+	IBAN Checksum = "iban"
+	// BSN is a Dutch citizen service number's.
+	BSN Checksum = "bsn"
+)
+
+// Keys is which keys of a JSON value, a form or a settings line hold a
+// credential, put together in an order of their own: where several hold
+// one key, the first names it in the report. The zero Keys holds no key.
+type Keys struct {
+	pieces []map[string]any
+}
+
+// with is the keys and then piece.
+func (k Keys) with(pieces ...map[string]any) Keys {
+	return Keys{pieces: slices.Concat(k.pieces, pieces)}
+}
+
+// NoKeys is no key: a redactor of these redacts by shape and value alone.
+func NoKeys() Keys { return Keys{} }
+
+// Credentials is the keys that name a credential, which ship.
+func Credentials() Keys { return Keys{}.with(map[string]any{"set": "credentials"}) }
+
+// PrivateContent is the keys that name what a person keeps private, such as
+// a file's name, which ship.
+func PrivateContent() Keys { return Keys{}.with(map[string]any{"set": "private_content"}) }
+
+// Settings is the keys a settings file names a credential by.
+func Settings() Keys { return Keys{}.with(map[string]any{"set": "settings"}) }
+
+// listed is words as a list JSON writes, empty where there are none.
+func listed(words []string) []string {
+	return append([]string{}, words...)
+}
+
+// Named is these keys and every key of names, compared as a key is.
+func (k Keys) Named(names ...string) Keys {
+	return k.with(map[string]any{"named": listed(names)})
+}
+
+// Holding is these keys and every key that holds one of words.
+func (k Keys) Holding(words ...string) Keys {
+	return k.with(map[string]any{"holding": listed(words)})
+}
+
+// Ending is these keys and every key that ends with one of endings.
+func (k Keys) Ending(endings ...string) Keys {
+	return k.with(map[string]any{"ending": listed(endings)})
+}
+
+// And is these keys, and then others.
+func (k Keys) And(others Keys) Keys {
+	return k.with(others.pieces...)
+}
+
+// written is the keys as the engine reads them.
+func (k Keys) written() []map[string]any {
+	return append([]map[string]any{}, k.pieces...)
+}
+
+// MarshalJSON writes the keys as every language writes a redactor's keys,
+// for the rules of another component, such as a cassette's scrub.
+func (k Keys) MarshalJSON() ([]byte, error) {
+	return native.Marshal(k.written())
+}
+
+// Shape is a rule by shape: a pattern whose first group is the credential,
+// or the whole match where it has none, checked when it is made.
+type Shape struct {
+	name    string
+	written map[string]any
+}
+
+// checked is the shape written, where the engine can make it.
+func checked(name string, written map[string]any) (Shape, error) {
+	_, err := native.Run(component, func(f *native.Frame) (struct{}, error) {
+		_, err := f.Call("lunarlight_redact_check_shape", f.JSON(written))
+		return struct{}{}, err
+	})
+	if err != nil {
+		return Shape{}, raised(err)
+	}
+	return Shape{name: name, written: written}, nil
+}
+
+// NewShape is the shape name of pattern. A proof is a text the pattern must
+// find, so a pattern that finds nothing is refused rather than left to let
+// everything through, and a checksum is asked of what it finds: an empty
+// proof or checksum is none.
+func NewShape(name, pattern, proof string, checksum Checksum) (Shape, error) {
+	written := map[string]any{"name": name, "pattern": pattern}
+	if proof != "" {
+		written["proof"] = proof
+	}
+	if checksum != "" {
+		written["checksum"] = string(checksum)
+	}
+	return checked(name, written)
+}
+
+// SegmentAfter is the segment of a URL's path after prefix, as a service
+// puts a key there.
+func SegmentAfter(name, prefix string) (Shape, error) {
+	return checked(name, map[string]any{"name": name, "after": prefix})
+}
+
+// Standard is the shapes that ship, in their order: a list that adds to
+// them or leaves some out starts from these.
+func Standard() ([]Shape, error) {
+	names, err := native.Run(component, func(f *native.Frame) ([]string, error) {
+		if _, err := f.Call("lunarlight_redact_standard", f.OutBuffer()); err != nil {
+			return nil, err
+		}
+		var names []string
+		return names, f.TakeJSON(&names)
+	})
+	if err != nil {
+		return nil, raised(err)
+	}
+	shapes := make([]Shape, 0, len(names))
+	for at, name := range names {
+		shapes = append(shapes, Shape{name: name, written: map[string]any{"standard": at}})
+	}
+	return shapes, nil
+}
+
+// Name is what the report counts what it takes out by.
+func (s Shape) Name() string { return s.name }
+
+// MarshalJSON writes the shape as every language writes a redactor's
+// shape, for the rules of another component, such as a cassette's scrub.
+func (s Shape) MarshalJSON() ([]byte, error) {
+	return native.Marshal(s.written)
+}
+
+// String is the shape's name.
+func (s Shape) String() string { return "Shape(" + s.name + ")" }
+
+// Report is how many things each rule took out, by the rule's name.
+type Report map[string]int
+
+// counted adds written to report, where there is one.
+func counted(report Report, written map[string]int) {
+	if report == nil {
+		return
+	}
+	for name, count := range written {
+		report[name] += count
+	}
+}
+
+// rules is what a redactor is made of, as the options set it: what is
+// left out is what ships.
+type rules struct {
+	marker string
+	keys   *Keys
+	shapes []Shape
+	set    bool
+	known  []secret.Secret
+}
+
+// Option is one rule of a redactor, or of the values [Learned] holds.
+type Option func(*rules)
+
+// WithMarker is what stands in place of what is removed: [Marker] unless it
+// is set.
+func WithMarker(marker string) Option {
+	return func(r *rules) { r.marker = marker }
+}
+
+// WithKeys is the keys whose values are removed: [Credentials] and
+// [PrivateContent] unless they are set.
+func WithKeys(keys Keys) Option {
+	return func(r *rules) { r.keys = &keys }
+}
+
+// WithShapes is the shapes whose matches are removed: [Standard] unless
+// they are set, and none where they are set to none.
+func WithShapes(shapes ...Shape) Option {
+	return func(r *rules) { r.shapes, r.set = slices.Clone(shapes), true }
+}
+
+// WithKnown is the values to take out wherever they stand, each reported
+// by its name where it has one, beside those set before.
+func WithKnown(known ...secret.Secret) Option {
+	return func(r *rules) { r.known = append(r.known, known...) }
+}
+
+// knownSecret is a secret as the engine is handed one, its value exposed
+// to it alone.
+func knownSecret(held secret.Secret) map[string]string {
+	written := map[string]string{"value": held.Expose()}
+	if name, ok := held.Name(); ok {
+		written["name"] = name
+	}
+	return written
+}
+
+// written is the rules options set, as the engine reads them.
+func written(options []Option) map[string]any {
+	made := rules{marker: Marker}
+	for _, option := range options {
+		option(&made)
+	}
+	out := map[string]any{"marker": made.marker}
+	if made.keys != nil {
+		out["keys"] = made.keys.written()
+	}
+	if made.set {
+		shapes := make([]map[string]any, 0, len(made.shapes))
+		for _, shape := range made.shapes {
+			shapes = append(shapes, shape.written)
+		}
+		out["shapes"] = shapes
+	}
+	known := make([]map[string]string, 0, len(made.known))
+	for _, held := range made.known {
+		known = append(known, knownSecret(held))
+	}
+	out["known"] = known
+	return out
+}

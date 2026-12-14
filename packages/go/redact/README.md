@@ -1,0 +1,55 @@
+# redact
+
+Removing credentials from text, JSON and streams in Go, with the engine of
+the Rust crate `lunarlight-redact`, embedded in the module
+`github.com/nightworksio/lunarlight-go`.
+
+```go
+import (
+	"github.com/nightworksio/lunarlight-go/redact"
+	"github.com/nightworksio/lunarlight-go/secret"
+)
+
+redactor, err := redact.New(redact.WithKnown(secret.NewNamed("DATABASE", "hunter2")))
+report := redact.Report{}
+text, err := redactor.Text("password=hunter2 sent", report) // "password=[REDACTED] sent"
+value, err := redactor.Value(map[string]any{"token": "abc"}, nil)
+// value is map[token:[REDACTED]]; report counts what each rule took out
+```
+
+Three kinds of rule work together in a `Redactor`: by key (`Keys`), by
+shape (`Shape`, with the shapes that ship in `Standard()`) and by known
+value (`WithKnown`, of `secret.Secret`s). Whatever is left out is what
+ships: the marker `[REDACTED]`, the keys of the credential and
+private-content sets, and every standard shape. Four promises hold for
+every rule: the rules read the text as it arrived; redacting twice is
+redacting once; a `Stream`, from `redactor.Stream()`, answers as `Text`
+does wherever its bytes were cut; and twice the text is twice the work,
+whatever is in it.
+
+Beside the redactor:
+
+- `NewGate(secrets)` checks a text once more, for the secrets you hold,
+  before it is written, and hands back a `Checked` text or `ErrLeak`. It
+  shares no code with the redactor.
+- `Spellings(secret)` is a known value as a URL, a form, a JSON string and
+  Base64 write it, each a secret to hand a redactor.
+- `NewLearned(shortest)` holds the values learned while the process runs,
+  each until it can no longer be valid by the clock `Timed` gives it.
+- `NewAlike(StandardFresh())` tells whether a recorded value holds what is
+  taken again, where a service makes UUIDs, hexadecimal and moments afresh
+  on every run.
+
+Rules that cannot be made are a `*RuleError`, with its `Kind`; a value with
+more than `MostValues` values is `ErrTooMany`, to `errors.Is`. A redactor,
+a stream, a gate and the values learned are freed when they are no longer
+reached, or at once by `Close`. Every answer is the engine's, so it is the
+answer of the Rust crate and every other language's package to the cases of
+`vectors/redact/`, which `go test` runs.
+
+## Lunarlight
+
+One of [Lunarlight](../../../README.md)'s independent components. It is
+source-available under the
+[Hippocratic License 3.0](../../../LICENSE.md), which is not an open-source
+licence; [NOTICE.md](../../../NOTICE.md) says why.
