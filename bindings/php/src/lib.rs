@@ -6,6 +6,7 @@
 //!   bounds;
 //! - `clock`: the interface a component is told the time through, the
 //!   host's clock, and one that stands still for a test;
+//! - `named`: the known name a misspelt one most likely meant;
 //! - `secret`: a secret, a text with secrets in it, and the withholder that
 //!   keeps credentials out of another service's words;
 //! - `redact`: keys, shapes, a redactor, its stream and its report;
@@ -23,9 +24,9 @@
 //! no engine. A port only PHP can answer, an application's functions or the
 //! store a delivery is accepted once by, is asked through the bridge's
 //! question loop, and answered by the callable or the object PHP handed
-//! over. A component the extension alone carries, as `secret`, `cbor` or `clock`, is
-//! glue over its crate, which calls what PHP handed over as it calls its own
-//! port.
+//! over. A component the extension alone carries, as `secret`, `cbor`,
+//! `clock` or `named`, is glue over its crate, which calls what PHP handed
+//! over as it calls its own port.
 //!
 //! The classes of those five are under `Lunarlight\Native\<Component>\`,
 //! and every other component's under `Lunarlight\<Component>\`; each takes
@@ -70,6 +71,7 @@ mod enumeration;
     feature = "clock",
     feature = "locale",
     feature = "messageformat",
+    feature = "named",
     feature = "redact",
     feature = "secret",
     feature = "statement",
@@ -91,9 +93,12 @@ mod locale;
 #[cfg(feature = "messageformat")]
 mod messageformat;
 mod module;
+#[cfg(feature = "named")]
+mod named;
 #[cfg(any(
     feature = "cbor",
     feature = "clock",
+    feature = "named",
     feature = "redact",
     feature = "webhook"
 ))]

@@ -40,6 +40,7 @@ const CAPS: &[(&str, usize)] = &[
     ("bindings/php/src/messageformat.rs", 650),
     ("bindings/php/src/messageformat/gettext.rs", 200),
     ("bindings/php/src/module.rs", 150),
+    ("bindings/php/src/named.rs", 200),
     ("bindings/php/src/php.rs", 150),
     ("bindings/php/src/redact/alike.rs", 150),
     ("bindings/php/src/redact/checked.rs", 100),

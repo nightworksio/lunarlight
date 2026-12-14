@@ -336,7 +336,7 @@ wraps a crate, called as the crate calls its port.
 | `cassette`, `doctor` | package | no | no | Formats a test or a tool in any language writes and reads. |
 | `config`, `sse`, `yaml` | package | no | no | Text read where the application is: a configuration a person wrote, read once or edited a value at a time, or an event stream, read a chunk at a time. Each package answers the vectors with its own code, and neither binding carries them. |
 | `ip` | package | no | no | Addresses and ranges, a few bytes read for each request or each entry of a list, which crossing into a binding costs more than. |
-| `named` | package | no | no | A tool refuses a name it does not know with the name that was meant, once for each mistake, which crossing into a binding costs more than. The macro that finds a name in a closed set is Rust's alone. |
+| `named` | package | yes | no | A tool refuses a name it does not know with the name that was meant, once for each mistake, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. The macro that finds a name in a closed set is Rust's alone. |
 | `cbor` | package | yes | no | A passkey's key, an attestation or an extension is a few kilobytes read once for each ceremony, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. |
 | `bytes` | package | no | no | A structure's bytes read big-endian are a few bytes read once for each structure, which crossing into a binding costs more than. The package of that name is what the other packages share, internal to them, and reads a structure with `ByteReader`, which refuses through the caller's own refusal. |
 | `glob` | package | no | no | A glob is a few dozen bytes read once from a configuration, and matched against each path or name a walk or a request hands over, which crossing into a binding costs more than. |
@@ -369,7 +369,7 @@ Each feature of the module has a size budget, gzipped, and
 #### PHP: `bindings/php`
 
 - `ext-lunarlight`, built with `ext-php-rs`. Cargo features pick the
-  components compiled in (`secret`, `clock`, `cbor`, `redact`,
+  components compiled in (`secret`, `clock`, `cbor`, `named`, `redact`,
   `webhook`, `statement`, `locale`, `messageformat`) and the parts of one
   (`webhook-sign`), with one per layer (`base`, `values`, `engines`) that
   turns on the components of that layer it carries; the default is all of

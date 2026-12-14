@@ -1,0 +1,145 @@
+//! `Lunarlight\Named\…`: the known name a misspelt one most likely meant,
+//! over the crate.
+//!
+//! A tool that refuses a name it does not know helps most by saying which
+//! known name was meant. Every count is of characters, as the crate counts
+//! them, and every text is read as UTF-8 with each piece that is none as
+//! U+FFFD; the name answered is the one `known` holds, as it writes it.
+
+use std::borrow::Cow;
+
+use ext_php_rs::binary::Binary;
+use ext_php_rs::binary_slice::BinarySlice;
+use ext_php_rs::builders::ModuleBuilder;
+use ext_php_rs::flags::ClassFlags;
+use ext_php_rs::prelude::*;
+use ext_php_rs::types::Iterable;
+
+use crate::php::whole;
+use crate::{failure, php};
+
+/// The classes of the component.
+pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
+    module.class::<Budget>().class::<Nearest>()
+}
+
+/// How many edits a misspelt name may be from a known one and still be
+/// taken for it: one edit for every `lettersPerEdit` characters of the
+/// misspelt name, and never fewer than `fewest`.
+#[php_class]
+#[php(name = "Lunarlight\\Named\\Budget")]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
+#[derive(Clone, Copy)]
+pub struct Budget(lunarlight_named::Budget);
+
+#[php_impl]
+impl Budget {
+    /// The fewest edits `standard()` allows any name.
+    const FEWEST: i64 = 1;
+    /// How many characters of a name each further edit of `standard()`
+    /// takes.
+    const LETTERS_PER_EDIT: i64 = 3;
+
+    /// One edit, or one for every three characters of a longer name: a
+    /// slip in a short name, and a few in a long one, but not a name that
+    /// shares only some of its letters.
+    pub fn standard() -> Self {
+        Self(lunarlight_named::Budget::STANDARD)
+    }
+
+    /// A budget of `fewest` edits, or one for every `letters` characters of
+    /// the misspelt name where that is more. A `letters` of 0 allows no
+    /// share of the length, and `fewest` edits alone.
+    ///
+    /// # Errors
+    ///
+    /// A `ValueError` where either is below zero.
+    pub fn of(fewest: i64, letters: i64) -> PhpResult<Self> {
+        let count = |bound: i64| {
+            usize::try_from(bound).map_err(|_| failure::value_error("a budget is a count"))
+        };
+        Ok(Self(lunarlight_named::Budget::new(
+            count(fewest)?,
+            count(letters)?,
+        )))
+    }
+
+    /// The fewest edits it allows any name.
+    pub fn fewest(&self) -> i64 {
+        whole(self.0.fewest())
+    }
+
+    /// How many characters of a name each further edit takes, or 0 where
+    /// the length allows none.
+    pub fn letters_per_edit(&self) -> i64 {
+        whole(self.0.letters_per_edit())
+    }
+
+    /// How many edits it allows `name`, counted from its characters.
+    #[php(sensitive(name))]
+    pub fn allows(&self, name: BinarySlice<u8>) -> i64 {
+        whole(self.0.allows(&text(name.into())))
+    }
+}
+
+/// The known name a misspelt one most likely meant: `newcode` is
+/// `newCode`, `tress` is `trees`.
+#[php_class]
+#[php(name = "Lunarlight\\Named\\Nearest")]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
+pub struct Nearest;
+
+#[php_impl]
+impl Nearest {
+    /// The name of `known` that `name` most likely meant, within what
+    /// `budget` allows `name`, the standard budget where none is given, or
+    /// `null` where no name is that near, as the crate's `nearest` finds
+    /// it. The name is answered as `known` writes it.
+    ///
+    /// # Errors
+    ///
+    /// A `TypeError` where a known name is not a string.
+    #[php(sensitive(name, known))]
+    pub fn to(
+        name: BinarySlice<u8>,
+        known: Iterable,
+        budget: Option<&Budget>,
+    ) -> PhpResult<Option<Binary<u8>>> {
+        let budget = budget.map_or(lunarlight_named::Budget::STANDARD, |budget| budget.0);
+        let mut written = Vec::new();
+        let mut known = known;
+        for (_, candidate) in &mut known {
+            let bytes = php::bytes(&candidate)
+                .ok_or_else(|| failure::type_error("a known name is a string"))?;
+            written.push(bytes.to_vec());
+        }
+        let read: Vec<Cow<'_, str>> = written.iter().map(|bytes| text(bytes)).collect();
+        let found =
+            lunarlight_named::nearest(&text(name.into()), read.iter().map(AsRef::as_ref), budget);
+        // The crate answers one of the names it was handed, so the one
+        // it is is found by where it is, and answered as PHP wrote it.
+        let at = found.and_then(|found| {
+            read.iter()
+                .position(|name| std::ptr::eq(name.as_ref(), found))
+        });
+        Ok(at
+            .and_then(|at| written.get(at))
+            .map(|bytes| Binary::from(bytes.clone())))
+    }
+
+    /// How many characters must be inserted, removed or replaced to make
+    /// `one` into `other`: their Levenshtein distance, in characters. Case
+    /// counts: `a` and `A` are one edit apart.
+    #[php(sensitive(one, other))]
+    pub fn edits(one: BinarySlice<u8>, other: BinarySlice<u8>) -> i64 {
+        whole(lunarlight_named::edits(
+            &text(one.into()),
+            &text(other.into()),
+        ))
+    }
+}
+
+/// `bytes` as the crate reads a text.
+fn text(bytes: &[u8]) -> Cow<'_, str> {
+    String::from_utf8_lossy(bytes)
+}

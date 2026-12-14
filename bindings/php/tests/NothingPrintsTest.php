@@ -17,6 +17,8 @@ use Lunarlight\Clock\StoppedClock;
 use Lunarlight\Clock\SystemClock;
 use Lunarlight\Locale\Fault;
 use Lunarlight\Locale\TagError;
+use Lunarlight\Named\Budget;
+use Lunarlight\Named\Nearest;
 use Lunarlight\Native\Locale\AcceptLanguage;
 use Lunarlight\Native\Locale\Range;
 use Lunarlight\Native\Locale\Tag;
@@ -116,6 +118,9 @@ final class NothingPrintsTest extends TestCase
                 static fn(): object => new StoppedClock(new DateTimeImmutable('2027-01-15T08:00:00Z')),
                 self::SHOWN,
             ],
+            // named
+            Budget::class => [static fn(): object => Budget::of(1, 3), self::SHOWN],
+            Nearest::class => [null, self::SHOWN],
             // locale
             TagError::class => [static fn(): object => new TagError(Fault::Malformed, 'x'), self::SHOWN],
             Tag::class => [static fn(): object => Tag::parse('en-US'), self::SHOWN],
@@ -367,6 +372,10 @@ final class NothingPrintsTest extends TestCase
                     // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
                     static fn(): int => 7,
                 ),
+            ],
+            'a known name of no string' => [
+                // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+                static fn(): mixed => Nearest::to(self::SECRET, [self::SECRET, 1]),
             ],
             'a count below zero' => [static fn(): mixed => Withholder::standard()->excerpt(self::SECRET, -1)],
             'a statement that cannot be read' => [

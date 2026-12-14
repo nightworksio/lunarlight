@@ -6,13 +6,23 @@ use ext_php_rs::binary::Binary;
 use ext_php_rs::convert::IntoZval;
 #[cfg(any(feature = "clock", feature = "redact", feature = "webhook"))]
 use ext_php_rs::exception::PhpException;
-#[cfg(any(feature = "clock", feature = "redact", feature = "webhook"))]
+#[cfg(any(
+    feature = "clock",
+    feature = "named",
+    feature = "redact",
+    feature = "webhook"
+))]
 use ext_php_rs::types::Zval;
 
 #[cfg(any(feature = "clock", feature = "redact", feature = "webhook"))]
 use crate::failure;
 
-#[cfg(any(feature = "clock", feature = "redact", feature = "webhook"))]
+#[cfg(any(
+    feature = "clock",
+    feature = "named",
+    feature = "redact",
+    feature = "webhook"
+))]
 /// The bytes of `value`, which is a string: PHP's strings are bytes, and
 /// need not be UTF-8.
 pub(crate) fn bytes(value: &Zval) -> Option<&[u8]> {
@@ -77,7 +87,7 @@ pub(crate) fn backed(value: &Zval, class: &str) -> Result<String, PhpException> 
         .ok_or_else(|| failure::type_error(format!("a case of {class} or its value was expected")))
 }
 
-#[cfg(feature = "cbor")]
+#[cfg(any(feature = "cbor", feature = "named"))]
 /// `count` as PHP's integer. A count of what PHP holds, a string's bytes or
 /// a bound PHP set, is never past what one holds; past it, it is the most
 /// one holds.

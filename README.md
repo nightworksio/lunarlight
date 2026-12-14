@@ -63,8 +63,8 @@ package: [vectors/README.md](vectors/README.md) is the contract.
 | Component | PHP | TypeScript |
 |---|---|---|
 | `redact` · `webhook` · `statement` | extension | package, module |
-| `locale` · `messageformat` · `secret` · `clock` · `cbor` | extension | package |
-| `activitypub` · `cassette` · `codegen` · `config` · `doctor` · `forge` · `gateway` · `mail` · `oauth` · `schedule` · `sse` · `problem` · `shown` · `yaml` · `backoff` · `crypto` (+ its adapter) · `http` · `json` · `ip` · `glob` · `token` · `csv` · `ident` · `units` · `named` · `webauthn` · `ical` · `webpush` · `version` · `ci` | | package |
+| `locale` · `messageformat` · `secret` · `clock` · `cbor` · `named` | extension | package |
+| `activitypub` · `cassette` · `codegen` · `config` · `doctor` · `forge` · `gateway` · `mail` · `oauth` · `schedule` · `sse` · `problem` · `shown` · `yaml` · `backoff` · `crypto` (+ its adapter) · `http` · `json` · `ip` · `glob` · `token` · `csv` · `ident` · `units` · `webauthn` · `ical` · `webpush` · `version` · `ci` | | package |
 
 Every other component is Rust only. [SPEC.md](SPEC.md) 2.3 says why each
 row is as it is.

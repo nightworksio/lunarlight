@@ -23,6 +23,7 @@ publish = false
 lunarlight-bridge = { path = "../bridge", default-features = false }
 lunarlight-cbor = { path = "../../crates/lunarlight-cbor" }
 lunarlight-clock = { path = "../../crates/lunarlight-clock" }
+lunarlight-named = { path = "../../crates/lunarlight-named" }
 lunarlight-secret = { path = "../../crates/lunarlight-secret" }
 
 # Without default features: `runtime` loads libclang at build time through
@@ -68,7 +69,7 @@ doctest = false
 # `just ext redact,webhook` or `just ext engines`.
 [features]
 default = ["base", "engines", "values", "webhook-sign"]
-base = ["cbor", "clock", "secret"]
+base = ["cbor", "clock", "named", "secret"]
 values = ["locale"]
 engines = ["messageformat", "redact", "statement", "webhook"]
 cbor = ["dep:lunarlight-cbor"]
@@ -86,6 +87,7 @@ messageformat = [
   "dep:serde",
   "dep:serde_json",
 ]
+named = ["dep:lunarlight-named"]
 # What a redactor took out of a text is a `Secret`.
 redact = ["lunarlight-bridge/redact", "dep:serde", "dep:serde_json", "secret"]
 secret = ["dep:lunarlight-secret"]
@@ -114,6 +116,7 @@ jiff = { workspace = true, optional = true }
 lunarlight-bridge.workspace = true
 lunarlight-cbor = { workspace = true, optional = true }
 lunarlight-clock = { workspace = true, optional = true }
+lunarlight-named = { workspace = true, optional = true }
 lunarlight-secret = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }

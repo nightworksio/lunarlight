@@ -165,6 +165,7 @@ const MISSING: &str = "PHP has no such class or function";
     feature = "clock",
     feature = "locale",
     feature = "messageformat",
+    feature = "named",
     feature = "redact",
     feature = "secret",
     feature = "webhook"
@@ -178,6 +179,7 @@ pub(crate) fn type_error(message: impl Into<String>) -> PhpException {
     feature = "cbor",
     feature = "clock",
     feature = "messageformat",
+    feature = "named",
     feature = "redact",
     feature = "secret",
     feature = "statement",

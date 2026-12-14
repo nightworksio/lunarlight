@@ -15,6 +15,8 @@ pub fn get_module(module: ModuleBuilder) -> ModuleBuilder {
     let module = crate::cbor::register(module);
     #[cfg(feature = "clock")]
     let module = crate::clock::register(module);
+    #[cfg(feature = "named")]
+    let module = crate::named::register(module);
     #[cfg(feature = "locale")]
     let module = crate::locale::register(module);
     #[cfg(feature = "messageformat")]

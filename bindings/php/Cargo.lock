@@ -1315,6 +1315,7 @@ dependencies = [
  "lunarlight-bridge",
  "lunarlight-cbor",
  "lunarlight-clock",
+ "lunarlight-named",
  "lunarlight-secret",
  "serde",
  "serde_json",

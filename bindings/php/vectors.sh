@@ -37,7 +37,7 @@ parts() {
     *) ;;
   esac
 }
-for component in cbor locale messageformat redact secret statement webhook; do
+for component in cbor locale messageformat named redact secret statement webhook; do
   if ! grep -q '^version.workspace = true' "crates/lunarlight-${component}/Cargo.toml"; then
     echo "php: crates/lunarlight-${component} has a version of its own, and the extension registers the workspace's" >&2
     failed=1
