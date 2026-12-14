@@ -614,6 +614,16 @@ fn checked_under(verified: &Verified, scheme: &Scheme<'_>) -> bool {
     verified.scheme() == scheme.name()
 }
 
+/// What of `url` lies under `base`, where it does: nothing past `base`, or
+/// a path that starts with `/`, and the whole URL printable ASCII. Every
+/// URL a delivery names is held to a base this way, so that no answer goes
+/// anywhere else, whatever a delivery says.
+pub(crate) fn under<'u>(url: &'u str, base: &str) -> Option<&'u str> {
+    url.strip_prefix(base)
+        .filter(|rest| rest.is_empty() || rest.starts_with('/'))
+        .filter(|_| url.bytes().all(|byte| byte.is_ascii_graphic()))
+}
+
 /// Whether `id` is a Matrix user id: `@`, a localpart, `:` and a server.
 pub(crate) fn user_id(id: &str) -> bool {
     id.len() <= crate::answer::MOST_ID_BYTES

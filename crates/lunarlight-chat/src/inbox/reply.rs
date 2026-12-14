@@ -12,7 +12,7 @@ use lunarlight_secret::{Secret, SecretText};
 
 use super::discord::TOKEN;
 use super::slack::RESPONSE_URL;
-use super::{DISCORD_EPHEMERAL, Reply, Seen, To};
+use super::{DISCORD_EPHEMERAL, Reply, Seen, To, under};
 use crate::act::segment;
 use crate::answer::MOST_ANSWER_BYTES;
 use crate::bot::MOST_TEAMS_BOT_BYTES;
@@ -173,9 +173,10 @@ impl Target {
                 let Way::Api { base, .. } = &self.way else {
                     return Err(Error::of(Kind::Unsupported, vendor));
                 };
-                // A URL with no origin every reader agrees on is on none.
-                let own = origin_of(base);
-                if own.is_none() || own != origin_of(service) {
+                // The service an activity named is answered on the bot's own
+                // origin alone, and a base with no origin every reader
+                // agrees on has none.
+                if !origin_of(base).is_some_and(|own| under(service, &own).is_some()) {
                     return Err(Error::of(Kind::BadUrl, vendor));
                 }
                 let url = format!(

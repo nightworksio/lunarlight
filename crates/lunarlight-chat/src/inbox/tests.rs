@@ -692,3 +692,15 @@ fn an_answer_to_teams_carries_the_bot_s_token_to_its_own_origin_alone() {
         Kind::BadUrl
     );
 }
+
+#[test]
+fn a_url_lies_under_a_base_past_a_slash_and_in_printable_ascii() {
+    let base = "https://a.example";
+    assert_eq!(under("https://a.example", base), Some(""));
+    assert_eq!(under("https://a.example/x", base), Some("/x"));
+    assert_eq!(under("https://a.example.evil/x", base), None);
+    assert_eq!(under("https://a.examplex", base), None);
+    assert_eq!(under("https://a.example/a b", base), None);
+    assert_eq!(under("https://a.example/\u{e9}", base), None);
+    assert_eq!(under("https://b.example/x", base), None);
+}

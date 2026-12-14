@@ -6,7 +6,7 @@
 use lunarlight_http::form::{Form, Limits};
 use lunarlight_secret::Secret;
 
-use super::{Command, Interaction, MOST_DELIVERY_BYTES, Press, Reply, To, document, given};
+use super::{Command, Interaction, MOST_DELIVERY_BYTES, Press, Reply, To, document, given, under};
 use crate::history::{at, text_at};
 
 /// What a command's or a press's response URL is called where it is held.
@@ -73,15 +73,10 @@ fn pressed(hooks: &str, payload: &str) -> Option<Interaction> {
     }))
 }
 
-/// The answer through the response URL `url`, where it lies under `hooks`
-/// and is printable ASCII: an answer goes to Slack alone, whatever a
-/// delivery names.
+/// The answer through the response URL `url`, where a path below `hooks`
+/// is: an answer goes to Slack alone, whatever a delivery names.
 fn reply(hooks: &str, url: Option<&str>) -> Option<Reply> {
-    let url = url.filter(|url| {
-        url.strip_prefix(hooks)
-            .is_some_and(|rest| rest.len() > 1 && rest.starts_with('/'))
-            && url.bytes().all(|byte| byte.is_ascii_graphic())
-    })?;
+    let url = url.filter(|url| under(url, hooks).is_some_and(|path| path.len() > 1))?;
     Some(Reply {
         to: To::Slack {
             url: Secret::named(RESPONSE_URL, url.to_owned()),

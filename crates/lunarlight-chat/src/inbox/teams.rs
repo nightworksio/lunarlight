@@ -11,6 +11,7 @@ use lunarlight_json::Node;
 
 use super::{
     Command, Interaction, MOST_DELIVERY_BYTES, Press, Reply, TEAMS_CHANNEL, To, document, given,
+    under,
 };
 use crate::error::{Error, Kind};
 use crate::history::{at, text_at};
@@ -46,7 +47,7 @@ pub(super) fn read(origin: &str, vouched: Option<&str>, body: &[u8]) -> Result<I
         return Err(unvouched());
     }
     let service = named
-        .filter(|service| on(service, origin))
+        .filter(|service| under(service, origin).is_some())
         .ok_or_else(unvouched)?
         .trim_end_matches('/');
     if text_at(&root, "channelId") != Some(TEAMS_CHANNEL) {
@@ -102,14 +103,6 @@ pub(super) fn read(origin: &str, vouched: Option<&str>, body: &[u8]) -> Result<I
         }
         _ => Ok(Interaction::Other),
     }
-}
-
-/// Whether the service URL `service` lies on `origin`, printable ASCII.
-fn on(service: &str, origin: &str) -> bool {
-    service
-        .strip_prefix(origin)
-        .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
-        && service.bytes().all(|byte| byte.is_ascii_graphic())
 }
 
 /// The text of the message `root`, as a command speaks it to `bot`: every
