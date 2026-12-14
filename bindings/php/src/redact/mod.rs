@@ -35,9 +35,9 @@ use lunarlight_bridge::Failure;
 use lunarlight_bridge::redact as bridge;
 use serde_json::{Map, Value, json};
 
+use crate::bridged;
 use crate::entries::json_serializable;
 use crate::failure::refused;
-use crate::json;
 
 pub(crate) use alike::Alike;
 pub(crate) use checked::Checked;
@@ -202,7 +202,7 @@ impl Shape {
     /// An `InvalidRule`, which none of them is.
     pub fn standard() -> PhpResult<Vec<Self>> {
         let names = bridge::standard().map_err(invalid)?;
-        let names: Vec<String> = json::typed(names)?;
+        let names: Vec<String> = bridged::typed(names)?;
         Ok(names
             .into_iter()
             .enumerate()

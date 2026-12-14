@@ -4,8 +4,8 @@ use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use lunarlight_bridge::redact as bridge;
 
+use crate::bridged;
 use crate::failure::refused;
-use crate::json;
 
 /// One way a text carries a value, by its name in every language.
 #[php_class]
@@ -35,6 +35,6 @@ impl Spelling {
     /// None in practice: the bridge answers a list of texts.
     #[php(sensitive(value))]
     pub fn spellings(value: &str, either_case: bool) -> PhpResult<Vec<String>> {
-        json::typed(bridge::spellings(value, either_case))
+        bridged::typed(bridge::spellings(value, either_case))
     }
 }

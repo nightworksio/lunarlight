@@ -71,6 +71,14 @@
 #[cfg(feature = "backoff")]
 mod backoff;
 #[cfg(any(
+    feature = "locale",
+    feature = "messageformat",
+    feature = "redact",
+    feature = "statement",
+    feature = "webhook"
+))]
+mod bridged;
+#[cfg(any(
     feature = "cbor",
     feature = "glob",
     feature = "ip",
@@ -122,14 +130,6 @@ mod fault;
 mod glob;
 #[cfg(any(feature = "secret", feature = "webhook"))]
 mod interface;
-#[cfg(any(
-    feature = "locale",
-    feature = "messageformat",
-    feature = "redact",
-    feature = "statement",
-    feature = "webhook"
-))]
-mod json;
 #[cfg(feature = "ip")]
 mod ip;
 #[cfg(feature = "locale")]

@@ -45,7 +45,7 @@ use lunarlight_bridge::webhook as bridge;
 use lunarlight_secret::Secret;
 use serde_json::{Map, Value, json};
 
-use crate::{failure, json, php, time};
+use crate::{bridged, failure, php, time};
 
 #[cfg(feature = "webhook-sign")]
 pub(crate) use enums::UnsignedReason;
@@ -272,7 +272,7 @@ const STAMP_LABEL: &str = "v1";
 /// case's value.
 fn vendor_of(vendor: &Zval) -> PhpResult<Made> {
     let name = php::backed(vendor, Vendor::CLASS_NAME)?;
-    let vendors: Vec<String> = json::typed(bridge::vendors())?;
+    let vendors: Vec<String> = bridged::typed(bridge::vendors())?;
     if vendors.contains(&name) {
         Ok(Made::Vendor(name))
     } else {
@@ -562,7 +562,7 @@ impl Jwks {
     pub fn read(json: BinarySlice<u8>) -> PhpResult<Self> {
         let json: &[u8] = json.into();
         bridge::check_jwks(json).map_err(|failure| refusal(&failure))?;
-        json::typed(json).map(|keys| Self(keys, json.to_vec()))
+        bridged::typed(json).map(|keys| Self(keys, json.to_vec()))
     }
 
     /// The text the keys were read from. A set may hold private keys, so

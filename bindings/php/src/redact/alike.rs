@@ -8,7 +8,7 @@ use lunarlight_bridge::redact as bridge;
 use serde_json::{Map, Value};
 
 use super::value::{key_bytes, scalar};
-use crate::{failure, json};
+use crate::{bridged, failure};
 
 /// How many lists and objects deep a value is read: as deep as the
 /// bridge's JSON reader reads a document, which refuses one more. A value
@@ -55,7 +55,7 @@ impl Alike {
         // as a closure for it would be code no comparison runs.
         let refused = unread();
         let pointers = self.0.difference(&held, &taken).or(Err(refused))?;
-        json::typed(pointers)
+        bridged::typed(pointers)
     }
 }
 

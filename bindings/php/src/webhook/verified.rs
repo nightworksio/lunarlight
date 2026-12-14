@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 
 use super::refused::unkept;
 use super::{Proof, Seen, refusal};
-use crate::{failure, json, time};
+use crate::{bridged, failure, time};
 
 /// A delivery that is its vendor's.
 #[php_class]
@@ -28,7 +28,7 @@ impl From<bridge::Verified> for Verified {
 impl Verified {
     /// What the bridge says was proven: `proof`, `id` and `until`.
     fn proven(&self, name: &str) -> PhpResult<Option<String>> {
-        let proven = json::read(&self.0.proven())?;
+        let proven = bridged::read(&self.0.proven())?;
         Ok(proven.get(name).and_then(Value::as_str).map(str::to_owned))
     }
 }
@@ -138,7 +138,7 @@ impl Store<'_> {
     /// A `Refused` of a store that threw, which says what of it to keep: an
     /// exception of a store may quote the address it connects with.
     fn answer(&self, question: &str) -> PhpResult<String> {
-        let question = json::read(question)?;
+        let question = bridged::read(question)?;
         let id = question
             .get("id")
             .and_then(Value::as_str)

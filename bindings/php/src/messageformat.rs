@@ -32,7 +32,7 @@ use lunarlight_bridge::{Failure, Step};
 use serde_json::{Map, Value as Json, json};
 
 use crate::failure::{refused, value_error};
-use crate::{failure, json};
+use crate::{bridged, failure};
 
 pub(crate) use gettext::UNEVALUABLE;
 
@@ -148,7 +148,7 @@ fn written(value: &Json) -> PhpResult<Zval> {
         Some(number) => ZendClassObject::new(Number(number.to_owned()))
             .into_zval(false)
             .map_err(PhpException::from),
-        None => json::php(value),
+        None => bridged::php(value),
     }
 }
 
@@ -181,7 +181,7 @@ impl Message {
     ///
     /// None in practice: memory for the arrays.
     pub fn arguments(&self) -> PhpResult<Zval> {
-        json::answer(&self.0.arguments())
+        bridged::answer(&self.0.arguments())
     }
 
     /// What someone should look at in it, written for `locale`.
@@ -190,7 +190,7 @@ impl Message {
     ///
     /// A `ValueError` where `locale` is no language tag.
     pub fn check(&self, locale: &str) -> PhpResult<Zval> {
-        json::answer(&self.0.check(locale).map_err(|failure| refused(&failure))?)
+        bridged::answer(&self.0.check(locale).map_err(|failure| refused(&failure))?)
     }
 
     /// What someone should look at in it, as a translation of `source`.
@@ -199,7 +199,7 @@ impl Message {
     ///
     /// None in practice: memory for the arrays.
     pub fn compare(&self, source: &Message) -> PhpResult<Zval> {
-        json::answer(&self.0.compare(&source.0))
+        bridged::answer(&self.0.compare(&source.0))
     }
 }
 
@@ -217,7 +217,7 @@ fn unreadable(failure: &Failure) -> PhpException {
     let Some(errors) = failure.detail.get("errors") else {
         return refused(failure);
     };
-    json::php(errors).map_or_else(identity, |errors| {
+    bridged::php(errors).map_or_else(identity, |errors| {
         UNREADABLE.thrown(&failure.message, vec![errors])
     })
 }
@@ -321,14 +321,14 @@ impl Formatter {
         // closure for it would be code no question runs.
         let unasked = failure::failed(UNWRITTEN, UNASKED);
         let callable = self.functions.as_ref().ok_or(unasked)?;
-        let question = json::read(question)?;
+        let question = bridged::read(question)?;
         let name = question.get("name").and_then(Json::as_str).unwrap_or("");
         let mut asked = ZendHashTable::new();
         for field in ["locale", "operand", "options", "variable"] {
             let value = question.get(field).unwrap_or(&Json::Null);
             let value = match (field, value) {
                 ("operand", Json::Object(resolved)) => self::resolved(resolved)?,
-                _ => json::php(value)?,
+                _ => bridged::php(value)?,
             };
             asked.insert(field, value)?;
         }
@@ -368,7 +368,7 @@ fn resolved(resolved: &Map<String, Json>) -> PhpResult<Zval> {
         let value = if name == "value" {
             self::written(value)?
         } else {
-            json::php(value)?
+            bridged::php(value)?
         };
         written.insert(name.as_str(), value)?;
     }
@@ -455,7 +455,7 @@ pub struct Formatted {
 impl Formatted {
     /// What the bridge answered, `{ "text", "parts", "errors" }`.
     fn read(answer: &str) -> PhpResult<Self> {
-        let mut answer = json::read(answer)?;
+        let mut answer = bridged::read(answer)?;
         let mut take = |name: &str| answer.get_mut(name).map(Json::take).unwrap_or_default();
         let (text, parts, errors) = (take("text"), take("parts"), take("errors"));
         Ok(Self {
@@ -481,7 +481,7 @@ impl Formatted {
     ///
     /// None in practice: memory for the arrays.
     pub fn parts(&self) -> PhpResult<Zval> {
-        json::php(&self.parts)
+        bridged::php(&self.parts)
     }
 
     /// What was wrong: `['kind' => …, 'start' => …, 'end' => …]` each.
@@ -490,7 +490,7 @@ impl Formatted {
     ///
     /// None in practice: memory for the arrays.
     pub fn errors(&self) -> PhpResult<Zval> {
-        json::php(&self.errors)
+        bridged::php(&self.errors)
     }
 }
 
@@ -551,7 +551,7 @@ impl PluralRules {
     ///
     /// None in practice: memory for the array.
     pub fn categories(&self) -> PhpResult<ZBox<ZendHashTable>> {
-        let rules = json::read(&self.0.categories())?;
+        let rules = bridged::read(&self.0.categories())?;
         let mut categories = ZendHashTable::new();
         for category in CATEGORIES {
             if let Some(rule) = rules.get(category).and_then(Json::as_str) {
@@ -570,11 +570,11 @@ impl PluralRules {
     ///
     /// None in practice: memory for the arrays.
     pub fn samples(&self) -> PhpResult<ZBox<ZendHashTable>> {
-        let samples = json::read(&self.0.samples())?;
+        let samples = bridged::read(&self.0.samples())?;
         let mut ordered = ZendHashTable::new();
         for category in CATEGORIES {
             if let Some(samples) = samples.get(category) {
-                ordered.insert(category, json::php(samples)?)?;
+                ordered.insert(category, bridged::php(samples)?)?;
             }
         }
         Ok(ordered)

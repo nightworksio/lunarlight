@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 
 use super::{Fired, Keys, Report, Shape, invalid, value};
 use crate::secret::Secret;
-use crate::{failure, json, php};
+use crate::{bridged, failure, php};
 
 /// What stands in place of what is removed, unless another is given: the
 /// bridge's, which is the engine's own default.
@@ -142,7 +142,7 @@ impl Redactor {
     #[php(sensitive(text))]
     pub fn taken(&self, text: BinarySlice<u8>) -> PhpResult<Vec<Secret>> {
         let text: &[u8] = text.into();
-        let taken: Vec<String> = json::typed(self.engine.taken(&String::from_utf8_lossy(text)))?;
+        let taken: Vec<String> = bridged::typed(self.engine.taken(&String::from_utf8_lossy(text)))?;
         Ok(taken
             .iter()
             .map(|value| Secret::made(value.as_bytes(), None))
@@ -220,7 +220,7 @@ struct Texted {
 
 /// What the bridge answers of a text: what is left of it, and what fired.
 pub(super) fn text(engine: &bridge::Redactor, text: &str) -> PhpResult<(String, Fired)> {
-    let Texted { text, report } = json::typed(engine.text(text))?;
+    let Texted { text, report } = bridged::typed(engine.text(text))?;
     Ok((text, report))
 }
 
@@ -252,7 +252,7 @@ pub(super) fn redacted(
         let mut stream = engine.stream(Some(text.len().max(64 * 1024)));
         let mut out = stream.push(text);
         out.extend(stream.finish());
-        (out, json::typed(stream.report())?)
+        (out, bridged::typed(stream.report())?)
     };
     report.add(&fired);
     Ok(redacted)
@@ -309,7 +309,7 @@ impl Stream {
             .report
             .try_extract::<ClassRefMut<Report>>()
             .map_err(PhpException::from)?;
-        let fired: Fired = json::typed(self.engine.report())?;
+        let fired: Fired = bridged::typed(self.engine.report())?;
         report.0.clear();
         report.add(&fired);
         Ok(())

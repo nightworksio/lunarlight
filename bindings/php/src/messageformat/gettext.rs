@@ -12,7 +12,7 @@ use lunarlight_bridge::messageformat as bridge;
 
 use super::unreadable;
 use crate::failure::refused;
-use crate::{failure, json};
+use crate::{bridged, failure};
 
 /// An expression that has no value for a count. Its message says why, and
 /// its `kind` is the name that has in every language: `division_by_zero` or
@@ -109,7 +109,7 @@ impl PluralForms {
     ///
     /// A `ValueError` where `locale` is no language tag.
     pub fn categories(&self, locale: &str) -> PhpResult<Zval> {
-        json::answer(
+        bridged::answer(
             &self
                 .0
                 .categories(locale)

@@ -21,7 +21,7 @@ use serde_json::{Map, Number, Value};
 use super::TooMany;
 use super::redactor::{redacted, text};
 use super::{Fired, Report};
-use crate::{failure, json, php};
+use crate::{bridged, failure, php};
 
 /// What the bridge answers of a value of one field, `{ "value", "report" }`.
 #[derive(Deserialize)]
@@ -230,7 +230,7 @@ impl<'a> Walk<'a> {
         let refused = failure::failed("a value cannot be redacted", REFUSED);
         let answer = self.engine.value(&field.to_string()).or(Err(refused))?;
         // The engine answers an object of one field for one.
-        let Valued { value, report } = json::typed(answer)?;
+        let Valued { value, report } = bridged::typed(answer)?;
         Ok((value.into_values().next().unwrap_or_default(), report))
     }
 
@@ -264,7 +264,7 @@ pub(super) fn scalar(value: &Zval) -> Option<Value> {
     value.double().and_then(Number::from_f64).map(Value::Number)
 }
 
-/// The PHP value of a scalar the engine answered, as `json::php` writes one.
+/// The PHP value of a scalar the engine answered, as `bridged::php` writes one.
 /// The engine answers a scalar for a scalar, so a list or a map here is the
 /// engine having answered another question, and is an `Error`.
 ///
@@ -275,7 +275,7 @@ pub(super) fn scalar(value: &Zval) -> Option<Value> {
 fn php_of(value: &Value) -> Result<Zval, PhpException> {
     let other = failure::failed("a value cannot be redacted", ANOTHER);
     let scalar = Some(value).filter(|value| !matches!(value, Value::Array(_) | Value::Object(_)));
-    scalar.ok_or(other).and_then(json::php)
+    scalar.ok_or(other).and_then(bridged::php)
 }
 
 /// Why a scalar is not redacted where the engine answers a list or a map.

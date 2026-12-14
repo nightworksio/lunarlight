@@ -11,7 +11,7 @@ use lunarlight_secret::Secret;
 use serde_json::{Map, Value, json};
 
 use super::{Jwks, Verified, refusal};
-use crate::{failure, json, time};
+use crate::{bridged, failure, time};
 
 /// What a token is called where it is refused as malformed.
 const WHAT: &str = "id_token";
@@ -196,7 +196,7 @@ impl IdTokenRules {
         let request = self.request(token, now)?;
         let screened = bridge::screen_id_token(&Value::Object(request).to_string())
             .map_err(|failure| refusal(&failure))?;
-        let screened = json::read(&screened)?;
+        let screened = bridged::read(&screened)?;
         let said = |name: &str| {
             screened
                 .get(name)
@@ -307,7 +307,7 @@ pub struct IdToken(pub(super) bridge::IdToken);
 impl IdToken {
     /// What the token says by `name`, `issuer` or `subject`.
     fn said(&self, name: &str) -> PhpResult<String> {
-        let said = json::read(&self.0.said())?;
+        let said = bridged::read(&self.0.said())?;
         Ok(said
             .get(name)
             .and_then(Value::as_str)

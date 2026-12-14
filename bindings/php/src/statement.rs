@@ -28,7 +28,7 @@ use lunarlight_bridge::statement as bridge;
 use serde_json::{Map, Value, json};
 
 use crate::failure::refused;
-use crate::{failure, json};
+use crate::{bridged, failure};
 
 /// The classes of the component.
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
@@ -54,7 +54,7 @@ impl Format {
     ///
     /// None in practice: the bridge answers a list of names.
     pub fn names() -> PhpResult<Vec<String>> {
-        json::typed(bridge::formats())
+        bridged::typed(bridge::formats())
     }
 
     /// The format `name` names, as its name, for a caller that is handed a
@@ -146,7 +146,7 @@ impl Reader {
         }
         let read = bridge::read_statements(bytes.into(), &request.to_string())
             .map_err(|failure| unreadable(&failure))?;
-        let mut read = json::read(&read)?;
+        let mut read = bridged::read(&read)?;
         let mut take = |name: &str| {
             read.get_mut(name)
                 .and_then(Value::as_array_mut)
@@ -183,7 +183,7 @@ impl Statement {
     /// An `Error` where the statement cannot be given to PHP, which is
     /// never answered as `null`.
     pub fn to_array(&self) -> PhpResult<Zval> {
-        json::php(&self.statement)
+        bridged::php(&self.statement)
     }
 
     /// The statement as JSON, as every language writes it. Unlike
@@ -206,7 +206,7 @@ impl Statement {
     ///
     /// An `Error` where the verdict cannot be given to PHP.
     pub fn check(&self) -> PhpResult<Zval> {
-        json::php(&self.check)
+        bridged::php(&self.check)
     }
 }
 

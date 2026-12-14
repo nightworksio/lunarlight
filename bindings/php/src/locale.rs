@@ -28,7 +28,7 @@ pub(crate) use fault::Fault;
 pub(crate) use spelling::startup;
 pub(crate) use tag_error::TagError;
 
-use crate::{failure, json};
+use crate::{bridged, failure};
 
 /// The classes of the component.
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
@@ -62,12 +62,12 @@ fn refusal(failure: Failure) -> PhpException {
 
 /// The texts of a JSON list the bridge answered.
 fn texts(answer: &str) -> PhpResult<Vec<String>> {
-    json::typed(answer)
+    bridged::typed(answer)
 }
 
 /// The position the bridge answered, or nothing.
 fn position(answer: &str) -> PhpResult<Option<usize>> {
-    json::typed(answer)
+    bridged::typed(answer)
 }
 
 /// A well-formed language tag (RFC 5646), such as `nl-BE` or `zh-Hant-TW`.
@@ -90,7 +90,7 @@ impl Tag {
 
     /// The part `name` of the tag, where it has one.
     fn part(&self, name: &str) -> Option<String> {
-        let parts = json::read(&self.0.parts()).ok()?;
+        let parts = bridged::read(&self.0.parts()).ok()?;
         parts.get(name)?.as_str().map(str::to_owned)
     }
 }
@@ -138,7 +138,7 @@ impl Tag {
 
     /// The variants: `1996` of `de-1996`.
     pub fn variants(&self) -> Vec<String> {
-        json::read(&self.0.parts())
+        bridged::read(&self.0.parts())
             .ok()
             .and_then(|parts| serde_json::from_value(parts.get("variants")?.clone()).ok())
             .unwrap_or_default()
@@ -345,7 +345,7 @@ impl Languages {
         let ranges = self::ranges(ranges)?;
         let (available, given) = tags(available)?;
         let chosen = bridge::filter(&ranges, &available).map_err(refusal)?;
-        let chosen: Vec<usize> = json::typed(chosen)?;
+        let chosen: Vec<usize> = bridged::typed(chosen)?;
         Ok(chosen
             .into_iter()
             .filter_map(|chosen| handed(chosen, &given))
