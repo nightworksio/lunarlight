@@ -635,7 +635,10 @@ otherwise.
 A message is delivered at least once on every host. Its id names the
 work and not the sending: a message sent twice under one id is handled
 once, by the table where the queue is one, and through a mark kept in the
-store's `Kv` where the host's queue cannot tell.
+store's `Kv` where the host's queue cannot tell. Each mark is listed under
+the day it was written as well, so that the marks older than the host's
+queue keeps a message are let go of a day at a time, and never read all
+at once.
 
 | Host | The queue | A message tried again | A message set aside |
 |------|-----------|-----------------------|---------------------|

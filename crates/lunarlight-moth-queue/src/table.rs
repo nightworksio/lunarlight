@@ -80,7 +80,7 @@ const fn passing_over(dialect: Dialect) -> &'static str {
 
 /// `duration` in whole milliseconds, held to the largest integer every
 /// host carries exactly.
-fn millis(duration: Duration) -> i64 {
+pub(crate) fn millis(duration: Duration) -> i64 {
     i64::try_from(duration.as_millis()).map_or(EXACT_INTEGER, |millis| millis.min(EXACT_INTEGER))
 }
 

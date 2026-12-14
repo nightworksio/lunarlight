@@ -10,11 +10,25 @@ use lunarlight_store::{Kv, StoreError};
 use crate::consumer::Delivery;
 use crate::name::{MessageId, QueueName};
 use crate::queues::{Queues, Unconsumed};
+use crate::table::millis;
 use crate::tries::{Failure, Verdict};
 
 /// The first line of every mark's value, which tells a mark from anything
 /// else kept at its key, and its version from a later one.
 const MARK: &str = "lunarlight-queue-done 1";
+
+/// The part of the key the marks are found by their day under, beside the
+/// queues' own marks. It holds a space, which no queue's name does, so it
+/// is no queue's.
+const BY_DAY: &str = "marks by day";
+
+/// A day, in milliseconds.
+const DAY: i64 = 86_400_000;
+
+/// The day `millisecond` falls on, counted from the epoch.
+fn day_of(millisecond: i64) -> i64 {
+    millisecond.checked_div_euclid(DAY).unwrap_or_default()
+}
 
 /// The marks of the messages whose work was done, each at a key of a
 /// prefix, the queue's name and the message's id, in a store's [`Kv`].
@@ -34,7 +48,10 @@ const MARK: &str = "lunarlight-queue-done 1";
 ///
 /// Each mark holds the instant it was written, by its [`Clock`], and
 /// [`forget`](Self::forget) lets go of those older than a host's queue
-/// would deliver a message again after.
+/// would deliver a message again after. So that it never reads every mark
+/// of a busy queue at once, which `Kv::list` would hold in memory whole,
+/// each mark is also listed under the day it was written, and `forget`
+/// lists a day of them at a time.
 pub struct Once<K, C> {
     kv: K,
     clock: C,
@@ -68,31 +85,61 @@ impl<K: Kv, C: Clock> Once<K, C> {
     }
 
     /// The key of the mark of `id` in `queue`.
-    fn key(&self, queue: &QueueName, id: &MessageId) -> Vec<String> {
+    fn key(&self, queue: &QueueName, id: &str) -> Vec<String> {
         let mut key = self.prefix.clone();
         key.push(queue.as_str().to_owned());
-        key.push(id.as_str().to_owned());
+        key.push(id.to_owned());
         key
     }
 
-    /// Whether the work of `id` in `queue` was done.
+    /// The key under which `queue`'s marks are found by their day, which
+    /// holds the first day not yet let go of.
+    fn by_day(&self, queue: &QueueName) -> Vec<String> {
+        let mut key = self.prefix.clone();
+        key.push(BY_DAY.to_owned());
+        key.push(queue.as_str().to_owned());
+        key
+    }
+
+    /// The key under which the marks of `queue` written on `day` are
+    /// listed, each by its message's id.
+    fn on(&self, queue: &QueueName, day: i64) -> Vec<String> {
+        let mut key = self.by_day(queue);
+        key.push(day.to_string());
+        key
+    }
+
+    /// Whether the work of `id` in `queue` was done: a mark is at its key.
+    /// A value there that is no mark is not this one's, and says nothing.
     ///
     /// # Errors
     ///
     /// When the store fails, as [`StoreError`] says.
     pub async fn done(&self, queue: &QueueName, id: &MessageId) -> Result<bool, StoreError> {
-        Ok(self.kv.get(&self.key(queue, id)).await?.is_some())
+        let kept = self.kv.get(&self.key(queue, id.as_str())).await?;
+        Ok(kept.is_some_and(|stamped| instant(&stamped.value).is_some()))
     }
 
     /// Marks the work of `id` in `queue` done, and answers whether it was
     /// not before.
     ///
+    /// The mark is listed under its day first, and written after, so that
+    /// no mark is kept that [`forget`](Self::forget) cannot find; a listing
+    /// whose mark was not written is let go of with the day.
+    ///
     /// # Errors
     ///
     /// When the store fails, as [`StoreError`] says.
     pub async fn mark(&self, queue: &QueueName, id: &MessageId) -> Result<bool, StoreError> {
-        let value = written(self.clock.now().as_millisecond());
-        let set = self.kv.set_if(&self.key(queue, id), value, None).await?;
+        let now = self.clock.now().as_millisecond();
+        let day = day_of(now);
+        let mut listed = self.on(queue, day);
+        listed.push(id.as_str().to_owned());
+        self.kv.set_if(&listed, Vec::new(), None).await?;
+        // The first day of the queue's marks, where none is kept yet.
+        let first = day.to_string().into_bytes();
+        self.kv.set_if(&self.by_day(queue), first, None).await?;
+        let set = self.kv.set_if(&self.key(queue, id.as_str()), written(now), None).await?;
         Ok(set.is_some())
     }
 
@@ -135,9 +182,10 @@ impl<K: Kv, C: Clock> Once<K, C> {
         Ok(verdict)
     }
 
-    /// Lets go of every mark of `queue` written more than `older_than`
-    /// ago, and answers how many. A value under the queue's key that is no
-    /// mark is not this one's, and is left as it is.
+    /// Lets go of the marks of `queue` written on a day that ended more
+    /// than `older_than` ago, and answers how many: a day at a time, from
+    /// the first day not yet let go of, so that no more than a day's marks
+    /// are read at once. A mark is kept up to a day past `older_than`.
     ///
     /// Choose `older_than` beyond the longest a host's queue keeps a
     /// message, retries included: SQS keeps one for up to fourteen days,
@@ -146,33 +194,71 @@ impl<K: Kv, C: Clock> Once<K, C> {
     ///
     /// # Errors
     ///
-    /// When the store fails, as [`StoreError`] says.
+    /// When the store fails, as [`StoreError`] says. What was let go of
+    /// before it failed stays let go of, and the next call goes on from
+    /// the first day it did not finish.
     pub async fn forget(
         &self,
         queue: &QueueName,
         older_than: Duration,
     ) -> Result<usize, StoreError> {
-        let mut prefix = self.prefix.clone();
-        prefix.push(queue.as_str().to_owned());
-        let now = self.clock.now().as_millisecond();
-        let older = i64::try_from(older_than.as_millis()).unwrap_or(i64::MAX);
-        let before = now.saturating_sub(older);
-        let listed = self.kv.list(&prefix).await?;
+        let before = self
+            .clock
+            .now()
+            .as_millisecond()
+            .saturating_sub(millis(older_than));
+        let through = day_of(before);
+        let by_day = self.by_day(queue);
+        let Some(first) = self.kv.get(&by_day).await? else {
+            return Ok(0);
+        };
+        let Some(first) = std::str::from_utf8(&first.value)
+            .ok()
+            .and_then(|day| day.parse::<i64>().ok())
+        else {
+            return Ok(0);
+        };
+        let mut forgotten: usize = 0;
+        for day in first..through {
+            forgotten = forgotten.saturating_add(self.forget_day(queue, day, before).await?);
+            // The next call goes on from the day after this one.
+            if let Some(stamped) = self.kv.get(&by_day).await? {
+                let next = day.saturating_add(1).to_string().into_bytes();
+                self.kv
+                    .set_if(&by_day, next, Some(stamped.versionstamp))
+                    .await?;
+            }
+        }
+        Ok(forgotten)
+    }
+
+    /// Lets go of the marks of `queue` listed under `day` that were written
+    /// before `before`, and of the day's listing; answers how many marks.
+    async fn forget_day(
+        &self,
+        queue: &QueueName,
+        day: i64,
+        before: i64,
+    ) -> Result<usize, StoreError> {
+        let on = self.on(queue, day);
+        let listed = self.kv.list(&on).await?;
         let mut forgotten: usize = 0;
         for pair in listed {
-            let ours = pair.key.len() == prefix.len().saturating_add(1);
-            let old = instant(&pair.value).is_some_and(|at| at < before);
-            if !(ours && old) {
-                continue;
-            }
-            // A mark is read again for its versionstamp, so one written in
-            // between is not let go of.
-            let Some(stamped) = self.kv.get(&pair.key).await? else {
+            let ours = pair.key.len() == on.len().saturating_add(1);
+            let Some(id) = pair.key.get(on.len()).filter(|_| ours) else {
                 continue;
             };
-            let still = instant(&stamped.value).is_some_and(|at| at < before);
-            if still && self.kv.delete_if(&pair.key, stamped.versionstamp).await? {
+            let key = self.key(queue, id);
+            // A mark is read again for its versionstamp, so one written in
+            // between is not let go of.
+            if let Some(stamped) = self.kv.get(&key).await?
+                && instant(&stamped.value).is_some_and(|at| at < before)
+                && self.kv.delete_if(&key, stamped.versionstamp).await?
+            {
                 forgotten = forgotten.saturating_add(1);
+            }
+            if let Some(entry) = self.kv.get(&pair.key).await? {
+                self.kv.delete_if(&pair.key, entry.versionstamp).await?;
             }
         }
         Ok(forgotten)

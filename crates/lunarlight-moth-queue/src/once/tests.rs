@@ -146,37 +146,76 @@ fn a_queue_with_no_consumer_is_unconsumed() {
     assert_eq!(unconsumed.queue(), &none);
 }
 
+/// A day.
+const DAY: Duration = Duration::from_secs(86_400);
+
 #[test]
-fn marks_older_than_a_while_are_let_go_of() {
+fn marks_of_days_older_than_a_while_are_let_go_of_a_day_at_a_time() {
     let kv = FakeKv::default();
     let clock = FakeClock::default();
     let once = Once::new(&kv, &clock, prefix());
-    clock.advance(Duration::from_secs(1_000));
+    // Nothing is let go of where nothing was marked.
+    assert_eq!(now(once.forget(&mail(), DAY)), Ok(0));
+    clock.advance(DAY);
     now(once.mark(&mail(), &id("old"))).unwrap();
-    clock.advance(Duration::from_secs(100));
-    now(once.mark(&mail(), &id("new"))).unwrap();
     let other = QueueName::new("pages").unwrap();
     now(once.mark(&other, &id("old"))).unwrap();
-    // Something else kept under the queue's key, and deeper, is not a mark.
+    clock.advance(DAY.saturating_mul(2));
+    now(once.mark(&mail(), &id("new"))).unwrap();
+    // Something else kept at a mark's key is not a mark.
     let foreign = vec!["once".to_owned(), "mail".to_owned(), "x".to_owned()];
     now(kv.set_if(&foreign, b"not a mark".to_vec(), None)).unwrap();
-    let deeper = vec![
-        "once".to_owned(),
-        "mail".to_owned(),
-        "a".to_owned(),
-        "b".to_owned(),
-    ];
-    now(kv.set_if(&deeper, written(0), None)).unwrap();
-    clock.advance(Duration::from_secs(50));
-    // `old` was marked 150s ago and `new` 50s ago.
-    assert_eq!(now(once.forget(&mail(), Duration::from_secs(100))), Ok(1));
+    clock.advance(DAY);
+    // `old` was marked on day 1 and `new` on day 3; it is day 4, and day 1
+    // ended more than a day ago.
+    assert_eq!(now(once.forget(&mail(), DAY)), Ok(1));
     assert_eq!(now(once.done(&mail(), &id("old"))), Ok(false));
     assert_eq!(now(once.done(&mail(), &id("new"))), Ok(true));
     assert_eq!(now(once.done(&other, &id("old"))), Ok(true));
     assert!(now(kv.get(&foreign)).unwrap().is_some());
-    assert!(now(kv.get(&deeper)).unwrap().is_some());
-    assert_eq!(now(once.forget(&mail(), Duration::from_secs(50))), Ok(0));
-    assert_eq!(now(once.forget(&mail(), Duration::from_secs(49))), Ok(1));
+    // Day 1's listing is gone, and the next call goes on from day 2.
+    let listed = vec![
+        "once".to_owned(),
+        "marks by day".to_owned(),
+        "mail".to_owned(),
+        "1".to_owned(),
+    ];
+    assert!(now(kv.list(&listed)).unwrap().is_empty());
+    let first = now(kv.get(&listed[..3])).unwrap().unwrap();
+    assert_eq!(first.value, b"2");
+    assert_eq!(now(once.forget(&mail(), DAY)), Ok(0));
+    clock.advance(DAY);
+    assert_eq!(now(once.forget(&mail(), DAY)), Ok(1));
+    assert_eq!(now(once.done(&mail(), &id("new"))), Ok(false));
+}
+
+#[test]
+fn a_listing_whose_mark_was_never_written_is_let_go_of_with_its_day() {
+    let kv = FakeKv::default();
+    let clock = FakeClock::default();
+    let once = Once::new(&kv, &clock, prefix());
+    now(once.mark(&mail(), &id("kept"))).unwrap();
+    let key = vec!["once".to_owned(), "mail".to_owned(), "kept".to_owned()];
+    let stamped = now(kv.get(&key)).unwrap().unwrap();
+    assert!(now(kv.delete_if(&key, stamped.versionstamp)).unwrap());
+    clock.advance(DAY.saturating_mul(3));
+    assert_eq!(now(once.forget(&mail(), DAY)), Ok(0));
+    let day = vec![
+        "once".to_owned(),
+        "marks by day".to_owned(),
+        "mail".to_owned(),
+        "0".to_owned(),
+    ];
+    assert!(now(kv.list(&day)).unwrap().is_empty());
+}
+
+#[test]
+fn a_value_at_a_mark_s_key_that_is_no_mark_says_nothing_was_done() {
+    let kv = FakeKv::default();
+    let once = Once::new(&kv, FakeClock::default(), prefix());
+    let key = vec!["once".to_owned(), "mail".to_owned(), "n-1".to_owned()];
+    now(kv.set_if(&key, b"not a mark".to_vec(), None)).unwrap();
+    assert_eq!(now(once.done(&mail(), &id("n-1"))), Ok(false));
 }
 
 #[test]
