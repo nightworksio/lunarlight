@@ -221,15 +221,30 @@ fn a_value_of_the_wrong_type_is_refused() {
     let evidence = |property: &str| format!("/$defs/Evidence/properties/{property}/type");
     for (document, at) in [
         (json!([]), "/type".to_owned()),
-        (with("/name", Value::Null), "/properties/name/type".to_owned()),
-        (with("/checks", json!({})), "/properties/checks/type".to_owned()),
-        (with("/checks/0", json!("cache.kind")), "/$defs/Checked/type".to_owned()),
+        (
+            with("/name", Value::Null),
+            "/properties/name/type".to_owned(),
+        ),
+        (
+            with("/checks", json!({})),
+            "/properties/checks/type".to_owned(),
+        ),
+        (
+            with("/checks/0", json!("cache.kind")),
+            "/$defs/Checked/type".to_owned(),
+        ),
         (with("/checks/0/id", json!(7)), checked("id")),
         (with("/checks/0/what", Value::Null), checked("what")),
         (with("/checks/0/means", json!(false)), checked("means")),
         (with("/checks/0/evidence", Value::Null), checked("evidence")),
-        (with("/checks/0/evidence/0/value", json!(12)), evidence("value")),
-        (with("/checks/0/evidence/1/name", Value::Null), evidence("name")),
+        (
+            with("/checks/0/evidence/0/value", json!(12)),
+            evidence("value"),
+        ),
+        (
+            with("/checks/0/evidence/1/name", Value::Null),
+            evidence("name"),
+        ),
     ] {
         assert_eq!(refused(&document), off("type", &at), "{document}");
     }
