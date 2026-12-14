@@ -179,6 +179,15 @@ export class Problem extends Error {
             ...(this.cause === undefined ? {} : { cause: this.cause.toJSON() }),
         };
     }
+
+    /**
+     * The problem document as the text a surface answers with: its members in their order, its
+     * cause a document of its own, and its detail left out, as the Rust crate's `document` writes
+     * it.
+     */
+    document(): string {
+        return JSON.stringify(this);
+    }
 }
 
 /**
@@ -191,7 +200,7 @@ export function respond(problem: Problem, headers?: HeadersInit): Response {
     if (problem.retryAfter !== undefined) {
         answer.set('retry-after', String(problem.retryAfter));
     }
-    return new Response(JSON.stringify(problem), { status: problem.status, headers: answer });
+    return new Response(problem.document(), { status: problem.status, headers: answer });
 }
 
 /**

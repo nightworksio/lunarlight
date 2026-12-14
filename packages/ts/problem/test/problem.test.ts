@@ -51,6 +51,21 @@ test('a problem is written as a problem document, without its detail', () => {
     });
 });
 
+test('a problem writes its document as text, its members in their order', () => {
+    const problem = aProblem()
+        .withDetail('carrier answered 200')
+        .causedBy(new Problem(LATE, 'Late "now".\n\u0001', 'm', 't').withRetryAfter(1_500));
+    expect(problem.document()).toBe(
+        '{"type":"https://acme.example/errors#acme_e0001",' +
+            '"title":"The order has already shipped","status":409,' +
+            '"detail":"Order 7 shipped this morning.","code":"ACME_E0001",' +
+            '"means":"It can no longer be changed.","todo":"Return it when it arrives.",' +
+            '"severity":"error","cause":{"type":"https://acme.example/errors#late",' +
+            '"title":"Late","status":504,"detail":"Late \\"now\\".\\n\\u0001","code":"LATE",' +
+            '"means":"m","todo":"t","severity":"critical","retry_after":2}}',
+    );
+});
+
 test('a problem reads its severity and its exit code from its code', () => {
     expect([aProblem().severity, aProblem().exit]).toEqual(['error', 1]);
     const late = new Problem(LATE, 'a', 'b', 'c');

@@ -74,7 +74,8 @@ in whole seconds, rounded up, as a `Retry-After` header says it, and `respond`
 sends that header. Trying again is not decided here: the wait is a value and
 nothing more. `causedBy(problem)` names the problem that led to this one, which
 is also the error's `cause`. The document has `severity`, and `retry_after` and
-`cause` only where there is one.
+`cause` only where there is one. `problem.document()` writes it as text, as
+`respond` sends it and as the Rust crate's `Problem::document` writes it.
 
 `folded(problems)` says each problem once, in the order it first came, with
 how many `times` it came and `said()`, the sentence for that, or nothing where
