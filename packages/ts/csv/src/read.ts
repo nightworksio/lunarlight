@@ -1,7 +1,12 @@
 // Cutting a file into rows of cells.
 
 import { longerThan, trimmedWhiteEnd, utf8, widthOf } from '@nightworksio/lunarlight-bytes';
-import { type DecodeError, type Decoded, Decoding, type Encoding } from '@nightworksio/lunarlight-lines';
+import {
+    type DecodeError,
+    type Decoded,
+    Decoding,
+    type Encoding,
+} from '@nightworksio/lunarlight-lines';
 
 import { CsvError, decodeRefused } from './error.ts';
 import { Limits } from './limits.ts';
