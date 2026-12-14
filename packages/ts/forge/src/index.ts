@@ -53,11 +53,16 @@
  *   value shown by its length alone and sent as a `Secret` body; starts a run, its failed jobs or
  *   one job again, an {@link Acting} that reads only whether the forge did it; hands a pull
  *   request to its merge queue or takes it out, a {@link Queueing}, through GitHub's GraphQL API
- *   or GitLab's merge trains; and lists its security {@link Alert}s, GitHub's of one
+ *   or GitLab's merge trains, and lists the {@link QueueEntry}s that wait in a branch's queue,
+ *   each read into one {@link QueueState}; and lists its security {@link Alert}s, GitHub's of one
  *   {@link AlertTool} at a time and GitLab's vulnerabilities through its GraphQL API, as one
- *   {@link Listing}, a secret's value never read into one. An owner lists its {@link Package}s
- *   and its {@link Activity}. A forge without a feature refuses it as `unsupported`, and a refusal
- *   a forge writes in a success's body is `declined`.
+ *   {@link Listing}, a secret's value never read into one. An owner lists its
+ *   {@link OwnedRepository}s, each of one {@link Visibility}, through GitHub's and GitLab's GraphQL
+ *   APIs a page at a time, its {@link Package}s and its {@link Activity}. A forge without a
+ *   feature refuses it as `unsupported`, and a refusal a forge writes in a success's body is
+ *   `declined`, or `rate_limited` where it is the rate limit's, which GitHub's GraphQL API answers
+ *   with `200`, told by the error's type {@link GRAPHQL_RATE_LIMITED} where
+ *   {@link GRAPHQL_RATE_LIMITED_AT} says.
  * - {@link App} signs a GitHub App's JWT under RS256 through the crypto package's `Sign`; with it
  *   as the token, {@link Api.installation} looks the app's {@link Installation} up and
  *   {@link Api.installationToken} asks for an {@link InstallationToken}, narrowed by a
@@ -181,6 +186,9 @@ export { Milestone } from './milestone.ts';
 export { OWNER_KINDS, Owner, type OwnerKind } from './owner.ts';
 export { Package } from './package.ts';
 export { Queueing } from './queue.ts';
+export { QUEUE_STATES, QueueEntry, type QueueState } from './queued.ts';
+export { OwnedRepository, VISIBILITIES, type Visibility } from './owned.ts';
+export { GRAPHQL_RATE_LIMITED, GRAPHQL_RATE_LIMITED_AT } from './graphql.ts';
 export { Tag, Tagging } from './tag.ts';
 export { Variable } from './variable.ts';
 export {

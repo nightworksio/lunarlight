@@ -1,6 +1,6 @@
 // The calls of a repository's tags, milestones, deployments, variables, runs, merge queue and
-// alerts, and of an owner's packages and activity, with how each item they find is written, as
-// `crates/lunarlight-forge/tests/vectors/rest.rs` writes them.
+// alerts, and of an owner's repositories, packages and activity, with how each item they find is
+// written, as `crates/lunarlight-forge/tests/vectors/rest.rs` writes them.
 
 import { type Fields, fields, number, optional, text } from '../../tools/vectors.ts';
 import {
@@ -12,8 +12,10 @@ import {
     DeploymentStatus,
     type Flow,
     Milestone,
+    OwnedRepository,
     type Owner,
     Package,
+    QueueEntry,
     type Repository,
     Tag,
     Variable,
@@ -38,10 +40,12 @@ export const REST_CALLS: readonly string[] = [
     'rerun_job',
     'enqueue',
     'dequeue',
+    'queue',
     'alerts',
     'packages',
     'package_versions',
     'activity',
+    'repositories',
 ];
 
 /** What a call of an owner's names: the owner, and a package's type and name. */
@@ -126,6 +130,8 @@ export function restFlow(asked: Repository, name: string, value: unknown): Flow<
         }
         case 'dequeue':
             return asked.dequeue(number(value));
+        case 'queue':
+            return asked.queue(text(value));
         case 'alerts': {
             const { tool, which } = fields(value, ['tool', 'which']);
             return asked.alerts(whichOf(which), toolOf(tool));
@@ -144,6 +150,11 @@ export function restFlow(asked: Repository, name: string, value: unknown): Flow<
         }
         case 'activity':
             return namedOwner(asked, fields(value, OWNED)).activity();
+        case 'repositories': {
+            const held = fields(value, ['organization', 'user', 'subgroups']);
+            const listed = namedOwner(asked, held).repositories();
+            return held['subgroups'] === true ? listed.withSubgroups() : listed;
+        }
         default:
             throw new TypeError(`a call of the rest of a repository is not ${name}`);
     }
@@ -245,6 +256,35 @@ export function restWritten(found: unknown): unknown {
             url: found.url() ?? null,
             created: time(found.created()),
             updated: time(found.updated()),
+        };
+    }
+    if (found instanceof OwnedRepository) {
+        return {
+            id: found.id(),
+            name: found.name(),
+            path: found.path(),
+            description: found.description() ?? null,
+            url: found.url(),
+            visibility: found.visibility(),
+            archived: found.archived(),
+            fork: found.fork(),
+            default_branch: found.defaultBranch() ?? null,
+            topics: found.topics(),
+            created: time(found.created()),
+            updated: time(found.updated()),
+        };
+    }
+    if (found instanceof QueueEntry) {
+        return {
+            number: found.number(),
+            state: found.state(),
+            said: found.said(),
+            position: found.position() ?? null,
+            queued: time(found.queued()),
+            estimate: found.estimate() ?? null,
+            by: account(found.by()),
+            head: found.head() ?? null,
+            url: found.url() ?? null,
         };
     }
     if (found instanceof Activity) {

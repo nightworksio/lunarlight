@@ -10,6 +10,7 @@ import { ForgeError } from './error.ts';
 import type { Forge } from './forge.ts';
 import type { Listing } from './listing.ts';
 import { MOST_GITLAB_NAMES, MOST_PATH, escaped, segment } from './names.ts';
+import { type OwnedRepository, repositories } from './owned.ts';
 import { type Package, packageVersions, packages } from './package.ts';
 
 /**
@@ -65,6 +66,18 @@ export class Owner {
      */
     url(): string {
         return this.#url;
+    }
+
+    /**
+     * The flow that lists the repositories it owns, whichever the token may see, page by page:
+     * GitHub's by name, each page asked in one query of its GraphQL API with each repository's
+     * default branch and topics, and the repositories a user may only push to left out; GitLab's a
+     * group's or a user's projects, in one query each page too, in the order GitLab lists them, a
+     * subgroup's left out unless it is asked `withSubgroups`; and Forgejo's through its REST API,
+     * which offers no GraphQL.
+     */
+    repositories(): Listing<OwnedRepository> {
+        return repositories(this);
     }
 
     /**

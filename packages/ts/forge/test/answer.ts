@@ -448,18 +448,26 @@ function answered(input: Fields): unknown {
     return writtenOver(flow(asked, input['call']), [response]).found;
 }
 
-/** What a listing finds in the pages the input holds, and the URL of each page it asked for. */
-function pages(input: Fields): unknown {
-    const asked = repository(input, 'repository');
-    const responses = list(input['answers']).map((page): HttpResponse => {
-        const { status, link, body } = fields(page, ['status', 'link', 'body']);
+/** The answers to a listing's pages the input holds, each with its `Link` where it names one. */
+function pagesOf(input: Fields): HttpResponse[] {
+    return list(input['answers']).map((page): HttpResponse => {
+        const { status, link, headers, body } = fields(page, ['status', 'link', 'headers', 'body']);
         const named = optional(link);
         return {
             status: number(status),
-            headers: named === undefined ? [] : [['Link', named]],
+            headers: [
+                ...headersOf(headers),
+                ...(named === undefined ? [] : [['Link', named] as const]),
+            ],
             body: text(body),
         };
     });
+}
+
+/** What a listing finds in the pages the input holds, and the URL of each page it asked for. */
+function pages(input: Fields): unknown {
+    const asked = repository(input, 'repository');
+    const responses = pagesOf(input);
     const { found, requests } = writtenOver(flow(asked, input['call']), responses);
     const listing = (found ?? { found: null, whole: null }) as Fields;
     return {
@@ -519,18 +527,7 @@ function polled(input: Fields): unknown {
         )['found'] as unknown[];
         return keys.map((key, at) => [key, judged[at]?.fresh]);
     };
-    const responses = list(input['answers']).map((page): HttpResponse => {
-        const { status, link, headers, body } = fields(page, ['status', 'link', 'headers', 'body']);
-        const named = optional(link);
-        return {
-            status: number(status),
-            headers: [
-                ...headersOf(headers),
-                ...(named === undefined ? [] : [['Link', named] as const]),
-            ],
-            body: text(body),
-        };
-    });
+    const responses = pagesOf(input);
     const { found, requests } = came(poll, responses);
     const [first] = requests;
     const conditional = ['If-None-Match', 'If-Modified-Since'].flatMap((name) => {

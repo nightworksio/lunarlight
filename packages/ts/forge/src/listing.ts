@@ -26,6 +26,7 @@ import type { Forge } from './forge.ts';
 import type { Page, Weighed } from './account.ts';
 import { endpoint, graphqlRequest } from './graphql.ts';
 import { Moment } from './moment.ts';
+import type { OwnedRepository } from './owned.ts';
 import { Poll } from './poll.ts';
 
 /** What a listing found: its items, and whether they are all the forge lists. */
@@ -83,7 +84,7 @@ export interface Graphed<T> {
 /**
  * A connection of a GraphQL API: each page asked by `query` with `variables` and the cursor the
  * page before ended at as their `after`, and read by `read`, which finds nothing where the forge
- * has no such listing, or shows none to the token.
+ * has no such listing, or shows none to the token; `polled` where a poll reads it back.
  *
  * @internal
  */
@@ -91,6 +92,7 @@ export interface Graph<T> {
     readonly query: string;
     readonly variables: Members;
     readonly read: (forge: Forge, response: HttpResponse) => Graphed<T> | undefined;
+    readonly polled?: boolean;
 }
 
 /**
@@ -230,7 +232,8 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
      */
     readBack(cursor: Cursor, mostPages: number): Poll<T> {
         const graph = typeof this.#read !== 'function';
-        if (this.#polling === undefined && !graph) {
+        const polled = typeof this.#read === 'function' ? false : this.#read.polled === true;
+        if (this.#polling === undefined && !polled) {
             throw new ForgeError('unsupported');
         }
         const since = this.#polling?.since;
@@ -280,6 +283,20 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
             throw new ForgeError('unsupported');
         }
         return this.forge() === 'gitlab' ? this.asking('confidential', 'false') : this;
+    }
+
+    /**
+     * The same listing, a GitLab group's with the projects of each of its subgroups, however deep,
+     * as GitLab's `includeSubgroups` asks. On GitHub and Forgejo the listing is the same listing: an
+     * owner there holds no other owner, so there is nothing below it to list.
+     */
+    withSubgroups(this: Listing<OwnedRepository>): Listing<OwnedRepository> {
+        const read = this.#read;
+        if (typeof read === 'function' || !('subgroups' in read.variables)) {
+            return this;
+        }
+        const variables = { ...read.variables, subgroups: true };
+        return new Listing(this.#api, this.#first, { ...read, variables }, this.#polling);
     }
 
     /**

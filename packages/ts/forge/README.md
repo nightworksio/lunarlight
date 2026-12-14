@@ -5,7 +5,7 @@ pull requests, commits and releases read page by page, the issues, pull
 requests, releases and comments a caller makes, the files on a branch,
 read and written by compare-and-set, what CI said of a commit, and a
 repository's tags, milestones, deployments, CI variables, runs, merge queue
-and security alerts, and an owner's packages and activity, each
+and security alerts, and an owner's repositories, packages and activity, each
 asked the same way of every forge
 and answered with the same types. Nothing here sends a request:
 each call is a flow that hands over the requests and reads the answers, so
@@ -120,7 +120,18 @@ const made = await repository.openIssue(new NewIssue('It broke').body('Here is h
   first for the id that API names it by, and GitLab's merge trains, a GitLab
   before 19.5 asked its older cancel where the newer is not routed. Forgejo
   has no queue. A refusal a forge writes in a success's body, as GraphQL's
-  errors are, is `declined`, saying what it said.
+  errors are, is `declined`, saying what it said, and `rate_limited` where
+  it is the rate limit's, with when it resets where the answer says: an
+  error of the type `GRAPHQL_RATE_LIMITED`, as GitHub lists its primary
+  limit's with `200`, a GitHub message that says a rate limit was exceeded,
+  or an answer that asks to wait or says no request is left.
+  `GRAPHQL_RATE_LIMITED_AT` is where the type stands, as the pace package's
+  `Hint.rateLimited` takes it.
+- `queue` lists what waits in a branch's merge queue, its first ahead, each
+  a `QueueEntry` read into one `QueueState` with the forge's word kept:
+  GitHub's entries through its GraphQL API, page by page by the cursor each
+  ends at, and the merge requests on GitLab's active merge train. Forgejo
+  has none.
 - `alerts` lists a repository's security `Alert`s as one `Listing`, each
   read into one `AlertTool`, `AlertState` and `Severity`: GitHub's code
   scanning, Dependabot or secret scanning alerts, one tool at a time, and
@@ -128,9 +139,13 @@ const made = await repository.openIssue(new NewIssue('It broke').body('Here is h
   cursor each ends at, within the listing's limits. A secret scanning alert's secret is never read into one. Forgejo
   raises none.
 - `Api.organization` and `Api.user` name an `Owner`, a GitLab group by its
-  full path. An owner lists its `Package`s, GitHub's one type at a time with
-  each package's versions apart, and its `Activity`, as each forge lists
-  them; what a forge lists not of an owner is refused as `unsupported`.
+  full path. An owner lists the repositories it owns, each an
+  `OwnedRepository` of one `Visibility`, each page in one query of GitHub's
+  and GitLab's GraphQL APIs, a GitLab group's subgroups left out unless
+  `withSubgroups` asks for them, and Forgejo's through its REST API; its
+  `Package`s, GitHub's one type at a time with each package's versions
+  apart; and its `Activity`, as each forge lists them; what a forge lists
+  not of an owner is refused as `unsupported`.
 - `Delivery.fromHeaders` tells which forge sent a webhook delivery and
   which `EventKind` it is, by `X-Forgejo-Event`, `X-Gitea-Event`,
   `X-Gitlab-Event` and `X-GitHub-Event` in that order, as Forgejo and Gitea

@@ -1,20 +1,53 @@
-// What a forge offers through its GraphQL API alone: GitHub's merge queue, and GitLab's
-// vulnerabilities, whose REST listing GitLab deprecated. A query is a request and an answer as a
-// REST call is, sent with the same headers and token.
+// What a forge is asked through its GraphQL API: GitHub's merge queue, which its GraphQL API alone
+// takes, GitLab's vulnerabilities, whose REST listing GitLab deprecated, and an owner's
+// repositories, each page of them in one query. A query is a request and an answer as a REST call
+// is, sent with the same headers and token, and a connection is read a page at a time by the cursor
+// each page ends at.
 
 import {
     type HttpRequest,
     type HttpResponse,
     graphqlEndpoint,
+    rateLimitRemainingOf,
+    retryAfterOf,
 } from '@nightworksio/lunarlight-http';
 import type { Node } from '@nightworksio/lunarlight-json';
 
+import type { Weighed } from './account.ts';
 import type { Api } from './api.ts';
-import { checked, declined } from './answer.ts';
+import { checked, declined, limitedInBody, tellsLimit } from './answer.ts';
 import { type Members, bodyOf } from './body.ts';
 import { compact } from './compact.ts';
 import type { Forge } from './forge.ts';
-import { lastIn, listed, maybe, members, root, textIn } from './read.ts';
+import type { Graphed } from './listing.ts';
+import {
+    digits,
+    items,
+    lastIn,
+    listed,
+    malformed,
+    maybe,
+    maybeText,
+    members,
+    needFlag,
+    needed,
+    root,
+    textIn,
+} from './read.ts';
+
+/**
+ * The type of the error GitHub's GraphQL API lists where its rate limit refused a query, which it
+ * answers with `200`.
+ */
+export const GRAPHQL_RATE_LIMITED = 'RATE_LIMITED';
+
+/**
+ * Where a GraphQL answer's body says {@link GRAPHQL_RATE_LIMITED}: the `type` of an error among
+ * those it lists. It is a path of keys as a hint of the pace package takes one, so a caller that
+ * paces its requests is told of the refusal by the same words this package reads it by:
+ * `Hint.rateLimited(GRAPHQL_RATE_LIMITED_AT, GRAPHQL_RATE_LIMITED)`.
+ */
+export const GRAPHQL_RATE_LIMITED_AT: readonly string[] = ['errors', 'type'];
 
 /**
  * The endpoint beside `api`'s REST API, as the http package writes one where the API's version
@@ -38,8 +71,10 @@ export function graphqlRequest(api: Api, query: string, variables: Members): Htt
  * is `malformed` whatever else it holds.
  *
  * @throws {ForgeError} as any answer is refused; `malformed` where the body is not a GraphQL
- *   answer of what `read` reads; and `declined` where it lists errors, saying the message of
- *   each, as its text, or as its JSON where it is not one, joined by `; `
+ *   answer of what `read` reads; `rate_limited` where it lists errors that are the rate limit's,
+ *   as {@link limited} tells, with how long until it resets where the forge said; and `declined`
+ *   where it lists any other errors. Each says the message of every error, as its text, or as its
+ *   JSON where it is not one, joined by `; `
  */
 export function data<T>(
     forge: Forge,
@@ -61,5 +96,91 @@ export function data<T>(
         }
         return [message.kind === 'string' ? textIn(message) : compact(message)];
     });
+    if (limited(forge, response, errors)) {
+        throw limitedInBody(response, said.join('; '));
+    }
     throw declined(response.status, said.join('; '));
+}
+
+/**
+ * Whether `errors`, which `response` lists beside a success's status, are the forge's rate limit
+ * refusing the query: one of them is of the type {@link GRAPHQL_RATE_LIMITED}, as GitHub writes its
+ * primary limit's, or on GitHub says in its message that a rate limit was exceeded, as GitHub
+ * writes its secondary limit's; or the answer asks to retry after a while, or says that no request
+ * is left. GitHub answers a query its limit refused with `200` and these errors, where a REST call
+ * is answered `403` or `429`, which `checked` reads alike.
+ */
+function limited(forge: Forge, response: HttpResponse, errors: readonly Node[]): boolean {
+    const told = errors.some((error) => {
+        const message = textOf(error, 'message');
+        return (
+            textOf(error, 'type') === GRAPHQL_RATE_LIMITED ||
+            (message !== undefined && tellsLimit(forge, message))
+        );
+    });
+    return told || retryAfterOf(response) !== undefined || rateLimitRemainingOf(response) === 0n;
+}
+
+/** The text an error writes as its `key`, the last of them, where it writes one. */
+function textOf(error: Node, key: string): string | undefined {
+    const value = lastIn(error, key);
+    return value?.kind === 'string' ? textIn(value) : undefined;
+}
+
+/**
+ * One page of a GraphQL connection, as GitHub and GitLab write one: its nodes, each read as what it
+ * should be, whether it says there is a next page, and the cursor the next begins after.
+ *
+ * @internal
+ */
+export interface Connection<W> {
+    readonly nodes: readonly W[];
+    readonly next: boolean;
+    readonly cursor: string | undefined;
+}
+
+/**
+ * The connection `node` is, each of its nodes read by `read`.
+ *
+ * @internal
+ */
+export function connectionIn<W>(node: Node, read: (node: Node) => W): Connection<W> {
+    const found = members(node);
+    const nodes = items(needed(found, 'nodes')).map(read);
+    const info = members(needed(found, 'pageInfo'));
+    return { nodes, next: needFlag(info, 'hasNextPage'), cursor: maybeText(info, 'endCursor') };
+}
+
+/**
+ * The page `connection` is as a listing reads it, each node made by `make`, and the cursor the
+ * next page begins after, where the connection says there is one.
+ *
+ * @internal
+ * @throws {ForgeError} as `make` refuses a node, and `malformed` where the connection says there is
+ *   a next page but names no cursor for it
+ */
+export function graphedOf<W, T>(
+    connection: Connection<W>,
+    make: (written: W) => Weighed<T>,
+): Graphed<T> {
+    const weighed = connection.nodes.map(make);
+    if (connection.next && connection.cursor === undefined) {
+        throw malformed();
+    }
+    return { weighed, after: connection.next ? connection.cursor : undefined };
+}
+
+/**
+ * The number GitLab's global id `id` of a thing of the kind `prefix` names, such as
+ * `gid://gitlab/Project/` for a project.
+ *
+ * @internal
+ * @throws {ForgeError} `malformed` where it is no global id of that kind, or its number is larger
+ *   than 2^53 − 1
+ */
+export function globalNumber(id: string, prefix: string): number {
+    if (!id.startsWith(prefix)) {
+        throw malformed();
+    }
+    return digits(id.slice(prefix.length));
 }

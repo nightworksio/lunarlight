@@ -14,21 +14,9 @@ import {
 } from './alert.ts';
 import { ForgeError } from './error.ts';
 import type { Forge, Which } from './forge.ts';
-import { data } from './graphql.ts';
+import { type Connection, connectionIn, data, globalNumber, graphedOf } from './graphql.ts';
 import { type Graphed, Listing } from './listing.ts';
-import {
-    at,
-    atAny,
-    digits,
-    items,
-    malformed,
-    maybe,
-    maybeText,
-    members,
-    needFlag,
-    needed,
-    text,
-} from './read.ts';
+import { at, atAny, malformed, maybe, maybeText, members, text } from './read.ts';
 import type { Repository } from './repository.ts';
 
 /**
@@ -76,18 +64,6 @@ function stateOf(said: string): AlertState {
         return 'fixed';
     }
     return said === 'DISMISSED' ? 'dismissed' : 'other';
-}
-
-/**
- * The number a vulnerability's global id ends in.
- *
- * @throws {ForgeError} `malformed` where it is no vulnerability's global id
- */
-function numberOf(id: string): number {
-    if (!id.startsWith(GLOBAL_ID)) {
-        throw malformed();
-    }
-    return digits(id.slice(GLOBAL_ID.length));
 }
 
 /** The text `name` of the object `node` is, where it is one and holds it. */
@@ -147,7 +123,7 @@ function written(node: Node): Written {
  *   time it names is not one
  */
 function vulnerability(read: Written): Alert {
-    const number = numberOf(read.id);
+    const number = globalNumber(read.id, GLOBAL_ID);
     if (read.url === undefined) {
         throw malformed();
     }
@@ -171,30 +147,13 @@ function vulnerability(read: Written): Alert {
 }
 
 /**
- * One page of vulnerabilities as GitLab writes them, whether it says there is a next, and the
- * cursor the next begins after.
- */
-interface Connection {
-    readonly nodes: readonly Written[];
-    readonly next: boolean;
-    readonly cursor: string | undefined;
-}
-
-/**
  * The page of vulnerabilities `node`, a GraphQL answer's data, holds, where it names one. Each is
  * read as GitLab writes it, and made an alert once GitLab is known to list no error.
  */
-function connection(node: Node): Connection | undefined {
+function connection(node: Node): Connection<Written> | undefined {
     const project = maybe(members(node), 'project');
     const listed = project === undefined ? undefined : maybe(members(project), 'vulnerabilities');
-    if (listed === undefined) {
-        return undefined;
-    }
-    const found = members(listed);
-    const nodes = items(needed(found, 'nodes')).map(written);
-    const info = members(needed(found, 'pageInfo'));
-    const next = needFlag(info, 'hasNextPage');
-    return { nodes, next, cursor: maybeText(info, 'endCursor') };
+    return listed === undefined ? undefined : connectionIn(listed, written);
 }
 
 /**
@@ -203,19 +162,14 @@ function connection(node: Node): Connection | undefined {
  * token, as it does on a tier without them.
  *
  * @throws {ForgeError} where GitLab refuses the page, answers one that is too long or not a page of
- *   vulnerabilities, or lists errors, which `declined` says; and `malformed` where it says there is
- *   a next page but names no cursor for it
+ *   vulnerabilities, or lists errors, which `declined` says, or `rate_limited` where they are the
+ *   rate limit's; and `malformed` where it says there is a next page but names no cursor for it
  */
 function page(forge: Forge, response: HttpResponse): Graphed<Alert> | undefined {
     const read = data(forge, response, connection);
-    if (read === undefined) {
-        return undefined;
-    }
-    const weighed = read.nodes.map((node) => alertWeighed(vulnerability(node)));
-    if (read.next && read.cursor === undefined) {
-        throw malformed();
-    }
-    return { weighed, after: read.next ? read.cursor : undefined };
+    return read === undefined
+        ? undefined
+        : graphedOf(read, (node) => alertWeighed(vulnerability(node)));
 }
 
 /**
@@ -246,5 +200,6 @@ export function vulnerabilities(
             reportType: tool === undefined ? null : REPORT_TYPES[tool],
         },
         read: page,
+        polled: true,
     });
 }

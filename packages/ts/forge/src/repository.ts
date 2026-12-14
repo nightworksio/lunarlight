@@ -33,6 +33,7 @@ import { Listing } from './listing.ts';
 import { type Milestone, milestone, milestones } from './milestone.ts';
 import { type Package, projectPackages } from './package.ts';
 import { type Queueing, dequeue, enqueue } from './queue.ts';
+import { type QueueEntry, queue } from './queued.ts';
 import { type Tag, type Tagging, tag, tags } from './tag.ts';
 import {
     type Variable,
@@ -734,6 +735,19 @@ export class Repository {
      */
     dequeue(number: number): Queueing {
         return dequeue(this, number);
+    }
+
+    /**
+     * The flow that lists what waits in the merge queue of `branch`, a page at a time: GitHub's
+     * merge queue's entries through its GraphQL API, its first ahead, and the merge requests on
+     * GitLab's active merge train, the first ahead; nothing where the forge has no such repository
+     * or GitHub's branch no queue.
+     *
+     * @throws {ForgeError} `unsupported` on Forgejo, which has no merge queue, and `bad_name` where
+     *   `branch` is empty, `.` or `..`, or longer than is read
+     */
+    queue(branch: string): Listing<QueueEntry> {
+        return queue(this, branch);
     }
 
     /**

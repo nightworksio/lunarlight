@@ -104,12 +104,32 @@ export function refused(forge: Forge, response: HttpResponse): ForgeError {
  * permission.
  */
 function limited(forge: Forge, response: HttpResponse, said: string | undefined): boolean {
-    const told =
-        forge === 'github' &&
-        response.status === 403 &&
-        said !== undefined &&
-        lower(said).includes('rate limit');
+    const told = response.status === 403 && said !== undefined && tellsLimit(forge, said);
     return rateLimited(response) || told;
+}
+
+/** What GitHub's message says where a rate limit was exceeded, in lower case. */
+const LIMIT_TOLD = 'rate limit';
+
+/**
+ * Whether `said`, what `forge` said of a refusal, says that a rate limit was exceeded: on GitHub
+ * alone, whose messages of its primary and secondary limits do, in any case.
+ */
+export function tellsLimit(forge: Forge, said: string): boolean {
+    return forge === 'github' && lower(said).includes(LIMIT_TOLD);
+}
+
+/**
+ * The rate limit reached, which the forge wrote in a body it answered beside `response`'s status, a
+ * success's, saying `text`: `rate_limited`, what it said kept as a refusal's is, with how long until
+ * the limit resets where the forge said, by its `Retry-After` or else its reset.
+ */
+export function limitedInBody(response: HttpResponse, text: string): ForgeError {
+    return new ForgeError('rate_limited', {
+        status: response.status,
+        wait: rateLimitWait(response),
+        said: kept(text),
+    });
 }
 
 /**

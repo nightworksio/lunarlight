@@ -1,0 +1,364 @@
+// The repositories an owner holds: an organization's, a GitLab group's or a user's, each page of
+// them asked in one query of GitHub's and GitLab's GraphQL APIs, and listed by Forgejo's REST API,
+// which has no GraphQL.
+
+import { lower } from '@nightworksio/lunarlight-bytes';
+import { type HttpResponse, Stamped } from '@nightworksio/lunarlight-http';
+import type { Node } from '@nightworksio/lunarlight-json';
+
+import type { Page, Weighed } from './account.ts';
+import type { Forge } from './forge.ts';
+import { type Connection, connectionIn, data, globalNumber, graphedOf } from './graphql.ts';
+import { type Graphed, Listing } from './listing.ts';
+import type { Moment } from './moment.ts';
+import type { Owner } from './owner.ts';
+import {
+    type Members,
+    atAny,
+    flag,
+    given,
+    items,
+    malformed,
+    maybe,
+    maybeFlag,
+    maybeText,
+    members,
+    needFlag,
+    needed,
+    number,
+    root,
+    text,
+    textIn,
+} from './read.ts';
+
+/**
+ * Who may see a repository: anyone; anyone signed in to the instance, or on GitHub anyone in the
+ * enterprise; or those it is shared with.
+ */
+export type Visibility = 'public' | 'internal' | 'private';
+
+/** Every visibility, in the order Rust lists them. */
+export const VISIBILITIES: readonly Visibility[] = ['public', 'internal', 'private'];
+
+/**
+ * The visibility a forge names `said`, in any ASCII case, as GitHub writes `PUBLIC` and GitLab
+ * `public`: any name but public and internal is private, so one a forge adds is never read as more
+ * open than it is.
+ */
+function named(said: string): Visibility {
+    const small = lower(said);
+    return small === 'public' || small === 'internal' ? small : 'private';
+}
+
+/**
+ * The visibility Forgejo's flags give: private unless it says it is not, and internal where it says
+ * so.
+ */
+function flagged(isPrivate: boolean | undefined, internal: boolean): Visibility {
+    if (isPrivate !== false) {
+        return 'private';
+    }
+    return internal ? 'internal' : 'public';
+}
+
+/** What a repository holds. */
+interface OwnedFields {
+    readonly id: number;
+    readonly name: string;
+    readonly path: string;
+    readonly description: string | undefined;
+    readonly url: string;
+    readonly visibility: Visibility;
+    readonly archived: boolean;
+    readonly fork: boolean;
+    readonly defaultBranch: string | undefined;
+    readonly topics: readonly string[];
+    readonly created: Moment | undefined;
+    readonly updated: Moment | undefined;
+}
+
+/** A repository, as its owner's listing describes it. */
+export class OwnedRepository {
+    readonly #of: OwnedFields;
+
+    private constructor(fields: OwnedFields) {
+        this.#of = fields;
+    }
+
+    /** @internal */
+    static of(fields: OwnedFields): OwnedRepository {
+        return new OwnedRepository(fields);
+    }
+
+    /**
+     * Its id on the forge, which stays the same where it is renamed or moved: GitHub's
+     * `databaseId`, and on GitLab the project's number, which names it to `Api.project`.
+     */
+    id(): number {
+        return this.#of.id;
+    }
+
+    /**
+     * Its own name, the last of its path: on GitLab the project's path, and not its name, which may
+     * hold spaces.
+     */
+    name(): string {
+        return this.#of.name;
+    }
+
+    /**
+     * Its full path, which names it to `Api.repository`: `owner/name`, or a GitLab project's
+     * `group/subgroup/name`.
+     */
+    path(): string {
+        return this.#of.path;
+    }
+
+    /** What it says it is, where it says anything. */
+    description(): string | undefined {
+        return this.#of.description;
+    }
+
+    /** Its web page. */
+    url(): string {
+        return this.#of.url;
+    }
+
+    /** Who may see it. */
+    visibility(): Visibility {
+        return this.#of.visibility;
+    }
+
+    /** Whether it is archived, and takes no more changes. */
+    archived(): boolean {
+        return this.#of.archived;
+    }
+
+    /**
+     * Whether it is a fork of another. GitLab names the project a fork was made from only where the
+     * token may see it, so a fork of one it may not see is read as none.
+     */
+    fork(): boolean {
+        return this.#of.fork;
+    }
+
+    /** Its default branch, where it has one: an empty repository has none. */
+    defaultBranch(): string | undefined {
+        return this.#of.defaultBranch;
+    }
+
+    /** Its topics, in the order the forge lists them. */
+    topics(): readonly string[] {
+        return this.#of.topics;
+    }
+
+    /** When it was made, where the forge says. */
+    created(): Moment | undefined {
+        return this.#of.created;
+    }
+
+    /** When it last changed, where the forge says. */
+    updated(): Moment | undefined {
+        return this.#of.updated;
+    }
+}
+
+/**
+ * The query of one page of a GitHub organization's or user's repositories, those it owns alone, by
+ * name, each with its topics: the 20 GitHub lets a repository have, all of them.
+ */
+const GITHUB_QUERY =
+    'query($login: String!, $first: Int!, $after: String) { owner: repositoryOwner(login: $login) { repositories(first: $first, after: $after, ownerAffiliations: [OWNER], orderBy: { field: NAME, direction: ASC }) { nodes { databaseId name nameWithOwner description url visibility isArchived isFork defaultBranchRef { name } repositoryTopics(first: 20) { nodes { topic { name } } } createdAt updatedAt } pageInfo { hasNextPage endCursor } } } }';
+
+/**
+ * The query of one page of a GitLab group's or user's projects, in the order GitLab lists them,
+ * those of its subgroups too where `$subgroups` says.
+ */
+const GITLAB_QUERY =
+    'query($login: ID!, $first: Int!, $after: String, $subgroups: Boolean!) { owner: namespace(fullPath: $login) { repositories: projects(first: $first, after: $after, includeSubgroups: $subgroups) { nodes { id path fullPath description webUrl visibility archived forkedFrom { id } repository { rootRef } topics createdAt updatedAt } pageInfo { hasNextPage endCursor } } } }';
+
+/** What a GitLab project's global id is written after. */
+const GLOBAL_ID = 'gid://gitlab/Project/';
+
+/**
+ * What a forge writes of a repository, each member read as what it should be, and made a
+ * repository once the forge is known to list no error: its id GitHub's number or GitLab's global
+ * id, and its visibility the forge's own word.
+ */
+interface Written {
+    readonly id: number | string;
+    readonly name: string;
+    readonly path: string;
+    readonly description: string | undefined;
+    readonly url: string | undefined;
+    readonly visibility: string | undefined;
+    readonly archived: boolean;
+    readonly fork: boolean;
+    readonly defaultBranch: string | undefined;
+    readonly topics: readonly string[];
+    readonly created: string | undefined;
+    readonly updated: string | undefined;
+}
+
+/** The texts the list `name` holds, none where it is not written or is `null`. */
+function textsIn(found: Members, name: string): string[] {
+    const held = maybe(found, name);
+    return held === undefined ? [] : items(held).map(textIn);
+}
+
+/** A repository, as GitHub's GraphQL API describes it. */
+function hubWritten(node: Node): Written {
+    const found = members(node);
+    const branch = maybe(found, 'defaultBranchRef');
+    const topics = items(needed(members(needed(found, 'repositoryTopics')), 'nodes'));
+    return {
+        id: number(found, 'databaseId'),
+        name: text(found, 'name'),
+        path: text(found, 'nameWithOwner'),
+        description: given(maybeText(found, 'description')),
+        url: text(found, 'url'),
+        visibility: text(found, 'visibility'),
+        archived: needFlag(found, 'isArchived'),
+        fork: needFlag(found, 'isFork'),
+        defaultBranch: branch === undefined ? undefined : text(members(branch), 'name'),
+        topics: topics.map((topic) => text(members(needed(members(topic), 'topic')), 'name')),
+        created: maybeText(found, 'createdAt'),
+        updated: maybeText(found, 'updatedAt'),
+    };
+}
+
+/** A project, as GitLab's GraphQL API describes it. */
+function labWritten(node: Node): Written {
+    const found = members(node);
+    const repository = maybe(found, 'repository');
+    return {
+        id: text(found, 'id'),
+        name: text(found, 'path'),
+        path: text(found, 'fullPath'),
+        description: given(maybeText(found, 'description')),
+        url: maybeText(found, 'webUrl'),
+        visibility: maybeText(found, 'visibility'),
+        archived: maybeFlag(found, 'archived') ?? false,
+        fork: maybe(found, 'forkedFrom') !== undefined,
+        defaultBranch:
+            repository === undefined ? undefined : maybeText(members(repository), 'rootRef'),
+        topics: textsIn(found, 'topics'),
+        created: maybeText(found, 'createdAt'),
+        updated: maybeText(found, 'updatedAt'),
+    };
+}
+
+/**
+ * The repository `read` is.
+ *
+ * @throws {ForgeError} `malformed` where GitLab's id is no project's, it names no web page, or a
+ *   time it names is not one
+ */
+function made(read: Written): OwnedRepository {
+    const id = typeof read.id === 'string' ? globalNumber(read.id, GLOBAL_ID) : read.id;
+    if (read.url === undefined) {
+        throw malformed();
+    }
+    return OwnedRepository.of({
+        id,
+        name: read.name,
+        path: read.path,
+        description: read.description,
+        url: read.url,
+        visibility: read.visibility === undefined ? 'private' : named(read.visibility),
+        archived: read.archived,
+        fork: read.fork,
+        defaultBranch: read.defaultBranch,
+        topics: read.topics,
+        created: atAny(read.created),
+        updated: atAny(read.updated),
+    });
+}
+
+/**
+ * A repository as a listing weighs it: by its id alone, as no poll reads an owner's repositories
+ * back.
+ */
+function weighed(repository: OwnedRepository): Weighed<OwnedRepository> {
+    return [new Stamped(String(repository.id()), undefined), repository];
+}
+
+/**
+ * The connection of repositories `node`, a GraphQL answer's data, names, where it names one, each
+ * read by `read`.
+ */
+function connection(node: Node, read: (node: Node) => Written): Connection<Written> | undefined {
+    const owner = maybe(members(node), 'owner');
+    const listed = owner === undefined ? undefined : maybe(members(owner), 'repositories');
+    return listed === undefined ? undefined : connectionIn(listed, read);
+}
+
+/**
+ * One page of an owner's repositories on GitHub or GitLab, and the cursor the next begins after:
+ * nothing where the forge has no such owner, or shows none to the token.
+ *
+ * @throws {ForgeError} where the forge refuses the page, answers one that is too long or not a page
+ *   of repositories, or lists errors, which `declined` says, or `rate_limited` where they are the
+ *   rate limit's; and `malformed` where it says there is a next page but names no cursor for it
+ */
+function page(forge: Forge, response: HttpResponse): Graphed<OwnedRepository> | undefined {
+    const read = forge === 'gitlab' ? labWritten : hubWritten;
+    const found = data(forge, response, (node) => connection(node, read));
+    return found === undefined ? undefined : graphedOf(found, (written) => weighed(made(written)));
+}
+
+/** A repository, as Forgejo's REST API lists an owner's. */
+function joRepository(node: Node): OwnedRepository {
+    const found = members(node);
+    const read = {
+        id: number(found, 'id'),
+        name: text(found, 'name'),
+        path: text(found, 'full_name'),
+        description: given(maybeText(found, 'description')),
+        url: text(found, 'html_url'),
+        visibility: flagged(maybeFlag(found, 'private'), flag(found, 'internal')),
+        archived: flag(found, 'archived'),
+        fork: flag(found, 'fork'),
+        defaultBranch: given(maybeText(found, 'default_branch')),
+        topics: textsIn(found, 'topics'),
+        created: maybeText(found, 'created_at'),
+        updated: maybeText(found, 'updated_at'),
+    };
+    return OwnedRepository.of({
+        ...read,
+        created: atAny(read.created),
+        updated: atAny(read.updated),
+    });
+}
+
+/** The repositories one page of Forgejo's lists, and how many. */
+function listed(_: Forge, body: string): Page<OwnedRepository> {
+    const found = items(root(body));
+    return [found.map(joRepository), found.length];
+}
+
+/**
+ * The flow that lists the repositories `owner` owns.
+ *
+ * @internal
+ */
+export function repositories(owner: Owner): Listing<OwnedRepository> {
+    const api = owner.api();
+    const forge = owner.forge();
+    const first = api.readWithin().pageOn(forge);
+    if (forge === 'github') {
+        return Listing.graphed(api, {
+            query: GITHUB_QUERY,
+            variables: { login: owner.login(), first, after: null },
+            read: page,
+        });
+    }
+    if (forge === 'gitlab') {
+        return Listing.graphed(api, {
+            query: GITLAB_QUERY,
+            variables: { login: owner.login(), first, after: null, subgroups: false },
+            read: page,
+        });
+    }
+    return new Listing(api, `${owner.url()}/repos?limit=${String(first)}`, listed);
+}

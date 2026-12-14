@@ -22,6 +22,8 @@ import {
     GITHUB_PUSHED,
     GITHUB_VERSION,
     GITLAB_API,
+    GRAPHQL_RATE_LIMITED,
+    GRAPHQL_RATE_LIMITED_AT,
     ISSUE_ACTIONS,
     MOST_ANSWER_BYTES,
     MOST_APP_JWT,
@@ -40,8 +42,10 @@ import {
     MOST_TOKEN_REPOSITORIES,
     OWNER_KINDS,
     PULL_ACTIONS,
+    QUEUE_STATES,
     RELEASE_ACTIONS,
     SEVERITIES,
+    VISIBILITIES,
 } from '../src/index.ts';
 
 test("the constants are the crate's own, each time in whole seconds", () => {
@@ -63,6 +67,8 @@ test("the constants are the crate's own, each time in whole seconds", () => {
         GITHUB_PUSHED,
         GITHUB_VERSION,
         GITLAB_API,
+        GRAPHQL_RATE_LIMITED,
+        GRAPHQL_RATE_LIMITED_AT,
         ISSUE_ACTIONS,
         MOST_ANSWER_BYTES,
         MOST_APP_JWT,
@@ -81,8 +87,10 @@ test("the constants are the crate's own, each time in whole seconds", () => {
         MOST_TOKEN_REPOSITORIES,
         OWNER_KINDS,
         PULL_ACTIONS,
+        QUEUE_STATES,
         RELEASE_ACTIONS,
         SEVERITIES,
+        VISIBILITIES,
     });
 });
 
