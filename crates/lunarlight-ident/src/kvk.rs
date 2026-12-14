@@ -21,7 +21,8 @@ pub struct Kvk {
 }
 
 impl Kvk {
-    /// The Chamber of Commerce number `text` writes, its spaces, hyphens and dots left out.
+    /// The Chamber of Commerce number `text` writes, its spaces, hyphens and
+    /// dots left out.
     ///
     /// # Errors
     ///
