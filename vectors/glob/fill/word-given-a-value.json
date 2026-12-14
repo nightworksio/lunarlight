@@ -1,0 +1,16 @@
+{
+  "component": "glob",
+  "case": "fill/word-given-a-value",
+  "input": {
+    "glob": "* to {to:word}*",
+    "slots": true,
+    "segments": false,
+    "path": "bump a to 1.2 now",
+    "values": {
+      "to": "2.0"
+    }
+  },
+  "expect": {
+    "ok": "bump a to 2.0 now"
+  }
+}

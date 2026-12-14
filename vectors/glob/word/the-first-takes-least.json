@@ -1,0 +1,32 @@
+{
+  "component": "glob",
+  "case": "word/the-first-takes-least",
+  "input": {
+    "glob": "{a:word}*{b:word}",
+    "slots": true,
+    "segments": false,
+    "paths": [
+      "x y z"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "x y z": [
+        {
+          "wildcard": "slot",
+          "name": "a",
+          "text": "x"
+        },
+        {
+          "wildcard": "star",
+          "text": " y "
+        },
+        {
+          "wildcard": "slot",
+          "name": "b",
+          "text": "z"
+        }
+      ]
+    }
+  }
+}

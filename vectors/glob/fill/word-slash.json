@@ -1,0 +1,15 @@
+{
+  "component": "glob",
+  "case": "fill/word-slash",
+  "input": {
+    "glob": "{dir:word}/x",
+    "slots": true,
+    "path": "a/x",
+    "values": {
+      "dir": "a/b"
+    }
+  },
+  "expect": {
+    "error": "slash"
+  }
+}

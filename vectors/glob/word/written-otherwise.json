@@ -1,0 +1,16 @@
+{
+  "component": "glob",
+  "case": "word/written-otherwise",
+  "input": {
+    "glob": "{w:words}{:word}{w:Word}",
+    "slots": true,
+    "paths": [
+      "{w:words}{:word}{w:Word}"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "{w:words}{:word}{w:Word}": []
+    }
+  }
+}

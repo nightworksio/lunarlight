@@ -1,0 +1,13 @@
+{
+  "component": "glob",
+  "case": "fill/word-ended",
+  "input": {
+    "glob": "{a:word}/x",
+    "from": "{a:word} x",
+    "slots": true,
+    "path": "1 x"
+  },
+  "expect": {
+    "ok": "1/x"
+  }
+}

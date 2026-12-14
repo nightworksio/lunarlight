@@ -1,0 +1,26 @@
+{
+  "component": "glob",
+  "case": "word/never-nothing",
+  "input": {
+    "glob": "x{w:word}",
+    "slots": true,
+    "paths": [
+      "x",
+      "x ",
+      "xy"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "x": null,
+      "x ": null,
+      "xy": [
+        {
+          "wildcard": "slot",
+          "name": "w",
+          "text": "y"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,62 @@
+{
+  "component": "glob",
+  "case": "word/ended-by-white-space",
+  "input": {
+    "glob": "{w:word}*",
+    "slots": true,
+    "paths": [
+      "a\tb",
+      "a b",
+      "a b",
+      "ab"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "a\tb": [
+        {
+          "wildcard": "slot",
+          "name": "w",
+          "text": "a"
+        },
+        {
+          "wildcard": "star",
+          "text": "\tb"
+        }
+      ],
+      "a b": [
+        {
+          "wildcard": "slot",
+          "name": "w",
+          "text": "a"
+        },
+        {
+          "wildcard": "star",
+          "text": " b"
+        }
+      ],
+      "a b": [
+        {
+          "wildcard": "slot",
+          "name": "w",
+          "text": "a"
+        },
+        {
+          "wildcard": "star",
+          "text": " b"
+        }
+      ],
+      "ab": [
+        {
+          "wildcard": "slot",
+          "name": "w",
+          "text": "ab"
+        },
+        {
+          "wildcard": "star",
+          "text": ""
+        }
+      ]
+    }
+  }
+}

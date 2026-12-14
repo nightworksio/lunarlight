@@ -1,0 +1,25 @@
+{
+  "component": "glob",
+  "case": "word/a-slash-over-a-name",
+  "input": {
+    "glob": "{w:word}",
+    "slots": true,
+    "segments": false,
+    "paths": [
+      "a/b",
+      "a b"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "a/b": [
+        {
+          "wildcard": "slot",
+          "name": "w",
+          "text": "a/b"
+        }
+      ],
+      "a b": null
+    }
+  }
+}

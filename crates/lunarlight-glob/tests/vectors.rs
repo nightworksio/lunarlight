@@ -46,6 +46,10 @@
 //!   segment, whose text for `**/` holds the `/` after each segment it
 //!   took, and `slot`. Each wildcard, the first first, takes as little as
 //!   the rest of the glob lets it.
+//! - `word/…`: as `captures/`, of globs that hold a word, `{name:word}`,
+//!   which takes the whole run of one or more characters up to white
+//!   space, a `/` over paths, or the end, is a `slot` to what is taken,
+//!   and is never asked of `accepts`.
 //!
 //! - `fill/…`: `input` is `{ "glob", "path", "from", "values" }` and the
 //!   options of `match/`, which read both globs. The path is captured by
@@ -58,10 +62,10 @@
 //! An error is its kind: `too_long`, `absolute`, `parent` or `backslash`,
 //! and, read strictly, `unclosed` for a class that never closes and
 //! `backward` for a range whose end is below its start; and of a filling,
-//! `unfilled` for a `?` or a class no capture gives a text, `slash` for a
-//! text with a `/` given a wildcard within a segment, `slot_too_long` for
-//! one longer than a slot takes and `untaken` for any other text a
-//! wildcard does not take.
+//! `unfilled` for a `?`, a class or a word no capture gives a text,
+//! `slash` for a text with a `/` given a wildcard within a segment,
+//! `slot_too_long` for one longer than a slot takes and `untaken` for any
+//! other text a wildcard does not take.
 
 #[cfg(test)]
 mod runner {
@@ -239,7 +243,7 @@ mod runner {
             Glob::with(text, options(input)).map(|glob| json!(glob.literal_characters()))
         } else if case.starts_with("overlap/") {
             overlap(input)
-        } else if case.starts_with("captures/") {
+        } else if case.starts_with("captures/") || case.starts_with("word/") {
             captures(input)
         } else if case.starts_with("fill/") {
             fill(input)

@@ -1,0 +1,17 @@
+{
+  "component": "glob",
+  "case": "word/slots-off",
+  "input": {
+    "glob": "{w:word}",
+    "paths": [
+      "{w:word}",
+      "a"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "{w:word}": [],
+      "a": null
+    }
+  }
+}

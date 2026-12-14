@@ -1,0 +1,40 @@
+{
+  "component": "glob",
+  "case": "word/ended-by-a-slash-over-paths",
+  "input": {
+    "glob": "{w:word}/*",
+    "slots": true,
+    "paths": [
+      "a.b/c",
+      "a b/c",
+      "a/b"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "a.b/c": [
+        {
+          "wildcard": "slot",
+          "name": "w",
+          "text": "a.b"
+        },
+        {
+          "wildcard": "star",
+          "text": "c"
+        }
+      ],
+      "a b/c": null,
+      "a/b": [
+        {
+          "wildcard": "slot",
+          "name": "w",
+          "text": "a"
+        },
+        {
+          "wildcard": "star",
+          "text": "b"
+        }
+      ]
+    }
+  }
+}

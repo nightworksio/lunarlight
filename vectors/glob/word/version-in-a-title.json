@@ -1,0 +1,65 @@
+{
+  "component": "glob",
+  "case": "word/version-in-a-title",
+  "input": {
+    "glob": "* to {to:word}*",
+    "slots": true,
+    "segments": false,
+    "paths": [
+      "bump a to 1.2 now",
+      "a to b to 3/4",
+      "a to ",
+      "a to 1"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "bump a to 1.2 now": [
+        {
+          "wildcard": "star",
+          "text": "bump a"
+        },
+        {
+          "wildcard": "slot",
+          "name": "to",
+          "text": "1.2"
+        },
+        {
+          "wildcard": "star",
+          "text": " now"
+        }
+      ],
+      "a to b to 3/4": [
+        {
+          "wildcard": "star",
+          "text": "a"
+        },
+        {
+          "wildcard": "slot",
+          "name": "to",
+          "text": "b"
+        },
+        {
+          "wildcard": "star",
+          "text": " to 3/4"
+        }
+      ],
+      "a to ": null,
+      "a to 1": [
+        {
+          "wildcard": "star",
+          "text": "a"
+        },
+        {
+          "wildcard": "slot",
+          "name": "to",
+          "text": "1"
+        },
+        {
+          "wildcard": "star",
+          "text": ""
+        }
+      ]
+    }
+  }
+}

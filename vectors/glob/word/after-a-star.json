@@ -1,0 +1,39 @@
+{
+  "component": "glob",
+  "case": "word/after-a-star",
+  "input": {
+    "glob": "*{w:word}",
+    "slots": true,
+    "segments": false,
+    "paths": [
+      "ab cd",
+      "abc"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "ab cd": [
+        {
+          "wildcard": "star",
+          "text": "ab "
+        },
+        {
+          "wildcard": "slot",
+          "name": "w",
+          "text": "cd"
+        }
+      ],
+      "abc": [
+        {
+          "wildcard": "star",
+          "text": ""
+        },
+        {
+          "wildcard": "slot",
+          "name": "w",
+          "text": "abc"
+        }
+      ]
+    }
+  }
+}

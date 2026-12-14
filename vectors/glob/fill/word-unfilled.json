@@ -1,0 +1,13 @@
+{
+  "component": "glob",
+  "case": "fill/word-unfilled",
+  "input": {
+    "glob": "{dir:word}/x",
+    "from": "x",
+    "slots": true,
+    "path": "x"
+  },
+  "expect": {
+    "error": "unfilled"
+  }
+}

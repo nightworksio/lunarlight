@@ -1,0 +1,23 @@
+{
+  "component": "glob",
+  "case": "word/of-any-length",
+  "input": {
+    "glob": "{w:word}",
+    "slots": true,
+    "most_slot": 1,
+    "paths": [
+      "abcdef"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "abcdef": [
+        {
+          "wildcard": "slot",
+          "name": "w",
+          "text": "abcdef"
+        }
+      ]
+    }
+  }
+}

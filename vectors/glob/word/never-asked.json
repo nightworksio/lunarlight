@@ -1,0 +1,41 @@
+{
+  "component": "glob",
+  "case": "word/never-asked",
+  "input": {
+    "glob": "{s}-{w:word}",
+    "slots": true,
+    "accepts": {
+      "s": {
+        "texts": [
+          "b"
+        ]
+      },
+      "w": {
+        "texts": [
+          "x"
+        ]
+      }
+    },
+    "paths": [
+      "b-abc",
+      "a-abc"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "b-abc": [
+        {
+          "wildcard": "slot",
+          "name": "s",
+          "text": "b"
+        },
+        {
+          "wildcard": "slot",
+          "name": "w",
+          "text": "abc"
+        }
+      ],
+      "a-abc": null
+    }
+  }
+}
