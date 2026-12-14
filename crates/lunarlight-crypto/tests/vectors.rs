@@ -316,10 +316,12 @@
 //! that are refused were made for these vectors and are public halves
 //! alone. The signatures the RFCs print are theirs; every other expected
 //! value was made by OpenSSL, so no vector expects what the library under
-//! test made itself. Every value of `seal/` and `open/` was sealed by
-//! PHP's `hash_hkdf` with OpenSSL's AES-256-GCM or libsodium's
-//! ChaCha20-Poly1305 of RFC 8439, and those with ChaCha20-Poly1305 sealed
-//! again alike by Node's OpenSSL. Every digest, hash, bucket and rollout was worked out by
+//! test made itself. Every value of `seal/` and `open/` with AES-256-GCM
+//! was sealed by PHP's `hash_hkdf` with OpenSSL's AES-256-GCM; every value
+//! with ChaCha20-Poly1305 by libsodium's HKDF-SHA256, with the info the
+//! purpose, a zero byte and the cipher's name, which OpenSSL's HKDF derives
+//! alike, and libsodium's ChaCha20-Poly1305 of RFC 8439, and sealed again
+//! alike by Node's OpenSSL. Every digest, hash, bucket and rollout was worked out by
 //! Python's `hashlib` from the rules above. The cases of `base64/` and `hex/` named
 //! after RFC 4648 are its section 10's; every other was written and read by
 //! Python's `base64` and `binascii`, held to the one spelling by writing
