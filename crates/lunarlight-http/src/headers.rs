@@ -411,19 +411,19 @@ impl HeaderError {
 /// The name of the secret of `value` whose bytes hold the byte `at`, where
 /// that secret has one.
 fn secret_at(value: &SecretText, at: usize) -> Option<&str> {
-    let mut start = 0_usize;
-    for segment in value.segments() {
-        let (length, secret) = match segment {
-            Segment::Plain(text) => (text.len(), None),
-            Segment::Secret(secret) => (secret.expose().len(), Some(secret)),
+    let mut end = 0_usize;
+    let holding = value.segments().iter().find(|segment| {
+        let length = match segment {
+            Segment::Plain(text) => text.len(),
+            Segment::Secret(secret) => secret.expose().len(),
         };
-        let end = start.saturating_add(length);
-        if (start..end).contains(&at) {
-            return secret.and_then(Secret::name);
-        }
-        start = end;
+        end = end.saturating_add(length);
+        at < end
+    });
+    match holding {
+        Some(Segment::Secret(secret)) => secret.name(),
+        _ => None,
     }
-    None
 }
 
 impl fmt::Display for HeaderError {
