@@ -16,19 +16,25 @@ interface Redactor {
     };
 }
 
-/** Values the module learns while the process runs. A secret and a text that was sent are JSON. */
+/**
+ * Values the module learns while the process runs. A secret is its text and its name, and a text
+ * that was sent is JSON, with its secrets beside it.
+ */
 interface Learned {
     timed(clock: { now(): Date }): Learned;
     margin(seconds: number): Learned;
     retained(seconds: number): Learned;
     crowdedPast(many: number): Learned;
     spelled(): Learned;
-    keep(secret: string): void;
-    keepUntil(secret: string, expires: number): void;
-    sent(text: string): void;
+    keep(value: string, name?: string): void;
+    keepUntil(value: string, name: string | undefined, expires: number): void;
+    sent(text: string, values: string[], names: Names): void;
     crowded(): number | undefined;
     redactor(): Redactor;
 }
+
+/** The name of each secret handed beside a request, at its place, where it has one. */
+type Names = (string | undefined)[];
 
 /** What the module compares two values with. Both are JSON, and so is the answer. */
 interface Alike {
@@ -40,20 +46,28 @@ interface Verified {
     proven(): string;
 }
 
-/** What the glue of the module exports, of the engines it was built with. */
+/**
+ * What the glue of the module exports, of the engines it was built with. Every credential a call
+ * takes is handed beside its request, which names it by its place.
+ */
 export interface Engines {
-    readonly Redactor?: new (rules: string) => Redactor;
-    readonly Learned?: new (rules: string, shortest: number) => Learned;
-    readonly Gate?: new (secrets: string) => { finds(text: Uint8Array): boolean };
+    readonly Redactor?: new (rules: string, values: string[], names: Names) => Redactor;
+    readonly Learned?: new (
+        rules: string,
+        shortest: number,
+        values: string[],
+        names: Names,
+    ) => Learned;
+    readonly Gate?: new (values: string[]) => { finds(text: Uint8Array): boolean };
     readonly Alike?: new (uuids: boolean, hex: Uint32Array, moments: boolean) => Alike;
     readonly spellings?: (value: string, eitherCase: boolean) => string;
     readonly detect?: (bytes: Uint8Array) => string | undefined;
     readonly readStatements?: (bytes: Uint8Array, options: string) => string;
-    readonly verify?: (request: string, body: Uint8Array) => Verified;
-    readonly verifyToken?: (request: string) => Verified;
-    readonly checkIdToken?: (request: string) => { verified(): Verified };
-    readonly screenIdToken?: (request: string) => string;
-    readonly checkBotFramework?: (request: string) => { verified(): Verified };
+    readonly verify?: (request: string, body: Uint8Array, secrets: string[]) => Verified;
+    readonly verifyToken?: (request: string, secrets: string[]) => Verified;
+    readonly checkIdToken?: (request: string, secrets: string[]) => { verified(): Verified };
+    readonly screenIdToken?: (request: string, secrets: string[]) => string;
+    readonly checkBotFramework?: (request: string, secrets: string[]) => { verified(): Verified };
     readonly once?: (
         verified: Verified,
         seen: { insert(id: string): Promise<boolean> },
@@ -129,7 +143,7 @@ function redact(engines: Engines, input: Fields): unknown {
         'lines',
     ]);
     const Made = present(engines.Redactor);
-    const redactor = new Made(JSON.stringify(input['rules'] ?? {}));
+    const redactor = new Made(...ruled(input['rules']));
     if ('value' in input) {
         return json(redactor.value(JSON.stringify(input['value'])));
     }
@@ -167,6 +181,24 @@ function secretOf(given: unknown): { value: string; name: string | undefined } {
 }
 
 /**
+ * The rules `given`, none being what ships, as the module reads them: each value they know handed
+ * beside them, at the place the rules name, with its name.
+ */
+function ruled(given: unknown): [string, string[], Names] {
+    const rules: Record<string, unknown> = { ...fields(given ?? {}) };
+    const values: string[] = [];
+    const names: Names = [];
+    if (rules['known'] !== undefined) {
+        rules['known'] = list(rules['known']).map((known) => {
+            const { value, name } = secretOf(known);
+            names.push(name);
+            return values.push(value) - 1;
+        });
+    }
+    return [JSON.stringify(rules), values, names];
+}
+
+/**
  * The answer of each step to values the module learns as `input` says. Its clock is plain data the
  * steps set, as a host's clock is an object whose `now()` gives a `Date`.
  */
@@ -180,7 +212,8 @@ function learning(Made: NonNullable<Engines['Learned']>, input: Fields): unknown
         'many',
         'spelled',
     ]);
-    let learned = new Made(JSON.stringify(rules ?? {}), shortest as number);
+    const [written, values, names] = ruled(rules);
+    let learned = new Made(written, shortest as number, values, names);
     const clock = timed === undefined ? undefined : { at: new Date(text(timed)) };
     if (clock !== undefined) {
         learned = learned.timed({ now: () => clock.at });
@@ -200,23 +233,29 @@ function learning(Made: NonNullable<Engines['Learned']>, input: Fields): unknown
     return list(steps).map((step) => {
         const [[what, held] = []] = Object.entries(fields(step));
         switch (what) {
-            case 'keep':
-                learned.keep(JSON.stringify(secretOf(held)));
+            case 'keep': {
+                const { value, name } = secretOf(held);
+                learned.keep(value, name);
                 return null;
-            case 'keep_until':
-                learned.keepUntil(
-                    JSON.stringify(secretOf(held)),
-                    new Date(text(fields(held)['expires'])).getTime(),
-                );
+            }
+            case 'keep_until': {
+                const { value, name } = secretOf(held);
+                learned.keepUntil(value, name, new Date(text(fields(held)['expires'])).getTime());
                 return null;
+            }
             case 'sent': {
+                const lent: string[] = [];
+                const named: Names = [];
                 const pieces = list(held).map((piece) => {
                     const { plain, secret } = fields(piece, ['plain', 'secret']);
-                    return plain === undefined
-                        ? { secret: secretOf(secret) }
-                        : { plain: text(plain) };
+                    if (plain !== undefined) {
+                        return { plain: text(plain) };
+                    }
+                    const { value, name } = secretOf(secret);
+                    named.push(name);
+                    return { secret: lent.push(value) - 1 };
                 });
-                learned.sent(JSON.stringify(pieces));
+                learned.sent(JSON.stringify(pieces), lent, named);
                 return null;
             }
             case 'at':
@@ -244,7 +283,7 @@ function gated(engines: Engines, input: Fields): unknown {
         'checked',
         'redacted',
     ]);
-    const made = new (present(engines.Gate))(JSON.stringify(list(gate)));
+    const made = new (present(engines.Gate))(list(gate).map(text));
     const encoder = new TextEncoder();
     if (finds !== undefined) {
         return made.finds(encoder.encode(text(finds)));
@@ -252,11 +291,9 @@ function gated(engines: Engines, input: Fields): unknown {
     const written =
         checked === undefined
             ? (
-                  json(
-                      new (present(engines.Redactor))(JSON.stringify(rules ?? {})).text(
-                          text(redacted),
-                      ),
-                  ) as { text: string }
+                  json(new (present(engines.Redactor))(...ruled(rules)).text(text(redacted))) as {
+                      text: string;
+                  }
               ).text
             : text(checked);
     if (made.finds(encoder.encode(written))) {
@@ -355,25 +392,36 @@ async function webhook(engines: Engines, input: Fields): Promise<unknown> {
         ],
     );
     let verified: Verified;
+    // Each credential is handed beside the request, which names it by its place.
+    const secrets: string[] = [];
+    const headers = carried(rest['headers'], secrets);
     if (id_token !== undefined) {
-        const { screen, jwks, ...rules } = fields(id_token);
+        const { screen, jwks, ...given } = fields(id_token);
+        const rules: Record<string, unknown> = { ...given };
+        for (const field of ['token', 'nonce', 'access_token', 'code']) {
+            if (typeof rules[field] === 'string') {
+                rules[field] = lend(rules[field], secrets);
+            }
+        }
         // Screened first, with no key, where the input asks, and refused by the screen where it
         // would be.
         if (screen === true) {
-            present(engines.screenIdToken)(JSON.stringify({ ...rules, now }));
+            present(engines.screenIdToken)(JSON.stringify({ ...rules, now }), secrets);
         }
         const request = JSON.stringify({ ...rules, jwks, now });
-        verified = present(engines.checkIdToken)(request).verified();
+        verified = present(engines.checkIdToken)(request, secrets).verified();
     } else if (bot_framework !== undefined) {
-        const request = JSON.stringify({ ...fields(bot_framework), headers: rest['headers'], now });
-        verified = present(engines.checkBotFramework)(request).verified();
+        const request = JSON.stringify({ ...fields(bot_framework), headers, now });
+        verified = present(engines.checkBotFramework)(request, secrets).verified();
     } else if (openid === undefined) {
         const bytes =
             body === undefined ? decoded(text(body_base64)) : new TextEncoder().encode(text(body));
-        verified = present(engines.verify)(JSON.stringify({ ...rest, now }), bytes);
+        const keys = rest['keys'] === undefined ? undefined : keyed(rest['keys'], secrets);
+        const request = JSON.stringify({ ...rest, headers, keys, now });
+        verified = present(engines.verify)(request, bytes, secrets);
     } else {
-        const request = JSON.stringify({ headers: rest['headers'], now, ...fields(openid) });
-        verified = present(engines.verifyToken)(request);
+        const request = JSON.stringify({ headers, now, ...fields(openid) });
+        verified = present(engines.verifyToken)(request, secrets);
     }
     if (seen === undefined) {
         return proven(verified);
@@ -385,6 +433,42 @@ async function webhook(engines: Engines, input: Fields): Promise<unknown> {
         text(now),
     );
     return proven(kept);
+}
+
+/** The place of the text `value` in `secrets`, to which it is added. */
+function lend(value: unknown, secrets: string[]): number {
+    return secrets.push(text(value)) - 1;
+}
+
+/**
+ * `headers` as the module reads them, each `Authorization` header's value, a credential, added to
+ * `secrets` and written as the piece that names its place.
+ */
+function carried(headers: unknown, secrets: string[]): unknown {
+    if (headers === undefined) {
+        return undefined;
+    }
+    return list(headers).map((header) => {
+        if (!Array.isArray(header)) {
+            return header;
+        }
+        const [name, value] = header as unknown[];
+        const bearer = typeof name === 'string' && name.toLowerCase() === 'authorization';
+        return bearer && typeof value === 'string'
+            ? [name, [{ secret: lend(value, secrets) }]]
+            : header;
+    });
+}
+
+/** `keys`, each key's secret added to `secrets` and named by its place. */
+function keyed(keys: unknown, secrets: string[]): unknown {
+    return list(keys).map((key) => {
+        const given: Record<string, unknown> = { ...fields(key) };
+        if (typeof given['secret'] === 'string') {
+            given['secret'] = lend(given['secret'], secrets);
+        }
+        return given;
+    });
 }
 
 /** What a vector says was proven: the proof and the id, and not until when. */
