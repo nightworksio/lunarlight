@@ -21,8 +21,11 @@
 //! A code is declared once in Rust, for as long as the program runs, and so
 //! it is here: each declaration the bridge is handed is kept once for as
 //! long as the process runs, and a problem of the same declaration is of
-//! the same code. A registry is a few hundred codes, which the bridge holds
-//! up to [`MOST_CODES`] of.
+//! the same code. A registry is a few hundred codes of a few hundred bytes
+//! each, and the bridge holds up to [`MOST_CODES`] of them, whose words
+//! together are up to [`MOST_DECLARED_BYTES`] long: a host that declares a
+//! code for every problem it makes, or declares one of any length, is
+//! refused before it holds the process's memory.
 
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
@@ -41,8 +44,22 @@ use crate::failure::{Failure, read, written};
 /// every problem it makes is refused before it holds the process's memory.
 pub const MOST_CODES: usize = 10_000;
 
-/// Every declaration kept so far.
-static DECLARED: Mutex<Vec<&'static Declaration>> = Mutex::new(Vec::new());
+/// The most bytes the words of every declaration kept hold together: its
+/// code, its title, its docs and its index. A count of declarations alone
+/// would keep ten thousand of a megabyte each.
+pub const MOST_DECLARED_BYTES: usize = 16 * 1024 * 1024;
+
+/// Every declaration kept so far, and how many bytes their words hold.
+static DECLARED: Mutex<Kept> = Mutex::new(Kept {
+    declarations: Vec::new(),
+    bytes: 0,
+});
+
+/// The declarations kept, and the bytes of their words together.
+struct Kept {
+    declarations: Vec<&'static Declaration>,
+    bytes: usize,
+}
 
 /// A code as a registry declares it. A problem's names its index, and the
 /// check of a declaration reads none.
@@ -116,8 +133,9 @@ impl Written {
 ///
 /// # Errors
 ///
-/// A [`Failure`] of kind `request` where it does not explain itself, or
-/// [`MOST_CODES`] others are kept already.
+/// A [`Failure`] of kind `request` where it does not explain itself,
+/// [`MOST_CODES`] others are kept already, or its words would take those
+/// kept past [`MOST_DECLARED_BYTES`].
 fn code(declared: Declared) -> Result<Code, Failure> {
     let exit = declared.exit.unwrap_or(FAILURE);
     let severity = Severity::from(declared.severity);
@@ -142,7 +160,7 @@ fn code(declared: Declared) -> Result<Code, Failure> {
     // Nothing that holds the lock can panic, so a poisoned lock holds what
     // it held.
     let mut kept = DECLARED.lock().unwrap_or_else(PoisonError::into_inner);
-    let found = kept.iter().find(|held| {
+    let found = kept.declarations.iter().find(|held| {
         held.code == declared.code
             && held.status == declared.status
             && held.severity == severity
@@ -154,10 +172,21 @@ fn code(declared: Declared) -> Result<Code, Failure> {
     if let Some(held) = found {
         return Ok(Code::declared(*held));
     }
-    if kept.len() >= MOST_CODES {
+    if kept.declarations.len() >= MOST_CODES {
         return Err(Failure::new(
             Failure::REQUEST,
             format_args!("the bridge keeps {MOST_CODES} codes, and every one is kept already"),
+        ));
+    }
+    let words = [&declared.code, &declared.title, &declared.docs, &index]
+        .iter()
+        .map(|text| text.len())
+        .fold(0_usize, usize::saturating_add);
+    let bytes = kept.bytes.saturating_add(words);
+    if bytes > MOST_DECLARED_BYTES {
+        return Err(Failure::new(
+            Failure::REQUEST,
+            format_args!("the words the bridge keeps would be past {MOST_DECLARED_BYTES} bytes"),
         ));
     }
     let held: &'static Declaration = Box::leak(Box::new(Declaration {
@@ -170,7 +199,8 @@ fn code(declared: Declared) -> Result<Code, Failure> {
         index: kept_for_good(index),
         retired: None,
     }));
-    kept.push(held);
+    kept.declarations.push(held);
+    kept.bytes = bytes;
     Ok(Code::declared(held))
 }
 
@@ -402,6 +432,18 @@ mod tests {
         unplaced["declared"]["index"] = Value::Null;
         let refused = document(&unplaced.to_string()).unwrap_err();
         assert_eq!(refused.message, "a problem's code names the index it is in");
+    }
+
+    #[test]
+    fn a_declaration_whose_words_are_past_what_the_bridge_keeps_is_refused() {
+        let mut given = problem("ACME_E0200", "x");
+        let long = "a".repeat(MOST_DECLARED_BYTES);
+        given["declared"]["index"] = json!(format!("https://acme.example/{long}"));
+        let refused = document(&given.to_string()).unwrap_err();
+        assert_eq!(refused.kind, "request");
+        assert!(refused.message.starts_with("the words the bridge keeps"), "{refused}");
+        // The one refused is not kept, and a short one after it is.
+        assert!(document(&problem("ACME_E0201", "x").to_string()).is_ok());
     }
 
     #[test]
