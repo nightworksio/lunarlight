@@ -49,6 +49,8 @@
 //! made of the schema's property names and the indexes of arrays alone.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::fmt;
+use std::sync::Arc;
 
 use lunarlight_http::percent::decode_text;
 use lunarlight_json::{Pointer, Step};
@@ -104,12 +106,38 @@ const DEFS: &str = "#/$defs/";
 
 /// A JSON Schema within the subset every provider takes, and the name it is
 /// sent under.
-#[derive(Debug, Clone, PartialEq, Eq)]
+///
+/// It is read for checking once, when it is made, and every answer is
+/// checked against what was read.
+#[derive(Clone)]
 pub struct Schema {
     value: Value,
     canonical: String,
     name: String,
+    /// The schema as the checker read it, for checks of at most
+    /// [`MOST_STEPS`]: shared by every clone, since it never changes.
+    checker: Arc<lunarlight_schema::Schema>,
 }
+
+impl fmt::Debug for Schema {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Schema")
+            .field("value", &self.value)
+            .field("canonical", &self.canonical)
+            .field("name", &self.name)
+            .finish_non_exhaustive()
+    }
+}
+
+/// Two schemas are one where they are written alike and named alike: what
+/// the checker read follows from what is written.
+impl PartialEq for Schema {
+    fn eq(&self, other: &Self) -> bool {
+        self.value == other.value && self.name == other.name
+    }
+}
+
+impl Eq for Schema {}
 
 impl Schema {
     /// `value` as a schema, named [`DEFAULT_NAME`].
@@ -148,11 +176,12 @@ impl Schema {
                 .map_err(|_| refused(&Pointer::root(), "type"))?;
         // What the walk took, the reader an answer is checked by takes, or
         // refuses by its place and keyword.
-        checker(&written, written.len(), MOST_STEPS).map_err(|error| unread(&error))?;
+        let checker = checker(&written, MOST_STEPS).map_err(|error| unread(&error))?;
         Ok(Self {
             value,
             canonical,
             name: DEFAULT_NAME.to_owned(),
+            checker: Arc::new(checker),
         })
     }
 
@@ -212,12 +241,18 @@ impl Schema {
         self.check_within(answer, MOST_STEPS)
     }
 
-    /// Whether `answer` meets the schema, checked in at most `steps`.
+    /// Whether `answer` meets the schema, checked in at most `steps`: by
+    /// what was read when the schema was made, or, for a check held to
+    /// other work, by the schema read again within it.
     pub(crate) fn check_within(&self, answer: &Value, steps: usize) -> Result<(), Error> {
-        let written = self.value.to_string();
         let text = answer.to_string();
-        let checker =
-            checker(&written, written.len().max(text.len()), steps).map_err(|error| unread(&error))?;
+        let other;
+        let checker = if steps == MOST_STEPS {
+            &*self.checker
+        } else {
+            other = checker(&self.value.to_string(), steps).map_err(|error| unread(&error))?;
+            &other
+        };
         match checker.check(&text) {
             Ok(None) => Ok(()),
             Ok(Some(failure)) => Err(self.missed(&text, &failure)),
@@ -289,17 +324,18 @@ impl Schema {
     }
 }
 
-/// The schema `written`, read by `lunarlight-schema` to check answers of
-/// up to `bytes` against, each check doing at most `steps` of work. The
-/// walk has bounded how many schemas it holds and how deep they nest, so
-/// the reader is held to no fewer.
+/// The schema `written`, read by `lunarlight-schema` to check answers
+/// against, each check doing at most `steps` of work. The walk has bounded
+/// how many schemas it holds and how deep they nest, so the reader is held
+/// to no fewer. An answer is checked whatever its length: it is a value
+/// held already, and one a provider wrote was read within the caller's
+/// bounds before it is checked.
 fn checker(
     written: &str,
-    bytes: usize,
     steps: usize,
 ) -> Result<lunarlight_schema::Schema, lunarlight_schema::Error> {
     let limits = lunarlight_schema::Limits::new()
-        .bytes(bytes)
+        .bytes(usize::MAX)
         .depth(lunarlight_schema::Limits::MOST_DEPTH)
         .schemas(usize::MAX)
         .work(u64::try_from(steps).unwrap_or(u64::MAX));
