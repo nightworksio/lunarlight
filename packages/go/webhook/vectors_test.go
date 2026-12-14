@@ -375,63 +375,88 @@ func TestEveryVectorIsAnsweredAsItExpects(t *testing.T) {
 }
 
 // signedAt is the time a delivery's headers carry, as Unix seconds or,
-// where it is too large to be seconds, milliseconds: in a header of its
-// own, as a `t=` entry, or before a `;`.
+// where it is too large to be seconds, milliseconds: the first a header
+// carries, as headerStamp reads one.
 func signedAt(carried []webhook.Header) (time.Time, bool) {
-	digits := func(text string) (int64, bool) {
-		if text == "" || strings.Trim(text, "0123456789") != "" {
-			return 0, false
-		}
-		value, err := strconv.ParseInt(text, 10, 64)
-		return value, err == nil
-	}
 	for _, header := range carried {
-		found, ok := int64(0), false
-		if strings.Contains(strings.ToLower(header.Name), "timestamp") {
-			found, ok = digits(header.Value)
-		} else {
-			for _, entry := range strings.Split(header.Value, ",") {
-				if stamp, isStamp := strings.CutPrefix(strings.TrimSpace(entry), "t="); isStamp {
-					if found, ok = digits(stamp); ok {
-						break
-					}
-				}
-			}
-			if before, _, cut := strings.Cut(header.Value, ";"); !ok && cut {
-				found, ok = digits(before)
-			}
+		found, ok := headerStamp(header)
+		if !ok {
+			continue
 		}
-		if ok {
-			if found > 100_000_000_000 {
-				return time.UnixMilli(found).UTC(), true
-			}
-			return time.Unix(found, 0).UTC(), true
+		if found > 100_000_000_000 {
+			return time.UnixMilli(found).UTC(), true
 		}
+		return time.Unix(found, 0).UTC(), true
 	}
 	return time.Time{}, false
+}
+
+// headerStamp is the number one header carries as a time: the whole of a
+// header of its own, named for a timestamp, its first `t=` entry that is
+// one, or what stands before its `;`.
+func headerStamp(header webhook.Header) (int64, bool) {
+	if strings.Contains(strings.ToLower(header.Name), "timestamp") {
+		return stampDigits(header.Value)
+	}
+	for _, entry := range strings.Split(header.Value, ",") {
+		if stamp, isStamp := strings.CutPrefix(strings.TrimSpace(entry), "t="); isStamp {
+			if found, ok := stampDigits(stamp); ok {
+				return found, true
+			}
+		}
+	}
+	if before, _, cut := strings.Cut(header.Value, ";"); cut {
+		return stampDigits(before)
+	}
+	return 0, false
+}
+
+// stampDigits is text as a whole number, where it is digits alone.
+func stampDigits(text string) (int64, bool) {
+	if text == "" || strings.Trim(text, "0123456789") != "" {
+		return 0, false
+	}
+	value, err := strconv.ParseInt(text, 10, 64)
+	return value, err == nil
 }
 
 // signedAgain is the delivery of given signed again, each time with a key
 // it is to be verified with, and those keys.
 func signedAgain(t *testing.T, given map[string]any) ([][2]any, error) {
+	made, err := resigning(given)
+	if err != nil {
+		return nil, err
+	}
+	keys, _ := given["keys"].([]any)
+	if slices.Contains(ed25519, made.Vendor) {
+		return signedByRFC8032(t, made, keys)
+	}
+	return signedByEach(made, keys)
+}
+
+// resigning is how the delivery of given is signed again, but for its
+// key: at the time its headers carry, or else at its now, under its vendor
+// or its scheme, to what it is sent to, with the id of the delivery its
+// headers carry.
+func resigning(given map[string]any) (webhook.Signing, error) {
 	carried := headers(given["headers"])
 	at, ok := signedAt(carried)
 	if !ok {
 		now, err := moment(given["now"])
 		if err != nil {
-			return nil, err
+			return webhook.Signing{}, err
 		}
 		at = now
 	}
 	body, ok := vectors.Body(given, "body")
 	if !ok {
-		return nil, fmt.Errorf("the delivery has no body")
+		return webhook.Signing{}, fmt.Errorf("the delivery has no body")
 	}
 	made := webhook.Signing{Body: body, At: at, Vendor: text(given, "vendor"), Method: text(given, "method"), URL: text(given, "url")}
 	if written, ok := given["scheme"]; ok {
 		var err error
 		if made.Scheme, err = scheme(written); err != nil {
-			return nil, err
+			return webhook.Signing{}, err
 		}
 	}
 	for _, header := range carried {
@@ -440,28 +465,37 @@ func signedAgain(t *testing.T, given map[string]any) ([][2]any, error) {
 			break
 		}
 	}
-	keys, _ := given["keys"].([]any)
-	if slices.Contains(ed25519, made.Vendor) {
-		var named any
-		private := webhook.NewPrivateKey(secret.New(pem(t)))
-		for _, one := range keys {
-			if id, ok := vectors.Object(one)["id"].(string); ok {
-				named, private = id, webhook.NewPrivateKeyWithID(secret.New(pem(t)), id)
-				break
-			}
+	return made, nil
+}
+
+// signedByRFC8032 is made signed with RFC 8032's first key, named by the
+// first id keys holds, and the key that verifies it: its public half, as
+// the vendor's scheme writes one.
+func signedByRFC8032(t *testing.T, made webhook.Signing, keys []any) ([][2]any, error) {
+	var named any
+	private := webhook.NewPrivateKey(secret.New(pem(t)))
+	for _, one := range keys {
+		if id, ok := vectors.Object(one)["id"].(string); ok {
+			named, private = id, webhook.NewPrivateKeyWithID(secret.New(pem(t)), id)
+			break
 		}
-		made.Key = private
-		written, err := webhook.Sign(made)
-		if err != nil {
-			return nil, err
-		}
-		key := public
-		if made.Vendor != "discord" {
-			raw, _ := hex.DecodeString(public)
-			key = "whpk_" + base64.StdEncoding.EncodeToString(raw)
-		}
-		return [][2]any{{pairs(written), []any{map[string]any{"secret": key, "id": named}}}}, nil
 	}
+	made.Key = private
+	written, err := webhook.Sign(made)
+	if err != nil {
+		return nil, err
+	}
+	verifying := public
+	if made.Vendor != "discord" {
+		raw, _ := hex.DecodeString(public)
+		verifying = "whpk_" + base64.StdEncoding.EncodeToString(raw)
+	}
+	return [][2]any{{pairs(written), []any{map[string]any{"secret": verifying, "id": named}}}}, nil
+}
+
+// signedByEach is made signed with each of keys that signs it, and keys,
+// which verify each.
+func signedByEach(made webhook.Signing, keys []any) ([][2]any, error) {
 	var again [][2]any
 	for _, one := range keys {
 		made.Key = key(one)
@@ -485,55 +519,12 @@ func TestEverySignedDeliveryIsSignedAgainToTheSameAnswer(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", one.Name, err)
 		}
-		_, openid := given["openid"]
-		_, idToken := given["id_token"]
-		_, bot := given["bot_framework"]
-		_, sign := given["sign"]
-		ok := vectors.Object(vectors.Object(expected)["ok"])
-		if openid || idToken || bot || sign || ok["proof"] != "signed" {
-			continue
-		}
-		name := text(given, "vendor")
-		if name == "" {
-			name = "own"
-		}
-		carried := pairs(headers(given["headers"]))
-		again, err := signedAgain(t, given)
-		if err != nil || len(again) == 0 {
-			t.Fatalf("%s: no key signs it: %v", one.Name, err)
-		}
-		for _, pair := range again {
-			sent := map[string]any{}
-			for field, value := range given {
-				sent[field] = value
-			}
-			written := pair[0].([][]string)
-			listed := make([]any, 0, len(written))
-			for _, header := range written {
-				listed = append(listed, []any{header[0], header[1]})
-			}
-			sent["headers"], sent["keys"] = listed, pair[1]
-			answered, err := answer(sent)
-			normal, errNormal := vectors.Normal(answered)
-			if err != nil || errNormal != nil || !vectors.Equal(normal, expected) {
-				t.Fatalf("%s: signed again, it is answered %v: %v", one.Name, answered, err)
-			}
-			signed[name]++
-			all := true
-			for _, header := range written {
-				all = all && slices.ContainsFunc(carried, func(own []string) bool {
-					return strings.EqualFold(own[0], header[0]) && own[1] == header[1]
-				})
-			}
-			if all {
-				reproduced[name]++
-			}
+		if signsAgain(given, expected) {
+			resigned(t, one.Name, given, expected, signed, reproduced)
 		}
 	}
 	for _, name := range webhook.Vendors() {
-		_, err := webhook.Sign(webhook.Signing{Key: webhook.NewKey(secret.New("x")), At: time.Unix(0, 0).UTC(), Vendor: name})
-		var refused *webhook.UnsignedError
-		if errors.As(err, &refused) && refused.Kind() == "presented" {
+		if signsNothing(name) {
 			continue
 		}
 		if signed[name] == 0 {
@@ -543,6 +534,81 @@ func TestEverySignedDeliveryIsSignedAgainToTheSameAnswer(t *testing.T) {
 			t.Errorf("%s is signed as no vector carries it", name)
 		}
 	}
+}
+
+// signsAgain answers whether a vector is a delivery that its keys verify
+// as signed, which is signed again.
+func signsAgain(given map[string]any, expected any) bool {
+	for _, field := range []string{"openid", "id_token", "bot_framework", "sign"} {
+		if _, ok := given[field]; ok {
+			return false
+		}
+	}
+	return vectors.Object(vectors.Object(expected)["ok"])["proof"] == "signed"
+}
+
+// resigned signs the delivery of the case named again, each time verified
+// to the answer expected, and counts each under its vendor in signed, and
+// in reproduced where the headers written are ones the delivery carries.
+func resigned(t *testing.T, name string, given map[string]any, expected any, signed, reproduced map[string]int) {
+	t.Helper()
+	vendor := text(given, "vendor")
+	if vendor == "" {
+		vendor = "own"
+	}
+	carried := pairs(headers(given["headers"]))
+	again, err := signedAgain(t, given)
+	if err != nil || len(again) == 0 {
+		t.Fatalf("%s: no key signs it: %v", name, err)
+	}
+	for _, pair := range again {
+		written := pair[0].([][]string)
+		answered, err := answer(resent(given, written, pair[1]))
+		normal, errNormal := vectors.Normal(answered)
+		if err != nil || errNormal != nil || !vectors.Equal(normal, expected) {
+			t.Fatalf("%s: signed again, it is answered %v: %v", name, answered, err)
+		}
+		signed[vendor]++
+		if carries(carried, written) {
+			reproduced[vendor]++
+		}
+	}
+}
+
+// resent is the delivery of given with the headers written, and the keys
+// that verify them.
+func resent(given map[string]any, written [][]string, keys any) map[string]any {
+	sent := map[string]any{}
+	for field, value := range given {
+		sent[field] = value
+	}
+	listed := make([]any, 0, len(written))
+	for _, header := range written {
+		listed = append(listed, []any{header[0], header[1]})
+	}
+	sent["headers"], sent["keys"] = listed, keys
+	return sent
+}
+
+// carries answers whether every header written is one of those carried,
+// its name in either case and its value as it is.
+func carries(carried, written [][]string) bool {
+	for _, header := range written {
+		if !slices.ContainsFunc(carried, func(own []string) bool {
+			return strings.EqualFold(own[0], header[0]) && own[1] == header[1]
+		}) {
+			return false
+		}
+	}
+	return true
+}
+
+// signsNothing answers whether the scheme of vendor signs nothing, which
+// it tells by refusing a key as presented.
+func signsNothing(vendor string) bool {
+	_, err := webhook.Sign(webhook.Signing{Key: webhook.NewKey(secret.New("x")), At: time.Unix(0, 0).UTC(), Vendor: vendor})
+	var refused *webhook.UnsignedError
+	return errors.As(err, &refused) && refused.Kind() == "presented"
 }
 
 func TestTheConstantsAreTheCrates(t *testing.T) {
