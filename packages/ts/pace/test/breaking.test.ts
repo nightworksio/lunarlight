@@ -376,12 +376,12 @@ test('a store that cannot be read refuses every request, and prints no credentia
 });
 
 test("whatever a store rejects with is taken as its failure, in the store's words", async () => {
-    for (const [rejected, said] of [
+    for (const [failure, said] of [
         [new TypeError('the socket closed'), 'TypeError: the socket closed'],
         [new Error('token=ghp_0123456789abcdefghijklmnopqrstuvwxyzAB'), 'Error: token='],
     ] as const) {
         const kept = new FakeKept();
-        kept.failReads(rejected);
+        kept.failReads(failure);
         const tripped = (await rejected(
             new Breaking(new Scripted().send, clockAt(), kept, TRIP).admit(),
         )) as Tripped;
