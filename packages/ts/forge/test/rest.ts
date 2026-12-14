@@ -21,7 +21,7 @@ import {
 import { account, time, whichOf } from './item.ts';
 
 /** What a call of the rest of a repository may be named. */
-export const REST_CALLS = [
+export const REST_CALLS: readonly string[] = [
     'tags',
     'tag',
     'milestones',

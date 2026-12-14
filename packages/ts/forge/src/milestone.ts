@@ -52,7 +52,7 @@ export class Milestone {
      * @internal
      */
     static read(forge: Forge, node: Node): Milestone {
-        return forge === 'gitlab' ? labMilestone(node) : hubMilestone(forge, node);
+        return new Milestone(forge === 'gitlab' ? labMilestone(node) : hubMilestone(forge, node));
     }
 
     /**
@@ -121,7 +121,7 @@ export class Milestone {
 }
 
 /** A milestone, as GitHub describes it, and Forgejo, which numbers it by its `id`. */
-function hubMilestone(forge: Forge, node: Node): Milestone {
+function hubMilestone(forge: Forge, node: Node): MilestoneFields {
     const found = members(node, [
         'number',
         'id',
@@ -156,7 +156,7 @@ function hubMilestone(forge: Forge, node: Node): Milestone {
     if (counted === undefined) {
         throw malformed();
     }
-    return new Milestone({
+    return {
         number: counted,
         title: read.title,
         description: read.description,
@@ -168,11 +168,11 @@ function hubMilestone(forge: Forge, node: Node): Milestone {
         created: atAny(read.created),
         updated: atAny(read.updated),
         closed: atAny(read.closed),
-    });
+    };
 }
 
 /** A milestone, as GitLab describes it. */
-function labMilestone(node: Node): Milestone {
+function labMilestone(node: Node): MilestoneFields {
     const found = members(node, [
         'iid',
         'title',
@@ -193,7 +193,7 @@ function labMilestone(node: Node): Milestone {
         created: maybeText(found, 'created_at'),
         updated: maybeText(found, 'updated_at'),
     };
-    return new Milestone({
+    return {
         number: read.number,
         title: read.title,
         description: read.description,
@@ -205,7 +205,7 @@ function labMilestone(node: Node): Milestone {
         created: atAny(read.created),
         updated: atAny(read.updated),
         closed: undefined,
-    });
+    };
 }
 
 /**
