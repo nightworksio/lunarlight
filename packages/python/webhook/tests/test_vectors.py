@@ -267,29 +267,54 @@ def test_every_signed_delivery_is_signed_again_to_the_same_answer() -> None:
     reproduced: Counter[str] = Counter()
     for case, text in read("webhook"):
         given, expected = vector(without_seams(text), "webhook", case)
-        by_key = "openid" not in given and "id_token" not in given and "sign" not in given
-        if not by_key or expected.get("ok", {}).get("proof") != "signed":
-            continue
-        name = given.get("vendor") or "own"
-        carried = [(header, value) for header, value in given["headers"]]
-        again = signed_again(case, given)
-        assert again, f"{case}: no key signs it"
-        for written, keys in again:
-            sent = {**given, "headers": written, "keys": keys}
-            assert {"ok": proven(delivered(sent))} == expected, case
-            signed[name] += 1
-            if all(
-                any(own.lower() == header.lower() and its == value for own, its in carried) for header, value in written
-            ):
-                reproduced[name] += 1
+        if signs_again(given, expected):
+            resigned(case, given, expected, signed, reproduced)
     for name in VENDORS:
-        try:
-            sign(body=b"", key=Key(Secret("x")), at="1970-01-01T00:00:00Z", vendor=name)
-        except Unsigned as refused:
-            if refused.kind == "presented":
-                continue
+        if signs_nothing(name):
+            continue
         assert name in signed, f"{name} is signed by no vector"
         assert name in ED25519 or name in reproduced, f"{name} is signed as no vector carries it"
+
+
+def signs_again(given: dict[str, Any], expected: dict[str, Any]) -> bool:
+    """Whether a vector is a delivery its keys verify as signed, which is
+    signed again."""
+    by_key = "openid" not in given and "id_token" not in given and "sign" not in given
+    return by_key and expected.get("ok", {}).get("proof") == "signed"
+
+
+def resigned(
+    case: str, given: dict[str, Any], expected: dict[str, Any], signed: Counter[str], reproduced: Counter[str]
+) -> None:
+    """The delivery of ``case`` signed again, each time verified to the
+    answer ``expected``, and counted under its vendor in ``signed``, and in
+    ``reproduced`` where the headers written are ones the delivery carries."""
+    name = given.get("vendor") or "own"
+    carried = [(header, value) for header, value in given["headers"]]
+    again = signed_again(case, given)
+    assert again, f"{case}: no key signs it"
+    for written, keys in again:
+        sent = {**given, "headers": written, "keys": keys}
+        assert {"ok": proven(delivered(sent))} == expected, case
+        signed[name] += 1
+        if carries(carried, written):
+            reproduced[name] += 1
+
+
+def carries(carried: list[tuple[str, str]], written: list[list[str]]) -> bool:
+    """Whether every header ``written`` is one of those ``carried``, its
+    name in either case and its value as it is."""
+    return all(any(own.lower() == header.lower() and its == value for own, its in carried) for header, value in written)
+
+
+def signs_nothing(vendor: str) -> bool:
+    """Whether the scheme of ``vendor`` signs nothing, which it tells by
+    refusing a key as presented."""
+    try:
+        sign(body=b"", key=Key(Secret("x")), at="1970-01-01T00:00:00Z", vendor=vendor)
+    except Unsigned as refused:
+        return refused.kind == "presented"
+    return False
 
 
 def test_the_constants_are_the_crates() -> None:
