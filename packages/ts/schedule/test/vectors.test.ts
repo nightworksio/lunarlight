@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 
+import { thrown } from '../../tools/thrown.ts';
 import { failures } from '../../tools/vectors.ts';
 import { Cron } from '../src/index.ts';
 import { answer, places } from './answer.ts';
@@ -34,16 +35,6 @@ test('an input this runner does not know is refused', () => {
 
 test('a refusal names the field it is about, and only where it is about one', () => {
     expect(places(new Error('other'))).toEqual({});
-    expect(places(failed(() => Cron.parse('@reboot')))).toEqual({});
-    expect(places(failed(() => Cron.parse('* 24 * * *')))).toEqual({ field: 'hour' });
+    expect(places(thrown(() => Cron.parse('@reboot')))).toEqual({});
+    expect(places(thrown(() => Cron.parse('* 24 * * *')))).toEqual({ field: 'hour' });
 });
-
-/** What `run` throws. */
-function failed(run: () => unknown): unknown {
-    try {
-        run();
-    } catch (error) {
-        return error;
-    }
-    throw new Error('it was not refused');
-}
