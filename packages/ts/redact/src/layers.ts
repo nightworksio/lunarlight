@@ -1,7 +1,7 @@
 // The package's own gate: a text read in every way a secret may have been written into it, for a
 // host that has no module, or a module of another version.
 
-import { fromLenientBase64, utf8 } from '@nightworksio/lunarlight-bytes';
+import { fromLenientBase64, utf8, XML_ENTITIES } from '@nightworksio/lunarlight-bytes';
 import { percentDecode } from '@nightworksio/lunarlight-http';
 import { inspectedAs } from '@nightworksio/lunarlight-secret';
 
@@ -123,15 +123,6 @@ function escape(text: string, at: number): Escaped {
     return [{ n: '\n', r: '\r', t: '\t' }[sign] ?? sign, 2];
 }
 
-/** What each entity XML and HTML write by a name stands for. */
-const NAMED: Readonly<Record<string, string>> = {
-    amp: '&',
-    lt: '<',
-    gt: '>',
-    quot: '"',
-    apos: "'",
-};
-
 /** `&amp;` and `&#x2F;`, as XML and HTML write a character. */
 function entity(text: string, at: number): Escaped {
     const LONGEST = 8;
@@ -140,7 +131,7 @@ function entity(text: string, at: number): Escaped {
         return undefined;
     }
     const name = text.slice(at + 1, at + 1 + end);
-    const said = Object.hasOwn(NAMED, name) ? NAMED[name] : numbered(name);
+    const said = XML_ENTITIES.get(name) ?? numbered(name);
     return said === undefined ? undefined : [said, end + 2];
 }
 
