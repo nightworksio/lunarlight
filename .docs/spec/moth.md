@@ -89,6 +89,54 @@ architecture table names beside it: a native process and Lambda on the
 machine's own, Workers on `wasm32-unknown-unknown`, Spin on
 `wasm32-wasip2` and Fastly Compute on `wasm32-wasip1`.
 
+### A native process
+
+`moth-tokio` serves an application from a process that keeps running,
+over `hyper` on `tokio`.
+
+- **Its database, by configuration.** An address names it, read from
+  `DATABASE_URL` where the process reads its environment: `postgres://`
+  or `postgresql://` for `store-postgres`, `sqlite:` and a path for a
+  file of `store-sqlite`'s, and `sqlite::memory:` for a database in
+  memory. The application names the host's store and not the backend, so
+  one build runs over either, chosen where it is deployed. The address
+  is a secret: an error names it, and never quotes it.
+- **Where it listens.** `LISTEN`, a whole address, or else `PORT`, at
+  every address of the machine; `127.0.0.1:8080` without either.
+- **What it gives.** The database behind `store`'s `Sql` port and a `Kv`
+  over it, `egress-reqwest`'s client for requests and `egress-tokio`'s
+  for connections, both held to one egress policy, the system's clock
+  and its random bytes, which each request's id is drawn from, and a
+  timer on `tokio`'s.
+- **Its connections.** Each is served in HTTP/1.1 or HTTP/2, as its first
+  bytes say, in plain text; TLS is a proxy's in front of the process. A
+  client that has not sent a request's head in thirty seconds is let go
+  of.
+- **The body.** As Fastly's: none where its `Content-Length` announces
+  more than the limit, and one byte past the limit otherwise. A body
+  that breaks off is answered `400` and reaches no handler.
+- **Jobs.** Each of the application's jobs is fired by a timer at each
+  instant its schedule fires, the wall clock read again once a minute at
+  least, so that a clock set right or a machine that slept moves a run by
+  no more than that. Two runs of one job never overlap: a run that
+  outlasts the time to the next instant passes over those it missed.
+- **Queues.** Where the application consumes a queue, the queues' table
+  is laid out as it starts, and polled for as long as it serves: at once
+  again where a poll claimed a whole batch of a queue, and after a pause,
+  a second unless it is set, otherwise.
+- **Stopping.** On `SIGTERM` or `SIGINT` it accepts no connection, begins
+  no job and no poll, and gives the requests, the jobs and the poll under
+  way a grace, twenty seconds unless it is set, before it cuts them.
+- **What it says.** A line of its own where it listens, where a job or a
+  poll panicked, a poll failed or a claim ran out before its verdict, and
+  where it stopped, each through a redactor, on the standard error unless
+  it is given a sink. A run or a poll that panics ends itself alone. The
+  application's own lines go where the application names.
+
+Its tests serve it on a listener of the machine and ask it with clients
+of HTTP/1.1 and HTTP/2. CI runs its queues against a Postgres server of
+the job's own, as `store-postgres`'s suite.
+
 ### Fastly Compute
 
 `moth-fastly` takes Fastly's library, which brings second versions of
