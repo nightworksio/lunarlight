@@ -28,6 +28,7 @@
 //! `Default::default()` is not seen, and neither is a doc test.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
 use proc_macro2::{Delimiter, TokenStream, TokenTree};
@@ -86,7 +87,7 @@ pub fn together(directory: &Path, path: &Path) -> String {
     let Ok(below) = path.strip_prefix(directory) else {
         return path.display().to_string();
     };
-    let mut names = below.iter().filter_map(|name| name.to_str());
+    let mut names = below.iter().filter_map(OsStr::to_str);
     match (names.next(), names.next()) {
         (Some("src") | None, _) | (Some(_), None) => "src".to_owned(),
         (Some(kind), Some(first)) => {
