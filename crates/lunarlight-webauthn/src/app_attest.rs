@@ -59,12 +59,12 @@
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
-use lunarlight_cbor::{Document, Limits};
-use lunarlight_crypto::x509::{Certificate, ChainError, Check, MOST_CHAIN};
+use lunarlight_cbor::{Document, Item, Limits};
+use lunarlight_crypto::x509::{Certificate, ChainError, Check};
 use lunarlight_crypto::{Algorithm, Curve, Digest, Material, Verifier};
 use serde_json::Value;
 
-use crate::attestation::{AttestationObject, NONCE, holds, nonce};
+use crate::attestation::{AttestationObject, NONCE, X5c, certificates, chain, holds, nonce};
 use crate::auth_data::AuthenticatorData;
 use crate::error::{Error, Kind};
 use crate::party::{MOST_CONFIGURATION_BYTES, listed_once, texts};
@@ -266,7 +266,7 @@ impl AppAttest {
     /// It is read before it is checked: the attestation object
     /// ([`Kind::AttestationObject`]) of the format `apple-appattest`
     /// ([`Kind::UnsupportedFormat`]), its statement of `x5c`, 1 to
-    /// [`MOST_CHAIN`] certificates, and `receipt`, bytes, and nothing else
+    /// [`MOST_CHAIN`](lunarlight_crypto::x509::MOST_CHAIN) certificates, and `receipt`, bytes, and nothing else
     /// ([`Kind::AttestationStatement`]), and its authenticator data, which
     /// attests a key ([`Kind::AuthenticatorData`]). It is then checked in
     /// Apple's order: the certificates are read ([`Kind::Certificate`]) and
@@ -294,22 +294,19 @@ impl AppAttest {
         if object.format != FORMAT {
             return Err(Kind::UnsupportedFormat.into());
         }
-        let (x5c, receipt) = statement(&object.statement)?;
+        let document = Document::read(&object.statement, Limits::new())
+            .map_err(|_| Error::new(Kind::AttestationStatement))?;
+        let (x5c, receipt) = statement(&document.root())?;
         let data = AuthenticatorData::read_unflagged(&object.auth_data)?;
         let attested = *data.attested().ok_or(Kind::AuthenticatorData)?;
         let launched = Launched::read(data.extensions())?;
-        let mut chain = Vec::with_capacity(x5c.len());
-        for der in &x5c {
-            chain.push(Certificate::read(der).map_err(Error::certificate)?);
-        }
+        let (credential, chain) = certificates(&x5c)?;
         let check = Check::new(&self.roots, now);
         match check.verify(&verifier, &chain).await {
             Ok(()) => {}
             Err(ChainError::NoRoot) => return Err(Kind::NoRoot.into()),
             Err(error) => return Err(Error::chain(error)),
         }
-        // The statement holds one certificate at the least.
-        let credential = chain.first().ok_or(Kind::AttestationStatement)?;
         let expected = Digest::of([object.auth_data.as_slice(), client_data_hash].concat());
         let named = credential
             .extension(NONCE)
@@ -353,7 +350,7 @@ impl AppAttest {
                 app_id,
                 environment,
             ),
-            receipt,
+            receipt: receipt.to_vec(),
             launched,
         })
     }
@@ -568,29 +565,17 @@ impl Launched {
     }
 }
 
-/// The certificates and the receipt an App Attest statement holds: a map of
-/// `x5c`, 1 to [`MOST_CHAIN`] certificates' bytes, the credential
-/// certificate first, and `receipt`, bytes, each once and nothing else.
-fn statement(statement: &[u8]) -> Result<(Vec<Vec<u8>>, Vec<u8>), Error> {
-    let document = Document::read(statement, Limits::new())
-        .map_err(|_| Error::new(Kind::AttestationStatement))?;
-    let members = document.root().map().ok_or(Kind::AttestationStatement)?;
+/// The certificates and the receipt an App Attest statement, `statement`,
+/// holds: a map of `x5c`, 1 to [`MOST_CHAIN`](lunarlight_crypto::x509::MOST_CHAIN) certificates' bytes read as
+/// every statement's are, the credential certificate first, and
+/// `receipt`, bytes, each once and nothing else.
+fn statement<'d>(statement: &Item<'d>) -> Result<(X5c<'d>, &'d [u8]), Error> {
+    let members = statement.map().ok_or(Kind::AttestationStatement)?;
     let (mut x5c, mut receipt) = (None, None);
     for (name, value) in members {
         match name.text() {
-            Some("x5c") => {
-                let items = value.array().ok_or(Kind::AttestationStatement)?;
-                let chain = items
-                    .map(|item| item.bytes().map(<[u8]>::to_vec))
-                    .collect::<Option<Vec<_>>>()
-                    .filter(|chain| (1..=MOST_CHAIN).contains(&chain.len()))
-                    .ok_or(Kind::AttestationStatement)?;
-                x5c = Some(chain);
-            }
-            Some("receipt") => {
-                let bytes = value.bytes().ok_or(Kind::AttestationStatement)?;
-                receipt = Some(bytes.to_vec());
-            }
+            Some("x5c") => x5c = Some(chain(&value).ok_or(Kind::AttestationStatement)?),
+            Some("receipt") => receipt = Some(value.bytes().ok_or(Kind::AttestationStatement)?),
             _ => return Err(Kind::AttestationStatement.into()),
         }
     }

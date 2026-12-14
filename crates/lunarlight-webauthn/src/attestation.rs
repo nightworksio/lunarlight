@@ -175,14 +175,14 @@ impl<'d> Statement<'d> {
 /// The certificates' bytes an `x5c` holds: the attestation's own, then
 /// those of the authorities above it, [`MOST_CHAIN`] at most in all.
 #[derive(Debug)]
-struct X5c<'d> {
-    own: &'d [u8],
-    above: Vec<&'d [u8]>,
+pub(crate) struct X5c<'d> {
+    pub(crate) own: &'d [u8],
+    pub(crate) above: Vec<&'d [u8]>,
 }
 
 /// The `x5c` `item` is: a list of 1 to [`MOST_CHAIN`] certificates'
-/// bytes.
-fn chain<'d>(item: &Item<'d>) -> Option<X5c<'d>> {
+/// bytes, as every statement and App Attest's write one.
+pub(crate) fn chain<'d>(item: &Item<'d>) -> Option<X5c<'d>> {
     let mut items = item.array()?;
     if items.len() > MOST_CHAIN {
         return None;
@@ -313,7 +313,7 @@ async fn single<V: Verifier + ?Sized>(
 
 /// The certificates of an `x5c`, read: the attestation's own, and the
 /// whole chain, that one first.
-fn certificates(x5c: &X5c<'_>) -> Result<(Certificate, Vec<Certificate>), Error> {
+pub(crate) fn certificates(x5c: &X5c<'_>) -> Result<(Certificate, Vec<Certificate>), Error> {
     let own = Certificate::read(x5c.own).map_err(Error::certificate)?;
     let mut chain = vec![own.clone()];
     for der in &x5c.above {

@@ -124,7 +124,7 @@ fn an_attestation_is_an_app_attest_object_with_a_chain_and_a_receipt() {
     assert_eq!(attest(object(chain)), Kind::AuthenticatorData);
     // {"x5c": [h'00'], "receipt": h'ff'}
     assert_eq!(
-        statement(&hex("a263783563814100677265636569707441ff")),
+        read_statement(&hex("a263783563814100677265636569707441ff")),
         Ok((vec![vec![0]], vec![0xff]))
     );
     for refused in [
@@ -139,11 +139,20 @@ fn an_attestation_is_an_app_attest_object_with_a_chain_and_a_receipt() {
         "80",
     ] {
         assert_eq!(
-            statement(&hex(refused)).map_err(|error| error.reason()),
+            read_statement(&hex(refused)),
             Err(Kind::AttestationStatement),
             "{refused}"
         );
     }
+}
+
+/// The certificates and the receipt the statement `written` holds, or the
+/// kind it is refused with.
+fn read_statement(written: &[u8]) -> Result<(Vec<Vec<u8>>, Vec<u8>), Kind> {
+    let document = Document::read(written, Limits::new()).map_err(|_| Kind::AttestationStatement)?;
+    let (x5c, receipt) = statement(&document.root()).map_err(|error| error.reason())?;
+    let chain = std::iter::once(x5c.own).chain(x5c.above);
+    Ok((chain.map(<[u8]>::to_vec).collect(), receipt.to_vec()))
 }
 
 #[test]
