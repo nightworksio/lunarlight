@@ -187,6 +187,28 @@ async fn of_two_ticks_that_read_one_instant_one_claims_the_run() {
 }
 
 #[tokio::test]
+async fn a_run_another_tick_claimed_first_is_not_run_again() {
+    let (sqlite, clock, app) = (
+        Sqlite::in_memory().unwrap(),
+        FakeClock::at(at(30)),
+        sweeping(),
+    );
+    lay_out(&sqlite).await.unwrap();
+    tick(&sqlite, &clock, &app, Polling::new()).await;
+    // Another tick moved the row on first, so this one's claim moves none.
+    let claimed =
+        "CREATE TRIGGER claimed BEFORE UPDATE ON lunarlight_cron BEGIN SELECT RAISE(IGNORE); END";
+    run_sql(&sqlite, claimed).await;
+    clock.set(at(90));
+    let ticked = tick(&sqlite, &clock, &app, Polling::new()).await;
+    assert!(ticked.broke.is_empty());
+    assert_eq!(
+        app.context().runs(),
+        Vec::<(String, std::time::SystemTime)>::new()
+    );
+}
+
+#[tokio::test]
 async fn a_job_that_fails_is_said_by_its_name_and_keeps_no_other_from_running() {
     let app = App::new(Ran::default())
         .schedule("stuck", every("* * * * *"), stuck)
