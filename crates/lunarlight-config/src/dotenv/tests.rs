@@ -99,7 +99,8 @@ fn a_setting_stays_under_the_comment_that_explains_it() {
     file.put("KEY", "new").unwrap();
     assert_eq!(
         file.text(),
-        "# why this matters\nKEY=new\n# something else\nOTHER=x\n"
+        "# why this matters\nKEY=new # was\n# something else\nOTHER=x\n",
+        "the comment after the value stays beside it"
     );
     let mut file = read("KEY = old\r\n");
     file.put("KEY", "new").unwrap();
@@ -108,6 +109,19 @@ fn a_setting_stays_under_the_comment_that_explains_it() {
         "KEY = new\r\n",
         "the line end and the spacing stay"
     );
+}
+
+/// What follows a closing quote on its line is not read, so a plain value
+/// written before it is quoted where it would run on into it.
+#[test]
+fn a_plain_value_is_quoted_where_what_follows_on_its_line_would_run_on() {
+    let mut file = read("A='x'junk\nB=\"x\" # note\n");
+    file.set("A", "y").unwrap();
+    file.set("B", "").unwrap();
+    assert_eq!(file.text(), "A=\"y\"junk\nB=\"\" # note\n");
+    assert_eq!((get(&file, "A"), get(&file, "B")), (Some("y"), Some("")));
+    file.set("B", "z").unwrap();
+    assert_eq!(file.text(), "A=\"y\"junk\nB=z # note\n");
 }
 
 #[test]
@@ -176,7 +190,7 @@ fn a_quoted_value_over_several_lines_is_one_setting_and_is_set_whole() {
     assert_eq!(get(&file, "B"), Some("2"));
     assert_eq!(get(&file, "C"), Some("'open"));
     file.put("A", "x").unwrap();
-    assert_eq!(file.text(), "A=x\nB=2\nC='open\n");
+    assert_eq!(file.text(), "A=x # note\nB=2\nC='open\n");
     let file = read("A=\"never closed\nB=2\n");
     assert_eq!(get(&file, "A"), Some("\"never closed"));
     assert_eq!(get(&file, "B"), Some("2"));

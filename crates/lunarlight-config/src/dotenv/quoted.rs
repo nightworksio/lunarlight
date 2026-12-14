@@ -53,6 +53,20 @@ pub(super) fn written(value: &str) -> String {
     out
 }
 
+/// The value as it is written before `tail`, what stays of its line after
+/// it: as [`written`] writes it, and in double quotes where it is plain and
+/// Compose would read `tail`, or a comment right after the `=`, as more of
+/// it. A quoted value ends at its quote, and whatever follows on the line
+/// is not read; a plain one runs on to ` #`.
+pub(super) fn written_before(value: &str, tail: &str) -> String {
+    let out = written(value);
+    let line = format!("{out}{tail}");
+    if !plain(value) || bare(line.trim_start_matches([' ', '\t'])) == out {
+        return out;
+    }
+    format!("\"{value}\"")
+}
+
 /// The value of a quoted setting whose quote is at byte `at` of `text`,
 /// and the byte its closing quote is at: none where `at` holds no quote, or
 /// no quote closes it, which Compose refuses outright.
@@ -96,9 +110,9 @@ pub(super) fn closed(text: &str, at: usize) -> Option<(Value, usize)> {
 }
 
 /// The value of a setting whose text after its `=` is `raw` and holds no
-/// quoted value: up to ` #`, white space at its ends gone, and `$$` read as
-/// one `$`. An opening quote nothing closes is a value Compose refuses; the
-/// text is kept as written, which is what the operator will find there.
+/// quoted value: [`bare`], and `$$` read as one `$`. An opening quote
+/// nothing closes is a value Compose refuses; the text is kept as written,
+/// which is what the operator will find there.
 pub(super) fn unquoted(raw: &str) -> Value {
     let text = raw.trim_start_matches([' ', '\t']);
     if text.starts_with(['"', '\'']) {
@@ -107,12 +121,19 @@ pub(super) fn unquoted(raw: &str) -> Value {
             refers: false,
         };
     }
-    let value = text.split_once(" #").map_or(text, |(value, _)| value);
-    let value = value.trim_end_matches([' ', '\t', '\r', '\u{B}', '\u{C}']);
+    let value = bare(text);
     Value {
         text: dollars(value),
         refers: refers(value),
     }
+}
+
+/// The value an unquoted `text` holds, from its first byte: up to ` #`, and
+/// white space at its end gone. What follows is a comment, or white space
+/// before one, which is not the value's.
+pub(super) fn bare(text: &str) -> &str {
+    let value = text.split_once(" #").map_or(text, |(value, _)| value);
+    value.trim_end_matches([' ', '\t', '\r', '\u{B}', '\u{C}'])
 }
 
 /// The escapes a double-quoted value takes, with `\$` kept as the `$$`

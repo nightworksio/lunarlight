@@ -72,8 +72,10 @@ struct Entry {
     value: Value,
     /// Where its first line starts.
     start: usize,
-    /// What follows its `=` and the white space after it, to the end of
-    /// its last line's text.
+    /// Its value as written: from after its `=` and the white space after
+    /// it to its closing quote, or where it is unquoted to the comment after
+    /// it and the white space before that; to the end of its line's text
+    /// where it opens a quote nothing closes.
     raw: Range<usize>,
     /// Where the line after its last starts.
     end: usize,
@@ -158,9 +160,11 @@ impl Dotenv {
     /// in double quotes with `\`, `"` and `$` escaped, and a line end
     /// written as its escape, otherwise.
     ///
-    /// What follows its `=` is rewritten, but for the white space straight
-    /// after it, which keeps it under the comment that explains it; where
-    /// it is set more than once, the last, which Compose reads.
+    /// Its value as written is rewritten, its quotes among them, and the
+    /// white space straight after its `=` and a comment after it stay, which
+    /// keeps it under the comment that explains it and beside the one that
+    /// says what it is; where it is set more than once, the last, which
+    /// Compose reads.
     ///
     /// # Errors
     ///
@@ -172,7 +176,8 @@ impl Dotenv {
     pub fn set(&mut self, key: &str, value: &str) -> Result<(), Error> {
         let raw = self.found(key)?.raw.clone();
         let (before, after) = (self.slice(..raw.start), self.slice(raw.end..));
-        let text = format!("{before}{}{after}", quoted::written(value));
+        let tail = after.split(['\n', '\r']).next().unwrap_or_default();
+        let text = format!("{before}{}{after}", quoted::written_before(value, tail));
         self.written(key, value, &text)
     }
 
@@ -225,10 +230,15 @@ impl Dotenv {
             // The setting that opens a quote nothing closes, and not one
             // whose value, read, starts with a quote, as `K="'"` does. A
             // value written as `set` writes it reads back unless one does.
+            // Where none is found, the start of the file is the place, and
+            // no setting is named.
             let open = self.entries.iter().find(|entry| entry.open);
             let at = open.map_or(0, |entry| entry.start);
-            let keys = open.map(|entry| &entry.key);
-            return Err(Error::new(Kind::Unclosed, &self.text, at).about(keys.as_slice()));
+            let refused = Error::new(Kind::Unclosed, &self.text, at);
+            return Err(match open {
+                Some(entry) => refused.about(&[&entry.key]),
+                None => refused,
+            });
         }
         *self = read;
         Ok(())
@@ -373,13 +383,19 @@ fn entry(text: &str, lines: &[Line], line: Line, next: &mut usize) -> Option<Ent
             last = more;
             *next = next.saturating_add(1);
         }
-        (value, last.content, last.end, false)
+        (value, closing.saturating_add(1), last.end, false)
     } else {
         // A value that starts with a quote and is not closed opens one.
         let open = text
             .get(value_at..)
             .is_some_and(|rest| rest.starts_with(['"', '\'']));
-        (quoted::unquoted(after), line.content, line.end, open)
+        let rest = text.get(value_at..line.content).unwrap_or_default();
+        let raw_end = if open {
+            line.content
+        } else {
+            value_at.saturating_add(quoted::bare(rest).len())
+        };
+        (quoted::unquoted(after), raw_end, line.end, open)
     };
     Some(Entry {
         key: key.to_owned(),
