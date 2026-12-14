@@ -21,6 +21,8 @@ pub fn get_module(module: ModuleBuilder) -> ModuleBuilder {
     let module = crate::cbor::register(module);
     #[cfg(feature = "clock")]
     let module = crate::clock::register(module);
+    #[cfg(feature = "crawl")]
+    let module = crate::crawl::register(module);
     #[cfg(feature = "glob")]
     let module = crate::glob::register(module);
     #[cfg(feature = "ip")]

@@ -1212,6 +1212,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-crawl"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-lines",
+ "lunarlight-xml",
+]
+
+[[package]]
 name = "lunarlight-crypto"
 version = "0.0.0"
 dependencies = [
@@ -1329,6 +1337,7 @@ dependencies = [
  "lunarlight-bridge",
  "lunarlight-cbor",
  "lunarlight-clock",
+ "lunarlight-crawl",
  "lunarlight-glob",
  "lunarlight-ip",
  "lunarlight-named",

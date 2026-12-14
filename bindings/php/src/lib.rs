@@ -8,6 +8,8 @@
 //!   bounds;
 //! - `clock`: the interface a component is told the time through, the
 //!   host's clock, and one that stands still for a test;
+//! - `crawl`: a robots.txt read as RFC 9309 reads it, within bounds, and
+//!   sitemaps read and written;
 //! - `glob`: globs over paths matched in bounded time, what each wildcard
 //!   took of a path and the path written back from it, and paths kept
 //!   below their root;
@@ -36,8 +38,9 @@
 //! store a delivery is accepted once by, is asked through the bridge's
 //! question loop, and answered by the callable or the object PHP handed
 //! over. A component the extension alone carries, as `secret`, `backoff`,
-//! `cbor`, `clock`, `glob`, `ip`, `named`, `shown` or `units`, is glue over
-//! its crate, which calls what PHP handed over as it calls its own port.
+//! `cbor`, `clock`, `crawl`, `glob`, `ip`, `named`, `shown` or `units`, is
+//! glue over its crate, which calls what PHP handed over as it calls its
+//! own port.
 //!
 //! The classes of those five are under `Lunarlight\Native\<Component>\`,
 //! and every other component's under `Lunarlight\<Component>\`; each takes
@@ -80,9 +83,12 @@ mod cases;
 mod cbor;
 #[cfg(feature = "clock")]
 mod clock;
+#[cfg(feature = "crawl")]
+mod crawl;
 #[cfg(any(
     feature = "backoff",
     feature = "cbor",
+    feature = "crawl",
     feature = "glob",
     feature = "ip",
     feature = "locale",
@@ -98,6 +104,7 @@ mod enumeration;
     feature = "backoff",
     feature = "cbor",
     feature = "clock",
+    feature = "crawl",
     feature = "glob",
     feature = "ip",
     feature = "locale",
@@ -136,6 +143,7 @@ mod named;
     feature = "backoff",
     feature = "cbor",
     feature = "clock",
+    feature = "crawl",
     feature = "glob",
     feature = "named",
     feature = "redact",
@@ -154,6 +162,7 @@ mod statement;
 #[cfg(any(
     feature = "backoff",
     feature = "cbor",
+    feature = "crawl",
     feature = "glob",
     feature = "ip",
     feature = "locale",

@@ -104,7 +104,12 @@ pub(crate) fn backed(value: &Zval, class: &str) -> Result<String, PhpException> 
         .ok_or_else(|| failure::type_error(format!("a case of {class} or its value was expected")))
 }
 
-#[cfg(any(feature = "cbor", feature = "glob", feature = "named"))]
+#[cfg(any(
+    feature = "cbor",
+    feature = "crawl",
+    feature = "glob",
+    feature = "named"
+))]
 /// `count` as PHP's integer. A count of what PHP holds, a string's bytes or
 /// a bound PHP set, is never past what one holds; past it, it is the most
 /// one holds.

@@ -9,6 +9,7 @@
 use ext_php_rs::zend::ClassEntry;
 
 #[cfg(any(
+    feature = "crawl",
     feature = "glob",
     feature = "ip",
     feature = "redact",
@@ -86,6 +87,7 @@ pub(crate) unsafe fn registered(entry: *mut ClassEntry) -> &'static ClassEntry {
 // loaded.
 unsafe extern "C" {
     #[cfg(any(
+        feature = "crawl",
         feature = "glob",
         feature = "ip",
         feature = "redact",

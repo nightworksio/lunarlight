@@ -190,6 +190,7 @@ fn running_theirs() -> bool {
     debug_assertions,
     feature = "backoff",
     feature = "cbor",
+    feature = "crawl",
     feature = "glob",
     feature = "ip",
     feature = "locale",

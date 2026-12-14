@@ -28,6 +28,15 @@ use Lunarlight\Cbor\Item;
 use Lunarlight\Cbor\Limits;
 use Lunarlight\Clock\StoppedClock;
 use Lunarlight\Clock\SystemClock;
+use Lunarlight\Crawl\Agent;
+use Lunarlight\Crawl\Entry;
+use Lunarlight\Crawl\Limits as CrawlLimits;
+use Lunarlight\Crawl\Robots;
+use Lunarlight\Crawl\Rule;
+use Lunarlight\Crawl\Sitemap;
+use Lunarlight\Crawl\SitemapError;
+use Lunarlight\Crawl\Verdict;
+use Lunarlight\Crawl\WriteError;
 use Lunarlight\Glob\Candidate;
 use Lunarlight\Glob\Capture;
 use Lunarlight\Glob\Captures;
@@ -175,6 +184,36 @@ final class NothingPrintsTest extends TestCase
             SystemClock::class => [static fn(): object => new SystemClock(), self::SHOWN],
             StoppedClock::class => [
                 static fn(): object => new StoppedClock(new DateTimeImmutable('2027-01-15T08:00:00Z')),
+                self::SHOWN,
+            ],
+            // crawl: a robots.txt and a sitemap are a site's public files, and what is read of them is
+            // shown as it is. What is made here holds a credential only where nothing is read of it,
+            // a comment, and a refusal shows nothing of what it refused.
+            CrawlLimits::class => [static fn(): object => new CrawlLimits(), self::SHOWN],
+            Robots::class => [static fn(): object => self::robots(), self::SHOWN],
+            Agent::class => [static fn(): object => self::robots()->agent('x'), self::SHOWN],
+            Verdict::class => [static fn(): object => self::robots()->agent('x')->check('/a'), self::SHOWN],
+            Rule::class => [
+                static fn(): object => self::present(self::robots()->agent('x')->check('/a')->rule),
+                self::SHOWN,
+            ],
+            Entry::class => [static fn(): object => new Entry('https://example.com/'), self::SHOWN],
+            Sitemap::class => [
+                static fn(): object => Sitemap::read(
+                    '<!-- ' . self::SECRET . ' --><urlset><url><loc>/a</loc></url></urlset>',
+                ),
+                self::SHOWN,
+            ],
+            SitemapError::class => [
+                static fn(): object => self::thrown(
+                    static fn(): mixed => Sitemap::read('<rss>' . self::SECRET . '</rss>'),
+                ),
+                self::SHOWN,
+            ],
+            WriteError::class => [
+                static fn(): object => self::thrown(
+                    static fn(): mixed => Sitemap::urls([new Entry("/\u{1}" . self::SECRET)])->write(),
+                ),
                 self::SHOWN,
             ],
             // glob: a glob may be written with any text, which it shows by `__toString()` alone; what
@@ -648,6 +687,12 @@ final class NothingPrintsTest extends TestCase
     private static function cbor(): string
     {
         return \chr(0x60 + \strlen(self::SECRET)) . self::SECRET;
+    }
+
+    /** A robots.txt whose one rule disallows `/a`, with a credential in a comment, which is not read. */
+    private static function robots(): Robots
+    {
+        return Robots::read('# ' . self::SECRET . "\nUser-agent: *\nDisallow: /a\n");
     }
 
     private static function der(): string

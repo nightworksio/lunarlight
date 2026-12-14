@@ -21,6 +21,7 @@ use ext_php_rs::boxed::ZBox;
 #[cfg(any(
     feature = "backoff",
     feature = "cbor",
+    feature = "crawl",
     feature = "glob",
     feature = "ip",
     feature = "redact",
@@ -33,6 +34,7 @@ use ext_php_rs::exception::{PhpException, PhpResult};
 #[cfg(any(
     feature = "backoff",
     feature = "cbor",
+    feature = "crawl",
     feature = "glob",
     feature = "ip",
     feature = "redact",
@@ -138,6 +140,7 @@ fn said(exception: &mut ZendObject, message: &str, previous: Option<Zval>) -> Ph
 #[cfg(any(
     feature = "backoff",
     feature = "cbor",
+    feature = "crawl",
     feature = "glob",
     feature = "ip",
     feature = "redact",
@@ -157,6 +160,7 @@ pub(crate) fn made_by_factories(class: ClassBuilder) -> ClassBuilder {
 #[cfg(any(
     feature = "backoff",
     feature = "cbor",
+    feature = "crawl",
     feature = "glob",
     feature = "ip",
     feature = "redact",

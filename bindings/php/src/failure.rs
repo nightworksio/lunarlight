@@ -155,6 +155,7 @@ pub(crate) fn thrown() -> PhpException {
     feature = "backoff",
     feature = "cbor",
     feature = "clock",
+    feature = "crawl",
     feature = "glob",
     feature = "ip",
     feature = "locale",
@@ -187,6 +188,7 @@ const MISSING: &str = "PHP has no such class or function";
 #[cfg(any(
     feature = "backoff",
     feature = "clock",
+    feature = "crawl",
     feature = "glob",
     feature = "locale",
     feature = "messageformat",
@@ -204,6 +206,7 @@ pub(crate) fn type_error(message: impl Into<String>) -> PhpException {
     feature = "backoff",
     feature = "cbor",
     feature = "clock",
+    feature = "crawl",
     feature = "glob",
     feature = "messageformat",
     feature = "named",
