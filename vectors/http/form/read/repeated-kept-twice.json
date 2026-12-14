@@ -1,0 +1,30 @@
+{
+  "component": "http",
+  "case": "form/read/repeated-kept-twice",
+  "input": {
+    "text": "to=a&cc=b&to=c&cc=d"
+  },
+  "expect": {
+    "ok": {
+      "fields": [
+        [
+          "to",
+          "a"
+        ],
+        [
+          "cc",
+          "b"
+        ],
+        [
+          "to",
+          "c"
+        ],
+        [
+          "cc",
+          "d"
+        ]
+      ],
+      "repeated": "to"
+    }
+  }
+}

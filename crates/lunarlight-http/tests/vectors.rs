@@ -127,6 +127,18 @@
 //!   refused: `escape` at a `%` that starts no escape, or `text` where the
 //!   bytes it decodes to are no UTF-8, `at` the byte of the text.
 //!
+//! A case of `form/` has `text` in its `input`, a form as it is written.
+//!
+//! - `form/read/…`: `input` may add `most_bytes` and `most_fields`, the
+//!   limits it is read within, the reader's own where either is absent.
+//!   `expect` is `{ "ok": { "fields", "repeated" } }`: each field's name
+//!   and value in order, and the first name given more than once, or
+//!   `null`. Where it is refused, `expect` is its kind: `too_long` or
+//!   `too_many`.
+//! - `form/get/…`: `input` adds `name`, and `expect` is `{ "ok": <value> }`,
+//!   the value of the field of that name, `null` where there is none, or
+//!   `repeated` where more than one field has it.
+//!
 //! A case of `token/check/` has `text` in its `input`, and `expect` is
 //! `{ "ok": <bool> }`, whether the text is a token of RFC 9110, whole.
 //!
@@ -387,7 +399,7 @@ mod runner {
         PathTemplate, Plain, Response, Untaken, WrittenLink, http_date, mail_date,
     };
     use lunarlight_http::{Credential, IdempotencyKey};
-    use lunarlight_http::{host, percent};
+    use lunarlight_http::{Form, form, host, percent};
     use lunarlight_secret::withheld::Quoted;
     use lunarlight_secret::{Secret, SecretText};
     use lunarlight_testkit::vectors::Vector;
@@ -458,6 +470,8 @@ mod runner {
         pub(crate) runs: Option<Vec<Vec<String>>>,
         pub(crate) answers: Option<Vec<crate::session::Answered>>,
         pub(crate) version: Option<String>,
+        pub(crate) most_bytes: Option<usize>,
+        pub(crate) most_fields: Option<usize>,
     }
 
     /// The answer to a vector of `case`, as a vector holds it.
@@ -736,6 +750,7 @@ mod runner {
             "cookie" => crate::cookie::answer(case, input),
             "media" => media(input),
             "percent" => percent(case, input),
+            "form" => form(case, input),
             "poll" => crate::poll::answer(input),
             "local" => crate::local::answer(input),
             "proxy" => crate::proxy::answer(case, input),
@@ -975,6 +990,38 @@ mod runner {
             Ok(text) => json!({ "ok": text }),
             Err(refused) => json!({ "ok": { "kind": refused.kind(), "at": refused.at() } }),
         }
+    }
+
+    /// The answer to a vector of `case` below `form/`.
+    fn form(case: &str, input: &Input) -> Json {
+        let text = input.text.as_deref().expect("the vector names a text");
+        let mut limits = form::Limits::new();
+        if let Some(bytes) = input.most_bytes {
+            limits = limits.bytes(bytes);
+        }
+        if let Some(fields) = input.most_fields {
+            limits = limits.fields(fields);
+        }
+        let read = match Form::read(text.as_bytes(), limits) {
+            Ok(read) => read,
+            Err(refused) => return json!({ "error": refused.kind() }),
+        };
+        if case.starts_with("form/get/") {
+            let name = input.name.as_deref().expect("the vector names a field");
+            return match read.get(name) {
+                Ok(value) => json!({ "ok": value.map(|value| value.expose().clone()) }),
+                Err(refused) => json!({ "error": refused.kind() }),
+            };
+        }
+        assert!(
+            case.starts_with("form/read/"),
+            "{case} is no kind of case this runner knows"
+        );
+        let fields: Vec<Json> = read
+            .fields()
+            .map(|(name, value)| json!([name, value.expose()]))
+            .collect();
+        json!({ "ok": { "fields": fields, "repeated": read.repeated() } })
     }
 
     /// The answer to a vector of `case` below `host/`.

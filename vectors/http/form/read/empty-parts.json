@@ -1,0 +1,22 @@
+{
+  "component": "http",
+  "case": "form/read/empty-parts",
+  "input": {
+    "text": "&&a=1&&=2&"
+  },
+  "expect": {
+    "ok": {
+      "fields": [
+        [
+          "a",
+          "1"
+        ],
+        [
+          "",
+          "2"
+        ]
+      ],
+      "repeated": null
+    }
+  }
+}

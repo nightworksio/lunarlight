@@ -1,0 +1,22 @@
+{
+  "component": "http",
+  "case": "form/read/no-utf-8-replaced",
+  "input": {
+    "text": "b=%FF%C3%A9&c=%C3"
+  },
+  "expect": {
+    "ok": {
+      "fields": [
+        [
+          "b",
+          "�é"
+        ],
+        [
+          "c",
+          "�"
+        ]
+      ],
+      "repeated": null
+    }
+  }
+}

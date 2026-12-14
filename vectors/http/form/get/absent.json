@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "form/get/absent",
+  "input": {
+    "text": "command=%2Fdeploy",
+    "name": "text"
+  },
+  "expect": {
+    "ok": null
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "form/get/name-escaped",
+  "input": {
+    "text": "a%20b=1",
+    "name": "a b"
+  },
+  "expect": {
+    "ok": "1"
+  }
+}

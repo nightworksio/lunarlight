@@ -1,0 +1,12 @@
+{
+  "component": "http",
+  "case": "form/get/too-long-before-asked",
+  "input": {
+    "text": "a=1",
+    "name": "a",
+    "most_bytes": 2
+  },
+  "expect": {
+    "error": "too_long"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "component": "http",
+  "case": "form/read/names-compared-as-written",
+  "input": {
+    "text": "To=a&to=b"
+  },
+  "expect": {
+    "ok": {
+      "fields": [
+        [
+          "To",
+          "a"
+        ],
+        [
+          "to",
+          "b"
+        ]
+      ],
+      "repeated": null
+    }
+  }
+}

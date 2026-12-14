@@ -1,0 +1,18 @@
+{
+  "component": "http",
+  "case": "form/read/escaped-plus",
+  "input": {
+    "text": "a%2Bb=c%2bd+e"
+  },
+  "expect": {
+    "ok": {
+      "fields": [
+        [
+          "a+b",
+          "c+d e"
+        ]
+      ],
+      "repeated": null
+    }
+  }
+}

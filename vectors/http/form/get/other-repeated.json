@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "form/get/other-repeated",
+  "input": {
+    "text": "to=a&to=b&cc=c",
+    "name": "cc"
+  },
+  "expect": {
+    "ok": "c"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "component": "http",
+  "case": "form/read/broken-escapes-kept",
+  "input": {
+    "text": "a=%zz%4&b=%"
+  },
+  "expect": {
+    "ok": {
+      "fields": [
+        [
+          "a",
+          "%zz%4"
+        ],
+        [
+          "b",
+          "%"
+        ]
+      ],
+      "repeated": null
+    }
+  }
+}

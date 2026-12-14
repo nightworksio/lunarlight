@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "form/read/empty",
+  "input": {
+    "text": ""
+  },
+  "expect": {
+    "ok": {
+      "fields": [],
+      "repeated": null
+    }
+  }
+}

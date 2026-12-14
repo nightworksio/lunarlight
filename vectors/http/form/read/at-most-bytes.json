@@ -1,0 +1,28 @@
+{
+  "component": "http",
+  "case": "form/read/at-most-bytes",
+  "input": {
+    "text": "a=1&b=2&c=3",
+    "most_bytes": 11,
+    "most_fields": 3
+  },
+  "expect": {
+    "ok": {
+      "fields": [
+        [
+          "a",
+          "1"
+        ],
+        [
+          "b",
+          "2"
+        ],
+        [
+          "c",
+          "3"
+        ]
+      ],
+      "repeated": null
+    }
+  }
+}

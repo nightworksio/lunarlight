@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "form/get/empty-value",
+  "input": {
+    "text": "ssl_check",
+    "name": "ssl_check"
+  },
+  "expect": {
+    "ok": ""
+  }
+}

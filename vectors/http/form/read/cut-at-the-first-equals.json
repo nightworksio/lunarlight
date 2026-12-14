@@ -1,0 +1,18 @@
+{
+  "component": "http",
+  "case": "form/read/cut-at-the-first-equals",
+  "input": {
+    "text": "a==b=c"
+  },
+  "expect": {
+    "ok": {
+      "fields": [
+        [
+          "a",
+          "=b=c"
+        ]
+      ],
+      "repeated": null
+    }
+  }
+}

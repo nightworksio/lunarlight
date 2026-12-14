@@ -1,0 +1,18 @@
+{
+  "component": "http",
+  "case": "form/read/utf-8-as-written",
+  "input": {
+    "text": "café=é"
+  },
+  "expect": {
+    "ok": {
+      "fields": [
+        [
+          "café",
+          "é"
+        ]
+      ],
+      "repeated": null
+    }
+  }
+}

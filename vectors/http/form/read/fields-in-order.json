@@ -1,0 +1,30 @@
+{
+  "component": "http",
+  "case": "form/read/fields-in-order",
+  "input": {
+    "text": "a=1&b=two+words&c=%2F%2b%25&d"
+  },
+  "expect": {
+    "ok": {
+      "fields": [
+        [
+          "a",
+          "1"
+        ],
+        [
+          "b",
+          "two words"
+        ],
+        [
+          "c",
+          "/+%"
+        ],
+        [
+          "d",
+          ""
+        ]
+      ],
+      "repeated": null
+    }
+  }
+}

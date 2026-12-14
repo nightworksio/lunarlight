@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "form/get/once",
+  "input": {
+    "text": "command=%2Fdeploy&text=a+b",
+    "name": "command"
+  },
+  "expect": {
+    "ok": "/deploy"
+  }
+}

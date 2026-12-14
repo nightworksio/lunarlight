@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "form/read/too-long-counts-utf-8-bytes",
+  "input": {
+    "text": "é",
+    "most_bytes": 1
+  },
+  "expect": {
+    "error": "too_long"
+  }
+}

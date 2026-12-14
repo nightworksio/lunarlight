@@ -1,0 +1,19 @@
+{
+  "component": "http",
+  "case": "form/read/empty-parts-count-for-nothing",
+  "input": {
+    "text": "&&&a=1&&&",
+    "most_fields": 1
+  },
+  "expect": {
+    "ok": {
+      "fields": [
+        [
+          "a",
+          "1"
+        ]
+      ],
+      "repeated": null
+    }
+  }
+}

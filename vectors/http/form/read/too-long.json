@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "form/read/too-long",
+  "input": {
+    "text": "a=1&b=2&c=3",
+    "most_bytes": 10
+  },
+  "expect": {
+    "error": "too_long"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "form/read/too-many",
+  "input": {
+    "text": "a=1&b=2&c=3",
+    "most_fields": 2
+  },
+  "expect": {
+    "error": "too_many"
+  }
+}
