@@ -265,6 +265,7 @@ describe('Weekly', () => {
     test('there is no stretch past the year 9999', () => {
         const window = Weekly.parse('Mon-Sun 22:00-07:00', 'UTC');
         expect(window.stretch(utc('9999-12-30T08:00:00Z'))).toBeUndefined();
+        expect(window.stretch(utc('+010000-01-02T00:00:00Z'))).toBeUndefined();
         expect(stretch(window, '9999-12-29T23:00:00Z')).toEqual([
             '9999-12-29T22:00:00.000Z',
             '9999-12-30T07:00:00.000Z',
