@@ -1,0 +1,80 @@
+//! The contract of a Moth application: an operation described for each
+//! route a client calls, kept in the application.
+
+use lunarlight_moth::App;
+
+use crate::contract::Contract;
+use crate::error::{Error, Kind};
+use crate::operation::Operation;
+
+/// What an application gains with this crate: an operation described for
+/// each route a client calls, and its [`Contract`].
+///
+/// The core names no type a handler reads or answers with, so each route
+/// a client calls is described after it is added, by the method and the
+/// template it was added with, and the description is held to it: an
+/// operation of a route the application does not have is refused. The
+/// contract is kept in the application, under the type [`Contract`], as
+/// the core keeps what a feature crate adds. A route that is not described
+/// is not in the contract: a webhook, a health check, a page.
+///
+/// ```
+/// use lunarlight_moth::App;
+/// use lunarlight_moth_contract::{AppContract, Operation, Typed};
+///
+/// struct Note;
+///
+/// impl Typed for Note {
+///     const NAME: &'static str = "Note";
+///     const SCHEMA: &'static str = r#"{"type": "object", "properties": {"text": {"type": "string"}}, "required": ["text"]}"#;
+/// }
+///
+/// async fn show() -> &'static str {
+///     "{\"text\": \"Buy milk\"}"
+/// }
+///
+/// let app = App::new(())
+///     .get("/notes/{id}", show)?
+///     .describe(Operation::get("show note", "/notes/{id}").answers::<Note>(200))?;
+/// let contract = app.contract().ok_or("the application describes a route")?;
+/// assert_eq!(contract.operations().len(), 1);
+///
+/// let unrouted = App::new(()).describe(Operation::delete("forget note", "/notes/{id}"));
+/// assert_eq!(unrouted.err().map(|error| error.kind()), Some("unrouted"));
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
+pub trait AppContract: Sized {
+    /// The application, with `operation` described in its contract.
+    ///
+    /// # Errors
+    ///
+    /// [`Error`] of the kind [`Kind::Unrouted`] where the application
+    /// routes nothing of the operation's method to a template written as
+    /// its is, and as [`Contract::with`] refuses it otherwise.
+    fn describe(self, operation: Operation) -> Result<Self, Error>;
+
+    /// Its contract: each route described, in the order they were. None
+    /// where none is.
+    fn contract(&self) -> Option<&Contract>;
+}
+
+impl<C: Send + Sync + 'static> AppContract for App<C> {
+    fn describe(mut self, operation: Operation) -> Result<Self, Error> {
+        let routed = self.routes().any(|(method, template)| {
+            method.as_str() == operation.method.as_str() && template.as_str() == operation.template
+        });
+        if !routed {
+            let at = format!("{} {}", operation.method.as_str(), operation.template);
+            return Err(Error::new(Kind::Unrouted, &at));
+        }
+        let contract = self.take_extension::<Contract>().unwrap_or_default();
+        Ok(self.extend(contract.with(operation)?))
+    }
+
+    fn contract(&self) -> Option<&Contract> {
+        self.extension::<Contract>()
+    }
+}
+
+#[cfg(test)]
+mod tests;

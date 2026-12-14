@@ -2643,6 +2643,19 @@ dependencies = [
 [[package]]
 name = "lunarlight-moth-contract"
 version = "0.0.0"
+dependencies = [
+ "lunarlight-codegen",
+ "lunarlight-http",
+ "lunarlight-json",
+ "lunarlight-moth",
+ "lunarlight-problem",
+ "lunarlight-schema",
+ "oxc_allocator",
+ "oxc_parser",
+ "oxc_span",
+ "php-rs-parser",
+ "syn 3.0.10",
+]
 
 [[package]]
 name = "lunarlight-moth-lambda"

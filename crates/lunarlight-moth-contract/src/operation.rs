@@ -1,0 +1,318 @@
+//! One route of the contract: its method, its template, the query it reads,
+//! the type of its body and of its answer.
+
+use crate::typed::{Typed, Types};
+
+/// A method an operation is called with: each one `OpenAPI` names.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[non_exhaustive]
+pub enum Method {
+    /// `GET`.
+    Get,
+    /// `PUT`.
+    Put,
+    /// `POST`.
+    Post,
+    /// `DELETE`.
+    Delete,
+    /// `OPTIONS`.
+    Options,
+    /// `HEAD`.
+    Head,
+    /// `PATCH`.
+    Patch,
+    /// `TRACE`.
+    Trace,
+}
+
+impl Method {
+    /// Every method, in the order `OpenAPI` lists a path's operations.
+    pub const ALL: [Self; 8] = [
+        Self::Get,
+        Self::Put,
+        Self::Post,
+        Self::Delete,
+        Self::Options,
+        Self::Head,
+        Self::Patch,
+        Self::Trace,
+    ];
+
+    /// The method as a request writes it, in upper case.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Get => "GET",
+            Self::Put => "PUT",
+            Self::Post => "POST",
+            Self::Delete => "DELETE",
+            Self::Options => "OPTIONS",
+            Self::Head => "HEAD",
+            Self::Patch => "PATCH",
+            Self::Trace => "TRACE",
+        }
+    }
+
+    /// The method as `OpenAPI` keys a path's operation by it, in lower
+    /// case.
+    #[must_use]
+    pub const fn key(self) -> &'static str {
+        match self {
+            Self::Get => "get",
+            Self::Put => "put",
+            Self::Post => "post",
+            Self::Delete => "delete",
+            Self::Options => "options",
+            Self::Head => "head",
+            Self::Patch => "patch",
+            Self::Trace => "trace",
+        }
+    }
+}
+
+/// A parameter of an operation's query: a text, there or not.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Query {
+    pub(crate) name: String,
+    pub(crate) required: bool,
+}
+
+impl Query {
+    /// Its name, as the query writes it.
+    #[must_use]
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// Whether a request always gives it.
+    #[must_use]
+    pub const fn required(&self) -> bool {
+        self.required
+    }
+}
+
+/// One route of the contract, as a client calls it: a name, a method and
+/// a path template, the parameters of its query, the type of its body, and
+/// what it answers on success.
+///
+/// It is built in one expression and checked as a whole where it is
+/// added, by [`Contract::with`](crate::Contract::with) or
+/// [`AppContract::describe`](crate::AppContract::describe). Its answer is
+/// `204` and nothing until [`answers`](Self::answers) says otherwise. Each
+/// error is answered as an RFC 9457 problem, as Moth answers every one, so
+/// the contract says nothing of them.
+///
+/// ```
+/// use lunarlight_moth_contract::{Method, Operation, Typed};
+///
+/// struct Note;
+///
+/// impl Typed for Note {
+///     const NAME: &'static str = "Note";
+///     const SCHEMA: &'static str = r#"{"type": "object", "properties": {"text": {"type": "string"}}}"#;
+/// }
+///
+/// let operation = Operation::get("show note", "/notes/{id}")
+///     .doc("The note of this id.")
+///     .query("version", false)
+///     .answers::<Note>(200);
+/// assert_eq!(operation.method(), Method::Get);
+/// assert_eq!(operation.answer(), Some("Note"));
+/// assert_eq!(operation.status(), 200);
+/// ```
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Operation {
+    pub(crate) name: String,
+    pub(crate) method: Method,
+    pub(crate) template: String,
+    pub(crate) doc: Option<String>,
+    pub(crate) query: Vec<Query>,
+    pub(crate) body: Option<String>,
+    pub(crate) status: u16,
+    pub(crate) answer: Option<String>,
+    pub(crate) types: Types,
+}
+
+impl Operation {
+    /// The operation `name` of `method` on `template`, a path template as
+    /// `lunarlight-http` reads one, the route's own. Its name is words,
+    /// which each client cases as its language names a function: `show
+    /// note`, `show_note` and `showNote` are one name.
+    #[must_use]
+    pub fn new(method: Method, name: &str, template: &str) -> Self {
+        Self {
+            name: name.to_owned(),
+            method,
+            template: template.to_owned(),
+            doc: None,
+            query: Vec::new(),
+            body: None,
+            status: 204,
+            answer: None,
+            types: Types::default(),
+        }
+    }
+
+    /// A `GET` of `template`.
+    #[must_use]
+    pub fn get(name: &str, template: &str) -> Self {
+        Self::new(Method::Get, name, template)
+    }
+
+    /// A `POST` to `template`.
+    #[must_use]
+    pub fn post(name: &str, template: &str) -> Self {
+        Self::new(Method::Post, name, template)
+    }
+
+    /// A `PUT` of `template`.
+    #[must_use]
+    pub fn put(name: &str, template: &str) -> Self {
+        Self::new(Method::Put, name, template)
+    }
+
+    /// A `PATCH` of `template`.
+    #[must_use]
+    pub fn patch(name: &str, template: &str) -> Self {
+        Self::new(Method::Patch, name, template)
+    }
+
+    /// A `DELETE` of `template`.
+    #[must_use]
+    pub fn delete(name: &str, template: &str) -> Self {
+        Self::new(Method::Delete, name, template)
+    }
+
+    /// The operation, with `text` as what it does: the doc of each
+    /// client's function, and its description in `OpenAPI`.
+    #[must_use]
+    pub fn doc(self, text: &str) -> Self {
+        Self {
+            doc: Some(text.to_owned()),
+            ..self
+        }
+    }
+
+    /// The operation, reading the text `name` of the query, which a
+    /// request gives always where it is `required`, and may leave out
+    /// otherwise.
+    #[must_use]
+    pub fn query(mut self, name: &str, required: bool) -> Self {
+        self.query.push(Query {
+            name: name.to_owned(),
+            required,
+        });
+        self
+    }
+
+    /// The operation, reading a JSON body of `T`, which every request
+    /// sends.
+    #[must_use]
+    pub fn body<T: Typed + ?Sized>(mut self) -> Self {
+        self.types.add::<T>();
+        self.body = Some(T::NAME.to_owned());
+        self
+    }
+
+    /// The operation, answering `status` with a JSON body of `T`.
+    #[must_use]
+    pub fn answers<T: Typed + ?Sized>(mut self, status: u16) -> Self {
+        self.types.add::<T>();
+        self.answer = Some(T::NAME.to_owned());
+        self.status = status;
+        self
+    }
+
+    /// The operation, answering `status` with nothing.
+    #[must_use]
+    pub fn answers_nothing(self, status: u16) -> Self {
+        Self {
+            answer: None,
+            status,
+            ..self
+        }
+    }
+
+    /// Its name, as it was given.
+    #[must_use]
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// Its method.
+    #[must_use]
+    pub const fn method(&self) -> Method {
+        self.method
+    }
+
+    /// Its path template, as it was given.
+    #[must_use]
+    pub fn template(&self) -> &str {
+        &self.template
+    }
+
+    /// What it does, where it says.
+    #[must_use]
+    pub fn what(&self) -> Option<&str> {
+        self.doc.as_deref()
+    }
+
+    /// The parameters of its query, in the order they were given.
+    #[must_use]
+    pub fn queries(&self) -> &[Query] {
+        &self.query
+    }
+
+    /// The name of the type of its body, where it reads one.
+    #[must_use]
+    pub fn body_type(&self) -> Option<&str> {
+        self.body.as_deref()
+    }
+
+    /// The status it answers with on success.
+    #[must_use]
+    pub const fn status(&self) -> u16 {
+        self.status
+    }
+
+    /// The name of the type it answers with, where it answers with a body.
+    #[must_use]
+    pub fn answer(&self) -> Option<&str> {
+        self.answer.as_deref()
+    }
+}
+
+/// `template` with each parameter's name left out, `/notes/{}`: two
+/// templates that are one route whatever their parameters are named.
+pub(crate) fn shape(template: &str) -> String {
+    let mut shape = String::with_capacity(template.len());
+    let mut inside = false;
+    for character in template.chars() {
+        match character {
+            '{' => {
+                inside = true;
+                shape.push('{');
+            }
+            '}' => {
+                inside = false;
+                shape.push('}');
+            }
+            _ if inside => {}
+            other => shape.push(other),
+        }
+    }
+    shape
+}
+
+/// The names of the parameters of `template`, a path template, in their
+/// order: the text within each pair of braces.
+pub(crate) fn parameters(template: &str) -> Vec<&str> {
+    template
+        .split('{')
+        .skip(1)
+        .filter_map(|opened| opened.split_once('}').map(|(name, _)| name))
+        .collect()
+}
+
+#[cfg(test)]
+mod tests;

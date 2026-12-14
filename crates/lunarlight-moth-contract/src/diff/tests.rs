@@ -1,0 +1,356 @@
+use super::*;
+use crate::testing::{NewNote, Note, Shape, notes};
+use crate::typed::Typed;
+
+/// A type of the name and the schema it is given.
+macro_rules! typed {
+    ($ty:ident, $name:literal, $schema:literal) => {
+        struct $ty;
+
+        impl Typed for $ty {
+            const NAME: &'static str = $name;
+            const SCHEMA: &'static str = $schema;
+        }
+    };
+}
+
+typed!(
+    Page,
+    "Page",
+    r#"{"type": "object", "properties": {"size": {"type": "integer"}}, "required": ["size"]}"#
+);
+typed!(
+    PageLess,
+    "Page",
+    r#"{"type": "object", "properties": {"size": {"type": "integer"}}}"#
+);
+typed!(
+    PageMore,
+    "Page",
+    r#"{"type": "object", "properties": {"size": {"type": "integer"}, "at": {"type": "integer"}}, "required": ["size", "at"]}"#
+);
+typed!(
+    Other,
+    "Other",
+    r#"{"type": "object", "properties": {"text": {"type": "string"}}}"#
+);
+
+/// The contract of `operations`.
+fn contract(operations: impl IntoIterator<Item = Operation>) -> Contract {
+    operations
+        .into_iter()
+        .try_fold(Contract::new(), Contract::with)
+        .unwrap()
+}
+
+/// Each change from `before` to `after`, as its place, its name and
+/// whether it breaks.
+fn changes(before: &Contract, after: &Contract) -> Vec<(String, &'static str, bool)> {
+    diff(before, after)
+        .differences()
+        .iter()
+        .map(|difference| {
+            (
+                difference.at.clone(),
+                difference.change.name(),
+                difference.breaks,
+            )
+        })
+        .collect()
+}
+
+/// A change, as [`changes`] writes it.
+fn change(at: &str, name: &'static str, breaks: bool) -> (String, &'static str, bool) {
+    (at.to_owned(), name, breaks)
+}
+
+#[test]
+fn a_contract_compared_with_itself_holds_and_changes_nothing() {
+    let diff = diff(&notes(), &notes());
+    assert_eq!(diff.differences().len(), 0);
+    assert_eq!(diff.breaking().count(), 0);
+    assert_eq!(diff.holds(), Ok(()));
+    assert_eq!(
+        super::diff(&Contract::new(), &Contract::new()),
+        Diff::default()
+    );
+}
+
+#[test]
+fn an_operation_taken_out_breaks_and_one_added_does_not() {
+    let before = contract([Operation::delete("forget", "/notes/{id}")]);
+    let after = contract([Operation::delete("forget", "/pages/{id}")]);
+    assert_eq!(
+        changes(&before, &after),
+        [
+            change("DELETE /notes/{id}", "removed", true),
+            change("DELETE /pages/{id}", "added", false),
+        ]
+    );
+}
+
+#[test]
+fn a_name_a_parameter_s_name_and_a_status_change_breaks_none() {
+    let before = contract([Operation::get("show", "/notes/{id}").answers::<Note>(200)]);
+    let after = contract([Operation::get("read", "/notes/{note}").answers::<Note>(203)]);
+    assert_eq!(
+        changes(&before, &after),
+        [
+            change("GET /notes/{id}", "renamed", false),
+            change("GET /notes/{id} answer", "status_changed", false),
+        ]
+    );
+    let cased = contract([Operation::get("Show", "/notes/{id}").answers::<Note>(200)]);
+    assert_eq!(changes(&before, &cased), Vec::<(String, &str, bool)>::new());
+}
+
+#[test]
+fn a_body_breaks_where_it_comes_to_be_read_or_changes_its_type() {
+    let none = contract([Operation::post("write", "/notes")]);
+    let new = contract([Operation::post("write", "/notes").body::<NewNote>()]);
+    let other = contract([Operation::post("write", "/notes").body::<Other>()]);
+    assert_eq!(
+        changes(&none, &new)[0],
+        change("POST /notes body", "body_added", true)
+    );
+    assert_eq!(
+        changes(&new, &none)[0],
+        change("POST /notes body", "body_removed", false)
+    );
+    assert_eq!(
+        changes(&new, &other)[0],
+        change("POST /notes body", "body_retyped", true)
+    );
+}
+
+#[test]
+fn an_answer_breaks_where_it_comes_to_be_nothing_or_changes_its_type() {
+    let nothing = contract([Operation::get("show", "/notes/{id}").answers_nothing(200)]);
+    let note = contract([Operation::get("show", "/notes/{id}").answers::<Note>(200)]);
+    let other = contract([Operation::get("show", "/notes/{id}").answers::<Other>(200)]);
+    let at = "GET /notes/{id} answer";
+    assert_eq!(
+        changes(&nothing, &note)[0],
+        change(at, "answer_added", false)
+    );
+    assert_eq!(
+        changes(&note, &nothing)[0],
+        change(at, "answer_removed", true)
+    );
+    assert_eq!(
+        changes(&note, &other)[0],
+        change(at, "answer_retyped", true)
+    );
+}
+
+#[test]
+fn a_query_breaks_where_it_comes_to_be_required() {
+    let base = Operation::get("list", "/notes");
+    let before = contract([base
+        .clone()
+        .query("a", false)
+        .query("b", true)
+        .query("c", false)
+        .query("d", true)]);
+    let after = contract([base
+        .query("a", true)
+        .query("b", false)
+        .query("d", true)
+        .query("e", true)
+        .query("f", false)]);
+    assert_eq!(
+        changes(&before, &after),
+        [
+            change("GET /notes ?a", "query_required", true),
+            change("GET /notes ?b", "query_optional", false),
+            change("GET /notes ?c", "query_removed", false),
+            change("GET /notes ?e", "query_added", true),
+            change("GET /notes ?f", "query_added", false),
+        ]
+    );
+}
+
+#[test]
+fn a_type_s_change_breaks_by_whether_a_client_writes_or_reads_it() {
+    let written = |page: Operation| contract([page]);
+    let sent = written(Operation::post("count", "/pages").body::<Page>());
+    let sent_less = written(Operation::post("count", "/pages").body::<PageLess>());
+    let sent_more = written(Operation::post("count", "/pages").body::<PageMore>());
+    // A field that comes to be left out breaks a reader alone; one that
+    // comes to be required, a writer alone.
+    assert_eq!(
+        changes(&sent, &sent_less),
+        [change("Page.size", "now_optional", false)]
+    );
+    assert_eq!(
+        changes(&sent, &sent_more),
+        [change("Page.at", "added", true)]
+    );
+    let read = written(Operation::get("count", "/pages").answers::<Page>(200));
+    let read_less = written(Operation::get("count", "/pages").answers::<PageLess>(200));
+    let read_more = written(Operation::get("count", "/pages").answers::<PageMore>(200));
+    assert_eq!(
+        changes(&read, &read_less),
+        [change("Page.size", "now_optional", true)]
+    );
+    assert_eq!(
+        changes(&read, &read_more),
+        [change("Page.at", "added", false)]
+    );
+}
+
+#[test]
+fn a_type_reached_through_another_is_judged_as_the_one_that_names_it() {
+    typed!(
+        OwnerLess,
+        "Owner",
+        r#"{"type": "object", "properties": {"id": {"type": "integer"}}, "required": ["id"]}"#
+    );
+    typed!(
+        NoteOfOwner,
+        "Note",
+        r##"{"type": "object", "properties": {"owner": {"$ref": "#/$defs/Owner"}}}"##
+    );
+    struct NoteOfLess;
+    impl Typed for NoteOfLess {
+        const NAME: &'static str = "Note";
+        const SCHEMA: &'static str = NoteOfOwner::SCHEMA;
+        fn uses(types: &mut crate::Types) {
+            types.add::<OwnerLess>();
+        }
+    }
+    let before = contract([Operation::get("show", "/notes/{id}").answers::<Note>(200)]);
+    let after = contract([Operation::get("show", "/notes/{id}").answers::<NoteOfLess>(200)]);
+    let found = changes(&before, &after);
+    assert!(
+        found.contains(&change("Owner.id", "retyped", true)),
+        "{found:?}"
+    );
+    assert!(
+        found.contains(&change("Note.text", "removed", true)),
+        "{found:?}"
+    );
+}
+
+#[test]
+fn a_type_no_operation_reaches_breaks_none() {
+    let before = contract([
+        Operation::get("show", "/notes/{id}").answers::<Note>(200),
+        Operation::get("count", "/pages").answers::<Page>(200),
+    ]);
+    let after = contract([
+        Operation::get("show", "/notes/{id}").answers::<Note>(200),
+        Operation::get("count", "/pages").answers::<PageLess>(200),
+    ]);
+    assert_eq!(
+        changes(&before, &after),
+        [change("Page.size", "now_optional", true)]
+    );
+    let unused = contract([Operation::delete("forget", "/notes/{id}")])
+        .taking(&{
+            let mut types = crate::Types::default();
+            types.add::<Page>();
+            types
+        })
+        .unwrap();
+    let unused_less = contract([Operation::delete("forget", "/notes/{id}")])
+        .taking(&{
+            let mut types = crate::Types::default();
+            types.add::<PageLess>();
+            types
+        })
+        .unwrap();
+    assert_eq!(
+        changes(&unused, &unused_less),
+        [change("Page.size", "now_optional", false)]
+    );
+}
+
+#[test]
+fn every_type_of_a_contract_of_none_before_is_added_and_after_removed() {
+    let none = contract([Operation::delete("forget", "/notes/{id}")]);
+    let shaped = contract([
+        Operation::delete("forget", "/notes/{id}"),
+        Operation::put("draw", "/shapes").body::<Shape>(),
+    ]);
+    assert_eq!(
+        changes(&none, &shaped),
+        [
+            change("PUT /shapes", "added", false),
+            change("Shape", "added", false)
+        ]
+    );
+    assert_eq!(
+        changes(&shaped, &none),
+        [
+            change("PUT /shapes", "removed", true),
+            change("Shape", "removed", true)
+        ]
+    );
+}
+
+#[test]
+fn a_diff_that_breaks_fails_with_each_change_that_does() {
+    let before = notes();
+    let after = contract([Operation::get("show note", "/notes/{id}").answers::<Note>(200)]);
+    let diff = diff(&before, &after);
+    let breaking = diff.holds().unwrap_err();
+    assert_eq!(breaking.kind(), "breaking");
+    let at: Vec<&str> = breaking
+        .differences()
+        .iter()
+        .map(|difference| difference.at.as_str())
+        .collect();
+    assert_eq!(
+        at,
+        [
+            "POST /notes",
+            "DELETE /notes/{id}",
+            "PUT /shapes/{name}:draw",
+            "NewNote",
+            "Shape"
+        ]
+    );
+    assert_eq!(diff.breaking().count(), 5);
+    assert_eq!(diff.differences().len(), 6);
+    assert_eq!(
+        breaking.to_string(),
+        "the contract breaks a client in 5 places, the first at POST /notes (removed)"
+    );
+}
+
+#[test]
+fn each_change_is_named() {
+    let named = [
+        (Change::Added, "added"),
+        (Change::Removed, "removed"),
+        (Change::Renamed, "renamed"),
+        (Change::BodyAdded, "body_added"),
+        (Change::BodyRemoved, "body_removed"),
+        (Change::BodyRetyped, "body_retyped"),
+        (Change::AnswerAdded, "answer_added"),
+        (Change::AnswerRemoved, "answer_removed"),
+        (Change::AnswerRetyped, "answer_retyped"),
+        (Change::StatusChanged, "status_changed"),
+        (Change::QueryAdded, "query_added"),
+        (Change::QueryRemoved, "query_removed"),
+        (Change::QueryRequired, "query_required"),
+        (Change::QueryOptional, "query_optional"),
+        (Change::Type(What::NowNullable), "now_nullable"),
+    ];
+    for (change, name) in named {
+        assert_eq!(change.name(), name);
+    }
+}
+
+#[test]
+fn a_shape_names_each_type_within_it() {
+    let model = notes().model().cloned().unwrap();
+    let mut owner = names(&model.definition("Note").unwrap().shape);
+    owner.sort_unstable();
+    assert_eq!(owner, ["Owner"]);
+    assert_eq!(
+        names(&model.definition("Shape").unwrap().shape),
+        Vec::<&str>::new()
+    );
+}

@@ -1,0 +1,309 @@
+//! A client in Python: `client.py`, the operations over a transport of the
+//! caller's and the reader and writer of the types' JSON, beside the
+//! types.
+
+use lunarlight_codegen::{Casing, Language, Place, Writer};
+
+use super::{Call, HEADER, Piece, Source, literal, named};
+
+/// What `client.py` holds before its operations: its imports, the
+/// transport, the error and the client's constructor.
+const OPENING: &str = r#"from __future__ import annotations
+
+import dataclasses as _dataclasses
+import enum as _enum
+import json as _json
+import sys as _sys
+import types as _builtin_types
+import typing as _typing
+import urllib.parse as _parse
+
+from . import types as _types
+
+class Transport(_typing.Protocol):
+    """What sends a request to the service and receives its answer: the caller's HTTP client."""
+
+    def send(
+        self, method: str, target: str, headers: dict[str, str], body: bytes | None
+    ) -> tuple[int, bytes]:
+        """Sends a request to the service, and answers its status and its body.
+
+        The method is in upper case, the target is the path and the query,
+        which the transport joins to the service's address, and the body is
+        JSON where the request has one.
+        """
+        ...
+
+class ClientError(Exception):
+    """An answer whose status is not a success, or whose body is not of its
+    type, with its status and its body: a problem, as RFC 9457 writes one,
+    where it is not a success."""
+
+    def __init__(self, status: int, body: bytes, message: str) -> None:
+        super().__init__(message)
+        self.status = status
+        self.body = body
+
+class Client:
+    """The service's operations, each sent through its transport."""
+
+    def __init__(self, transport: Transport) -> None:
+        self._transport = transport"#;
+
+/// What `client.py` holds after its operations: the reader and the writer
+/// of the types' JSON, and the writer of a path's and a query's values.
+const CLOSING: &str = r#"class _Unfit(Exception):
+    """A value that is not of the type it is read as."""
+
+def _segment(value: str) -> str:
+    """`value` as a path's segment holds it as itself: every byte of it but
+    a letter, a digit and `-._~` escaped."""
+    return _parse.quote(value, safe="")
+
+def _query(pairs: list[tuple[str, str | None]]) -> str:
+    """The query of each value of `pairs` that is given."""
+    given = [_segment(name) + "=" + _segment(value) for name, value in pairs if value is not None]
+    return "?" + "&".join(given) if given else ""
+
+def _call(
+    transport: Transport, method: str, target: str, body: object, hint: object
+) -> _typing.Any:
+    """Sends a request, of `body` as JSON where it is not None, and answers
+    the body of its answer read as JSON of `hint`, or None where `hint` is
+    None."""
+    headers = {"accept": "application/json"}
+    sent = None
+    if body is not None:
+        headers["content-type"] = "application/json"
+        sent = _json.dumps(_written(body), ensure_ascii=False, separators=(",", ":")).encode()
+    status, answer = transport.send(method, target, headers, sent)
+    if not 200 <= status <= 299:
+        raise ClientError(status, answer, f"the service answered {status}")
+    if hint is None:
+        return None
+    try:
+        return _read(hint, _json.loads(answer))
+    except (ValueError, _Unfit) as error:
+        raise ClientError(status, answer, "the answer is not of its type") from error
+
+def _value(alias: _typing.TypeAliasType) -> object:
+    """What `alias` names. A module of the types imports the names its
+    aliases use only for a checker, so a name it lacks is taken from the
+    package of the types, which holds every one, and the value read again."""
+    while True:
+        try:
+            return alias.__value__
+        except NameError as error:
+            module = _sys.modules.get(alias.__module__)
+            name = error.name
+            if module is None or name is None or name in vars(module) or not hasattr(_types, name):
+                raise
+            setattr(module, name, getattr(_types, name))
+
+def _read(hint: object, value: object) -> _typing.Any:
+    """`value`, read from JSON, as the type `hint` says."""
+    while isinstance(hint, _typing.TypeAliasType):
+        hint = _value(hint)
+    if hint is _typing.Any:
+        return value
+    if hint is None or hint is type(None):
+        if value is None:
+            return None
+        raise _Unfit
+    origin = _typing.get_origin(hint)
+    arguments = _typing.get_args(hint)
+    if origin is _typing.Literal:
+        if any(type(option) is type(value) and option == value for option in arguments):
+            return value
+        raise _Unfit
+    if origin is _typing.Union or origin is _builtin_types.UnionType:
+        for option in arguments:
+            try:
+                return _read(option, value)
+            except _Unfit:
+                continue
+        raise _Unfit
+    if origin is list and isinstance(value, list):
+        return [_read(arguments[0], item) for item in value]
+    if origin is tuple and isinstance(value, list) and len(value) == len(arguments):
+        return tuple(_read(option, item) for option, item in zip(arguments, value))
+    if origin is dict and isinstance(value, dict):
+        return {name: _read(arguments[1], member) for name, member in value.items()}
+    if hint is bool and isinstance(value, bool):
+        return value
+    if hint is int and isinstance(value, int) and not isinstance(value, bool):
+        return value
+    if hint is float and isinstance(value, (int, float)) and not isinstance(value, bool):
+        return float(value)
+    if hint is str and isinstance(value, str):
+        return value
+    if isinstance(hint, type) and _dataclasses.is_dataclass(hint) and isinstance(value, dict):
+        return _instance(hint, value)
+    raise _Unfit
+
+def _instance(cls: type, value: dict[str, object]) -> object:
+    """`value`, a JSON object, as the dataclass `cls`: each field by its
+    name in the JSON, one left out as its default, which only a field that
+    may be left out has, `_UNSET`, beside a variant's tag."""
+    hints = _typing.get_type_hints(cls, localns=vars(_types))
+    arguments: dict[str, object] = {}
+    named: set[str] = set()
+    rest = None
+    for field in _dataclasses.fields(cls):
+        if field.metadata.get("rest"):
+            rest = field
+            continue
+        name = field.metadata.get("json", field.name)
+        named.add(name)
+        if name in value:
+            arguments[field.name] = _read(hints[field.name], value[name])
+        elif not isinstance(field.default, _enum.Enum):
+            raise _Unfit
+    if rest is not None:
+        members = {name: member for name, member in value.items() if name not in named}
+        arguments[rest.name] = _read(hints[rest.name], members)
+    return cls(**arguments)
+
+def _written(value: object) -> object:
+    """`value` as `json.dumps` writes it: a dataclass as its JSON's
+    members, a field left out left out."""
+    if _dataclasses.is_dataclass(value) and not isinstance(value, type):
+        members: dict[str, object] = {}
+        for field in _dataclasses.fields(value):
+            member = getattr(value, field.name)
+            if field.metadata.get("rest"):
+                members.update({name: _written(kept) for name, kept in member.items()})
+            elif not isinstance(member, _enum.Enum):
+                members[field.metadata.get("json", field.name)] = _written(member)
+        return members
+    if isinstance(value, (list, tuple)):
+        return [_written(item) for item in value]
+    if isinstance(value, dict):
+        return {name: _written(member) for name, member in value.items()}
+    return value"#;
+
+/// The files of the client of `calls`: `__init__.py` and `client.py`, and
+/// `types/__init__.py` where `untyped`, the contract naming no type.
+pub(super) fn files(calls: &[Call<'_>], untyped: bool) -> Vec<Source> {
+    let mut package = Writer::new(Language::Python);
+    package.comment(HEADER);
+    package.blank();
+    for name in ["Client", "ClientError", "Transport"] {
+        package.line(&format!("from .client import {name} as {name}"));
+    }
+    let mut client = Writer::new(Language::Python);
+    client.comment(HEADER);
+    client.blank();
+    client.line(OPENING);
+    client.indent();
+    for call in calls {
+        client.blank();
+        operation(&mut client, call);
+    }
+    client.dedent();
+    client.blank();
+    client.blank();
+    client.line(CLOSING);
+    let mut files = vec![
+        Source {
+            path: "__init__.py".to_owned(),
+            text: package.finish(),
+        },
+        Source {
+            path: "client.py".to_owned(),
+            text: client.finish(),
+        },
+    ];
+    if untyped {
+        let mut types = Writer::new(Language::Python);
+        types.comment(HEADER);
+        files.push(Source {
+            path: "types/__init__.py".to_owned(),
+            text: types.finish(),
+        });
+    }
+    files
+}
+
+/// A name of the contract as a Python variable.
+fn variable(name: &str) -> String {
+    named(Language::Python, name, Casing::Snake, Place::Variable)
+}
+
+/// Writes the method of `call`.
+fn operation(writer: &mut Writer, call: &Call<'_>) {
+    let operation = call.operation;
+    let mut parameters: Vec<String> = vec!["self".to_owned()];
+    parameters.extend(
+        call.path
+            .iter()
+            .map(|name| format!("{}: str", variable(name))),
+    );
+    let keywords =
+        !call.required.is_empty() || operation.body.is_some() || !call.optional.is_empty();
+    if keywords {
+        parameters.push("*".to_owned());
+    }
+    parameters.extend(
+        call.required
+            .iter()
+            .map(|name| format!("{}: str", variable(name))),
+    );
+    if let Some(body) = &operation.body {
+        parameters.push(format!("body: _types.{body}"));
+    }
+    parameters.extend(
+        call.optional
+            .iter()
+            .map(|name| format!("{}: str | None = None", variable(name))),
+    );
+    let answer = operation
+        .answer
+        .as_ref()
+        .map_or_else(|| "None".to_owned(), |answer| format!("_types.{answer}"));
+    let name = named(
+        Language::Python,
+        &operation.name,
+        Casing::Snake,
+        Place::Member,
+    );
+    writer.open(&format!(
+        "def {name}({}) -> {answer}:",
+        parameters.join(", ")
+    ));
+    if let Some(doc) = &operation.doc {
+        writer.doc(doc);
+    }
+    let mut target: Vec<String> = call
+        .pieces
+        .iter()
+        .map(|piece| match piece {
+            Piece::Text(text) => literal(Language::Python, text),
+            Piece::Parameter(name) => format!("_segment({})", variable(name)),
+        })
+        .collect();
+    if call.queried() {
+        let pairs: Vec<String> = call
+            .queries()
+            .map(|name| format!("({}, {})", literal(Language::Python, name), variable(name)))
+            .collect();
+        target.push(format!("_query([{}])", pairs.join(", ")));
+    }
+    let body = if operation.body.is_some() {
+        "body"
+    } else {
+        "None"
+    };
+    let call = format!(
+        "_call(self._transport, {}, {}, {body}, {})",
+        literal(Language::Python, operation.method.as_str()),
+        target.join(" + "),
+        answer
+    );
+    if operation.answer.is_some() {
+        writer.line(&format!("return {call}"));
+    } else {
+        writer.line(&call);
+    }
+    writer.dedent();
+}

@@ -1,0 +1,369 @@
+//! Two contracts compared: what changed between the contract last
+//! released and the one an application builds, and whether each change
+//! breaks a client written against the first.
+//!
+//! A client already out in the world keeps calling the service as it was
+//! written to, so a change is judged by what such a client sends and what
+//! it reads. It writes the bodies of its requests and the values of its
+//! query, and reads the answers:
+//!
+//! - an operation taken out breaks it; one added does not;
+//! - an operation's name, a parameter of its path's name and its status of
+//!   success are not on the wire as a client checks them, and break none
+//!   (each client takes any status `2xx` as a success);
+//! - a body it does not send coming to be read breaks it, as does a body
+//!   of another type; a body no longer read does not;
+//! - an answer it reads coming to be nothing breaks it, as does an answer
+//!   of another type; an answer coming where there was none does not;
+//! - a parameter of the query coming to be required breaks it, whether new
+//!   or given before as one that may be left out; one taken out does not;
+//! - within the types, each change `lunarlight-schema` finds breaks it
+//!   where it breaks a writer of a type the client sends, or a reader of
+//!   one it reads, as the contract last released uses them. A type is
+//!   compared by its name, so a type renamed is one taken out and one
+//!   added, and an operation's body or answer named otherwise is of
+//!   another type.
+
+use std::collections::BTreeSet;
+use std::fmt;
+
+use lunarlight_codegen::Casing;
+use lunarlight_schema::{Model, Rest, Shape, Struct, Type, What, compare};
+
+use crate::contract::Contract;
+use crate::operation::{Operation, shape};
+
+/// What changed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum Change {
+    /// An operation is new.
+    Added,
+    /// An operation is gone.
+    Removed,
+    /// An operation has another name.
+    Renamed,
+    /// An operation reads a body where it read none.
+    BodyAdded,
+    /// An operation reads no body where it read one.
+    BodyRemoved,
+    /// An operation reads a body of another type.
+    BodyRetyped,
+    /// An operation answers with a body where it answered with none.
+    AnswerAdded,
+    /// An operation answers with no body where it answered with one.
+    AnswerRemoved,
+    /// An operation answers with a body of another type.
+    AnswerRetyped,
+    /// An operation answers another status on success.
+    StatusChanged,
+    /// An operation reads a parameter of its query that is new.
+    QueryAdded,
+    /// An operation no longer reads a parameter of its query.
+    QueryRemoved,
+    /// A parameter of a query that could be left out is always given.
+    QueryRequired,
+    /// A parameter of a query that was always given may be left out.
+    QueryOptional,
+    /// A type changed, as `lunarlight-schema` compares two types.
+    Type(What),
+}
+
+impl Change {
+    /// Its name, in `snake_case`; a change of a type is named as
+    /// `lunarlight-schema` names it.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Added => "added",
+            Self::Removed => "removed",
+            Self::Renamed => "renamed",
+            Self::BodyAdded => "body_added",
+            Self::BodyRemoved => "body_removed",
+            Self::BodyRetyped => "body_retyped",
+            Self::AnswerAdded => "answer_added",
+            Self::AnswerRemoved => "answer_removed",
+            Self::AnswerRetyped => "answer_retyped",
+            Self::StatusChanged => "status_changed",
+            Self::QueryAdded => "query_added",
+            Self::QueryRemoved => "query_removed",
+            Self::QueryRequired => "query_required",
+            Self::QueryOptional => "query_optional",
+            Self::Type(what) => what.name(),
+        }
+    }
+}
+
+/// One change, where it is, and whether it breaks a client.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Difference {
+    /// Where it is: an operation as its method and template,
+    /// `GET /notes/{id}`, with ` body`, ` answer` or ` ?name` after it for
+    /// a part of it; or a place within a type, as `lunarlight-schema`
+    /// writes one, `Note.text`.
+    pub at: String,
+    /// What changed.
+    pub change: Change,
+    /// Whether a client written against the contract before is broken by
+    /// it.
+    pub breaks: bool,
+}
+
+/// Every change from one contract to another.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Diff {
+    differences: Vec<Difference>,
+}
+
+impl Diff {
+    /// Every change: each operation of the contract before, in its order,
+    /// then each that is new, then each change within the types.
+    #[must_use]
+    pub fn differences(&self) -> &[Difference] {
+        &self.differences
+    }
+
+    /// Each change that breaks a client.
+    pub fn breaking(&self) -> impl Iterator<Item = &Difference> {
+        self.differences
+            .iter()
+            .filter(|difference| difference.breaks)
+    }
+
+    /// Whether no change breaks a client: what a release's check asks.
+    ///
+    /// # Errors
+    ///
+    /// [`Breaking`], with each change that breaks a client.
+    pub fn holds(&self) -> Result<(), Breaking> {
+        let differences: Vec<Difference> = self.breaking().cloned().collect();
+        if differences.is_empty() {
+            Ok(())
+        } else {
+            Err(Breaking { differences })
+        }
+    }
+}
+
+/// A new contract that breaks a client of the one released before it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Breaking {
+    differences: Vec<Difference>,
+}
+
+impl Breaking {
+    /// Each change that breaks a client, of which there is one at least.
+    #[must_use]
+    pub fn differences(&self) -> &[Difference] {
+        &self.differences
+    }
+
+    /// Its kind, `breaking`.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        "breaking"
+    }
+}
+
+impl fmt::Display for Breaking {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "the contract breaks a client in {} places",
+            self.differences.len()
+        )?;
+        if let Some(first) = self.differences.first() {
+            write!(f, ", the first at {} ({})", first.at, first.change.name())?;
+        }
+        Ok(())
+    }
+}
+
+impl std::error::Error for Breaking {}
+
+/// Every change from `before`, the contract last released, to `after`.
+///
+/// An operation is the same where its method and template are, whatever
+/// the template's parameters are named.
+#[must_use]
+pub fn diff(before: &Contract, after: &Contract) -> Diff {
+    let mut differences = Vec::new();
+    let mut push = |at: String, change: Change, breaks: bool| {
+        differences.push(Difference { at, change, breaks });
+    };
+    for was in &before.operations {
+        let at = format!("{} {}", was.method.as_str(), was.template);
+        match after.operations.iter().find(|now| same(was, now)) {
+            None => push(at, Change::Removed, true),
+            Some(now) => operation(&at, was, now, &mut push),
+        }
+    }
+    for now in &after.operations {
+        if !before.operations.iter().any(|was| same(was, now)) {
+            let at = format!("{} {}", now.method.as_str(), now.template);
+            push(at, Change::Added, false);
+        }
+    }
+    let changes = match (before.model(), after.model()) {
+        (Some(was), Some(now)) => compare(was, now)
+            .into_iter()
+            .map(|change| {
+                let what = (change.what, change.breaks_reader, change.breaks_writer);
+                (change.at, what)
+            })
+            .collect(),
+        (Some(was), None) => whole(was, What::Removed),
+        (None, Some(now)) => whole(now, What::Added),
+        (None, None) => Vec::new(),
+    };
+    let written = reached(before, |operation| operation.body.as_deref());
+    let read = reached(before, |operation| operation.answer.as_deref());
+    for (at, (what, breaks_reader, breaks_writer)) in changes {
+        let ty = at
+            .split(['.', '[', '{', '|', '(', ' '])
+            .next()
+            .unwrap_or_default();
+        let breaks =
+            (breaks_writer && written.contains(ty)) || (breaks_reader && read.contains(ty));
+        push(at, Change::Type(what), breaks);
+    }
+    Diff { differences }
+}
+
+/// Whether `was` and `now` are one operation: one method and one template,
+/// whatever its parameters are named.
+fn same(was: &Operation, now: &Operation) -> bool {
+    was.method == now.method && shape(&was.template) == shape(&now.template)
+}
+
+/// Each change from `was` to `now`, one operation, at `at`.
+fn operation(
+    at: &str,
+    was: &Operation,
+    now: &Operation,
+    push: &mut impl FnMut(String, Change, bool),
+) {
+    if Casing::Snake.of(&was.name) != Casing::Snake.of(&now.name) {
+        push(at.to_owned(), Change::Renamed, false);
+    }
+    let body = format!("{at} body");
+    match (&was.body, &now.body) {
+        (None, Some(_)) => push(body, Change::BodyAdded, true),
+        (Some(_), None) => push(body, Change::BodyRemoved, false),
+        (Some(one), Some(other)) if one != other => push(body, Change::BodyRetyped, true),
+        _ => {}
+    }
+    let answer = format!("{at} answer");
+    if was.status != now.status {
+        push(answer.clone(), Change::StatusChanged, false);
+    }
+    match (&was.answer, &now.answer) {
+        (None, Some(_)) => push(answer, Change::AnswerAdded, false),
+        (Some(_), None) => push(answer, Change::AnswerRemoved, true),
+        (Some(one), Some(other)) if one != other => push(answer, Change::AnswerRetyped, true),
+        _ => {}
+    }
+    for query in &was.query {
+        let place = format!("{at} ?{}", query.name);
+        match now.query.iter().find(|other| other.name == query.name) {
+            None => push(place, Change::QueryRemoved, false),
+            Some(other) if other.required && !query.required => {
+                push(place, Change::QueryRequired, true);
+            }
+            Some(other) if query.required && !other.required => {
+                push(place, Change::QueryOptional, false);
+            }
+            Some(_) => {}
+        }
+    }
+    for query in &now.query {
+        if !was.query.iter().any(|other| other.name == query.name) {
+            let place = format!("{at} ?{}", query.name);
+            push(place, Change::QueryAdded, query.required);
+        }
+    }
+}
+
+/// A change of each named type of `model`, as one that is new or gone
+/// whole breaks a reader and a writer where it is gone.
+fn whole(model: &Model, what: What) -> Vec<(String, (What, bool, bool))> {
+    let gone = what == What::Removed;
+    model
+        .definitions()
+        .iter()
+        .map(|definition| (definition.name.clone(), (what, gone, gone)))
+        .collect()
+}
+
+/// The name of every type `contract` reaches from the type each of its
+/// operations names as `named` picks it, through the types each names in
+/// turn.
+fn reached(contract: &Contract, named: impl Fn(&Operation) -> Option<&str>) -> BTreeSet<String> {
+    let mut seen = BTreeSet::new();
+    let Some(model) = contract.model() else {
+        return seen;
+    };
+    let mut open: Vec<&str> = contract.operations.iter().filter_map(named).collect();
+    while let Some(name) = open.pop() {
+        if !seen.insert(name.to_owned()) {
+            continue;
+        }
+        if let Some(definition) = model.definition(name) {
+            open.extend(names(&definition.shape));
+        }
+    }
+    seen
+}
+
+/// A part of a type that names other types.
+enum Part<'m> {
+    Shape(&'m Shape),
+    Fields(&'m Struct),
+    Type(&'m Type),
+}
+
+/// The name of each type `shape` names, at any depth of it, but within
+/// the types it names.
+fn names(shape: &Shape) -> Vec<&str> {
+    let mut found = Vec::new();
+    let mut open = vec![Part::Shape(shape)];
+    while let Some(part) = open.pop() {
+        match part {
+            Part::Shape(Shape::Struct(fields)) => open.push(Part::Fields(fields)),
+            Part::Shape(Shape::Tagged(tagged)) => open.extend(
+                tagged
+                    .variants
+                    .iter()
+                    .map(|variant| Part::Fields(&variant.fields)),
+            ),
+            Part::Shape(Shape::Untagged(types)) | Part::Type(Type::Tuple(types)) => {
+                open.extend(types.iter().map(Part::Type));
+            }
+            Part::Shape(Shape::Alias(ty)) => open.push(Part::Type(ty)),
+            Part::Fields(fields) => {
+                open.extend(fields.fields.iter().map(|field| Part::Type(&field.ty)));
+                if let Rest::Typed(rest) = &fields.rest {
+                    open.push(Part::Type(rest));
+                }
+            }
+            Part::Type(Type::List(inner) | Type::Map(inner) | Type::Nullable(inner)) => {
+                open.push(Part::Type(inner));
+            }
+            Part::Type(Type::Inline(inline)) => open.push(Part::Shape(inline)),
+            Part::Type(Type::Named(name)) => found.push(name.as_str()),
+            Part::Type(
+                Type::Any
+                | Type::Null
+                | Type::Boolean
+                | Type::Integer(_)
+                | Type::Number(_)
+                | Type::String(_)
+                | Type::Enum(_),
+            ) => {}
+        }
+    }
+    found
+}
+
+#[cfg(test)]
+mod tests;

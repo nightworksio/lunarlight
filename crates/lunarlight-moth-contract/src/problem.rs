@@ -1,0 +1,51 @@
+//! The contract's errors, explained.
+//!
+//! Each error's own sentence is its problem's detail, kept for the log
+//! and left out of the document a client is answered with, as every
+//! problem's detail is.
+
+use lunarlight_problem::{Code, Explain, Problem};
+
+use crate::diff::Breaking;
+use crate::error::{Error, Kind};
+
+/// An operation not taken, a contract not read back, or a client not
+/// written: the application's own description, which is mended where it
+/// is written.
+impl Explain for Error {
+    fn explain(&self, code: Code) -> Problem {
+        let said = match self.reason() {
+            Kind::Unread => [
+                "A contract could not be read back.",
+                "It is not compared, and no client is written from it.",
+                "Keep the contract released as the OpenAPI document this crate wrote of it.",
+            ],
+            Kind::Namespace => [
+                "A client's namespace is not one PHP writes.",
+                "No client is written.",
+                "Name the namespace by segments each written as PHP names a class.",
+            ],
+            _ => [
+                "An operation could not be taken into the contract.",
+                "The application does not describe its routes as it was written to.",
+                "Mend the operation, or the type it names, at the place the detail says.",
+            ],
+        };
+        Problem::of(code, said, self)
+    }
+}
+
+/// A contract that breaks a client of the one released before it.
+impl Explain for Breaking {
+    fn explain(&self, code: Code) -> Problem {
+        let said = [
+            "The contract breaks a client of the one released before it.",
+            "A client written against the contract released fails on the service as it is.",
+            "Keep what the clients use as it was, or release the contract as a new version.",
+        ];
+        Problem::of(code, said, self)
+    }
+}
+
+#[cfg(test)]
+mod tests;

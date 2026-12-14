@@ -1,0 +1,255 @@
+//! A client of the contract in each language `lunarlight-codegen` writes:
+//! the types, by its generator, and the operations beside them.
+
+use lunarlight_codegen::{Casing, Generator, Language, Place, Quote, Style};
+
+use crate::contract::Contract;
+use crate::error::{Error, Kind};
+use crate::operation::Operation;
+
+mod php;
+mod python;
+mod rust;
+#[cfg(test)]
+mod tests;
+mod typescript;
+
+/// The comment each file of the operations opens with, so that a reader
+/// knows where a change belongs.
+const HEADER: &str =
+    "Generated from a Moth application's contract. Edit the application, not this file.";
+
+/// The PHP namespace a client is written in where none is asked for.
+const NAMESPACE: &str = "Contract";
+
+/// A file of a client: where it goes, under the client's directory, with
+/// `/` between its parts, and what it says.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Source {
+    /// Where it goes.
+    pub path: String,
+    /// What it says.
+    pub text: String,
+}
+
+/// Writes a client of a [`Contract`] in one language: the types of the
+/// contract under `types/` (`Types/` in PHP), as `lunarlight-codegen`'s
+/// [`Generator`] writes them, and its operations beside them, each a
+/// function that takes its path's parameters, its query's and its body,
+/// sends the request, and answers what the service answered, read as its
+/// type.
+///
+/// The client sends through what the caller gives it, so that it names no
+/// HTTP library of its own:
+///
+/// - **Rust**: `mod.rs`, `client.rs` and `types/`. A `Client` over a
+///   `Transport` the caller implements, whose `send` returns
+///   `impl Future + Send`; each operation an `async fn`. The bodies are
+///   read and written by `serde_json`, which the types' `serde` derives
+///   are for.
+/// - **TypeScript**: `client.ts` and `types/`. A `Client` of the service's
+///   address, which sends through `fetch`, or a function of its shape.
+/// - **PHP**: `Client.php`, `Transport.php`, `ClientError.php`,
+///   `Json.php` and `Types/`, in one namespace (`Contract` unless another
+///   is asked for) and the types in its `Types`. A `Client` over a
+///   `Transport` the caller implements. `Json` reads and writes the
+///   types by their constructors: each parameter's type as PHP declares
+///   it, or as phpstan reads it in the constructor's doc, and its name in
+///   the JSON as `#[_Json]` gives it.
+/// - **Python**: `__init__.py`, `client.py` and `types/`. A `Client` over
+///   a `Transport` the caller gives, of `typing.Protocol`. The types are
+///   read by their annotations, resolved with the package's names, and
+///   their fields' `"json"` names.
+///
+/// A status of `2xx` is a success in each; any other is an error that
+/// holds the status and the body, an RFC 9457 problem as Moth answers one.
+/// A value of a path's parameter or of a query is written as RFC 3986
+/// writes a text it holds as itself: every byte but a letter, a digit and
+/// `-._~` escaped.
+///
+/// ```
+/// use lunarlight_moth_contract::{Client, Contract, Language, Operation};
+///
+/// let contract = Contract::new().with(Operation::delete("forget note", "/notes/{id}"))?;
+/// let files = Client::new(Language::Python).files(&contract)?;
+/// let paths: Vec<&str> = files.iter().map(|file| file.path.as_str()).collect();
+/// assert_eq!(paths, ["__init__.py", "client.py", "types/__init__.py"]);
+/// assert!(files[1].text.contains("def forget_note(self, id: str) -> None:"));
+/// # Ok::<(), lunarlight_moth_contract::Error>(())
+/// ```
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Client {
+    language: Language,
+    namespace: String,
+}
+
+impl Client {
+    /// A writer of a client in `language`, which writes PHP in the
+    /// namespace `Contract`.
+    #[must_use]
+    pub fn new(language: Language) -> Self {
+        Self {
+            language,
+            namespace: NAMESPACE.to_owned(),
+        }
+    }
+
+    /// This writer, writing PHP in `namespace`, its segments parted by `\`
+    /// and each written as PHP names a class.
+    #[must_use]
+    pub fn namespace(self, namespace: &str) -> Self {
+        Self {
+            namespace: namespace.to_owned(),
+            ..self
+        }
+    }
+
+    /// The files of the client of `contract`, in the order of their paths.
+    ///
+    /// # Errors
+    ///
+    /// [`Error`] of the kind [`Kind::Namespace`] where PHP is written and a
+    /// segment of the namespace is not written as PHP names a class.
+    pub fn files(&self, contract: &Contract) -> Result<Vec<Source>, Error> {
+        let language = self.language;
+        let namespaced = language == Language::Php;
+        if namespaced
+            && !self.namespace.split('\\').all(|segment| {
+                Language::Php
+                    .identifier(segment, Casing::Pascal, Place::Type)
+                    .is_some_and(|written| written == segment)
+            })
+        {
+            return Err(Error::new(Kind::Namespace, &self.namespace));
+        }
+        let types = format!("{}\\Types", self.namespace);
+        let generated = contract.model().map_or_else(Vec::new, |model| {
+            Generator::new(language).namespace(&types).files(model)
+        });
+        let directory = if namespaced { "Types" } else { "types" };
+        let mut files: Vec<Source> = generated
+            .iter()
+            .map(|file| Source {
+                path: format!("{directory}/{}", file.path()),
+                text: file.text().to_owned(),
+            })
+            .collect();
+        let calls: Vec<Call<'_>> = contract.operations().iter().map(Call::new).collect();
+        files.extend(match language {
+            Language::TypeScript => typescript::files(&calls, generated.is_empty()),
+            Language::Php => {
+                let classes: Vec<String> = generated
+                    .iter()
+                    .filter_map(|file| file.path().strip_suffix(".php"))
+                    .map(|class| format!("{types}\\{class}"))
+                    .collect();
+                php::files(&calls, &self.namespace, &classes)
+            }
+            Language::Python => python::files(&calls, generated.is_empty()),
+            _ => rust::files(&calls, generated.is_empty()),
+        });
+        files.sort_by(|one, other| one.path.cmp(&other.path));
+        Ok(files)
+    }
+}
+
+/// A piece of a path template: text, or a parameter by its name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Piece<'t> {
+    Text(&'t str),
+    Parameter(&'t str),
+}
+
+/// One operation, as a client's function calls it: its template in
+/// pieces, and its parameters in the order a function takes them, the
+/// path's, the query's that are required, the body, and the query's that
+/// may be left out.
+struct Call<'c> {
+    operation: &'c Operation,
+    pieces: Vec<Piece<'c>>,
+    /// Each parameter of the path, by its name.
+    path: Vec<&'c str>,
+    /// Each parameter of the query that is required, by its name.
+    required: Vec<&'c str>,
+    /// Each parameter of the query that may be left out, by its name.
+    optional: Vec<&'c str>,
+}
+
+impl<'c> Call<'c> {
+    fn new(operation: &'c Operation) -> Self {
+        let pieces = pieces(&operation.template);
+        let path = pieces
+            .iter()
+            .filter_map(|piece| match piece {
+                Piece::Parameter(name) => Some(*name),
+                Piece::Text(_) => None,
+            })
+            .collect();
+        let named = |required: bool| {
+            operation
+                .query
+                .iter()
+                .filter(|query| query.required == required)
+                .map(|query| query.name.as_str())
+                .collect()
+        };
+        Self {
+            operation,
+            pieces,
+            path,
+            required: named(true),
+            optional: named(false),
+        }
+    }
+
+    /// Whether it reads a query.
+    fn queried(&self) -> bool {
+        !self.operation.query.is_empty()
+    }
+
+    /// The name of each parameter of its query, in the order they were
+    /// given.
+    fn queries(&self) -> impl Iterator<Item = &'c str> {
+        self.operation.query.iter().map(|query| query.name.as_str())
+    }
+}
+
+/// `template` in pieces: the text between its parameters, and each
+/// parameter, in their order; no piece of text is empty.
+fn pieces(template: &str) -> Vec<Piece<'_>> {
+    let mut pieces = Vec::new();
+    let mut rest = template;
+    while let Some((text, opened)) = rest.split_once('{') {
+        if !text.is_empty() {
+            pieces.push(Piece::Text(text));
+        }
+        let (name, after) = opened.split_once('}').unwrap_or((opened, ""));
+        pieces.push(Piece::Parameter(name));
+        rest = after;
+    }
+    if !rest.is_empty() {
+        pieces.push(Piece::Text(rest));
+    }
+    pieces
+}
+
+/// `name` as `language` names it in `casing` at `place`. A name of the
+/// contract holds a word, as the contract checked as it took it, so the
+/// name is never left without one.
+fn named(language: Language, name: &str, casing: Casing, place: Place) -> String {
+    language
+        .identifier(name, casing, place)
+        .unwrap_or_else(|| name.to_owned())
+}
+
+/// `text` as a string literal of `language`, in the quotes its types are
+/// written in: single in PHP, as its tools write one, and double in the
+/// rest, as theirs do.
+fn literal(language: Language, text: &str) -> String {
+    let style = if language == Language::Php {
+        Style::default().prefer(Quote::Single)
+    } else {
+        Style::default()
+    };
+    language.literal(text, style)
+}

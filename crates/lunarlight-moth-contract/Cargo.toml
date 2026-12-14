@@ -9,5 +9,38 @@ repository.workspace = true
 authors.workspace = true
 publish.workspace = true
 
+[features]
+default = ["problem"]
+# An error and a breaking change explain themselves as a
+# `lunarlight_problem::Problem` under the application's code. On by default,
+# as Moth's core is, since an application answers each error as a problem;
+# the crate of problems stays an optional dependency, for an application
+# that answers otherwise.
+problem = ["dep:lunarlight-problem", "lunarlight-moth/problem"]
+
+[dependencies]
+# Each language a client is written in, a name cased for it and a literal
+# written in it, and the types of a client generated from the model.
+lunarlight-codegen.workspace = true
+# The path template each operation is the route of.
+lunarlight-http.workspace = true
+# Each type's schema read, its references moved, and the OpenAPI document
+# written and read back.
+lunarlight-json.workspace = true
+# The application whose routes are described, which keeps the contract.
+lunarlight-moth.workspace = true
+lunarlight-problem = { workspace = true, optional = true }
+# The types read as one schema, its model, and two models compared.
+lunarlight-schema.workspace = true
+
+[dev-dependencies]
+# The grammars of TypeScript, PHP and Rust, which read back every file of
+# a client written in each.
+oxc_allocator.workspace = true
+oxc_parser.workspace = true
+oxc_span.workspace = true
+php-rs-parser.workspace = true
+syn.workspace = true
+
 [lints]
 workspace = true

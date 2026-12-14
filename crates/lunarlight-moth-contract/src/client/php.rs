@@ -1,0 +1,615 @@
+//! A client in PHP: the operations over a transport of the caller's, and
+//! the reader and writer of the types' JSON, beside the types.
+
+use lunarlight_codegen::{Casing, Language, Place, Writer};
+
+use super::{Call, HEADER, Piece, Source, literal, named};
+
+/// `Transport.php`, after its namespace.
+const TRANSPORT: &str = r"/** What sends a request to the service and receives its answer: the caller's HTTP client. */
+interface Transport
+{
+    /**
+     * Sends a request to the service, and answers its status and its body.
+     *
+     * @param string $method The method, in upper case.
+     * @param string $target The path and the query, which the transport joins to the service's address.
+     * @param array<string, string> $headers
+     * @param string|null $body JSON, where the request has a body.
+     * @return array{int, string}
+     */
+    public function send(string $method, string $target, array $headers, ?string $body): array;
+}";
+
+/// `ClientError.php`, after its namespace.
+const CLIENT_ERROR: &str = r"/**
+ * An answer whose status is not a success, or whose body is not of its
+ * type, with its status and its body: a problem, as RFC 9457 writes one,
+ * where it is not a success.
+ */
+final class ClientError extends \RuntimeException
+{
+    public function __construct(
+        public readonly int $status,
+        public readonly string $body,
+        string $message,
+    ) {
+        parent::__construct($message);
+    }
+}";
+
+/// `Json.php`'s class, after its doc and up to its list of types.
+const JSON_OPENING: &str = r"final class Json
+{
+    /** Every class, enum and interface of the types, among which an interface's classes are found. */
+    private const TYPES = [";
+
+/// `Json.php`'s class, after its list of types.
+const JSON_BODY: &str = r#"    ];
+
+    /**
+     * The value `json` reads as, of the class or interface `type`, or null
+     * where it is not one.
+     */
+    public static function read(string $type, string $json): ?object
+    {
+        try {
+            $value = json_decode($json, false, 512, \JSON_THROW_ON_ERROR);
+        } catch (\JsonException) {
+            return null;
+        }
+        [$fits, $read] = self::value(['class', $type], $value);
+        return $fits && is_object($read) ? $read : null;
+    }
+
+    /**
+     * `value`, of the class or interface `type`, as JSON.
+     *
+     * @throws \JsonException
+     */
+    public static function write(string $type, object $value): string
+    {
+        $flags = \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE | \JSON_PRESERVE_ZERO_FRACTION;
+        return json_encode(self::out(['class', $type], $value), $flags);
+    }
+
+    /**
+     * The query of each value of `pairs` that is given.
+     *
+     * @param list<array{string, ?string}> $pairs
+     */
+    public static function query(array $pairs): string
+    {
+        $given = [];
+        foreach ($pairs as [$name, $value]) {
+            if ($value !== null) {
+                $given[] = rawurlencode($name) . '=' . rawurlencode($value);
+            }
+        }
+        return $given === [] ? '' : '?' . implode('&', $given);
+    }
+
+    /**
+     * Whether `value` is of `type`, and what it reads as.
+     *
+     * @param array{string, mixed} $type
+     * @return array{bool, mixed}
+     */
+    private static function value(array $type, mixed $value): array
+    {
+        [$kind, $of] = $type;
+        switch ($kind) {
+            case 'union':
+                foreach ($of as $part) {
+                    $read = self::value($part, $value);
+                    if ($read[0]) {
+                        return $read;
+                    }
+                }
+                return [false, null];
+            case 'literal':
+                return [$value === $of, $value];
+            case 'list':
+            case 'tuple':
+                if (!is_array($value) || ($kind === 'tuple' && count($value) !== count($of))) {
+                    return [false, null];
+                }
+                $items = [];
+                foreach ($value as $index => $item) {
+                    [$fits, $read] = self::value($kind === 'list' ? $of : $of[$index], $item);
+                    if (!$fits) {
+                        return [false, null];
+                    }
+                    $items[] = $read;
+                }
+                return [true, $items];
+            case 'map':
+                if (!$value instanceof \stdClass) {
+                    return [false, null];
+                }
+                $members = [];
+                foreach (get_object_vars($value) as $name => $member) {
+                    [$fits, $read] = self::value($of, $member);
+                    if (!$fits) {
+                        return [false, null];
+                    }
+                    $members[(string) $name] = $read;
+                }
+                return [true, $members];
+            case 'class':
+                return self::instance($of, $value);
+            default:
+                return match ($of) {
+                    'int' => [is_int($value), $value],
+                    'float' => [is_int($value) || is_float($value), is_int($value) ? (float) $value : $value],
+                    'string' => [is_string($value), $value],
+                    'bool' => [is_bool($value), $value],
+                    'true' => [$value === true, $value],
+                    'false' => [$value === false, $value],
+                    'null' => [$value === null, null],
+                    'array' => [is_array($value) || $value instanceof \stdClass, self::plain($value)],
+                    default => [true, self::plain($value)],
+                };
+        }
+    }
+
+    /**
+     * Whether `value` is of the class, enum or interface `class`, and what
+     * it reads as: a class by its constructor, an enum by its value, and an
+     * interface as the first class of it that it is.
+     *
+     * @return array{bool, mixed}
+     */
+    private static function instance(string $class, mixed $value): array
+    {
+        if (enum_exists($class)) {
+            if (!is_subclass_of($class, \BackedEnum::class) || !(is_string($value) || is_int($value))) {
+                return [false, null];
+            }
+            $case = $class::tryFrom($value);
+            return [$case !== null, $case];
+        }
+        if (interface_exists($class)) {
+            foreach (self::TYPES as $variant) {
+                if (is_subclass_of($variant, $class)) {
+                    $read = self::instance($variant, $value);
+                    if ($read[0]) {
+                        return $read;
+                    }
+                }
+            }
+            return [false, null];
+        }
+        if (!class_exists($class) || !$value instanceof \stdClass) {
+            return [false, null];
+        }
+        $members = get_object_vars($value);
+        $arguments = [];
+        $named = [];
+        $rest = null;
+        foreach (self::parameters($class) as [$parameter, $json, $type]) {
+            $default = $parameter->isDefaultValueAvailable() ? $parameter->getDefaultValue() : null;
+            if ($default === []) {
+                $rest = [$parameter->getName(), $type];
+                continue;
+            }
+            $named[$json] = true;
+            if (array_key_exists($json, $members)) {
+                [$fits, $read] = self::value($type, $members[$json]);
+                if (!$fits) {
+                    return [false, null];
+                }
+                $arguments[$parameter->getName()] = $read;
+            } elseif (!$default instanceof \UnitEnum) {
+                // Only a field that may be left out defaults to `_Unset`; a
+                // variant's tag defaults to its value, and is always there.
+                return [false, null];
+            }
+        }
+        if ($rest !== null) {
+            [$fits, $read] = self::value($rest[1], (object) array_diff_key($members, $named));
+            if (!$fits) {
+                return [false, null];
+            }
+            $arguments[$rest[0]] = $read;
+        }
+        return [true, new $class(...$arguments)];
+    }
+
+    /**
+     * `value`, of `type`, as `json_encode` writes it: an object as one of
+     * its JSON's members, a field left out left out.
+     *
+     * @param array{string, mixed} $type
+     */
+    private static function out(array $type, mixed $value): mixed
+    {
+        [$kind, $of] = $type;
+        if ($kind === 'union') {
+            foreach ($of as $part) {
+                if (self::holds($part, $value)) {
+                    return self::out($part, $value);
+                }
+            }
+            return $value;
+        }
+        if (($kind === 'list' || $kind === 'tuple') && is_array($value)) {
+            $items = [];
+            foreach (array_values($value) as $index => $item) {
+                $items[] = self::out($kind === 'list' ? $of : ($of[$index] ?? ['scalar', 'mixed']), $item);
+            }
+            return $items;
+        }
+        if ($kind === 'map' && is_array($value)) {
+            $members = new \stdClass();
+            foreach ($value as $name => $member) {
+                $members->{(string) $name} = self::out($of, $member);
+            }
+            return $members;
+        }
+        if ($value instanceof \BackedEnum) {
+            return $value->value;
+        }
+        if (!is_object($value) || $value instanceof \UnitEnum || $value instanceof \stdClass) {
+            return $value;
+        }
+        $members = new \stdClass();
+        foreach (self::parameters($value::class) as [$parameter, $json, $parameterType]) {
+            $member = $value->{$parameter->getName()};
+            if ($member instanceof \UnitEnum && !$member instanceof \BackedEnum) {
+                continue;
+            }
+            $default = $parameter->isDefaultValueAvailable() ? $parameter->getDefaultValue() : null;
+            if ($default === [] && is_array($member)) {
+                foreach ($member as $name => $kept) {
+                    $members->{(string) $name} = self::out($parameterType[1], $kept);
+                }
+                continue;
+            }
+            $members->{$json} = self::out($parameterType, $member);
+        }
+        return $members;
+    }
+
+    /**
+     * Whether `value` is of the part `type` of a union, by what it is at
+     * its top.
+     *
+     * @param array{string, mixed} $type
+     */
+    private static function holds(array $type, mixed $value): bool
+    {
+        [$kind, $of] = $type;
+        return match ($kind) {
+            'union' => array_any($of, fn (array $part): bool => self::holds($part, $value)),
+            'literal' => $value === $of,
+            'list' => is_array($value) && array_is_list($value),
+            'tuple' => is_array($value) && array_is_list($value) && count($value) === count($of),
+            'map' => is_array($value),
+            'class' => $value instanceof $of,
+            default => match ($of) {
+                'int' => is_int($value),
+                'float' => is_float($value) || is_int($value),
+                'string' => is_string($value),
+                'bool' => is_bool($value),
+                'true' => $value === true,
+                'false' => $value === false,
+                'null' => $value === null,
+                'array' => is_array($value),
+                default => true,
+            },
+        };
+    }
+
+    /** `value`, its objects as arrays of their members. */
+    private static function plain(mixed $value): mixed
+    {
+        if ($value instanceof \stdClass) {
+            $value = get_object_vars($value);
+        }
+        return is_array($value) ? array_map(self::plain(...), $value) : $value;
+    }
+
+    /**
+     * Each parameter of the constructor of `class`, with its name in the
+     * JSON and its type: as phpstan reads it in the constructor's doc, or
+     * as PHP declares it.
+     *
+     * @return list<array{\ReflectionParameter, string, array{string, mixed}}>
+     */
+    private static function parameters(string $class): array
+    {
+        $reflected = new \ReflectionClass($class);
+        $constructor = $reflected->getConstructor();
+        if ($constructor === null) {
+            return [];
+        }
+        $space = $reflected->getNamespaceName();
+        $said = [];
+        $doc = (string) $constructor->getDocComment();
+        $at = 0;
+        while (($found = strpos($doc, '@param', $at)) !== false) {
+            $at = $found + 6;
+            $type = self::union($doc, $at, $space);
+            if (preg_match('/\G\s*\$(\w+)/', $doc, $name, 0, $at) === 1) {
+                $said[$name[1]] = $type;
+            }
+        }
+        $parameters = [];
+        foreach ($constructor->getParameters() as $parameter) {
+            $json = $parameter->getName();
+            foreach ($parameter->getAttributes() as $attribute) {
+                if (str_ends_with($attribute->getName(), '\_Json')) {
+                    $json = (string) ($attribute->getArguments()[0] ?? $json);
+                }
+            }
+            $declared = (string) $parameter->getType();
+            $position = 0;
+            $type = $said[$parameter->getName()] ?? self::union($declared, $position, '');
+            $parameters[] = [$parameter, $json, $type];
+        }
+        return $parameters;
+    }
+
+    /**
+     * The type `text` writes from `at`, as phpstan reads one, each name of
+     * a class resolved in the namespace `space`.
+     *
+     * @return array{string, mixed}
+     */
+    private static function union(string $text, int &$at, string $space): array
+    {
+        $parts = [self::part($text, $at, $space)];
+        while (self::take($text, $at, '|')) {
+            $parts[] = self::part($text, $at, $space);
+        }
+        return count($parts) === 1 ? $parts[0] : ['union', $parts];
+    }
+
+    /**
+     * One part of a union.
+     *
+     * @return array{string, mixed}
+     */
+    private static function part(string $text, int &$at, string $space): array
+    {
+        if (self::take($text, $at, '?')) {
+            return ['union', [self::part($text, $at, $space), ['scalar', 'null']]];
+        }
+        foreach (["'", '"'] as $quote) {
+            if (self::take($text, $at, $quote)) {
+                return ['literal', self::quoted($text, $at, $quote)];
+            }
+        }
+        if (preg_match('/\G-?\d+/', $text, $number, 0, $at) === 1) {
+            $at += strlen($number[0]);
+            return ['literal', (int) $number[0]];
+        }
+        preg_match('/\G\\\\?[A-Za-z_][A-Za-z0-9_\\\\]*/', $text, $word, 0, $at);
+        $name = $word[0] ?? '';
+        $at += strlen($name);
+        if ($name === 'list' && self::take($text, $at, '<')) {
+            $item = self::union($text, $at, $space);
+            self::take($text, $at, '>');
+            return ['list', $item];
+        }
+        if ($name === 'array' && self::take($text, $at, '<')) {
+            self::union($text, $at, $space);
+            self::take($text, $at, ',');
+            $member = self::union($text, $at, $space);
+            self::take($text, $at, '>');
+            return ['map', $member];
+        }
+        if ($name === 'array' && self::take($text, $at, '{')) {
+            $items = [self::union($text, $at, $space)];
+            while (self::take($text, $at, ',')) {
+                $items[] = self::union($text, $at, $space);
+            }
+            self::take($text, $at, '}');
+            return ['tuple', $items];
+        }
+        if (in_array($name, ['int', 'float', 'string', 'bool', 'true', 'false', 'null', 'mixed', 'array'], true)) {
+            return ['scalar', $name];
+        }
+        if (str_starts_with($name, '\\') || $space === '') {
+            return ['class', ltrim($name, '\\')];
+        }
+        return ['class', $space . '\\' . $name];
+    }
+
+    /** The text of a literal in `quote`, from after its opening quote, read past its closing one. */
+    private static function quoted(string $text, int &$at, string $quote): string
+    {
+        $read = '';
+        $length = strlen($text);
+        while ($at < $length && $text[$at] !== $quote) {
+            $character = $text[$at];
+            $next = $text[$at + 1] ?? '';
+            $at++;
+            if ($character !== '\\') {
+                $read .= $character;
+                continue;
+            }
+            if ($quote === "'") {
+                $read .= ($next === "'" || $next === '\\') ? $next : '\\' . $next;
+                $at++;
+                continue;
+            }
+            $at++;
+            if ($next === 'u' && preg_match('/\G\{([0-9a-fA-F]+)\}/', $text, $code, 0, $at) === 1) {
+                $read .= mb_chr((int) hexdec($code[1]), 'UTF-8');
+                $at += strlen($code[0]);
+                continue;
+            }
+            $read .= match ($next) {
+                'n' => "\n",
+                'r' => "\r",
+                't' => "\t",
+                default => $next,
+            };
+        }
+        $at++;
+        return $read;
+    }
+
+    /** Whether `mark` is next in `text`, past any space, and moves `at` past it where it is. */
+    private static function take(string $text, int &$at, string $mark): bool
+    {
+        while (($text[$at] ?? '') === ' ') {
+            $at++;
+        }
+        if (substr($text, $at, strlen($mark)) !== $mark) {
+            return false;
+        }
+        $at += strlen($mark);
+        return true;
+    }
+}"#;
+
+/// `Json.php`'s doc.
+const JSON_DOC: &str = "The JSON of the types, read into them and written from them by their constructors: each parameter's type as phpstan reads it in the constructor's doc, or as PHP declares it where the doc says nothing, its name in the JSON as `#[_Json]` gives it, and a field left out as `_Unset`.\n\n@internal";
+
+/// The files of the client of `calls`, in `namespace`, whose types are
+/// `classes`, each by its whole name.
+pub(super) fn files(calls: &[Call<'_>], namespace: &str, classes: &[String]) -> Vec<Source> {
+    let head = || {
+        let mut writer = Writer::new(Language::Php);
+        writer.line("<?php");
+        writer.blank();
+        writer.comment(HEADER);
+        writer.blank();
+        writer.line("declare(strict_types=1);");
+        writer.blank();
+        writer.line(&format!("namespace {namespace};"));
+        writer.blank();
+        writer
+    };
+    let mut transport = head();
+    transport.line(TRANSPORT);
+    let mut error = head();
+    error.line(CLIENT_ERROR);
+    let mut json = head();
+    json.doc(JSON_DOC);
+    json.line(JSON_OPENING);
+    json.indent().indent();
+    for class in classes {
+        json.line(&format!("{},", literal(Language::Php, class)));
+    }
+    json.dedent().dedent();
+    json.line(JSON_BODY);
+    let mut client = head();
+    client.doc("The service's operations, each sent through its transport.");
+    client.line("final readonly class Client");
+    client.open("{");
+    client.open("public function __construct(");
+    client.line("private Transport $transport,");
+    client.dedent();
+    client.open(") {");
+    client.close("}");
+    for call in calls {
+        client.blank();
+        operation(&mut client, call, namespace);
+    }
+    client.close("}");
+    [
+        ("Client.php", client),
+        ("ClientError.php", error),
+        ("Json.php", json),
+        ("Transport.php", transport),
+    ]
+    .into_iter()
+    .map(|(path, writer)| Source {
+        path: path.to_owned(),
+        text: writer.finish(),
+    })
+    .collect()
+}
+
+/// A name of the contract as a PHP variable, after its `$`.
+fn variable(name: &str) -> String {
+    named(Language::Php, name, Casing::Camel, Place::Variable)
+}
+
+/// Writes the method of `call`, whose types are in `namespace`'s `Types`.
+fn operation(writer: &mut Writer, call: &Call<'_>, namespace: &str) {
+    let operation = call.operation;
+    let class = |name: &str| format!("{namespace}\\Types\\{name}");
+    let doc = operation.doc.as_deref().map_or_else(
+        || "@throws ClientError".to_owned(),
+        |doc| format!("{doc}\n\n@throws ClientError"),
+    );
+    writer.doc(&doc);
+    let mut parameters: Vec<String> = call
+        .path
+        .iter()
+        .chain(&call.required)
+        .map(|name| format!("string ${}", variable(name)))
+        .collect();
+    if let Some(body) = &operation.body {
+        parameters.push(format!("\\{} $body", class(body)));
+    }
+    parameters.extend(
+        call.optional
+            .iter()
+            .map(|name| format!("?string ${} = null", variable(name))),
+    );
+    let answer = operation.answer.as_ref().map_or_else(
+        || "void".to_owned(),
+        |answer| format!("\\{}", class(answer)),
+    );
+    let name = named(Language::Php, &operation.name, Casing::Camel, Place::Member);
+    writer.line(&format!(
+        "public function {name}({}): {answer}",
+        parameters.join(", ")
+    ));
+    writer.open("{");
+    let mut target: Vec<String> = call
+        .pieces
+        .iter()
+        .map(|piece| match piece {
+            Piece::Text(text) => literal(Language::Php, text),
+            Piece::Parameter(name) => format!("rawurlencode(${})", variable(name)),
+        })
+        .collect();
+    if call.queried() {
+        let pairs: Vec<String> = call
+            .queries()
+            .map(|name| format!("[{}, ${}]", literal(Language::Php, name), variable(name)))
+            .collect();
+        target.push(format!("Json::query([{}])", pairs.join(", ")));
+    }
+    writer.line(&format!("$_target = {};", target.join(" . ")));
+    let (headers, body) = match &operation.body {
+        Some(body) => {
+            writer.line(&format!(
+                "$_body = Json::write({}, $body);",
+                literal(Language::Php, &class(body))
+            ));
+            (
+                "['accept' => 'application/json', 'content-type' => 'application/json']",
+                "$_body",
+            )
+        }
+        None => ("['accept' => 'application/json']", "null"),
+    };
+    writer.line(&format!(
+        "[$_status, $_answer] = $this->transport->send({}, $_target, {headers}, {body});",
+        literal(Language::Php, operation.method.as_str())
+    ));
+    writer.open("if ($_status < 200 || $_status > 299) {");
+    writer.line(
+        "throw new ClientError($_status, $_answer, sprintf('the service answered %d', $_status));",
+    );
+    writer.close("}");
+    if let Some(answer) = &operation.answer {
+        writer.line(&format!(
+            "$_read = Json::read({}, $_answer);",
+            literal(Language::Php, &class(answer))
+        ));
+        writer.open(&format!("if (!$_read instanceof \\{}) {{", class(answer)));
+        writer.line("throw new ClientError($_status, $_answer, 'the answer is not of its type');");
+        writer.close("}");
+        writer.line("return $_read;");
+    }
+    writer.close("}");
+}

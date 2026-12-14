@@ -1,0 +1,71 @@
+use super::*;
+use crate::testing::notes;
+use crate::{Contract, diff};
+
+lunarlight_problem::codes! {
+    index: "https://acme.example/errors",
+    UNDESCRIBED = "ACME-1" { status: 500, title: "Not described", docs: "Mend it." }
+}
+
+#[test]
+fn an_operation_not_taken_says_where_to_mend_it() {
+    let error = Error::new(Kind::Repeated, "show note");
+    let problem = error.explain(UNDESCRIBED);
+    assert_eq!(problem.code(), UNDESCRIBED);
+    assert_eq!(
+        problem.what(),
+        "An operation could not be taken into the contract."
+    );
+    assert_eq!(
+        problem.means(),
+        "The application does not describe its routes as it was written to."
+    );
+    assert_eq!(
+        problem.todo(),
+        "Mend the operation, or the type it names, at the place the detail says."
+    );
+    assert_eq!(problem.detail(), Some(error.to_string().as_str()));
+}
+
+#[test]
+fn a_contract_not_read_back_and_a_namespace_refused_say_so() {
+    let unread = Error::new(Kind::Unread, "/openapi").explain(UNDESCRIBED);
+    assert_eq!(unread.what(), "A contract could not be read back.");
+    assert_eq!(
+        unread.means(),
+        "It is not compared, and no client is written from it."
+    );
+    assert_eq!(
+        unread.todo(),
+        "Keep the contract released as the OpenAPI document this crate wrote of it."
+    );
+    let namespace = Error::new(Kind::Namespace, "acme").explain(UNDESCRIBED);
+    assert_eq!(
+        namespace.what(),
+        "A client's namespace is not one PHP writes."
+    );
+    assert_eq!(namespace.means(), "No client is written.");
+    assert_eq!(
+        namespace.todo(),
+        "Name the namespace by segments each written as PHP names a class."
+    );
+}
+
+#[test]
+fn a_breaking_contract_says_how_to_keep_its_clients() {
+    let breaking = diff(&notes(), &Contract::new()).holds().unwrap_err();
+    let problem = breaking.explain(UNDESCRIBED);
+    assert_eq!(
+        problem.what(),
+        "The contract breaks a client of the one released before it."
+    );
+    assert_eq!(
+        problem.means(),
+        "A client written against the contract released fails on the service as it is."
+    );
+    assert_eq!(
+        problem.todo(),
+        "Keep what the clients use as it was, or release the contract as a new version."
+    );
+    assert_eq!(problem.detail(), Some(breaking.to_string().as_str()));
+}

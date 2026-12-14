@@ -1,0 +1,170 @@
+//! Why an operation is not taken into a contract, a contract not read
+//! back, or a client not written, and where.
+
+use std::fmt;
+
+/// What is wrong.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum Kind {
+    /// An operation is described for a method and a template the
+    /// application routes nothing to.
+    Unrouted,
+    /// Two operations have one name, or one method and template whatever
+    /// their parameters are named.
+    Repeated,
+    /// A name is not one every client can write: an operation's or a
+    /// parameter's holds no word, or names what a client keeps for itself,
+    /// or a type's is not written as every language writes a type's name.
+    Name,
+    /// A template is not a path template.
+    Template,
+    /// A status is not a success, `2xx`.
+    Status,
+    /// A parameter of the query is given twice, or shares a name with one
+    /// of the path, or is named `body`, the name of the body's own.
+    Parameter,
+    /// Two types of one name have two schemas.
+    Conflict,
+    /// A `$ref` names something but a type of the contract,
+    /// `#/$defs/Name`.
+    Reference,
+    /// A type's schema is not one `lunarlight-schema` reads into types.
+    Schema,
+    /// A body or an answer is of a type that is not an object, a struct or
+    /// a tagged union: one that can gain a field without breaking a client.
+    Shape,
+    /// A document is not an `OpenAPI` document this crate writes.
+    Unread,
+    /// A PHP namespace is not written as PHP writes one.
+    Namespace,
+}
+
+impl Kind {
+    /// Every kind, in the order they are declared.
+    pub const ALL: [Self; 12] = [
+        Self::Unrouted,
+        Self::Repeated,
+        Self::Name,
+        Self::Template,
+        Self::Status,
+        Self::Parameter,
+        Self::Conflict,
+        Self::Reference,
+        Self::Schema,
+        Self::Shape,
+        Self::Unread,
+        Self::Namespace,
+    ];
+
+    /// The kind's name, in `snake_case`: what a caller logs and matches on.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Unrouted => "unrouted",
+            Self::Repeated => "repeated",
+            Self::Name => "name",
+            Self::Template => "template",
+            Self::Status => "status",
+            Self::Parameter => "parameter",
+            Self::Conflict => "conflict",
+            Self::Reference => "reference",
+            Self::Schema => "schema",
+            Self::Shape => "shape",
+            Self::Unread => "unread",
+            Self::Namespace => "namespace",
+        }
+    }
+}
+
+impl fmt::Display for Kind {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Unrouted => "the operation names no route of the application",
+            Self::Repeated => "the operation is in the contract already",
+            Self::Name => "the name is not one every client can write",
+            Self::Template => "the template is not a path template",
+            Self::Status => "the status is not a success",
+            Self::Parameter => "the parameter is named as another is",
+            Self::Conflict => "two types of one name have two schemas",
+            Self::Reference => "the reference names no type of the contract",
+            Self::Schema => "the schema is not one that reads as types",
+            Self::Shape => "the type of a body or an answer is not an object",
+            Self::Unread => "the document is not one this contract writes",
+            Self::Namespace => "the namespace is not written as PHP writes one",
+        })
+    }
+}
+
+/// An operation that is not taken, a contract that is not read back, or a
+/// client that is not written, with where it is: an operation's or a
+/// type's name, a parameter's, or a place in a document. It names what the
+/// application wrote, and never a value a request carries.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Error {
+    reason: Kind,
+    at: String,
+    schema: Option<Box<lunarlight_schema::Error>>,
+}
+
+impl Error {
+    /// An error of `reason` at `at`.
+    pub(crate) fn new(reason: Kind, at: &str) -> Self {
+        Self {
+            reason,
+            at: at.to_owned(),
+            schema: None,
+        }
+    }
+
+    /// The type `at`'s schema, which `lunarlight-schema` refused as `error`.
+    pub(crate) fn schema(at: &str, error: lunarlight_schema::Error) -> Self {
+        Self {
+            reason: Kind::Schema,
+            at: at.to_owned(),
+            schema: Some(Box::new(error)),
+        }
+    }
+
+    /// What is wrong, as the word [`Kind::name`] gives it.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        self.reason.name()
+    }
+
+    /// What is wrong.
+    #[must_use]
+    pub const fn reason(&self) -> Kind {
+        self.reason
+    }
+
+    /// Where: the name of the operation, the type or the parameter, or a
+    /// JSON Pointer into the document read.
+    #[must_use]
+    pub fn at(&self) -> &str {
+        &self.at
+    }
+
+    /// Why `lunarlight-schema` refused the schema, where it did.
+    #[must_use]
+    pub fn schema_error(&self) -> Option<&lunarlight_schema::Error> {
+        self.schema.as_deref()
+    }
+}
+
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}: {}", self.reason, self.at)
+    }
+}
+
+impl std::error::Error for Error {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        self.schema
+            .as_deref()
+            .map(|error| error as &(dyn std::error::Error + 'static))
+    }
+}
+
+#[cfg(test)]
+mod tests;

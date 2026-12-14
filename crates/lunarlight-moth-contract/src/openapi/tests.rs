@@ -1,0 +1,374 @@
+use super::*;
+use crate::testing::{NewNote, notes};
+
+/// The document of a contract of one operation that reads a body of one
+/// type and answers nothing.
+const SMALL: &str = r##"{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "Notes",
+    "version": "1.0.0"
+  },
+  "jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
+  "paths": {
+    "/notes/{id}": {
+      "put": {
+        "operationId": "replaceNote",
+        "description": "Writes the note anew.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "if-version",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewNote"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "No content."
+          },
+          "default": {
+            "description": "A problem, as RFC 9457 writes one.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "instance": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "NewNote": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "additionalProperties": false
+      }
+    }
+  }
+}"##;
+
+/// The error and its place that `document` is not read back with.
+fn unread(document: &str) -> (Kind, String) {
+    let error = Contract::read(document).unwrap_err();
+    (error.reason(), error.at().to_owned())
+}
+
+/// The document of the contract of notes, with `from` written as `to`.
+fn changed(from: &str, to: &str) -> String {
+    let document = notes().openapi("Notes", "1.0.0");
+    assert!(document.contains(from), "{from}");
+    document.replacen(from, to, 1)
+}
+
+#[test]
+fn a_contract_is_written_as_openapi_3_1() {
+    let contract = Contract::new()
+        .with(
+            Operation::put("replace note", "/notes/{id}")
+                .doc("Writes the note anew.")
+                .query("if-version", false)
+                .body::<NewNote>(),
+        )
+        .unwrap();
+    assert_eq!(contract.openapi("Notes", "1.0.0"), SMALL);
+}
+
+#[test]
+fn a_reference_to_a_type_names_its_component() {
+    let document = notes().openapi("Notes", "1.0.0");
+    assert!(document.contains(r##""$ref": "#/components/schemas/Owner""##));
+    assert!(document.contains(r##""$ref": "#/components/schemas/Note""##));
+    assert!(!document.contains("#/$defs/"));
+}
+
+#[test]
+fn the_operations_of_one_path_are_written_under_it_in_their_order() {
+    let document = notes().openapi("Notes", "1.0.0");
+    let show = document.find(r#""operationId": "showNote""#).unwrap();
+    let forget = document.find(r#""operationId": "forgetNote""#).unwrap();
+    let write = document.find(r#""operationId": "writeNote""#).unwrap();
+    assert!(show < forget && forget < write);
+    assert_eq!(document.matches(r#""/notes/{id}": {"#).count(), 1);
+}
+
+#[test]
+fn a_document_written_reads_back_as_its_contract() {
+    let contract = notes();
+    let document = contract.openapi("Notes", "1.0.0");
+    let read = Contract::read(&document).unwrap();
+    assert_eq!(read.openapi("Notes", "1.0.0"), document);
+    assert_eq!(read.model(), contract.model());
+    let names: Vec<&str> = read.operations().iter().map(Operation::name).collect();
+    assert_eq!(names, ["showNote", "forgetNote", "writeNote", "draw"]);
+    let shown = &read.operations()[0];
+    assert_eq!(shown.what(), Some("The note of this id."));
+    assert_eq!(shown.answer(), Some("Note"));
+    assert_eq!(shown.status(), 200);
+    let written = &read.operations()[2];
+    assert_eq!(written.body_type(), Some("NewNote"));
+    assert_eq!(written.queries(), contract.operations()[1].queries());
+    assert_eq!(read.operations()[1].answer(), None);
+    assert_eq!(read.operations()[1].status(), 204);
+}
+
+#[test]
+fn a_document_of_no_type_and_no_path_is_an_empty_contract() {
+    let read = Contract::read(r#"{"openapi": "3.1.0"}"#).unwrap();
+    assert_eq!(read, Contract::new());
+    let written = Contract::new().openapi("Nothing", "0");
+    assert_eq!(Contract::read(&written).unwrap(), Contract::new());
+}
+
+#[test]
+fn what_is_not_json_with_each_key_once_or_not_of_openapi_3_1_is_unread() {
+    assert_eq!(unread("{"), (Kind::Unread, String::new()));
+    assert_eq!(
+        unread(r#"{"openapi": "3.1.0", "openapi": "3.1.0"}"#),
+        (Kind::Unread, String::new())
+    );
+    assert_eq!(
+        unread(r#"{"openapi": "3.0.3"}"#),
+        (Kind::Unread, "/openapi".to_owned())
+    );
+    assert_eq!(
+        unread(r#"{"swagger": "2.0"}"#),
+        (Kind::Unread, "/openapi".to_owned())
+    );
+}
+
+#[test]
+fn parts_that_are_not_objects_are_unread() {
+    assert_eq!(
+        unread(r#"{"openapi": "3.1.0", "paths": []}"#),
+        (Kind::Unread, "/paths".to_owned())
+    );
+    assert_eq!(
+        unread(r#"{"openapi": "3.1.0", "components": {"schemas": 1}}"#),
+        (Kind::Unread, "/components/schemas".to_owned())
+    );
+    assert_eq!(
+        unread(r#"{"openapi": "3.1.0", "paths": {"/a": 1}}"#),
+        (Kind::Unread, "/paths/~1a".to_owned())
+    );
+}
+
+#[test]
+fn a_path_that_holds_more_than_its_operations_is_unread() {
+    let document = changed(r#""/notes": {"#, r#""/notes": {"summary": "Notes.","#);
+    assert_eq!(
+        unread(&document),
+        (Kind::Unread, "/paths/~1notes/summary".to_owned())
+    );
+}
+
+#[test]
+fn an_operation_without_its_name_or_responses_is_unread() {
+    let document = changed(r#""operationId": "forgetNote","#, "");
+    assert_eq!(
+        unread(&document),
+        (Kind::Unread, "/paths/~1notes~1{id}/delete".to_owned())
+    );
+    let document = changed(
+        "\"204\": {\n            \"description\": \"No content.\"\n          },",
+        "",
+    );
+    assert_eq!(
+        unread(&document),
+        (
+            Kind::Unread,
+            "/paths/~1notes~1{id}/delete/responses".to_owned()
+        )
+    );
+    let document = changed(r#""responses": {"#, r#""answers": {"#);
+    assert_eq!(
+        unread(&document),
+        (Kind::Unread, "/paths/~1notes~1{id}/get".to_owned())
+    );
+}
+
+#[test]
+fn a_parameter_of_a_header_or_a_path_that_may_be_left_out_is_unread() {
+    let document = changed(r#""in": "query""#, r#""in": "header""#);
+    assert_eq!(
+        unread(&document),
+        (
+            Kind::Unread,
+            "/paths/~1notes~1{id}/get/parameters/1".to_owned()
+        )
+    );
+    let document = changed(
+        r#""in": "path",
+            "required": true"#,
+        r#""in": "path",
+            "required": false"#,
+    );
+    assert_eq!(
+        unread(&document),
+        (
+            Kind::Unread,
+            "/paths/~1notes~1{id}/get/parameters/0".to_owned()
+        )
+    );
+    let document = changed(r#""parameters": ["#, r#""parameters": {}, "x": ["#);
+    assert_eq!(
+        unread(&document),
+        (
+            Kind::Unread,
+            "/paths/~1notes~1{id}/get/parameters".to_owned()
+        )
+    );
+}
+
+#[test]
+fn a_body_not_required_of_another_media_or_written_in_place_is_unread() {
+    let at = "/paths/~1notes/post/requestBody";
+    let document = changed(
+        r#""required": true,
+          "content""#,
+        r#""required": false,
+          "content""#,
+    );
+    assert_eq!(unread(&document), (Kind::Unread, at.to_owned()));
+    let document = changed(
+        r##""application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewNote""##,
+        r##""text/plain": {
+              "schema": {
+                "$ref": "#/components/schemas/NewNote""##,
+    );
+    assert_eq!(
+        unread(&document),
+        (Kind::Unread, format!("{at}/content/text~1plain"))
+    );
+    let document = changed(
+        r##""$ref": "#/components/schemas/NewNote""##,
+        r#""type": "object""#,
+    );
+    assert_eq!(
+        unread(&document),
+        (Kind::Unread, format!("{at}/content/application~1json"))
+    );
+    let document = changed(
+        r##""$ref": "#/components/schemas/NewNote""##,
+        r##""$ref": "#/$defs/NewNote""##,
+    );
+    assert_eq!(
+        unread(&document),
+        (Kind::Unread, format!("{at}/content/application~1json"))
+    );
+    let document = changed(
+        r##""$ref": "#/components/schemas/NewNote""##,
+        r##""$ref": "#/components/schemas/NewNote", "type": "object""##,
+    );
+    assert_eq!(
+        unread(&document),
+        (Kind::Unread, format!("{at}/content/application~1json"))
+    );
+    let document = changed(
+        r##""content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewNote""##,
+        r##""content": {
+            "application/xml": {}, "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewNote""##,
+    );
+    assert_eq!(unread(&document), (Kind::Unread, format!("{at}/content")));
+    let document = changed(
+        r#""required": true,
+          "content": {"#,
+        r#""required": true, "x": {"#,
+    );
+    assert_eq!(unread(&document), (Kind::Unread, at.to_owned()));
+}
+
+#[test]
+fn a_second_success_or_a_status_that_is_none_is_unread() {
+    let at = "/paths/~1notes~1{id}/delete/responses";
+    let document = changed(r#""204": {"#, r#""204": {}, "200": {"#);
+    assert_eq!(unread(&document), (Kind::Unread, format!("{at}/200")));
+    let document = changed(r#""204": {"#, r#""404": {"#);
+    assert_eq!(unread(&document), (Kind::Unread, format!("{at}/404")));
+    let document = changed(r#""204": {"#, r#""2XX": {"#);
+    assert_eq!(unread(&document), (Kind::Unread, format!("{at}/2XX")));
+}
+
+#[test]
+fn an_unknown_method_is_unread_and_unknown_keys_elsewhere_are_passed_over() {
+    let document = changed(r#""delete": {"#, r#""remove": {"#);
+    assert_eq!(
+        unread(&document),
+        (Kind::Unread, "/paths/~1notes~1{id}/remove".to_owned())
+    );
+    let document = changed(
+        r#""jsonSchemaDialect""#,
+        r#""servers": [], "jsonSchemaDialect""#,
+    );
+    assert_eq!(
+        Contract::read(&document).unwrap(),
+        Contract::read(&notes().openapi("Notes", "1.0.0")).unwrap()
+    );
+    let document = changed(
+        r#""operationId": "draw","#,
+        r#""operationId": "draw", "tags": ["shapes"],"#,
+    );
+    assert!(Contract::read(&document).is_ok());
+}
+
+#[test]
+fn an_operation_read_is_taken_as_any_is() {
+    let document = changed(r#""operationId": "draw""#, r#""operationId": "showNote""#);
+    let error = Contract::read(&document).unwrap_err();
+    assert_eq!((error.reason(), error.at()), (Kind::Repeated, "showNote"));
+}

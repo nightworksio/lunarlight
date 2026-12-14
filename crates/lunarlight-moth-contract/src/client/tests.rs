@@ -1,0 +1,280 @@
+use oxc_allocator::Allocator;
+use oxc_parser::{Parser, ParserReturn};
+use oxc_span::SourceType;
+
+use super::*;
+use crate::testing::notes;
+
+/// The files of the client of the contract of notes in `language`.
+fn written(language: Language) -> Vec<Source> {
+    Client::new(language).files(&notes()).unwrap()
+}
+
+/// The text of the file at `path` among `files`.
+fn text<'a>(files: &'a [Source], path: &str) -> &'a str {
+    files
+        .iter()
+        .find(|file| file.path == path)
+        .map_or_else(|| panic!("no {path}"), |file| file.text.as_str())
+}
+
+/// What `language`'s grammar says is wrong with each of `files`, by its
+/// path: nothing where it reads every one.
+fn unread(language: Language, files: &[Source]) -> Vec<String> {
+    let mut wrong = Vec::new();
+    for file in files {
+        let fault = match language {
+            Language::Rust => syn::parse_file(&file.text)
+                .err()
+                .map(|error| error.to_string()),
+            Language::TypeScript => {
+                let allocator = Allocator::default();
+                let ParserReturn {
+                    diagnostics,
+                    fatal_error,
+                    ..
+                } = Parser::new(&allocator, &file.text, SourceType::ts()).parse();
+                let wrong = diagnostics.iter().count();
+                (fatal_error || wrong > 0).then(|| format!("{wrong} diagnostics"))
+            }
+            _ => {
+                let parsed = php_rs_parser::parse(&file.text);
+                (!parsed.errors.is_empty()).then(|| format!("{} errors", parsed.errors.len()))
+            }
+        };
+        if let Some(fault) = fault {
+            wrong.push(format!("{}: {fault}", file.path));
+        }
+    }
+    wrong
+}
+
+#[test]
+fn each_language_s_client_is_its_operations_beside_its_types() {
+    let paths = |language| {
+        written(language)
+            .into_iter()
+            .map(|file| file.path)
+            .collect::<Vec<String>>()
+    };
+    assert_eq!(
+        paths(Language::Rust),
+        [
+            "client.rs",
+            "mod.rs",
+            "types/mod.rs",
+            "types/new_note.rs",
+            "types/note.rs",
+            "types/owner.rs",
+            "types/shape.rs",
+            "types/shape_circle.rs",
+            "types/shape_square.rs",
+        ]
+    );
+    assert!(
+        paths(Language::TypeScript)
+            .starts_with(&["client.ts".to_owned(), "types/index.ts".to_owned()])
+    );
+    assert!(paths(Language::Php).starts_with(&[
+        "Client.php".to_owned(),
+        "ClientError.php".to_owned(),
+        "Json.php".to_owned(),
+        "Transport.php".to_owned(),
+        "Types/NewNote.php".to_owned(),
+    ]));
+    assert!(paths(Language::Python).starts_with(&[
+        "__init__.py".to_owned(),
+        "client.py".to_owned(),
+        "types/__init__.py".to_owned(),
+    ]));
+}
+
+#[test]
+fn every_file_of_rust_typescript_and_php_is_read_back_by_its_grammar() {
+    for language in [Language::Rust, Language::TypeScript, Language::Php] {
+        let files = written(language);
+        assert_eq!(
+            unread(language, &files),
+            Vec::<String>::new(),
+            "{}",
+            language.name()
+        );
+        let untyped = Contract::new()
+            .with(Operation::delete("forget note", "/notes/{id}"))
+            .unwrap();
+        let files = Client::new(language).files(&untyped).unwrap();
+        assert_eq!(
+            unread(language, &files),
+            Vec::<String>::new(),
+            "{}",
+            language.name()
+        );
+        let files = Client::new(language).files(&Contract::new()).unwrap();
+        assert_eq!(
+            unread(language, &files),
+            Vec::<String>::new(),
+            "{}",
+            language.name()
+        );
+    }
+}
+
+#[test]
+fn rust_sends_each_operation_through_the_caller_s_transport() {
+    let files = written(Language::Rust);
+    assert_eq!(
+        text(&files, "mod.rs"),
+        "// Generated from a Moth application's contract. Edit the application, not this file.\n\npub mod client;\npub mod types;\n"
+    );
+    let client = text(&files, "client.rs");
+    assert!(client.contains(
+        "    pub async fn show_note(&self, id: &str, version: Option<&str>) -> Result<super::types::Note, Error<T::Error>> {\n        let mut _target = String::new();\n        _target.push_str(\"/notes/\");\n        _target.push_str(&_encoded(id));\n        _query(&mut _target, &[(\"version\", version)]);\n"
+    ), "{client}");
+    assert!(client.contains("impl<T: Transport> Client<T> {\n    /// The note of this id.\n"));
+    assert!(client.contains(
+        "    pub async fn write_note(&self, draft: &str, body: &super::types::NewNote) -> Result<super::types::Note, Error<T::Error>> {"
+    ));
+    assert!(client.contains("_query(&mut _target, &[(\"draft\", Some(draft))]);"));
+    assert!(client.contains("let _body = ::serde_json::to_vec(body).map_err(Error::Json)?;"));
+    assert!(client.contains("            method: \"POST\",\n            target: _target,\n            body: Some(_body),\n"));
+    assert!(client.contains(
+        "    pub async fn forget_note(&self, id: &str) -> Result<(), Error<T::Error>> {"
+    ));
+    assert!(client.contains("_target.push_str(\":draw\");"));
+    assert!(client.contains("        Ok(())\n    }\n"));
+    assert!(client.contains("    /// The note of this id.\n    ///\n    /// # Errors\n"));
+}
+
+#[test]
+fn rust_writes_no_helper_it_does_not_call() {
+    let bare = Contract::new()
+        .with(Operation::post("ping", "/ping"))
+        .unwrap();
+    let files = Client::new(Language::Rust).files(&bare).unwrap();
+    let client = text(&files, "client.rs");
+    assert!(!client.contains("fn _encoded"));
+    assert!(!client.contains("fn _query"));
+    assert_eq!(
+        text(&files, "types/mod.rs"),
+        "// Generated from a Moth application's contract. Edit the application, not this file.\n"
+    );
+    let files = Client::new(Language::Rust).files(&Contract::new()).unwrap();
+    assert!(!text(&files, "client.rs").contains("impl<T: Transport>"));
+}
+
+#[test]
+fn typescript_sends_each_operation_with_fetch() {
+    let files = written(Language::TypeScript);
+    let client = text(&files, "client.ts");
+    assert!(client.contains("import type * as _types from \"./types/index.js\";"));
+    assert!(client.contains(
+        "  /** The note of this id. */\n  async showNote(id: string, version?: string): Promise<_types.Note> {\n    const _target = \"/notes/\" + _encoded(id) + _query([[\"version\", version]]);\n"
+    ), "{client}");
+    assert!(client.contains(
+        "  async writeNote(draft: string, body: _types.NewNote): Promise<_types.Note> {"
+    ));
+    assert!(client.contains("      body: JSON.stringify(body),\n"));
+    assert!(client.contains("    return (await _answer.json()) as _types.Note;\n"));
+    assert!(client.contains("  async forgetNote(id: string): Promise<void> {"));
+    assert!(client.contains("function _query("));
+    let bare = Contract::new()
+        .with(Operation::post("ping", "/ping"))
+        .unwrap();
+    let files = Client::new(Language::TypeScript).files(&bare).unwrap();
+    assert!(!text(&files, "client.ts").contains("function _query("));
+    assert!(!text(&files, "client.ts").contains("function _encoded("));
+    assert!(text(&files, "types/index.ts").ends_with("export {};\n"));
+}
+
+#[test]
+fn php_sends_each_operation_through_the_caller_s_transport() {
+    let files = Client::new(Language::Php)
+        .namespace("Acme\\Notes")
+        .files(&notes())
+        .unwrap();
+    let client = text(&files, "Client.php");
+    assert!(client.contains("namespace Acme\\Notes;\n"));
+    assert!(client.contains(
+        "    public function showNote(string $id, ?string $version = null): \\Acme\\Notes\\Types\\Note\n    {\n        $_target = '/notes/' . rawurlencode($id) . Json::query([['version', $version]]);\n"
+    ), "{client}");
+    assert!(client.contains(
+        "    public function writeNote(string $draft, \\Acme\\Notes\\Types\\NewNote $body): \\Acme\\Notes\\Types\\Note"
+    ));
+    assert!(client.contains(r"$_body = Json::write('Acme\\Notes\\Types\\NewNote', $body);"));
+    assert!(client.contains(r"$_read = Json::read('Acme\\Notes\\Types\\Note', $_answer);"));
+    assert!(client.contains("    public function forgetNote(string $id): void\n"));
+    let json = text(&files, "Json.php");
+    assert!(
+        json.contains(
+            "    private const TYPES = [\n        'Acme\\\\Notes\\\\Types\\\\NewNote',\n"
+        ),
+        "{json}"
+    );
+    assert!(text(&files, "Types/Note.php").contains("namespace Acme\\Notes\\Types;"));
+}
+
+#[test]
+fn a_php_namespace_not_written_as_php_writes_one_is_refused() {
+    for namespace in ["acme", "Acme\\", "List", "Acme Notes"] {
+        let error = Client::new(Language::Php)
+            .namespace(namespace)
+            .files(&notes())
+            .unwrap_err();
+        assert_eq!((error.reason(), error.at()), (Kind::Namespace, namespace));
+    }
+    let other = Client::new(Language::Rust)
+        .namespace("acme")
+        .files(&notes());
+    assert!(other.is_ok());
+    let files = Client::new(Language::Php).files(&notes()).unwrap();
+    assert!(text(&files, "Client.php").contains("namespace Contract;\n"));
+}
+
+#[test]
+fn python_sends_each_operation_through_the_caller_s_transport() {
+    let files = written(Language::Python);
+    assert_eq!(
+        text(&files, "__init__.py"),
+        "# Generated from a Moth application's contract. Edit the application, not this file.\n\nfrom .client import Client as Client\nfrom .client import ClientError as ClientError\nfrom .client import Transport as Transport\n"
+    );
+    let client = text(&files, "client.py");
+    assert!(client.contains(
+        "    def show_note(self, id: str, *, version: str | None = None) -> _types.Note:\n        \"\"\"The note of this id.\"\"\"\n        return _call(self._transport, \"GET\", \"/notes/\" + _segment(id) + _query([(\"version\", version)]), None, _types.Note)\n"
+    ), "{client}");
+    assert!(client.contains(
+        "    def write_note(self, *, draft: str, body: _types.NewNote) -> _types.Note:\n"
+    ));
+    assert!(client.contains(
+        "    def forget_note(self, id: str) -> None:\n        _call(self._transport, \"DELETE\", \"/notes/\" + _segment(id), None, None)\n"
+    ));
+    assert!(client.contains(
+        "    def draw(self, name: str, *, body: _types.Shape) -> None:\n        _call(self._transport, \"PUT\", \"/shapes/\" + _segment(name) + \":draw\", body, None)\n"
+    ));
+}
+
+#[test]
+fn a_template_is_cut_into_its_text_and_its_parameters() {
+    assert_eq!(
+        pieces("/v1/{name}:cancel/{id}"),
+        [
+            Piece::Text("/v1/"),
+            Piece::Parameter("name"),
+            Piece::Text(":cancel/"),
+            Piece::Parameter("id"),
+        ]
+    );
+    assert_eq!(pieces("/"), [Piece::Text("/")]);
+    assert_eq!(pieces("/{a}"), [Piece::Text("/"), Piece::Parameter("a")]);
+}
+
+#[test]
+fn a_name_of_no_word_is_kept_as_it_is() {
+    assert_eq!(
+        named(Language::Rust, "--", Casing::Snake, Place::Variable),
+        "--"
+    );
+    assert_eq!(
+        named(Language::Rust, "type", Casing::Snake, Place::Variable),
+        "r#type"
+    );
+}

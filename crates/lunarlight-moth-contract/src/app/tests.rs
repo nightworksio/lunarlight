@@ -1,0 +1,71 @@
+use lunarlight_moth::App;
+
+use super::*;
+use crate::testing::{NewNote, Note};
+
+async fn answered() -> &'static str {
+    "{}"
+}
+
+#[test]
+fn an_application_that_describes_no_route_has_no_contract() {
+    let app = App::new(()).get("/notes/{id}", answered).unwrap();
+    assert!(app.contract().is_none());
+}
+
+#[test]
+fn each_route_described_is_an_operation_of_the_contract_in_its_order() {
+    let app = App::new(())
+        .get("/notes/{id}", answered)
+        .unwrap()
+        .post("/notes", answered)
+        .unwrap()
+        .post("/hooks/forge", answered)
+        .unwrap()
+        .describe(
+            Operation::post("write note", "/notes")
+                .body::<NewNote>()
+                .answers::<Note>(201),
+        )
+        .unwrap()
+        .describe(Operation::get("show note", "/notes/{id}").answers::<Note>(200))
+        .unwrap();
+    let contract = app.contract().unwrap();
+    let names: Vec<&str> = contract.operations().iter().map(Operation::name).collect();
+    assert_eq!(names, ["write note", "show note"]);
+    assert_eq!(contract.types().count(), 3);
+}
+
+#[test]
+fn an_operation_of_no_route_is_unrouted() {
+    let app = App::new(()).get("/notes/{id}", answered).unwrap();
+    for operation in [
+        Operation::get("show note", "/notes/{note}"),
+        Operation::put("show note", "/notes/{id}"),
+        Operation::get("show note", "/notes"),
+    ] {
+        let at = format!("{} {}", operation.method().as_str(), operation.template());
+        let error = App::new(())
+            .get("/notes/{id}", answered)
+            .unwrap()
+            .describe(operation)
+            .err()
+            .unwrap();
+        assert_eq!((error.reason(), error.at()), (Kind::Unrouted, at.as_str()));
+    }
+    assert!(
+        app.describe(Operation::get("show note", "/notes/{id}"))
+            .is_ok()
+    );
+}
+
+#[test]
+fn an_operation_the_contract_refuses_is_refused() {
+    let error = App::new(())
+        .get("/notes/{id}", answered)
+        .unwrap()
+        .describe(Operation::get("show note", "/notes/{id}").answers_nothing(404))
+        .err()
+        .unwrap();
+    assert_eq!(error.reason(), Kind::Status);
+}

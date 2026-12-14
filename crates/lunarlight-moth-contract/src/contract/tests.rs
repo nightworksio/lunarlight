@@ -1,0 +1,286 @@
+use super::*;
+use crate::testing::{NewNote, Note, Notes, Shape, notes};
+use crate::typed::Typed;
+
+/// The kind and place of the error `operation` is refused with by the
+/// contract of notes.
+fn refused(operation: Operation) -> (Kind, String) {
+    let error = notes().with(operation).unwrap_err();
+    (error.reason(), error.at().to_owned())
+}
+
+/// A type of the name and the schema it is given.
+macro_rules! typed {
+    ($ty:ident, $name:literal, $schema:literal) => {
+        struct $ty;
+
+        impl Typed for $ty {
+            const NAME: &'static str = $name;
+            const SCHEMA: &'static str = $schema;
+        }
+    };
+}
+
+typed!(Lowered, "note", r#"{"type": "object"}"#);
+typed!(Reserved, "List", r#"{"type": "object"}"#);
+typed!(
+    Outside,
+    "Outside",
+    r#"{"type": "object", "properties": {"a": {"$ref": "other.json"}}}"#
+);
+typed!(
+    Rooted,
+    "Rooted",
+    r##"{"type": "object", "properties": {"a": {"$ref": "#"}}}"##
+);
+typed!(
+    Identified,
+    "Identified",
+    r#"{"$id": "https://example.com/a", "type": "object"}"#
+);
+typed!(Unjson, "Unjson", r#"{"type": "object""#);
+typed!(
+    Misspelled,
+    "Misspelled",
+    r#"{"type": "object", "properties": {"a": {"minimun": 0}}}"#
+);
+typed!(
+    Unresolved,
+    "Unresolved",
+    r##"{"type": "object", "properties": {"a": {"$ref": "#/$defs/Nowhere"}}}"##
+);
+typed!(OtherNote, "Note", r#"{"type": "object"}"#);
+typed!(Text, "Text", r#"{"type": "string"}"#);
+typed!(
+    Quoted,
+    "Quoted",
+    r#"{"type": "object", "properties": {"$ref": {"type": "string"}}}"#
+);
+
+#[test]
+fn a_contract_holds_its_operations_and_their_types_in_the_order_of_their_names() {
+    let contract = notes();
+    let names: Vec<&str> = contract.operations().iter().map(Operation::name).collect();
+    assert_eq!(names, ["show note", "write note", "forget note", "draw"]);
+    let types: Vec<&str> = contract.types().map(|(name, _)| name).collect();
+    assert_eq!(types, ["NewNote", "Note", "Owner", "Shape"]);
+    assert!(
+        contract
+            .types()
+            .any(|(name, schema)| name == "Note" && schema == Note::SCHEMA)
+    );
+    let model = contract.model().unwrap();
+    let defined: Vec<&str> = model
+        .definitions()
+        .iter()
+        .map(|definition| definition.name.as_str())
+        .collect();
+    assert_eq!(defined, ["NewNote", "Note", "Owner", "Shape"]);
+    assert!(
+        contract
+            .operations()
+            .iter()
+            .all(|operation| operation.types.held.is_empty())
+    );
+}
+
+#[test]
+fn a_contract_of_no_type_has_no_model() {
+    let contract = Contract::new()
+        .with(Operation::delete("forget note", "/notes/{id}"))
+        .unwrap();
+    assert!(contract.model().is_none());
+    assert_eq!(contract.types().count(), 0);
+    assert_eq!(Contract::new(), Contract::default());
+}
+
+#[test]
+fn a_type_named_already_with_its_schema_is_taken_once() {
+    let contract = notes()
+        .with(
+            Operation::patch("edit note", "/notes/{id}")
+                .body::<NewNote>()
+                .answers::<Note>(200),
+        )
+        .unwrap();
+    assert_eq!(contract.types().count(), 4);
+}
+
+#[test]
+fn a_name_of_no_word_or_of_the_typescript_constructor_is_refused() {
+    assert_eq!(
+        refused(Operation::get("--", "/a")),
+        (Kind::Name, "--".to_owned())
+    );
+    assert_eq!(
+        refused(Operation::get("Constructor", "/a")),
+        (Kind::Name, "Constructor".to_owned())
+    );
+}
+
+#[test]
+fn a_name_that_cases_as_another_s_is_repeated() {
+    assert_eq!(
+        refused(Operation::get("ShowNote", "/other")),
+        (Kind::Repeated, "ShowNote".to_owned())
+    );
+}
+
+#[test]
+fn a_template_that_is_none_is_refused() {
+    assert_eq!(
+        refused(Operation::get("list", "notes")),
+        (Kind::Template, "notes".to_owned())
+    );
+}
+
+#[test]
+fn a_method_and_template_routed_already_are_repeated_whatever_its_parameters_are_named() {
+    assert_eq!(
+        refused(Operation::get("read note", "/notes/{note}")),
+        (Kind::Repeated, "GET /notes/{note}".to_owned())
+    );
+    let other = notes().with(Operation::patch("edit note", "/notes/{note}"));
+    assert!(other.is_ok());
+}
+
+#[test]
+fn a_status_that_is_no_success_is_refused() {
+    for status in [199, 300, 404] {
+        assert_eq!(
+            refused(Operation::get("list", "/list").answers_nothing(status)),
+            (Kind::Status, "list".to_owned())
+        );
+    }
+    for status in [200, 299] {
+        assert!(
+            notes()
+                .with(Operation::get("list", "/list").answers_nothing(status))
+                .is_ok()
+        );
+    }
+}
+
+#[test]
+fn a_parameter_of_no_word_named_body_or_named_twice_is_refused() {
+    assert_eq!(
+        refused(Operation::get("list", "/list").query("--", false)),
+        (Kind::Name, "--".to_owned())
+    );
+    assert_eq!(
+        refused(Operation::get("list", "/list/{_}")),
+        (Kind::Name, "_".to_owned())
+    );
+    assert_eq!(
+        refused(Operation::get("list", "/list").query("Body", false)),
+        (Kind::Parameter, "Body".to_owned())
+    );
+    assert_eq!(
+        refused(Operation::get("list", "/list/{note_id}").query("noteId", false)),
+        (Kind::Parameter, "noteId".to_owned())
+    );
+    assert_eq!(
+        refused(
+            Operation::get("list", "/list")
+                .query("tag", false)
+                .query("tag", true)
+        ),
+        (Kind::Parameter, "tag".to_owned())
+    );
+}
+
+#[test]
+fn a_type_named_as_no_language_writes_a_type_is_refused() {
+    assert_eq!(
+        refused(Operation::get("list", "/list").answers::<Lowered>(200)),
+        (Kind::Name, "note".to_owned())
+    );
+    assert_eq!(
+        refused(Operation::get("list", "/list").answers::<Reserved>(200)),
+        (Kind::Name, "List".to_owned())
+    );
+}
+
+#[test]
+fn a_reference_to_anything_but_a_type_of_the_contract_is_refused() {
+    for (operation, at) in [
+        (
+            Operation::get("list", "/list").answers::<Outside>(200),
+            "Outside",
+        ),
+        (
+            Operation::get("list", "/list").answers::<Rooted>(200),
+            "Rooted",
+        ),
+        (
+            Operation::get("list", "/list").answers::<Identified>(200),
+            "Identified",
+        ),
+    ] {
+        assert_eq!(refused(operation), (Kind::Reference, at.to_owned()));
+    }
+}
+
+#[test]
+fn a_property_named_as_a_keyword_is_no_reference() {
+    let contract = notes().with(Operation::get("list", "/list").answers::<Quoted>(200));
+    assert!(contract.is_ok());
+}
+
+#[test]
+fn a_schema_that_is_not_json_or_not_read_as_types_is_refused_by_the_type() {
+    assert_eq!(
+        refused(Operation::get("list", "/list").answers::<Unjson>(200)),
+        (Kind::Schema, "Unjson".to_owned())
+    );
+    let error = notes()
+        .with(Operation::get("list", "/list").answers::<Misspelled>(200))
+        .unwrap_err();
+    assert_eq!((error.reason(), error.at()), (Kind::Schema, "Misspelled"));
+    assert_eq!(
+        error.schema_error().map(lunarlight_schema::Error::kind),
+        Some("untaken")
+    );
+    let error = notes()
+        .with(Operation::get("list", "/list").answers::<Unresolved>(200))
+        .unwrap_err();
+    assert_eq!((error.reason(), error.at()), (Kind::Schema, "Unresolved"));
+}
+
+#[test]
+fn a_name_given_two_schemas_conflicts_within_an_operation_or_with_the_contract() {
+    assert_eq!(
+        refused(Operation::get("list", "/list").answers::<OtherNote>(200)),
+        (Kind::Conflict, "Note".to_owned())
+    );
+    let doubled = Operation::post("list", "/list")
+        .body::<OtherNote>()
+        .answers::<Note>(200);
+    let error = Contract::new().with(doubled).unwrap_err();
+    assert_eq!((error.reason(), error.at()), (Kind::Conflict, "Note"));
+}
+
+#[test]
+fn a_body_or_an_answer_that_is_no_object_is_refused() {
+    assert_eq!(
+        refused(Operation::get("list", "/list").answers::<Notes>(200)),
+        (Kind::Shape, "Notes".to_owned())
+    );
+    assert_eq!(
+        refused(Operation::post("list", "/list").body::<Text>()),
+        (Kind::Shape, "Text".to_owned())
+    );
+    assert!(
+        notes()
+            .with(Operation::post("list", "/list").body::<Shape>())
+            .is_ok()
+    );
+}
+
+#[test]
+fn a_place_is_named_by_the_type_it_is_within() {
+    assert_eq!(named("/$defs/Note/properties/text"), "Note");
+    assert_eq!(named("/$defs/Note"), "Note");
+    assert_eq!(named(""), "");
+    assert_eq!(named("/other"), "/other");
+}

@@ -9,9 +9,105 @@
 //! wasm32 targets, and reaches no runtime. Its row in the architecture table
 //! lists no outside crate.
 //!
-//! The crate is empty: it is TODO's P10.24.
+//! # A route's types
+//!
+//! A handler reads its body and answers through extractors of any type,
+//! and the core keeps no word of which. So an application says it: each
+//! type a route reads or answers with implements [`Typed`], its name and
+//! its JSON Schema, written by hand as Moth has no procedural macro, and
+//! each route a client calls is described, after it is added, as an
+//! [`Operation`]: its name, its method and template, the parameters of its
+//! query, the type of its body, and its status and type of success.
+//! [`AppContract::describe`] holds the description to a route the
+//! application has, and keeps it in the application's [`Contract`].
+//!
+//! # What is here
+//!
+//! - [`Contract`]: the operations, and every type they name read as one
+//!   schema of `lunarlight-schema`'s, each under its name in `$defs`. An
+//!   operation is checked as it is added, so a contract is always one
+//!   every client can be written from: each name one every language can
+//!   write, each type a schema names in it, and each body and answer an
+//!   object, which can gain a field without breaking a client.
+//! - [`Contract::openapi`] writes it as an `OpenAPI` 3.1 document, and
+//!   [`Contract::read`] reads one back, so the contract released is kept as
+//!   the document it was published as.
+//! - [`diff`] compares the contract released with the one an application
+//!   builds, and [`Diff::holds`] fails where a change breaks a client
+//!   written against the first: a release's check.
+//! - [`Client`] writes a client of the contract in Rust, TypeScript, PHP
+//!   or Python: the types through `lunarlight-codegen`'s generator, and
+//!   the operations beside them, over a transport of the caller's.
+//!
+//! With the `problem` feature, on by default as it is in every crate of
+//! Moth, an [`Error`] and a [`Breaking`] each explain themselves as a
+//! `lunarlight_problem::Problem`.
+//!
+//! Moth is written in Rust alone, so the contract has no twin and no
+//! vectors: its tests are its own, and each client it writes in Rust,
+//! TypeScript and PHP is read back by its language's grammar in them.
+//!
+//! ```
+//! use lunarlight_moth::App;
+//! use lunarlight_moth_contract::{AppContract, Client, Contract, Language, Operation, Typed, diff};
+//!
+//! struct Note;
+//!
+//! impl Typed for Note {
+//!     const NAME: &'static str = "Note";
+//!     const SCHEMA: &'static str = r#"{"type": "object", "properties": {"text": {"type": "string"}}, "required": ["text"]}"#;
+//! }
+//!
+//! async fn show() -> &'static str {
+//!     "{\"text\": \"Buy milk\"}"
+//! }
+//!
+//! let app = App::new(())
+//!     .get("/notes/{id}", show)?
+//!     .describe(Operation::get("show note", "/notes/{id}").answers::<Note>(200))?;
+//! let contract = app.contract().ok_or("a route is described")?;
+//!
+//! let openapi = contract.openapi("Notes", "1.0.0");
+//! assert!(openapi.contains(r##""$ref": "#/components/schemas/Note""##));
+//!
+//! let released = Contract::read(&openapi)?;
+//! assert!(diff(&released, contract).holds().is_ok());
+//! assert!(diff(&released, &Contract::new()).holds().is_err());
+//!
+//! let files = Client::new(Language::TypeScript).files(contract)?;
+//! let client = files.iter().find(|file| file.path == "client.ts").ok_or("a client")?;
+//! assert!(client.text.contains("async showNote(id: string): Promise<_types.Note> {"));
+//! # Ok::<(), Box<dyn std::error::Error>>(())
+//! ```
 
 #![forbid(unsafe_code)]
 // An overflow panics in a debug build and wraps in a release one, so any
 // sum is checked or saturating.
 #![deny(clippy::arithmetic_side_effects)]
+
+mod app;
+mod client;
+mod contract;
+mod diff;
+mod error;
+mod openapi;
+mod operation;
+#[cfg(feature = "problem")]
+mod problem;
+#[cfg(test)]
+mod testing;
+mod typed;
+
+pub use app::AppContract;
+pub use client::{Client, Source};
+pub use contract::Contract;
+pub use diff::{Breaking, Change, Diff, Difference, diff};
+pub use error::{Error, Kind};
+/// The languages a client is written in: `lunarlight-codegen`'s, so that a
+/// caller names one as every generator does.
+pub use lunarlight_codegen::Language;
+/// How a type changed, as `lunarlight-schema` compares two: what a
+/// [`Change::Type`] holds.
+pub use lunarlight_schema::What;
+pub use operation::{Method, Operation, Query};
+pub use typed::{Typed, Types};
