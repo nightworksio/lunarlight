@@ -45,10 +45,11 @@ which is taken when; each box earns its place by P8's rule.
       base64url; a `JwkSet` written as well as read; and backends on
       ring, on aws-lc-rs and on WebCrypto beside `crypto-rustcrypto`, each
       passing the same suite and vectors.
-      Decided (2026-12-14): the WebCrypto backend is the TypeScript
-      package `crypto-rustcrypto`, which carries out the ports over the
-      host's WebCrypto and answers the vectors; no Rust crate calls
-      WebCrypto, as a wasm build of Rust has the Rust backend.
+      Decided (2026-12-15): beside the TypeScript package, a Rust crate
+      for wasm32 carries out crypto's ports over the host's WebCrypto
+      (`crypto.subtle`) and passes the Rust conformance suite and the
+      vectors inside workerd, so a Worker signs and seals through its
+      platform's WebCrypto.
 - [ ] **P9.72 `store-spin`: SQL.** (agent: `lunarlight-extractor`, S–M)
       Spin's SQLite reached through the `Sql` port beside its key-value
       store, with the conformance suite.
