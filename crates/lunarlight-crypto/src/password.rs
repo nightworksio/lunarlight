@@ -22,22 +22,22 @@
 //! - bcrypt, written `$2b$<cost>$<salt><hash>` in bcrypt's own base64, as
 //!   OpenBSD writes it; `$2a$` and `$2y$`, which name the same function, are
 //!   read too, and `$2x$`, which names a broken one, is not. bcrypt reads at
-//!   most [`BCRYPT_MOST_BYTES`] of a password and stops at a NUL, so a hash
+//!   most [`MOST_BCRYPT_BYTES`] of a password and stops at a NUL, so a hash
 //!   is not made of a password longer than that or holding a NUL, rather
 //!   than of a part of it the caller did not choose; a password is checked
 //!   as every implementation checks it, on its first 72 bytes.
 //! - PBKDF2-HMAC-SHA512 in Qt's form, `@ByteArray(<salt>:<hash>)` in
 //!   standard base64, as a Qt program's settings keep a password. The form
-//!   names no count of iterations, so it is read with the count
-//!   [`Reading::with_qt_iterations`] gives, 100,000 where it gives none,
-//!   which is the count such a program checks with.
+//!   names no count of iterations, so it is read with the count the caller
+//!   gives [`PasswordHash::read_within`], [`QT_ITERATIONS`] where it gives
+//!   none, which is the count such a program checks with.
 //!
 //! A hash is no password, but whoever holds it can guess against it with
 //! no one watching, so it is kept as a secret: [`PasswordHash`] shows its
 //! form and its cost and never its bytes, and its written form leaves it
 //! only as a [`Secret`] ([`PasswordHash::written`]). A hash that is read is
-//! held to [`Reading`]'s bounds before anything is computed, so a stranger's
-//! text cannot make a check cost more than the caller allows.
+//! held to the bounds of [`Limits`] before anything is computed, so a
+//! stranger's text cannot make a check cost more than the caller allows.
 //!
 //! Reading and writing the forms needs nothing more than this crate;
 //! making a hash and checking a password are behind the `password`
@@ -58,10 +58,14 @@ mod derive;
 pub const SALT_LENGTH: usize = 16;
 
 /// The most bytes of a password bcrypt reads.
-pub const BCRYPT_MOST_BYTES: usize = 72;
+pub const MOST_BCRYPT_BYTES: usize = 72;
 
-/// The most bytes of a written hash that are read. Every form within
-/// [`Reading`]'s bounds is far shorter.
+/// The iterations a Qt hash is made and read at where the caller names no
+/// other count: the count a Qt program checks with.
+pub const QT_ITERATIONS: u32 = 100_000;
+
+/// The most bytes of a written hash that are read. Every form within the
+/// bounds of [`Limits`] is far shorter.
 pub const MOST_WRITTEN_BYTES: usize = 256;
 
 /// The fewest and the most bytes of salt an Argon2id or a Qt hash is read
@@ -142,7 +146,7 @@ impl Hashing {
     /// Qt's PBKDF2-SHA512 at the 100,000 iterations a Qt program checks it
     /// with.
     pub const QT_PBKDF2_SHA512: Self = Self::QtPbkdf2Sha512 {
-        iterations: 100_000,
+        iterations: QT_ITERATIONS,
     };
 
     /// Its name, the same in every language: `argon2id`, `bcrypt` or
@@ -173,15 +177,15 @@ impl Hashing {
         }
     }
 
-    /// Whether a hash costs no more than `reading` allows.
-    const fn within(self, reading: &Reading) -> bool {
+    /// Whether a hash costs no more than `limits` allow.
+    const fn within(self, limits: &Limits) -> bool {
         match self {
             Self::Argon2id {
                 memory,
                 passes,
                 lanes,
-            } => memory <= reading.memory && passes <= reading.passes && lanes <= reading.lanes,
-            Self::Bcrypt { cost } => cost <= reading.cost,
+            } => memory <= limits.memory && passes <= limits.passes && lanes <= limits.lanes,
+            Self::Bcrypt { cost } => cost <= limits.cost,
             Self::QtPbkdf2Sha512 { .. } => true,
         }
     }
@@ -195,13 +199,13 @@ const FEWEST_COST: u32 = 4;
 /// See [`FEWEST_COST`].
 const MOST_COST: u32 = 31;
 
-/// The bounds a hash is read within, and how a Qt hash is read.
+/// The bounds a hash is read within.
 ///
 /// A hash that is read was written by someone else, and checking a
 /// password against it costs what it says: these bounds keep that cost the
 /// caller's. Each is a default a caller may raise or lower.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct Reading {
+pub struct Limits {
     /// The most memory of an Argon2id hash, in KiB.
     memory: u32,
     /// The most passes of an Argon2id hash.
@@ -210,14 +214,11 @@ pub struct Reading {
     lanes: u32,
     /// The highest cost of a bcrypt hash.
     cost: u32,
-    /// The iterations a Qt hash is read with.
-    iterations: u32,
 }
 
-impl Reading {
+impl Limits {
     /// The bounds by default: Argon2id of at most 256 MiB, 32 passes and 16
-    /// lanes, bcrypt of at most cost 16, and a Qt hash read at 100,000
-    /// iterations.
+    /// lanes, and bcrypt of at most cost 16.
     #[must_use]
     pub const fn new() -> Self {
         Self {
@@ -225,78 +226,64 @@ impl Reading {
             passes: 32,
             lanes: 16,
             cost: 16,
-            iterations: 100_000,
         }
+    }
+
+    /// The same limits, with Argon2id's memory at most `memory` KiB.
+    #[must_use]
+    pub const fn memory(mut self, memory: u32) -> Self {
+        self.memory = memory;
+        self
+    }
+
+    /// The same limits, with Argon2id's passes at most `passes`.
+    #[must_use]
+    pub const fn passes(mut self, passes: u32) -> Self {
+        self.passes = passes;
+        self
+    }
+
+    /// The same limits, with Argon2id's lanes at most `lanes`.
+    #[must_use]
+    pub const fn lanes(mut self, lanes: u32) -> Self {
+        self.lanes = lanes;
+        self
+    }
+
+    /// The same limits, with bcrypt's cost at most `cost`.
+    #[must_use]
+    pub const fn cost(mut self, cost: u32) -> Self {
+        self.cost = cost;
+        self
     }
 
     /// The most memory of an Argon2id hash that is read, in KiB.
     #[must_use]
-    pub const fn most_memory(&self) -> u32 {
+    pub const fn most_memory(self) -> u32 {
         self.memory
     }
 
     /// The most passes of an Argon2id hash that is read.
     #[must_use]
-    pub const fn most_passes(&self) -> u32 {
+    pub const fn most_passes(self) -> u32 {
         self.passes
     }
 
     /// The most lanes of an Argon2id hash that is read.
     #[must_use]
-    pub const fn most_lanes(&self) -> u32 {
+    pub const fn most_lanes(self) -> u32 {
         self.lanes
     }
 
     /// The highest cost of a bcrypt hash that is read.
     #[must_use]
-    pub const fn most_cost(&self) -> u32 {
+    pub const fn most_cost(self) -> u32 {
         self.cost
-    }
-
-    /// The iterations a Qt hash is read with.
-    #[must_use]
-    pub const fn qt_iterations(&self) -> u32 {
-        self.iterations
-    }
-
-    /// These bounds, with Argon2id's memory at most `memory` KiB.
-    #[must_use]
-    pub const fn with_most_memory(mut self, memory: u32) -> Self {
-        self.memory = memory;
-        self
-    }
-
-    /// These bounds, with Argon2id's passes at most `passes`.
-    #[must_use]
-    pub const fn with_most_passes(mut self, passes: u32) -> Self {
-        self.passes = passes;
-        self
-    }
-
-    /// These bounds, with Argon2id's lanes at most `lanes`.
-    #[must_use]
-    pub const fn with_most_lanes(mut self, lanes: u32) -> Self {
-        self.lanes = lanes;
-        self
-    }
-
-    /// These bounds, with bcrypt's cost at most `cost`.
-    #[must_use]
-    pub const fn with_most_cost(mut self, cost: u32) -> Self {
-        self.cost = cost;
-        self
-    }
-
-    /// These bounds, with a Qt hash read at `iterations`, for a program
-    /// that checks it with another count than 100,000.
-    #[must_use]
-    pub const fn with_qt_iterations(mut self, iterations: u32) -> Self {
-        self.iterations = iterations;
-        self
     }
 }
 
-impl Default for Reading {
+/// 256 MiB, 32 passes and 16 lanes of Argon2id, and bcrypt at cost 16.
+impl Default for Limits {
     fn default() -> Self {
         Self::new()
     }
@@ -314,14 +301,14 @@ pub enum PasswordError {
     /// The text is a form of another variant or version: Argon2i or
     /// Argon2d, Argon2 version 16, a key id or associated data, or `$2x$`.
     Unsupported,
-    /// The hash costs more than the [`Reading`] it was read within allows.
+    /// The hash costs more than the [`Limits`] it was read within allow.
     TooCostly,
     /// No hash is made with the parameters or the salt: Argon2id with less
     /// than eight KiB a lane, no pass or no lane, a bcrypt cost outside 4 to
     /// 31, no iterations, or a salt or a hash of a length the form does not
     /// take.
     Invalid,
-    /// The password is longer than the [`BCRYPT_MOST_BYTES`] bcrypt reads.
+    /// The password is longer than the [`MOST_BCRYPT_BYTES`] bcrypt reads.
     TooLong,
     /// The password holds a NUL, where bcrypt stops reading it.
     NulByte,
@@ -383,17 +370,19 @@ pub struct PasswordHash {
 }
 
 impl PasswordHash {
-    /// The hash `text` writes, held to [`Reading::new`]'s bounds.
+    /// The hash `text` writes, held to the bounds of [`Limits::new`], with a
+    /// Qt hash read at [`QT_ITERATIONS`].
     ///
     /// # Errors
     ///
-    /// As [`PasswordHash::read_as`].
+    /// As [`PasswordHash::read_within`].
     pub fn read(text: &str) -> Result<Self, PasswordError> {
-        Self::read_as(text, &Reading::new())
+        Self::read_within(text, &Limits::new(), QT_ITERATIONS)
     }
 
-    /// The hash `text` writes, in any of the three forms, held to
-    /// `reading`'s bounds, with a Qt hash read at its iterations.
+    /// The hash `text` writes, in any of the three forms, held to `limits`,
+    /// with a Qt hash read at `qt_iterations`, for a program that checks it
+    /// with another count than [`QT_ITERATIONS`]: the form names none.
     ///
     /// # Errors
     ///
@@ -402,8 +391,12 @@ impl PasswordHash {
     /// where it is a form of another variant or version,
     /// [`PasswordError::Invalid`] where no hash is made with its parameters,
     /// salt or hash, and [`PasswordError::TooCostly`] where it costs more
-    /// than `reading` allows. They are asked in that order.
-    pub fn read_as(text: &str, reading: &Reading) -> Result<Self, PasswordError> {
+    /// than `limits` allow. They are asked in that order.
+    pub fn read_within(
+        text: &str,
+        limits: &Limits,
+        qt_iterations: u32,
+    ) -> Result<Self, PasswordError> {
         if text.len() > MOST_WRITTEN_BYTES {
             return Err(PasswordError::Malformed);
         }
@@ -412,14 +405,14 @@ impl PasswordHash {
         } else if let Some(rest) = text.strip_prefix("$2") {
             bcrypt_read(rest)?
         } else if let Some(rest) = text.strip_prefix(QT_OPEN) {
-            qt_read(rest, reading.iterations)?
+            qt_read(rest, qt_iterations)?
         } else {
             return Err(PasswordError::Malformed);
         };
         if !read.hashing.valid() || !read.lengths_fit() {
             return Err(PasswordError::Invalid);
         }
-        if !read.hashing.within(reading) {
+        if !read.hashing.within(limits) {
             return Err(PasswordError::TooCostly);
         }
         Ok(read)

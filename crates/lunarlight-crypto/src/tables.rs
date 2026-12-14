@@ -13,8 +13,8 @@ use serde_json::json;
 
 use crate::der::MOST_TAG_NUMBER;
 use crate::password::{
-    BCRYPT_MOST_BYTES, FEWEST_HASH_BYTES, FEWEST_SALT_BYTES, Hashing, MOST_HASH_BYTES,
-    MOST_SALT_BYTES, MOST_WRITTEN_BYTES, Reading,
+    FEWEST_HASH_BYTES, FEWEST_SALT_BYTES, Hashing, MOST_BCRYPT_BYTES, MOST_HASH_BYTES,
+    MOST_SALT_BYTES, MOST_WRITTEN_BYTES, QT_ITERATIONS,
 };
 use crate::vapid::{LIFETIME, MOST_AUDIENCE_BYTES, MOST_LIFETIME, MOST_SUBJECT_BYTES};
 use crate::{
@@ -31,33 +31,27 @@ fn password() -> serde_json::Value {
             lanes,
         },
         Hashing::Bcrypt { cost },
-        Hashing::QtPbkdf2Sha512 { iterations },
-    ) = (
-        Hashing::ARGON2ID,
-        Hashing::BCRYPT,
-        Hashing::QT_PBKDF2_SHA512,
-    )
+    ) = (Hashing::ARGON2ID, Hashing::BCRYPT)
     else {
         panic!("each default is of its own form");
     };
-    let reading = Reading::new();
+    let limits = crate::password::Limits::new();
     json!({
         "argon2id": { "lanes": lanes, "memory": memory, "passes": passes },
         "bcrypt_cost": cost,
-        "bcrypt_most_bytes": BCRYPT_MOST_BYTES,
         "fewest_hash_bytes": FEWEST_HASH_BYTES,
         "fewest_salt_bytes": FEWEST_SALT_BYTES,
+        "limits": {
+            "cost": limits.most_cost(),
+            "lanes": limits.most_lanes(),
+            "memory": limits.most_memory(),
+            "passes": limits.most_passes(),
+        },
+        "most_bcrypt_bytes": MOST_BCRYPT_BYTES,
         "most_hash_bytes": MOST_HASH_BYTES,
         "most_salt_bytes": MOST_SALT_BYTES,
         "most_written_bytes": MOST_WRITTEN_BYTES,
-        "qt_iterations": iterations,
-        "reading": {
-            "cost": reading.most_cost(),
-            "lanes": reading.most_lanes(),
-            "memory": reading.most_memory(),
-            "passes": reading.most_passes(),
-            "qt_iterations": reading.qt_iterations(),
-        },
+        "qt_iterations": QT_ITERATIONS,
         "salt_length": crate::password::SALT_LENGTH,
     })
 }

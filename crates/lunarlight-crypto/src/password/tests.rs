@@ -91,34 +91,32 @@ fn what_is_no_form_or_another_variant_is_refused_by_name() {
 
 #[test]
 fn a_caller_moves_each_bound_and_the_iterations_of_a_qt_hash() {
-    let lowered = Reading::new()
-        .with_most_memory(63)
-        .with_most_passes(0)
-        .with_most_lanes(0)
-        .with_most_cost(3)
-        .with_qt_iterations(1);
+    let lowered = Limits::new().memory(63).passes(0).lanes(0).cost(3);
     assert_eq!(lowered.most_memory(), 63);
     assert_eq!(lowered.most_passes(), 0);
     assert_eq!(lowered.most_lanes(), 0);
     assert_eq!(lowered.most_cost(), 3);
-    assert_eq!(lowered.qt_iterations(), 1);
     assert_eq!(
-        PasswordHash::read_as(ARGON2ID, &lowered),
+        PasswordHash::read_within(ARGON2ID, &lowered, QT_ITERATIONS),
         Err(PasswordError::TooCostly)
     );
     assert_eq!(
-        PasswordHash::read_as(BCRYPT, &lowered),
+        PasswordHash::read_within(BCRYPT, &lowered, QT_ITERATIONS),
         Err(PasswordError::TooCostly)
     );
     assert_eq!(
-        PasswordHash::read_as(QT, &lowered).map(|read| read.hashing()),
+        PasswordHash::read_within(QT, &lowered, 1).map(|read| read.hashing()),
         Ok(Hashing::QtPbkdf2Sha512 { iterations: 1 })
     );
     assert_eq!(
-        PasswordHash::read_as(QT, &Reading::new().with_qt_iterations(0)),
+        PasswordHash::read_within(QT, &Limits::new(), 0),
         Err(PasswordError::Invalid)
     );
-    assert_eq!(Reading::default(), Reading::new());
+    assert_eq!(
+        PasswordHash::read(QT).map(|read| read.hashing()),
+        Ok(Hashing::QT_PBKDF2_SHA512)
+    );
+    assert_eq!(Limits::default(), Limits::new());
 }
 
 #[test]
@@ -158,7 +156,7 @@ mod made {
             assert!(read.verifies(&password()), "{written}");
             assert!(!read.verifies(&Secret::new("correct horse battery staple.".to_owned())));
         }
-        let qt = PasswordHash::read_as(QT, &Reading::new().with_qt_iterations(1)).unwrap();
+        let qt = PasswordHash::read_within(QT, &Limits::new(), 1).unwrap();
         assert!(qt.verifies(&password()));
         assert!(!PasswordHash::read(QT).unwrap().verifies(&password()));
     }
@@ -199,7 +197,7 @@ mod made {
     #[test]
     fn bcrypt_makes_no_hash_of_a_part_of_a_password() {
         let salt = [0; SALT_LENGTH];
-        let long = Secret::new("a".repeat(BCRYPT_MOST_BYTES + 1));
+        let long = Secret::new("a".repeat(MOST_BCRYPT_BYTES + 1));
         assert_eq!(
             PasswordHash::salted(Hashing::BCRYPT, &long, &salt),
             Err(PasswordError::TooLong)

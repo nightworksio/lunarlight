@@ -8,7 +8,7 @@ use sha2::Sha512;
 use zeroize::Zeroizing;
 
 use super::{
-    ARGON2_HASH_BYTES, BCRYPT_HASH_BYTES, BCRYPT_MOST_BYTES, FEWEST_SALT_BYTES, Hashing,
+    ARGON2_HASH_BYTES, BCRYPT_HASH_BYTES, FEWEST_SALT_BYTES, Hashing, MOST_BCRYPT_BYTES,
     MOST_SALT_BYTES, PasswordError, PasswordHash, QT_HASH_BYTES, SALT_LENGTH,
 };
 
@@ -63,7 +63,7 @@ impl PasswordHash {
         let (salt_fits, length) = match hashing {
             Hashing::Argon2id { .. } => (salt_between(salt), ARGON2_HASH_BYTES),
             Hashing::Bcrypt { .. } => {
-                if password.len() > BCRYPT_MOST_BYTES {
+                if password.len() > MOST_BCRYPT_BYTES {
                     return Err(PasswordError::TooLong);
                 }
                 if password.contains(&0) {
@@ -148,9 +148,9 @@ fn derived(
 /// caller has refused before.
 fn bcrypt(cost: u32, salt: &[u8; SALT_LENGTH], password: &[u8]) -> Option<Zeroizing<Vec<u8>>> {
     let rounds = 1_u64.checked_shl(cost).filter(|_| cost <= 31)?;
-    let mut key = Zeroizing::new(Vec::with_capacity(BCRYPT_MOST_BYTES));
-    key.extend(password.iter().take(BCRYPT_MOST_BYTES));
-    if key.len() < BCRYPT_MOST_BYTES {
+    let mut key = Zeroizing::new(Vec::with_capacity(MOST_BCRYPT_BYTES));
+    key.extend(password.iter().take(MOST_BCRYPT_BYTES));
+    if key.len() < MOST_BCRYPT_BYTES {
         key.push(0);
     }
     let mut state = Blowfish::bc_init_state();
