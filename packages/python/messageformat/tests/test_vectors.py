@@ -168,6 +168,24 @@ class Localed:
         return Selection([key for key in keys if key == locale])
 
 
+class Answering:
+    """``:test:answer``, which answers what a message holds as it is: its
+    ``answer`` when it is asked to format, and its ``selection`` when it is
+    asked to select."""
+
+    def __init__(self, answer: Any, selection: Selection | None) -> None:
+        self.answer = answer
+        self.selection = selection
+
+    def format(self, call: Call) -> Resolved:
+        answered: Resolved = self.answer
+        return answered
+
+    def select(self, value: Input, keys: list[str], locale: str) -> Selection:
+        assert self.selection is not None
+        return self.selection
+
+
 CONFORMANCE: dict[str, MessageFunction] = {
     "test:function": Conformance(True, True),
     "test:format": Conformance(True, False),
@@ -215,15 +233,27 @@ def written(asked: dict[str, Any], syntax: str, expected: dict[str, Any]) -> Any
         name: Number(value["number"]) if isinstance(value, dict) else value
         for name, value in (asked.get("arguments") or {}).items()
     }
-    formatter = Formatter(asked.get("locale", "en"), asked.get("isolate"), CONFORMANCE)
+    selection = asked.get("selection")
+    if selection is not None and ("matches" not in selection or not set(selection) <= {"matches", "bad"}):
+        # A Selection holds its matches and its bad keys, and nothing else.
+        return expected
+    answering = Answering(asked.get("answer"), None if selection is None else Selection(**selection))
+    formatter = Formatter(asked.get("locale", "en"), asked.get("isolate"), {**CONFORMANCE, "test:answer": answering})
     try:
         formatted = formatter.format(Message.parse(asked["message"], syntax), arguments)
         answer = {"text": formatted.text, "parts": formatted.parts, "errors": formatted.errors}
     except Unreadable as refused:
         answer = {"text": "", "parts": [], "errors": refused.errors}
+    except (TypeError, ValueError):
+        # An answer of a function's in no shape an answer has is refused as
+        # the bridge refuses it, by a `request` error, which is a TypeError
+        # or a ValueError here.
+        answer = {"text": "", "parts": [], "errors": [], "refused": "request"}
     kinds = [one.kind for one in answer["errors"]]
 
     def one(question: str, wanted: Any) -> Any:
+        if question == "refused":
+            return answer.get("refused")
         if question in ("text", "parts"):
             return answer[question]
         if question == "errors":

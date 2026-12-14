@@ -266,7 +266,9 @@ class Resolved(TypedDict):
     another function is given, how it is written as ``text``, or ``{"error":
     kind}`` where it cannot be, the ``options`` another function is given
     with it, its ``direction``, ``ltr`` or ``rtl``, whether it ``selects``, and
-    the kinds of the ``errors`` wrong with it though there is an answer."""
+    the kinds of the ``errors`` wrong with it though there is an answer. A
+    ``direction`` that is ``None`` is none; any other field that is ``None``,
+    or of another name, is refused."""
 
     value: Value
     text: str | dict[str, str]
@@ -391,7 +393,7 @@ class Formatter:
                 if not isinstance(function, MessageFunction):
                     raise TypeError("a function that selects is a MessageFunction")
                 selected = function.select(_input(question["value"]), list(question["keys"]), question["locale"])
-                return {"ok": {"matches": list(selected.matches), "bad": list(selected.bad)}}
+                return {"ok": _selection(selected)}
             operand = question.get("operand")
             call = Call(
                 question["locale"],
@@ -413,21 +415,98 @@ def _input(given: Mapping[str, Any]) -> Input:
     return Input(value, {name: _input(option) for name, option in given["options"].items()})
 
 
-def _given(given: Input) -> dict[str, Any]:
-    """An input a function answered, as the engine reads one."""
-    return {"value": _value(given.value), "options": {name: _given(one) for name, one in given.options.items()}}
+_RESOLVED: Final = frozenset({"value", "text", "options", "direction", "selects", "errors"})
+"""The fields of what a function resolved to: one of another name is
+refused, as the bridge refuses it, so that a field written wrong is not
+taken for one left out."""
 
 
-def _resolved(answered: str | Resolved) -> Any:
+def _given(given: object) -> dict[str, Any]:
+    """An input a function answered, as the engine reads one, its value read
+    last."""
+    if not isinstance(given, Input):
+        raise TypeError("an option is an Input")
+    options = _options(given.options)
+    return {"value": _value(given.value), "options": options}
+
+
+def _options(options: object) -> dict[str, Any]:
+    """The options a function answered, by name, each an input."""
+    if not isinstance(options, Mapping):
+        raise TypeError("the options are a mapping of Inputs")
+    return {name: _given(one) for name, one in options.items()}
+
+
+def _texts(listed: object) -> list[str]:
+    """A list of strings a function answered: of keys, or of kinds."""
+    if isinstance(listed, str) or not isinstance(listed, Sequence) or not all(isinstance(one, str) for one in listed):
+        raise TypeError("a list of strings was expected")
+    return list(listed)
+
+
+def _kind(name: str) -> str:
+    """``name``, where it is a kind of error a function gives."""
+    if name not in FUNCTION_ERROR_KINDS:
+        raise ValueError(f"{name} is no kind of error a function gives")
+    return name
+
+
+def _text(text: object) -> str | dict[str, str]:
+    """How a resolved value is written: its text, or ``{"error": kind}``."""
+    if isinstance(text, str):
+        return text
+    if isinstance(text, Mapping) and len(text) == 1 and isinstance(text.get("error"), str):
+        return {"error": _kind(text["error"])}
+    raise TypeError("a function resolves to a text or the error that stops it")
+
+
+def _direction(direction: object) -> str:
+    """The direction of a resolved value: ``ltr`` or ``rtl``."""
+    if not isinstance(direction, str):
+        raise TypeError("a direction is ltr or rtl")
+    if direction not in ("ltr", "rtl"):
+        raise ValueError(f"{direction} is no direction; it is ltr or rtl")
+    return direction
+
+
+def _resolved(answered: object) -> Any:
     """What a function resolved a value to, as the engine reads it: text
-    alone, or the value with its text, and what it has besides."""
+    alone, or the value with its text, and what it has besides. It is read
+    as the bridge reads it, in the order of the fields, the value last, so
+    that the first thing wrong with it is the one refused: a ``direction``
+    that is ``None`` is none, and any other field that is ``None``, or of
+    another type than its own, is refused."""
     if isinstance(answered, str):
         return answered
-    resolved = dict(answered)
-    resolved["value"] = _value(answered["value"])
+    if not isinstance(answered, Mapping):
+        raise TypeError("a function answers text or what it resolved to")
+    for name in answered:
+        if name not in _RESOLVED:
+            raise TypeError(f"{name} is no field of what a function resolved to")
+    if answered.get("value") is None:
+        raise TypeError("a function resolves to a value")
+    resolved: dict[str, Any] = {}
     if "options" in answered:
-        resolved["options"] = {name: _given(one) for name, one in answered["options"].items()}
+        resolved["options"] = _options(answered["options"])
+    resolved["text"] = _text(answered.get("text"))
+    if answered.get("direction") is not None:
+        resolved["direction"] = _direction(answered["direction"])
+    if "selects" in answered:
+        if not isinstance(answered["selects"], bool):
+            raise TypeError("whether a value selects is true or false")
+        resolved["selects"] = answered["selects"]
+    if "errors" in answered:
+        resolved["errors"] = [_kind(name) for name in _texts(answered["errors"])]
+    resolved["value"] = _value(answered["value"])
     return resolved
+
+
+def _selection(selected: object) -> dict[str, list[str]]:
+    """What a selector answered, as the engine reads it: the keys it
+    matches, best first, and those it finds bad, neither of them ``None``."""
+    if not isinstance(selected, Selection):
+        raise TypeError("a function selects with a Selection")
+    return {"matches": _texts(selected.matches), "bad": _texts(selected.bad)}
 
 
 @final

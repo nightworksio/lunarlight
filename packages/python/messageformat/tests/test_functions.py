@@ -99,3 +99,71 @@ def test_a_function_is_a_message_function_or_a_callable() -> None:
     selects: Resolved = {"value": "x", "text": "x", "selects": True}
     with pytest.raises(TypeError, match="a function that selects is a MessageFunction"):
         Formatter("en", False, {"own": lambda call: selects}).format(message)
+
+
+@pytest.mark.parametrize(
+    ("answer", "raised", "said"),
+    [
+        (1, TypeError, "a function answers text or what it resolved to"),
+        ({"text": "x"}, TypeError, "a function resolves to a value"),
+        ({"value": None, "text": "x"}, TypeError, "a function resolves to a value"),
+        ({"value": "x", "text": "x", "colour": "red"}, TypeError, "colour is no field of what a function resolved to"),
+        ({"value": "x"}, TypeError, "a function resolves to a text or the error that stops it"),
+        ({"value": "x", "text": {"error": "bad_option", "more": 1}}, TypeError, "a text or the error that stops it"),
+        ({"value": "x", "text": {"error": "wrong"}}, ValueError, "wrong is no kind of error a function gives"),
+        ({"value": "x", "text": "x", "options": None}, TypeError, "the options are a mapping of Inputs"),
+        ({"value": "x", "text": "x", "options": {"a": "b"}}, TypeError, "an option is an Input"),
+        ({"value": "x", "text": "x", "options": {"a": Input("b", None)}}, TypeError, "a mapping of Inputs"),  # type: ignore[arg-type]
+        ({"value": "x", "text": "x", "direction": 5}, TypeError, "a direction is ltr or rtl"),
+        ({"value": "x", "text": "x", "direction": "up"}, ValueError, "up is no direction; it is ltr or rtl"),
+        ({"value": "x", "text": "x", "selects": 1}, TypeError, "whether a value selects is true or false"),
+        ({"value": "x", "text": "x", "selects": None}, TypeError, "whether a value selects is true or false"),
+        ({"value": "x", "text": "x", "errors": None}, TypeError, "a list of strings was expected"),
+        ({"value": "x", "text": "x", "errors": "bad_option"}, TypeError, "a list of strings was expected"),
+        ({"value": "x", "text": "x", "errors": ["wrong"]}, ValueError, "wrong is no kind of error a function gives"),
+        ({"value": object(), "text": {"error": "wrong"}}, ValueError, "wrong is no kind of error a function gives"),
+        ({"value": object(), "text": "x"}, TypeError, "a message takes a text, a list of texts or a number"),
+    ],
+)
+def test_what_no_function_answers_is_refused(answer: object, raised: type[Exception], said: str) -> None:
+    calls = 0
+
+    def own(call: Call) -> Resolved:
+        nonlocal calls
+        calls += 1
+        answered: Resolved = answer  # type: ignore[assignment]
+        return answered
+
+    with pytest.raises(raised, match=said):
+        Formatter("en", False, {"own": own}).format(Message.parse("{$x :own} {$x :own}"), {"x": 1})
+    assert calls == 1
+
+
+def test_a_direction_that_is_none_is_none() -> None:
+    def own(call: Call) -> Resolved:
+        return {"value": "x", "text": "y", "direction": None}
+
+    assert Formatter("en", False, {"own": own}).format(Message.parse("{$x :own}"), {"x": 1}).parts == [{"value": "y"}]
+
+
+@pytest.mark.parametrize(
+    ("selected", "said"),
+    [
+        (("x",), "a function selects with a Selection"),
+        (Selection("x"), "a list of strings was expected"),
+        (Selection(["x"], None), "a list of strings was expected"),  # type: ignore[arg-type]
+        (Selection([1]), "a list of strings was expected"),  # type: ignore[list-item]
+    ],
+)
+def test_what_no_selector_answers_is_refused(selected: object, said: str) -> None:
+    class Own:
+        def format(self, call: Call) -> Resolved:
+            return {"value": "x", "text": "x", "selects": True}
+
+        def select(self, value: Input, keys: list[str], locale: str) -> Selection:
+            answered: Selection = selected  # type: ignore[assignment]
+            return answered
+
+    message = Message.parse(".local $x = {x :own}\n.match $x\nx {{x}}\n* {{other}}")
+    with pytest.raises(TypeError, match=said):
+        Formatter("en", False, {"own": Own()}).format(message)
