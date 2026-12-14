@@ -6,7 +6,7 @@ use lunarlight_crypto::{Algorithm, PublicKey, Reason};
 use super::*;
 
 /// Every kind, in the order a ceremony is checked in.
-const KINDS: [(Kind, &str); 62] = [
+const KINDS: [(Kind, &str); 63] = [
     (Kind::Configuration, "configuration"),
     (Kind::RpId, "rp_id"),
     (Kind::AppId, "app_id"),

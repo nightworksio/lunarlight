@@ -316,12 +316,12 @@ impl AppAttest {
         if named != Some(&expected.as_bytes()[..]) {
             return Err(Kind::Nonce.into());
         }
-        let point = match credential.key().material() {
-            Material::Ec {
-                curve: Curve::P256,
-                point,
-            } => point,
-            _ => return Err(Kind::KeyId.into()),
+        let Material::Ec {
+            curve: Curve::P256,
+            point,
+        } = credential.key().material()
+        else {
+            return Err(Kind::KeyId.into());
         };
         let id = Digest::of(point);
         if id.as_bytes()[..] != *key_id {

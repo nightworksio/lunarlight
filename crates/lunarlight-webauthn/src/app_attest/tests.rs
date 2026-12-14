@@ -375,7 +375,7 @@ fn a_key_is_written_and_read_back_as_itself() {
     assert_eq!(key.counted(7).key_id(), key.key_id());
     assert_eq!(
         *key.key_id(),
-        *Digest::of(&bytes_of(written, "key")).as_bytes()
+        *Digest::of(bytes_of(written, "key")).as_bytes()
     );
     let long = format!(
         r#"{{"note":"{}",{}"#,

@@ -276,47 +276,27 @@ impl Kind {
         }
     }
 
-    /// What is wrong, as a sentence without its full stop.
+    /// What is wrong, as a sentence without its full stop: of a response
+    /// here, and of a relying party not built or a ceremony not begun by
+    /// [`Kind::unbuilt`].
     const fn says(self) -> &'static str {
         match self {
-            Self::Configuration => {
-                "the configuration is not a JSON object of the names a configuration has, each of its type"
-            }
-            Self::RpId => "the relying party's id is not a domain written in lower case",
-            Self::AppId => {
-                "the App IDs are none, or one is not a Team ID, a dot and a bundle ID, or is given twice"
-            }
-            Self::AndroidApps => {
-                "the Android apps are none, or one is not a package name with its signing certificates' SHA-256, or is given twice"
-            }
-            Self::Origins => {
-                "the origins are none, or one is not an https origin, http on localhost or an Android app's, or is given twice"
-            }
-            Self::TopOrigins => {
-                "a top origin is not an https origin or http on localhost, or is given twice"
-            }
-            Self::Algorithms => {
-                "the algorithms are none, or one is given twice or is not one a passkey signs with here"
-            }
-            Self::Formats => {
-                "the formats are none but compound, or one is given twice or is not an attestation format read here"
-            }
-            Self::Roots => {
-                "a root is not a certificate or is given twice, is given for a format not allowed or with no chain, or a format of chains alone has none"
-            }
-            Self::StatusList => {
-                "the status list is not an object of entries named by serial numbers, or is given where android-key is not allowed"
-            }
-            Self::Lifetime => {
-                "a challenge stands for 30 seconds at the least and 10 minutes at most"
-            }
-            Self::User => {
-                "a name is empty or longer than 1024 bytes, or the user's handle is not 1 to 64 bytes"
-            }
-            Self::Listed => "more than 64 passkeys are listed",
-            Self::Random => "the host gave no random bytes for the challenge",
-            Self::Record => "the passkey's stored record cannot be read",
-            Self::AppKey => "the app's stored key cannot be read",
+            Self::Configuration
+            | Self::RpId
+            | Self::AppId
+            | Self::AndroidApps
+            | Self::Origins
+            | Self::TopOrigins
+            | Self::Algorithms
+            | Self::Formats
+            | Self::Roots
+            | Self::StatusList
+            | Self::Lifetime
+            | Self::User
+            | Self::Listed
+            | Self::Random
+            | Self::Record
+            | Self::AppKey => self.unbuilt(),
             Self::Response => {
                 "the response is not the JSON of a passkey's response to this ceremony"
             }
@@ -392,6 +372,53 @@ impl Kind {
                 "the signature counter did not go up, or an attested key has signed before"
             }
             Self::Unverifiable => "the verifier would not check the signature",
+        }
+    }
+
+    /// What is wrong where a relying party was not built or a ceremony not
+    /// begun, as a sentence without its full stop. [`Kind::says`] hands it
+    /// only those kinds, so the last of them is the one the other arms
+    /// leave.
+    const fn unbuilt(self) -> &'static str {
+        match self {
+            Self::Configuration => {
+                "the configuration is not a JSON object of the names a configuration has, each of its type"
+            }
+            Self::RpId => "the relying party's id is not a domain written in lower case",
+            Self::AppId => {
+                "the App IDs are none, or one is not a Team ID, a dot and a bundle ID, or is given twice"
+            }
+            Self::AndroidApps => {
+                "the Android apps are none, or one is not a package name with its signing certificates' SHA-256, or is given twice"
+            }
+            Self::Origins => {
+                "the origins are none, or one is not an https origin, http on localhost or an Android app's, or is given twice"
+            }
+            Self::TopOrigins => {
+                "a top origin is not an https origin or http on localhost, or is given twice"
+            }
+            Self::Algorithms => {
+                "the algorithms are none, or one is given twice or is not one a passkey signs with here"
+            }
+            Self::Formats => {
+                "the formats are none but compound, or one is given twice or is not an attestation format read here"
+            }
+            Self::Roots => {
+                "a root is not a certificate or is given twice, is given for a format not allowed or with no chain, or a format of chains alone has none"
+            }
+            Self::StatusList => {
+                "the status list is not an object of entries named by serial numbers, or is given where android-key is not allowed"
+            }
+            Self::Lifetime => {
+                "a challenge stands for 30 seconds at the least and 10 minutes at most"
+            }
+            Self::User => {
+                "a name is empty or longer than 1024 bytes, or the user's handle is not 1 to 64 bytes"
+            }
+            Self::Listed => "more than 64 passkeys are listed",
+            Self::Random => "the host gave no random bytes for the challenge",
+            Self::Record => "the passkey's stored record cannot be read",
+            _ => "the app's stored key cannot be read",
         }
     }
 }
