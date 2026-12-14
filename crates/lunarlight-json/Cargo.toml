@@ -11,7 +11,8 @@ publish.workspace = true
 
 [features]
 # `Error` converts into a `lunarlight_problem::Problem`, as its `Kind`
-# explains itself and `lunarlight-problem` explains every reader's refusal.
+# explains itself and `lunarlight-problem` explains every reader's refusal,
+# and so does an envelope that is no JSON-RPC one.
 # Off by default, so that taking this crate never brings in the error model.
 problem = ["dep:lunarlight-problem"]
 # `strict`, which reads JSON through serde into a caller's types, a struct
@@ -32,7 +33,7 @@ zeroize.workspace = true
 
 [dev-dependencies]
 # Every vector answered, and every wrong answer named at once.
-lunarlight-testkit = { workspace = true, features = ["tables", "vectors"] }
+lunarlight-testkit = { workspace = true, features = ["described", "tables", "vectors"] }
 serde = { workspace = true, features = ["derive", "std"] }
 serde_json.workspace = true
 

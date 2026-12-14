@@ -210,7 +210,10 @@ fn a_unique_reader_refuses_a_key_twice_at_the_first_later_key() {
         (Kind::Repeated, 17, 1)
     );
     // Keys are compared by what they say, as `parse` compares them.
-    assert_eq!(refused(r#"[{"\u00e9": 1, "é": 2}]"#), (Kind::Repeated, 15, 1));
+    assert_eq!(
+        refused(r#"[{"\u00e9": 1, "é": 2}]"#),
+        (Kind::Repeated, 15, 1)
+    );
     // One key in each of two objects is no key twice.
     let read = parse_unique(r#"[{"a": 1}, {"a": 2}]"#, &Options::new()).expect("each once");
     assert_eq!(read.root().children().count(), 2);
