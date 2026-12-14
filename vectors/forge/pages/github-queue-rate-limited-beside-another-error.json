@@ -1,0 +1,25 @@
+{
+  "component": "forge",
+  "case": "pages/github-queue-rate-limited-beside-another-error",
+  "input": {
+    "forge": "github",
+    "call": {
+      "queue": "main"
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [
+          [
+            "X-RateLimit-Remaining",
+            "0"
+          ]
+        ],
+        "body": "{\"errors\": [{\"type\": \"FORBIDDEN\", \"message\": \"Resource not accessible by integration\"}, {\"type\": \"RATE_LIMITED\", \"message\": \"API rate limit already exceeded for user ID 1.\"}]}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "rate_limited"
+  }
+}

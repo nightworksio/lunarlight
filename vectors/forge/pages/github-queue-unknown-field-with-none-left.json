@@ -1,0 +1,25 @@
+{
+  "component": "forge",
+  "case": "pages/github-queue-unknown-field-with-none-left",
+  "input": {
+    "forge": "github",
+    "call": {
+      "queue": "main"
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [
+          [
+            "X-RateLimit-Remaining",
+            "0"
+          ]
+        ],
+        "body": "{\"errors\": [{\"path\": [\"query\", \"repository\", \"mergeQueue\", \"x\"], \"extensions\": {\"code\": \"undefinedField\", \"typeName\": \"MergeQueue\", \"fieldName\": \"x\"}, \"locations\": [{\"line\": 1, \"column\": 120}], \"message\": \"Field 'x' doesn't exist on type 'MergeQueue'\"}]}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "declined"
+  }
+}

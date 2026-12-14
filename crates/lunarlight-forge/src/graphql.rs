@@ -97,15 +97,34 @@ pub(crate) fn data<T: DeserializeOwned>(
 /// [`GRAPHQL_RATE_LIMITED`], as GitHub writes its primary limit's, or on
 /// GitHub says in its message that a rate limit was exceeded, as GitHub
 /// writes its secondary limit's; or the answer asks to retry after a
-/// while, or says that no request is left. GitHub answers a query its
-/// limit refused with `200` and these errors, where a REST call is
-/// answered `403` or `429`, which [`checked`] reads alike.
+/// while, or says that no request is left, and no error names a kind of
+/// its own that is not the rate limit's. GitHub answers a query its limit
+/// refused with `200` and these errors, where a REST call is answered
+/// `403` or `429`, which [`checked`] reads alike; but the fields say no
+/// request is left on any answer, and an error that names its kind, as a
+/// field that is not there or a repository the token may not see does,
+/// is that error and not the limit, which would wait for nothing.
 fn limited(forge: Forge, response: &Response, errors: &[Value]) -> bool {
     let told = errors.iter().any(|error| {
         text(error, "type") == Some(GRAPHQL_RATE_LIMITED)
             || text(error, "message").is_some_and(|message| tells_limit(forge, message))
     });
-    told || response.retry_after().is_some() || response.rate_limit_remaining() == Some(0)
+    let other = errors
+        .iter()
+        .any(|error| kind(error).is_some_and(|kind| kind != GRAPHQL_RATE_LIMITED));
+    let waits = response.retry_after().is_some() || response.rate_limit_remaining() == Some(0);
+    told || (waits && !other)
+}
+
+/// The kind an error names itself by: its `type`, as GitHub writes one, or
+/// else the `code` of its `extensions`, as GraphQL's convention has a
+/// server write one and GitHub writes a query it cannot run.
+fn kind(error: &Value) -> Option<&str> {
+    text(error, "type").or_else(|| {
+        error
+            .get("extensions")
+            .and_then(|extensions| text(extensions, "code"))
+    })
 }
 
 /// The text an error writes as its `key`, where it writes one.
@@ -344,6 +363,32 @@ mod tests {
             Kind::RateLimited
         );
         assert_eq!(GRAPHQL_RATE_LIMITED_AT, ["errors", "type"]);
+    }
+
+    #[test]
+    fn an_error_of_its_own_kind_is_not_the_limit_the_fields_say() {
+        let none_left = [("x-ratelimit-remaining", "0")];
+        let read = |body: &str| {
+            data::<Viewer>(Forge::GitHub, &response(200, &none_left, body))
+                .unwrap_err()
+                .reason()
+        };
+        for typed in [
+            r#"{"errors": [{"type": "FORBIDDEN", "message": "Resource not accessible"}]}"#,
+            r#"{"errors": [{"extensions": {"code": "undefinedField"}, "message": "Field 'x' doesn't exist"}]}"#,
+            r#"{"errors": [{"message": "x"}, {"type": "NOT_FOUND"}]}"#,
+        ] {
+            assert_eq!(read(typed), Kind::Declined, "{typed}");
+        }
+        for untyped in [
+            r#"{"errors": [{"message": "x"}]}"#,
+            r#"{"errors": [{"type": "RATE_LIMITED"}, {"type": "FORBIDDEN"}]}"#,
+            r#"{"errors": [{"extensions": {"code": "RATE_LIMITED"}}]}"#,
+            r#"{"errors": [{"type": 1, "extensions": {"code": ["X"]}}]}"#,
+            r#"{"errors": [{"extensions": "X"}]}"#,
+        ] {
+            assert_eq!(read(untyped), Kind::RateLimited, "{untyped}");
+        }
     }
 
     #[test]

@@ -1,0 +1,29 @@
+{
+  "component": "forge",
+  "case": "pages/github-queue-error-of-another-type-with-none-left",
+  "input": {
+    "forge": "github",
+    "call": {
+      "queue": "main"
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [
+          [
+            "X-RateLimit-Remaining",
+            "0"
+          ],
+          [
+            "X-RateLimit-Reset",
+            "1794175500"
+          ]
+        ],
+        "body": "{\"data\": {\"repository\": null}, \"errors\": [{\"type\": \"FORBIDDEN\", \"path\": [\"repository\"], \"message\": \"Resource not accessible by integration\"}]}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "declined"
+  }
+}
