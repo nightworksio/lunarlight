@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Builds each of Moth's hosts for the target it runs on (SPEC 2.4), with
+# every warning an error: a native process and AWS Lambda on the machine's
+# own, Workers on wasm32-unknown-unknown, Spin on wasm32-wasip2 and Fastly
+# Compute on wasm32-wasip1. A host reaches its runtime, so it is no core
+# crate and wasm.sh builds none of them. Each host and its target are asked
+# of lunarlight-arch, whose table says them, so a host added there is built
+# here and nothing here changes.
+set -euo pipefail
+
+cd "$(dirname "$0")/../.."
+
+hosts=()
+while IFS= read -r line; do
+  hosts+=("$line")
+done < <(cargo run --quiet --locked -p lunarlight-arch -- hosts)
+
+if [[ "${#hosts[@]}" -eq 0 ]]; then
+  echo "moth-hosts: lunarlight-arch named no host, so nothing would be built" >&2
+  exit 1
+fi
+
+for line in "${hosts[@]}"; do
+  read -r name target <<< "$line"
+  if [[ "$target" == host ]]; then
+    echo "moth-hosts: ${name} on the host"
+    RUSTFLAGS="-D warnings" cargo build --locked -p "$name"
+  else
+    echo "moth-hosts: ${name} for ${target}"
+    # The toolchain file installs both wasm32 targets the core crates are
+    # built for, and Fastly's is added here; adding one that is installed
+    # does nothing.
+    rustup target add "$target"
+    RUSTFLAGS="-D warnings" cargo build --locked -p "$name" --target "$target"
+  fi
+done

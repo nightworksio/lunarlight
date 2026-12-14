@@ -79,6 +79,11 @@ own request into an `http` crate `Request` and a `Response` back into its
 own, through `lunarlight-http`'s conversion (P9.94), and does nothing else
 to it.
 
+CI builds each host crate for the target it runs on, which the
+architecture table names beside it: a native process and Lambda on the
+machine's own, Workers on `wasm32-unknown-unknown`, Spin on
+`wasm32-wasip2` and Fastly Compute on `wasm32-wasip1`.
+
 ## An application
 
 An application names a `Context` of its own: the ports and the config its

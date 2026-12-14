@@ -59,6 +59,23 @@ fn it_lists_the_core_crates_one_to_a_line() {
 }
 
 #[test]
+fn it_lists_each_host_of_moth_with_the_target_it_runs_on() {
+    let output = asked(&["hosts"]);
+    assert!(output.status.success());
+    assert_eq!(
+        lines(&output.stdout),
+        [
+            "moth-tokio host",
+            "moth-workers wasm32-unknown-unknown",
+            "moth-spin wasm32-wasip2",
+            "moth-fastly wasm32-wasip1",
+            "moth-lambda host",
+        ]
+    );
+    assert_eq!(output.stderr, b"");
+}
+
+#[test]
 fn it_lists_the_engines_one_to_a_line() {
     let output = asked(&["engines"]);
     assert!(output.status.success());
@@ -118,7 +135,7 @@ fn it_says_how_it_is_used_when_asked_anything_else() {
         assert_eq!(
             lines(&output.stderr),
             [
-                "usage: lunarlight-arch <core|engines|js|affected|readme <crate directory>|vector-schema <component>>"
+                "usage: lunarlight-arch <core|engines|js|hosts|affected|readme <crate directory>|vector-schema <component>>"
             ]
         );
     }

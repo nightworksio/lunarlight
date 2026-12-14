@@ -16,6 +16,9 @@
 //!
 //! `affected` reads the paths a change touched, one to a line, and prints
 //! what they reach (`lunarlight_arch::affected`), which CI's jobs follow.
+//!
+//! `hosts` prints each of Moth's host crates and the target it runs on, a
+//! pair to a line, which the CI job of the hosts builds each for.
 
 #![forbid(unsafe_code)]
 
@@ -56,6 +59,14 @@ fn vector_schema(component: &str) -> Result<String, String> {
         .ok_or_else(|| format!("{} has no row for `{component}`", kinds::README))
 }
 
+/// Each of Moth's hosts and the target it runs on, a pair to a line.
+fn hosts() -> String {
+    table::TARGETS
+        .iter()
+        .map(|(name, target)| format!("{name} {target}\n"))
+        .collect()
+}
+
 /// What the paths on the standard input reach, in the workspace the binary
 /// is started in, or why it cannot be told.
 fn reach() -> Result<String, String> {
@@ -73,6 +84,7 @@ fn main() -> ExitCode {
         (Some("readme"), Some(directory)) => Some(readme(&directory)),
         (Some("vector-schema"), Some(component)) => Some(vector_schema(&component)),
         (Some("affected"), None) => Some(reach()),
+        (Some("hosts"), None) => Some(Ok(hosts())),
         _ => None,
     };
     if let Some(asked) = asked {
@@ -104,7 +116,7 @@ fn main() -> ExitCode {
             }
         },
         _ => {
-            let usage = "usage: lunarlight-arch <core|engines|js|affected|readme <crate directory>|vector-schema <component>>\n";
+            let usage = "usage: lunarlight-arch <core|engines|js|hosts|affected|readme <crate directory>|vector-schema <component>>\n";
             // Nothing is left to do when the usage itself cannot be written.
             let _ = std::io::stderr().write_all(usage.as_bytes());
             return ExitCode::from(2);

@@ -596,6 +596,22 @@ jobs:
       - run: .github/scripts/wasm.sh
       - *save
 
+  # Each of Moth's hosts built for the target it runs on, without a warning
+  # (SPEC 2.4): a host reaches its runtime, so the wasm job builds none of
+  # them. The script asks `lunarlight-arch` for each host and its target.
+  # `just moth-hosts` runs the same.
+  moth-hosts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+      - run: .github/scripts/moth-hosts.sh
+      - *save
+
   # The C ABI (SPEC 2.3): its header is what cbindgen writes from the crate,
   # and it builds as a native library and as a module for
   # wasm32-unknown-unknown that imports nothing (c.sh). `just c` runs these
@@ -760,7 +776,7 @@ jobs:
   # Every job's result, as a table in the run's summary and as ci-report.json,
   # kept for a month (report.py). It fails where a job failed.
   report:
-    needs: [bases, clippy, reach, commits, rust, postgres, workerd, dynamodb, wasmtime, spin, deno-kv, ts, temporal, fastly-kv, fastly-kv-mutants, docs, bench, msrv, wasm, c, miri, alone, unused, links, markdown, lines, signed-off, scripts]
+    needs: [bases, clippy, reach, commits, rust, postgres, workerd, dynamodb, wasmtime, spin, deno-kv, ts, temporal, fastly-kv, fastly-kv-mutants, docs, bench, msrv, wasm, moth-hosts, c, miri, alone, unused, links, markdown, lines, signed-off, scripts]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5

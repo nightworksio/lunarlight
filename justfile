@@ -16,7 +16,8 @@ default:
 # backends (`postgres`, `dynamodb`, `workerd`, `wasmtime`, `spin`,
 # `deno-kv`), the TypeScript packages (`ts`), the fastly-kv and
 # ext-lunarlight workspaces (`fastly-kv`, `php-ext`), each crate built
-# by itself (`alone`), and what runs nightly: the benchmarks (`bench`) and
+# by itself (`alone`), Moth's hosts, which need the target of each
+# (`moth-hosts`), and what runs nightly: the benchmarks (`bench`) and
 # the fuzz targets (`fuzz-each`).
 
 # `ci` starts with `smoke`, the checks that need no build.
@@ -129,6 +130,13 @@ wasm *FEATURES:
     fi
     built="$(bindings/wasm/build.sh "{{replace(FEATURES, ' ', ',')}}")"
     echo "wasm: the module with {{FEATURES}} is in ${built}"
+
+# Not part of `ci`: Fastly Compute's target, wasm32-wasip1, is not one the
+# toolchain file installs, and moth-hosts.sh adds it with rustup.
+
+# Each of Moth's hosts built for the target it runs on.
+moth-hosts:
+    .github/scripts/moth-hosts.sh
 
 # Not part of `ci`: it needs what `php-ext` needs. FEATURES are components,
 # layers or `default`, which is every component the extension carries, as a

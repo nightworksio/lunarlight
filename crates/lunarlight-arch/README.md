@@ -26,7 +26,8 @@ empty, and names each place when it is not.
 
 Lunarlight's own table is `table::TABLE`, in `src/table.rs`, and the
 binary prints lists from it for the build steps:
-`cargo run -p lunarlight-arch -- core|engines|js`.
+`cargo run -p lunarlight-arch -- core|engines|js|hosts`, where `hosts`
+pairs each of Moth's host crates with the target it is built for.
 `cargo run -p lunarlight-arch -- readme <crate directory>` prints the README
 a crate's doc gives, which is what its `README.md` is held to.
 `cargo run -p lunarlight-arch -- vector-schema <component>` prints the

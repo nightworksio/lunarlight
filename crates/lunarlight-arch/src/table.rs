@@ -138,6 +138,18 @@ pub const COMPONENTS: &[Component] = rows::ROWS;
 /// its own row, so a host's runtime is its alone.
 pub const FRAMEWORK: &[Layer] = &[Layer::Moth, Layer::MothFeatures, Layer::MothHosts];
 
+/// The target each of Moth's hosts runs on, by its crate, which the CI job
+/// of the hosts builds it for: `host` is the machine's own. A host reaches
+/// its runtime, so it is no core crate and no wasm32 build of those builds
+/// it; each is built here for the one place it runs.
+pub const TARGETS: &[(&str, &str)] = &[
+    ("moth-tokio", "host"),
+    ("moth-workers", "wasm32-unknown-unknown"),
+    ("moth-spin", "wasm32-wasip2"),
+    ("moth-fastly", "wasm32-wasip1"),
+    ("moth-lambda", "host"),
+];
+
 /// The Cargo workspaces below the root's, each by its directory. The rules
 /// read every one beside the root's, and a manifest with a `[workspace]`
 /// table that is not listed here fails.

@@ -463,3 +463,25 @@ fn every_crate_of_moth_lists_its_outside_crates_and_only_a_host_a_runtime() {
         "a crate of the kit is held to its layer's list, or to none"
     );
 }
+
+/// A host of Moth is built in CI for the target it runs on, which the table
+/// says for each host and for nothing else.
+#[test]
+fn every_host_of_moth_names_the_target_it_runs_on() {
+    let hosts: Vec<&str> = COMPONENTS
+        .iter()
+        .filter(|row| row.layer == Layer::MothHosts)
+        .map(|row| row.name)
+        .collect();
+    let targeted: Vec<&str> = TARGETS.iter().map(|(name, _)| *name).collect();
+    assert_eq!(targeted, hosts);
+    let places = [
+        "host",
+        "wasm32-unknown-unknown",
+        "wasm32-wasip1",
+        "wasm32-wasip2",
+    ];
+    for (name, target) in TARGETS {
+        assert!(places.contains(target), "{name} is built for {target}");
+    }
+}
