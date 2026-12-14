@@ -87,7 +87,9 @@ impl Server for SpinPostgres {
             name: column.name,
             kind: kind(column.data_type),
         });
-        let rows = rows.into_iter().map(|row| row.into_iter().map(held).collect());
+        let rows = rows
+            .into_iter()
+            .map(|row| row.into_iter().map(held).collect());
         Ok(Returned {
             columns: columns.collect(),
             rows: rows.collect(),

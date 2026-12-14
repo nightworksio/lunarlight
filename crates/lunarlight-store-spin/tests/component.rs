@@ -19,6 +19,10 @@ fn a_component_passes_the_sql_suite_in_spin() {
 #[test]
 #[ignore = "it needs node, spin and a Postgres server"]
 fn a_component_passes_the_sql_suite_over_postgres_in_spin() {
-    lunarlight_testkit::conforms_in_node!("tests/spin.mjs", env!("CARGO_TARGET_TMPDIR"), "postgres")
-        .unwrap();
+    lunarlight_testkit::conforms_in_node!(
+        "tests/spin.mjs",
+        env!("CARGO_TARGET_TMPDIR"),
+        "postgres"
+    )
+    .unwrap();
 }

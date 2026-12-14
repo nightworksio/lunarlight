@@ -92,7 +92,9 @@ fn field(name: &str, kind: &str) -> Field {
 fn one_row(kinds: &[&str], held: Vec<Held>) -> Returned {
     let columns = kinds.iter().enumerate();
     Returned {
-        columns: columns.map(|(at, kind)| field(&format!("c{at}"), kind)).collect(),
+        columns: columns
+            .map(|(at, kind)| field(&format!("c{at}"), kind))
+            .collect(),
         rows: vec![held],
     }
 }
@@ -178,7 +180,11 @@ fn a_statement_given_too_few_or_too_many_values_is_refused_before_the_host_is_as
         ];
         let error = ran(&sql, statements).unwrap_err();
         assert_eq!(error.failed(), FailedKind::Refused);
-        assert!(error.reason().starts_with("statement 2: it has 1 parameters"));
+        assert!(
+            error
+                .reason()
+                .starts_with("statement 2: it has 1 parameters")
+        );
     }
     assert!(sql.server.asked().is_empty());
 }
@@ -256,7 +262,10 @@ fn a_transaction_refused_as_it_ends_is_rolled_back_and_names_no_statement() {
         "COMMIT" => Err(Unserved::Server(orphan.clone())),
         _ => Ok(Returned::default()),
     }));
-    let statements = vec![Statement::change("INSERT INTO notes (id) VALUES (2)", vec![])];
+    let statements = vec![Statement::change(
+        "INSERT INTO notes (id) VALUES (2)",
+        vec![],
+    )];
     let error = ran(&sql, statements).unwrap_err();
     assert_eq!(error.failed(), FailedKind::Refused);
     assert_eq!(
@@ -389,7 +398,10 @@ fn a_value_unlike_its_column_is_not_read() {
     ] {
         let error = rows(one_row(&[kind], vec![held])).unwrap_err();
         assert_eq!(error.failed(), FailedKind::Unavailable, "{kind}");
-        assert_eq!(error.reason(), "the host answered a value unlike its column");
+        assert_eq!(
+            error.reason(),
+            "the host answered a value unlike its column"
+        );
     }
     let more = Returned {
         columns: vec![],
