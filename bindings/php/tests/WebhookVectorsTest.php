@@ -158,11 +158,13 @@ final class WebhookVectorsTest extends VectorsTestCase
      */
     private static function botFramework(Input $given, array $headers, Stopped $clock): Verified
     {
-        // Made before the keys are read, which may refuse them before the token is asked about.
+        // Made, and its channel read, before the keys are read, which may refuse them before the
+        // token is asked about.
         $bot = new BotFramework($given->text('app_id'), $given->maybe('cloud'));
+        $channel = $given->text('channel');
         $keys = Jwks::read(Vector::json($given->any('jwks')));
 
-        return $bot->verify($headers, $keys, $given->text('channel'), $clock)->verified;
+        return $bot->verify($headers, $keys, $channel, $clock)->verified;
     }
 
     /**
