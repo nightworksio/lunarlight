@@ -299,6 +299,17 @@ What an unsupported route would meet.
   whose Swift and Kotlin bridge functions call the Rust engine. It is a
   surface of its own, apart from `ext-lunarlight`, with its own vectors
   runner. TODO P4.6 plans it; none of it is built.
+- The engine it calls is `lunarlight-c`, the C ABI of `bindings/c`, whose
+  header `lunarlight.h` Swift imports through a module map and Kotlin
+  reaches through JNI or the NDK. It carries the engines the bridge
+  carries, `secret` as a handle, and `redact`'s batch call, so a plugin
+  crosses once for many texts. What it answers is a buffer or a handle the
+  plugin frees, and a port only PHP can answer is a task the plugin answers
+  (SPEC 2.3, "C: `bindings/c`"). Its vectors run through the C ABI; a
+  plugin's own runner checks only the Swift and Kotlin glue. No build of
+  it for iOS or Android was tried: `cargo rustc --crate-type staticlib`
+  with `--target aarch64-apple-ios` or `aarch64-linux-android` is the
+  build to try, and CI builds it as a native library on Linux alone.
 
 ### Open questions
 
