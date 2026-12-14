@@ -85,6 +85,16 @@ impl Problem {
         self
     }
 
+    /// The problem `code` an error is: what happened, what it means and
+    /// what to do, as [`new`](Self::new) takes them, and the error's own
+    /// sentence as its [detail](Self::with_detail), withheld as every
+    /// detail is. It is how an error explains itself, its sentence kept for
+    /// the log beside the words a reader acts on.
+    #[must_use]
+    pub fn of(code: Code, [what, means, todo]: [&str; 3], error: &impl fmt::Display) -> Self {
+        Self::new(code, what, means, todo).with_detail(&error.to_string())
+    }
+
     /// The problem, saying that asking again may succeed once `wait` has
     /// passed, and not before.
     ///

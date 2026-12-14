@@ -51,6 +51,17 @@ fn a_problem_carries_its_code_and_its_three_explanations() {
 }
 
 #[test]
+fn an_error_s_problem_is_its_three_explanations_and_its_own_sentence() {
+    let said = [
+        "Order 7 shipped this morning.",
+        "It can no longer be changed.",
+        "Return it when it arrives.",
+    ];
+    let problem = Problem::of(ACME_E0001, said, &"carrier answered 200");
+    assert_eq!(problem, a_problem().with_detail("carrier answered 200"));
+}
+
+#[test]
 fn a_problem_s_document_is_its_serialisation_written_as_text() {
     let cause = Problem::new(ACME_E0002, "Closed \"now\".\n\u{1}", "m", "t")
         .with_retry_after(Duration::from_millis(1_500));
