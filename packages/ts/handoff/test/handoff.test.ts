@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 
 import { failures } from '../../tools/vectors.ts';
-import { handoff, through, translated } from '../src/index.ts';
+import { FAULT, Fault, handoff, through, translated } from '../src/index.ts';
 import { answer } from './answer.ts';
 import { cases } from './workerd.ts';
 
@@ -192,6 +192,25 @@ test('what has no kind, or one the package does not know, is thrown as it was', 
         expect(translated(error, none)).toBe(error);
     }
     expect(asked).toEqual(['other']);
+});
+
+test('a trap of the module is a fault, which the package may name', () => {
+    const trap = Object.assign(new Error('unreachable'), { name: 'RuntimeError' });
+    const fault = translated(trap, own);
+    expect(fault).toBeInstanceOf(Fault);
+    expect(fault).toMatchObject({
+        kind: FAULT,
+        name: 'Fault',
+        message: 'the library broke off where it panicked',
+    });
+    const asked: [string, string, unknown][] = [];
+    const named = translated(trap, (kind, said, detail) => {
+        asked.push([kind, said, detail]);
+        return new RangeError(said);
+    });
+    expect(named).toEqual(new RangeError('the library broke off where it panicked'));
+    expect(asked).toEqual([['fault', 'the library broke off where it panicked', {}]]);
+    expect(translated(new Error('unreachable'), own)).toEqual(new Error('unreachable'));
 });
 
 test('a call is answered, or throws what its error is read as', () => {

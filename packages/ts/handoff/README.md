@@ -17,4 +17,6 @@ It holds the one copy of what those packages share:
 - `through(call, own)` and `translated(error, own)` turn what the module
   throws into what the package's own code throws for the same mistake. `own`
   is handed the error's kind, its message and its detail, what else it says
-  by name, from which the package builds its own error.
+  by name, from which the package builds its own error. A trap of the
+  module, what a panic of it comes to, is a `fault`, as in every language:
+  `own` may name it, and it is a `Fault` otherwise.
