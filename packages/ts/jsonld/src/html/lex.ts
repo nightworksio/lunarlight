@@ -139,33 +139,46 @@ export function token(bytes: Uint8Array, at: number, cdata: boolean): Token {
 function markup(bytes: Uint8Array, at: number, cdata: boolean): Token {
     const next = bytes[at + 1];
     if (next === BANG) {
-        if (bytes[at + 2] === DASH && bytes[at + 3] === DASH) {
-            return comment(bytes, at);
-        }
-        if (starts(bytes, at + 2, 'doctype')) {
-            return doctype(bytes, at);
-        }
-        if (cdata && startsExactly(bytes, at + 2, '[CDATA[')) {
-            const inner = at + 9;
-            const close = findText(bytes, ']]>', inner);
-            return { kind: 'cdata', end: close === undefined ? bytes.length : close + 3 };
-        }
-        return bogus(bytes, at + 2);
+        return declaration(bytes, at, cdata);
     }
     if (next === QUESTION) {
         return bogus(bytes, at + 1);
     }
     if (next === SLASH) {
-        const after = bytes[at + 2];
-        if (after === GREATER) {
-            return { kind: 'stray', end: at + 3 };
-        }
-        if (isLetter(after)) {
-            return { kind: 'end', tag: tag(bytes, at + 2, at) };
-        }
-        return bogus(bytes, at + 2);
+        return closing(bytes, at);
     }
     return { kind: 'start', tag: tag(bytes, at + 1, at) };
+}
+
+/**
+ * The markup whose `<!` is at `at`: a comment, a document type, a CDATA section where `cdata` says
+ * one is read, or what a browser reads as a comment.
+ */
+function declaration(bytes: Uint8Array, at: number, cdata: boolean): Token {
+    if (bytes[at + 2] === DASH && bytes[at + 3] === DASH) {
+        return comment(bytes, at);
+    }
+    if (starts(bytes, at + 2, 'doctype')) {
+        return doctype(bytes, at);
+    }
+    if (cdata && startsExactly(bytes, at + 2, '[CDATA[')) {
+        const inner = at + 9;
+        const close = findText(bytes, ']]>', inner);
+        return { kind: 'cdata', end: close === undefined ? bytes.length : close + 3 };
+    }
+    return bogus(bytes, at + 2);
+}
+
+/** The markup whose `</` is at `at`: an end tag, `</>`, or what a browser reads as a comment. */
+function closing(bytes: Uint8Array, at: number): Token {
+    const after = bytes[at + 2];
+    if (after === GREATER) {
+        return { kind: 'stray', end: at + 3 };
+    }
+    if (isLetter(after)) {
+        return { kind: 'end', tag: tag(bytes, at + 2, at) };
+    }
+    return bogus(bytes, at + 2);
 }
 
 /** The first `text`, ASCII, at or after `from`, or nothing. */
@@ -338,37 +351,51 @@ export function rawEnd(bytes: Uint8Array, at: number, raw: Raw, name: string): n
 }
 
 /**
+ * Where a script is in its text: in plain `data`; in an `escaped` stretch, opened by `<!--`; or in a
+ * `doubled` one, opened inside an escaped stretch by `<script>`.
+ */
+type ScriptState = 'data' | 'escaped' | 'doubled';
+
+/**
  * Where a script that starts at `at` ends. Inside `<!--`, a `<script>` starts a stretch in which
  * `</script>` closes the stretch rather than the script, as a browser reads it; `-->` ends both.
  */
 function scriptEnd(bytes: Uint8Array, at: number, closes: (from: number) => boolean): number {
-    let state: 'data' | 'escaped' | 'doubled' = 'data';
-    let from = at;
-    while (bytes[from] !== undefined) {
-        // The two dashes are past the `<!--` that started the stretch, which is past `at`.
-        const dashed = bytes[from - 2] === DASH && bytes[from - 1] === DASH;
-        if (state === 'data') {
-            if (closes(from)) {
-                return from;
-            }
-            if (startsExactly(bytes, from, '<!--')) {
-                state = 'escaped';
-                from += 4;
-                continue;
-            }
-        } else if (dashed && bytes[from] === GREATER) {
-            state = 'data';
-        } else if (state === 'escaped') {
-            if (closes(from)) {
-                return from;
-            }
-            if (starts(bytes, from, '<script') && endsName(bytes[from + 7])) {
-                state = 'doubled';
-            }
-        } else if (closes(from)) {
-            state = 'escaped';
+    let state: ScriptState = 'data';
+    for (let from = at; bytes[from] !== undefined; from += 1) {
+        if (state !== 'doubled' && closes(from)) {
+            return from;
         }
-        from += 1;
+        state = scriptState(bytes, from, state, closes);
     }
     return bytes.length;
+}
+
+/**
+ * The state a script in `state` is in once it reads the byte at `from`: `<!--` opens an escaped
+ * stretch, `<script>` in it a doubled one, `</script>` in that goes back to the escaped one, and
+ * `-->` ends either. A `</script>` that closes the script itself, outside a doubled stretch,
+ * {@link scriptEnd} has stopped at.
+ */
+function scriptState(
+    bytes: Uint8Array,
+    from: number,
+    state: ScriptState,
+    closes: (from: number) => boolean,
+): ScriptState {
+    // `-->` ends a stretch, and leaves data as it is. Its dashes may be those of the `<!--` that
+    // opened the stretch, as a browser reads `<!-->`.
+    if (bytes[from - 2] === DASH && bytes[from - 1] === DASH && bytes[from] === GREATER) {
+        return 'data';
+    }
+    switch (state) {
+        case 'data':
+            return startsExactly(bytes, from, '<!--') ? 'escaped' : 'data';
+        case 'escaped':
+            return starts(bytes, from, '<script') && endsName(bytes[from + 7])
+                ? 'doubled'
+                : 'escaped';
+        case 'doubled':
+            return closes(from) ? 'escaped' : 'doubled';
+    }
 }

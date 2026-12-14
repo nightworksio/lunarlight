@@ -68,11 +68,11 @@ const PREFIXES: readonly string[] = [
 ];
 
 /** The public identifiers that are in quirks mode as they are. */
-const WHOLE: readonly string[] = [
+const WHOLE: ReadonlySet<string> = new Set([
     '-//w3o//dtd w3 html strict 3.0//en//',
     '-/w3c/dtd html 4.0 transitional/en',
     'html',
-];
+]);
 
 /** The system identifier that is in quirks mode as it is. */
 const SYSTEM = 'http://www.ibm.com/data/dtd/v11/ibmxhtml1-transitional.dtd';
@@ -120,7 +120,7 @@ export function quirky(inner: string): boolean {
     return (
         declared.forced ||
         !sameAscii(declared.name, 'html') ||
-        (id !== undefined && WHOLE.includes(id)) ||
+        (id !== undefined && WHOLE.has(id)) ||
         (declared.system !== undefined && sameAscii(declared.system, SYSTEM)) ||
         starts(PREFIXES) ||
         (declared.system === undefined && starts(WITHOUT_SYSTEM))

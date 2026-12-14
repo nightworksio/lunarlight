@@ -531,13 +531,9 @@ export class HtmlReader {
                 break;
             case 'button':
             case 'a':
-            case 'nobr': {
-                const index = this.#scope((open) => open.name === name, 'default');
-                if (index !== undefined) {
-                    this.#popUntil(index);
-                }
+            case 'nobr':
+                this.#closeOpen(name);
                 break;
-            }
             case 'table':
                 if (this.#quirks !== true) {
                     this.#closeP();
@@ -551,26 +547,52 @@ export class HtmlReader {
             case 'rtc':
             case 'rp':
             case 'rt':
-                if (this.#scope((open) => is(open, 'ruby'), 'default') !== undefined) {
-                    this.#implied(name === 'rp' || name === 'rt' ? 'rtc' : undefined);
-                }
+                this.#closeRuby(name);
                 break;
             case 'svg':
                 return 'svg';
             case 'math':
                 return 'math';
             default:
-                if (isHeading(name)) {
-                    this.#closeP();
-                    const last = this.#last();
-                    if (last?.space === 'html' && isHeading(last.name)) {
-                        this.#pop();
-                    }
-                } else if (closesP(name)) {
-                    this.#closeP();
-                }
+                this.#closeBefore(name);
         }
         return 'html';
+    }
+
+    /** Closes the element `name` names where one is open in scope: a second does not nest in it. */
+    #closeOpen(name: string): void {
+        const index = this.#scope((open) => open.name === name, 'default');
+        if (index !== undefined) {
+            this.#popUntil(index);
+        }
+    }
+
+    /**
+     * Closes, where a `ruby` is in scope, the elements whose end tags may be left out before a ruby
+     * part `name`: all of them before an `rb` or an `rtc`, and all but an `rtc` before an `rp` or
+     * an `rt`, which an `rtc` holds.
+     */
+    #closeRuby(name: string): void {
+        if (this.#scope((open) => is(open, 'ruby'), 'default') !== undefined) {
+            this.#implied(name === 'rp' || name === 'rt' ? 'rtc' : undefined);
+        }
+    }
+
+    /**
+     * Closes what an element `name` that has no rule of its own in the body closes: an open `p`
+     * before a heading or an element that closes one, and before a heading, a heading that is the
+     * innermost element.
+     */
+    #closeBefore(name: string): void {
+        if (isHeading(name)) {
+            this.#closeP();
+            const last = this.#last();
+            if (last?.space === 'html' && isHeading(last.name)) {
+                this.#pop();
+            }
+        } else if (closesP(name)) {
+            this.#closeP();
+        }
     }
 
     /** Whether a `form` is open outside a `template`, in which a second is passed over. */
@@ -687,30 +709,12 @@ export class HtmlReader {
      * it closes none and is passed over.
      */
     #close(name: string, written: string): number | undefined {
-        const last = this.#last();
-        if (last !== undefined && last.space !== 'html') {
-            if (name === 'br' || name === 'p') {
-                this.#breakOut();
-            } else {
-                // An end tag in SVG or MathML closes the nearest element of its name, as far as the
-                // nearest HTML element; past that, HTML's rules decide.
-                for (
-                    let index = this.#open.length - 1, open = this.#open[index];
-                    open !== undefined;
-                    index -= 1, open = this.#open[index]
-                ) {
-                    if (sameAscii(open.written, written)) {
-                        return index;
-                    }
-                    const previous = this.#open[index - 1];
-                    if (previous === undefined) {
-                        return undefined;
-                    }
-                    if (previous.space === 'html') {
-                        break;
-                    }
-                }
-            }
+        const foreign = this.#closeForeign(name, written);
+        if (foreign === 'none') {
+            return undefined;
+        }
+        if (foreign !== 'html') {
+            return foreign;
         }
         // An end tag of `head` or `colgroup` closes only the current element, and one of `br` none,
         // which the searches below come to: what a `head` or a `colgroup` holds is special, void,
@@ -737,6 +741,42 @@ export class HtmlReader {
             return this.#scope(matching, 'default');
         }
         return this.#anyOther(written);
+    }
+
+    /**
+     * Where the element an end tag of `name`, written `written`, closes is open, where the
+     * innermost element is of SVG or `MathML`: `none` where it closes none and is passed over, and
+     * `html` where HTML's rules decide, as they do where the innermost element is HTML. A `br` or a
+     * `p` breaks out of SVG and `MathML` first.
+     */
+    #closeForeign(name: string, written: string): number | 'none' | 'html' {
+        const last = this.#last();
+        if (last === undefined || last.space === 'html') {
+            return 'html';
+        }
+        if (name === 'br' || name === 'p') {
+            this.#breakOut();
+            return 'html';
+        }
+        // An end tag in SVG or MathML closes the nearest element of its name, as far as the nearest
+        // HTML element; past that, HTML's rules decide.
+        for (
+            let index = this.#open.length - 1, open = this.#open[index];
+            open !== undefined;
+            index -= 1, open = this.#open[index]
+        ) {
+            if (sameAscii(open.written, written)) {
+                return index;
+            }
+            const previous = this.#open[index - 1];
+            if (previous === undefined) {
+                return 'none';
+            }
+            if (previous.space === 'html') {
+                break;
+            }
+        }
+        return 'html';
     }
 
     /**

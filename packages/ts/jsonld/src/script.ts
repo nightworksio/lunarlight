@@ -21,7 +21,7 @@ import { TYPE } from './page.ts';
 export function scriptText(json: string, limits: Limits = new Limits()): string {
     parse(json, limits);
     const text = json.startsWith('\uFEFF') ? json.slice(1) : json;
-    return text.replaceAll('<', '\\u003c');
+    return text.replaceAll('<', String.raw`\u003c`);
 }
 
 /**

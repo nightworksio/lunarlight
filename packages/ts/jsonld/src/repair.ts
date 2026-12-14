@@ -9,7 +9,11 @@
 // is, and a block that is JSON reads as it would without it.
 
 /** The escape each character taken inside a string is written as. */
-const ESCAPES: Readonly<Record<string, string>> = { '\r': '\\r', '\n': '\\n', '\t': '\\t' };
+const ESCAPES: Readonly<Record<string, string>> = {
+    '\r': String.raw`\r`,
+    '\n': String.raw`\n`,
+    '\t': String.raw`\t`,
+};
 
 /** `text` with each carriage return, line feed and tab inside a string written as its escape. */
 export function repaired(text: string): string {

@@ -81,7 +81,7 @@ const TIME: readonly (readonly [string, Counts])[] = [
 const LETTER = /[A-Za-z]/u;
 
 /** A part's number: ASCII digits, with perhaps a fraction of them after `.` or `,`. */
-const NUMBER = /^[0-9]+([.,][0-9]+)?$/u;
+const NUMBER = /^\d+([.,]\d+)?$/u;
 
 /**
  * The length of time an ISO 8601 duration says, in nanoseconds: `P`, then any of years, months,

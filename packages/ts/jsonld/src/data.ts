@@ -20,6 +20,28 @@ const CONTEXT = '@context';
 /** The member that names a node's types. */
 const TYPE = '@type';
 
+/**
+ * The children of `value`, which is `depth` deep, that a walk for nodes to `most` deep goes on to,
+ * each with how deep it is: an array's at its own depth, as are the nodes of `@graph`, and any other
+ * member's a step deeper. What `@context` holds is no node, and a member a later one of its key
+ * hides is passed over. A value that is neither an object nor an array has no children, and an
+ * array's have no key.
+ */
+function below(value: JsonNode, depth: number, most: number): [JsonNode, number][] {
+    const children: [JsonNode, number][] = [];
+    for (const child of value.children) {
+        const key = child.key?.name;
+        if (child.shadowed || key === CONTEXT) {
+            continue;
+        }
+        const deep = key !== undefined && key !== GRAPH ? depth + 1 : depth;
+        if (deep <= most) {
+            children.push([child, deep]);
+        }
+    }
+    return children;
+}
+
 /** A thing a block describes: an object of its JSON, the block it is in and how deep. */
 export class Node {
     /** The index of its block among the page's blocks. */
@@ -138,22 +160,10 @@ export class Data {
                 if (value.kind === 'object') {
                     nodes.push(new Node(block, depth, value, this.#options));
                 }
-                // A value that is neither has no children, and an array's have no key.
-                const children: [JsonNode, number][] = [];
-                for (const child of value.children) {
-                    const key = child.key?.name;
-                    if (child.shadowed || key === CONTEXT) {
-                        continue;
-                    }
-                    const below = key !== undefined && key !== GRAPH ? depth + 1 : depth;
-                    if (below <= most) {
-                        children.push([child, below]);
-                    }
-                }
                 // The children wait in reverse, so the first is taken first and the order is the
                 // order they are written in. One at a time, as an object may have more members
                 // than a call takes arguments.
-                for (const child of children.toReversed()) {
+                for (const child of below(value, depth, most).toReversed()) {
                     waiting.push(child);
                 }
             }
