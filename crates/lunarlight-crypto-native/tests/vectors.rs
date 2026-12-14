@@ -45,7 +45,11 @@ mod runner {
         fn algorithm(&self) -> Algorithm {
             let name = text(&self.input["algorithm"]);
             Algorithm::from_jws(name)
-                .or_else(|| Algorithm::ALL.into_iter().find(|one| format!("{one:?}") == name))
+                .or_else(|| {
+                    Algorithm::ALL
+                        .into_iter()
+                        .find(|one| format!("{one:?}") == name)
+                })
                 .unwrap()
         }
 
@@ -93,8 +97,7 @@ mod runner {
                 }
                 "seal/" => {
                     let (key, bound, cipher) = self.sealing_parts();
-                    let sealing =
-                        Sealing::new(text(&input["purpose"]), &bound).with_cipher(cipher);
+                    let sealing = Sealing::new(text(&input["purpose"]), &bound).with_cipher(cipher);
                     let nonce = unhex(text(&input["nonce"])).unwrap();
                     let crypto = (self.make)(FakeRandom::of(nonce));
                     answered(crypto.seal(&key, sealing, &decoded(&input["plain"])))
@@ -104,8 +107,7 @@ mod runner {
                 }
                 _ => {
                     let (key, bound, cipher) = self.sealing_parts();
-                    let sealing =
-                        Sealing::new(text(&input["purpose"]), &bound).with_cipher(cipher);
+                    let sealing = Sealing::new(text(&input["purpose"]), &bound).with_cipher(cipher);
                     let crypto = (self.make)(FakeRandom::of(Vec::new()));
                     answered(crypto.open(&key, sealing, &decoded(&input["sealed"])))
                         .unwrap()

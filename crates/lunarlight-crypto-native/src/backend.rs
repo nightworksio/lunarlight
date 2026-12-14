@@ -371,7 +371,9 @@ impl<R: Random> Native<R> {
         self.random().fill(&mut nonce).map_err(|_| unsealable())?;
         let cipher = cipher(key, sealing).ok_or_else(unsealable)?;
         let mut out = Zeroizing::new(Vec::with_capacity(
-            NONCE_LENGTH.saturating_add(plain.len()).saturating_add(TAG_LENGTH),
+            NONCE_LENGTH
+                .saturating_add(plain.len())
+                .saturating_add(TAG_LENGTH),
         ));
         out.extend_from_slice(&nonce);
         out.extend_from_slice(plain);
