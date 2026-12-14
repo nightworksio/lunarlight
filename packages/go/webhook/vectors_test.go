@@ -345,7 +345,22 @@ func answer(given map[string]any) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	if verified.Scheme() != asked(given) {
+		return nil, fmt.Errorf("the delivery names the scheme %q, and was checked under %q", verified.Scheme(), asked(given))
+	}
 	return map[string]any{"ok": proven(verified)}, nil
+}
+
+// asked is the name of the scheme a vector's delivery is checked under: its
+// vendor, the header of the scheme it describes, or `openid` for a token.
+func asked(given map[string]any) string {
+	if vendor := text(given, "vendor"); vendor != "" {
+		return vendor
+	}
+	if described, ok := given["scheme"].(map[string]any); ok {
+		return text(described, "header")
+	}
+	return "openid"
 }
 
 func TestEveryVectorIsAnsweredAsItExpects(t *testing.T) {

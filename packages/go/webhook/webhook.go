@@ -347,11 +347,13 @@ type Seen interface {
 	Insert(id string, until time.Time) (bool, error)
 }
 
-// Verified is a delivery that is its vendor's: what proved it, `signed` or
-// `presented`, the delivery's id where something signed says which it is,
-// and the instant until which its signed time is accepted.
+// Verified is a delivery that is its vendor's: the scheme it was checked
+// under, what proved it, `signed` or `presented`, the delivery's id where
+// something signed says which it is, and the instant until which its
+// signed time is accepted.
 type Verified struct {
 	handle *native.Handle
+	scheme string
 	proof  string
 	id     *string
 	until  *time.Time
@@ -383,14 +385,15 @@ func verified(f *native.Frame) (*Verified, error) {
 // that wrote OutBuffer answers it.
 func proven(f *native.Frame, handle *native.Handle) (*Verified, error) {
 	var said struct {
-		Proof string  `json:"proof"`
-		ID    *string `json:"id"`
-		Until *string `json:"until"`
+		Scheme string  `json:"scheme"`
+		Proof  string  `json:"proof"`
+		ID     *string `json:"id"`
+		Until  *string `json:"until"`
 	}
 	if err := f.TakeJSON(&said); err != nil {
 		return nil, err
 	}
-	made := &Verified{handle: handle, proof: said.Proof, id: said.ID}
+	made := &Verified{handle: handle, scheme: said.Scheme, proof: said.Proof, id: said.ID}
 	if said.Until != nil {
 		until, err := time.Parse(time.RFC3339Nano, *said.Until)
 		if err != nil {
@@ -400,6 +403,13 @@ func proven(f *native.Frame, handle *native.Handle) (*Verified, error) {
 	}
 	return made, nil
 }
+
+// Scheme is the name of the scheme it was checked under: a vendor's of the
+// catalogue, the header of a scheme the caller described, or `openid` for
+// a token. A reader that takes one service's deliveries alone asks it: a
+// delivery whose proof was presented names no id, and nothing else tells
+// one service's credential from another's.
+func (v *Verified) Scheme() string { return v.scheme }
 
 // Proof is what proved it: `signed` or `presented`.
 func (v *Verified) Proof() string { return v.proof }
