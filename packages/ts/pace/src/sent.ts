@@ -52,7 +52,7 @@ export async function waited(
             resolve();
         };
         listening.push(stop);
-        signal.addEventListener('abort', stop, { once: true });
+        signal.addEventListener('abort', stop);
         if (signal.aborted) {
             stop();
         }

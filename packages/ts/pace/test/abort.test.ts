@@ -1,7 +1,7 @@
 // A request given up through the signal its sending carries, in each sender that waits.
 import type { StoppedTimer, Timer } from '@nightworksio/lunarlight-clock';
 import type { HttpRequest, HttpResponse, Send, Sending } from '@nightworksio/lunarlight-http';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 
 import { Scripted } from '../../tools/flows.ts';
 import { rejected } from '../../tools/thrown.ts';
@@ -20,6 +20,13 @@ function aborting(timer: StoppedTimer, giving: AbortController): Timer {
             return waiting;
         },
     };
+}
+
+/** Once what is under way has gone as far as it goes without a timer. */
+function settled(): Promise<void> {
+    return new Promise((resolve) => {
+        setTimeout(resolve, 0);
+    });
 }
 
 /** A sender that answers `200` and keeps each signal it was handed. */
@@ -85,19 +92,22 @@ test('a request given up while it waits for its turn is not counted, and its tur
 test('a turn a later request waits behind is left empty, so the rate is never passed', async () => {
     const [clock, timer] = time();
     const giving = new AbortController();
-    const http = answering(200, 200);
+    const http = answering(200, 200, 200);
     // Each wait is taken at once on a stopped timer, so the second's is held open, to be given up
     // while it runs, and let run out unheeded after.
     let release = (): void => undefined;
+    const asked: number[] = [];
     const holding: Timer = {
-        sleep: (milliseconds) =>
-            milliseconds === SECOND
+        sleep: (milliseconds) => {
+            asked.push(milliseconds);
+            return milliseconds === SECOND
                 ? new Promise<void>((resolve) => {
                       release = () => {
                           resolve();
                       };
                   })
-                : timer.sleep(milliseconds),
+                : timer.sleep(milliseconds);
+        },
     };
     const held = new Pace(http.send, clock, holding, new Rate(SECOND));
     expect((await held.send(request())).status).toBe(200);
@@ -109,6 +119,11 @@ test('a turn a later request waits behind is left empty, so the rate is never pa
     expect((await third).status).toBe(200);
     // The third took the turn after the second's, which stays empty.
     expect([timer.waits(), held.sent()]).toEqual([[2 * SECOND], 2]);
+    // So the fourth, asked as the third's turn ends, waits for the turn after the third's.
+    const fourth = held.send(request());
+    release();
+    expect((await fourth).status).toBe(200);
+    expect([asked, held.sent()]).toEqual([[SECOND, 2 * SECOND, SECOND], 3]);
     http.finish();
 });
 
@@ -152,4 +167,63 @@ test('a request given up while it waits to be sent again is not sent again', asy
     expect(http.sent).toHaveLength(1);
     expect(timer.waits()).toHaveLength(1);
     http.finish();
+});
+
+test('a request with a signal waits its turn out, and leaves no listener on it', async () => {
+    const [clock] = time();
+    let release = (): void => undefined;
+    const holding: Timer = {
+        sleep: () =>
+            new Promise<void>((resolve) => {
+                release = () => {
+                    resolve();
+                };
+            }),
+    };
+    const kept = keeping();
+    const pace = new Pace(kept.send, clock, holding, new Rate(SECOND));
+    const { signal } = new AbortController();
+    const added = vi.spyOn(signal, 'addEventListener');
+    const removed = vi.spyOn(signal, 'removeEventListener');
+    expect((await pace.send(request(), { signal })).status).toBe(200);
+    const second = pace.send(request(), { signal });
+    await settled();
+    expect(kept.signals).toHaveLength(1);
+    release();
+    expect((await second).status).toBe(200);
+    expect(kept.signals).toHaveLength(2);
+    expect(added).toHaveBeenCalledTimes(1);
+    expect(removed.mock.calls).toEqual(added.mock.calls);
+});
+
+test('a place handed to a request is kept, though its signal is aborted as it is handed over', async () => {
+    const finishing: (() => void)[] = [];
+    const sent: string[] = [];
+    const slow: Send = (asked) => {
+        sent.push(asked.method);
+        return new Promise<HttpResponse>((resolve) => {
+            finishing.push(() => {
+                resolve(answer(200));
+            });
+        });
+    };
+    const held = new AtOnce(slow, 1);
+    const giving = new AbortController();
+    const { signal } = giving;
+    // The place is handed over as the request's listener is taken off its signal, which is aborted
+    // then, before the request goes on.
+    vi.spyOn(signal, 'removeEventListener').mockImplementation((type, listener) => {
+        EventTarget.prototype.removeEventListener.call(signal, type, listener);
+        giving.abort(GIVEN_UP);
+    });
+    const first = held.send(request('GET'));
+    const second = held.send(request('PUT'), { signal });
+    const third = held.send(request('POST'));
+    for (const at of [0, 1, 2]) {
+        await settled();
+        finishing[at]?.();
+    }
+    const statuses = await Promise.all([first, second, third]);
+    expect(statuses.map(({ status }) => status)).toEqual([200, 200, 200]);
+    expect(sent).toEqual(['GET', 'PUT', 'POST']);
 });

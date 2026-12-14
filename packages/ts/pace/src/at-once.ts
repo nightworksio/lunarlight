@@ -77,7 +77,8 @@ export class AtOnce {
                 resolve(false);
             };
             this.#waiting.push(entered);
-            signal?.addEventListener('abort', gaveUp, { once: true });
+            // A signal is aborted once, and a place had takes this off first.
+            signal?.addEventListener('abort', gaveUp);
         });
         if (!placed) {
             signal?.throwIfAborted();
