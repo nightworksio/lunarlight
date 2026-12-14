@@ -269,8 +269,7 @@ describe('references', () => {
     });
 
     test('a number from 128 to 159 is the character Windows-1252 gives it', () => {
-        const windows =
-            '€\u0081‚ƒ„…†‡ˆ‰Š‹Œ\u008DŽ\u008F\u0090‘’“”•–—˜™š›œ\u009DžŸ';
+        const windows = '€\u0081‚ƒ„…†‡ˆ‰Š‹Œ\u008DŽ\u008F\u0090‘’“”•–—˜™š›œ\u009DžŸ';
         Array.from(windows).forEach((char, index) => {
             expect(unescape(`&#${String(0x80 + index)};`), String(0x80 + index)).toBe(char);
         });

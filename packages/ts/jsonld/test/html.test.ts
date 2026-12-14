@@ -263,9 +263,7 @@ describe('where an element ends', () => {
             'tb',
             'eof',
         ]);
-        expect(outerOf('<select><option>a<input></select>', 'select', 0)).toBe(
-            '<select><option>a',
-        );
+        expect(outerOf('<select><option>a<input></select>', 'select', 0)).toBe('<select><option>a');
         expect(outerOf('<table><tr><td><select><table>', 'select', 0)).toBe('<select>');
     });
 

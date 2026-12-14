@@ -347,7 +347,9 @@ test('a node is each of its types, by its name or its full IRI', () => {
     expect(nodes.map((node) => node.is('https://schema.org/Recipe'))).toEqual(recipes);
     expect(nodes[4]?.types()).toEqual([]);
     expect(nodes[1]?.types()).toEqual(['Thing', 'Recipe']);
-    const own = read(html, new Options().vocabularies(['https://example.com/'])).data().nodes();
+    const own = read(html, new Options().vocabularies(['https://example.com/']))
+        .data()
+        .nodes();
     expect(own[1]?.types()).toEqual(['Thing', 'https://schema.org/Recipe']);
 });
 

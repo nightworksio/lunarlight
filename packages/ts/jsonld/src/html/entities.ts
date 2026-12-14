@@ -107,7 +107,7 @@ const LIST =
     'amalg~⨿ amp~& and~∧ andand~⩕ andd~⩜ andslope~⩘ andv~⩚ ang~∠ ange~⦤ angle~∠ angmsd~∡ ' +
     'angmsdaa~⦨ angmsdab~⦩ angmsdac~⦪ angmsdad~⦫ angmsdae~⦬ angmsdaf~⦭ angmsdag~⦮ angmsdah~⦯ ' +
     'angrt~∟ angrtvb~⊾ angrtvbd~⦝ angsph~∢ angst~Å angzarr~⍼ aogon~ą aopf~\u{1d552} ap~≈ ' +
-    'apE~⩰ apacir~⩯ ape~≊ apid~≋ apos~\' approx~≈ approxeq~≊ aring~å ascr~\u{1d4b6} ast~* ' +
+    "apE~⩰ apacir~⩯ ape~≊ apid~≋ apos~' approx~≈ approxeq~≊ aring~å ascr~\u{1d4b6} ast~* " +
     'asymp~≈ asympeq~≍ atilde~ã auml~ä awconint~∳ awint~⨑ bNot~⫭ backcong~≌ backepsilon~϶ ' +
     'backprime~‵ backsim~∽ backsimeq~⋍ barvee~⊽ barwed~⌅ barwedge~⌅ bbrk~⎵ bbrktbrk~⎶ ' +
     'bcong~≌ bcy~б bdquo~„ becaus~∵ because~∵ bemptyv~⦰ bepsi~϶ bernou~ℬ beta~β beth~ℶ ' +

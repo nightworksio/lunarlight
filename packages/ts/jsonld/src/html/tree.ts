@@ -80,15 +80,7 @@ type Scope = 'default' | 'list' | 'button' | 'table';
 
 /** The insertion mode the elements open put a browser in. */
 type Mode =
-    | 'body'
-    | 'head'
-    | 'table'
-    | 'section'
-    | 'row'
-    | 'cell'
-    | 'caption'
-    | 'columns'
-    | 'select';
+    'body' | 'head' | 'table' | 'section' | 'row' | 'cell' | 'caption' | 'columns' | 'select';
 
 /** What a rule does with a start tag: what it does, place it again, or leave it to the body. */
 type Step = Outcome | 'again' | 'body';
