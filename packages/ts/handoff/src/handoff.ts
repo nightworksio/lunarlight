@@ -29,8 +29,8 @@ export function handoff<M>(
 ): Handoff<M> {
     let held: M | undefined;
     let why: string | undefined = 'no module was given';
-    // How many calls were made, so that each knows whether it is still the last.
-    let calls = 0;
+    // The last call made: a call that finds another in its place knows a later one was made.
+    let last: object | undefined;
 
     const refusal = (given: unknown): string | undefined => {
         if ((typeof given !== 'object' && typeof given !== 'function') || given === null) {
@@ -57,8 +57,8 @@ export function handoff<M>(
 
     return {
         async use(given) {
-            calls += 1;
-            const call = calls;
+            const call = {};
+            last = call;
             let module: unknown;
             let refused: string | undefined;
             try {
@@ -69,7 +69,7 @@ export function handoff<M>(
                 // log, and nobody knows what its error names.
                 refused = 'the module could not be loaded, or could not say its versions';
             }
-            if (call !== calls) {
+            if (call !== last) {
                 return false;
             }
             why = refused;
