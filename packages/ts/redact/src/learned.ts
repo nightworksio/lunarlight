@@ -125,22 +125,27 @@ export class Learned {
 
     /**
      * `secret` held for as long as the process runs, and each line of a value that spans lines on
-     * its own as well: a key's lines are written one at a time as often as whole.
+     * its own as well: a key's lines are written one at a time as often as whole. A secret that
+     * carries when it expires is held as {@link Learned.keepUntil} holds it, until it can no longer
+     * be valid.
      */
     keep(secret: Secret): void {
         this.#prune();
+        const expires = secret.expires;
+        const until = expires === undefined ? EVER : this.#expiring(expires.getTime());
         for (const part of parts(secret)) {
-            this.#hold(part, EVER);
+            this.#hold(part, until);
         }
     }
 
     /**
      * `secret`, which expires at `expires`, held until it can no longer be valid, and each of its
-     * lines as well. Without a clock it is held for as long as the process runs.
+     * lines as well. Without a clock it is held for as long as the process runs. `expires` is what
+     * is held to, whatever the secret carries.
      */
     keepUntil(secret: Secret, expires: Date): void {
         this.#prune();
-        const until = this.#now() === undefined ? EVER : after(expires.getTime(), this.#margin);
+        const until = this.#expiring(expires.getTime());
         for (const part of parts(secret)) {
             this.#hold(part, until);
         }
@@ -148,15 +153,25 @@ export class Learned {
 
     /**
      * Every secret `text` carries held until it can no longer be valid: a URL or a header as it was
-     * sent, which may carry a value that was minted for it. Without a clock each is held for as long
-     * as the process runs.
+     * sent, which may carry a value that was minted for it. A secret that carries when it expires is
+     * held as {@link Learned.keepUntil} holds it, the margin past its expiry however often it is
+     * sent; any other for the time retained after it was last sent. Without a clock each is held
+     * for as long as the process runs.
      */
     sent(text: SecretText): void {
         this.#prune();
         const now = this.#now();
-        const until = now === undefined ? EVER : after(now, this.#retained);
+        const retained = now === undefined ? EVER : after(now, this.#retained);
         for (const secret of text.secrets()) {
-            this.#hold(secret, until);
+            const expires = secret.expires;
+            if (expires === undefined) {
+                this.#hold(secret, retained);
+                continue;
+            }
+            const until = this.#expiring(expires.getTime());
+            for (const part of parts(secret)) {
+                this.#hold(part, until);
+            }
         }
     }
 
@@ -201,6 +216,14 @@ export class Learned {
 
     #now(): number | undefined {
         return this.#clock?.now().getTime();
+    }
+
+    /**
+     * How long a value that expires at `expires`, in milliseconds, is held: the margin past it, or
+     * for as long as the process runs where there is no clock.
+     */
+    #expiring(expires: number): number {
+        return this.#now() === undefined ? EVER : after(expires, this.#margin);
     }
 
     /**

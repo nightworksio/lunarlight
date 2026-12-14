@@ -301,6 +301,13 @@ function secretOf(given: unknown): Secret {
     return new Secret(text(value), optional(name));
 }
 
+/** The secret `given` names, carrying when it expires where it says. */
+function carried(given: unknown): Secret {
+    const { expires } = fields(given);
+    const secret = secretOf(given);
+    return expires === undefined ? secret : secret.withExpires(new Date(text(expires)));
+}
+
 /** The answer of each step to values learned as `input` says. */
 function learning(input: Fields): unknown {
     fields(input, ['rules', 'learned', 'steps']);
@@ -334,7 +341,7 @@ function learning(input: Fields): unknown {
         const [[what, held] = []] = Object.entries(fields(step));
         switch (what) {
             case 'keep':
-                learned.keep(secretOf(held));
+                learned.keep(carried(held));
                 return null;
             case 'keep_until':
                 learned.keepUntil(secretOf(held), new Date(text(fields(held)['expires'])));
@@ -344,7 +351,7 @@ function learning(input: Fields): unknown {
                     list(held).reduce<SecretText>((sent, piece) => {
                         const { plain, secret } = fields(piece, ['plain', 'secret']);
                         return plain === undefined
-                            ? sent.andSecret(secretOf(secret))
+                            ? sent.andSecret(carried(secret))
                             : sent.and(text(plain));
                     }, SecretText.empty()),
                 );

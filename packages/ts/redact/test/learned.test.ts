@@ -90,3 +90,30 @@ test('each line of a value is held, as Rust reads its lines', () => {
     learned.keep(new Secret('first\r\nsecond\rthird\n'));
     expect(learned.redactor().text('first|second\rthird|x')).toBe('[REDACTED]|[REDACTED]|x');
 });
+
+test('a secret that carries its expiry is held a margin past it, kept or sent', () => {
+    const clock = new StoppedClock(new Date('1970-01-01T00:00:00Z'));
+    const learned = new Learned(8).timed(clock);
+    const expires = new Date('1970-01-01T01:00:00Z');
+    learned.keep(new Secret(`${SECRET}\nsecond line`, 'KEY').withExpires(expires));
+    const minted = new Secret('minted value', 'minted').withExpires(expires);
+    learned.sent(SecretText.of('Bearer ').andSecret(minted));
+    clock.set(new Date('1970-01-01T00:50:00Z'));
+    learned.sent(SecretText.of('Bearer ').andSecret(minted));
+    clock.set(new Date('1970-01-01T01:10:00Z'));
+    expect(learned.redactor().text(`${SECRET} second line minted value`)).toBe(
+        '[REDACTED] [REDACTED] [REDACTED]',
+    );
+    clock.set(new Date('1970-01-01T01:10:01Z'));
+    expect(learned.redactor().text(`${SECRET} second line minted value`)).toBe(
+        `${SECRET} second line minted value`,
+    );
+});
+
+test('without a clock a secret that carries its expiry is held for good', () => {
+    const learned = new Learned(8);
+    const gone = new Date('1970-01-01T00:00:00Z');
+    learned.keep(new Secret(SECRET).withExpires(gone));
+    learned.sent(SecretText.of('Bearer ').andSecret(new Secret('minted value').withExpires(gone)));
+    expect(learned.redactor().text(`${SECRET} minted value`)).toBe('[REDACTED] [REDACTED]');
+});
