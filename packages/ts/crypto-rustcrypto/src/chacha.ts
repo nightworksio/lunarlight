@@ -21,42 +21,40 @@ const LIMBS = 10;
 const LIMB = 0x2000;
 const WRAP = 5;
 
-/** The little-endian word at `at` of `bytes`. */
-function wordAt(bytes: Bytes, at: number): number {
-    return (
-        ((bytes[at] ?? 0) |
-            ((bytes[at + 1] ?? 0) << 8) |
-            ((bytes[at + 2] ?? 0) << 16) |
-            ((bytes[at + 3] ?? 0) << 24)) >>>
-        0
-    );
+/** `bytes` read as a `DataView`, which reads a byte or a word at any place as a number. */
+function viewOf(bytes: Bytes): DataView {
+    return new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 }
 
-/** The quarter round of section 2.1 on the words `a`, `b`, `c` and `d` of `x`. */
-function quarter(x: Uint32Array, a: number, b: number, c: number, d: number): void {
-    const at = (index: number): number => x[index] ?? 0;
-    x[a] = at(a) + at(b);
-    x[d] = turned32(at(d) ^ at(a), 16);
-    x[c] = at(c) + at(d);
-    x[b] = turned32(at(b) ^ at(c), 12);
-    x[a] = at(a) + at(b);
-    x[d] = turned32(at(d) ^ at(a), 8);
-    x[c] = at(c) + at(d);
-    x[b] = turned32(at(b) ^ at(c), 7);
+/** The quarter round of section 2.1 on the words `a`, `b`, `c` and `d` of `x`, little-endian. */
+function quarter(x: DataView, a: number, b: number, c: number, d: number): void {
+    const at = (index: number): number => x.getUint32(index * 4, true);
+    // A word written is taken modulo 2^32, as `setUint32` writes any number.
+    const set = (index: number, value: number): void => {
+        x.setUint32(index * 4, value, true);
+    };
+    set(a, at(a) + at(b));
+    set(d, turned32(at(d) ^ at(a), 16));
+    set(c, at(c) + at(d));
+    set(b, turned32(at(b) ^ at(c), 12));
+    set(a, at(a) + at(b));
+    set(d, turned32(at(d) ^ at(a), 8));
+    set(c, at(c) + at(d));
+    set(b, turned32(at(b) ^ at(c), 7));
 }
 
 /** The block of key stream at `counter` under `key` and `nonce` (section 2.3). */
 function block(key: Bytes, counter: number, nonce: Bytes): Bytes {
-    const state = new Uint32Array(16);
-    state.set(SIGMA);
-    for (let word = 0; word < 8; word += 1) {
-        state[4 + word] = wordAt(key, word * 4);
-    }
-    state[12] = counter;
-    for (let word = 0; word < 3; word += 1) {
-        state[13 + word] = wordAt(nonce, word * 4);
-    }
-    const x = state.slice();
+    const initial = new Uint8Array(BLOCK);
+    const state = viewOf(initial);
+    SIGMA.forEach((word, at) => {
+        state.setUint32(at * 4, word, true);
+    });
+    initial.set(key, 16);
+    state.setUint32(48, counter, true);
+    initial.set(nonce, 52);
+    const out = initial.slice();
+    const x = viewOf(out);
     for (let round = 0; round < 10; round += 1) {
         quarter(x, 0, 4, 8, 12);
         quarter(x, 1, 5, 9, 13);
@@ -67,13 +65,10 @@ function block(key: Bytes, counter: number, nonce: Bytes): Bytes {
         quarter(x, 2, 7, 8, 13);
         quarter(x, 3, 4, 9, 14);
     }
-    const out = new Uint8Array(BLOCK);
-    const view = new DataView(out.buffer);
     for (let word = 0; word < 16; word += 1) {
-        view.setUint32(word * 4, ((x[word] ?? 0) + (state[word] ?? 0)) >>> 0, true);
+        x.setUint32(word * 4, x.getUint32(word * 4, true) + state.getUint32(word * 4, true), true);
     }
-    x.fill(0);
-    state.fill(0);
+    initial.fill(0);
     return out;
 }
 
@@ -82,23 +77,64 @@ export function chacha20(key: Bytes, first: number, nonce: Bytes, text: Bytes): 
     const out = new Uint8Array(text.length);
     for (let at = 0; at < text.length; at += BLOCK) {
         const stream = block(key, (first + at / BLOCK) >>> 0, nonce);
-        for (let byte = 0; byte < BLOCK && at + byte < text.length; byte += 1) {
-            out[at + byte] = (text[at + byte] ?? 0) ^ (stream[byte] ?? 0);
-        }
+        const streamed = viewOf(stream);
+        text.subarray(at, at + BLOCK).forEach((byte, on) => {
+            out[at + on] = byte ^ streamed.getUint8(on);
+        });
         stream.fill(0);
     }
     return out;
 }
 
+/**
+ * Poly1305's ten limbs of 13 bits, each a whole number held exactly in a double, read and written
+ * by its place.
+ */
+class Limbs {
+    readonly #view = new DataView(new ArrayBuffer(LIMBS * 8));
+
+    /** The limb at `limb`. */
+    at(limb: number): number {
+        return this.#view.getFloat64(limb * 8);
+    }
+
+    /** The limb at `limb`, set to `value`. */
+    set(limb: number, value: number): void {
+        this.#view.setFloat64(limb * 8, value);
+    }
+
+    /** The same limbs, held apart. */
+    copied(): Limbs {
+        const copy = new Limbs();
+        for (let limb = 0; limb < LIMBS; limb += 1) {
+            copy.set(limb, this.at(limb));
+        }
+        return copy;
+    }
+
+    /** Every limb set to 0, so that nothing of a key or a tag is left. */
+    wipe(): void {
+        for (let limb = 0; limb < LIMBS; limb += 1) {
+            this.set(limb, 0);
+        }
+    }
+}
+
 /** The 130 bits at the start of `bytes` as ten limbs of 13 bits, a byte past its end as 0. */
-function limbs(bytes: Bytes): number[] {
-    const out: number[] = [];
+function limbs(bytes: Bytes): Limbs {
+    // Two bytes more than the 130 bits reach, so that the last limb's three bytes are all read.
+    const padded = new Uint8Array(CHUNK + 3);
+    padded.set(bytes.subarray(0, CHUNK + 1));
+    const view = viewOf(padded);
+    const out = new Limbs();
     for (let limb = 0; limb < LIMBS; limb += 1) {
         const bit = limb * 13;
         const at = bit >>> 3;
-        const held = (bytes[at] ?? 0) | ((bytes[at + 1] ?? 0) << 8) | ((bytes[at + 2] ?? 0) << 16);
-        out.push((held >>> (bit & 7)) & (LIMB - 1));
+        const held =
+            view.getUint8(at) | (view.getUint8(at + 1) << 8) | (view.getUint8(at + 2) << 16);
+        out.set(limb, (held >>> (bit & 7)) & (LIMB - 1));
     }
+    padded.fill(0);
     return out;
 }
 
@@ -107,30 +143,30 @@ function limbs(bytes: Bytes): number[] {
  * into the first five times over, since 2^130 is 5 modulo the prime. The sums are below 2^53, so
  * each is exact as a number.
  */
-function carried(h: number[]): void {
+function carried(h: Limbs): void {
     let carry = 0;
     for (let limb = 0; limb < LIMBS; limb += 1) {
-        const sum = (h[limb] ?? 0) + carry;
+        const sum = h.at(limb) + carry;
         carry = Math.floor(sum / LIMB);
-        h[limb] = sum - carry * LIMB;
+        h.set(limb, sum - carry * LIMB);
     }
-    const first = (h[0] ?? 0) + carry * WRAP;
+    const first = h.at(0) + carry * WRAP;
     carry = Math.floor(first / LIMB);
-    h[0] = first - carry * LIMB;
-    h[1] = (h[1] ?? 0) + carry;
+    h.set(0, first - carry * LIMB);
+    h.set(1, h.at(1) + carry);
 }
 
 /** `h` times `r`, modulo 2^130 − 5, but for a last carry. */
-function multiplied(h: readonly number[], r: readonly number[]): number[] {
-    const product: number[] = [];
+function multiplied(h: Limbs, r: Limbs): Limbs {
+    const product = new Limbs();
     for (let at = 0; at < LIMBS; at += 1) {
         let sum = 0;
         for (let limb = 0; limb < LIMBS; limb += 1) {
             // A limb past the last stands 2^130 higher, which is 5 times as much.
-            const other = limb <= at ? (r[at - limb] ?? 0) : (r[at + LIMBS - limb] ?? 0) * WRAP;
-            sum += (h[limb] ?? 0) * other;
+            const other = limb <= at ? r.at(at - limb) : r.at(at + LIMBS - limb) * WRAP;
+            sum += h.at(limb) * other;
         }
-        product.push(sum);
+        product.set(at, sum);
     }
     carried(product);
     return product;
@@ -140,15 +176,16 @@ function multiplied(h: readonly number[], r: readonly number[]): number[] {
 export function poly1305(key: Bytes, message: Bytes): Bytes {
     // r is clamped as section 2.5.1 has it.
     const clamped = key.slice(0, CHUNK);
+    const clamping = viewOf(clamped);
     for (const at of [3, 7, 11, 15]) {
-        clamped[at] = (clamped[at] ?? 0) & 0x0f;
+        clamping.setUint8(at, clamping.getUint8(at) & 0x0f);
     }
     for (const at of [4, 8, 12]) {
-        clamped[at] = (clamped[at] ?? 0) & 0xfc;
+        clamping.setUint8(at, clamping.getUint8(at) & 0xfc);
     }
     const r = limbs(clamped);
     clamped.fill(0);
-    let h = new Array<number>(LIMBS).fill(0);
+    let h = new Limbs();
     const chunk = new Uint8Array(CHUNK + 1);
     for (let at = 0; at < message.length; at += CHUNK) {
         chunk.fill(0);
@@ -156,32 +193,35 @@ export function poly1305(key: Bytes, message: Bytes): Bytes {
         chunk.set(part);
         chunk[part.length] = 1;
         const n = limbs(chunk);
-        h = multiplied(
-            h.map((limb, index) => limb + (n[index] ?? 0)),
-            r,
-        );
+        for (let limb = 0; limb < LIMBS; limb += 1) {
+            h.set(limb, h.at(limb) + n.at(limb));
+        }
+        n.wipe();
+        const next = multiplied(h, r);
+        h.wipe();
+        h = next;
     }
     chunk.fill(0);
+    r.wipe();
     carried(h);
     carried(h);
     // h is below 2^130 and so below twice the prime: h + 5 − 2^130 is h less the prime, taken
     // where it is not negative, chosen by arithmetic rather than a branch.
-    const less = h.slice();
-    less[0] = (less[0] ?? 0) + WRAP;
+    const less = h.copied();
+    less.set(0, less.at(0) + WRAP);
     let carry = 0;
     for (let limb = 0; limb < LIMBS; limb += 1) {
-        const sum = (less[limb] ?? 0) + carry;
+        const sum = less.at(limb) + carry;
         carry = Math.floor(sum / LIMB);
-        less[limb] = sum - carry * LIMB;
+        less.set(limb, sum - carry * LIMB);
     }
-    const reduced = h.map((limb, index) => limb * (1 - carry) + (less[index] ?? 0) * carry);
     // The low 128 bits, and s added to them modulo 2^128.
     const tag = new Uint8Array(TAG);
     let held = 0;
     let bits = 0;
     let written = 0;
-    for (const limb of reduced) {
-        held |= limb << bits;
+    for (let limb = 0; limb < LIMBS; limb += 1) {
+        held |= (h.at(limb) * (1 - carry) + less.at(limb) * carry) << bits;
         bits += 13;
         while (bits >= 8 && written < TAG) {
             tag[written] = held & 0xff;
@@ -190,10 +230,14 @@ export function poly1305(key: Bytes, message: Bytes): Bytes {
             written += 1;
         }
     }
+    h.wipe();
+    less.wipe();
+    const s = viewOf(key);
+    const tagged = viewOf(tag);
     let sum = 0;
     for (let at = 0; at < TAG; at += 1) {
-        sum = (tag[at] ?? 0) + (key[CHUNK + at] ?? 0) + (sum >>> 8);
-        tag[at] = sum & 0xff;
+        sum = tagged.getUint8(at) + s.getUint8(CHUNK + at) + (sum >>> 8);
+        tagged.setUint8(at, sum & 0xff);
     }
     return tag;
 }
@@ -260,9 +304,10 @@ export function chacha20Poly1305Opened(
     const text = sealed.subarray(0, sealed.length - TAG);
     const expected = tagOf(key, nonce, bound, text);
     const given = sealed.subarray(sealed.length - TAG);
+    const told = viewOf(given);
     let differs = 0;
-    for (let at = 0; at < TAG; at += 1) {
-        differs |= (expected[at] ?? 0) ^ (given[at] ?? 0);
-    }
+    expected.forEach((byte, at) => {
+        differs |= byte ^ told.getUint8(at);
+    });
     return differs === 0 ? chacha20(key, 1, nonce, text) : undefined;
 }
