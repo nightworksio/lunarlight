@@ -8,6 +8,7 @@ import { type Answer, type Fields, type Places, fields, list, optional, text } f
 /** A redactor of the module. Each answer is JSON. */
 interface Redactor {
     text(text: string): string;
+    taken(text: string): string;
     value(value: string): string;
     stream(longestLine?: number): {
         push(piece: Uint8Array): Uint8Array;
@@ -135,6 +136,7 @@ function redact(engines: Engines, input: Fields): unknown {
     fields(input, [
         'rules',
         'text',
+        'taken',
         'value',
         'nested',
         'repeated',
@@ -160,6 +162,11 @@ function redact(engines: Engines, input: Fields): unknown {
     }
     if ('text' in input) {
         return json(redactor.text(text(input['text'])));
+    }
+    if ('taken' in input) {
+        const given = text(input['taken']);
+        const { text: redacted } = json(redactor.text(given)) as { text: string };
+        return { text: redacted, taken: json(redactor.taken(given)) };
     }
     if ('pieces' in input) {
         const stream = redactor.stream(input['longest_line'] as number | undefined);
