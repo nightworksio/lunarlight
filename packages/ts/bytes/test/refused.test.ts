@@ -15,7 +15,7 @@ test('a refusal at a byte says its kind, the sentence and the byte', () => {
 
 test('a refusal on a line counts the line ends wholly before its byte', () => {
     const on = (text: string, at: number): number =>
-        new RefusedOnLine('wrong', 'no', utf8(text), at).line;
+        new RefusedOnLine('wrong', 'no', utf8(text), at, 'all').line;
     expect([on('ab', 0), on('ab', 2), on('a\nb', 1), on('a\nb', 2)]).toEqual([1, 1, 1, 2]);
     // A lone return ends a line, and so does a return and a line feed, once.
     expect([on('a\rb', 2), on('a\r\nb', 3), on('\r\r\n\n', 4)]).toEqual([2, 2, 4]);
@@ -26,7 +26,7 @@ test('a refusal on a line counts the line ends wholly before its byte', () => {
     // A byte that is no text ends no line and hides none, as the Rust crates count it: `d` is on
     // the fourth line.
     const broken = Uint8Array.of(0x61, 0x0a, 0x62, 0xff, 0x0a, 0x63, 0x0a, 0x64);
-    expect(new RefusedOnLine('wrong', 'no', broken, 7).line).toBe(4);
+    expect(new RefusedOnLine('wrong', 'no', broken, 7, 'all').line).toBe(4);
 });
 
 test('a line counted without a lone return ends at `\n` alone, `\r\n` once', () => {
@@ -46,7 +46,13 @@ test('a refusal on a line counts it by the line ends of its format', () => {
 });
 
 test('a refusal on a line says its kind, the byte and the line, and never the text', () => {
-    const refused = new RefusedOnLine('secret', 'the text holds a secret', utf8('a\nkey'), 3);
+    const refused = new RefusedOnLine(
+        'secret',
+        'the text holds a secret',
+        utf8('a\nkey'),
+        3,
+        'all',
+    );
     expect([refused.kind, refused.at, refused.line, refused.message]).toEqual([
         'secret',
         3,
