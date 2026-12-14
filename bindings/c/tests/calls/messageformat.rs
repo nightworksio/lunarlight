@@ -67,9 +67,37 @@ fn an_application_s_function_is_asked_through_a_task_and_answered_as_the_bridge_
 }
 
 #[test]
+fn a_value_an_application_s_function_selects_by_is_asked_of_as_the_bridge_asks() {
+    let text = ".local $p = {$n :shop:price} .match $p 2 {{two}} * {{other}}";
+    let message = Message::parse(text, "mf2").unwrap();
+    let bridged = bridge::Message::parse(text, "mf2").unwrap();
+    let (Step::Asks(task), lunarlight_bridge::Step::Asks(bridged_task)) =
+        (priced(&message), bridged_priced(&bridged))
+    else {
+        panic!("a function of the application's is asked");
+    };
+    let answer = json!({ "ok": { "value": { "number": "2" }, "text": "2", "selects": true } });
+    let answer = answer.to_string();
+    let (Step::Asks(task), lunarlight_bridge::Step::Asks(bridged_task)) =
+        (task.answer(&answer), bridged_task.answer(&answer))
+    else {
+        panic!("the value is asked of with the keys of its variants");
+    };
+    assert_eq!(task.question(), bridged_task.question());
+    let chosen = r#"{ "ok": { "matches": ["2"] } }"#;
+    let (Step::Done(written), lunarlight_bridge::Step::Done(bridged_written)) =
+        (task.answer(chosen), bridged_task.answer(chosen))
+    else {
+        panic!("the message is written once the selector answers");
+    };
+    assert_eq!(written, bridged_written);
+}
+
+#[test]
 fn a_message_written_with_nowhere_for_its_task_or_of_no_text_is_refused() {
     let message = Message::parse("{$n :shop:price}", "mf2").unwrap();
-    let request = json!({ "locale": "nl", "arguments": { "n": 2 }, "functions": true }).to_string();
+    let request =
+        json!({ "locale": "nl", "arguments": { "n": 2 }, "functions": ["shop:price"] }).to_string();
     let nowhere = called(|out, failure| {
         // SAFETY: the request is lent for the call.
         unsafe {
