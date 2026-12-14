@@ -3264,6 +3264,7 @@ dependencies = [
  "lunarlight-crypto-rustcrypto",
  "lunarlight-glob",
  "lunarlight-http",
+ "lunarlight-json",
  "lunarlight-port",
  "lunarlight-problem",
  "lunarlight-secret",

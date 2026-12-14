@@ -1,0 +1,18 @@
+{
+  "component": "webhook",
+  "case": "google-ads/key-named-twice",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "vendor": "google_ads",
+    "headers": [],
+    "body": "{\"lead_id\":\"1\",\"google_key\":\"another secret\",\"google_key\":\"an invented signing secret\"}",
+    "keys": [
+      {
+        "secret": "an invented signing secret"
+      }
+    ]
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

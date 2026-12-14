@@ -400,7 +400,7 @@ impl Rules {
         token: &'t str,
     ) -> Result<(Compact<'t>, Map<String, Value>, Algorithm), Refused> {
         let token = Compact::read_within(token, MOST).map_err(|error| refused(error, WHAT))?;
-        let Ok(Value::Object(claims)) = serde_json::from_slice::<Value>(token.payload()) else {
+        let Ok(Value::Object(claims)) = crate::unique::read(token.payload()) else {
             return Err(Refused::Malformed {
                 what: WHAT.to_owned(),
             });

@@ -202,7 +202,7 @@ async fn pushed(
     let written = bearer(headers)?;
     let token =
         Compact::read_within(written.expose(), MOST).map_err(|error| refused(error, HEADER))?;
-    let claims = serde_json::from_slice::<Value>(token.payload()).map_err(|_| malformed())?;
+    let claims = crate::unique::read(token.payload()).map_err(|_| malformed())?;
     // Before the key is looked for, so no token can choose how it is checked.
     let algorithm = token
         .algorithm(&[ALGORITHM])

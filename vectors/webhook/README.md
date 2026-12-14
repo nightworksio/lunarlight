@@ -20,9 +20,15 @@ test keys with no other use. Only their public halves are here, as each
 vector's `jwks`. The
 Ed25519 key `ed-two` signed its tokens through OpenSSL, and its private half
 was not kept. A token `signed-by-nobody` is another vector's with its
-signature written over. The tokens of the `bot_framework` vectors are
+signature written over. The tokens of the `bot_framework` vectors, and of
+`id-token/aud-named-twice` and `google-pubsub/aud-named-twice`, are
 signed with the RSA key of RFC 7515, appendix A.2, whose private half that
 RFC publishes, so a test may sign another with it.
+
+A token's claims, a key set and a body a field is carried in are each
+read as one JSON document none of whose objects names a key twice: of two
+members with one key, some readers keep the first and others the last, so
+such a token or body is `malformed`, and such a key set `unusable_key`.
 
 A `jwks` is read as `crypto` reads a JWK set: one that is not an object with
 a list of `keys` is refused as `unusable_key`, and a member it cannot read is

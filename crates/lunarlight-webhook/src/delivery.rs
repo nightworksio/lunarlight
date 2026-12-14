@@ -13,6 +13,7 @@ use lunarlight_secret::Secret;
 use crate::key::Key;
 use crate::refused::Refused;
 use crate::scheme::{Carried, Encoding, KeyForm, Part, Scheme, Unit, names_a_signature};
+use crate::unique::Unread;
 
 /// The most signatures of one delivery that are tried. A vendor sends one for
 /// each key it is replacing, and everything past that only costs time.
@@ -180,14 +181,20 @@ impl Delivery<'_> {
                     })?;
                 Ok((AUTHORIZATION, token))
             }
-            Carried::Field(field) => serde_json::from_slice::<serde_json::Value>(self.body)
-                .ok()
-                .as_ref()
-                .and_then(|body| body.get(field)?.as_str())
-                .map(|value| (field, value.to_owned()))
-                .ok_or_else(|| Refused::Missing {
+            // A body that names a key twice says two things to two readers.
+            Carried::Field(field) => match crate::unique::read(self.body) {
+                Err(Unread::Repeated) => Err(Refused::Malformed {
                     what: field.to_owned(),
                 }),
+                read => read
+                    .ok()
+                    .as_ref()
+                    .and_then(|body| body.get(field)?.as_str())
+                    .map(|value| (field, value.to_owned()))
+                    .ok_or_else(|| Refused::Missing {
+                        what: field.to_owned(),
+                    }),
+            },
         }
     }
 

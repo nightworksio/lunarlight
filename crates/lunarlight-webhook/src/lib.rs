@@ -66,6 +66,7 @@ mod seen;
 mod sign;
 #[cfg(test)]
 mod tables;
+mod unique;
 pub mod vendors;
 mod verified;
 

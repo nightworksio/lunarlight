@@ -202,6 +202,10 @@ fn a_key_set_is_read_within_crypto_s_limits() {
         b"{\"keys\":{}}",
         b"{\"keys\":[]",
         b"not json",
+        // A set that names a key of an object twice says two things to two
+        // readers.
+        br#"{"keys":[],"keys":[]}"#,
+        br#"{"keys":[{"kty":"RSA","endorsements":["webchat"],"endorsements":["msteams"]}]}"#,
     ] {
         assert_eq!(
             BotFramework::endorsed(refused, "msteams").unwrap_err(),

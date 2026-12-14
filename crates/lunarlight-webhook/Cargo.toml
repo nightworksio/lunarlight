@@ -37,6 +37,9 @@ lunarlight-glob = { workspace = true, optional = true }
 # fields of, and the query that names the hash of a body that is no form,
 # each read as `http` reads a form.
 lunarlight-http.workspace = true
+# A token's claims, a key set and a body a field is carried in, each read
+# first as one document none of whose objects names a key twice.
+lunarlight-json.workspace = true
 lunarlight-port.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 lunarlight-secret.workspace = true

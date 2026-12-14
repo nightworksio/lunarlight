@@ -127,14 +127,15 @@ impl BotFramework {
     ///
     /// # Errors
     ///
-    /// [`Refused::UnusableKey`] where `keys` passes the limits or is not a
-    /// JSON object with a list of `keys`.
+    /// [`Refused::UnusableKey`] where `keys` passes the limits, is not a
+    /// JSON object with a list of `keys`, or names a key of an object in it
+    /// twice.
     pub fn endorsed(keys: &[u8], channel: &str) -> Result<JwkSet, Refused> {
         let limits = Limits::new();
         if keys.len() > limits.most_bytes() {
             return Err(Refused::UnusableKey);
         }
-        let Ok(Value::Object(mut set)) = serde_json::from_slice::<Value>(keys) else {
+        let Ok(Value::Object(mut set)) = crate::unique::read(keys) else {
             return Err(Refused::UnusableKey);
         };
         let Some(Value::Array(listed)) = set.remove("keys") else {

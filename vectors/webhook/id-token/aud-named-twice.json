@@ -1,0 +1,29 @@
+{
+  "component": "webhook",
+  "case": "id-token/aud-named-twice",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "id_token": {
+      "token": "ey<>JhbGciOiJSUzI1NiIsImtpZCI6InJmYzc1MTUiLCJ0eXAiOiJKV1QifQ.ey<>Jpc3MiOiJodHRwczovL3Rva2VuLmFjdGlvbnMuZXhhbXBsZSIsInN1YiI6InJlcG86b3JnL3g6cmVmOnJlZnMvaGVhZHMvbWFpbiIsImF1ZCI6Imh0dHBzOi8vZWxzZXdoZXJlLmV4YW1wbGUiLCJhdWQiOiJodHRwczovL2hvb2tzLmV4YW1wbGUiLCJpYXQiOjE3OTk5OTk5OTAsImV4cCI6MTgwMDAwMDMwMH0.dlDmtJ3Ihaw1EclnGxjyeLusuWiGsXvGuDwoVz9Ud79-09nRJNaWsYONE5Hufp2wmNJct_fRF7V-Y346w3qENEvOkAC6ZxzUgslAMiJLlo7nJjFTQnoyAqxR5CnBTAsQzrMzCVqGbNzOjccKmtIjSt1_aBihcGI5YVzOIBYvDb_dLrvG_xw7BedouG0VVDqEAc774qkmJ5jX1rNDZujKPusk_7LSjEKfd6KpirSKz5W5Zo7yTTro527UNXBrVXeKcEjetLGTFB-2eHPQk5a0VCDvWYsF15wdUKIUkAkc10e9X5_R-5zy0jSj0Q4JoX5YTaPErTjNCkWSR0gjbq44sA",
+      "jwks": {
+        "keys": [
+          {
+            "kty": "RSA",
+            "kid": "rfc7515",
+            "n": "ofgWCuLjybRlzo0tZWJjNiuSfb4p4fAkd_wWJcyQoTbji9k0l8W26mPddxHmfHQp-Vaw-4qPCJrcS2mJPMEzP1Pt0Bm4d4QlL-yRT-SFd2lZS-pCgNMsD1W_YpRPEwOWvG6b32690r2jZ47soMZo9wGzjb_7OMg0LOL-bSf63kpaSHSXndS5z5rexMdbBYUsLA9e-KXBdQOS-UTo7WTBEMa2R2CapHg665xsmtdVMTBQY4uDZlxvb3qCo5ZwKh9kG4LT6_I5IhlJH7aGhyxXFvUK-DWNmoudF8NAco9_h9iaGNj8q2ethFkMLs91kzk2PAcDTW9gb54h4FRWyuXpoQ",
+            "e": "AQAB"
+          }
+        ]
+      },
+      "issuers": [
+        "https://token.actions.example"
+      ],
+      "audiences": [
+        "https://hooks.example"
+      ]
+    }
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}
