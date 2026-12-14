@@ -26,7 +26,7 @@ pub struct LunarlightLearned(Learned);
 /// A clock the host tells the time, since it cannot be called back: it sets
 /// the time before it calls in, and every handle of the values learned that
 /// was handed it tells the same.
-pub struct LunarlightTold(Told);
+pub struct LunarlightTold(pub(crate) Told);
 
 /// A gate for the JSON list of texts at `secrets`.
 ///

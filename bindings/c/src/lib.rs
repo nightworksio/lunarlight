@@ -15,6 +15,13 @@
 //! - `secret`: a secret's value held as a handle, which nothing prints and
 //!   which leaves only through `lunarlight_secret_expose`: the one way a
 //!   secret crosses into the library;
+//! - `cassette`: reading a cassette of recorded HTTP exchanges, scrubbing
+//!   it, replaying it, and recording one through the host's own client,
+//!   asked through the question loop;
+//! - `doctor`: a doctor's report, from what its checks found, and its six
+//!   renderings;
+//! - `egress`: the address check, where a connection may be made by a
+//!   policy, with the host's resolver asked through the question loop;
 //! - `locale`: language tags, the ranges someone asks for,
 //!   `Accept-Language`, and how systems spell a language;
 //! - `messageformat`: reading, checking and writing translated messages,
@@ -22,6 +29,9 @@
 //!   the plural rules of a locale, and gettext's `Plural-Forms`; with
 //!   `messageformat-dates`, `messageformat-lists` and
 //!   `messageformat-numbers`, how a locale writes each;
+//! - `problem`: a problem's document and exit code, problems said once
+//!   with how often they came, whether a code's declaration explains it,
+//!   and how long a retry waits;
 //! - `redact`: a redactor made from rules, its text, a batch of texts, a
 //!   value and a stream, and the values learned while the process runs,
 //!   the gate, the spellings of a value and the matching by shape beside
@@ -71,18 +81,24 @@
 //! changes, a stream, is lent as `LunarlightStream *`; one it only reads as
 //! a `const` pointer.
 //!
+//! A call that takes secrets, a doctor's evidence, a handshake's headers
+//! or a cassette's requests and scrubs, is lent them as a
+//! `LunarlightSecrets`, a list of handles its JSON names by their places,
+//! so no credential crosses as text.
+//!
 //! # The question loop
 //!
 //! An operation that may ask the host, writing a message with the
-//! application's own functions or accepting a delivery once, answers
-//! `ASKS` with a task where it asks. The host reads the task's question,
-//! JSON that names the port and the call, asks its port, and hands the
-//! answer, `{ "ok": … }` or `{ "error": "<kind>" }`, to the task's
-//! `_answer`, which takes the task, whatever it comes to, and answers as
-//! the operation did: `DONE`, `FAILED`, or `ASKS` with the next task. A
-//! task the host gives up on is freed with its `_free`. The clock of the
-//! values learned is told the time, a `LunarlightTold`, since a C caller
-//! cannot be called back.
+//! application's own functions, accepting a delivery once, looking a name
+//! up for the address check or sending a request a recorder records,
+//! answers `ASKS` with a task where it asks. The host reads the task's
+//! question, JSON that names the port and the call, asks its port, and
+//! hands the answer, `{ "ok": … }` or `{ "error": "<kind>" }`, to the
+//! task's `_answer`, which takes the task, whatever it comes to, and
+//! answers as the operation did: `DONE`, `FAILED`, or `ASKS` with the next
+//! task. A task the host gives up on is freed with its `_free`. The clock
+//! of the values learned, and a recorder's, is told the time, a
+//! `LunarlightTold`, since a C caller cannot be called back.
 //!
 //! # Versions
 //!
@@ -114,10 +130,18 @@
 #![deny(clippy::arithmetic_side_effects)]
 
 pub mod abi;
+#[cfg(feature = "cassette")]
+pub mod cassette;
+#[cfg(feature = "doctor")]
+pub mod doctor;
+#[cfg(feature = "egress")]
+pub mod egress;
 #[cfg(feature = "locale")]
 pub mod locale;
 #[cfg(feature = "messageformat")]
 pub mod messageformat;
+#[cfg(feature = "problem")]
+pub mod problem;
 #[cfg(feature = "redact")]
 pub mod redact;
 #[cfg(feature = "secret")]
@@ -126,7 +150,12 @@ pub mod secret;
 pub mod statement;
 #[cfg(feature = "webhook")]
 pub mod webhook;
-#[cfg(any(feature = "messageformat", feature = "webhook"))]
+#[cfg(any(
+    feature = "cassette",
+    feature = "egress",
+    feature = "messageformat",
+    feature = "webhook"
+))]
 mod task;
 
 use std::mem::MaybeUninit;
@@ -144,6 +173,12 @@ use abi::{answered, called};
 #[must_use]
 pub fn versions() -> String {
     lunarlight_bridge::versions_of(&[
+        #[cfg(feature = "cassette")]
+        "cassette",
+        #[cfg(feature = "doctor")]
+        "doctor",
+        #[cfg(feature = "egress")]
+        "egress",
         #[cfg(feature = "locale")]
         "locale",
         #[cfg(feature = "messageformat")]
@@ -154,6 +189,8 @@ pub fn versions() -> String {
         "messageformat-lists",
         #[cfg(feature = "messageformat-numbers")]
         "messageformat-numbers",
+        #[cfg(feature = "problem")]
+        "problem",
         #[cfg(feature = "redact")]
         "redact",
         #[cfg(feature = "secret")]

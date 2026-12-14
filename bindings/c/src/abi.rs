@@ -14,7 +14,12 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::ptr;
 
 use lunarlight_bridge::Failure;
+#[cfg(any(feature = "cassette", feature = "doctor", feature = "egress"))]
+use lunarlight_bridge::secret::Secret;
 use zeroize::Zeroize;
+
+#[cfg(any(feature = "cassette", feature = "doctor", feature = "egress"))]
+use crate::secret::{LunarlightSecret, LunarlightSecrets};
 
 /// What a call comes to.
 #[repr(C)]
@@ -154,6 +159,7 @@ fn missing(what: &str) -> Failure {
 #[cfg(any(
     feature = "locale",
     feature = "messageformat",
+    feature = "problem",
     feature = "redact",
     feature = "secret",
     feature = "statement",
@@ -185,6 +191,7 @@ pub(crate) unsafe fn bytes<'a>(ptr: *const u8, len: usize) -> Result<&'a [u8], F
 #[cfg(any(
     feature = "locale",
     feature = "messageformat",
+    feature = "problem",
     feature = "redact",
     feature = "secret",
     feature = "statement",
@@ -215,6 +222,59 @@ pub(crate) unsafe fn text_or_none<'a>(
     }
     // SAFETY: this function's caller vouches for the bytes as `bytes` asks.
     unsafe { text(ptr, len) }.map(Some)
+}
+
+/// The secrets of `lent`, handles the host lends for the call, in the order
+/// a call's JSON names them by their places.
+///
+/// # Errors
+///
+/// A [`Failure`] of kind `request` where its pointer is null and its length
+/// is not 0, where a pointer of the list is not where a pointer may start,
+/// or where a handle of the list is null or not where a handle may start,
+/// which names its place.
+///
+/// # Safety
+///
+/// Where the length is not 0 and the pointer is not null, it points to as
+/// many handles, which are not written while the call reads them, each
+/// null or one the library handed over and has not freed.
+#[cfg(any(feature = "cassette", feature = "doctor", feature = "egress"))]
+pub(crate) unsafe fn secrets<'a>(lent: LunarlightSecrets) -> Result<Vec<&'a Secret>, Failure> {
+    let LunarlightSecrets { ptr, len } = lent;
+    if len == 0 {
+        return Ok(Vec::new());
+    }
+    if ptr.is_null() {
+        return Err(missing("a pointer to secrets of a length above 0"));
+    }
+    if !ptr.is_aligned() {
+        return Err(Failure::new(
+            Failure::REQUEST,
+            "the secrets do not start where a pointer may",
+        ));
+    }
+    // SAFETY: `ptr` is not null and is aligned, and this function's caller
+    // vouches that it points to `len` handles no one writes while they are
+    // read.
+    let handles: &'a [*const LunarlightSecret] = unsafe { std::slice::from_raw_parts(ptr, len) };
+    let held = handles.iter().enumerate().map(|(place, &handle)| {
+        let unheld = || {
+            Failure::new(
+                Failure::REQUEST,
+                format_args!("the secret at {place} is null or no handle"),
+            )
+        };
+        if !handle.is_aligned() {
+            return Err(unheld());
+        }
+        // SAFETY: the handle is aligned, and this function's caller vouches
+        // that it is null or one the library handed over and has not
+        // freed, which no one frees while the call reads it.
+        let secret: Option<&'a LunarlightSecret> = unsafe { handle.as_ref() };
+        secret.map(|secret| &secret.0).ok_or_else(unheld)
+    });
+    held.collect()
 }
 
 /// The numbers `len` long at `ptr`, which the host lends for the call.
@@ -282,6 +342,7 @@ pub(crate) fn place<T>(out: Option<&mut MaybeUninit<T>>) -> Result<&mut MaybeUni
 #[cfg(any(
     feature = "locale",
     feature = "messageformat",
+    feature = "problem",
     feature = "redact",
     feature = "secret",
     feature = "statement",

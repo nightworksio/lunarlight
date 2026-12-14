@@ -10,12 +10,22 @@
     reason = "each test crate names the part of the surface it calls"
 )]
 
+#[cfg(feature = "cassette")]
+pub mod cassette;
+#[cfg(feature = "doctor")]
+pub mod doctor;
+#[cfg(feature = "egress")]
+pub mod egress;
 #[cfg(feature = "locale")]
 pub mod locale;
 #[cfg(feature = "messageformat")]
 pub mod messageformat;
+#[cfg(feature = "problem")]
+pub mod problem;
 #[cfg(feature = "redact")]
 pub mod redact;
+#[cfg(feature = "secret")]
+pub mod secret;
 #[cfg(feature = "statement")]
 pub mod statement;
 #[cfg(feature = "webhook")]

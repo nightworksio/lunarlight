@@ -1,0 +1,41 @@
+//! The bridge's `secret` module, through the C ABI: a secret held as the
+//! library's handle, and lent in a list to each call that takes secrets.
+
+use std::ptr;
+
+use lunarlight_c::secret::{
+    LunarlightSecret, LunarlightSecrets, lunarlight_secret_free, lunarlight_secret_new,
+};
+
+use super::{Owned, called};
+
+/// A secret's value, held as the library's handle.
+pub struct Secret(pub Owned<LunarlightSecret>);
+
+impl Secret {
+    pub fn new(value: &[u8], name: Option<&str>) -> Self {
+        let (name, name_len) = name.map_or((ptr::null(), 0), |name| (name.as_ptr(), name.len()));
+        let made = called(|out, failure| {
+            // SAFETY: the value and the name are lent for the call.
+            unsafe {
+                lunarlight_secret_new(value.as_ptr(), value.len(), name, name_len, out, failure)
+            }
+        });
+        Self(Owned::new(made.unwrap(), lunarlight_secret_free))
+    }
+}
+
+/// The handles of `secrets`, in their order, which a call is lent as a
+/// list with [`lent`] for as long as they are held.
+pub fn handles(secrets: &[&Secret]) -> Vec<*const LunarlightSecret> {
+    let handles = secrets.iter().map(|secret| secret.0.lent());
+    handles.map(|handle| handle.map_or(ptr::null(), ptr::from_ref)).collect()
+}
+
+/// `handles`, lent to a call as a list.
+pub fn lent(handles: &[*const LunarlightSecret]) -> LunarlightSecrets {
+    LunarlightSecrets {
+        ptr: handles.as_ptr(),
+        len: handles.len(),
+    }
+}

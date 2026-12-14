@@ -25,7 +25,9 @@ name = "lunarlight_c"
 [features]
 default = [
   "base",
+  "edges",
   "engines",
+  "proof",
   "values",
   "messageformat-dates",
   "messageformat-lists",
@@ -34,13 +36,21 @@ default = [
   "webhook-sign",
 ]
 base = ["secret"]
-values = ["locale"]
+values = ["locale", "problem"]
 engines = ["messageformat", "redact", "statement", "webhook"]
+edges = ["egress"]
+proof = ["cassette", "doctor"]
+# A recorder reads the time from a clock the host tells it, which is
+# redact's.
+cassette = ["redact", "secret", "lunarlight-bridge/cassette"]
+doctor = ["secret", "lunarlight-bridge/doctor"]
+egress = ["secret", "lunarlight-bridge/egress"]
 locale = ["lunarlight-bridge/locale"]
 messageformat = ["lunarlight-bridge/messageformat"]
 messageformat-dates = ["messageformat", "lunarlight-bridge/messageformat-dates"]
 messageformat-lists = ["messageformat", "lunarlight-bridge/messageformat-lists"]
 messageformat-numbers = ["messageformat", "lunarlight-bridge/messageformat-numbers"]
+problem = ["lunarlight-bridge/problem"]
 redact = ["lunarlight-bridge/redact"]
 secret = ["lunarlight-bridge/secret"]
 statement = ["lunarlight-bridge/statement"]

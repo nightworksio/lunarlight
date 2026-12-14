@@ -10,10 +10,18 @@ mod surface;
 
 #[cfg(test)]
 mod abi;
+#[cfg(all(test, feature = "cassette"))]
+mod cassette;
+#[cfg(all(test, feature = "doctor"))]
+mod doctor;
+#[cfg(all(test, feature = "egress"))]
+mod egress;
 #[cfg(all(test, feature = "locale"))]
 mod locale;
 #[cfg(all(test, feature = "messageformat"))]
 mod messageformat;
+#[cfg(all(test, feature = "problem"))]
+mod problem;
 #[cfg(all(test, feature = "redact"))]
 mod redact;
 #[cfg(all(test, feature = "secret"))]
@@ -71,3 +79,7 @@ fn declined<T>(result: Result<T, Failure>) -> Failure {
 /// Bytes that are not UTF-8.
 #[cfg(test)]
 const NOT_UTF8: &[u8] = b"\xff\xfe";
+
+/// What a call lent a text that is not UTF-8 is refused with.
+#[cfg(test)]
+const UNREAD: (&str, &str) = ("request", "the text is not UTF-8");

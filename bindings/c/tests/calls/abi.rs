@@ -17,6 +17,9 @@ fn every_component_carried_is_named_with_the_version_of_the_build() {
     let version = env!("CARGO_PKG_VERSION");
     let mut carried = vec![];
     for (on, name) in [
+        (cfg!(feature = "cassette"), "cassette"),
+        (cfg!(feature = "doctor"), "doctor"),
+        (cfg!(feature = "egress"), "egress"),
         (cfg!(feature = "locale"), "locale"),
         (cfg!(feature = "messageformat"), "messageformat"),
         (cfg!(feature = "messageformat-dates"), "messageformat-dates"),
@@ -25,6 +28,7 @@ fn every_component_carried_is_named_with_the_version_of_the_build() {
             cfg!(feature = "messageformat-numbers"),
             "messageformat-numbers",
         ),
+        (cfg!(feature = "problem"), "problem"),
         (cfg!(feature = "redact"), "redact"),
         (cfg!(feature = "secret"), "secret"),
         (cfg!(feature = "statement"), "statement"),

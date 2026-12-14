@@ -23,6 +23,18 @@ use crate::abi::{
 /// one.
 pub struct LunarlightSecret(pub(crate) Secret);
 
+/// Secrets a call is lent, in the order its JSON names them by their
+/// places, the first being 0: `len` handles at `ptr`, each one the library
+/// handed over. A list of length 0 is none, whatever `ptr` is.
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+pub struct LunarlightSecrets {
+    /// The first handle.
+    pub ptr: *const *const LunarlightSecret,
+    /// How many handles there are.
+    pub len: usize,
+}
+
 /// The secret whose value is the `value_len` bytes at `value`, named by the
 /// text at `name` where `name` is not null: the name is shown wherever the
 /// value would be, so it is never a part of the secret itself.

@@ -15,11 +15,23 @@
 mod surface;
 
 #[cfg(test)]
+#[path = "../../../bridge/tests/vectors/cassette.rs"]
+mod cassette;
+#[cfg(test)]
+#[path = "../../../bridge/tests/vectors/doctor.rs"]
+mod doctor;
+#[cfg(test)]
+#[path = "../../../bridge/tests/vectors/egress.rs"]
+mod egress;
+#[cfg(test)]
 #[path = "../../../bridge/tests/vectors/locale.rs"]
 mod locale;
 #[cfg(test)]
 #[path = "../../../bridge/tests/vectors/messageformat.rs"]
 mod messageformat;
+#[cfg(test)]
+#[path = "../../../bridge/tests/vectors/problem.rs"]
+mod problem;
 #[cfg(test)]
 #[path = "../../../bridge/tests/vectors/redact.rs"]
 mod redact;
