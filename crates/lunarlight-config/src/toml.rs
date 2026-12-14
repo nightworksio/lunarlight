@@ -40,7 +40,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::ops::{Deref, DerefMut, Range};
 
-pub use document::DEPTH;
+pub use document::MOST_DEPTH;
 pub(crate) use document::bare;
 use escape::unescaped;
 pub use file::Toml;

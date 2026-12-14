@@ -84,7 +84,7 @@ impl Toml {
     /// array or an inline table that is not written as TOML writes one, a
     /// bare value that is no boolean and starts as no number and no date,
     /// a control character in a string or a comment, or arrays and inline
-    /// tables nested more than [`DEPTH`](super::DEPTH) deep.
+    /// tables nested more than [`MOST_DEPTH`](super::MOST_DEPTH) deep.
     /// [`Reason::DuplicateKey`](super::Reason::DuplicateKey) for a key or a
     /// table defined twice, an inline table a key is added to, or a table a
     /// header defines that a dotted key writes in. Either is at the byte

@@ -13,7 +13,7 @@
 //! Every loop takes another turn only where the one before read a byte,
 //! so one whose reading goes wrong ends at once rather than turning on the
 //! same byte for ever; arrays and inline tables nested in one another are
-//! read on a stack of their own, at most [`DEPTH`] deep.
+//! read on a stack of their own, at most [`MOST_DEPTH`] deep.
 
 use std::collections::BTreeMap;
 use std::ops::{Deref, DerefMut, Range};
@@ -27,7 +27,7 @@ mod walk;
 /// the file is refused: as deep as `toml_edit` reads them. A value is held
 /// as deep as it is nested, so the bound is what keeps a file of nothing
 /// but brackets from taking the stack a value is read back and dropped on.
-pub const DEPTH: usize = 80;
+pub const MOST_DEPTH: usize = 80;
 
 /// How a table comes to be.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -602,7 +602,7 @@ impl<'t> Reader<'t> {
             from = Some(self.i);
             let start = self.i;
             if let Some(bracket @ (b'[' | b'{')) = self.byte() {
-                if frames.len() >= DEPTH {
+                if frames.len() >= MOST_DEPTH {
                     break;
                 }
                 self.advance(1);

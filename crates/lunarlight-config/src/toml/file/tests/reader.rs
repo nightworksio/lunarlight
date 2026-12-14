@@ -3,7 +3,7 @@
 //! reads as that edit alone.
 
 use super::*;
-use crate::toml::{DEPTH, Reason};
+use crate::toml::{MOST_DEPTH, Reason};
 
 #[test]
 fn a_file_a_toml_reader_refuses_is_refused_where_it_stops() {
@@ -103,25 +103,25 @@ fn a_file_a_toml_reader_refuses_is_refused_where_it_stops() {
 #[test]
 fn arrays_and_inline_tables_are_read_as_deep_as_the_bound_and_no_deeper() {
     let nested = |depth: usize| format!("a = {}1{}\n", "[".repeat(depth), "]".repeat(depth));
-    let deepest = nested(DEPTH);
+    let deepest = nested(MOST_DEPTH);
     let file = read(&deepest);
     let mut value = file.get(&["a"]);
-    for _ in 0..DEPTH {
+    for _ in 0..MOST_DEPTH {
         let Some(Value::List(mut items)) = value else {
             panic!("a list");
         };
         value = items.pop();
     }
     assert_eq!(value, Some(Value::Integer(1)));
-    let error = Toml::read(&nested(DEPTH + 1), Limits::new()).unwrap_err();
+    let error = Toml::read(&nested(MOST_DEPTH + 1), Limits::new()).unwrap_err();
     assert_eq!(
         (error.reason(), error.at()),
-        (Kind::Toml(Reason::Refused), Some(4 + DEPTH))
+        (Kind::Toml(Reason::Refused), Some(4 + MOST_DEPTH))
     );
     let tables = format!(
         "a = {}{}\n",
-        "{ b = ".repeat(DEPTH + 1),
-        "}".repeat(DEPTH + 1)
+        "{ b = ".repeat(MOST_DEPTH + 1),
+        "}".repeat(MOST_DEPTH + 1)
     );
     let error = Toml::read(&tables, Limits::new()).unwrap_err();
     assert_eq!(error.reason(), Kind::Toml(Reason::Refused));

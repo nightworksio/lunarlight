@@ -14,7 +14,7 @@ fn the_tables_are_the_constants() {
     Tables::new(env!("CARGO_MANIFEST_DIR"))
         .check(&json!({
             "LIMITS": { "bytes": limits.most_bytes(), "lines": limits.most_lines() },
-            "TOML": { "depth": crate::toml::DEPTH },
+            "TOML": { "depth": crate::toml::MOST_DEPTH },
         }))
         .unwrap();
 }
