@@ -107,8 +107,9 @@ fn each_case_of_sqlite_is_cut_where_sqlite_ends_each_statement() {
                 sqlite.statements,
             );
             for (statement, prepared) in cut.iter().zip(&sqlite.statements) {
-                let held_alone = alone(&connection, statement)
-                    .unwrap_or_else(|why| panic!("{text}: SQLite refuses {statement:?} alone: {why}"));
+                let held_alone = alone(&connection, statement).unwrap_or_else(|why| {
+                    panic!("{text}: SQLite refuses {statement:?} alone: {why}")
+                });
                 assert!(
                     prepared.contains(&held_alone),
                     "{text}: SQLite read {prepared:?} where scan cut {statement:?}",
