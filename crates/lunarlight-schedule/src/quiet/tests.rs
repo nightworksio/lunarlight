@@ -154,16 +154,52 @@ fn a_window_the_clocks_skip_whole_is_passed_over() {
     assert!(!window.holds(utc("2026-03-29T01:00:00Z")));
 }
 
+/// Samoa skipped 30 December 2011, going from UTC-10 to UTC+14: once the
+/// 29th's stretch has ended, the next is the 31st's, two days on.
+#[test]
+fn a_day_the_clocks_skip_is_passed_over_for_the_day_after() {
+    let window = quiet("10:00-11:00", "Pacific/Apia");
+    let next = window.stretch(utc("2011-12-29T22:00:00Z")).unwrap();
+    assert_eq!(next.start(), utc("2011-12-30T20:00:00Z"));
+    assert_eq!(next.end(), utc("2011-12-30T21:00:00Z"));
+}
+
+/// Alaska went from Russia's side of the date line to America's in
+/// October 1867, and lived a day twice. On the second time round the 18th,
+/// the stretch of the 19th was had the first time, so the next is the
+/// 20th's, two days on.
+#[test]
+fn a_day_the_clocks_repeat_is_passed_over_for_the_day_after() {
+    let window = quiet("00:00-01:00", "America/Adak");
+    let next = window.stretch(utc("1867-10-19T00:32:00Z")).unwrap();
+    assert_eq!(next.start(), utc("1867-10-20T11:46:38Z"));
+    assert_eq!(next.end(), utc("1867-10-20T12:46:38Z"));
+}
+
+/// Days are looked for two on, and no further: in a zone made to skip two
+/// days at once, which no zone of the time zone database does, the stretch
+/// three days on is not found from before them, and is from after them.
+#[test]
+fn a_stretch_three_days_on_is_not_looked_for() {
+    let zone = TimeZone::posix("<-24>24<+24>-24,J100/0,J300/0").unwrap();
+    let window = Quiet::parse("10:00-11:00", zone).unwrap();
+    // From noon on 9 April 2030, the 10th and the 11th are skipped.
+    assert_eq!(window.stretch(utc("2030-04-10T12:00:00Z")), None);
+    let next = window.stretch(utc("2030-04-11T00:00:00Z")).unwrap();
+    assert_eq!(next.start(), utc("2030-04-11T10:00:00Z"));
+    assert_eq!(next.end(), utc("2030-04-11T11:00:00Z"));
+}
+
 #[test]
 fn there_is_no_stretch_past_the_year_9999() {
     let window = quiet("22:00-07:00", "UTC");
     assert_eq!(window.stretch(utc("9999-12-30T08:00:00Z")), None);
-    // Three days on from the 29th is past the calendar, and the stretch of
-    // the 29th is still found.
+    // Two days on from the 30th is past the calendar, and the stretch of
+    // the 30th is still found.
     let late = quiet("00:00-07:00", "UTC")
-        .stretch(utc("9999-12-29T03:00:00Z"))
+        .stretch(utc("9999-12-30T03:00:00Z"))
         .unwrap();
-    assert_eq!(late.start(), utc("9999-12-29T00:00:00Z"));
+    assert_eq!(late.start(), utc("9999-12-30T00:00:00Z"));
     // The day before `jiff`'s first instant has no stretch it can hold.
     let first = window.stretch(Timestamp::MIN).unwrap();
     assert_eq!(first.start(), utc("-009999-01-02T22:00:00Z"));

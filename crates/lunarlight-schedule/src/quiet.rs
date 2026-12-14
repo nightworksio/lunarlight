@@ -25,9 +25,14 @@ use crate::zone::{Gap, instant};
 pub(crate) const DAY: u16 = 1440;
 
 /// How many days on from the day an instant falls on a stretch is looked
-/// for. A day whose stretch falls wholly in a gap the clocks skip has none,
-/// and no zone skips more than one day.
-const DAYS_AHEAD: i8 = 3;
+/// for: two. The next day's stretch ends after the instant, unless the
+/// clocks skip it whole, or the instant is in a stretch of the clock lived
+/// twice whose first time took the next day's stretch with it; either way
+/// the day after that has one. No zone of the time zone database skips or
+/// repeats more than a day, as Samoa skipped 30 December 2011 and Alaska
+/// lived a day of October 1867 twice, and none changes its clocks twice
+/// within six days, so that day is never skipped as well.
+const DAYS_AHEAD: i8 = 2;
 
 /// A window someone asked not to be disturbed in: from one time of day to
 /// another, every day, in a zone.
@@ -123,7 +128,9 @@ impl Quiet {
 
     /// The first stretch of the window that ends after `after`: the one
     /// `after` is inside, or else the next. Nothing where there is none
-    /// before the end of the year 9999.
+    /// before the end of the year 9999, or none by two days on from the day
+    /// `after` falls on, which only a zone made to skip more days than any
+    /// zone of the time zone database does can lack.
     ///
     /// Each day's stretch starts at the window's start on that day and ends
     /// at its end, on the same day or, where it crosses midnight, the next.

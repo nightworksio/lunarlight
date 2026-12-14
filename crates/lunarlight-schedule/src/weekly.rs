@@ -49,9 +49,13 @@ const NAMES: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const DAYS_BEFORE: i8 = 14;
 
 /// How many days after the one an instant falls on the stretch after it is
-/// looked for: a week to the next run, another where that one falls wholly
-/// in a gap the clocks skip, and a week for the stretch to end in.
-const DAYS_AFTER: i8 = 22;
+/// looked for: two weeks. The next run ends within a week of the instant,
+/// or of the day after where the clocks went back across midnight. Where the
+/// clocks skip that run whole, or skip the minutes between it and the run
+/// after, the next run ends within a week of it. No zone of the time zone
+/// database skips or repeats more than a day, and in none do two changes of
+/// its clocks fall close enough together for a third week to be needed.
+const DAYS_AFTER: i8 = 14;
 
 /// A set of the days of the week.
 ///
@@ -348,7 +352,10 @@ impl Weekly {
     /// A stretch runs over as many parts as touch or overlap, and over a
     /// gap the clocks skip between two of them, so that it ends only where
     /// the window does. One that falls wholly in a gap the clocks skip is
-    /// empty, and is passed over.
+    /// empty, and is passed over. Its runs are looked for two weeks either
+    /// side of the day `after` falls on, which is as far as any zone of the
+    /// time zone database needs; in a zone made to change its clocks more
+    /// often than those do, a stretch may reach past them.
     #[must_use]
     pub fn stretch(&self, after: Timestamp) -> Option<Stretch> {
         let today = self.zone.to_datetime(after).date();

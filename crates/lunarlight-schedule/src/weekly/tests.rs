@@ -436,6 +436,35 @@ fn a_stretch_is_looked_for_two_weeks_back() {
     );
 }
 
+/// Samoa skipped 30 December 2011, a Friday, going from UTC-10 to UTC+14:
+/// once a Friday's stretch has ended, the next is two weeks on.
+#[test]
+fn a_part_the_clocks_skip_whole_is_passed_over_for_the_one_a_week_on() {
+    let window = weekly("Fri 10:00-11:00", "Pacific/Apia");
+    assert_eq!(
+        stretch(&window, "2011-12-23T22:00:00Z"),
+        (utc("2012-01-05T20:00:00Z"), utc("2012-01-05T21:00:00Z"))
+    );
+}
+
+/// Runs are looked for two weeks on, and no further. A zone made to put
+/// its clocks back a day at noon on Thursday 11 April 2030, and forward a
+/// day at noon on the next Wednesday, which no zone of the time zone
+/// database does, has Thursday's hour the first time round, and skips the
+/// next Thursday's. The hour of the 25th is found from Thursday morning,
+/// two weeks on, and not from the Wednesday afternoon lived again after it,
+/// two weeks and a day on.
+#[test]
+fn a_stretch_is_looked_for_two_weeks_on() {
+    let zone = TimeZone::posix("<-12>12<+12>-12,J107/12,J100/36").unwrap();
+    let window = Weekly::parse("Thu 00:00-01:00", zone).unwrap();
+    assert_eq!(
+        stretch(&window, "2030-04-10T23:00:00Z"),
+        (utc("2030-04-24T12:00:00Z"), utc("2030-04-24T13:00:00Z"))
+    );
+    assert_eq!(window.stretch(utc("2030-04-11T00:30:00Z")), None);
+}
+
 #[test]
 fn there_is_no_stretch_past_the_year_9999() {
     let window = weekly("Mon-Sun 22:00-07:00", "UTC");
