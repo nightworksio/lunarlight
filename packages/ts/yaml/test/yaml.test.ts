@@ -1,6 +1,6 @@
 import { inspect } from 'node:util';
 
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 
 import {
     BYTES,
@@ -246,11 +246,14 @@ describe('the options', () => {
     });
 
     test('encode no more of a text than one unit past the bound', () => {
-        // Encoded whole each time, the text would take seconds over these reads.
-        const huge = 'x'.repeat(1 << 26);
-        const tiny = new Options({ limits: new Limits().bytes(1) });
-        for (let read = 0; read < 200; read++) {
-            expect(refusal(huge, tiny).at).toBe(1);
+        const encode = vi.spyOn(TextEncoder.prototype, 'encode');
+        try {
+            const tiny = new Options({ limits: new Limits().bytes(3) });
+            expect(refusal('x'.repeat(1000), tiny).at).toBe(3);
+            expect(encode).toHaveBeenCalledWith('xxxx');
+            expect(encode.mock.calls.every(([text]) => (text?.length ?? 0) <= 4)).toBe(true);
+        } finally {
+            encode.mockRestore();
         }
     });
 
