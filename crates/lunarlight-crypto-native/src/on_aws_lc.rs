@@ -30,5 +30,8 @@ fn ecdsa_pair(
     lib::signature::EcdsaKeyPair::from_pkcs8(algorithm, der).ok()
 }
 
-#[path = "backend.rs"]
-mod backend;
+/// What ring and aws-lc-rs carry out alike, its text the module ring's
+/// reads by its path.
+mod backend {
+    include!("backend.rs");
+}

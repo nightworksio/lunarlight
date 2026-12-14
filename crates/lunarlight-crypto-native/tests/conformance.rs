@@ -3,7 +3,8 @@
 //! sealing with each cipher, each suite run twice, so a second run over
 //! what a first drew passes as well.
 
-#[cfg(all(test, any(feature = "aws-lc", feature = "ring")))]
+#[cfg(test)]
+#[cfg(any(feature = "aws-lc", feature = "ring"))]
 mod conformance {
     use lunarlight_testkit::FakeRandom;
 

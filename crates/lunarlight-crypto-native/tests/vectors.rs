@@ -6,7 +6,8 @@
 //! other message; every other answer is compared. A check of RSA over SHA-1
 //! is answered where the build turns on `sha1`.
 
-#[cfg(all(test, any(feature = "aws-lc", feature = "ring")))]
+#[cfg(test)]
+#[cfg(any(feature = "aws-lc", feature = "ring"))]
 mod runner {
     use base64::Engine as _;
     use base64::engine::general_purpose::STANDARD;

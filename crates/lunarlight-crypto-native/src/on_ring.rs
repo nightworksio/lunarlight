@@ -32,5 +32,6 @@ fn ecdsa_pair(
     lib::signature::EcdsaKeyPair::from_pkcs8(algorithm, der, &system).ok()
 }
 
+/// What ring and aws-lc-rs carry out alike.
 #[path = "backend.rs"]
 mod backend;

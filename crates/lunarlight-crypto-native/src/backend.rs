@@ -1,11 +1,17 @@
-//! What ring and aws-lc-rs carry out alike, written once and compiled for
-//! each.
-//!
-//! aws-lc-rs is written to ring's interface, so the two name everything
-//! here the same: `lib` is the library of the module that brings this file
-//! in, `Native` its implementation, and `ecdsa_pair` the one call the two
-//! write differently. A rule kept here is kept by both, so neither drifts
-//! from the other.
+// What ring and aws-lc-rs carry out alike, written once and compiled for
+// each.
+//
+// aws-lc-rs is written to ring's interface, so the two name everything
+// here the same: `lib` is the library of the module that brings this file
+// in, `Native` its implementation, and `ecdsa_pair` the one call the two
+// write differently. A rule kept here is kept by both, so neither drifts
+// from the other.
+//
+// ring's module reads this file by its path, so it is a module of the
+// crate's tree that rustfmt and the compiler read as any other; aws-lc-rs's
+// module takes in its text, since one file read as the module of two would
+// be read as one module declared twice. So it holds no inner attribute,
+// which the text taken in may not.
 
 use std::fmt;
 use std::future::{Future, ready};
@@ -145,10 +151,12 @@ fn rsa_signed(
     message: &[u8],
 ) -> Option<Vec<u8>> {
     let pair = signature::RsaKeyPair::from_pkcs8(der).ok()?;
-    if !PublicKey::from_pkcs1(pair.public_key().as_ref()).is_ok_and(|half| half.takes()) {
-        return None;
-    }
-    let mut signed = vec![0; pair.public_modulus_len()];
+    let half = PublicKey::from_pkcs1(pair.public_key().as_ref())
+        .ok()
+        .filter(PublicKey::takes)?;
+    // A signature is as long as the modulus, in whole bytes, which the
+    // public half says the same whichever library signs.
+    let mut signed = vec![0; half.bits().div_ceil(8)];
     pair.sign(padding, &SystemRandom::new(), message, &mut signed)
         .ok()?;
     Some(signed)
