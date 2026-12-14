@@ -41,10 +41,7 @@ impl SpinPostgres {
     #[must_use]
     pub fn new(address: &Secret<String>) -> Self {
         let secured = address::secured(address.expose());
-        let address = match address.name() {
-            Some(name) => Secret::named(name, secured),
-            None => Secret::new(secured),
-        };
+        let address = Secret::named_if(address.name(), secured);
         Self {
             address,
             roots: None,
