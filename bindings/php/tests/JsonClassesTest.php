@@ -168,7 +168,7 @@ final class JsonClassesTest extends TestCase
     {
         $document = Json::parse('{"ab": {"c/d": [7, "w"]}}');
         $root = $document->root();
-        self::assertSame(['object', [0, 30], false, null, ''], [
+        self::assertSame(['object', [0, 25], false, null, ''], [
             $root->kind,
             $root->span,
             $root->shadowed,
@@ -178,7 +178,7 @@ final class JsonClassesTest extends TestCase
         [$inner] = $root->children();
         $key = $inner->key();
         self::assertNotNull($key);
-        self::assertSame(['ab', [1, 10], 'ab'], [$key->name(), $key->span, $inner->name()]);
+        self::assertSame(['ab', [1, 5], 'ab'], [$key->name(), $key->span, $inner->name()]);
         [$list] = $inner->children();
         [$seven, $w] = $list->children();
         self::assertSame(['ab', 'c/d', 1], $w->path());
