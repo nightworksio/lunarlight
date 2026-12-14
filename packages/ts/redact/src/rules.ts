@@ -277,9 +277,13 @@ export class Rules {
      * Where a text is cut instead of at `at`, which is within one of `spans` where the two differ:
      * where it starts. What matters is a marker that was there, which is read again whole. A value
      * found across `at` is written whole either way, and shares no text with such a marker.
+     *
+     * A span is asked whether it meets what comes from `at` on, as {@link meets} asks of a marker,
+     * and not whether its end is past `at`: one that ends at `at` is written whole whether it is
+     * cut there or at its start, so an end compared here would be a step no answer tells apart.
      */
     static cut(spans: readonly Span[], at: number): number {
-        return spans.find((span) => span.end > at)?.start ?? at;
+        return spans.find(({ start, end }) => meets([[start, end]], at, Infinity))?.start ?? at;
     }
 
     /** Adds what the keys and the shapes match within a piece of `text`, line by line. */
