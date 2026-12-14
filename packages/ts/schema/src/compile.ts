@@ -351,24 +351,21 @@ class Reader {
     }
 
     /** The schema `node` is, which the index found. */
-    #schema(key: string, node: Node): number {
-        const id = this.#index.schemaAt(this.#document, node);
-        if (id === undefined) {
-            throw this.#error('invalid', key);
-        }
-        return id;
+    #schema(node: Node): number {
+        // The index walked every value a keyword holds schemas at, and refused one that is none.
+        return this.#index.placedAt(this.#document, node);
     }
 
     /** Each schema of the list or object `node`, with its name or index. */
-    #schemas(key: string, node: Node): (readonly [string, number])[] {
+    #schemas(node: Node): (readonly [string, number])[] {
         return node.children.map(
-            (child, at) => [child.key?.name ?? String(at), this.#schema(key, child)] as const,
+            (child, at) => [child.key?.name ?? String(at), this.#schema(child)] as const,
         );
     }
 
     /** The ids of the schemas of the list `node`. */
-    #ids(key: string, node: Node): number[] {
-        return this.#schemas(key, node).map(([, id]) => id);
+    #ids(node: Node): number[] {
+        return this.#schemas(node).map(([, id]) => id);
     }
 
     /** The number `node` is. */
@@ -525,59 +522,59 @@ class Reader {
                 }
                 return;
             case 'prefixItems':
-                keywords.prefixItems = this.#ids(key, member);
+                keywords.prefixItems = this.#ids(member);
                 return;
             case 'items':
-                keywords.items = this.#schema(key, member);
+                keywords.items = this.#schema(member);
                 return;
             case 'contains':
-                keywords.contains = this.#schema(key, member);
+                keywords.contains = this.#schema(member);
                 return;
             case 'properties':
-                keywords.properties = this.#schemas(key, member);
+                keywords.properties = this.#schemas(member);
                 keywords.named = new Set(keywords.properties.map(([name]) => name));
                 return;
             case 'patternProperties':
-                for (const [name, id] of this.#schemas(key, member)) {
+                for (const [name, id] of this.#schemas(member)) {
                     keywords.patternProperties.push([this.#regex(key, name, name), id]);
                 }
                 return;
             case 'additionalProperties':
-                keywords.additionalProperties = this.#schema(key, member);
+                keywords.additionalProperties = this.#schema(member);
                 return;
             case 'propertyNames':
-                keywords.propertyNames = this.#schema(key, member);
+                keywords.propertyNames = this.#schema(member);
                 return;
             case 'dependentSchemas':
-                keywords.dependentSchemas = this.#schemas(key, member);
+                keywords.dependentSchemas = this.#schemas(member);
                 keywords.inPlace.push(...keywords.dependentSchemas.map(([, id]) => id));
                 return;
             case 'allOf':
-                keywords.allOf = this.#ids(key, member);
+                keywords.allOf = this.#ids(member);
                 keywords.inPlace.push(...keywords.allOf);
                 return;
             case 'anyOf':
-                keywords.anyOf = this.#ids(key, member);
+                keywords.anyOf = this.#ids(member);
                 keywords.inPlace.push(...keywords.anyOf);
                 return;
             case 'oneOf':
-                keywords.oneOf = this.#ids(key, member);
+                keywords.oneOf = this.#ids(member);
                 keywords.inPlace.push(...keywords.oneOf);
                 return;
             case 'not':
-                keywords.not = this.#inPlace(key, member);
+                keywords.not = this.#inPlace(member);
                 return;
             case 'if':
-                keywords.when = this.#inPlace(key, member);
+                keywords.when = this.#inPlace(member);
                 return;
             case 'then':
-                keywords.then = this.#inPlace(key, member);
+                keywords.then = this.#inPlace(member);
                 return;
             case 'else':
-                keywords.otherwise = this.#inPlace(key, member);
+                keywords.otherwise = this.#inPlace(member);
                 return;
             case '$defs':
-                keywords.definitions = this.#schemas(key, member);
+                keywords.definitions = this.#schemas(member);
                 return;
             case 'title':
                 keywords.title = textOf(member);
@@ -594,8 +591,8 @@ class Reader {
     }
 
     /** The schema `node` is, which is applied to the same value. */
-    #inPlace(key: string, node: Node): number {
-        const id = this.#schema(key, node);
+    #inPlace(node: Node): number {
+        const id = this.#schema(node);
         this.keywords.inPlace.push(id);
         return id;
     }

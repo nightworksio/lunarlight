@@ -56,6 +56,20 @@ export function held<T>(list: readonly T[], index: number): T {
     return item;
 }
 
+/**
+ * `reference` resolved against `base`, a URI with a scheme: {@link BASE}, a document's URI, or an
+ * `$id` resolved against one of those, so that every reference resolves.
+ *
+ * @throws {RangeError} where `base` has no scheme, which is a fault of this package
+ */
+export function resolved(base: string, reference: string): string {
+    const uri = resolve(base, reference);
+    if (uri === undefined) {
+        throw new RangeError(`${JSON.stringify(base)} is no URI a reference resolves against`);
+    }
+    return uri;
+}
+
 /** `text` before the first `mark`, and what follows it, which is empty where there is none. */
 function cut(text: string, mark: string): readonly [string, string] {
     const at = text.indexOf(mark);
@@ -144,11 +158,10 @@ export class Index {
         if (id !== undefined) {
             const at = pointer.child('$id');
             const written = textOf(id);
-            const resolved = written === undefined ? undefined : resolve(own, written);
-            if (resolved === undefined) {
+            if (written === undefined) {
                 throw this.error('invalid', document, at, '$id');
             }
-            const [uri, fragment] = cut(resolved, '#');
+            const [uri, fragment] = cut(resolved(own, written), '#');
             if (fragment !== '') {
                 throw this.error('invalid', document, at, '$id');
             }
@@ -252,16 +265,25 @@ export class Index {
     }
 
     /**
+     * The schema at `node` of `document`, a value the index walked as a schema.
+     *
+     * @throws {RangeError} where it placed none there, which is a fault of this package
+     */
+    placedAt(document: number, node: Node): number {
+        const id = this.schemaAt(document, node);
+        if (id === undefined) {
+            throw new RangeError(`no schema was placed at byte ${String(node.span[0])}`);
+        }
+        return id;
+    }
+
+    /**
      * The schema `reference` names, resolved against `base`: by a URI, and then by a JSON Pointer
      * within it or an anchor. `remote` where the URI is of no document or schema handed over, and
      * `unresolved` where what follows it names no schema.
      */
     reference(base: string, reference: string): number | 'remote' | 'unresolved' {
-        const resolved = resolve(base, reference);
-        if (resolved === undefined) {
-            return 'unresolved';
-        }
-        const [uri, fragment] = cut(resolved, '#');
+        const [uri, fragment] = cut(resolved(base, reference), '#');
         const resource = this.#resources.get(uri);
         if (resource === undefined) {
             return 'remote';
@@ -295,5 +317,5 @@ export class Index {
  * fragment.
  */
 export function uriOf(name: string): string {
-    return cut(resolve(BASE, name) ?? BASE, '#')[0];
+    return cut(resolved(BASE, name), '#')[0];
 }
