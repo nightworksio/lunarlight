@@ -126,6 +126,33 @@ struct Branch {
     properties: Vec<(String, usize)>,
     required: Vec<String>,
     additional: Option<usize>,
+    /// Whether the schema it stands for reads as an object and nothing
+    /// else, which only a branch that may hold a tag is.
+    object: bool,
+}
+
+/// Whether an option of a union is its null option: `"type": "null"` and
+/// nothing else that says what a value is. An option that says more is
+/// read as any other, so what it says beside is refused as it is
+/// anywhere else.
+fn is_null(keywords: &Keywords) -> bool {
+    keywords.types == Some(1)
+        && keywords
+            .present
+            .iter()
+            .all(|key| *key == "type" || !(SHAPING.contains(key) || UNMODELLED.contains(key)))
+}
+
+/// Whether a schema reads as an object alone: one with no `type` but
+/// `object`, and nothing beside that reads it as another shape.
+fn is_object(keywords: &Keywords) -> bool {
+    keywords.reference.is_none()
+        && keywords.all_of.is_empty()
+        && keywords.any_of.is_empty()
+        && keywords.one_of.is_empty()
+        && keywords.enumeration.is_none()
+        && keywords.constant.is_none()
+        && matches!(keywords.types, None | Some(4))
 }
 
 /// What reads the types of one schema.
@@ -260,8 +287,12 @@ impl Reader<'_> {
     }
 
     /// The closed set of `values`, which are each null, a boolean, a
-    /// number or a string.
+    /// number or a string. An empty set holds no value, as `false` does,
+    /// so it has no type.
     fn constants(&self, id: usize, keyword: &str, values: &[Json]) -> Result<Type, Error> {
+        if values.is_empty() {
+            return Err(self.refused(id, keyword));
+        }
         values
             .iter()
             .map(|value| match &value.value {
@@ -360,15 +391,18 @@ impl Reader<'_> {
         keyword: &str,
     ) -> Result<Type, Error> {
         let joined = !keywords.properties.is_empty();
-        let null = |option: &usize| {
-            self.schema
-                .keywords(*option)
-                .is_some_and(|keywords| keywords.types == Some(1))
-        };
+        let null = |option: &usize| self.schema.keywords(*option).is_some_and(is_null);
         let nullable = options.iter().any(null);
         let present: Vec<usize> = options.iter().copied().filter(|option| !null(option)).collect();
         if present.is_empty() {
             return Ok(Type::Null);
+        }
+        // Each option is read as it is alone first, so whatever it or a
+        // schema it reaches in place says that has no type is refused the
+        // same whether or not the options turn out to tag.
+        let mut alone = Vec::with_capacity(present.len());
+        for option in &present {
+            alone.push(self.refer(*option)?);
         }
         let mut branches = Vec::with_capacity(present.len());
         for option in &present {
@@ -382,7 +416,7 @@ impl Reader<'_> {
             if joined && own.reference.is_some() {
                 return Err(self.refused(id, keyword));
             }
-            let target = self.through(*option)?;
+            let target = self.through(*option);
             let Some(own) = self.schema.keywords(target) else {
                 branches.push(None);
                 continue;
@@ -414,6 +448,7 @@ impl Reader<'_> {
                 } else {
                     None
                 }),
+                object: is_object(own),
             }));
         }
         let shape = match self.tag_of(&branches) {
@@ -438,14 +473,14 @@ impl Reader<'_> {
             }
             None => {
                 let mut types = Vec::with_capacity(present.len());
-                for (option, branch) in present.iter().zip(&branches) {
+                for (one, branch) in alone.into_iter().zip(&branches) {
                     types.push(match branch {
                         Some(branch) if joined => {
                             let fields = self.fields(&branch.properties, &branch.required, &[])?;
                             let rest = self.rest(branch.additional)?;
                             Type::Inline(Box::new(Shape::Struct(Struct { fields, rest })))
                         }
-                        _ => self.refer(*option)?,
+                        _ => one,
                     });
                 }
                 if types.iter().all(|one| matches!(one, Type::Enum(_))) {
@@ -483,27 +518,25 @@ impl Reader<'_> {
     /// it is only a `$ref`, the schema the reference reaches, followed for
     /// as long as each is only a `$ref`. A tagged union is often written as
     /// a `oneOf` of references to its variants, each of which holds the
-    /// tag, and the tag is read in what they reach. A type written beside
-    /// a `$ref` is refused, as it is anywhere else, so that a tag read from
-    /// it never passes over what the reference says.
+    /// tag, and the tag is read in what they reach. It stops at a schema
+    /// that says more beside its `$ref`, which reads as no object and so
+    /// tags nothing; that schema is refused where it is read, in place by
+    /// the option's own reading or, where it has a name, in its turn.
     ///
     /// A schema that reaches itself through references alone is refused
     /// as a cycle when it is read, so every chain ends.
-    fn through(&self, id: usize) -> Result<usize, Error> {
+    fn through(&self, id: usize) -> usize {
         let mut reached = id;
         while let Some(keywords) = self.schema.keywords(reached)
             && let Some(reference) = keywords.reference
-        {
-            if keywords
+            && !keywords
                 .present
                 .iter()
                 .any(|key| *key != "$ref" && SHAPING.contains(key))
-            {
-                return Err(self.refused(reached, "$ref"));
-            }
+        {
             reached = reference;
         }
-        Ok(reached)
+        reached
     }
 
     /// The string constant the schema `id` is, as `const` or a one-value
@@ -524,14 +557,15 @@ impl Reader<'_> {
     /// The name every branch holds a string constant of its own under and
     /// requires, the first of the first branch's names that is: what tells
     /// the variants of a tagged union apart, which a constant two branches
-    /// hold would not.
+    /// hold would not. Every branch reads as an object, since a variant is
+    /// one.
     fn tag_of(&self, branches: &[Option<Branch>]) -> Option<String> {
         let first = branches.first()?.as_ref()?;
         first.properties.iter().find_map(|(name, _)| {
             let mut values: Vec<String> = Vec::with_capacity(branches.len());
             for branch in branches {
                 let branch = branch.as_ref()?;
-                if !branch.required.contains(name) {
+                if !branch.object || !branch.required.contains(name) {
                     return None;
                 }
                 let value = branch

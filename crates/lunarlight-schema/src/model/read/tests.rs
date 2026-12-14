@@ -285,6 +285,38 @@ fn a_union_of_references_that_tag_nothing_names_each() {
         ),
         ("unmodelled", "/items/$ref".to_owned(), Some("$ref".to_owned()))
     );
+    // A named schema that says more beside its reference is refused in its
+    // own turn, by name, as it is when the union is read without a tag.
+    assert_eq!(
+        refused(
+            r##"{"$defs": {
+                "A": {"oneOf": [
+                    {"$ref": "#/$defs/B"},
+                    {"properties": {"kind": {"const": "b"}}, "required": ["kind"]}
+                ]},
+                "AB": {"not": {}},
+                "B": {"$ref": "#/$defs/C", "type": "object"},
+                "C": {"properties": {"kind": {"const": "a"}}, "required": ["kind"]}
+            }}"##
+        ),
+        ("unmodelled", "/$defs/AB/not".to_owned(), Some("not".to_owned()))
+    );
+}
+
+#[test]
+fn only_branches_that_read_as_objects_tag_a_union() {
+    // The first option is a string whose `properties` would name a tag, if
+    // it were read as an object; it is not, so nothing is tagged.
+    let union = entry(
+        r#"{"oneOf": [
+            {"type": "string", "properties": {"kind": {"const": "a"}}, "required": ["kind"]},
+            {"properties": {"kind": {"const": "b"}}, "required": ["kind"]}
+        ]}"#,
+    );
+    let Type::Inline(shape) = union else {
+        panic!("a union");
+    };
+    assert!(matches!(*shape, Shape::Untagged(_)));
 }
 
 #[test]
@@ -461,6 +493,26 @@ fn what_has_no_type_is_refused_by_its_name() {
             "/oneOf/0/$ref",
             Some("$ref"),
         ),
+        (
+            r##"{"oneOf": [{"$ref": "#/$defs/A", "type": "null"}, {"type": "string"}], "$defs": {"A": {}}}"##,
+            "/oneOf/0/$ref",
+            Some("$ref"),
+        ),
+        (
+            r#"{"oneOf": [{"type": "null", "not": {}}, {"type": "string"}]}"#,
+            "/oneOf/0/not",
+            Some("not"),
+        ),
+        (
+            r#"{"oneOf": [
+                {"properties": {"kind": {"const": "a"}}, "required": ["kind"], "not": {}},
+                {"properties": {"kind": {"const": "b"}}, "required": ["kind"]}
+            ]}"#,
+            "/oneOf/0/not",
+            Some("not"),
+        ),
+        (r#"{"enum": []}"#, "/enum", Some("enum")),
+        (r#"{"properties": {"a": {"enum": []}}}"#, "/properties/a/enum", Some("enum")),
     ] {
         assert_eq!(
             refused(schema),
