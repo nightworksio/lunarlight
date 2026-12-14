@@ -563,6 +563,58 @@ on for each part below):
   before its handler runs. A handler that fails tries again on its own,
   as the vendor's next attempt of the same delivery is refused.
 
+## Commands
+
+`moth-cli` builds the same application as a command-line program, over
+`clap`. An application's `main` hands it the application, a clock, and
+what else the program offers: the host's serving, its lists of
+migrations, and commands of its own. It reads the arguments it is
+handed, as no crate of Moth reads a process's own, runs the command they
+name, and answers what the command came to as text and a code, which
+`main` writes and ends with; so it reaches no runtime, and builds for
+both wasm32 targets.
+
+- **Its commands.** Each is offered where it has something to act on:
+  `serve`, where the program was given a host's serving, which it hands
+  the application to, and which runs where the program is named no
+  command; `routes`, each route's method and template; `jobs`, each job
+  and the next instant it is due at, and `job NAME`, one job run once
+  for the instant `--at` gives in RFC 3339 or for the clock's now, where
+  the application has jobs; `migrate run`, `migrate status` and
+  `migrate repair VERSION --undone` or `--done`, each with `--history`
+  to name one list, where the program was given lists; and each of the
+  application's own, a `clap` command and a function of the context and
+  what `clap` read. The names `serve`, `routes`, `jobs`, `job`,
+  `migrate` and `help` are the program's whether it offers them or not:
+  a command of the application's named or aliased as one is refused as
+  `reserved`, and one named as another of its own as `repeated`.
+- **What starts.** A job and a command of the application's run on the
+  application started, its start steps run first, as a host runs a
+  request and a job. `routes` and `jobs` start nothing, and neither does
+  `migrate`, which runs the migrations a start would, through the
+  runner `app.migrate` runs them through, over the same database, after
+  steps of its own: the store the leases are kept in, laid out.
+- **Migrations.** `migrate run` runs each list in the order it was
+  given, says each migration it ran, and stops at the first list that
+  fails; `--out-of-order` tells the runner to run one below the last
+  that ran. `migrate status` says where each migration stands, its
+  history, its version, its state, its name and when it ran, and runs
+  none. `migrate repair` repairs one begun as undone or as done, and
+  fails where the record holds none begun. A list of a history given
+  twice is refused as `history`.
+- **What it says.** A command that did what it was asked ends with `0`,
+  and says its answer on the standard output, the application's own as
+  it wrote it. One that failed ends with `1`, and says why on the
+  standard error: the words of its error and of each beneath it, through
+  the application's redactor or one of the rules that ship, as a host's
+  own lines are, and through one of the rules that ship where `serve`
+  failed, as the program holds the application no more. A command line
+  that is not one of the program's ends with `2`, as `clap` writes it,
+  and runs nothing.
+
+Its tests drive a program over the core's application and the kit's
+fakes, and its migrations over SQLite in memory.
+
 ## Data
 
 - **The store.** The kit's `store` port, given the host's backend.
