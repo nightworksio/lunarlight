@@ -1,25 +1,27 @@
 # lunarlight-calendar
 
 Layer 0, base: the proleptic Gregorian calendar as numbers, a date as
-the days from 1 January 1970 and back, the days of a month, and the day
-of the week.
+the days from 1 January 1970 and back, whether a year is a leap year, the
+days of a month, and the day of the week.
 
 A date is checked, compared and stepped through as a count of days:
 `days` counts the days from 1 January 1970 to a date, negative before
 it, and `civil` is the date a count is, both by Howard Hinnant's
-algorithms. `days_in` is the days of a month in a year, and 0 for a
-month there is not: the one leap-year rule every component that holds a
-date to the calendar asks, `ident` a birth date in a personal number and
-`ical` the days a recurrence walks through. `weekday` is the day of
+algorithms. `leap` is whether a year has a 29 February, and `days_in`
+the days of a month in a year, and 0 for a month there is not: the one
+leap-year rule every component that holds a date to the calendar asks,
+`ident` a birth date in a personal number and `ical` the days a
+recurrence walks through. `weekday` is the day of
 the week a count is, Monday as 0, the one rule `ical` walks a week by.
 
 ```rust
-use lunarlight_calendar::{civil, days, days_in, weekday};
+use lunarlight_calendar::{civil, days, days_in, leap, weekday};
 
 assert_eq!(days(2000, 3, 1), 11_017);
 assert_eq!(civil(11_017), (2000, 3, 1));
 assert_eq!(days_in(2100, 2), 28);
 assert_eq!(days_in(2000, 2), 29);
+assert!(leap(2000) && !leap(2100));
 assert_eq!(weekday(days(2000, 3, 1)), 2);
 ```
 

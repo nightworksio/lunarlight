@@ -1,4 +1,4 @@
-use super::{civil, days, days_in, weekday};
+use super::{civil, days, days_in, leap, weekday};
 
 #[test]
 fn the_calendar_counts_days_both_ways_across_every_century() {
@@ -55,6 +55,7 @@ fn a_months_days_are_the_gregorian_calendars_run_back_past_its_start() {
         (1, 28),
     ] {
         assert_eq!(days_in(year, 2), february, "{year}");
+        assert_eq!(leap(year), february == 29, "{year}");
     }
     for month in [0, 13, -1] {
         assert_eq!(days_in(2024, month), 0, "{month}");

@@ -1,23 +1,25 @@
 //! Layer 0, base: the proleptic Gregorian calendar as numbers, a date as
-//! the days from 1 January 1970 and back, the days of a month, and the day
-//! of the week.
+//! the days from 1 January 1970 and back, whether a year is a leap year, the
+//! days of a month, and the day of the week.
 //!
 //! A date is checked, compared and stepped through as a count of days:
 //! [`days`] counts the days from 1 January 1970 to a date, negative before
 //! it, and [`civil`] is the date a count is, both by Howard Hinnant's
-//! algorithms. [`days_in`] is the days of a month in a year, and 0 for a
-//! month there is not: the one leap-year rule every component that holds a
-//! date to the calendar asks, `ident` a birth date in a personal number and
-//! `ical` the days a recurrence walks through. [`weekday`] is the day of
+//! algorithms. [`leap`] is whether a year has a 29 February, and [`days_in`]
+//! the days of a month in a year, and 0 for a month there is not: the one
+//! leap-year rule every component that holds a date to the calendar asks,
+//! `ident` a birth date in a personal number and `ical` the days a
+//! recurrence walks through. [`weekday`] is the day of
 //! the week a count is, Monday as 0, the one rule `ical` walks a week by.
 //!
 //! ```rust
-//! use lunarlight_calendar::{civil, days, days_in, weekday};
+//! use lunarlight_calendar::{civil, days, days_in, leap, weekday};
 //!
 //! assert_eq!(days(2000, 3, 1), 11_017);
 //! assert_eq!(civil(11_017), (2000, 3, 1));
 //! assert_eq!(days_in(2100, 2), 28);
 //! assert_eq!(days_in(2000, 2), 29);
+//! assert!(leap(2000) && !leap(2100));
 //! assert_eq!(weekday(days(2000, 3, 1)), 2);
 //! ```
 //!
@@ -121,10 +123,28 @@ pub const fn civil(days: i64) -> (i64, i64, i64) {
     (year, month, day)
 }
 
+/// Whether `year` is a leap year, whose February has 29 days: a multiple
+/// of 4 and not of 100, or of 400, the year 0 and those before it among
+/// them, since the calendar is run back past the year it was taken up in.
+/// Each crate that holds a date to the calendar asks here or [`days_in`],
+/// so that none counts a leap year apart, and one that asks of a year
+/// alone, as a year's length or a 29 February does, needs no month.
+///
+/// ```rust
+/// use lunarlight_calendar::leap;
+///
+/// assert!(leap(2024));
+/// assert!(leap(2000));
+/// assert!(!leap(1900));
+/// assert!(leap(-4));
+/// ```
+#[must_use]
+pub const fn leap(year: i64) -> bool {
+    year.rem_euclid(4) == 0 && (year.rem_euclid(100) != 0 || year.rem_euclid(400) == 0)
+}
+
 /// The days of `month`, from 1 to 12, in `year`, or 0 where there is no
-/// such month: February has 29 in a year that is a multiple of 4 and not
-/// of 100, or of 400, the year 0 among them. Each crate that holds a date
-/// to the calendar asks here, so that none counts a leap year apart.
+/// such month: February has 29 in a [`leap`] year.
 ///
 /// ```rust
 /// use lunarlight_calendar::days_in;
@@ -135,11 +155,10 @@ pub const fn civil(days: i64) -> (i64, i64, i64) {
 /// ```
 #[must_use]
 pub const fn days_in(year: i64, month: i64) -> i64 {
-    let leap = year.rem_euclid(4) == 0 && (year.rem_euclid(100) != 0 || year.rem_euclid(400) == 0);
     match month {
         1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
         4 | 6 | 9 | 11 => 30,
-        2 if leap => 29,
+        2 if leap(year) => 29,
         2 => 28,
         _ => 0,
     }

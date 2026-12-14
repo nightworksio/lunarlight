@@ -14,6 +14,8 @@
 //! - `days_in/…`: `input` is `{ "months": [[<year>, <month>], …] }`, and
 //!   each is answered as the days of that month, 0 for a month there is
 //!   not;
+//! - `leap/…`: `input` is `{ "years": [<year>, …] }`, and each year is
+//!   answered as whether it is a leap year, whose February has 29 days;
 //! - `weekday/…`: `input` is `{ "days": [<count>, …] }`, and each count of
 //!   days from 1 January 1970 is answered as the day of the week it is,
 //!   from 0 for Monday to 6 for Sunday.
@@ -24,7 +26,7 @@
 
 #[cfg(test)]
 mod runner {
-    use lunarlight_calendar::{civil, days, days_in, weekday};
+    use lunarlight_calendar::{civil, days, days_in, leap, weekday};
     use lunarlight_testkit::vectors::Vector;
     use serde_json::{Value as Json, json};
 
@@ -46,6 +48,10 @@ mod runner {
             Some("days_in") => list::<(i64, i64)>(input, "months")
                 .into_iter()
                 .map(|(year, month)| json!(days_in(year, month)))
+                .collect(),
+            Some("leap") => list::<i64>(input, "years")
+                .into_iter()
+                .map(|year| json!(leap(year)))
                 .collect(),
             Some("weekday") => list::<i64>(input, "days")
                 .into_iter()
