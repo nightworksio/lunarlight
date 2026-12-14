@@ -227,26 +227,31 @@ its own.
 - **One text.** A statement names its parameters `$1`, `$2` and on in
   every dialect, and SQLite, D1 and Spin's SQLite are handed them as
   `?1`, `?2`. A `$` in a string, a quoted name, a comment or a body
-  between dollar quotes is text. A statement given a value it names no
-  parameter for, or naming one it is given no value for, is refused
-  before it is sent, so it is refused alike on every host.
+  between dollar quotes is text, as `store`'s `scan` reads it. A
+  statement given a value it names no parameter for, or naming one it is
+  given no value for, is refused before it is sent, so it is refused
+  alike on every host.
 - **Typed values.** A value is bound by its Rust type: an integer, a
   `bool` as `1` or `0`, text, bytes, and `NULL` for `None`. A row is read
   as a tuple of such types, and a column that holds another kind is
   refused by its number, never by what it holds.
 - **Migrations.** A migration is a version, a name and a file of
   statements, as `0001_notes.sql`, embedded in the program as it is
-  built, with the 64-bit FNV-1a checksum of its text, each `\r\n` read as
-  `\n`. A list of them has a name, its history, so that each part of an
-  application with tables of its own keeps a list in one database.
+  built, with the SHA-256 of its text, each `\r\n` read as `\n`, kept as
+  64 lower-case hexadecimal digits. A list of them has a name, its
+  history, so that each part of an application with tables of its own
+  keeps a list in one database.
 - **Running them.** A run takes the list's lease (P9.97): of the copies
   of an application that start together one runs the migrations, and
   the others wait for it and then find them run. Each migration runs in a
   transaction of its own with its row in `moth_migrations`, written
   first, so none runs twice. No migration runs where one that ran was
   changed, which is refused by its name; where one ran that the program
-  does not list; where one that has not run is below one that has; or
-  where one begins or ends a transaction of its own.
+  does not list; where one that has not run is below one that has,
+  unless the runner is told to run such a one, which then runs with the
+  others that have not, in the order of their versions, and is named out
+  of order until it has; or where one begins or ends a transaction of its
+  own.
 - **A migration that fails.** It is rolled back with its row where the
   database rolls back a change of its layout, as Postgres and SQLite do.
   A runner told that its database keeps such a change records a
