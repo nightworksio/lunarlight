@@ -139,10 +139,7 @@ impl UnitsError {
     /// own crate makes: it is made before it is known to be needed, as a
     /// closure for it would be code no refusal runs.
     pub(crate) fn thrown(error: units::Error) -> PhpException {
-        let unknown = failure::failed(
-            "the crate refused for a reason PHP has no case for",
-            error.kind(),
-        );
+        let unknown = failure::uncased(error.kind());
         let meant = match error {
             units::Error::Unit { meant: Some(meant) } => Unit::named(meant),
             _ => None,
@@ -282,10 +279,7 @@ impl TimeError {
     /// own crate makes: it is made before it is known to be needed, as a
     /// closure for it would be code no refusal runs.
     pub(crate) fn thrown(error: time::Error) -> PhpException {
-        let unknown = failure::failed(
-            "the crate refused for a reason PHP has no case for",
-            error.kind(),
-        );
+        let unknown = failure::uncased(error.kind());
         let meant = match error {
             time::Error::Unit { meant: Some(meant) } => TimeUnit::named(meant),
             _ => None,

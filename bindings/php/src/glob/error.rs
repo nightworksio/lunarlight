@@ -164,10 +164,7 @@ impl GlobError {
     /// own crate makes: it is made before it is known to be needed, as a
     /// closure for it would be code no refusal runs.
     pub(crate) fn thrown(error: Error) -> PhpException {
-        let unknown = failure::failed(
-            "the crate refused for a reason PHP has no case for",
-            error.kind(),
-        );
+        let unknown = failure::uncased(error.kind());
         let (length, most, at) = match error {
             Error::TooLong { length, most } | Error::SlotTooLong { length, most } => {
                 (Some(whole(length)), Some(whole(most)), None)

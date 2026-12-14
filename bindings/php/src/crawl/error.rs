@@ -107,10 +107,7 @@ impl SitemapError {
     /// own crate makes: it is made before it is known to be needed, as a
     /// closure for it would be code no refusal runs.
     pub(crate) fn thrown(error: lunarlight_crawl::Error) -> PhpException {
-        let unknown = failure::failed(
-            "the crate refused for a reason PHP has no case for",
-            error.kind(),
-        );
+        let unknown = failure::uncased(error.kind());
         let limit = match error.reason() {
             lunarlight_crawl::Kind::TooLarge { limit }
             | lunarlight_crawl::Kind::TooDeep { limit }
@@ -205,10 +202,7 @@ impl WriteError {
     /// The crate's refusal, to be thrown, as `SitemapError::thrown` throws
     /// one.
     pub(crate) fn thrown(error: lunarlight_crawl::WriteError) -> PhpException {
-        let unknown = failure::failed(
-            "the crate refused for a reason PHP has no case for",
-            error.kind(),
-        );
+        let unknown = failure::uncased(error.kind());
         let (entry, limit) = match error {
             lunarlight_crawl::WriteError::Unwritable { entry } => (Some(entry), None),
             lunarlight_crawl::WriteError::TooMany { limit }

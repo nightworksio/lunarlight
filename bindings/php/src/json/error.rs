@@ -154,10 +154,7 @@ impl JsonError {
     /// it is known to be needed, as a closure for it would be code no
     /// refusal runs.
     pub(crate) fn read(error: &lunarlight_json::Error) -> PhpResult<Self> {
-        let unknown = failure::failed(
-            "the crate refused for a reason PHP has no case for",
-            error.kind(),
-        );
+        let unknown = failure::uncased(error.kind());
         let limit = match error.reason() {
             Kind::TooLarge { limit } | Kind::TooDeep { limit } => Some(limit),
             _ => None,
@@ -246,10 +243,7 @@ impl PointerError {
     /// The crate's refusal, to be thrown, as `JsonError::thrown` throws
     /// one.
     pub(crate) fn thrown(error: lunarlight_json::PointerError) -> PhpException {
-        let unknown = failure::failed(
-            "the crate refused for a reason PHP has no case for",
-            error.kind(),
-        );
+        let unknown = failure::uncased(error.kind());
         let made = PointerKind::try_from(error.kind()).ok().map(|reason| {
             let fields = Self {
                 reason,

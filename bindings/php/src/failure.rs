@@ -175,6 +175,16 @@ pub(crate) fn failed(what: &str, why: impl std::fmt::Display) -> PhpException {
     PhpException::new(format!("{what}: {why}"), 0, ce::error())
 }
 
+#[cfg(any(feature = "crawl", feature = "glob", feature = "json", feature = "units"))]
+/// That the crate refused for a reason PHP has no case for yet, named by
+/// `kind`: an `Error`, as `failed` makes one. The extension's cases are
+/// declared from the crate's own, so no build of its own crate makes one;
+/// a caller makes it before it is known to be needed, as a closure for it
+/// would be code no refusal runs.
+pub(crate) fn uncased(kind: impl std::fmt::Display) -> PhpException {
+    failed("the crate refused for a reason PHP has no case for", kind)
+}
+
 #[cfg(any(
     feature = "backoff",
     feature = "clock",
