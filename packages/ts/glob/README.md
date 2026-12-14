@@ -34,11 +34,11 @@ path's.
 - `Glob.new` reads a path glob, and `Glob.with` a glob as its `Options`
   say: whether `**` crosses directories, whether the glob is kept below
   its root, whether it reads classes (`[a-z]`), escapes (`\*`) and named
-  slots (`{locale}`), whether a class written wrongly is refused, and
-  whether it is read over a name, in which `/` is a character like any
-  other. `Limits` bound how long a glob may be, how long two may be that
-  are compared, and how much of a path a slot takes, each in bytes of
-  UTF-8.
+  slots (`{locale}`), whether a class written wrongly, or a slot of a
+  form other than `word`, is refused, and whether it is read over a
+  name, in which `/` is a character like any other. `Limits` bound how
+  long a glob may be, how long two may be that are compared, and how
+  much of a path a slot takes, each in bytes of UTF-8.
 - `matches` says whether a whole path matches, `base` and `depth` where
   a walk that looks for its paths starts and stops, `isLiteral` and
   `literalCharacters` how narrow a glob is, and `overlaps` whether one
