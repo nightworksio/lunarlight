@@ -27,6 +27,7 @@ default = [
     "limit",
     "pace",
     "rand",
+    "schedule",
     "secret",
     "socket",
     "store",
@@ -66,6 +67,8 @@ limit = ["clock", "store", "lunarlight-store/limit"]
 # A breaker kept in a store; its tests hand the breaker the time.
 pace = ["dep:jiff", "dep:lunarlight-pace"]
 rand = ["dep:lunarlight-rand"]
+# The schedule a test's jobs run on, on UTC's wall clock.
+schedule = ["dep:jiff", "dep:lunarlight-schedule"]
 secret = ["dep:lunarlight-secret"]
 # A connection's answers can be late, on the fake clock's timer, and a
 # connection fails as a request goes unanswered.
@@ -97,6 +100,7 @@ lunarlight-pace = { workspace = true, optional = true }
 # How a test polls a future once, which every fake answers within.
 lunarlight-port.workspace = true
 lunarlight-rand = { workspace = true, optional = true }
+lunarlight-schedule = { workspace = true, optional = true }
 lunarlight-secret = { workspace = true, optional = true }
 lunarlight-socket = { workspace = true, optional = true }
 lunarlight-store = { workspace = true, optional = true }

@@ -3182,6 +3182,7 @@ dependencies = [
  "lunarlight-pace",
  "lunarlight-port",
  "lunarlight-rand",
+ "lunarlight-schedule",
  "lunarlight-secret",
  "lunarlight-socket",
  "lunarlight-store",
