@@ -123,6 +123,7 @@ fn nothing_answering_is_the_decision_s_own_error() {
     );
     let error = answered(run(decide, &http)).unwrap().unwrap_err();
     assert_eq!(error.reason(), Kind::Unanswered(UnansweredKind::TimedOut));
+    http.finish().unwrap();
 }
 
 #[test]
