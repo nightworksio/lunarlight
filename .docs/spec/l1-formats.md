@@ -96,6 +96,11 @@ others are in [L1 values](l1.md).
   canonical form would not be what its author wrote has none: an object
   with a key twice, a number past the largest double, and, unless the
   caller asks for it rounded, an integer that no double holds.
+- `parse_unique` (TS `parseUnique`) reads a document within the same
+  limits and refuses one in which an object names a key twice, as
+  `repeated` at the later key: a key named twice is read as the first by
+  some readers and the last by others, so a reader of a service's answer,
+  a page or a delivery that believes what it reads takes it from here.
 - An error is a kind, a byte offset and a line, never a part of the
   document.
 - `quoted` writes one string as JSON, as `JSON.stringify` and the
