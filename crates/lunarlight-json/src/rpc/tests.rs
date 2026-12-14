@@ -189,7 +189,7 @@ fn a_request_that_is_no_call_says_why_and_where() {
 fn an_invalid_request_is_answered_to_its_id_where_one_was_read() {
     let document = read(r#"{"jsonrpc":"2.0","method":1,"id":7}"#);
     let invalid = one_request(&document).unwrap_err();
-    assert_eq!(invalid.flaw(), Flaw::Method);
+    assert_eq!(invalid.reason(), Flaw::Method);
     assert_eq!(invalid.id(), Some(Id::Number("7")));
     assert_eq!(invalid.version(), Version::Two);
     assert_eq!(
@@ -233,7 +233,7 @@ fn a_batch_is_read_one_envelope_at_a_time_and_an_empty_one_is_invalid() {
     let Batched::One(Err(empty)) = requests(&document) else {
         panic!("an empty batch is one invalid envelope")
     };
-    assert_eq!((empty.flaw(), empty.at(), empty.id()), (Flaw::Empty, 1, None));
+    assert_eq!((empty.reason(), empty.at(), empty.id()), (Flaw::Empty, 1, None));
     assert_eq!(empty.version(), Version::Two);
     let Batched::One(Err(empty)) = answers(&document) else {
         panic!("an empty batch is one invalid envelope")

@@ -178,16 +178,21 @@ impl fmt::Display for Flaw {
 /// read, which a reply repeats.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Invalid<'d> {
-    flaw: Flaw,
+    reason: Flaw,
     at: usize,
     version: Version,
     id: Option<Id<'d>>,
 }
 
 impl<'d> Invalid<'d> {
-    pub(crate) const fn new(flaw: Flaw, at: usize, version: Version, id: Option<Id<'d>>) -> Self {
+    pub(crate) const fn new(
+        reason: Flaw,
+        at: usize,
+        version: Version,
+        id: Option<Id<'d>>,
+    ) -> Self {
         Self {
-            flaw,
+            reason,
             at,
             version,
             id,
@@ -196,14 +201,14 @@ impl<'d> Invalid<'d> {
 
     /// What is wrong.
     #[must_use]
-    pub const fn flaw(&self) -> Flaw {
-        self.flaw
+    pub const fn reason(&self) -> Flaw {
+        self.reason
     }
 
     /// The flaw's name, as [`Flaw::name`] gives it.
     #[must_use]
     pub const fn kind(&self) -> &'static str {
-        self.flaw.name()
+        self.reason.name()
     }
 
     /// The byte of the text the flaw is at: the value that is wrong, the
@@ -241,7 +246,7 @@ impl fmt::Display for Invalid<'_> {
         write!(
             f,
             "the envelope is no JSON-RPC one: {}, at byte {}",
-            self.flaw, self.at
+            self.reason, self.at
         )
     }
 }
