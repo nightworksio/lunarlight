@@ -250,6 +250,9 @@ pub(super) const ROWS: &[Component] = &[
     // and response, `json`'s strict reader, `xml`'s HTML and `version`'s
     // schemes.
     core("lunarlight-registry", Layer::Engines),
+    // A site's robots.txt read as RFC 9309 reads it, within a bound of
+    // work, and its sitemaps read through `xml` and written.
+    core("lunarlight-crawl", Layer::Engines),
     core("lunarlight-egress", Layer::Edges),
     // Its TLS and its resolver are `native`'s, which every native adapter
     // shares.

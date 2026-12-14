@@ -1,0 +1,33 @@
+[package]
+name = "lunarlight-crawl"
+description = "A site's robots.txt read as RFC 9309 reads it, within a bound of work, and its sitemaps read and written"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[features]
+# `Error` and `WriteError` convert into a `lunarlight_problem::Problem`. Off
+# by default, so that taking this crate never brings in the error model.
+problem = ["dep:lunarlight-problem"]
+
+[dependencies]
+# The line a sitemap's refusal is on, in the one shape of every reader's.
+lunarlight-lines.workspace = true
+lunarlight-problem = { workspace = true, optional = true }
+# A sitemap's XML, read an element at a time with no document type and no
+# entity it declares, and its text escaped as it is written.
+lunarlight-xml.workspace = true
+
+[dev-dependencies]
+# Every vector answered, and every wrong answer named at once, and the tables
+# the twins read, written.
+lunarlight-testkit = { workspace = true, features = ["tables", "vectors"] }
+serde = { workspace = true, features = ["derive", "std"] }
+serde_json.workspace = true
+
+[lints]
+workspace = true

@@ -78,6 +78,7 @@ engines = [
   "ci",
   "codeowners",
   "config",
+  "crawl",
   "facts",
   "feed",
   "forge",
@@ -139,6 +140,7 @@ clock = ["dep:lunarlight-clock"]
 codegen = ["dep:lunarlight-codegen"]
 codeowners = ["dep:lunarlight-codeowners"]
 config = ["dep:lunarlight-config"]
+crawl = ["dep:lunarlight-crawl"]
 crypto = ["dep:lunarlight-crypto"]
 csv = ["dep:lunarlight-csv"]
 crypto-rustcrypto = [
@@ -216,6 +218,7 @@ problem = [
   "lunarlight-ci?/problem",
   "lunarlight-codeowners?/problem",
   "lunarlight-config?/problem",
+  "lunarlight-crawl?/problem",
   "lunarlight-crypto?/problem",
   "lunarlight-csv?/problem",
   "lunarlight-doctor?/problem",
@@ -311,6 +314,7 @@ lunarlight-clock = { workspace = true, optional = true }
 lunarlight-codegen = { workspace = true, optional = true }
 lunarlight-codeowners = { workspace = true, optional = true }
 lunarlight-config = { workspace = true, optional = true }
+lunarlight-crawl = { workspace = true, optional = true }
 lunarlight-crypto = { workspace = true, optional = true }
 lunarlight-csv = { workspace = true, optional = true }
 lunarlight-crypto-rustcrypto = { workspace = true, optional = true }

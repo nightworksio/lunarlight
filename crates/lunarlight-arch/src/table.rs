@@ -38,8 +38,8 @@ pub enum Layer {
     /// L2: `redact`, `webhook`, `statement`, `messageformat`, `facts`,
     /// `markdown`, `aws`, `feed`, `signature`, `oauth`, `codeowners`, `hls`,
     /// `ci`, `oci`, `mail`, `gateway`, `forge`, `config`, `llm`, `token`,
-    /// `webpush`, `ical`, `webauthn`, `registry`. These are the engines, and
-    /// they answer the shared vectors.
+    /// `webpush`, `ical`, `webauthn`, `registry`, `crawl`. These are the
+    /// engines, and they answer the shared vectors.
     /// `redact`, `webhook`, `statement`, `oauth`, `mail`, `gateway`, `forge`,
     /// `config` and `messageformat` also exist in TypeScript.
     Engines,

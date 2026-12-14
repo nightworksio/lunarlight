@@ -208,7 +208,7 @@ L1 values    http · socket · problem · locale · xml · json · yaml · sse
 L2 engines   redact · webhook · statement · messageformat · facts · markdown
              aws · feed · signature · oauth · codeowners · hls · ci · oci
              mail · gateway · forge · config · llm · token · webpush
-             ical · webauthn · registry
+             ical · webauthn · registry · crawl
 L3 edges     egress (+ egress-reqwest, egress-tokio, egress-fetch, egress-spin, egress-workers)
              native · pace
              store (+ store-js, store-<backend>, store-fastly-kv)
@@ -312,7 +312,8 @@ Each layer's components are described in a file of their own:
   services](.docs/spec/l2-services.md): `redact`, `webhook`, `statement`,
   `messageformat`, `facts`, `markdown`, `aws`, `feed`, `signature`,
   `oauth`, `codeowners`, `hls`, `ci`, `oci`, `mail`, `gateway`, `forge`,
-  `config`, `llm`, `token`, `webpush`, `ical`, `webauthn` and `registry`.
+  `config`, `llm`, `token`, `webpush`, `ical`, `webauthn`, `registry` and
+  `crawl`.
 - [L3 edges](.docs/spec/l3.md): `egress`, `native`, `pace`, `store`,
   `store-js`, `files`, `files-std`, `activitypub`, which stands above the
   engines because it checks a signature through `signature`, and `chat`,
@@ -548,7 +549,7 @@ lunarlight/
     lunarlight-codeowners/ -hls/ -ci/ -oci/ -files/ -files-std/ -shown/
     lunarlight-backoff/ -mail/ -gateway/ -forge/ -activitypub/ -codegen/
     lunarlight-schedule/ -config/ -named/ -ip/ -csv/ -units/ -cbor/
-    lunarlight-bytes/ -ident/ -calendar/ -gitconfig/
+    lunarlight-bytes/ -ident/ -calendar/ -gitconfig/ -crawl/
     lunarlight-check/     `check`, the quality baseline a project's CI runs
     lunarlight-moth/      Moth's core (2.4), and its feature crates and hosts:
     lunarlight-moth-sql/ -moth-queue/ -moth-workflow/ -moth-auth/

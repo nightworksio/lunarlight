@@ -152,6 +152,9 @@ pub use lunarlight_codeowners as codeowners;
 #[cfg(feature = "config")]
 pub use lunarlight_config as config;
 
+#[cfg(feature = "crawl")]
+pub use lunarlight_crawl as crawl;
+
 #[cfg(feature = "facts")]
 pub use lunarlight_facts as facts;
 

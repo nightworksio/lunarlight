@@ -1,0 +1,46 @@
+{
+  "IMAGE_NAMESPACE": "http://www.google.com/schemas/sitemap-image/1.1",
+  "KINDS": [
+    [
+      "too_large",
+      "the sitemap is larger than is read"
+    ],
+    [
+      "encoding",
+      "the sitemap is not UTF-8"
+    ],
+    [
+      "xml",
+      "the sitemap is not XML that is read"
+    ],
+    [
+      "too_deep",
+      "the sitemap nests deeper than is read"
+    ],
+    [
+      "not_a_sitemap",
+      "the document is no sitemap or sitemap index"
+    ],
+    [
+      "too_many",
+      "the sitemap holds more entries than are read"
+    ]
+  ],
+  "MOST_BYTES": 512000,
+  "MOST_CRAWL_DELAY_SECONDS": 1000000000,
+  "MOST_DEPTH": 16,
+  "MOST_ENTRIES": 50000,
+  "MOST_IMAGES": 1000,
+  "MOST_PATH_BYTES": 4096,
+  "MOST_RULES": 10000,
+  "MOST_RULE_BYTES": 2048,
+  "MOST_SITEMAP_BYTES": 52428800,
+  "MOST_STEPS": 1000000,
+  "MOST_WILDCARDS": 16,
+  "NAMESPACE": "http://www.sitemaps.org/schemas/sitemap/0.9",
+  "WRITE_KINDS": [
+    "unwritable",
+    "too_many",
+    "too_large"
+  ]
+}

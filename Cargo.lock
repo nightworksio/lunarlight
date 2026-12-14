@@ -1588,6 +1588,7 @@ dependencies = [
  "lunarlight-codegen",
  "lunarlight-codeowners",
  "lunarlight-config",
+ "lunarlight-crawl",
  "lunarlight-crypto",
  "lunarlight-crypto-rustcrypto",
  "lunarlight-csv",
@@ -1895,6 +1896,18 @@ dependencies = [
  "serde",
  "serde_json",
  "toml",
+]
+
+[[package]]
+name = "lunarlight-crawl"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-lines",
+ "lunarlight-problem",
+ "lunarlight-testkit",
+ "lunarlight-xml",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

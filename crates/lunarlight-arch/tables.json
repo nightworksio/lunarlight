@@ -32,6 +32,7 @@
     "codegen": "Values",
     "codeowners": "Engines",
     "config": "Engines",
+    "crawl": "Engines",
     "crypto": "Values",
     "csv": "Values",
     "doctor": "Proof",
