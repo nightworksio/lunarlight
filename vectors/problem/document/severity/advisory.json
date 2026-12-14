@@ -28,6 +28,7 @@
         "todo": "t",
         "severity": "advisory"
       },
+      "text": "{\"type\":\"https://acme.example/errors#cart-1\",\"title\":\"The cart is empty\",\"status\":400,\"detail\":\"x\",\"code\":\"CART-1\",\"means\":\"m\",\"todo\":\"t\",\"severity\":\"advisory\"}",
       "exit": 1
     }
   }

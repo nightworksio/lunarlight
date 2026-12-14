@@ -29,6 +29,7 @@
         "todo": "t",
         "severity": "warning"
       },
+      "text": "{\"type\":\"https://acme.example/errors#late\",\"title\":\"Late\",\"status\":504,\"detail\":\"x\",\"code\":\"LATE\",\"means\":\"m\",\"todo\":\"t\",\"severity\":\"warning\"}",
       "exit": 125
     }
   }

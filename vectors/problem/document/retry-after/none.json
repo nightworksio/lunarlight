@@ -31,6 +31,7 @@
         "severity": "critical",
         "retry_after": 0
       },
+      "text": "{\"type\":\"https://acme.example/errors#acme_e0002\",\"title\":\"The warehouse is closed\",\"status\":503,\"detail\":\"Closed.\",\"code\":\"ACME_E0002\",\"means\":\"m\",\"todo\":\"t\",\"severity\":\"critical\",\"retry_after\":0}",
       "exit": 4
     }
   }

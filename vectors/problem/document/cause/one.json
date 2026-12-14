@@ -54,6 +54,7 @@
           "retry_after": 60
         }
       },
+      "text": "{\"type\":\"https://acme.example/errors#acme_e0001\",\"title\":\"The order has already shipped\",\"status\":409,\"detail\":\"Order 7 shipped.\",\"code\":\"ACME_E0001\",\"means\":\"It can no longer be changed.\",\"todo\":\"Return it when it arrives.\",\"severity\":\"error\",\"cause\":{\"type\":\"https://acme.example/errors#late\",\"title\":\"Late\",\"status\":504,\"detail\":\"The carrier did not answer.\",\"code\":\"LATE\",\"means\":\"m2\",\"todo\":\"t2\",\"severity\":\"warning\",\"retry_after\":60}}",
       "exit": 1
     }
   }
