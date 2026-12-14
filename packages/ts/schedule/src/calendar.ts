@@ -1,9 +1,9 @@
 // The proleptic Gregorian calendar as numbers, and a time on a wall clock, as the Rust crate's
 // `jiff` holds them. Each count takes any year and works in whole numbers, so a date far from 1970
 // is counted as exactly as one near it. A date is counted in days from 1970, and back, and a month's
-// days are counted, by `calendar`, which every package that counts them shares.
+// days and a day's weekday are counted, by `calendar`, which every package that counts them shares.
 
-import { civil, days, daysIn } from '@nightworksio/lunarlight-calendar';
+import { civil, days, daysIn, weekday as fromMonday } from '@nightworksio/lunarlight-calendar';
 
 /** The seconds in a day. */
 const DAY = 86_400;
@@ -27,9 +27,9 @@ export function leap(year: number): boolean {
     return daysIn(year, 2) === 29;
 }
 
-/** The day of the week of a date, Sunday as 0. 1 January 1970 was a Thursday. */
+/** The day of the week of a date, Sunday as 0, as cron counts one: `calendar`'s, from Monday. */
 export function weekday(year: number, month: number, day: number): number {
-    return (((days(year, month, day) + 4) % 7) + 7) % 7;
+    return (fromMonday(days(year, month, day)) + 1) % 7;
 }
 
 /** The wall clock as seconds from 1970, as if it were UTC's. */
