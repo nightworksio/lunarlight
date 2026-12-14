@@ -1,4 +1,4 @@
-import { sameAscii, textOf, trimmedWhite, utf8 } from '@nightworksio/lunarlight-bytes';
+import { sameAscii, textOf, utf8 } from '@nightworksio/lunarlight-bytes';
 import {
     Gate,
     type Options,
@@ -17,6 +17,9 @@ import { type Rewrite, rewritten as rewrittenJson } from './json.ts';
 import { leaks } from './leak.ts';
 import { Marked, REDACTED, alone, outside } from './marker.ts';
 import { parsed } from './parse.ts';
+
+/** No secrets: a list that can hold nothing else. */
+const NONE: readonly never[] = [];
 
 /**
  * The response headers that are kept: those that say something about the answer itself. Most
@@ -110,7 +113,7 @@ export class Scrub {
 
     constructor(
         redact: Options = {},
-        secrets: readonly string[] = [],
+        secrets: readonly string[] = NONE,
         replace: readonly Replacement[] = [],
         ids?: Ids,
         headers: readonly string[] = KEPT,
@@ -198,10 +201,8 @@ export class Scrub {
      * @throws {@link Refused} where a credential is left in it, or the rules are none.
      */
     scrubbed(recording: Recording): Cassette {
-        // A blank one is in every text.
-        const secrets = [...this.#secrets, ...credentialsIn(recording)].filter(
-            (secret) => trimmedWhite(secret) !== '',
-        );
+        // A blank one is in every text: it has no spellings, and the gate leaves it out.
+        const secrets = [...this.#secrets, ...credentialsIn(recording)];
         const rules: Options = { ...this.#redact, marker: REDACTED };
         // What the rules take out of a request's URL is looked for in every exchange: an answer
         // before it may have handed the URL out.
@@ -401,14 +402,14 @@ class Redact implements Message {
         return Object.values(member).includes(REDACTED);
     }
 
-    /** `text`, which is no JSON document. A line of it may hold one, as in a stream of events. */
+    /**
+     * `text`, which is no JSON document. A line of it may hold one from its first `{` or `[` on, as
+     * in a stream of events.
+     */
     #redacted(text: string): string {
-        const lines = text.split(/(?<=\n)/u).map((line) => {
-            const at = line.search(/[{[]/u);
-            const [before, from] = at < 0 ? [line, ''] : [line.slice(0, at), line.slice(at)];
-            const document = rewrittenJson(from, this);
-            return document === undefined ? line : before + document;
-        });
+        const lines = text
+            .split(/(?<=\n)/u)
+            .map((line) => line.replace(/[{[][^]*/u, (from) => rewrittenJson(from, this) ?? from));
         return this.#redactor.text(lines.join(''));
     }
 
@@ -436,7 +437,8 @@ class Redact implements Message {
         if (known !== undefined) {
             return known;
         }
-        const announces = carries(name) || this.#under(name, 'a value');
+        // A value that says nothing of itself, so that the name alone is judged.
+        const announces = carries(name) || this.#under(name, {});
         this.#names.set(name, announces);
         return announces;
     }

@@ -68,7 +68,7 @@ function pieces(name: string, value: string): Piece[] {
         }
         case 'set-cookie': {
             const end = value.indexOf(';');
-            const cut = end < 0 ? value.length : end;
+            const cut = end === -1 ? value.length : end;
             return [...pair(value.slice(0, cut)), [value.slice(cut), false]];
         }
         case 'cookie':

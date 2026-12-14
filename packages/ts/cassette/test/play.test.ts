@@ -155,7 +155,12 @@ test('a name and a time are written where that was asked for', async () => {
 });
 
 test('a time that goes back or past what 32 bits hold is no latency', async () => {
-    for (const step of [-5, 0x1_0000_0000]) {
+    for (const [step, latency] of [
+        [-5, 0],
+        [0, 0],
+        [0xffff_ffff, 0xffff_ffff],
+        [0x1_0000_0000, 0],
+    ] as const) {
         const clock = stopped();
         const moving: typeof fetch = async () => {
             await Promise.resolve();
@@ -164,8 +169,21 @@ test('a time that goes back or past what 32 bits hold is no latency', async () =
         };
         const recorder = new Recorder(moving, clock).timing();
         await recorder.fetch(NOTES);
-        expect(recorder.cassette().exchanges[0]?.latencyMs).toBe(0);
+        expect(recorder.cassette().exchanges[0]?.latencyMs, String(step)).toBe(latency);
     }
+});
+
+test('a cassette is recorded at the time its first request began, in whole seconds', async () => {
+    const clock = stopped();
+    const slow: typeof fetch = async () => {
+        await Promise.resolve();
+        clock.advance(2000);
+        return answer('');
+    };
+    const recorder = new Recorder(slow, clock);
+    await recorder.fetch(NOTES);
+    await recorder.fetch(NOTES);
+    expect(recorder.cassette().recordedAt).toEqual(new Date('2027-01-15T08:00:00Z'));
 });
 
 test('a secret that survives is not handed over', async () => {
@@ -532,6 +550,14 @@ test('a template is no prefix, and a path is no other', () => {
         ['/a/v{x}.{y}z', '/a/v1.2z', '/a/vb.cz', true],
         ['/a/v{x}.{y}z', '/a/v1.2z', '/a/vb.c', false],
         ['/a/v{x}.{y}z', '/a/v1.2z', '/a/b.cz', false],
+        ['/a/v{x}.{y}z', '/a/v1.2z', '/a/vb.cq', false],
+        ['/a/v{x}.{y}z', '/a/v1.2z', '/a/vb.z', false],
+        ['/a/{x}.json', '/a/1.json', '/a/2.xml', false],
+        ['/a/{x}{y}', '/a/12', '/a/\u{1F600}', false],
+        ['/a/{x}{y}', '/a/12', '/a/\u{10000}', false],
+        ['/a/{x}{y}', '/a/12', '/a/\u{1F600}b', true],
+        ['/a/{x}{y}', '/a/12', '/a/\uFFFFb', true],
+        ['/a/{x}{y}', '/a/12', '/a/\uE000b', true],
         ['/a/{x}/', '/a/1/', '/a/2/', true],
         ['/a/{x}/', '/a/1/', '/a/2/b', false],
     ] as const) {
@@ -549,6 +575,11 @@ test('a template is no prefix, and a path is no other', () => {
         new Matching().matches(asked('https://api.example'), request('https://api.example/')),
     ).toBe(true);
     expect(new Matching().matches(asked('/a'), request('/a'))).toBe(true);
+    // A URL without a scheme is all path, and an empty query is no query.
+    expect(new Matching().path('/a/{id}').matches(asked('/a/1'), request('/a/2'))).toBe(true);
+    expect(
+        new Matching().matches(asked('https://api.example/a'), request('https://api.example/a?')),
+    ).toBe(true);
     expect(
         new Matching().matches(
             asked('https://api.example/a?b'),

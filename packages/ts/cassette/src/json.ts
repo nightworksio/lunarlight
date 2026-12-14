@@ -44,15 +44,17 @@ export function rewritten(text: string, by: Rewrite): string | undefined {
     return parsed(text) === undefined ? undefined : value(text, by);
 }
 
+/**
+ * `raw` as `by` rewrites it. It is a value of a document already read, so one that opens as an
+ * object or a list closes as one.
+ */
 function value(raw: string, by: Rewrite): string {
     const core = trimmedWhite(raw);
     const inner = core.slice(1, -1);
-    const within = (open: string, close: string) =>
-        core.length >= 2 && core.startsWith(open) && core.endsWith(close);
     let written: string;
-    if (within('{', '}')) {
+    if (core.startsWith('{')) {
         written = `{${members(inner, by)}}`;
-    } else if (within('[', ']')) {
+    } else if (core.startsWith('[')) {
         written = `[${items(inner, by)}]`;
     } else {
         const text = string(core);
@@ -100,12 +102,16 @@ function isOneOf(name: string, of: readonly string[]): boolean {
     return of.some((one) => sameAscii(name, one));
 }
 
+/**
+ * The members of an object, each a name, a `:` and a value. Where there are none, `inner` is the
+ * space between the braces, which names nothing.
+ */
 function members(inner: string, by: Rewrite): string {
     const found: [raw: string, name: string, held: string][] = [];
     for (const member of apart(inner, ',')) {
-        const [raw = ''] = apart(member, ':');
+        const [raw] = apart(member, ':');
         const name = string(raw);
-        if (member.charAt(raw.length) === ':' && name !== undefined) {
+        if (name !== undefined) {
             found.push([raw, name, member.slice(raw.length + 1)]);
         }
     }
@@ -128,25 +134,31 @@ function members(inner: string, by: Rewrite): string {
 /** The items of a list. A list of two may be a header and its value. */
 function items(inner: string, by: Rewrite): string {
     const all = apart(inner, ',');
-    if (all.length === 2) {
-        const [name = '', held = ''] = all;
-        const header = string(name);
-        if (header !== undefined && carries(header) && string(held) !== undefined) {
-            return `${name},${taken(held)}`;
-        }
+    const [name, held, ...more] = all;
+    const header = string(name);
+    if (
+        held !== undefined &&
+        more.length === 0 &&
+        header !== undefined &&
+        carries(header) &&
+        string(held) !== undefined
+    ) {
+        return `${name},${taken(held)}`;
     }
     return all.map((item) => value(item, by)).join(',');
 }
 
-/** `inner` cut at each `at` that is in no string, list or object within it. */
-function apart(inner: string, at: string): string[] {
+/**
+ * `inner` cut at each `at` that is in no string, list or object within it: one piece more than
+ * there are cuts.
+ */
+function apart(inner: string, at: string): [...string[], string] {
     let quoted = false;
     let escaped = false;
     let depth = 0;
     const parts: string[] = [];
     let from = 0;
-    for (let index = 0; index < inner.length; index += 1) {
-        const character = inner.charAt(index);
+    for (const [index, character] of inner.split('').entries()) {
         if (!quoted && depth === 0 && character === at) {
             parts.push(inner.slice(from, index));
             from = index + 1;
@@ -160,6 +172,5 @@ function apart(inner: string, at: string): string[] {
         }
         escaped = quoted && character === '\\' && !escaped;
     }
-    parts.push(inner.slice(from));
-    return parts;
+    return [...parts, inner.slice(from)];
 }

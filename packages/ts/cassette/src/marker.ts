@@ -102,9 +102,10 @@ export function covers(recorded: string, asked: string): boolean {
         return false;
     }
     let rest = asked.slice(first.length, asked.length - last.length);
+    // Where a text is not found, nothing after it is looked at.
     return between.every((text) => {
         const found = rest.indexOf(text);
-        rest = found < 0 ? '' : rest.slice(found + text.length);
-        return found >= 0;
+        rest = rest.slice(found + text.length);
+        return found !== -1;
     });
 }

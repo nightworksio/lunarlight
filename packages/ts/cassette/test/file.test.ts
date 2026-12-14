@@ -149,6 +149,11 @@ test('a time is written in UTC and whole seconds, and read only so', () => {
         '2027-01-15T08:00:00+00:00',
         '2027-1-15T08:00:00Z',
         '2027-13-01T08:00:00Z',
+        '12027-01-15T08:00:00Z',
+        '+012027-01-15T08:00:00Z',
+        ' 2027-01-15T08:00:00Z',
+        '2027-01-15T08:00:00Z ',
+        'Fri, 15 Jan 2027 08:00:00 GMT',
     ]) {
         const error = refusal(time(wrong));
         expect([error.at, error.wanted], wrong).toEqual([
@@ -220,6 +225,11 @@ test('a response and a request are read as the schema says', () => {
         ],
         [
             '{"status":200,"headers":["a:b"],"body":{"text":[]}}',
+            'exchanges[0].response.headers[0]',
+            'a header, as `Name: value`',
+        ],
+        [
+            '{"status":200,"headers":["abc"],"body":{"text":[]}}',
             'exchanges[0].response.headers[0]',
             'a header, as `Name: value`',
         ],
@@ -339,6 +349,17 @@ test('a response and a request are read as the schema says', () => {
         ),
     );
     expect(gzip.exchanges).toHaveLength(1);
+    // A body left out was written as no text, so it may have had an encoding.
+    const omitted = Cassette.fromJson(
+        responding(
+            '{"status":200,"headers":["Content-Encoding: gzip"],"body":{"omitted":"secret"}}',
+        ),
+    );
+    expect(exposed(omitted.exchanges[0]?.answer)).toEqual({
+        status: 200,
+        headers: [['Content-Encoding', 'gzip']],
+        body: { omitted: 'secret' },
+    });
 });
 
 test('a request names its method in capitals and its URL in full', () => {
@@ -372,6 +393,9 @@ test('a request names its method in capitals and its URL in full', () => {
         ['https://a.example/@b', true],
         ['https://a.example/#b', false],
         ['https://a.example/ b', false],
+        ['ab:https://a.example', false],
+        ['ftp://a.example/abcdefghijklmnopqrstuvwxyz', false],
+        ['a.example/https://b.example', false],
         [`https://a.example/${String.fromCharCode(0x7f)}b`, true],
         ['//a.example', false],
         ['', false],

@@ -1,8 +1,8 @@
 import { textOf, utf8 } from '@nightworksio/lunarlight-bytes';
-import { Gate, segmentAfter, shapes } from '@nightworksio/lunarlight-redact';
+import { Gate, Redactor, segmentAfter, shapes } from '@nightworksio/lunarlight-redact';
 import { Secret } from '@nightworksio/lunarlight-secret';
 
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 
 import {
     Cassette,
@@ -37,6 +37,14 @@ test('what is not changed is copied', () => {
     expect(rewritten(' \n[1]', SHOUTING)).toBe(' \n[1]');
     expect(rewritten('{}', SHOUTING)).toBe('{}');
     expect(rewritten('[]', SHOUTING)).toBe('[]');
+    // An escaped quote leaves its string open, and a string may end as a list or an object would.
+    for (const text of [
+        '{"k":"a\\",b","n":1}',
+        '["a}", "b]", "{c", "[d"]',
+        '{"k":"a\\\\","n":1}',
+    ]) {
+        expect(rewritten(text, SHOUTING), text).toBe(text);
+    }
 });
 
 test('what is changed stays JSON', () => {
@@ -58,6 +66,23 @@ test('what is changed stays JSON', () => {
     expect(rewritten('[5, "5"]', numbered)).toBe('[ 6e2 , " 6e2 "]');
     const infinite: Rewrite = { ...SHOUTING, text: (text) => (text === '5' ? '1e400' : text) };
     expect(rewritten('[5]', infinite)).toBe('["1e400"]');
+    // A whole number is written as one where what stands for it is a number as JSON writes one,
+    // and as a string where it is anything else.
+    const numbers: Record<string, string> = {
+        '1': '1.25',
+        '2': '1e10',
+        '3': '1E+5',
+        '4': '-0.5e-3',
+        '5': '0x10',
+        '6': 'x1',
+        '7': '1.',
+        '8': '01',
+        '9': '1e',
+    };
+    const renumbered: Rewrite = { ...SHOUTING, text: (text) => numbers[text] ?? text };
+    expect(rewritten('[1,2,3,4,5,6,7,8,9]', renumbered)).toBe(
+        '[1.25,1e10,1E+5,-0.5e-3,"0x10","x1","1.","01","1e"]',
+    );
     const empty: string[] = [];
     rewritten('[]', { ...SHOUTING, text: (text) => (empty.push(text), text) });
     expect(empty).toEqual(['']);
@@ -80,6 +105,7 @@ test('a value is taken for the name beside it', () => {
         ['[["Authorization", "[REDACTED:K]"]]', '[["Authorization", "[REDACTED:K]"]]'],
         ['["accept","a"]', '["accept","a"]'],
         ['["cookie","a","b"]', '["cookie","a","b"]'],
+        ['["cookie"]', '["cookie"]'],
         ['["cookie",1]', '["cookie",1]'],
         ['[1,"a"]', '[1,"a"]'],
     ];
@@ -202,6 +228,47 @@ test('a secret is taken out in the ways it is usually written', () => {
     const body = 'hunt er/2 hunt%20er%2F2 hunt+er%2F2 aHVudCBlci8y';
     expect(scrubbed(knowing('hunt er/2'), body)).toBe(
         '[REDACTED] [REDACTED] [REDACTED] [REDACTED]',
+    );
+});
+
+test('a refusal names each place that still holds a credential, a line each', () => {
+    const body = answered(200, 'hunt&#47;er2');
+    const recording = new Cassette([exchange(asked(URL), body), exchange(asked(URL), body)]);
+    const refusal = thrown(() => knowing('hunt/er2').scrubbed(recording)) as Refused;
+    expect([refusal.message, refusal.places]).toEqual([
+        'the cassette would hold a credential:\n- exchange 0, in the body of the response\n- exchange 1, in the body of the response',
+        ['exchange 0, in the body of the response', 'exchange 1, in the body of the response'],
+    ]);
+});
+
+test('a text and a name met again are not worked out again', () => {
+    const text = vi.spyOn(Redactor.prototype, 'text');
+    const value = vi.spyOn(Redactor.prototype, 'value');
+    const asked = (body: string) => {
+        text.mockClear();
+        value.mockClear();
+        scrubbed(new Scrub(), body);
+        return [text.mock.calls.length, value.mock.calls.length];
+    };
+    const once = asked('[{"note":"a b"}]');
+    expect(asked('[{"note":"a b"},{"note":"a b"},{"note":"a b"}]')).toEqual(once);
+    expect(once[0]).toBeGreaterThan(0);
+    expect(once[1]).toBeGreaterThan(0);
+    text.mockRestore();
+    value.mockRestore();
+});
+
+test('a member is taken by its name and its value, and a line of text may hold a document', () => {
+    expect(scrubbed(new Scrub(), '{"pass":"x9Qhunter","pass":"ok","colour":"x9Qhunter"}')).toBe(
+        '{"pass":"[REDACTED]","pass":"ok","colour":"x9Qhunter"}',
+    );
+    expect(scrubbed(new Scrub(), '{"secret":{"a":"b"}}\n[{"secret":["c"]}]\r\n')).toBe(
+        '{"secret":"[REDACTED]"}\n[{"secret":"[REDACTED]"}]\r\n',
+    );
+    // A line that is no one document from its first bracket on is read as text, which a marker
+    // is written into without quotes.
+    expect(scrubbed(new Scrub(), 'a {"secret":1}\r{"secret":2}\n')).toBe(
+        'a {"secret":[REDACTED]}\r{"secret":[REDACTED]}\n',
     );
 });
 

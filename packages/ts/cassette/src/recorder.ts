@@ -105,7 +105,8 @@ export class Recorder {
         init?: RequestInit,
     ): Promise<Response> => {
         // A request is recorded where it was made, and not where it was answered.
-        const index = this.#exchanges.push(undefined) - 1;
+        const index = this.#exchanges.length;
+        this.#exchanges.push(undefined);
         const began = this.#clock.now();
         this.#began ??= began;
         const request = new Request(input, init);
@@ -136,7 +137,8 @@ export class Recorder {
         const took = this.#clock.now().getTime() - began.getTime();
         let latencyMs: number | undefined;
         if (this.#timing) {
-            latencyMs = took >= 0 && took <= LONGEST ? took : 0;
+            // A clock that went back took no time.
+            latencyMs = took <= LONGEST ? Math.max(took, 0) : 0;
         }
         return { request, answer, latencyMs };
     }

@@ -1,4 +1,4 @@
-import { same, sameAscii, textOf } from '@nightworksio/lunarlight-bytes';
+import { cut, same, sameAscii, textOf } from '@nightworksio/lunarlight-bytes';
 import { formFields } from '@nightworksio/lunarlight-http';
 
 import { type Body, bytesOf } from './body.ts';
@@ -6,6 +6,9 @@ import { type Asked, address } from './cassette.ts';
 import { alone, covers } from './marker.ts';
 import { parsed } from './parse.ts';
 import type { Sent } from './sent.ts';
+
+/** No templates and no headers: a list that can hold nothing else. */
+const NONE: readonly never[] = [];
 
 /** Whether a body that was sent is the one that was recorded, as a test decides it. */
 export type SameBody = (recorded: Body, sent: Uint8Array) => boolean;
@@ -25,9 +28,9 @@ export class Matching {
     readonly #body: SameBody | undefined;
 
     constructor(
-        paths: readonly string[] = [],
+        paths: readonly string[] = NONE,
         query?: readonly string[],
-        headers: readonly string[] = [],
+        headers: readonly string[] = NONE,
         body?: SameBody,
     ) {
         this.#paths = paths;
@@ -90,12 +93,10 @@ export class Matching {
 
 /** The origin, the path and the query of `url`. No path and `/` are one. */
 function apart(url: string): [origin: string, path: string, query: string] {
-    const mark = url.indexOf('?');
-    const [whole, query] = mark < 0 ? [url, ''] : [url.slice(0, mark), url.slice(mark + 1)];
+    const [whole, query] = cut(url, '?') ?? [url, ''];
     const scheme = whole.indexOf('://');
-    const host = scheme < 0 ? 0 : scheme + 3;
-    const slash = whole.indexOf('/', host);
-    const at = slash < 0 ? whole.length : slash;
+    const slash = whole.indexOf('/', scheme === -1 ? 0 : scheme + 3);
+    const at = slash === -1 ? whole.length : slash;
     const path = whole.slice(at);
     return [whole.slice(0, at), path === '' ? '/' : path, query];
 }
@@ -125,24 +126,23 @@ function dot(segment: string): boolean {
  * The texts of a segment of a template, around and between its parameters: one more than it has
  * parameters. A `{` that is not closed is text.
  */
-function pieces(segment: string): string[] {
+function pieces(segment: string): [...string[], string] {
     const texts: string[] = [];
     let rest = segment;
     for (let open = rest.indexOf('{'); open >= 0; open = rest.indexOf('{')) {
         const close = rest.indexOf('}', open);
-        if (close < 0) {
+        if (close === -1) {
             break;
         }
         texts.push(rest.slice(0, open));
         rest = rest.slice(close + 1);
     }
-    texts.push(rest);
-    return texts;
+    return [...texts, rest];
 }
 
 /** Whether `part` of a path is the segment of a template whose texts are `texts`. */
-function fitsSegment(texts: readonly string[], part: string): boolean {
-    const [first = '', ...after] = texts;
+function fitsSegment(texts: readonly [...string[], string], part: string): boolean {
+    const [first, ...after] = texts;
     if (!part.startsWith(first)) {
         return false;
     }
@@ -156,11 +156,12 @@ function fitsSegment(texts: readonly string[], part: string): boolean {
     }
     rest = rest.slice(0, rest.length - last.length);
     for (const text of after.slice(0, -1)) {
-        // A value is one character or more, and the first character may be a pair of surrogates.
-        const lead = rest.charCodeAt(0);
-        const one = lead >= 0xd800 && lead < 0xdc00 ? 2 : 1;
-        const found = rest === '' ? -1 : rest.indexOf(text, one);
-        if (found < 0) {
+        // A value is one character or more, and a character past U+FFFF is a pair of surrogates.
+        // Where nothing is left, nothing more is found but the empty text between two parameters
+        // side by side, and the last of them is left nothing.
+        const one = (rest.codePointAt(0) ?? 0) > 0xffff ? 2 : 1;
+        const found = rest.indexOf(text, one);
+        if (found === -1) {
             return false;
         }
         rest = rest.slice(found + text.length);

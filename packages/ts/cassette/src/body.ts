@@ -60,14 +60,15 @@ export function bytesOf(body: Body): Uint8Array | undefined {
 export function pieces(text: string): string[] {
     const json = text.startsWith('{') || text.startsWith('[');
     let quoted = false;
-    let escaped = false;
+    // Only what is quoted is escaped, and nothing is before the first character.
+    let escaped = quoted;
     const found: string[] = [];
     let from = 0;
-    for (let at = 0; at < text.length; at += 1) {
-        const character = text.charAt(at);
+    for (const [at, character] of text.split('').entries()) {
+        // Past the last character the next is empty, which every text includes, so nothing opens
+        // there.
         const next = text.charAt(at + 1);
-        const opens =
-            json && !quoted && '{[,'.includes(character) && next !== '' && !'\r\n}]'.includes(next);
+        const opens = json && !quoted && '{[,'.includes(character) && !'\r\n}]'.includes(next);
         if (opens || character === '\n') {
             found.push(text.slice(from, at + 1));
             from = at + 1;

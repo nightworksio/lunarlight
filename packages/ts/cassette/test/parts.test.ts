@@ -145,6 +145,10 @@ test('a marker covers any text', () => {
         ['[REDACTED]b[REDACTED]b[REDACTED]', 'abc', false],
         ['[REDACTED]b[REDACTED]b[REDACTED]', 'abbc', true],
         ['[REDACTED][REDACTED]', 'abc', true],
+        ['[REDACTED]x[REDACTED]x', 'ax', false],
+        ['x[REDACTED]x[REDACTED]', 'xa', false],
+        ['x[REDACTED]x[REDACTED]x', 'xx', false],
+        ['x[REDACTED]x[REDACTED]x', 'xxx', true],
     ];
     for (const [recorded, asked, covered] of cases) {
         expect(covers(recorded, asked), `${recorded} ${asked}`).toBe(covered);
@@ -162,6 +166,8 @@ test('a header is known however it is spelled, and only its credential goes', ()
     const cases: [string, string, string][] = [
         ['Authorization', 'Bearer a b', 'Bearer [REDACTED]'],
         ['proxy-authorization', 'a', '[REDACTED]'],
+        ['Proxy-Authorization', 'Basic a', 'Basic [REDACTED]'],
+        ['Set-Cookie', ';a=b', ';a=b'],
         ['Authorization', 'Bot [REDACTED:KEY]', 'Bot [REDACTED:KEY]'],
         ['Authorization', 'Bearer ', 'Bearer '],
         ['Set-Cookie', 'a=b=c; Path=/', 'a=[REDACTED]; Path=/'],
@@ -193,6 +199,8 @@ test('an id is the same number wherever it is', () => {
         ['%x5555', '%x1001'],
         ['%1é', '%1é'],
         ['%5', '%5'],
+        ['%ax5555', '%ax1001'],
+        ['%a5x5555', '%a5x1001'],
         ['8888', '1003'],
         ['none', 'none'],
         ['', ''],
@@ -203,6 +211,9 @@ test('an id is the same number wherever it is', () => {
     const ids = new Ids(1, 2, 7);
     expect([ids.shortest, ids.longest, ids.first]).toEqual([1, 2, 7]);
     expect(new Given(ids, []).renumbered('%1é 9')).toBe('%7é 8');
+    // A byte cut short by the end is none, so its digit is an id of its own.
+    expect(new Given(ids, []).renumbered('%5')).toBe('%7');
+    expect(new Given(ids, []).renumbered('a%')).toBe('a%');
     expect(new Given(ids, []).renumbered(`%1${at(0x1f600)}`)).toBe(`%7${at(0x1f600)}`);
 });
 

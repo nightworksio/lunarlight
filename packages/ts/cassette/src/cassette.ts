@@ -1,4 +1,4 @@
-import { same } from '@nightworksio/lunarlight-bytes';
+import { cut, same } from '@nightworksio/lunarlight-bytes';
 import { type Unanswered, withoutLogin } from '@nightworksio/lunarlight-http';
 
 import { withoutCredentials } from '@nightworksio/lunarlight-problem';
@@ -182,6 +182,6 @@ export function shown(asked: Asked): string {
  * refused, and a request for it matches nothing recorded.
  */
 export function address(url: string): string {
-    const [unfragmented = ''] = url.split('#', 1);
+    const unfragmented = cut(url, '#')?.[0] ?? url;
     return withoutLogin(unfragmented) ?? unfragmented;
 }

@@ -234,14 +234,13 @@ export function read(json: string, limits: Limits = new Limits()): Recording {
     return { recordedAt, exchanges: file.field('exchanges').list(exchange) };
 }
 
-const TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/u;
-
-/** The time `text` names, where it is written as the format writes one. */
+/**
+ * The time `text` names, where it is written as the format writes one: the time it is read as is
+ * written back as it is, so a text in any other form, or with a part out of range, is none.
+ */
 function time(text: string): Date | undefined {
     const date = new Date(text);
-    return TIME.test(text) && !Number.isNaN(date.getTime()) && written(date) === text
-        ? date
-        : undefined;
+    return !Number.isNaN(date.getTime()) && written(date) === text ? date : undefined;
 }
 
 /** `date` as the format writes a time, in whole seconds. */
@@ -291,9 +290,12 @@ function method(text: string): string | undefined {
  * package finds one.
  */
 export function isAddress(url: string): boolean {
-    const scheme = /^https?:\/\//u.exec(url)?.[0] ?? '';
-    const rest = scheme === '' ? '' : url.slice(scheme.length);
-    const [host = ''] = rest.split(/[/?]/u, 1);
+    const scheme = /^https?:\/\//u.exec(url)?.[0];
+    if (scheme === undefined) {
+        return false;
+    }
+    const rest = url.slice(scheme.length);
+    const host = rest.split(/[/?]/u, 1)[0];
     return host !== '' && !hasLogin(url) && !/[\0- #]/u.test(rest);
 }
 
@@ -321,7 +323,7 @@ function message(at: At): [Header[], Body] {
 function header(line: string): Header | undefined {
     const at = line.indexOf(': ');
     const [name, value] = [line.slice(0, at), line.slice(at + 2)];
-    return at >= 0 && malformed(name, value) === undefined && lower(name) !== 'transfer-encoding'
+    return at !== -1 && malformed(name, value) === undefined && lower(name) !== 'transfer-encoding'
         ? [name, value]
         : undefined;
 }
@@ -333,13 +335,12 @@ function readBody(at: At): [Body, boolean] {
         flag.wrong('`true`');
     }
     const scrubbed = flag !== undefined;
-    const given = (['text', 'base64', 'omitted'] as const).filter(
-        (form) => at.optional(form) !== undefined,
+    const [form, ...others] = (['text', 'base64', 'omitted'] as const).filter(
+        (one) => at.optional(one) !== undefined,
     );
-    if (given.length !== 1) {
+    if (form === undefined || others.length > 0) {
         return at.wrong('a body in one of its forms: `text`, `base64` or `omitted`');
     }
-    const form = given.join('');
     const held = at.field(form);
     if (form === 'text') {
         const parts = held.list((piece) =>
