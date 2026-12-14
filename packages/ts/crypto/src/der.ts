@@ -59,10 +59,9 @@ export function implicit(number: number): number {
  * `byte` is no byte.
  */
 export function tagFromByte(byte: number): number | undefined {
-    if (!Number.isInteger(byte) || byte < 0 || byte > 0xff) {
-        return undefined;
-    }
-    return tagAt(Uint8Array.of(byte))?.[0];
+    // A byte is the one number a byte holds as itself.
+    const written = Uint8Array.of(byte);
+    return written[0] === byte ? tagAt(written)?.[0] : undefined;
 }
 
 /** The class of the tag `of`. */
@@ -120,12 +119,6 @@ export const ED25519: Bytes = Uint8Array.of(0x2b, 0x65, 0x70);
 export const ML_DSA_44: Bytes = Uint8Array.of(0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x03, 0x11);
 export const ML_DSA_65: Bytes = Uint8Array.of(0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x03, 0x12);
 export const ML_DSA_87: Bytes = Uint8Array.of(0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x03, 0x13);
-
-/**
- * The most bytes a long-form length is written in. Four say up to 4 GiB, far beyond any key, and a
- * longer one is refused before it is read.
- */
-const LENGTH_BYTES = 4;
 
 const NOTHING: Bytes = new Uint8Array();
 
@@ -194,13 +187,13 @@ export class Reader {
         let length = first;
         let start = found[1] + 1;
         if (first >= 0x80) {
+            // A length in its shortest form has no zero first byte and is past what one byte says.
+            // An indefinite length, of no bytes, says 0; one cut short, or of more bytes than any
+            // input holds, is past the bytes that are left.
             const count = first & 0x7f;
             const bytes = this.#rest.subarray(start, start + count);
-            if (count === 0 || count > LENGTH_BYTES || bytes.length < count || bytes[0] === 0) {
-                return undefined;
-            }
             length = bytes.reduce((sum, byte) => sum * 256 + byte, 0);
-            if (length < 0x80) {
+            if (bytes[0] === 0 || length < 0x80) {
                 return undefined;
             }
             start += count;
@@ -234,7 +227,8 @@ export class Reader {
      * the structure it is in does not end where it must, and is refused there.
      */
     optional(tag: number): Bytes | undefined {
-        return this.peek() === tag ? this.element(tag) : undefined;
+        // What `element` does, since it leaves the reader where it was for any other element.
+        return this.element(tag);
     }
 
     /**
@@ -332,8 +326,9 @@ export function header(tag: number, length: number): Bytes {
  * from the elements it holds, each written first.
  */
 export function write(tag: number, ...parts: readonly Uint8Array[]): Bytes {
-    const content = joined(parts);
-    return joined([header(tag, content.length), content]);
+    // The parts are copied once, behind the header, so a secret among them leaves no other copy.
+    const length = parts.reduce((sum, part) => sum + part.length, 0);
+    return joined([header(tag, length), ...parts]);
 }
 
 /** `bytes` without the zeros in front of them, which say nothing of a number. */
@@ -379,13 +374,17 @@ export function armour(der: Bytes, label: string): string {
  */
 export function unarmour(text: string, decode = true): [string, Bytes] | undefined {
     const trimmed = trimmedWhite(text);
-    const opened = trimmed.startsWith('-----BEGIN ') ? trimmed.slice('-----BEGIN '.length) : '';
+    if (!trimmed.startsWith('-----BEGIN ')) {
+        return undefined;
+    }
+    const opened = trimmed.slice('-----BEGIN '.length);
+    // Where no dashes follow, there is no `-----END ` either.
     const at = opened.indexOf('-----');
     const after = opened.slice(at + 5);
     const label = opened.slice(0, at);
     const rest = after.slice(0, -5);
     const end = rest.lastIndexOf('-----END ');
-    if (at < 0 || !after.endsWith('-----') || end < 0 || rest.slice(end + 9) !== label) {
+    if (!after.endsWith('-----') || end < 0 || rest.slice(end + 9) !== label) {
         return undefined;
     }
     const inner = rest.slice(0, end);

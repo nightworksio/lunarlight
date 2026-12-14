@@ -232,7 +232,8 @@ export class PublicKey {
         if (n.length > MOST_RSA_BYTES) {
             throw new KeyError('too_large');
         }
-        if (n.length === 0 || e.length === 0 || e.length > n.length) {
+        // A modulus of no bytes is shorter than any exponent.
+        if (e.length === 0 || e.length > n.length) {
             throw new KeyError('invalid');
         }
         return new PublicKey('rsa', [n, e]);
@@ -314,14 +315,11 @@ export class PublicKey {
         if (longerThan(text, MOST_TEXT_BYTES)) {
             throw new KeyError('too_large');
         }
-        const [label, der] = unarmour(text) ?? [];
-        if (der !== undefined && label === PUBLIC_KEY) {
+        const [label, der] = unarmour(text) ?? notArmoured();
+        if (label === PUBLIC_KEY) {
             return PublicKey.fromSpki(der);
         }
-        if (der !== undefined && label === RSA_PUBLIC_KEY) {
-            return PublicKey.fromPkcs1(der);
-        }
-        throw new KeyError('armour');
+        return label === RSA_PUBLIC_KEY ? PublicKey.fromPkcs1(der) : notArmoured();
     }
 
     /** The kind of the key. */
@@ -376,9 +374,9 @@ export class PublicKey {
         }
         const bits = this.bits();
         const [last = 0] = modulus.subarray(-1);
-        // An exponent longer than five bytes is past the largest, and is not read as a number.
-        const value =
-            exponent.length > 5 ? 0 : exponent.reduce((value, byte) => value * 256 + byte, 0);
+        // An exponent longer than five bytes is past the largest, and so is the number it reads as,
+        // however inexactly.
+        const value = exponent.reduce((value, byte) => value * 256 + byte, 0);
         return (
             bits >= fewestBits &&
             bits <= MOST_RSA_BITS &&
@@ -486,6 +484,11 @@ export function encoding(): never {
     throw new KeyError('encoding');
 }
 
+/** Refuses a text that is not one PEM block of a key. */
+export function notArmoured(): never {
+    throw new KeyError('armour');
+}
+
 /** Refuses a structure that `reader` has not read to its end. */
 export function ended(reader: Reader): void {
     if (!reader.empty()) {
@@ -583,8 +586,9 @@ function coseEc2(members: Entries): PublicKey {
         return unsupported();
     }
     const yBytes = y.bytes() ?? encoding();
-    const length = curveLength(curve);
-    if (x.length !== length || yBytes.length !== length) {
+    // The point is held to its curve's length where it is made, so the two halves are of its
+    // length where they are of one.
+    if (x.length !== yBytes.length) {
         throw new KeyError('invalid');
     }
     return PublicKey.ec(curve, Uint8Array.of(UNCOMPRESSED, ...x, ...yBytes));

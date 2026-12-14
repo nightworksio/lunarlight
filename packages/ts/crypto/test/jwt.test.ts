@@ -88,4 +88,7 @@ test('claims show their names and nothing they say', () => {
         expect(shown).toContain('sub');
         expect(shown).not.toContain('joe');
     }
+    const two = claims.number('exp', 1);
+    expect(String(two)).toBe('JwtClaims { "sub", "exp" }');
+    expect(inspect(two)).toBe(`JwtClaims ${inspect(two.toJSON())}`);
 });

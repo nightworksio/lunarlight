@@ -14,8 +14,8 @@ import {
 } from './algorithm.ts';
 import { fromBase64url } from './base64url.ts';
 import { KeyError, naming } from './error.ts';
-import { ED25519_SEED_LENGTH, PrivateKey, SharedKey } from './private.ts';
-import { ED25519_LENGTH, MOST_TEXT_BYTES, PublicKey } from './public.ts';
+import { PrivateKey, SharedKey } from './private.ts';
+import { MOST_TEXT_BYTES, PublicKey } from './public.ts';
 
 /** The members of a JWK, as JSON reads them. */
 type Members = Readonly<Record<string, unknown>>;
@@ -97,8 +97,8 @@ export class Jwk {
     readonly #private: PrivateKey | undefined;
 
     private constructor(
-        [id, algorithm, usage]: readonly (string | undefined)[],
         [key, half]: Held,
+        [id, algorithm, usage]: readonly (string | undefined)[] = [],
     ) {
         this.#id = id;
         this.#algorithm = algorithm;
@@ -136,7 +136,7 @@ export class Jwk {
             const algorithm = member(members, 'alg');
             const usage = member(members, 'use');
             const type = member(members, 'kty') ?? refused('json');
-            return new Jwk([id, algorithm, usage], held(type, members, name));
+            return new Jwk(held(type, members, name), [id, algorithm, usage]);
         };
     }
 
@@ -145,14 +145,12 @@ export class Jwk {
      * nothing for an ML-DSA key, which JWS gives no form.
      */
     static publicOf(key: PublicKey): Jwk | undefined {
-        return key.toJwk() === undefined
-            ? undefined
-            : new Jwk([undefined, undefined, undefined], [key, undefined]);
+        return key.toJwk() === undefined ? undefined : new Jwk([key, undefined]);
     }
 
     /** The same key, named `id` by its `kid`. */
     withId(id: string): Jwk {
-        return new Jwk([id, this.#algorithm, this.#usage], [this.#key, this.#private]);
+        return new Jwk([this.#key, this.#private], [id, this.#algorithm, this.#usage]);
     }
 
     /**
@@ -160,7 +158,7 @@ export class Jwk {
      * none, since a JWK names an algorithm by that name alone.
      */
     withAlgorithm(algorithm: Algorithm): Jwk {
-        return new Jwk([this.#id, jwsNameOf(algorithm), this.#usage], [this.#key, this.#private]);
+        return new Jwk([this.#key, this.#private], [this.#id, jwsNameOf(algorithm), this.#usage]);
     }
 
     /**
@@ -168,7 +166,7 @@ export class Jwk {
      * encrypts.
      */
     withUsage(usage: string): Jwk {
-        return new Jwk([this.#id, this.#algorithm, usage], [this.#key, this.#private]);
+        return new Jwk([this.#key, this.#private], [this.#id, this.#algorithm, usage]);
     }
 
     /**
@@ -302,11 +300,8 @@ export class JwkSet {
         const keys: Jwk[] = [];
         const skipped: (string | undefined)[] = [];
         for (const member of listed as unknown[]) {
-            if (typeof member !== 'object' || member === null || Array.isArray(member)) {
-                skipped.push(undefined);
-                continue;
-            }
-            const one = member as Members;
+            // A member that is no object has no `kty` of its own, nor a `kid`.
+            const one = (member ?? {}) as Members;
             try {
                 keys.push(fromMembers(one, undefined));
             } catch {
@@ -428,14 +423,9 @@ function ec(members: Members, name: string | undefined): Held {
     point.set(x, 1);
     point.set(y, 1 + length);
     const public_ = PublicKey.ec(curve, point);
+    // A secret of another length than the curve's is refused as `invalid` where the key is made.
     const secret = bytes(members, 'd');
-    if (secret === undefined) {
-        return [public_, undefined];
-    }
-    if (secret.length !== length) {
-        refused('invalid');
-    }
-    return [public_, PrivateKey.ec(curve, secret, point, name)];
+    return [public_, secret === undefined ? undefined : PrivateKey.ec(curve, secret, point, name)];
 }
 
 /**
@@ -446,19 +436,11 @@ function okp(members: Members, name: string | undefined): Held {
     if ((member(members, 'crv') ?? refused('json')) !== 'Ed25519') {
         refused('unsupported');
     }
-    const x = required(members, 'x');
-    if (x.length !== ED25519_LENGTH) {
-        refused('invalid');
-    }
-    const public_ = PublicKey.ed25519(x);
+    // A key of another length is refused as `invalid` where it is made.
+    const public_ = PublicKey.ed25519(required(members, 'x'));
+    // A seed of another length is refused as `invalid` where the key is made.
     const seed = bytes(members, 'd');
-    if (seed === undefined) {
-        return [public_, undefined];
-    }
-    if (seed.length !== ED25519_SEED_LENGTH) {
-        refused('invalid');
-    }
-    return [public_, PrivateKey.ed25519(seed, name)];
+    return [public_, seed === undefined ? undefined : PrivateKey.ed25519(seed, name)];
 }
 
 function refused(kind: KeyError['kind']): never {

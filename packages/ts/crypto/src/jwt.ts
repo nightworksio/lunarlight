@@ -100,9 +100,9 @@ export function jwtHeader(algorithm: Algorithm, keyId?: string): string {
 
 /** The JSON object of `members`, in their order with no space, each text as `JSON.stringify` writes it. */
 function object(members: readonly (readonly [string, string | number])[]): string {
+    // A number is a safe integer, which JSON writes as `String` does.
     const written = members.map(
-        ([name, value]) =>
-            `${JSON.stringify(name)}:${typeof value === 'number' ? String(value) : JSON.stringify(value)}`,
+        ([name, value]) => `${JSON.stringify(name)}:${JSON.stringify(value)}`,
     );
     return `{${written.join(',')}}`;
 }

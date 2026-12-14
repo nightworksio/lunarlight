@@ -5,6 +5,7 @@ import { expect, test } from 'vitest';
 
 import { tables } from '../../tools/files.ts';
 import {
+    type Algorithm,
     AUTH_LENGTH,
     AgreementPrivateKey,
     AgreementPublicKey,
@@ -17,6 +18,7 @@ import {
     SALT_LENGTH,
     Subscription,
     fromBase64url,
+    nameOf,
 } from '../src/index.ts';
 
 /** The browser's key pair and authentication secret of RFC 8291, section 5. */
@@ -123,6 +125,25 @@ test('each failure names its kind and the secret', () => {
     expect(new CryptoError('unsupported').message).toBe(
         'no signature of the algorithm is made or checked here',
     );
+    expect(new CryptoError('unsupported', undefined, 'EcdsaP256Sha384').message).toBe(
+        'no signature of ES384 on P-256 is made or checked here',
+    );
+    // Each kind of key, as the crate's `KeyKind` reads, by an algorithm that takes it.
+    const kinds: readonly (readonly [Algorithm, string])[] = [
+        ['HmacSha256', 'a shared secret'],
+        ['RsaPssSha256', 'an RSA key'],
+        ['EcdsaP256Sha256', 'an EC key on P-256'],
+        ['EcdsaP384Sha384', 'an EC key on P-384'],
+        ['Ed25519', 'an Ed25519 key'],
+        ['MlDsa44', 'an ML-DSA-44 key'],
+        ['MlDsa65', 'an ML-DSA-65 key'],
+        ['MlDsa87', 'an ML-DSA-87 key'],
+    ];
+    for (const [algorithm, kind] of kinds) {
+        expect(new CryptoError('wrong_key', undefined, algorithm).message).toBe(
+            `the key is not a key ${nameOf(algorithm)} signs or verifies with; give ${kind}`,
+        );
+    }
 });
 
 test('a public key made from a Buffer holds a copy of it', () => {

@@ -14,9 +14,10 @@ export function base64url(bytes: Uint8Array): string {
  * or a key with two spellings is two to whatever remembers the ones it has seen.
  */
 export function fromBase64url(text: string): Bytes | undefined {
-    if (!/^[A-Za-z0-9_-]*$/.test(text) || text.length % 4 === 1) {
+    if (!/^[A-Za-z0-9_-]*$/.test(text)) {
         return undefined;
     }
     const standard = text.replaceAll('-', '+').replaceAll('_', '/');
+    // A length a byte cannot end at is padded to one Base64 refuses.
     return fromBase64(standard.padEnd(Math.ceil(standard.length / 4) * 4, '='));
 }

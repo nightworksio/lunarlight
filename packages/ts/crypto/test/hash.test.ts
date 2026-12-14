@@ -33,6 +33,8 @@ test('a hash is found by its name in its case alone, and digests by no other', a
     }
     for (const name of ['sha-256', 'Sha-256', 'SHA256', 'SHAKE256', 'SHA-256 ', '']) {
         expect(digestHashNamed(name), name).toBeUndefined();
-        await expect(digestBy(name as DigestHash, utf8('abc')), name).rejects.toThrow(TypeError);
+        await expect(digestBy(name as DigestHash, utf8('abc')), name).rejects.toThrow(
+            new TypeError(`no hash is named ${JSON.stringify(name)}`),
+        );
     }
 });

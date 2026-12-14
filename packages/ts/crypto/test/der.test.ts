@@ -41,6 +41,28 @@ describe('a tag', () => {
             expect(reader.empty()).toBe(true);
         }
         expect(write(der.explicit(701))).toEqual(bytes(0xbf, 0x85, 0x3d, 0x00));
+        // A group of zero past the first is no group that ends the number.
+        const reader = new der.Reader(bytes(0x9f, 0x81, 0x80, 0x00, 0x00));
+        expect(reader.any()?.tag).toBe(der.implicit(2 ** 14));
+        expect(reader.empty()).toBe(true);
+    });
+});
+
+describe('a length', () => {
+    const element = (...head: number[]): Uint8Array<ArrayBuffer> =>
+        bytes(der.OCTET_STRING, ...head, ...new Array<number>(0x80).fill(1));
+
+    test('of 128 bytes or more is written in the fewest bytes after the first, and read', () => {
+        const read = new der.Reader(element(0x81, 0x80)).any();
+        expect(read?.content).toHaveLength(0x80);
+    });
+
+    test('that is indefinite, or written with a zero first, is refused', () => {
+        for (const head of [[0x80], [0x82, 0x00, 0x80]]) {
+            const reader = new der.Reader(element(...head));
+            expect(reader.any(), String(head)).toBeUndefined();
+            expect(reader.rest()).toEqual(element(...head));
+        }
     });
 });
 
@@ -90,6 +112,17 @@ describe('an ML-DSA key', () => {
         ]);
     });
 
+    test('of EC2 is refused where its coordinates are of two lengths, which a point of the curve is not', () => {
+        // {1: 2, 3: -7, -1: 1, -2: x of 31 bytes, -3: y of 33}
+        const cose = bytes(
+            ...[0xa5, 0x01, 0x02, 0x03, 0x26, 0x20, 0x01, 0x21, 0x58, 0x1f],
+            ...new Array<number>(31).fill(1),
+            ...[0x22, 0x58, 0x21],
+            ...new Array<number>(33).fill(1),
+        );
+        expect(() => PublicKey.fromCose(cose)).toThrow(new KeyError('invalid'));
+    });
+
     test('passes on what goes wrong that is no refusal of its bytes', () => {
         const broken = new RangeError('out of memory');
         const reading = vi.spyOn(Document, 'readPrefix').mockImplementation(() => {
@@ -126,7 +159,8 @@ describe('a tag made from its one byte', () => {
             expect(made, String(byte)).toBe(new der.Reader(bytes(byte, 0)).peek());
             expect(made === undefined, String(byte)).toBe((byte & 0x1f) === 0x1f);
         }
-        for (const byte of [-1, 0x100, 1.5, Number.NaN]) {
+        // -2 and 0x1fe are each stored in a byte as 0xfe, which opens a tag of its own.
+        for (const byte of [-1, -2, 0x100, 0x1fe, 1.5, Number.NaN]) {
             expect(der.tagFromByte(byte), String(byte)).toBeUndefined();
         }
     });
@@ -186,6 +220,23 @@ describe('a PEM block', () => {
         }
         const broken = '-----BEGIN A-----\nnot base64!\n-----END A-----\n';
         expect(() => pem.unarmour(broken)).toThrow(expect.objectContaining({ kind: 'armour' }));
+        for (const text of [
+            // Eleven other characters where the opening line starts.
+            '-----BEGAN A-----\nAQ==\n-----END A-----',
+            // An end whose dashes are not last.
+            '-----BEGIN A-----\nAQ==\n-----END Aabcde',
+            // No end at all, though the text ends in the label and dashes.
+            '-----BEGIN A-----AQIDAQIDA-----',
+        ]) {
+            expect(() => pem.unarmour(text), text).toThrow(
+                expect.objectContaining({ kind: 'armour' }),
+            );
+        }
+        // Two blocks of a private key are no block, which is said before the label is read.
+        const two = `-----BEGIN PRIVATE KEY-----\nAQ==\n-----END PRIVATE KEY-----\n`;
+        expect(() => pem.unarmour(`${two}${two}`)).toThrow(
+            expect.objectContaining({ kind: 'armour' }),
+        );
         const kinds = ['armour', 'label', 'private'] as const;
         expect(kinds.map((kind) => new pem.PemError(kind).message)).toEqual([
             'the text is not one PEM block with nothing around it',

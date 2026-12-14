@@ -3,7 +3,7 @@
 import { type Bytes, longerThan, same, utf8 } from '@nightworksio/lunarlight-bytes';
 import { HoldsSecret, Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
 
-import { type Curve, type KeyKind, curveLength, curveOf, kindOf } from './algorithm.ts';
+import { type Curve, type KeyKind, curveLength, kindOf } from './algorithm.ts';
 import {
     BIT_STRING,
     CONTEXT_0,
@@ -31,12 +31,12 @@ import {
 import { KeyError, naming } from './error.ts';
 import {
     MOST_KEY_BYTES,
-    MOST_RSA_BYTES,
     MOST_TEXT_BYTES,
     PublicKey,
     curveOfOid,
     encoding,
     ended,
+    notArmoured,
     oidOf,
 } from './public.ts';
 
@@ -77,17 +77,14 @@ export class PrivateKey extends HoldsSecret {
             if (longerThan(text.expose(), MOST_TEXT_BYTES)) {
                 throw new KeyError('too_large');
             }
-            const [label, der] = unarmour(text.expose()) ?? [];
-            if (der !== undefined && label === PRIVATE_KEY) {
+            const [label, der] = unarmour(text.expose()) ?? notArmoured();
+            if (label === PRIVATE_KEY) {
                 return PrivateKey.#pkcs8(der, text.name);
             }
-            if (der !== undefined && label === RSA_PRIVATE_KEY) {
+            if (label === RSA_PRIVATE_KEY) {
                 return PrivateKey.#pkcs1(der, text.name);
             }
-            if (der !== undefined && label === EC_PRIVATE_KEY) {
-                return PrivateKey.#sec1(der, text.name);
-            }
-            throw new KeyError('armour');
+            return label === EC_PRIVATE_KEY ? PrivateKey.#sec1(der, text.name) : notArmoured();
         });
     }
 
@@ -124,7 +121,14 @@ export class PrivateKey extends HoldsSecret {
      * inverse of the second prime modulo the first. For {@link Jwk}.
      */
     static rsaNumbers(numbers: readonly Bytes[], name: string | undefined): PrivateKey {
-        return PrivateKey.#pkcs1(write(SEQUENCE, VERSION_0, ...numbers.map(integer)), name);
+        const integers = numbers.map(integer);
+        try {
+            return PrivateKey.#pkcs1(write(SEQUENCE, VERSION_0, ...integers), name);
+        } finally {
+            for (const one of integers) {
+                one.fill(0);
+            }
+        }
     }
 
     /**
@@ -132,33 +136,44 @@ export class PrivateKey extends HoldsSecret {
      * as RFC 5915 writes it, in PKCS#8. For {@link Jwk}.
      */
     static ec(curve: Curve, secret: Bytes, point: Bytes, name: string | undefined): PrivateKey {
-        const key = write(
-            SEQUENCE,
-            EC_VERSION,
-            write(OCTET_STRING, secret),
-            write(CONTEXT_1, write(BIT_STRING, Uint8Array.of(0), point)),
+        const half = write(CONTEXT_1, write(BIT_STRING, Uint8Array.of(0), point));
+        return wiping(write(OCTET_STRING, secret), (value) =>
+            wiping(write(SEQUENCE, EC_VERSION, value, half), (key) =>
+                PrivateKey.#pkcs8(wrap(ecAlgorithm(curve), key), name),
+            ),
         );
-        return PrivateKey.#pkcs8(wrap(ecAlgorithm(curve), key), name);
     }
 
     /** The Ed25519 key whose seed is `seed`, written as RFC 8410 writes it. For {@link Jwk}. */
     static ed25519(seed: Bytes, name: string | undefined): PrivateKey {
         const algorithm = write(SEQUENCE, oid(ED25519));
-        return PrivateKey.#pkcs8(wrap(algorithm, write(OCTET_STRING, seed)), name);
+        return wiping(write(OCTET_STRING, seed), (key) =>
+            PrivateKey.#pkcs8(wrap(algorithm, key), name),
+        );
     }
 
+    // Each of these is handed a copy of a key's DER that is its own, and wipes it once the key
+    // holds a copy of its own.
+
     static #pkcs8(der: Bytes, name: string | undefined): PrivateKey {
-        return new PrivateKey(kindOfPkcs8(der), new SecretBytes(der, name));
+        return wiping(
+            der,
+            (owned) => new PrivateKey(kindOfPkcs8(owned), new SecretBytes(owned, name)),
+        );
     }
 
     static #pkcs1(der: Bytes, name: string | undefined): PrivateKey {
-        rsa(der);
-        const algorithm = write(SEQUENCE, oid(RSA_ENCRYPTION), write(NULL));
-        return PrivateKey.#pkcs8(wrap(algorithm, der), name);
+        return wiping(der, (owned) => {
+            rsa(owned);
+            const algorithm = write(SEQUENCE, oid(RSA_ENCRYPTION), write(NULL));
+            return PrivateKey.#pkcs8(wrap(algorithm, owned), name);
+        });
     }
 
     static #sec1(der: Bytes, name: string | undefined): PrivateKey {
-        return PrivateKey.#pkcs8(wrap(ecAlgorithm(namedCurve(der)), der), name);
+        return wiping(der, (owned) =>
+            PrivateKey.#pkcs8(wrap(ecAlgorithm(namedCurve(owned)), owned), name),
+        );
     }
 
     /** The kind of the key. */
@@ -180,10 +195,8 @@ export class PrivateKey extends HoldsSecret {
      * as the DER does, and is a copy, which the caller may wipe once it has signed.
      */
     exposeEd25519Seed(): Bytes | undefined {
-        if (this.#kind !== 'ed25519') {
-            return undefined;
-        }
-        // The kind was read from this structure, so each part of it is where it was then.
+        // The kind was read from this structure, so each part of it is where it was then; a key of
+        // another kind holds a structure where an Ed25519 key holds its seed.
         const info = new Reader(whole(this.exposePkcs8(), SEQUENCE));
         info.version();
         info.element(SEQUENCE);
@@ -196,10 +209,8 @@ export class PrivateKey extends HoldsSecret {
      * key's curve when the key was, so it is one. For a VAPID key.
      */
     ecPoint(): Bytes | undefined {
-        if (curveOf(this.#kind) === undefined) {
-            return undefined;
-        }
-        // The kind was read from this structure, so each part of it is where it was then.
+        // The kind was read from this structure, so each part of it is where it was then; a key of
+        // another kind holds no `ECPrivateKey` where an EC key does.
         const info = new Reader(whole(this.exposePkcs8(), SEQUENCE));
         info.version();
         info.element(SEQUENCE);
@@ -252,9 +263,20 @@ function ecAlgorithm(curve: Curve): Bytes {
     return write(SEQUENCE, oid(EC_PUBLIC_KEY), oid(oidOf(curve)));
 }
 
+/** What `use` makes of `bytes`, a copy of a secret, which is wiped once it is done. */
+function wiping<T>(bytes: Bytes, use: (bytes: Bytes) => T): T {
+    try {
+        return use(bytes);
+    } finally {
+        bytes.fill(0);
+    }
+}
+
 /** The PKCS#8 key of `algorithm` whose own structure is `key`. */
 function wrap(algorithm: Bytes, key: Bytes): Bytes {
-    return write(SEQUENCE, VERSION_0, algorithm, write(OCTET_STRING, key));
+    return wiping(write(OCTET_STRING, key), (octets) =>
+        write(SEQUENCE, VERSION_0, algorithm, octets),
+    );
 }
 
 /**
@@ -331,9 +353,7 @@ function rsa(der: Bytes): void {
         }
     }
     ended(numbers);
-    if (modulus.length > MOST_RSA_BYTES) {
-        throw new KeyError('too_large');
-    }
+    // A modulus past `MOST_RSA_BYTES` is refused as `too_large` here.
     PublicKey.rsa(modulus, exponent);
 }
 
@@ -343,10 +363,11 @@ function rsa(der: Bytes): void {
  * written the way the RFC has it written.
  */
 function namedCurve(der: Bytes): Curve {
+    // The version and the private value are passed over to the curve here, and read where the key
+    // is read through on it.
     const key = new Reader(whole(der, SEQUENCE) ?? encoding());
-    if (key.version() === undefined || key.element(OCTET_STRING) === undefined) {
-        encoding();
-    }
+    key.version();
+    key.element(OCTET_STRING);
     const named = key.optional(CONTEXT_0) ?? encoding();
     return curveOfOid(whole(named, OID) ?? encoding());
 }

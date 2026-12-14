@@ -429,6 +429,11 @@ test('a time is its digits and a Z, of a day its month has', () => {
         at(UTC_TIME, '280431000000Z'),
         at(UTC_TIME, '270229000000Z'),
         at(GENERALIZED_TIME, '21000229000000Z'),
+        // A digit before the time or a character after it.
+        at(UTC_TIME, '0250101000000Z'),
+        at(UTC_TIME, '250101000000Z0'),
+        at(GENERALIZED_TIME, '020250101000000Z'),
+        at(GENERALIZED_TIME, '20250101000000Z0'),
         write(UTC_TIME, Uint8Array.of(0xff, ...utf8('50101000000Z'))),
         write(UTF8_STRING, utf8('250101000000Z')),
     ]) {

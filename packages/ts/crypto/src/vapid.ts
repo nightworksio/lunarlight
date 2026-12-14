@@ -63,6 +63,16 @@ export class VapidError extends TypeError {
     }
 }
 
+/** A secret of its own holding `key`'s DER, the copy it was made from wiped. */
+function heldOf(key: PrivateKey): SecretBytes {
+    const der = key.exposePkcs8();
+    try {
+        return new SecretBytes(der, key.name());
+    } finally {
+        der.fill(0);
+    }
+}
+
 /**
  * An application server's VAPID key: a private key on P-256 and the public point it carries.
  *
@@ -78,7 +88,7 @@ export class VapidKey extends HoldsSecret {
     readonly #written: string;
 
     private constructor(key: PrivateKey, point: Bytes) {
-        super(new SecretBytes(key.exposePkcs8(), key.name()));
+        super(heldOf(key));
         this.#private = key;
         this.#public = PublicKey.ec('P-256', point);
         this.#written = base64url(point);
@@ -155,9 +165,9 @@ export class Subject {
      * a {@link VapidError} of `subject` where it is not one.
      */
     static of(text: string): Subject {
-        const mailbox = text.startsWith(MAILTO) ? text.slice(MAILTO.length) : undefined;
-        const at = mailbox?.indexOf('@') ?? -1;
-        const addressed = mailbox !== undefined && at > 0 && at + 1 < mailbox.length;
+        // The first `@` of the mailbox, which is neither its first character nor the last.
+        const at = text.startsWith(MAILTO) ? text.indexOf('@', MAILTO.length) : 0;
+        const addressed = at > MAILTO.length && at + 1 < text.length;
         const site = text.startsWith(HTTPS) && host(text.slice(HTTPS.length)) !== undefined;
         if (
             utf8(text).length <= MOST_SUBJECT_BYTES &&

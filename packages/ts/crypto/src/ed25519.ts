@@ -20,7 +20,6 @@ const WEAK = new RegExp(
     '^(?:0[01]0{62}|(?:e[c-f]|f.)f{60}7f|' +
         '26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc05|' +
         'c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a)$',
-    'u',
 );
 
 /**
@@ -31,9 +30,7 @@ const WEAK = new RegExp(
  * itself.
  */
 export function ed25519Weak(point: Uint8Array): boolean {
-    if (point.length !== ED25519_LENGTH) {
-        return false;
-    }
+    // Bytes of another length are no 64 digits of hex, which every point of the list is.
     const last = ED25519_LENGTH - 1;
     const unsigned = Uint8Array.from(point, (byte, at) => (at === last ? byte & 0x7f : byte));
     return WEAK.test(hex(unsigned));

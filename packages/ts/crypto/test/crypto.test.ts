@@ -15,6 +15,7 @@ import {
     P256,
     P384,
     RSA_ENCRYPTION,
+    Reader,
     SEQUENCE,
     armour,
     integer,
@@ -38,11 +39,13 @@ import {
     PrivateKey,
     PublicKey,
     SharedKey,
+    VapidKey,
     base64url,
     curveLength,
     curveOf,
     fits,
     fromBase64url,
+    fromHex,
     fromHttp,
     fromJws,
     hashOf,
@@ -53,6 +56,7 @@ import {
     signatureFromDer,
     signatureToDer,
 } from '../src/index.ts';
+import { leftovers } from './leftovers.ts';
 
 /** RFC 8037's key, appendix A. */
 const SEED = 'nWGxne_9WmC6hEr0kuwsxERJxWl7MmkZcDusAxyuf2A';
@@ -223,6 +227,15 @@ test('an error says why and names the secret but never the key', () => {
     expect(new KeyError('too_large').message).toBe(
         'the key cannot be read: it is larger than a key is read',
     );
+    // Each reason, as the crate's `Reason` says it.
+    for (const [reason, says] of [
+        ['encoding', 'its bytes are not written as the structure of a key is'],
+        ['json', 'it is not a JWK of a key type with every member that type needs'],
+        ['unsupported', 'it is of an algorithm, a curve or a type that is not read here'],
+        ['invalid', 'a value in it has a length or a size that no key of its type has'],
+    ] as const) {
+        expect(new KeyError(reason).message).toBe(`the key cannot be read: ${says}`);
+    }
     try {
         PrivateKey.fromPem(Secret.named('SIGNING_KEY', 'no key'));
         expect.unreachable();
@@ -401,6 +414,10 @@ describe('a JWK', () => {
         expect(jwk.private()?.kind()).toBe('rsa');
         expect(jwk.public()?.bits()).toBe(17);
     });
+
+    test('of as many bytes as are read is read', () => {
+        expect(Jwk.read(okp().padEnd(MOST_TEXT_BYTES)).kind()).toBe('ed25519');
+    });
 });
 
 describe('a public key', () => {
@@ -431,6 +448,18 @@ describe('a public key', () => {
         expect(refused(() => PublicKey.fromPkcs1(new Uint8Array(MOST_KEY_BYTES + 1)))).toBe(
             'too_large',
         );
+        // As many bytes as a key may be are read, and are no key here.
+        expect(refused(() => PublicKey.fromSpki(new Uint8Array(MOST_KEY_BYTES)))).toBe('encoding');
+        expect(refused(() => PublicKey.fromPkcs1(new Uint8Array(MOST_KEY_BYTES)))).toBe('encoding');
+        expect(
+            refused(() => PrivateKey.fromPkcs1(SecretBytes.of(new Uint8Array(MOST_KEY_BYTES)))),
+        ).toBe('encoding');
+        // A point that opens with neither 4 nor a compressed point's sign, at either length.
+        for (const length of [64, 32]) {
+            expect(
+                refused(() => PublicKey.ec('P-256', Uint8Array.from([5, ...repeated(1, length)]))),
+            ).toBe('invalid');
+        }
         expect(refused(() => PublicKey.fromPem(' '.repeat(MOST_TEXT_BYTES + 1)))).toBe('too_large');
         expect(refused(() => PublicKey.fromPem('é'.repeat(MOST_TEXT_BYTES / 2 + 1)))).toBe(
             'too_large',
@@ -483,6 +512,8 @@ describe('a public key', () => {
     const key = [0x03, 0x21, 0x00, ...repeated(1, 32)];
     const rsa = [0x06, 0x09, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x01];
     const ec = [0x06, 0x07, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01];
+    // The RSA key of 11 and 3 in PKCS#1, as a key's BIT STRING.
+    const pkcs1 = [0x03, 0x09, 0x00, 0x30, 0x06, 0x02, 0x01, 0x0b, 0x02, 0x01, 0x03];
     const info = (...parts: number[][]): number[] =>
         Array.from(sequence(...parts.map((part) => bytes(...part))));
 
@@ -493,8 +524,8 @@ describe('a public key', () => {
         ['encoding', info(ed25519, key, [0x05, 0x00])],
         ['encoding', info(key)],
         ['encoding', info([0x30, 0x05, 0x05, 0x03, 0x2b, 0x65, 0x70], key)],
-        ['encoding', info(info(rsa, [0x05, 0x02, 0, 0]), [0x03, 0x01, 0x00])],
-        ['encoding', info(info(rsa, [0x05, 0x00, 0x05, 0x00]), [0x03, 0x01, 0x00])],
+        ['encoding', info(info(rsa, [0x05, 0x02, 0, 0]), pkcs1)],
+        ['encoding', info(info(rsa, [0x05, 0x00, 0x05, 0x00]), pkcs1)],
         ['encoding', info(info(ec), [0x03, 0x01, 0x00])],
         ['encoding', info(info(ec, Array.from(oid(P384)), [0x05, 0x00]), [0x03, 0x01, 0x00])],
         [
@@ -601,6 +632,14 @@ describe('a private key', () => {
     const ec = sequence(oid(EC_PUBLIC_KEY), oid(P256));
     const sec1 = (...parts: Bytes[]): Bytes => sequence(version(0), ec, octets(sequence(...parts)));
     const secret = octets(bytes(1));
+    // A key each structure around it takes: the RSA key of eight small numbers, and an EC key of
+    // a private value alone.
+    const toy = bytes(
+        ...[0x30, 0x1c, 0x02, 0x01, 0x00, 0x02, 0x02, 0x00, 0xc5, 0x02, 0x01, 0x03, 0x02, 0x01],
+        ...[0x05, 0x02, 0x01, 0x07, 0x02, 0x01, 0x0b, 0x02, 0x01, 0x0d, 0x02, 0x01, 0x11, 0x02],
+        ...[0x01, 0x13],
+    );
+    const scalar = octets(repeated(1, 32));
 
     test.each([
         ['encoding', sequence(version(2), ed25519, seeded)],
@@ -621,14 +660,18 @@ describe('a private key', () => {
         ['unsupported', sequence(version(0), sequence(oid(bytes(0x2b, 0x65, 0x6e))), seeded)],
         [
             'encoding',
-            sequence(version(0), sequence(oid(RSA_ENCRYPTION), bytes(0x05, 0x02, 0, 0)), octets()),
+            sequence(
+                version(0),
+                sequence(oid(RSA_ENCRYPTION), bytes(0x05, 0x02, 0, 0)),
+                octets(toy),
+            ),
         ],
         [
             'encoding',
             sequence(
                 version(0),
                 sequence(oid(RSA_ENCRYPTION), bytes(0x05, 0x00, 0x05, 0x00)),
-                octets(),
+                octets(toy),
             ),
         ],
         [
@@ -641,7 +684,7 @@ describe('a private key', () => {
             sequence(
                 version(0),
                 sequence(oid(EC_PUBLIC_KEY), oid(P256), bytes(0x05, 0x00)),
-                octets(),
+                octets(sequence(version(1), scalar)),
             ),
         ],
         [
@@ -658,6 +701,7 @@ describe('a private key', () => {
         ['encoding', sec1(version(1), bytes(0x02, 0x01, 0x01))],
         ['invalid', sec1(version(1), secret)],
         ['invalid', sec1(version(1), secret, write(CONTEXT_0, oid(P384)))],
+        ['invalid', sec1(version(1), scalar, write(CONTEXT_0, oid(P384)))],
         ['encoding', sec1(version(1), secret, write(CONTEXT_0, bytes(0x05, 0x00)))],
         ['encoding', sec1(version(1), secret, write(CONTEXT_0, oid(P256), bytes(0x05, 0x00)))],
         ['encoding', sec1(version(1), secret, write(CONTEXT_1, bytes(0x05, 0x00)))],
@@ -665,6 +709,7 @@ describe('a private key', () => {
         ['invalid', sec1(version(1), secret, write(CONTEXT_1, bytes(0x03, 0x02, 0x00, 0x04)))],
         ['encoding', sec1(version(1), secret, bytes(0x05, 0x00))],
         ['too_large', new Uint8Array(MOST_KEY_BYTES + 1)],
+        ['encoding', new Uint8Array(MOST_KEY_BYTES)],
     ])('that is no PKCS#8 key is refused as %s: %#', (kind, der) => {
         expect(refused(() => PrivateKey.fromPkcs8(SecretBytes.of(der)))).toBe(kind);
         expect(() => PrivateKey.fromPkcs8(SecretBytes.named('KEY', der))).toThrow(
@@ -871,6 +916,72 @@ test('an ECDSA signature is written in both forms', () => {
     expect(signatureFromDer('P-256', der)).toEqual(fixed);
     expect(signatureFromDer('P-384', der)).not.toEqual(fixed);
     expect(signatureToDer('P-256', fixed.subarray(1))).toBeUndefined();
+    // An `s` longer than the curve's numbers, after an `r` that is not.
+    const longer = fromHex(`30450220${'01'.repeat(32)}0221${'01'.repeat(33)}`);
+    expect(signatureFromDer('P-256', longer ?? new Uint8Array())).toBeUndefined();
+});
+
+describe('a key read or made', () => {
+    /** How many of the buffers `run` leaves hold `secret`. */
+    const copies = (secret: Bytes, run: () => void): number =>
+        leftovers(run).filter((left) => left.includes(hex(secret))).length;
+
+    test('keeps one copy of its secret, and leaves no other', async () => {
+        const seed = repeated(7, 32);
+        expect(copies(seed, () => PrivateKey.ed25519(seed, undefined))).toBe(1);
+        const pkcs8 = SecretBytes.of(decoded(PKCS8));
+        expect(copies(decoded(PKCS8).subarray(-32), () => PrivateKey.fromPkcs8(pkcs8))).toBe(1);
+
+        const ec = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, [
+            'sign',
+        ]);
+        const jwk = (await crypto.subtle.exportKey('jwk', ec.privateKey)) as Record<string, string>;
+        const number = (name: string): Bytes => fromBase64url(jwk[name] ?? '') ?? bytes();
+        const point = Uint8Array.from([4, ...number('x'), ...number('y')]);
+        const scalar = number('d');
+        const written = base64url(point);
+        // A VAPID key holds its secret as the private key it carries does.
+        expect(
+            copies(scalar, () => VapidKey.fromBase64url(written, Secret.of(jwk['d'] ?? ''))),
+        ).toBe(2);
+        const sec1 = SecretBytes.of(
+            write(
+                SEQUENCE,
+                bytes(0x02, 0x01, 0x01),
+                write(OCTET_STRING, scalar),
+                write(CONTEXT_0, oid(P256)),
+            ),
+        );
+        expect(copies(scalar, () => PrivateKey.fromSec1(sec1))).toBe(1);
+
+        const rsa = await crypto.subtle.generateKey(
+            {
+                name: 'RSASSA-PKCS1-v1_5',
+                modulusLength: 2048,
+                publicExponent: bytes(1, 0, 1),
+                hash: 'SHA-256',
+            },
+            true,
+            ['sign'],
+        );
+        const rsaJwk = (await crypto.subtle.exportKey('jwk', rsa.privateKey)) as Record<
+            string,
+            string
+        >;
+        const rsaNumber = (name: string): Bytes => fromBase64url(rsaJwk[name] ?? '') ?? bytes();
+        const numbers = ['n', 'e', 'd', 'p', 'q', 'dp', 'dq', 'qi'].map(rsaNumber);
+        const exponent = rsaNumber('d');
+        expect(copies(exponent, () => PrivateKey.rsaNumbers(numbers, undefined))).toBe(1);
+        const info = new Reader(
+            new Reader(
+                new Uint8Array(await crypto.subtle.exportKey('pkcs8', rsa.privateKey)),
+            ).element(SEQUENCE),
+        );
+        info.version();
+        info.element(SEQUENCE);
+        const pkcs1 = SecretBytes.of(info.element(OCTET_STRING) ?? bytes());
+        expect(copies(exponent, () => PrivateKey.fromPkcs1(pkcs1))).toBe(1);
+    });
 });
 
 describe('an Ed25519 key', () => {
@@ -897,7 +1008,13 @@ describe('an Ed25519 key', () => {
             'sign',
         ]);
         const pkcs8 = new Uint8Array(await crypto.subtle.exportKey('pkcs8', ec.privateKey));
-        expect(PrivateKey.fromPkcs8(SecretBytes.of(pkcs8)).exposeEd25519Seed()).toBeUndefined();
+        const other = PrivateKey.fromPkcs8(SecretBytes.of(pkcs8));
+        expect(other.exposeEd25519Seed()).toBeUndefined();
+        // The seed, and an EC key's point, are each a copy of their own, which holds nothing of
+        // the rest of the key.
+        expect(key.exposeEd25519Seed()?.buffer.byteLength).toBe(32);
+        expect(other.ecPoint()?.buffer.byteLength).toBe(65);
+        expect(key.ecPoint()).toBeUndefined();
     });
 });
 
