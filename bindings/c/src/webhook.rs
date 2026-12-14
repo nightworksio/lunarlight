@@ -17,12 +17,13 @@ pub mod sign;
 use std::mem::MaybeUninit;
 
 use lunarlight_bridge::webhook::{self, Verified};
-use lunarlight_bridge::{Failure, Step, Task};
+use lunarlight_bridge::{Failure, Task};
 
 use crate::abi::{
     LunarlightBuffer, LunarlightFailure, LunarlightStatus, LunarlightStr, answered, bytes, called,
-    handed, held, place, refused, text, told,
+    handed, held, refused, text,
 };
+use crate::task::{self, Asking};
 
 /// A delivery that is its vendor's.
 pub struct LunarlightVerified(pub(crate) Verified);
@@ -138,7 +139,7 @@ pub unsafe extern "C" fn lunarlight_verified_once(
         let verified = held(verified, "the delivery")?;
         // SAFETY: the caller lends `until_len` bytes at `until`.
         let until = unsafe { text(until, until_len) }?;
-        stepped(out, task, || verified.0.once(until))
+        task::stepped(out, task, || verified.0.once(until))
     })
 }
 
@@ -155,9 +156,7 @@ pub extern "C" fn lunarlight_once_task_question(
     out: Option<&mut MaybeUninit<LunarlightStr>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        told(out, LunarlightStr::of(held(task, "the task")?.0.question()))
-    })
+    task::question(task, out, failure)
 }
 
 /// Takes `task` on with the answer the JSON at `answer` writes, and answers
@@ -177,12 +176,9 @@ pub unsafe extern "C" fn lunarlight_once_task_answer(
     next: Option<&mut MaybeUninit<Option<Box<LunarlightOnceTask>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let task = held(task, "the task")?;
-        // SAFETY: the caller lends `answer_len` bytes at `answer`.
-        let answer = unsafe { text(answer, answer_len) }?;
-        stepped(out, next, || task.0.answer(answer))
-    })
+    // SAFETY: the caller lends `answer_len` bytes at `answer`, and uses
+    // `task` no more, as `task::answer` asks.
+    unsafe { task::answer(task, answer, answer_len, out, next, failure) }
 }
 
 /// Frees `task`, which then asks nothing more. A null `task` is nothing to
@@ -192,20 +188,27 @@ pub extern "C" fn lunarlight_once_task_free(task: Option<Box<LunarlightOnceTask>
     drop(task);
 }
 
-/// What the step `step` makes comes to: the delivery written to `out`, or
-/// the task written to `task`.
-fn stepped(
-    out: Option<&mut MaybeUninit<Option<Box<LunarlightVerified>>>>,
-    task: Option<&mut MaybeUninit<Option<Box<LunarlightOnceTask>>>>,
-    step: impl FnOnce() -> Step<Verified>,
-) -> Result<LunarlightStatus, Failure> {
-    let (out, task) = (place(out)?, place(task)?);
-    match step() {
-        Step::Done(done) => handed(Some(out), LunarlightVerified(done?)),
-        Step::Asks(asks) => {
-            task.write(Some(Box::new(LunarlightOnceTask(asks))));
-            Ok(LunarlightStatus::Asks)
-        }
+impl Asking for LunarlightOnceTask {
+    type Answer = Verified;
+    type Out = Option<Box<LunarlightVerified>>;
+
+    fn of(task: Task<Verified>) -> Self {
+        Self(task)
+    }
+
+    fn task(&self) -> &Task<Verified> {
+        &self.0
+    }
+
+    fn taken(self) -> Task<Verified> {
+        self.0
+    }
+
+    fn done(
+        out: &mut MaybeUninit<Option<Box<LunarlightVerified>>>,
+        answer: Verified,
+    ) -> Result<LunarlightStatus, Failure> {
+        handed(Some(out), LunarlightVerified(answer))
     }
 }
 
@@ -225,13 +228,17 @@ pub unsafe extern "C" fn lunarlight_webhook_refused(
     refusal: Option<&mut MaybeUninit<LunarlightFailure>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        // SAFETY: the caller lends `kind_len` bytes at `kind`.
-        let kind = unsafe { text(kind, kind_len) }?;
-        // SAFETY: the caller lends `about_len` bytes at `about`.
-        let about = unsafe { text(about, about_len) }?;
-        refused(refusal, &webhook::refused(kind, about)?)
-    })
+    // SAFETY: the caller lends `kind_len` bytes at `kind` and `about_len`
+    // at `about`, as `refused` asks.
+    unsafe {
+        refused(
+            (kind, kind_len),
+            (about, about_len),
+            refusal,
+            failure,
+            webhook::refused,
+        )
+    }
 }
 
 /// What a refusal says of the time the text at `name` names, where it is

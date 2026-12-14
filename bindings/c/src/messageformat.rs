@@ -10,12 +10,13 @@
 use std::mem::MaybeUninit;
 
 use lunarlight_bridge::messageformat::{self, Message, PluralForms, PluralRules};
-use lunarlight_bridge::{Step, Task};
+use lunarlight_bridge::Task;
 
 use crate::abi::{
     LunarlightBuffer, LunarlightFailure, LunarlightStatus, LunarlightStr, answered, called, handed,
-    held, place, text, told,
+    held, text, told,
 };
+use crate::task::{self, Asking};
 
 /// A message that was read, and has nothing wrong with it.
 pub struct LunarlightMessage(Message);
@@ -164,7 +165,7 @@ pub unsafe extern "C" fn lunarlight_message_format(
         let message = held(message, "the message")?;
         // SAFETY: the caller lends `request_len` bytes at `request`.
         let request = unsafe { text(request, request_len) }?;
-        stepped(out, task, || message.0.format(request))
+        task::stepped(out, task, || message.0.format(request))
     })
 }
 
@@ -175,9 +176,7 @@ pub extern "C" fn lunarlight_message_task_question(
     out: Option<&mut MaybeUninit<LunarlightStr>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        told(out, LunarlightStr::of(held(task, "the task")?.0.question()))
-    })
+    task::question(task, out, failure)
 }
 
 /// Takes `task` on with the answer the JSON at `answer` writes, and answers
@@ -197,12 +196,9 @@ pub unsafe extern "C" fn lunarlight_message_task_answer(
     next: Option<&mut MaybeUninit<Option<Box<LunarlightMessageTask>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let task = held(task, "the task")?;
-        // SAFETY: the caller lends `answer_len` bytes at `answer`.
-        let answer = unsafe { text(answer, answer_len) }?;
-        stepped(out, next, || task.0.answer(answer))
-    })
+    // SAFETY: the caller lends `answer_len` bytes at `answer`, and uses
+    // `task` no more, as `task::answer` asks.
+    unsafe { task::answer(task, answer, answer_len, out, next, failure) }
 }
 
 /// Frees `task`, which then asks nothing more. A null `task` is nothing to
@@ -218,20 +214,27 @@ pub extern "C" fn lunarlight_message_free(message: Option<Box<LunarlightMessage>
     drop(message);
 }
 
-/// What the step `step` makes comes to: the text written to `out`, or the
-/// task written to `task`.
-fn stepped(
-    out: Option<&mut MaybeUninit<LunarlightBuffer>>,
-    task: Option<&mut MaybeUninit<Option<Box<LunarlightMessageTask>>>>,
-    step: impl FnOnce() -> Step<String>,
-) -> Result<LunarlightStatus, lunarlight_bridge::Failure> {
-    let (out, task) = (place(out)?, place(task)?);
-    match step() {
-        Step::Done(done) => answered(Some(out), done?),
-        Step::Asks(asks) => {
-            task.write(Some(Box::new(LunarlightMessageTask(asks))));
-            Ok(LunarlightStatus::Asks)
-        }
+impl Asking for LunarlightMessageTask {
+    type Answer = String;
+    type Out = LunarlightBuffer;
+
+    fn of(task: Task<String>) -> Self {
+        Self(task)
+    }
+
+    fn task(&self) -> &Task<String> {
+        &self.0
+    }
+
+    fn taken(self) -> Task<String> {
+        self.0
+    }
+
+    fn done(
+        out: &mut MaybeUninit<LunarlightBuffer>,
+        answer: String,
+    ) -> Result<LunarlightStatus, lunarlight_bridge::Failure> {
+        answered(Some(out), answer)
     }
 }
 

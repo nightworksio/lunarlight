@@ -125,6 +125,8 @@ pub mod secret;
 pub mod statement;
 #[cfg(feature = "webhook")]
 pub mod webhook;
+#[cfg(any(feature = "messageformat", feature = "webhook"))]
+mod task;
 
 use std::mem::MaybeUninit;
 

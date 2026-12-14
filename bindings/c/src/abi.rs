@@ -112,9 +112,10 @@ impl LunarlightFailure {
 }
 
 /// The kind of a call that broke off where the library panicked, which no
-/// code of it does on purpose. It is a fault of the library, never the
-/// caller's, and a host reports it as one.
-pub const FAULT: &str = "fault";
+/// code of it does on purpose: the bridge's [`Failure::FAULT`], which every
+/// language shares. It is a fault of the library, never the caller's, and a
+/// host reports it as one.
+pub const FAULT: &str = Failure::FAULT;
 
 /// What `work` comes to, as the host is told it: its status, or a failure
 /// written into `failure`, where the host hands one. A panic is caught here,
@@ -126,7 +127,7 @@ pub(crate) fn called(
     let failed = match catch_unwind(AssertUnwindSafe(work)) {
         Ok(Ok(status)) => return status,
         Ok(Err(failed)) => failed,
-        Err(_) => Failure::new(FAULT, "the library broke off where it panicked"),
+        Err(_) => Failure::new(FAULT, Failure::FAULT_SAID),
     };
     if let Some(failure) = failure {
         failure.write(LunarlightFailure::of(&failed));
@@ -329,19 +330,31 @@ pub(crate) fn answered_or_none(
     }
 }
 
-/// Hands `refusal` over where `out` points, as a failure the host frees:
-/// a refusal a host makes itself, as the engine tells it.
+/// The refusal of the kind named by the text `kind` about what the JSON
+/// `about` describes, as `engine` tells it, written into `refusal` as a
+/// failure the host frees: the one shape of every `_refused` function, for
+/// a host that makes a refusal itself.
 ///
-/// # Errors
+/// # Safety
 ///
-/// As [`place`].
+/// As [`text`] asks, of each of the two texts.
 #[cfg(any(feature = "locale", feature = "redact", feature = "webhook"))]
-pub(crate) fn refused(
-    out: Option<&mut MaybeUninit<LunarlightFailure>>,
-    refusal: &Failure,
-) -> Result<LunarlightStatus, Failure> {
-    place(out)?.write(LunarlightFailure::of(refusal));
-    Ok(LunarlightStatus::Done)
+pub(crate) unsafe fn refused(
+    (kind, kind_len): (*const u8, usize),
+    (about, about_len): (*const u8, usize),
+    refusal: Option<&mut MaybeUninit<LunarlightFailure>>,
+    failure: Option<&mut MaybeUninit<LunarlightFailure>>,
+    engine: impl FnOnce(&str, &str) -> Result<Failure, Failure>,
+) -> LunarlightStatus {
+    called(failure, || {
+        // SAFETY: this function's caller lends `kind_len` bytes at `kind`.
+        let kind = unsafe { text(kind, kind_len) }?;
+        // SAFETY: this function's caller lends `about_len` bytes at `about`.
+        let about = unsafe { text(about, about_len) }?;
+        let made = engine(kind, about)?;
+        place(refusal)?.write(LunarlightFailure::of(&made));
+        Ok(LunarlightStatus::Done)
+    })
 }
 
 /// Hands `handle` over where `out` points, for the host to free.

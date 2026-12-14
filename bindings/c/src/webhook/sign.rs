@@ -3,6 +3,7 @@
 //! answer.
 
 use std::mem::MaybeUninit;
+use std::ptr;
 
 use lunarlight_bridge::webhook;
 
@@ -47,9 +48,15 @@ pub unsafe extern "C" fn lunarlight_webhook_refused_to_sign(
     refusal: Option<&mut MaybeUninit<LunarlightFailure>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        // SAFETY: the caller lends `kind_len` bytes at `kind`.
-        let kind = unsafe { text(kind, kind_len) }?;
-        refused(refusal, &webhook::refused_to_sign(kind)?)
-    })
+    // SAFETY: the caller lends `kind_len` bytes at `kind`, as `refused`
+    // asks; the refusal to sign is about nothing more, so it is lent none.
+    unsafe {
+        refused(
+            (kind, kind_len),
+            (ptr::null(), 0),
+            refusal,
+            failure,
+            |kind, _| webhook::refused_to_sign(kind),
+        )
+    }
 }

@@ -513,11 +513,15 @@ pub unsafe extern "C" fn lunarlight_locale_refused(
     refusal: Option<&mut MaybeUninit<LunarlightFailure>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        // SAFETY: the caller lends `kind_len` bytes at `kind`.
-        let kind = unsafe { text(kind, kind_len) }?;
-        // SAFETY: the caller lends `about_len` bytes at `about`.
-        let about = unsafe { text(about, about_len) }?;
-        refused(refusal, &locale::refused(kind, about)?)
-    })
+    // SAFETY: the caller lends `kind_len` bytes at `kind` and `about_len`
+    // at `about`, as `refused` asks.
+    unsafe {
+        refused(
+            (kind, kind_len),
+            (about, about_len),
+            refusal,
+            failure,
+            locale::refused,
+        )
+    }
 }
