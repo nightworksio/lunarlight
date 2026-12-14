@@ -59,7 +59,8 @@ export interface Sent {
  */
 export function read(provider: Provider, response: HttpResponse): Sent {
     const body = typeof response.body === 'string' ? utf8(response.body) : response.body;
-    const document = body !== null && body.length <= MOST_ANSWER_BYTES ? objectOf(body) : undefined;
+    // One past the bound is read as no object, by the limits it is read within.
+    const document = body === null ? undefined : objectOf(body);
     if (succeeded(response)) {
         const id = provider === 'graph' ? undefined : identified(provider, document);
         const thread = provider === 'gmail' ? member(document, ['threadId']) : undefined;
