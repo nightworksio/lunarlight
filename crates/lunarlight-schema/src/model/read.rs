@@ -273,6 +273,13 @@ impl Reader<'_> {
             }
             return Ok(Type::Any);
         };
+        self.typed(id, keywords, set)
+    }
+
+    /// The type of a schema whose `type` names the types of `set`: each
+    /// one it names, one of them where it names several, and null beside
+    /// them where it names null.
+    fn typed(&mut self, id: usize, keywords: &Keywords, set: u8) -> Result<Type, Error> {
         let mut types = Vec::new();
         for (name, bit) in TYPES {
             // A number holds every integer, so `["number", "integer"]` is a

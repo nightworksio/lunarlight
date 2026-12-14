@@ -313,15 +313,33 @@ impl Run<'_> {
         if keywords.min_items.is_some_and(|least| length < least) {
             return Ok(Some(off(id, "minItems", value)));
         }
-        if keywords.unique_items {
-            for (at, one) in items.iter().enumerate() {
-                for other in items.iter().skip(at.saturating_add(1)) {
-                    if self.equal(one, other)? {
-                        return Ok(Some(off(id, "uniqueItems", value)));
-                    }
+        if keywords.unique_items && self.repeats(items)? {
+            return Ok(Some(off(id, "uniqueItems", value)));
+        }
+        if let Some(found) = self.each_item(keywords, items, deeper)? {
+            return Ok(Some(found));
+        }
+        match keywords.contains {
+            Some(schema) => self.contained(id, schema, keywords, items, value, deeper),
+            None => Ok(None),
+        }
+    }
+
+    /// Whether two of `items` are equal, which `uniqueItems` refuses.
+    fn repeats(&mut self, items: &[Json]) -> Result<bool, Error> {
+        for (at, one) in items.iter().enumerate() {
+            for other in items.iter().skip(at.saturating_add(1)) {
+                if self.equal(one, other)? {
+                    return Ok(true);
                 }
             }
         }
+        Ok(false)
+    }
+
+    /// `prefixItems` over the items at their places, then `items` over
+    /// those past them.
+    fn each_item(&mut self, keywords: &Keywords, items: &[Json], deeper: usize) -> Outcome {
         for (schema, item) in keywords.prefix_items.iter().zip(items) {
             if let Some(found) = self.apply(*schema, item, deeper)? {
                 return Ok(Some(found));
@@ -334,25 +352,38 @@ impl Run<'_> {
                 }
             }
         }
-        if let Some(schema) = keywords.contains {
-            let mut count: u64 = 0;
-            for item in items {
-                if self.apply(schema, item, deeper)?.is_none() {
-                    count = count.saturating_add(1);
-                }
+        Ok(None)
+    }
+
+    /// `contains`, which `schema` is, with `minContains` and
+    /// `maxContains`: how many of `items` it holds is held to them, and
+    /// with no `minContains`, at least one must be.
+    fn contained(
+        &mut self,
+        id: usize,
+        schema: usize,
+        keywords: &Keywords,
+        items: &[Json],
+        value: &Json,
+        deeper: usize,
+    ) -> Outcome {
+        let mut count: u64 = 0;
+        for item in items {
+            if self.apply(schema, item, deeper)?.is_none() {
+                count = count.saturating_add(1);
             }
-            let least = keywords.min_contains.unwrap_or(1);
-            if count < least {
-                let keyword = if keywords.min_contains.is_some() {
-                    "minContains"
-                } else {
-                    "contains"
-                };
-                return Ok(Some(off(id, keyword, value)));
-            }
-            if keywords.max_contains.is_some_and(|most| count > most) {
-                return Ok(Some(off(id, "maxContains", value)));
-            }
+        }
+        let least = keywords.min_contains.unwrap_or(1);
+        if count < least {
+            let keyword = if keywords.min_contains.is_some() {
+                "minContains"
+            } else {
+                "contains"
+            };
+            return Ok(Some(off(id, keyword, value)));
+        }
+        if keywords.max_contains.is_some_and(|most| count > most) {
+            return Ok(Some(off(id, "maxContains", value)));
         }
         Ok(None)
     }
@@ -373,9 +404,42 @@ impl Run<'_> {
         if keywords.min_properties.is_some_and(|least| length < least) {
             return Ok(Some(off(id, "minProperties", value)));
         }
+        if let Some(keyword) = self.missing(keywords, value)? {
+            return Ok(Some(off(id, keyword, value)));
+        }
+        if let Some(found) = self.each_member(keywords, members, value, deeper)? {
+            return Ok(Some(found));
+        }
+        if let Some(schema) = keywords.additional_properties
+            && let Some(found) = self.additional(schema, keywords, members, deeper)?
+        {
+            return Ok(Some(found));
+        }
+        if let Some(schema) = keywords.property_names
+            && let Some(found) = self.each_name(schema, members, deeper)?
+        {
+            return Ok(Some(found));
+        }
+        for (name, schema) in &keywords.dependent_schemas {
+            if self.member(value, name)?.is_some()
+                && let Some(found) = self.apply(*schema, value, deeper)?
+            {
+                return Ok(Some(found));
+            }
+        }
+        Ok(None)
+    }
+
+    /// The keyword a member `value` lacks refuses it by: `required`, or
+    /// `dependentRequired` for a member another that is there needs.
+    fn missing(
+        &mut self,
+        keywords: &Keywords,
+        value: &Json,
+    ) -> Result<Option<&'static str>, Error> {
         for name in &keywords.required {
             if self.member(value, name)?.is_none() {
-                return Ok(Some(off(id, "required", value)));
+                return Ok(Some("required"));
             }
         }
         for (name, needs) in &keywords.dependent_required {
@@ -384,10 +448,22 @@ impl Run<'_> {
             }
             for need in needs {
                 if self.member(value, need)?.is_none() {
-                    return Ok(Some(off(id, "dependentRequired", value)));
+                    return Ok(Some("dependentRequired"));
                 }
             }
         }
+        Ok(None)
+    }
+
+    /// `properties` over the members they name, then `patternProperties`
+    /// over each member whose name a pattern finds.
+    fn each_member(
+        &mut self,
+        keywords: &Keywords,
+        members: &[Member],
+        value: &Json,
+        deeper: usize,
+    ) -> Outcome {
         for (name, schema) in &keywords.properties {
             if let Some(member) = self.member(value, name)?
                 && let Some(found) = self.apply(*schema, member, deeper)?
@@ -404,40 +480,52 @@ impl Run<'_> {
                 }
             }
         }
-        if let Some(schema) = keywords.additional_properties {
-            for member in members {
-                // Looked up among the names at once, and spent as a lookup.
-                self.spend(1)?;
-                if keywords.named.contains(&member.key) {
-                    continue;
-                }
-                let mut matched = false;
-                for (pattern, _) in &keywords.pattern_properties {
-                    if self.search(pattern, &member.key)? {
-                        matched = true;
-                        break;
-                    }
-                }
-                if !matched && let Some(found) = self.apply(schema, &member.value, deeper)? {
-                    return Ok(Some(found));
-                }
+        Ok(None)
+    }
+
+    /// `additionalProperties`, which `schema` is, over each member that
+    /// neither `properties` names nor a pattern of `patternProperties`
+    /// finds.
+    fn additional(
+        &mut self,
+        schema: usize,
+        keywords: &Keywords,
+        members: &[Member],
+        deeper: usize,
+    ) -> Outcome {
+        for member in members {
+            // Looked up among the names at once, and spent as a lookup.
+            self.spend(1)?;
+            if keywords.named.contains(&member.key) || self.patterned(keywords, &member.key)? {
+                continue;
+            }
+            if let Some(found) = self.apply(schema, &member.value, deeper)? {
+                return Ok(Some(found));
             }
         }
-        if let Some(schema) = keywords.property_names {
-            for member in members {
-                let key = Json {
-                    span: member.key_span.clone(),
-                    value: Value::String(member.key.clone()),
-                };
-                if let Some(found) = self.apply(schema, &key, deeper)? {
-                    return Ok(Some(found));
-                }
+        Ok(None)
+    }
+
+    /// Whether a pattern of `patternProperties` finds `key`, searched in
+    /// turn until one does.
+    fn patterned(&mut self, keywords: &Keywords, key: &str) -> Result<bool, Error> {
+        for (pattern, _) in &keywords.pattern_properties {
+            if self.search(pattern, key)? {
+                return Ok(true);
             }
         }
-        for (name, schema) in &keywords.dependent_schemas {
-            if self.member(value, name)?.is_some()
-                && let Some(found) = self.apply(*schema, value, deeper)?
-            {
+        Ok(false)
+    }
+
+    /// `propertyNames`, which `schema` is, over each member's name as a
+    /// string where the name is written.
+    fn each_name(&mut self, schema: usize, members: &[Member], deeper: usize) -> Outcome {
+        for member in members {
+            let key = Json {
+                span: member.key_span.clone(),
+                value: Value::String(member.key.clone()),
+            };
+            if let Some(found) = self.apply(schema, &key, deeper)? {
                 return Ok(Some(found));
             }
         }
@@ -451,31 +539,11 @@ impl Run<'_> {
                 return Ok(Some(found));
             }
         }
-        if !keywords.any_of.is_empty() {
-            let mut met = false;
-            for schema in &keywords.any_of {
-                if self.apply(*schema, value, deeper)?.is_none() {
-                    met = true;
-                    break;
-                }
-            }
-            if !met {
-                return Ok(Some(off(id, "anyOf", value)));
-            }
+        if !keywords.any_of.is_empty() && !self.any_holds(&keywords.any_of, value, deeper)? {
+            return Ok(Some(off(id, "anyOf", value)));
         }
-        if !keywords.one_of.is_empty() {
-            let mut met: u8 = 0;
-            for schema in &keywords.one_of {
-                if self.apply(*schema, value, deeper)?.is_none() {
-                    met = met.saturating_add(1);
-                    if met > 1 {
-                        return Ok(Some(off(id, "oneOf", value)));
-                    }
-                }
-            }
-            if met == 0 {
-                return Ok(Some(off(id, "oneOf", value)));
-            }
+        if !keywords.one_of.is_empty() && !self.one_holds(&keywords.one_of, value, deeper)? {
+            return Ok(Some(off(id, "oneOf", value)));
         }
         if let Some(schema) = keywords.not
             && self.apply(schema, value, deeper)?.is_none()
@@ -493,6 +561,32 @@ impl Run<'_> {
             }
         }
         Ok(None)
+    }
+
+    /// Whether one of `schemas` holds `value`, tried in turn until one
+    /// does.
+    fn any_holds(&mut self, schemas: &[usize], value: &Json, deeper: usize) -> Result<bool, Error> {
+        for schema in schemas {
+            if self.apply(*schema, value, deeper)?.is_none() {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    /// Whether exactly one of `schemas` holds `value`: tried in turn until
+    /// a second does, which settles it.
+    fn one_holds(&mut self, schemas: &[usize], value: &Json, deeper: usize) -> Result<bool, Error> {
+        let mut met = false;
+        for schema in schemas {
+            if self.apply(*schema, value, deeper)?.is_none() {
+                if met {
+                    return Ok(false);
+                }
+                met = true;
+            }
+        }
+        Ok(met)
     }
 }
 
