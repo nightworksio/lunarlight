@@ -1,0 +1,22 @@
+{
+  "component": "egress",
+  "case": "dial/own-address-named-mapped-into-ipv6",
+  "input": {
+    "host": "192.88.99.10",
+    "port": 443,
+    "tls": true,
+    "held": null,
+    "policy": {
+      "outward": "only",
+      "hosts": null,
+      "special_use": "refused",
+      "own": [
+        "::ffff:192.88.99.10"
+      ]
+    },
+    "names": {}
+  },
+  "expect": {
+    "error": "own"
+  }
+}

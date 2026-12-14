@@ -1,0 +1,22 @@
+{
+  "component": "egress",
+  "case": "dial/internal-before-own",
+  "input": {
+    "host": "10.0.0.7",
+    "port": 443,
+    "tls": true,
+    "held": null,
+    "policy": {
+      "outward": "only",
+      "hosts": null,
+      "special_use": "refused",
+      "own": [
+        "10.0.0.7"
+      ]
+    },
+    "names": {}
+  },
+  "expect": {
+    "error": "internal"
+  }
+}

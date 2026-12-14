@@ -1,0 +1,22 @@
+{
+  "component": "egress",
+  "case": "handshake/own-address-where-internal-is-allowed",
+  "input": {
+    "url": "wss://192.88.99.10/",
+    "signed": false,
+    "cleartext": false,
+    "held": null,
+    "policy": {
+      "outward": "internal_allowed",
+      "hosts": null,
+      "special_use": "refused",
+      "own": [
+        "192.88.99.10"
+      ]
+    },
+    "names": {}
+  },
+  "expect": {
+    "error": "own"
+  }
+}

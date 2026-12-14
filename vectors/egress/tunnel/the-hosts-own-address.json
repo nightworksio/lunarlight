@@ -1,0 +1,28 @@
+{
+  "component": "egress",
+  "case": "tunnel/the-hosts-own-address",
+  "input": {
+    "head": "CONNECT api.out-there:443 HTTP/1.1\r\nHost: api.out-there:443\r\n\r\n",
+    "ports": [
+      443
+    ],
+    "policy": {
+      "outward": "only",
+      "hosts": null,
+      "special_use": "refused",
+      "own": [
+        "192.88.99.10"
+      ]
+    },
+    "names": {
+      "api.out-there": [
+        "2000::7",
+        "192.88.99.10"
+      ]
+    }
+  },
+  "expect": {
+    "error": "own",
+    "status": 403
+  }
+}

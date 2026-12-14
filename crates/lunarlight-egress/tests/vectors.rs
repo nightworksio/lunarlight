@@ -7,16 +7,17 @@
 //!
 //! # The shapes
 //!
-//! A policy is `{ "outward", "hosts", "special_use" }`: `outward` is `only`,
-//! `names_unchecked` or `internal_allowed`; `hosts` is the only hosts a
-//! connection may lead to, or `null` for any; `special_use` is `refused`
-//! or `looked_up`. `names` is what the resolver answers, each name with the
+//! A policy is `{ "outward", "hosts", "special_use", "own" }`: `outward` is
+//! `only`, `names_unchecked` or `internal_allowed`; `hosts` is the only
+//! hosts a connection may lead to, or `null` for any; `special_use` is
+//! `refused` or `looked_up`; and `own`, which may be left out for none, is
+//! the host's own addresses, which nothing may lead to. `names` is what the resolver answers, each name with the
 //! addresses it stands for, or with a text where it cannot be looked up; a
 //! name it does not hold stands for nothing. `held` is the addresses a
 //! connection is held to before the policy sees it, or `null`. A refusal is
 //! `{ "error": <kind> }`: a dial's own `host` or `port`, or what the policy
 //! refuses it for, `nameless`, `addressed`, `unresolved`, `nowhere`,
-//! `internal`, `special_use`, `unlisted` or `cleartext`.
+//! `internal`, `special_use`, `unlisted`, `cleartext` or `own`.
 //!
 //! - `dial/…`: `input` is `{ "host", "port", "tls", "held", "policy",
 //!   "names" }`. `expect` is `{ "ok": { "host", "addresses" } }`: the host
@@ -57,6 +58,8 @@ mod runner {
         outward: String,
         hosts: Option<Vec<String>>,
         special_use: String,
+        #[serde(default)]
+        own: Vec<IpAddr>,
     }
 
     #[derive(Deserialize)]
@@ -115,6 +118,7 @@ mod runner {
             outward,
             special_use,
             hosts: judged.hosts.map(|hosts| Hosts::new(hosts).unwrap()),
+            own: judged.own,
             ..Policy::STANDARD
         }
     }

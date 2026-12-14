@@ -1,0 +1,33 @@
+{
+  "component": "egress",
+  "case": "dial/own-addresses-elsewhere-change-nothing",
+  "input": {
+    "host": "api.out-there",
+    "port": 443,
+    "tls": true,
+    "held": null,
+    "policy": {
+      "outward": "only",
+      "hosts": null,
+      "special_use": "refused",
+      "own": [
+        "192.88.99.11"
+      ]
+    },
+    "names": {
+      "api.out-there": [
+        "2000::7",
+        "192.88.99.10"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "host": "api.out-there",
+      "addresses": [
+        "2000::7",
+        "192.88.99.10"
+      ]
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "component": "egress",
+  "case": "dial/own-address-held-already",
+  "input": {
+    "host": "api.out-there",
+    "port": 443,
+    "tls": true,
+    "held": [
+      "192.88.99.10"
+    ],
+    "policy": {
+      "outward": "only",
+      "hosts": null,
+      "special_use": "refused",
+      "own": [
+        "192.88.99.10"
+      ]
+    },
+    "names": {}
+  },
+  "expect": {
+    "error": "own"
+  }
+}
