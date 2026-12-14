@@ -345,6 +345,8 @@ func prefix(text string, most uint) string {
 //
 // What a caller chooses is the marker, never the splitting: one line
 // cannot be read as a setting in one place and as a sentence in another.
+// The zero Withholder, and a nil one, show [Redacted], as the rules
+// [Withheld] reads do.
 type Withholder struct {
 	marker string
 }
@@ -364,6 +366,16 @@ var standard = &Withholder{marker: Redacted}
 
 // Marker is what is shown in place of a value.
 func (w *Withholder) Marker() string {
+	return w.mark()
+}
+
+// mark is what is shown in place of a value: the marker the withholder was
+// made with, or [Redacted] where it was made with none. A blank marker
+// would match every value as one withheld before.
+func (w *Withholder) mark() string {
+	if w == nil || w.marker == "" {
+		return Redacted
+	}
 	return w.marker
 }
 
@@ -421,12 +433,12 @@ func (w *Withholder) WithheldBy(given string, vouchedFor func(name string) bool)
 	}
 	named := trimmed(name)
 	if hidesTheLine(named) {
-		return name + separator + " " + w.marker
+		return name + separator + " " + w.mark()
 	}
 	if !readsAsName(named) || !readsAsSetting(named, value) || vouchedFor(named) {
 		return w.withheldWithin(line)
 	}
-	return name + separator + " " + w.marker
+	return name + separator + " " + w.mark()
 }
 
 // WithoutQuery is a value with anything after its question mark withheld:
@@ -435,7 +447,7 @@ func (w *Withholder) WithheldBy(given string, vouchedFor func(name string) bool)
 func (w *Withholder) WithoutQuery(value string) string {
 	address, _, found := strings.Cut(value, "?")
 	if found {
-		return address + "?" + w.marker
+		return address + "?" + w.mark()
 	}
 	return value
 }
@@ -453,7 +465,7 @@ func (w *Withholder) WithoutCredentials(value string) string {
 func (w *Withholder) withoutFragment(value string) string {
 	address, fragment, found := strings.Cut(value, "#")
 	if found && strings.Contains(address, "://") && strings.Contains(fragment, "=") {
-		return address + "#" + w.marker
+		return address + "#" + w.mark()
 	}
 	return value
 }
@@ -476,7 +488,7 @@ func (w *Withholder) withoutLogins(value string) string {
 		shown.WriteString(before)
 		shown.WriteString("://")
 		if at, ok := loginEnds(after); ok {
-			shown.WriteString(w.marker)
+			shown.WriteString(w.mark())
 			rest = after[at:]
 		} else {
 			rest = after
@@ -506,7 +518,7 @@ func (w *Withholder) withoutPathKeys(value string) string {
 		keyed := afterAName && !named || readsAsKey(segment)
 		afterAName = named
 		if keyed && segment != "" && !w.alreadyWithheld(segment) {
-			segments[at] = w.marker
+			segments[at] = w.mark()
 		}
 	}
 	return scheme + "://" + authority + "/" + strings.Join(segments, "/") + rest[ends:]
@@ -515,7 +527,7 @@ func (w *Withholder) withoutPathKeys(value string) string {
 // alreadyWithheld answers whether what stands after a separator is the
 // front of the marker, left by an earlier pass.
 func (w *Withholder) alreadyWithheld(value string) bool {
-	return strings.HasPrefix(w.marker, trimmed(value))
+	return strings.HasPrefix(w.mark(), trimmed(value))
 }
 
 // withheldWithin is a line of prose, with any credential in it withheld. A
@@ -534,13 +546,13 @@ func (w *Withholder) withheldWithin(line string) string {
 			if w.alreadyWithheld(word) {
 				safe = append(safe, word)
 			} else {
-				safe = append(safe, w.marker)
+				safe = append(safe, w.mark())
 			}
 			continue
 		}
 		header, isHeader := strings.CutSuffix(word, ":")
 		if isHeader && hidesTheLine(header) {
-			safe = append(safe, word, w.marker)
+			safe = append(safe, word, w.mark())
 			break
 		}
 		addressed := w.addressed(word)
@@ -564,7 +576,7 @@ func (w *Withholder) withheldWithin(line string) string {
 		safe = append(safe, word)
 	}
 	rebuilt := strings.Join(safe, " ")
-	if strings.Contains(rebuilt, w.marker) {
+	if strings.Contains(rebuilt, w.mark()) {
 		return rebuilt
 	}
 	return line
@@ -585,7 +597,7 @@ func (w *Withholder) joined(word string) (string, bool) {
 		if IsSecret(word[:at]) {
 			value := word[at+1:]
 			if value != "" && !w.alreadyWithheld(value) {
-				return word[:at+1] + w.marker, true
+				return word[:at+1] + w.mark(), true
 			}
 			return "", false
 		}
@@ -637,7 +649,7 @@ func (w *Withholder) withoutTokens(text string) string {
 			break
 		}
 		shown.WriteString(text[at:start])
-		shown.WriteString(w.marker)
+		shown.WriteString(w.mark())
 		at = end
 	}
 	shown.WriteString(text[at:])

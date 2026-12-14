@@ -161,6 +161,24 @@ func TestTheValueLeavesThroughExposeAlone(t *testing.T) {
 	}
 }
 
+func TestTheZeroWithholderShowsTheRedaction(t *testing.T) {
+	var zero secret.Withholder
+	var none *secret.Withholder
+	for name, withholder := range map[string]*secret.Withholder{"the zero withholder": &zero, "a nil one": none} {
+		if withholder.Marker() != secret.Redacted {
+			t.Fatalf("%s shows %q", name, withholder.Marker())
+		}
+		if got := withholder.Withheld("API_KEY=" + value); got != "API_KEY= "+secret.Redacted {
+			t.Fatalf("%s withholds a setting as %q", name, got)
+		}
+		// A blank marker is found in every line, which is then rebuilt from
+		// its words.
+		if got := withholder.Withheld("error:  the   host is down"); got != "error:  the   host is down" {
+			t.Fatalf("%s rewrites a line with nothing to withhold: %q", name, got)
+		}
+	}
+}
+
 func TestATextIsNotChangedByWhatIsAddedToIt(t *testing.T) {
 	base := secret.TextOf(secret.Plain("a"))
 	left := base.And("b")
