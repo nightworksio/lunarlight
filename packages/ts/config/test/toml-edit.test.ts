@@ -289,7 +289,9 @@ describe('a TOML file read', () => {
         expect(() => document.node(2)).toThrow(RangeError);
         expect(() => document.tableAt(1)).toThrow(RangeError);
         expect(document.parentOf(1)).toBe(0);
-        expect(() => document.parentOf(0)).toThrow(RangeError);
+        expect(() => document.parentOf(0)).toThrow(
+            new RangeError("the TOML file's own table is in none"),
+        );
     });
 });
 
@@ -309,6 +311,7 @@ describe('a TOML file a reader refuses', () => {
             ['# \u0000', 'toml', 2, undefined],
             ['a = [ # \u0001\n 1 ]', 'toml', 8, 'a'],
             ['a = 1 # \u007F\n', 'toml', 8, 'a'],
+            ['a = 1 # x\u007F\r\n', 'toml', 9, 'a'],
             ['a = hello\n', 'toml', 4, 'a'],
             ['a = true1', 'toml', 4, 'a'],
             ['a = 1979-05-27 x', 'toml', 15, 'a'],
@@ -776,6 +779,8 @@ describe('a key inserted at an index into a TOML file', () => {
         expect(insertedAt('[t]\nx = 1\ny.z = 2\n', ['t'], 1)).toBe('[t]\nx = 1\nk = 1\ny.z = 2\n');
         expect(insertedAt('a = 1\n[t]\nx = 1\n', [], 1)).toBe('a = 1\nk = 1\n[t]\nx = 1\n');
         expect(insertedAt('[t]\nx = 1\n[t.u]\n', ['t'], 1)).toBe('[t]\nx = 1\nk = 1\n[t.u]\n');
+        // Before an array of tables, as before a header: after the table's own lines.
+        expect(insertedAt('a = 1\n\n[[t]]\n', [], 1)).toBe('a = 1\nk = 1\n\n[[t]]\n');
         // Within a dotted table, an inline table, and a dotted table in one.
         expect(insertedAt('a.b = 1\na.c = 2\n', ['a'], 1)).toBe('a.b = 1\na.k = 1\na.c = 2\n');
         expect(insertedAt('t = { a = 1, b.c = 2 }\n', ['t'], 1)).toBe(

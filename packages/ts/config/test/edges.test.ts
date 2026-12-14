@@ -197,6 +197,7 @@ describe('a .env file', () => {
     test('reads an open quote as written, and blanks before a value as none', () => {
         expect(Dotenv.read('A="x # c').get('A')?.text).toBe('"x # c');
         expect(Dotenv.read('A="$$').get('A')?.text).toBe('"$$');
+        expect(Dotenv.read("A='x # c").get('A')?.text).toBe("'x # c");
         expect(Dotenv.read('A=  "x').get('A')?.text).toBe('"x');
         expect(Dotenv.read('A=  x').get('A')?.text).toBe('x');
         expect(Dotenv.read('A=$$a').get('A')?.refers).toBe(false);
@@ -277,6 +278,7 @@ describe('an INI file', () => {
     test('reads a header nothing closes, and a comment a lone `\\r` ends', () => {
         expect(read('[s\nk=1', 's')?.said()).toBe('1');
         expect(read(';c\rk=1')?.said()).toBe('1');
+        expect(read(';say "hi\nk=1')?.said()).toBe('1');
         expect(read(';c\n\v\f k=1')?.said()).toBe('1');
         expect(read(';c\n\x0e k=1')).toBeUndefined();
         expect(read(';c\n\b k=1')).toBeUndefined();
@@ -397,6 +399,11 @@ describe('regions', () => {
         const large = `# >a\n${'1'.repeat(30)}\n# <a\n`;
         expect(said(() => regions.carried(large, ''))).toEqual(['too_large', 2, 26]);
         expect(said(() => regions.carried(small, large))).toEqual(['too_large', 2, 26]);
+        expect(said(() => regions.carried(small, `${'x'.repeat(20)}\n`))).toEqual([
+            'too_large',
+            5,
+            2,
+        ]);
     });
 
     test('carried passes a closing mark nothing opened', () => {
@@ -562,13 +569,17 @@ describe('a TOML file', () => {
                 '0x1g',
                 '0o8',
                 '0o18',
+                '0o81',
                 '0b2',
                 '0b12',
+                '0b21',
                 '1-2',
                 '0x01',
                 '-9223372036854775809',
             ].map(integer),
         ).toEqual([
+            undefined,
+            undefined,
             undefined,
             undefined,
             undefined,

@@ -272,18 +272,18 @@ class Reader {
     }
 
     /**
-     * Past a comment, up to its line end: one that holds a control character but the tab is
-     * refused, a `\r` among them unless a `\n` follows it.
+     * Past a comment, from its `#` up to its line end: one that holds a control character but the
+     * tab is refused, a `\r` among them unless a `\n` follows it. The `#` is no control character,
+     * so it is read with the rest.
      */
     comment(): void {
-        this.advance(1);
         const length = this.run((character) => character !== '\n');
         let body = this.text.slice(this.i, this.i + length);
         if (this.char(length) === '\n' && body.endsWith('\r')) {
             body = body.slice(0, -1);
         }
         const found = body.search(CONTROL);
-        if (found >= 0) {
+        if (found !== -1) {
             throw refused(this.i + found);
         }
         this.advance(length);
