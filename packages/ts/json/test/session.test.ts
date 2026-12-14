@@ -66,6 +66,17 @@ describe('a session', () => {
         expect(edited.original()).toBe(text);
     });
 
+    test('keeps a removal when a later edit is made past it', () => {
+        const edited = new Session('{"a": 1, "b": 2, "c": 3}');
+        edited.remove(['b']);
+        edited.set(['c'], NewValue.number('4'));
+        expect(edited.text()).toBe('{"a": 1, "c": 4}');
+        expect(changes(edited)).toEqual([
+            [7, 15, ''],
+            [22, 23, '4'],
+        ]);
+    });
+
     test('answers a change within or across added text as one change', () => {
         const edited = new Session('{"a": 1}');
         edited.put(['b'], NewValue.number('2'));

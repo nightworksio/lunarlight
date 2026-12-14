@@ -185,18 +185,14 @@ function within(
     }
 }
 
-/** Puts `piece` after `pieces`, joined to the last where both are kept and meet, or both added. */
+/**
+ * Puts `piece` after `pieces`, joined to the last where both are added. Two kept runs that meet are
+ * left two: {@link Session.edits} finds nothing changed between them.
+ */
 function push(pieces: Piece[], piece: Piece): void {
     const last = pieces.at(-1);
     if (last instanceof Uint8Array && piece instanceof Uint8Array) {
         pieces[pieces.length - 1] = joined([last, piece]);
-    } else if (
-        last !== undefined &&
-        !(last instanceof Uint8Array) &&
-        !(piece instanceof Uint8Array) &&
-        last[1] === piece[0]
-    ) {
-        pieces[pieces.length - 1] = [last[0], piece[1]];
     } else {
         pieces.push(piece);
     }

@@ -2,7 +2,9 @@
 
 import {
     Limits as BytesLimits,
+    first,
     isDigit,
+    longerThan,
     lossy,
     textOf,
     utf8,
@@ -104,15 +106,14 @@ interface Slot {
  */
 export function parse(text: string, limits: Limits = new Limits(), layout: Layout = {}): Document {
     const most = limits.mostBytes();
-    // Each UTF-16 code unit is at least one byte, so only what reaches the bound is encoded, and one
-    // unit past it: a text of more units than the bound is longer than it whole, and the unit past
-    // it is for the line the error names, as a `\r` just before the bound ends no line where a `\n`
-    // follows it. A text that is not refused is encoded whole.
-    const bytes = utf8(text.slice(0, most + 1));
-    if (bytes.length > most) {
-        throw new JsonError('too_large', bytes, most, most);
+    // A text past the bound is not encoded whole. Each character is at least one byte, so the byte
+    // at the bound is within one character more than the bound counts bytes, and that character is
+    // for the line the error names, as a `\r` just before the bound ends no line where a `\n`
+    // follows it.
+    if (longerThan(text, most)) {
+        throw new JsonError('too_large', utf8(first(text, most + 1)), most, most);
     }
-    return new Reader(bytes, limits, layout).document();
+    return new Reader(utf8(text), limits, layout).document();
 }
 
 /**
