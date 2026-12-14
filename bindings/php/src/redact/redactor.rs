@@ -249,7 +249,9 @@ pub(super) fn not_text(what: &str) -> PhpException {
 ///
 /// UTF-8 stays UTF-8: a caller's shape may match half a character, and what
 /// is left of it is written as U+FFFD. Bytes that are not UTF-8 come back as
-/// bytes, which a stream answers exactly as the text would be.
+/// bytes, which a stream answers exactly as the text would be: it reads
+/// them as one line, however long, as a stream reads each line of up to
+/// the longest it is given whole.
 ///
 /// # Errors
 ///
@@ -263,7 +265,7 @@ pub(super) fn redacted(
         let (left, fired) = self::text(engine, text)?;
         (left.into_bytes(), fired)
     } else {
-        let mut stream = engine.stream(Some(text.len().max(64 * 1024)));
+        let mut stream = engine.stream(Some(text.len()));
         let mut out = stream.push(text);
         out.extend(stream.finish());
         (out, bridged::typed(stream.report())?)

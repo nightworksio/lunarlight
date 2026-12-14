@@ -43,12 +43,15 @@ fn too_many() -> PhpException {
     TooMany::thrown()
 }
 
-/// The flags an object is written as JSON with: errors thrown,
-/// broken text substituted, and `1.0` kept as a float.
-const ENCODED: i64 = 4_194_304 | 2_097_152 | 1024;
+/// The flags an object is written as JSON with, as one number:
+/// `JSON_THROW_ON_ERROR` (`0x40_0000`), errors thrown,
+/// `JSON_INVALID_UTF8_SUBSTITUTE` (`0x20_0000`), broken text substituted,
+/// and `JSON_PRESERVE_ZERO_FRACTION` (`0x400`), `1.0` kept as a float.
+const ENCODED: i64 = 0x60_0400;
 
-/// The flag JSON is read back with: errors thrown.
-const DECODED: i64 = 4_194_304;
+/// The flag JSON is read back with: `JSON_THROW_ON_ERROR` (`0x40_0000`),
+/// errors thrown.
+const DECODED: i64 = 0x40_0000;
 
 /// The values kept as they are, by the class or interface that says so.
 const KEPT: [&str; 2] = ["DateTimeInterface", "UnitEnum"];

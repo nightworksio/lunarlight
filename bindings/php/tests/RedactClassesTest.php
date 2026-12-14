@@ -115,6 +115,35 @@ final class RedactClassesTest extends TestCase
         self::assertSame(['overlong' => 3], $report->toArray());
     }
 
+    public function testAMapIsReadAsDeepAsAnObject(): void
+    {
+        $redactor = new Redactor();
+        foreach ([256 => 'password=[REDACTED]', 257 => '[REDACTED]'] as $levels => $bottom) {
+            $value = 'password=hunter2';
+            for ($level = 0; $level < $levels; $level++) {
+                $value = ['a' => $value];
+            }
+            $report = new Report();
+            $answer = $redactor->value($value, $report);
+            $kept = 0;
+            while (\is_array($answer) && array_keys($answer) === ['a']) {
+                ++$kept;
+                $answer = $answer['a'];
+            }
+            self::assertSame([256, $bottom], [$kept, $answer], "{$levels} levels");
+            self::assertSame(
+                $levels === 256 ? ['key:password' => 1] : ['overlong' => 1],
+                $report->toArray(),
+                "{$levels} levels",
+            );
+        }
+    }
+
+    public function testTheLongestLineReadWholeIsTheCrates(): void
+    {
+        self::assertSame(Tables::of('redact')['LONGEST'], Redactor::LONGEST_LINE);
+    }
+
     public function testAnExceptionKeepsWhatIsSafeOfIt(): void
     {
         $thrown = (static fn(string $argument): RuntimeException => new RuntimeException(
@@ -162,6 +191,7 @@ final class RedactClassesTest extends TestCase
     {
         $alike = new Alike(false, [], false);
         self::assertNull($alike->difference(['a' => [1, 2]], ['a' => [1, 2]]));
+        self::assertSame([''], $alike->difference([], new stdClass()), 'an empty list is no object');
         self::assertSame(['/a'], $alike->difference(['a' => 1], ['a' => 2]));
         $deepest = 1;
         for ($level = 0; $level < 127; $level++) {
@@ -171,6 +201,7 @@ final class RedactClassesTest extends TestCase
         foreach ([
             'a value deeper than the engine reads' => [$deepest],
             'a name that is not UTF-8' => ["\xFF" => 1],
+            'an object of a class of its own' => [new ArrayObject()],
         ] as $what => $unread) {
             try {
                 $alike->difference($unread, $unread);

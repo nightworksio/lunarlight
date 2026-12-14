@@ -26,6 +26,7 @@ mod spelling;
 mod value;
 
 use std::collections::BTreeMap;
+use std::num::NonZeroU64;
 
 use ext_php_rs::boxed::ZBox;
 use ext_php_rs::builders::ModuleBuilder;
@@ -228,14 +229,20 @@ impl Shape {
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
 #[php(implements(ce = ce::countable, stub = "\\Countable"))]
 #[php(implements(ce = json_serializable, stub = "\\JsonSerializable"))]
-#[derive(Default)]
 pub struct Report(BTreeMap<String, u64>);
+
+/// An empty report, as its constructor makes one.
+impl Default for Report {
+    fn default() -> Self {
+        Self::__construct()
+    }
+}
 
 #[php_impl]
 impl Report {
     /// An empty report.
     pub fn __construct() -> Self {
-        Self::default()
+        Self(BTreeMap::new())
     }
 
     /// How often the rule named `rule` fired, or how many markers were
@@ -290,9 +297,8 @@ impl Report {
     fn add_beyond(&mut self, fired: &Fired, already: &Fired) {
         for (rule, count) in fired {
             let before = already.get(rule).copied().unwrap_or_default();
-            let beyond = count.saturating_sub(before);
-            if beyond > 0 {
-                *self.0.entry(rule.clone()).or_default() += beyond;
+            if let Some(beyond) = NonZeroU64::new(count.saturating_sub(before)) {
+                *self.0.entry(rule.clone()).or_default() += beyond.get();
             }
         }
     }
