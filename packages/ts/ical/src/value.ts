@@ -5,6 +5,7 @@ import {
     LATEST_TIMESTAMP,
     secondInDate,
     upper,
+    wholeWithin,
 } from '@nightworksio/lunarlight-bytes';
 
 import { Property } from './tree.ts';
@@ -20,11 +21,6 @@ export function held(at: number): number | undefined {
 
 /** Which of the four forms RFC 5545 writes a time in, by the name the vectors give it. */
 export type Form = 'date' | 'floating' | 'utc' | 'zoned';
-
-/** Whether `value` is a whole number from `least` to `most`. */
-function within(value: number, least: number, most: number): boolean {
-    return Number.isInteger(value) && value >= least && value <= most;
-}
 
 /** Whether `day` is a day of `month` in `year`: one the calendar keeps, and does not roll on from. */
 function named(year: number, month: number, day: number): boolean {
@@ -80,12 +76,12 @@ export class When {
         zone?: string,
     ) {
         if (
-            !within(year, -9999, 9999) ||
-            !within(month, 1, 12) ||
+            !wholeWithin(year, -9999, 9999) ||
+            !wholeWithin(month, 1, 12) ||
             !named(year, month, day) ||
-            !within(hour, 0, 23) ||
-            !within(minute, 0, 59) ||
-            !within(second, 0, 59) ||
+            !wholeWithin(hour, 0, 23) ||
+            !wholeWithin(minute, 0, 59) ||
+            !wholeWithin(second, 0, 59) ||
             zone === ''
         ) {
             throw new RangeError('the parts name no time');
@@ -452,7 +448,7 @@ export class Duration {
 
     /** @throws {RangeError} where a count is not a whole number from 0 to what a `u32` holds */
     constructor(negative: boolean, days: number, seconds: number) {
-        if (!within(days, 0, MOST) || !within(seconds, 0, MOST)) {
+        if (!wholeWithin(days, 0, MOST) || !wholeWithin(seconds, 0, MOST)) {
             throw new RangeError('a length counts from 0 to 4294967295 days and seconds');
         }
         this.negative = negative && (days !== 0 || seconds !== 0);
