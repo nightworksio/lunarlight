@@ -380,6 +380,17 @@ impl Reader<'_> {
             if joined && own.reference.is_some() {
                 return Err(self.refused(id, keyword));
             }
+            // A type written beside a `$ref` says it twice, as it does
+            // anywhere else, and a tag read from the fields beside it would
+            // pass over what the reference says.
+            if own.reference.is_some()
+                && own
+                    .present
+                    .iter()
+                    .any(|key| *key != "$ref" && SHAPING.contains(key))
+            {
+                return Err(self.refused(*option, "$ref"));
+            }
             let mut properties = if joined {
                 keywords.properties.clone()
             } else {

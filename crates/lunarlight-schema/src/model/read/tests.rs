@@ -362,6 +362,14 @@ fn what_has_no_type_is_refused_by_its_name() {
         (r#"{"allOf": [{}], "type": "string"}"#, "/allOf", Some("allOf")),
         (r##"{"$ref": "#/$defs/A", "type": "string", "$defs": {"A": {}}}"##, "/$ref", Some("$ref")),
         (r#"{"oneOf": [{}], "anyOf": [{}]}"#, "/anyOf", Some("anyOf")),
+        (
+            r##"{"oneOf": [
+                {"$ref": "#/$defs/A", "properties": {"kind": {"const": "a"}}, "required": ["kind"]},
+                {"properties": {"kind": {"const": "b"}}, "required": ["kind"]}
+            ], "$defs": {"A": {}}}"##,
+            "/oneOf/0/$ref",
+            Some("$ref"),
+        ),
     ] {
         assert_eq!(
             refused(schema),
