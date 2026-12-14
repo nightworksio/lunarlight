@@ -90,16 +90,18 @@ pub(crate) fn taken(text: &str, ranges: impl IntoIterator<Item = Range<usize>>) 
 
 #[cfg(test)]
 mod tests {
+    use std::iter;
+
     use super::*;
 
     #[test]
     fn a_last_line_with_no_end_takes_the_line_end_before_what_is_left() {
         assert_eq!(taken("B=1\nA=2\nA=3", [4..8, 8..11]), "B=1");
-        assert_eq!(taken("A=1\r\nB=2", [5..8]), "A=1");
+        assert_eq!(taken("A=1\r\nB=2", iter::once(5..8)), "A=1");
         assert_eq!(taken("A=1\nB=2\nA=3", [0..4, 8..11]), "B=2");
-        assert_eq!(taken("A=1\nB=2\n", [0..4]), "B=2\n");
-        assert_eq!(taken("B", [0..1]), "");
-        assert_eq!(taken("", Vec::<Range<usize>>::new()), "");
+        assert_eq!(taken("A=1\nB=2\n", iter::once(0..4)), "B=2\n");
+        assert_eq!(taken("B", iter::once(0..1)), "");
+        assert_eq!(taken("", iter::empty()), "");
     }
 
     #[test]
