@@ -388,6 +388,8 @@ export class Glob {
                     continue;
                 }
                 const token = tokens[at];
+                // A glob with a slot or a word is matched by `captures` above, so neither is met
+                // here.
                 if (token?.kind === 'rest' || (within && isRun(token))) {
                     next[at] = 1;
                 }
@@ -481,8 +483,11 @@ export class Glob {
 }
 
 /**
+/**
  * Adds to `reached` every place past a token that may take nothing. Each such token leads only to
- * places after it, so one pass from the first place to the last finds them all.
+ * places after it, so one pass from the first place to the last finds them all. Only `matches`
+ * walks a glob this way, and never one with a slot or a word, which `captures` matches: the word
+ * `isRun` takes, which may not take nothing, is never met here.
  */
 function skipEmpty(tokens: readonly Token[], reached: Uint8Array): void {
     for (let at = 0; at < tokens.length; at += 1) {
