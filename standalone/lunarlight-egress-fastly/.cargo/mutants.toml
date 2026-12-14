@@ -1,0 +1,6 @@
+# cargo-mutants for this workspace. It has to run with `--in-place`, because
+# tests/rules.rs reads the files of the main workspace.
+test_tool = "nextest"
+# These files compile for a Compute service alone. Their tests run in Viceroy,
+# and the suite the example runs there proves the client.
+exclude_globs = ["src/fastly.rs", "src/error.rs"]

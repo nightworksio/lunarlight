@@ -159,6 +159,7 @@ pub const WORKSPACES: &[&str] = &[
     "bindings/python",
     "fuzz",
     "packages/ts/redact/test/rust/probe",
+    "standalone/lunarlight-egress-fastly",
     "standalone/lunarlight-store-fastly-kv",
 ];
 

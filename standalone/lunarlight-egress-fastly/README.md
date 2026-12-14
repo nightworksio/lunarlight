@@ -1,0 +1,57 @@
+# lunarlight-egress-fastly
+
+Layer 3, edges, runtime adapter: the egress policy carried out with
+Fastly Compute's dynamic backends.
+
+`client` is an `Http` that checks every request
+against a `Policy` before it is sent. It
+exists where a Compute service runs (`wasm32-wasip1`), and sends through a
+backend it makes for each origin and each pair of limits, with the
+`fastly` crate (<https://docs.rs/fastly/0.13.3/fastly/backend/struct.BackendBuilder.html>).
+Anywhere else this crate holds nothing a program can call.
+
+The service has to be allowed dynamic backends, which Fastly turns on
+for it (<https://www.fastly.com/documentation/guides/integrations/backends/#dynamic-backends>):
+without them every request is refused, and says so.
+
+## What cannot be kept here
+
+Fastly looks names up, trusts certificates and connects by its own rules.
+So:
+
+- **A name that leads inward is not caught.** Only the host a URL spells is
+  judged, and a policy has to say that this is enough, with
+  `names_unchecked`.
+- A policy with pins, further roots, an identity or a proxy is refused,
+  and so is a request held to addresses.
+- The time a request may take is kept by Fastly up to the head of the
+  answer, and asked after each part of the body. Fastly stops waiting
+  between two parts only once as long as the whole has passed, so a body
+  that stalls can take up to twice the time before it fails as one that
+  timed out.
+- A request's `Content-Length` and `Transfer-Encoding` are Fastly's to
+  write: its body is sent whole, with its length.
+
+## How it sends
+
+A backend is made once in a service's run for each origin and each pair
+of limits, named by all of them, `1000ms 30000ms https://api.example:443`,
+and found by that name after that. It connects to the host and port of
+the URL, sends that host as `Host`, and over HTTPS checks the
+certificate against the host and names a domain in the handshake. Every
+request is passed to the service, so no answer is taken from Fastly's
+cache, and none is kept there.
+
+## Waiting
+
+A Compute service has no executor that waits for the host: Fastly
+answers each call before the program runs on. A request is sent when
+its future is first polled, and answered by then, under any executor,
+and requests that are awaited together are sent one after the other.
+
+## Lunarlight
+
+One of [Lunarlight](../../README.md)'s independent components: take it alone,
+and it brings only the components below it. It is source-available under the
+[Hippocratic License 3.0](../../LICENSE.md), which is not an open-source
+licence; [NOTICE.md](../../NOTICE.md) says why.

@@ -40,9 +40,9 @@ An adapter is a feature like a component. `crypto-native`,
 reach a runtime or a C library that no wasm32 target has, so they are
 compiled off wasm32 alone and the default builds on every target. The
 adapters of Workers and of Spin are empty off their host.
-`lunarlight-store-fastly-kv` is a workspace of its own and is taken
-alone, and `lunarlight-testkit` is only ever a dev-dependency, so
-neither is here.
+`lunarlight-egress-fastly` and `lunarlight-store-fastly-kv` are each a
+workspace of its own and are taken alone, and `lunarlight-testkit` is
+only ever a dev-dependency, so none of them is here.
 
 ## Across the components
 

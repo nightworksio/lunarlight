@@ -79,6 +79,7 @@ fn its_own_clippy_toml_is_for_adapters_tooling_two_ports_golden_files_check_and_
             "lunarlight-egress-fetch",
             "lunarlight-egress-spin",
             "lunarlight-egress-workers",
+            "lunarlight-egress-fastly",
             "lunarlight-store-d1",
             "lunarlight-store-deno-kv",
             "lunarlight-store-durable-object",

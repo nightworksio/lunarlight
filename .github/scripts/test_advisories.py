@@ -36,6 +36,7 @@ class Lockfiles(unittest.TestCase):
         purposes = {path: purpose for _, path, purpose in lines}
         self.assertEqual(sorted(read), sorted(path for path in tracked() if LOCKFILE.search(path)))
         for path in ["Cargo.lock", "bindings/php/Cargo.lock", "fuzz/Cargo.lock",
+                     "standalone/lunarlight-egress-fastly/Cargo.lock",
                      "standalone/lunarlight-store-fastly-kv/Cargo.lock",
                      "packages/ts/redact/test/rust/probe/Cargo.lock", "packages/ts/pnpm-lock.yaml",
                      "bindings/php/tests/composer.lock",
@@ -50,7 +51,8 @@ class Lockfiles(unittest.TestCase):
             self.assertEqual(purposes[path], "tooling")
         # What a user installs is told apart from the tools that build and test it.
         self.assertEqual({path for path, purpose in purposes.items() if purpose == "shipped"}, {
-            "Cargo.lock", "bindings/php/Cargo.lock", "standalone/lunarlight-store-fastly-kv/Cargo.lock",
+            "Cargo.lock", "bindings/php/Cargo.lock", "standalone/lunarlight-egress-fastly/Cargo.lock",
+            "standalone/lunarlight-store-fastly-kv/Cargo.lock",
             "packages/ts/pnpm-lock.yaml"})
 
     def test_a_lockfile_no_reader_knows_fails_the_run(self):

@@ -136,9 +136,10 @@ as its crate: its row in the table, its feature and re-export in the
 `lunarlight` crate, and its layer's feature there. A binding that carries
 it adds it to its default and its layer's feature.
 
-**`lunarlight-store-fastly-kv` is not in the `lunarlight` crate.** It is a
-workspace of its own ([ADR-0006](0006-workspaces-of-their-own.md)), whose
-dependencies the root's lockfile cannot hold, and it is taken alone.
+**`lunarlight-egress-fastly` and `lunarlight-store-fastly-kv` are not in the
+`lunarlight` crate.** Each is a workspace of its own
+([ADR-0006](0006-workspaces-of-their-own.md)), whose dependencies the root's
+lockfile cannot hold, and each is taken alone.
 
 ## Related
 

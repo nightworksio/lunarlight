@@ -1,0 +1,69 @@
+# A workspace of its own. Fastly's library brings second versions of crates that
+# the main workspace holds one of. tests/rules.rs checks that the lints below, and
+# what deny.toml allows, are those of the main workspace.
+[workspace]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.98"
+license = "LicenseRef-Hippocratic-3.0"
+repository = "https://github.com/nightworksio/lunarlight"
+authors = ["NightWorksIO"]
+publish = false
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "deny"
+
+[workspace.lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"
+todo = "deny"
+dbg_macro = "deny"
+print_stdout = "deny"
+print_stderr = "deny"
+unimplemented = "deny"
+# `Vec::from_raw_parts` is `unsafe`, which these lints forbid, so this lint
+# can fire only on what a macro of another crate writes; the main workspace
+# allows it for the code `wit_bindgen::generate!` writes.
+same_length_and_capacity = "allow"
+
+[package]
+name = "lunarlight-egress-fastly"
+description = "The egress policy carried out with Fastly Compute's dynamic backends"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+lunarlight-egress = { path = "../../crates/lunarlight-egress" }
+lunarlight-http = { path = "../../crates/lunarlight-http" }
+# A URL read as the client that sends it reads it, and handed to Fastly as
+# its own type: Fastly's library takes the `Url` of this crate.
+url = { version = "2.5", default-features = false, features = ["std"] }
+
+# Exactly this one: what deny.toml skips is what it brings.
+[target.'cfg(all(target_arch = "wasm32", target_os = "wasi"))'.dependencies]
+fastly = { version = "=0.13.3", default-features = false }
+
+# The secret for the tests of what a request is taken apart into, and testkit
+# for the example, which runs the suite of every host that connects by itself
+# and polls what it says once.
+[dev-dependencies]
+lunarlight-secret = { path = "../../crates/lunarlight-secret" }
+lunarlight-testkit = { path = "../../crates/lunarlight-testkit", default-features = false }
+
+# A status of the host, for the test of what an error of Fastly says.
+[target.'cfg(all(target_arch = "wasm32", target_os = "wasi"))'.dev-dependencies]
+fastly-shared = "=0.13.3"
+
+[lints]
+workspace = true

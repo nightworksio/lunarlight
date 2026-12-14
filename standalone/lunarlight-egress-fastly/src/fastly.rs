@@ -1,0 +1,224 @@
+//! Requests sent through dynamic backends. This file compiles only for a
+//! Compute service, and is proved by the suite its example runs in Viceroy.
+
+use std::future::{Future, poll_fn};
+use std::io::Read;
+use std::task::Poll;
+use std::time::{Duration, Instant};
+
+use fastly::backend::BackendCreationError;
+use fastly::http::{HeaderName, HeaderValue};
+use fastly::{Backend, Body};
+use lunarlight_egress::{Egress, NoResolver, Policy, Unkept};
+use lunarlight_http::{
+    Capped, Headers, Http, HttpError, Method, Request, Response, UnansweredKind,
+};
+
+use crate::asked::{Asked, Limits};
+use crate::error::{unanswered, unmade};
+
+/// The most of a body that is read at once.
+const PART: usize = 1 << 16;
+
+/// [`Http`] over the dynamic backends of the Compute service this runs in.
+///
+/// It is made by [`client`] alone, behind the policy: Fastly connects
+/// wherever a URL leads, and there is nothing on a request it could be held
+/// to.
+#[derive(Debug, Clone)]
+pub struct FastlyHttp {
+    limits: Limits,
+}
+
+/// A client that sends what `policy` allows, as far as Fastly can keep it.
+///
+/// `Policy::STANDARD.names_unchecked()` is the one for URLs that anybody else
+/// may choose. A name that leads inward is not caught under it.
+///
+/// # Errors
+///
+/// When the policy asks what Fastly cannot keep, as [`Unkept`] says. The
+/// standard policy does, because it has names checked.
+pub fn client(policy: Policy) -> Result<Egress<FastlyHttp, NoResolver>, Unkept> {
+    let http = FastlyHttp {
+        limits: Limits::of(&policy),
+    };
+    Egress::hosted(http, policy)
+}
+
+impl Http for FastlyHttp {
+    fn send(&self, request: Request) -> impl Future<Output = Result<Response, HttpError>> + Send {
+        poll_fn(move |_| {
+            Poll::Ready(Asked::of(&request).and_then(|asked| {
+                self.exchange(&request, asked)
+                    .map_err(|Failed(unanswered, why)| {
+                        HttpError::new(unanswered, &request.url, why)
+                    })
+            }))
+        })
+    }
+}
+
+/// How far a request got, and why no further.
+struct Failed(UnansweredKind, String);
+
+impl Failed {
+    fn refused(why: impl Into<String>) -> Self {
+        Self(UnansweredKind::Refused, why.into())
+    }
+
+    fn timed_out() -> Self {
+        Self(UnansweredKind::TimedOut, "it took longer than it may".to_owned())
+    }
+}
+
+/// The moment by which a request must have been answered to its end.
+struct Deadline(Option<Instant>);
+
+impl Deadline {
+    /// Fails where the moment has passed. It is asked after each part of an
+    /// answer, so one that is sent a little at a time still ends.
+    fn kept(&self) -> Result<(), Failed> {
+        match self.0 {
+            Some(deadline) if Instant::now() > deadline => Err(Failed::timed_out()),
+            _ => Ok(()),
+        }
+    }
+
+    /// Whether the moment has passed, which tells a body that broke off
+    /// because Fastly stopped waiting from one that broke off by itself.
+    fn passed(&self) -> bool {
+        self.kept().is_err()
+    }
+}
+
+impl FastlyHttp {
+    /// What the service answers `request`, which is `asked`, with.
+    fn exchange(&self, request: &Request, asked: Asked) -> Result<Response, Failed> {
+        let backend = self.backend(&asked)?;
+        let mut sent = fastly::Request::new(method(request.method), asked.url);
+        for (name, value) in &asked.headers {
+            let name = HeaderName::from_bytes(name.as_bytes());
+            let value = HeaderValue::from_bytes(value);
+            let (Ok(name), Ok(value)) = (name, value) else {
+                return Err(Failed::refused("one of its headers cannot be sent"));
+            };
+            sent.append_header(name, value);
+        }
+        // Each request goes to the service and its answer is no one else's:
+        // without this Fastly answers from its cache where it can.
+        sent.set_pass(true);
+        sent.set_body(request.body.clone());
+        let total = Duration::from_millis(u64::from(self.limits.total_ms));
+        let deadline = Deadline(Instant::now().checked_add(total));
+        let mut answer = sent.send(backend).map_err(|error| {
+            let cause = error.root_cause();
+            Failed(unanswered(cause), cause.to_string())
+        })?;
+        deadline.kept()?;
+        let headers = Headers::received_bytes(
+            answer
+                .get_headers()
+                .map(|(name, value)| (name.as_str().to_owned(), value.as_bytes())),
+        );
+        let status = answer.get_status().as_u16();
+        let mut response = Response::new(status, headers, Vec::new());
+        if request.method.answered_with_body() {
+            let announced = response.announced_length();
+            response.body = body(answer.take_body(), request.most, announced, &deadline)?;
+        }
+        Ok(response)
+    }
+
+    /// The backend `asked` goes through: the one made for its origin and
+    /// these limits earlier in the service's run, or one made now.
+    ///
+    /// A backend found by a name that was cut is asked where it leads, and
+    /// one that leads elsewhere is not used. Its timeouts are the limits:
+    /// the connection's to open it, and the whole's for the head of the
+    /// answer and between two parts of its body, as no part of an answer
+    /// may take longer than all of it.
+    fn backend(&self, asked: &Asked) -> Result<Backend, Failed> {
+        let (name, whole) = asked.backend(self.limits);
+        let connect = Duration::from_millis(u64::from(self.limits.connect_ms));
+        let total = Duration::from_millis(u64::from(self.limits.total_ms));
+        if let Ok(found) = Backend::from_name(&name)
+            && found.exists()
+        {
+            let same = whole
+                || (found.get_host() == asked.host
+                    && found.get_port() == asked.port
+                    && found.is_ssl() == asked.secure
+                    && found.get_connect_timeout() == connect
+                    && found.get_first_byte_timeout() == total
+                    && found.get_between_bytes_timeout() == total);
+            if !same {
+                return Err(Failed::refused("a backend of its name leads elsewhere"));
+            }
+            return Ok(found);
+        }
+        let mut made = Backend::builder(&name, asked.target())
+            .override_host(&asked.authority)
+            .connect_timeout(connect)
+            .first_byte_timeout(total)
+            .between_bytes_timeout(total);
+        if asked.secure {
+            made = made.enable_ssl().check_certificate(&asked.host);
+            // A name is told to the service in the handshake; an address
+            // is not, as TLS has no place for one there.
+            if asked.domain {
+                made = made.sni_hostname(&asked.host);
+            }
+        }
+        made.finish().map_err(|error: BackendCreationError| {
+            let (unanswered, why) = unmade(&error);
+            Failed(unanswered, why)
+        })
+    }
+}
+
+/// `method` as Fastly names it.
+fn method(method: Method) -> fastly::http::Method {
+    match method {
+        Method::Get => fastly::http::Method::GET,
+        Method::Head => fastly::http::Method::HEAD,
+        Method::Post => fastly::http::Method::POST,
+        Method::Put => fastly::http::Method::PUT,
+        Method::Patch => fastly::http::Method::PATCH,
+        Method::Delete => fastly::http::Method::DELETE,
+    }
+}
+
+/// The body of an answer, or nothing where it is longer than `most`: not
+/// read at all where `announced` says so, so that a body that then breaks
+/// off or stalls is still too long rather than a failure. Whether the time
+/// is up is asked after each part, and a body that breaks off after it is
+/// one that took too long, as Fastly stops waiting between two parts once
+/// the whole of the time has gone.
+fn body(
+    mut body: Body,
+    most: usize,
+    announced: Option<u64>,
+    deadline: &Deadline,
+) -> Result<Option<Vec<u8>>, Failed> {
+    let mut read = Capped::new(most);
+    if read.announced(announced).is_err() {
+        return Ok(None);
+    }
+    let mut part = vec![0; PART];
+    loop {
+        let length = match body.read(&mut part) {
+            Ok(0) => break,
+            Ok(length) => length,
+            Err(_) if deadline.passed() => return Err(Failed::timed_out()),
+            Err(error) => {
+                return Err(Failed(UnansweredKind::Broken, error.to_string()));
+            }
+        };
+        if read.push(part.get(..length).unwrap_or_default()).is_err() {
+            break;
+        }
+        deadline.kept()?;
+    }
+    Ok(read.finish())
+}

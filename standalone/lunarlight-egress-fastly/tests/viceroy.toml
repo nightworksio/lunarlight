@@ -1,0 +1,5 @@
+# What Viceroy runs the tests and the example with. The client makes its
+# backends as it sends, so none is named here.
+manifest_version = 3
+name = "lunarlight-egress-fastly"
+language = "rust"

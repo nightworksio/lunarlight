@@ -10,15 +10,15 @@ set of lints and one toolchain, and `cargo` commands with `--workspace`
 build all of it. That is what holds the components to one bar
 ([ADR-0001](0001-independent-components-in-layers.md)).
 
-Three crates cannot live under those terms without changing them for
+Three kinds of crate cannot live under those terms without changing them for
 everyone:
 
 - **The fuzz targets** build on the nightly toolchain with a sanitizer, and
   reaching a panic is what they are for. The workspace's lints forbid a
   panic, and its toolchain is pinned to a stable release.
-- **The Fastly KV adapter** uses Fastly's library, which brings second
-  versions of crates the main workspace holds one of, and builds for
-  `wasm32-wasip1`. `deny.toml` refuses a duplicate.
+- **The Fastly adapters**, of egress and of KV, use Fastly's library, which
+  brings second versions of crates the main workspace holds one of, and
+  build for `wasm32-wasip1`. `deny.toml` refuses a duplicate.
 - **The PHP extension** builds against a PHP with `php-config` and against
   libclang, and ext-php-rs's build tree brings licences and duplicates
   `deny.toml` refuses.
@@ -29,6 +29,7 @@ it needs, or loosen a rule for all crates so that one passes.
 ## Decision
 
 1. **Such a crate is the root of a workspace of its own:** `fuzz/`,
+   `standalone/lunarlight-egress-fastly/`,
    `standalone/lunarlight-store-fastly-kv/` and `bindings/php/`. Each has
    its own `Cargo.lock`, and depends on the components by path.
 
@@ -39,12 +40,13 @@ it needs, or loosen a rule for all crates so that one passes.
 3. **A workspace of its own keeps the rules, apart from what it names.** Its
    lints are the main workspace's, but for the ones its manifest lifts and
    says why, and its `deny.toml` is the main one's plus the exceptions it
-   lists with their reasons. The Fastly KV adapter checks both in a test of
+   lists with their reasons. Each Fastly adapter checks both in a test of
    its own. The fuzz targets are the exception: the ban on panics does not
    hold there.
 
    `lunarlight-arch` reads every workspace below the root beside the root's
    own, from the list in its table: `bindings/php`, `fuzz`,
+   `standalone/lunarlight-egress-fastly`,
    `standalone/lunarlight-store-fastly-kv`, and the Rust probe the
    TypeScript redact package's tests ask for answers,
    `packages/ts/redact/test/rust/probe`, which nothing but its script

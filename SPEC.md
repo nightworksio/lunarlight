@@ -209,7 +209,7 @@ L2 engines   redact · webhook · statement · messageformat · facts · markdow
              aws (+ aws-lambda) · feed · signature · oauth · codeowners · hls · ci · oci
              mail · gateway · forge · config · llm · token · webpush
              ical · webauthn · registry · crawl · jsonld
-L3 edges     egress (+ egress-reqwest, egress-tokio, egress-fetch, egress-spin, egress-workers)
+L3 edges     egress (+ egress-reqwest, egress-tokio, egress-fetch, egress-spin, egress-workers, egress-fastly)
              native · pace
              store (+ store-js, store-<backend>, store-fastly-kv)
              files (+ files-std)
@@ -229,7 +229,7 @@ A component may use anything in a lower layer, and nothing in its own layer
 or a higher one, with nine exceptions:
 
 1. An adapter (`crypto-rustcrypto`, `crypto-native`, `aws-lambda`, `egress-reqwest`, `egress-tokio`,
-   `egress-fetch`, `egress-spin`, `egress-workers`, `store-js`, `store-<backend>`, `store-fastly-kv` in a
+   `egress-fetch`, `egress-spin`, `egress-workers`, `store-js`, `store-<backend>`, `egress-fastly` and `store-fastly-kv` each in a
    workspace of its own, `files-std`) uses the component it adapts, `crypto`,
    `aws`, `egress`, `store` or `files`, in its own layer, and `store-d1`, `store-deno-kv` and
    `store-durable-object` use `store-js`, the glue they share, and
@@ -579,6 +579,7 @@ lunarlight/
     c/                    the engines as a C ABI, and its header lunarlight.h
     wasm/                 wasm-bindgen crate
   standalone/
+    lunarlight-egress-fastly/     a workspace of its own (ADR-0006)
     lunarlight-store-fastly-kv/   a workspace of its own (ADR-0006)
   packages/
     php/lunarlight/       nightworksio/lunarlight: the extension's stubs

@@ -317,6 +317,18 @@ pub(super) const ROWS: &[Component] = &[
         Layer::Edges,
         "lunarlight-egress",
     ),
+    // A workspace of its own, `standalone/lunarlight-egress-fastly`:
+    // Fastly's library brings second versions of crates the root's lockfile
+    // holds one of. It reads a request's URL with `url`, whose `Url` is
+    // the one Fastly's library takes.
+    Component {
+        outside: Some(&["fastly", "url"]),
+        ..adapter(
+            "lunarlight-egress-fastly",
+            Layer::Edges,
+            "lunarlight-egress",
+        )
+    },
     // What the native adapters share, so it is written once: the TLS a
     // client speaks and the system resolver. It adapts no one component,
     // and behind its `policy` feature it reads `egress`'s policy and its
