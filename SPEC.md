@@ -605,6 +605,9 @@ lunarlight/
 - Fuzz targets: `redact::Stream` against `Redactor::text` wherever the
   input is cut, every `statement` reader, `webhook::verify` over every
   vendor of the catalogue in one target, `egress::outward::literal`,
+  `egress_tunnel` (any bytes read as a request for a `CONNECT` tunnel,
+  every tunnel read again from its head alone and judged without waiting,
+  and every refusal answered with its status and its sentence alone),
   `ip_read` (any text read as an address and as a range, each written back
   and read as itself, and every range around an address holding it),
   `ident_phone` (any text read as a phone number under any plan of

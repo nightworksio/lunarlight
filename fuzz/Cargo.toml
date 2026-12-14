@@ -297,6 +297,15 @@ test = false
 doc = false
 bench = false
 
+# `egress::Tunnels::read` over any bytes a proxy receives, every tunnel read
+# again from its head alone and judged, and every refusal's answer.
+[[bin]]
+name = "egress_tunnel"
+path = "fuzz_targets/egress_tunnel.rs"
+test = false
+doc = false
+bench = false
+
 # `csv`'s reading of any bytes, with each of its choices, and every table
 # read written back as itself.
 [[bin]]
