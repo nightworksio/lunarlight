@@ -227,7 +227,7 @@ namespace Lunarlight\Native\Webhook {
             #[\SensitiveParameter]
             string $body,
             ?Sent $sent = null,
-            ?\Psr\Clock\ClockInterface $clock = null,
+            \Lunarlight\Clock\Clock|\Psr\Clock\ClockInterface|null $clock = null,
         ): Verified {}
     }
 
@@ -292,7 +292,7 @@ namespace Lunarlight\Native\Webhook {
             #[\SensitiveParameter]
             array $headers,
             Jwks $keys,
-            ?\Psr\Clock\ClockInterface $clock = null,
+            \Lunarlight\Clock\Clock|\Psr\Clock\ClockInterface|null $clock = null,
         ): Verified {}
     }
 
@@ -354,14 +354,14 @@ namespace Lunarlight\Native\Webhook {
             #[\SensitiveParameter]
             string $token,
             Jwks $keys,
-            ?\Psr\Clock\ClockInterface $clock = null,
+            \Lunarlight\Clock\Clock|\Psr\Clock\ClockInterface|null $clock = null,
         ): IdToken {}
 
         /** @throws \Lunarlight\Webhook\Refused */
         public function screen(
             #[\SensitiveParameter]
             string $token,
-            ?\Psr\Clock\ClockInterface $clock = null,
+            \Lunarlight\Clock\Clock|\Psr\Clock\ClockInterface|null $clock = null,
         ): Screened {}
     }
 

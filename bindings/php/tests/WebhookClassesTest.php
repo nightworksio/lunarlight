@@ -6,6 +6,7 @@ namespace Lunarlight\Native\Tests;
 
 use DateTimeImmutable;
 use Error;
+use Lunarlight\Clock\StoppedClock;
 use Lunarlight\Native\Webhook\IdTokenRules;
 use Lunarlight\Native\Webhook\Jwks;
 use Lunarlight\Native\Webhook\Key;
@@ -22,6 +23,7 @@ use Lunarlight\Tests\Support\Vector;
 use Lunarlight\Webhook\Encoding;
 use Lunarlight\Webhook\Hash;
 use Lunarlight\Webhook\Proof;
+use Lunarlight\Webhook\Reason;
 use Lunarlight\Webhook\Refused;
 use Lunarlight\Webhook\Vendor;
 use PHPUnit\Framework\TestCase;
@@ -141,6 +143,30 @@ final class WebhookClassesTest extends TestCase
             self::fail('a number was taken as a key');
         } catch (TypeError $refused) {
             self::assertSame('a key is a Key, its text or a PrivateKey', $refused->getMessage());
+        }
+    }
+
+    public function testTheExtensionsOwnClockTellsADeliverysTimeAsAPsr20ClockDoes(): void
+    {
+        $key = new PrivateKey(self::pem(), 'k1');
+        $at = new DateTimeImmutable(self::AT);
+        $headers = new Signer(Vendor::Discord, $key)->sign('a', $at);
+        $verifier = new Verifier('discord', self::PUBLIC);
+        $clock = new StoppedClock($at);
+        self::assertSame(Proof::Signed, $verifier->verify($headers, 'a', null, $clock)->proof);
+        $clock->advance(3_600_000);
+        try {
+            $verifier->verify($headers, 'a', null, $clock);
+            self::fail('a delivery an hour old was taken');
+        } catch (Refused $refused) {
+            self::assertSame(Reason::OutsideTolerance, $refused->reason);
+        }
+        $later = Stopped::at('2026-01-01T01:00:00Z');
+        try {
+            $verifier->verify($headers, 'a', null, $later);
+            self::fail('a delivery an hour old was taken');
+        } catch (Refused $refused) {
+            self::assertSame(Reason::OutsideTolerance, $refused->reason);
         }
     }
 

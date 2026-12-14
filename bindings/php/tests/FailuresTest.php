@@ -7,6 +7,7 @@ namespace Lunarlight\Native\Tests;
 use Closure;
 use DateTimeImmutable;
 use Error;
+use Lunarlight\Clock\StoppedClock;
 use Lunarlight\Native\MessageFormat\PluralForms;
 use Lunarlight\Native\MessageFormat\Unevaluable;
 use Lunarlight\Native\Redact\Redactor;
@@ -38,6 +39,8 @@ use ValueError;
  */
 final class FailuresTest extends TestCase
 {
+    private const string NO_CLOCK = 'a Lunarlight\\Clock\\Clock or a Psr\\Clock\\ClockInterface was expected';
+
     public function testALineHasNoLengthBelowZero(): void
     {
         $redactor = new Redactor('[X]');
@@ -149,7 +152,7 @@ final class FailuresTest extends TestCase
 
     public function testWhatIsNoClockOrADateBeyondTheEnginesYearsIsRefused(): void
     {
-        $noClock = 'a Psr\\Clock\\ClockInterface was expected';
+        $noClock = self::NO_CLOCK;
         $beyond = 'the date is outside the years the engine reads';
         foreach (self::verifiers() as $asked => $verify) {
             foreach ([
@@ -310,7 +313,7 @@ final class FailuresTest extends TestCase
         }
     }
 
-    public function testAnIdTokenIsToldTheTimeByAClockOfPsr20AndByNothingElse(): void
+    public function testAnIdTokenIsToldTheTimeByTheExtensionsClockOrOneOfPsr20AndByNothingElse(): void
     {
         // A token that holds for the first 100 seconds of 1970, and at no moment PHP's clock tells.
         $input = Vector::read(Files::repository('vectors/webhook/id-token/at-1970-the-token-is-issued.json'))->input;
@@ -329,12 +332,13 @@ final class FailuresTest extends TestCase
         $stopped = self::stopped();
         foreach ($told as $asked => $tell) {
             self::assertIsObject($tell(Stopped::at($input->text('now'))), $asked);
+            self::assertIsObject($tell(new StoppedClock(new DateTimeImmutable($input->text('now')))), $asked);
             foreach ([new DateTimeImmutable($input->text('now')), $input->text('now'), new stdClass()] as $clock) {
                 try {
                     $tell($clock);
                     self::fail("{$asked} was told the time by what is no clock");
                 } catch (TypeError $refused) {
-                    self::assertSame('a Psr\\Clock\\ClockInterface was expected', $refused->getMessage(), $asked);
+                    self::assertSame(self::NO_CLOCK, $refused->getMessage(), $asked);
                 }
             }
             try {

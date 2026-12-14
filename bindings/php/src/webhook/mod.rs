@@ -406,17 +406,17 @@ impl Verifier {
         Ok(Self { scheme, keys: held })
     }
 
-    /// What was proven of a delivery, with each header's value, or its
-    /// values, by its name, the body as it was received, and how it was
-    /// sent, at the time `clock`, a PSR-20 `ClockInterface`, tells: PHP's
-    /// own, where it is left out. The clock is asked once, before the
-    /// delivery is checked.
+    /// What was proven of a delivery, with each header's value, or its values,
+    /// by its name, the body as it was received, and how it was sent, at the
+    /// time `clock`, a `Lunarlight\Clock\Clock` or a PSR-20 `ClockInterface`,
+    /// tells: PHP's own, where it is left out. The clock is asked once, before
+    /// the delivery is checked.
     ///
     /// # Errors
     ///
-    /// A `Refused`, of why the delivery is refused; a `TypeError` where
-    /// `clock` is no `ClockInterface` or its `now()` answers no date; and
-    /// what its `now()` throws, as it is.
+    /// A `Refused`, of why the delivery is refused; a `TypeError` where `clock`
+    /// is neither or its `now()` answers no date; and what its `now()` throws,
+    /// as it is.
     #[php(sensitive(headers, body))]
     pub fn verify(
         &self,
@@ -505,16 +505,16 @@ impl OpenId {
         }
     }
 
-    /// That the token a delivery carries is the expected one, signed by one
-    /// of `keys`, at the time `clock`, a PSR-20 `ClockInterface`, tells:
-    /// PHP's own, where it is left out. The clock is asked once, before the
-    /// token is read.
+    /// That the token a delivery carries is the expected one, signed by one of
+    /// `keys`, at the time `clock`, a `Lunarlight\Clock\Clock` or a PSR-20
+    /// `ClockInterface`, tells: PHP's own, where it is left out. The clock is
+    /// asked once, before the token is read.
     ///
     /// # Errors
     ///
-    /// A `Refused`, of why the delivery is refused; a `TypeError` where
-    /// `clock` is no `ClockInterface` or its `now()` answers no date; and
-    /// what its `now()` throws, as it is.
+    /// A `Refused`, of why the delivery is refused; a `TypeError` where `clock`
+    /// is neither or its `now()` answers no date; and what its `now()` throws,
+    /// as it is.
     #[php(sensitive(headers))]
     pub fn verify(
         &self,

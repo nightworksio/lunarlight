@@ -8,25 +8,40 @@ use jiff::Timestamp;
 use crate::{failure, php};
 
 #[cfg(feature = "webhook")]
-/// The clock of PSR-20, which a caller hands over where it tells the time.
-const CLOCK: &str = "Psr\\Clock\\ClockInterface";
+/// The clocks a caller hands over where it tells the time: the extension's
+/// own, and PSR-20's, which a framework's clock implements. Both ask
+/// `now()` for a `DateTimeImmutable`, and an extension cannot implement an
+/// interface PHP code declares, so either is taken. Where one is not
+/// declared, as PSR-20's without `psr/clock` or the extension's in a build
+/// without `clock`, a clock of it is never handed over.
+const CLOCKS: [&str; 2] = ["Lunarlight\\Clock\\Clock", "Psr\\Clock\\ClockInterface"];
 
 #[cfg(feature = "webhook")]
-/// The instant `clock` tells, a PSR-20 `ClockInterface`, by its `now()`, or
-/// this moment where it is left out, as PHP's clock tells it.
+/// The instant `clock` tells, a `Lunarlight\Clock\Clock` or a PSR-20
+/// `ClockInterface`, by its `now()`, or this moment where it is left out, as
+/// PHP's clock tells it.
 ///
 /// # Errors
 ///
-/// A `TypeError` where `clock` is no `ClockInterface`, what its `now()`
-/// throws, as it is, and what [`instant`] refuses of what it answers.
+/// A `TypeError` where `clock` is neither, what its `now()` throws, as it
+/// is, and what [`instant`] refuses of what it answers.
 pub(crate) fn told(clock: Option<&Zval>) -> Result<Timestamp, PhpException> {
     let Some(clock) = clock.filter(|clock| !clock.is_null()) else {
         return instant(None);
     };
     let clock = clock
         .object()
-        .filter(|clock| ClassEntry::try_find(CLOCK).is_some_and(|entry| clock.instance_of(entry)))
-        .ok_or_else(|| failure::type_error("a Psr\\Clock\\ClockInterface was expected"))?;
+        .filter(|clock| {
+            CLOCKS
+                .iter()
+                .filter_map(|name| ClassEntry::try_find(name))
+                .any(|entry| clock.instance_of(entry))
+        })
+        .ok_or_else(|| {
+            failure::type_error(
+                "a Lunarlight\\Clock\\Clock or a Psr\\Clock\\ClockInterface was expected",
+            )
+        })?;
     let now = clock.try_call_method("now", vec![])?;
     // What `now()` threw is still pending, and PHP throws it as it is, in
     // place of the refusal of the nothing it answered.

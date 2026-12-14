@@ -147,16 +147,16 @@ impl IdTokenRules {
         rules
     }
 
-    /// What `token` says, where it is signed by one of `keys` and keeps to
-    /// the rules at the time `clock`, a PSR-20 `ClockInterface`, tells: PHP's
-    /// own, where it is left out. The clock is asked once, before the token
-    /// is read.
+    /// What `token` says, where it is signed by one of `keys` and keeps to the
+    /// rules at the time `clock`, a `Lunarlight\Clock\Clock` or a PSR-20
+    /// `ClockInterface`, tells: PHP's own, where it is left out. The clock is
+    /// asked once, before the token is read.
     ///
     /// # Errors
     ///
-    /// A `Refused`, of why the token is refused; a `TypeError` where `clock`
-    /// is no `ClockInterface` or its `now()` answers no date; and what its
-    /// `now()` throws, as it is.
+    /// A `Refused`, of why the token is refused; a `TypeError` where `clock` is
+    /// neither or its `now()` answers no date; and what its `now()` throws, as
+    /// it is.
     #[php(sensitive(token))]
     pub fn check(
         &self,
