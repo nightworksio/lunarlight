@@ -545,7 +545,7 @@ where
             .await
             .map_err(Stop::unreached)?;
         let at = key(name, "instances", id);
-        if !self.moved(&at, versionstamp, &done, marked).await? {
+        if !self.moved(&at, versionstamp, start, &done, marked).await? {
             return Ok(Came::Elsewhere);
         }
         self.removed(&steps(name, id, start))
@@ -592,28 +592,33 @@ where
                     .set_if(&to, kept.written(), None)
                     .await
                     .map_err(Stop::unreached)?;
-                let moved = self.moved(&at, versionstamp, &to, written).await?;
+                let moved = self
+                    .moved(&at, versionstamp, &kept.start, &to, written)
+                    .await?;
                 Ok(if moved { Came::Failed } else { Came::Elsewhere })
             }
         }
     }
 
-    /// Deletes the open record at `at`, read at `versionstamp`, once what
-    /// the run came to was written at `to`, at `written` where this run
-    /// wrote it, and answers whether it was.
+    /// Deletes the open record at `at`, read at `versionstamp` and of the
+    /// start `start`, once what the run came to was written at `to`, at
+    /// `written` where this run wrote it, and answers whether it was.
     ///
-    /// A record that moved on since is another run's: what this run wrote
-    /// at `to` is taken back, so that no run after reads that run's
-    /// instance as come to its end. A record that is gone was settled by
-    /// a runner that took the instance over and found what this run wrote,
-    /// and what was written stays, as it is all that is left to say the
-    /// instance came to its end. A runner that stops between the two
-    /// writes leaves both, which the run after it finds and settles, as
-    /// what was written is what this run, holding the lease, came to.
+    /// A record of the same start that moved on since is another run's:
+    /// what this run wrote at `to` is taken back, so that no run after
+    /// reads that run's instance as come to its end. A record that is
+    /// gone, or is of another start, was settled by a runner that took the
+    /// instance over and found what this run wrote, and what was written
+    /// stays, as it is all that is left to say the instance came to its
+    /// end: a start under its id that wrote its record meanwhile finds it,
+    /// and lets that record go. A runner that stops between the two writes
+    /// leaves both, which the run after it finds and settles, as what was
+    /// written is what this run, holding the lease, came to.
     async fn moved(
         &self,
         at: &[String],
         versionstamp: Versionstamp,
+        start: &str,
         to: &[String],
         written: Option<Versionstamp>,
     ) -> Result<bool, Stop> {
@@ -624,7 +629,10 @@ where
             .map_err(Stop::unreached)?;
         if !moved && let Some(written) = written {
             let there = self.kv.get(at).await.map_err(Stop::unreached)?;
-            if there.is_some() {
+            let ours = there
+                .and_then(|there| Kept::read(&there.value))
+                .is_some_and(|there| there.start == start);
+            if ours {
                 drop(self.kv.delete_if(to, written).await);
             }
         }

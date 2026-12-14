@@ -279,6 +279,49 @@ fn a_runner_whose_instance_another_settled_as_it_failed_keeps_its_failure() {
 }
 
 #[test]
+fn a_runner_that_finds_another_start_where_its_settled_record_was_keeps_its_mark() {
+    let (shared, log) = (Shared::new(), Log::default());
+    started(&shared.engine("a"), "o-1");
+    // Once `b` settled the instance, a start under its id writes its
+    // record, and has yet to read the mark.
+    let settled = settled_by(&shared, &log, None);
+    let started_again = move |kv: &FakeKv| {
+        settled(kv);
+        let kept = Kept {
+            failed: None,
+            wake: 0,
+            start: String::from("another"),
+            input: b"input".to_vec(),
+        };
+        let at = key("orders", "instances", "o-1");
+        answered(kv.set_if(&at, kept.written(), None))
+            .unwrap()
+            .unwrap();
+    };
+    let finishing = Meddling::new(&shared.kv, "done", started_again)
+        .on_write()
+        .engine(&shared.clock);
+    let workflows = workflows(&log, Duration::ZERO, None);
+    let came = answered(finishing.run(&workflows, &name(), &id("o-1"))).unwrap();
+    assert_eq!(came, Ok(Came::Elsewhere));
+    assert_eq!(
+        shared.keys(),
+        [
+            "moth-workflow|orders|done|o-1",
+            "moth-workflow|orders|instances|o-1"
+        ]
+    );
+    // The start's record beside the mark is let go of by the run that
+    // finds it, and nothing is done again.
+    let came = answered(shared.engine("c").run(&workflows, &name(), &id("o-1"))).unwrap();
+    assert_eq!(came, Ok(Came::Idle));
+    assert_eq!(shared.keys(), ["moth-workflow|orders|done|o-1"]);
+    assert_eq!(status(&shared.engine("c"), "o-1"), Some(Status::Done));
+    assert_eq!(started(&shared.engine("c"), "o-1"), Started::Already);
+    assert_eq!(*log.lock().unwrap(), ["charge 1", "ship 1"]);
+}
+
+#[test]
 fn a_runner_that_stopped_once_it_marked_its_instance_done_leaves_the_next_to_let_its_steps_go() {
     let (shared, log) = (Shared::new(), Log::default());
     let engine = shared.engine("a");
