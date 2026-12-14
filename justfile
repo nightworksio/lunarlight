@@ -143,6 +143,14 @@ ext FEATURES='default':
     built="$(bindings/php/build.sh "{{replace(FEATURES, ' ', ',')}}")"
     echo "ext: ext-lunarlight with {{FEATURES}} is ${built}/lunarlight.so"
 
+# It needs cbindgen at the version .github/tools.json pins, and a nightly
+# toolchain with Miri for `miri`. c.sh names the steps: `just c write`
+# writes bindings/c/lunarlight.h again.
+
+# The C ABI: its header, its native and wasm32 builds, and Miri.
+c *STEPS:
+    .github/scripts/c.sh {{STEPS}}
+
 # Not part of `ci`, and part of CI: it needs cargo-hack, which takes the
 # dev-dependencies out of every Cargo.toml while it runs and puts them back
 # when it ends, so nothing else may build or commit meanwhile. `just alone

@@ -107,6 +107,13 @@
       "sha256": "1d36402f83ccef82f7d53ed5cc4a1f55b73b4e9e141e469397cdcdc33d46f6dd",
       "member": "binaryen-version_{version}/bin/wasm-opt",
       "why": "Exactly this one: bindings/wasm/build.sh shrinks the module with it and refuses another, since each module's budget is measured with it. The release of 134 is tagged `version_134.a`, and the command is linked statically."
+    },
+    "cbindgen": {
+      "version": "0.29.4",
+      "url": "https://github.com/mozilla/cbindgen/releases/download/{version}/cbindgen-ubuntu22.04",
+      "sha256": "27ac237e2ad3ffaffc8ecce0c03e3caa1d1b09e691906c3cb0967367ff6d783d",
+      "member": "",
+      "why": "Exactly this one: bindings/c/lunarlight.h is what it writes, and .github/scripts/c.sh refuses another, since another version writes the header otherwise. The release asset is the command itself."
     }
   }
 }

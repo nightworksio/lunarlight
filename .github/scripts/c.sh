@@ -1,0 +1,113 @@
+#!/usr/bin/env bash
+# The gates of the C ABI, `bindings/c`, that the workspace's own do not
+# run (SPEC 2.3). Its tests and its vectors run with the workspace's.
+#
+# usage: c.sh [header|native|wasm|miri]...
+#   header  writes bindings/c/lunarlight.h again with the cbindgen
+#           .github/tools.json pins, and fails where it differs from the
+#           header that is committed. `c.sh write` writes it and stops.
+#   native  builds the crate as a shared and as a static library.
+#   wasm    builds it as a module for wasm32-unknown-unknown, and fails
+#           where the module imports anything: a runtime with no host
+#           functions of its own runs it.
+#   miri    runs the crate's tests under Miri, on the nightly of the day,
+#           which finds undefined behaviour in what its unsafe blocks read
+#           and free.
+#   Without a step, every one but `write`.
+set -euo pipefail
+
+cd "$(dirname "$0")/../.."
+
+crate=bindings/c
+header="${crate}/lunarlight.h"
+
+# The header as the pinned cbindgen writes it, into the file named.
+written() {
+  local pinned found
+  pinned="$(.github/scripts/install-tool.sh --version cbindgen)"
+  found="$(cbindgen --version 2>/dev/null | awk '{ print $2 }' || true)"
+  if [[ "$found" != "$pinned" ]]; then
+    echo "c: the header is written by cbindgen ${pinned}, and the command on the PATH is ${found:-missing}; install-tool.sh cbindgen installs it" >&2
+    exit 1
+  fi
+  cbindgen --quiet --config "${crate}/cbindgen.toml" --crate lunarlight-c --output "$1" "$crate"
+}
+
+header() {
+  local fresh
+  fresh="$(mktemp)"
+  written "$fresh"
+  if ! diff -u "$header" "$fresh"; then
+    rm -f "$fresh"
+    echo "c: ${header} is not what cbindgen writes from the crate; write it again with .github/scripts/c.sh write" >&2
+    exit 1
+  fi
+  rm -f "$fresh"
+}
+
+# The crate is an rlib for the workspace, so that no build of the workspace
+# links a library it does not use; each library is asked for here.
+native() {
+  RUSTFLAGS="-D warnings" cargo rustc --locked -p lunarlight-c --release --crate-type cdylib
+  RUSTFLAGS="-D warnings" cargo rustc --locked -p lunarlight-c --release --crate-type staticlib
+}
+
+wasm() {
+  local module=target/wasm32-unknown-unknown/release/lunarlight_c.wasm
+  RUSTFLAGS="-D warnings" cargo rustc --locked -p lunarlight-c --release \
+    --target wasm32-unknown-unknown --crate-type cdylib
+  # The import section is section 2 of a module, and holds a count before
+  # its imports; a module with none has no such section or a count of 0.
+  python3 - "$module" <<'PY'
+import sys
+
+module = open(sys.argv[1], "rb").read()
+
+
+def leb(at):
+    value, shift = 0, 0
+    while True:
+        byte = module[at]
+        at += 1
+        value |= (byte & 0x7F) << shift
+        shift += 7
+        if byte < 0x80:
+            return value, at
+
+
+if module[:4] != b"\0asm":
+    sys.exit(f"c: {sys.argv[1]} is not a WebAssembly module")
+at = 8
+while at < len(module):
+    section = module[at]
+    size, at = leb(at + 1)
+    if section == 2 and leb(at)[0] > 0:
+        sys.exit(f"c: {sys.argv[1]} imports {leb(at)[0]} functions or values, and imports nothing")
+    at += size
+print(f"c: {sys.argv[1]} imports nothing")
+PY
+}
+
+miri() {
+  rustup toolchain install nightly --profile minimal --component miri
+  cargo +nightly miri setup
+  cargo +nightly miri test --locked -p lunarlight-c --lib --test calls
+}
+
+steps=("$@")
+if [[ "${#steps[@]}" -eq 0 ]]; then
+  steps=(header native wasm miri)
+fi
+for step in "${steps[@]}"; do
+  case "$step" in
+    write) written "$header" ;;
+    header | native | wasm | miri)
+      echo "c: ${step}"
+      "$step"
+      ;;
+    *)
+      echo "c: there is no step ${step}; c.sh names them" >&2
+      exit 2
+      ;;
+  esac
+done

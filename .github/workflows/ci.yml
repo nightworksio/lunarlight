@@ -596,6 +596,37 @@ jobs:
       - run: .github/scripts/wasm.sh
       - *save
 
+  # The C ABI (SPEC 2.3): its header is what cbindgen writes from the crate,
+  # and it builds as a native library and as a module for
+  # wasm32-unknown-unknown that imports nothing (c.sh). `just c` runs these
+  # and Miri, which the job below runs.
+  c:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+        with:
+          kind: c
+      - run: .github/scripts/install-tool.sh cbindgen
+      - run: .github/scripts/c.sh header native wasm
+      - *save
+
+  # The tests of the C ABI under Miri, on the nightly of the day, which finds
+  # undefined behaviour in what its unsafe blocks read and free (c.sh).
+  miri:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - run: .github/scripts/c.sh miri
+
   # Each crate by itself, once without its features, once for each one and
   # once with all, on the host, and each core crate on both wasm32 targets
   # (SPEC 2.1: take what you need). Every other job builds the workspace at
@@ -729,7 +760,7 @@ jobs:
   # Every job's result, as a table in the run's summary and as ci-report.json,
   # kept for a month (report.py). It fails where a job failed.
   report:
-    needs: [bases, clippy, reach, commits, rust, postgres, workerd, dynamodb, wasmtime, spin, deno-kv, ts, temporal, fastly-kv, fastly-kv-mutants, docs, bench, msrv, wasm, alone, unused, links, markdown, lines, signed-off, scripts]
+    needs: [bases, clippy, reach, commits, rust, postgres, workerd, dynamodb, wasmtime, spin, deno-kv, ts, temporal, fastly-kv, fastly-kv-mutants, docs, bench, msrv, wasm, c, miri, alone, unused, links, markdown, lines, signed-off, scripts]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5

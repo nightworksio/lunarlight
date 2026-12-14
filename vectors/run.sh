@@ -79,6 +79,10 @@ done
 # surface of JSON and bytes, as every binding over it hands them across.
 run "bindings/bridge" cargo nextest run --locked -p lunarlight-bridge --all-features --test vectors
 
+# The C ABI answers the same vectors with the bridge's own runners, each
+# request lent and each answer read back as a C caller does.
+run "bindings/c" cargo nextest run --locked -p lunarlight-c --all-features --test vectors
+
 for manifest in packages/ts/*/package.json; do
   [[ -f "$manifest" ]] || continue
   package="$(dirname "$manifest")"
