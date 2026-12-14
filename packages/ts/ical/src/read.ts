@@ -6,7 +6,7 @@
 // letters, digits and `-`, parameters each with one or more values, quoted or not, and a value, no
 // control character but the tab in any of them. Each limit is held as the file is read.
 
-import { joined, textOf, trimmed, upper, utf8 } from '@nightworksio/lunarlight-bytes';
+import { cut, joined, textOf, trimmed, upper, utf8 } from '@nightworksio/lunarlight-bytes';
 
 import { IcalError } from './error.ts';
 import type { Limits } from './limits.ts';
@@ -37,9 +37,6 @@ const BLANKS = new Set([0x20, 0x09]);
  */
 export function bytesOf(text: string): Uint8Array {
     const pieces = text.split(/([\uD800-\uDFFF])/u);
-    if (pieces.length === 1) {
-        return utf8(text);
-    }
     return joined(
         pieces.map((piece, index) => (index % 2 === 1 ? Uint8Array.of(0xff) : utf8(piece))),
     );
@@ -55,23 +52,21 @@ interface Open {
 
 /**
  * The lines of `bytes` as they are written, each without its end: `\r\n`, `\n`, or a `\r` alone.
- * A file that ends with a line end has no line after it.
+ * What follows the last line end is a line too, which is empty where the file ends with one, and an
+ * empty line holds nothing.
  */
 function* physical(bytes: Uint8Array): Generator<Uint8Array> {
     let start = 0;
-    for (let at = 0; at < bytes.length; at += 1) {
-        const byte = bytes[at];
-        if (byte === 0x0d || byte === 0x0a) {
+    for (const [at, byte] of bytes.entries()) {
+        if (byte === 0x0a && bytes[at - 1] === 0x0d) {
+            // The `\n` of a `\r\n` ends no line of its own: the `\r` ended it.
+            start = at + 1;
+        } else if (byte === 0x0d || byte === 0x0a) {
             yield bytes.subarray(start, at);
-            if (byte === 0x0d && bytes[at + 1] === 0x0a) {
-                at += 1;
-            }
             start = at + 1;
         }
     }
-    if (start < bytes.length) {
-        yield bytes.subarray(start);
-    }
+    yield bytes.subarray(start);
 }
 
 /** The components read so far, and what has been counted. */
@@ -209,15 +204,15 @@ function paramValue(rest: string): readonly [string, string] | undefined {
     let value: string;
     let after: string;
     if (rest.startsWith('"')) {
-        const end = rest.indexOf('"', 1);
-        if (end < 0) {
+        const quoted = cut(rest.slice(1), '"');
+        if (quoted === undefined) {
             return undefined;
         }
-        value = rest.slice(1, end);
-        after = rest.slice(end + 1);
+        [value, after] = quoted;
     } else {
-        const end = rest.search(/[;:,"]/u);
-        const length = end < 0 ? rest.length : end;
+        // A value unquoted runs to the first character that ends one, or to the end of the line.
+        const length = rest.search(/[;:,"]|$/u);
+        // A quote within it is refused before it is counted, as it would be refused after.
         if (rest[length] === '"') {
             return undefined;
         }

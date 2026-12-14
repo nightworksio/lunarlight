@@ -84,11 +84,14 @@ export class Database implements Zone {
             Math.min(Math.max(instant, EARLIEST_TIMESTAMP), LATEST_TIMESTAMP);
         const [early, late] = [clamped(at - THREE_DAYS), clamped(at + THREE_DAYS)];
         const read: number[] = [];
-        for (let instant = early; instant < late; instant += STEP) {
-            read.push(this.#offset(instant));
+        for (let instant = early; ; instant += STEP) {
+            // The last is read at the end, wherever the steps fall.
+            const step = Math.min(instant, late);
+            read.push(this.#offset(step));
+            if (step === late) {
+                return bounds(read);
+            }
         }
-        read.push(this.#offset(late));
-        return bounds(read);
     }
 
     /** The offset in force at `at`, an instant of the years read in. */

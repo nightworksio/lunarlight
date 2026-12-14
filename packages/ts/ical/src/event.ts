@@ -62,11 +62,9 @@ function worded<T extends string>(all: readonly T[], value: string): T | undefin
 
 /** The version a `SEQUENCE` writes: an optional `+` and digits, at most what a Rust `u32` holds. */
 function sequenceOf(value: string): number | undefined {
-    const found = /^\+?(\d+)$/u.exec(value);
-    const digits = (found?.[1] ?? '').replace(/^0+/u, '');
-    return found === null || digits.length > 10 || Number(digits) > 4_294_967_295
-        ? undefined
-        : Number(digits);
+    // No digits are no number, and digits past a double's are past the most either way.
+    const sequence = Number(/^\+?(\d+)$/u.exec(value)?.[1]);
+    return sequence <= 4_294_967_295 ? sequence : undefined;
 }
 
 /**

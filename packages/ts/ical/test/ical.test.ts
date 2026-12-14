@@ -225,6 +225,9 @@ test('parts that name no time, and counts past a length, are refused', () => {
         expect(made).toThrow(RangeError);
     }
     expect(() => When.date(2026, 2, 30)).toThrow('the parts name no time');
+    expect(() => new Duration(false, 0, 0.5)).toThrow(
+        'a length counts from 0 to 4294967295 days and seconds',
+    );
 });
 
 test('a time has its form, and only a moment in UTC is a moment', () => {
@@ -278,7 +281,31 @@ test('a length has its parts and one spelling', () => {
         [false, 1, 1],
         [false, 0, 300],
     ]);
-    for (const refused of ['P1W1D', 'P1WT1H', 'xP1W', 'P1Wx', 'PT1S1H', 'PT1D', 'P1D1D', 'x']) {
+    // Each count is at most what a Rust `u32` holds, the clock's parts together too.
+    expect(['PT4294967295S', 'PT1193046H28M15S', 'P613566756W', 'P4294967295D'].map(parts)).toEqual(
+        [
+            [false, 0, 4_294_967_295],
+            [false, 0, 4_294_967_295],
+            [false, 4_294_967_292, 0],
+            [false, 4_294_967_295, 0],
+        ],
+    );
+    expect(new Duration(false, 7, 60).toString()).toBe('P7DT1M');
+    for (const refused of [
+        'PT1193046H28M16S',
+        'PT4294967296S',
+        'P613566757W',
+        'P4294967296D',
+        'xP1D',
+        'P1W1D',
+        'P1WT1H',
+        'xP1W',
+        'P1Wx',
+        'PT1S1H',
+        'PT1D',
+        'P1D1D',
+        'x',
+    ]) {
         expect(Duration.parse(refused), refused).toBeUndefined();
     }
 });
@@ -323,6 +350,9 @@ test('a refusal says its line, its reason and its limit', () => {
     ] as const) {
         expect(new IcalError(kind, undefined, 7).message).toBe(`${says(kind)}, which is 7 ${unit}`);
     }
+    // A reason that is no limit says no limit, and one about the whole file no line.
+    expect(new IcalError('syntax', 3).message).toBe(`line 3: ${says('syntax')}`);
+    expect(new IcalError('empty').message).toBe(says('empty'));
 });
 
 test('one calendar is read, more are refused where the second begins, and text is bytes of UTF-8', () => {
@@ -345,6 +375,104 @@ test('one calendar is read, more are refused where the second begins, and text i
             .properties()[0]
             ?.value(),
     ).toBe('😀');
+});
+
+test('a line is read by the grammar, and refused before a limit where it is not in it', () => {
+    const read = (line: string, limits = new Limits()): unknown =>
+        Calendar.read(`BEGIN:VCALENDAR\r\n${line}\r\nEND:VCALENDAR`, limits)
+            .component()
+            .properties()[0];
+    // A parameter's name is followed by `=`, and a name starts its line.
+    expect(refused(() => read('X;A:B=C:v'))).toEqual(['syntax', 2]);
+    expect(refused(() => read('.:A'))).toEqual(['syntax', 2]);
+    // A quote that is not closed, or one inside a value, is no value, however many there are.
+    const one = new Limits().params(1);
+    expect(refused(() => read('X;A=1;B="open:v', one))).toEqual(['syntax', 2]);
+    expect(refused(() => read('X;A=1;B=b"c":v', one))).toEqual(['syntax', 2]);
+    expect(refused(() => read('X;A=1;B=2:v', one))).toEqual(['too_many_params', 2]);
+    const quoted = read('X;A="a:b;c",d:v') as Property;
+    expect([quoted.params()[0]?.values(), quoted.value()]).toEqual([['a:b;c', 'd'], 'v']);
+});
+
+test('only the three bytes of a byte order mark are passed over before the first line', () => {
+    const calendar = new TextEncoder().encode('BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n');
+    expect(
+        Calendar.read(Uint8Array.of(0xef, 0xbb, 0xbf, ...calendar))
+            .component()
+            .name(),
+    ).toBe('VCALENDAR');
+    for (const start of [
+        [0x41, 0xbb, 0xbf],
+        [0xef, 0x41, 0xbf],
+        [0xef, 0xbb, 0x41],
+        [0xef, 0x41, 0x41],
+    ]) {
+        expect(refused(() => Calendar.read(Uint8Array.of(...start, ...calendar)))).toEqual([
+            'not_text',
+            1,
+        ]);
+    }
+});
+
+test('the first of each property an event is typed by is read, and the rest are kept', () => {
+    const event = (...lines: string[]): Event | undefined =>
+        Calendar.read(
+            ['BEGIN:VCALENDAR', 'BEGIN:VEVENT', ...lines, 'END:VEVENT', 'END:VCALENDAR'].join(
+                '\r\n',
+            ),
+        ).events()[0];
+    const twice = event(
+        'DTSTAMP:20261203T100000Z',
+        'DTSTAMP:20261204T100000Z',
+        'SEQUENCE:2',
+        'SEQUENCE:3',
+        'STATUS:CANCELLED',
+        'STATUS:CONFIRMED',
+        'TRANSP:TRANSPARENT',
+        'TRANSP:OPAQUE',
+        'X-WORD:TENTATIVE',
+    );
+    expect([
+        twice?.stamp(),
+        twice?.sequence(),
+        twice?.status(),
+        twice?.transparency(),
+        twice?.extra().map((property) => property.value()),
+    ]).toEqual([
+        new Date('2026-12-03T10:00:00Z'),
+        2,
+        'CANCELLED',
+        'TRANSPARENT',
+        ['20261204T100000Z', '3', 'CONFIRMED', 'OPAQUE', 'TENTATIVE'],
+    ]);
+    // A word is read as a transparency only where TRANSP writes it.
+    expect(event('X-WORD:OPAQUE')?.transparency()).toBeUndefined();
+    // A version is an optional `+` and digits, and at most what a Rust `u32` holds.
+    for (const [written, read] of [
+        ['+0105', 105],
+        ['4294967295', 4_294_967_295],
+        ['4294967296', undefined],
+        ['5x', undefined],
+        ['x5', undefined],
+        ['', undefined],
+    ] as const) {
+        expect(event(`SEQUENCE:${written}`)?.sequence(), written).toBe(read);
+    }
+    // A day and a time are read from their first digit, whatever is written before it.
+    for (const start of [
+        'DTSTART;VALUE=DATE:x20261203',
+        'DTSTART:120261203',
+        'DTSTART:x20261203T100000Z',
+    ]) {
+        expect(
+            refused(() => event(start)),
+            start,
+        ).toEqual(['value', 3]);
+    }
+    // Both an end and a length are refused on the line of the later of them.
+    expect(
+        refused(() => event('DTSTART:20261203T100000Z', 'DTEND:20261203T110000Z', 'DURATION:PT1H')),
+    ).toEqual(['end_and_duration', 5]);
 });
 
 test('a name is held in upper case and found in any', () => {

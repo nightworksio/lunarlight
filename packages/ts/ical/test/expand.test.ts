@@ -74,6 +74,15 @@ test('the thirtieth of February ends at the bound of work', () => {
     expect(expansion.occurrences[0]?.start).toEqual(When.utc(new Date('2026-01-01T00:00:00Z')));
 });
 
+test('a rule is walked from the window, however long before it it starts', () => {
+    const file = event('DTSTART:15000101T000000Z', 'RRULE:FREQ=HOURLY');
+    const expansion = file.occurrences(
+        window('2026-01-01T00:00:00Z', '2026-01-01T03:00:00Z'),
+        database,
+    );
+    expect([expansion.occurrences.length, expansion.cutShort]).toEqual([3, false]);
+});
+
 test('an occurrence says when and of which event', () => {
     const file = event(
         'DTSTART;TZID=Europe/Amsterdam:20260105T090000',

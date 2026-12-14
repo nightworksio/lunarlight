@@ -32,12 +32,24 @@ export interface BusyPeriod {
     readonly until: bigint;
 }
 
-/** Which of `a` and `b` comes first, as a sort compares them. */
-function earlier(a: bigint, b: bigint): number {
-    if (a < b) {
-        return -1;
-    }
-    return a > b ? 1 : 0;
+/** Which of `a` and `b` comes first, as a sort compares them: below nothing where `a` does. */
+function order(a: bigint, b: bigint): number {
+    return Number(a - b);
+}
+
+/** `one` and `other`, the earlier first: a sort of two keeps both. */
+function ordered(one: bigint, other: bigint): readonly [bigint, bigint] {
+    return [one, other].sort(order) as [bigint, bigint];
+}
+
+/** The earlier of `one` and `other`. */
+function earlier(one: bigint, other: bigint): bigint {
+    return ordered(one, other)[0];
+}
+
+/** The later of `one` and `other`. */
+function later(one: bigint, other: bigint): bigint {
+    return ordered(one, other)[1];
 }
 
 /** The stretches a calendar's events take within a window, and whether a bound cut it short. */
@@ -55,19 +67,22 @@ export function merged(periods: readonly BusyPeriod[]): BusyPeriod[] {
     const rank = (period: BusyPeriod): number => BUSY_TYPES.indexOf(period.kind);
     const sorted = periods
         .filter((period) => period.until > period.from)
-        .sort((a, b) => rank(a) - rank(b) || earlier(a.from, b.from));
+        .sort((a, b) => rank(a) - rank(b) || order(a.from, b.from));
     const out: BusyPeriod[] = [];
     for (const period of sorted) {
         const last = out.at(-1);
         if (last?.kind === period.kind && period.from <= last.until) {
-            const until = last.until > period.until ? last.until : period.until;
-            out[out.length - 1] = { kind: last.kind, from: last.from, until };
+            out[out.length - 1] = {
+                kind: last.kind,
+                from: last.from,
+                until: later(last.until, period.until),
+            };
         } else {
             out.push(period);
         }
     }
     // The sort is stable, so periods that start together keep the order of their kinds.
-    return out.sort((a, b) => earlier(a.from, b.from));
+    return out.sort((a, b) => order(a.from, b.from));
 }
 
 /**
@@ -83,8 +98,8 @@ export function busy(occurrences: readonly Occurrence[], window: Window): BusyPe
             const [starts, ends] = [epochNanos(occurrence.starts), epochNanos(occurrence.ends)];
             periods.push({
                 kind: status === 'TENTATIVE' ? 'BUSY-TENTATIVE' : 'BUSY',
-                from: starts > window.from ? starts : window.from,
-                until: ends < window.until ? ends : window.until,
+                from: later(starts, window.from),
+                until: earlier(ends, window.until),
             });
         }
     }

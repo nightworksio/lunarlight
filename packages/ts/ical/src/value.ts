@@ -22,10 +22,13 @@ export function held(at: number): number | undefined {
 /** Which of the four forms RFC 5545 writes a time in, by the name the vectors give it. */
 export type Form = 'date' | 'floating' | 'utc' | 'zoned';
 
-/** Whether `day` is a day of `month` in `year`: one the calendar keeps, and does not roll on from. */
+/**
+ * Whether `day` is a day of `month` in `year`: one the calendar keeps, and does not roll on from. A
+ * day the month has not rolls into another, whose day of the month is another number, and a part of
+ * a day is cut off, so the day the moment falls on is `day` only where it is one.
+ */
 function named(year: number, month: number, day: number): boolean {
-    const date = momentOf(year, month, day, 0, 0, 0);
-    return Number.isInteger(day) && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+    return momentOf(year, month, day, 0, 0, 0).getUTCDate() === day;
 }
 
 /**
@@ -363,7 +366,7 @@ export function whenProperty(when: When, name: string): Property | undefined {
 /** `moment` written in UTC to the second it is in, or nothing outside the years 0 to 9999. */
 export function writtenUtc(moment: Date): string | undefined {
     try {
-        return whenProperty(When.utc(moment), 'DTSTAMP')?.value();
+        return writtenBare(When.utc(moment));
     } catch {
         return undefined;
     }
@@ -390,47 +393,10 @@ const DAYS = /^([+-]?)P(?:(\d+)D)?(?:T([\dHMS]*))?$/iu;
 /** The part of a `dur-value` after its `T`: the hours, the minutes and the seconds, in that order. */
 const CLOCK = /^(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/iu;
 
-/**
- * The parts `text` writes as a `dur-value`: its sign, its weeks, its days, its `T`, and its hours,
- * minutes and seconds, each empty where it is not written; nothing where it is not one.
- */
-function durationParts(text: string): string[] | undefined {
-    const weeks = WEEKS.exec(text);
-    if (weeks !== null) {
-        return written([weeks[1], weeks[2], '', '', '', '', '']);
-    }
-    const found = DAYS.exec(text);
-    if (found === null) {
-        return undefined;
-    }
-    const time = found[3];
-    const clock = CLOCK.exec(time ?? '');
-    if (clock === null) {
-        return undefined;
-    }
-    return written([
-        found[1],
-        '',
-        found[2],
-        time === undefined ? '' : 'T',
-        clock[1],
-        clock[2],
-        clock[3],
-    ]);
-}
-
-/** The parts a pattern matched, each it did not empty. */
-function written(parts: readonly (string | undefined)[]): string[] {
-    return parts.map((part) => part ?? '');
-}
-
 /** `digits` times `size`, 0 where there are none, or nothing past what is counted. */
-function counted(digits: string, size: number): number | undefined {
-    const trimmed = digits.replace(/^0+/u, '');
-    if (trimmed.length > 10) {
-        return undefined;
-    }
-    const value = Number(trimmed) * size;
+function counted(digits: string | undefined, size: number): number | undefined {
+    // Digits past a double's are past the most either way.
+    const value = Number(digits ?? '') * size;
     return value > MOST ? undefined : value;
 }
 
@@ -467,24 +433,28 @@ export class Duration {
      * Letters are read in either case. Nothing where it is not one, or past what is counted.
      */
     static parse(text: string): Duration | undefined {
-        const found = durationParts(text);
-        if (found === undefined) {
-            return undefined;
+        const weeks = WEEKS.exec(text);
+        if (weeks !== null) {
+            const days = counted(weeks[2], 7);
+            return days === undefined ? undefined : new Duration(weeks[1] === '-', days, 0);
         }
-        const [sign, weeks = '', days = '', time = '', hours = '', minutes = '', seconds = ''] =
-            found;
+        const found = DAYS.exec(text);
+        const clock = CLOCK.exec(found?.[3] ?? '');
+        // A length says days or a `T`, and a `T` at least one count after it.
         if (
-            (weeks === '' && days === '' && time === '') ||
-            (time !== '' && hours + minutes + seconds === '')
+            found === null ||
+            clock === null ||
+            (found[3] ?? found[2]) === undefined ||
+            found[3] === ''
         ) {
             return undefined;
         }
-        const dayCount = weeks === '' ? counted(days, 1) : counted(weeks, 7);
+        const days = counted(found[2], 1);
         let total = 0;
         for (const [digits, size] of [
-            [hours, 3600],
-            [minutes, 60],
-            [seconds, 1],
+            [clock[1], 3600],
+            [clock[2], 60],
+            [clock[3], 1],
         ] as const) {
             const part = counted(digits, size);
             if (part === undefined || total + part > MOST) {
@@ -492,7 +462,7 @@ export class Duration {
             }
             total += part;
         }
-        return dayCount === undefined ? undefined : new Duration(sign === '-', dayCount, total);
+        return days === undefined ? undefined : new Duration(found[1] === '-', days, total);
     }
 
     /** `-P1DT2H30M`, `P2W`, `PT0S`: the one spelling of the length. */

@@ -538,3 +538,37 @@ test.skipIf(temporal === undefined)(
         expect(close).toEqual([]);
     },
 );
+
+test('a rule of a count is walked from its start, however long before the days asked for', () => {
+    const march = days(2026, 3, 1);
+    const { zone } = here(
+        [
+            ...observance('STANDARD', '19700701T000000', '+0100', '+0100', 'RRULE:FREQ=YEARLY'),
+            ...observance(
+                'DAYLIGHT',
+                '19900101T000000',
+                '+0100',
+                '+0200',
+                'RRULE:FREQ=YEARLY;COUNT=2',
+            ),
+        ],
+        march,
+        march + 30,
+    );
+    // Its two changes were in 1990 and 1991, and the yearly one of July 2025 is in force.
+    expect(zone.instant(wall(2026, 3, 15, 12))).toBe(at('2026-03-15T11:00:00Z'));
+});
+
+test("a rule's changes are named to the end of the last day asked for, and none after it", () => {
+    const { zone } = here(
+        [
+            ...observance('STANDARD', '19700101T000000', '+0000', '+0000'),
+            ...observance('DAYLIGHT', '20250113T000000', '+0000', '+0500', 'RRULE:FREQ=YEARLY'),
+            ...observance('STANDARD', '20250114T000000', '+0500', '+0000', 'RRULE:FREQ=YEARLY'),
+        ],
+        days(2026, 1, 1),
+        days(2026, 1, 13),
+    );
+    expect(zone.instant(wall(2026, 1, 13, 12))).toBe(at('2026-01-13T07:00:00Z'));
+    expect(zone.instant(wall(2026, 1, 14, 12))).toBe(at('2026-01-14T07:00:00Z'));
+});
