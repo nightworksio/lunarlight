@@ -472,7 +472,7 @@ fn a_crate_may_name_itself_as_its_tests_do_to_turn_a_feature_on() {
 }
 
 #[test]
-fn each_violation_names_its_crates_and_the_fix() {
+fn each_violation_of_the_layers_names_its_crates_and_the_fix() {
     let from = || "lunarlight-a".to_owned();
     let to = || "lunarlight-b".to_owned();
     let said = [
@@ -524,6 +524,17 @@ fn each_violation_names_its_crates_and_the_fix() {
             },
             "lunarlight-a depends on lunarlight-b, and the tooling neither names nor is named by a component",
         ),
+    ];
+    for (violation, message) in said {
+        assert_eq!(violation.to_string(), message);
+    }
+}
+
+#[test]
+fn each_violation_of_what_a_crate_names_says_its_crates_and_the_fix() {
+    let from = || "lunarlight-a".to_owned();
+    let to = || "lunarlight-b".to_owned();
+    let said = [
         (
             Violation::Runtime {
                 from: from(),
