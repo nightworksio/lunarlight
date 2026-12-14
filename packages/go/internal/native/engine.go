@@ -172,14 +172,23 @@ func started() (*instance, error) {
 	}
 	engine.current = made
 	if engine.carried == nil {
-		carried, err := versions(made)
+		carried, err := readVersions(made)
 		if err != nil {
+			// An instance that could not tell what it carries is closed, so
+			// the next call starts another and asks again, rather than
+			// answering for good that the engine is built without what it
+			// asks for.
+			broke()
 			return nil, err
 		}
 		engine.carried = carried
 	}
 	return made, nil
 }
+
+// readVersions reads what an instance carries: versions, which a test of
+// an instance that cannot tell replaces.
+var readVersions = versions
 
 // versions is what lunarlight_versions answers in made: the components the
 // engine carries, each with its version.
