@@ -87,7 +87,8 @@ def without_seams(text: str) -> str:
 def tables(crate: str) -> dict[str, Any]:
     """The constants of ``lunarlight-<crate>``, as its ``tables.json`` writes
     them."""
-    return json.loads((ROOT / "crates" / f"lunarlight-{crate}" / "tables.json").read_text("utf-8"))
+    held: dict[str, Any] = json.loads((ROOT / "crates" / f"lunarlight-{crate}" / "tables.json").read_text("utf-8"))
+    return held
 
 
 def body(given: dict[str, Any], key: str) -> bytes | None:
