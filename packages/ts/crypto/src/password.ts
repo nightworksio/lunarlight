@@ -19,8 +19,10 @@
 //   72 bytes.
 // - PBKDF2-HMAC-SHA512 in Qt's form, `@ByteArray(<salt>:<hash>)` in standard base64. The form names
 //   no count of iterations, so it is read with the count the caller gives, `QT_ITERATIONS` where
-//   it gives none, which is the count such a program checks with. It is worked out by Web Crypto;
-//   Argon2id and bcrypt, which no platform carries, are worked out here.
+//   it gives none, which is the count such a program checks with. It is worked out by Web Crypto,
+//   which a host may hold to fewer iterations than a hash names (Cloudflare Workers does), and
+//   such a refusal is a `too_costly` one; Argon2id and bcrypt, which no platform carries, are
+//   worked out here.
 //
 // A hash is no password, but whoever holds it can guess against it with no one watching, so it is
 // held as a secret: its string, its JSON and what Node's inspector prints are a redaction, and its
@@ -246,8 +248,9 @@ export class PasswordError extends TypeError {
     /** Why, by the name a vector expects. */
     readonly kind: PasswordReason;
 
-    constructor(kind: PasswordReason) {
-        super(SAYS[kind]);
+    /** Refused for `kind`, where `cause` is what the host threw, if it threw. */
+    constructor(kind: PasswordReason, options?: ErrorOptions) {
+        super(SAYS[kind], options);
         this.kind = kind;
     }
 }
@@ -366,7 +369,13 @@ function lengthsFit(hashing: Hashing, salt: number, hash: number): boolean {
     }
 }
 
-/** The `length` bytes `hashing` derives from `password` and `salt`. */
+/**
+ * The `length` bytes `hashing` derives from `password` and `salt`.
+ *
+ * @throws {PasswordError} `too_costly` where Web Crypto refuses a Qt hash's PBKDF2: a host may
+ *   hold it to fewer iterations than the hash names, as Cloudflare Workers does, and what it
+ *   threw is the cause.
+ */
 async function derived(
     hashing: Hashing,
     password: Uint8Array,
@@ -380,14 +389,22 @@ async function derived(
             return bcrypt(hashing.cost, salt, password).slice(0, length);
         case 'qt-pbkdf2-sha512': {
             const raw = new Uint8Array(password);
-            const key = await crypto.subtle.importKey('raw', raw, 'PBKDF2', false, ['deriveBits']);
             const parameters = {
                 name: 'PBKDF2',
                 hash: 'SHA-512',
                 salt: new Uint8Array(salt),
                 iterations: hashing.iterations,
             };
-            return new Uint8Array(await crypto.subtle.deriveBits(parameters, key, 8 * length));
+            try {
+                const key = await crypto.subtle.importKey('raw', raw, 'PBKDF2', false, [
+                    'deriveBits',
+                ]);
+                return new Uint8Array(await crypto.subtle.deriveBits(parameters, key, 8 * length));
+            } catch (cause) {
+                throw new PasswordError('too_costly', { cause });
+            } finally {
+                raw.fill(0);
+            }
         }
     }
 }
@@ -587,7 +604,7 @@ export class PasswordHash extends HoldsSecret {
      * @throws {PasswordError} `invalid` where no hash is made with `hashing`'s parameters or with a
      *   salt of this length: bcrypt takes 16 bytes, and the others 8 to 64. For bcrypt, `too_long`
      *   where the password is longer than the 72 bytes it reads, and `nul_byte` where it holds a
-     *   NUL.
+     *   NUL. For a Qt hash, `too_costly` where the host's Web Crypto refuses its iterations.
      */
     static async salted(
         hashing: Hashing,
@@ -647,6 +664,9 @@ export class PasswordHash extends HoldsSecret {
      * of where it differs. A bcrypt hash is checked on the first 72 bytes of the password, as every
      * implementation checks it, and a password holding a NUL does not check against one, since
      * bcrypt would have stopped reading it there.
+     *
+     * @throws {PasswordError} `too_costly` where the host's Web Crypto refuses a Qt hash's
+     *   iterations, as Cloudflare Workers does above a cap of its own.
      */
     async verifies(password: Secret): Promise<boolean> {
         const bytes = utf8(password.expose());

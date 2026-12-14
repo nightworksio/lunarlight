@@ -189,7 +189,10 @@ keyOf(fromHttp('rsa-pss-sha512') ?? 'RsaPssSha512'); // 'rsa'
   `password.PasswordError` names each refusal: `malformed`, `unsupported`,
   `too_costly`, `invalid`, `too_long`, `nul_byte` or `unsalted`. PBKDF2 is
   Web Crypto's; Argon2id and bcrypt, which no platform carries, are worked
-  out here, Blowfish's tables from π when bcrypt is first asked for.
+  out here, Blowfish's tables from π when bcrypt is first asked for. A host
+  may hold PBKDF2 to fewer iterations than a Qt hash names, as Cloudflare
+  Workers does above a cap of its own; what Web Crypto throws is then a
+  `too_costly` refusal, with the host's error as its cause.
 - `KeyError` says why a key is refused, by the kind every language names it
   with: `armour`, `encoding`, `json`, `unsupported`, `invalid` or
   `too_large`. It names the secret, never the key. `CryptoError` says why

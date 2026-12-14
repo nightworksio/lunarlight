@@ -1,7 +1,7 @@
 import { inspect } from 'node:util';
 import { hex, utf8 } from '@nightworksio/lunarlight-bytes';
 import { Secret } from '@nightworksio/lunarlight-secret';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 
 import { password } from '../src/index.ts';
 import { blake2b } from '../src/password/argon2.ts';
@@ -152,6 +152,24 @@ test('the limits are counts, as in Rust', () => {
     expect(() => limits.passes(-1)).toThrow(RangeError);
     expect(() => limits.lanes(Number.NaN)).toThrow(RangeError);
     expect(() => limits.cost(Number.POSITIVE_INFINITY)).toThrow(RangeError);
+});
+
+test('a Qt hash Web Crypto refuses is refused as one that costs too much', async () => {
+    // A host may hold PBKDF2 to fewer iterations than a hash names, as Cloudflare Workers does.
+    const refused = new DOMException('iteration counts above the cap', 'NotSupportedError');
+    const deriving = vi.spyOn(crypto.subtle, 'deriveBits').mockRejectedValue(refused);
+    try {
+        const read = PasswordHash.read(QT, new Limits(), 1);
+        const hashing = password.QT_PBKDF2_SHA512;
+        const made = refusal(() => PasswordHash.salted(hashing, PASSWORD, counting(16)));
+        expect(await refusal(() => read.verifies(PASSWORD))).toBe('too_costly');
+        expect(await made).toBe('too_costly');
+        const error: unknown = await read.verifies(PASSWORD).catch((thrown: unknown) => thrown);
+        expect(error).toBeInstanceOf(PasswordError);
+        expect((error as Error).cause).toBe(refused);
+    } finally {
+        deriving.mockRestore();
+    }
 });
 
 test('each refusal has its name and says what is wrong', () => {
