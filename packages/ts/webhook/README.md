@@ -94,8 +94,8 @@ and a token for several names its party, `azp`), its times give or take
 the `accessToken` and the `code` issued with it, where it names them by
 `at_hash` and `c_hash` (the left half of their hash by its algorithm's,
 SHA-512 for Ed25519), or lacks the hash of either where `requireHashes` is
-`true`, and last each claim's pattern, cut at each `/`, where
-`*` stands for any run of characters and `?` for any one. The refusals `wrong_nonce`,
+`true`, and last each claim's pattern, cut at each `/`, where `*` stands for
+any run of characters and `?` for any one. The refusals `wrong_nonce`,
 `stale_sign_in` and `wrong_claim` are its own; `wrong_claim` names the claim,
 never its value. The `IdToken` it answers shows its issuer, and nothing it
 says of whom: ask `subject()` and `claim(name)`.
@@ -146,35 +146,38 @@ import { useWasm } from '@nightworksio/lunarlight-webhook';
 await useWasm(import('@nightworksio/lunarlight-wasm')); // true where it is used
 ```
 
-From then on `verify`, `verifyToken`, `checkIdToken`, `screenIdToken`, `verifyBotFramework`, `once` and `sign` hand their
-work to the module, with the same arguments, answers and refusals, and they
-stay `async`: the module answers at once, and the package's own code waits on
-WebCrypto. A module that is missing, not started, built without the verifier,
-or of another version than this package (as its `versions()` says) is refused,
-and the package's own code answers: `whyNot()` says which of those it was, in
-words for a log, so a version that slipped is seen. The call made last
-decides, whichever settles first.
+From then on `verify`, `verifyToken`, `checkIdToken`, `screenIdToken`,
+`verifyBotFramework`, `once` and `sign` hand their work to the module, with
+the same arguments, answers and refusals, and they stay `async`: the module
+answers at once, and the package's own code waits on WebCrypto. A module that
+is missing, not started, built without the verifier, or of another version
+than this package (as its `versions()` says) is refused, and the package's own
+code answers: `whyNot()` says which of those it was, in words for a log, so a
+version that slipped is seen. The call made last decides, whichever settles
+first.
 
 Checking an ID token and signing are parts of the module a build may leave
 out: a Worker that verifies vendors' deliveries builds it with `webhook` and
 without `webhook-id-token` and `webhook-sign`, and carries no rules of an ID
 token and no signer. With such a module `verify` and the rest use it, and
-`checkIdToken`, `screenIdToken`, `verifyBotFramework` and `sign` answer with the package's own code, to the same
-tokens and headers; `whyNotCheckingIdTokens()` and `whyNotSigning()` say why.
-`screenIdToken` stays synchronous either way: it reads no key, and is answered
-before one is fetched.
+`checkIdToken`, `screenIdToken`, `verifyBotFramework` and `sign` answer with
+the package's own code, to the same tokens and headers;
+`whyNotCheckingIdTokens()` and `whyNotSigning()` say why. `screenIdToken`
+stays synchronous either way: it reads no key, and is answered before one is
+fetched.
 
 `once` hands the module the delivery it verified. A `Verified` that the module
 did not make, such as one written out by hand or a token the package's own
-code checked, is accepted by the package's own code, which answers the same. An `until` that is no time is refused, as a
-`TypeError`, with or without the module. A time is one the Rust crate's clock names, from the year -9999 to the year
-9999, with or without the module: a time a clock tells outside them, or one that is no time,
-is read as the earliest of them, which is outside every tolerance, and an
-`until` outside them as the nearest. A token that expires past them is
-accepted until the last of them. A token's times are whole seconds, and the
-time a clock tells is read as the whole second it is in, rounded down, before 1970 too.
-The module is handed the time with the request, so with it the clock is read
-once, as the request is made.
+code checked, is accepted by the package's own code, which answers the same.
+An `until` that is no time is refused, as a `TypeError`, with or without the
+module. A time is one the Rust crate's clock names, from the year -9999 to the
+year 9999, with or without the module: a time a clock tells outside them, or
+one that is no time, is read as the earliest of them, which is outside every
+tolerance, and an `until` outside them as the nearest. A token that expires
+past them is accepted until the last of them. A token's times are whole
+seconds, and the time a clock tells is read as the whole second it is in,
+rounded down, before 1970 too. The module is handed the time with the request,
+so with it the clock is read once, as the request is made.
 
 ## Headers
 
