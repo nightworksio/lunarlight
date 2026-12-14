@@ -35,7 +35,7 @@ fn a_form_is_read_as_the_url_standard_reads_one() {
         pairs("a=%zz%4&b=%FF%C3%A9"),
         [pair("a", "%zz%4"), pair("b", "\u{fffd}\u{e9}")]
     );
-    assert!(pairs("").is_empty());
+    assert_eq!(pairs(""), Vec::<(String, String)>::new());
     assert_eq!(pairs("caf\u{e9}=\u{e9}"), [pair("caf\u{e9}", "\u{e9}")]);
 }
 

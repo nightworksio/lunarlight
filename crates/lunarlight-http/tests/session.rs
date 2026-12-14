@@ -52,29 +52,28 @@ type Seen = (String, Option<String>, Option<String>);
 
 fn seen(request: &Request, named: &str) -> Seen {
     (
-        format!("{} {}", request.method.as_str(), &*request.url.expose()),
+        format!("{} {}", request.method.as_str(), *request.url.expose()),
         header(request, "Cookie"),
         header(request, named),
     )
 }
 
-/// Runs `flow` against the answers in turn, each request sent seen as
-/// [`seen`] reads it.
-fn ran<F: Flow>(
-    flow: &mut F,
-    named: &str,
-    answers: Vec<Response>,
-) -> (Vec<Seen>, Result<F::Output, F::Error>) {
+/// Each request a flow sent, seen as [`seen`] reads it, and what the flow
+/// came to: none where it asked for more than was answered.
+type Ran<F> = (
+    Vec<Seen>,
+    Option<Result<<F as Flow>::Output, <F as Flow>::Error>>,
+);
+
+/// Runs `flow` against the answers in turn.
+fn ran<F: Flow>(flow: &mut F, named: &str, answers: Vec<Response>) -> Ran<F> {
     let ran = driven(flow, &mut answers.into_iter());
     let sent = ran
         .sent
         .iter()
         .map(|request| seen(request, named))
         .collect();
-    let came = ran
-        .came
-        .expect("the flow asked for no more than was answered");
-    (sent, came)
+    (sent, ran.came)
 }
 
 fn line(what: &str, cookie: Option<&str>, header: Option<&str>) -> Seen {
@@ -102,7 +101,7 @@ fn a_session_is_signed_in_to_once_and_its_cookie_carried_on_each_request() {
             answer(200, &[]),
         ],
     );
-    assert_eq!(found, Ok(vec![200, 200]));
+    assert_eq!(found, Some(Ok(vec![200, 200])));
     assert_eq!(
         sent,
         [
@@ -118,7 +117,7 @@ fn a_session_is_signed_in_to_once_and_its_cookie_carried_on_each_request() {
         "X-Token",
         vec![answer(200, &[])],
     );
-    assert_eq!(found, Ok(vec![200]));
+    assert_eq!(found, Some(Ok(vec![200])));
     assert_eq!(
         sent,
         [line("GET https://api.example/c", Some("SESSION=s1"), None)]
@@ -139,7 +138,7 @@ fn a_request_refused_for_its_session_is_sent_again_once_signed_in_again() {
             answer(200, &[]),
         ],
     );
-    assert_eq!(found, Ok(vec![200, 200]));
+    assert_eq!(found, Some(Ok(vec![200, 200])));
     assert_eq!(
         sent,
         [
@@ -167,7 +166,7 @@ fn a_request_refused_once_more_after_signing_in_again_is_the_flows_to_read() {
             answer(401, &[]),
         ],
     );
-    assert_eq!(found, Ok(vec![401]));
+    assert_eq!(found, Some(Ok(vec![401])));
     assert_eq!(sent.len(), 4);
 }
 
@@ -180,7 +179,10 @@ fn a_refused_sign_in_fails_the_flow_with_its_status() {
             "X-Token",
             vec![answer(status, &[("Set-Cookie", "SESSION=s1")])],
         );
-        assert_eq!(found, Err(Failed::Session(SessionKind::Refused, status)));
+        assert_eq!(
+            found,
+            Some(Err(Failed::Session(SessionKind::Refused, status)))
+        );
         assert_eq!(sent.len(), 1);
         assert!(!session.is_open());
     }
@@ -205,7 +207,10 @@ fn a_sign_in_that_opens_no_session_fails_the_flow() {
             "X-Token",
             vec![answer(200, headers)],
         );
-        assert_eq!(found, Err(Failed::Session(SessionKind::Unopened, 200)));
+        assert_eq!(
+            found,
+            Some(Err(Failed::Session(SessionKind::Unopened, 200)))
+        );
         assert!(!session.is_open());
     }
 }
@@ -223,7 +228,7 @@ fn a_session_carried_in_a_header_is_read_from_the_sign_ins_answer() {
             answer(200, &[]),
         ],
     );
-    assert_eq!(found, Ok(vec![200]));
+    assert_eq!(found, Some(Ok(vec![200])));
     assert_eq!(
         sent,
         [
@@ -261,7 +266,10 @@ fn a_session_read_from_a_body_is_written_as_its_reader_writes_it() {
         "Authorization",
         vec![response(200, &[], "no token")],
     );
-    assert_eq!(found, Err(Failed::Session(SessionKind::Unopened, 200)));
+    assert_eq!(
+        found,
+        Some(Err(Failed::Session(SessionKind::Unopened, 200)))
+    );
 }
 
 #[test]
@@ -280,7 +288,7 @@ fn a_session_handed_by_a_refusal_is_kept_and_carried() {
             answer(200, &[]),
         ],
     );
-    assert_eq!(found, Ok(vec![200, 200]));
+    assert_eq!(found, Some(Ok(vec![200, 200])));
     assert_eq!(
         sent,
         [
@@ -301,7 +309,10 @@ fn a_refusal_that_hands_no_session_fails_the_flow() {
         "X-Session-Id",
         vec![answer(409, &[])],
     );
-    assert_eq!(found, Err(Failed::Session(SessionKind::Unopened, 409)));
+    assert_eq!(
+        found,
+        Some(Err(Failed::Session(SessionKind::Unopened, 409)))
+    );
     assert_eq!(sent.len(), 1);
 }
 
@@ -350,7 +361,7 @@ fn a_session_is_taken_for_refused_by_the_status_it_is_told() {
             answer(401, &[]),
         ],
     );
-    assert_eq!((sent.len(), found), (2, Ok(vec![401])));
+    assert_eq!((sent.len(), found), (2, Some(Ok(vec![401]))));
     let (sent, found) = ran(
         &mut session.signed(each(&["https://api.example/a"])),
         "-",
@@ -360,7 +371,7 @@ fn a_session_is_taken_for_refused_by_the_status_it_is_told() {
             answer(200, &[]),
         ],
     );
-    assert_eq!((sent.len(), found), (3, Ok(vec![200])));
+    assert_eq!((sent.len(), found), (3, Some(Ok(vec![200]))));
 }
 
 #[test]
@@ -375,6 +386,7 @@ fn a_session_forgotten_is_signed_in_to_before_the_next_request() {
         ],
     )
     .1
+    .unwrap()
     .unwrap();
     session.forget();
     assert!(!session.is_open());
