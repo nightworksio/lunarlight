@@ -118,6 +118,8 @@ test('a count that is none of 64 bits is refused', () => {
         expect(() => write(wrong, 'decimal')).toThrow(RangeError);
     }
     expect(write(Number.MAX_SAFE_INTEGER, 'decimal')).toBe('9.0 PB');
+    expect(() => write(-1, 'decimal')).toThrow('a size is a count of bytes of 64 bits, not -1');
+    expect(() => write(1.5, 'binary')).toThrow('a size is a count of bytes of 64 bits, not 1.5');
 });
 
 test('rounding is exact in whole numbers', () => {
@@ -199,6 +201,8 @@ test('a unit that is a slip of a symbol is refused with it', () => {
         ['5 Gi', 'refused', 'GiB'],
         ['1 K', 'binary', 'B'],
         ['1 k\ud800', 'refused', 'kB'],
+        // Two letters of the prefixes in a row are no bare letter, whatever the caller says.
+        ['1 pe', 'decimal', 'PB'],
     ];
     for (const [text, bare, meant] of cases) {
         try {

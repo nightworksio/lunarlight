@@ -70,7 +70,8 @@ export class Written {
         const count = countOf(bytes);
         const units = UNITS_OF[system];
         for (let at = 0; ; at += 1) {
-            // The last unit is written in at the latest, so `at` is one of them.
+            // The most a count of 64 bits is, 16 EiB, is below a step of the last unit, so the
+            // last one is written in at the latest, and `at` is one of them.
             const [unit] = units.slice(at) as [Unit];
             const digits = unit === 'B' ? 0 : places.get();
             const scale = 10n ** BigInt(digits);
@@ -78,7 +79,7 @@ export class Written {
             // From bytes up, a number that rounds to `step` or more of a unit is one or more of the
             // next, and is written in that: the largest unit it fills, or the next where it rounds
             // up to a whole one of it.
-            if (at + 1 >= units.length || scaled < STEP[system] * scale) {
+            if (scaled < STEP[system] * scale) {
                 return new Written(scaled, digits, unit);
             }
         }

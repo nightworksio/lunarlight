@@ -119,6 +119,13 @@ test('a number of a unit is read in decimal exactly as it is written, to the nan
         2n ** 64n * 1_000_000_000n - 1n,
     );
     expect(readDecimalDuration(String(2n ** 64n), 's')).toBeUndefined();
+    // The first digit 28 places up is within the longest, and one place further up is past it.
+    expect(readDecimalDuration('0015000000000000000000000', 'ms')).toBe(15n * 10n ** 27n);
+    expect(readDecimalDuration('150000000000000000000000', 'ms')).toBeUndefined();
+    expect(readDecimalDuration('1.5e22', 'ms')).toBe(15n * 10n ** 27n);
+    // An exponent is read whole, zeros before its digits and all.
+    expect(readDecimalDuration('1e010', 'ms')).toBe(10n ** 16n);
+    expect(readDecimalDuration('15e-001', 'w')).toBe(907_200_000_000_000n);
     expect(readDecimalDuration('1e99999999999999999999999999999999999999999', 's')).toBeUndefined();
 });
 

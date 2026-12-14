@@ -82,8 +82,8 @@ export function read(text: string, bare: Bare = 'refused'): bigint {
         throw new UnitsError('partial_byte');
     }
     const size = bytesOf(unit);
-    const part =
-        fraction === '' ? 0n : rounded(BigInt(fraction) * size, 10n ** BigInt(fraction.length));
+    // No fraction is none of a byte: `BigInt('')` is nothing.
+    const part = rounded(BigInt(fraction) * size, 10n ** BigInt(fraction.length));
     const bytes = BigInt(String(digits[1])) * size + part;
     if (bytes > MOST_BYTES) {
         throw new UnitsError('too_large');

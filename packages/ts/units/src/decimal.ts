@@ -10,8 +10,11 @@ import { type TimeUnit, millisecondsOf } from './time.ts';
 /** How many places a nanosecond is below a millisecond, the unit a length of a unit is counted in. */
 const PLACES_BELOW_A_MILLISECOND = 6;
 
-/** A number as JSON writes one, with zeros allowed before its digits. */
-const NUMBER = /^-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?$/u;
+/**
+ * A number as JSON writes one, with zeros allowed before its digits: its sign, its whole digits, its
+ * fraction and its exponent.
+ */
+const NUMBER = /^(-?)(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/u;
 
 /**
  * The longest length the Rust crate's `Duration` holds, in nanoseconds: 2^64 − 1 seconds and
@@ -21,19 +24,6 @@ const LONGEST = (1n << 64n) * 1_000_000_000n - 1n;
 
 /** The most places of ten a number below {@link LONGEST} has past its first digit. */
 const PLACES_OF_LONGEST = 28;
-
-/**
- * The most places a unit's milliseconds have past their first digit: a week's, 604,800,000, has
- * eight, so a length of a unit is less than ten places above the number of milliseconds.
- */
-const PLACES_OF_A_UNIT = 9;
-
-/**
- * The most digits of an exponent read as the number it is. One longer, past 10^30, puts the number
- * past the longest or below a nanosecond whatever its digits are, as the Rust crate reads an
- * exponent past what an `i128` holds.
- */
-const MOST_EXPONENT_DIGITS = 30;
 
 /**
  * The nanoseconds `number` counts in `unit`, read in decimal exactly as it is written: digits, a
@@ -47,65 +37,43 @@ const MOST_EXPONENT_DIGITS = 30;
  * crate's `Duration` holds, 2^64 seconds less a nanosecond.
  *
  * Its time is linear in the text, as the crate's is: the number's size is told from where its
- * first digit stands before anything is multiplied, so a number of a million digits is refused or
- * taken as a nanosecond at once, and one within the bounds is multiplied a digit at a time, its
- * digits far below a nanosecond counted only by whether one of them is not zero, as each may carry.
+ * first digit stands before anything is multiplied, so a number of a million digits past the
+ * longest is refused at once, and one within it is multiplied a digit at a time, its digits below a
+ * nanosecond counted only by whether one of them is not zero, as each may carry.
  */
 export function readDecimalDuration(number: string, unit: TimeUnit): bigint | undefined {
-    if (!NUMBER.test(number)) {
+    const parts = NUMBER.exec(number);
+    if (parts === null) {
         return undefined;
     }
-    const negative = number.startsWith('-');
-    const [mantissa = '', exponent = '0'] = (negative ? number.slice(1) : number).split(/[eE]/u);
-    const [whole = '', fraction = ''] = mantissa.split('.');
-    const written = whole + fraction;
+    const fraction = parts[3] ?? '';
+    const written = String(parts[2]) + fraction;
     // The significant digits are those from `first` up to `end`, without the zeros either side.
-    let first = 0;
-    while (written.charAt(first) === '0') {
-        first += 1;
-    }
-    if (first === written.length) {
+    const first = written.search(/[^0]/u);
+    if (first < 0) {
         return 0n;
     }
-    if (negative) {
+    if (parts[1] === '-') {
         return undefined;
     }
     const end = trimmedEnd(written, '0').length;
     // The number is the digits from `first` to `end` × 10^shift nanoseconds, then × the unit's
-    // milliseconds; its first digit stands `lead` places up.
+    // milliseconds; its first digit stands `lead` places up. An exponent of more digits than a
+    // double holds exactly is far past anything the text can bring back, and is read as the
+    // nearest double, an infinity among them, which is as far.
     const shift =
-        exponentOf(exponent) -
-        BigInt(fraction.length) +
-        BigInt(written.length - end + PLACES_BELOW_A_MILLISECOND);
-    const lead = shift + BigInt(end - first - 1);
-    // Times the unit's milliseconds, it is at least 10^lead and less than 10^(lead + 10).
+        Number(parts[4] ?? '') -
+        fraction.length +
+        written.length -
+        end +
+        PLACES_BELOW_A_MILLISECOND;
+    const lead = shift + end - first - 1;
+    // Times the unit's milliseconds, it is at least 10^lead, so past the longest from there.
     if (lead > PLACES_OF_LONGEST) {
         return undefined;
     }
-    if (lead + BigInt(PLACES_OF_A_UNIT) < 0n) {
-        return 1n;
-    }
-    const nanos = times(written.slice(first, end), Number(shift), millisecondsOf(unit));
+    const nanos = times(written.slice(first, end), shift, millisecondsOf(unit));
     return nanos <= LONGEST ? nanos : undefined;
-}
-
-/**
- * The exponent `text` writes, a sign and digits: as it is where it has at most
- * {@link MOST_EXPONENT_DIGITS} digits after the zeros before them, and 10^30 with its sign where it
- * has more, as far as any text can make a difference to.
- */
-function exponentOf(text: string): bigint {
-    const sign = text.startsWith('-') ? -1n : 1n;
-    let digits = text.replace(/^[+-]/u, '');
-    let first = 0;
-    while (digits.charAt(first) === '0') {
-        first += 1;
-    }
-    digits = digits.slice(first);
-    if (digits.length > MOST_EXPONENT_DIGITS) {
-        return sign * 10n ** BigInt(MOST_EXPONENT_DIGITS);
-    }
-    return digits === '' ? 0n : sign * BigInt(digits);
 }
 
 /**
@@ -132,5 +100,5 @@ function times(digits: string, shift: number, factor: number): bigint {
     }
     const zeros = '0'.repeat(Math.max(shift, 0));
     const head = above.toReversed().join('') + zeros;
-    return (head === '' ? 0n : BigInt(head)) + (below ? 1n : 0n);
+    return BigInt(head) + (below ? 1n : 0n);
 }
