@@ -50,6 +50,9 @@ doctor = ["secret", "dep:lunarlight-doctor"]
 egress = [
   "secret",
   "dep:lunarlight-egress",
+  # The future a check keeps while the host's resolver answers, and how an
+  # engine's future is polled once.
+  "dep:lunarlight-port",
   # The dial and the WebSocket's handshake a policy judges.
   "dep:lunarlight-socket",
 ]
