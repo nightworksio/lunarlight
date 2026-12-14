@@ -6,6 +6,7 @@ import { describe, expect, test } from 'vitest';
 
 import { tables } from '../../tools/files.ts';
 import { ConfigError, get, Limits, set, Toml, TOML_MOST_DEPTH, TomlValue } from '../src/index.ts';
+import { read } from '../src/toml-document.ts';
 
 const int = (value: number): TomlValue => TomlValue.integer(BigInt(value));
 const txt = (value: string): TomlValue => TomlValue.text(value);
@@ -259,6 +260,28 @@ describe('a TOML file', () => {
         ]) {
             expect(Toml.read(text).get(['a'])).toBeUndefined();
         }
+    });
+});
+
+describe('a TOML file read', () => {
+    test('reads an array over lines that end in CR LF', () => {
+        const file = Toml.read('a = [\r\n  1,\r\n  2,\r\n]\r\n');
+        expect(file.get(['a', '1'])?.number()).toBe(2n);
+    });
+
+    test('throws back what reading a text that is no string throws', () => {
+        // A caller in JavaScript may hand over anything.
+        expect(() => Toml.read(42 as unknown as string)).toThrow(TypeError);
+    });
+
+    test('names a node and a table only where the reader made one', () => {
+        // The file's own table, and `a`, a value.
+        const document = read('a = 1\n');
+        expect(document.tableAt(0).keys.get('a')).toBe(1);
+        expect(() => document.node(2)).toThrow(RangeError);
+        expect(() => document.tableAt(1)).toThrow(RangeError);
+        expect(document.parentOf(1)).toBe(0);
+        expect(() => document.parentOf(0)).toThrow(RangeError);
     });
 });
 
@@ -518,6 +541,10 @@ describe('a value set in a TOML file', () => {
             '[a.b]\nx = 1\n\n[a]\ny = 2\n\n[c]\n',
         );
         expect(setIn('[a.b.c]\n', ['a', 'd', 'e'], txt('f'))).toBe('[a.b.c]\n\n[a.d]\ne = "f"\n');
+        // A section of another table before the table's own is passed over.
+        expect(setIn('[x]\nk = 1\n\n[a.b]\nc = 1\n', ['a', 'd', 'e'], int(1))).toBe(
+            '[x]\nk = 1\n\n[a.b]\nc = 1\n\n[a.d]\ne = 1\n',
+        );
         expect(setIn('', ['a b', 'c.d', 'e'], TomlValue.bool(true))).toBe(
             '["a b"."c.d"]\ne = true\n',
         );
