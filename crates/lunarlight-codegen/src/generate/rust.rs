@@ -17,7 +17,7 @@
 //! A description is written as prose, an example in it fenced as `text`, so
 //! that rustdoc never runs it as a test of the crate the types are in.
 
-use super::plan::{Body, Fields, Item, Members, Plan, Planned, Remaining};
+use super::plan::{Body, Fields, Item, Members, Plan, Planned, Reference, Remaining};
 use super::{File, HEADER};
 use crate::casing::Casing;
 use crate::language::Language;
@@ -103,15 +103,12 @@ impl Rust<'_> {
         writer.comment(HEADER);
         let mut items: Vec<&Item> = self.plan.items.iter().collect();
         items.sort_by(|one, other| one.stem.cmp(&other.stem));
-        if !items.is_empty() {
-            writer.blank();
-        }
+        // A plan holds a type at least, the document's own or a named one.
+        writer.blank();
         for item in &items {
             writer.line(&format!("mod {};", module(&item.stem)));
         }
-        if !items.is_empty() {
-            writer.blank();
-        }
+        writer.blank();
         for item in &items {
             writer.line(&format!(
                 "pub use self::{}::{};",
@@ -150,12 +147,12 @@ impl Rust<'_> {
                 for choice in variants {
                     let doc = self
                         .plan
-                        .item(choice.item)
+                        .item(choice.item.id)
                         .and_then(|item| item.doc.as_ref());
                     if let Some(doc) = doc {
                         writer.doc(&prose(doc));
                     }
-                    let held = self.reference(choice.item, Some(id));
+                    let held = self.reference(&choice.item, Some(id));
                     writer.line(&format!("#[serde(rename = {})]", literal(&choice.value)));
                     writer.line(&format!("{}({held}),", choice.name));
                 }
@@ -167,7 +164,7 @@ impl Rust<'_> {
                 writer.open(&format!("pub enum {} {{", item.name));
                 let mut names = Members::new(Language::Rust, &[]);
                 for option in options {
-                    let words = self.variant(option);
+                    let words = variant(option);
                     let name = names.take_cased(&words, "value", Casing::Pascal, Place::Type);
                     if matches!(option, Planned::Null) {
                         writer.line(&format!("{name},"));
@@ -266,8 +263,9 @@ impl Rust<'_> {
             Planned::List(item) => format!("::std::vec::Vec<{}>", self.ty(item, None)),
             Planned::Tuple(items) => {
                 let written: Vec<String> = items.iter().map(|item| self.ty(item, owner)).collect();
+                // A schema's tuple holds an element at least, which its
+                // `prefixItems` says.
                 match written.as_slice() {
-                    [] => "[::serde_json::Value; 0]".to_owned(),
                     [one] => format!("({one},)"),
                     _ => format!("({})", written.join(", ")),
                 }
@@ -277,35 +275,17 @@ impl Rust<'_> {
                 self.ty(value, None)
             ),
             Planned::Nullable(inner) => option(&self.ty(inner, owner)),
-            Planned::Item(id) => self.reference(*id, owner),
+            Planned::Item(item) => self.reference(item, owner),
         }
     }
 
-    /// The type of the item at `id`, boxed where the item at `owner` holds
-    /// it by value and it holds that item.
-    fn reference(&self, id: usize, owner: Option<usize>) -> String {
-        let name = format!("super::{}", self.plan.name(id));
+    /// The type of `item`, boxed where the item at `owner` holds it by
+    /// value and it holds that item.
+    fn reference(&self, item: &Reference, owner: Option<usize>) -> String {
+        let name = format!("super::{}", item.name);
         match owner {
-            Some(owner) if self.reaches(id, owner) => format!("::std::boxed::Box<{name}>"),
+            Some(owner) if self.reaches(item.id, owner) => format!("::std::boxed::Box<{name}>"),
             _ => name,
-        }
-    }
-
-    /// The words a variant of an untagged union that holds `planned` is
-    /// named by.
-    fn variant(&self, planned: &Planned) -> String {
-        match planned {
-            Planned::Any | Planned::Constants(_) => "value".to_owned(),
-            Planned::Null => "null".to_owned(),
-            Planned::Boolean => "boolean".to_owned(),
-            Planned::Integer => "integer".to_owned(),
-            Planned::Number => "number".to_owned(),
-            Planned::String => "string".to_owned(),
-            Planned::List(_) => "list".to_owned(),
-            Planned::Tuple(_) => "tuple".to_owned(),
-            Planned::Map(_) => "map".to_owned(),
-            Planned::Nullable(inner) => self.variant(inner),
-            Planned::Item(id) => self.plan.name(*id).to_owned(),
         }
     }
 
@@ -334,13 +314,7 @@ impl Rust<'_> {
     fn names_itself(&self, id: usize) -> bool {
         let mut seen = vec![false; self.plan.items.len()];
         let mut next = Vec::new();
-        if let Some(Item {
-            body: Body::Alias(ty),
-            ..
-        }) = self.plan.item(id)
-        {
-            ty.names(&mut next);
-        }
+        self.aliased(id, &mut next);
         while let Some(at) = next.pop() {
             if at == id {
                 return true;
@@ -349,15 +323,41 @@ impl Rust<'_> {
                 Some(visited) if !*visited => *visited = true,
                 _ => continue,
             }
-            if let Some(Item {
-                body: Body::Alias(ty),
-                ..
-            }) = self.plan.item(at)
-            {
-                ty.names(&mut next);
-            }
+            self.aliased(at, &mut next);
         }
         false
+    }
+
+    /// Adds to `into` the items the item at `id` names, where it is an
+    /// alias: none where it is anything else.
+    fn aliased(&self, id: usize, into: &mut Vec<usize>) {
+        if let Some(Item {
+            body: Body::Alias(ty),
+            ..
+        }) = self.plan.item(id)
+        {
+            let mut named = Vec::new();
+            ty.names(&mut named);
+            into.extend(named.into_iter().map(|item| item.id));
+        }
+    }
+}
+
+/// The words a variant of an untagged union that holds `planned` is
+/// named by.
+fn variant(planned: &Planned) -> String {
+    match planned {
+        Planned::Any | Planned::Constants(_) => "value".to_owned(),
+        Planned::Null => "null".to_owned(),
+        Planned::Boolean => "boolean".to_owned(),
+        Planned::Integer => "integer".to_owned(),
+        Planned::Number => "number".to_owned(),
+        Planned::String => "string".to_owned(),
+        Planned::List(_) => "list".to_owned(),
+        Planned::Tuple(_) => "tuple".to_owned(),
+        Planned::Map(_) => "map".to_owned(),
+        Planned::Nullable(inner) => variant(inner),
+        Planned::Item(item) => item.name.clone(),
     }
 }
 
@@ -369,7 +369,7 @@ fn held(body: &Body, into: &mut Vec<usize>) {
                 by_value(&field.ty, into);
             }
         }
-        Body::Tagged { variants, .. } => into.extend(variants.iter().map(|choice| choice.item)),
+        Body::Tagged { variants, .. } => into.extend(variants.iter().map(|choice| choice.item.id)),
         Body::Untagged(options) => {
             for option in options {
                 by_value(option, into);
@@ -384,7 +384,7 @@ fn held(body: &Body, into: &mut Vec<usize>) {
 /// or a map, which hold theirs behind a pointer.
 fn by_value(planned: &Planned, into: &mut Vec<usize>) {
     match planned {
-        Planned::Item(id) => into.push(*id),
+        Planned::Item(item) => into.push(item.id),
         Planned::Nullable(inner) => by_value(inner, into),
         Planned::Tuple(items) => {
             for item in items {

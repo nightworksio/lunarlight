@@ -412,17 +412,24 @@ fn typescript_writes_an_alias_that_names_itself_bare_as_unknown() {
         doc: None,
         body,
     };
-    let nullable = |at: usize| plan::Planned::Nullable(Box::new(plan::Planned::Item(at)));
+    let named = |id: usize, name: &str| {
+        plan::Planned::Item(plan::Reference {
+            id,
+            name: name.to_owned(),
+            stem: name.to_ascii_lowercase(),
+        })
+    };
+    let nullable = plan::Planned::Nullable(Box::new(named(0, "A")));
     let plan = Plan {
         items: vec![
-            item("A", plan::Body::Alias(nullable(0))),
+            item("A", plan::Body::Alias(nullable)),
             item(
                 "B",
-                plan::Body::Untagged(vec![plan::Planned::Item(2), plan::Planned::String]),
+                plan::Body::Untagged(vec![named(2, "C"), plan::Planned::String]),
             ),
             item(
                 "C",
-                plan::Body::Untagged(vec![plan::Planned::Item(1), plan::Planned::Integer]),
+                plan::Body::Untagged(vec![named(1, "B"), plan::Planned::Integer]),
             ),
         ],
     };

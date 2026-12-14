@@ -35,9 +35,8 @@ fn index(plan: &Plan) -> String {
     writer.comment(HEADER);
     let mut items: Vec<&Item> = plan.items.iter().collect();
     items.sort_by(|one, other| one.stem.cmp(&other.stem));
-    if !items.is_empty() {
-        writer.blank();
-    }
+    // A plan holds a type at least, the document's own or a named one.
+    writer.blank();
     for item in items {
         let from = literal(&format!("./{}.js", item.stem));
         writer.line(&format!("export type {{ {} }} from {from};", item.name));
@@ -55,15 +54,12 @@ fn written(plan: &Plan, id: usize, item: &Item) -> String {
     if !circular {
         item.body.refers(&mut named);
     }
-    named.retain(|other| *other != id);
-    named.sort_by(|one, other| plan.stem(*one).cmp(plan.stem(*other)));
-    named.dedup();
+    named.retain(|other| other.id != id);
+    named.sort_by(|one, other| one.stem.cmp(&other.stem));
+    named.dedup_by_key(|other| other.id);
     for other in &named {
-        let from = literal(&format!("./{}.js", plan.stem(*other)));
-        writer.line(&format!(
-            "import type {{ {} }} from {from};",
-            plan.name(*other)
-        ));
+        let from = literal(&format!("./{}.js", other.stem));
+        writer.line(&format!("import type {{ {} }} from {from};", other.name));
     }
     if !named.is_empty() {
         writer.blank();
@@ -77,19 +73,19 @@ fn written(plan: &Plan, id: usize, item: &Item) -> String {
         return writer.finish();
     }
     match &item.body {
-        Body::Struct(fields) => interface(&mut writer, plan, name, None, fields),
+        Body::Struct(fields) => interface(&mut writer, name, None, fields),
         Body::Variant {
             tag, value, fields, ..
-        } => interface(&mut writer, plan, name, Some((tag, value)), fields),
+        } => interface(&mut writer, name, Some((tag, value)), fields),
         Body::Tagged { variants, .. } => {
             let options: Vec<&str> = variants
                 .iter()
-                .map(|choice| plan.name(choice.item))
+                .map(|choice| choice.item.name.as_str())
                 .collect();
             writer.line(&format!("export type {name} = {};", options.join(" | ")));
         }
         Body::Untagged(options) => {
-            let options: Vec<String> = options.iter().map(|option| ty(plan, option)).collect();
+            let options: Vec<String> = options.iter().map(ty).collect();
             writer.line(&format!("export type {name} = {};", options.join(" | ")));
         }
         Body::Words(words) => {
@@ -97,7 +93,7 @@ fn written(plan: &Plan, id: usize, item: &Item) -> String {
             writer.line(&format!("export type {name} = {};", values.join(" | ")));
         }
         Body::Alias(planned) => {
-            writer.line(&format!("export type {name} = {};", ty(plan, planned)));
+            writer.line(&format!("export type {name} = {};", ty(planned)));
         }
     }
     writer.finish()
@@ -137,20 +133,14 @@ fn bare_names(plan: &Plan, id: usize, into: &mut Vec<usize>) {
             planned = inner;
         }
         if let Planned::Item(named) = planned {
-            into.push(*named);
+            into.push(named.id);
         }
     }
 }
 
 /// Writes the interface `name` of `fields`, its tag and the tag's value
 /// first where it is a variant's.
-fn interface(
-    writer: &mut Writer,
-    plan: &Plan,
-    name: &str,
-    tag: Option<(&String, &String)>,
-    fields: &Fields,
-) {
+fn interface(writer: &mut Writer, name: &str, tag: Option<(&String, &String)>, fields: &Fields) {
     let typed = matches!(fields.rest, Remaining::Typed { .. });
     if tag.is_none() && fields.fields.is_empty() && !typed {
         writer.line(&format!("export interface {name} {{}}"));
@@ -165,7 +155,7 @@ fn interface(
         if let Some(doc) = &field.doc {
             writer.doc(doc);
         }
-        let written = ty(plan, &field.ty);
+        let written = ty(&field.ty);
         let mark = if field.required { "" } else { "?" };
         writer.line(&format!("{}{mark}: {written};", key(&field.json)));
         values.push(written);
@@ -176,7 +166,7 @@ fn interface(
     if let Remaining::Typed { ty: rest, .. } = &fields.rest {
         // Every member is one of the index's, the fields among them, so
         // the index's type is each of theirs.
-        let mut all = vec![ty(plan, rest)];
+        let mut all = vec![ty(rest)];
         if let Some((_, value)) = tag {
             all.push(literal(value));
         }
@@ -198,7 +188,7 @@ fn interface(
 }
 
 /// `planned` as a TypeScript type.
-fn ty(plan: &Plan, planned: &Planned) -> String {
+fn ty(planned: &Planned) -> String {
     match planned {
         Planned::Any => "unknown".to_owned(),
         Planned::Null => "null".to_owned(),
@@ -210,7 +200,7 @@ fn ty(plan: &Plan, planned: &Planned) -> String {
             values.join(" | ")
         }
         Planned::List(item) => {
-            let item = ty(plan, item);
+            let item = ty(item);
             if item.contains(" | ") {
                 format!("({item})[]")
             } else {
@@ -218,12 +208,12 @@ fn ty(plan: &Plan, planned: &Planned) -> String {
             }
         }
         Planned::Tuple(items) => {
-            let items: Vec<String> = items.iter().map(|item| ty(plan, item)).collect();
+            let items: Vec<String> = items.iter().map(ty).collect();
             format!("[{}]", items.join(", "))
         }
-        Planned::Map(value) => format!("{{ [key: string]: {} }}", ty(plan, value)),
-        Planned::Nullable(inner) => format!("{} | null", ty(plan, inner)),
-        Planned::Item(id) => plan.name(*id).to_owned(),
+        Planned::Map(value) => format!("{{ [key: string]: {} }}", ty(value)),
+        Planned::Nullable(inner) => format!("{} | null", ty(inner)),
+        Planned::Item(item) => item.name.clone(),
     }
 }
 

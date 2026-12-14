@@ -46,7 +46,7 @@ pub(super) fn files(plan: &Plan) -> Vec<File> {
     let mut files = Vec::with_capacity(plan.items.len().saturating_add(2));
     let mut unset = false;
     for (id, item) in plan.items.iter().enumerate() {
-        let (text, wanted) = written(plan, id, item);
+        let (text, wanted) = written(id, item);
         unset |= wanted;
         files.push(File::new(format!("{}.py", item.stem), text));
     }
@@ -70,9 +70,8 @@ fn init(plan: &Plan, unset: bool) -> String {
     writer.comment(HEADER);
     let mut items: Vec<&Item> = plan.items.iter().collect();
     items.sort_by(|one, other| one.stem.cmp(&other.stem));
-    if unset || !items.is_empty() {
-        writer.blank();
-    }
+    // A plan holds a type at least, the document's own or a named one.
+    writer.blank();
     if unset {
         writer.line("from ._unset import _UNSET as _UNSET");
         writer.line("from ._unset import _Unset as _Unset");
@@ -87,7 +86,7 @@ fn init(plan: &Plan, unset: bool) -> String {
 }
 
 /// The module of the item at `id`, and whether it names `_UNSET`.
-fn written(plan: &Plan, id: usize, item: &Item) -> (String, bool) {
+fn written(id: usize, item: &Item) -> (String, bool) {
     let mut body = Writer::new(Language::Python);
     let name = &item.name;
     let mut unset = false;
@@ -95,7 +94,7 @@ fn written(plan: &Plan, id: usize, item: &Item) -> (String, bool) {
     match &item.body {
         Body::Struct(fields) => {
             dataclass = true;
-            unset = class(&mut body, plan, item, None, fields);
+            unset = class(&mut body, item, None, fields);
         }
         Body::Variant {
             member,
@@ -105,18 +104,18 @@ fn written(plan: &Plan, id: usize, item: &Item) -> (String, bool) {
             ..
         } => {
             dataclass = true;
-            unset = class(&mut body, plan, item, Some((member, tag, value)), fields);
+            unset = class(&mut body, item, Some((member, tag, value)), fields);
         }
         Body::Tagged { variants, .. } => {
             let options: Vec<&str> = variants
                 .iter()
-                .map(|choice| plan.name(choice.item))
+                .map(|choice| choice.item.name.as_str())
                 .collect();
             body.line(&format!("type {name} = {}", options.join(" | ")));
             documented(&mut body, item);
         }
         Body::Untagged(options) => {
-            let options: Vec<String> = options.iter().map(|option| ty(plan, option)).collect();
+            let options: Vec<String> = options.iter().map(ty).collect();
             body.line(&format!("type {name} = {}", options.join(" | ")));
             documented(&mut body, item);
         }
@@ -129,16 +128,16 @@ fn written(plan: &Plan, id: usize, item: &Item) -> (String, bool) {
             documented(&mut body, item);
         }
         Body::Alias(planned) => {
-            body.line(&format!("type {name} = {}", ty(plan, planned)));
+            body.line(&format!("type {name} = {}", ty(planned)));
             documented(&mut body, item);
         }
     }
     let body = body.finish();
     let mut named = Vec::new();
     item.body.refers(&mut named);
-    named.retain(|other| *other != id);
-    named.sort_by(|one, other| plan.stem(*one).cmp(plan.stem(*other)));
-    named.dedup();
+    named.retain(|other| other.id != id);
+    named.sort_by(|one, other| one.stem.cmp(&other.stem));
+    named.dedup_by_key(|other| other.id);
     let typing = !named.is_empty() || body.contains("_typing.");
     let mut writer = Writer::new(Language::Python);
     writer.comment(HEADER);
@@ -161,11 +160,7 @@ fn written(plan: &Plan, id: usize, item: &Item) -> (String, bool) {
         writer.blank();
         writer.open("if _typing.TYPE_CHECKING:");
         for other in named {
-            writer.line(&format!(
-                "from .{} import {}",
-                plan.stem(other),
-                plan.name(other)
-            ));
+            writer.line(&format!("from .{} import {}", other.stem, other.name));
         }
         writer.dedent();
     }
@@ -188,7 +183,6 @@ fn documented(writer: &mut Writer, item: &Item) {
 /// left out.
 fn class(
     writer: &mut Writer,
-    plan: &Plan,
     item: &Item,
     tag: Option<(&String, &String, &String)>,
     fields: &Fields,
@@ -225,7 +219,7 @@ fn class(
     }
     let mut unset = false;
     for field in &fields.fields {
-        let written = ty(plan, &field.ty);
+        let written = ty(&field.ty);
         let renamed = field.json != field.name;
         let line = match (field.required, renamed) {
             (true, false) => format!("{}: {written}", field.name),
@@ -250,7 +244,7 @@ fn class(
     if let Remaining::Typed { name, ty: rest } = &fields.rest {
         writer.line(&format!(
             "{name}: dict[str, {}] = _dataclasses.field(default_factory=dict, metadata={{\"rest\": True}})",
-            ty(plan, rest)
+            ty(rest)
         ));
     }
     writer.dedent();
@@ -263,7 +257,7 @@ fn metadata(json: &str) -> String {
 }
 
 /// `planned` as a Python annotation.
-fn ty(plan: &Plan, planned: &Planned) -> String {
+fn ty(planned: &Planned) -> String {
     match planned {
         Planned::Any => "_typing.Any".to_owned(),
         Planned::Null => "None".to_owned(),
@@ -272,15 +266,14 @@ fn ty(plan: &Plan, planned: &Planned) -> String {
         Planned::Number => "float".to_owned(),
         Planned::String => "str".to_owned(),
         Planned::Constants(values) => constants(values),
-        Planned::List(item) => format!("list[{}]", ty(plan, item)),
-        Planned::Tuple(items) if items.is_empty() => "tuple[()]".to_owned(),
+        Planned::List(item) => format!("list[{}]", ty(item)),
         Planned::Tuple(items) => {
-            let items: Vec<String> = items.iter().map(|item| ty(plan, item)).collect();
+            let items: Vec<String> = items.iter().map(ty).collect();
             format!("tuple[{}]", items.join(", "))
         }
-        Planned::Map(value) => format!("dict[str, {}]", ty(plan, value)),
-        Planned::Nullable(inner) => format!("{} | None", ty(plan, inner)),
-        Planned::Item(id) => plan.name(*id).to_owned(),
+        Planned::Map(value) => format!("dict[str, {}]", ty(value)),
+        Planned::Nullable(inner) => format!("{} | None", ty(inner)),
+        Planned::Item(item) => item.name.clone(),
     }
 }
 

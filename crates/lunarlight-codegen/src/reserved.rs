@@ -395,11 +395,20 @@ impl Language {
             return None;
         }
         let cased = casing.of(text);
-        let name = match cased.bytes().next() {
-            None => return None,
-            Some(first) if first.is_ascii_digit() => format!("_{cased}"),
-            Some(_) => cased,
+        (!cased.is_empty()).then(|| self.spelled(&cased, place))
+    }
+
+    /// `name`, a name already cased that holds a word, as a name in
+    /// `place`: with `_` before it where it starts with a digit, and kept
+    /// clear of the words the language reserves there. A generator that
+    /// names a text it knows holds a word calls it, as
+    /// [`identifier`](Self::identifier) does once it has the words.
+    pub(crate) fn spelled(self, name: &str, place: Place) -> String {
+        let name = if name.starts_with(|first: char| first.is_ascii_digit()) {
+            format!("_{name}")
+        } else {
+            name.to_owned()
         };
-        Some(self.unreserved(&name, place).into_owned())
+        self.unreserved(&name, place).into_owned()
     }
 }

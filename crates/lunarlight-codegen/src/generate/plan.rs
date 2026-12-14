@@ -25,7 +25,7 @@
 
 use std::collections::BTreeMap;
 
-use lunarlight_schema::{Constant, Model, Rest, Shape, Struct, Type};
+use lunarlight_schema::{Constant, Definition, Model, Rest, Shape, Struct, Type};
 
 use crate::casing::Casing;
 use crate::language::Language;
@@ -49,6 +49,16 @@ pub(super) struct Item {
     pub(super) body: Body,
 }
 
+/// An item another refers to: its place among the plan's items, and the
+/// name and stem it is written by, so that a writer names it as it is
+/// without looking it up.
+#[derive(Clone)]
+pub(super) struct Reference {
+    pub(super) id: usize,
+    pub(super) name: String,
+    pub(super) stem: String,
+}
+
 /// What a type to write is.
 pub(super) enum Body {
     /// Fields by name.
@@ -57,7 +67,7 @@ pub(super) enum Body {
     /// the tag's name as the JSON writes it and as a field is named, and
     /// the tag's value.
     Variant {
-        union: usize,
+        union: Reference,
         tag: String,
         member: String,
         value: String,
@@ -73,12 +83,12 @@ pub(super) enum Body {
     Alias(Planned),
 }
 
-/// A variant of a tagged union: its tag's value, its name, and the type of
+/// A variant of a tagged union: its tag's value, its name, and the item of
 /// its fields.
 pub(super) struct Choice {
     pub(super) value: String,
     pub(super) name: String,
-    pub(super) item: usize,
+    pub(super) item: Reference,
 }
 
 /// A string of a closed set, and the name it is written by.
@@ -127,13 +137,13 @@ pub(super) enum Planned {
     Tuple(Vec<Planned>),
     Map(Box<Planned>),
     Nullable(Box<Planned>),
-    /// The type written by the item at this place.
-    Item(usize),
+    /// The type written by this item.
+    Item(Reference),
 }
 
 impl Body {
     /// Adds every item it refers to by name to `into`.
-    pub(super) fn refers(&self, into: &mut Vec<usize>) {
+    pub(super) fn refers<'a>(&'a self, into: &mut Vec<&'a Reference>) {
         match self {
             Self::Struct(fields) | Self::Variant { fields, .. } => {
                 for field in &fields.fields {
@@ -143,7 +153,9 @@ impl Body {
                     ty.names(into);
                 }
             }
-            Self::Tagged { variants, .. } => into.extend(variants.iter().map(|choice| choice.item)),
+            Self::Tagged { variants, .. } => {
+                into.extend(variants.iter().map(|choice| &choice.item));
+            }
             Self::Untagged(options) => {
                 for option in options {
                     option.names(into);
@@ -157,9 +169,9 @@ impl Body {
 
 impl Planned {
     /// Adds every item it names to `into`.
-    pub(super) fn names(&self, into: &mut Vec<usize>) {
+    pub(super) fn names<'a>(&'a self, into: &mut Vec<&'a Reference>) {
         match self {
-            Self::Item(id) => into.push(*id),
+            Self::Item(item) => into.push(item),
             Self::Nullable(inner) | Self::List(inner) | Self::Map(inner) => inner.names(into),
             Self::Tuple(items) => {
                 for item in items {
@@ -184,7 +196,6 @@ impl Plan {
         let mut planner = Planner {
             language,
             items: Vec::new(),
-            bodies: Vec::new(),
             names: Vec::new(),
             stems: reserved_stems(language)
                 .iter()
@@ -192,55 +203,40 @@ impl Plan {
                 .collect(),
             named: BTreeMap::new(),
         };
-        for definition in model.definitions() {
-            let id = planner.take(&definition.name, definition.doc.clone());
-            planner.named.insert(definition.name.clone(), id);
-        }
+        let defined: Vec<(&Definition, Reference)> = model
+            .definitions()
+            .iter()
+            .map(|definition| {
+                let item = planner.named(&definition.name, definition.doc.clone());
+                (definition, item)
+            })
+            .collect();
         // A document of `$defs` alone says nothing of its own value, and is
         // its named types.
         let entry = match model.entry() {
             Type::Named(_) => None,
-            Type::Any if !model.definitions().is_empty() => None,
+            Type::Any if !defined.is_empty() => None,
             other => Some((planner.take(root, None), other)),
         };
-        for (at, definition) in model.definitions().iter().enumerate() {
-            let body = planner.shape(&definition.shape, at);
-            planner.set(at, body);
+        for (definition, item) in &defined {
+            let body = planner.shape(&definition.shape, item);
+            planner.set(item, body);
         }
-        if let Some((id, entry)) = entry {
+        if let Some((item, entry)) = entry {
             let body = match entry {
-                Type::Inline(shape) => planner.shape(shape, id),
-                other => planner.shape(&Shape::Alias(other.clone()), id),
+                Type::Inline(shape) => planner.shape(shape, &item),
+                other => planner.shape(&Shape::Alias(other.clone()), &item),
             };
-            planner.set(id, body);
+            planner.set(&item, body);
         }
-        let items = planner
-            .items
-            .into_iter()
-            .zip(planner.bodies)
-            .map(|((name, stem, doc), body)| Item {
-                name,
-                stem,
-                doc,
-                body: body.unwrap_or(Body::Alias(Planned::Any)),
-            })
-            .collect();
-        Self { items }
+        Self {
+            items: planner.items,
+        }
     }
 
     /// The item at `id`.
     pub(super) fn item(&self, id: usize) -> Option<&Item> {
         self.items.get(id)
-    }
-
-    /// The name of the item at `id`, or nothing where there is none.
-    pub(super) fn name(&self, id: usize) -> &str {
-        self.item(id).map_or("", |item| item.name.as_str())
-    }
-
-    /// The stem of the file of the item at `id`.
-    pub(super) fn stem(&self, id: usize) -> &str {
-        self.item(id).map_or("", |item| item.stem.as_str())
     }
 }
 
@@ -258,42 +254,50 @@ const fn reserved_stems(language: Language) -> &'static [&'static str] {
 /// item of each of the model's names.
 struct Planner {
     language: Language,
-    /// The name, stem and doc of each item.
-    items: Vec<(String, String, Option<String>)>,
-    /// What each item is, once it is read.
-    bodies: Vec<Option<Body>>,
+    /// Each item, any value until it is read.
+    items: Vec<Item>,
     /// Every name taken, in lower case.
     names: Vec<String>,
     /// Every stem taken, in lower case.
     stems: Vec<String>,
     /// The item of each of the model's names.
-    named: BTreeMap<String, usize>,
+    named: BTreeMap<String, Reference>,
 }
 
 impl Planner {
-    /// The name of the item at `id`.
-    fn name_of(&self, id: usize) -> String {
-        self.items
-            .get(id)
-            .map_or_else(String::new, |(name, _, _)| name.clone())
+    /// The item of the model's type `name`: the one taken for it, or a new
+    /// one with `doc`. Every name is taken before anything refers to one,
+    /// so a reference finds the item of its name.
+    fn named(&mut self, name: &str, doc: Option<String>) -> Reference {
+        if let Some(known) = self.named.get(name) {
+            return known.clone();
+        }
+        let item = self.take(name, doc);
+        self.named.insert(name.to_owned(), item.clone());
+        item
     }
 
-    /// Sets what the item at `id` is.
-    fn set(&mut self, id: usize, body: Body) {
-        if let Some(slot) = self.bodies.get_mut(id) {
-            *slot = Some(body);
+    /// Sets what `item` is.
+    fn set(&mut self, item: &Reference, body: Body) {
+        if let Some(taken) = self.items.get_mut(item.id) {
+            taken.body = body;
         }
     }
 
-    /// A new item named after `text`, with `doc`, and its place.
-    fn take(&mut self, text: &str, doc: Option<String>) -> usize {
+    /// A new item named after `text`, with `doc`, which is any value until
+    /// it is read.
+    fn take(&mut self, text: &str, doc: Option<String>) -> Reference {
         let (name, stem) = self.free(text);
         self.names.push(name.to_ascii_lowercase());
         self.stems.push(stem.to_ascii_lowercase());
         let id = self.items.len();
-        self.items.push((name, stem, doc));
-        self.bodies.push(None);
-        id
+        self.items.push(Item {
+            name: name.clone(),
+            stem: stem.clone(),
+            doc,
+            body: Body::Alias(Planned::Any),
+        });
+        Reference { id, name, stem }
     }
 
     /// The name of a type `text` gives, and the stem of its file, each
@@ -309,11 +313,9 @@ impl Planner {
         } else {
             format!("type {text}")
         };
+        // Every text named here holds a letter, so each has a word.
         let named = |text: &str| {
-            let name = self
-                .language
-                .identifier(text, Casing::Pascal, Place::Type)
-                .unwrap_or_default();
+            let name = self.language.spelled(&Casing::Pascal.of(text), Place::Type);
             let stem = stem(self.language, &name);
             (name, stem)
         };
@@ -335,34 +337,43 @@ impl Planner {
         }
     }
 
-    /// What `shape`, the type of the item at `id`, is.
-    fn shape(&mut self, shape: &Shape, id: usize) -> Body {
-        let name = self.name_of(id);
+    /// What `shape`, the type of `item`, is.
+    fn shape(&mut self, shape: &Shape, item: &Reference) -> Body {
+        let name = &item.name;
         match shape {
-            Shape::Struct(fields) => Body::Struct(self.fields(fields, &name, None).0),
+            Shape::Struct(fields) => {
+                let members = self.members();
+                Body::Struct(self.fields(fields, name, members))
+            }
             Shape::Tagged(tagged) => {
-                let mut names = Members::new(self.language, &[]);
+                let mut called = Members::new(self.language, &[]);
                 let mut variants = Vec::with_capacity(tagged.variants.len());
                 for variant in &tagged.variants {
-                    let item = self.take(&format!("{name} {}", variant.value), variant.doc.clone());
-                    let base = self.name_of(item);
-                    let (fields, member) = self.fields(&variant.fields, &base, Some(&tagged.tag));
+                    let taken =
+                        self.take(&format!("{name} {}", variant.value), variant.doc.clone());
+                    // The field the tag is is named first, so that a field
+                    // is named alike in every language, Rust's enum holding
+                    // the tag all the same.
+                    let mut members = self.members();
+                    let member = members.take(&tagged.tag, "tag", Place::Member);
+                    let fields = self.fields(&variant.fields, &taken.name, members);
                     self.set(
-                        item,
+                        &taken,
                         Body::Variant {
-                            union: id,
+                            union: item.clone(),
                             tag: tagged.tag.clone(),
-                            member: member.unwrap_or_default(),
+                            member,
                             value: variant.value.clone(),
                             fields,
                         },
                     );
                     let value = &variant.value;
-                    let called = names.take_cased(value, "variant", Casing::Pascal, Place::Type);
+                    let variant_name =
+                        called.take_cased(value, "variant", Casing::Pascal, Place::Type);
                     variants.push(Choice {
                         value: value.clone(),
-                        name: called,
-                        item,
+                        name: variant_name,
+                        item: taken,
                     });
                 }
                 Body::Tagged {
@@ -378,31 +389,33 @@ impl Planner {
                 }
                 Body::Untagged(planned)
             }
-            Shape::Alias(Type::Enum(values)) if strings(values).is_some() => {
-                Body::Words(self.words(strings(values).unwrap_or_default()))
+            Shape::Alias(ty) => {
+                let texts = match ty {
+                    Type::Enum(values) => strings(values),
+                    _ => None,
+                };
+                match texts {
+                    Some(texts) => Body::Words(self.words(texts)),
+                    None => Body::Alias(self.planned(ty, name)),
+                }
             }
-            Shape::Alias(ty) => Body::Alias(self.planned(ty, &name)),
         }
     }
 
-    /// The fields of `fields`, the types in place in them named after
-    /// `base`; where they are a variant's, the field its tag is is named
-    /// first, and its name is given too. Rust's enum holds the tag, and
-    /// names it all the same, so that a field is named alike in every
-    /// language.
-    fn fields(
-        &mut self,
-        fields: &Struct,
-        base: &str,
-        tag: Option<&str>,
-    ) -> (Fields, Option<String>) {
+    /// The names of one struct's members, in Python kept clear of the
+    /// built-in types the generator refers to.
+    fn members(&self) -> Members {
         let reserved: &[&str] = if self.language == Language::Python {
             &PYTHON_BUILT_INS
         } else {
             &[]
         };
-        let mut members = Members::new(self.language, reserved);
-        let member = tag.map(|tag| members.take(tag, "tag", Place::Member));
+        Members::new(self.language, reserved)
+    }
+
+    /// The fields of `fields`, named among `members`, the types in place in
+    /// them named after `base`.
+    fn fields(&mut self, fields: &Struct, base: &str, mut members: Members) -> Fields {
         let mut written = Vec::with_capacity(fields.fields.len());
         for field in &fields.fields {
             let name = members.take(&field.name, "field", Place::Member);
@@ -423,13 +436,10 @@ impl Planner {
                 ty: self.planned(ty, &format!("{base} value")),
             },
         };
-        (
-            Fields {
-                fields: written,
-                rest,
-            },
-            member,
-        )
+        Fields {
+            fields: written,
+            rest,
+        }
     }
 
     /// The words of a closed set of `values`, each once, each named.
@@ -481,15 +491,12 @@ impl Planner {
                 Planned::Map(Box::new(value))
             }
             Type::Nullable(inner) => Planned::Nullable(Box::new(self.planned(inner, base))),
-            Type::Named(name) => self
-                .named
-                .get(name)
-                .map_or(Planned::Any, |id| Planned::Item(*id)),
+            Type::Named(name) => Planned::Item(self.named(name, None)),
             Type::Inline(shape) => {
-                let id = self.take(base, None);
-                let body = self.shape(shape, id);
-                self.set(id, body);
-                Planned::Item(id)
+                let item = self.take(base, None);
+                let body = self.shape(shape, &item);
+                self.set(&item, body);
+                Planned::Item(item)
             }
         }
     }
@@ -520,10 +527,10 @@ impl Planner {
 
     /// An item of the strings `texts`, named after `base`.
     fn word_item(&mut self, texts: Vec<String>, base: &str) -> Planned {
-        let id = self.take(base, None);
+        let item = self.take(base, None);
         let words = self.words(texts);
-        self.set(id, Body::Words(words));
-        Planned::Item(id)
+        self.set(&item, Body::Words(words));
+        Planned::Item(item)
     }
 }
 
@@ -554,17 +561,13 @@ pub(super) fn whole(written: &str) -> bool {
 fn stem(language: Language, name: &str) -> String {
     match language {
         Language::Rust => {
-            let module = language
-                .identifier(name, Casing::Snake, Place::Variable)
-                .unwrap_or_default();
+            let module = language.spelled(&Casing::Snake.of(name), Place::Variable);
             module
                 .strip_prefix("r#")
                 .map_or_else(|| module.clone(), str::to_owned)
         }
         Language::TypeScript => Casing::Kebab.of(name),
-        Language::Python => language
-            .identifier(name, Casing::Snake, Place::Variable)
-            .unwrap_or_default(),
+        Language::Python => language.spelled(&Casing::Snake.of(name), Place::Variable),
         Language::Php => name.to_owned(),
     }
 }
@@ -597,9 +600,9 @@ impl Members {
         }
     }
 
-    /// The name `text` gives in `casing` in `place`, or `fallback` gives
-    /// where it holds no word, free among those taken: as it is, or with
-    /// the first number from 2 that frees it.
+    /// The name `text` gives in `casing` in `place`, or `fallback`, a word,
+    /// gives where it holds no word, free among those taken: as it is, or
+    /// with the first number from 2 that frees it.
     pub(super) fn take_cased(
         &mut self,
         text: &str,
@@ -607,15 +610,17 @@ impl Members {
         casing: Casing,
         place: Place,
     ) -> String {
-        let named = |text: &str| self.language.identifier(text, casing, place);
-        let (base, first) = match named(text) {
-            Some(name) => (text.to_owned(), name),
-            None => (fallback.to_owned(), named(fallback).unwrap_or_default()),
+        let language = self.language;
+        let named = |text: &str| language.spelled(&casing.of(text), place);
+        let base = if casing.of(text).is_empty() {
+            fallback
+        } else {
+            text
         };
-        let mut name = first;
+        let mut name = named(base);
         let mut number: usize = 2;
         while self.taken.contains(&name) {
-            name = named(&format!("{base} {number}")).unwrap_or_default();
+            name = named(&format!("{base} {number}"));
             number = number.saturating_add(1);
         }
         self.taken.push(name.clone());

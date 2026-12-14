@@ -11,7 +11,7 @@
 
 use lunarlight_schema::Constant;
 
-use super::plan::{Body, Fields, Item, Member, Plan, Planned, Remaining, whole};
+use super::plan::{Body, Fields, Item, Member, Plan, Planned, Reference, Remaining, whole};
 use super::{File, HEADER};
 use crate::language::Language;
 use crate::literal::{Quote, Style};
@@ -135,10 +135,9 @@ impl Php<'_> {
                 value,
                 fields,
             } => {
-                let union = self.plan.name(*union);
                 writer.line(&format!(
-                    "final readonly class {} implements {union}",
-                    item.name
+                    "final readonly class {} implements {}",
+                    item.name, union.name
                 ));
                 wants = self.class(&mut writer, Some((member, value, tag)), fields);
             }
@@ -271,7 +270,7 @@ impl Php<'_> {
                 parts.push("null".to_owned());
                 parts
             }
-            Planned::Item(id) => self.resolved(*id, seen, Self::native),
+            Planned::Item(item) => self.resolved(item, seen, Self::native),
         }
     }
 
@@ -299,7 +298,7 @@ impl Php<'_> {
                 parts.push("null".to_owned());
                 parts
             }
-            Planned::Item(id) => self.resolved(*id, seen, Self::phpstan),
+            Planned::Item(item) => self.resolved(item, seen, Self::phpstan),
             Planned::Any
             | Planned::Null
             | Planned::Boolean
@@ -309,29 +308,24 @@ impl Php<'_> {
         }
     }
 
-    /// The types of the item at `id`, of a union, each part as `part`
-    /// writes it: its name, where it is written as a type of its own, and
-    /// what it is where it is an alias or an untagged union.
+    /// The types of `item`, of a union, each part as `part` writes it: its
+    /// name, where it is written as a type of its own, and what it is where
+    /// it is an alias or an untagged union.
     fn resolved(
         &self,
-        id: usize,
+        item: &Reference,
         seen: &mut Vec<usize>,
         part: fn(&Self, &Planned, &mut Vec<usize>) -> Vec<String>,
     ) -> Vec<String> {
-        let Some(item) = self.plan.item(id) else {
-            return vec!["mixed".to_owned()];
+        let options: &[Planned] = match self.plan.item(item.id).map(|taken| &taken.body) {
+            Some(Body::Alias(ty)) => std::slice::from_ref(ty),
+            Some(Body::Untagged(options)) => options,
+            _ => return vec![item.name.clone()],
         };
-        let options: &[Planned] = match &item.body {
-            Body::Alias(ty) => std::slice::from_ref(ty),
-            Body::Untagged(options) => options,
-            Body::Struct(_) | Body::Variant { .. } | Body::Tagged { .. } | Body::Words(_) => {
-                return vec![item.name.clone()];
-            }
-        };
-        if seen.contains(&id) {
+        if seen.contains(&item.id) {
             return vec!["mixed".to_owned()];
         }
-        seen.push(id);
+        seen.push(item.id);
         let parts = options
             .iter()
             .flat_map(|option| part(self, option, seen))
