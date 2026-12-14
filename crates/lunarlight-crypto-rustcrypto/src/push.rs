@@ -36,8 +36,8 @@ use p256::SecretKey;
 use sha2::Sha256;
 use zeroize::Zeroizing;
 
-use crate::RustCrypto;
 use crate::agreement::{agreed, point, scalar, uncompressed};
+use crate::{RustCrypto, drawing};
 
 /// The info the content key is derived with.
 const KEY_INFO: &[u8] = b"Content-Encoding: aes128gcm\0";
@@ -65,11 +65,6 @@ const MORE: u8 = 1;
 
 /// The delimiter that ends the last record.
 const LAST: u8 = 2;
-
-/// How many times a private scalar is drawn before the source is taken to
-/// give none. A draw that is not one is zero or past the curve's order,
-/// which 32 random bytes are once in four billion times.
-const SCALAR_DRAWS: usize = 4;
 
 /// The cipher and the nonce a body's records are sealed with.
 struct Keys {
@@ -246,16 +241,14 @@ fn push_keying(
 
 impl<R: Random> RustCrypto<R> {
     /// A private scalar drawn from the source, drawn again where the bytes
-    /// are zero or past the curve's order, at most [`SCALAR_DRAWS`] times.
+    /// are zero or past the curve's order, at most
+    /// [`MOST_SCALAR_DRAWS`](crate::MOST_SCALAR_DRAWS) times, as a key is
+    /// drawn.
     fn drawn_scalar(&self) -> Option<SecretKey> {
-        let mut bytes = Zeroizing::new([0; AGREEMENT_PRIVATE_LENGTH]);
-        for _ in 0..SCALAR_DRAWS {
-            self.random.fill(bytes.as_mut_slice()).ok()?;
-            if let Ok(scalar) = SecretKey::from_slice(bytes.as_slice()) {
-                return Some(scalar);
-            }
-        }
-        None
+        drawing::until(&self.random, AGREEMENT_PRIVATE_LENGTH, |bytes| {
+            SecretKey::from_slice(bytes).ok()
+        })
+        .ok()
     }
 
     /// A salt drawn from the source.

@@ -27,6 +27,15 @@
 //! and held to an HMAC-SHA256, its salts and IVs drawn from the same
 //! [`Random`](lunarlight_rand::Random).
 //!
+//! It draws a private key from that source too ([`RustCrypto::drawn`]), so
+//! that a certificate made for a server
+//! ([`SelfSigned`](lunarlight_crypto::x509::SelfSigned)) needs no key from
+//! anywhere else: an Ed25519 key from 32 bytes, its seed, and a key on
+//! P-256 or P-384 from the curve's length of bytes, read big-endian and
+//! drawn again where they are zero or not below the curve's order, at most
+//! [`MOST_SCALAR_DRAWS`] times, each written as PKCS#8 as OpenSSL writes
+//! one, so that bytes a test chose make the same key in every language.
+//!
 //! # What it takes, and what it refuses
 //!
 //! - RSA keys from [`FEWEST_RSA_BITS`] to [`MOST_RSA_BITS`] bits, with an odd
@@ -82,6 +91,7 @@
 
 #[cfg(feature = "ecdh")]
 mod agreement;
+mod drawing;
 #[cfg(feature = "ecdsa")]
 mod ecdsa;
 #[cfg(feature = "ed25519")]
@@ -108,6 +118,7 @@ mod verifying;
 
 use std::fmt;
 
+pub use drawing::{DrawError, MOST_SCALAR_DRAWS};
 #[cfg(feature = "rsa")]
 pub use keys::{FEWEST_RSA_BITS, KEPT, MOST_RSA_BITS};
 #[cfg(feature = "pkcs12")]

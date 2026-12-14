@@ -1,4 +1,7 @@
 {
+  "DRAWN": {
+    "most_scalar_draws": 4
+  },
   "PKCS12": {
     "iterations": 10000,
     "most_iterations": 100000,

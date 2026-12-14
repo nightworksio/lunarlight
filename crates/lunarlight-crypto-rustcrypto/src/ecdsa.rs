@@ -8,14 +8,18 @@
 //! is, as SEC 1 has it, so P-256 signs over SHA-384 and P-384 over SHA-256
 //! as a certificate may ask.
 
-/// The three things done with a key on one curve, by its library.
+/// The four things done with a key on one curve, by its library.
 macro_rules! curve {
-    ($curve:ident, $named:ident) => {
+    ($curve:ident, $named:ident, $which:ident) => {
         pub(crate) mod $curve {
+            use lunarlight_crypto::{Curve, PrivateKey};
+            use lunarlight_rand::Random;
+            use lunarlight_secret::Secret;
             use $curve::ecdsa::signature::hazmat::PrehashVerifier as _;
             use $curve::ecdsa::{Signature, SigningKey, VerifyingKey};
             use $curve::pkcs8::DecodePrivateKey as _;
 
+            use crate::drawing::{self, DrawError};
             use crate::scheme::Hash;
 
             /// The signature over `hash` of `message` by the key the PKCS#8
@@ -55,6 +59,20 @@ macro_rules! curve {
                 Some(key.verifying_key().to_sec1_point(false).as_bytes().to_vec())
             }
 
+            /// A key on the curve drawn from `random`: a draw of the
+            /// curve's length of bytes, read big-endian, drawn again where
+            /// it is zero or not below the curve's order, and written with
+            /// the point it makes.
+            pub(crate) fn drawn<R: Random + ?Sized>(random: &R) -> Result<PrivateKey, DrawError> {
+                let curve = Curve::$which;
+                drawing::until(random, curve.length(), |scalar| {
+                    let key = SigningKey::from_slice(scalar).ok()?;
+                    let point = key.verifying_key().to_sec1_point(false);
+                    let private = Secret::new(scalar.to_vec());
+                    PrivateKey::from_ec(curve, &private, point.as_bytes()).ok()
+                })
+            }
+
             /// Whether `signature` is the signature over `hash` of `message`
             /// by the key whose point is `point`. A point that is not on
             /// the curve signed nothing.
@@ -75,8 +93,8 @@ macro_rules! curve {
     };
 }
 
-curve!(p256, NistP256);
-curve!(p384, NistP384);
+curve!(p256, NistP256, P256);
+curve!(p384, NistP384, P384);
 
 #[cfg(test)]
 mod tests;

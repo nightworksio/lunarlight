@@ -19,10 +19,11 @@ default = ["ecdh", "ecdsa", "ed25519", "ml-dsa", "pkcs12", "push", "rsa", "seal"
 # Elliptic curve Diffie-Hellman on P-256, with the arithmetic its ECDSA is
 # made with.
 ecdh = ["dep:lunarlight-secret", "dep:p256", "dep:zeroize"]
-# ECDSA on P-256 and P-384, over SHA-256 or SHA-384 on either.
-ecdsa = ["dep:ecdsa", "dep:p256", "dep:p384"]
-# Ed25519.
-ed25519 = ["dep:ed25519-dalek"]
+# ECDSA on P-256 and P-384, over SHA-256 or SHA-384 on either, and keys
+# drawn on either curve.
+ecdsa = ["dep:ecdsa", "dep:lunarlight-secret", "dep:p256", "dep:p384", "dep:zeroize"]
+# Ed25519, and keys of it drawn.
+ed25519 = ["dep:ed25519-dalek", "dep:lunarlight-secret", "dep:zeroize"]
 # ML-DSA-44, ML-DSA-65 and ML-DSA-87 (FIPS 204), checked and never made.
 ml-dsa = ["dep:ml-dsa"]
 # A certificate and its key written in a PKCS#12 bundle, encrypted with
@@ -76,7 +77,7 @@ lunarlight-crypto.workspace = true
 ml-dsa = { workspace = true, optional = true }
 # Where a nonce, a salt and the blinding of an RSA signature are drawn from.
 lunarlight-rand.workspace = true
-# What is opened is answered as a secret.
+# What is opened, and a key drawn, is answered as a secret.
 lunarlight-secret = { workspace = true, optional = true }
 p256 = { workspace = true, optional = true }
 p384 = { workspace = true, optional = true }
@@ -95,7 +96,7 @@ sha2 = { workspace = true, features = ["oid"] }
 sha1 = { workspace = true, features = ["oid"], optional = true }
 # A sealed box's tag compared in the same time whatever it holds.
 subtle = { workspace = true, optional = true }
-# Zeroing the buffer a value is sealed or opened in.
+# Zeroing the buffer a value is sealed or opened in, and a key is drawn in.
 zeroize = { workspace = true, optional = true }
 
 [dev-dependencies]
