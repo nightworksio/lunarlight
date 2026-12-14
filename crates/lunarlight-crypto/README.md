@@ -45,7 +45,9 @@ What is here:
   the `Verifier` port.
 - `Signer`, `Verifier` and `Sealer`, the ports, each with a
   `Dyn…` twin for a trait object, and `Sealing`, what a value is
-  sealed for.
+  sealed for, with the `Cipher` it is sealed with: AES-256-GCM, or
+  ChaCha20-Poly1305 for a host without AES in its instructions, each a
+  value kept with its own nonce.
 - `BoxSealer` and `DynBoxSealer`, the port of libsodium's sealed
   box, which seals a value for whoever holds a private key, and
   `BoxPublicKey` and `BoxPrivateKey`, the X25519 halves it takes.

@@ -230,10 +230,27 @@ fn what_a_value_is_sealed_for_is_its_purpose_and_its_bound_data() {
         sealing,
         Sealing {
             purpose: "token",
-            bound: b"bound"
+            bound: b"bound",
+            cipher: Cipher::Aes256Gcm,
         }
     );
+    assert_eq!(
+        sealing.with_cipher(Cipher::ChaCha20Poly1305).cipher,
+        Cipher::ChaCha20Poly1305
+    );
+    assert_eq!(Cipher::default(), Cipher::Aes256Gcm);
     assert_eq!((NONCE_LENGTH, TAG_LENGTH), (12, 16));
+}
+
+#[test]
+fn a_cipher_is_named_as_its_standard_writes_it_and_found_by_that_name() {
+    let names: Vec<_> = Cipher::ALL.into_iter().map(Cipher::name).collect();
+    assert_eq!(names, ["AES-256-GCM", "ChaCha20-Poly1305"]);
+    for cipher in Cipher::ALL {
+        assert_eq!(Cipher::named(cipher.name()), Some(cipher));
+    }
+    assert_eq!(Cipher::named("chacha20-poly1305"), None);
+    assert_eq!(Cipher::named("XChaCha20-Poly1305"), None);
 }
 
 #[test]

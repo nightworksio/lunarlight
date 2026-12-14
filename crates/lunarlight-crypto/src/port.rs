@@ -87,9 +87,48 @@ lunarlight_port::port! {
     pub trait DynVerifier;
 }
 
+/// The cipher a value is sealed with: an AEAD of a 32-byte key, a 12-byte
+/// nonce and a 16-byte tag, so a value sealed with either is laid out the
+/// same.
+///
+/// AES-256-GCM is the default, and the one a host with AES in its
+/// instructions seals fastest with. ChaCha20-Poly1305 (RFC 8439) is for a
+/// host without them, a small board or an old phone, where AES in software
+/// is slow and, done in tables, leaks its key through the cache's timing,
+/// and ChaCha20 is neither. Every implementation of [`Sealer`] carries both.
+/// A value is opened with the cipher it was sealed with, which the caller
+/// keeps beside it or decides once for all its values: a value sealed with
+/// one does not open with the other.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
+pub enum Cipher {
+    /// AES-256-GCM (NIST SP 800-38D).
+    #[default]
+    Aes256Gcm,
+    /// ChaCha20-Poly1305, as RFC 8439 writes it: a nonce of 12 bytes.
+    ChaCha20Poly1305,
+}
+
+impl Cipher {
+    /// Every cipher, the default first.
+    pub const ALL: [Self; 2] = [Self::Aes256Gcm, Self::ChaCha20Poly1305];
+
+    /// Its name, as its standard writes it: `AES-256-GCM` or
+    /// `ChaCha20-Poly1305`, the same in every language.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Aes256Gcm => "AES-256-GCM",
+            Self::ChaCha20Poly1305 => "ChaCha20-Poly1305",
+        }
+    }
+}
+
+// A cipher is found again by the name `name` writes, in that case alone.
+lunarlight_named::named!(Cipher);
+
 /// What a value is sealed for: the purpose the key it is sealed under is
-/// derived for, and the data it is bound to, both of which must be the same
-/// again for it to open.
+/// derived for, the data it is bound to, both of which must be the same
+/// again for it to open, and the cipher it is sealed with.
 ///
 /// A value sealed for one purpose cannot be opened as another's, so one
 /// secret can seal values for several without one passing for another.
@@ -102,13 +141,26 @@ pub struct Sealing<'a> {
     pub purpose: &'a str,
     /// The data the value is bound to.
     pub bound: &'a [u8],
+    /// The cipher it is sealed with.
+    pub cipher: Cipher,
 }
 
 impl<'a> Sealing<'a> {
-    /// A value sealed for `purpose`, bound to `bound`.
+    /// A value sealed for `purpose`, bound to `bound`, with AES-256-GCM.
     #[must_use]
     pub const fn new(purpose: &'a str, bound: &'a [u8]) -> Self {
-        Self { purpose, bound }
+        Self {
+            purpose,
+            bound,
+            cipher: Cipher::Aes256Gcm,
+        }
+    }
+
+    /// The same sealing, with `cipher`.
+    #[must_use]
+    pub const fn with_cipher(mut self, cipher: Cipher) -> Self {
+        self.cipher = cipher;
+        self
     }
 }
 
@@ -116,11 +168,15 @@ lunarlight_port::port! {
     /// Seals values under a shared key, and opens them again.
     ///
     /// Every implementation writes the same bytes, so a value one seals another
-    /// opens: AES-256-GCM, under the 32 bytes HKDF-SHA256 (RFC 5869) derives
+    /// opens: the [`Cipher`] the sealing names, AES-256-GCM or
+    /// ChaCha20-Poly1305, under the 32 bytes HKDF-SHA256 (RFC 5869) derives
     /// from the key's bytes with no salt and the purpose as its info, with the
     /// bound data as the associated data. The sealed value is the
     /// [`NONCE_LENGTH`] bytes of a nonce drawn at random for it, the ciphertext,
-    /// and the [`TAG_LENGTH`] bytes of the tag.
+    /// and the [`TAG_LENGTH`] bytes of the tag, which is how a value kept on
+    /// disk carries its own nonce. The key is derived the same for either
+    /// cipher, so the cipher is not bound in: a value is opened with the one it
+    /// was sealed with.
     ///
     /// A reference to a sealer, a `Box` of one and an `Arc` of one are each a
     /// sealer.
@@ -139,7 +195,8 @@ lunarlight_port::port! {
         /// # Errors
         ///
         /// [`CryptoError::Unsealed`] where it was sealed under another key, for
-        /// another purpose, bound to other data, or changed since.
+        /// another purpose, bound to other data, with another cipher, or
+        /// changed since.
         fn open(&self, key: &SharedKey, sealing: Sealing<'_>, sealed: &[u8]) -> impl Future<Output = Result<Secret<Vec<u8>>, CryptoError>> + Send => open_boxed;
     }
 
