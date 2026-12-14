@@ -10,7 +10,8 @@
 #
 # usage: python.sh [<step>...]
 #   fmt clippy deny features vectors lint, in the order given. `check`, the
-#   default, is every step but features.
+#   default, is every step but features. `list` prints the packages, one to
+#   a line, for the workflows that install or build each.
 #
 # vectors builds the extension into the packages' environment, as uv builds
 # it with maturin, and runs every package's tests, which answer the vectors
@@ -25,10 +26,42 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 
 manifest=(--manifest-path bindings/python/Cargo.toml)
-packages=(secret redact statement locale messageformat webhook)
+
+# The packages: the members of the uv workspace, which uv itself reads, so a
+# package added there is linted, tested and built by every step and workflow
+# that lists them, and by none that does not.
+members() {
+  awk '
+    /^\[/ { workspace = ($0 == "[tool.uv.workspace]") }
+    workspace && /^members[[:space:]]*=/ { reading = 1 }
+    reading {
+      line = $0
+      sub(/^members[[:space:]]*=[[:space:]]*\[/, "", line)
+      ended = sub(/\].*$/, "", line)
+      count = split(line, names, ",")
+      for (i = 1; i <= count; i++) {
+        name = names[i]
+        gsub(/["[:space:]]/, "", name)
+        if (name != "") print name
+      }
+      if (ended) reading = 0
+    }' packages/python/pyproject.toml
+}
+packages=()
+while IFS= read -r package; do
+  packages+=("$package")
+done < <(members)
+if [[ "${#packages[@]}" -eq 0 ]]; then
+  echo "python: packages/python/pyproject.toml names no member of its workspace" >&2
+  exit 2
+fi
 
 step() {
   local name="$1"
+  if [[ "$name" == list ]]; then
+    printf '%s\n' "${packages[@]}"
+    return
+  fi
   echo "python: ${name}"
   case "$name" in
     fmt)

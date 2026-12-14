@@ -127,12 +127,14 @@ jobs:
           set -euo pipefail
           # The pytest the packages' workspace pins.
           pytest="$(grep -o 'pytest==[0-9.]*' packages/python/pyproject.toml)"
+          # Every package python.sh lists, which are the uv workspace's members.
+          packages=()
+          while IFS= read -r package; do
+            packages+=("./packages/python/${package}")
+          done < <(.github/scripts/python.sh list)
           python -m venv "${RUNNER_TEMP}/wheel"
           . "${RUNNER_TEMP}/wheel/bin/activate"
-          python -m pip install bindings/python/dist/*.whl \
-            ./packages/python/secret ./packages/python/redact ./packages/python/statement \
-            ./packages/python/locale ./packages/python/messageformat ./packages/python/webhook \
-            "$pytest"
+          python -m pip install bindings/python/dist/*.whl "${packages[@]}" "$pytest"
           cd packages/python && python -m pytest
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

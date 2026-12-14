@@ -194,7 +194,8 @@ jobs:
       - run: |
           set -euo pipefail
           maturin sdist --manifest-path bindings/python/Cargo.toml --out dist
-          for package in secret redact statement locale messageformat webhook; do
+          # Every package python.sh lists, which are the uv workspace's members.
+          .github/scripts/python.sh list | while IFS= read -r package; do
             uv build --project "packages/python/${package}" --out-dir dist
           done
       - if: github.event_name == 'release'
