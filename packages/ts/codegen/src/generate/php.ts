@@ -281,9 +281,7 @@ function resolved(
 
 /** Whether `one` and `other` say the same types, in any order. */
 function same(one: readonly string[], other: readonly string[]): boolean {
-    const left = parts(one).sort(byBytes);
-    const right = parts(other).sort(byBytes);
-    return left.length === right.length && left.every((part, at) => part === right[at]);
+    return parts(one).sort(byBytes).join('|') === parts(other).sort(byBytes).join('|');
 }
 
 /** The parts of a union, each once, `null` last, and `mixed` alone where it is among them. */
@@ -305,8 +303,8 @@ function union(written: readonly string[]): string {
 /** A union as PHP declares one: a type or `null` as `?type`. */
 function declared(written: readonly string[]): string {
     const all = parts(written);
-    const [one, null_] = all;
-    return all.length === 2 && null_ === 'null' && one !== undefined ? `?${one}` : all.join('|');
+    // `null` is the last part of a union, where it is one.
+    return all.length === 2 && all.at(-1) === 'null' ? `?${String(all[0])}` : all.join('|');
 }
 
 function kindOf(value: Constant): string {

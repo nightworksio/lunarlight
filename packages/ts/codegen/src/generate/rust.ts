@@ -128,9 +128,9 @@ function written(item: Item): [string, boolean] {
             derive(writer, DERIVE);
             writer.line('#[serde(untagged)]');
             writer.open(`pub enum ${item.name} {`);
-            const called = new Members('rust', []);
+            const called = new Members('rust');
             for (const option of body.options) {
-                const name = called.takeCased(variant(option), 'value', 'pascal', 'type');
+                const name = called.takeCased(variant(option), 'pascal', 'type');
                 writer.line(
                     option.kind === 'null' ? `${name},` : `${name}(${typed(option, item)}),`,
                 );
@@ -177,7 +177,8 @@ function fields(writer: Writer, item: Item, held: Fields): boolean {
         if (field.doc !== undefined) {
             writer.doc(prose(field.doc));
         }
-        if (field.json !== field.name.replace(/^r#/u, '')) {
+        // A raw identifier is the word after its `r#`.
+        if (field.json !== field.name && `r#${field.json}` !== field.name) {
             writer.line(`#[serde(rename = ${quoted(field.json)})]`);
         }
         let written: string;
@@ -225,8 +226,8 @@ function typed(planned: Planned, owner: Item | undefined): string {
             return `::std::vec::Vec<${typed(planned.item, undefined)}>`;
         case 'tuple': {
             // A schema's tuple has an element at least, which `prefixItems` says.
-            const items = planned.items.map((item) => typed(item, owner));
-            return items.length === 1 ? `(${items.join('')},)` : `(${items.join(', ')})`;
+            const items = planned.items.map((item) => typed(item, owner)).join(', ');
+            return planned.items.length === 1 ? `(${items},)` : `(${items})`;
         }
         case 'map':
             return map(typed(planned.value, undefined));
@@ -317,8 +318,7 @@ function held(body: Body, into: Item[]): void {
         case 'alias':
             byValue(body.type, into);
             break;
-        case 'words':
-            break;
+        // Words hold no other type.
     }
 }
 
@@ -336,8 +336,7 @@ function byValue(planned: Planned, into: Item[]): void {
                 byValue(item, into);
             }
             break;
-        default:
-            break;
+        // Every other type holds no item, or holds it apart from the value, as a list or a map does.
     }
 }
 
@@ -420,10 +419,10 @@ export function prose(doc: string): string {
                 waiting = 0;
                 continue;
             }
+            // The line that ends the block is no line of code, wherever it stands.
             written.push('```', ...blanks(waiting));
             waiting = 0;
             indented = false;
-            afterBlank = true;
         }
         const code = afterBlank && !blank ? unindented(line) : undefined;
         if (code !== undefined) {

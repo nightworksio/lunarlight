@@ -20,11 +20,12 @@ const small = (code: number): boolean => code >= 0x61 && code <= 0x7a;
 
 /**
  * Whether the code unit `code`, which follows `before` in a run of letters and digits and comes
- * before `next`, starts a word of its own. Past the end of the text `next` is `NaN`, which is no
- * letter.
+ * before `next`, starts a word of its own: after a lower-case letter, and otherwise, after an
+ * upper-case one or a digit, where a lower-case one follows. Past the end of the text `next` is
+ * `NaN`, which is no letter.
  */
 function startsWord(before: number, code: number, next: number): boolean {
-    return capital(code) && (small(before) || ((capital(before) || digit(before)) && small(next)));
+    return capital(code) && (small(before) || small(next));
 }
 
 /**
@@ -49,7 +50,8 @@ export function words(text: string): string[] {
     const found: string[] = [];
     let start: number | undefined;
     let previous = 0;
-    for (let at = 0; at < text.length; at++) {
+    // Past the end of the text there is no letter or digit, which ends the word that runs to it.
+    for (let at = 0; at <= text.length; at++) {
         const code = Number(text.codePointAt(at));
         if (!(digit(code) || capital(code) || small(code))) {
             if (start !== undefined) {
@@ -63,9 +65,6 @@ export function words(text: string): string[] {
             start = at;
         }
         previous = code;
-    }
-    if (start !== undefined) {
-        found.push(text.slice(start));
     }
     return found;
 }

@@ -50,10 +50,9 @@ export function* characters(text: string): Generator<[string, number]> {
 export function hidden(character: string, point: number, ascii: boolean): boolean {
     return (
         point <= 0x1f ||
-        (point >= 0x7f && point <= 0x9f) ||
+        (point >= 0x7f && (ascii || point <= 0x9f)) ||
         SPACES.has(point) ||
-        isInvisible(character) ||
-        (ascii && point > 0x7f)
+        isInvisible(character)
     );
 }
 

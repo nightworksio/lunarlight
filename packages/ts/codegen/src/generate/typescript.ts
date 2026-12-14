@@ -145,8 +145,8 @@ function interfaceOf(
     tag: readonly [string, string] | undefined,
     fields: Fields,
 ): void {
-    const typedRest = fields.rest.kind === 'typed';
-    if (tag === undefined && fields.fields.length === 0 && !typedRest) {
+    // A struct of no field is closed or open: an object of a typed rest alone is a map.
+    if (tag === undefined && fields.fields.length === 0) {
         writer.line(`export interface ${name} {}`);
         return;
     }

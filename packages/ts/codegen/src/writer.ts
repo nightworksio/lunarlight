@@ -154,24 +154,24 @@ export class Writer {
     }
 
     /** Writes the lines `said` as a doc block of TypeScript or PHP, on one line where it is one. */
-    #block(said: readonly string[]): void {
-        const block = said.map((line) => this.#shown(line).replaceAll('*/', String.raw`*\/`));
-        const [first] = block;
-        if (block.length === 1 && first !== undefined) {
-            this.#push(first === '' ? '/** */' : `/** ${first} */`);
+    #block([first, ...more]: Lines): void {
+        const shown = (line: string): string => this.#shown(line).replaceAll('*/', String.raw`*\/`);
+        if (more.length === 0) {
+            const only = shown(first);
+            this.#push(only === '' ? '/** */' : `/** ${only} */`);
             return;
         }
         this.#push('/**');
-        for (const line of block) {
-            this.#commented(' *', line);
+        for (const line of [first, ...more]) {
+            this.#commented(' *', shown(line));
         }
         this.#push(' */');
     }
 
     /** Writes the lines `said` as Python's docstring, on one line where it is one. */
-    #docstring(said: readonly string[]): void {
-        const [first] = said;
-        if (said.length === 1 && first !== undefined) {
+    #docstring(said: Lines): void {
+        const [first, ...more] = said;
+        if (more.length === 0) {
             this.#said(`"""${docstring(first, true)}"""`);
             return;
         }
@@ -223,9 +223,13 @@ export class Writer {
  * The lines of `text`, each without its end: `\n`, `\r\n` or `\r`. An end at the end of the text
  * ends its last line and starts no other, and a text with nothing in it is one empty line.
  */
-function lines(text: string): string[] {
-    return text.replace(/(?:\r\n|\r|\n)$/, '').split(/\r\n|\r|\n/);
+function lines(text: string): Lines {
+    // Split parts any text into one piece at least.
+    return text.replace(/(?:\r\n|\r|\n)$/, '').split(/\r\n|\r|\n/) as Lines;
 }
+
+/** The lines of a text, of which there is one at least. */
+type Lines = [string, ...string[]];
 
 /**
  * `line` of a Python docstring, written so that the docstring reads it back: the backslash escaped,

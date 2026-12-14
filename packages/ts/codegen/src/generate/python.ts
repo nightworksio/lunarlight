@@ -42,11 +42,7 @@ export function pythonFiles(plan: Plan): File[] {
         writer.comment(HEADER);
         writer.blank();
         for (const line of UNSET) {
-            if (line === '') {
-                writer.blank();
-            } else {
-                writer.line(line);
-            }
+            writer.line(line);
         }
         files.push({ path: '_unset.py', text: writer.text });
     }
@@ -134,11 +130,11 @@ function written(item: Item): [string, boolean] {
     }
     if (imported.length > 0) {
         writer.blank();
+        // Only empty lines follow the block, and an empty line is at no depth.
         writer.open('if _typing.TYPE_CHECKING:');
         for (const other of imported) {
             writer.line(`from .${other.stem} import ${other.name}`);
         }
-        writer.dedent();
     }
     writer.blank();
     writer.blank();
@@ -159,7 +155,8 @@ function classOf(
 ): boolean {
     writer.line('@_dataclasses.dataclass(kw_only=True)');
     writer.open(`class ${item.name}:`);
-    const members = tag !== undefined || fields.fields.length > 0 || fields.rest.kind === 'typed';
+    // A struct of no field is closed or open: an object of a typed rest alone is a map.
+    const members = tag !== undefined || fields.fields.length > 0;
     if (item.doc !== undefined) {
         writer.doc(item.doc);
         if (members) {
@@ -202,7 +199,6 @@ function classOf(
         const made = '_dataclasses.field(default_factory=dict, metadata={"rest": True})';
         writer.line(`${fields.rest.name}: dict[str, ${value}] = ${made}`);
     }
-    writer.dedent();
     return unset;
 }
 
