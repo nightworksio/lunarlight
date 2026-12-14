@@ -115,6 +115,13 @@ impl FastlyHttp {
         let total = Duration::from_millis(u64::from(self.limits.total_ms));
         let deadline = Deadline(Instant::now().checked_add(total));
         let mut answer = sent.send(backend).map_err(|error| {
+            // Fastly stops waiting for the head of the answer once the
+            // whole of the time has gone, and a host may name that a
+            // failure of its own (Viceroy calls it an internal error), so
+            // a request that failed after that moment took too long.
+            if deadline.passed() {
+                return Failed::timed_out();
+            }
             let cause = error.root_cause();
             Failed(unanswered(cause), cause.to_string())
         })?;
