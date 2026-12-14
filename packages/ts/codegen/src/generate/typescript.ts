@@ -1,6 +1,9 @@
 // The types of a plan in TypeScript, as the Rust crate writes them: a file for each type, which
 // imports the others it names as types only, and `index.ts`, which exports every one. A field keeps
-// the JSON's name, in quotes where it is no identifier.
+// the JSON's name, in quotes where it is no identifier. An alias that reaches itself through
+// aliases and unions alone, with no array, tuple, map or interface between, is one TypeScript
+// refuses to read (TS2456), so it is written as `unknown`, as PHP writes `mixed` where it cannot
+// say one.
 
 import { byBytes } from '@nightworksio/lunarlight-bytes';
 import type { Constant } from '@nightworksio/lunarlight-schema';
@@ -37,8 +40,11 @@ function written(plan: Plan, id: number, item: Item): string {
     const writer = new Writer('typescript');
     writer.comment(HEADER);
     writer.blank();
+    const circular = namesItself(plan, id);
     const named: number[] = [];
-    refers(item.body, named);
+    if (!circular) {
+        refers(item.body, named);
+    }
     const imported = [...new Set(named.filter((other) => other !== id))].sort((one, other) =>
         byBytes(plan.stem(one), plan.stem(other)),
     );
@@ -55,6 +61,10 @@ function written(plan: Plan, id: number, item: Item): string {
     }
     const name = item.name;
     const body = item.body;
+    if (circular) {
+        writer.line(`export type ${name} = unknown;`);
+        return writer.text;
+    }
     switch (body.kind) {
         case 'struct':
             interfaceOf(writer, plan, name, undefined, body.fields);
@@ -76,6 +86,43 @@ function written(plan: Plan, id: number, item: Item): string {
             break;
     }
     return writer.text;
+}
+
+/** Whether the alias or untagged union at `id` reaches itself through aliases and unions alone. */
+function namesItself(plan: Plan, id: number): boolean {
+    const seen = new Set<number>();
+    const next = bareNames(plan, id);
+    for (let at = next.pop(); at !== undefined; at = next.pop()) {
+        if (at === id) {
+            return true;
+        }
+        if (!seen.has(at)) {
+            seen.add(at);
+            next.push(...bareNames(plan, at));
+        }
+    }
+    return false;
+}
+
+/**
+ * The items the alias or untagged union at `id` names bare, as an option of a union written in
+ * place: none for any other item, which an interface or a union of interfaces holds.
+ */
+function bareNames(plan: Plan, id: number): number[] {
+    const body = plan.items[id]?.body;
+    const options =
+        body?.kind === 'alias' ? [body.type] : body?.kind === 'untagged' ? body.options : [];
+    const named: number[] = [];
+    for (const option of options) {
+        let planned = option;
+        while (planned.kind === 'nullable') {
+            planned = planned.inner;
+        }
+        if (planned.kind === 'item') {
+            named.push(planned.id);
+        }
+    }
+    return named;
 }
 
 /** Writes `name` as a union of `options`. */

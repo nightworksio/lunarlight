@@ -1,7 +1,9 @@
 // The types of a plan in Python, dataclasses and `type` statements, as the Rust crate writes them.
 // Every annotation is read late, and so is the value of a `type` statement, so a module imports the
 // types it names only for a checker, and two types that name each other import nothing of each
-// other when they run.
+// other when they run. A reader that resolves the annotations at run time hands the package's names
+// over as the local ones: `typing.get_type_hints(Pet, localns=vars(package))`, where `package` is
+// the module of `__init__.py`, which imports every type.
 
 import { byBytes } from '@nightworksio/lunarlight-bytes';
 import type { Constant } from '@nightworksio/lunarlight-schema';
@@ -9,7 +11,7 @@ import type { Constant } from '@nightworksio/lunarlight-schema';
 import { literal } from '../literal.ts';
 import { Writer } from '../writer.ts';
 import { type File, HEADER } from './file.ts';
-import { type Fields, type Item, type Plan, type Planned, refers } from './plan.ts';
+import { type Fields, type Item, type Plan, type Planned, refers, whole } from './plan.ts';
 
 const UNSET = [
     'import enum as _enum',
@@ -281,11 +283,6 @@ function constants(values: readonly Constant[]): string {
         parts.push('None');
     }
     return parts.join(' | ');
-}
-
-/** Whether a number is written as a whole one, which Python reads as an `int`. */
-export function whole(written: string): boolean {
-    return /^-?[0-9]+$/u.test(written);
 }
 
 /** `text` as a Python string literal, in double quotes as Black writes one. */

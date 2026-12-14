@@ -1,7 +1,9 @@
 // The types of a plan in PHP, classes, enums and interfaces with phpstan's types where PHP's own
 // say less, as the Rust crate writes them. PHP has no alias of a type and no union of its own, so
 // an alias and an untagged union are written where they are named, and one that names itself is
-// `mixed` where it is reached again.
+// `mixed` where it is reached again. A property named apart from the JSON carries the JSON's name
+// in `#[_Json(…)]`, an attribute `_Json.php` declares, so that a reader or a writer of the JSON
+// finds it by reflection.
 
 import { byBytes } from '@nightworksio/lunarlight-bytes';
 import type { Constant } from '@nightworksio/lunarlight-schema';
@@ -9,29 +11,61 @@ import type { Constant } from '@nightworksio/lunarlight-schema';
 import { literal } from '../literal.ts';
 import { Writer } from '../writer.ts';
 import { type File, HEADER } from './file.ts';
-import type { Fields, Item, Member, Plan, Planned } from './plan.ts';
-import { whole } from './python.ts';
+import { type Fields, type Item, type Member, type Plan, type Planned, whole } from './plan.ts';
 
 const UNSET = '_Unset';
 const UNSET_CASE = '_Unset::Unset';
 
+/** The attribute that holds a property's name in the JSON. */
+const JSON_NAME = '_Json';
+
+/** Where `_Json` may stand: on a promoted parameter, and so on its property. */
+const JSON_TARGETS = '#[\\Attribute(\\Attribute::TARGET_PARAMETER | \\Attribute::TARGET_PROPERTY)]';
+
+/** What a file names beside its own types. */
+interface Wants {
+    unset: boolean;
+    json: boolean;
+}
+
 interface Parameter {
     readonly doc: string | undefined;
+    /** Its name in the JSON, where it is named apart from it. */
+    readonly json: string | undefined;
     readonly line: string;
     readonly phpstan: string | undefined;
     readonly name: string;
 }
 
-/** The files of `plan` in `namespace`: one for each class, enum and interface, and `_Unset.php`. */
+/**
+ * The files of `plan` in `namespace`: one for each class, enum and interface, `_Unset.php` where a
+ * field may be left out, and `_Json.php` where one is named apart from the JSON.
+ */
 export function phpFiles(plan: Plan, namespace: string): File[] {
     const files: File[] = [];
     let unset = false;
+    let json = false;
     for (const item of plan.items) {
         const written = itemOf(plan, namespace, item);
         if (written !== undefined) {
-            unset ||= written[1];
+            unset ||= written[1].unset;
+            json ||= written[1].json;
             files.push({ path: `${item.stem}.php`, text: written[0] });
         }
+    }
+    if (json) {
+        const writer = head(namespace);
+        writer.doc('The name a property has in the JSON, where it is named apart from it.');
+        writer.line(JSON_TARGETS);
+        writer.line(`final readonly class ${JSON_NAME}`);
+        writer.open('{');
+        writer.open('public function __construct(');
+        writer.line('public string $name,');
+        writer.dedent();
+        writer.open(') {');
+        writer.close('}');
+        writer.close('}');
+        files.push({ path: `${JSON_NAME}.php`, text: writer.text });
     }
     if (unset) {
         const writer = head(namespace);
@@ -58,7 +92,7 @@ function head(namespace: string): Writer {
     return writer;
 }
 
-function itemOf(plan: Plan, namespace: string, item: Item): [string, boolean] | undefined {
+function itemOf(plan: Plan, namespace: string, item: Item): [string, Wants] | undefined {
     const body = item.body;
     if (body.kind === 'untagged' || body.kind === 'alias') {
         return undefined;
@@ -67,15 +101,15 @@ function itemOf(plan: Plan, namespace: string, item: Item): [string, boolean] | 
     if (item.doc !== undefined) {
         writer.doc(item.doc);
     }
-    let unset = false;
+    let wants: Wants = { unset: false, json: false };
     switch (body.kind) {
         case 'struct':
             writer.line(`final readonly class ${item.name}`);
-            unset = classOf(writer, plan, undefined, body.fields);
+            wants = classOf(writer, plan, undefined, body.fields);
             break;
         case 'variant':
             writer.line(`final readonly class ${item.name} implements ${plan.name(body.union)}`);
-            unset = classOf(writer, plan, [body.member, body.value], body.fields);
+            wants = classOf(writer, plan, [body.member, body.value, body.tag], body.fields);
             break;
         case 'tagged':
             writer.line(`interface ${item.name}`);
@@ -91,25 +125,26 @@ function itemOf(plan: Plan, namespace: string, item: Item): [string, boolean] | 
             writer.close('}');
             break;
     }
-    return [writer.text, unset];
+    return [writer.text, wants];
 }
 
 function classOf(
     writer: Writer,
     plan: Plan,
-    tag: readonly [string, string] | undefined,
+    tag: readonly [string, string, string] | undefined,
     fields: Fields,
-): boolean {
+): Wants {
     // A parameter with a default before one without is deprecated, so the fields that must be there
     // come first.
     const parameters: Parameter[] = fields.fields
         .filter((field) => field.required)
         .map((field) => parameter(plan, field));
     if (tag !== undefined) {
-        const [member, value] = tag;
+        const [member, value, json] = tag;
         const said = quoted(value);
         parameters.push({
             doc: undefined,
+            json: json === member ? undefined : json,
             line: `public string $${member} = ${said},`,
             phpstan: said,
             name: member,
@@ -120,11 +155,13 @@ function classOf(
     if (fields.rest.kind === 'typed') {
         parameters.push({
             doc: undefined,
+            json: undefined,
             line: `public array $${fields.rest.name} = [],`,
             phpstan: `array<string, ${union(phpstan(plan, fields.rest.type, []))}>`,
             name: fields.rest.name,
         });
     }
+    const wants: Wants = { unset: optional.length > 0, json: false };
     writer.open('{');
     if (parameters.length > 0) {
         const tags = parameters.flatMap((one) =>
@@ -138,6 +175,10 @@ function classOf(
             if (one.doc !== undefined) {
                 writer.doc(one.doc);
             }
+            if (one.json !== undefined) {
+                wants.json = true;
+                writer.line(`#[${JSON_NAME}(${quoted(one.json)})]`);
+            }
             writer.line(one.line);
         }
         writer.dedent();
@@ -145,7 +186,7 @@ function classOf(
         writer.close('}');
     }
     writer.close('}');
-    return optional.length > 0;
+    return wants;
 }
 
 function parameter(plan: Plan, field: Member): Parameter {
@@ -159,6 +200,7 @@ function parameter(plan: Plan, field: Member): Parameter {
     }
     return {
         doc: field.doc,
+        json: field.json === field.name ? undefined : field.json,
         line: `public ${declared(native)} $${field.name}${fallback},`,
         phpstan: same(native, stan) ? undefined : union(stan),
         name: field.name,

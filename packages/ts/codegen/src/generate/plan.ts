@@ -248,11 +248,13 @@ class Planner {
 
     /**
      * The name of a type `text` gives, and the stem of its file, each free: as it is, or with the
-     * first number from 2 that frees both. A text with no letter is named as a type with it, so
-     * that no name is empty or digits alone.
+     * first number from 2 that frees both. A text with no letter, or one whose first word starts
+     * with a digit, is named as a type, so that no name starts with the `_` a digit is given: that
+     * name would be its file's stem too, and a Rust module or a Python field of the same name would
+     * hide it.
      */
     free(text: string): [string, string] {
-        const lettered = /[A-Za-z]/.test(text) ? text : `type ${text}`;
+        const lettered = /^[^A-Za-z0-9]*[A-Za-z]/u.test(text) ? text : `type ${text}`;
         const named = (said: string): [string, string] => {
             const name = identifier(this.language, said, 'pascal', 'type') ?? '';
             return [name, stemOf(this.language, name)];
@@ -446,6 +448,14 @@ function strings(values: readonly Constant[]): string[] | undefined {
         texts.push(value.text);
     }
     return texts.length === 0 ? undefined : texts;
+}
+
+/**
+ * Whether a number is written as a whole one: digits alone, after a sign or none, which each
+ * language reads as an integer rather than a float.
+ */
+export function whole(written: string): boolean {
+    return /^-?[0-9]+$/u.test(written);
 }
 
 /**

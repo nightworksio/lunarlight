@@ -1,9 +1,12 @@
 // The types of a plan in Rust, with serde, as the Rust crate writes them.
 //
 // A module for each type, which `mod.rs` declares and re-exports, so that each refers to another as
-// `super::Name`. Every other path is written whole, from the root of its crate, so that no type of
-// the model hides the one meant. A field that holds the struct it is in by value, itself or through
-// others, is boxed; an alias that names itself is a struct of one field, read as that field.
+// `super::Name`, and re-exports each through `self::`, since a module named as a crate, `serde`
+// for a type `Serde`, is ambiguous beside that crate otherwise. Every other path is written whole,
+// from the root of its crate, so that no type of the model hides the one meant. A field that holds
+// the struct it is in by value, itself or through others, is boxed; an alias that names itself is a
+// struct of one field, read as that field. A description is written as prose, an example in it
+// fenced as `text`, so that rustdoc never runs it as a test.
 
 import { byBytes } from '@nightworksio/lunarlight-bytes';
 
@@ -85,7 +88,7 @@ function module(plan: Plan, some: boolean): string {
         writer.blank();
     }
     for (const item of items) {
-        writer.line(`pub use ${moduleName(item.stem)}::${item.name};`);
+        writer.line(`pub use self::${moduleName(item.stem)}::${item.name};`);
     }
     if (some) {
         writer.blank();
@@ -102,7 +105,7 @@ function written(plan: Plan, id: number, item: Item): [string, boolean] {
     writer.comment(HEADER);
     writer.blank();
     if (item.doc !== undefined) {
-        writer.doc(item.doc);
+        writer.doc(prose(item.doc));
     }
     let some = false;
     const body = item.body;
@@ -118,7 +121,7 @@ function written(plan: Plan, id: number, item: Item): [string, boolean] {
             for (const choice of body.variants) {
                 const doc = plan.items[choice.item]?.doc;
                 if (doc !== undefined) {
-                    writer.doc(doc);
+                    writer.doc(prose(doc));
                 }
                 writer.line(`#[serde(rename = ${quoted(choice.value)})]`);
                 writer.line(`${choice.name}(${reference(plan, choice.item, id)}),`);
@@ -174,7 +177,7 @@ function fields(writer: Writer, plan: Plan, id: number, name: string, held: Fiel
     writer.open(`pub struct ${name} {`);
     for (const field of held.fields) {
         if (field.doc !== undefined) {
-            writer.doc(field.doc);
+            writer.doc(prose(field.doc));
         }
         if (field.json !== field.name.replace(/^r#/u, '')) {
             writer.line(`#[serde(rename = ${quoted(field.json)})]`);
@@ -376,4 +379,140 @@ function quoted(text: string): string {
 /** The name a module whose file is `stem` is declared by: raw where it is a keyword. */
 function moduleName(stem: string): string {
     return unreserved('rust', stem, 'variable');
+}
+
+/**
+ * The words rustdoc reads a fence's info string as Rust by, beside `edition…` and `ignore-…`.
+ */
+const RUST_FENCE = [
+    'rust',
+    'should_panic',
+    'no_run',
+    'ignore',
+    'test_harness',
+    'compile_fail',
+    'standalone_crate',
+];
+
+/** Rust's white space, which `char::is_whitespace` and `str::trim` read. */
+const WHITE = /^[\t-\r \u0085   -     　]*$/u;
+
+/** Rust's white space, as the words of an info string are parted by it. */
+const PARTED = /[\t-\r \u0085   -     　,]/u;
+
+/**
+ * `doc` as rustdoc reads it as prose and never as a test. Rustdoc runs a code block it reads as
+ * Rust, an unlabelled fence, one labelled with its own words, or a block indented four spaces after
+ * a blank line, as a doctest of the crate the types are in, and a schema's description often holds
+ * an example in JSON. So each such fence is labelled `text`, and each indented block is fenced as
+ * `text`.
+ */
+export function prose(doc: string): string {
+    const written: string[] = [];
+    let fence: [string, number] | undefined;
+    let indented = false;
+    let waiting = 0;
+    let afterBlank = true;
+    for (const line of doc.replaceAll('\r\n', '\n').replaceAll('\r', '\n').split('\n')) {
+        if (fence !== undefined) {
+            if (closing(line, fence[0], fence[1])) {
+                fence = undefined;
+            }
+            written.push(line);
+            afterBlank = false;
+            continue;
+        }
+        const blank = WHITE.test(line);
+        if (indented) {
+            if (blank) {
+                waiting += 1;
+                continue;
+            }
+            const code = unindented(line);
+            if (code !== undefined) {
+                written.push(...blanks(waiting), code);
+                waiting = 0;
+                continue;
+            }
+            written.push('```', ...blanks(waiting));
+            waiting = 0;
+            indented = false;
+            afterBlank = true;
+        }
+        const code = afterBlank && !blank ? unindented(line) : undefined;
+        if (code !== undefined) {
+            written.push('```text', code);
+            indented = true;
+            continue;
+        }
+        const opened = opening(line);
+        if (opened === undefined) {
+            written.push(line);
+        } else {
+            const [mark, length, info] = opened;
+            fence = [mark, length];
+            const label = `${line.slice(0, line.length - info.length)}text`;
+            written.push(readAsRust(info) ? label : line);
+        }
+        afterBlank = blank;
+    }
+    if (indented) {
+        written.push('```', ...blanks(waiting));
+    }
+    return written.join('\n');
+}
+
+/** The line of an indented code block without its indentation: four spaces, or a tab. */
+function unindented(line: string): string | undefined {
+    if (line.startsWith('    ')) {
+        return line.slice(4);
+    }
+    return line.startsWith('\t') ? line.slice(1) : undefined;
+}
+
+/**
+ * The mark, the length and the info string of the fence `line` opens: up to three spaces, then
+ * three or more of one of `` ` `` and `~`.
+ */
+function opening(line: string): [string, number, string] | undefined {
+    const trimmed = line.replace(/^ +/u, '');
+    const mark = trimmed[0];
+    if (line.length - trimmed.length > 3 || (mark !== '`' && mark !== '~')) {
+        return undefined;
+    }
+    const length = run(trimmed, mark);
+    const info = trimmed.slice(length);
+    return length >= 3 && !(mark === '`' && info.includes('`')) ? [mark, length, info] : undefined;
+}
+
+/** Whether `line` closes a fence of `length` of `mark`. */
+function closing(line: string, mark: string, length: number): boolean {
+    const trimmed = line.replace(/^ +/u, '');
+    const count = run(trimmed, mark);
+    return line.length - trimmed.length <= 3 && count >= length && WHITE.test(trimmed.slice(count));
+}
+
+/** How many of `mark` `text` starts with. */
+function run(text: string, mark: string): number {
+    let count = 0;
+    while (text[count] === mark) {
+        count += 1;
+    }
+    return count;
+}
+
+/**
+ * Whether rustdoc reads a fence of `info` as Rust: where one of its words is its own, or none is
+ * another's.
+ */
+function readAsRust(info: string): boolean {
+    const rustdoc = (word: string): boolean =>
+        RUST_FENCE.includes(word) || word.startsWith('edition') || word.startsWith('ignore-');
+    const words = info.split(PARTED).filter((word) => word !== '');
+    return words.some(rustdoc) || words.length === 0;
+}
+
+/** `count` empty lines. */
+function blanks(count: number): string[] {
+    return Array.from({ length: count }, () => '');
 }

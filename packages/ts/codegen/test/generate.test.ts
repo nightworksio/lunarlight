@@ -4,6 +4,7 @@ import { type Model, Schema } from '@nightworksio/lunarlight-schema';
 import ts from 'typescript';
 import { describe, expect, test } from 'vitest';
 
+import { prose } from '../src/generate/rust.ts';
 import {
     type File,
     Generator,
@@ -262,4 +263,66 @@ test('a namespace of no words is the default', () => {
         namespace: '\\-\\',
     });
     expect(find(php, 'Root.php')).toContain('namespace Types;\n');
+});
+
+test('rust re-exports each type through its own module', () => {
+    expect(find(files('rust', EVERY), 'mod.rs')).toContain('pub use self::index::Index;\n');
+    const serde = files('rust', JSON.stringify({ $defs: { Serde: { type: 'string' } } }));
+    expect(find(serde, 'mod.rs')).toContain('mod serde;\n\npub use self::serde::Serde;\n');
+});
+
+test('a type named from a digit is named as a type', () => {
+    const schema = JSON.stringify({ $defs: { '2fa': { type: 'string' } } });
+    const rust = files('rust', schema);
+    expect(rust.map((file) => file.path)).toEqual(['mod.rs', 'type2fa.rs']);
+    expect(find(rust, 'mod.rs')).toContain('pub use self::type2fa::Type2fa;\n');
+    expect(find(files('python', schema), 'type2fa.py')).toContain('type Type2fa = str\n');
+});
+
+test('rust writes an example in a description as text that is never run', () => {
+    const description =
+        'A pet.\n\n```\n{"name": 1}\n```\n\n    let x = 1;\n\nDone.\n\n```json\n{}\n```\n\n' +
+        '~~~ rust,ignore\nx\n~~~';
+    const schema = JSON.stringify({ $defs: { Pet: { type: 'string', description } } });
+    expect(find(files('rust', schema), 'pet.rs')).toContain(
+        '/// A pet.\n///\n/// ```text\n/// {"name": 1}\n/// ```\n///\n/// ```text\n' +
+            '/// let x = 1;\n/// ```\n///\n/// Done.\n///\n/// ```json\n/// {}\n/// ```\n///\n' +
+            '/// ~~~text\n/// x\n/// ~~~\n',
+    );
+    expect(prose('    a\n\n    b')).toBe('```text\na\n\nb\n```');
+    expect(prose('a\n    b')).toBe('a\n    b');
+    expect(prose('````\n```\n````')).toBe('````text\n```\n````');
+});
+
+test('typescript writes an alias that names itself bare as unknown', () => {
+    const typescript = files(
+        'typescript',
+        JSON.stringify({
+            $defs: {
+                A: { anyOf: [{ type: 'null' }, { $ref: '#/$defs/A' }] },
+                B: { oneOf: [{ $ref: '#/$defs/C' }, { type: 'string' }] },
+                C: { oneOf: [{ $ref: '#/$defs/B' }, { type: 'integer' }] },
+                Tree: { type: 'array', items: { $ref: '#/$defs/Tree' } },
+            },
+        }),
+    );
+    expect(find(typescript, 'a.ts').endsWith('export type A = unknown;\n')).toBe(true);
+    expect(find(typescript, 'b.ts').endsWith('export type B = unknown;\n')).toBe(true);
+    expect(find(typescript, 'b.ts')).not.toContain('import');
+    expect(find(typescript, 'tree.ts').endsWith('export type Tree = Tree[];\n')).toBe(true);
+});
+
+test('php keeps a field’s JSON name where it is named apart', () => {
+    const php = files('php', EVERY);
+    expect(find(php, 'Pet.php')).toContain(
+        "        #[_Json('x-y')]\n        public bool|_Unset $xY = _Unset::Unset,\n",
+    );
+    expect(find(php, 'Pet.php')).not.toContain("#[_Json('type')]");
+    expect(find(php, '_Json.php')).toContain(
+        '#[\\Attribute(\\Attribute::TARGET_PARAMETER | \\Attribute::TARGET_PROPERTY)]\n' +
+            'final readonly class _Json\n{\n    public function __construct(\n' +
+            '        public string $name,\n    ) {\n    }\n}\n',
+    );
+    const plain = files('php', JSON.stringify({ type: 'object', properties: { name: {} } }));
+    expect(plain.map((file) => file.path)).not.toContain('_Json.php');
 });
