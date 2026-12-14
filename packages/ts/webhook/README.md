@@ -128,7 +128,12 @@ with the keys of the set whose `endorsements` name the channel alone, so a key
 that signs for another channel vouches for nothing posted here
 (`unknown_key`). It is held as a bearer token the cloud's issuer issued for the
 bot (`cloud` is `public` unless it is `us_government`), signed with RS256
-alone, its times give or take five minutes.
+alone, its times give or take five minutes. Its `serviceurl` claim,
+`SERVICE_URL`, is written in lower case, as the Bot Connector writes it.
+
+The Bot Connector sends one token with every activity while it lasts, about an
+hour, so the token's id is no delivery's: `once` would refuse every activity
+after the first. Tell a replay by the activity's own `id`.
 
 ## The wasm module
 
