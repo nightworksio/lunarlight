@@ -1,6 +1,6 @@
 // A text read as YAML, within the caller's bounds, as the Rust crate `lunarlight-yaml` reads it.
 
-import { counts, Limits as BytesLimits, utf8 } from '@nightworksio/lunarlight-bytes';
+import { counts, Limits as BytesLimits, utf8, wellFormed } from '@nightworksio/lunarlight-bytes';
 
 import { Document, type Held, type Member, type Stored } from './document.ts';
 import { type Reason, YamlError } from './error.ts';
@@ -157,10 +157,11 @@ interface Open {
     readonly members: Member[];
     /** Every key so far, to find one written twice. */
     readonly names: Set<string>;
-    /** Whether a key is next, for a mapping. */
-    keyNext: boolean;
-    /** The last key, with where it starts: once a key is read, its value is next. */
-    key: readonly [string, number];
+    /**
+     * The key whose value is next, with where it starts, for a mapping. A mapping without one
+     * has a key next.
+     */
+    key: [string, number] | undefined;
 }
 
 /** One document while it is read. */
@@ -197,7 +198,7 @@ class Building {
     /** The innermost mapping, where the next node is a key of it. */
     awaitingKey(): Open | undefined {
         const last = this.open.at(-1);
-        return last?.keyNext === true ? last : undefined;
+        return last?.items === undefined && last?.key === undefined ? last : undefined;
     }
 
     /** A new value at `at`. */
@@ -218,9 +219,9 @@ class Building {
             last.items.push(node);
         } else {
             // A mapping is put a value only once its key is read.
-            const [name, at] = last.key;
+            const [name, at] = last.key as readonly [string, number];
             last.members.push({ name, at, value: node });
-            last.keyNext = true;
+            last.key = undefined;
         }
     }
 }
@@ -249,25 +250,16 @@ class Reading {
         this.#depth = limits.mostDepth();
         this.#values = options.values();
         this.#tags = options.tags();
-        // Each UTF-16 code unit is at least one byte of UTF-8, so a text of more units than the
-        // bound is too large however it is written: it is refused before it is encoded, and only
-        // what reaches the bound is, and one unit past it, for the line the error names: a `\r`
-        // just before the bound ends no line where a `\n` follows it.
-        if (text.length > this.#bytes) {
-            throw new YamlError(
-                'too_large',
-                utf8(text.slice(0, this.#bytes + 1)),
-                this.#bytes,
-                this.#bytes,
-            );
-        }
         // A text is read as its UTF-8, where an unpaired surrogate is U+FFFD, and is held to the
-        // bound before any of its characters is looked at.
-        this.#text = utf8(text);
+        // bound before any of its characters is looked at. Each UTF-16 code unit is at least one
+        // byte, so no more than one unit past the bound is encoded: a text with more is too large
+        // whatever it holds, and what was encoded is enough for the line the error names, as a
+        // `\r` just before the bound ends no line where a `\n` follows it.
+        this.#text = utf8(text.slice(0, this.#bytes + 1));
         if (this.#text.length > this.#bytes) {
             throw this.error('too_large', this.#bytes);
         }
-        this.#chars = Array.from(text, (c) => (/^[\uD800-\uDFFF]$/u.test(c) ? '\uFFFD' : c));
+        this.#chars = Array.from(wellFormed(text));
         this.#starts = [];
         this.#units = [];
         let at = 0;
@@ -278,7 +270,6 @@ class Reading {
             at += utf8Length(c);
             unit += c.length;
         }
-        this.#units.push(unit);
     }
 
     /** The length of the text, in bytes. */
@@ -395,11 +386,9 @@ class Reading {
         if (typeof anchored === 'string') {
             return anchored;
         }
-        const refused = this.#reach(anchored.spread);
-        if (refused === undefined) {
-            document.put(anchored.node);
-        }
-        return refused;
+        // A refusal ends the reading, so what is put before it is never read.
+        document.put(anchored.node);
+        return this.#reach(anchored.spread);
     }
 
     /** Counts a value of `spread` where the text stands, and refuses the first that passes a bound. */
@@ -448,14 +437,13 @@ class Reading {
         }
         if (anchor !== 0) {
             // An alias to a key names the value the key's scalar is.
-            const value = held(text, style, true, this.#unit(index));
+            const value = held(text, style, this.#unit(index));
             if (value === 'overflow') {
                 return value;
             }
             document.anchors.set(anchor, { node: document.node(at, value), spread });
         }
         last.key = [text, at];
-        last.keyNext = false;
         return undefined;
     }
 
@@ -483,7 +471,7 @@ class Reading {
                   anchored: anchor !== 0,
                   unit: this.#unit(index),
               }
-            : held(text, style, anchor !== 0, this.#unit(index));
+            : held(text, style, this.#unit(index));
         const tag = tagged ? properties(this.#chars, index).tag : undefined;
         if (value === 'overflow') {
             return value;
@@ -493,9 +481,8 @@ class Reading {
         if (tag !== undefined) {
             node.tag = tag;
         }
-        if (anchor !== 0) {
-            document.anchors.set(anchor, { node, spread });
-        }
+        // An anchor of 0 is none, which no alias names, so what is held under it is never read.
+        document.anchors.set(anchor, { node, spread });
         document.put(node);
         return undefined;
     }
@@ -518,8 +505,7 @@ class Reading {
             items: sequence ? [] : undefined,
             members: [],
             names: new Set(),
-            keyNext: !sequence,
-            key: ['', at],
+            key: undefined,
         });
         return undefined;
     }
@@ -535,37 +521,32 @@ class Reading {
         if (parent !== undefined) {
             parent.deepest = Math.max(parent.deepest, closed.deepest);
         }
-        if (closed.anchor !== 0) {
-            const spread = {
-                values: this.#spent.values - closed.before.values,
-                bytes: this.#spent.bytes - closed.before.bytes,
-                levels: closed.deepest - document.open.length,
-            };
-            document.anchors.set(closed.anchor, { node: closed.node, spread });
-        }
+        // An anchor of 0 is none, which no alias names, so what is held under it is never read.
+        const spread = {
+            values: this.#spent.values - closed.before.values,
+            bytes: this.#spent.bytes - closed.before.bytes,
+            levels: closed.deepest - document.open.length,
+        };
+        document.anchors.set(closed.anchor, { node: closed.node, spread });
         document.put(closed.node);
     }
 }
 
 /**
  * What the scalar `text` is: by the core schema where it is written plainly, and text otherwise,
- * which says how it is written, whether it is `anchored` and the code `unit` it starts at.
+ * which says how it is written and the code `unit` it starts at. Such text is never written as
+ * nothing plainly, which only a tag makes text, so whether it is anchored says nothing of it.
  */
-function held(
-    text: string,
-    style: ScalarStyle,
-    anchored: boolean,
-    unit: number,
-): Held | 'overflow' {
+function held(text: string, style: ScalarStyle, unit: number): Held | 'overflow' {
     if (style !== 'plain') {
-        return { kind: 'string', value: text, style, anchored, unit };
+        return { kind: 'string', value: text, style, unit };
     }
     const value = plain(text);
     if (value === OVERFLOW) {
         return 'overflow';
     }
     if (value === undefined) {
-        return { kind: 'string', value: text, style, anchored, unit };
+        return { kind: 'string', value: text, style, unit };
     }
     if (value === null) {
         return { kind: 'null' };

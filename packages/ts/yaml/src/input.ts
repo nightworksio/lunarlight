@@ -2,9 +2,7 @@
 // Part of the scanner written after that of `saphyr-parser`, whose licence is in
 // `LICENSE-saphyr-parser.txt`.
 
-/** Whether tabs are skipped as white space, and what skipping found. */
-export type SkipTabs = 'yes' | 'no';
-
+/** What skipping white space found. */
 export interface Skipped {
     readonly tabs: boolean;
     readonly spaces: boolean;
@@ -27,9 +25,9 @@ export const isFlow = (c: string): boolean =>
 export const isYamlNonBreak = (c: string): boolean => !isBreakz(c) && c !== BOM;
 const isYamlNonSpace = (c: string): boolean => isYamlNonBreak(c) && !isBlank(c);
 export const isAnchorChar = (c: string): boolean => isYamlNonSpace(c) && !isFlow(c);
-const isWordChar = (c: string): boolean => isAlpha(c) && c !== '_';
-export const isUriChar = (c: string): boolean =>
-    isWordChar(c) || (c.length === 1 && "#;/?:@&=+$,_.!~*'()[]%".includes(c));
+// A character of a URI: a letter, a digit, `-`, `_` or one of the marks. `c` is one character, and
+// never two of the marks at once.
+export const isUriChar = (c: string): boolean => isAlpha(c) || "#;/?:@&=+$,_.!~*'()[]%".includes(c);
 export const isTagChar = (c: string): boolean => isUriChar(c) && !isFlow(c) && c !== '!';
 
 /** The value of the hexadecimal digit `c`. */
@@ -65,10 +63,6 @@ export class Input {
         this.#at = Math.min(this.#at + 1, this.#chars.length);
     }
 
-    skipN(count: number): void {
-        this.#at = Math.min(this.#at + count, this.#chars.length);
-    }
-
     next2Are(c1: string, c2: string): boolean {
         return this.#chars[this.#at] === c1 && this.#chars[this.#at + 1] === c2;
     }
@@ -99,11 +93,11 @@ export class Input {
     }
 
     /**
-     * Skips spaces, and tabs where `skipTabs` says, and a comment after them, up to the end of the
-     * line. The count is of what it skipped, and the refusal is of a comment with nothing before
-     * it to separate it from a token.
+     * Skips spaces and tabs, and a comment after them, up to the end of the line. The count is of
+     * what it skipped, and what it skipped is nothing where a comment has nothing before it to
+     * separate it from a token, which is refused.
      */
-    skipWsToEol(skipTabs: SkipTabs): [number, Skipped | string] {
+    skipWsToEol(): [number, Skipped | undefined] {
         let spaces = false;
         let tabs = false;
         const start = this.#at;
@@ -111,7 +105,7 @@ export class Input {
             const c = this.peek();
             if (c === ' ') {
                 spaces = true;
-            } else if (c === '\t' && skipTabs === 'yes') {
+            } else if (c === '\t') {
                 tabs = true;
             } else {
                 break;
@@ -121,7 +115,7 @@ export class Input {
         let consumed = this.#at - start;
         if (this.peekOpt() === '#') {
             if (!tabs && !spaces) {
-                return [consumed, 'comments must be separated from other tokens by whitespace'];
+                return [consumed, undefined];
             }
             consumed += this.skipWhileNonBreakz();
         }

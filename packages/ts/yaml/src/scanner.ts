@@ -59,7 +59,10 @@ export class Scanner {
     #flowLevel = 0;
     /** How many tokens were handed out. */
     #tokensParsed = 0;
-    /** For each flow collection, whether a mapping has started in it. */
+    /**
+     * For each flow collection, whether it is a mapping or a sequence a `?` has started one in: a
+     * `:` in either starts no mapping of its own.
+     */
     readonly #flowMappingStarted: boolean[] = [];
     /** For each flow collection, whether a mapping without braces may be in it: never in a mapping. */
     readonly #implicitFlowMappingStates: (ImplicitMapping | undefined)[] = [];
@@ -101,7 +104,8 @@ export class Scanner {
         const input = this.#cursor.input;
         if (input.nextIsZ()) {
             if (input.peekOpt() === '\0') {
-                throw new ScanError(this.#cursor.mark, 'found unprintable character');
+                // Found unprintable character.
+                throw new ScanError(this.#cursor.mark);
             }
             this.#fetchStreamEnd();
             return;
@@ -110,7 +114,8 @@ export class Scanner {
             return;
         }
         if (this.#cursor.mark.col < this.#indent) {
-            throw new ScanError(this.#cursor.mark, 'invalid indentation');
+            // Invalid indentation.
+            throw new ScanError(this.#cursor.mark);
         }
         this.#fetchIndicated(input.peek(), input.peekNth(1));
     }
@@ -128,10 +133,8 @@ export class Scanner {
                 this.#fetchByteOrderMark();
                 return true;
             }
-            throw new ScanError(
-                this.#cursor.mark,
-                'a byte order mark must not appear inside a document',
-            );
+            // A byte order mark must not appear inside a document.
+            throw new ScanError(this.#cursor.mark);
         }
         if (this.#cursor.mark.col !== 0) {
             return false;
@@ -148,9 +151,10 @@ export class Scanner {
             return false;
         }
         this.#fetchDocumentIndicator({ kind: 'DocumentEnd' });
-        this.#cursor.skipWsToEol('yes');
+        this.#cursor.skipWsToEol();
         if (!input.nextIsBreakz()) {
-            throw new ScanError(this.#cursor.mark, 'invalid content after document end marker');
+            // Invalid content after document end marker.
+            throw new ScanError(this.#cursor.mark);
         }
         return true;
     }
@@ -220,7 +224,8 @@ export class Scanner {
             case '%':
             case '@':
             case '`':
-                throw new ScanError(this.#cursor.mark, `unexpected character: \`${c}'`);
+                // `%`, `@` and `` ` `` are reserved, and start no token.
+                throw new ScanError(this.#cursor.mark);
             default:
                 break;
         }
@@ -256,7 +261,8 @@ export class Scanner {
                     key.mark.index + 1024 < this.#cursor.mark.index)
             ) {
                 if (key.required) {
-                    throw new ScanError(this.#cursor.mark, "simple key expect ':'");
+                    // Simple key expect ':'.
+                    throw new ScanError(this.#cursor.mark);
                 }
                 key.possible = false;
             }
@@ -275,12 +281,10 @@ export class Scanner {
                 this.#cursor.mark.col < this.#indent
             ) {
                 // A tab is no indentation: a line that has one there holds nothing else.
-                this.#cursor.skipWsToEol('yes');
+                this.#cursor.skipWsToEol();
                 if (!input.nextIsBreakz()) {
-                    throw new ScanError(
-                        this.#cursor.mark,
-                        'tabs disallowed within this context (block indentation)',
-                    );
+                    // Tabs disallowed within this context (block indentation).
+                    throw new ScanError(this.#cursor.mark);
                 }
             } else if (c === '\t' || c === ' ') {
                 this.#cursor.skipBlank();
@@ -312,7 +316,8 @@ export class Scanner {
             !input.nextIsDocumentIndicator() &&
             input.nextCanBePlainScalar(false)
         ) {
-            throw new ScanError(interrupted, 'comment intercepting the multiline text');
+            // Comment intercepting the multiline text.
+            throw new ScanError(interrupted);
         }
     }
 
@@ -337,30 +342,23 @@ export class Scanner {
             }
         }
         if (needWhitespace && input.peekOpt() !== undefined) {
-            throw new ScanError(this.#cursor.mark, 'expected whitespace');
+            // Expected whitespace.
+            throw new ScanError(this.#cursor.mark);
         }
     }
 
+    /** The first token: the scanner starts as the stream does, at no indentation and at a key. */
     #fetchStreamStart(): void {
-        this.#indent = -1;
         this.#streamStartProduced = true;
-        this.#simpleKeyAllowed = true;
         this.#push({ start: this.#cursor.mark, end: this.#cursor.mark }, { kind: 'StreamStart' });
-        this.#simpleKey = newSimpleKey(ORIGIN);
     }
 
     #fetchStreamEnd(): void {
-        if (this.#cursor.mark.col !== 0) {
-            this.#cursor.mark = {
-                index: this.#cursor.mark.index,
-                line: this.#cursor.mark.line + 1,
-                col: 0,
-            };
-        }
         // No more context will come: a key that had to be one is an error, and every other is not.
         for (const key of this.#simpleKeys()) {
             if (key.required && key.possible) {
-                throw new ScanError(this.#cursor.mark, 'simple key expected');
+                // Simple key expected.
+                throw new ScanError(this.#cursor.mark);
             }
             key.possible = false;
         }
@@ -400,13 +398,14 @@ export class Scanner {
         const mapping = type.kind === 'FlowMappingStart';
         this.#flowMappingStarted.push(mapping);
         this.#implicitFlowMappingStates.push(mapping ? undefined : 'possible');
-        this.#cursor.skipWsToEol('yes');
+        this.#cursor.skipWsToEol();
         this.#push({ start, end: this.#cursor.mark }, type);
     }
 
     #fetchFlowCollectionEnd(type: TokenType): void {
         if (this.#flowLevel === 0) {
-            throw new ScanError(this.#cursor.mark, 'misplaced bracket');
+            // Misplaced bracket.
+            throw new ScanError(this.#cursor.mark);
         }
         this.#removeSimpleKey();
         this.#decreaseFlowLevel();
@@ -420,7 +419,7 @@ export class Scanner {
         this.#flowMappingStarted.pop();
         const start = this.#cursor.mark;
         this.#cursor.skipNonBlank();
-        this.#cursor.skipWsToEol('yes');
+        this.#cursor.skipWsToEol();
         // A flow collection in a flow mapping may be a key, and its value may follow the `:` at once.
         if (this.#flowLevel > 0) {
             this.#adjacentValueAllowedAt = this.#cursor.mark.index;
@@ -434,7 +433,7 @@ export class Scanner {
         this.#endImplicitMapping(this.#cursor.mark);
         const start = this.#cursor.mark;
         this.#cursor.skipNonBlank();
-        this.#cursor.skipWsToEol('yes');
+        this.#cursor.skipWsToEol();
         this.#push({ start, end: this.#cursor.mark }, { kind: 'FlowEntry' });
     }
 
@@ -442,7 +441,8 @@ export class Scanner {
         this.#outerKeys.push(this.#simpleKey);
         this.#simpleKey = newSimpleKey(ORIGIN);
         if (this.#flowLevel === 255) {
-            throw new ScanError(this.#cursor.mark, 'recursion limit exceeded');
+            // Recursion limit exceeded.
+            throw new ScanError(this.#cursor.mark);
         }
         this.#flowLevel++;
     }
@@ -458,31 +458,27 @@ export class Scanner {
     /** A `-`: a block sequence starts where it is indented further, and an entry is read. */
     #fetchBlockEntry(): void {
         if (this.#flowLevel > 0) {
-            throw new ScanError(this.#cursor.mark, '"-" is only valid inside a block');
+            // "-" is only valid inside a block.
+            throw new ScanError(this.#cursor.mark);
         }
         if (!this.#simpleKeyAllowed) {
-            throw new ScanError(
-                this.#cursor.mark,
-                'block sequence entries are not allowed in this context',
-            );
+            // Block sequence entries are not allowed in this context.
+            throw new ScanError(this.#cursor.mark);
         }
         // An anchor or a tag alone on a line before an entry at the same column is refused before
         // the entry is read: at that column it was a key that had to be one, and its line ended.
         const mark = this.#cursor.mark;
         this.#cursor.skipNonBlank();
         this.#rollIndent(mark.col, undefined, { kind: 'BlockSequenceStart' }, mark);
-        const foundTabs = this.#cursor.skipWsToEol('yes').tabs;
+        const foundTabs = this.#cursor.skipWsToEol().tabs;
         if (
             foundTabs &&
             this.#cursor.input.peek() === '-' &&
             isBlankOrBreakz(this.#cursor.input.peekNth(1))
         ) {
-            throw new ScanError(
-                this.#cursor.mark,
-                "'-' must be followed by a valid YAML whitespace",
-            );
+            // '-' must be followed by a valid YAML whitespace.
+            throw new ScanError(this.#cursor.mark);
         }
-        this.#cursor.skipWsToEol('no');
         if (this.#cursor.input.nextIsBreak() || this.#cursor.input.nextIsFlow()) {
             this.#rollOneColIndent();
         }
@@ -550,27 +546,26 @@ export class Scanner {
         const start = this.#cursor.mark;
         if (this.#flowLevel === 0) {
             if (!this.#simpleKeyAllowed) {
-                throw new ScanError(
-                    this.#cursor.mark,
-                    'mapping keys are not allowed in this context',
-                );
+                // Mapping keys are not allowed in this context.
+                throw new ScanError(this.#cursor.mark);
             }
             this.#rollIndent(start.col, undefined, { kind: 'BlockMappingStart' }, start);
         } else {
             // A mapping starts in front of the key, in the flow collection the scanner is in.
-            this.#flowMappingStarted[this.#flowMappingStarted.length - 1] = true;
+            this.#flowMappingStarted.pop();
+            this.#flowMappingStarted.push(true);
         }
         this.#removeSimpleKey();
         this.#simpleKeyAllowed = this.#flowLevel === 0;
         this.#cursor.skipNonBlank();
+        // In a flow collection, `?` is apart from its key as any flow token is, tabs too, which
+        // the next token passes over.
         if (this.#flowLevel === 0) {
             this.#skipYamlWhitespace();
             if (this.#cursor.input.peek() === '\t') {
-                throw new ScanError(this.#cursor.mark, 'tabs disallowed in this context');
+                // Tabs disallowed in this context.
+                throw new ScanError(this.#cursor.mark);
             }
-        } else {
-            // In a flow collection, `?` is apart from its key as any flow token is, tabs too.
-            this.#skipToNextToken();
         }
         this.#push({ start, end: this.#cursor.mark }, { kind: 'Key' });
     }
@@ -582,10 +577,8 @@ export class Scanner {
             this.#cursor.mark.index !== this.#adjacentValueAllowedAt &&
             (nc === '[' || nc === '{')
         ) {
-            throw new ScanError(
-                this.#cursor.mark,
-                "':' may not precede any of `[{` in flow mapping",
-            );
+            // ':' may not precede any of `[{` in flow mapping.
+            throw new ScanError(this.#cursor.mark);
         }
         this.#fetchValue();
     }
@@ -608,16 +601,14 @@ export class Scanner {
         // Only a flow node may follow tabs, so a block sequence is refused here, and a block
         // mapping kept from starting on this line below.
         const tabSeparated =
-            this.#cursor.input.peek() === '\t' && !this.#cursor.skipWsToEol('yes').spaces;
+            this.#cursor.input.peek() === '\t' && !this.#cursor.skipWsToEol().spaces;
         if (
             tabSeparated &&
             this.#cursor.input.peek() === '-' &&
             isBlankOrBreakz(this.#cursor.input.peekNth(1))
         ) {
-            throw new ScanError(
-                this.#cursor.mark,
-                "':' must be followed by a valid YAML whitespace",
-            );
+            // ':' must be followed by a valid YAML whitespace.
+            throw new ScanError(this.#cursor.mark);
         }
         if (sk.possible) {
             this.#keyBefore(sk, start, isImplicitFlowMapping);
@@ -629,7 +620,8 @@ export class Scanner {
             // The `:` follows a key that `?` started.
             if (this.#flowLevel === 0) {
                 if (!this.#simpleKeyAllowed) {
-                    throw new ScanError(start, 'mapping values are not allowed in this context');
+                    // Mapping values are not allowed in this context.
+                    throw new ScanError(start);
                 }
                 this.#rollIndent(start.col, undefined, { kind: 'BlockMappingStart' }, start);
             }
@@ -651,7 +643,8 @@ export class Scanner {
         });
         if (isImplicitFlowMapping) {
             if (sk.mark.line < start.line) {
-                throw new ScanError(start, "illegal placement of ':' indicator");
+                // Illegal placement of ':' indicator.
+                throw new ScanError(start);
             }
             this.#tokens.splice(at, 0, {
                 span: { start: sk.mark, end: sk.mark },
@@ -748,7 +741,8 @@ export class Scanner {
     #removeSimpleKey(): void {
         const last = this.#simpleKey;
         if (last.possible && last.required) {
-            throw new ScanError(this.#cursor.mark, 'simple key expected');
+            // Simple key expected.
+            throw new ScanError(this.#cursor.mark);
         }
         last.possible = false;
     }
@@ -761,11 +755,7 @@ export class Scanner {
     /** Ends a mapping without braces in a flow sequence, where one is open. */
     #endImplicitMapping(mark: Marker): void {
         const at = this.#implicitFlowMappingStates.length - 1;
-        if (
-            this.#implicitFlowMappingStates[at] === 'inside' &&
-            this.#flowMappingStarted.length > 0
-        ) {
-            this.#flowMappingStarted[this.#flowMappingStarted.length - 1] = false;
+        if (this.#implicitFlowMappingStates[at] === 'inside') {
             this.#implicitFlowMappingStates[at] = 'possible';
             this.#push({ start: mark, end: mark }, { kind: 'FlowMappingEnd' });
         }

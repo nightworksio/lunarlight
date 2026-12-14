@@ -51,7 +51,8 @@ const ESCAPES: Readonly<Record<string, string>> = {
  */
 export function scalar(value: Scalar, old: ScalarStyle | undefined, flow: boolean): string {
     if (typeof value !== 'string') {
-        return value === null ? 'null' : String(value);
+        // `null`, `true`, `false` or the integer's digits, as the core schema reads them back.
+        return String(value);
     }
     if (old === 'double') {
         return double(value);
@@ -81,7 +82,6 @@ export function key(name: string): string {
  */
 function plainFits(text: string, flow: boolean): boolean {
     return (
-        text !== '' &&
         plain(text) === undefined &&
         !INDICATORS.includes(text.charAt(0)) &&
         !text.endsWith(' ') &&
@@ -114,11 +114,11 @@ function double(text: string): string {
 
 /**
  * YAML's escape of `character` by its number: `\x` and two digits up to U+009F, `\u` and four
- * past it.
+ * past it, where every character that does not stand is from U+2028 on.
  */
 function escaped(character: string): string {
     const code = Number(character.codePointAt(0));
     return code <= 0x9f
         ? String.raw`\x` + code.toString(16).padStart(2, '0')
-        : String.raw`\u` + code.toString(16).padStart(4, '0');
+        : String.raw`\u` + code.toString(16);
 }

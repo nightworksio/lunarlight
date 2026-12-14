@@ -71,8 +71,8 @@ export class Parser {
     /** Each anchor's number, by its name: an anchor set again has a new one. */
     readonly #anchors = new Map<string, number>();
     #anchorIdCount = 1;
-    /** The `%TAG` directives of the document, the handle to its prefix. */
-    readonly #tags = new Map<string, string>();
+    /** The handles the `%TAG` directives of the document declare. */
+    readonly #tags = new Set<string>();
     #streamEndEmitted = false;
 
     constructor(chars: readonly string[]) {
@@ -129,7 +129,7 @@ export class Parser {
             case 'DocumentEnd':
                 return this.#documentEnd();
             case 'BlockNode':
-                return this.#parseNode(true, false);
+                return this.#parseNode(true);
             case 'BlockMappingFirstKey':
                 return this.#blockMappingKey(true);
             case 'BlockMappingKey':
@@ -180,8 +180,7 @@ export class Parser {
         const token = this.#peekToken();
         switch (token.type.kind) {
             case 'StreamEnd':
-                // The parser is asked for nothing more.
-                this.#skip();
+                // The parser is asked for nothing more, so the token is left where it is.
                 return [{ kind: 'StreamEnd' }, token.span];
             case 'VersionDirective':
             case 'TagDirective':
@@ -190,8 +189,8 @@ export class Parser {
                 return this.#explicitDocumentStart();
             default:
                 // Only a document that starts the stream or follows `...` may start without
-                // `---`: the end of any other is refused unless `---` or the end follows it.
-                this.#processDirectives();
+                // `---`: the end of any other is refused unless `---` or the end follows it. No
+                // directive is before it, as one would start the document explicitly.
                 this.#states.push('DocumentEnd');
                 this.#state = 'BlockNode';
                 return [{ kind: 'DocumentStart' }, token.span];
@@ -200,29 +199,26 @@ export class Parser {
 
     #processDirectives(): void {
         let version = false;
-        const tags = new Map<string, string>();
         for (;;) {
             const { span, type } = this.#peekToken();
             if (type.kind === 'VersionDirective') {
                 if (version) {
-                    throw new ScanError(span.start, 'duplicate version directive');
+                    // Duplicate version directive.
+                    throw new ScanError(span.start);
                 }
                 version = true;
             } else if (type.kind === 'TagDirective') {
-                if (tags.has(type.handle)) {
-                    throw new ScanError(
-                        span.start,
-                        'the TAG directive must only be given at most once per handle in the same document',
-                    );
+                // The handles of the document before are cleared where it ended.
+                if (this.#tags.has(type.handle)) {
+                    // The TAG directive must only be given at most once per handle in the same
+                    // document.
+                    throw new ScanError(span.start);
                 }
-                tags.set(type.handle, type.prefix);
+                this.#tags.add(type.handle);
             } else if (type.kind !== 'ReservedDirective') {
                 break;
             }
             this.#skip();
-        }
-        for (const [handle, prefix] of tags) {
-            this.#tags.set(handle, prefix);
         }
     }
 
@@ -235,12 +231,9 @@ export class Parser {
             this.#skip();
             return [{ kind: 'DocumentStart' }, token.span];
         }
-        throw new ScanError(
-            token.span.start,
-            token.type.kind === 'ByteOrderMark'
-                ? 'a byte order mark must not appear inside a document'
-                : 'did not find expected <document start>',
-        );
+        // A byte order mark must not appear inside a document, and anything else is not the
+        // <document start> expected.
+        throw new ScanError(token.span.start);
     }
 
     #documentContent(): Parsed {
@@ -256,7 +249,7 @@ export class Parser {
                 this.#popState();
                 return [EMPTY, token.span];
             default:
-                return this.#parseNode(true, false);
+                return this.#parseNode(true);
         }
     }
 
@@ -270,35 +263,22 @@ export class Parser {
             }
             const kind = this.#peekToken().type.kind;
             if (kind !== 'DocumentStart' && kind !== 'DocumentEnd' && kind !== 'StreamEnd') {
-                throw new ScanError(
-                    first.span.start,
-                    'a byte order mark must not appear inside a document',
-                );
+                // A byte order mark must not appear inside a document.
+                throw new ScanError(first.span.start);
             }
         }
         const token = this.#peekToken();
+        // A `...` is passed over where the next document starts.
         const explicitEnd = token.type.kind === 'DocumentEnd';
-        if (explicitEnd) {
-            this.#skip();
-        }
         this.#tags.clear();
         this.#state = 'DocumentStart';
         if (!explicitEnd) {
             const next = this.#peekToken();
             const kind = next.type.kind;
-            if (
-                kind === 'VersionDirective' ||
-                kind === 'TagDirective' ||
-                kind === 'ReservedDirective'
-            ) {
-                throw new ScanError(
-                    next.span.start,
-                    'missing explicit document end marker before directive',
-                );
-            }
             if (kind !== 'DocumentStart' && kind !== 'StreamEnd') {
-                // Trailing content is refused here rather than in the next document.
-                throw new ScanError(next.span.start, 'did not find expected <document start>');
+                // Trailing content is refused here rather than in the next document, and so is a
+                // directive, which needs `...` before it: did not find expected <document start>.
+                throw new ScanError(next.span.start);
             }
         }
         return [{ kind: 'DocumentEnd' }, token.span];
@@ -310,7 +290,12 @@ export class Parser {
         return id;
     }
 
-    #parseNode(block: boolean, indentlessSequence: boolean): Parsed {
+    /**
+     * The next node: a block collection only in a `block`, and an entry of a sequence not indented
+     * past its key only where `indentlessSequence` says one may be, as a key or a value of a block
+     * mapping.
+     */
+    #parseNode(block: boolean, indentlessSequence = false): Parsed {
         const start = this.#peekToken().span.start;
         const first = this.#peekToken();
         if (first.type.kind === 'Alias') {
@@ -318,7 +303,8 @@ export class Parser {
             this.#fetchToken();
             const id = this.#anchors.get(first.type.name);
             if (id === undefined) {
-                throw new ScanError(first.span.start, 'while parsing node, found unknown anchor');
+                // While parsing node, found unknown anchor.
+                throw new ScanError(first.span.start);
             }
             return [{ kind: 'Alias', anchor: id }, first.span];
         }
@@ -353,10 +339,8 @@ export class Parser {
                 { start, end: held },
             ];
         }
-        throw new ScanError(
-            token.span.start,
-            'while parsing a node, did not find expected node content',
-        );
+        // While parsing a node, did not find expected node content.
+        throw new ScanError(token.span.start);
     }
 
     /**
@@ -374,13 +358,13 @@ export class Parser {
             const tag = this.#peekToken();
             if (tag.type.kind === 'Tag') {
                 this.#fetchToken();
-                this.#resolveTag(first.span, tag.type.handle, tag.type.suffix);
+                this.#resolveTag(first.span, tag.type.handle);
                 tagged = true;
                 end = tag.span.end;
             }
         } else if (first.type.kind === 'Tag') {
             this.#fetchToken();
-            this.#resolveTag(first.span, first.type.handle, first.type.suffix);
+            this.#resolveTag(first.span, first.type.handle);
             tagged = true;
             end = first.span.end;
             const named = this.#peekToken();
@@ -395,7 +379,7 @@ export class Parser {
 
     #blockMappingKey(first: boolean): Parsed {
         if (first) {
-            this.#peekToken();
+            // The token that starts the collection is the one the node was read from.
             this.#skip();
         }
         const token = this.#peekToken();
@@ -419,10 +403,8 @@ export class Parser {
                 this.#skip();
                 return [{ kind: 'MappingEnd' }, token.span];
             default:
-                throw new ScanError(
-                    token.span.start,
-                    'while parsing a block mapping, did not find expected key',
-                );
+                // While parsing a block mapping, did not find expected key.
+                throw new ScanError(token.span.start);
         }
     }
 
@@ -444,7 +426,7 @@ export class Parser {
 
     #flowMappingKey(first: boolean): Parsed {
         if (first) {
-            this.#peekToken();
+            // The token that starts the collection is the one the node was read from.
             this.#skip();
         }
         const token = this.#peekToken();
@@ -466,10 +448,8 @@ export class Parser {
     #flowMappingEntry(first: boolean, token: Token): Parsed | undefined {
         if (!first) {
             if (token.type.kind !== 'FlowEntry') {
-                throw new ScanError(
-                    token.span.start,
-                    "while parsing a flow mapping, did not find expected ',' or '}'",
-                );
+                // While parsing a flow mapping, did not find expected ',' or '}'.
+                throw new ScanError(token.span.start);
             }
             this.#skip();
         }
@@ -488,7 +468,7 @@ export class Parser {
                 return [EMPTY, after.span];
             }
             this.#states.push('FlowMappingValue');
-            return this.#parseNode(false, false);
+            return this.#parseNode(false);
         }
         if (kind === 'Value') {
             this.#state = 'FlowMappingValue';
@@ -496,7 +476,7 @@ export class Parser {
         }
         if (kind !== 'FlowMappingEnd') {
             this.#states.push('FlowMappingEmptyValue');
-            return this.#parseNode(false, false);
+            return this.#parseNode(false);
         }
         return undefined;
     }
@@ -512,7 +492,7 @@ export class Parser {
             const kind = this.#peekToken().type.kind;
             if (kind !== 'FlowEntry' && kind !== 'FlowMappingEnd') {
                 this.#states.push('FlowMappingKey');
-                return this.#parseNode(false, false);
+                return this.#parseNode(false);
             }
         }
         this.#state = 'FlowMappingKey';
@@ -521,7 +501,7 @@ export class Parser {
 
     #flowSequenceEntry(first: boolean): Parsed {
         if (first) {
-            this.#peekToken();
+            // The token that starts the collection is the one the node was read from.
             this.#skip();
         }
         const token = this.#peekToken();
@@ -532,10 +512,8 @@ export class Parser {
         }
         if (!first) {
             if (token.type.kind !== 'FlowEntry') {
-                throw new ScanError(
-                    token.span.start,
-                    "while parsing a flow sequence, expected ',' or ']'",
-                );
+                // While parsing a flow sequence, expected ',' or ']'.
+                throw new ScanError(token.span.start);
             }
             this.#skip();
         }
@@ -551,7 +529,7 @@ export class Parser {
             return [{ kind: 'MappingStart', anchor: 0, tagged: false }, next.span];
         }
         this.#states.push('FlowSequenceEntry');
-        return this.#parseNode(false, false);
+        return this.#parseNode(false);
     }
 
     #indentlessSequenceEntry(): Parsed {
@@ -567,12 +545,12 @@ export class Parser {
             return [EMPTY, token.span];
         }
         this.#states.push('IndentlessSequenceEntry');
-        return this.#parseNode(true, false);
+        return this.#parseNode(true);
     }
 
     #blockSequenceEntry(first: boolean): Parsed {
         if (first) {
-            this.#peekToken();
+            // The token that starts the collection is the one the node was read from.
             this.#skip();
         }
         const token = this.#peekToken();
@@ -582,10 +560,8 @@ export class Parser {
             return [{ kind: 'SequenceEnd' }, token.span];
         }
         if (token.type.kind !== 'BlockEntry') {
-            throw new ScanError(
-                token.span.start,
-                "while parsing a block collection, did not find expected '-' indicator",
-            );
+            // While parsing a block collection, did not find expected '-' indicator.
+            throw new ScanError(token.span.start);
         }
         this.#skip();
         const kind = this.#peekToken().type.kind;
@@ -594,7 +570,7 @@ export class Parser {
             return [EMPTY, token.span];
         }
         this.#states.push('BlockSequenceEntry');
-        return this.#parseNode(true, false);
+        return this.#parseNode(true);
     }
 
     #flowSequenceEntryMappingKey(): Parsed {
@@ -606,7 +582,7 @@ export class Parser {
             return [EMPTY, token.span];
         }
         this.#states.push('FlowSequenceEntryMappingValue');
-        return this.#parseNode(false, false);
+        return this.#parseNode(false);
     }
 
     #flowSequenceEntryMappingValue(): Parsed {
@@ -623,19 +599,19 @@ export class Parser {
             return [EMPTY, next.span];
         }
         this.#states.push({ mappingEndsAt: next.span.end });
-        return this.#parseNode(false, false);
+        return this.#parseNode(false);
     }
 
     /**
      * Refuses a tag whose handle no directive declares. What the tag names is not needed: the
      * reader refuses every tag that is declared.
      */
-    #resolveTag(span: Span, handle: string, suffix: string): void {
-        if (handle === '!!' || (handle === '' && suffix === '!') || this.#tags.has(handle)) {
-            return;
-        }
-        if (handle.length >= 2 && handle.startsWith('!') && handle.endsWith('!')) {
-            throw new ScanError(span.start, "the handle wasn't declared");
+    /** Refuses a tag written with a named handle, `!name!`, that no directive declares. */
+    #resolveTag(span: Span, handle: string): void {
+        // A tag's handle is `!!`, which YAML declares, a named one, or none.
+        if (handle.length > 2 && !this.#tags.has(handle)) {
+            // The handle wasn't declared.
+            throw new ScanError(span.start);
         }
     }
 }
@@ -650,20 +626,18 @@ function collectionStart(
     block: boolean,
     indentlessSequence: boolean,
 ): [State, 'SequenceStart' | 'MappingStart'] | undefined {
-    if (kind === 'BlockEntry' && indentlessSequence) {
-        return ['IndentlessSequenceEntry', 'SequenceStart'];
+    switch (kind) {
+        case 'BlockEntry':
+            return indentlessSequence ? ['IndentlessSequenceEntry', 'SequenceStart'] : undefined;
+        case 'FlowSequenceStart':
+            return ['FlowSequenceFirstEntry', 'SequenceStart'];
+        case 'FlowMappingStart':
+            return ['FlowMappingFirstKey', 'MappingStart'];
+        case 'BlockSequenceStart':
+            return block ? ['BlockSequenceFirstEntry', 'SequenceStart'] : undefined;
+        case 'BlockMappingStart':
+            return block ? ['BlockMappingFirstKey', 'MappingStart'] : undefined;
+        default:
+            return undefined;
     }
-    if (kind === 'FlowSequenceStart') {
-        return ['FlowSequenceFirstEntry', 'SequenceStart'];
-    }
-    if (kind === 'FlowMappingStart') {
-        return ['FlowMappingFirstKey', 'MappingStart'];
-    }
-    if (kind === 'BlockSequenceStart' && block) {
-        return ['BlockSequenceFirstEntry', 'SequenceStart'];
-    }
-    if (kind === 'BlockMappingStart' && block) {
-        return ['BlockMappingFirstKey', 'MappingStart'];
-    }
-    return undefined;
 }

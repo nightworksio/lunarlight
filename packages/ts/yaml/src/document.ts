@@ -14,7 +14,8 @@ export type Held =
           readonly kind: 'string';
           readonly value: string;
           readonly style: Style;
-          readonly anchored: boolean;
+          /** Whether it has an anchor, which only text written as nothing but its tag says. */
+          readonly anchored?: boolean;
           /** The UTF-16 code unit of the text it was read from that it starts at. */
           readonly unit: number;
       }
@@ -150,7 +151,7 @@ export class Node {
         // Only its own properties are passed: what follows a value written as nothing may be the
         // next key's. Such a value is text only by its tag, as a plain scalar of nothing reads as a
         // null, so it has one, and its anchor where it has one.
-        const most = held.anchored ? 2 : 1;
+        const most = held.anchored === true ? 2 : 1;
         const end =
             held.style === 'plain' && held.value === ''
                 ? properties(text, held.unit, most).end

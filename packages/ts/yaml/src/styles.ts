@@ -48,7 +48,8 @@ export function scanBlockScalar(cursor: Cursor, literal: boolean, blockIndent: n
         return { span: { start, end: cursor.mark }, type: { kind: 'Scalar', style, text } };
     }
     if (cursor.mark.col < indent && cursor.mark.col > blockIndent) {
-        throw new ScanError(cursor.mark, 'wrongly indented line in block scalar');
+        // Wrongly indented line in block scalar.
+        throw new ScanError(cursor.mark);
     }
     while (cursor.mark.col === indent && isYamlNonBreak(input.peek())) {
         // A document marker ends the scalar, whether it starts another document or not.
@@ -91,18 +92,17 @@ function scanBlockScalarHeader(
             chomping = scanChomping(cursor);
         }
     }
-    cursor.skipWsToEol('yes');
+    cursor.skipWsToEol();
     if (!input.nextIsBreakz()) {
-        throw new ScanError(
-            start,
-            'while scanning a block scalar, did not find expected comment or line break',
-        );
+        // While scanning a block scalar, did not find expected comment or line break.
+        throw new ScanError(start);
     }
     if (input.nextIsBreak()) {
         cursor.skipBreak();
     }
     if (input.peek() === '\t') {
-        throw new ScanError(start, 'a block scalar content cannot start with a tab');
+        // A block scalar content cannot start with a tab.
+        throw new ScanError(start);
     }
     // The leading line breaks, and the indentation where no indicator gave it.
     if (increment === 0) {
@@ -123,10 +123,8 @@ function scanChomping(cursor: Cursor): Chomping {
 /** The indentation a digit gives, at it: a block scalar is indented by one space at least. */
 function scanIndentationIndicator(cursor: Cursor, start: Marker): number {
     if (cursor.input.peek() === '0') {
-        throw new ScanError(
-            start,
-            'while scanning a block scalar, found an indentation indicator equal to 0',
-        );
+        // While scanning a block scalar, found an indentation indicator equal to 0.
+        throw new ScanError(start);
     }
     const increment = Number(cursor.input.peek());
     cursor.skipNonBlank();
@@ -299,19 +297,16 @@ export function scanFlowScalar(
     cursor.skipNonBlank();
     for (;;) {
         if (cursor.mark.col === 0 && input.nextIsDocumentIndicator()) {
-            throw new ScanError(
-                start,
-                'while scanning a quoted scalar, found unexpected document indicator',
-            );
+            // While scanning a quoted scalar, found unexpected document indicator.
+            throw new ScanError(start);
         }
         if (input.nextIsZ()) {
-            throw new ScanError(
-                start,
-                'while scanning a quoted scalar, found unexpected end of stream',
-            );
+            // While scanning a quoted scalar, found unexpected end of stream.
+            throw new ScanError(start);
         }
         if (cursor.mark.col < blockIndent) {
-            throw new ScanError(start, 'invalid indentation in quoted scalar');
+            // Invalid indentation in quoted scalar.
+            throw new ScanError(start);
         }
         const [taken, escapedBreak] = consumeFlowScalarNonWhitespaceChars(cursor, single, start);
         folding.text += taken;
@@ -346,7 +341,8 @@ function skipFlowScalarBlanks(
             if (!leadingBlanks) {
                 folding.whitespaces += input.peek();
             } else if (input.peek() === '\t' && cursor.mark.col < blockIndent) {
-                throw new ScanError(cursor.mark, 'tab cannot be used as indentation');
+                // Tab cannot be used as indentation.
+                throw new ScanError(cursor.mark);
             }
             cursor.skipBlank();
         }
@@ -357,14 +353,15 @@ function skipFlowScalarBlanks(
 /** Skips the right quote, and refuses anything after it on its line that may not follow a scalar. */
 function skipFlowScalarEnd(cursor: Cursor, start: Marker, inFlow: boolean): void {
     cursor.skipNonBlank();
-    cursor.skipWsToEol('yes');
+    cursor.skipWsToEol();
     const next = cursor.input.peek();
     const followed =
         ((next === ',' || next === '}' || next === ']') && inFlow) ||
         isBreakz(next) ||
         (next === ':' && (inFlow || start.line === cursor.mark.line));
     if (!followed) {
-        throw new ScanError(cursor.mark, 'invalid trailing content after double-quoted scalar');
+        // Invalid trailing content after double-quoted scalar.
+        throw new ScanError(cursor.mark);
     }
 }
 
@@ -405,7 +402,8 @@ function resolveFlowScalarEscapeSequence(cursor: Cursor, start: Marker): string 
     const named = ESCAPES[cursor.input.peekNth(1)];
     const length = HEX_ESCAPES[cursor.input.peekNth(1)] ?? 0;
     if (named === undefined && length === 0) {
-        throw new ScanError(start, 'while parsing a quoted scalar, found unknown escape character');
+        // While parsing a quoted scalar, found unknown escape character.
+        throw new ScanError(start);
     }
     cursor.skipNNonBlank(2);
     if (named !== undefined) {
@@ -415,18 +413,14 @@ function resolveFlowScalarEscapeSequence(cursor: Cursor, start: Marker): string 
     for (let at = 0; at < length; at++) {
         const c = cursor.input.peekNth(at);
         if (!isHex(c)) {
-            throw new ScanError(
-                start,
-                'while parsing a quoted scalar, did not find expected hexadecimal number',
-            );
+            // While parsing a quoted scalar, did not find expected hexadecimal number.
+            throw new ScanError(start);
         }
         value = value * 16 + asHex(c);
     }
     if (value > 0x10ffff || (value >= 0xd800 && value <= 0xdfff)) {
-        throw new ScanError(
-            start,
-            'while parsing a quoted scalar, found invalid Unicode character escape code',
-        );
+        // While parsing a quoted scalar, found invalid Unicode character escape code.
+        throw new ScanError(start);
     }
     cursor.skipNNonBlank(length);
     return String.fromCodePoint(value);
@@ -445,7 +439,8 @@ interface Plain {
 export function scanPlainScalar(cursor: Cursor, indent: number, inFlow: boolean): Plain {
     const start = cursor.mark;
     if (inFlow && start.col < indent) {
-        throw new ScanError(start, 'invalid indentation in flow construct');
+        // Invalid indentation in flow construct.
+        throw new ScanError(start);
     }
     const folding: Folding = { text: '', whitespaces: '', leadingBreak: '', trailingBreaks: '' };
     let end = cursor.mark;
@@ -498,7 +493,8 @@ function plainCutByComment(cursor: Cursor, folding: Folding, inFlow: boolean): M
 function scanPlainChars(cursor: Cursor, folding: Folding, inFlow: boolean): boolean {
     const input = cursor.input;
     if (inFlow && folding.text === '' && input.peek() === '-' && isFlow(input.peekNth(1))) {
-        throw new ScanError(cursor.mark, "plain scalar cannot start with '-' followed by ,[]{}");
+        // Plain scalar cannot start with '-' followed by ,[]{}.
+        throw new ScanError(cursor.mark);
     }
     if (input.nextIsBlankOrBreakz() || !input.nextCanBePlainScalar(inFlow)) {
         return false;
@@ -527,9 +523,10 @@ function skipPlainScalarBlanks(
             cursor.skipBlank();
         } else if (cursor.mark.col < indent && input.peek() === '\t') {
             // A tab in the indentation is allowed only on a line with nothing else.
-            cursor.skipWsToEol('yes');
+            cursor.skipWsToEol();
             if (!input.nextIsBreakz()) {
-                throw new ScanError(start, 'while scanning a plain scalar, found a tab');
+                // While scanning a plain scalar, found a tab.
+                throw new ScanError(start);
             }
         } else {
             cursor.skipBlank();

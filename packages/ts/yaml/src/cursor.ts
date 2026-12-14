@@ -2,8 +2,11 @@
 // Part of the scanner written after that of `saphyr-parser`, whose licence is in
 // `LICENSE-saphyr-parser.txt`.
 
-import { BOM, Input, type SkipTabs, type Skipped } from './input.ts';
+import { BOM, Input, type Skipped } from './input.ts';
 import { type Marker, ScanError } from './tokens.ts';
+
+/** Whether a line just started holds only white space, as it holds nothing. A text starts as one. */
+const LINE_START = true;
 
 /**
  * The characters of a text and the place the scanner is at in them. Each step past a character
@@ -13,7 +16,7 @@ export class Cursor {
     readonly input: Input;
     mark: Marker = { index: 0, line: 1, col: 0 };
     /** Whether all that is on the line so far is white space. */
-    leadingWhitespace = true;
+    leadingWhitespace: boolean = LINE_START;
 
     constructor(chars: readonly string[]) {
         this.input = new Input(chars);
@@ -39,15 +42,15 @@ export class Cursor {
     }
 
     skipNNonBlank(count: number): void {
-        this.input.skipN(count);
-        this.moved(count);
-        this.leadingWhitespace = false;
+        for (let skipped = 0; skipped < count; skipped++) {
+            this.skipNonBlank();
+        }
     }
 
     skipNl(): void {
         this.input.skip();
         this.moved(1, true);
-        this.leadingWhitespace = true;
+        this.leadingWhitespace = LINE_START;
     }
 
     skipLinebreak(): void {
@@ -66,15 +69,18 @@ export class Cursor {
         this.skipNl();
     }
 
-    skipWsToEol(skipTabs: SkipTabs): Skipped {
-        const [count, result] = this.input.skipWsToEol(skipTabs);
+    skipWsToEol(): Skipped {
+        const [count, result] = this.input.skipWsToEol();
         this.moved(count);
-        // Skipping stops at a byte order mark. Unless it starts the line, it is inside a document.
-        if (this.mark.col > 0 && this.input.peek() === BOM) {
-            throw new ScanError(this.mark, 'a byte order mark must not appear inside a document');
+        // Skipping stops at a byte order mark, which is inside a document here: a token or white
+        // space is before it on its line, as every caller skips from one or from a tab.
+        if (this.input.peek() === BOM) {
+            // A byte order mark must not appear inside a document.
+            throw new ScanError(this.mark);
         }
-        if (typeof result === 'string') {
-            throw new ScanError(this.mark, result);
+        if (result === undefined) {
+            // Comments must be separated from other tokens by whitespace.
+            throw new ScanError(this.mark);
         }
         return result;
     }

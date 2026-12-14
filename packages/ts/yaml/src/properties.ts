@@ -5,8 +5,14 @@
 /** The white space and the line ends between properties; nothing past the text is none. @internal */
 export const BLANKS: readonly (string | undefined)[] = [' ', '\t', '\n', '\r'];
 
-/** What ends a tag or an anchor: white space, a line end, or a flow indicator. */
-const ENDS: ReadonlySet<string | undefined> = new Set([...BLANKS, ',', '[', ']', '{', '}']);
+/**
+ * What ends a tag or an anchor on a scalar: white space, a line end, the end of the text, or a flow
+ * indicator that ends an entry. A scalar never starts with `[` or `{`.
+ */
+const ENDS: ReadonlySet<string | undefined> = new Set([...BLANKS, ',', ']', '}', undefined]);
+
+/** What ends a comment: a line end or the end of the text. */
+const LINE_ENDS: ReadonlySet<string | undefined> = new Set(['\n', '\r', undefined]);
 
 /** The properties that start somewhere: the tag among them as it is written, and where the last ends. */
 export interface Properties {
@@ -44,14 +50,13 @@ export function properties(text: ArrayLike<string>, at: number, most?: number): 
  * at what ends any other.
  */
 function propertyEnd(text: ArrayLike<string>, start: number): number {
-    let past = start;
     if (text[start] === '!' && text[start + 1] === '<') {
-        while (past < text.length && text[past] !== '>') {
-            past++;
-        }
-        return Math.min(past + 1, text.length);
+        // A text other than the one read may not close it.
+        const close = Array.prototype.indexOf.call(text, '>', start);
+        return close === -1 ? text.length : close + 1;
     }
-    while (past < text.length && !ENDS.has(text[past])) {
+    let past = start;
+    while (!ENDS.has(text[past])) {
         past++;
     }
     return past;
@@ -60,11 +65,10 @@ function propertyEnd(text: ArrayLike<string>, start: number): number {
 /**
  * Where the scalar whose properties start at `at` of `text` starts itself: past them, and the white
  * space and the comments that may stand between them and it. One with no properties starts at
- * `at`. @internal
+ * `at`, where there is no white space and no comment. @internal
  */
 export function own(text: ArrayLike<string>, at: number): number {
-    const { end } = properties(text, at);
-    return end === at ? at : blanks(text, end);
+    return blanks(text, properties(text, at).end);
 }
 
 /** `at` of `text` moved past white space, line ends and comments. */
@@ -77,7 +81,7 @@ function blanks(text: ArrayLike<string>, at: number): number {
         if (text[next] !== '#') {
             return next;
         }
-        while (next < text.length && text[next] !== '\n' && text[next] !== '\r') {
+        while (!LINE_ENDS.has(text[next])) {
             next++;
         }
     }

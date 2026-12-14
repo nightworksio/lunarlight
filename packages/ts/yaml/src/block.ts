@@ -39,7 +39,7 @@ export function literal(
     value: string,
     ending: string,
 ): readonly [number, string] | undefined {
-    if (holder === undefined || !stands(value.replaceAll('\n', ''))) {
+    if (holder === undefined || !value.split('\n').every(stands)) {
         return undefined;
     }
     const header = headerEnd(chars, mark);
@@ -55,7 +55,9 @@ export function literal(
     const body = trimmedEnd(value, '\n');
     const breaks = value.length - body.length;
     const lines = body === '' ? [] : body.split('\n');
-    if (indent === undefined && lines.find((each) => each !== '')?.startsWith(' ') === true) {
+    // A first line that starts with a space would be read as indentation, so the block says its
+    // indentation: one written with an indicator says it already, and it is the same.
+    if (lines.find((each) => each !== '')?.startsWith(' ') === true) {
         indent = column - holder;
         if (indent > 9) {
             return undefined;

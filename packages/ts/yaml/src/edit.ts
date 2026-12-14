@@ -6,7 +6,7 @@
 // comment, every blank line and the order the author chose, so a program that changes one setting
 // in a file someone else owns changes the bytes of that one value and no others.
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8, wellFormed } from '@nightworksio/lunarlight-bytes';
 
 import { literal } from './block.ts';
 import { YamlError, type Reason } from './error.ts';
@@ -238,11 +238,11 @@ class Walker {
         if (anchor !== 0) {
             throw refusal('shared', this.#chars, start);
         }
-        const block = style === 'literal' || style === 'folded';
         // The parser's quoted scalar goes on over the comment after its closing quote, which is no
-        // part of it.
+        // part of it, and a block scalar past the blank lines after it. No other scalar ends in
+        // white space.
         const quoted = style === 'single' || style === 'double';
-        const last = block ? trimmed(this.#chars, end) : end;
+        const last = trimmed(this.#chars, end);
         const frame = this.#open.at(-1);
         return {
             scalar: true,
@@ -354,11 +354,9 @@ class Walker {
         return [names ? frame.depth + 1 : undefined, frame.flow];
     }
 
-    /** The innermost collection's last value ends at `end`. */
+    /** A value ends at `end`, and so does the last of every open collection, all of which hold it. */
     #ended(end: number): void {
-        // A value ends inside the collection that holds it, which there always is: a value of the
-        // document itself is never off the path.
-        for (const frame of this.#open.slice(-1)) {
+        for (const frame of this.#open) {
             frame.end = Math.max(frame.end, end);
         }
     }
@@ -377,19 +375,20 @@ export function index(step: string): number | undefined {
 function closing(chars: readonly string[], start: number): number {
     const at = own(chars, start);
     const quote = chars[at];
-    let index = at + 1;
-    for (; index < chars.length; index++) {
+    // The parser read the scalar, so its closing quote stands before the end of the text.
+    for (let index = at + 1; ; index++) {
         const character = chars[index];
         if (quote === '"' && character === '\\') {
             index++;
-        } else if (character === quote && quote === "'" && chars[index + 1] === "'") {
-            index++;
         } else if (character === quote) {
-            break;
+            // A `'` written twice inside single quotes is one. The parser refuses a `'` right after
+            // a closing `"`, so only a single quote is ever doubled.
+            if (chars[index + 1] !== "'") {
+                return index + 1;
+            }
+            index++;
         }
     }
-    // The parser read the scalar, so its closing quote stands before the end of the text.
-    return index + 1;
 }
 
 /**
@@ -443,13 +442,11 @@ export function afterLine(chars: readonly string[], end: number): number {
     if (end === 0 || chars[end - 1] === '\n' || chars[end - 1] === '\r') {
         return end;
     }
-    let at = end;
-    while (at < chars.length && chars[at] !== '\n' && chars[at] !== '\r') {
-        at++;
-    }
-    if (at >= chars.length) {
+    const rest = chars.slice(end).findIndex((c) => c === '\n' || c === '\r');
+    if (rest < 0) {
         return chars.length;
     }
+    const at = end + rest;
     return at + (chars[at] === '\r' && chars[at + 1] === '\n' ? 2 : 1);
 }
 
@@ -491,8 +488,8 @@ function replaced(
             throw refusal('no_path', chars, target.start);
         }
         const placed = target.member ? start + 1 : afterDash(chars, start);
-        const before = chars[(placed ?? 0) - 1];
-        if (placed === undefined || before === '\n' || before === '\r') {
+        const before = chars[placed - 1];
+        if (before === '\n' || before === '\r') {
             throw refusal('no_path', chars, target.start);
         }
         // A space parts it from what stands before it. What follows it is white space, a line end,
@@ -505,29 +502,34 @@ function replaced(
 
 /**
  * Whether a value written as nothing ends where `next` stands: at white space, a line end or the
- * end of the text, or, in a flow collection, at `,`, `]` or `}`. A `:` before anything else begins
- * a plain scalar.
+ * end of the text. A `:` before anything else begins a plain scalar. In a flow collection the
+ * parser ends such a value at nothing else but `,`, `]` and `}`, so it always ends there.
  */
 function endsNothing(next: string | undefined, flow: boolean): boolean {
-    if (next === undefined || next === ' ' || next === '\t' || next === '\r' || next === '\n') {
-        return true;
-    }
-    return flow && (next === ',' || next === ']' || next === '}');
+    return (
+        flow ||
+        next === undefined ||
+        next === ' ' ||
+        next === '\t' ||
+        next === '\r' ||
+        next === '\n'
+    );
 }
 
 /**
  * Where an item written as nothing at `start` is written: there, or, where a comment stands before
- * `start` on its line, straight after the item's `-`; nothing where there is a comment and no `-`.
+ * `start` on its line, straight after the item's `-`. Where there is a comment and no `-`, it is the
+ * start of the line, after the line end before it, where nothing can be written: no such item is on
+ * the first line, since a document that holds nothing but a comment there holds no document.
  */
-function afterDash(chars: readonly string[], start: number): number | undefined {
+function afterDash(chars: readonly string[], start: number): number {
     const line = start - column(chars, start);
     const onLine = chars.slice(line, start);
     const hash = onLine.indexOf('#');
     if (hash < 0) {
         return start;
     }
-    const dash = onLine.slice(0, hash).lastIndexOf('-');
-    return dash < 0 ? undefined : line + dash + 1;
+    return line + onLine.slice(0, hash).lastIndexOf('-') + 1;
 }
 
 /** Whether the target already says what `value` says. */
@@ -562,10 +564,10 @@ function added(
     let lines = '';
     const last = chars.at(-1);
     if (at === chars.length && last !== undefined && last !== '\n' && last !== '\r') {
-        const line = Math.max(chars.lastIndexOf('\n'), chars.lastIndexOf('\r')) + 1;
-        const blank = chars.slice(line).every((character) => character === ' ');
-        if (blank && !alike(chars, [...chars, ...Array.from(end)])) {
-            at = line;
+        // A line that holds more than spaces reads the same with a line end after it, as the end of
+        // the text ends it, so only one of spaces alone can be made one more.
+        if (!alike(chars, [...chars, ...Array.from(end)])) {
+            at = Math.max(chars.lastIndexOf('\n'), chars.lastIndexOf('\r')) + 1;
         } else {
             lines += end;
         }
@@ -582,7 +584,7 @@ function added(
 
 /** `chars` as the parser reads them: an unpaired surrogate as U+FFFD, as its UTF-8 is read. */
 function readable(chars: readonly string[]): string[] {
-    return chars.map((c) => (/^[\uD800-\uDFFF]$/u.test(c) ? '\ufffd' : c));
+    return Array.from(wellFormed(chars.join('')));
 }
 
 /**
@@ -590,20 +592,18 @@ function readable(chars: readonly string[]): string[] {
  * the events before the refusal.
  */
 export function alike(one: readonly string[], other: readonly string[]): boolean {
-    return events(one) === events(other);
+    // Every event of a kind is made with its fields in one order.
+    return JSON.stringify([...events(one)]) === JSON.stringify([...events(other)]);
 }
 
-/** The events `chars` reads as, written as text, up to the first the parser refuses. */
-function events(chars: readonly string[]): string {
+/** The events `chars` reads as, up to the first the parser refuses. */
+function* events(chars: readonly string[]): Generator<Event> {
     const parser = new Parser(readable(chars));
-    let found = '';
     try {
         for (let parsed = parser.next(); parsed !== undefined; parsed = parser.next()) {
-            // Every event of a kind is made with its fields in one order.
-            found += JSON.stringify(parsed[0]);
+            yield parsed[0];
         }
     } catch {
         // What the parser refuses ends the events.
     }
-    return found;
 }

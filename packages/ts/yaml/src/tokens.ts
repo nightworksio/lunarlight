@@ -23,7 +23,7 @@ export type TokenType =
     | { readonly kind: 'StreamStart' }
     | { readonly kind: 'StreamEnd' }
     | { readonly kind: 'VersionDirective' }
-    | { readonly kind: 'TagDirective'; readonly handle: string; readonly prefix: string }
+    | { readonly kind: 'TagDirective'; readonly handle: string }
     | { readonly kind: 'ReservedDirective' }
     | { readonly kind: 'DocumentStart' }
     | { readonly kind: 'DocumentEnd' }
@@ -41,7 +41,7 @@ export type TokenType =
     | { readonly kind: 'Value' }
     | { readonly kind: 'Alias'; readonly name: string }
     | { readonly kind: 'Anchor'; readonly name: string }
-    | { readonly kind: 'Tag'; readonly handle: string; readonly suffix: string }
+    | { readonly kind: 'Tag'; readonly handle: string }
     | { readonly kind: 'Scalar'; readonly style: ScalarStyle; readonly text: string };
 
 /** A token and where it is. */
@@ -50,12 +50,15 @@ export interface Token {
     readonly type: TokenType;
 }
 
-/** Why a text is not YAML, and where the scanner or the parser stopped. */
+/**
+ * That a text is not YAML, and where the scanner or the parser stopped. It says no more: a reader
+ * answers it as `syntax` at its mark, and why is a comment where it is thrown.
+ */
 export class ScanError extends Error {
     readonly mark: Marker;
 
-    constructor(mark: Marker, info: string) {
-        super(info);
+    constructor(mark: Marker) {
+        super();
         this.mark = mark;
     }
 }
