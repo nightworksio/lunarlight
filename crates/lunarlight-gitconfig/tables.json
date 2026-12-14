@@ -1,0 +1,7 @@
+{
+  "FORGES": [
+    "github",
+    "gitlab",
+    "forgejo"
+  ]
+}

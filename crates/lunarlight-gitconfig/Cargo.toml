@@ -1,6 +1,6 @@
 [package]
 name = "lunarlight-gitconfig"
-description = "git's config files read as git reads them: sections and subsections, includes handed to the caller, a remote's URL and where it points, and who commits"
+description = "git's config files read as git reads them: sections and subsections, includes handed to the caller, a remote's URL and where it points, who commits, and the forge a repository is kept on"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -15,11 +15,14 @@ publish.workspace = true
 problem = ["dep:lunarlight-problem"]
 
 [dependencies]
+# A forge found by the name it is written as.
+lunarlight-named.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 
 [dev-dependencies]
-# Every vector answered, and every wrong answer named at once.
-lunarlight-testkit = { workspace = true, features = ["vectors"] }
+# Every vector answered, every wrong answer named at once, and the tables
+# the twins read written.
+lunarlight-testkit = { workspace = true, features = ["tables", "vectors"] }
 serde = { workspace = true, features = ["derive", "std"] }
 serde_json.workspace = true
 

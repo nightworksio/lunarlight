@@ -2208,6 +2208,7 @@ dependencies = [
 name = "lunarlight-gitconfig"
 version = "0.0.0"
 dependencies = [
+ "lunarlight-named",
  "lunarlight-problem",
  "lunarlight-testkit",
  "serde",

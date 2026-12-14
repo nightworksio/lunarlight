@@ -952,6 +952,9 @@ dependencies = [
 [[package]]
 name = "lunarlight-gitconfig"
 version = "0.0.0"
+dependencies = [
+ "lunarlight-named",
+]
 
 [[package]]
 name = "lunarlight-glob"

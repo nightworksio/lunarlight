@@ -36,6 +36,10 @@ where git refuses it.
   it, as git rewrites one; `Remote` reads from it the host of its
   forge and the repository's path there, from a URL and from the shorter
   `git@host:owner/name` alike, and keeps no user or password of it.
+- `Forge` names the forge a repository is kept on, GitHub, GitLab or
+  Forgejo, by one name in every language: each component that answers
+  for a forge in its own way, as `codeowners` reads each one's dialect
+  and `forge` asks each one's API, takes this one value.
 - `GitConfig::author` and `GitConfig::committer` are who a commit is
   by and who makes it: `author.*` or `committer.*` where the config
   gives them, else `user.name` and `user.email`. The environment, which
