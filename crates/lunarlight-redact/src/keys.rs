@@ -317,7 +317,16 @@ fn is_amount(text: &str) -> bool {
         .find(|character: char| !character.is_ascii_digit() && character != '.')
         .unwrap_or(text.len());
     let (number, unit) = text.split_at(end);
-    number.parse::<f64>().is_ok() && (unit.is_empty() || UNITS.contains(&unit))
+    is_decimal(number) && (unit.is_empty() || UNITS.contains(&unit))
+}
+
+/// Whether `number`, of digits and dots alone, is a decimal number: a digit
+/// at the least and a dot at the most, which is what reads as an `f64` of
+/// such a text. It is told by its bytes, as reading a float would carry the
+/// whole of a float's reader into every build for this one question.
+fn is_decimal(number: &str) -> bool {
+    number.bytes().any(|byte| byte.is_ascii_digit())
+        && number.bytes().filter(|&byte| byte == b'.').count() <= 1
 }
 
 /// Whether `value` is a path. A password may begin with a slash as well, and is

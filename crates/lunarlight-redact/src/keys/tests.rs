@@ -129,3 +129,34 @@ fn a_blank_entry_is_no_entry() {
     assert_eq!(keys, Keys::none());
     assert_eq!(entry(&keys, "anything"), None);
 }
+
+/// Every text of digits and dots up to six long is a decimal exactly where
+/// it reads as an `f64`, and so is one longer than any float holds.
+#[test]
+fn a_text_of_digits_and_dots_is_a_decimal_where_it_reads_as_a_float() {
+    let mut texts = vec![String::new()];
+    for _ in 0..6 {
+        let longer: Vec<String> = texts
+            .iter()
+            .filter(|text| text.len() == texts.last().map_or(0, String::len))
+            .flat_map(|text| ["0", "7", "."].map(|next| format!("{text}{next}")))
+            .collect();
+        texts.extend(longer);
+    }
+    texts.push("9".repeat(400));
+    texts.push(format!("{}.{}", "9".repeat(400), "9".repeat(400)));
+    for text in &texts {
+        assert_eq!(is_decimal(text), text.parse::<f64>().is_ok(), "{text:?}");
+    }
+    assert!(texts.len() > 1000);
+}
+
+#[test]
+fn an_amount_is_a_decimal_with_a_unit_or_none() {
+    for amount in ["12", "0.5", "1.", ".5", "98%", "12ms", "3.5kHz"] {
+        assert!(is_amount(amount), "{amount}");
+    }
+    for other in ["", ".", "ms", "1..2", "1.2.3", "12 ms", "12parsecs", "%"] {
+        assert!(!is_amount(other), "{other}");
+    }
+}
