@@ -71,12 +71,7 @@ fn fixture(path: &str) -> String {
 }
 
 fn vars(pairs: &[(&str, &str)]) -> EnvSecrets {
-    EnvSecrets::from_vars(
-        pairs
-            .iter()
-            .map(|(name, value)| ((*name).to_owned(), (*value).to_owned())),
-    )
-    .with_directory_variable(SECRETS_DIR)
+    EnvSecrets::from_vars(lunarlight_testkit::pairs(pairs)).with_directory_variable(SECRETS_DIR)
 }
 
 /// The same secrets as a target with no files reads them.
@@ -348,18 +343,12 @@ fn a_variable_that_is_not_text_is_left_out_and_the_rest_are_read() {
     );
 }
 
-/// What a secret store answered, as `(name, value)`.
-fn stored(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
-    pairs
-        .iter()
-        .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
-        .collect()
-}
-
 #[test]
 fn a_secret_a_store_holds_is_read_and_one_it_holds_as_nothing_is_missing() {
-    let secrets =
-        vars(&[("TOKEN", "hunter2")]).holding(stored(&[("STORED", "hunter3"), ("BLANK", "")]));
+    let secrets = vars(&[("TOKEN", "hunter2")]).holding(lunarlight_testkit::pairs(&[
+        ("STORED", "hunter3"),
+        ("BLANK", ""),
+    ]));
     let secret = now(secrets.get("STORED")).unwrap();
     assert_eq!(secret.expose(), "hunter3");
     assert_eq!(secret.name(), Some("STORED"));
@@ -375,7 +364,7 @@ fn a_store_s_secret_also_given_another_way_is_refused() {
     let clashing = SecretError::Clashing {
         name: "TOKEN".to_owned(),
     };
-    let store = stored(&[("TOKEN", "d")]);
+    let store = lunarlight_testkit::pairs(&[("TOKEN", "d")]);
     for pairs in [
         vec![("TOKEN", "c")],
         vec![("TOKEN_FILE", named.as_str())],
@@ -387,22 +376,25 @@ fn a_store_s_secret_also_given_another_way_is_refused() {
     // A way that gives nothing is not a way it is given.
     let blank_beside_store = vars(&[("TOKEN", ""), ("TOKEN_FILE", "")]).holding(store.clone());
     assert_eq!(read(&blank_beside_store, "TOKEN").unwrap(), "d");
-    let nothing_stored = vars(&[("TOKEN", "c")]).holding(stored(&[("TOKEN", "")]));
+    let nothing_stored =
+        vars(&[("TOKEN", "c")]).holding(lunarlight_testkit::pairs(&[("TOKEN", "")]));
     assert_eq!(read(&nothing_stored, "TOKEN").unwrap(), "c");
     // A directory that does not hold the secret is no clash for the store.
-    let beside = vars(&[(SECRETS_DIR, held.as_str())]).holding(stored(&[("OTHER", "d")]));
+    let beside =
+        vars(&[(SECRETS_DIR, held.as_str())]).holding(lunarlight_testkit::pairs(&[("OTHER", "d")]));
     assert_eq!(read(&beside, "OTHER").unwrap(), "d");
 }
 
 #[test]
 fn what_a_store_holds_is_replaced_by_what_it_is_next_said_to_hold() {
     let secrets = vars(&[])
-        .holding(stored(&[("FIRST", "a")]))
-        .holding(stored(&[("SECOND", "b")]));
+        .holding(lunarlight_testkit::pairs(&[("FIRST", "a")]))
+        .holding(lunarlight_testkit::pairs(&[("SECOND", "b")]));
     assert_eq!(read(&secrets, "FIRST").unwrap_err(), missing("FIRST"));
     assert_eq!(read(&secrets, "SECOND").unwrap(), "b");
     // The rest of what it was made with stays.
-    let directory = vars(&[(SECRETS_DIR, &fixture("held"))]).holding(stored(&[]));
+    let directory =
+        vars(&[(SECRETS_DIR, &fixture("held"))]).holding(lunarlight_testkit::pairs(&[]));
     assert_eq!(read(&directory, "TOKEN").unwrap(), "hunter2");
 }
 
@@ -410,10 +402,12 @@ fn what_a_store_holds_is_replaced_by_what_it_is_next_said_to_hold() {
 fn where_there_are_no_files_a_store_s_secret_is_read_and_a_directory_clashes_with_nothing() {
     let held = fixture("clash");
     let named = fixture("clash/named");
-    let secrets = without_files(vars(&[(SECRETS_DIR, &held)])).holding(stored(&[("TOKEN", "d")]));
+    let secrets = without_files(vars(&[(SECRETS_DIR, &held)]))
+        .holding(lunarlight_testkit::pairs(&[("TOKEN", "d")]));
     assert_eq!(read(&secrets, "TOKEN").unwrap(), "d");
     // A file variable beside it is still seen, and still two ways.
-    let both = without_files(vars(&[("TOKEN_FILE", &named)])).holding(stored(&[("TOKEN", "d")]));
+    let both = without_files(vars(&[("TOKEN_FILE", &named)]))
+        .holding(lunarlight_testkit::pairs(&[("TOKEN", "d")]));
     assert_eq!(
         read(&both, "TOKEN").unwrap_err(),
         SecretError::Clashing {
