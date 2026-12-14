@@ -131,7 +131,9 @@ fn every_file_rust_writes_is_read_back_by_its_grammar() {
 #[test]
 fn every_file_typescript_writes_is_read_back_by_its_grammar() {
     let model = model(EVERY);
-    let kept = Generator::new(Language::TypeScript).kept(&model, typescript).unwrap();
+    let kept = Generator::new(Language::TypeScript)
+        .kept(&model, typescript)
+        .unwrap();
     assert!(paths(&kept).contains(&"index.ts"));
 }
 
@@ -198,7 +200,9 @@ fn a_type_written_in_place_is_named_by_where_it_is() {
     assert!(text(&rust, "pet_kind.rs").contains("pub enum PetKind {"));
     assert!(text(&rust, "toy_ball.rs").contains("pub struct ToyBall {"));
     assert!(text(&rust, "root.rs").contains("pub struct Root {"));
-    let named = Generator::new(Language::Rust).root("pet list").files(&model(EVERY));
+    let named = Generator::new(Language::Rust)
+        .root("pet list")
+        .files(&model(EVERY));
     assert!(text(&named, "pet_list.rs").contains("pub struct PetList {"));
 }
 
@@ -281,9 +285,11 @@ fn python_keeps_its_names_clear_of_the_generator_s_and_its_built_ins() {
     assert!(pet.contains(int));
     assert!(pet.contains("    tag: str | None\n"));
     assert!(pet.contains("    nickname: str | None | _Unset = _UNSET\n"));
-    assert!(pet.contains(
-        "    score: _typing.Literal[1, \"x\", True] | float | None | _Unset = _UNSET\n"
-    ));
+    assert!(
+        pet.contains(
+            "    score: _typing.Literal[1, \"x\", True] | float | None | _Unset = _UNSET\n"
+        )
+    );
     assert!(pet.contains("from ._unset import _UNSET, _Unset\n"));
     assert!(pet.contains("if _typing.TYPE_CHECKING:\n    from .pet_kind import PetKind\n"));
     let ball = text(&python, "toy_ball.py");
@@ -353,7 +359,10 @@ fn rust_re_exports_each_type_through_its_own_module() {
     assert!(text(&rust, "mod.rs").contains("pub use self::index::Index;\n"));
     // A module named as a crate is, beside that crate, is read through
     // `self::` and no other way.
-    let serde = files(Language::Rust, r#"{"$defs": {"Serde": {"type": "string"}}}"#);
+    let serde = files(
+        Language::Rust,
+        r#"{"$defs": {"Serde": {"type": "string"}}}"#,
+    );
     assert!(text(&serde, "mod.rs").contains("mod serde;\n\npub use self::serde::Serde;\n"));
 }
 
@@ -362,7 +371,10 @@ fn a_type_named_from_a_digit_is_named_as_a_type() {
     let rust = files(Language::Rust, r#"{"$defs": {"2fa": {"type": "string"}}}"#);
     assert_eq!(paths(&rust), ["mod.rs", "type2fa.rs"]);
     assert!(text(&rust, "mod.rs").contains("pub use self::type2fa::Type2fa;\n"));
-    let python = files(Language::Python, r#"{"$defs": {"2fa": {"type": "string"}}}"#);
+    let python = files(
+        Language::Python,
+        r#"{"$defs": {"2fa": {"type": "string"}}}"#,
+    );
     assert!(text(&python, "type2fa.py").contains("type Type2fa = str\n"));
 }
 
@@ -417,6 +429,9 @@ fn php_keeps_a_field_s_json_name_where_it_is_named_apart() {
          final readonly class _Json\n{\n    public function __construct(\n        \
          public string $name,\n    ) {\n    }\n}\n"
     ));
-    let plain = files(Language::Php, r#"{"type": "object", "properties": {"name": {}}}"#);
+    let plain = files(
+        Language::Php,
+        r#"{"type": "object", "properties": {"name": {}}}"#,
+    );
     assert!(!paths(&plain).contains(&"_Json.php"));
 }

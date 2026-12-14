@@ -78,7 +78,10 @@ fn init(plan: &Plan, unset: bool) -> String {
         writer.line("from ._unset import _Unset as _Unset");
     }
     for item in items {
-        writer.line(&format!("from .{} import {} as {}", item.stem, item.name, item.name));
+        writer.line(&format!(
+            "from .{} import {} as {}",
+            item.stem, item.name, item.name
+        ));
     }
     writer.finish()
 }
@@ -105,7 +108,10 @@ fn written(plan: &Plan, id: usize, item: &Item) -> (String, bool) {
             unset = class(&mut body, plan, item, Some((member, tag, value)), fields);
         }
         Body::Tagged { variants, .. } => {
-            let options: Vec<&str> = variants.iter().map(|choice| plan.name(choice.item)).collect();
+            let options: Vec<&str> = variants
+                .iter()
+                .map(|choice| plan.name(choice.item))
+                .collect();
             body.line(&format!("type {name} = {}", options.join(" | ")));
             documented(&mut body, item);
         }
@@ -116,7 +122,10 @@ fn written(plan: &Plan, id: usize, item: &Item) -> (String, bool) {
         }
         Body::Words(words) => {
             let values: Vec<String> = words.iter().map(|word| literal(&word.value)).collect();
-            body.line(&format!("type {name} = _typing.Literal[{}]", values.join(", ")));
+            body.line(&format!(
+                "type {name} = _typing.Literal[{}]",
+                values.join(", ")
+            ));
             documented(&mut body, item);
         }
         Body::Alias(planned) => {
@@ -152,7 +161,11 @@ fn written(plan: &Plan, id: usize, item: &Item) -> (String, bool) {
         writer.blank();
         writer.open("if _typing.TYPE_CHECKING:");
         for other in named {
-            writer.line(&format!("from .{} import {}", plan.stem(other), plan.name(other)));
+            writer.line(&format!(
+                "from .{} import {}",
+                plan.stem(other),
+                plan.name(other)
+            ));
         }
         writer.dedent();
     }
@@ -203,7 +216,10 @@ fn class(
         let default = if member == json {
             value
         } else {
-            format!("_dataclasses.field(default={value}, metadata={})", metadata(json))
+            format!(
+                "_dataclasses.field(default={value}, metadata={})",
+                metadata(json)
+            )
         };
         writer.line(&format!("{member}: {kind} = {default}"));
     }

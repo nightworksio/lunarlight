@@ -113,7 +113,11 @@ impl Rust<'_> {
             writer.blank();
         }
         for item in &items {
-            writer.line(&format!("pub use self::{}::{};", module(&item.stem), item.name));
+            writer.line(&format!(
+                "pub use self::{}::{};",
+                module(&item.stem),
+                item.name
+            ));
         }
         if some {
             writer.blank();
@@ -144,7 +148,10 @@ impl Rust<'_> {
                 writer.line(&format!("#[serde(tag = {})]", literal(tag)));
                 writer.open(&format!("pub enum {} {{", item.name));
                 for choice in variants {
-                    let doc = self.plan.item(choice.item).and_then(|item| item.doc.as_ref());
+                    let doc = self
+                        .plan
+                        .item(choice.item)
+                        .and_then(|item| item.doc.as_ref());
                     if let Some(doc) = doc {
                         writer.doc(&prose(doc));
                     }
@@ -186,7 +193,11 @@ impl Rust<'_> {
                 writer.line(&format!("pub struct {}(pub {held});", item.name));
             }
             Body::Alias(ty) => {
-                writer.line(&format!("pub type {} = {};", item.name, self.ty(ty, Some(id))));
+                writer.line(&format!(
+                    "pub type {} = {};",
+                    item.name,
+                    self.ty(ty, Some(id))
+                ));
             }
         }
         (writer.finish(), some)
@@ -451,7 +462,10 @@ pub(super) fn prose(doc: &str) -> String {
             indented = false;
             after_blank = true;
         }
-        if after_blank && !blank && let Some(code) = unindented(line) {
+        if after_blank
+            && !blank
+            && let Some(code) = unindented(line)
+        {
             written.push("```text".to_owned());
             written.push(code.to_owned());
             indented = true;
@@ -481,7 +495,8 @@ pub(super) fn prose(doc: &str) -> String {
 /// The line of an indented code block without its indentation: four
 /// spaces, or a tab, which reaches the same column.
 fn unindented(line: &str) -> Option<&str> {
-    line.strip_prefix("    ").or_else(|| line.strip_prefix('\t'))
+    line.strip_prefix("    ")
+        .or_else(|| line.strip_prefix('\t'))
 }
 
 /// The mark, the length and the info string of the fence `line` opens: up
@@ -491,7 +506,10 @@ fn opening(line: &str) -> Option<(char, usize, &str)> {
     if line.len().saturating_sub(trimmed.len()) > 3 {
         return None;
     }
-    let mark = trimmed.chars().next().filter(|mark| matches!(mark, '`' | '~'))?;
+    let mark = trimmed
+        .chars()
+        .next()
+        .filter(|mark| matches!(mark, '`' | '~'))?;
     let length = trimmed.chars().take_while(|one| *one == mark).count();
     let info = trimmed.get(length..)?;
     (length >= 3 && !(mark == '`' && info.contains('`'))).then_some((mark, length, info))
@@ -503,7 +521,9 @@ fn closing(line: &str, mark: char, length: usize) -> bool {
     let run = trimmed.chars().take_while(|one| *one == mark).count();
     line.len().saturating_sub(trimmed.len()) <= 3
         && run >= length
-        && trimmed.get(run..).is_some_and(|rest| rest.trim().is_empty())
+        && trimmed
+            .get(run..)
+            .is_some_and(|rest| rest.trim().is_empty())
 }
 
 /// Whether rustdoc reads a fence of `info` as Rust: where one of its words
@@ -527,5 +547,7 @@ fn literal(text: &str) -> String {
 /// The name a module whose file is `stem` is declared by: the stem, raw
 /// where it is a keyword.
 fn module(stem: &str) -> String {
-    Language::Rust.unreserved(stem, Place::Variable).into_owned()
+    Language::Rust
+        .unreserved(stem, Place::Variable)
+        .into_owned()
 }

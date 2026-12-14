@@ -20,7 +20,10 @@ use crate::writer::Writer;
 pub(super) fn files(plan: &Plan) -> Vec<File> {
     let mut files = Vec::with_capacity(plan.items.len().saturating_add(1));
     for (id, item) in plan.items.iter().enumerate() {
-        files.push(File::new(format!("{}.ts", item.stem), written(plan, id, item)));
+        files.push(File::new(
+            format!("{}.ts", item.stem),
+            written(plan, id, item),
+        ));
     }
     files.push(File::new("index.ts".to_owned(), index(plan)));
     files
@@ -57,7 +60,10 @@ fn written(plan: &Plan, id: usize, item: &Item) -> String {
     named.dedup();
     for other in &named {
         let from = literal(&format!("./{}.js", plan.stem(*other)));
-        writer.line(&format!("import type {{ {} }} from {from};", plan.name(*other)));
+        writer.line(&format!(
+            "import type {{ {} }} from {from};",
+            plan.name(*other)
+        ));
     }
     if !named.is_empty() {
         writer.blank();
@@ -76,7 +82,10 @@ fn written(plan: &Plan, id: usize, item: &Item) -> String {
             tag, value, fields, ..
         } => interface(&mut writer, plan, name, Some((tag, value)), fields),
         Body::Tagged { variants, .. } => {
-            let options: Vec<&str> = variants.iter().map(|choice| plan.name(choice.item)).collect();
+            let options: Vec<&str> = variants
+                .iter()
+                .map(|choice| plan.name(choice.item))
+                .collect();
             writer.line(&format!("export type {name} = {};", options.join(" | ")));
         }
         Body::Untagged(options) => {

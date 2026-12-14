@@ -136,7 +136,10 @@ impl Php<'_> {
                 fields,
             } => {
                 let union = self.plan.name(*union);
-                writer.line(&format!("final readonly class {} implements {union}", item.name));
+                writer.line(&format!(
+                    "final readonly class {} implements {union}",
+                    item.name
+                ));
                 wants = self.class(&mut writer, Some((member, value, tag)), fields);
             }
             Body::Tagged { .. } => {
@@ -279,12 +282,17 @@ impl Php<'_> {
             Planned::Constants(values) => values.iter().map(constant).collect(),
             Planned::List(item) => vec![format!("list<{}>", union(self.phpstan(item, seen)))],
             Planned::Tuple(items) => {
-                let items: Vec<String> =
-                    items.iter().map(|item| union(self.phpstan(item, seen))).collect();
+                let items: Vec<String> = items
+                    .iter()
+                    .map(|item| union(self.phpstan(item, seen)))
+                    .collect();
                 vec![format!("array{{{}}}", items.join(", "))]
             }
             Planned::Map(value) => {
-                vec![format!("array<string, {}>", union(self.phpstan(value, seen)))]
+                vec![format!(
+                    "array<string, {}>",
+                    union(self.phpstan(value, seen))
+                )]
             }
             Planned::Nullable(inner) => {
                 let mut parts = self.phpstan(inner, seen);
@@ -324,7 +332,10 @@ impl Php<'_> {
             return vec!["mixed".to_owned()];
         }
         seen.push(id);
-        let parts = options.iter().flat_map(|option| part(self, option, seen)).collect();
+        let parts = options
+            .iter()
+            .flat_map(|option| part(self, option, seen))
+            .collect();
         seen.pop();
         parts
     }

@@ -199,7 +199,9 @@ mod runner {
         if let Some(namespace) = &input.namespace {
             generator = generator.namespace(namespace);
         }
-        let kept = generator.kept(&model, grammar(generator.language())).unwrap();
+        let kept = generator
+            .kept(&model, grammar(generator.language()))
+            .unwrap();
         let files: Vec<Json> = kept
             .iter()
             .map(|file| json!({ "path": file.path(), "text": file.text() }))

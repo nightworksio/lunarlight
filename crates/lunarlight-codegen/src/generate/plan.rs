@@ -481,7 +481,10 @@ impl Planner {
                 Planned::Map(Box::new(value))
             }
             Type::Nullable(inner) => Planned::Nullable(Box::new(self.planned(inner, base))),
-            Type::Named(name) => self.named.get(name).map_or(Planned::Any, |id| Planned::Item(*id)),
+            Type::Named(name) => self
+                .named
+                .get(name)
+                .map_or(Planned::Any, |id| Planned::Item(*id)),
             Type::Inline(shape) => {
                 let id = self.take(base, None);
                 let body = self.shape(shape, id);
@@ -498,7 +501,10 @@ impl Planner {
         if let Some(texts) = strings(values) {
             return self.word_item(texts, base);
         }
-        let nulls = values.iter().filter(|value| matches!(value, Constant::Null)).count();
+        let nulls = values
+            .iter()
+            .filter(|value| matches!(value, Constant::Null))
+            .count();
         let present: Vec<Constant> = values
             .iter()
             .filter(|value| !matches!(value, Constant::Null))
@@ -551,7 +557,9 @@ fn stem(language: Language, name: &str) -> String {
             let module = language
                 .identifier(name, Casing::Snake, Place::Variable)
                 .unwrap_or_default();
-            module.strip_prefix("r#").map_or_else(|| module.clone(), str::to_owned)
+            module
+                .strip_prefix("r#")
+                .map_or_else(|| module.clone(), str::to_owned)
         }
         Language::TypeScript => Casing::Kebab.of(name),
         Language::Python => language
