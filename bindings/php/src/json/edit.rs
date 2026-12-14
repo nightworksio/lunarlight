@@ -11,7 +11,7 @@ use lunarlight_json::{New, Step};
 
 use super::options::{indented, options};
 use super::tree::span;
-use super::{JsonError, Layout, LineEnd, Limits};
+use super::{JsonError, Layout, Limits, LineEnd};
 use crate::failure;
 use crate::php::count;
 use crate::thrown::made_by_factories;

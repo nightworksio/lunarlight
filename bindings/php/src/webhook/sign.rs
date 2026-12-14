@@ -49,10 +49,7 @@ impl PrivateKey {
 /// The key a signer holds.
 enum Held {
     Shared(Key),
-    Private {
-        pem: Secret,
-        id: Option<String>,
-    },
+    Private { pem: Secret, id: Option<String> },
 }
 
 impl Held {

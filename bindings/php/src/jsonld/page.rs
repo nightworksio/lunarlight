@@ -344,7 +344,9 @@ impl Page {
     #[php(getter)]
     pub fn get_blocks(&self) -> Vec<Block> {
         let blocks = self.page.blocks().iter();
-        blocks.map(|block| Block::of(block, &self.repaired)).collect()
+        blocks
+            .map(|block| Block::of(block, &self.repaired))
+            .collect()
     }
 
     /// Where reading the page stopped before its end, or `null` where the

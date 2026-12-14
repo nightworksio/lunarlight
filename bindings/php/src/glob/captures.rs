@@ -224,7 +224,10 @@ impl Candidate {
     /// What the slot would take, which may be nothing.
     #[php(getter)]
     pub fn get_text(&self) -> String {
-        self.path.get(self.start..self.end).unwrap_or_default().to_owned()
+        self.path
+            .get(self.start..self.end)
+            .unwrap_or_default()
+            .to_owned()
     }
 
     /// Where in the path what the slot would take starts, in bytes.

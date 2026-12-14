@@ -294,7 +294,10 @@ mod entries {
     /// The functions, under `Lunarlight\Native\Tests\`.
     pub(crate) fn tests(module: ModuleBuilder) -> ModuleBuilder {
         module
-            .function(FunctionBuilder::new("Lunarlight\\Native\\Tests\\panicked", panicked))
+            .function(FunctionBuilder::new(
+                "Lunarlight\\Native\\Tests\\panicked",
+                panicked,
+            ))
             .function(FunctionBuilder::new(
                 "Lunarlight\\Native\\Tests\\panickedWhereExtPhpRsCatches",
                 panicked_where_ext_php_rs_catches,

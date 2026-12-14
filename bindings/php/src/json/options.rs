@@ -195,7 +195,9 @@ pub(super) fn indented(given: Option<&Zval>) -> PhpResult<Indent> {
     match given.str() {
         Some(TAB) => Ok(Indent::Tab),
         Some(_) => Err(failure::value_error("an indent written as a text is 'tab'")),
-        None => Err(failure::type_error("an indent is a number of spaces or 'tab'")),
+        None => Err(failure::type_error(
+            "an indent is a number of spaces or 'tab'",
+        )),
     }
 }
 
@@ -215,7 +217,10 @@ pub(super) fn options(limits: Option<&Limits>, layout: Option<&Layout>) -> Optio
 /// refusal where they are not UTF-8: `too_large` past the limits, which the
 /// crate refuses before it reads a byte, and otherwise `unexpected` at the
 /// first byte that is no part of a character.
-pub(super) fn text<'t>(bytes: &'t [u8], limits: &lunarlight_json::Limits) -> Result<&'t str, Error> {
+pub(super) fn text<'t>(
+    bytes: &'t [u8],
+    limits: &lunarlight_json::Limits,
+) -> Result<&'t str, Error> {
     std::str::from_utf8(bytes).map_err(|wrong| {
         let most = limits.most_bytes();
         if bytes.len() > most {

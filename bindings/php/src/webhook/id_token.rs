@@ -197,8 +197,8 @@ impl IdTokenRules {
         let now = time::told(clock)?;
         let mut lent = Lent::default();
         let request = Value::Object(self.request(token, now, &mut lent)?).to_string();
-        let screened = bridge::screen_id_token(&request, &lent.all())
-            .map_err(|failure| refusal(&failure))?;
+        let screened =
+            bridge::screen_id_token(&request, &lent.all()).map_err(|failure| refusal(&failure))?;
         let screened = bridged::read(&screened)?;
         let said = |name: &str| {
             screened

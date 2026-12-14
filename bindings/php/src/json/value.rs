@@ -161,7 +161,9 @@ fn scalar(tree: &Arc<Tree>, at: usize) -> PhpResult<Zval> {
         "bool" => said.set_bool(tree.flag(at)),
         "number" => {
             let written = tree.said(at).unwrap_or_default().to_owned();
-            return JsonNumber(written).into_zval(false).map_err(PhpException::from);
+            return JsonNumber(written)
+                .into_zval(false)
+                .map_err(PhpException::from);
         }
         "string" => said.set_string(tree.said(at).unwrap_or_default(), false)?,
         "object" => {

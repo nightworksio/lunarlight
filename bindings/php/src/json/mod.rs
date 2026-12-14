@@ -32,7 +32,7 @@ use ext_php_rs::builders::ModuleBuilder;
 pub(crate) use document::{Document, Json};
 pub(crate) use edit::{Edits, NewValue, Replacement, Session};
 pub(crate) use error::{JsonError, PointerError, PointerKind, Reason};
-pub(crate) use options::{Integers, Layout, LineEnd, Limits};
+pub(crate) use options::{Integers, Layout, Limits, LineEnd};
 pub(crate) use pointer::Pointer;
 pub(crate) use rpc::{
     Rpc, RpcAnswer, RpcBatched, RpcCall, RpcFailure, RpcFault, RpcFlaw, RpcInvalid, RpcReply,

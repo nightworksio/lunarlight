@@ -153,7 +153,10 @@ impl RpcAnswer {
 
     /// Its result, where it is a success.
     pub fn result(&self) -> Option<Node> {
-        self.outcome.as_ref().ok().map(|at| Node::at(&self.tree, *at))
+        self.outcome
+            .as_ref()
+            .ok()
+            .map(|at| Node::at(&self.tree, *at))
     }
 
     /// Its fault, where it is an error.
@@ -297,7 +300,10 @@ impl Rpc {
         let tree = document.tree();
         let read = tree.read()?;
         batched(rpc::requests(&read), |request| {
-            let params = request.params().map(|node| place(tree, &node)).transpose()?;
+            let params = request
+                .params()
+                .map(|node| place(tree, &node))
+                .transpose()?;
             Ok(Item::Request(RpcRequest {
                 tree: Arc::clone(tree),
                 version: RpcVersion::of(request.version()),
@@ -360,7 +366,8 @@ fn batched<'d, T>(
         Err(invalid) => {
             // Made before it is known to be needed, as a closure for it
             // would be code no envelope runs.
-            let unknown = failure::failed("the crate read a flaw PHP has no case for", invalid.kind());
+            let unknown =
+                failure::failed("the crate read a flaw PHP has no case for", invalid.kind());
             Ok(Item::Invalid(RpcInvalid {
                 reason: RpcFlaw::try_from(invalid.kind()).or(Err(unknown))?,
                 at: invalid.at(),

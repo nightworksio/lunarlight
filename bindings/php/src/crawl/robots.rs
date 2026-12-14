@@ -307,7 +307,10 @@ impl Robots {
     /// `Limits::mostBytes()`, and `$cut` says when it went on past them.
     pub fn read(text: BinarySlice<u8>, limits: Option<&Limits>) -> Self {
         let text = String::from_utf8_lossy(text.into());
-        Self(Arc::new(lunarlight_crawl::Robots::read(&text, Limits::or_own(limits))))
+        Self(Arc::new(lunarlight_crawl::Robots::read(
+            &text,
+            Limits::or_own(limits),
+        )))
     }
 
     /// What the answer to `/robots.txt` says, by its `status` and its

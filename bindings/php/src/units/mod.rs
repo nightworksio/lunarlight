@@ -68,7 +68,10 @@ pub(crate) fn startup() -> ext_php_rs::error::Result<()> {
 fn whole(count: impl TryInto<i64>) -> PhpResult<i64> {
     // Made before it is known to be needed, as no count is past it, and a
     // closure for it would be code no call runs.
-    let past = failure::failed("a count PHP's integer holds", "the crate answered one past it");
+    let past = failure::failed(
+        "a count PHP's integer holds",
+        "the crate answered one past it",
+    );
     count.try_into().or(Err(past))
 }
 

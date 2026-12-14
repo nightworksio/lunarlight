@@ -122,7 +122,8 @@ impl Document {
     pub fn get_duplicates(&self) -> Vec<Vec<Vec<i64>>> {
         let key = |at: usize| {
             let node = Node::at(&self.tree, at);
-            node.key().map_or_else(|| span(&(0..0)), |key| key.get_span())
+            node.key()
+                .map_or_else(|| span(&(0..0)), |key| key.get_span())
         };
         self.tree
             .duplicates()

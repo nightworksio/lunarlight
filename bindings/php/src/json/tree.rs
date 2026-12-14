@@ -377,9 +377,11 @@ impl Node {
             Step::Key(key) => key.to_owned(),
             Step::Index(index) => index.to_string(),
         });
-        Pointer::of(tokens.fold(lunarlight_json::Pointer::root(), |pointer, token| {
-            pointer.child(token)
-        }))
+        Pointer::of(
+            tokens.fold(lunarlight_json::Pointer::root(), |pointer, token| {
+                pointer.child(token)
+            }),
+        )
     }
 
     /// The nanoseconds a number counts in `unit`, as a service names a wait
