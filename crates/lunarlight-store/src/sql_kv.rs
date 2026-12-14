@@ -95,20 +95,6 @@ fn parsed(versionstamp: &Versionstamp) -> Option<(&str, i64)> {
     (stamp(epoch, version) == *versionstamp).then_some((epoch, version))
 }
 
-/// The rows the first statement of a transaction answered.
-fn rows(answers: Vec<Answer>) -> Vec<Vec<Value>> {
-    answers
-        .into_iter()
-        .next()
-        .map(|answer| answer.rows)
-        .unwrap_or_default()
-}
-
-/// How many rows the first statement of a transaction changed.
-fn changed(answers: &[Answer]) -> u64 {
-    answers.first().map_or(0, |answer| answer.changed)
-}
-
 /// The error of a row that is not what the statement asks for, which
 /// something other than this store wrote.
 fn unlike(what: &str) -> StoreError {
@@ -187,7 +173,7 @@ impl<S: Sql> SqlKv<S> {
             .sql
             .transaction(vec![Statement::query(made, params)])
             .await?;
-        match rows(answers).as_slice() {
+        match Answer::first(answers).rows.as_slice() {
             [] => Ok(None),
             [row] => match row.as_slice() {
                 [Value::Text(epoch)] => Ok(Some(stamp(epoch, 1))),
@@ -206,7 +192,7 @@ impl<S: Sql> Kv for SqlKv<S> {
         );
         let statement = Statement::query(read, self.named(key)?);
         let answers = self.sql.transaction(vec![statement]).await?;
-        match rows(answers).as_slice() {
+        match Answer::first(answers).rows.as_slice() {
             [] => Ok(None),
             [row] => match row.as_slice() {
                 [
@@ -252,7 +238,7 @@ impl<S: Sql> Kv for SqlKv<S> {
             .sql
             .transaction(vec![Statement::change(replaced, params)])
             .await?;
-        Ok((changed(&answers) == 1).then(|| stamp(epoch, next)))
+        Ok((Answer::first(answers).changed == 1).then(|| stamp(epoch, next)))
     }
 
     async fn delete_if(&self, key: &[String], expected: Versionstamp) -> Result<bool, StoreError> {
@@ -271,7 +257,7 @@ impl<S: Sql> Kv for SqlKv<S> {
             .sql
             .transaction(vec![Statement::change(deleted, params)])
             .await?;
-        Ok(changed(&answers) == 1)
+        Ok(Answer::first(answers).changed == 1)
     }
 
     async fn list(&self, prefix: &[String]) -> Result<Vec<Pair>, StoreError> {
@@ -289,7 +275,7 @@ impl<S: Sql> Kv for SqlKv<S> {
             .transaction(vec![Statement::query(listed, params)])
             .await?;
         let mut pairs = Vec::new();
-        for row in rows(answers) {
+        for row in Answer::first(answers).rows {
             let Ok([Value::Text(name), Value::Bytes(value)]) = <[Value; 2]>::try_from(row) else {
                 return Err(unlike("a name and a value"));
             };

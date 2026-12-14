@@ -89,6 +89,19 @@ fn a_statement_says_what_it_answers_with() {
 }
 
 #[test]
+fn the_first_answer_is_read_and_none_is_an_empty_one() {
+    let rows = Answer::rows(vec![vec![Value::Integer(1)]]);
+    assert_eq!(
+        Answer::first(vec![rows.clone(), Answer::changed(2)]),
+        rows
+    );
+    assert_eq!(Answer::first(vec![Answer::changed(2), rows]).changed, 2);
+    assert_eq!(Answer::first(Vec::new()), Answer::default());
+    assert_eq!(Answer::first(Vec::new()).changed, 0);
+    assert!(Answer::first(Vec::new()).rows.is_empty());
+}
+
+#[test]
 fn a_value_is_made_of_what_the_program_has() {
     assert_eq!(Value::from(7), Value::Integer(7));
     assert_eq!(Value::from("a"), Value::Text("a".to_owned()));

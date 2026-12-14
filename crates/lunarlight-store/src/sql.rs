@@ -176,6 +176,15 @@ impl Answer {
             changed,
         }
     }
+
+    /// The first of `answers`, or an answer of no rows that changed none
+    /// where there is none: what a transaction of one statement answered,
+    /// its rows or the count of what it changed, read as every caller of
+    /// one statement reads it.
+    #[must_use]
+    pub fn first(answers: Vec<Self>) -> Self {
+        answers.into_iter().next().unwrap_or_default()
+    }
 }
 
 lunarlight_port::port! {
