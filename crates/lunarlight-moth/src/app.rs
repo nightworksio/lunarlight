@@ -10,6 +10,7 @@ use std::time::SystemTime;
 use http::request::Parts;
 use http::{Method, Request};
 use lunarlight_http::PathTemplate;
+use lunarlight_port::Boxed;
 #[cfg(feature = "problem")]
 use lunarlight_problem::{Code, Explain};
 use lunarlight_rand::Random;
@@ -17,6 +18,7 @@ use lunarlight_redact::Redactor;
 #[cfg(feature = "schedule")]
 use lunarlight_schedule::Schedule;
 
+use crate::after::{After, Afters, Then};
 use crate::answer::{Answer, Response};
 use crate::extensions::Extensions;
 use crate::handler::{Answering, Handler};
@@ -62,6 +64,8 @@ pub struct App<C> {
     /// Its jobs, in the order they were added.
     #[cfg(feature = "schedule")]
     jobs: Vec<Job<C>>,
+    /// What it does once it has answered, in the order it was handed it.
+    afters: Afters,
 }
 
 impl<C: Send + Sync + 'static> App<C> {
@@ -81,6 +85,7 @@ impl<C: Send + Sync + 'static> App<C> {
             extensions: Extensions::default(),
             #[cfg(feature = "schedule")]
             jobs: Vec::new(),
+            afters: Afters::default(),
         }
     }
 
@@ -245,6 +250,24 @@ impl<C: Send + Sync + 'static> App<C> {
     pub fn watch(mut self, watch: impl Watch + 'static) -> Self {
         self.pipeline.watches.push(Box::new(watch));
         self
+    }
+
+    /// The application, doing `after`'s work once it has answered, after
+    /// the work it took before: what a watch kept, sent on, which no
+    /// request waits for.
+    #[must_use]
+    pub fn after(mut self, after: impl After + 'static) -> Self {
+        self.afters.push(Box::new(after));
+        self
+    }
+
+    /// The work it does now that it has answered, each [`After`]'s in the
+    /// order it was handed them, or `None` where none has any: what its
+    /// host runs where it can do work that answers no one, `then` saying
+    /// whether the host goes on once it is done.
+    #[must_use]
+    pub fn afterwards(&self, then: Then) -> Option<Boxed<'static, ()>> {
+        self.afters.work(then)
     }
 
     /// A line of its host's own, `text` at `level`, through the redactor

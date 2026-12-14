@@ -113,6 +113,10 @@ assert_eq!(response.body(), b"Buy milk");
   begins, which follows it with a `Watching` told how it `Ended`:
   how a feature crate traces or counts them, which the core knows
   nothing of.
+- `App::after`: an `After`'s work, done once the application has
+  answered, which its host asks for with `App::afterwards` where it
+  can do work that answers no one, `Then` saying whether it goes on
+  once that is done: what a watch kept, sent on.
 - `Unserved`: why a host answers a request in its application's
   place, which every host answers alike, with its status alone.
 - `Failure`: why a piece of work was not done, and whether trying

@@ -21,8 +21,8 @@ use crate::ids::RequestId;
 /// request before it is routed, and of how it was answered once its
 /// response is written, and of each job a host fires. A watch is told and
 /// returns, as an extractor reads and returns: what has to wait, such as
-/// what it keeps being sent elsewhere, is its own to do later, from what it
-/// kept.
+/// what it keeps being sent elsewhere, is done from what it kept by an
+/// [`After`](crate::After), once the application has answered.
 pub trait Watch: Send + Sync {
     /// The request of `request` begun, before it is routed or held to the
     /// body limit, with its id where it has one; and what is told how it
