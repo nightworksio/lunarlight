@@ -47,9 +47,10 @@
 //! `shown` or `units`, is glue over its crate, which calls what PHP handed
 //! over as it calls its own port.
 //!
-//! The classes of those five are under `Lunarlight\Native\<Component>\`,
-//! and every other component's under `Lunarlight\<Component>\`; each takes
-//! and gives what the crate's API does, in PHP's values. Each component
+//! The classes of `redact`, `webhook`, `statement`, `locale` and
+//! `messageformat` are under `Lunarlight\Native\<Component>\`, and every
+//! other component's under `Lunarlight\<Component>\`; each takes and gives
+//! what the crate's API does, in PHP's values. Each component
 //! registers its version as `LUNARLIGHT_<COMPONENT>_VERSION`, and a part of
 //! one that a build may leave out its own beside it, as
 //! `LUNARLIGHT_WEBHOOK_SIGN_VERSION`.
