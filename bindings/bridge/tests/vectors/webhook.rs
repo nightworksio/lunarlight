@@ -1,4 +1,4 @@
-//! `vectors/webhook/`, through the bridge's `webhook` module.
+//! `vectors/webhook/`, through the surface's `webhook` module.
 //!
 //! A delivery is verified as a binding hands it over: the request as JSON
 //! and the body as bytes. Where a vector lists what was seen, the delivery
@@ -19,10 +19,10 @@
 
 use std::collections::BTreeSet;
 
-use lunarlight_bridge::webhook::{Verified, verify, verify_token};
+use crate::surface::webhook::{Verified, verify, verify_token};
 #[cfg(feature = "webhook-id-token")]
-use lunarlight_bridge::webhook::{check_id_token, screen_id_token};
-use lunarlight_bridge::{Failure, Step};
+use crate::surface::webhook::{check_id_token, screen_id_token};
+use crate::surface::{Failure, Step};
 use lunarlight_testkit::vectors::{answer_every, described};
 use serde_json::{Map, Value, json};
 
@@ -161,9 +161,9 @@ fn every_webhook_vector_is_answered_through_the_bridge() {
 mod signed {
     use std::collections::BTreeMap;
 
+    use crate::surface::webhook::{sign, vendors};
     use base64::Engine;
     use base64::engine::general_purpose::STANDARD;
-    use lunarlight_bridge::webhook::{sign, vendors};
 
     use super::*;
 

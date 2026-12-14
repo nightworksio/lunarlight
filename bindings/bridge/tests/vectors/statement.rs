@@ -1,10 +1,10 @@
-//! `vectors/statement/`, through the bridge's `statement` module.
+//! `vectors/statement/`, through the surface's `statement` module.
 
 #![cfg(feature = "statement")]
 
 use std::collections::BTreeSet;
 
-use lunarlight_bridge::statement::{detect, read_statements};
+use crate::surface::statement::{detect, read_statements};
 use lunarlight_testkit::vectors::answer_every;
 use serde_json::{Value, json};
 

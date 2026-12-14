@@ -10,6 +10,16 @@
 //! reads them. A binding over the bridge answers the vectors as these do,
 //! so a language whose package holds the same shapes needs nothing of its
 //! own to be right.
+//!
+//! The runners reach the surface through [`surface`] alone, so a binding
+//! that answers through a surface of the same shape, as `lunarlight-c`
+//! does through its C ABI, runs these very runners over its own.
+
+/// The surface the runners answer through: the bridge's own.
+#[cfg(test)]
+mod surface {
+    pub use lunarlight_bridge::*;
+}
 
 #[cfg(test)]
 mod locale;

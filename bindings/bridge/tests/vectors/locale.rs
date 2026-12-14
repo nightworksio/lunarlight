@@ -1,14 +1,14 @@
-//! `vectors/locale/`, through the bridge's `locale` module.
+//! `vectors/locale/`, through the surface's `locale` module.
 
 #![cfg(feature = "locale")]
 
-use base64::Engine;
-use base64::engine::general_purpose::STANDARD;
-use lunarlight_bridge::Failure;
-use lunarlight_bridge::locale::{
+use crate::surface::Failure;
+use crate::surface::locale::{
     AcceptLanguage, Range, Tag, fallbacks, filter, is_iso_639_1, lookup, read_any_spelled,
     read_spelled, shortened, write_spelled,
 };
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
 use lunarlight_testkit::vectors::{answer_every, described};
 use serde_json::{Value, json};
 

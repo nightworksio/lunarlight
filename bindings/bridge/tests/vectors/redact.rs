@@ -1,10 +1,10 @@
-//! `vectors/redact/`, through the bridge's `redact` module.
+//! `vectors/redact/`, through the surface's `redact` module.
 
 #![cfg(feature = "redact")]
 
+use crate::surface::Failure;
+use crate::surface::redact::{Alike, Gate, Learned, Redactor, Stream, Told, spellings};
 use jiff::Timestamp;
-use lunarlight_bridge::Failure;
-use lunarlight_bridge::redact::{Alike, Gate, Learned, Redactor, Stream, Told, spellings};
 use lunarlight_testkit::vectors::{answer_every, described};
 use serde::Deserialize;
 use serde_json::{Value, json};

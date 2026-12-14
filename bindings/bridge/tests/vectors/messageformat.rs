@@ -1,4 +1,4 @@
-//! `vectors/messageformat/`, through the bridge's `messageformat` module.
+//! `vectors/messageformat/`, through the surface's `messageformat` module.
 //!
 //! The functions of the conformance suite, which its README describes, are
 //! the application's own: the bridge asks them through the question loop,
@@ -8,8 +8,8 @@
 
 use std::collections::BTreeMap;
 
-use lunarlight_bridge::Step;
-use lunarlight_bridge::messageformat::{Message, PluralForms, PluralRules};
+use crate::surface::messageformat::{Message, PluralForms, PluralRules};
+use crate::surface::{Failure, Step};
 use lunarlight_testkit::vectors::{answer_every, described};
 use serde_json::{Map, Value, json};
 
@@ -78,10 +78,7 @@ fn arguments(message: &Message) -> Value {
     })
 }
 
-fn plural(
-    asked: &Value,
-    rules: fn(&str) -> Result<PluralRules, lunarlight_bridge::Failure>,
-) -> Value {
+fn plural(asked: &Value, rules: fn(&str) -> Result<PluralRules, Failure>) -> Value {
     each(asked, |locale, numbers| {
         let rules = rules(locale).unwrap();
         texts(numbers, |number| json!(rules.category(number).unwrap()))
@@ -109,7 +106,7 @@ fn plural_samples(asked: &Value) -> Value {
 }
 
 /// A `Plural-Forms` header as it is written back, or its error.
-fn plural_forms(read: Result<PluralForms, lunarlight_bridge::Failure>) -> Value {
+fn plural_forms(read: Result<PluralForms, Failure>) -> Value {
     read.map_or_else(
         |failure| errors(&Value::from(failure.detail)["errors"])[0].clone(),
         |forms| json!(forms.written()),
