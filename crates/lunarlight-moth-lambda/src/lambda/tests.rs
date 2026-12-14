@@ -107,6 +107,10 @@ fn a_request_is_turned_into_one_of_the_http_crate_and_back() {
     assert_eq!(headers.get("x-trace").unwrap(), "on");
     assert_eq!(headers.get("cookie").unwrap(), "a=1; b=2");
     assert!(headers.get("authorization").unwrap().is_sensitive());
+    assert_eq!(
+        Peer::of(&incoming.into_parts().0).map(Peer::address),
+        Some("192.0.2.1".parse().unwrap())
+    );
     let payload = RequestPayload::read(request("GET", "/hello", "").as_bytes()).unwrap();
     assert_eq!(incoming_uri(&payload), Some("/hello".to_owned()));
     let payload = RequestPayload::read(request("GET", "/a b", "").as_bytes()).unwrap();
@@ -115,6 +119,25 @@ fn a_request_is_turned_into_one_of_the_http_crate_and_back() {
 
 fn incoming_uri(payload: &RequestPayload) -> Option<String> {
     incoming(payload).map(|incoming| incoming.uri().to_string())
+}
+
+#[test]
+fn a_client_past_its_limit_is_refused_by_the_address_lambda_names() {
+    use lunarlight_moth::{Fails, RateLimits};
+    use lunarlight_store::{Limit, Limiter, Rate};
+    use lunarlight_testkit::{FakeClock, FakeKv};
+
+    let limiter = Limiter::new(FakeKv::default(), FakeClock::default(), vec!["limits".to_owned()]);
+    let per_client = Limit::new("per-client", Rate::every(Duration::from_secs(60)).burst(1));
+    let limits = RateLimits::new(limiter).limit(per_client, Fails::Closed, Peer::subject_of);
+    let function = Lambda::new(app(&Fires::default()).rate_limits(limits))
+        .unwrap()
+        .function();
+    let first = invoked(&function, &request("GET", "/hello", "")).unwrap();
+    assert!(first.starts_with(r#"{"statusCode":200,"#), "{first}");
+    let second = invoked(&function, &request("GET", "/hello", "")).unwrap();
+    assert!(second.starts_with(r#"{"statusCode":429,"#), "{second}");
+    assert!(second.contains(r#""retry-after":"60""#), "{second}");
 }
 
 #[test]

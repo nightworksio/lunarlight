@@ -11,7 +11,7 @@ use lunarlight_aws::lambda::RequestPayload;
 use lunarlight_aws_lambda::{Context, Failure, Function, Invocation, Serve, Served};
 use lunarlight_clock::Clock;
 use lunarlight_http::{Http, Response};
-use lunarlight_moth::{App, JobError, StartError, Unserved};
+use lunarlight_moth::{App, JobError, Peer, StartError, Unserved};
 use lunarlight_secret::SecretText;
 
 use crate::deliveries::{Deliveries, Delivering};
@@ -254,8 +254,9 @@ impl<C: Send + Sync + 'static> Serve for Answering<C> {
 
 /// `request` as the `http` crate holds one: its method, a target of its
 /// path and its query, its headers in their order, each value that is a
-/// secret marked sensitive, and its body. Nothing where the `http` crate
-/// takes no part of it.
+/// secret marked sensitive, its body, and beside it the [`Peer`] of the
+/// address Lambda says it came from, for the application's rate limits.
+/// Nothing where the `http` crate takes no part of it.
 fn incoming(request: &RequestPayload) -> Option<http::Request<Vec<u8>>> {
     let target = match request.query() {
         Some(query) => format!("{}?{query}", request.path()),
@@ -269,6 +270,9 @@ fn incoming(request: &RequestPayload) -> Option<http::Request<Vec<u8>>> {
         let mut held = HeaderValue::from_bytes(value.expose().as_bytes()).ok()?;
         held.set_sensitive(value.holds_secret());
         incoming.headers_mut().append(name, held);
+    }
+    if let Some(address) = request.source_ip() {
+        incoming.extensions_mut().insert(Peer::new(address));
     }
     Some(incoming)
 }
