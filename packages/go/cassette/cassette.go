@@ -52,7 +52,10 @@ func (e *UnansweredError) Kind() string { return e.kind }
 // Error is the message.
 func (e *UnansweredError) Error() string { return e.message }
 
-// unansweredKinds is the ways a request goes unanswered.
+// unansweredKinds is the ways a request goes unanswered: unsendable, a
+// request no client sends, which the recorder refuses before it is sent,
+// and the ways a request that was sent fails, which a cassette records as
+// the crate's FAILURES and a test holds this list to.
 var unansweredKinds = []string{"unsendable", "refused", "unconnected", "broken", "timed_out"}
 
 // said is err as the engine's failure, where it is one.
