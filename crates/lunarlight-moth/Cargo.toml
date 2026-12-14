@@ -74,7 +74,7 @@ lunarlight-secret.workspace = true
 serde = { workspace = true, features = ["derive", "std"] }
 # A clock the tests move, and a store of deliveries that remembers them on
 # it.
-lunarlight-testkit = { workspace = true, features = ["clock", "webhook"] }
+lunarlight-testkit = { workspace = true, features = ["clock", "schedule", "webhook"] }
 
 [lints]
 workspace = true

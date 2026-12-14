@@ -2,9 +2,8 @@ use std::sync::Mutex;
 use std::task::Poll;
 use std::time::{Duration, UNIX_EPOCH};
 
-use jiff::tz::TimeZone;
 use lunarlight_port::poll_once;
-use lunarlight_schedule::Cron;
+use lunarlight_testkit::schedule::utc;
 
 use super::*;
 use crate::app::App;
@@ -35,7 +34,7 @@ fn at(minutes: u64) -> SystemTime {
 
 /// `cron` on UTC's wall clock.
 fn every(cron: &str) -> Schedule {
-    Schedule::new(Cron::parse(cron).unwrap(), TimeZone::UTC)
+    utc(cron).unwrap()
 }
 
 /// A job that writes down that it ran, and logs a line of its own.
