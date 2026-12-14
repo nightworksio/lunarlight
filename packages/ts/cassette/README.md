@@ -37,7 +37,10 @@ replay.finish(); // throws Strayed where a request was not recorded, or a record
   recorded elsewhere.
 - `Replay` is a `fetch` that answers from a cassette: each exchange once, in
   turn, or the last one again with `repeating()`, and only in the order they
-  were recorded with `inOrder()`. `Matching` says which
+  were recorded with `inOrder()`. With `straysAnswered()`, a request the
+  cassette lacks is refused as always and `finish()` lets it pass, for a test
+  of what the code does with that refusal; an exchange not asked for still
+  fails it. `Matching` says which
   requests are the same: path templates, the query keys that count, the headers
   that are compared, or a test's own comparison of bodies. A marker in what was
   recorded stands for any text, and two JSON bodies are the same where they say

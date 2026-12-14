@@ -29,7 +29,11 @@
 //! - [`Cassette`], which is read from a file's text within [`Limits`] and
 //!   written to it.
 //! - [`Replay`], an `Http` that answers from a cassette, and [`Matching`], which
-//!   says which requests are the same.
+//!   says which requests are the same. [`Replay::finish`] fails where a
+//!   request was one the cassette lacks or an exchange was not asked for;
+//!   with [`Replay::strays_answered`], a request the cassette lacks is
+//!   refused as always and passes at `finish`, for a test of what the code
+//!   does with that refusal, while an exchange not asked for still fails it.
 //! - No files. A component reads none, so the text comes from the caller and
 //!   goes back to it.
 //!
