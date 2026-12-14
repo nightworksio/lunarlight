@@ -554,31 +554,33 @@ func (w *Withholder) withheldWithin(line string) string {
 			safe = append(safe, word, w.mark())
 			break
 		}
-		addressed := w.addressed(word)
-		set, joined := w.joined(addressed)
-		if !joined {
-			set = addressed
-		}
-		paired := w.paired(set)
-		queried, isQueried := w.queried(paired)
-		if !isQueried {
-			queried = paired
-		}
-		shown := w.withoutFragment(queried)
-		if shown != word {
-			safe = append(safe, shown)
-			continue
-		}
+		shown := w.withheldWord(word)
+		safe = append(safe, shown)
 		// `api_key: abc123`, where what stands in front of the colon is a
 		// field's name and not a sentence's word.
-		redactNext = isHeader && IsSecret(header) && namesAField(header)
-		safe = append(safe, word)
+		redactNext = shown == word && isHeader && IsSecret(header) && namesAField(header)
 	}
 	rebuilt := strings.Join(safe, " ")
 	if strings.Contains(rebuilt, w.mark()) {
 		return rebuilt
 	}
 	return line
+}
+
+// withheldWord is one word of prose with the rules for one word applied in
+// turn, each to what the one before it left.
+func (w *Withholder) withheldWord(word string) string {
+	addressed := w.addressed(word)
+	set, joined := w.joined(addressed)
+	if !joined {
+		set = addressed
+	}
+	paired := w.paired(set)
+	queried, isQueried := w.queried(paired)
+	if !isQueried {
+		queried = paired
+	}
+	return w.withoutFragment(queried)
 }
 
 // joined is one word that is a whole setting, `api_key=abc123` or
