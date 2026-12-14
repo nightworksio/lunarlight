@@ -48,7 +48,10 @@ fn thrown(
 /// module's, so a value crosses as a text, never written into the JSON.
 #[cfg(any(feature = "redact", feature = "webhook"))]
 fn held(values: Vec<String>, names: &[JsValue]) -> Vec<Secret> {
-    secret::held(values, &names.iter().map(JsValue::as_string).collect::<Vec<_>>())
+    secret::held(
+        values,
+        &names.iter().map(JsValue::as_string).collect::<Vec<_>>(),
+    )
 }
 
 #[cfg(feature = "redact")]
