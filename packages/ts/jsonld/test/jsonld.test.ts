@@ -317,6 +317,10 @@ test('nothing a block says is shown when it is logged', () => {
     }
     expect(JSON.stringify(page)).toBe('{"blocks":[{"span":[35,53],"length":18}]}');
     expect(inspect(page.blocks[0])).toBe('Block { span: [ 35, 53 ], length: 18 }');
+    // Its length is in bytes of UTF-8, as the Rust crate counts it.
+    expect(JSON.stringify(read(`${OPEN}"\u00e9"</script>`).blocks[0])).toBe(
+        '{"span":[35,39],"length":4}',
+    );
     expect(JSON.stringify(data)).toBe('{"blocks":1,"skipped":[]}');
     expect(JSON.stringify(data.nodes())).toBe('[{"block":0,"depth":0,"span":[0,18]}]');
     const stopped = read('<a', new Options());

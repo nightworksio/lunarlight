@@ -1,6 +1,6 @@
 // The JSON-LD blocks of a page, found as a browser finds them, as the Rust crate finds them.
 
-import { lossy, trimmed, utf8 } from '@nightworksio/lunarlight-bytes';
+import { byteLength, lossy, trimmed, utf8 } from '@nightworksio/lunarlight-bytes';
 import { inspectedAs } from '@nightworksio/lunarlight-secret';
 
 import { Data } from './data.ts';
@@ -30,9 +30,9 @@ export class Block {
         this.text = text;
     }
 
-    /** Where it is and how long its text is, and not what it says. */
+    /** Where it is and how many bytes of UTF-8 its text is, as in Rust, and not what it says. */
     toJSON(): { readonly span: readonly [number, number]; readonly length: number } {
-        return { span: this.span, length: this.text.length };
+        return { span: this.span, length: byteLength(this.text) };
     }
 }
 
