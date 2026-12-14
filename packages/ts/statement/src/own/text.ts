@@ -8,10 +8,11 @@ import { CsvError, Limits, Reading } from '@nightworksio/lunarlight-csv';
 import { notText } from './refused.ts';
 
 /**
- * The runs of Unicode's white space, which part words: JavaScript's `\s` but for the byte order
- * mark, which Unicode does not count, and with U+0085, which `\s` leaves out.
+ * The runs of Unicode's white space, which part words. Unicode's `White_Space` property is the set
+ * Rust's `char::is_whitespace` takes: JavaScript's `\s` but for the byte order mark, which Unicode
+ * does not count, and with U+0085, which `\s` leaves out.
  */
-const RUNS = /(?:[^\S\ufeff]|\u0085)+/u;
+const RUNS = /\p{White_Space}+/u;
 
 /** The byte order mark some exports open with. It is not part of the first field. */
 const BOM = '\ufeff';
