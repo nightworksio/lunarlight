@@ -6,14 +6,14 @@
 // years or months is refused rather than guessed at. A day is 24 hours and a week 7 days, as a
 // length of time that is not placed on a calendar has them.
 
-import { trimmedEnd } from '@nightworksio/lunarlight-bytes';
+import { MOST_I64, trimmedEnd } from '@nightworksio/lunarlight-bytes';
 import { type TimeUnit, readDecimalDuration } from '@nightworksio/lunarlight-units';
 
 /**
  * The longest duration read, in seconds: 2^63 − 1, the most a signed 64-bit integer holds, so that
  * every language holds it whole.
  */
-export const MOST_SECONDS = 9_223_372_036_854_775_807n;
+export const MOST_SECONDS: bigint = MOST_I64;
 
 /** A second, in nanoseconds. */
 const SECOND = 1_000_000_000n;
