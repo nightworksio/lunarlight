@@ -10,6 +10,8 @@ pub const OK: u16 = 200;
 pub const ACCEPTED: u16 = 202;
 /// The request succeeded, and the answer has no content.
 pub const NO_CONTENT: u16 = 204;
+/// The answer holds the part of the whole that was asked for.
+pub const PARTIAL_CONTENT: u16 = 206;
 /// The first status past the successes: a redirection.
 const REDIRECTION: u16 = 300;
 /// What was asked for is unchanged since the copy the request names.
@@ -32,6 +34,8 @@ pub const CONFLICT: u16 = 409;
 pub const GONE: u16 = 410;
 /// The request's body is larger than the server reads.
 pub const CONTENT_TOO_LARGE: u16 = 413;
+/// No part of the whole the request asked for is there.
+pub const RANGE_NOT_SATISFIABLE: u16 = 416;
 /// The request reads, but the server cannot do what it asks.
 pub const UNPROCESSABLE: u16 = 422;
 /// The client sent too often.

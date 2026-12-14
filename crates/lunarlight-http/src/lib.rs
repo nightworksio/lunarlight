@@ -100,6 +100,12 @@
 //!   a poll reads, or reads a listing not ordered by time whole, says
 //!   whether it was cut short there, and makes what the poll found
 //!   [`Polled`].
+//! - Byte [`range`]s (RFC 9110 §14): the [`ByteRanges`] a request's
+//!   `Range` asks for, read and written, the [`ContentRange`] a `206`
+//!   answers with, read and written, how a server answers a range of a
+//!   whole of known length, and whether what came back is the part that
+//!   was asked for, so a reader that seeks is never handed the wrong bytes
+//!   at the right place.
 //! - A [`Flow`], a conversation with a service of several requests held as
 //!   values, which [`run`] sends through any client and a caller may
 //!   drive by hand.
@@ -154,6 +160,7 @@ pub mod poll;
 mod port;
 #[cfg(feature = "problem")]
 mod problem;
+pub mod range;
 mod ratelimit;
 pub mod reference;
 mod request;
@@ -189,6 +196,7 @@ pub use method::Method;
 pub use percent::{Kept, PercentError, PercentKind};
 pub use poll::{After, Cursor, Polled, ReadBack, Stamped, Validators};
 pub use port::{Boxed, DynHttp, Http};
+pub use range::{ByteRange, ByteRangeError, ByteRanges, ContentRange, PartError};
 pub use request::{Request, WithBody};
 pub use response::Response;
 pub use target::{Target, TargetError, TargetKind};

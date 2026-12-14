@@ -102,6 +102,12 @@ What is here:
   a poll reads, or reads a listing not ordered by time whole, says
   whether it was cut short there, and makes what the poll found
   `Polled`.
+- Byte `range`s (RFC 9110 §14): the `ByteRanges` a request's
+  `Range` asks for, read and written, the `ContentRange` a `206`
+  answers with, read and written, how a server answers a range of a
+  whole of known length, and whether what came back is the part that
+  was asked for, so a reader that seeks is never handed the wrong bytes
+  at the right place.
 - A `Flow`, a conversation with a service of several requests held as
   values, which `run` sends through any client and a caller may
   drive by hand.

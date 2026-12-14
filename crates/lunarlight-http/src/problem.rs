@@ -12,6 +12,7 @@ use crate::link::{LinkError, NextPageError};
 
 #[cfg(feature = "http")]
 mod converted;
+mod range;
 mod values;
 
 /// What it means that nothing of the request left.
