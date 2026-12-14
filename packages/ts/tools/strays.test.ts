@@ -243,7 +243,7 @@ test('a helper of another file of the tests is seen, and what only reads like a 
         'a/test/b.test.ts',
         "test('uses', async () => { await made().fetch(URL); });\n",
     ] as const;
-    expect(unended([helper, uses]).length).toBe(1);
+    expect(unended([helper, uses])).toHaveLength(1);
     expect(unended([uses])).toEqual([]);
     const said =
         "// new Replay(cassette)\nconst said = 'new Replay(cassette)';\nconst kind: Replay = made;\n";

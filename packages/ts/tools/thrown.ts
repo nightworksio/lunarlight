@@ -26,8 +26,8 @@ export async function rejected(work: unknown): Promise<unknown> {
 export function kindOf(call: () => unknown): unknown {
     try {
         call();
-    } catch (failed) {
-        return (failed as { kind?: unknown }).kind;
+    } catch (error_) {
+        return (error_ as { kind?: unknown }).kind;
     }
     return undefined;
 }

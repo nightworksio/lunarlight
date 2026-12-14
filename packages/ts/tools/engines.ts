@@ -403,20 +403,7 @@ async function webhook(engines: Engines, input: Fields): Promise<unknown> {
     const secrets: string[] = [];
     const headers = carried(rest['headers'], secrets);
     if (id_token !== undefined) {
-        const { screen, jwks, ...given } = fields(id_token);
-        const rules: Record<string, unknown> = { ...given };
-        for (const field of ['token', 'nonce', 'access_token', 'code']) {
-            if (typeof rules[field] === 'string') {
-                rules[field] = lend(rules[field], secrets);
-            }
-        }
-        // Screened first, with no key, where the input asks, and refused by the screen where it
-        // would be.
-        if (screen === true) {
-            present(engines.screenIdToken)(JSON.stringify({ ...rules, now }), secrets);
-        }
-        const request = JSON.stringify({ ...rules, jwks, now });
-        verified = present(engines.checkIdToken)(request, secrets).verified();
+        verified = idToken(engines, fields(id_token), now, secrets);
     } else if (bot_framework !== undefined) {
         const request = JSON.stringify({ ...fields(bot_framework), headers, now });
         verified = present(engines.checkBotFramework)(request, secrets).verified();
@@ -440,6 +427,26 @@ async function webhook(engines: Engines, input: Fields): Promise<unknown> {
         text(now),
     );
     return proven(kept);
+}
+
+/**
+ * What the engine verifies of the ID token `given` asks of, as of `now`, its credentials lent to
+ * `secrets`: screened first, with no key, where the input asks, and refused by the screen where it
+ * would be.
+ */
+function idToken(engines: Engines, given: Fields, now: unknown, secrets: string[]): Verified {
+    const { screen, jwks, ...asked } = given;
+    const rules: Record<string, unknown> = { ...asked };
+    for (const field of ['token', 'nonce', 'access_token', 'code']) {
+        if (typeof rules[field] === 'string') {
+            rules[field] = lend(rules[field], secrets);
+        }
+    }
+    if (screen === true) {
+        present(engines.screenIdToken)(JSON.stringify({ ...rules, now }), secrets);
+    }
+    const request = JSON.stringify({ ...rules, jwks, now });
+    return present(engines.checkIdToken)(request, secrets).verified();
 }
 
 /** The place of the text `value` in `secrets`, to which it is added. */
