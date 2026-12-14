@@ -64,11 +64,12 @@ function invisible(point: number): boolean {
     return format(point) || (point >= LINE_SEPARATORS[0] && point <= LINE_SEPARATORS[1]);
 }
 
-/** The code point of `character`, where it is one character, or -1. */
+/** One code point, which an unpaired surrogate is too, as a text matches it whole. */
+const ONE = /^.$/su;
+
+/** The code point of `character`, where it is one character, or none, which is no character's. */
 function one(character: string): number {
-    const point = character.codePointAt(0) ?? -1;
-    const units = point > 0xffff ? 2 : 1;
-    return character.length === units ? point : -1;
+    return ONE.test(character) ? Number(character.codePointAt(0)) : Number.NaN;
 }
 
 /**
