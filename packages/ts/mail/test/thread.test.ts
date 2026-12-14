@@ -44,7 +44,7 @@ test('gmail is sent a thread and the message as a multipart upload', () => {
         ['Content-Type: application/json; charset=UTF-8', '{"threadId":"18c2f1e0a1b2c3d4"}'],
         ['Content-Type: message/rfc822', message.written(MOST_GMAIL_BYTES).text],
     ]);
-    expect(request.repeatable === true).toBe(false);
+    expect(request.repeatable).not.toBe(true);
 });
 
 test('a thread gmail could not have given is refused', () => {
