@@ -73,6 +73,8 @@
 //! - **Queues**: `Env::queues`, a sender of `lunarlight-moth-queue`'s
 //!   that sends each queue's messages through the producer binding it is
 //!   named with.
+//! - **Files**: `Env::r2`, the kit's files port in an R2 bucket, through
+//!   `lunarlight-files-r2`.
 //! - **Workflows**: `Env::workflows`, the instances of the application's
 //!   workflows in a Workflow of Cloudflare's, `lunarlight-moth-workflow`'s
 //!   `Instances`, through the binding it is named with.
@@ -247,6 +249,8 @@ pub use crate::sender::WorkersQueues;
 pub use crate::workflows::WorkersWorkflows;
 pub use lunarlight_clock::SystemClock;
 pub use lunarlight_rand::SystemRandom;
+#[cfg(all(target_family = "wasm", target_os = "unknown"))]
+pub use lunarlight_files_r2 as files_r2;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 pub use lunarlight_store_d1 as d1;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]

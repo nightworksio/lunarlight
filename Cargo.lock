@@ -2838,6 +2838,7 @@ dependencies = [
  "lunarlight-egress",
  "lunarlight-egress-fetch",
  "lunarlight-egress-workers",
+ "lunarlight-files-r2",
  "lunarlight-http",
  "lunarlight-json",
  "lunarlight-moth",

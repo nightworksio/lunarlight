@@ -1,8 +1,9 @@
 //! A small application served as a Worker, which `tests/workerd.mjs` runs
-//! inside workerd: its routes over D1 and a Durable Object's database, a
-//! job a cron trigger fires, a queue whose messages are done, tried again
-//! and set aside, a workflow whose steps Cloudflare's Workflows record, and
-//! a room of sockets and streams held in a Durable Object.
+//! inside workerd: its routes over D1 and a Durable Object's database, the
+//! suite of the files port over an R2 bucket, a job a cron trigger fires, a
+//! queue whose messages are done, tried again and set aside, a workflow
+//! whose steps Cloudflare's Workflows record, and a room of sockets and
+//! streams held in a Durable Object.
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod worker {
@@ -20,6 +21,7 @@ mod worker {
         AppQueues, Consumer, Failure, Message, MessageId, Queue, QueueName, Received, Tries, Unfit,
     };
     use lunarlight_moth_workers::d1::D1;
+    use lunarlight_moth_workers::files_r2::R2Files;
     use lunarlight_moth_workers::durable_object::Reached;
     use lunarlight_moth_workers::{
         Connections, Console, Env, Handled, Object, Opened, Said, Socket, Worker, WorkersQueues,
@@ -32,12 +34,15 @@ mod worker {
     use lunarlight_rand::Undrawn;
     use lunarlight_schedule::{Cron, Schedule};
     use lunarlight_store::{Answer, Sql, Statement, StoreError, Value};
+    use lunarlight_testkit::conformance::files_conformance;
+    use lunarlight_testkit::hosted::said;
 
     /// What the handlers use: the D1 database, the queue it sends to, the
-    /// database of the Durable Object `kept`, and the workflow of orders
-    /// with the Workflow its instances run in.
+    /// database of the Durable Object `kept`, the workflow of orders with
+    /// the Workflow its instances run in, and the files of an R2 bucket.
     struct Notes {
         db: Arc<D1>,
+        files: R2Files,
         queues: WorkersQueues,
         kept: Reached,
         orders: Flow<String>,
@@ -180,6 +185,12 @@ mod worker {
         Ok(joined(Answer::first(answers)))
     }
 
+    /// The suite of the files port, run over the R2 bucket: what failed of
+    /// it, or that it conforms.
+    async fn files(notes: Arc<Notes>) -> String {
+        said([files_conformance().run(&notes.files).await])
+    }
+
     async fn notes(notes: Arc<Notes>) -> Result<String, StatusCode> {
         listed(notes, "SELECT word FROM notes ORDER BY rowid").await
     }
@@ -308,6 +319,7 @@ mod worker {
         let orders_flow = Flow::new(WorkflowName::new("orders")?);
         let context = Notes {
             db: Arc::clone(&db),
+            files: env.r2("FILES")?,
             queues: env.queues(&[(queue.clone(), "WORK")])?,
             kept: env.object_sql("HELD", "kept")?,
             orders: orders_flow.clone(),
@@ -372,6 +384,7 @@ mod worker {
             .get("/rooms/{room}/hello", room)?
             .post("/notes", note)?
             .get("/notes", notes)?
+            .get("/files", files)?
             .post("/queue/{word}", send)?
             .get("/queued", queued)?
             .get("/fired", fired)?

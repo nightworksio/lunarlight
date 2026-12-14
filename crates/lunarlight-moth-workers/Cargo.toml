@@ -48,6 +48,8 @@ lunarlight-clock = { workspace = true, features = ["js"] }
 lunarlight-egress.workspace = true
 lunarlight-egress-fetch.workspace = true
 lunarlight-egress-workers.workspace = true
+# The files port in an R2 bucket, through its binding.
+lunarlight-files-r2.workspace = true
 lunarlight-rand = { workspace = true, features = ["js"] }
 # The rules that ship, which a line of the host's own passes through where
 # the isolate holds no application whose redactor it would.
@@ -68,13 +70,14 @@ wasm-bindgen-futures.workspace = true
 worker.workspace = true
 
 # A clock and a store of fakes, an application's schedules on UTC's wall
-# clock, and a future made of them answered at once.
+# clock, a future made of them answered at once, and the suite every
+# implementation of the files port passes, which the example runs over R2.
 [dev-dependencies]
 jiff.workspace = true
 # The tests' messages, written as JSON and read back.
 lunarlight-json.workspace = true
 lunarlight-schedule.workspace = true
-lunarlight-testkit = { workspace = true, features = ["clock", "schedule", "store"] }
+lunarlight-testkit = { workspace = true, features = ["clock", "files", "schedule", "store"] }
 
 [lints]
 workspace = true

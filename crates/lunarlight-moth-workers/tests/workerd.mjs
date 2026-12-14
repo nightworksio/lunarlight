@@ -1,9 +1,9 @@
 // Builds the example application into a Worker, with this crate's worker.js as
 // its main module, runs it inside workerd, and prints what failed of it, or
-// that it conforms: its requests, its job fired by a cron trigger, its queue's
-// messages done, tried again and set aside, a workflow whose steps Cloudflare's
-// Workflows record, the SQL of its Durable Object, and a room of sockets and
-// streams the object holds.
+// that it conforms: its requests, the files port over R2, its job fired by a
+// cron trigger, its queue's messages done, tried again and set aside, a
+// workflow whose steps Cloudflare's Workflows record, the SQL of its Durable
+// Object, and a room of sockets and streams the object holds.
 //
 // Miniflare is found in the directory LUNARLIGHT_MINIFLARE names, which is where
 // `npm install miniflare` ran. The wasm-bindgen on the PATH must be the version in
@@ -53,6 +53,7 @@ try {
       ...snippets.map((path) => ({ type: "ESModule", path, contents: readFileSync(join(out, path), "utf8") })),
     ],
     d1Databases: ["DB"],
+    r2Buckets: ["FILES"],
     durableObjects: { HELD: { className: "Held", useSQLite: true } },
     workflows: { FLOWS: { name: "flows", className: "Flow" } },
     queueProducers: { WORK: { queueName: "work" }, DEAD: { queueName: "dead" } },
@@ -76,6 +77,10 @@ try {
     let answer = await ask("/hello");
     check("a request is answered by the application", answer.status === 200 && (await answer.text()) === "hello from a Worker");
     check("a request is answered with its id", answer.headers.has("x-request-id"));
+
+    // The suite of the files port, over the R2 bucket bound as FILES.
+    answer = await ask("/files");
+    check("the files port passes its suite over R2", (await answer.text()) === "it conforms");
 
     // D1, whose table the start made, and the application's body limit.
     answer = await ask("/notes", { method: "POST", body: "milk" });

@@ -8,6 +8,7 @@ use js_sys::Function;
 use lunarlight_egress::{Egress, NoResolver, Policy, Unkept};
 use lunarlight_egress_fetch::FetchHttp;
 use lunarlight_egress_workers::Workers;
+use lunarlight_files_r2::{R2Files, R2Objects};
 use lunarlight_moth_queue::QueueName;
 use lunarlight_secret::Secret;
 use lunarlight_store_d1::D1;
@@ -69,6 +70,17 @@ impl Env {
     /// [`Unbound`] where the Worker has no binding of the name.
     pub fn d1(&self, name: &str) -> Result<D1, Unbound> {
         self.binding(name).map(D1::new)
+    }
+
+    /// The files kept in the R2 bucket bound as `name`, behind the kit's
+    /// files port, each directory a marker.
+    ///
+    /// # Errors
+    ///
+    /// [`Unbound`] where the Worker has no binding of the name.
+    pub fn r2(&self, name: &str) -> Result<R2Files, Unbound> {
+        let bucket = self.binding(name)?;
+        Ok(R2Files::new(R2Objects::new(bucket)))
     }
 
     /// The SQLite database of the Durable Object `object` of the namespace

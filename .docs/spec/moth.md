@@ -212,8 +212,8 @@ runtime and the kit's Workers adapters.
   of `store-durable-object`, so that a Worker reaches the object's
   database.
 - **What it gives.** `store-d1`'s D1 and `store-durable-object`'s
-  database of an object, a sender of Workers Queues, the instances of a
-  Workflow, `egress-fetch`'s
+  database of an object, `files-r2`'s files in an R2 bucket, a sender of
+  Workers Queues, the instances of a Workflow, `egress-fetch`'s
   client and `egress-workers`', each held to an egress policy, the
   Worker's variables and its secrets, the clock and the random bytes,
   which each request's id is drawn from as well, and a sink that writes
