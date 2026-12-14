@@ -385,8 +385,8 @@ A TypeScript package with no module to hand its work to is pure
 TypeScript, and answers the same vectors as the crate. A package that
 signs or checks with a key reads that key with the `crypto` package, as
 the crate reads it with `crypto`, so a key is refused for the same reason
-in both languages. The `crypto` package reads keys and names algorithms
-and is pure code; every signature is made and checked in the
+in both languages. The `crypto` package reads keys, names algorithms and
+makes and checks a password's hash, and is pure code; every signature is made and checked in the
 `crypto-rustcrypto` package, the one place that asks WebCrypto, which
 agrees keys, seals push messages and seals a value at rest too, and the
 sealed box is Rust's alone (L1 `crypto`).
