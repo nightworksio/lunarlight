@@ -64,6 +64,10 @@ the Rust crates do:
   `wholeWithin` says whether a number is whole and within two bounds, both
   held, and `isList` whether a value is a list, which `Array.isArray` does
   not narrow a union that holds a read-only one to.
+- `Numbers`: a fixed count of numbers, each 0 until it is set, read and
+  written by its place, as a Rust crate holds a `vec![0.0; length]`: every
+  place holds a number, so a reader is never handed nothing, and a place past
+  the end is a `RangeError`.
 - `turned32`, `turned64` and `halves`: a word of 32 bits, or of 64 held as
   its two halves, turned left, and a whole number as the two halves of a
   64-bit word, for the hashes and ciphers written by hand.
