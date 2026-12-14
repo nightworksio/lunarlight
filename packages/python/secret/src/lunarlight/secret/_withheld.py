@@ -429,20 +429,24 @@ class Withholder:
             if header is not None and names.hides_the_line(header):
                 safe.extend((token, self._marker))
                 break
-            addressed = self._addressed(token)
-            set_ = self._joined(addressed)
-            paired = self._paired(addressed if set_ is None else set_)
-            queried = self._queried(paired)
-            shown = self._without_fragment(paired if queried is None else queried)
-            if shown != token:
-                safe.append(shown)
-                continue
+            shown = self._withheld_word(token)
+            safe.append(shown)
             # `api_key: abc123`, where what stands in front of the colon is a
             # field's name and not a sentence's word.
-            redact_next = header is not None and names.is_secret(header) and names.names_a_field(header)
-            safe.append(token)
+            redact_next = (
+                shown == token and header is not None and names.is_secret(header) and names.names_a_field(header)
+            )
         rebuilt = " ".join(safe)
         return rebuilt if self._marker in rebuilt else line
+
+    def _withheld_word(self, token: str) -> str:
+        """One word of prose with the rules for one word applied in turn,
+        each to what the one before it left."""
+        addressed = self._addressed(token)
+        set_ = self._joined(addressed)
+        paired = self._paired(addressed if set_ is None else set_)
+        queried = self._queried(paired)
+        return self._without_fragment(paired if queried is None else queried)
 
     def _joined(self, token: str) -> str | None:
         """One token that is a whole setting, ``api_key=abc123`` or
