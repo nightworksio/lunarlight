@@ -124,12 +124,7 @@ async function pushed(kind: string, input: Fields): Promise<Bytes> {
     });
     switch (kind) {
         case 'seal':
-            return seal(
-                shared(),
-                sealing(),
-                bytes(input['plain']),
-                drawing(text(input['nonce'])),
-            );
+            return seal(shared(), sealing(), bytes(input['plain']), drawing(text(input['nonce'])));
         case 'open':
             return (await open(shared(), sealing(), bytes(input['sealed']))).expose();
         case 'agree':

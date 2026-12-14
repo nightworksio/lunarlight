@@ -156,7 +156,10 @@ export function poly1305(key: Bytes, message: Bytes): Bytes {
         chunk.set(part);
         chunk[part.length] = 1;
         const n = limbs(chunk);
-        h = multiplied(h.map((limb, index) => limb + (n[index] ?? 0)), r);
+        h = multiplied(
+            h.map((limb, index) => limb + (n[index] ?? 0)),
+            r,
+        );
     }
     chunk.fill(0);
     carried(h);
