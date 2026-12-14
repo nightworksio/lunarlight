@@ -282,9 +282,10 @@ mutants-count BASE='origin/next':
 # ADDRESS is the server's. The default is the one the crate's documentation
 # starts with docker.
 
-# The Postgres adapter against a real server.
+# The Postgres adapter, and the native host's queues over it, against a
+# real server.
 postgres ADDRESS='postgres://postgres:lunarlight@localhost/postgres?sslmode=disable':
-    LUNARLIGHT_TEST_POSTGRES='{{ADDRESS}}' cargo nextest run --locked -p lunarlight-store-postgres --run-ignored only
+    LUNARLIGHT_TEST_POSTGRES='{{ADDRESS}}' cargo nextest run --locked -p lunarlight-store-postgres -p lunarlight-moth-tokio --run-ignored only
 
 # workerd.sh names the crates and what the run needs. `just workerd
 # --install` builds the wasm-bindgen of the version in Cargo.lock.

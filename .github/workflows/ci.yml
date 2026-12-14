@@ -288,7 +288,7 @@ jobs:
         with:
           kind: test
       - run: .github/scripts/install-tool.sh cargo-nextest
-      - run: cargo nextest run --locked -p lunarlight-store-postgres --run-ignored only
+      - run: cargo nextest run --locked -p lunarlight-store-postgres -p lunarlight-moth-tokio --run-ignored only
 
   # workerd.sh names the crates, installs Miniflare from the lockfile in
   # .github/workerd, and builds the wasm-bindgen of the version in
