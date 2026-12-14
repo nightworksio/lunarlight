@@ -123,8 +123,7 @@ pub(crate) fn is_code(code: &str) -> bool {
 /// read, no object, or names a member twice.
 pub(crate) fn object(body: &[u8]) -> Result<Document<'_>, Error> {
     let limits = Limits::default().bytes(MOST_ANSWER_BYTES).depth(MOST_DEPTH);
-    parse_object(body, &Options::new().limits(limits))
-        .map_err(|_| Error::new(Reason::Malformed))
+    parse_object(body, &Options::new().limits(limits)).map_err(|_| Error::new(Reason::Malformed))
 }
 
 /// The member `name` of the object `root`, where it has one that is not
