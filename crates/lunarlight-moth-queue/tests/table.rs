@@ -154,13 +154,19 @@ async fn a_message_sent_twice_is_handled_once_and_its_id_is_kept() {
 async fn two_consumers_racing_never_take_one_message() {
     let sqlite = Sqlite::in_memory().unwrap();
     let clock = FakeClock::default();
-    let (first, second) = (table(&sqlite, &clock).batch(4), table(&sqlite, &clock).batch(4));
+    let (first, second) = (
+        table(&sqlite, &clock).batch(4),
+        table(&sqlite, &clock).batch(4),
+    );
     first.lay_out().await.unwrap();
     let ids: Vec<String> = (0..30).map(|n| format!("j-{n:02}")).collect();
     let sent: Vec<(&str, u64)> = ids.iter().map(|id| (id.as_str(), 1)).collect();
     send(&first, &sent).await;
     let (one, other) = (Log::default(), Log::default());
-    let (ones, others) = (consuming(&one, steady(3), done), consuming(&other, steady(3), done));
+    let (ones, others) = (
+        consuming(&one, steady(3), done),
+        consuming(&other, steady(3), done),
+    );
     loop {
         let (a, b) = tokio::join!(first.poll(&ones), second.poll(&others));
         let (a, b) = (a.unwrap(), b.unwrap());
@@ -170,7 +176,10 @@ async fn two_consumers_racing_never_take_one_message() {
         }
     }
     let (one, other) = (handled(&one), handled(&other));
-    assert!(one.keys().all(|id| !other.contains_key(id)), "{one:?} {other:?}");
+    assert!(
+        one.keys().all(|id| !other.contains_key(id)),
+        "{one:?} {other:?}"
+    );
     assert!(one.values().chain(other.values()).all(|times| *times == 1));
     let mut all: Vec<_> = one.into_keys().chain(other.into_keys()).collect();
     all.sort();
@@ -181,7 +190,10 @@ async fn two_consumers_racing_never_take_one_message() {
 async fn two_claims_at_once_take_two_batches_apart() {
     let sqlite = Sqlite::in_memory().unwrap();
     let clock = FakeClock::default();
-    let (first, second) = (table(&sqlite, &clock).batch(6), table(&sqlite, &clock).batch(6));
+    let (first, second) = (
+        table(&sqlite, &clock).batch(6),
+        table(&sqlite, &clock).batch(6),
+    );
     first.lay_out().await.unwrap();
     let ids: Vec<String> = (0..10).map(|n| format!("c-{n}")).collect();
     let sent: Vec<(&str, u64)> = ids.iter().map(|id| (id.as_str(), 1)).collect();
@@ -254,8 +266,18 @@ async fn a_claim_that_ran_out_is_taken_over_and_its_first_consumer_writes_nothin
     let [taken] = second.claim(&jobs()).await.unwrap().try_into().unwrap();
     assert_eq!(taken.attempt(), 2);
     assert_eq!(taken.json(), "[1]");
-    assert!(!first.settle(&jobs(), &stopped, &Verdict::Done).await.unwrap());
-    assert!(second.settle(&jobs(), &taken, &Verdict::Done).await.unwrap());
+    assert!(
+        !first
+            .settle(&jobs(), &stopped, &Verdict::Done)
+            .await
+            .unwrap()
+    );
+    assert!(
+        second
+            .settle(&jobs(), &taken, &Verdict::Done)
+            .await
+            .unwrap()
+    );
     clock.advance(Duration::from_hours(1));
     assert!(first.claim(&jobs()).await.unwrap().is_empty());
 }
@@ -314,7 +336,13 @@ async fn a_full_batch_says_more_may_be_due() {
     let queues = consuming(&log, steady(3), done);
     send(&queue, &[("a", 1), ("b", 2), ("c", 3)]).await;
     let full = queue.poll(&queues).await.unwrap();
-    assert_eq!(full, Polled { more: true, ..polled(2, 0, 0) });
+    assert_eq!(
+        full,
+        Polled {
+            more: true,
+            ..polled(2, 0, 0)
+        }
+    );
     assert_eq!(queue.poll(&queues).await.unwrap(), polled(1, 0, 0));
 }
 
@@ -345,8 +373,20 @@ async fn a_message_done_long_ago_is_let_go_of_and_its_id_is_new_again() {
     send(&queue, &[("f-1", 1)]).await;
     queue.poll(&queues).await.unwrap();
     clock.advance(Duration::from_secs(100));
-    assert_eq!(queue.forget(&jobs(), Duration::from_secs(100)).await.unwrap(), 0);
-    assert_eq!(queue.forget(&jobs(), Duration::from_secs(99)).await.unwrap(), 1);
+    assert_eq!(
+        queue
+            .forget(&jobs(), Duration::from_secs(100))
+            .await
+            .unwrap(),
+        0
+    );
+    assert_eq!(
+        queue
+            .forget(&jobs(), Duration::from_secs(99))
+            .await
+            .unwrap(),
+        1
+    );
     send(&queue, &[("f-1", 1)]).await;
     assert_eq!(queue.poll(&queues).await.unwrap(), polled(1, 0, 0));
     assert_eq!(handled(&log), BTreeMap::from([("f-1".to_owned(), 2)]));

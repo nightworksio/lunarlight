@@ -152,7 +152,8 @@ pub(crate) fn opened(text: &str) -> Result<(MessageId, String), Unreadable> {
     let id = member("id").and_then(|id| id.as_str());
     let id = id.ok_or_else(|| Unreadable::new("the envelope has no id"))?;
     let id = MessageId::new(id).map_err(Unreadable::new)?;
-    let message = member("message").ok_or_else(|| Unreadable::new("the envelope has no message"))?;
+    let message =
+        member("message").ok_or_else(|| Unreadable::new("the envelope has no message"))?;
     Ok((id, message.raw().to_owned()))
 }
 

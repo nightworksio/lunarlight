@@ -52,7 +52,10 @@ fn the_wait_is_held_to_the_backoffs_longest() {
         ..Tries::STANDARD
     };
     let down = Failure::again("down");
-    assert_eq!(tries.decide(10, &down, None), again(Duration::from_mins(15)));
+    assert_eq!(
+        tries.decide(10, &down, None),
+        again(Duration::from_mins(15))
+    );
 }
 
 #[test]

@@ -65,8 +65,8 @@ fn a_claim_takes_a_batch_of_what_is_due_for_the_visibility() {
 
 #[test]
 fn postgres_passes_over_what_another_consumer_is_claiming() {
-    let sql = ScriptedSql::new(Dialect::Postgres)
-        .answering([(CLAIM_POSTGRES, Answer::rows(vec![]))]);
+    let sql =
+        ScriptedSql::new(Dialect::Postgres).answering([(CLAIM_POSTGRES, Answer::rows(vec![]))]);
     assert_eq!(now(queue(&sql).claim(&mail())), Ok(vec![]));
     let batch = &sql.sent()[0][0].params[3];
     assert_eq!(batch, &Value::Integer(10));
@@ -84,7 +84,10 @@ fn a_batch_takes_one_at_least() {
 fn a_row_the_queue_did_not_write_is_refused() {
     let claimed = |rows| {
         let sql = ScriptedSql::new(Dialect::Sqlite).answering([(CLAIM, Answer::rows(rows))]);
-        now(queue(&sql).claim(&mail())).unwrap_err().reason().to_owned()
+        now(queue(&sql).claim(&mail()))
+            .unwrap_err()
+            .reason()
+            .to_owned()
     };
     assert_eq!(
         claimed(vec![vec!["a".into(), "{}".into(), Value::Integer(1)]]),
@@ -114,7 +117,10 @@ fn a_verdict_is_written_where_the_claim_still_holds() {
         .answering([(AGAIN, Answer::changed(1))])
         .answering([(ASIDE, Answer::changed(0))]);
     let table = queue(&sql);
-    assert_eq!(now(table.settle(&mail(), &delivery, &Verdict::Done)), Ok(true));
+    assert_eq!(
+        now(table.settle(&mail(), &delivery, &Verdict::Done)),
+        Ok(true)
+    );
     let again = Verdict::Again {
         after: Duration::from_secs(30),
     };
@@ -124,8 +130,14 @@ fn a_verdict_is_written_where_the_claim_still_holds() {
     assert_eq!(
         sql.sent(),
         [
-            vec![Statement::change(DONE, with(vec![Value::Integer(1_000_000)]))],
-            vec![Statement::change(AGAIN, with(vec![Value::Integer(1_030_000)]))],
+            vec![Statement::change(
+                DONE,
+                with(vec![Value::Integer(1_000_000)])
+            )],
+            vec![Statement::change(
+                AGAIN,
+                with(vec![Value::Integer(1_030_000)])
+            )],
             vec![Statement::change(
                 ASIDE,
                 with(vec![
@@ -209,16 +221,28 @@ fn the_messages_set_aside_are_listed_with_their_reasons() {
     let aside = Aside::new(AsideKind::Spent, "its last try, 5 of 5, failed: down");
     assert_eq!(
         letters,
-        [DeadLetter::new(mail(), id("n-1"), "{}".to_owned(), 5, aside)]
+        [DeadLetter::new(
+            mail(),
+            id("n-1"),
+            "{}".to_owned(),
+            5,
+            aside
+        )]
     );
-    assert_eq!(sql.sent(), [vec![Statement::query(LISTED, vec!["mail".into()])]]);
+    assert_eq!(
+        sql.sent(),
+        [vec![Statement::query(LISTED, vec!["mail".into()])]]
+    );
 }
 
 #[test]
 fn a_row_set_aside_the_queue_did_not_write_is_refused() {
     let listed = |rows| {
         let sql = ScriptedSql::new(Dialect::Sqlite).answering([(LISTED, Answer::rows(rows))]);
-        now(queue(&sql).aside(&mail())).unwrap_err().reason().to_owned()
+        now(queue(&sql).aside(&mail()))
+            .unwrap_err()
+            .reason()
+            .to_owned()
     };
     let letter = |kind: &str, attempts: i64, id: &str| {
         vec![

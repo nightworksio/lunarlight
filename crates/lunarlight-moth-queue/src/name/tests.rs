@@ -4,7 +4,13 @@ use super::*;
 
 #[test]
 fn a_name_every_host_takes_is_a_name() {
-    for name in ["mail", "a", "fetch-2", "0-pages", &"q".repeat(MOST_NAME_BYTES)] {
+    for name in [
+        "mail",
+        "a",
+        "fetch-2",
+        "0-pages",
+        &"q".repeat(MOST_NAME_BYTES),
+    ] {
         let queue = QueueName::new(name).unwrap();
         assert_eq!(queue.as_str(), name);
         assert_eq!(queue.to_string(), name);

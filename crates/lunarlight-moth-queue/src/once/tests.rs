@@ -85,7 +85,10 @@ fn a_store_that_cannot_say_is_a_failure_that_may_pass() {
         panic!("not set aside: {last:?}");
     };
     assert_eq!(aside.kind(), AsideKind::Spent);
-    assert!(aside.reason().contains("whether it was done is not known"), "{aside}");
+    assert!(
+        aside.reason().contains("whether it was done is not known"),
+        "{aside}"
+    );
     assert_eq!(HANDLED.load(Ordering::SeqCst), 0);
 }
 
@@ -119,7 +122,11 @@ impl Kv for Unwritable {
 fn work_done_is_done_where_its_mark_cannot_be_kept() {
     static HANDLED: AtomicU32 = AtomicU32::new(0);
     let queues = counting(&HANDLED, Ok(()));
-    let once = Once::new(Unwritable(FakeKv::default()), FakeClock::default(), prefix());
+    let once = Once::new(
+        Unwritable(FakeKv::default()),
+        FakeClock::default(),
+        prefix(),
+    );
     for attempt in 1..=2 {
         let verdict = now(once.deliver(&queues, &mail(), delivery("n-1", attempt)));
         assert_eq!(verdict, Ok(Verdict::Done));
@@ -211,7 +218,11 @@ fn a_listing_whose_mark_was_never_written_is_let_go_of_with_its_day() {
 
 /// The key of the first day of `mail`'s marks not yet let go of.
 fn first_of_mail() -> Vec<String> {
-    vec!["once".to_owned(), "marks by day".to_owned(), "mail".to_owned()]
+    vec![
+        "once".to_owned(),
+        "marks by day".to_owned(),
+        "mail".to_owned(),
+    ]
 }
 
 #[test]
@@ -389,6 +400,10 @@ fn a_mark_is_its_instant_and_nothing_else_is_one() {
 
 #[test]
 fn nothing_of_the_store_is_shown() {
-    let once = Once::new(FakeKv::default(), FakeClock::default(), vec!["tok-4f9a".to_owned()]);
+    let once = Once::new(
+        FakeKv::default(),
+        FakeClock::default(),
+        vec!["tok-4f9a".to_owned()],
+    );
     assert_eq!(format!("{once:?}"), "Once { .. }");
 }

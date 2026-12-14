@@ -143,8 +143,7 @@ pub trait Handler<M>: Sync {
     ///
     /// [`Failure`] where the work was not done: whether trying again may
     /// do it, and why.
-    fn handle(&self, received: Received<M>)
-    -> impl Future<Output = Result<(), Failure>> + Send;
+    fn handle(&self, received: Received<M>) -> impl Future<Output = Result<(), Failure>> + Send;
 }
 
 impl<M, F, Fut> Handler<M> for F
@@ -152,10 +151,7 @@ where
     F: Fn(Received<M>) -> Fut + Sync,
     Fut: Future<Output = Result<(), Failure>> + Send,
 {
-    fn handle(
-        &self,
-        received: Received<M>,
-    ) -> impl Future<Output = Result<(), Failure>> + Send {
+    fn handle(&self, received: Received<M>) -> impl Future<Output = Result<(), Failure>> + Send {
         self(received)
     }
 }

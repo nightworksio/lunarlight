@@ -179,7 +179,11 @@ mod tests {
         let again = Failure::again("down").explain(FAILED);
         let never = Failure::never("gone").explain(FAILED);
         assert!(again.means().contains("tried again"), "{}", again.means());
-        assert!(never.means().contains("set aside at once"), "{}", never.means());
+        assert!(
+            never.means().contains("set aside at once"),
+            "{}",
+            never.means()
+        );
     }
 
     #[test]

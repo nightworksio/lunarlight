@@ -27,10 +27,7 @@ fn a_message_read_back_reaches_its_handler_with_its_id_and_try() {
     };
     let consumer = Consumer::new(Queue::new(mail()), handler, Undrawn);
     assert_eq!(now(consumer.deliver(delivery(2))), Verdict::Done);
-    assert_eq!(
-        *seen.lock().unwrap(),
-        [(id("n-1"), 2, "hi".to_owned())]
-    );
+    assert_eq!(*seen.lock().unwrap(), [(id("n-1"), 2, "hi".to_owned())]);
     assert_eq!(consumer.queue().name(), &mail());
 }
 

@@ -8,9 +8,7 @@ use crate::testing::{Note, id, mail, now};
 use crate::tries::{Failure, Verdict};
 
 /// A consumer of the queue `name` that does every note.
-fn consumer(
-    name: &str,
-) -> Consumer<Note, impl Handler<Note> + Send + 'static, Undrawn> {
+fn consumer(name: &str) -> Consumer<Note, impl Handler<Note> + Send + 'static, Undrawn> {
     let done = |_: Received<Note>| async { Ok::<(), Failure>(()) };
     Consumer::new(Queue::new(QueueName::new(name).unwrap()), done, Undrawn)
 }

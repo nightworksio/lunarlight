@@ -26,7 +26,9 @@ fn queues() -> Queues {
 }
 
 fn envelope_of(text: &str) -> String {
-    Queue::new(mail()).outgoing(id("n-1"), &note(text)).envelope()
+    Queue::new(mail())
+        .outgoing(id("n-1"), &note(text))
+        .envelope()
 }
 
 #[test]
@@ -46,7 +48,10 @@ fn the_names_are_in_order_with_their_tries() {
     assert_eq!(queues.tries(&mail()), Some(Tries::STANDARD));
     assert_eq!(queues.tries(&pages()), Some(Tries::ONCE));
     assert_eq!(queues.tries(&QueueName::new("none").unwrap()), None);
-    assert_eq!(format!("{queues:?}"), r#"[QueueName("mail"), QueueName("pages")]"#);
+    assert_eq!(
+        format!("{queues:?}"),
+        r#"[QueueName("mail"), QueueName("pages")]"#
+    );
 }
 
 #[test]
@@ -57,7 +62,10 @@ fn a_queue_with_no_consumer_is_the_hosts_to_hand_back() {
     let unconsumed = now(queues.deliver(&none, delivery)).unwrap_err();
     assert_eq!(unconsumed.queue(), &none);
     assert_eq!(unconsumed.kind(), "unconsumed");
-    assert_eq!(unconsumed.to_string(), "the queue none has no consumer here");
+    assert_eq!(
+        unconsumed.to_string(),
+        "the queue none has no consumer here"
+    );
     let unopened = now(queues.deliver_envelope(&none, &envelope_of("hi"), 1));
     assert_eq!(unopened, Err(Unconsumed::of(&none)));
     assert!(Queues::default().names().next().is_none());
