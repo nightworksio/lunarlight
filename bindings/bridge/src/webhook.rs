@@ -73,7 +73,6 @@ pub use sign::{refused_to_sign, sign};
 
 use std::future::Future;
 use std::sync::Arc;
-use std::task::Poll;
 
 use jiff::Timestamp;
 use lunarlight_clock::Clock;
@@ -87,7 +86,7 @@ use lunarlight_webhook::{
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::failure::{Failure, read, written};
+use crate::failure::{Failure, at_once, read, written};
 use crate::secret::{Secret, Written, text, whole};
 use crate::task::{Desk, Step, suspended};
 
@@ -105,28 +104,6 @@ pub(crate) struct At(pub(crate) Timestamp);
 impl Clock for At {
     fn now(&self) -> Timestamp {
         self.0
-    }
-}
-
-/// What `future` answers when it is polled once, its refusal told as
-/// `refused` tells it. The ports of `crypto` it awaits answer at once, so a
-/// future that is not ready then would wait for ever, and is answered as a
-/// failure of its own.
-///
-/// # Errors
-///
-/// The refusal the future answers, as `refused` tells it, or a [`Failure`]
-/// of kind `unanswered`, where the future waits.
-pub(crate) fn at_once<T, E>(
-    future: impl Future<Output = Result<T, E>>,
-    refused: impl FnOnce(E) -> Failure,
-) -> Result<T, Failure> {
-    match lunarlight_port::poll_once(future) {
-        Poll::Ready(answer) => answer.map_err(refused),
-        Poll::Pending => Err(Failure::new(
-            Failure::UNANSWERED,
-            "the engine waited for an answer the bridge never gives",
-        )),
     }
 }
 
@@ -744,16 +721,6 @@ mod tests {
         assert!(late.detail.is_empty());
         assert_eq!(check_jwks(br#"{ "keys": [] }"#), Ok(()));
         assert_eq!(check_jwks(b"[]").unwrap_err().kind, "unusable_key");
-    }
-
-    #[test]
-    fn a_future_that_waits_is_a_failure_of_its_own() {
-        let told = |kind: &'static str| Failure::new(kind, "refused");
-        assert_eq!(at_once(std::future::ready(Ok::<_, &str>(1)), told), Ok(1));
-        let refused = at_once(std::future::ready(Err::<(), _>("bad_key")), told);
-        assert_eq!(refused.unwrap_err().kind, "bad_key");
-        let failure = at_once(std::future::pending::<Result<(), &str>>(), told).unwrap_err();
-        assert_eq!(failure.kind, "unanswered");
     }
 
     #[test]

@@ -56,7 +56,6 @@
 use std::fmt;
 use std::str::from_utf8;
 use std::sync::{Arc, Mutex, PoisonError};
-use std::task::Poll;
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
@@ -64,11 +63,10 @@ use lunarlight_cassette::{Body, Ids, Limits, Matching, Refused, Scrub};
 use lunarlight_http::{
     Headers, Http, HttpError, Method, PathTemplate, Request, Response, UnansweredKind,
 };
-use lunarlight_port::poll_once;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::failure::{Failure, read, read_object, written};
+use crate::failure::{Failure, at_once, read, read_object, written};
 use crate::redact::{Read, Rules, built};
 use crate::secret::{Secret, Written, handed, text};
 use crate::task::{Desk, Step, suspended};
@@ -455,15 +453,8 @@ impl Replay {
     /// its shape.
     pub fn send(&self, request: &str, secrets: &[&Secret]) -> Result<String, Failure> {
         let request = self::request(request, secrets)?;
-        match poll_once(self.0.send(request)) {
-            Poll::Ready(answer) => answer
-                .map(|response| answered(&response))
-                .map_err(|error| unanswered(&error)),
-            Poll::Pending => Err(Failure::new(
-                Failure::UNANSWERED,
-                "the engine waited for an answer the bridge never gives",
-            )),
-        }
+        at_once(self.0.send(request), |error| unanswered(&error))
+            .map(|response| answered(&response))
     }
 
     /// Whether each request was one the cassette holds, and each exchange

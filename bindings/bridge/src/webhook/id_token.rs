@@ -54,7 +54,8 @@ use lunarlight_webhook::openid::{ALGORITHMS, BotFramework, Rules};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use super::{At, Verified, arrived, at_once, refusal, verifier};
+use super::{At, Verified, arrived, refusal, verifier};
+use crate::failure::at_once;
 use crate::failure::{Failure, read, written};
 use crate::secret::{Secret, Written, whole};
 

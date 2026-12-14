@@ -135,6 +135,30 @@ pub(crate) fn tag(error: &lunarlight_locale::TagError) -> Failure {
     }
 }
 
+/// What `future` answers when it is polled once, its refusal told as
+/// `refused` tells it. The ports an engine awaits here answer at once (the
+/// crypto a webhook is checked with, the cassette a replay answers from), so
+/// a future that is not ready then would wait for ever, and is answered as a
+/// failure of its own.
+///
+/// # Errors
+///
+/// The refusal the future answers, as `refused` tells it, or a [`Failure`]
+/// of kind `unanswered`, where the future waits.
+#[cfg(any(feature = "cassette", feature = "webhook"))]
+pub(crate) fn at_once<T, E>(
+    future: impl std::future::Future<Output = Result<T, E>>,
+    refused: impl FnOnce(E) -> Failure,
+) -> Result<T, Failure> {
+    match lunarlight_port::poll_once(future) {
+        std::task::Poll::Ready(answer) => answer.map_err(refused),
+        std::task::Poll::Pending => Err(Failure::new(
+            Failure::UNANSWERED,
+            "the engine waited for an answer the bridge never gives",
+        )),
+    }
+}
+
 /// `value` as JSON. Nothing that is handed out here can fail to be written:
 /// every type is a tree of strings, numbers and lists.
 pub(crate) fn written(value: &impl serde::Serialize) -> String {
@@ -144,6 +168,17 @@ pub(crate) fn written(value: &impl serde::Serialize) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(any(feature = "cassette", feature = "webhook"))]
+    #[test]
+    fn a_future_that_waits_is_a_failure_of_its_own() {
+        let told = |kind: &'static str| Failure::new(kind, "refused");
+        assert_eq!(at_once(std::future::ready(Ok::<_, &str>(1)), told), Ok(1));
+        let refused = at_once(std::future::ready(Err::<(), _>("bad_key")), told);
+        assert_eq!(refused.unwrap_err().kind, "bad_key");
+        let failure = at_once(std::future::pending::<Result<(), &str>>(), told).unwrap_err();
+        assert_eq!(failure.kind, "unanswered");
+    }
 
     #[test]
     fn a_request_that_cannot_be_read_says_where_and_not_what() {
