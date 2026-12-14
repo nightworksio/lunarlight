@@ -1,0 +1,13 @@
+{
+  "component": "glob",
+  "case": "match/strict-unknown-form",
+  "input": {
+    "glob": "lang/{to:wrod}",
+    "slots": true,
+    "strict": true,
+    "paths": []
+  },
+  "expect": {
+    "error": "unknown_form"
+  }
+}

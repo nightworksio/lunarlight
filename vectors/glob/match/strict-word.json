@@ -1,0 +1,25 @@
+{
+  "component": "glob",
+  "case": "match/strict-word",
+  "input": {
+    "glob": "v{to:word}",
+    "slots": true,
+    "strict": true,
+    "segments": false,
+    "paths": [
+      "v1.2",
+      "v",
+      "v1 2"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "base": "v",
+      "depth": null,
+      "literal": false,
+      "matched": [
+        "v1.2"
+      ]
+    }
+  }
+}

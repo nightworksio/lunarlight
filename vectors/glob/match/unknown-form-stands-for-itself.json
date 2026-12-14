@@ -1,0 +1,22 @@
+{
+  "component": "glob",
+  "case": "match/unknown-form-stands-for-itself",
+  "input": {
+    "glob": "lang/{to:wrod}",
+    "slots": true,
+    "paths": [
+      "lang/{to:wrod}",
+      "lang/en"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "base": "lang/{to:wrod}",
+      "depth": 2,
+      "literal": true,
+      "matched": [
+        "lang/{to:wrod}"
+      ]
+    }
+  }
+}

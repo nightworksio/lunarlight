@@ -1,0 +1,22 @@
+{
+  "component": "glob",
+  "case": "match/strict-no-form",
+  "input": {
+    "glob": "{w:}{w:a-b}",
+    "slots": true,
+    "strict": true,
+    "paths": [
+      "{w:}{w:a-b}"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "base": "{w:}{w:a-b}",
+      "depth": 1,
+      "literal": true,
+      "matched": [
+        "{w:}{w:a-b}"
+      ]
+    }
+  }
+}

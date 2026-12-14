@@ -1,0 +1,14 @@
+{
+  "component": "glob",
+  "case": "match/strict-unknown-form-over-a-name",
+  "input": {
+    "glob": "v{to:Word}",
+    "slots": true,
+    "strict": true,
+    "segments": false,
+    "paths": []
+  },
+  "expect": {
+    "error": "unknown_form"
+  }
+}

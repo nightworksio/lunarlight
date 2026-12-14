@@ -1,0 +1,22 @@
+{
+  "component": "glob",
+  "case": "match/strict-unknown-form-without-slots",
+  "input": {
+    "glob": "{to:wrod}",
+    "strict": true,
+    "paths": [
+      "{to:wrod}",
+      "x"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "base": "{to:wrod}",
+      "depth": 1,
+      "literal": true,
+      "matched": [
+        "{to:wrod}"
+      ]
+    }
+  }
+}

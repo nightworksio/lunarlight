@@ -60,8 +60,9 @@
 //!   or the filling is.
 //!
 //! An error is its kind: `too_long`, `absolute`, `parent` or `backslash`,
-//! and, read strictly, `unclosed` for a class that never closes and
-//! `backward` for a range whose end is below its start; and of a filling,
+//! and, read strictly, `unclosed` for a class that never closes,
+//! `backward` for a range whose end is below its start and, with slots,
+//! `unknown_form` for a slot of a form other than `word`; and of a filling,
 //! `unfilled` for a `?`, a class or a word no capture gives a text,
 //! `slash` for a text with a `/` given a wildcard within a segment,
 //! `slot_too_long` for one longer than a slot takes and `untaken` for any
