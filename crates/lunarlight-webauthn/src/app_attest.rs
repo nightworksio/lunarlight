@@ -58,14 +58,16 @@
 
 use jiff::Timestamp;
 use lunarlight_cbor::{Document, Item, Limits};
-use lunarlight_crypto::x509::{Certificate, ChainError, Check};
+use lunarlight_crypto::x509::Certificate;
 use lunarlight_crypto::{Algorithm, Curve, Digest, Material, Verifier};
 use serde_json::Value;
 
-use crate::attestation::{AttestationObject, NONCE, X5c, certificates, chain, holds, nonce};
+use crate::attestation::{
+    AttestationObject, NONCE, Trust, X5c, certificates, chain, holds, nonce, rooted,
+};
 use crate::auth_data::AuthenticatorData;
 use crate::error::{Error, Kind};
-use crate::party::{MOST_CONFIGURATION_BYTES, listed_once, root, texts};
+use crate::party::{Keystore, MOST_CONFIGURATION_BYTES, Unrooted, listed_once, root, texts};
 
 mod key;
 
@@ -277,9 +279,9 @@ impl AppAttest {
     ///
     /// # Errors
     ///
-    /// The [`Kind`] of the first check that fails, and
-    /// [`Kind::Unverifiable`] where the verifier would not check a
-    /// signature.
+    /// The [`Kind`] of the first check that fails. A verifier that would
+    /// not check a certificate's signature leaves the chain unchecked, so
+    /// it is refused as [`Kind::Chain`].
     pub async fn attest<V: Verifier + ?Sized>(
         &self,
         verifier: &V,
@@ -299,12 +301,14 @@ impl AppAttest {
         let attested = *data.attested().ok_or(Kind::AuthenticatorData)?;
         let launched = Launched::read(data.extensions())?;
         let (credential, chain) = certificates(&x5c)?;
-        let check = Check::new(&self.roots, now);
-        match check.verify(&verifier, &chain).await {
-            Ok(()) => {}
-            Err(ChainError::NoRoot) => return Err(Kind::NoRoot.into()),
-            Err(error) => return Err(Error::chain(error)),
-        }
+        let trust = Trust {
+            roots: &self.roots,
+            unrooted: Unrooted::Refused,
+            keystore: Keystore::Hardware,
+            status_list: None,
+            now,
+        };
+        rooted(verifier, &trust, &chain, true).await?;
         let expected = Digest::of([object.auth_data.as_slice(), client_data_hash].concat());
         let named = credential
             .extension(NONCE)
