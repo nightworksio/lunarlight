@@ -514,11 +514,21 @@ function claimed(claims: Readonly<Record<string, unknown>>, name: string): strin
 }
 
 /**
+ * The most bytes of UTF-8 a claim's pattern holds, as the Rust crate reads a pattern as a glob:
+ * glob's `MOST_BYTES`.
+ */
+export const MOST_PATTERN_BYTES = 4096;
+
+/**
  * Whether the whole of `claim` matches `pattern`: cut at each `/` into as many parts as each
  * other, each part of the claim matching its part of the pattern, where `*` stands for any run of
- * characters and `?` for any one, neither of which reaches past a `/`.
+ * characters and `?` for any one, neither of which reaches past a `/`. A pattern longer than
+ * {@link MOST_PATTERN_BYTES} matches no claim, so a rule that cannot be read lets nothing through.
  */
 export function matches(pattern: string, claim: string): boolean {
+    if (utf8(pattern).length > MOST_PATTERN_BYTES) {
+        return false;
+    }
     const wanted = pattern.split('/');
     const parts = claim.split('/');
     return (

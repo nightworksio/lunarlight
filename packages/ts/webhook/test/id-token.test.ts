@@ -5,6 +5,7 @@ import { StoppedClock } from '@nightworksio/lunarlight-clock';
 import { Secret } from '@nightworksio/lunarlight-secret';
 import { beforeAll, expect, test, vi } from 'vitest';
 
+import { tables } from '../../tools/files.ts';
 import {
     type IdTokenCheck,
     IdToken,
@@ -13,7 +14,7 @@ import {
     once,
     screenIdToken,
 } from '../src/index.ts';
-import { TOKEN_ALGORITHMS, matches, rulesOf } from '../src/id-token.ts';
+import { MOST_PATTERN_BYTES, TOKEN_ALGORITHMS, matches, rulesOf } from '../src/id-token.ts';
 
 const RSA = { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' };
 const ISSUER = 'https://token.actions.example';
@@ -748,6 +749,18 @@ test('a pattern stays within each part and case counts', () => {
         expect(matches(pattern, claim), `${pattern} ${claim}`).toBe(matched);
     }
     expect(matches('*a'.repeat(512), 'a'.repeat(511))).toBe(false);
+});
+
+test('a pattern longer than a glob is read matches nothing', () => {
+    // The Rust crate reads a pattern as a glob, within glob's bound.
+    expect(MOST_PATTERN_BYTES).toBe(tables('glob')['MOST_BYTES']);
+    const longest = '*'.repeat(MOST_PATTERN_BYTES);
+    expect(matches(longest, 'anything')).toBe(true);
+    expect(matches(`${longest}*`, 'anything')).toBe(false);
+    // Counted in bytes of UTF-8, as Rust counts a text.
+    const wide = 'é'.repeat(MOST_PATTERN_BYTES / 2);
+    expect(matches(wide, wide)).toBe(true);
+    expect(matches(`*${wide}`, wide)).toBe(false);
 });
 
 test('a token taken once is refused the second time', async () => {
