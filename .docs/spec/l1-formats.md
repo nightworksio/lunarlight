@@ -305,7 +305,9 @@ others are in [L1 values](l1.md).
   taken, takes the first number from 2 that frees it, the model's names
   first; `mod.rs` and `index.ts` are no type's file, and every other name
   the generator keeps for itself starts with `_` and a letter, which no
-  name made from words does.
+  name made from words does. A type named from a text whose first word
+  starts with a digit (`2fa`) is named as a type (`Type2fa`), so that no
+  type, module or file name starts with the `_` a digit is given.
 - Rust is serde's: a struct for each object, `deny_unknown_fields` where
   it is closed and a flattened map where its other members are typed;
   `#[serde(tag = ...)]` for a tagged union, each variant a struct of its
@@ -315,12 +317,18 @@ others are in [L1 values](l1.md).
   an `Option` that must be there, and one that may be both an `Option` of an
   `Option`, `Some(None)` where it is null. A type that holds itself by value
   is boxed there, an alias that names itself is a transparent struct, and
-  every path is whole (`::std::…`, `::serde::…`).
+  every path is whole (`::std::…`, `::serde::…`). `mod.rs` re-exports each
+  type through `self::`, so a module named as a crate (`serde`, `uuid`) is
+  never ambiguous beside it. A description is prose: an example fenced with
+  no language, or as Rust, is fenced as `text`, and an indented block is
+  fenced as `text`, so rustdoc never runs it as a test.
 - TypeScript writes an interface for each object, a field that may be left
   out with `?` and one that may be null as `T | null`, quoted where its name
   is no identifier; a union of literals or of types for the rest, and an
   index signature that holds every field's type where other members are
-  typed. Each file imports only types, and `index.ts` exports every one.
+  typed. Each file imports only types, and `index.ts` exports every one. An
+  alias that reaches itself through aliases and unions alone, which
+  TypeScript refuses (TS2456), is `unknown`.
 - PHP writes a final readonly class for each object in one namespace
   (`Types` by default), its fields promoted in its constructor, those that
   must be there first, with a phpstan `@param` where PHP's type says less;
@@ -328,13 +336,17 @@ others are in [L1 values](l1.md).
   tagged union, which each variant implements and whose tag is a field with
   its value as its default, and an alias or an untagged union written where
   it is named, `mixed` where it names itself again. A field that may be left
-  out is `_Unset::Unset` where it is.
+  out is `_Unset::Unset` where it is, and one named apart from the JSON
+  carries the JSON's name in `#[_Json('…')]`, an attribute `_Json.php`
+  declares.
 - Python writes a `kw_only` dataclass for each object and a `type`
   statement (Python 3.12) for the rest, with every annotation read late and
   the types a module names imported for a checker alone. A field that may
   be left out is `_UNSET` where it is; one named apart from the JSON holds
   the JSON's name in its metadata, under `"json"`, and no field is named as
-  a built-in type an annotation names.
+  a built-in type an annotation names. A reader that resolves the
+  annotations at run time hands over the package's names as the local ones:
+  `typing.get_type_hints(Pet, localns=vars(package))`.
 - `kept` hands every file to a grammar of the language before it keeps
   any, and keeps none where one is not read back. The tests read every file
   back with syn, oxc and php-rs-parser in Rust, and with TypeScript's

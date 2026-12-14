@@ -3,7 +3,10 @@
 //! A file for each type, which imports the others it names as types only,
 //! and `index.ts`, which exports every one. A field keeps the JSON's name,
 //! in quotes where it is no identifier, since a TypeScript property may be
-//! any text and a client reads the JSON as it is.
+//! any text and a client reads the JSON as it is. An alias that reaches
+//! itself through aliases and unions alone, with no array, tuple, map or
+//! interface between, is one TypeScript refuses to read (TS2456), so it is
+//! written as `unknown`, as PHP writes `mixed` where it cannot say one.
 
 use lunarlight_schema::Constant;
 
@@ -44,8 +47,11 @@ fn written(plan: &Plan, id: usize, item: &Item) -> String {
     let mut writer = Writer::new(Language::TypeScript);
     writer.comment(HEADER);
     writer.blank();
+    let circular = names_itself(plan, id);
     let mut named = Vec::new();
-    item.body.refers(&mut named);
+    if !circular {
+        item.body.refers(&mut named);
+    }
     named.retain(|other| *other != id);
     named.sort_by(|one, other| plan.stem(*one).cmp(plan.stem(*other)));
     named.dedup();
@@ -60,6 +66,10 @@ fn written(plan: &Plan, id: usize, item: &Item) -> String {
         writer.doc(doc);
     }
     let name = &item.name;
+    if circular {
+        writer.line(&format!("export type {name} = unknown;"));
+        return writer.finish();
+    }
     match &item.body {
         Body::Struct(fields) => interface(&mut writer, plan, name, None, fields),
         Body::Variant {
@@ -82,6 +92,45 @@ fn written(plan: &Plan, id: usize, item: &Item) -> String {
         }
     }
     writer.finish()
+}
+
+/// Whether the alias or untagged union at `id` reaches itself through
+/// aliases and unions alone, each written by its bare name.
+fn names_itself(plan: &Plan, id: usize) -> bool {
+    let mut seen = vec![false; plan.items.len()];
+    let mut next = Vec::new();
+    bare_names(plan, id, &mut next);
+    while let Some(at) = next.pop() {
+        if at == id {
+            return true;
+        }
+        match seen.get_mut(at) {
+            Some(visited) if !*visited => *visited = true,
+            _ => continue,
+        }
+        bare_names(plan, at, &mut next);
+    }
+    false
+}
+
+/// Adds to `into` the items the alias or untagged union at `id` names
+/// bare, as an option of a union written in place: none for any other
+/// item, which an interface or a union of interfaces holds.
+fn bare_names(plan: &Plan, id: usize, into: &mut Vec<usize>) {
+    let options = match plan.item(id).map(|item| &item.body) {
+        Some(Body::Alias(ty)) => std::slice::from_ref(ty),
+        Some(Body::Untagged(options)) => options.as_slice(),
+        _ => return,
+    };
+    for option in options {
+        let mut planned = option;
+        while let Planned::Nullable(inner) = planned {
+            planned = inner;
+        }
+        if let Planned::Item(named) = planned {
+            into.push(*named);
+        }
+    }
 }
 
 /// Writes the interface `name` of `fields`, its tag and the tag's value

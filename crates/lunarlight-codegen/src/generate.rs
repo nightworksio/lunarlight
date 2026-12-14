@@ -42,22 +42,28 @@ const NAMESPACE: &str = "Types";
 ///   `None` where it is left out and `Some(None)` where it is null. A
 ///   struct with `additionalProperties: false` refuses a member it does
 ///   not name. Every path the generator writes is whole (`::std::…`,
-///   `::serde::…`), so that no type of the model hides one.
+///   `::serde::…`, `self::…`), so that no type of the model hides one, and
+///   an example in a description is fenced as `text`, which rustdoc does
+///   not run.
 /// - **TypeScript**: an interface for each object, a field that may be
 ///   left out written with `?` and one that may be null as `T | null`, and
 ///   a union of literals or of types for the rest. Every file imports
-///   only types.
+///   only types. An alias that names itself through aliases and unions
+///   alone is `unknown`.
 /// - **PHP**: a final readonly class for each object, its fields promoted
 ///   in its constructor, with phpstan's types where PHP's own say less; a
 ///   string-backed enum for a closed set of strings, and an interface for
 ///   a tagged union, which each variant's class implements. A field that
 ///   may be left out defaults to `_Unset::Unset`, so that it is told apart
-///   from `null`.
+///   from `null`; one named apart from the JSON carries the JSON's name in
+///   `#[_Json(…)]`.
 /// - **Python**: a `dataclass` for each object, with `kw_only`, and a
 ///   `type` statement (Python 3.12) for the rest. A field that may be left
 ///   out defaults to `_UNSET`, so that it is told apart from `None`; one
 ///   whose name differs from the JSON's holds that in its metadata, under
-///   `"json"`.
+///   `"json"`. A module imports the types it names for a checker alone, so
+///   a reader of the annotations at run time resolves them with the
+///   package's names: `typing.get_type_hints(Pet, localns=vars(package))`.
 ///
 /// Each named type of the model is written under its name, and each type
 /// written in place under one made from where it is (`Pet`'s field

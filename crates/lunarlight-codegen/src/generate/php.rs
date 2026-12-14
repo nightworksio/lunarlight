@@ -5,12 +5,13 @@
 //! of a type and no union of its own, so an alias and an untagged union are
 //! written where they are named, as the union of what they are. One that
 //! names itself, which no PHP type can say, is `mixed` where it is reached
-//! again.
+//! again. A property named apart from the JSON carries the JSON's name in
+//! `#[_Json(…)]`, an attribute `_Json.php` declares, so that a reader or
+//! a writer of the JSON finds it by reflection.
 
 use lunarlight_schema::Constant;
 
-use super::plan::{Body, Fields, Item, Member, Plan, Planned, Remaining};
-use super::python::whole;
+use super::plan::{Body, Fields, Item, Member, Plan, Planned, Remaining, whole};
 use super::{File, HEADER};
 use crate::language::Language;
 use crate::literal::{Quote, Style};
@@ -22,17 +23,41 @@ const UNSET: &str = "_Unset";
 /// The value of a field that is left out.
 const UNSET_CASE: &str = "_Unset::Unset";
 
-/// The files of `plan`: one for each class, enum and interface, and
-/// `_Unset.php` where a field may be left out.
+/// The attribute that holds a property's name in the JSON.
+const JSON: &str = "_Json";
+
+/// Where `_Json` may stand: on a promoted parameter, and so on its property.
+const JSON_TARGETS: &str =
+    "#[\\Attribute(\\Attribute::TARGET_PARAMETER | \\Attribute::TARGET_PROPERTY)]";
+
+/// The files of `plan`: one for each class, enum and interface,
+/// `_Unset.php` where a field may be left out, and `_Json.php` where one
+/// is named apart from the JSON.
 pub(super) fn files(plan: &Plan, namespace: &str) -> Vec<File> {
     let writing = Php { plan, namespace };
-    let mut files = Vec::with_capacity(plan.items.len().saturating_add(1));
+    let mut files = Vec::with_capacity(plan.items.len().saturating_add(2));
     let mut unset = false;
+    let mut json = false;
     for item in &plan.items {
         if let Some((text, wanted)) = writing.item(item) {
-            unset |= wanted;
+            unset |= wanted.unset;
+            json |= wanted.json;
             files.push(File::new(format!("{}.php", item.stem), text));
         }
+    }
+    if json {
+        let mut writer = writing.head();
+        writer.doc("The name a property has in the JSON, where it is named apart from it.");
+        writer.line(JSON_TARGETS);
+        writer.line(&format!("final readonly class {JSON}"));
+        writer.open("{");
+        writer.open("public function __construct(");
+        writer.line("public string $name,");
+        writer.dedent();
+        writer.open(") {");
+        writer.close("}");
+        writer.close("}");
+        files.push(File::new(format!("{JSON}.php"), writer.finish()));
     }
     if unset {
         let mut writer = writing.head();
@@ -52,10 +77,20 @@ struct Php<'a> {
     namespace: &'a str,
 }
 
-/// A parameter of a constructor: its doc, its line, and its phpstan type
-/// where PHP's own says less.
+/// What a file names beside its own types: `_Unset`, where a field may be
+/// left out, and `_Json`, where one is named apart from the JSON.
+#[derive(Default)]
+struct Wants {
+    unset: bool,
+    json: bool,
+}
+
+/// A parameter of a constructor: its doc, its name in the JSON where it is
+/// named apart from it, its line, and its phpstan type where PHP's own
+/// says less.
 struct Parameter {
     doc: Option<String>,
+    json: Option<String>,
     line: String,
     phpstan: Option<String>,
     name: String,
@@ -76,9 +111,10 @@ impl Php<'_> {
         writer
     }
 
-    /// The file of `item`, and whether it names `_Unset`; nothing for an
-    /// alias or an untagged union, which are written where they are named.
-    fn item(&self, item: &Item) -> Option<(String, bool)> {
+    /// The file of `item`, and what it names beside its own types; nothing
+    /// for an alias or an untagged union, which are written where they are
+    /// named.
+    fn item(&self, item: &Item) -> Option<(String, Wants)> {
         if matches!(item.body, Body::Untagged(_) | Body::Alias(_)) {
             return None;
         }
@@ -86,22 +122,22 @@ impl Php<'_> {
         if let Some(doc) = &item.doc {
             writer.doc(doc);
         }
-        let mut unset = false;
+        let mut wants = Wants::default();
         match &item.body {
             Body::Struct(fields) => {
                 writer.line(&format!("final readonly class {}", item.name));
-                unset = self.class(&mut writer, None, fields);
+                wants = self.class(&mut writer, None, fields);
             }
             Body::Variant {
                 union,
+                tag,
                 member,
                 value,
                 fields,
-                ..
             } => {
                 let union = self.plan.name(*union);
                 writer.line(&format!("final readonly class {} implements {union}", item.name));
-                unset = self.class(&mut writer, Some((member, value)), fields);
+                wants = self.class(&mut writer, Some((member, value, tag)), fields);
             }
             Body::Tagged { .. } => {
                 writer.line(&format!("interface {}", item.name));
@@ -118,42 +154,44 @@ impl Php<'_> {
             }
             Body::Untagged(_) | Body::Alias(_) => {}
         }
-        Some((writer.finish(), unset))
+        Some((writer.finish(), wants))
     }
 
-    /// Writes the body of a class of `fields`, its tag's field and value
-    /// among them where it is a variant's, and answers whether a field may
-    /// be left out.
+    /// Writes the body of a class of `fields`, its tag's field, value and
+    /// name in the JSON among them where it is a variant's, and answers what
+    /// it names beside its own types.
     fn class(
         &self,
         writer: &mut Writer,
-        tag: Option<(&String, &String)>,
+        tag: Option<(&String, &String, &String)>,
         fields: &Fields,
-    ) -> bool {
+    ) -> Wants {
         // A parameter with a default before one without is deprecated, so
         // the fields that must be there come first.
         let mut parameters = Vec::with_capacity(fields.fields.len().saturating_add(2));
         for field in fields.fields.iter().filter(|field| field.required) {
             parameters.push(self.parameter(field));
         }
-        if let Some((member, value)) = tag {
+        if let Some((member, value, json)) = tag {
             let value = literal(value);
             parameters.push(Parameter {
                 doc: None,
+                json: (json != member).then(|| json.clone()),
                 line: format!("public string ${member} = {value},"),
                 phpstan: Some(value),
                 name: member.clone(),
             });
         }
-        let mut unset = false;
+        let mut wants = Wants::default();
         for field in fields.fields.iter().filter(|field| !field.required) {
-            unset = true;
+            wants.unset = true;
             parameters.push(self.parameter(field));
         }
         if let Remaining::Typed { name, ty } = &fields.rest {
             let value = self.phpstan(ty, &mut Vec::new());
             parameters.push(Parameter {
                 doc: None,
+                json: None,
                 line: format!("public array ${name} = [],"),
                 phpstan: Some(format!("array<string, {}>", union(value))),
                 name: name.clone(),
@@ -176,6 +214,10 @@ impl Php<'_> {
                 if let Some(doc) = &parameter.doc {
                     writer.doc(doc);
                 }
+                if let Some(json) = &parameter.json {
+                    wants.json = true;
+                    writer.line(&format!("#[{JSON}({})]", literal(json)));
+                }
                 writer.line(&parameter.line);
             }
             writer.dedent();
@@ -183,7 +225,7 @@ impl Php<'_> {
             writer.close("}");
         }
         writer.close("}");
-        unset
+        wants
     }
 
     /// The parameter of `field`, promoted to its property.
@@ -201,6 +243,7 @@ impl Php<'_> {
         let native = declared(native);
         Parameter {
             doc: field.doc.clone(),
+            json: (field.json != field.name).then(|| field.json.clone()),
             line: format!("public {native} ${}{default},", field.name),
             phpstan: (!said).then(|| union(phpstan)),
             name: field.name.clone(),

@@ -5,6 +5,11 @@
 //! and so is the value of a `type` statement, so a module imports the
 //! types it names only for a checker (`typing.TYPE_CHECKING`), and two
 //! types that name each other import nothing of each other when they run.
+//! A reader that resolves the annotations at run time, as one reading a
+//! field's `"json"` name with its type does, hands the package's names
+//! over as the local ones: `typing.get_type_hints(Pet,
+//! localns=vars(package))`, where `package` is the module of
+//! `__init__.py`, which imports every type.
 //!
 //! What the generator writes for itself is imported under a name that
 //! starts with `_`, which no type or field made from words is, and no
@@ -13,7 +18,7 @@
 
 use lunarlight_schema::Constant;
 
-use super::plan::{Body, Fields, Item, Plan, Planned, Remaining};
+use super::plan::{Body, Fields, Item, Plan, Planned, Remaining, whole};
 use super::{File, HEADER};
 use crate::language::Language;
 use crate::literal::Style;
@@ -291,13 +296,6 @@ fn constants(values: &[Constant]) -> String {
         parts.push("None".to_owned());
     }
     parts.join(" | ")
-}
-
-/// Whether a number is written as a whole one, which Python reads as an
-/// `int`.
-pub(super) fn whole(written: &str) -> bool {
-    let digits = written.strip_prefix('-').unwrap_or(written);
-    !digits.is_empty() && digits.bytes().all(|byte| byte.is_ascii_digit())
 }
 
 /// `text` as a Python string literal, in double quotes as Black writes one.

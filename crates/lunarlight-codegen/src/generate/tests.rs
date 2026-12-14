@@ -346,3 +346,77 @@ fn a_namespace_of_no_words_is_the_default() {
     assert!(text(&php, "Root.php").contains("namespace Types;\n"));
     assert_eq!(generator.language(), Language::Php);
 }
+
+#[test]
+fn rust_re_exports_each_type_through_its_own_module() {
+    let rust = files(Language::Rust, EVERY);
+    assert!(text(&rust, "mod.rs").contains("pub use self::index::Index;\n"));
+    // A module named as a crate is, beside that crate, is read through
+    // `self::` and no other way.
+    let serde = files(Language::Rust, r#"{"$defs": {"Serde": {"type": "string"}}}"#);
+    assert!(text(&serde, "mod.rs").contains("mod serde;\n\npub use self::serde::Serde;\n"));
+}
+
+#[test]
+fn a_type_named_from_a_digit_is_named_as_a_type() {
+    let rust = files(Language::Rust, r#"{"$defs": {"2fa": {"type": "string"}}}"#);
+    assert_eq!(paths(&rust), ["mod.rs", "type2fa.rs"]);
+    assert!(text(&rust, "mod.rs").contains("pub use self::type2fa::Type2fa;\n"));
+    let python = files(Language::Python, r#"{"$defs": {"2fa": {"type": "string"}}}"#);
+    assert!(text(&python, "type2fa.py").contains("type Type2fa = str\n"));
+}
+
+#[test]
+fn rust_writes_an_example_in_a_description_as_text_that_is_never_run() {
+    let rust = files(
+        Language::Rust,
+        r#"{"$defs": {"Pet": {"type": "string", "description": "A pet.\n\n```\n{\"name\": 1}\n```\n\n    let x = 1;\n\nDone.\n\n```json\n{}\n```\n\n~~~ rust,ignore\nx\n~~~"}}}"#,
+    );
+    let root = text(&rust, "pet.rs");
+    let doc = "/// A pet.\n///\n/// ```text\n/// {\"name\": 1}\n/// ```\n///\n/// ```text\n\
+               /// let x = 1;\n/// ```\n///\n/// Done.\n///\n/// ```json\n/// {}\n/// ```\n///\n\
+               /// ~~~text\n/// x\n/// ~~~\n";
+    assert!(root.contains(doc), "{root}");
+    assert_eq!(prose_of("    a\n\n    b"), "```text\na\n\nb\n```");
+    assert_eq!(prose_of("a\n    b"), "a\n    b");
+    assert_eq!(prose_of("````\n```\n````"), "````text\n```\n````");
+}
+
+/// `doc` as the Rust generator writes it.
+fn prose_of(doc: &str) -> String {
+    rust::prose(doc)
+}
+
+#[test]
+fn typescript_writes_an_alias_that_names_itself_bare_as_unknown() {
+    let typescript = files(
+        Language::TypeScript,
+        r##"{"$defs": {
+            "A": {"anyOf": [{"type": "null"}, {"$ref": "#/$defs/A"}]},
+            "B": {"oneOf": [{"$ref": "#/$defs/C"}, {"type": "string"}]},
+            "C": {"oneOf": [{"$ref": "#/$defs/B"}, {"type": "integer"}]},
+            "Tree": {"type": "array", "items": {"$ref": "#/$defs/Tree"}}
+        }}"##,
+    );
+    assert!(text(&typescript, "a.ts").ends_with("export type A = unknown;\n"));
+    assert!(text(&typescript, "b.ts").ends_with("export type B = unknown;\n"));
+    assert!(!text(&typescript, "b.ts").contains("import"));
+    assert!(text(&typescript, "tree.ts").ends_with("export type Tree = Tree[];\n"));
+}
+
+#[test]
+fn php_keeps_a_field_s_json_name_where_it_is_named_apart() {
+    let php = files(Language::Php, EVERY);
+    let pet = text(&php, "Pet.php");
+    let renamed = "        #[_Json('x-y')]\n        public bool|_Unset $xY = _Unset::Unset,\n";
+    assert!(pet.contains(renamed));
+    assert!(!pet.contains("#[_Json('type')]"));
+    let json = text(&php, "_Json.php");
+    assert!(json.contains(
+        "#[\\Attribute(\\Attribute::TARGET_PARAMETER | \\Attribute::TARGET_PROPERTY)]\n\
+         final readonly class _Json\n{\n    public function __construct(\n        \
+         public string $name,\n    ) {\n    }\n}\n"
+    ));
+    let plain = files(Language::Php, r#"{"type": "object", "properties": {"name": {}}}"#);
+    assert!(!paths(&plain).contains(&"_Json.php"));
+}

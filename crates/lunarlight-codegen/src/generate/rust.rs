@@ -1,15 +1,21 @@
 //! The types of a plan in Rust, with serde.
 //!
 //! A module for each type, which `mod.rs` declares and re-exports, so that
-//! each refers to another as `super::Name`. Every other path is written
-//! whole, from the root of its crate, so that no type of the model, a
-//! `String`, an `Option` or a `Vec`, hides the one meant.
+//! each refers to another as `super::Name`. It re-exports each through
+//! `self::`, since a module named as a crate, `uuid` for a type `Uuid`
+//! or `serde` for one named `Serde`, is ambiguous beside that crate
+//! otherwise. Every other path is written whole, from the root of its
+//! crate, so that no type of the model, a `String`, an `Option` or a `Vec`,
+//! hides the one meant.
 //!
 //! A struct holds another by value, so a struct that holds itself, or one
 //! that holds it, has no size: each such field is boxed, and every other
 //! is not. A type alias that names itself is no alias at all, so it is
 //! written as a struct of one field that serde reads and writes as that
 //! field.
+//!
+//! A description is written as prose, an example in it fenced as `text`, so
+//! that rustdoc never runs it as a test of the crate the types are in.
 
 use super::plan::{Body, Fields, Item, Members, Plan, Planned, Remaining};
 use super::{File, HEADER};
@@ -107,7 +113,7 @@ impl Rust<'_> {
             writer.blank();
         }
         for item in &items {
-            writer.line(&format!("pub use {}::{};", module(&item.stem), item.name));
+            writer.line(&format!("pub use self::{}::{};", module(&item.stem), item.name));
         }
         if some {
             writer.blank();
@@ -126,7 +132,7 @@ impl Rust<'_> {
         writer.comment(HEADER);
         writer.blank();
         if let Some(doc) = &item.doc {
-            writer.doc(doc);
+            writer.doc(&prose(doc));
         }
         let mut some = false;
         match &item.body {
@@ -140,7 +146,7 @@ impl Rust<'_> {
                 for choice in variants {
                     let doc = self.plan.item(choice.item).and_then(|item| item.doc.as_ref());
                     if let Some(doc) = doc {
-                        writer.doc(doc);
+                        writer.doc(&prose(doc));
                     }
                     let held = self.reference(choice.item, Some(id));
                     writer.line(&format!("#[serde(rename = {})]", literal(&choice.value)));
@@ -201,7 +207,7 @@ impl Rust<'_> {
         writer.open(&format!("pub struct {name} {{"));
         for field in &fields.fields {
             if let Some(doc) = &field.doc {
-                writer.doc(doc);
+                writer.doc(&prose(doc));
             }
             if field.json != field.name.trim_start_matches("r#") {
                 writer.line(&format!("#[serde(rename = {})]", literal(&field.json)));
@@ -391,6 +397,126 @@ fn derive(writer: &mut Writer, traits: &[&str]) {
 /// `ty`, or nothing.
 fn option(ty: &str) -> String {
     format!("::std::option::Option<{ty}>")
+}
+
+/// The words rustdoc reads a fence's info string as Rust by, beside
+/// `edition…` and `ignore-…`.
+const RUST_FENCE: [&str; 7] = [
+    "rust",
+    "should_panic",
+    "no_run",
+    "ignore",
+    "test_harness",
+    "compile_fail",
+    "standalone_crate",
+];
+
+/// `doc` as rustdoc reads it as prose and never as a test. Rustdoc runs a
+/// code block it reads as Rust, an unlabelled fence, one labelled with its
+/// own words, or a block indented four spaces after a blank line, as a
+/// doctest of the crate the types are in, and a schema's description often
+/// holds an example in JSON. So each such fence is labelled `text`, and
+/// each indented block is fenced as `text`.
+pub(super) fn prose(doc: &str) -> String {
+    let doc = doc.replace("\r\n", "\n").replace('\r', "\n");
+    let mut written: Vec<String> = Vec::new();
+    let mut fence: Option<(char, usize)> = None;
+    let mut indented = false;
+    let mut waiting: usize = 0;
+    let mut after_blank = true;
+    for line in doc.split('\n') {
+        if let Some((mark, length)) = fence {
+            if closing(line, mark, length) {
+                fence = None;
+            }
+            written.push(line.to_owned());
+            after_blank = false;
+            continue;
+        }
+        let blank = line.trim().is_empty();
+        if indented {
+            if blank {
+                waiting = waiting.saturating_add(1);
+                continue;
+            }
+            if let Some(code) = unindented(line) {
+                written.extend(std::iter::repeat_n(String::new(), waiting));
+                waiting = 0;
+                written.push(code.to_owned());
+                continue;
+            }
+            written.push("```".to_owned());
+            written.extend(std::iter::repeat_n(String::new(), waiting));
+            waiting = 0;
+            indented = false;
+            after_blank = true;
+        }
+        if after_blank && !blank && let Some(code) = unindented(line) {
+            written.push("```text".to_owned());
+            written.push(code.to_owned());
+            indented = true;
+            continue;
+        }
+        match opening(line) {
+            Some((mark, length, info)) => {
+                fence = Some((mark, length));
+                if read_as_rust(info) {
+                    let open = line.len().saturating_sub(info.len());
+                    written.push(format!("{}text", line.get(..open).unwrap_or(line)));
+                } else {
+                    written.push(line.to_owned());
+                }
+            }
+            None => written.push(line.to_owned()),
+        }
+        after_blank = blank;
+    }
+    if indented {
+        written.push("```".to_owned());
+        written.extend(std::iter::repeat_n(String::new(), waiting));
+    }
+    written.join("\n")
+}
+
+/// The line of an indented code block without its indentation: four
+/// spaces, or a tab, which reaches the same column.
+fn unindented(line: &str) -> Option<&str> {
+    line.strip_prefix("    ").or_else(|| line.strip_prefix('\t'))
+}
+
+/// The mark, the length and the info string of the fence `line` opens: up
+/// to three spaces, then three or more of one of `` ` `` and `~`.
+fn opening(line: &str) -> Option<(char, usize, &str)> {
+    let trimmed = line.trim_start_matches(' ');
+    if line.len().saturating_sub(trimmed.len()) > 3 {
+        return None;
+    }
+    let mark = trimmed.chars().next().filter(|mark| matches!(mark, '`' | '~'))?;
+    let length = trimmed.chars().take_while(|one| *one == mark).count();
+    let info = trimmed.get(length..)?;
+    (length >= 3 && !(mark == '`' && info.contains('`'))).then_some((mark, length, info))
+}
+
+/// Whether `line` closes a fence of `length` of `mark`.
+fn closing(line: &str, mark: char, length: usize) -> bool {
+    let trimmed = line.trim_start_matches(' ');
+    let run = trimmed.chars().take_while(|one| *one == mark).count();
+    line.len().saturating_sub(trimmed.len()) <= 3
+        && run >= length
+        && trimmed.get(run..).is_some_and(|rest| rest.trim().is_empty())
+}
+
+/// Whether rustdoc reads a fence of `info` as Rust: where one of its words
+/// is one of rustdoc's own, or none is another's.
+fn read_as_rust(info: &str) -> bool {
+    let rustdoc = |word: &str| {
+        RUST_FENCE.contains(&word) || word.starts_with("edition") || word.starts_with("ignore-")
+    };
+    let words: Vec<&str> = info
+        .split(|one: char| one == ',' || one.is_whitespace())
+        .filter(|word| !word.is_empty())
+        .collect();
+    words.iter().any(|word| rustdoc(word)) || words.is_empty()
 }
 
 /// `text` as a Rust string literal.

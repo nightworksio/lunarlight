@@ -298,10 +298,13 @@ impl Planner {
 
     /// The name of a type `text` gives, and the stem of its file, each
     /// free: as it is, or with the first number from 2 that frees both. A
-    /// text with no letter is named as a type, so that no name is digits
-    /// alone, which a Rust module of the same name would hide.
+    /// text with no letter, or one whose first word starts with a digit, is
+    /// named as a type, so that no name starts with the `_` a digit is
+    /// given: that name would be its file's stem too, and a Rust module or
+    /// a Python field of the same name would hide it.
     fn free(&self, text: &str) -> (String, String) {
-        let lettered = if text.bytes().any(|byte| byte.is_ascii_alphabetic()) {
+        let first = text.bytes().find(u8::is_ascii_alphanumeric);
+        let lettered = if first.is_some_and(|byte| byte.is_ascii_alphabetic()) {
             text.to_owned()
         } else {
             format!("type {text}")
@@ -531,6 +534,13 @@ fn strings(values: &[Constant]) -> Option<Vec<String>> {
             _ => None,
         })
         .collect()
+}
+
+/// Whether a number is written as a whole one: digits alone, after a sign
+/// or none, which each language reads as an integer rather than a float.
+pub(super) fn whole(written: &str) -> bool {
+    let digits = written.strip_prefix('-').unwrap_or(written);
+    !digits.is_empty() && digits.bytes().all(|byte| byte.is_ascii_digit())
 }
 
 /// The stem of the file the type `name` is written to in `language`: the
