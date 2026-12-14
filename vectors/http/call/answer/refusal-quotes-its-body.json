@@ -15,7 +15,8 @@
     "ok": {
       "kind": "status",
       "status": 404,
-      "said": "{\"message\":\"Not Found\"}"
+      "said": "{\"message\":\"Not Found\"}",
+      "most_bytes": null
     }
   }
 }

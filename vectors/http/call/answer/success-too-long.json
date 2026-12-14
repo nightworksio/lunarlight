@@ -9,13 +9,15 @@
         "application/json"
       ]
     ],
-    "body": null
+    "body": null,
+    "most_bytes": 1048576
   },
   "expect": {
     "ok": {
       "kind": "too_long",
       "status": 200,
-      "said": null
+      "said": null,
+      "most_bytes": 1048576
     }
   }
 }

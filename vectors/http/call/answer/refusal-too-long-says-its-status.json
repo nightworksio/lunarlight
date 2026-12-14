@@ -4,13 +4,15 @@
   "input": {
     "status": 503,
     "headers": [],
-    "body": null
+    "body": null,
+    "most_bytes": 1048576
   },
   "expect": {
     "ok": {
       "kind": "status",
       "status": 503,
-      "said": null
+      "said": null,
+      "most_bytes": null
     }
   }
 }

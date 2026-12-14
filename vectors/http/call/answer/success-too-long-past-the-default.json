@@ -1,0 +1,18 @@
+{
+  "component": "http",
+  "case": "call/answer/success-too-long-past-the-default",
+  "input": {
+    "status": 200,
+    "headers": [],
+    "body": null,
+    "most_bytes": 134217728
+  },
+  "expect": {
+    "ok": {
+      "kind": "too_long",
+      "status": 200,
+      "said": null,
+      "most_bytes": 134217728
+    }
+  }
+}

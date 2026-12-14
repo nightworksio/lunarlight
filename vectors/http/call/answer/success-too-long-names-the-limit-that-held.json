@@ -1,0 +1,23 @@
+{
+  "component": "http",
+  "case": "call/answer/success-too-long-names-the-limit-that-held",
+  "input": {
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": null,
+    "most_bytes": 65536
+  },
+  "expect": {
+    "ok": {
+      "kind": "too_long",
+      "status": 200,
+      "said": null,
+      "most_bytes": 65536
+    }
+  }
+}
