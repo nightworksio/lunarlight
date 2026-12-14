@@ -35,7 +35,13 @@ final class CrawlVectorsTest extends VectorsTestCase
                 str_starts_with($case, 'sitemap/write/') => self::write($input),
                 default => throw new RuntimeException("no kind of case {$case}"),
             }];
-        } catch (SitemapError | WriteError $refused) {
+        } catch (SitemapError $refused) {
+            // An error of the XML is at a byte each reader says for itself, so its line is not
+            // compared.
+            return $refused->kind() === 'xml'
+                ? ['error' => $refused->kind()]
+                : ['error' => $refused->kind(), 'line' => $refused->sitemapLine];
+        } catch (WriteError $refused) {
             return ['error' => $refused->kind()];
         }
     }
