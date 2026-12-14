@@ -10,15 +10,26 @@ import {
     ENTRY_KINDS,
     File,
     ForgeError,
+    type HttpRequest,
     type HttpResponse,
     type Kind,
+    Limits,
     Revision,
+    type Step,
 } from '../src/index.ts';
 import { exposedBody } from '@nightworksio/lunarlight-http';
 import { entryKindOf } from '../src/tree.ts';
 import { kindOf } from './thrown.ts';
 
 const SHA = '0123456789abcdef0123456789abcdef01234567';
+
+/** The request `step` sends. */
+function sent(step: Step<unknown>): HttpRequest {
+    if (step.act !== 'send') {
+        throw new TypeError('the flow sends no request');
+    }
+    return step.request;
+}
 
 /** A response of `status` and `body`. */
 function response(status: number, body: string | Uint8Array | null): HttpResponse {
@@ -117,6 +128,56 @@ describe('files on a branch', () => {
             flow.answer(response(200, branch));
             flow.answer(response(200, '{"type":"file","sha":"s1"}'));
             expect(kindOf(() => flow.answer(response(200, second)))).toBe(kind);
+        }
+    });
+
+    test("GitHub's blob is written sealed, and its tree in the open", () => {
+        const change = Change.new('m').create('a', 'hunter2').create('b', 'y');
+        const flow = Api.github().repository('a/b').commitFiles('main', change);
+        flow.start();
+        const head = '{"commit":{"sha":"h","commit":{"tree":{"sha":"t"}}}}';
+        flow.answer(response(200, head));
+        flow.answer(response(404, null));
+        const blob = sent(flow.answer(response(404, null)));
+        expect(blob.url.expose()).toBe('https://api.github.com/repos/a/b/git/blobs');
+        expect(JSON.stringify(blob)).not.toContain('aHVudGVyMg');
+        expect(exposedBody(blob)).toContain('aHVudGVyMg');
+        flow.answer(response(201, '{"sha":"b1"}'));
+        const tree = sent(flow.answer(response(201, '{"sha":"b2"}')));
+        expect(tree.body).toBe(
+            '{"base_tree":"t","tree":[{"mode":"100644","path":"a","sha":"b1","type":"blob"},{"mode":"100644","path":"b","sha":"b2","type":"blob"}]}',
+        );
+    });
+
+    test("GitHub's file past the bytes an answer is read within is too long, and one within is read by its blob", () => {
+        const read = (size: number) => {
+            const flow = Api.github()
+                .limits(new Limits().answer(10))
+                .repository('a/b')
+                .file('main', 'a');
+            flow.start();
+            return flow.answer(
+                response(200, `{"type":"file","sha":"s","size":${String(size)},"content":""}`),
+            );
+        };
+        expect(kindOf(() => read(11))).toBe('too_long');
+        expect(
+            sent(read(10))
+                .headers.find(([name]) => name === 'Accept')?.[1]
+                .expose(),
+        ).toBe('application/vnd.github.raw+json');
+    });
+
+    test('a write the forge refuses as a conflict says its status and what the forge said', () => {
+        const flow = Api.github()
+            .repository('a/b')
+            .commitFiles('main', Change.new('m').create('a', 'x'));
+        flow.start();
+        try {
+            flow.answer(response(409, '{"message":"a is there"}'));
+            expect.unreachable();
+        } catch (error) {
+            expect(error).toMatchObject({ kind: 'conflict', status: 409, said: 'a is there' });
         }
     });
 

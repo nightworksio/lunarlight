@@ -344,6 +344,12 @@ describe('an answer', () => {
         expect(refusal('forgejo', response(429)).wait).toBeUndefined();
     });
 
+    test("a GitHub refusal that names the rate limit is the rate limit's on a 403 alone", () => {
+        const said = '{"message":"API rate limit exceeded for 1.2.3.4"}';
+        expect(refusal('github', response(403, said)).kind).toBe('rate_limited');
+        expect(refusal('github', response(422, said)).kind).toBe('answered');
+    });
+
     test('what the forge said is kept short and withheld', () => {
         const said = (body: string | Uint8Array | null) =>
             refusal('github', response(422, body)).said;
@@ -361,6 +367,7 @@ describe('an answer', () => {
             '[1]',
             '{"message":"a","message":"b"}',
             '{"message":"a","error":"b","error":"c"}',
+            '{"message":1e400}',
             new Uint8Array([0x7b, 0xff, 0x7d]),
             null,
         ]) {
@@ -392,6 +399,10 @@ describe('an answer', () => {
             [
                 '[5e-324,1.7976931348623157e308,0.000001,1234.5e10]',
                 '[5e-324,1.7976931348623157e+308,1e-6,12345000000000.0]',
+            ],
+            [
+                '[99999999999999999999,-9999999999999999999,100000000000000000000,1234567890123456.7]',
+                '[1e+20,-1e+19,1e+20,1234567890123456.8]',
             ],
             ['["\\u0001"]', '["\\u0001"]'],
             ['{"ab":1,"a":2}', '{"a":2,"ab":1}'],
@@ -619,6 +630,10 @@ describe('a moment', () => {
             '2026-10-28T21:42:40Z UTC',
             '2026-10-28 21:42:40 +02:00 UTC',
             ' UTC',
+            'x 2026-10-28 21:42:40 UTC',
+            '2026-10-28 21:42:40 UTCx',
+            '2026-10-28 21:42:40 UTC ',
+            '2026-10-28\t21:42:40 UTC',
         ]) {
             expect(
                 kindOf(() => hookAt(written)),

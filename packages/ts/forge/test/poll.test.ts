@@ -328,9 +328,10 @@ describe('a poll of every item listed', () => {
     test('takes the poll it came from over', () => {
         const poll = repository.issues('all').readBack(before(), 4);
         const every = poll.every();
-        expect(() => poll.start()).toThrow(TypeError);
-        expect(() => poll.answer({ status: 404, headers: [], body: '{}' })).toThrow(TypeError);
-        expect(() => poll.every()).toThrow(TypeError);
+        const taken = new TypeError('the poll was taken over by every()');
+        expect(() => poll.start()).toThrow(taken);
+        expect(() => poll.answer({ status: 404, headers: [], body: '{}' })).toThrow(taken);
+        expect(() => poll.every()).toThrow(taken);
         every.start();
         expect(every.answer({ status: 404, headers: [], body: '{}' })).toEqual({
             act: 'done',

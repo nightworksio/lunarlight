@@ -243,6 +243,18 @@ describe('a token', () => {
         ] as const) {
             expect(reaching.within(new Narrowing().repository(name)), name).toBe(within);
         }
+        // Each repository and each permission asked for is there, by name or by id.
+        expect(reaching.within(new Narrowing().repositoryId(1))).toBe(true);
+        expect(reaching.within(new Narrowing().repositoryId(1).repositoryId(2))).toBe(false);
+        expect(reaching.within(new Narrowing().repository('hello-world').repository('x'))).toBe(
+            false,
+        );
+        expect(
+            made.within(
+                new Narrowing().permission('contents', 'read').permission('issues', 'read'),
+            ),
+        ).toBe(false);
+        expect(inspect(made)).toMatch(/^InstallationToken /);
         const nulled = await asserted
             .installationToken(9)
             .run(
