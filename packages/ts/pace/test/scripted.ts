@@ -1,11 +1,18 @@
-// What the tests share: a request of the notes, its answers, and a sender that answers with
-// statuses in turn, the tools' `Scripted`.
+// What the tests share: a request of the notes, its answers, a sender that answers with statuses in
+// turn, the tools' `Scripted`, and a clock with a timer that moves it.
 
+import { StoppedClock, StoppedTimer } from '@nightworksio/lunarlight-clock';
 import type { HttpRequest, HttpResponse } from '@nightworksio/lunarlight-http';
 import { HttpError, httpRequest } from '@nightworksio/lunarlight-http';
 import { SecretText } from '@nightworksio/lunarlight-secret';
 
 import { Scripted } from '../../tools/flows.ts';
+
+/** A clock at 1970 and a timer whose waits move it. */
+export function time(): [StoppedClock, StoppedTimer] {
+    const clock = new StoppedClock(new Date(0));
+    return [clock, new StoppedTimer(clock)];
+}
 
 /** Where the requests of the tests go. */
 export const NOTES = 'https://api.example/notes';

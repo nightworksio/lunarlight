@@ -1,20 +1,14 @@
 import { HeaderError, HttpError, httpRequest } from '@nightworksio/lunarlight-http';
-import { StoppedClock, StoppedTimer } from '@nightworksio/lunarlight-clock';
+import { StoppedClock } from '@nightworksio/lunarlight-clock';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 import { expect, test } from 'vitest';
 
 import { Scripted } from '../../tools/flows.ts';
 import { rejected } from '../../tools/thrown.ts';
 import { AtOnce, Budget, Pace, Rate } from '../src/index.ts';
-import { NOTES, answer, request } from './scripted.ts';
+import { NOTES, answer, request, time } from './scripted.ts';
 
 const SECOND = 1000;
-
-/** A clock at 1970 and a timer whose waits move it. */
-function time(): [StoppedClock, StoppedTimer] {
-    const clock = new StoppedClock(new Date(0));
-    return [clock, new StoppedTimer(clock)];
-}
 
 /** A sender that answers `count` requests, each with `body`. */
 function answering(count: number, body = '[]'): Scripted {

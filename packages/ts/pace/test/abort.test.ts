@@ -1,21 +1,15 @@
 // A request given up through the signal its sending carries, in each sender that waits.
-import { StoppedClock, StoppedTimer, type Timer } from '@nightworksio/lunarlight-clock';
+import type { StoppedTimer, Timer } from '@nightworksio/lunarlight-clock';
 import type { HttpRequest, HttpResponse, Send, Sending } from '@nightworksio/lunarlight-http';
 import { expect, test } from 'vitest';
 
 import { Scripted } from '../../tools/flows.ts';
 import { rejected } from '../../tools/thrown.ts';
 import { AtOnce, Backoff, Breaking, Held, Pace, Rate, Retrying, Trip } from '../src/index.ts';
-import { answer, answering, request } from './scripted.ts';
+import { answer, answering, request, time } from './scripted.ts';
 
 const SECOND = 1000;
 const GIVEN_UP = new Error('given up');
-
-/** A clock at 1970 and a timer whose waits move it. */
-function time(): [StoppedClock, StoppedTimer] {
-    const clock = new StoppedClock(new Date(0));
-    return [clock, new StoppedTimer(clock)];
-}
 
 /** A timer that waits as `timer` does, and aborts `giving` as its first wait begins. */
 function aborting(timer: StoppedTimer, giving: AbortController): Timer {
