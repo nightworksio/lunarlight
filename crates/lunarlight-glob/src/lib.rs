@@ -30,8 +30,11 @@
 //!   first, and [`Glob::captures_with`] holds each named slot, such as the
 //!   `{locale}` of `lang/{locale}/*.php`, to a predicate the caller gives,
 //!   asked with a [`Candidate`]: the text and what of the path follows it.
-//!   A file is found where it is, and its place with another language is
-//!   written from what its wildcards took.
+//!   A file is found where it is, and [`Glob::fill`] writes its place with
+//!   another language from what its wildcards took, a slot given a new
+//!   value: `docs/{locale}/**` over `docs/en/a/b.md`, with `locale` as
+//!   `nl`, writes `docs/nl/a/b.md`. It refuses a text a wildcard would not
+//!   take, so the path written is one the glob matches.
 //! - [`stays_below`] says whether a path read from a directory stays in it:
 //!   relative, parted by `/`, and climbing through no `..`.
 //!
@@ -75,6 +78,11 @@
 //! let found = lang.captures_with("lang/nl/auth.php", known);
 //! assert_eq!(found.as_ref().and_then(|found| found.named("locale")), Some("nl"));
 //! assert!(lang.captures_with("lang/vendor/auth.php", known).is_none());
+//!
+//! let docs = Glob::with("docs/{locale}/**", Options::new().slots(true))?;
+//! if let Some(found) = docs.captures("docs/en/a/b.md") {
+//!     assert_eq!(docs.fill(&found, &[("locale", "nl")])?, "docs/nl/a/b.md");
+//! }
 //! # Ok::<(), lunarlight_glob::Error>(())
 //! ```
 

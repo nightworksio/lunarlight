@@ -1,8 +1,10 @@
-//! Why a glob or a path is refused.
+//! Why a glob or a path is refused, or a path cannot be written back.
 
 use std::fmt;
 
-/// Why a glob is refused, or why a path does not stay below its root.
+/// Why a glob is refused, why a path does not stay below its root, or why
+/// a glob cannot write a path back from what its wildcards took
+/// ([`Glob::fill`](crate::Glob::fill)).
 ///
 /// Each holds a number at most and nothing of the text, so any of them may
 /// be printed.
@@ -32,6 +34,23 @@ pub enum Error {
     /// Read [`strict`](crate::Options::strict)ly, a range of a class whose
     /// end is below its start, such as `[z-a]`, which holds nothing.
     Backward,
+    /// A `?` or a class of the glob that no capture gives a text, which it
+    /// cannot write back as nothing.
+    Unfilled,
+    /// A text given a wildcard within a segment holds a `/`, which would
+    /// make the path written another segment deeper.
+    Slash,
+    /// A text given a named slot is longer than a slot takes.
+    SlotTooLong {
+        /// How long the text is, in bytes.
+        length: usize,
+        /// The most bytes a slot takes.
+        most: usize,
+    },
+    /// A text given a wildcard is not one it takes: a `?` or a class given
+    /// other than one character it takes, or a deep segment before more of
+    /// the glob given a text that is not empty and does not end in `/`.
+    Untaken,
 }
 
 impl Error {
@@ -46,6 +65,10 @@ impl Error {
             Self::Backslash => "backslash",
             Self::Unclosed => "unclosed",
             Self::Backward => "backward",
+            Self::Unfilled => "unfilled",
+            Self::Slash => "slash",
+            Self::SlotTooLong { .. } => "slot_too_long",
+            Self::Untaken => "untaken",
         }
     }
 }
@@ -66,6 +89,15 @@ impl fmt::Display for Error {
             Self::Backward => f.write_str(
                 "a range of a class of it ends below where it starts, and holds nothing",
             ),
+            Self::Unfilled => {
+                f.write_str("a `?` or a class of the glob has no text to be written back with")
+            }
+            Self::Slash => f.write_str("a text given a wildcard within a segment holds a `/`"),
+            Self::SlotTooLong { length, most } => write!(
+                f,
+                "a text given a slot is {length} bytes long, and a slot takes at most {most}"
+            ),
+            Self::Untaken => f.write_str("a text given a wildcard of the glob is not one it takes"),
         }
     }
 }
@@ -92,6 +124,17 @@ mod tests {
             (Error::Absolute, "absolute", "root of a file system"),
             (Error::Parent, "parent", "`..`"),
             (Error::Backslash, "backslash", "`\\`"),
+            (Error::Unfilled, "unfilled", "no text"),
+            (Error::Slash, "slash", "holds a `/`"),
+            (
+                Error::SlotTooLong {
+                    length: 300,
+                    most: 255,
+                },
+                "slot_too_long",
+                "300 bytes long, and a slot takes at most 255",
+            ),
+            (Error::Untaken, "untaken", "not one it takes"),
         ] {
             assert_eq!(error.kind(), kind);
             assert!(error.to_string().contains(said), "{error}");

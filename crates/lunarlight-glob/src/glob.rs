@@ -917,6 +917,7 @@ pub fn stays_below(path: &str) -> Result<(), Error> {
 }
 
 mod captures;
+mod fill;
 mod overlap;
 
 pub use captures::{Candidate, Capture, Captures, Wildcard};

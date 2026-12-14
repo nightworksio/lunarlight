@@ -9,8 +9,8 @@ use crate::{Error, Limits, MOST_BYTES, MOST_PRODUCT, MOST_SLOT};
 
 #[test]
 fn the_tables_are_the_constants() {
-    // A glob too long is said with its length and the bound, which the
-    // twins write into the same words.
+    // A glob too long, and a slot's text too long, are said with a length
+    // and a bound, which the twins write into the same words.
     let kinds = [
         Error::TooLong {
             length: 5000,
@@ -21,6 +21,13 @@ fn the_tables_are_the_constants() {
         Error::Backslash,
         Error::Unclosed,
         Error::Backward,
+        Error::Unfilled,
+        Error::Slash,
+        Error::SlotTooLong {
+            length: 300,
+            most: 255,
+        },
+        Error::Untaken,
     ]
     .map(|kind| json!([kind.kind(), kind.to_string()]));
     let limits = Limits::new();
