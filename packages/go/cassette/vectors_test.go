@@ -102,7 +102,7 @@ func replayed(given map[string]any, held *cassette.Cassette) (any, error) {
 		var went *cassette.UnansweredError
 		switch {
 		case err == nil:
-			answers = append(answers, map[string]any{"status": response.Status, "body": string(response.Body)})
+			answers = append(answers, map[string]any{"status": response.Status, "headers": response.Headers, "body": string(response.Body)})
 		case now > before:
 			answers = append(answers, nil)
 		case errors.As(err, &went):
