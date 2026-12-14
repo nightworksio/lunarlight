@@ -9,16 +9,22 @@ mod suite {
     use lunarlight_testkit::hosted::said;
     use wasm_bindgen::prelude::*;
 
-    /// Runs the suite of a store over `opened`, and the suites of a lease
-    /// and of limits over it, and answers what failed.
+    /// Runs the suite of a store over `deno`, and the suites of a lease and
+    /// of limits over it, then all three over `counting`, a store that
+    /// stands in for Deno KV as a host other than Deno may, and answers
+    /// what failed of each.
     #[wasm_bindgen]
-    pub async fn conformance(opened: JsValue) -> String {
-        let kv = DenoKv::new(opened);
-        said([
-            kv_conformance().run(&kv).await,
-            lease_conformance().run(&kv).await,
-            limit_conformance().run(&kv).await,
-        ])
+    pub async fn conformance(deno: JsValue, counting: JsValue) -> String {
+        let mut ran = Vec::new();
+        for opened in [deno, counting] {
+            let kv = DenoKv::new(opened);
+            ran.extend([
+                kv_conformance().run(&kv).await,
+                lease_conformance().run(&kv).await,
+                limit_conformance().run(&kv).await,
+            ]);
+        }
+        said(ran)
     }
 
     /// Whether the versionstamp of a key, in upper case, is held: answers

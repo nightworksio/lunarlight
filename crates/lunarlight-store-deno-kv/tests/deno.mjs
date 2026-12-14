@@ -75,8 +75,7 @@ try {
   initSync({ module: readFileSync(join(out, "suite_bg.wasm")) });
 
   using kv = await Deno.openKv(":memory:");
-  const suites = [await conformance(kv), await conformance(counting())];
-  console.log(suites.every((said) => said === "it conforms") ? "it conforms" : suites.join("\n"));
+  console.log(await conformance(kv, counting()));
   const upper = await respelled(kv);
   if (upper !== "not held") console.log(upper);
 
