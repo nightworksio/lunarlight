@@ -109,8 +109,8 @@ pub use history::{
     PAGE_MESSAGES, PAGE_STATUSES, Page,
 };
 pub use inbox::{
-    Command, Inbox, Interaction, MOST_ANSWER_PARTS, MOST_DELIVERY_BYTES, MOST_KEYS_BYTES,
-    MOST_PREFIX_BYTES, Press, Reply, SLACK_HOOKS, Seen, TEAMS_CHANNEL, Vouched,
+    Command, Inbox, Interaction, MOST_ANSWER_PARTS, MOST_DELIVERY_BYTES, MOST_PREFIX_BYTES, Press,
+    Reply, SLACK_HOOKS, Seen, TEAMS_CHANNEL, Vouched,
 };
 pub use limits::{Limits, MOST_PARTS};
 pub use mention::{MOST_MENTION_NAME_CHARS, MOST_MENTIONS, Mention, Whom};

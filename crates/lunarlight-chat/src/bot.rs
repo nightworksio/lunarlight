@@ -5,6 +5,7 @@ use lunarlight_http::Request;
 use lunarlight_oauth::vendors::microsoft::{self, Tenant, default_scope};
 use lunarlight_oauth::{Client, Grant};
 use lunarlight_secret::Secret;
+use lunarlight_webhook::openid::BotFramework;
 
 /// The most bytes of a Teams bot's message, counted as UTF-16: 80 KB, read
 /// as thousands of bytes, the size Microsoft says is delivered within its
@@ -90,26 +91,19 @@ impl Cloud {
         }
     }
 
-    /// The address of the Bot Framework's metadata document, which names
-    /// the keys that sign each token vouching for what Teams posts to a
-    /// bot (the authentication page, "Authenticate requests from the Bot
-    /// Connector service to your bot", step 2; the GCC High page,
+    /// The cloud of the Bot Framework that vouches for what Teams posts to
+    /// a bot of this cloud, as `lunarlight-webhook` checks its token: its
+    /// [`issuer`](BotFramework::issuer) and the
+    /// [`metadata`](BotFramework::metadata) document that names its keys.
+    /// The Department of Defense's environment is served by Azure
+    /// Government's (the GCC High page, `ToBotFromChannelTokenIssuer` and
     /// `ToBotFromChannelOpenIdMetadataUrl`).
     #[must_use]
-    pub const fn openid(self) -> &'static str {
+    pub const fn bot_framework(self) -> BotFramework {
         match self {
-            Self::Public => "https://login.botframework.com/v1/.well-known/openidconfiguration",
-            Self::UsGovernment | Self::UsGovernmentDod => {
-                "https://login.botframework.azure.us/v1/.well-known/openidconfiguration"
-            }
+            Self::Public => BotFramework::Public,
+            Self::UsGovernment | Self::UsGovernmentDod => BotFramework::UsGovernment,
         }
-    }
-
-    /// The issuer each such token names (the same pages, step 4;
-    /// `ToBotFromChannelTokenIssuer`).
-    #[must_use]
-    pub const fn issuer(self) -> &'static str {
-        self.resource()
     }
 
     /// The request that signs the bot `app_id` in with its client secret

@@ -39,7 +39,8 @@ lunarlight-secret.workspace = true
 # reads too.
 lunarlight-slack.workspace = true
 # What vouches for each command and press a chat sends in: its signature,
-# its token, or a Teams bot's token checked under its rules.
+# its token, or a Teams bot's token checked under the Bot Framework's
+# rules, with the keys of its set endorsed for Teams.
 lunarlight-webhook = { workspace = true, features = ["id-token"] }
 # Where a grapheme ends, so a title is never shortened inside one.
 unicode-segmentation.workspace = true

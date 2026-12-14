@@ -16,8 +16,6 @@ use crate::error::{Error, Kind};
 use crate::history::{at, text_at};
 use crate::vendor::Vendor;
 
-/// The claim naming the service URL a token vouches for.
-pub(super) const SERVICE_URL: &str = "serviceUrl";
 /// The type of an activity that carries a member's message.
 const MESSAGE: &str = "message";
 /// The type of an activity that asks the bot for an answer at once.

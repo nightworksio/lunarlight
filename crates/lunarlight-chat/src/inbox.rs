@@ -11,13 +11,11 @@
 //! where it was given and by whom, and the [`Reply`] its answer goes
 //! through, which [`Target::answer`](crate::Target::answer) writes.
 
-use std::time::Duration;
-
-use lunarlight_crypto::{Algorithm, JwkSet};
+use lunarlight_crypto::JwkSet;
 use lunarlight_http::base::origin_of;
 use lunarlight_json::{Document, Limits, New, Node, Options, Value, parse_unique};
 use lunarlight_secret::Secret;
-use lunarlight_webhook::openid::{IdToken, Rules};
+use lunarlight_webhook::openid::{BotFramework, IdToken, Rules, SERVICE_URL};
 use lunarlight_webhook::{ProofKind, Scheme, Verified, vendors};
 
 use crate::bot::Cloud;
@@ -37,8 +35,6 @@ pub use reply::MOST_ANSWER_PARTS;
 /// whole message its button is on, blocks and all, and a Matrix
 /// transaction many events, each well within this.
 pub const MOST_DELIVERY_BYTES: usize = 1024 * 1024;
-/// The most bytes of the Bot Framework's key set that is read.
-pub const MOST_KEYS_BYTES: usize = 1024 * 1024;
 /// The most bytes of a Matrix command's prefix.
 pub const MOST_PREFIX_BYTES: usize = 64;
 /// Where Slack's response URLs lie: an answer goes to one there alone.
@@ -52,9 +48,6 @@ pub const TEAMS_CHANNEL: &str = "msteams";
 /// How deep a delivery is read: a Slack press nests the blocks of its
 /// message, and nothing read is deeper than five objects below the top.
 const MOST_DELIVERY_DEPTH: usize = 64;
-/// How far a Teams bot's token's times may lie from the clock: the five
-/// minutes the Bot Framework's authentication page names ("Step 4").
-const TEAMS_SKEW: Duration = Duration::from_secs(300);
 /// The type of an invoke's answer that Teams shows the presser as a
 /// message
 /// (<https://learn.microsoft.com/en-us/microsoftteams/platform/task-modules-and-cards/cards/universal-actions-for-adaptive-cards/overview>).
@@ -455,54 +448,37 @@ impl Inbox {
         }
     }
 
-    /// The rules a Teams bot's token is checked under: issued by the
-    /// cloud's [`issuer`](Cloud::issuer) for the bot, signed with RS256,
-    /// its times held give or take five minutes. The keys it is checked
-    /// with are those of the cloud's [`openid`](Cloud::openid) document's
-    /// key set that [`endorsed`](Self::endorsed) keeps. Other services
-    /// sign the delivery, and have none.
+    /// The rules a Teams bot's token is checked under: those of
+    /// `lunarlight-webhook`'s [`BotFramework`] for the bot, of its cloud's
+    /// [`bot_framework`](Cloud::bot_framework). The keys it is checked
+    /// with are those of the key set the framework's
+    /// [`metadata`](BotFramework::metadata) document names that
+    /// [`endorsed`](Self::endorsed) keeps. Other services sign the
+    /// delivery, and have none.
     #[must_use]
     pub fn rules(&self) -> Option<Rules> {
         match &self.taking {
-            Taking::Teams { app, cloud, .. } => Some(
-                Rules::jwt(cloud.issuer(), app.as_str())
-                    .algorithms(&[Algorithm::RsaPkcs1Sha256])
-                    .leeway(TEAMS_SKEW),
-            ),
+            Taking::Teams { app, cloud, .. } => Some(cloud.bot_framework().rules(app.as_str())),
             _ => None,
         }
     }
 
     /// The keys of the Bot Framework's key set `keys` that are endorsed for
-    /// Teams, [`TEAMS_CHANNEL`]: a token signed with a key endorsed only
-    /// for another channel is not taken from Teams.
+    /// Teams, [`TEAMS_CHANNEL`], as [`BotFramework::endorsed`] keeps them:
+    /// a token signed with a key endorsed only for another channel is not
+    /// taken from Teams.
     ///
     /// # Errors
     ///
-    /// [`Kind::Unread`] where `keys` is longer than [`MOST_KEYS_BYTES`] or
-    /// is not a key set; [`Kind::Unsupported`] for every service but
-    /// Teams.
+    /// [`Kind::Unread`] where `keys` is not a key set `lunarlight-crypto`
+    /// reads within its limits; [`Kind::Unsupported`] for every service
+    /// but Teams.
     pub fn endorsed(&self, keys: &[u8]) -> Result<JwkSet, Error> {
         let vendor = self.vendor();
         if vendor != Vendor::Teams {
             return Err(Error::of(Kind::Unsupported, vendor));
         }
-        let unread = || Error::of(Kind::Unread, vendor);
-        let read = document(keys, MOST_KEYS_BYTES).ok_or_else(unread)?;
-        let set = at(&read.root(), "keys").ok_or_else(unread)?;
-        let kept: Vec<&str> = set
-            .children()
-            .filter(|key| {
-                at(key, "endorsements").is_some_and(|endorsements| {
-                    endorsements
-                        .children()
-                        .any(|channel| channel.as_str() == Some(TEAMS_CHANNEL))
-                })
-            })
-            .map(|key| key.raw())
-            .collect();
-        let written = format!("{{\"keys\":[{}]}}", kept.join(","));
-        JwkSet::read(written.as_bytes()).map_err(|_| unread())
+        BotFramework::endorsed(keys, TEAMS_CHANNEL).map_err(|_| Error::of(Kind::Unread, vendor))
     }
 
     /// What the delivery `body` asks, `vouched` for as its service vouches
@@ -551,7 +527,7 @@ impl Inbox {
                 matrix::read(prefix, own, body).ok_or_else(unread)
             }
             (Taking::Teams { origin, .. }, Vouched::Token(token)) => {
-                let vouched = token.claim(teams::SERVICE_URL);
+                let vouched = token.claim(SERVICE_URL);
                 teams::read(origin, vouched.as_deref(), body).map(|read| vec![read])
             }
             _ => Err(unvouched()),

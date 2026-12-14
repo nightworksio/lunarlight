@@ -13,8 +13,8 @@ fn each_cloud_names_the_hosts_microsoft_documents_for_it() {
             cloud.tenant(),
             cloud.resource(),
             cloud.service(),
-            cloud.openid(),
-            cloud.issuer(),
+            cloud.bot_framework().metadata(),
+            cloud.bot_framework().issuer(),
         )
     };
     assert_eq!(
