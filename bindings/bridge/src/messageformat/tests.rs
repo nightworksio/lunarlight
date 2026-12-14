@@ -260,6 +260,12 @@ fn an_answer_the_bridge_cannot_read_is_the_hosts_mistake() {
         said(json!({ "error": "syntax_error" })),
         "syntax_error is no kind of error a function gives"
     );
+    // The value is read last: a kind of error that is none is refused before
+    // a number that is none.
+    let late = json!({ "ok": {
+        "value": { "number": "x" }, "text": "x", "errors": ["late"]
+    } });
+    assert_eq!(said(late), "late is no kind of error a function gives");
     let resolved = json!({ "ok": {
         "value": ["a"], "text": { "error": "bad_operand" }, "selects": true, "errors": ["bad_option"]
     } });

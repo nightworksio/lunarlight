@@ -467,10 +467,13 @@ struct GivenInput {
 }
 
 impl GivenInput {
+    /// The input, its options read before its value, as every host reads
+    /// one, so that of an option with two faults each refuses the same.
     fn input(self) -> Result<Input, Failure> {
+        let options = read_options(self.options)?;
         Ok(Input {
             value: self.value.value()?,
-            options: read_options(self.options)?,
+            options,
         })
     }
 }
@@ -535,6 +538,9 @@ fn read_resolved(given: &Json) -> Result<Resolved, Failure> {
         Answered::Text(text) => return Ok(Resolved::from(text)),
         Answered::Whole(whole) => whole,
     };
+    // Read in the order every host reads it, the value last, so that of an
+    // answer with two faults each refuses the same one.
+    let options = read_options(whole.options)?;
     let text = match whole.text {
         Shown::Text(text) => Ok(text),
         Shown::Stopped(stopped) => Err(kind(&stopped.error)?),
@@ -550,17 +556,18 @@ fn read_resolved(given: &Json) -> Result<Resolved, Failure> {
         }
         None => None,
     };
+    let errors = whole
+        .errors
+        .iter()
+        .map(|name| kind(name))
+        .collect::<Result<_, _>>()?;
     Ok(Resolved {
         value: whole.value.value()?,
-        options: read_options(whole.options)?,
+        options,
         text,
         direction,
         selects: whole.selects,
-        errors: whole
-            .errors
-            .iter()
-            .map(|name| kind(name))
-            .collect::<Result<_, _>>()?,
+        errors,
     })
 }
 
