@@ -46,6 +46,10 @@ test('a Windows break is one, and a carriage return alone is a break of its own'
 
 test('an end runs back no further than the key that was cut short before it', () => {
     expect(standard.text(`${BEGIN}\n${FULL}\nx ${FULL}\nx ${END}\n`)).toBe('[X]x [X]\n');
+    // The line that cut it short is the first one the end runs back over. Right below the key, a
+    // second reading would take it too, as the key's marker then stands in front of it; with a line
+    // between it and the end, the first reading takes that line and leaves no end to run back from.
+    expect(standard.text(`${BEGIN}\n${FULL}\nx ${FULL}\nx ${FULL}\nx ${END}\n`)).toBe('[X]x [X]\n');
 });
 
 test('in a stream, an end runs back over no line too long to read', () => {
