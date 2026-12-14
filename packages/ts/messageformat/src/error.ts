@@ -78,7 +78,8 @@ export class FunctionError extends Error {
     readonly kind: FunctionErrorKind;
 
     /**
-     * The failure of kind `kind`.
+     * The failure of kind `kind`, whose message is the kind, as it is in every language: the
+     * engine's words are the written message's own error's.
      *
      * @throws RangeError where it is no kind a function fails by
      */
@@ -86,7 +87,7 @@ export class FunctionError extends Error {
         if (!isFunctionKind(kind)) {
             throw new RangeError(`${String(kind)} is no kind of error a function gives`);
         }
-        super(WORDS[kind]);
+        super(kind);
         this.name = 'FunctionError';
         this.kind = kind;
     }

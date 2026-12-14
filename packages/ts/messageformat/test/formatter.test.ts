@@ -201,11 +201,13 @@ test('a function of the application’s is called by its name', () => {
 test('a function that selects is asked of with the keys of its variants', () => {
     const keys: (readonly string[])[] = [];
     const values: Input[] = [];
+    const locales: string[] = [];
     const gender: MessageFunction = {
         format: (call) => ({ value: call.operand?.value ?? '', text: 'x', selects: true }),
-        select(value, offered) {
+        select(value, offered, locale) {
             values.push(value);
             keys.push(offered);
+            locales.push(locale);
             return value.value === 'f'
                 ? { matches: ['f', 'x'], bad: ['é'] }
                 : { matches: ['x', 'f'] };
@@ -220,6 +222,7 @@ test('a function that selects is asked of with the keys of its variants', () => 
         ['bad_variant_key', 45, 57],
     ]);
     expect(keys).toEqual([['f', 'x'], ['é']]);
+    expect(locales).toEqual(['en', 'en']);
     expect(values[0]).toEqual({ value: 'f', options: {} });
     expect(formatter.format(Message.parse(message), { who: 'm' }).toString()).toBe('x');
 });
@@ -280,7 +283,7 @@ test('a function that fails says why', () => {
     };
     const formatter = new Formatter('en', { isolate: false, functions: { 'a:b': fails } });
     expect(places(formatter, '{x :a:b}')).toEqual([['bad_option', 0, 8]]);
-    expect(new FunctionError('bad_operand').message).toBe('the function cannot take this value');
+    expect(new FunctionError('bad_operand').message).toBe('bad_operand');
     expect(() => new FunctionError('syntax_error' as FunctionErrorKind)).toThrow(
         new RangeError('syntax_error is no kind of error a function gives'),
     );

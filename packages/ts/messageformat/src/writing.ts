@@ -438,7 +438,7 @@ export class Writing {
         const function_ = this.#counted(name);
         return typeof function_ === 'string'
             ? function_
-            : this.#functions.select(function_, value, keys);
+            : this.#functions.select(function_, value, keys, this.#locale);
     }
 
     /** A value the message was given, as it is when no function says how. */

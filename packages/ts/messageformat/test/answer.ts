@@ -313,11 +313,29 @@ function testing(writes: boolean, selects: boolean): MessageFunction {
     };
 }
 
-/** The functions of the conformance suite, by their names. */
+/**
+ * `:test:locale`, which selects by the locale it is given: it writes the text or number it is
+ * given as it is, and matches the key that is the locale.
+ */
+const LOCALED: MessageFunction = {
+    format(call: Call): Answer {
+        const value = call.operand?.value;
+        if (value === undefined || Array.isArray(value)) {
+            throw new FunctionError('bad_operand');
+        }
+        return { value, text: value.toString(), selects: true };
+    },
+    select(_: Input, keys: readonly string[], locale: string): Selection {
+        return { matches: keys.filter((key) => key === locale) };
+    },
+};
+
+/** The functions of the conformance suite, and `:test:locale`, by their names. */
 export const TESTED: Functions = {
     'test:function': testing(true, true),
     'test:format': testing(true, false),
     'test:select': testing(false, true),
+    'test:locale': LOCALED,
 };
 
 /** A sample as CLDR writes it: a number, or a range as `first~last`. */

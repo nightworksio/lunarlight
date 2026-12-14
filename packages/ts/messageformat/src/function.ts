@@ -71,12 +71,13 @@ export interface Selection {
 /**
  * One of the application's functions that selects. It is asked to `format` each value it is
  * called with, and to `select` by a value it resolved and said it selects by, with the keys the
- * variants have for it, each once, in the order the message has them. Either throws a
+ * variants have for it, each once, in the order the message has them, and the locale the message
+ * is written for, by whose rules a key such as a plural category is matched. Either throws a
  * {@link FunctionError} where it fails.
  */
 export interface MessageFunction {
     format(call: Call): string | Answer;
-    select(value: Input, keys: readonly string[]): Selection;
+    select(value: Input, keys: readonly string[], locale: string): Selection;
 }
 
 /** One of the application's functions that never selects: what it resolves a call to. */
@@ -385,17 +386,18 @@ export class Bridge {
         });
     }
 
-    /** What `function_` answered of `keys` by `value`, or the kind of error. */
+    /** What `function_` answered of `keys` by `value` in `locale`, or the kind of error. */
     select(
         function_: MessageFunction | FormatFunction,
         value: Taken,
         keys: readonly string[],
+        locale: Tag,
     ): Chosen | FunctionErrorKind {
         return this.#asked(() => {
             if (typeof function_ !== 'object') {
                 throw new TypeError('a function that selects is an object with format and select');
             }
-            return selection(function_.select(input(value), [...keys]));
+            return selection(function_.select(input(value), [...keys], locale.toString()));
         });
     }
 
