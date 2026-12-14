@@ -203,7 +203,7 @@ fn the_bot_framework_s_token_is_checked_as_the_bridge_checks_it() {
     let bridged = bridge::check_bot_framework(&request).unwrap();
     let said_now = called(|out, failure| lunarlight_id_token_said(token.0.lent(), out, failure));
     assert_eq!(surface::text(said_now.unwrap()), bridged.said());
-    let name = "serviceUrl";
+    let name = "serviceurl";
     let claim = called(|out, failure| {
         // SAFETY: the name is lent for the call.
         unsafe { lunarlight_id_token_claim(token.0.lent(), name.as_ptr(), name.len(), out, failure) }
