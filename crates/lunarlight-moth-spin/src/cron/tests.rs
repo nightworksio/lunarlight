@@ -116,7 +116,10 @@ async fn a_job_the_table_does_not_know_is_written_in_and_runs_from_its_next_inst
         rows(&sqlite).await,
         [("sweep".to_owned(), at(30).as_millisecond())]
     );
-    assert!(app.context().runs().is_empty());
+    assert_eq!(
+        app.context().runs(),
+        Vec::<(String, std::time::SystemTime)>::new()
+    );
 
     clock.set(at(70));
     tick(&sqlite, &clock, &app, Polling::new()).await;
@@ -160,7 +163,10 @@ async fn an_instant_a_clock_ahead_wrote_is_not_due_until_now_reaches_it() {
     .await;
     clock.set(at(600));
     tick(&sqlite, &clock, &app, Polling::new()).await;
-    assert!(app.context().runs().is_empty());
+    assert_eq!(
+        app.context().runs(),
+        Vec::<(String, std::time::SystemTime)>::new()
+    );
     assert_eq!(rows(&sqlite).await, [("sweep".to_owned(), ahead)]);
     assert_eq!(behind(1_000, 400), Some(Duration::from_millis(600)));
     assert_eq!(behind(400, 1_000), None);
@@ -194,7 +200,7 @@ async fn a_job_that_fails_is_said_by_its_name_and_keeps_no_other_from_running() 
     assert_eq!(app.context().runs(), [("sweep".to_owned(), due(60))]);
     assert_eq!(ticked.said(), Err("the job `stuck` failed".to_owned()));
     // The application logged the failure as it fired the job.
-    assert!(ticked.lines().is_empty());
+    assert_eq!(ticked.lines(), Vec::<(bool, String)>::new());
     assert!(!format!("{:?}", ticked.broke).contains("hunter2"));
 }
 
@@ -288,7 +294,10 @@ async fn a_row_that_cannot_be_written_is_said_and_its_job_does_not_run() {
     clock.set(at(90));
     let ticked = tick(&sqlite, &clock, &app, Polling::new()).await;
     assert!(matches!(ticked.broke.as_slice(), [Broke::Table(_)]));
-    assert!(app.context().runs().is_empty());
+    assert_eq!(
+        app.context().runs(),
+        Vec::<(String, std::time::SystemTime)>::new()
+    );
 }
 
 /// A message that holds nothing.
@@ -349,7 +358,7 @@ async fn a_tick_polls_the_queues_a_batch_at_a_time_as_many_rounds_as_it_may() {
     // A queue with nothing due is polled once, and nothing is said of it.
     let ticked = tick(&sqlite, &clock, &app, polling).await;
     assert_eq!(ticked.polled, Polled::default());
-    assert!(ticked.lines().is_empty());
+    assert_eq!(ticked.lines(), Vec::<(bool, String)>::new());
 }
 
 #[tokio::test]

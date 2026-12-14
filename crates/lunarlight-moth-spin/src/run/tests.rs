@@ -33,7 +33,9 @@ impl Future for WakesByValue {
             return Poll::Ready("woken");
         }
         self.0 = true;
-        context.waker().clone().wake();
+        // The clone is woken by value, which is the way of waking under test.
+        let waker = context.waker().clone();
+        waker.wake();
         Poll::Pending
     }
 }

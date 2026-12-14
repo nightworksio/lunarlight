@@ -302,5 +302,6 @@ where
 }
 
 // The tests run over SQLite, which is not built for a component.
-#[cfg(all(test, not(target_family = "wasm")))]
+#[cfg(test)]
+#[cfg(not(target_family = "wasm"))]
 mod tests;

@@ -48,7 +48,7 @@ fn the_answer_to_a_head_announces_no_length_it_does_not_send() {
             field("set-cookie", "b=2"),
         ]
     );
-    assert!(sent.body.is_empty());
+    assert_eq!(sent.body, b"");
 }
 
 #[test]
@@ -70,7 +70,7 @@ fn what_the_application_could_not_answer_is_a_status_alone() {
     ] {
         let sent = Sent::unserved(unserved);
         assert_eq!(sent.status, status, "{unserved}");
-        assert!(sent.fields.is_empty());
-        assert!(sent.body.is_empty());
+        assert_eq!(sent.fields, Vec::<(String, Vec<u8>)>::new());
+        assert_eq!(sent.body, b"");
     }
 }

@@ -60,7 +60,7 @@ mod tests {
 
     #[test]
     fn a_line_with_no_redactor_is_withheld_as_an_error() {
-        let secret = Secret::new("hunter2".to_owned());
+        let secret: Secret<String> = Secret::new("hunter2".to_owned());
         let written = host_line(None, Level::Info, secret.expose());
         assert_eq!(written.level(), Level::Error);
         assert!(!written.text().contains("hunter2"));
