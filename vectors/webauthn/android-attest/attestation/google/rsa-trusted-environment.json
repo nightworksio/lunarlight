@@ -16,7 +16,7 @@
     "ok": {
       "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAsCGcdWctU8Jy-h1bMM5UAASYI0-dvMid2KjPMfovCY5A7bQcq7RGacB1m92rraYFH-Vi474eiK156I2LJl9BUO2T2AqPIv0SjvWf441yBIYYcCjdW_E8BCYnttm-vDSz9vfgAZ2rVS0tSk6vQnQcNvgGJEA7_d1UEMuRXGiucNiZy3AaaLq10AXg2LA--JT_P_x__tfZf8x3EMNFPu9yGuJd4LJCYGHZv-13uk5H1EzQWqwGcKwVjrsuhKjtETZosIqKN7-WH3OBnmTDYIB025T2FoGl9INevdkgg-O7zi6VS7ozr9hVLMRxG-H5MnPv258Fz2MxcHVHmr_e93jkzQIDAQAB",
       "package": "com.android.settings",
-      "version": 29,
+      "version": "29",
       "security_level": "trusted_environment"
     }
   }

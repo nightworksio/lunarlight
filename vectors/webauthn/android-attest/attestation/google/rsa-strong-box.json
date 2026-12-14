@@ -16,7 +16,7 @@
     "ok": {
       "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA-5AYCgLd2e0kzc1TFP3np9kppGAuDJ-jo3QArbsurzpVADpjcRz58_gp7aAF1EYXU8bBEmTwLDF7CEev4Mybf1yI23US1_bKWjilQWf7dzzSf6NQmbb0UflNhL0bWpeibNo36P8WKdbwLt-KsxHAPojSTDhgwsg7TbasxjiFzld-kzCCcl8OdCRuig8bVXDp0xq85SZM7UpPbgZGPF1t2T4cg_YaU4Bo_ejLZRVboiT2LIvo6wQqhu-In6To4PD0BzEu0aa4fH89zUNON1qk1Td86SUIjwKDHvhFBrVMJKYE8afFgiV9QqPIon7LXr9ryL8Tx2jMmaSoLADrICzXEQIDAQAB",
       "package": "com.android.settings",
-      "version": 29,
+      "version": "29",
       "security_level": "strong_box"
     }
   }

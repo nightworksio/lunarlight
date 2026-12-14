@@ -44,8 +44,9 @@
 //!   "challenge", "now" }`, the chain a list of certificates' DER and the
 //!   challenge bytes, each in base64url. `ok` is `{ "key", "package",
 //!   "version", "security_level" }`: the key's DER `SubjectPublicKeyInfo`
-//!   in base64url, the app's package name and version code, and the name
-//!   of the security level.
+//!   in base64url, the app's package name, its version code as a decimal
+//!   text, since a code of 64 bits is past what a double holds exactly,
+//!   and the name of the security level.
 //!
 //! `expect` is `{ "ok": … }` or `{ "error": <kind> }`, the kinds of
 //! `lunarlight_webauthn::Kind`, in the order a ceremony is checked in.
@@ -275,7 +276,7 @@ mod runner {
         Ok(json!({
             "key": lunarlight_crypto::encode_base64url(&attested.key().to_spki()),
             "package": attested.package(),
-            "version": attested.version(),
+            "version": attested.version().to_string(),
             "security_level": attested.security_level().name(),
         }))
     }
