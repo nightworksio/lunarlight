@@ -1,10 +1,17 @@
 //! The answer a test hands a flow, the header it reads of what was asked,
-//! and the step a flow takes.
+//! the step a flow takes, a flow driven over answers scripted in turn, and
+//! a flow that asks for pages in turn.
 //!
 //! A test of a flow hands it answers and reads what it asked, and each
-//! crate's tests wrote the same few lines for both. They are here once.
+//! crate's tests wrote the same few lines for both, and the same loop that
+//! hands a flow each answer in turn and keeps each request it asks for.
+//! They are here once.
 
-use lunarlight_http::{Headers, Request, Response, Step};
+use std::fmt;
+use std::marker::PhantomData;
+
+use lunarlight_http::{Flow, Headers, Method, Request, Response, Step};
+use lunarlight_secret::SecretText;
 
 /// An answer of `status` with `headers`, as a server sends them, and
 /// `body`, whether it is held as text or as bytes.
@@ -45,6 +52,118 @@ pub fn done<T>(step: Step<T>) -> Option<T> {
     }
 }
 
+/// What came of a flow driven over answers given in turn, as [`driven`]
+/// drives one: each request it asked for, in order, and what it came to.
+#[derive(Debug)]
+pub struct Driven<T, E> {
+    /// Each request the flow asked for, the first among them, in order.
+    pub sent: Vec<Request>,
+    /// What it found or why it failed, or nothing where it asked for more
+    /// than it was answered.
+    pub came: Option<Result<T, E>>,
+}
+
+/// `flow` driven by hand, as a client that sends in its own way drives one:
+/// started, and handed the next of `answers` for each request it asks for,
+/// until it is done, it fails or the answers run out.
+///
+/// The answers are borrowed, so a test of several flows over one service
+/// hands each the same answers, and each takes up where the one before it
+/// stopped; what is left is the test's to read.
+///
+/// ```
+/// use lunarlight_http::{HttpError, Response};
+/// use lunarlight_testkit::exchange::{Each, driven, response};
+///
+/// let mut flow = Each::<HttpError>::new(["https://api.example/a", "https://api.example/b"]);
+/// let mut answers = [response(200, &[], ""), response(404, &[], "")].into_iter();
+/// let ran = driven(&mut flow, &mut answers);
+/// assert_eq!(ran.sent.len(), 2);
+/// assert_eq!(ran.came.unwrap().unwrap(), [200, 404]);
+/// ```
+pub fn driven<F: Flow>(
+    flow: &mut F,
+    answers: &mut impl Iterator<Item = Response>,
+) -> Driven<F::Output, F::Error> {
+    let mut sent = vec![flow.start()];
+    for response in answers {
+        match flow.answer(response) {
+            Ok(Step::Send(next)) => sent.push(next),
+            Ok(Step::Done(found)) => {
+                return Driven {
+                    sent,
+                    came: Some(Ok(found)),
+                };
+            }
+            Err(error) => {
+                return Driven {
+                    sent,
+                    came: Some(Err(error)),
+                };
+            }
+        }
+    }
+    Driven { sent, came: None }
+}
+
+/// A flow that asks for each of its URLs in turn with `GET`, and finds the
+/// status each was answered with: for the test of what wraps a flow, such
+/// as a session, which sees each request it asks for and each answer.
+///
+/// It never fails of itself, so its error is whatever the test names: the
+/// error of what wraps it. With no URL it asks for the empty one.
+pub struct Each<E> {
+    urls: Vec<String>,
+    found: Vec<u16>,
+    error: PhantomData<fn() -> E>,
+}
+
+impl<E> Each<E> {
+    /// A flow asking for each of `urls` in turn.
+    #[must_use]
+    pub fn new<U: Into<String>>(urls: impl IntoIterator<Item = U>) -> Self {
+        Self {
+            urls: urls.into_iter().map(Into::into).collect(),
+            found: Vec::new(),
+            error: PhantomData,
+        }
+    }
+}
+
+impl<E> Flow for Each<E> {
+    type Output = Vec<u16>;
+    type Error = E;
+
+    fn start(&mut self) -> Request {
+        self.found.clear();
+        get(self.urls.first().map_or("", String::as_str))
+    }
+
+    fn answer(&mut self, response: Response) -> Result<Step<Vec<u16>>, E> {
+        self.found.push(response.status);
+        Ok(match self.urls.get(self.found.len()) {
+            Some(url) => Step::Send(get(url)),
+            None => Step::Done(std::mem::take(&mut self.found)),
+        })
+    }
+}
+
+/// Its URLs and what it found so far: a test's own URLs, which hold no
+/// credential.
+impl<E> fmt::Debug for Each<E> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Each")
+            .field("urls", &self.urls)
+            .field("found", &self.found)
+            .finish()
+    }
+}
+
+/// A `GET` of `url`, written as plain text.
+fn get(url: &str) -> Request {
+    Request::new(Method::Get, SecretText::plain(url))
+}
+
 #[cfg(test)]
 mod tests {
     use lunarlight_http::Method;
@@ -74,6 +193,66 @@ mod tests {
         request.headers.add("Accept", "text/plain".into());
         assert_eq!(header(&request, "accept").as_deref(), Some("text/plain"));
         assert_eq!(header(&request, "Range"), None);
+    }
+
+    #[test]
+    fn a_flow_is_driven_until_it_is_done_fails_or_is_answered_no_more() {
+        let urls = ["https://a.example/1", "https://a.example/2"];
+        let mut answers = [
+            response(200, &[], ""),
+            response(201, &[], ""),
+            response(202, &[], ""),
+        ]
+        .into_iter();
+        let mut flow = Each::<String>::new(urls);
+        let ran = driven(&mut flow, &mut answers);
+        let asked: Vec<String> = ran.sent.iter().map(|sent| sent.url.expose().to_string()).collect();
+        assert_eq!(asked, urls);
+        assert!(ran.sent.iter().all(|sent| sent.method == Method::Get));
+        assert_eq!(ran.came, Some(Ok(vec![200, 201])));
+        // What is left is the next flow's.
+        let mut next = Each::<String>::new(["https://a.example/3"]);
+        assert_eq!(driven(&mut next, &mut answers).came, Some(Ok(vec![202])));
+        // A flow answered no more asks in vain.
+        let short = driven(&mut Each::<String>::new(urls), &mut answers);
+        assert_eq!((short.sent.len(), short.came), (1, None));
+        // A flow that fails stops there.
+        struct Refusing;
+        impl Flow for Refusing {
+            type Output = ();
+            type Error = &'static str;
+            fn start(&mut self) -> Request {
+                get("https://a.example/")
+            }
+            fn answer(&mut self, _: Response) -> Result<Step<()>, &'static str> {
+                Err("refused")
+            }
+        }
+        let mut two = [response(500, &[], ""), response(500, &[], "")].into_iter();
+        let failed = driven(&mut Refusing, &mut two);
+        assert_eq!((failed.sent.len(), failed.came), (1, Some(Err("refused"))));
+        assert_eq!(two.count(), 1);
+    }
+
+    #[test]
+    fn each_starts_over_and_asks_for_the_empty_url_where_it_has_none() {
+        let mut flow = Each::<String>::new(["https://a.example/1", "https://a.example/2"]);
+        assert_eq!(flow.start().url.expose().as_str(), "https://a.example/1");
+        let _ = flow.answer(response(200, &[], ""));
+        assert_eq!(
+            format!("{flow:?}"),
+            r#"Each { urls: ["https://a.example/1", "https://a.example/2"], found: [200] }"#
+        );
+        // Starting again starts over.
+        flow.start();
+        assert!(format!("{flow:?}").ends_with("found: [] }"));
+        let next = sent(flow.answer(response(201, &[], "")).unwrap()).unwrap();
+        assert_eq!(next.url.expose().as_str(), "https://a.example/2");
+        let found = done(flow.answer(response(202, &[], "")).unwrap()).unwrap();
+        assert_eq!(found, [201, 202]);
+        let mut none = Each::<String>::new(Vec::<String>::new());
+        assert_eq!(none.start().url.expose().as_str(), "");
+        assert_eq!(done(none.answer(response(200, &[], "")).unwrap()), Some(vec![200]));
     }
 
     #[test]

@@ -41,7 +41,9 @@
 //!   otherwise skipped, naming what was missing, or refused where the run
 //!   must not skip. It reads a map it is handed, never the environment.
 //! - [`exchange`], the answer a test hands a flow and the header it reads
-//!   of what the flow asked.
+//!   of what the flow asked, a flow driven over answers scripted in turn
+//!   ([`exchange::driven`]), and [`exchange::Each`], a flow that asks for
+//!   pages in turn, for the test of what wraps a flow.
 //! - [`answered`] and [`poll_once`], which poll a future once with a waker
 //!   that does nothing: a future made of fakes answers at once, so a test needs
 //!   no runtime. And [`sendable`], which lets a future through only where it
