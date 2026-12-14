@@ -436,10 +436,8 @@ function keyed(last: Uint8Array | undefined, key: Uint8Array, at: number): void 
         return;
     }
     const order = bytewise(last, key);
-    if (order === 0) {
-        throw new CborError('duplicate_key', at);
+    if (order < 0) {
+        return;
     }
-    if (order > 0) {
-        throw new CborError('unsorted', at);
-    }
+    throw new CborError(order === 0 ? 'duplicate_key' : 'unsorted', at);
 }
