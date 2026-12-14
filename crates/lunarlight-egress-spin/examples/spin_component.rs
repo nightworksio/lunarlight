@@ -6,10 +6,6 @@
 mod suite;
 
 #[cfg(all(target_os = "wasi", target_env = "p2"))]
-#[path = "component/answer.rs"]
-mod answer;
-
-#[cfg(all(target_os = "wasi", target_env = "p2"))]
 mod component {
     use wasip2::exports::http::incoming_handler::{Guest, IncomingRequest, ResponseOutparam};
 
@@ -22,7 +18,7 @@ mod component {
             let path = request.path_with_query().unwrap_or_default();
             let (_, service) = path.split_once('?').unwrap_or_default();
             let suite = crate::suite::conformance(lunarlight_egress_spin::client, service);
-            crate::answer::serve(out, suite);
+            lunarlight_testkit::hosted::serve(out, suite);
         }
     }
 
