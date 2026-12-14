@@ -90,9 +90,10 @@ export function readClass(
             return undefined;
         }
         const [first, after] = low;
-        const end = characters[after + 1];
+        // A `-` before the `]` is a member of its own, and one at the end of the glob leaves the
+        // class unclosed, read as a range or not.
         const high =
-            characters[after] === '-' && end !== undefined && end !== CLOSE
+            characters[after] === '-' && characters[after + 1] !== CLOSE
                 ? member(characters, after + 1, escapes)
                 : [first, after];
         if (high === undefined) {

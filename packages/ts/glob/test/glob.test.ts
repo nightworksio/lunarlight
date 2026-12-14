@@ -662,7 +662,7 @@ test('read strictly, a slot of an unknown form is refused where it is', () => {
         expect(Glob.with(glob, strict.strict(false)).matches(glob), glob).toBe(true);
     }
     // Only a name and a form, closed, is a form: anything else stands for itself, strict or not.
-    for (const glob of ['{w:}', '{:word}', '{w:word', '{w:a-b}', '{w:word:x}', '{w word}']) {
+    for (const glob of ['{}', '{w:}', '{:word}', '{w:word', '{w:a-b}', '{w:word:x}', '{w word}']) {
         const read = Glob.with(glob, strict);
         expect([read.isLiteral(), read.matches(glob)], glob).toEqual([true, true]);
     }

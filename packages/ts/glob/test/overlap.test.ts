@@ -186,21 +186,11 @@ test('a row answers the places it reached from where it is asked', () => {
     expect(swept(row([9, 2, 7]))).toEqual([2, 7, 9]);
 });
 
-test('a cleared row holds nothing of what it reached', () => {
-    const marked = row([3, 330]);
-    marked.clear();
-    expect(marked.next(0)).toBeUndefined();
-    marked.mark(2);
-    marked.mark(390);
-    expect(marked.next(3)).toBe(390);
-    expect(swept(marked)).toEqual([2, 390]);
-    marked.clear();
-    marked.mark(200);
-    expect(swept(marked)).toEqual([200]);
-    // A row that holds nothing is cleared as it is.
-    const empty = row([]);
-    empty.clear();
-    expect(empty.next(0)).toBeUndefined();
+test('a word overlaps as a star does, with a run of any length', () => {
+    const slots = new Options().slots(true);
+    expect(overlap('{w:word}', 'ab', slots)).toBe(true);
+    expect(overlap('x{w:word}y', 'xabcy', slots)).toBe(true);
+    expect(overlap('x{w:word}y', 'xabcz', slots)).toBe(false);
 });
 
 test('two sets meet where a range of each shares a value', () => {
@@ -236,4 +226,9 @@ test('two sets meet where a range of each shares a value', () => {
     expect(meet([[5, 5]], [[5, 5]])).toBe(true);
     expect(meet([[4, 4]], [[5, 5]])).toBe(false);
     expect(meet([[6, 6]], [[5, 5]])).toBe(false);
+    // A range that starts where the other ends, either way round.
+    expect(meet([[5, 9]], [[5, 5]])).toBe(true);
+    expect(meet([[5, 5]], [[5, 9]])).toBe(true);
+    expect(meet([[1, 5]], [[5, 9]])).toBe(true);
+    expect(meet([[5, 9]], [[1, 5]])).toBe(true);
 });

@@ -531,3 +531,15 @@ test('every short glob captures what trying every split finds first', () => {
     }
     expect(found).toBeGreaterThan(2000);
 });
+
+test('a walk counts each character it reads and each place it reaches, and stops where none is', () => {
+    // Over `abx`, `*x` reaches the star and the `x` past it before each character, and the end
+    // after the last: three characters and six places. A slot is walked as it is captured.
+    expect(Glob.new('*x').steps('abx')).toBe(9);
+    expect(Glob.with('{a}x', slots()).steps('abx')).toBe(16);
+    // A path that leaves the glob at its first character is read no further.
+    expect(Glob.new('a').steps('bcd')).toBe(2);
+    expect(Glob.with('a{s}', slots()).steps('bcd')).toBe(2);
+    // A glob that keeps a path from its root walks nothing of one that leaves it.
+    expect(Glob.with('*', new Options().confined(true)).steps('../a')).toBe(0);
+});

@@ -2,7 +2,7 @@
 
 import { byteLength, longerThan, wellFormed } from '@nightworksio/lunarlight-bytes';
 
-import { type Accepts, type Captures, captured, stepsOf } from './captures.ts';
+import { type Accepts, type Captures, captured, walked } from './captures.ts';
 import { ESCAPE, SLASH, readClass } from './class.ts';
 import { GlobError } from './error.ts';
 import { filled } from './fill.ts';
@@ -22,8 +22,8 @@ const OPEN = '[';
 const SLOT_OPEN = '{';
 /** What closes a named slot. */
 const SLOT_CLOSE = '}';
-/** What a slot's name is written with. */
-const NAMED = /^[A-Za-z0-9_]$/u;
+/** What a slot's name is written with, asked of one character at a time. */
+const NAMED = /[A-Za-z0-9_]/u;
 /** What parts a slot's name from its form: `{name:word}`. */
 const FORM = ':';
 /** The form of a slot that is a word. */
@@ -255,25 +255,24 @@ export class Glob {
         const literal: string[] = [];
         let wild = false;
         let deep = false;
-        let directories = false;
+        // Whether a segment is a deep `**`.
+        const leaps = (piece: string | undefined) => settings.deep && piece === DEEP;
         // Where the next segment starts in the glob, in bytes.
         let start = 0;
         for (const [at, piece] of segments.entries()) {
             const offset = start;
             start += byteLength(piece) + 1;
             // The `/` before this segment, unless the `**/` before it took it.
-            if (at > 0 && !directories) {
+            if (at > 0 && !leaps(segments[at - 1])) {
                 tokens.push(itself(SLASH));
             }
-            const whole = settings.deep && piece === DEEP;
-            directories = whole && at !== segments.length - 1;
-            if (whole) {
+            if (leaps(piece)) {
                 deep = true;
                 wild = true;
                 tokens.push(
-                    ...(directories
-                        ? [token('skip', { past: tokens.length + 3 }), REST_TOKEN, itself(SLASH)]
-                        : [REST_TOKEN]),
+                    ...(at === segments.length - 1
+                        ? [REST_TOKEN]
+                        : [token('skip', { past: tokens.length + 3 }), REST_TOKEN, itself(SLASH)]),
                 );
                 continue;
             }
@@ -316,10 +315,10 @@ export class Glob {
      */
     literalCharacters(): number {
         const tokens = this.#read.tokens;
-        const leaped = new Set(
-            tokens.flatMap((token) => (token.kind === 'skip' ? [token.past - 1] : [])),
-        );
-        return tokens.filter((token, at) => token.kind === 'char' && !leaped.has(at)).length;
+        // The `/` of a deep `**` is the last of the three tokens it is read into, after its skip.
+        return tokens.filter(
+            (token, at) => token.kind === 'char' && tokens[at - 2]?.kind !== 'skip',
+        ).length;
     }
 
     /**
@@ -364,49 +363,61 @@ export class Glob {
      * {@link Limits.mostSlot} bytes, and a word the whole run up to white space, a `/` or the end.
      */
     matches(path: string): boolean {
+        return this.#walked(path)[0];
+    }
+
+    /**
+     * Whether the whole of `path` matches, and how many steps the walk took to say so: each
+     * character it read, and each place it reached, as many times as it was, every slot's text
+     * accepted.
+     */
+    #walked(path: string): readonly [boolean, number] {
         const { tokens, segments, confined } = this.#read;
         if (confined && leaves(path) !== undefined) {
-            return false;
+            return [false, 0];
         }
         // A slot's bound is kept by where it started, and a word's end by the character after it,
         // which only the walk that captures holds.
         if (tokens.some((token) => token.kind === 'slot' || token.kind === 'word')) {
-            return this.captures(path) !== undefined;
+            return walked(this.#read, wellFormed(path));
         }
         // Every place in the glob the path so far can have reached. The place past the last token is
         // the end.
+        let steps = 0;
         let reached = new Uint8Array(tokens.length + 1);
         let next = new Uint8Array(tokens.length + 1);
         reached[0] = 1;
         skipEmpty(tokens, reached);
         for (const character of wellFormed(path)) {
+            steps += 1;
             next.fill(0);
             const within = !segments || character !== SLASH;
-            for (let at = 0; at < tokens.length; at += 1) {
+            for (const [at, token] of tokens.entries()) {
                 if (reached[at] !== 1) {
                     continue;
                 }
-                const token = tokens[at];
-                // A glob with a slot or a word is matched by `captures` above, so neither is met
+                steps += 1;
+                // A glob with a slot or a word is walked as it is captured above, so neither is met
                 // here.
-                if (token?.kind === 'rest' || (within && isRun(token))) {
+                if (token.kind === 'rest' || (within && isRun(token))) {
                     next[at] = 1;
                 }
                 if (
-                    (token?.kind === 'char' && token.character === character) ||
-                    (token?.kind === 'one' && within) ||
-                    (token?.kind === 'class' && token.class.takes(character, segments))
+                    (token.kind === 'char' && token.character === character) ||
+                    (token.kind === 'one' && within) ||
+                    (token.kind === 'class' && token.class.takes(character, segments))
                 ) {
                     next[at + 1] = 1;
                 }
             }
             skipEmpty(tokens, next);
+            // A path that leaves the glob reaches nothing more, and the rest of it is not read.
             if (!next.includes(1)) {
-                return false;
+                return [false, steps];
             }
             [reached, next] = [next, reached];
         }
-        return reached[tokens.length] === 1;
+        return [reached[tokens.length] === 1, steps];
     }
 
     /**
@@ -445,11 +456,12 @@ export class Glob {
     }
 
     /**
-     * @internal How many places the walk of `path` reached, each as many times as it was, every
-     * slot's text accepted: what the tests hold the walk's time to.
+     * @internal How many steps the walk that matches `path` took: each character it read, and each
+     * place it reached, as many times as it was, every slot's text accepted. What the tests hold
+     * the walk's time to.
      */
     steps(path: string): number {
-        return stepsOf(this.#read, wellFormed(path));
+        return this.#walked(path)[1];
     }
 
     /**
@@ -482,19 +494,17 @@ export class Glob {
 }
 
 /**
-/**
  * Adds to `reached` every place past a token that may take nothing. Each such token leads only to
  * places after it, so one pass from the first place to the last finds them all. Only `matches`
- * walks a glob this way, and never one with a slot or a word, which `captures` matches: the word
- * `isRun` takes, which may not take nothing, is never met here.
+ * walks a glob this way, and never one with a slot or a word, which it walks as `captures` does:
+ * the word `isRun` takes, which may not take nothing, is never met here.
  */
 function skipEmpty(tokens: readonly Token[], reached: Uint8Array): void {
-    for (let at = 0; at < tokens.length; at += 1) {
-        const token = tokens[at];
-        if (reached[at] === 1 && (isRun(token) || token?.kind === 'skip')) {
+    for (const [at, token] of tokens.entries()) {
+        if (reached[at] === 1 && (isRun(token) || token.kind === 'skip')) {
             reached[at + 1] = 1;
         }
-        if (reached[at] === 1 && token?.kind === 'skip') {
+        if (reached[at] === 1 && token.kind === 'skip') {
             reached[token.past] = 1;
         }
     }

@@ -12,26 +12,20 @@ import { type Read, type Token, isRun } from './tokens.ts';
  * place after it, and a character taken to the same place or the next. So the pairs are swept row
  * by row, a row being every place in `theirs` beside one place in `ours`, and each row from its
  * first place to its last; every pair that leads to one is swept before it. Only the rows a step
- * can still reach are held, in a ring: the one swept, and those as far ahead as a deep segment
- * leaps. A row that holds no pair is swept at once, so the sweep goes on to the end of `ours`.
+ * can still reach are held: the one swept, first, and those ahead of it that a step has reached,
+ * which are no more than a deep segment leaps. A row is let go once it is swept, and a row that
+ * holds no pair is swept at once, so the sweep goes on to the end of `ours`.
  */
 export function meets(ours: Read, theirs: Read): boolean {
     const [mine, others] = [sets(ours), sets(theirs)];
-    // How many rows past its own a step from one may reach.
-    let reach = 1;
-    for (const [at, token] of ours.tokens.entries()) {
-        if (token.kind === 'skip') {
-            reach = Math.max(reach, token.past - at);
-        }
-    }
-    const held = reach + 1;
-    const rows: Row[] = [];
-    // The row of the place `below` of `ours`, which the ring holds while it can be reached, made
-    // the first time it is asked for.
-    const rowOf = (below: number): Row =>
-        (rows[below % held] ??= new Row(theirs.tokens.length + 1));
-    rowOf(0).mark(0);
+    const width = theirs.tokens.length + 1;
+    const start = new Row(width);
+    start.mark(0);
+    // The rows held, the one swept first.
+    const rows: Row[] = [start];
     for (let at = 0; at <= ours.tokens.length; at += 1) {
+        // The row of the place `below` of `ours`, made the first time it is asked for.
+        const rowOf = (below: number): Row => (rows[below - at] ??= new Row(width));
         const row = rowOf(at);
         for (let on = row.next(0); on !== undefined; on = row.next(on + 1)) {
             if (at === ours.tokens.length && on === theirs.tokens.length) {
@@ -66,12 +60,15 @@ export function meets(ours: Read, theirs: Read): boolean {
                 rowOf(after(token, at)).mark(after(theirToken, on));
             }
         }
-        row.clear();
+        rows.shift();
     }
     return false;
 }
 
-/** The characters each token takes, as ranges of scalar values in order: none for a skip. */
+/**
+ * The characters each token takes, as ranges of scalar values in order: a class's, and none for a
+ * skip, whose class is one that takes nothing.
+ */
 function sets(read: Read): Range[][] {
     const wild = read.segments ? without(ANY, [SLASH_RANGE]) : [...ANY];
     return read.tokens.map((token) => {
@@ -82,12 +79,13 @@ function sets(read: Read): Range[][] {
             }
             case 'rest':
                 return [...ANY];
-            case 'skip':
-                return [];
-            case 'class':
-                return token.class.set(read.segments);
-            default:
+            case 'one':
+            case 'star':
+            case 'slot':
+            case 'word':
                 return wild;
+            default:
+                return token.class.set(read.segments);
         }
     });
 }
@@ -111,15 +109,14 @@ export function meet(one: readonly Range[], other: readonly Range[]): boolean {
         if (mine === undefined || theirs === undefined) {
             return false;
         }
-        if (mine[0] <= theirs[1] && theirs[0] <= mine[1]) {
-            return true;
-        }
-        // The range that ends first meets no later range of the other. Two that end alike met
-        // above.
-        if (mine[1] < theirs[1]) {
+        // A range that ends below the other starts meets no later range of the other; two that
+        // neither does share a value.
+        if (mine[1] < theirs[0]) {
             at += 1;
-        } else {
+        } else if (theirs[1] < mine[0]) {
             on += 1;
+        } else {
+            return true;
         }
     }
 }
@@ -134,14 +131,14 @@ function after(token: Token, at: number): number {
 
 /**
  * One row of the sweep: a mark for each place of the other glob, set where the pair is reached, and
- * the first and the last place set, so that a sweep and a clearing read no more of the row than
- * holds a pair. Two globs that walk side by side reach a few places of each row, and a row is as
- * long as a glob.
+ * the first and the last place set, so that a sweep reads no more of the row than holds a pair. Two
+ * globs that walk side by side reach a few places of each row, and a row is as long as a glob.
+ * Before any is set, the first stands past every place and the last before every place.
  */
 export class Row {
     readonly #places: Uint8Array;
     #low = Number.POSITIVE_INFINITY;
-    #high = -1;
+    #high = Number.NEGATIVE_INFINITY;
 
     /** A row of `width` places, none reached. */
     constructor(width: number) {
@@ -163,12 +160,5 @@ export class Row {
             }
         }
         return undefined;
-    }
-
-    /** Unmarks every place, writing only the places between the first and the last marked. */
-    clear(): void {
-        this.#places.fill(0, this.#low, this.#high + 1);
-        this.#low = Number.POSITIVE_INFINITY;
-        this.#high = -1;
     }
 }
