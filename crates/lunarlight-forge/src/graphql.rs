@@ -3,6 +3,7 @@
 //! deprecated. A query is a request and an answer as a REST call is, sent
 //! with the same headers and token.
 
+use lunarlight_http::base::graphql_endpoint;
 use lunarlight_http::{Method, Request, Response, media};
 use lunarlight_secret::SecretText;
 use serde::Deserialize;
@@ -13,21 +14,18 @@ use crate::answer::{checked, declined, json};
 use crate::api::{Api, Forge};
 use crate::error::Error;
 
-/// The endpoint beside `api`'s REST API: a GitHub Enterprise Server's
+/// The endpoint beside `api`'s REST API, as `lunarlight_http` writes one
+/// where the API's version would be: a GitHub Enterprise Server's
 /// `https://ghe.example/api/v3` answers GraphQL at
 /// `https://ghe.example/api/graphql`, and api.github.com and a GHE.com
 /// tenant's `https://api.acme.ghe.com` at `/graphql`; a GitLab's
 /// `https://git.example/api/v4` at `https://git.example/api/graphql`.
 pub(crate) fn endpoint(api: &Api) -> String {
-    let base = api.base();
     let version = match api.forge() {
-        Forge::GitLab => "/v4",
-        Forge::GitHub | Forge::Forgejo => "/v3",
+        Forge::GitLab => "v4",
+        Forge::GitHub | Forge::Forgejo => "v3",
     };
-    match base.strip_suffix(version) {
-        Some(root) => format!("{root}/graphql"),
-        None => format!("{base}/graphql"),
-    }
+    graphql_endpoint(api.base(), version)
 }
 
 /// The request asking `api`'s GraphQL endpoint `query` with `variables`.
