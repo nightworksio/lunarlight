@@ -1,0 +1,12 @@
+{
+  "component": "config",
+  "case": "ini/remove/every-line-of-a-key-the-last-with-no-end",
+  "input": {
+    "text": "b=1\na=2\na=3",
+    "section": null,
+    "key": "a"
+  },
+  "expect": {
+    "ok": "b=1"
+  }
+}
