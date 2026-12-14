@@ -1088,6 +1088,28 @@ fn a_runner_whose_record_moved_on_as_it_failed_takes_its_failure_back() {
 }
 
 #[test]
+fn a_runner_that_stopped_once_it_marked_its_instance_done_leaves_the_next_to_let_its_steps_go() {
+    let (shared, log) = (Shared::new(), Log::default());
+    let engine = shared.engine("a");
+    started(&engine, "o-1");
+    let napping = workflows(&log, Duration::from_hours(1), None);
+    let came = answered(engine.run(&napping, &name(), &id("o-1"))).unwrap();
+    assert_eq!(came, Ok(Came::Asleep));
+    // A runner marks it done, and stops before it deletes anything.
+    let record = kept_at(&shared.kv, &key("orders", "instances", "o-1")).unwrap();
+    let start = Kept::read(&record.value).unwrap().start;
+    let done = key("orders", "done", "o-1");
+    answered(shared.kv.set_if(&done, start.into_bytes(), None))
+        .unwrap()
+        .unwrap();
+    shared.clock.advance(Duration::from_hours(1));
+    let came = answered(engine.run(&napping, &name(), &id("o-1"))).unwrap();
+    assert_eq!(came, Ok(Came::Idle));
+    assert_eq!(shared.keys(), ["moth-workflow|orders|done|o-1"]);
+    assert_eq!(*log.lock().unwrap(), ["charge 1"]);
+}
+
+#[test]
 fn a_record_keeps_its_input_whole_and_its_reason_on_one_line() {
     let kept = Kept {
         failed: Some(String::from("first\nsecond")),

@@ -154,6 +154,17 @@ impl Kept {
     }
 }
 
+/// What marks an instance as come to its end before.
+enum Mark {
+    /// Nothing: it is open, or was never started.
+    Unmarked,
+    /// It came to its end.
+    Done,
+    /// It failed, and its record names its start, where it is one this
+    /// version writes.
+    Failed(Option<String>),
+}
+
 /// What a run of one instance came to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
@@ -436,16 +447,21 @@ where
             drop(lease.release(held).await);
             return again.map(|_| Came::Elsewhere);
         }
-        // A record written as the instance came to its end, by a start that
-        // read no mark of it before, is let go of rather than run again.
+        // A record beside a mark of the instance's end is let go of rather
+        // than run again: one a start wrote as the instance came to its
+        // end, having read no mark before, or the record of a runner that
+        // stopped once it wrote the mark, whose steps go with it.
         let ended = self.marked(workflow.as_str(), id.as_str()).await;
-        if !matches!(ended, Ok(false)) {
-            let deleted = match ended {
-                Ok(_) => self.kv.delete_if(&at, found.versionstamp).await,
+        if !matches!(ended, Ok(Mark::Unmarked)) {
+            let settled = match ended {
+                Ok(mark) => {
+                    self.settled(workflow, id, found.versionstamp, &kept.start, &mark)
+                        .await
+                }
                 Err(error) => Err(error),
             };
             drop(lease.release(held).await);
-            return deleted.map(|_| Came::Idle).map_err(Stop::unreached);
+            return settled.map(|()| Came::Idle).map_err(Stop::unreached);
         }
         let lapses = held.lapses();
         let (came, held) = if lapses >= self.most_lapses {
@@ -597,16 +613,43 @@ where
         Ok(moved)
     }
 
-    /// Whether the instance `id` of `workflow` came to its end, or failed,
-    /// before: a record of it at `instances` now is one a start wrote
-    /// after, which is not run.
-    async fn marked(&self, workflow: &str, id: &str) -> Result<bool, StoreError> {
-        for what in ["done", "failed"] {
-            if self.kv.get(&key(workflow, what, id)).await?.is_some() {
-                return Ok(true);
-            }
+    /// What marks the instance `id` of `workflow` as come to its end, or
+    /// failed, before: a record of it at `instances` now is one a start
+    /// wrote after, or one a runner that stopped half way through its end
+    /// left, neither of which is run.
+    async fn marked(&self, workflow: &str, id: &str) -> Result<Mark, StoreError> {
+        if self.kv.get(&key(workflow, "done", id)).await?.is_some() {
+            return Ok(Mark::Done);
         }
-        Ok(false)
+        let failed = self.kv.get(&key(workflow, "failed", id)).await?;
+        Ok(match failed {
+            Some(found) => Mark::Failed(Kept::read(&found.value).map(|kept| kept.start)),
+            None => Mark::Unmarked,
+        })
+    }
+
+    /// Lets go of the open record of the instance `id` of `workflow`, read
+    /// at `versionstamp` and of the start `start`, beside `mark`, and of
+    /// that start's steps, but where a failed record of the same start
+    /// keeps them until it is forgotten.
+    async fn settled(
+        &self,
+        workflow: &WorkflowName,
+        id: &InstanceId,
+        versionstamp: Versionstamp,
+        start: &str,
+        mark: &Mark,
+    ) -> Result<(), StoreError> {
+        let (name, id) = (workflow.as_str(), id.as_str());
+        let deleted = self
+            .kv
+            .delete_if(&key(name, "instances", id), versionstamp)
+            .await?;
+        let kept = matches!(mark, Mark::Failed(Some(failed)) if failed == start);
+        if deleted && !kept {
+            self.removed(&steps(name, id, start)).await?;
+        }
+        Ok(())
     }
 
     /// Deletes each value under `prefix`, at the versionstamp it is read
@@ -727,7 +770,7 @@ where
         // from its first step. A mark found now is that instance's, and
         // the record just written is let go of.
         let ended = self.marked(name, id).await;
-        if !matches!(ended, Ok(false)) {
+        if !matches!(ended, Ok(Mark::Unmarked)) {
             // A record left where the delete fails is let go of by the run
             // that finds the mark.
             drop(self.kv.delete_if(&at, written).await);
