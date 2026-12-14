@@ -115,9 +115,6 @@ impl Php<'_> {
     /// for an alias or an untagged union, which are written where they are
     /// named.
     fn item(&self, item: &Item) -> Option<(String, Wants)> {
-        if matches!(item.body, Body::Untagged(_) | Body::Alias(_)) {
-            return None;
-        }
         let mut writer = self.head();
         if let Some(doc) = &item.doc {
             writer.doc(doc);
@@ -154,7 +151,7 @@ impl Php<'_> {
                 }
                 writer.close("}");
             }
-            Body::Untagged(_) | Body::Alias(_) => {}
+            Body::Untagged(_) | Body::Alias(_) => return None,
         }
         Some((writer.finish(), wants))
     }
