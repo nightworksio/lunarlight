@@ -41,10 +41,18 @@ func policy(given map[string]any) egress.Policy {
 }
 
 // resolver answers from names: the addresses a name stands for, nothing
-// for a name it does not hold, and a failure for one it fails.
+// for a name it does not hold, and a failure for one it fails. A name
+// carries no case, so it is looked up whatever case the host is asked in.
 func resolver(names map[string]any) egress.Resolver {
 	return func(host string) ([]string, error) {
-		switch held := names[host].(type) {
+		var found any
+		for name, answer := range names {
+			if strings.EqualFold(name, host) {
+				found = answer
+				break
+			}
+		}
+		switch held := found.(type) {
 		case nil:
 			return []string{}, nil
 		case string:
