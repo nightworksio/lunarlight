@@ -66,14 +66,16 @@ fn reading(input: &Value) -> (Limits, u32) {
 }
 
 /// The hash `password/make/` makes. What is made checks the password it
-/// was made of and no other, and is read back as itself.
+/// was made of and not another, and is read back as itself.
 pub(super) fn make(input: &Value) -> Result<Value, &'static str> {
     let password = Secret::new(text(&input["password"]).to_owned());
     let hashing = hashing(&input["hashing"]);
     let made = PasswordHash::salted(hashing, &password, &unhex(&input["salt"]))
         .map_err(PasswordError::kind)?;
     assert!(made.verifies(&password));
-    assert!(!made.verifies(&Secret::new(format!("{}.", password.expose()))));
+    // Another password differs at its start: bcrypt checks the first 72
+    // bytes alone, so one that differs past them would check.
+    assert!(!made.verifies(&Secret::new(format!(".{}", password.expose()))));
     let written = made.written();
     let iterations = match hashing {
         Hashing::QtPbkdf2Sha512 { iterations } => iterations,
