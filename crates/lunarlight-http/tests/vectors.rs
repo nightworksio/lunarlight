@@ -383,6 +383,14 @@ mod range;
 mod session;
 
 #[cfg(test)]
+#[path = "vectors/link.rs"]
+mod link;
+
+#[cfg(test)]
+#[path = "vectors/structured.rs"]
+mod structured;
+
+#[cfg(test)]
 mod runner {
     use std::collections::BTreeMap;
 
@@ -390,13 +398,10 @@ mod runner {
         graphql_endpoint, has_login, host_and_port, origin_of, without_login,
     };
     use lunarlight_http::reference::resolve;
-    use lunarlight_http::structured::{
-        Bare, Item, Member, Parameters, StructuredError, parse_dictionary,
-    };
     use lunarlight_http::{Authorization, HttpError, Method, Request, Target, UnansweredKind};
     use lunarlight_http::{
-        Base, Headers, HostName, Link, MediaReading, MediaType, NextPage, NextPageError,
-        PathTemplate, Plain, Response, Untaken, WrittenLink, http_date, mail_date,
+        Base, Headers, HostName, MediaReading, MediaType, PathTemplate, Plain, Response, http_date,
+        mail_date,
     };
     use lunarlight_http::{Credential, IdempotencyKey};
     use lunarlight_http::{Form, form, host, percent};
@@ -488,21 +493,7 @@ mod runner {
             return json!({ "ok": mail_date(text).map(jiff::Timestamp::as_second) });
         }
         if case.starts_with("structured/dictionary/") {
-            let field = input.field.as_deref().expect("the vector names a field");
-            return match parse_dictionary(field) {
-                Ok(members) => {
-                    let members = members
-                        .iter()
-                        .map(|(key, member)| json!([key, member_of(member)]));
-                    json!({ "ok": { "members": members.collect::<Vec<_>>() } })
-                }
-                Err(refused) => {
-                    let StructuredError::Malformed { at } = refused else {
-                        panic!("a dictionary is refused as malformed alone")
-                    };
-                    json!({ "ok": { "malformed": at } })
-                }
-            };
+            return crate::structured::dictionary(input);
         }
         if case.starts_with("retry-after/") {
             let headers = input.headers.clone().expect("the vector names headers");
@@ -575,109 +566,6 @@ mod runner {
         }
     }
 
-    /// The answer to a vector below `link/`.
-    fn links(input: &Input) -> Json {
-        let headers = input.headers.clone().expect("the vector names headers");
-        let response = Response::new(200, Headers::received(headers), "");
-        let shown = |links: Vec<Link>| links.iter().map(link_of).collect::<Vec<_>>();
-        let read = match input.reading.as_deref() {
-            None => response.links().map(shown),
-            Some("lenient") => response.links_lenient().map(shown),
-            Some("as_written") => response
-                .links_as_written()
-                .map(|links| links.iter().map(written_of).collect()),
-            Some(other) => panic!("{other} is no reading of a link"),
-        };
-        match read {
-            Ok(links) => json!({ "ok": links }),
-            Err(refused) => json!({ "error": refused.kind() }),
-        }
-    }
-
-    /// The answer to a vector below `next/`.
-    fn next_page(input: &Input) -> Json {
-        let headers = input.headers.clone().expect("the vector names headers");
-        let page = input.page.as_deref().expect("the vector names a page");
-        let response = Response::new(200, Headers::received(headers), "");
-        if input.reading.as_deref() == Some("as_written") {
-            return match response.next_page_as_written(page) {
-                Ok(Some(NextPage::Untaken { link, why })) => json!({ "ok": {
-                    "untaken": why.kind(),
-                    "target": link.target_unchecked().expose().as_str(),
-                    "origin": if let Untaken::Elsewhere(origin) = &why { origin.clone() } else { None },
-                } }),
-                Ok(Some(NextPage::At(url))) => json!({ "ok": url.expose().as_str() }),
-                Ok(None) => json!({ "ok": null }),
-                Err(refused) => json!({ "error": refused.kind() }),
-            };
-        }
-        match response.next_page(page) {
-            Ok(next) => json!({ "ok": next.map(|url| url.expose().to_string()) }),
-            Err(NextPageError::Elsewhere(Some(origin))) => {
-                json!({ "error": "elsewhere", "origin": origin })
-            }
-            Err(refused) => json!({ "error": refused.kind() }),
-        }
-    }
-
-    /// A link, as a vector holds it.
-    fn link_of(link: &Link) -> Json {
-        shown_link(link.target(), link.relations(), link.parameters())
-    }
-
-    /// A link read as it is written, as a vector holds it.
-    fn written_of(link: &WrittenLink) -> Json {
-        shown_link(link.target_unchecked(), link.relations(), link.parameters())
-    }
-
-    /// A link's target, relations and parameters, as a vector holds them.
-    fn shown_link<'l>(
-        target: &SecretText,
-        relations: impl Iterator<Item = &'l str>,
-        parameters: impl Iterator<Item = &'l (String, SecretText)>,
-    ) -> Json {
-        let parameters = parameters.map(|(name, value)| json!([name, value.expose().as_str()]));
-        json!({
-            "target": target.expose().as_str(),
-            "relations": relations.collect::<Vec<_>>(),
-            "parameters": parameters.collect::<Vec<_>>(),
-        })
-    }
-
-    fn member_of(member: &Member) -> Json {
-        match member {
-            Member::Item(item) => item_of(item),
-            Member::InnerList(list) => json!({
-                "inner": list.items.iter().map(item_of).collect::<Vec<_>>(),
-                "parameters": parameters_of(&list.parameters),
-            }),
-        }
-    }
-
-    fn item_of(item: &Item) -> Json {
-        json!({ "item": bare_of(&item.bare), "parameters": parameters_of(&item.parameters) })
-    }
-
-    fn parameters_of(parameters: &Parameters) -> Json {
-        let each = parameters
-            .iter()
-            .map(|(key, bare)| json!([key, bare_of(bare)]));
-        Json::Array(each.collect())
-    }
-
-    fn bare_of(bare: &Bare) -> Json {
-        match bare {
-            Bare::Integer(number) => json!({ "integer": number }),
-            Bare::Decimal(decimal) => json!({ "decimal": decimal.thousandths() }),
-            Bare::String(text) => json!({ "string": text }),
-            Bare::Token(token) => json!({ "token": token }),
-            Bare::Bytes(bytes) => json!({ "bytes": bytes }),
-            Bare::Boolean(flag) => json!({ "boolean": flag }),
-            Bare::Date(seconds) => json!({ "date": seconds }),
-            Bare::DisplayString(text) => json!({ "display": text }),
-        }
-    }
-
     /// The answer to a vector of `base/`.
     fn base(case: &str, input: &Input) -> Json {
         if case.starts_with("base/authority/") {
@@ -736,8 +624,8 @@ mod runner {
     fn value(case: &str, input: &Input) -> Option<Json> {
         let (kind, _) = case.split_once('/')?;
         Some(match kind {
-            "link" => links(input),
-            "next" => next_page(input),
+            "link" => crate::link::answer(input),
+            "next" => crate::link::next_page(input),
             "unanswered" => unanswered(case, input),
             "call" => call(case, input),
             "authorization" if case.starts_with("authorization/write/") => basic(input),
