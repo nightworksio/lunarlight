@@ -98,7 +98,7 @@ export class NewValue {
      * stack.
      */
     compact(): string {
-        return Style.compact().spell(this, '');
+        return Style.compact().spell(this);
     }
 
     /**
@@ -113,8 +113,7 @@ export class NewValue {
      * reaches the stack.
      */
     indented(indent: Indent = 2, lineEnd: LineEnd = 'lf'): string {
-        const style = Style.indented(indent, lineEnd);
-        return style.spell(this, style.lead);
+        return Style.indented(indent, lineEnd).spell(this);
     }
 
     /** Its kind alone. */

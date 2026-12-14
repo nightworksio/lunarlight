@@ -155,9 +155,8 @@ function spliced(pieces: readonly Piece[], edits: Edits): Piece[] {
     let from = 0;
     for (const { range, text } of edits.replacements()) {
         within(pieces, [from, range[0]], out);
-        if (text !== '') {
-            push(out, utf8(text));
-        }
+        // Nothing added is a piece of no bytes, which every change reads as nothing.
+        push(out, utf8(text));
         from = range[1];
     }
     within(pieces, [from, pieces.reduce((sum, piece) => sum + length(piece), 0)], out);

@@ -29,14 +29,14 @@ export class Marks {
     readonly escapes: Uint8Array = new Uint8Array(0x80);
     /** `/` written `\/`. */
     shortSlash = false;
-    /** A hexadecimal digit of a `\u` escape in upper case. */
-    upper = false;
-    /** One in lower case. */
+    /** A hexadecimal digit of a `\u` escape that is a letter, in either case. */
+    letter = false;
+    /** One that is a letter in lower case. */
     lower = false;
 
-    /** A byte of a string written as it is. */
+    /** A byte of a string written as it is: one past ASCII's last, `0x7f`, is of a wide character. */
     raw(byte: number): void {
-        this.wideRaw ||= byte >= 0x80;
+        this.wideRaw ||= byte > 0x7f;
         add(this.written, byte);
     }
 
@@ -47,10 +47,13 @@ export class Marks {
         add(this.escapes, code);
     }
 
-    /** A hexadecimal digit of a `\u` escape, as its byte. */
+    /**
+     * A hexadecimal digit of a `\u` escape, as its byte: `0` to `9`, `A` to `F` or `a` to `f`, so
+     * one from `A` on is a letter, and one from `a` on a letter in lower case.
+     */
     hex(digit: number): void {
-        this.upper ||= digit >= 0x41 && digit <= 0x46;
-        this.lower ||= digit >= 0x61 && digit <= 0x66;
+        this.letter ||= digit >= 0x41;
+        this.lower ||= digit >= 0x61;
     }
 }
 

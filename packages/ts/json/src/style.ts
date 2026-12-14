@@ -42,10 +42,11 @@ interface Frame {
  */
 export function line(space: string): string {
     const at = space.lastIndexOf('\n');
-    if (at < 0) {
+    if (at === -1) {
         return space;
     }
-    return space.slice(at > 0 && space[at - 1] === '\r' ? at - 1 : at);
+    // Before the first character there is none, and so no `\r`.
+    return space.slice(space[at - 1] === '\r' ? at - 1 : at);
 }
 
 /** What a {@link Style} is made of. */
@@ -81,7 +82,7 @@ export class Style {
     readonly #wide: boolean;
     /** The ASCII punctuation that is escaped, such as `/`, or `<` and `>` in a file meant for HTML. */
     readonly #escape: ReadonlySet<number>;
-    /** Whether `/` is escaped as `\/` rather than as `/`. */
+    /** Whether `/` is escaped, and as `\/` rather than as its `\u` escape. */
     readonly #shortSlash: boolean;
     /** Whether the digits of a `\u` escape are in upper case. */
     readonly #upper: boolean;
@@ -133,15 +134,16 @@ export class Style {
                 !slice(node.gap, node.start()).includes('\n'),
         );
         const { marks } = source;
+        const escape = escapedOnly(marks);
         return new Style({
             lead,
             indent,
             colon: keyed?.key === undefined ? ': ' : slice(keyed.key.span[1], keyed.span[0]),
             ...(spaced === undefined ? {} : { comma: slice(spaced.gap, spaced.start()) }),
             wide: marks.wideEscaped && !marks.wideRaw,
-            escape: escapedOnly(marks),
-            shortSlash: marks.shortSlash,
-            upper: marks.upper && !marks.lower,
+            escape,
+            shortSlash: marks.shortSlash && escape.has(0x2f),
+            upper: marks.letter && !marks.lower,
             whole: true,
         });
     }
@@ -191,7 +193,7 @@ export class Style {
             const short = SHORT[character];
             if (short !== undefined) {
                 out += short;
-            } else if (code === 0x2f && this.#shortSlash && this.#escape.has(code)) {
+            } else if (code === 0x2f && this.#shortSlash) {
                 out += '\\/';
             } else if (code < 0x20 || this.#escapes(code)) {
                 out += this.#unicode(character);
@@ -221,12 +223,13 @@ export class Style {
     }
 
     /**
-     * `value` as this document writes it, where `lead` is before it.
+     * `value` as this document writes it, where `lead` is before it: by default its own, which is
+     * before the members of a value written on its own.
      *
      * The value is the caller's and may nest as deep as it likes, so it is written with a list of
      * what is open rather than a call for each level.
      */
-    spell(value: NewValue, lead: string): string {
+    spell(value: NewValue, lead: string = this.lead): string {
         const open: Frame[] = [];
         let out = this.#start(value, lead, open);
         for (let frame = open.at(-1); frame !== undefined; frame = open.at(-1)) {

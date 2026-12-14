@@ -114,9 +114,12 @@ export class Edits {
 
 inspectedAs(Edits, 'Edits', (edits) => edits.toJSON());
 
-/** Whether a character of `bytes` starts at `at`, or `at` is their end. */
+/**
+ * Whether a character of `bytes` starts at `at`, or `at` is their end. `at` is never below the end
+ * of the replacement before it, which is never below 0.
+ */
 function boundary(bytes: Uint8Array, at: number): boolean {
-    if (!Number.isInteger(at) || at < 0 || at > bytes.length) {
+    if (!Number.isInteger(at) || at > bytes.length) {
         return false;
     }
     // A byte that goes on a character is `10` in its two highest bits.

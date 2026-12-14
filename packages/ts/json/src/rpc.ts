@@ -390,7 +390,8 @@ function answer(node: Node): RpcAnswer | RpcInvalid {
  * integer code and a string message, each once.
  */
 function faultOf(node: Node, version: RpcVersion): RpcFault | undefined {
-    const whole = node.kind === 'object' && node.children.every((member) => !member.shadowed);
+    // A member of an object alone has a name, so any other value has none of these.
+    const whole = node.children.every((member) => !member.shadowed);
     const member = (name: string): Node | undefined =>
         whole ? node.children.find((one) => one.name() === name) : undefined;
     const code = codeOf(member('code'));

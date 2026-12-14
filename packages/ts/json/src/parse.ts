@@ -104,13 +104,11 @@ interface Slot {
  */
 export function parse(text: string, limits: Limits = new Limits(), layout: Layout = {}): Document {
     const most = limits.mostBytes();
-    // Each UTF-16 code unit is at least one byte, so a text of more units than the bound is refused
-    // before it is encoded; only what reaches the bound is, and one unit past it, for the line the
-    // error names: a `\r` just before the bound ends no line where a `\n` follows it.
-    if (text.length > most) {
-        throw new JsonError('too_large', utf8(text.slice(0, most + 1)), most, most);
-    }
-    const bytes = utf8(text);
+    // Each UTF-16 code unit is at least one byte, so only what reaches the bound is encoded, and one
+    // unit past it: a text of more units than the bound is longer than it whole, and the unit past
+    // it is for the line the error names, as a `\r` just before the bound ends no line where a `\n`
+    // follows it. A text that is not refused is encoded whole.
+    const bytes = utf8(text.slice(0, most + 1));
     if (bytes.length > most) {
         throw new JsonError('too_large', bytes, most, most);
     }
@@ -200,10 +198,10 @@ class Reader {
         if (this.#at < this.#bytes.length) {
             throw this.#wrong('trailing', this.#at);
         }
+        // A repeat is found as its later key is read, so they are in the order those are written.
         for (const [earlier] of this.#repeats) {
             earlier.shadowed = true;
         }
-        this.#repeats.sort((one, other) => one[1].index - other[1].index);
         const values: ReadNode[] = [];
         const frozen = freeze(root, values);
         return new Document(
@@ -457,13 +455,14 @@ class Reader {
             return plain;
         }
         const high = this.#hex(start);
-        if (high >= 0xdc00 && high < 0xe000) {
-            throw this.#wrong('surrogate', start);
-        }
-        if (high < 0xd800 || high >= 0xdc00) {
+        if (high < 0xd800 || high >= 0xe000) {
             this.#at = start + 6;
             this.#marks.escaped(high, false);
             return String.fromCodePoint(high);
+        }
+        // A second half with no first before it.
+        if (high >= 0xdc00) {
+            throw this.#wrong('surrogate', start);
         }
         if (this.#byte(start + 6) !== 0x5c || this.#byte(start + 7) !== 0x75) {
             throw this.#wrong('surrogate', start);

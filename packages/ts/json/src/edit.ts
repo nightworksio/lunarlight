@@ -336,8 +336,9 @@ function ordered(object: ReadNode, key: string): number {
     if (keys.length < 2 || !sorted) {
         return keys.length;
     }
+    // The key is none of theirs, so its place among them sorted is the count of those before it.
     const written = utf8(key);
-    return keys.filter((other) => bytewise(other, written) < 0).length;
+    return [...keys, written].sort(bytewise).indexOf(written);
 }
 
 /** Whether `node` already says what `value` says. */
@@ -347,7 +348,8 @@ function same(node: ReadNode, value: NewValue): boolean {
         case 'null':
             return node.kind === 'null';
         case 'bool':
-            return node.kind === 'bool' && node.said === held.value;
+            // A value says `true` or `false` only where it is one.
+            return node.said === held.value;
         case 'number':
         case 'string':
             return node.kind === held.kind && node.said === held.text;
