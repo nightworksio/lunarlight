@@ -220,18 +220,7 @@ func (e *Egress) Opening(handshake Handshake, resolve Resolver) (Passed, error) 
 	secrets := []secret.Secret{}
 	headers := make([][2]any, 0, len(handshake.Headers))
 	for _, header := range handshake.Headers {
-		segments := header.Value.Segments()
-		pieces := make([]map[string]any, 0, len(segments))
-		for _, segment := range segments {
-			if held, ok := segment.Secret(); ok {
-				pieces = append(pieces, map[string]any{"secret": len(secrets)})
-				secrets = append(secrets, held)
-			} else {
-				plain, _ := segment.Plain()
-				pieces = append(pieces, map[string]any{"plain": plain})
-			}
-		}
-		headers = append(headers, [2]any{header.Name, pieces})
+		headers = append(headers, [2]any{header.Name, native.Pieces(header.Value, &secrets)})
 	}
 	request := map[string]any{"url": handshake.URL, "headers": headers, "cleartext": handshake.Cleartext, "held": handshake.Held}
 	return e.lookedUp("lunarlight_egress_opening", request, secrets, resolve)

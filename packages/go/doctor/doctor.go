@@ -60,23 +60,6 @@ type Report struct {
 	handle *native.Handle
 }
 
-// pieces is text as a request writes one, each secret named by its place
-// among secrets, which it is added to.
-func pieces(text secret.Text, secrets *[]secret.Secret) []map[string]any {
-	segments := text.Segments()
-	written := make([]map[string]any, 0, len(segments))
-	for _, segment := range segments {
-		if held, ok := segment.Secret(); ok {
-			written = append(written, map[string]any{"secret": len(*secrets)})
-			*secrets = append(*secrets, held)
-		} else {
-			plain, _ := segment.Plain()
-			written = append(written, map[string]any{"plain": plain})
-		}
-	}
-	return written
-}
-
 // NewReport is the report of the doctor name, of checks. It refuses, with
 // an error of kind `request`, a finding that warns or fails without saying
 // what it means and what to do, and quotes nothing of what it was handed.
@@ -98,7 +81,7 @@ func NewReport(name string, checks []Check) (*Report, error) {
 		for _, seen := range check.Evidence {
 			var value any
 			if seen.Value != nil {
-				value = pieces(*seen.Value, &secrets)
+				value = native.Pieces(*seen.Value, &secrets)
 			}
 			evidence = append(evidence, map[string]any{"name": seen.Name, "value": value})
 		}

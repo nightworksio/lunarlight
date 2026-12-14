@@ -250,31 +250,14 @@ func form(body []byte) map[string]string {
 	return map[string]string{"base64": base64.StdEncoding.EncodeToString(body)}
 }
 
-// pieces is text as a request writes one, each secret named by its place
-// among those it adds to secrets.
-func pieces(text secret.Text, secrets *[]secret.Secret) []map[string]any {
-	segments := text.Segments()
-	written := make([]map[string]any, 0, len(segments))
-	for _, segment := range segments {
-		if held, ok := segment.Secret(); ok {
-			written = append(written, map[string]any{"secret": len(*secrets)})
-			*secrets = append(*secrets, held)
-		} else {
-			plain, _ := segment.Plain()
-			written = append(written, map[string]any{"plain": plain})
-		}
-	}
-	return written
-}
-
 // written is the request as the engine reads it, each secret by its place
 // among those it adds to secrets.
 func (r Request) written(secrets *[]secret.Secret) map[string]any {
 	headers := make([][2]any, 0, len(r.Headers))
 	for _, header := range r.Headers {
-		headers = append(headers, [2]any{header.Name, pieces(header.Value, secrets)})
+		headers = append(headers, [2]any{header.Name, native.Pieces(header.Value, secrets)})
 	}
-	written := map[string]any{"method": r.Method, "url": pieces(r.URL, secrets), "headers": headers, "sealed": r.Sealed}
+	written := map[string]any{"method": r.Method, "url": native.Pieces(r.URL, secrets), "headers": headers, "sealed": r.Sealed}
 	if r.Body != nil {
 		written["body"] = form(r.Body)
 	}

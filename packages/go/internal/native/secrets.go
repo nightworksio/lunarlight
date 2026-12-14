@@ -63,3 +63,23 @@ func (f *Frame) Secrets(secrets []secret.Secret) Arg {
 	pair := f.Numbers([]uint32{uint32(list[0]), uint32(list[1])})
 	return Arg{pair[0]}
 }
+
+// Pieces is text as the engine reads a text that may carry a credential:
+// each plain part as `{ "plain": … }`, and each secret as
+// `{ "secret": <place> }`, its place among secrets, which it is added to,
+// so that it crosses as the handle [Frame.Secrets] lends and never as
+// text.
+func Pieces(text secret.Text, secrets *[]secret.Secret) []map[string]any {
+	segments := text.Segments()
+	written := make([]map[string]any, 0, len(segments))
+	for _, segment := range segments {
+		if held, ok := segment.Secret(); ok {
+			written = append(written, map[string]any{"secret": len(*secrets)})
+			*secrets = append(*secrets, held)
+		} else {
+			plain, _ := segment.Plain()
+			written = append(written, map[string]any{"plain": plain})
+		}
+	}
+	return written
+}
