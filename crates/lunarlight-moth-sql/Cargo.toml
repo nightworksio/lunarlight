@@ -9,5 +9,23 @@ repository.workspace = true
 authors.workspace = true
 publish.workspace = true
 
+[dependencies]
+# The timer a runner waits through while another holds the lease, and the
+# clock the lease is read by.
+lunarlight-clock.workspace = true
+# The SQL port every statement runs over, the record's own layout through
+# its migrations, and the lease the migrations run under.
+lunarlight-store = { workspace = true, features = ["lease"] }
+
+[dev-dependencies]
+# SQLite in memory, the database the store's own suite is proved on, which
+# runs each transaction on one of tokio's blocking threads.
+lunarlight-store-sqlite.workspace = true
+# The clock the leases are read by, which a test moves, the key-value store
+# in memory whose next answer can fail, and the check that a future may
+# move to another thread.
+lunarlight-testkit = { workspace = true, features = ["clock"] }
+tokio = { workspace = true, features = ["macros", "rt"] }
+
 [lints]
 workspace = true

@@ -2454,6 +2454,13 @@ version = "0.0.0"
 [[package]]
 name = "lunarlight-moth-sql"
 version = "0.0.0"
+dependencies = [
+ "lunarlight-clock",
+ "lunarlight-store",
+ "lunarlight-store-sqlite",
+ "lunarlight-testkit",
+ "tokio",
+]
 
 [[package]]
 name = "lunarlight-moth-tokio"

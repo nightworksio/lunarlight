@@ -1,0 +1,848 @@
+//! Bringing a database to the layout an application's migrations lead to,
+//! once, however many copies of the application start together.
+//!
+//! The migrations that ran are recorded in the table `moth_migrations`,
+//! one row for each, under the name of its list: its version, its name,
+//! the checksum of its text, whether it finished, and when it ran by the
+//! database's clock. Its layout is made through the store's own
+//! [`migrate`], under the history `moth-sql`, so that it can be changed
+//! as any layout is.
+//!
+//! A runner takes the list's lease before it reads the record, and holds
+//! it until the last migration is done: two copies of an application that
+//! start together do not both run a migration, and the one that waits
+//! finds them run when it takes the lease in turn. A migration is recorded
+//! in the transaction that runs it, with its row written first, so even a
+//! runner that kept on past its lease cannot run one twice: the second
+//! write of the row is refused, and the runner finds it written.
+
+use std::fmt;
+use std::future::Future;
+use std::time::Duration;
+
+use lunarlight_clock::{Clock, Timer};
+use lunarlight_store::{
+    Dialect, Held, Kv, Lease, Leases, MigrateError, Sql, Statement, StoreError, Taken, Value,
+    migrate,
+};
+
+use crate::database::{Database, SqlError};
+use crate::migration::{Migration, Migrations};
+use crate::text;
+
+/// Makes the table the migrations that ran are recorded in. Its name is
+/// fixed and the list a row belongs to is a value, so no name a caller
+/// gives is ever part of a statement. Both dialects read it alike, and
+/// the time a migration ran is the text the database writes its clock as.
+const LAYOUT: &str = "CREATE TABLE IF NOT EXISTS moth_migrations (history TEXT NOT NULL, version BIGINT NOT NULL, name TEXT NOT NULL, checksum TEXT NOT NULL, state TEXT NOT NULL, ran_at TEXT NOT NULL, PRIMARY KEY (history, version))";
+
+/// The history the layout of `moth_migrations` is kept under, in the
+/// store's own record.
+const HISTORY: &str = "moth-sql";
+
+/// The record of the migrations of one list, in the order of their
+/// versions.
+const READ: &str = "SELECT version, name, checksum, state, ran_at FROM moth_migrations WHERE history = $1 ORDER BY version";
+
+/// Records a migration, in the state the last parameter names.
+const RECORD: &str = "INSERT INTO moth_migrations (history, version, name, checksum, state, ran_at) VALUES ($1, $2, $3, $4, $5, CURRENT_TIMESTAMP)";
+
+/// Records a migration that was begun as finished, with the name and the
+/// checksum it finished as.
+const FINISH: &str = "UPDATE moth_migrations SET state = $1, name = $2, checksum = $3, ran_at = CURRENT_TIMESTAMP WHERE history = $4 AND version = $5 AND state = $6";
+
+/// Forgets a migration that was begun and did not finish.
+const FORGET: &str =
+    "DELETE FROM moth_migrations WHERE history = $1 AND version = $2 AND state = $3";
+
+/// The state of a migration that finished.
+const DONE: &str = "done";
+
+/// The state of a migration that was begun and has not finished.
+const STARTED: &str = "started";
+
+/// How long a runner waits for another to let the lease go, unless it is
+/// told otherwise.
+const PATIENCE: Duration = Duration::from_secs(600);
+
+/// How long a runner waits between two asks for the lease, unless it is
+/// told otherwise.
+const POLL: Duration = Duration::from_secs(2);
+
+/// The shortest wait between two asks, so that a runner that waits lets
+/// time pass.
+const LEAST_POLL: Duration = Duration::from_millis(1);
+
+/// What a failed migration leaves of what it changed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum Ddl {
+    /// The transaction it ran in is rolled back whole, a table it made
+    /// among it, so nothing of it is kept and it is tried again from its
+    /// start. Postgres and SQLite do so, and so does every backend over
+    /// them that the store has.
+    #[default]
+    Transactional,
+    /// What it changed before the statement that failed may be kept, as
+    /// it is in a database that commits each change of a layout as it
+    /// makes it. Its row is written before it runs, and finished after;
+    /// one that fails is left begun, and no migration runs again until
+    /// someone looks at what it left and [`repairs`](Migrator::repair) it.
+    Kept,
+}
+
+/// What is done to a migration that was begun and did not finish, once
+/// someone has looked at what it left.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Repair {
+    /// What it changed was taken back by hand: it is forgotten, and runs
+    /// again from its start.
+    Undone,
+    /// What it was to change was finished by hand: it is recorded as done,
+    /// with its text as the program has it.
+    Done,
+}
+
+/// Where a migration stands.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum State {
+    /// It ran, as the program has it.
+    Done,
+    /// It has not run, and runs next.
+    Pending,
+    /// It was begun and did not finish, and waits to be repaired.
+    Unfinished,
+    /// It ran, and its name or its text is not the program's.
+    Changed,
+    /// It ran, and the program does not list it: a newer program ran it.
+    Unlisted,
+    /// It has not run, and one after it has: it was added below the last
+    /// that ran.
+    OutOfOrder,
+}
+
+impl State {
+    /// Its name, in `snake_case`.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Done => "done",
+            Self::Pending => "pending",
+            Self::Unfinished => "unfinished",
+            Self::Changed => "changed",
+            Self::Unlisted => "unlisted",
+            Self::OutOfOrder => "out_of_order",
+        }
+    }
+}
+
+/// A migration of a list, or of the record, and where it stands.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Entry {
+    /// Its version.
+    pub version: i64,
+    /// Its name, as the program has it where it lists it, and as it was
+    /// recorded where it does not.
+    pub name: String,
+    /// Where it stands.
+    pub state: State,
+    /// When it ran, or was begun, by the database's clock, in the
+    /// database's words, where it did.
+    pub ran_at: Option<String>,
+}
+
+/// A migration that a run ran.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Applied {
+    /// Its version.
+    pub version: i64,
+    /// Its name.
+    pub name: String,
+}
+
+/// What a run came to.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Migrated {
+    /// The migrations this run ran, in order: none where every one had
+    /// run.
+    pub ran: Vec<Applied>,
+    /// How many runners in a row let the lease lapse before this one took
+    /// it: none where the last let it go. A runner that stopped while it
+    /// held the lease stopped in a migration, which was rolled back or was
+    /// left begun, as [`Ddl`] says.
+    pub lapses: u32,
+}
+
+/// Why migrations did not run, or were not read.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum MigrationError {
+    /// The table `moth_migrations` could not be made.
+    Layout(MigrateError),
+    /// The record or the lease could not be read or written.
+    Unreached(StoreError),
+    /// The table `moth_migrations` holds a row that records no migration.
+    Foreign,
+    /// Another runner held the lease past the patience given.
+    Busy {
+        /// The runner that held it last, where one was seen.
+        holder: Option<String>,
+    },
+    /// The lease's key holds something other than a lease.
+    LeaseForeign,
+    /// The lease was taken over while the migrations ran: this runner
+    /// held it past its lifetime. What ran before is recorded.
+    LeaseLost,
+    /// A migration that ran was changed since: its name or its text is not
+    /// what ran.
+    Changed {
+        /// Its version.
+        version: i64,
+        /// Its name, as the program has it.
+        name: String,
+    },
+    /// A migration ran that the program does not list.
+    Unlisted {
+        /// Its version.
+        version: i64,
+        /// Its name, as it was recorded.
+        name: String,
+    },
+    /// A migration has not run, and one after it has.
+    OutOfOrder {
+        /// Its version.
+        version: i64,
+        /// Its name.
+        name: String,
+    },
+    /// A migration was begun and did not finish.
+    Unfinished {
+        /// Its version.
+        version: i64,
+        /// Its name.
+        name: String,
+    },
+    /// A migration begins or ends a transaction of its own.
+    Control {
+        /// Its version.
+        version: i64,
+        /// Its name.
+        name: String,
+    },
+    /// A migration failed.
+    Failed {
+        /// Its version.
+        version: i64,
+        /// Its name.
+        name: String,
+        /// Whether nothing of it was kept. Where something may have been,
+        /// it is recorded as begun.
+        rolled_back: bool,
+        /// Why it failed.
+        error: StoreError,
+    },
+    /// The list has no migration of the version a repair names.
+    Missing {
+        /// The version.
+        version: i64,
+    },
+}
+
+impl MigrationError {
+    /// The kind of the error, in `snake_case`: the name a caller matches,
+    /// whatever its message is worded as.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        match self {
+            Self::Layout(_) => "layout",
+            Self::Unreached(_) => "unreached",
+            Self::Foreign => "foreign",
+            Self::Busy { .. } => "busy",
+            Self::LeaseForeign => "lease_foreign",
+            Self::LeaseLost => "lease_lost",
+            Self::Changed { .. } => "changed",
+            Self::Unlisted { .. } => "unlisted",
+            Self::OutOfOrder { .. } => "out_of_order",
+            Self::Unfinished { .. } => "unfinished",
+            Self::Control { .. } => "control",
+            Self::Failed { .. } => "failed",
+            Self::Missing { .. } => "missing",
+        }
+    }
+}
+
+impl fmt::Display for MigrationError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Layout(error) => {
+                write!(f, "the table moth_migrations could not be made: {error}")
+            }
+            Self::Unreached(error) => write!(
+                f,
+                "the record of the migrations, or their lease, could not be read or written: {error}"
+            ),
+            Self::Foreign => f.write_str(
+                "the table moth_migrations holds a row that records no migration",
+            ),
+            Self::Busy {
+                holder: Some(holder),
+            } => write!(
+                f,
+                "the lease on these migrations is held by {holder}, and was not let go in the time given to wait"
+            ),
+            Self::Busy { holder: None } => f.write_str(
+                "the lease on these migrations was taken by another each time it was asked for, in the time given to wait",
+            ),
+            Self::LeaseForeign => {
+                f.write_str("the lease's key holds something other than a lease")
+            }
+            Self::LeaseLost => f.write_str(
+                "the lease on these migrations was taken over while they ran; those that ran are recorded",
+            ),
+            Self::Changed { version, name } => write!(
+                f,
+                "migration {version}, \"{name}\", was changed after it ran; add a migration in place of changing one that ran"
+            ),
+            Self::Unlisted { version, name } => write!(
+                f,
+                "migration {version}, \"{name}\", ran, and this program does not list it; run the program that does"
+            ),
+            Self::OutOfOrder { version, name } => write!(
+                f,
+                "migration {version}, \"{name}\", has not run, and one after it has; give it a version after the last that ran"
+            ),
+            Self::Unfinished { version, name } => write!(
+                f,
+                "migration {version}, \"{name}\", was begun and did not finish; look at what it left, and repair it as undone or done"
+            ),
+            Self::Control { version, name } => write!(
+                f,
+                "migration {version}, \"{name}\", begins or ends a transaction; each migration runs in the one its runner gives it"
+            ),
+            Self::Failed {
+                version,
+                name,
+                rolled_back: true,
+                error,
+            } => write!(
+                f,
+                "migration {version}, \"{name}\", failed, and nothing of it was kept: {error}"
+            ),
+            Self::Failed {
+                version,
+                name,
+                rolled_back: false,
+                error,
+            } => write!(
+                f,
+                "migration {version}, \"{name}\", failed, and what it changed before may be kept; it is recorded as begun: {error}"
+            ),
+            Self::Missing { version } => write!(f, "the list has no migration {version}"),
+        }
+    }
+}
+
+impl std::error::Error for MigrationError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Layout(layout) => Some(layout as &(dyn std::error::Error + 'static)),
+            Self::Unreached(error) | Self::Failed { error, .. } => Some(error),
+            _ => None,
+        }
+    }
+}
+
+/// A migration as the table records it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Recorded {
+    version: i64,
+    name: String,
+    checksum: String,
+    state: String,
+    ran_at: String,
+}
+
+/// The checksum of `migration` as the table records it: 16 hexadecimal
+/// digits.
+fn recorded_checksum(migration: &Migration) -> String {
+    format!("{:016x}", migration.checksum())
+}
+
+/// The statement `sql`, one of this module's own, which changes rows, with
+/// its parameters named as `dialect` names them. Its text is fixed and
+/// names as many parameters as it is given, so it is not checked as an
+/// application's is.
+fn own(dialect: Dialect, sql: &str, params: Vec<Value>) -> Statement {
+    Statement::change(text::numbered(sql, dialect).0, params)
+}
+
+/// Where each migration of `migrations` and of `recorded` stands, in the
+/// order of their versions.
+fn planned(migrations: &Migrations, recorded: &[Recorded]) -> Result<Vec<Entry>, MigrationError> {
+    let mut entries = Vec::new();
+    for row in recorded {
+        let listed = migrations.get(row.version);
+        let state = match (row.state.as_str(), listed) {
+            (state, _) if state != DONE && state != STARTED => return Err(MigrationError::Foreign),
+            (_, None) => State::Unlisted,
+            (STARTED, Some(_)) => State::Unfinished,
+            (_, Some(migration))
+                if migration.name() != row.name
+                    || recorded_checksum(migration) != row.checksum =>
+            {
+                State::Changed
+            }
+            _ => State::Done,
+        };
+        entries.push(Entry {
+            version: row.version,
+            name: listed.map_or_else(|| row.name.clone(), |migration| migration.name().to_owned()),
+            state,
+            ran_at: Some(row.ran_at.clone()),
+        });
+    }
+    for migration in migrations.list() {
+        if recorded.iter().all(|row| row.version != migration.version()) {
+            entries.push(Entry {
+                version: migration.version(),
+                name: migration.name().to_owned(),
+                state: State::Pending,
+                ran_at: None,
+            });
+        }
+    }
+    entries.sort_by_key(|entry| entry.version);
+    // One that has not run, below one that has, was added after that one
+    // ran: from the last down, each is pending until a recorded one is met.
+    let mut later_ran = false;
+    for entry in entries.iter_mut().rev() {
+        if entry.ran_at.is_some() {
+            later_ran = true;
+        } else if later_ran {
+            entry.state = State::OutOfOrder;
+        }
+    }
+    Ok(entries)
+}
+
+/// Why no migration runs while `entry` stands as it does, or `None` where
+/// it is done or runs next.
+fn refusal(entry: &Entry) -> Option<MigrationError> {
+    let (version, name) = (entry.version, entry.name.clone());
+    match entry.state {
+        State::Done | State::Pending => None,
+        State::Unfinished => Some(MigrationError::Unfinished { version, name }),
+        State::Changed => Some(MigrationError::Changed { version, name }),
+        State::Unlisted => Some(MigrationError::Unlisted { version, name }),
+        State::OutOfOrder => Some(MigrationError::OutOfOrder { version, name }),
+    }
+}
+
+/// What runs an application's migrations: over its database, under a lease
+/// of its key-value store, waiting through its timer while another runner
+/// holds the lease.
+///
+/// The lease is the one [`Leases`] keeps under the name of each list, so
+/// that the lists of one database are run each by one runner and side by
+/// side. The lifetime the leases are made with is longer than the longest
+/// migration, since a runner renews its lease only between two; and the
+/// time a runner waits, its patience, is longer than that lifetime, so a
+/// runner that stopped while it held the lease is waited out, and its
+/// lease taken over.
+///
+/// Both what a program runs as it starts and a command an operator types
+/// call [`run`](Self::run); [`status`](Self::status) and
+/// [`repair`](Self::repair) are a command's.
+pub struct Migrator<S, K, C, T> {
+    database: Database<S>,
+    leases: Leases<K, C>,
+    timer: T,
+    holder: String,
+    patience: Duration,
+    poll: Duration,
+    ddl: Ddl,
+}
+
+/// Neither the database, the store nor the timer is shown.
+impl<S, K, C, T> fmt::Debug for Migrator<S, K, C, T> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Migrator")
+            .field("leases", &self.leases)
+            .field("holder", &self.holder)
+            .field("patience", &self.patience)
+            .field("poll", &self.poll)
+            .field("ddl", &self.ddl)
+            .finish_non_exhaustive()
+    }
+}
+
+impl<S: Sql, K: Kv, C: Clock, T: Timer> Migrator<S, K, C, T> {
+    /// The runner `holder`, which migrates `sql` under the leases of
+    /// `leases`, and waits through `timer`. It waits ten minutes for the
+    /// lease at most, asking every two seconds, and takes the database's
+    /// DDL to be [`Ddl::Transactional`].
+    ///
+    /// `holder` names this runner to the others, so it is one name for
+    /// each copy of the program: a host's name, or the instance's.
+    #[must_use]
+    pub fn new(sql: S, leases: Leases<K, C>, timer: T, holder: impl Into<String>) -> Self {
+        Self {
+            database: Database::new(sql),
+            leases,
+            timer,
+            holder: holder.into(),
+            patience: PATIENCE,
+            poll: POLL,
+            ddl: Ddl::Transactional,
+        }
+    }
+
+    /// The runner, which waits `patience` for the lease at most: no time
+    /// at all, where it does not wait.
+    #[must_use]
+    pub fn patience(mut self, patience: Duration) -> Self {
+        self.patience = patience;
+        self
+    }
+
+    /// The runner, which waits `poll` between two asks for the lease, and
+    /// a millisecond at least.
+    #[must_use]
+    pub fn poll(mut self, poll: Duration) -> Self {
+        self.poll = poll.max(LEAST_POLL);
+        self
+    }
+
+    /// The runner, which takes the database's DDL to be as `ddl` says.
+    #[must_use]
+    pub fn ddl(mut self, ddl: Ddl) -> Self {
+        self.ddl = ddl;
+        self
+    }
+
+    /// Where each migration of `migrations`, and each that the record holds
+    /// under its history, stands, in the order of their versions. Nothing
+    /// runs, and no lease is taken.
+    ///
+    /// # Errors
+    ///
+    /// [`MigrationError::Layout`] where the table could not be made,
+    /// [`MigrationError::Unreached`] where it could not be read, and
+    /// [`MigrationError::Foreign`] where it holds a row that records no
+    /// migration.
+    pub fn status(
+        &self,
+        migrations: &Migrations,
+    ) -> impl Future<Output = Result<Vec<Entry>, MigrationError>> + Send {
+        async move {
+            self.laid_out().await?;
+            let recorded = self.recorded(migrations.history()).await?;
+            planned(migrations, &recorded)
+        }
+    }
+
+    /// Runs each migration of `migrations` that has not run, in the order
+    /// of their versions, under the lease of its list, and answers which
+    /// it ran.
+    ///
+    /// Nothing runs where a migration that ran was changed, where one ran
+    /// that the program does not list, where one that has not run is below
+    /// one that has, where one was begun and did not finish, or where one
+    /// begins or ends a transaction of its own. Each runs in a transaction
+    /// of its own, with its row: one that fails stops the run, and those
+    /// before it are kept.
+    ///
+    /// # Errors
+    ///
+    /// As [`MigrationError`] says.
+    pub fn run(
+        &self,
+        migrations: &Migrations,
+    ) -> impl Future<Output = Result<Migrated, MigrationError>> + Send {
+        async move {
+            let lease = self.leases.lease(migrations.history());
+            let held = self.taken(&lease).await?;
+            let lapses = held.lapses();
+            let (held, ran) = self.migrating(&lease, held, migrations).await;
+            if let Some(held) = held {
+                // A lease that is not let go lapses at its time all the
+                // same, and what the migrations did is recorded either way,
+                // so a release that fails fails nothing they did.
+                drop(lease.release(held).await);
+            }
+            Ok(Migrated { ran: ran?, lapses })
+        }
+    }
+
+    /// Repairs the migration `version` of `migrations`, which was begun and
+    /// did not finish, as `repair` says, under the lease of its list, and
+    /// answers whether it was one: `false` where the record holds no such
+    /// migration, and nothing changed.
+    ///
+    /// # Errors
+    ///
+    /// [`MigrationError::Missing`] where a migration is repaired as done
+    /// that the list does not have, and as [`run`](Self::run) for the
+    /// lease and the record.
+    pub fn repair(
+        &self,
+        migrations: &Migrations,
+        version: i64,
+        repair: Repair,
+    ) -> impl Future<Output = Result<bool, MigrationError>> + Send {
+        let dialect = self.database.dialect();
+        let history = migrations.history();
+        let statement = match repair {
+            Repair::Undone => Ok(own(
+                dialect,
+                FORGET,
+                vec![history.into(), version.into(), STARTED.into()],
+            )),
+            Repair::Done => migrations
+                .get(version)
+                .map(|migration| {
+                    own(
+                        dialect,
+                        FINISH,
+                        vec![
+                            DONE.into(),
+                            migration.name().into(),
+                            recorded_checksum(migration).into(),
+                            history.into(),
+                            version.into(),
+                            STARTED.into(),
+                        ],
+                    )
+                })
+                .ok_or(MigrationError::Missing { version }),
+        };
+        async move {
+            let statement = statement?;
+            let lease = self.leases.lease(history);
+            let held = self.taken(&lease).await?;
+            let repaired = match self.laid_out().await {
+                Ok(()) => self
+                    .database
+                    .sql()
+                    .transaction(vec![statement])
+                    .await
+                    .map(|answers| answers.iter().any(|answer| answer.changed > 0))
+                    .map_err(MigrationError::Unreached),
+                Err(error) => Err(error),
+            };
+            // As a run's: a lease that is not let go lapses all the same.
+            drop(lease.release(held).await);
+            repaired
+        }
+    }
+
+    /// The lease, once it is held, waiting while another holds it.
+    async fn taken(&self, lease: &Lease<&K, &C>) -> Result<Held, MigrationError> {
+        let mut waited = Duration::ZERO;
+        let mut holder = None;
+        loop {
+            match lease
+                .take(&self.holder)
+                .await
+                .map_err(MigrationError::Unreached)?
+            {
+                Taken::Held(held) => return Ok(held),
+                Taken::Foreign => return Err(MigrationError::LeaseForeign),
+                Taken::Busy { holder: other, .. } => holder = Some(other),
+                Taken::Lost => {}
+            }
+            let left = self.patience.saturating_sub(waited);
+            if left.is_zero() {
+                return Err(MigrationError::Busy { holder });
+            }
+            let wait = self.poll.min(left);
+            self.timer.sleep(wait).await;
+            waited = waited.saturating_add(wait);
+        }
+    }
+
+    /// Runs each pending migration of `migrations` while `held` is held,
+    /// renewing it before each, and answers the lease where it is still
+    /// held, with the migrations that ran.
+    async fn migrating(
+        &self,
+        lease: &Lease<&K, &C>,
+        held: Held,
+        migrations: &Migrations,
+    ) -> (Option<Held>, Result<Vec<Applied>, MigrationError>) {
+        let pending = match self.pending(migrations).await {
+            Ok(pending) => pending,
+            Err(error) => return (Some(held), Err(error)),
+        };
+        let mut held = held;
+        let mut ran = Vec::new();
+        for migration in pending {
+            held = match lease.renew(&held).await {
+                Ok(Some(renewed)) => renewed,
+                Ok(None) => return (None, Err(MigrationError::LeaseLost)),
+                Err(error) => return (Some(held), Err(MigrationError::Unreached(error))),
+            };
+            match self.applied(migrations.history(), migration).await {
+                Ok(true) => ran.push(Applied {
+                    version: migration.version(),
+                    name: migration.name().to_owned(),
+                }),
+                Ok(false) => {}
+                Err(error) => return (Some(held), Err(error)),
+            }
+        }
+        (Some(held), Ok(ran))
+    }
+
+    /// The migrations of `migrations` that run next, in order, or why none
+    /// runs.
+    async fn pending<'a>(
+        &self,
+        migrations: &'a Migrations,
+    ) -> Result<Vec<&'a Migration>, MigrationError> {
+        self.laid_out().await?;
+        let recorded = self.recorded(migrations.history()).await?;
+        let entries = planned(migrations, &recorded)?;
+        if let Some(refused) = entries.iter().find_map(refusal) {
+            return Err(refused);
+        }
+        let dialect = self.database.dialect();
+        let pending: Vec<&Migration> = migrations
+            .list()
+            .iter()
+            .filter(|migration| recorded.iter().all(|row| row.version != migration.version()))
+            .collect();
+        let controlling = pending.iter().find(|migration| {
+            let statements = migration.statements(dialect);
+            statements.iter().any(|statement| text::controls(statement, dialect))
+        });
+        if let Some(migration) = controlling {
+            return Err(MigrationError::Control {
+                version: migration.version(),
+                name: migration.name().to_owned(),
+            });
+        }
+        Ok(pending)
+    }
+
+    /// Runs `migration` of the list `history`, and answers whether it ran
+    /// here: `false` where another runner ran it first.
+    async fn applied(&self, history: &str, migration: &Migration) -> Result<bool, MigrationError> {
+        let sql = self.database.sql();
+        let dialect = sql.dialect();
+        let statements: Vec<Statement> = migration
+            .statements(dialect)
+            .into_iter()
+            .map(|statement| Statement::change(statement, Vec::new()))
+            .collect();
+        let row = |state: &str| {
+            own(
+                dialect,
+                RECORD,
+                vec![
+                    history.into(),
+                    migration.version().into(),
+                    migration.name().into(),
+                    recorded_checksum(migration).into(),
+                    state.into(),
+                ],
+            )
+        };
+        let failed = |error, rolled_back| MigrationError::Failed {
+            version: migration.version(),
+            name: migration.name().to_owned(),
+            rolled_back,
+            error,
+        };
+        match self.ddl {
+            Ddl::Transactional => {
+                // Writing the row comes first: a second runner waits there,
+                // and has changed no table when it is refused.
+                let mut all = vec![row(DONE)];
+                all.extend(statements);
+                let Err(error) = sql.transaction(all).await else {
+                    return Ok(true);
+                };
+                // Another runner may have run it first, and a connection
+                // may have broken after the database kept it. What is
+                // recorded tells both from a migration that failed.
+                if self.ran(history, migration.version()).await {
+                    return Ok(false);
+                }
+                Err(failed(error, true))
+            }
+            Ddl::Kept => {
+                if let Err(error) = sql.transaction(vec![row(STARTED)]).await {
+                    // As above: another runner may have begun it first.
+                    if self.ran(history, migration.version()).await {
+                        return Ok(false);
+                    }
+                    return Err(MigrationError::Unreached(error));
+                }
+                let finish = own(
+                    dialect,
+                    FINISH,
+                    vec![
+                        DONE.into(),
+                        migration.name().into(),
+                        recorded_checksum(migration).into(),
+                        history.into(),
+                        migration.version().into(),
+                        STARTED.into(),
+                    ],
+                );
+                let mut all = statements;
+                all.push(finish);
+                match sql.transaction(all).await {
+                    Ok(_) => Ok(true),
+                    Err(error) => Err(failed(error, false)),
+                }
+            }
+        }
+    }
+
+    /// Whether the record holds the migration `version` of `history`,
+    /// begun or done. A record that cannot be read holds none.
+    async fn ran(&self, history: &str, version: i64) -> bool {
+        self.recorded(history)
+            .await
+            .is_ok_and(|recorded| recorded.iter().any(|row| row.version == version))
+    }
+
+    /// Makes the table `moth_migrations` where it is not made.
+    async fn laid_out(&self) -> Result<(), MigrationError> {
+        let layout = [lunarlight_store::Migration::new(
+            "the record of the migrations that ran",
+            [LAYOUT],
+        )];
+        migrate(self.database.sql(), HISTORY, &layout)
+            .await
+            .map(|_ran| ())
+            .map_err(MigrationError::Layout)
+    }
+
+    /// The migrations of `history` that the table records, in the order of
+    /// their versions.
+    async fn recorded(&self, history: &str) -> Result<Vec<Recorded>, MigrationError> {
+        let rows: Vec<(i64, String, String, String, String)> = self
+            .database
+            .rows(READ, (history,))
+            .await
+            .map_err(|error| match error {
+                SqlError::Store(error) => MigrationError::Unreached(error),
+                _ => MigrationError::Foreign,
+            })?;
+        Ok(rows
+            .into_iter()
+            .map(|(version, name, checksum, state, ran_at)| Recorded {
+                version,
+                name,
+                checksum,
+                state,
+                ran_at,
+            })
+            .collect())
+    }
+}
+
+#[cfg(test)]
+mod tests;
