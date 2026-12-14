@@ -72,7 +72,7 @@ fn vector_schema(component: &str) -> Result<String, String> {
 fn hosts() -> String {
     table::TARGETS
         .iter()
-        .map(|(name, target)| format!("{name} {target}\n"))
+        .flat_map(|(name, target)| [name, " ", target, "\n"])
         .collect()
 }
 
