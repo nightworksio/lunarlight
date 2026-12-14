@@ -257,6 +257,12 @@ or a higher one, with eight exceptions:
    and its system resolver is the policy's `Resolver`. `egress` names no adapter and nothing that names
    `native`, so no circle can close through it.
 
+What several components count alike is one component's, which each uses
+from below. `backoff` holds the token bucket (`Rate`, `Bucket`) that
+`pace` paces requests going out by and `store` limits requests coming in
+by. `lines` holds `Measure`, the one way a length is counted as a limit
+counts it.
+
 The `lunarlight` crate stands above the five layers (ADR-0011). It names
 every component of the root workspace but `testkit`, which is never shipped,
 re-exports each under its short name behind a feature of that name, and
