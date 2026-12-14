@@ -13,7 +13,6 @@ import { type Tag, isSpace, rawEnd, token } from './lex.ts';
 import {
     type Raw,
     type Space,
-    asciiLower,
     breaksOut,
     closesP,
     endsInScope,
@@ -28,6 +27,7 @@ import {
     isTablePart,
     isVoid,
     rawOf,
+    sameAscii,
 } from './names.ts';
 import { quirky } from './quirks.ts';
 
@@ -96,9 +96,6 @@ type Step = Outcome | 'again' | 'body';
 const TABLE: readonly string[] = ['table', 'template', 'html'];
 const SECTION: readonly string[] = ['tbody', 'thead', 'tfoot', 'template', 'html'];
 const ROW: readonly string[] = ['tr', 'template', 'html'];
-
-/** Whether two names are the same, whatever their ASCII case. */
-const same = (one: string, other: string): boolean => asciiLower(one) === asciiLower(other);
 
 /** The HTML of a page, read an event at a time within a depth of elements. */
 export class HtmlReader {
@@ -233,9 +230,9 @@ export class HtmlReader {
             name === 'annotation-xml' &&
             tag.attributes.some(
                 (attribute) =>
-                    same(attribute.name, 'encoding') &&
-                    (same(attribute.value, 'text/html') ||
-                        same(attribute.value, 'application/xhtml+xml')),
+                    sameAscii(attribute.name, 'encoding') &&
+                    (sameAscii(attribute.value, 'text/html') ||
+                        sameAscii(attribute.value, 'application/xhtml+xml')),
             );
         // A void element, and one of SVG or MathML written with `/>`, is closed by its own tag.
         const closed =
@@ -295,7 +292,7 @@ export class HtmlReader {
     #place(name: string, tag: Tag): Outcome {
         if (this.#foreign(name)) {
             const styled = tag.attributes.some((attribute) =>
-                ['color', 'face', 'size'].some((styling) => same(attribute.name, styling)),
+                ['color', 'face', 'size'].some((styling) => sameAscii(attribute.name, styling)),
             );
             if (!breaksOut(name, styled)) {
                 return this.#last()?.space ?? 'html';
@@ -697,7 +694,7 @@ export class HtmlReader {
                 // An end tag in SVG or MathML closes the nearest element of its name, as far as the
                 // nearest HTML element; past that, HTML's rules decide.
                 for (let index = this.#open.length - 1; index >= 0; index -= 1) {
-                    if (same(this.#open[index]?.written ?? '', written)) {
+                    if (sameAscii(this.#open[index]?.written ?? '', written)) {
                         return index;
                     }
                     const previous = this.#open[index - 1];
@@ -751,7 +748,7 @@ export class HtmlReader {
             if (open === undefined) {
                 return undefined;
             }
-            if (open.space === 'html' && same(open.written, written)) {
+            if (open.space === 'html' && sameAscii(open.written, written)) {
                 return index;
             }
             if (isSpecial(open.name, open.space)) {

@@ -6,7 +6,9 @@
 // quirks mode, as is one whose document type names an old version of HTML. The lists are WHATWG's,
 // from "The initial insertion mode" of the HTML Living Standard, under CC BY 4.0.
 
-import { asciiLower } from './names.ts';
+import { lower } from '@nightworksio/lunarlight-bytes';
+
+import { sameAscii } from './names.ts';
 
 /** The public identifiers that start a document type in quirks mode, whatever their case. */
 const PREFIXES: readonly string[] = [
@@ -108,23 +110,20 @@ function trimmedStart(text: string): string {
     return text.slice(at);
 }
 
-/** Whether `one` and `other` are the same text, whatever their ASCII case. */
-const same = (one: string, other: string): boolean => asciiLower(one) === asciiLower(other);
-
 /**
  * Whether a document type that holds `inner`, after `<!DOCTYPE` and its space, puts a browser in
  * quirks mode.
  */
 export function quirky(inner: string): boolean {
     const declared = declare(inner);
-    const id = declared.public === undefined ? undefined : asciiLower(declared.public);
+    const id = declared.public === undefined ? undefined : lower(declared.public);
     const starts = (prefixes: readonly string[]): boolean =>
         id !== undefined && prefixes.some((prefix) => id.startsWith(prefix));
     return (
         declared.forced ||
-        !same(declared.name, 'html') ||
+        !sameAscii(declared.name, 'html') ||
         (id !== undefined && WHOLE.includes(id)) ||
-        (declared.system !== undefined && same(declared.system, SYSTEM)) ||
+        (declared.system !== undefined && sameAscii(declared.system, SYSTEM)) ||
         starts(PREFIXES) ||
         (declared.system === undefined && starts(WITHOUT_SYSTEM))
     );
@@ -147,7 +146,7 @@ function declare(inner: string): Declared {
     }
     const keyword = rest.slice(0, 6);
     const after = trimmedStart(rest.slice(6));
-    if (same(keyword, 'public')) {
+    if (sameAscii(keyword, 'public')) {
         const found = quoted(after);
         if (found === undefined) {
             return { ...declared, forced: true };
@@ -160,7 +159,7 @@ function declare(inner: string): Declared {
         const other = quoted(system)?.[0];
         return { ...declared, public: id, system: other, forced: other === undefined };
     }
-    if (same(keyword, 'system')) {
+    if (sameAscii(keyword, 'system')) {
         const system = quoted(after)?.[0];
         return { ...declared, system, forced: system === undefined };
     }

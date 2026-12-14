@@ -3,6 +3,8 @@
 // HTML compares names without regard to ASCII case, and every name it treats apart is short and
 // ASCII. A name is folded once, and each set below is a test of the folded name.
 
+import { lower } from '@nightworksio/lunarlight-bytes';
+
 /** The longest name HTML treats apart, `annotation-xml`, with room to spare. */
 const LONGEST = 16;
 
@@ -11,12 +13,12 @@ const LONGEST = 16;
  * lower case, or the empty name, which no set holds, for one too long to be any of them.
  */
 export function folded(written: string, length: number): string {
-    return length > LONGEST ? '' : asciiLower(written);
+    return length > LONGEST ? '' : lower(written);
 }
 
-/** `text` with its ASCII capitals made small, and nothing else changed. */
-export function asciiLower(text: string): string {
-    return text.replace(/[A-Z]/gu, (capital) => capital.toLowerCase());
+/** Whether `one` and `other` are the same, whatever their ASCII case, as HTML compares a name. */
+export function sameAscii(one: string, other: string): boolean {
+    return lower(one) === lower(other);
 }
 
 /**

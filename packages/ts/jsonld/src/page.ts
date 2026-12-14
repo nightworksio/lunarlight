@@ -6,6 +6,7 @@ import { inspectedAs } from '@nightworksio/lunarlight-secret';
 import { Data } from './data.ts';
 import { unescape } from './html/decode.ts';
 import type { Tag } from './html/lex.ts';
+import { sameAscii } from './html/names.ts';
 import { type Event, HtmlReader } from './html/tree.ts';
 import { Options } from './options.ts';
 import { repaired } from './repair.ts';
@@ -87,13 +88,6 @@ function holdsJsonLd(tag: Tag): boolean {
     const type = tag.attributes.find((attribute) => sameAscii(attribute.name, 'type'));
     // Without the space HTML counts around it.
     return type !== undefined && sameAscii(trimmed(type.value, '\t\n\f\r '), TYPE);
-}
-
-/** Whether `one` and `other` are the same, whatever their ASCII case. */
-function sameAscii(one: string, other: string): boolean {
-    const lower = (text: string): string =>
-        text.replace(/[A-Z]/gu, (capital) => capital.toLowerCase());
-    return lower(one) === lower(other);
 }
 
 /**
