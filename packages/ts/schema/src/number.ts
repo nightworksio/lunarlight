@@ -175,7 +175,8 @@ export class Decimal {
         if (larger === 0 && this.#digits !== other.#digits) {
             larger = this.#digits < other.#digits ? -1 : 1;
         }
-        return this.#negative ? -larger : larger;
+        // Turned as `0 - larger`, so that two equal numbers below zero compare as 0 and not -0.
+        return this.#negative ? 0 - larger : larger;
     }
 
     /**
