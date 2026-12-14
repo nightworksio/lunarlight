@@ -134,6 +134,13 @@ struct Branch {
     object: bool,
 }
 
+/// A tagged union's tag, and each of its branches with the value it holds
+/// under the tag.
+struct Tagging<'b> {
+    tag: String,
+    variants: Vec<(&'b Branch, String)>,
+}
+
 /// Whether an option of a union is its null option: `"type": "null"` and
 /// nothing else that says what a value is. An option that says more is
 /// read as any other, so what it says beside is refused as it is
@@ -422,7 +429,7 @@ impl Reader<'_> {
         }
         let branches = self.branches(id, keywords, &present, keyword)?;
         let one = match self.tag_of(&branches) {
-            Some(tag) => Type::Inline(Box::new(self.tagged(tag, &branches)?)),
+            Some(tagging) => Type::Inline(Box::new(self.tagged(tagging)?)),
             None => self.untagged(alone, &branches, joined)?,
         };
         Ok(if nullable {
@@ -493,17 +500,15 @@ impl Reader<'_> {
         Ok(branches)
     }
 
-    /// The union of `branches` told apart by the value of their member
-    /// `tag`.
-    fn tagged(&mut self, tag: String, branches: &[Option<Branch>]) -> Result<Shape, Error> {
+    /// The union of the branches of `tagging`, each told apart by the value
+    /// it holds under the tag.
+    fn tagged(&mut self, tagging: Tagging<'_>) -> Result<Shape, Error> {
+        let Tagging {
+            tag,
+            variants: branches,
+        } = tagging;
         let mut variants = Vec::with_capacity(branches.len());
-        for branch in branches.iter().flatten() {
-            let value = branch
-                .properties
-                .iter()
-                .find(|(name, _)| *name == tag)
-                .and_then(|(_, schema)| self.constant(*schema))
-                .unwrap_or_default();
+        for (branch, value) in branches {
             let fields = self.fields(&branch.properties, &branch.required, &[tag.as_str()])?;
             let rest = self.rest(branch.additional)?;
             variants.push(Variant {
@@ -594,31 +599,45 @@ impl Reader<'_> {
     }
 
     /// The name every branch holds a string constant of its own under and
-    /// requires, the first of the first branch's names that is: what tells
-    /// the variants of a tagged union apart, which a constant two branches
-    /// hold would not. Every branch reads as an object, since a variant is
-    /// one.
-    fn tag_of(&self, branches: &[Option<Branch>]) -> Option<String> {
+    /// requires, the first of the first branch's names that is, with each
+    /// branch's constant: what tells the variants of a tagged union apart,
+    /// which a constant two branches hold would not. Every branch reads as
+    /// an object, since a variant is one.
+    fn tag_of<'b>(&self, branches: &'b [Option<Branch>]) -> Option<Tagging<'b>> {
         let first = branches.first()?.as_ref()?;
         first.properties.iter().find_map(|(name, _)| {
-            let mut values: Vec<String> = Vec::with_capacity(branches.len());
-            for branch in branches {
-                let branch = branch.as_ref()?;
-                if !branch.object || !branch.required.contains(name) {
-                    return None;
-                }
-                let value = branch
-                    .properties
-                    .iter()
-                    .find(|(known, _)| known == name)
-                    .and_then(|(_, schema)| self.constant(*schema))?;
-                if values.contains(&value) {
-                    return None;
-                }
-                values.push(value);
-            }
-            Some(name.clone())
+            let variants = self.tagged_by(name, branches)?;
+            Some(Tagging {
+                tag: name.clone(),
+                variants,
+            })
         })
+    }
+
+    /// Each of `branches` with the string constant of its own it holds
+    /// under `name` and requires, where each does.
+    fn tagged_by<'b>(
+        &self,
+        name: &str,
+        branches: &'b [Option<Branch>],
+    ) -> Option<Vec<(&'b Branch, String)>> {
+        let mut variants: Vec<(&Branch, String)> = Vec::with_capacity(branches.len());
+        for branch in branches {
+            let branch = branch.as_ref()?;
+            if !branch.object || !branch.required.iter().any(|required| required == name) {
+                return None;
+            }
+            let value = branch
+                .properties
+                .iter()
+                .find(|(known, _)| known == name)
+                .and_then(|(_, schema)| self.constant(*schema))?;
+            if variants.iter().any(|(_, known)| *known == value) {
+                return None;
+            }
+            variants.push((branch, value));
+        }
+        Some(variants)
     }
 }
 
