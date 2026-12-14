@@ -25,7 +25,7 @@ pub struct BotFramework {
 
 #[php_impl]
 impl BotFramework {
-    /// The bot `appId`, registered in `cloud`: `public`, Microsoft's public
+    /// The bot `app_id`, registered in `cloud`: `public`, Microsoft's public
     /// cloud, where it is left out, or `us_government`, Azure Government.
     ///
     /// # Errors
