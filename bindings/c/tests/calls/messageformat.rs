@@ -84,6 +84,8 @@ fn a_value_an_application_s_function_selects_by_is_asked_of_as_the_bridge_asks()
         panic!("the value is asked of with the keys of its variants");
     };
     assert_eq!(task.question(), bridged_task.question());
+    let question: Value = serde_json::from_str(bridged_task.question()).unwrap();
+    assert_eq!(question["locale"], "nl");
     let chosen = r#"{ "ok": { "matches": ["2"] } }"#;
     let (Step::Done(written), lunarlight_bridge::Step::Done(bridged_written)) =
         (task.answer(chosen), bridged_task.answer(chosen))
