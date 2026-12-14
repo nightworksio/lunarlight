@@ -174,12 +174,13 @@ pub(super) const ROWS: &[Component] = &[
     // What a code generator writes for each language: names, string
     // literals, lines with doc comments, and a client's types from a
     // schema's model. It names `named` and `shown`, in the layer below, for
-    // a language found by its name and the characters it escapes, and
-    // reads the model of `schema`, a sideways edge SPEC 2.2 lists: `schema`
-    // names `json`, `http` and `problem`, none of which names `codegen`,
-    // so no circle can close through it.
+    // a language found by its name and the characters it escapes, converts
+    // its error behind the same feature, and reads the model of `schema`, a
+    // sideways edge SPEC 2.2 lists: `schema` names `json`, `http` and
+    // `problem`, none of which names `codegen`, so no circle can close
+    // through it.
     Component {
-        siblings: &["lunarlight-schema"],
+        siblings: &[PROBLEM, "lunarlight-schema"],
         ..core("lunarlight-codegen", Layer::Values)
     },
     // JSON Schema: a document checked against a schema, the schema read
@@ -418,12 +419,14 @@ pub(super) const ROWS: &[Component] = &[
     // variable asks for the goldens to be written again, and the tests make
     // their own directories to read. A test's scratch directory is made
     // under the system's temporary directory where nothing stood, and
-    // removed when the test ends. Its fake bucket is the host's store a
-    // test of the Spin backend runs over, so it names that adapter, behind
-    // its `store-spin` feature: a fake of what an adapter is built on is
-    // written against the adapter's own trait.
+    // removed when the test ends. Its fake bucket and its scripted
+    // databases are the host's a test of the Spin backends runs over, so it
+    // names that adapter, behind its `store-spin` feature, and its fake
+    // function and fake server are what Lambda's runtime is handed, so it
+    // names that adapter, behind its `aws-lambda` feature: a fake of what
+    // an adapter is built on is written against the adapter's own trait.
     Component {
-        adapters: &["lunarlight-store-spin"],
+        adapters: &["lunarlight-aws-lambda", "lunarlight-store-spin"],
         ..ambient(
             TESTKIT,
             Layer::Proof,

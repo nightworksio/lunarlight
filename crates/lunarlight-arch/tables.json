@@ -106,6 +106,7 @@
       "port"
     ],
     "codegen": [
+      "problem",
       "schema"
     ],
     "crypto": [
