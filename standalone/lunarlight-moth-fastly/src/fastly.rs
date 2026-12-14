@@ -55,8 +55,10 @@ where
     };
     fastly::Response::from(response.map(fastly::Body::from)).send_to_client();
     // The answer is sent, and the run ends once this returns, so the work
-    // no request waits for is done now, polled once as the answer was. A
-    // send that waits for nothing is cut, as what sends it counts.
+    // no request waits for is done now, polled once as the answer was.
+    // Work that waits for what never comes is cut as it is dropped, and
+    // what it was sending is counted by what sends it: a tracer counts the
+    // spans of a send it cut as failed.
     if let Some(work) = after {
         drop(poll_once(work));
     }
