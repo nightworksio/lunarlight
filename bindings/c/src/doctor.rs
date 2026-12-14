@@ -67,7 +67,9 @@ pub extern "C" fn lunarlight_report_exit_code(
     out: Option<&mut MaybeUninit<u8>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || told(out, held(report, "the report")?.0.exit_code(warn, fail)))
+    called(failure, || {
+        told(out, held(report, "the report")?.0.exit_code(warn, fail))
+    })
 }
 
 /// The report as lines for a person to read.
@@ -173,7 +175,9 @@ fn rendered(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
     render: impl FnOnce(&Report) -> String,
 ) -> LunarlightStatus {
-    called(failure, || answered(out, render(&held(report, "the report")?.0)))
+    called(failure, || {
+        answered(out, render(&held(report, "the report")?.0))
+    })
 }
 
 /// Frees `report`. A null `report` is nothing to free.

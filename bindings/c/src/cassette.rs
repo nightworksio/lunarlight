@@ -68,7 +68,9 @@ pub extern "C" fn lunarlight_cassette_exchanges(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || answered(out, held(cassette, "the cassette")?.0.exchanges()))
+    called(failure, || {
+        answered(out, held(cassette, "the cassette")?.0.exchanges())
+    })
 }
 
 /// The text of the cassette's file, as every implementation writes it.
@@ -78,7 +80,9 @@ pub extern "C" fn lunarlight_cassette_written(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || answered(out, held(cassette, "the cassette")?.0.written()?))
+    called(failure, || {
+        answered(out, held(cassette, "the cassette")?.0.written()?)
+    })
 }
 
 /// The cassette, scrubbed by the scrub the JSON at `scrub` writes, each
