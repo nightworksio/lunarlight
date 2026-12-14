@@ -430,12 +430,12 @@
 #[cfg(test)]
 mod runner {
     use base64::Engine as _;
-    use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
-    use lunarlight_crypto::jws::{self, Compact, JwsError, MOST_COMPACT_BYTES};
-    use lunarlight_crypto::vapid::{self, Claims, Subject, VapidError, VapidKey};
+    use base64::engine::general_purpose::STANDARD;
+    use lunarlight_crypto::jws::{Compact, JwsError};
+    use lunarlight_crypto::vapid::{Subject, VapidError};
     use lunarlight_crypto::{
-        Algorithm, Curve, Jwk, JwkSet, KeyKind, Limits, PrivateKey, PublicKey, SigningKey,
-        VerifyingKey, bucket, rollout,
+        Algorithm, Curve, Jwk, JwkSet, KeyKind, PrivateKey, PublicKey, SigningKey, VerifyingKey,
+        bucket, rollout,
     };
     use lunarlight_crypto_rustcrypto::RustCrypto;
     use lunarlight_secret::Secret;
@@ -445,9 +445,11 @@ mod runner {
 
     mod der;
     mod digest;
+    mod jose;
     #[cfg(feature = "password")]
     mod password;
     mod sealing;
+    mod vapid;
     mod x509;
 
     fn text(value: &Value) -> &str {
@@ -493,27 +495,6 @@ mod runner {
                     .find(|algorithm| format!("{algorithm:?}") == name)
             })
             .unwrap()
-    }
-
-    /// What `jwt/` answers: the header and the claims, as they are written.
-    fn jwt(input: &Value) -> Value {
-        let claims =
-            input["claims"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .fold(jws::Claims::new(), |claims, claim| {
-                    let name = text(&claim[0]);
-                    match &claim[1] {
-                        Value::String(value) => claims.text(name, value),
-                        value => claims.number(name, value.as_i64().unwrap()),
-                    }
-                });
-        let key_id = input.get("key_id").map(text);
-        json!({
-            "header": jws::jwt_header(algorithm(&input["algorithm"]), key_id),
-            "claims": claims.written(),
-        })
     }
 
     /// What `cose-key/` answers.
@@ -654,73 +635,6 @@ mod runner {
         }
     }
 
-    /// The VAPID key of the pair `written`.
-    fn pair(written: &Value) -> Result<VapidKey, &'static str> {
-        let private = Secret::new(text(&written["private"]).to_owned());
-        VapidKey::from_base64url(text(&written["public"]), &private).map_err(|error| error.kind())
-    }
-
-    fn vapid_key(input: &Value) -> Result<Value, &'static str> {
-        let key = match text(&input["form"]) {
-            "pair" => pair(&input["written"])?,
-            _ => VapidKey::new(private_key(input)?).map_err(VapidError::kind)?,
-        };
-        // A key is the same key once its private half is read again.
-        let again = VapidKey::new(key.private().clone()).unwrap();
-        assert_eq!(again.public(), key.public());
-        Ok(json!(key.application_server_key()))
-    }
-
-    fn vapid_token(input: &Value) -> Result<Value, &'static str> {
-        let key = pair(&input["key"])?;
-        let subject = Subject::new(text(&input["subject"])).map_err(VapidError::kind)?;
-        let now: jiff::Timestamp = text(&input["now"]).parse().unwrap();
-        let lifetime = input
-            .get("lifetime")
-            .map_or(43_200, |at| at.as_u64().unwrap());
-        let claims = Claims::new(
-            text(&input["audience"]),
-            &subject,
-            now,
-            std::time::Duration::from_secs(lifetime),
-        )
-        .map_err(VapidError::kind)?;
-        let pure = seeded();
-        let token = match lunarlight_testkit::poll_once(vapid::token(&pure, &key, &claims)) {
-            std::task::Poll::Ready(token) => token.map_err(|error| error.kind())?,
-            std::task::Poll::Pending => panic!("the implementation answers at once"),
-        };
-        let read = Compact::read(token.expose()).unwrap();
-        // The signature is random, so it is checked and not compared.
-        let holds = |message: &[u8]| {
-            pure.verified(
-                Algorithm::EcdsaP256Sha256,
-                key.public().into(),
-                message,
-                read.signature(),
-            )
-        };
-        assert_eq!(holds(read.signing_input().as_bytes()), Ok(true));
-        assert_eq!(holds(b"another message"), Ok(false));
-        let authorization = vapid::authorization(&token, &key);
-        assert_eq!(
-            authorization.expose().as_str(),
-            format!(
-                "vapid t={}, k={}",
-                token.expose(),
-                key.application_server_key()
-            )
-        );
-        assert_eq!(
-            authorization.redacted(),
-            format!("vapid t=[REDACTED], k={}", key.application_server_key())
-        );
-        let (header, claims) = read.signing_input().split_once('.').unwrap();
-        let decoded =
-            |part: &str| String::from_utf8(URL_SAFE_NO_PAD.decode(part).unwrap()).unwrap();
-        Ok(json!({ "header": decoded(header), "claims": decoded(claims) }))
-    }
-
     /// The algorithm a JWS or HTTP Message Signatures name or a COSE number
     /// names, by each of its names, the kind of key it takes, and whether
     /// it is made.
@@ -740,88 +654,6 @@ mod runner {
                 "signs": algorithm.signs(),
             })
         })
-    }
-
-    /// A key that was read, as `jwk-set/` and `jws/` write it.
-    fn key(jwk: &Jwk) -> Value {
-        json!({ "id": jwk.id(), "kind": jwk.kind().name() })
-    }
-
-    /// The set a vector holds, read within its limits.
-    fn set(input: &Value) -> Result<JwkSet, &'static str> {
-        let written = match (input.get("set"), input.get("text")) {
-            (Some(set), None) => set.to_string(),
-            (None, Some(written)) => text(written).to_owned(),
-            _ => panic!("a set is written as JSON or as text"),
-        };
-        let limits = input.get("limits").map_or(Limits::new(), |limits| {
-            Limits::new()
-                .bytes(usize::try_from(limits["bytes"].as_u64().unwrap()).unwrap())
-                .keys(usize::try_from(limits["keys"].as_u64().unwrap()).unwrap())
-        });
-        JwkSet::read_within(written.as_bytes(), limits).map_err(|error| error.kind())
-    }
-
-    fn jwk_set(input: &Value) -> Result<Value, &'static str> {
-        let set = set(input)?;
-        // What was passed over is known by its id, and nothing else is.
-        let skipped = serde_json::from_value::<Vec<Value>>(input["set"]["keys"].clone())
-            .unwrap_or_default()
-            .iter()
-            .filter_map(|member| member.get("kid").and_then(Value::as_str))
-            .filter(|id| set.find(id).is_none())
-            .all(|id| set.skips(id));
-        assert!(skipped);
-        let mut passed = Vec::new();
-        if let Some(keys) = input["set"]["keys"].as_array() {
-            for member in keys {
-                let id = member.get("kid").and_then(Value::as_str);
-                let read = Jwk::read(member.to_string().as_bytes()).is_ok();
-                if !read {
-                    passed.push(id.map_or(Value::Null, |id| json!(id)));
-                }
-            }
-        }
-        assert_eq!(
-            passed.len(),
-            set.skipped(),
-            "each member is read or passed over"
-        );
-        Ok(json!({
-            "keys": set.iter().map(key).collect::<Vec<_>>(),
-            "skipped": passed,
-        }))
-    }
-
-    fn jws(input: &Value) -> Result<Value, &'static str> {
-        let accepted: Vec<Algorithm> = input["accepted"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(algorithm)
-            .collect();
-        let keys = JwkSet::read(input["jwks"].to_string().as_bytes()).unwrap();
-        let most = input.get("most").map_or(MOST_COMPACT_BYTES, |most| {
-            usize::try_from(most.as_u64().unwrap()).unwrap()
-        });
-        let token = Compact::read_within(text(&input["token"]), most).map_err(JwsError::kind)?;
-        let algorithm = token.algorithm(&accepted).map_err(JwsError::kind)?;
-        let found = token.key(&keys, algorithm).map_err(JwsError::kind)?;
-        let verifier = RustCrypto::verifying();
-        let checked = lunarlight_testkit::poll_once(token.verify(&verifier, algorithm, found));
-        if input.get("verify") == Some(&Value::Bool(true)) {
-            match checked {
-                std::task::Poll::Ready(answer) => answer.map_err(JwsError::kind)?,
-                std::task::Poll::Pending => panic!("the implementation answers at once"),
-            }
-        } else {
-            assert_eq!(checked, std::task::Poll::Ready(Ok(())));
-        }
-        Ok(json!({
-            "algorithm": algorithm.jws(),
-            "key": key(found),
-            "payload": STANDARD.encode(token.payload()),
-        }))
     }
 
     /// The bucket of `bucket/`.
@@ -940,7 +772,7 @@ mod runner {
         ("push-open/", |_, input, _| sealing::push_open(input)),
         ("coded-seal/", |_, input, _| sealing::coded_seal(input)),
         ("coded-open/", |_, input, _| sealing::coded_open(input)),
-        ("jwk-set/", |_, input, _| jwk_set(input)),
+        ("jwk-set/", |_, input, _| jose::jwk_set(input)),
         ("jwk-write/", |_, input, _| {
             let keys = input["keys"]
                 .as_array()
@@ -949,14 +781,14 @@ mod runner {
                 .map(|key| Jwk::read(key.to_string().as_bytes()).unwrap());
             Ok(json!(JwkSet::of(keys).to_json()))
         }),
-        ("jws/", |_, input, _| jws(input)),
+        ("jws/", |_, input, _| jose::jws(input)),
         ("claims/", |_, input, _| {
             Compact::read(text(&input["token"]))
                 .and_then(|token| token.unverified_claims())
                 .map(Value::Object)
                 .map_err(JwsError::kind)
         }),
-        ("jwt/", |_, input, _| Ok(jwt(input))),
+        ("jwt/", |_, input, _| Ok(jose::jwt(input))),
         ("x509/read/", |_, input, _| x509::read(input)),
         ("x509/chain/", |_, input, _| x509::chain(input)),
         ("x509/make/", |_, input, expected| {
@@ -965,13 +797,13 @@ mod runner {
         ("pkcs12/", |_, input, _| x509::pkcs12(input)),
         ("drawn/", |_, input, _| drawn(input)),
         ("x5c/", |_, input, _| x509::x5c(input)),
-        ("vapid/key/", |_, input, _| vapid_key(input)),
+        ("vapid/key/", |_, input, _| vapid::vapid_key(input)),
         ("vapid/subject/", |_, input, _| {
             Subject::new(text(&input["subject"]))
                 .map(|subject| json!(subject.as_str()))
                 .map_err(VapidError::kind)
         }),
-        ("vapid/token/", |_, input, _| vapid_token(input)),
+        ("vapid/token/", |_, input, _| vapid::vapid_token(input)),
         ("parts/", |_, input, _| Ok(digest::parts(input))),
         ("digest/", |_, input, _| Ok(digest::of_bytes(input))),
         ("hash/", |_, input, _| Ok(digest::hashed(input))),
