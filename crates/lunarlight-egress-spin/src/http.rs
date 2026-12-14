@@ -178,11 +178,9 @@ fn read(
     request: &Request,
     deadline: &Deadline,
 ) -> Result<Response, Failed> {
-    let headers = response.headers().entries().into_iter();
-    let headers = Headers::received(headers.map(|(name, value)| {
-        let value = String::from_utf8_lossy(&value).into_owned();
-        (name, value)
-    }));
+    // A value's bytes are read a character for each, as Fetch reads them,
+    // so a byte past ASCII is read as every client reads it.
+    let headers = Headers::received_bytes(response.headers().entries());
     let mut answer = Response::new(response.status(), headers, Vec::new());
     if request.method.answered_with_body() {
         let announced = answer.announced_length();
