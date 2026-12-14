@@ -38,11 +38,12 @@
  * - The {@link Algorithm} table, with its JWS, HTTP and COSE names, ECDSA over the other curve's
  *   hash and ML-DSA among them, and RSA over SHA-1 and ML-DSA checked and never made
  *   ({@link signs}); the ECDSA signature in its two forms; base64url, standard base64 and hex, each
- *   in its one spelling, hex read in either case; and
- *   `der`, the DER reader, with tag numbers of more than one byte, and its writers; and `pem`, the
- *   armour around DER, written and read for anything public, a private key's refused there and
- *   written from a secret into another by `armourPrivate`. Every signature is made and checked by `@nightworksio/lunarlight-crypto-rustcrypto`,
- *   as the Rust adapter is beside the core crate.
+ *   in its one spelling, hex read in either case; and `der`, the DER reader, with tag numbers of
+ *   more than one byte, and its writers; and `pem`, the armour around DER, written and read for
+ *   anything public, a private key's refused there and written from a secret into another by
+ *   `armourPrivate`. Every signature is made and checked by
+ *   `@nightworksio/lunarlight-crypto-rustcrypto`, as the Rust adapter is beside the core crate:
+ *   this package asks WebCrypto for PBKDF2 alone, for `password`.
  * - `password`, a password's hash as other programs write and read it: Argon2id in the PHC string
  *   format, bcrypt in its modular crypt form and PBKDF2-SHA512 in Qt's, each read within bounds and
  *   written back byte for byte, made with a salt drawn from the host and checked against a
