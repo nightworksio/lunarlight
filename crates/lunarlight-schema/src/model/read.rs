@@ -420,8 +420,31 @@ impl Reader<'_> {
         for option in &present {
             alone.push(self.refer(*option)?);
         }
+        let branches = self.branches(id, keywords, &present, keyword)?;
+        let one = match self.tag_of(&branches) {
+            Some(tag) => Type::Inline(Box::new(self.tagged(tag, &branches)?)),
+            None => self.untagged(alone, &branches, joined)?,
+        };
+        Ok(if nullable {
+            Type::Nullable(Box::new(one))
+        } else {
+            one
+        })
+    }
+
+    /// Each of the `present` options of a union as a branch that may hold
+    /// a tag, the fields of `keywords` joined to each; none for an option
+    /// that is no schema of keywords, nor reaches one.
+    fn branches(
+        &self,
+        id: usize,
+        keywords: &Keywords,
+        present: &[usize],
+        keyword: &str,
+    ) -> Result<Vec<Option<Branch>>, Error> {
+        let joined = !keywords.properties.is_empty();
         let mut branches = Vec::with_capacity(present.len());
-        for option in &present {
+        for option in present {
             let Some(own) = self.schema.keywords(*option) else {
                 if joined {
                     return Err(self.refused(id, keyword));
@@ -467,68 +490,67 @@ impl Reader<'_> {
                 object: is_object(own),
             }));
         }
-        let shape = match self.tag_of(&branches) {
-            Some(tag) => {
-                let mut variants = Vec::with_capacity(branches.len());
-                for branch in branches.iter().flatten() {
-                    let value = branch
-                        .properties
-                        .iter()
-                        .find(|(name, _)| *name == tag)
-                        .and_then(|(_, schema)| self.constant(*schema))
-                        .unwrap_or_default();
-                    let fields =
-                        self.fields(&branch.properties, &branch.required, &[tag.as_str()])?;
-                    let rest = self.rest(branch.additional)?;
-                    variants.push(Variant {
-                        value,
-                        doc: branch.doc.clone(),
-                        fields: Struct { fields, rest },
-                    });
+        Ok(branches)
+    }
+
+    /// The union of `branches` told apart by the value of their member
+    /// `tag`.
+    fn tagged(&mut self, tag: String, branches: &[Option<Branch>]) -> Result<Shape, Error> {
+        let mut variants = Vec::with_capacity(branches.len());
+        for branch in branches.iter().flatten() {
+            let value = branch
+                .properties
+                .iter()
+                .find(|(name, _)| *name == tag)
+                .and_then(|(_, schema)| self.constant(*schema))
+                .unwrap_or_default();
+            let fields = self.fields(&branch.properties, &branch.required, &[tag.as_str()])?;
+            let rest = self.rest(branch.additional)?;
+            variants.push(Variant {
+                value,
+                doc: branch.doc.clone(),
+                fields: Struct { fields, rest },
+            });
+        }
+        Ok(Shape::Tagged(Tagged { tag, variants }))
+    }
+
+    /// The union of options no tag tells apart: each as it reads `alone`,
+    /// or, where `joined`, as the struct of its branch. Options that are
+    /// all closed sets are one set, and a union of one option is that
+    /// option.
+    fn untagged(
+        &mut self,
+        alone: Vec<Type>,
+        branches: &[Option<Branch>],
+        joined: bool,
+    ) -> Result<Type, Error> {
+        let mut types = Vec::with_capacity(alone.len());
+        for (one, branch) in alone.into_iter().zip(branches) {
+            types.push(if joined && let Some(branch) = branch {
+                let fields = self.fields(&branch.properties, &branch.required, &[])?;
+                let rest = self.rest(branch.additional)?;
+                Type::Inline(Box::new(Shape::Struct(Struct { fields, rest })))
+            } else {
+                one
+            });
+        }
+        if types.iter().all(|one| matches!(one, Type::Enum(_))) {
+            let mut values: Vec<Constant> = Vec::new();
+            for value in types.drain(..).flat_map(|one| match one {
+                Type::Enum(values) => values,
+                _ => Vec::new(),
+            }) {
+                if !values.contains(&value) {
+                    values.push(value);
                 }
-                Shape::Tagged(Tagged { tag, variants })
             }
-            None => {
-                let mut types = Vec::with_capacity(present.len());
-                for (one, branch) in alone.into_iter().zip(&branches) {
-                    types.push(match branch {
-                        Some(branch) if joined => {
-                            let fields = self.fields(&branch.properties, &branch.required, &[])?;
-                            let rest = self.rest(branch.additional)?;
-                            Type::Inline(Box::new(Shape::Struct(Struct { fields, rest })))
-                        }
-                        _ => one,
-                    });
-                }
-                if types.iter().all(|one| matches!(one, Type::Enum(_))) {
-                    let mut values: Vec<Constant> = Vec::new();
-                    for value in types.drain(..).flat_map(|one| match one {
-                        Type::Enum(values) => values,
-                        _ => Vec::new(),
-                    }) {
-                        if !values.contains(&value) {
-                            values.push(value);
-                        }
-                    }
-                    types.push(Type::Enum(values));
-                }
-                if types.len() == 1 {
-                    let one = types.pop().unwrap_or(Type::Any);
-                    return Ok(if nullable {
-                        Type::Nullable(Box::new(one))
-                    } else {
-                        one
-                    });
-                }
-                Shape::Untagged(types)
-            }
-        };
-        let one = Type::Inline(Box::new(shape));
-        Ok(if nullable {
-            Type::Nullable(Box::new(one))
-        } else {
-            one
-        })
+            types.push(Type::Enum(values));
+        }
+        if types.len() == 1 {
+            return Ok(types.pop().unwrap_or(Type::Any));
+        }
+        Ok(Type::Inline(Box::new(Shape::Untagged(types))))
     }
 
     /// The schema the option `id` of a union stands for: itself, or where

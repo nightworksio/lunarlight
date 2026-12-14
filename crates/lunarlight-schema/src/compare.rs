@@ -270,10 +270,10 @@ impl Comparer<'_> {
             }
             (Type::Number(_), Type::Integer(_)) => self.push(at, What::Narrowed, false, true),
             (Type::Integer(_), Type::Number(_)) => self.push(at, What::Widened, true, false),
-            (Type::String(_), now) if self.strings(self.after, now) => {
+            (Type::String(_), now) if Self::strings(self.after, now) => {
                 self.push(at, What::Narrowed, false, true);
             }
-            (was, Type::String(_)) if self.strings(self.before, was) => {
+            (was, Type::String(_)) if Self::strings(self.before, was) => {
                 self.push(at, What::Widened, true, false);
             }
             _ => self.push(at, What::Retyped, true, true),
@@ -282,7 +282,7 @@ impl Comparer<'_> {
 
     /// Whether `ty` is a closed set of strings, in place or by the name of
     /// an alias of one in `model`.
-    fn strings(&self, model: &Model, ty: &Type) -> bool {
+    fn strings(model: &Model, ty: &Type) -> bool {
         match ty {
             Type::Named(name) => model.definition(name).is_some_and(
                 |definition| matches!(&definition.shape, Shape::Alias(alias) if alias.is_strings()),

@@ -16,7 +16,7 @@ fn the_tables_are_the_constants() {
     Tables::new(env!("CARGO_MANIFEST_DIR"))
         .check(&json!({
             "DIALECT": DIALECT,
-            "KEYWORDS": KEYWORDS,
+            "KEYWORDS": KEYWORDS.as_slice(),
             "KINDS": kinds,
             "LIMITS": {
                 "bytes": limits.most_bytes(),

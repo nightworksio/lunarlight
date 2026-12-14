@@ -4,6 +4,11 @@ fn regex(pattern: &str) -> Regex {
     Regex::new(pattern, 2_000).unwrap_or_else(|refused| panic!("{pattern}: {refused:?}"))
 }
 
+/// How many instructions `pattern` compiled to.
+fn size(pattern: &str) -> usize {
+    regex(pattern).program.len()
+}
+
 fn found(pattern: &str, text: &str) -> bool {
     regex(pattern).search(text)
 }
@@ -195,13 +200,13 @@ fn groups_nest_no_deeper_than_the_bound() {
 
 #[test]
 fn a_pattern_compiles_to_no_more_instructions_than_the_limit() {
-    assert_eq!(regex("a").size(), 2);
-    assert_eq!(regex("ab").size(), 3);
-    assert_eq!(regex("a|b").size(), 5);
-    assert_eq!(regex("a*").size(), 4);
-    assert_eq!(regex("a{3}").size(), 4);
-    assert_eq!(regex("a{1,3}").size(), 6);
-    assert_eq!(regex("^").size(), 2);
+    assert_eq!(size("a"), 2);
+    assert_eq!(size("ab"), 3);
+    assert_eq!(size("a|b"), 5);
+    assert_eq!(size("a*"), 4);
+    assert_eq!(size("a{3}"), 4);
+    assert_eq!(size("a{1,3}"), 6);
+    assert_eq!(size("^"), 2);
     // A class costs a search one for each of its ranges.
     assert_eq!(regex("a").cost(), 2);
     assert_eq!(regex("[ace]").cost(), 4);

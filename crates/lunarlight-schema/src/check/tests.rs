@@ -139,7 +139,7 @@ fn items_are_checked_in_place_then_by_the_rest() {
     let schema = r#"{"prefixItems": [{"type": "string"}], "items": {"type": "integer"}}"#;
     assert_eq!(keyword(schema, r#"["a", 1, 2]"#), None);
     assert_eq!(
-        failed(schema, r#"[1, 1]"#),
+        failed(schema, "[1, 1]"),
         Some(("type", "/prefixItems/0/type".to_owned(), 1..2))
     );
     assert_eq!(

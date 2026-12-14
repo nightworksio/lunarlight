@@ -156,7 +156,7 @@ impl Schema {
             let document =
                 parse(text, &options).map_err(|error| Error::json(Some(*name), error.at()))?;
             texts.push(Text {
-                name: *name,
+                name,
                 uri: uri_of(name),
                 document,
             });
@@ -380,24 +380,31 @@ impl Reader<'_, '_, '_> {
         })
     }
 
-    /// The member `member` read into what it asks.
+    /// The member `member` read into what it asks: a keyword that asserts
+    /// something of a value, one that applies subschemas, or an annotation.
     fn member(&mut self, member: Node<'_>) -> Result<(), Error> {
         let key = member.name();
         if let Some(known) = KEYWORDS.iter().find(|known| **known == key) {
             self.keywords.present.push(*known);
         }
-        let invalid = || self.error(Kind::Invalid, key, None);
         let words = || member.as_str().map(str::to_owned);
         match key {
-            "$ref" => {
-                let reference = member.as_str().ok_or_else(invalid)?;
-                let id = self
-                    .index
-                    .reference(self.base, reference)
-                    .map_err(|kind| self.error(kind, key, None))?;
-                self.keywords.reference = Some(id);
-                self.keywords.in_place.push(id);
+            "title" => self.keywords.title = words(),
+            "description" => self.keywords.description = words(),
+            "format" => self.keywords.format = words(),
+            _ => {
+                self.assertion(key, member)?;
+                self.applicator(key, member)?;
             }
+        }
+        Ok(())
+    }
+
+    /// The member `member` read where `key` is a keyword that asserts
+    /// something of a value; nothing where it is another.
+    fn assertion(&mut self, key: &str, member: Node<'_>) -> Result<(), Error> {
+        let invalid = || self.error(Kind::Invalid, key, None);
+        match key {
             "type" => self.keywords.types = Some(self.types(member)?),
             "const" => self.keywords.constant = Some(Json::of(member)),
             "enum" => {
@@ -453,6 +460,25 @@ impl Reader<'_, '_, '_> {
                         .dependent_required
                         .push((named.name().to_owned(), needs));
                 }
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    /// The member `member` read where `key` is a keyword that applies
+    /// subschemas, or refers to one; nothing where it is another.
+    fn applicator(&mut self, key: &str, member: Node<'_>) -> Result<(), Error> {
+        let invalid = || self.error(Kind::Invalid, key, None);
+        match key {
+            "$ref" => {
+                let reference = member.as_str().ok_or_else(invalid)?;
+                let id = self
+                    .index
+                    .reference(self.base, reference)
+                    .map_err(|kind| self.error(kind, key, None))?;
+                self.keywords.reference = Some(id);
+                self.keywords.in_place.push(id);
             }
             "prefixItems" => {
                 self.keywords.prefix_items = self
@@ -516,9 +542,6 @@ impl Reader<'_, '_, '_> {
                 }
             }
             "$defs" => self.keywords.definitions = self.schemas(key, member)?,
-            "title" => self.keywords.title = words(),
-            "description" => self.keywords.description = words(),
-            "format" => self.keywords.format = words(),
             _ => {}
         }
         Ok(())

@@ -21,6 +21,11 @@ fn changes(before: &str, after: &str) -> Vec<(String, &'static str, bool, bool)>
         .collect()
 }
 
+/// What `changes` finds where nothing changed.
+fn unchanged() -> Vec<(String, &'static str, bool, bool)> {
+    Vec::new()
+}
+
 fn one(
     at: &str,
     what: &'static str,
@@ -52,7 +57,7 @@ fn beside_a_set(field: &str, schema: &str, set: &str) -> String {
 #[test]
 fn two_models_that_agree_change_nothing() {
     let schema = report("binary", r#"{"type": "string"}"#, true);
-    assert!(changes(&schema, &schema).is_empty());
+    assert_eq!(changes(&schema, &schema), unchanged());
 }
 
 #[test]
@@ -65,24 +70,24 @@ fn what_a_value_means_is_not_compared() {
         r#"{"type": "string", "description": "At length.", "title": "T", "default": "x", "examples": ["y"], "minLength": 1}"#,
         true,
     );
-    assert!(changes(&before, &after).is_empty());
+    assert_eq!(changes(&before, &after), unchanged());
 }
 
 #[test]
 fn a_nullable_value_or_a_union_reads_the_same_whichever_order_it_is_written_in() {
-    assert!(
+    assert_eq!(
         changes(
             r#"{"type": ["string", "null"]}"#,
             r#"{"type": ["null", "string"]}"#
-        )
-        .is_empty()
+        ),
+        unchanged()
     );
-    assert!(
+    assert_eq!(
         changes(
             r##"{"oneOf": [{"type": "null"}, {"$ref": "#/$defs/Plan"}], "$defs": {"Plan": {}}}"##,
             r##"{"oneOf": [{"$ref": "#/$defs/Plan"}, {"type": "null"}], "$defs": {"Plan": {}}}"##
-        )
-        .is_empty()
+        ),
+        unchanged()
     );
 }
 

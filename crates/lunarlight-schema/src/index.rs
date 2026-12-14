@@ -148,7 +148,7 @@ impl<'d, 't> Index<'d, 't> {
                     self.resources.insert(uri.to_owned(), self.places.len());
                 }
             }
-            base = uri.to_owned();
+            uri.clone_into(&mut base);
         }
         let id = self.place(document, node, pointer.clone(), base.clone())?;
         for member in object.members() {
@@ -281,9 +281,7 @@ impl<'d, 't> Index<'d, 't> {
         let pointer =
             Pointer::parse_within(&fragment, &self.limits.json()).map_err(|_| Kind::Unresolved)?;
         let place = self.places.get(resource).ok_or(Kind::Unresolved)?;
-        let whole = pointer
-            .tokens()
-            .fold(place.pointer.clone(), |whole, token| whole.child(token));
+        let whole = pointer.tokens().fold(place.pointer.clone(), Pointer::child);
         let text = self.texts.get(place.document).ok_or(Kind::Unresolved)?;
         let node = text.document.pointed(&whole).ok_or(Kind::Unresolved)?;
         self.schema_at(place.document, node).ok_or(Kind::Unresolved)

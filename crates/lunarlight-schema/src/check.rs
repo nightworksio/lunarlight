@@ -148,12 +148,12 @@ struct Run<'s> {
 }
 
 /// Off at the schema `id`, by `keyword`, at `value`.
-fn off(id: usize, keyword: &'static str, value: &Json) -> Outcome {
-    Ok(Some(Found {
+fn off(id: usize, keyword: &'static str, value: &Json) -> Found {
+    Found {
         id,
         keyword,
         span: value.span.clone(),
-    }))
+    }
 }
 
 /// Whether `value` is of one of the types of `set`.
@@ -211,7 +211,7 @@ impl Run<'_> {
         let schema = self.schema;
         let keywords = match schema.compiled.get(id) {
             Some(Compiled::Keywords(keywords)) => keywords,
-            Some(Compiled::Bool(false)) => return off(id, "false", value),
+            Some(Compiled::Bool(false)) => return Ok(Some(off(id, "false", value))),
             _ => return Ok(None),
         };
         let deeper = depth.saturating_add(1);
@@ -241,12 +241,12 @@ impl Run<'_> {
         if let Some(set) = keywords.types
             && !typed(set, value)
         {
-            return off(id, "type", value);
+            return Ok(Some(off(id, "type", value)));
         }
         if let Some(constant) = &keywords.constant
             && !self.equal(constant, value)?
         {
-            return off(id, "const", value);
+            return Ok(Some(off(id, "const", value)));
         }
         if let Some(values) = &keywords.enumeration {
             let met = if let Value::String(text) = &value.value {
@@ -268,7 +268,7 @@ impl Run<'_> {
                 any
             };
             if !met {
-                return off(id, "enum", value);
+                return Ok(Some(off(id, "enum", value)));
             }
         }
         Ok(None)
@@ -284,15 +284,15 @@ impl Run<'_> {
     ) -> Result<Option<Found>, Error> {
         let length = u64::try_from(text.chars().count()).unwrap_or(u64::MAX);
         if keywords.max_length.is_some_and(|most| length > most) {
-            return off(id, "maxLength", value);
+            return Ok(Some(off(id, "maxLength", value)));
         }
         if keywords.min_length.is_some_and(|least| length < least) {
-            return off(id, "minLength", value);
+            return Ok(Some(off(id, "minLength", value)));
         }
         if let Some(pattern) = &keywords.pattern
             && !self.search(pattern, text)?
         {
-            return off(id, "pattern", value);
+            return Ok(Some(off(id, "pattern", value)));
         }
         Ok(None)
     }
@@ -308,16 +308,16 @@ impl Run<'_> {
     ) -> Outcome {
         let length = u64::try_from(items.len()).unwrap_or(u64::MAX);
         if keywords.max_items.is_some_and(|most| length > most) {
-            return off(id, "maxItems", value);
+            return Ok(Some(off(id, "maxItems", value)));
         }
         if keywords.min_items.is_some_and(|least| length < least) {
-            return off(id, "minItems", value);
+            return Ok(Some(off(id, "minItems", value)));
         }
         if keywords.unique_items {
             for (at, one) in items.iter().enumerate() {
                 for other in items.iter().skip(at.saturating_add(1)) {
                     if self.equal(one, other)? {
-                        return off(id, "uniqueItems", value);
+                        return Ok(Some(off(id, "uniqueItems", value)));
                     }
                 }
             }
@@ -348,10 +348,10 @@ impl Run<'_> {
                 } else {
                     "contains"
                 };
-                return off(id, keyword, value);
+                return Ok(Some(off(id, keyword, value)));
             }
             if keywords.max_contains.is_some_and(|most| count > most) {
-                return off(id, "maxContains", value);
+                return Ok(Some(off(id, "maxContains", value)));
             }
         }
         Ok(None)
@@ -368,14 +368,14 @@ impl Run<'_> {
     ) -> Outcome {
         let length = u64::try_from(members.len()).unwrap_or(u64::MAX);
         if keywords.max_properties.is_some_and(|most| length > most) {
-            return off(id, "maxProperties", value);
+            return Ok(Some(off(id, "maxProperties", value)));
         }
         if keywords.min_properties.is_some_and(|least| length < least) {
-            return off(id, "minProperties", value);
+            return Ok(Some(off(id, "minProperties", value)));
         }
         for name in &keywords.required {
             if self.member(value, name)?.is_none() {
-                return off(id, "required", value);
+                return Ok(Some(off(id, "required", value)));
             }
         }
         for (name, needs) in &keywords.dependent_required {
@@ -384,7 +384,7 @@ impl Run<'_> {
             }
             for need in needs {
                 if self.member(value, need)?.is_none() {
-                    return off(id, "dependentRequired", value);
+                    return Ok(Some(off(id, "dependentRequired", value)));
                 }
             }
         }
@@ -460,7 +460,7 @@ impl Run<'_> {
                 }
             }
             if !met {
-                return off(id, "anyOf", value);
+                return Ok(Some(off(id, "anyOf", value)));
             }
         }
         if !keywords.one_of.is_empty() {
@@ -469,18 +469,18 @@ impl Run<'_> {
                 if self.apply(*schema, value, deeper)?.is_none() {
                     met = met.saturating_add(1);
                     if met > 1 {
-                        return off(id, "oneOf", value);
+                        return Ok(Some(off(id, "oneOf", value)));
                     }
                 }
             }
             if met == 0 {
-                return off(id, "oneOf", value);
+                return Ok(Some(off(id, "oneOf", value)));
             }
         }
         if let Some(schema) = keywords.not
             && self.apply(schema, value, deeper)?.is_none()
         {
-            return off(id, "not", value);
+            return Ok(Some(off(id, "not", value)));
         }
         if let Some(condition) = keywords.when {
             let branch = if self.apply(condition, value, deeper)?.is_none() {

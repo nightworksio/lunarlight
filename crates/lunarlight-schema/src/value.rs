@@ -134,7 +134,7 @@ impl fmt::Debug for Json {
         f.debug_struct("Json")
             .field("kind", &self.kind())
             .field("span", &self.span)
-            .finish()
+            .finish_non_exhaustive()
     }
 }
 
@@ -195,12 +195,12 @@ mod tests {
     }
 
     fn same(one: &str, other: &str) -> bool {
-        let mut asked = 0;
+        let mut asked = false;
         let answer = equal(&read(one), &read(other), &mut || {
-            asked += 1;
+            asked = true;
             Ok::<(), ()>(())
         });
-        assert!(asked > 0);
+        assert!(asked);
         answer.unwrap()
     }
 

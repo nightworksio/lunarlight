@@ -342,9 +342,9 @@ impl Reader {
                 break;
             }
             let atom = self.class_atom(first)?;
-            let ranged =
+            let dash_follows =
                 self.peek() == Some('-') && self.peek_second().is_some_and(|after| after != ']');
-            if ranged {
+            if dash_follows {
                 self.at = self.at.saturating_add(1);
                 let last = self.next().ok_or(Untaken)?;
                 let (Atom::One(low), Atom::One(high)) = (atom, self.class_atom(last)?) else {

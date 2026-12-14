@@ -9,6 +9,7 @@
 //! answer is worked out on those.
 
 use std::cmp::Ordering;
+use std::num::NonZeroU128;
 
 /// The furthest an exponent is read: an exponent past it is held there.
 /// Two numbers that both pass it compare by their digits alone, which no
@@ -196,30 +197,29 @@ impl Decimal {
             // At most eighteen digits: below 10^18, far within 128 bits.
             by = by.wrapping_mul(10).wrapping_add(u128::from(*digit));
         }
-        if by == 0 {
+        // A divisor of zero divides nothing; any other is a remainder's
+        // modulus that cannot be zero.
+        let Some(by) = NonZeroU128::new(by) else {
             return false;
-        }
+        };
         let mut left: u128 = 0;
         for digit in &self.digits {
             // `left` is below `by`, so this is below 10^19.
-            left = left
-                .wrapping_mul(10)
-                .wrapping_add(u128::from(*digit))
-                .wrapping_rem(by);
+            left = left.wrapping_mul(10).wrapping_add(u128::from(*digit)) % by;
         }
-        let mut power: u128 = 1_u128.wrapping_rem(by);
-        let mut base: u128 = 10_u128.wrapping_rem(by);
+        let mut power: u128 = 1_u128 % by;
+        let mut base: u128 = 10_u128 % by;
         let mut times = self.exponent.saturating_sub(divisor.exponent);
         while times > 0 {
             // Each factor is below `by`, below 10^18, so each product is
             // below 10^36, within 128 bits.
             if times & 1 == 1 {
-                power = power.wrapping_mul(base).wrapping_rem(by);
+                power = power.wrapping_mul(base) % by;
             }
-            base = base.wrapping_mul(base).wrapping_rem(by);
+            base = base.wrapping_mul(base) % by;
             times = times.wrapping_shr(1);
         }
-        left.wrapping_mul(power).wrapping_rem(by) == 0
+        left.wrapping_mul(power) % by == 0
     }
 }
 

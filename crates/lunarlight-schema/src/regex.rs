@@ -186,11 +186,6 @@ impl Regex {
         Ok(compiler.regex)
     }
 
-    /// How many instructions it compiled to.
-    pub(crate) fn size(&self) -> usize {
-        self.program.len()
-    }
-
     /// The work a search does for each character of a text: one for each
     /// instruction, and for a class one for each of its ranges, which a
     /// character is tested against in turn. A class of many ranges is one

@@ -83,10 +83,10 @@ fn an_anchor_and_a_pointer_name_a_schema_within_a_document() {
 fn an_id_is_a_base_and_a_name_of_its_own() {
     let documents = [(
         "",
-        r##"{
+        r#"{
             "$defs": {"x": {"$id": "https://example.com/x.json", "$defs": {"n": {"type": "null"}}}},
             "$ref": "https://example.com/x.json#/$defs/n"
-        }"##,
+        }"#,
     )];
     assert_eq!(fails_at(&documents, "null"), None);
     assert_eq!(
@@ -274,7 +274,7 @@ fn a_place_that_holds_schemas_holds_nothing_else() {
 #[test]
 fn an_id_is_a_uri_with_no_fragment_and_an_anchor_a_name() {
     for (schema, at, keyword) in [
-        (r##"{"$id": "a.json#x"}"##, "/$id", "$id"),
+        (r#"{"$id": "a.json#x"}"#, "/$id", "$id"),
         (r#"{"$id": 1}"#, "/$id", "$id"),
         (r#"{"$anchor": "1a"}"#, "/$anchor", "$anchor"),
         (r#"{"$schema": 1}"#, "/$schema", "$schema"),
@@ -286,7 +286,7 @@ fn an_id_is_a_uri_with_no_fragment_and_an_anchor_a_name() {
             "{schema}"
         );
     }
-    assert!(Schema::read(r##"{"$id": "a.json#"}"##).is_ok());
+    assert!(Schema::read(r#"{"$id": "a.json#"}"#).is_ok());
 }
 
 #[test]
