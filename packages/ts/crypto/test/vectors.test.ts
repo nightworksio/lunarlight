@@ -63,6 +63,7 @@ test('the vectors of algorithm/, der/, der-tag/, der-write/, pem/, cose-key/, ke
         'base64/decode/',
         'hex/encode/',
         'hex/decode/',
+        'hex/lower/',
         'jwk-write/',
         'password/make/',
         'password/check/',
