@@ -163,7 +163,7 @@ export interface Rules {
 
 /** What a refusal of a token that is not in its form names. */
 const WHAT = 'id_token';
-const LEEWAY = 60;
+export const LEEWAY = 60;
 
 /**
  * An ID token that was checked, and what it says.

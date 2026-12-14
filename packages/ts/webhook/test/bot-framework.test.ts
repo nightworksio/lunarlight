@@ -3,7 +3,7 @@
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
 import { describe, expect, test } from 'vitest';
 
-import { vectorsOf } from '../../tools/files.ts';
+import { tables, vectorsOf } from '../../tools/files.ts';
 import { fields, list, text } from '../../tools/vectors.ts';
 import { cloudOf, endorsed } from '../src/bot-framework.ts';
 import {
@@ -35,24 +35,22 @@ const delivery = {
 };
 
 describe('a cloud', () => {
-    test('names its issuer and its metadata', () => {
-        expect(BOT_FRAMEWORK_CLOUDS).toEqual({
-            public: {
-                issuer: 'https://api.botframework.com',
-                metadata: 'https://login.botframework.com/v1/.well-known/openidconfiguration',
-            },
-            us_government: {
-                issuer: 'https://api.botframework.us',
-                metadata: 'https://login.botframework.azure.us/v1/.well-known/openidconfiguration',
-            },
-        });
+    test('names its issuer and its metadata, as the Rust crate does', () => {
+        const rust = tables('webhook');
+        expect(
+            Object.entries(BOT_FRAMEWORK_CLOUDS).map(([name, { issuer, metadata }]) => [
+                name,
+                issuer,
+                metadata,
+            ]),
+        ).toEqual(rust['BOT_FRAMEWORK_CLOUDS']);
         expect(cloudOf(undefined)).toBe('public');
         expect(cloudOf('us_government')).toBe('us_government');
         for (const none of ['moon', 'Public', 'toString', 'hasOwnProperty']) {
             expect(() => cloudOf(none as 'public')).toThrow(TypeError);
         }
-        expect(BOT_FRAMEWORK_LEEWAY).toBe(300);
-        expect(SERVICE_URL).toBe('serviceurl');
+        expect(BOT_FRAMEWORK_LEEWAY).toBe(rust['BOT_FRAMEWORK_LEEWAY']);
+        expect(SERVICE_URL).toBe(rust['SERVICE_URL']);
     });
 });
 

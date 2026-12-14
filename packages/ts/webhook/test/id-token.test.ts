@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { inspect } from 'node:util';
 
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
+import { jwsNameOf } from '@nightworksio/lunarlight-crypto';
 import { Secret } from '@nightworksio/lunarlight-secret';
 import { beforeAll, expect, test, vi } from 'vitest';
 
@@ -14,7 +15,14 @@ import {
     once,
     screenIdToken,
 } from '../src/index.ts';
-import { MOST_PATTERN_BYTES, TOKEN_ALGORITHMS, matches, rulesOf } from '../src/id-token.ts';
+import {
+    LEEWAY,
+    MOST_PATTERN_BYTES,
+    TOKEN_ALGORITHMS,
+    matches,
+    rulesOf,
+} from '../src/id-token.ts';
+import { FEWEST_RSA_BITS, MOST, SKEW } from '../src/openid.ts';
 
 const RSA = { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' };
 const ISSUER = 'https://token.actions.example';
@@ -749,6 +757,17 @@ test('a pattern stays within each part and case counts', () => {
         expect(matches(pattern, claim), `${pattern} ${claim}`).toBe(matched);
     }
     expect(matches('*a'.repeat(512), 'a'.repeat(511))).toBe(false);
+});
+
+test('the algorithms, the leeway and the bounds of a token are the Rust crate’s', () => {
+    const rust = tables('webhook');
+    expect(TOKEN_ALGORITHMS.map((algorithm) => jwsNameOf(algorithm))).toEqual(
+        rust['TOKEN_ALGORITHMS'],
+    );
+    expect(LEEWAY).toBe(rust['TOKEN_LEEWAY']);
+    expect(FEWEST_RSA_BITS).toBe(rust['FEWEST_RSA_BITS']);
+    expect(MOST).toBe(rust['MOST_TOKEN_BYTES']);
+    expect(SKEW).toBe(rust['TOKEN_SKEW']);
 });
 
 test('a pattern longer than a glob is read matches nothing', () => {

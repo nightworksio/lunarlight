@@ -47,9 +47,9 @@ const HEADER = 'authorization';
 /** The one algorithm that is accepted. A list would let the token choose. */
 const ALGORITHM: Algorithm = 'RsaPkcs1Sha256';
 /** The most bytes a token is read from. */
-const MOST = 16 * 1024;
+export const MOST = 16 * 1024;
 /** How many seconds the issuer's clock and this one may differ. */
-const SKEW = 60;
+export const SKEW = 60;
 /**
  * The fewest bits of an RSA key a token is checked with: a modulus of 256 bytes without its leading
  * zeros, which is what every implementation measures.
