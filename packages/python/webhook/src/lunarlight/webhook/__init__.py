@@ -692,8 +692,12 @@ def check_bot_framework(
     the framework's set ``jwks``, as it publishes them, endorsed for
     ``channel``, such as ``msteams``, under the rules of ``cloud``:
     ``public``, where it is left out, or ``us_government``. Its
-    ``serviceUrl`` claim names the service the activity is answered through,
-    which the activity names too, and the caller holds the one to the other.
+    ``serviceurl`` claim, in lower case as the Bot Connector writes it, names
+    the service the activity is answered through, which the activity names
+    too, as its ``serviceUrl``, and the caller holds the one to the other.
+    The token is sent with every activity while it lasts, about an hour, so
+    it says nothing of which activity this is: a replay is told by the
+    activity's own ``id``.
 
     :raises Refused: where the token is not accepted.
     """
