@@ -85,8 +85,7 @@ export class Secret {
      * @throws {RangeError} where `now` is an Invalid Date, which is no instant
      */
     expiredAt(now: Date): boolean {
-        const at = instant(now);
-        return this.#expires !== undefined && at >= this.#expires;
+        return expired(this.#expires, now);
     }
 
     /**
@@ -137,11 +136,22 @@ export function redaction(name: string | undefined): string {
 }
 
 /**
+ * Whether a secret that expires at `expires`, in milliseconds since 1970, is no longer good at
+ * `now`, that instant included. One issued for no time never expires.
+ *
+ * @throws {RangeError} where `now` is an Invalid Date, which is no instant
+ */
+export function expired(expires: number | undefined, now: Date): boolean {
+    const at = instant(now);
+    return expires !== undefined && at >= expires;
+}
+
+/**
  * The milliseconds since 1970 of `at`.
  *
  * @throws {RangeError} where `at` is an Invalid Date, which is no instant
  */
-function instant(at: Date): number {
+export function instant(at: Date): number {
     const milliseconds = at.getTime();
     if (Number.isNaN(milliseconds)) {
         throw new RangeError('an Invalid Date is no instant');

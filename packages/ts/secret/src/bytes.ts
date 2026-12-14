@@ -1,4 +1,4 @@
-import { inspectedAsRedacted, redaction, same } from './secret.ts';
+import { expired, inspectedAsRedacted, instant, redaction, same } from './secret.ts';
 
 /**
  * A secret that is bytes rather than text, such as a key, with the name its configuration gives
@@ -13,6 +13,8 @@ import { inspectedAsRedacted, redaction, same } from './secret.ts';
  */
 export class SecretBytes {
     readonly #value: Uint8Array<ArrayBuffer>;
+    /** When it expires, in milliseconds since 1970, where it is issued for a time. */
+    #expires: number | undefined;
     /**
      * The name the configuration gives it, where it has one. It is shown wherever the bytes would
      * be, so it is never a part of the secret itself.
@@ -40,6 +42,33 @@ export class SecretBytes {
     }
 
     /**
+     * The same secret, good until `at` and not from then on, as {@link Secret.withExpires} makes
+     * one: when it expires is no secret, and the bytes are shown by its name alone.
+     *
+     * @throws {RangeError} where `at` is an Invalid Date, which is no instant
+     */
+    withExpires(at: Date): SecretBytes {
+        const held = new SecretBytes(this.#value, this.name);
+        held.#expires = instant(at);
+        return held;
+    }
+
+    /** When it stops being good, where it is issued for a time. */
+    get expires(): Date | undefined {
+        return this.#expires === undefined ? undefined : new Date(this.#expires);
+    }
+
+    /**
+     * Whether it is no longer good at `now`, that instant included. A secret issued for no time
+     * never expires.
+     *
+     * @throws {RangeError} where `now` is an Invalid Date, which is no instant
+     */
+    expiredAt(now: Date): boolean {
+        return expired(this.#expires, now);
+    }
+
+    /**
      * The bytes, for the code that uses them and nothing else. A copy, which the caller may wipe
      * once it is done with them.
      *
@@ -56,11 +85,15 @@ export class SecretBytes {
     }
 
     /**
-     * Whether `other` has the same name and the same bytes. Every byte is compared whatever the
-     * first difference, so the time taken says nothing of where they differ.
+     * Whether `other` has the same name, the same expiry and the same bytes. Every byte is compared
+     * whatever the first difference, so the time taken says nothing of where they differ.
      */
     sameAs(other: SecretBytes): boolean {
-        return this.name === other.name && same(this.#value, other.#value);
+        return (
+            this.name === other.name &&
+            this.#expires === other.#expires &&
+            same(this.#value, other.#value)
+        );
     }
 
     /** The redaction. */

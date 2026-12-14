@@ -42,7 +42,7 @@ await connect(url.expose()); // the one place the password is written out
   for an hour, the instant it stops being good, which is no secret: `expires`
   answers it, and `expiredAt(now)` says whether it has passed at the instant
   the caller's clock tells, that instant included. A secret issued for no time
-  never expires.
+  never expires. A `SecretBytes` carries one the same way.
 - `Withholder`, with `withheld`, `withheldBy`, `withheldText`, `withoutQuery`
   and `withoutCredentials`, takes credentials out of another service's words
   before an operator is shown them, by the rules of the Rust crate's

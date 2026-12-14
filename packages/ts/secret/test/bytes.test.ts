@@ -124,3 +124,27 @@ test('no showing a program has shows the bytes', () => {
         expect(shown.join('')).toContain('REDACTED');
     }
 });
+
+test('secret bytes that carry their expiry say when they stop being good, as a secret text does', () => {
+    const until = new Date('2026-12-14T13:00:00Z');
+    const key = SecretBytes.named('SIGNING_KEY', BYTES);
+    const minted = key.withExpires(until);
+    expect(minted.expires).toEqual(until);
+    expect(minted.expires).not.toBe(minted.expires);
+    expect(key.expires).toBeUndefined();
+    expect(minted.expose()).toEqual(BYTES);
+    expect([minted.redacted(), JSON.stringify(minted), inspect(minted)]).toEqual([
+        '[REDACTED:SIGNING_KEY]',
+        '"[REDACTED:SIGNING_KEY]"',
+        '[REDACTED:SIGNING_KEY]',
+    ]);
+    expect(minted.expiredAt(new Date(until.getTime() - 1))).toBe(false);
+    expect(minted.expiredAt(until)).toBe(true);
+    expect(key.expiredAt(new Date(8.64e15))).toBe(false);
+    expect(minted.sameAs(key.withExpires(new Date(until)))).toBe(true);
+    expect(minted.sameAs(key)).toBe(false);
+    expect(key.sameAs(minted)).toBe(false);
+    expect(minted.sameAs(key.withExpires(new Date(until.getTime() + 1)))).toBe(false);
+    expect(() => key.withExpires(new Date(Number.NaN))).toThrow(RangeError);
+    expect(() => minted.expiredAt(new Date(Number.NaN))).toThrow(RangeError);
+});
