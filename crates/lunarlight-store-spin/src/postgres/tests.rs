@@ -2,7 +2,7 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use lunarlight_store::FailedKind;
-use lunarlight_store::postgres::ServerError;
+use lunarlight_store::postgres::Reported;
 
 use super::*;
 
@@ -100,8 +100,8 @@ fn one_row(kinds: &[&str], held: Vec<Held>) -> Returned {
 }
 
 /// What a server says of a key that is there already.
-fn duplicate() -> ServerError {
-    ServerError {
+fn duplicate() -> Reported {
+    Reported {
         severity: "ERROR".to_owned(),
         sqlstate: "23505".to_owned(),
         message: "duplicate key value violates unique constraint \"notes_pkey\"".to_owned(),
@@ -112,8 +112,8 @@ fn duplicate() -> ServerError {
 }
 
 /// What a server says of a transaction that could not be serialized.
-fn conflict() -> ServerError {
-    ServerError {
+fn conflict() -> Reported {
+    Reported {
         severity: "ERROR".to_owned(),
         sqlstate: "40001".to_owned(),
         message: "could not serialize access due to concurrent update".to_owned(),
@@ -253,7 +253,7 @@ fn a_statement_the_server_refused_is_told_by_its_code_and_rolled_back() {
 
 #[test]
 fn a_transaction_refused_as_it_ends_is_rolled_back_and_names_no_statement() {
-    let orphan = ServerError {
+    let orphan = Reported {
         sqlstate: "23503".to_owned(),
         constraint: Some("notes_parent_fkey".to_owned()),
         ..duplicate()
@@ -502,7 +502,7 @@ fn nothing_shows_a_value() {
         Held::Text("correct horse".to_owned()),
         Held::Raw(b"correct horse".to_vec()),
         Unserved::Unconnected("correct horse".to_owned()),
-        Unserved::Server(Box::new(ServerError {
+        Unserved::Server(Box::new(Reported {
             message: "correct horse".to_owned(),
             ..conflict()
         })),

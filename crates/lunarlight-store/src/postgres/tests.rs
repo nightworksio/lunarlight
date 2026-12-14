@@ -28,8 +28,8 @@ fn an_error_is_named_by_its_code_and_its_constraint() {
 }
 
 /// What a server says of a key that is there already.
-fn duplicate() -> ServerError {
-    ServerError {
+fn duplicate() -> Reported {
+    Reported {
         severity: "ERROR".to_owned(),
         sqlstate: "23505".to_owned(),
         message: "duplicate key value violates unique constraint \"notes_pkey\"".to_owned(),
@@ -60,7 +60,7 @@ fn what_the_server_said_is_kept_and_its_code_told() {
     );
     assert_eq!(said.constraint(), Some("notes_pkey"));
 
-    let bare = ServerError {
+    let bare = Reported {
         severity: "FATAL".to_owned(),
         sqlstate: "57P01".to_owned(),
         message: "terminating connection due to administrator command".to_owned(),

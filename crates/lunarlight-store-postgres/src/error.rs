@@ -11,7 +11,7 @@
 //! is told by, are `lunarlight-store`'s, which every backend over Postgres
 //! reads alike.
 
-use lunarlight_store::postgres::{self, ServerError};
+use lunarlight_store::postgres::{self, Reported};
 use lunarlight_store::{Said, StoreError};
 use tokio_postgres::Error;
 use tokio_postgres::error::DbError;
@@ -71,8 +71,8 @@ pub(crate) fn said(error: &Error) -> Said {
 }
 
 /// What the server said, in the fields every backend over Postgres reads.
-fn server(database: &DbError) -> ServerError {
-    ServerError {
+fn server(database: &DbError) -> Reported {
+    Reported {
         severity: database.severity().to_owned(),
         sqlstate: database.code().code().to_owned(),
         message: database.message().to_owned(),

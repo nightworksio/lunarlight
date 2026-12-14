@@ -4,7 +4,7 @@ use std::fmt;
 
 use lunarlight_secret::Secret;
 use lunarlight_store::Value;
-use lunarlight_store::postgres::ServerError;
+use lunarlight_store::postgres::Reported;
 
 use crate::address;
 use crate::server::{Field, Held, Returned, Server, Unserved};
@@ -181,13 +181,13 @@ fn unserved(error: Error) -> Unserved {
 /// What the server said, in the fields every backend over Postgres reads.
 /// The host hands over the hint and the constraint among the rest, each by
 /// its name.
-fn server(error: DbError) -> ServerError {
+fn server(error: DbError) -> Reported {
     let extra = |name: &str| {
         let mut extras = error.extras.iter();
         let found = extras.find(|(key, _)| key == name);
         found.map(|(_, value)| value.clone())
     };
-    ServerError {
+    Reported {
         hint: extra("hint"),
         constraint: extra("constraint"),
         severity: error.severity,

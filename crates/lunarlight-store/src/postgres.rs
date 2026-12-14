@@ -9,8 +9,8 @@
 //! what Postgres says quotes the value it could not read, and while a
 //! connection is made it quotes the login. So a backend tells the code and
 //! the constraint in its place, as [`named`] words them, and keeps what the
-//! server said in the error's [`Said`]: a [`ServerError`] is what it said,
-//! and [`ServerError::told`] is that as a store's error.
+//! server said in the error's [`Said`]: a [`Reported`] is what it said,
+//! and [`Reported::told`] is that as a store's error.
 //!
 //! A host that runs a statement without saying how many parameters it has
 //! answers too few or too many values in its driver's words, which say
@@ -72,8 +72,16 @@ pub fn named(sqlstate: &str, constraint: Option<&str>) -> String {
 /// An error as the server reports it, in the fields that every driver and
 /// host hands over. A backend reads what it was given into one, and tells
 /// it by [`told`](Self::told).
+///
+/// It is what a backend is handed, written out field by field, and not an
+/// error of the store's: the error a caller meets is the [`StoreError`] it
+/// is told as.
+///
+/// It is what a backend is handed, written out field by field, and not an
+/// error of the store's: the error a caller meets is the [`StoreError`] it
+/// is told as.
 #[derive(Clone, PartialEq, Eq)]
-pub struct ServerError {
+pub struct Reported {
     /// How grave it is, such as `ERROR` or `FATAL`.
     pub severity: String,
     /// Its SQLSTATE, such as `23505`.
@@ -88,7 +96,7 @@ pub struct ServerError {
     pub constraint: Option<String>,
 }
 
-impl ServerError {
+impl Reported {
     /// The words it is told by, as [`named`] words them.
     #[must_use]
     pub fn named(&self) -> String {
@@ -123,10 +131,10 @@ impl ServerError {
 
 /// What may quote a value is not shown: the message, the detail and the
 /// hint.
-impl fmt::Debug for ServerError {
+impl fmt::Debug for Reported {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let hidden = |held: &Option<String>| held.as_ref().map(|_| REDACTED);
-        f.debug_struct("ServerError")
+        f.debug_struct("Reported")
             .field("severity", &self.severity)
             .field("sqlstate", &self.sqlstate)
             .field("message", &REDACTED)

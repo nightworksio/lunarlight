@@ -4,7 +4,7 @@ use std::fmt;
 
 use lunarlight_secret::REDACTED;
 use lunarlight_store::Value;
-use lunarlight_store::postgres::ServerError;
+use lunarlight_store::postgres::Reported;
 
 /// A Postgres server that a component's host reaches. A port of its own, so
 /// that all but the calls to the host runs, and is tested, anywhere.
@@ -115,7 +115,7 @@ pub enum Unserved {
     Unconverted(String),
     /// The server refused the statement, as it said it. Boxed, as it is
     /// far larger than the host's words of any other answer.
-    Server(Box<ServerError>),
+    Server(Box<Reported>),
     /// The host or its driver could not run the statement, in its words.
     Unrun(String),
     /// Anything else, in the host's words.
