@@ -1,0 +1,27 @@
+{
+  "component": "chat",
+  "case": "interaction/slack/payload-that-is-no-object",
+  "input": {
+    "inbox": {
+      "vendor": "slack"
+    },
+    "now": "2027-01-15T08:00:00Z",
+    "headers": [
+      [
+        "X-Slack-Request-Timestamp",
+        "1800000000"
+      ],
+      [
+        "X-Slack-Signature",
+        "v0=6a2b8b1fcd62fc027d84877878ec8361314afd79f8c721b056b7da95c6b0150e"
+      ]
+    ],
+    "body": "payload=%5B%22block_actions%22%5D",
+    "keys": [
+      "an invented signing secret"
+    ]
+  },
+  "expect": {
+    "error": "unread"
+  }
+}

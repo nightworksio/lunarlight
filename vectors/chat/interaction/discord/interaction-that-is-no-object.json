@@ -1,0 +1,28 @@
+{
+  "component": "chat",
+  "case": "interaction/discord/interaction-that-is-no-object",
+  "input": {
+    "inbox": {
+      "vendor": "discord",
+      "application": "1566100000000000001"
+    },
+    "now": "2027-01-15T08:00:00Z",
+    "headers": [
+      [
+        "X-Signature-Ed25519",
+        "47955827b9e966fe8add0db42ff63e2e5fc83bfbeab1ca0470f1b4fc586f765e9d387074e4e3220d420a3b00dadda02d93c1c97e6395c5f263c3f6c4f273730d"
+      ],
+      [
+        "X-Signature-Timestamp",
+        "1800000000"
+      ]
+    ],
+    "body": "[{\"type\":1}]",
+    "keys": [
+      "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a"
+    ]
+  },
+  "expect": {
+    "error": "unread"
+  }
+}

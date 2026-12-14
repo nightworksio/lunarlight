@@ -50,7 +50,7 @@ pub(super) fn read(hooks: &str, body: &[u8]) -> Option<Interaction> {
 
 /// What the press `payload` asks: its first action, on the message its
 /// container names. A payload of another type, such as a dialog's, is
-/// read as [`Interaction::Other`].
+/// read as [`Interaction::Other`]; one that is no JSON object is none.
 fn pressed(hooks: &str, payload: &str) -> Option<Interaction> {
     let read = document(payload.as_bytes(), MOST_DELIVERY_BYTES)?;
     let root = read.root();

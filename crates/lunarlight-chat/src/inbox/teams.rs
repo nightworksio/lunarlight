@@ -36,7 +36,8 @@ const PERSONAL: &str = "personal";
 /// What the activity `body` asks, where its token vouched for the service
 /// URL `vouched` and the activity names the same, on `origin`. An activity
 /// of another type, a message that is not to the bot, or one the bot sent,
-/// is [`Interaction::Other`].
+/// is [`Interaction::Other`]; an activity that is no JSON object is
+/// unread, whatever its token vouched for.
 pub(super) fn read(origin: &str, vouched: Option<&str>, body: &[u8]) -> Result<Interaction, Error> {
     let unvouched = || Error::of(Kind::Unvouched, Vendor::Teams);
     let unread = || Error::of(Kind::Unread, Vendor::Teams);
