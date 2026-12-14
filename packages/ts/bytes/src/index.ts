@@ -33,6 +33,7 @@ export {
     secondIn,
     secondInDate,
 } from './instant.ts';
+export { Numbers } from './numbers.ts';
 export { HOST_RANDOM, type Random, draw } from './random.ts';
 export { ByteReader } from './reader.ts';
 export { lineAt, RefusedAt, RefusedOnLine } from './refused.ts';

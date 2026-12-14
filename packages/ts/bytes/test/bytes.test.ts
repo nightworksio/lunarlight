@@ -28,6 +28,7 @@ import {
     lower,
     MOST_I64,
     MOST_U64,
+    Numbers,
     upper,
     same,
     sameAscii,
@@ -392,6 +393,14 @@ test('a count is a whole number, and not negative, refused in the words of what 
             new RangeError(`the pages is a count, not ${written}`),
         );
     }
+});
+
+test('numbers are 0 until set, each read at its place, and none past the end', () => {
+    const numbers = new Numbers(3);
+    expect([numbers.length, numbers.at(0), numbers.at(2)]).toEqual([3, 0, 0]);
+    numbers.set(1, 2.5);
+    expect(numbers.at(1)).toBe(2.5);
+    expect(() => numbers.at(3)).toThrow(RangeError);
 });
 
 test('a digit is one of ASCII alone, and nothing past the text is one', () => {
