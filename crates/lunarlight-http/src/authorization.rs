@@ -185,10 +185,7 @@ impl Authorization {
         }
         let pair: Secret<String> = Secret::new(format!("{user}:{}", password.expose()));
         let encoded = STANDARD.encode(pair.expose());
-        let held = match password.name() {
-            Some(name) => Secret::named(name, encoded),
-            None => Secret::new(encoded),
-        };
+        let held = Secret::named_if(password.name(), encoded);
         Some(SecretText::plain("Basic ").and_secret(held))
     }
 
