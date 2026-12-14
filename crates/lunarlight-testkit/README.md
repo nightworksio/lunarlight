@@ -54,7 +54,8 @@ What is here:
   Spin: `conforms_in_node!` has `node` run a script of the crate's that
   starts the host and runs the suite there, and answers whether it wrote
   `hosted::CONFORMS`; inside the host, `hosted::said` is what the
-  suite answers its script.
+  suite answers its script. `hosted::egress_conformance`, on a wasm
+  target, is the suite every egress adapter is held to inside its host.
 - `key`, a store's key written as its parts, and `fits`, whether a
   `Display` fits a writer with room for so many bytes: the test of one
   that writes into another and hands on its error.

@@ -10,10 +10,21 @@
 //! A component a host serves over `wasi:http` answers it through `serve`,
 //! with the `component` feature on `wasm32-wasip2`, so each crate's
 //! component of the test answers alike.
+//!
+//! `egress_conformance`, with the `egress` and `http` features on a wasm
+//! target, is the suite of every host that connects by itself: each egress
+//! adapter's component of the test runs the one suite, so each host is
+//! held to the same.
 
 use std::fmt;
 use std::io;
 use std::process::Output;
+
+#[cfg(all(feature = "egress", feature = "http", target_family = "wasm"))]
+mod egress;
+
+#[cfg(all(feature = "egress", feature = "http", target_family = "wasm"))]
+pub use egress::egress_conformance;
 
 /// What a script writes where the suite passed inside its host.
 pub const CONFORMS: &str = "it conforms";

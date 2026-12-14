@@ -44,7 +44,8 @@ crypto = ["dep:lunarlight-bytes", "dep:lunarlight-crypto", "dep:lunarlight-secre
 # JSON an answer is, and the bytes it writes in base64.
 described = ["dep:base64", "dep:serde_json"]
 # An answer can be late, on the fake clock's timer, so the fakes of these two
-# need a clock.
+# need a clock. Together, on a wasm target, they bring the suite every egress
+# adapter is held to inside its host.
 egress = ["clock", "dep:lunarlight-egress"]
 files = ["dep:lunarlight-files"]
 http = ["clock", "dep:lunarlight-http", "dep:lunarlight-secret"]
