@@ -78,7 +78,7 @@ where
 pub fn serve<C, E>(
     configure: fn(Config) -> Config,
     build: impl FnOnce(&Host) -> Result<App<C>, E>,
-    request: IncomingRequest,
+    request: &IncomingRequest,
     out: ResponseOutparam,
 ) where
     C: Send + Sync + 'static,
@@ -87,7 +87,7 @@ pub fn serve<C, E>(
     let mut notes = Vec::new();
     let sent = answered(configure, build, request, &mut notes);
     notes::write(&notes);
-    send(out, sent);
+    send(out, &sent);
 }
 
 /// What the application answers `request`, or what the component answers
@@ -95,7 +95,7 @@ pub fn serve<C, E>(
 fn answered<C, E>(
     configure: fn(Config) -> Config,
     build: impl FnOnce(&Host) -> Result<App<C>, E>,
-    request: IncomingRequest,
+    request: &IncomingRequest,
     notes: &mut Vec<Line>,
 ) -> Sent
 where
@@ -106,7 +106,7 @@ where
         Ok(started) => started,
         Err(unserved) => return Sent::unserved(unserved),
     };
-    let head = head_of(&request);
+    let head = head_of(request);
     let is_head = head.method == "HEAD";
     let mut asked_for = match head.request(Vec::new()) {
         Ok(asked_for) => asked_for,
@@ -164,7 +164,7 @@ fn head_of(request: &IncomingRequest) -> Head {
 
 /// The body of `request`, read into `taken` as far as it reads one, or
 /// nothing where the host failed to hand it over.
-fn read(request: IncomingRequest, mut taken: Taken) -> Option<Vec<u8>> {
+fn read(request: &IncomingRequest, mut taken: Taken) -> Option<Vec<u8>> {
     if asked(&taken).is_none() {
         return Some(taken.into_body());
     }
@@ -186,7 +186,7 @@ fn read(request: IncomingRequest, mut taken: Taken) -> Option<Vec<u8>> {
 /// Hands `sent` to the host. A response the host refuses a field of is
 /// sent without it; one it refuses altogether, or whose body it stops
 /// taking, is lost, as the host has closed the exchange.
-fn send(out: ResponseOutparam, sent: Sent) {
+fn send(out: ResponseOutparam, sent: &Sent) {
     let fields = Fields::new();
     for (name, value) in &sent.fields {
         // The host refuses the fields it sets itself, which it sends.

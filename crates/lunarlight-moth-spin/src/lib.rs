@@ -177,7 +177,7 @@ macro_rules! export {
 
             impl Guest for Component {
                 fn handle(request: IncomingRequest, out: ResponseOutparam) {
-                    $crate::serve($configure, $build, request, out);
+                    $crate::serve($configure, $build, &request, out);
                 }
             }
 
