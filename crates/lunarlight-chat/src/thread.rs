@@ -206,7 +206,9 @@ impl Target {
         let most = self.limits.most_title().unwrap_or_else(|| vendor.title());
         let plain = shortened(post.title(), most, vendor.measure())
             .ok_or_else(|| Error::of(Kind::TooNarrow, vendor))?;
-        let marker = post.marked_as().filter(|_| self.carries_marker(post.link_url()));
+        let marker = post
+            .marked_as()
+            .filter(|_| self.carries_marker(post.link_url()));
         let link = post
             .link_url()
             .map(|url| {

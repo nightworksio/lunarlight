@@ -149,7 +149,9 @@ impl fmt::Display for Kind {
             Self::BadToken => Credential::REFUSED,
             Self::BadLanguage => "the language is not two or three lower-case letters",
             Self::BadPriority => "the priority is not one the vendor takes",
-            Self::BadMarker => "the marker or the name posts are marked under is not written as one is",
+            Self::BadMarker => {
+                "the marker or the name posts are marked under is not written as one is"
+            }
             Self::BadCommand => "the command's prefix is not one word",
             Self::BadId => "the id of an earlier message is not one the vendor gives",
             Self::Unsupported => "the target cannot do what is asked of it",

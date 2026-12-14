@@ -61,8 +61,7 @@ fn pressed(hooks: &str, payload: &str) -> Option<Interaction> {
     let id = |name: &str| given(at(&root, name).and_then(|object| text_at(&object, "id")));
     let value = text_at(&action, "value")
         .or_else(|| at(&action, "selected_option").and_then(|option| text_at(&option, "value")));
-    let message =
-        at(&root, "container").and_then(|container| text_at(&container, "message_ts"));
+    let message = at(&root, "container").and_then(|container| text_at(&container, "message_ts"));
     Some(Interaction::Press(Press {
         action: given(text_at(&action, "action_id"))?.to_owned(),
         value: value.map(ToOwned::to_owned),

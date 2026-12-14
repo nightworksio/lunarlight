@@ -330,7 +330,8 @@ impl Target {
         if account.vendor != vendor {
             return Err(Error::of(Kind::BadId, vendor));
         }
-        let unread = || Error::of(Kind::Refused, vendor).answered(response.status, None, None, None);
+        let unread =
+            || Error::of(Kind::Refused, vendor).answered(response.status, None, None, None);
         if !response.succeeded() {
             return Err(self.refusal(response).unwrap_or_else(unread));
         }
@@ -354,7 +355,10 @@ impl Target {
         let root = read.root();
         let page = match (&self.way, vendor) {
             (Way::Api { .. }, Vendor::Slack) => {
-                if !matches!(at(&root, "ok").map(|ok| ok.value()), Some(Value::Bool(true))) {
+                if !matches!(
+                    at(&root, "ok").map(|ok| ok.value()),
+                    Some(Value::Bool(true))
+                ) {
                     return Err(self.refusal(response).unwrap_or_else(unread));
                 }
                 self.slack_page(account, &root)
@@ -477,7 +481,9 @@ impl Target {
                 let content = at(event, "content")?;
                 text_at(&content, "body")?;
                 let relation = at(&content, "m.relates_to");
-                let kind = relation.as_ref().and_then(|relation| text_at(relation, "rel_type"));
+                let kind = relation
+                    .as_ref()
+                    .and_then(|relation| text_at(relation, "rel_type"));
                 if kind == Some(MATRIX_REPLACE) {
                     return None;
                 }
@@ -515,8 +521,7 @@ impl Target {
         let found = statuses
             .iter()
             .filter(|status| {
-                at(status, "account").and_then(|owner| text_at(&owner, "id"))
-                    == Some(account.id())
+                at(status, "account").and_then(|owner| text_at(&owner, "id")) == Some(account.id())
             })
             .filter_map(|status| {
                 let id = text_at(status, "id").filter(|id| shaped(Vendor::Mastodon, id))?;

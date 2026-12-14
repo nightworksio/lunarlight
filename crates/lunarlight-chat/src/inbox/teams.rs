@@ -130,7 +130,9 @@ fn spoken(root: &Node<'_>, bot: &str, personal: bool) -> Option<String> {
     }
     let spoken = mentions
         .into_iter()
-        .fold(text.to_owned(), |spoken, mention| spoken.replace(mention, " "));
+        .fold(text.to_owned(), |spoken, mention| {
+            spoken.replace(mention, " ")
+        });
     Some(spoken.trim().to_owned())
 }
 

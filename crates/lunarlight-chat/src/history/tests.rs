@@ -48,20 +48,45 @@ fn first(target: &Target, post: &Post) -> Json {
 
 #[test]
 fn a_marker_and_a_marking_name_are_written_as_each_place_holds_them() {
-    for marker in ["a", "release-2", "x_1", "m".repeat(MOST_MARKER_BYTES).as_str()] {
+    for marker in [
+        "a",
+        "release-2",
+        "x_1",
+        "m".repeat(MOST_MARKER_BYTES).as_str(),
+    ] {
         assert!(marker_value(marker), "{marker}");
     }
-    for marker in ["", "A", "a b", "a.b", "a#b", "é", "m".repeat(MOST_MARKER_BYTES + 1).as_str()] {
+    for marker in [
+        "",
+        "A",
+        "a b",
+        "a.b",
+        "a#b",
+        "é",
+        "m".repeat(MOST_MARKER_BYTES + 1).as_str(),
+    ] {
         assert!(!marker_value(marker), "{marker}");
         assert_eq!(
-            Post::new("t", "").unwrap().marker(marker).unwrap_err().reason(),
+            Post::new("t", "")
+                .unwrap()
+                .marker(marker)
+                .unwrap_err()
+                .reason(),
             Kind::BadMarker
         );
     }
     for name in ["lunarlight", "org.example.app", "a_b2", "a"] {
         assert!(marking_name(name), "{name}");
     }
-    for name in ["", "1a", "a.", "a-b", "A", "a_", "n".repeat(MOST_MARKING_BYTES + 1).as_str()] {
+    for name in [
+        "",
+        "1a",
+        "a.",
+        "a-b",
+        "A",
+        "a_",
+        "n".repeat(MOST_MARKING_BYTES + 1).as_str(),
+    ] {
         assert!(!marking_name(name), "{name}");
         assert_eq!(slack().marking(name).unwrap_err().reason(), Kind::BadMarker);
     }
@@ -161,7 +186,10 @@ fn whoami_asks_each_vendor_who_the_token_is() {
     for (target, url) in [
         (slack(), "https://slack.com/api/auth.test"),
         (discord(), "https://discord.com/api/v10/users/@me"),
-        (matrix(), "https://m.example/_matrix/client/v3/account/whoami"),
+        (
+            matrix(),
+            "https://m.example/_matrix/client/v3/account/whoami",
+        ),
         (
             mastodon(),
             "https://social.example/api/v1/accounts/verify_credentials",
@@ -186,8 +214,16 @@ fn whoami_s_answer_names_the_account() {
             r#"{"ok":true,"user_id":"U1","bot_id":"B0123"}"#,
             "B0123",
         ),
-        (discord(), r#"{"id":"80351110224678912","bot":true}"#, "80351110224678912"),
-        (matrix(), r#"{"user_id":"@bot:m.example"}"#, "@bot:m.example"),
+        (
+            discord(),
+            r#"{"id":"80351110224678912","bot":true}"#,
+            "80351110224678912",
+        ),
+        (
+            matrix(),
+            r#"{"user_id":"@bot:m.example"}"#,
+            "@bot:m.example",
+        ),
         (mastodon(), r#"{"id":"14715","username":"bot"}"#, "14715"),
     ] {
         let account = target.read_whoami(&answer(200, &[], body)).unwrap();
@@ -319,7 +355,10 @@ fn a_slack_page_finds_the_bot_s_own_messages_and_their_markers() {
     assert_eq!(page.next(), Some(&Cursor::new("bmV4dA==")));
     let last = json!({ "ok": true, "messages": [], "response_metadata": { "next_cursor": "" } });
     let page = slack()
-        .read_history(&account(Vendor::Slack, "B1"), &answer(200, &[], last.to_string()))
+        .read_history(
+            &account(Vendor::Slack, "B1"),
+            &answer(200, &[], last.to_string()),
+        )
         .unwrap();
     assert_eq!(page, Page::default());
 }
@@ -360,7 +399,10 @@ fn a_discord_page_finds_the_bot_s_messages_by_their_embed_s_link() {
         ]
     );
     assert_eq!(page.next(), None);
-    messages.resize(PAGE_MESSAGES, json!({ "id": "100", "author": { "id": "8" } }));
+    messages.resize(
+        PAGE_MESSAGES,
+        json!({ "id": "100", "author": { "id": "8" } }),
+    );
     assert_eq!(read(&messages).next(), Some(&Cursor::new("100")));
 }
 
@@ -483,14 +525,15 @@ fn a_mastodon_page_finds_the_account_s_statuses_by_a_link_in_their_content() {
 #[test]
 fn a_page_that_is_not_read_is_refused_and_a_refusal_read_as_one() {
     let slack_account = account(Vendor::Slack, "B1");
-    for body in ["not json", r#"{"ok":true,"messages":[],"messages":[]}"#, "{}"] {
+    for body in [
+        "not json",
+        r#"{"ok":true,"messages":[],"messages":[]}"#,
+        "{}",
+    ] {
         let error = slack()
             .read_history(&slack_account, &answer(200, &[], body))
             .unwrap_err();
-        assert!(
-            matches!(error.reason(), Kind::Refused),
-            "{body}: {error:?}"
-        );
+        assert!(matches!(error.reason(), Kind::Refused), "{body}: {error:?}");
     }
     let error = slack()
         .read_history(
@@ -505,7 +548,11 @@ fn a_page_that_is_not_read_is_refused_and_a_refusal_read_as_one() {
     let error = discord()
         .read_history(
             &account(Vendor::Discord, "9"),
-            &answer(429, &[("Retry-After", "2")], r#"{"retry_after":1.5,"code":0}"#),
+            &answer(
+                429,
+                &[("Retry-After", "2")],
+                r#"{"retry_after":1.5,"code":0}"#,
+            ),
         )
         .unwrap_err();
     assert_eq!(error.reason(), Kind::RateLimited);

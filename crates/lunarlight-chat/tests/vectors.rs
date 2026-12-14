@@ -618,7 +618,9 @@ mod runner {
                 let keys = inbox
                     .endorsed(set.as_bytes())
                     .map_err(|error| refused(&error))?;
-                let checking = inbox.check_token(&verifier, &headers, &keys, &clock).unwrap();
+                let checking = inbox
+                    .check_token(&verifier, &headers, &keys, &clock)
+                    .unwrap();
                 let checked = answered(checking)
                     .unwrap()
                     .map_err(|refusal| json!({ "refused": refusal.name() }))?;

@@ -16,7 +16,8 @@ use crate::{MOST_DISCORD_CONTENT_CHARS, Target};
 const SLACK_COMMAND: &str = "token=xyzz0WbapA4vBCDEFasx0q6G&team_id=T1DC2JH3J&team_domain=testteamnow&channel_id=G8PSS9T3V&channel_name=foobar&user_id=U2CERLKJA&user_name=roadrunner&command=%2Fwebhook-collect&text=&response_url=https%3A%2F%2Fhooks.slack.com%2Fcommands%2FT1DC2JH3J%2F397700885554%2F96rGlfmibIGlgcZRskXaIFfN&trigger_id=398738663015.47445629121.803a0bc887a14d10d2c447fce8b6703c";
 const SLACK_SECRET: &str = "8f742231b10e8888abcd99yyyzzz85a5";
 const SLACK_SIGNATURE: &str = "v0=a2114d57b48eac39b9ad189dd8316235a7b4a8d21a10bd27519666489c69b503";
-const RESPONSE: &str = "https://hooks.slack.com/commands/T1DC2JH3J/397700885554/96rGlfmibIGlgcZRskXaIFfN";
+const RESPONSE: &str =
+    "https://hooks.slack.com/commands/T1DC2JH3J/397700885554/96rGlfmibIGlgcZRskXaIFfN";
 const APPLICATION: &str = "1566100000000000001";
 const SERVICE: &str = "https://smba.trafficmanager.net/emea/";
 /// The bot the Bot Framework vectors' tokens are issued for.
@@ -90,12 +91,24 @@ fn public() -> String {
 #[test]
 fn each_inbox_is_made_of_what_its_service_names() {
     assert_eq!(Inbox::slack().vendor(), Vendor::Slack);
-    assert_eq!(Inbox::discord(APPLICATION).unwrap().vendor(), Vendor::Discord);
+    assert_eq!(
+        Inbox::discord(APPLICATION).unwrap().vendor(),
+        Vendor::Discord
+    );
     for id in ["", "app", "12a4"] {
-        assert_eq!(Inbox::discord(id).unwrap_err().reason(), Kind::BadId, "{id}");
+        assert_eq!(
+            Inbox::discord(id).unwrap_err().reason(),
+            Kind::BadId,
+            "{id}"
+        );
     }
     assert!(Inbox::matrix("!deploy", "@bot:example.org").is_ok());
-    for prefix in ["", "!two words", "!".repeat(MOST_PREFIX_BYTES + 1).as_str(), "!x\u{7}"] {
+    for prefix in [
+        "",
+        "!two words",
+        "!".repeat(MOST_PREFIX_BYTES + 1).as_str(),
+        "!x\u{7}",
+    ] {
         let error = Inbox::matrix(prefix, "@bot:example.org").unwrap_err();
         assert_eq!(error.reason(), Kind::BadCommand, "{prefix:?}");
     }
@@ -103,20 +116,42 @@ fn each_inbox_is_made_of_what_its_service_names() {
         let error = Inbox::matrix("!deploy", own).unwrap_err();
         assert_eq!(error.reason(), Kind::BadId, "{own}");
     }
-    assert_eq!(Inbox::teams("app id", Cloud::Public).unwrap_err().reason(), Kind::BadId);
-    assert_eq!(Inbox::teams("", Cloud::Public).unwrap_err().reason(), Kind::BadId);
     assert_eq!(
-        Inbox::discord(APPLICATION).unwrap().at("https://proxy.example").unwrap_err().reason(),
+        Inbox::teams("app id", Cloud::Public).unwrap_err().reason(),
+        Kind::BadId
+    );
+    assert_eq!(
+        Inbox::teams("", Cloud::Public).unwrap_err().reason(),
+        Kind::BadId
+    );
+    assert_eq!(
+        Inbox::discord(APPLICATION)
+            .unwrap()
+            .at("https://proxy.example")
+            .unwrap_err()
+            .reason(),
         Kind::Unsupported
     );
-    assert_eq!(Inbox::slack().at("ftp://proxy.example").unwrap_err().reason(), Kind::BadUrl);
+    assert_eq!(
+        Inbox::slack()
+            .at("ftp://proxy.example")
+            .unwrap_err()
+            .reason(),
+        Kind::BadUrl
+    );
 }
 
 #[test]
 fn each_service_is_checked_under_its_own_scheme_or_rules() {
-    assert_eq!(Inbox::slack().scheme().map(|scheme| scheme.name()), Some("slack"));
+    assert_eq!(
+        Inbox::slack().scheme().map(|scheme| scheme.name()),
+        Some("slack")
+    );
     let discord = Inbox::discord(APPLICATION).unwrap();
-    assert_eq!(discord.scheme().map(|scheme| scheme.name()), Some("discord"));
+    assert_eq!(
+        discord.scheme().map(|scheme| scheme.name()),
+        Some("discord")
+    );
     let matrix = Inbox::matrix("!deploy", "@bot:example.org").unwrap();
     assert_eq!(
         matrix.scheme().map(|scheme| scheme.name()),
@@ -124,12 +159,22 @@ fn each_service_is_checked_under_its_own_scheme_or_rules() {
     );
     let (verifier, headers, keys) = (RustCrypto::verifying(), Headers::new(), JwkSet::default());
     let clock = FakeClock::at("2027-01-15T08:00:00Z".parse::<Timestamp>().unwrap());
-    assert!(Inbox::slack().check_token(&verifier, &headers, &keys, &clock).is_none());
-    assert!(matrix.check_token(&verifier, &headers, &keys, &clock).is_none());
+    assert!(
+        Inbox::slack()
+            .check_token(&verifier, &headers, &keys, &clock)
+            .is_none()
+    );
+    assert!(
+        matrix
+            .check_token(&verifier, &headers, &keys, &clock)
+            .is_none()
+    );
     let teams = Inbox::teams(BOT, Cloud::Public).unwrap();
     assert!(teams.scheme().is_none());
     // A delivery that carries no token is refused as the webhook refuses it.
-    let checking = teams.check_token(&verifier, &headers, &keys, &clock).unwrap();
+    let checking = teams
+        .check_token(&verifier, &headers, &keys, &clock)
+        .unwrap();
     assert_eq!(
         answered(checking).unwrap().unwrap_err(),
         Refused::Missing {
@@ -141,13 +186,19 @@ fn each_service_is_checked_under_its_own_scheme_or_rules() {
 #[test]
 fn a_slack_command_slack_signed_is_read() {
     let read = Inbox::slack()
-        .read(Vouched::Delivery(&slack_verified()), SLACK_COMMAND.as_bytes())
+        .read(
+            Vouched::Delivery(&slack_verified()),
+            SLACK_COMMAND.as_bytes(),
+        )
         .unwrap();
     assert_eq!(read.len(), 1);
     let command = command(read.into_iter().next());
     assert_eq!(command.name(), Some("/webhook-collect"));
     assert_eq!(command.text(), "");
-    assert_eq!((command.place(), command.user()), ("G8PSS9T3V", "U2CERLKJA"));
+    assert_eq!(
+        (command.place(), command.user()),
+        ("G8PSS9T3V", "U2CERLKJA")
+    );
     assert_eq!(command.reply().vendor(), Vendor::Slack);
     let shown = format!("{command:?}");
     assert!(!shown.contains("96rGlfmibIGlgcZRskXaIFfN"), "{shown}");
@@ -170,7 +221,11 @@ fn a_delivery_vouched_for_by_another_scheme_is_not_read() {
         let error = inbox.read(vouched, body.as_bytes()).unwrap_err();
         assert_eq!(error.reason(), Kind::Unvouched, "{:?}", inbox.vendor());
     }
-    assert!(mx.read(Vouched::Delivery(&matrix), body.as_bytes()).unwrap().is_empty());
+    assert!(
+        mx.read(Vouched::Delivery(&matrix), body.as_bytes())
+            .unwrap()
+            .is_empty()
+    );
     // Another token that signs nothing is presented as the homeserver's
     // is, and names no id: its scheme tells it apart.
     let headers = Headers::received([("X-Gitlab-Token", "hs-token")]);
@@ -186,7 +241,9 @@ fn a_delivery_vouched_for_by_another_scheme_is_not_read() {
     );
     let gitlab = answered(checked).unwrap().unwrap();
     assert_eq!((gitlab.proof(), gitlab.id()), (matrix.proof(), matrix.id()));
-    let error = mx.read(Vouched::Delivery(&gitlab), body.as_bytes()).unwrap_err();
+    let error = mx
+        .read(Vouched::Delivery(&gitlab), body.as_bytes())
+        .unwrap_err();
     assert_eq!(error.reason(), Kind::Unvouched);
 }
 
@@ -216,7 +273,11 @@ fn a_token_checked_under_another_cloud_s_or_bot_s_rules_vouches_for_nothing() {
         BotFramework::Public,
         BOT,
     );
-    assert!(teams.read(Vouched::Token(&accepted), body.as_bytes()).is_ok());
+    assert!(
+        teams
+            .read(Vouched::Token(&accepted), body.as_bytes())
+            .is_ok()
+    );
     let government = bot_framework_token(
         include_str!("../../../../vectors/webhook/bot-framework/accepted-in-us-government.json"),
         BotFramework::UsGovernment,
@@ -228,7 +289,9 @@ fn a_token_checked_under_another_cloud_s_or_bot_s_rules_vouches_for_nothing() {
         "b07f0000-9999-2222-3333-444455556666",
     );
     for token in [&government, &another_bot] {
-        let error = teams.read(Vouched::Token(token), body.as_bytes()).unwrap_err();
+        let error = teams
+            .read(Vouched::Token(token), body.as_bytes())
+            .unwrap_err();
         assert_eq!(error.reason(), Kind::Unvouched, "{}", token.issuer());
     }
 }
@@ -250,20 +313,51 @@ fn slack_s_forms_are_read_as_slack_posts_them() {
             ("response_url", RESPONSE),
         ]),
     ));
-    assert_eq!((asked.name(), asked.text()), (Some("/deploy"), "staging now"));
+    assert_eq!(
+        (asked.name(), asked.text()),
+        (Some("/deploy"), "staging now")
+    );
     assert!(asked.options().is_empty());
     assert_eq!(asked.option("anything"), None);
     for fields in [
         // A response URL that is not Slack's, or none.
-        vec![("command", "/d"), ("channel_id", "C1"), ("user_id", "U1"), ("response_url", "https://evil.example/commands/1")],
-        vec![("command", "/d"), ("channel_id", "C1"), ("user_id", "U1"), ("response_url", "https://hooks.slack.com.evil.example/x")],
+        vec![
+            ("command", "/d"),
+            ("channel_id", "C1"),
+            ("user_id", "U1"),
+            ("response_url", "https://evil.example/commands/1"),
+        ],
+        vec![
+            ("command", "/d"),
+            ("channel_id", "C1"),
+            ("user_id", "U1"),
+            ("response_url", "https://hooks.slack.com.evil.example/x"),
+        ],
         vec![("command", "/d"), ("channel_id", "C1"), ("user_id", "U1")],
         // No channel, no member, no command.
-        vec![("command", "/d"), ("user_id", "U1"), ("response_url", RESPONSE)],
-        vec![("command", "/d"), ("channel_id", "C1"), ("response_url", RESPONSE)],
-        vec![("channel_id", "C1"), ("user_id", "U1"), ("response_url", RESPONSE)],
+        vec![
+            ("command", "/d"),
+            ("user_id", "U1"),
+            ("response_url", RESPONSE),
+        ],
+        vec![
+            ("command", "/d"),
+            ("channel_id", "C1"),
+            ("response_url", RESPONSE),
+        ],
+        vec![
+            ("channel_id", "C1"),
+            ("user_id", "U1"),
+            ("response_url", RESPONSE),
+        ],
         // A field named twice.
-        vec![("command", "/d"), ("command", "/e"), ("channel_id", "C1"), ("user_id", "U1"), ("response_url", RESPONSE)],
+        vec![
+            ("command", "/d"),
+            ("command", "/e"),
+            ("channel_id", "C1"),
+            ("user_id", "U1"),
+            ("response_url", RESPONSE),
+        ],
     ] {
         assert!(slack::read(hooks, &form(&fields)).is_none(), "{fields:?}");
     }
@@ -279,18 +373,27 @@ fn a_slack_press_is_read_from_its_payload() {
         "response_url": "https://hooks.slack.com/actions/T1/2/abc",
         "actions": [{ "action_id": "subscribe", "value": "lunar", "type": "button" }],
     });
-    let pressed = press(slack::read(SLACK_HOOKS, &form(&[("payload", payload.to_string().as_str())])));
+    let pressed = press(slack::read(
+        SLACK_HOOKS,
+        &form(&[("payload", payload.to_string().as_str())]),
+    ));
     assert_eq!(pressed.action(), "subscribe");
     assert_eq!(pressed.value(), Some("lunar"));
     assert_eq!(pressed.message(), Some("1700000000.000100"));
     assert_eq!((pressed.place(), pressed.user()), ("C1", "U1"));
     let mut chosen = payload.clone();
     chosen["actions"] = json!([{ "action_id": "pick", "selected_option": { "value": "two" } }]);
-    let pressed = press(slack::read(SLACK_HOOKS, &form(&[("payload", chosen.to_string().as_str())])));
+    let pressed = press(slack::read(
+        SLACK_HOOKS,
+        &form(&[("payload", chosen.to_string().as_str())]),
+    ));
     assert_eq!((pressed.action(), pressed.value()), ("pick", Some("two")));
     let dialog = json!({ "type": "view_submission" });
     assert!(matches!(
-        slack::read(SLACK_HOOKS, &form(&[("payload", dialog.to_string().as_str())])),
+        slack::read(
+            SLACK_HOOKS,
+            &form(&[("payload", dialog.to_string().as_str())])
+        ),
         Some(Interaction::Other)
     ));
     for unread in ["not json", r#"{"type":"block_actions","actions":[]}"#] {
@@ -298,13 +401,22 @@ fn a_slack_press_is_read_from_its_payload() {
     }
     let mut elsewhere = payload;
     elsewhere["response_url"] = json!("https://evil.example/actions/1");
-    assert!(slack::read(SLACK_HOOKS, &form(&[("payload", elsewhere.to_string().as_str())])).is_none());
+    assert!(
+        slack::read(
+            SLACK_HOOKS,
+            &form(&[("payload", elsewhere.to_string().as_str())])
+        )
+        .is_none()
+    );
 }
 
 #[test]
 fn a_discord_interaction_is_read_with_its_subcommands_and_options() {
     let read = |body: &Json| discord::read(APPLICATION, body.to_string().as_bytes());
-    assert!(matches!(read(&json!({ "type": 1 })), Some(Interaction::Ping)));
+    assert!(matches!(
+        read(&json!({ "type": 1 })),
+        Some(Interaction::Ping)
+    ));
     let mut body = json!({
         "application_id": APPLICATION,
         "type": 2,
@@ -395,7 +507,10 @@ fn a_matrix_transaction_gives_the_commands_its_messages_start_with() {
         .iter()
         .map(|command| (command.text(), command.user()))
         .collect();
-    assert_eq!(said, [("staging", "@ann:example.org"), ("", "@ann:example.org")]);
+    assert_eq!(
+        said,
+        [("staging", "@ann:example.org"), ("", "@ann:example.org")]
+    );
     assert_eq!(commands[0].name(), Some("!deploy"));
     assert_eq!(commands[0].place(), "!room:example.org");
     assert!(matches!(
@@ -429,13 +544,19 @@ fn a_teams_message_to_the_bot_is_a_command() {
     assert_eq!((asked.name(), asked.text()), (None, "latest lunar"));
     assert_eq!(asked.user(), "29:member");
     assert_eq!(asked.place(), "19:abc@thread.tacv2;messageid=1699999999999");
-    assert_eq!(asked.reply().service(), Some("https://smba.trafficmanager.net/emea"));
+    assert_eq!(
+        asked.reply().service(),
+        Some("https://smba.trafficmanager.net/emea")
+    );
     let mut unnamed = activity();
     unnamed["entities"] = json!([]);
     assert!(matches!(read(&unnamed), Ok(Interaction::Other)));
     unnamed["conversation"]["conversationType"] = json!("personal");
     unnamed["text"] = json!("latest lunar");
-    assert_eq!(command(Some(read(&unnamed).unwrap())).text(), "latest lunar");
+    assert_eq!(
+        command(Some(read(&unnamed).unwrap())).text(),
+        "latest lunar"
+    );
     let mut own = activity();
     own["from"] = json!({ "id": "28:bot" });
     assert!(matches!(read(&own), Ok(Interaction::Other)));
@@ -455,7 +576,9 @@ fn a_press_of_a_teams_card_s_button_is_a_press() {
         "action": { "type": "Action.Execute", "verb": "subscribe", "data": { "project": "lunar" } },
         "trigger": "manual"
     });
-    let pressed = press(Some(teams::read(origin, Some(SERVICE), body.to_string().as_bytes()).unwrap()));
+    let pressed = press(Some(
+        teams::read(origin, Some(SERVICE), body.to_string().as_bytes()).unwrap(),
+    ));
     assert_eq!(pressed.action(), "subscribe");
     assert_eq!(pressed.value(), Some(r#"{"project":"lunar"}"#));
     assert_eq!(pressed.message(), Some("1700000000000"));
@@ -510,7 +633,10 @@ fn the_keys_kept_are_those_endorsed_for_teams() {
     assert!(kept.find("teams").is_some());
     assert!(kept.find("web").is_none());
     assert_eq!(teams.endorsed(b"[]").unwrap_err().reason(), Kind::Unread);
-    assert_eq!(Inbox::slack().endorsed(b"{}").unwrap_err().reason(), Kind::Unsupported);
+    assert_eq!(
+        Inbox::slack().endorsed(b"{}").unwrap_err().reason(),
+        Kind::Unsupported
+    );
 }
 
 #[test]
@@ -527,7 +653,9 @@ fn each_delivery_is_answered_at_once_as_its_service_asks() {
     ));
     let asked = [Interaction::Command(asked)];
     assert_eq!(
-        discord.acknowledgement(&[Interaction::Ping], Seen::Asker, "").as_deref(),
+        discord
+            .acknowledgement(&[Interaction::Ping], Seen::Asker, "")
+            .as_deref(),
         Some(r#"{"type":1}"#)
     );
     assert_eq!(
@@ -535,28 +663,43 @@ fn each_delivery_is_answered_at_once_as_its_service_asks() {
         Some(r#"{"type":5,"data":{"flags":64}}"#)
     );
     assert_eq!(
-        discord.acknowledgement(&asked, Seen::Everyone, "").as_deref(),
+        discord
+            .acknowledgement(&asked, Seen::Everyone, "")
+            .as_deref(),
         Some(r#"{"type":5}"#)
     );
-    assert_eq!(discord.acknowledgement(&[Interaction::Other], Seen::Asker, ""), None);
-    assert_eq!(Inbox::slack().acknowledgement(&asked, Seen::Asker, "").as_deref(), Some(""));
+    assert_eq!(
+        discord.acknowledgement(&[Interaction::Other], Seen::Asker, ""),
+        None
+    );
+    assert_eq!(
+        Inbox::slack()
+            .acknowledgement(&asked, Seen::Asker, "")
+            .as_deref(),
+        Some("")
+    );
     let matrix = Inbox::matrix("!deploy", "@bot:example.org").unwrap();
-    assert_eq!(matrix.acknowledgement(&[], Seen::Asker, "").as_deref(), Some("{}"));
+    assert_eq!(
+        matrix.acknowledgement(&[], Seen::Asker, "").as_deref(),
+        Some("{}")
+    );
     let teams = Inbox::teams("b07f", Cloud::Public).unwrap();
-    assert_eq!(teams.acknowledgement(&asked, Seen::Asker, "").as_deref(), Some("{}"));
+    assert_eq!(
+        teams.acknowledgement(&asked, Seen::Asker, "").as_deref(),
+        Some("{}")
+    );
     let mut body = activity();
     body["type"] = json!("invoke");
     body["name"] = json!("adaptiveCard/action");
     body["value"] = json!({ "action": { "type": "Action.Execute", "verb": "go" } });
-    let pressed = teams::read(
-        &public(),
-        Some(SERVICE),
-        body.to_string().as_bytes(),
-    )
-    .unwrap();
+    let pressed = teams::read(&public(), Some(SERVICE), body.to_string().as_bytes()).unwrap();
     assert_eq!(
-        teams.acknowledgement(&[pressed], Seen::Asker, "On it").as_deref(),
-        Some(r#"{"statusCode":200,"type":"application/vnd.microsoft.activity.message","value":"On it"}"#)
+        teams
+            .acknowledgement(&[pressed], Seen::Asker, "On it")
+            .as_deref(),
+        Some(
+            r#"{"statusCode":200,"type":"application/vnd.microsoft.activity.message","value":"On it"}"#
+        )
     );
 }
 
@@ -568,10 +711,17 @@ fn secret(text: &str) -> Secret<String> {
 fn an_answer_to_slack_goes_to_the_response_url_with_no_token() {
     let asked = command(slack::read(
         SLACK_HOOKS,
-        &form(&[("command", "/d"), ("channel_id", "C1"), ("user_id", "U1"), ("response_url", RESPONSE)]),
+        &form(&[
+            ("command", "/d"),
+            ("channel_id", "C1"),
+            ("user_id", "U1"),
+            ("response_url", RESPONSE),
+        ]),
     ));
     let target = Target::slack(secret("xoxb-hidden"), "C1").unwrap();
-    let requests = target.answer(asked.reply(), "Latest release is ready", Seen::Asker).unwrap();
+    let requests = target
+        .answer(asked.reply(), "Latest release is ready", Seen::Asker)
+        .unwrap();
     assert_eq!(requests.len(), 1);
     let request = &requests[0];
     assert_eq!(request.method, Method::Post);
@@ -579,13 +729,21 @@ fn an_answer_to_slack_goes_to_the_response_url_with_no_token() {
     assert!(!format!("{request:?}").contains("96rGlfmibIGlgcZRskXaIFfN"));
     assert_eq!(header(request, "authorization"), None);
     let body: Json = serde_json::from_slice(&request.body).unwrap();
-    assert_eq!(body, json!({ "response_type": "ephemeral", "text": "Latest release is ready" }));
-    let shared = target.answer(asked.reply(), "Ready", Seen::Everyone).unwrap();
+    assert_eq!(
+        body,
+        json!({ "response_type": "ephemeral", "text": "Latest release is ready" })
+    );
+    let shared = target
+        .answer(asked.reply(), "Ready", Seen::Everyone)
+        .unwrap();
     let body: Json = serde_json::from_slice(&shared[0].body).unwrap();
     assert_eq!(body["response_type"], "in_channel");
     let discord = Target::discord(secret("hidden"), "222").unwrap();
     assert_eq!(
-        discord.answer(asked.reply(), "x", Seen::Asker).unwrap_err().reason(),
+        discord
+            .answer(asked.reply(), "x", Seen::Asker)
+            .unwrap_err()
+            .reason(),
         Kind::Unsupported
     );
 }
@@ -607,7 +765,10 @@ fn an_answer_to_discord_edits_the_deferred_word_then_follows_it() {
     assert_eq!(requests.len(), 2);
     let hook = format!("https://discord.com/api/v10/webhooks/{APPLICATION}/aW50.dG9r");
     assert_eq!(requests[0].method, Method::Patch);
-    assert_eq!(requests[0].url.expose().as_str(), format!("{hook}/messages/@original"));
+    assert_eq!(
+        requests[0].url.expose().as_str(),
+        format!("{hook}/messages/@original")
+    );
     assert_eq!(requests[1].method, Method::Post);
     assert_eq!(requests[1].url.expose().as_str(), hook);
     for request in &requests {
@@ -619,12 +780,17 @@ fn an_answer_to_discord_edits_the_deferred_word_then_follows_it() {
     assert_eq!(first.get("flags"), None);
     let later: Json = serde_json::from_slice(&requests[1].body).unwrap();
     assert_eq!(later["flags"], 64);
-    let shared = target.answer(asked.reply(), &narrow, Seen::Everyone).unwrap();
+    let shared = target
+        .answer(asked.reply(), &narrow, Seen::Everyone)
+        .unwrap();
     let later: Json = serde_json::from_slice(&shared[1].body).unwrap();
     assert_eq!(later.get("flags"), None);
     let long = "word ".repeat(MOST_DISCORD_CONTENT_CHARS * MOST_ANSWER_PARTS / 5 + 1);
     assert_eq!(
-        target.answer(asked.reply(), &long, Seen::Asker).unwrap_err().reason(),
+        target
+            .answer(asked.reply(), &long, Seen::Asker)
+            .unwrap_err()
+            .reason(),
         Kind::TooManyParts
     );
 }
@@ -652,12 +818,9 @@ fn an_answer_to_matrix_is_a_notice_in_reply_sent_again_as_the_same() {
     let request = &requests[0];
     assert_eq!(request.method, Method::Put);
     assert!(request.repeatable);
-    assert!(
-        request
-            .url
-            .expose()
-            .starts_with("https://m.example/_matrix/client/v3/rooms/%21room%3Aexample.org/send/m.room.message/")
-    );
+    assert!(request.url.expose().starts_with(
+        "https://m.example/_matrix/client/v3/rooms/%21room%3Aexample.org/send/m.room.message/"
+    ));
     assert!(header(request, "authorization").is_some());
     let sent: Json = serde_json::from_slice(&request.body).unwrap();
     assert_eq!(sent["msgtype"], "m.notice");
@@ -674,8 +837,15 @@ fn an_answer_to_matrix_is_a_notice_in_reply_sent_again_as_the_same() {
 #[test]
 fn an_answer_to_teams_carries_the_bot_s_token_to_its_own_origin_alone() {
     let origin = &public();
-    let asked = command(Some(teams::read(origin, Some(SERVICE), activity().to_string().as_bytes()).unwrap()));
-    let bot = Target::teams_bot(Cloud::Public.service(), secret("hidden"), "19:abc@thread.tacv2").unwrap();
+    let asked = command(Some(
+        teams::read(origin, Some(SERVICE), activity().to_string().as_bytes()).unwrap(),
+    ));
+    let bot = Target::teams_bot(
+        Cloud::Public.service(),
+        secret("hidden"),
+        "19:abc@thread.tacv2",
+    )
+    .unwrap();
     let requests = bot.answer(asked.reply(), "Ready", Seen::Asker).unwrap();
     assert_eq!(
         requests[0].url.expose().as_str(),
@@ -688,7 +858,10 @@ fn an_answer_to_teams_carries_the_bot_s_token_to_its_own_origin_alone() {
     );
     let elsewhere = Target::teams_bot("https://bots.example", secret("hidden"), "19:abc").unwrap();
     assert_eq!(
-        elsewhere.answer(asked.reply(), "Ready", Seen::Asker).unwrap_err().reason(),
+        elsewhere
+            .answer(asked.reply(), "Ready", Seen::Asker)
+            .unwrap_err()
+            .reason(),
         Kind::BadUrl
     );
 }

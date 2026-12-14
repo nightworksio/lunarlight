@@ -92,7 +92,10 @@ fn named(node: &Node<'_>, mut name: String, depth: usize) -> (String, Vec<(Strin
         .unwrap_or_default();
     if depth < MOST_SUBCOMMANDS
         && let Some(sub) = options.iter().find(|option| {
-            matches!(number(option, "type"), Some(SUB_COMMAND | SUB_COMMAND_GROUP))
+            matches!(
+                number(option, "type"),
+                Some(SUB_COMMAND | SUB_COMMAND_GROUP)
+            )
         })
         && let Some(called) = given(text_at(sub, "name"))
     {

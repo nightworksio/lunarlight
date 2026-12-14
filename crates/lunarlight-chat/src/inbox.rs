@@ -477,9 +477,11 @@ impl Inbox {
         clock: &impl Clock,
     ) -> Option<impl Future<Output = Result<IdToken, Refused>> + Send> {
         match &self.taking {
-            Taking::Teams { app, cloud, .. } => {
-                Some(cloud.bot_framework().verify(verifier, headers, app, keys, clock))
-            }
+            Taking::Teams { app, cloud, .. } => Some(
+                cloud
+                    .bot_framework()
+                    .verify(verifier, headers, app, keys, clock),
+            ),
             _ => None,
         }
     }

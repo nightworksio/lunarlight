@@ -130,7 +130,14 @@ fn written(target: &Target, head: &Head, part: &Text, first: bool, writing: Writ
                 .as_deref()
                 .filter(|_| first)
                 .map(|marker| (event.as_str(), marker));
-            slack(head, (text, link), place, writing, (&fallback, marker), first)
+            slack(
+                head,
+                (text, link),
+                place,
+                writing,
+                (&fallback, marker),
+                first,
+            )
         }
         Vendor::Discord => discord(head, text, place.is_some(), writing, first),
         Vendor::Teams => teams(head, text, link, first),

@@ -19,7 +19,9 @@ use crate::bot::MOST_TEAMS_BOT_BYTES;
 use crate::error::{Error, Kind};
 use crate::request::{JSON, MATRIX_MESSAGE, activities_url, room_url};
 use crate::target::{DISCORD_API, Target, Way};
-use crate::vendor::{MOST_DISCORD_CONTENT_CHARS, MOST_MATRIX_CONTENT_BYTES, MOST_SLACK_SECTION_CHARS};
+use crate::vendor::{
+    MOST_DISCORD_CONTENT_CHARS, MOST_MATRIX_CONTENT_BYTES, MOST_SLACK_SECTION_CHARS,
+};
 use crate::write::{MATRIX_HTML, MATRIX_THREAD};
 
 /// The most messages an answer is cut into: the five a Slack response URL
@@ -87,9 +89,7 @@ impl Target {
         }
         .map_err(|error| Error::unreadable(&error, vendor))?;
         if parts.len() > MOST_ANSWER_PARTS {
-            return Err(
-                Error::of(Kind::TooManyParts, vendor).sized(parts.len(), MOST_ANSWER_PARTS)
-            );
+            return Err(Error::of(Kind::TooManyParts, vendor).sized(parts.len(), MOST_ANSWER_PARTS));
         }
         parts
             .iter()
@@ -143,7 +143,10 @@ impl Target {
                         members.push(("flags", New::Number(DISCORD_EPHEMERAL)));
                     }
                     members.push(mentions);
-                    (Request::new(Method::Post, hook), New::Object(members).compact())
+                    (
+                        Request::new(Method::Post, hook),
+                        New::Object(members).compact(),
+                    )
                 };
                 Ok(self.tokenless(request, body))
             }
