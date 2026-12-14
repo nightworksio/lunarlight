@@ -96,3 +96,20 @@ fn a_judged_tunnel_is_connected_to_the_addresses_it_is_held_to_and_nowhere_else(
     assert_eq!(resolver.asked(), Vec::<String>::new());
     assert_eq!(dialer.finish(), Ok(()));
 }
+
+/// A proxy asked for a tunnel to the host it runs on would loop, or reach
+/// what trusts only callers from outside from inside.
+#[test]
+fn a_tunnel_to_the_hosts_own_address_is_refused_unnamed() {
+    let own = Policy::STANDARD.own([ip(OUT_V4)]);
+    let resolver = at(&[OUT_V6, OUT_V4]);
+    let refused = judged(own.clone(), &resolver, "api.out-there:443").unwrap_err();
+    assert_eq!(refused, Refused::Inward(Inward::Own(ip(OUT_V4))));
+    assert_eq!(refused.status(), 403);
+    let answer = String::from_utf8(refused.answer()).unwrap();
+    assert!(!answer.contains(OUT_V4), "{answer}");
+    let written = judged(own.internal_allowed(), &FakeResolver::default(), "192.88.99.10:443");
+    assert_eq!(written.unwrap_err().kind(), "own");
+    let elsewhere = Policy::STANDARD.own([ip("192.88.99.11")]);
+    assert!(judged(elsewhere, &resolver, "api.out-there:443").is_ok());
+}

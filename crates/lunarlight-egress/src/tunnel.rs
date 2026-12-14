@@ -463,7 +463,8 @@ impl Refused {
                 Inward::Internal(_)
                 | Inward::SpecialUse(_)
                 | Inward::Unlisted(_)
-                | Inward::Cleartext,
+                | Inward::Cleartext
+                | Inward::Own(_),
             ) => 403,
             Self::Method => 405,
             Self::Late => 408,

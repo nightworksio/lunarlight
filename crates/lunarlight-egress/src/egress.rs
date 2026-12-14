@@ -97,7 +97,7 @@ impl<C, R: Resolver> Egress<C, R> {
         if let Some(hosts) = &self.policy.hosts {
             hosts.admit(&Destination::of(&request.url)?)?;
         }
-        match self.policy.outward {
+        let judged = match self.policy.outward {
             // A request held to addresses is judged by them, and no resolver
             // is asked for others.
             Outward::NamesUnchecked if request.addresses.is_none() => outward::written(request),
@@ -112,7 +112,11 @@ impl<C, R: Resolver> Egress<C, R> {
                 outward::checking(&self.resolver, request, self.policy.special_use).await
             }
             Outward::InternalAllowed => anywhere(request),
-        }
+        }?;
+        // Wherever else it may lead, it does not lead back here.
+        let destination = Destination::of(&judged.url)?;
+        outward::elsewhere(&self.policy, destination.host(), judged.addresses.as_deref())?;
+        Ok(judged)
     }
 }
 

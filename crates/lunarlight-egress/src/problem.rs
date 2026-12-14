@@ -35,6 +35,9 @@ impl Explain for Inward {
             Self::Cleartext => {
                 "Give a wss:// address, or allow cleartext if nobody else is on the network."
             }
+            Self::Own(_) => {
+                "Give the address of another host: what is sent to this one's own comes back to it."
+            }
         };
         Problem::new(
             code,
@@ -192,6 +195,11 @@ mod tests {
                 Inward::Cleartext,
                 "The address may not be reached: it is not secured, so no secret is sent in its handshake.",
                 "Give a wss:// address, or allow cleartext if nobody else is on the network.",
+            ),
+            (
+                Inward::Own(IpAddr::V4(Ipv4Addr::new(192, 88, 99, 10))),
+                "The address may not be reached: its host stands for an address of this host's own.",
+                "Give the address of another host: what is sent to this one's own comes back to it.",
             ),
         ] {
             let problem = why.explain(INWARD);

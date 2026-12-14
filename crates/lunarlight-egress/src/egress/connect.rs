@@ -7,8 +7,9 @@
 //! before anything is looked up, then the name, looked up once and refused
 //! where any address it stands for is internal, and the addresses that
 //! passed written onto the dial for the adapter to connect to and nothing
-//! else. Every connection handed out writes no secret before it is
-//! secured, unless what opened it allowed cleartext.
+//! else, none of them one of the host's own. Every connection handed out
+//! writes no secret before it is secured, unless what opened it allowed
+//! cleartext.
 
 use lunarlight_http::{HttpError, Method, Request};
 use lunarlight_socket::{
@@ -57,6 +58,8 @@ impl<C, R: Resolver> Egress<C, R> {
             }
             Outward::InternalAllowed => held,
         };
+        // Wherever else it may lead, it does not lead back here.
+        outward::elsewhere(&self.policy, dial.host(), dial.addresses.as_deref())?;
         Ok(dial)
     }
 }

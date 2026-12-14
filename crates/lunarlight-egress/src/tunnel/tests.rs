@@ -270,6 +270,7 @@ fn each_refusal_has_its_kind_and_status() {
             403,
         ),
         (Refused::Inward(Inward::Cleartext), "cleartext", 403),
+        (Refused::Inward(Inward::Own(address)), "own", 403),
         (Refused::Unreached, "unreached", 502),
         (Refused::TimedOut, "timed_out", 504),
     ] {

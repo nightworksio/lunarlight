@@ -47,6 +47,11 @@ fn each_refusal_says_why_and_whether_asking_again_may_help() {
             "unlisted",
             "its host is not one the policy lists",
         ),
+        (
+            Inward::Own(IpAddr::from([192, 88, 99, 10])),
+            "own",
+            "its host stands for an address of this host's own",
+        ),
     ] {
         assert_eq!(why.unanswered(), UnansweredKind::Refused);
         assert_eq!(why.to_string(), said);
@@ -135,4 +140,30 @@ fn the_names_of_this_machine_are_its_address_wherever_names_are_looked_up() {
     ] {
         assert_eq!(named(name, SpecialUse::LookedUp), Ok(()), "{name}");
     }
+}
+
+/// What passed the rest of the policy is matched against the host's own
+/// addresses: those it is held to, and the host written as an address.
+#[test]
+fn an_address_of_the_hosts_own_is_refused_however_it_is_reached() {
+    let own = IpAddr::from([192, 88, 99, 10]);
+    let policy = Policy::STANDARD.own([own]);
+    let other = IpAddr::from([192, 88, 99, 11]);
+    assert_eq!(elsewhere(&policy, "api.out-there", Some(&[other])), Ok(()));
+    assert_eq!(elsewhere(&policy, "api.out-there", None), Ok(()));
+    assert_eq!(
+        elsewhere(&policy, "api.out-there", Some(&[other, own])),
+        Err(Inward::Own(own))
+    );
+    assert_eq!(elsewhere(&policy, "192.88.99.10", None), Err(Inward::Own(own)));
+    let mapped = "[::ffff:c058:630a]";
+    assert!(matches!(
+        elsewhere(&policy, mapped, None),
+        Err(Inward::Own(_))
+    ));
+    assert_eq!(
+        elsewhere(&Policy::STANDARD, "192.88.99.10", Some(&[own])),
+        Ok(()),
+        "a policy that names none refuses none"
+    );
 }

@@ -7,8 +7,9 @@
 //! request if any address is internal, and writes the addresses it checked
 //! onto the request, so the client connects to what was checked and to
 //! nothing else. It also carries the timeouts, the body ceiling, the
-//! certificate pins, the redirect rule and, where there is one, the list of
-//! the only hosts a request may lead to.
+//! certificate pins, the redirect rule, where there is one, the list of
+//! the only hosts a request may lead to, and the host's own addresses, which
+//! nothing may lead back to.
 //!
 //! What is here:
 //!

@@ -270,3 +270,39 @@ fn a_socket_reads_no_message_longer_than_the_policy_reads_a_body() {
         Policy::MOST_BODY_BYTES
     );
 }
+
+#[test]
+fn a_dial_to_the_hosts_own_address_is_refused_and_never_made() {
+    let dialer = ScriptedDialer::default();
+    let own = Policy::STANDARD.own([ip(OUT_V4)]);
+    let egress = Egress::new(&dialer, at(&[OUT_V6, OUT_V4]), own.clone());
+    let refused = answered(egress.dial(plain())).unwrap().err().unwrap();
+    assert_eq!(refused.unanswered(), UnansweredKind::Refused);
+    assert_eq!(
+        refused.reason(),
+        "its host stands for an address of this host's own"
+    );
+    assert_eq!(dialer.dialed(), []);
+    let resolver = FakeResolver::default();
+    let written = Dial::plain(OUT_V4, 25).unwrap();
+    for policy in [
+        own.clone(),
+        own.clone().names_unchecked(),
+        own.clone().internal_allowed(),
+    ] {
+        assert_eq!(
+            judged(policy, &resolver, written.clone()),
+            Err(Inward::Own(ip(OUT_V4)))
+        );
+    }
+    let kept = held(plain(), &[OUT_V4]);
+    assert_eq!(
+        judged(own.clone().internal_allowed(), &resolver, kept),
+        Err(Inward::Own(ip(OUT_V4)))
+    );
+    // Where nothing is looked up, a name is not known to lead here.
+    assert_eq!(
+        judged(own.names_unchecked(), &resolver, plain()),
+        Ok(plain())
+    );
+}

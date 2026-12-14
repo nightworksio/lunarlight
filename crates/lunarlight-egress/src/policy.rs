@@ -1,5 +1,7 @@
 //! What a request may do, and how it reaches what it may reach.
 
+use std::net::IpAddr;
+
 use lunarlight_clock::Timeout;
 use lunarlight_secret::SecretText;
 
@@ -57,6 +59,25 @@ pub struct Policy {
     /// The certificate shown to a service that asks who connects, on every
     /// TLS connection, a request's and a stream's alike.
     pub identity: Option<Identity>,
+    /// This host's own addresses, which no request or connection may lead
+    /// to, whatever [`outward`](Self::outward) allows.
+    ///
+    /// A host's public address is out on the internet, so no class of
+    /// address catches it, yet a request to it comes back to the host it was
+    /// sent from, through its front door: a URL somebody else wrote turns the
+    /// host on itself, past whatever trusts only callers from outside, and a
+    /// proxy asked for a tunnel to itself loops. The caller names them, from
+    /// its configuration or what its platform says, since nothing here looks
+    /// them up. An address is matched as it is, an IPv4 address mapped into
+    /// IPv6 as the IPv4 one.
+    ///
+    /// Each address a request or a connection is held to is matched, and the
+    /// host where it is written as an address. A name is matched by what it
+    /// is looked up as, so where nothing is looked up, where
+    /// [names go unchecked](Outward::NamesUnchecked) or
+    /// [internal addresses are allowed](Outward::InternalAllowed), a name
+    /// that leads here is not caught.
+    pub own: Vec<IpAddr>,
 }
 
 impl Policy {
@@ -80,6 +101,7 @@ impl Policy {
         hosts: None,
         special_use: SpecialUse::Refused,
         identity: None,
+        own: Vec::new(),
     };
 
     /// The policy with internal addresses allowed, for a stack that calls its
@@ -123,6 +145,23 @@ impl Policy {
             hosts: Some(hosts),
             ..self
         }
+    }
+
+    /// The policy with a request or a connection to any of `addresses`,
+    /// this host's own, refused. [`own`](Self::own) says how they are
+    /// matched.
+    #[must_use]
+    pub fn own(self, addresses: impl IntoIterator<Item = IpAddr>) -> Self {
+        Self {
+            own: addresses.into_iter().collect(),
+            ..self
+        }
+    }
+
+    /// Whether `address` is one of this host's own.
+    pub(crate) fn is_own(&self, address: IpAddr) -> bool {
+        let address = address.to_canonical();
+        self.own.iter().any(|own| own.to_canonical() == address)
     }
 
     /// The policy with names left unchecked, for a host that looks them up
@@ -281,8 +320,37 @@ mod tests {
                 hosts: None,
                 special_use: SpecialUse::Refused,
                 identity: None,
+                own: Vec::new(),
             }
         );
+    }
+
+    #[test]
+    fn naming_its_own_addresses_changes_nothing_else() {
+        let policy = Policy {
+            redirects: 3,
+            ..Policy::STANDARD
+        };
+        let own = [IpAddr::from([192, 88, 99, 10]), "2000::7".parse().unwrap()];
+        assert_eq!(
+            policy.clone().own(own),
+            Policy {
+                own: own.to_vec(),
+                ..policy
+            }
+        );
+    }
+
+    #[test]
+    fn an_own_address_is_matched_as_it_is_and_mapped_into_ipv6() {
+        let policy = Policy::STANDARD.own([IpAddr::from([192, 88, 99, 10])]);
+        let mapped: IpAddr = "::ffff:192.88.99.10".parse().unwrap();
+        assert!(policy.is_own(IpAddr::from([192, 88, 99, 10])));
+        assert!(policy.is_own(mapped));
+        assert!(!policy.is_own(IpAddr::from([192, 88, 99, 11])));
+        let mapped_own = Policy::STANDARD.own([mapped]);
+        assert!(mapped_own.is_own(IpAddr::from([192, 88, 99, 10])));
+        assert!(!Policy::STANDARD.is_own(IpAddr::from([192, 88, 99, 10])));
     }
 
     #[test]

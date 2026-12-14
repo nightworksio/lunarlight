@@ -35,7 +35,7 @@ use lunarlight_http::host::{customary, special_use};
 use lunarlight_http::{Request, UnansweredKind};
 
 use crate::destination::{Destination, has_empty_label};
-use crate::policy::SpecialUse;
+use crate::policy::{Policy, SpecialUse};
 use crate::resolver::{Resolver, Unresolved};
 
 mod classes;
@@ -74,6 +74,9 @@ pub enum Inward {
     /// A WebSocket that is not secured would carry a secret in its
     /// handshake, which whoever is on the path reads.
     Cleartext,
+    /// The host stands for this address, one of this host's own, which the
+    /// policy names: what is sent there comes back here.
+    Own(IpAddr),
 }
 
 impl Inward {
@@ -91,7 +94,8 @@ impl Inward {
             | Self::Internal(_)
             | Self::SpecialUse(_)
             | Self::Unlisted(_)
-            | Self::Cleartext => UnansweredKind::Refused,
+            | Self::Cleartext
+            | Self::Own(_) => UnansweredKind::Refused,
         }
     }
 
@@ -108,14 +112,15 @@ impl Inward {
             Self::SpecialUse(_) => "special_use",
             Self::Unlisted(_) => "unlisted",
             Self::Cleartext => "cleartext",
+            Self::Own(_) => "own",
         }
     }
 }
 
-/// The reason, and never the internal address: whoever chose the URL may be
-/// shown the message, and would learn the network's layout from it one name
-/// at a time. Nor the special-use name a host is under, nor the host that
-/// is not listed: the URL the message is shown
+/// The reason, and never the internal address or the host's own: whoever
+/// chose the URL may be shown the message, and would learn the network's
+/// layout from it one name at a time. Nor the special-use name a host is
+/// under, nor the host that is not listed: the URL the message is shown
 /// beside names it wherever it may be shown, and a caller who held all of a
 /// URL as a secret held its host as one too.
 impl fmt::Display for Inward {
@@ -135,6 +140,7 @@ impl fmt::Display for Inward {
             Self::Cleartext => {
                 f.write_str("it is not secured, so no secret is sent in its handshake")
             }
+            Self::Own(_) => f.write_str("its host stands for an address of this host's own"),
         }
     }
 }
@@ -274,6 +280,25 @@ fn named(name: &str, special: SpecialUse) -> Result<(), Inward> {
 /// special-use name is.
 fn here(name: &str) -> bool {
     special_use(name) == Some("localhost")
+}
+
+/// Nothing where none of `addresses`, nor `host` where it is written as an
+/// address, is one of the policy's own.
+///
+/// Judged after the rest of the policy, by what passed it: the addresses a
+/// request or a connection is held to, or, where it is held to none, the
+/// address its host is written as.
+pub(crate) fn elsewhere(
+    policy: &Policy,
+    host: &str,
+    addresses: Option<&[IpAddr]>,
+) -> Result<(), Inward> {
+    let written = literal(host);
+    let mut every = addresses.into_iter().flatten().chain(written.iter());
+    match every.find(|address| policy.is_own(**address)) {
+        Some(address) => Err(Inward::Own(*address)),
+        None => Ok(()),
+    }
 }
 
 /// `addresses`, where there are any and none is internal.

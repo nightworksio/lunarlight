@@ -583,3 +583,37 @@ fn a_special_use_name_held_to_addresses_is_refused_where_names_go_unchecked() {
         }
     }
 }
+
+#[test]
+fn a_request_to_the_hosts_own_address_is_refused_unsent_on_every_hop() {
+    let http = ScriptedHttp::default();
+    let own = Policy::STANDARD.own([ip(OUT_V4)]);
+    let egress = Egress::new(&http, at(&[OUT_V4]), own.clone());
+    let refused = answered(egress.send(get("https://api.out-there/x")))
+        .unwrap()
+        .unwrap_err();
+    assert_eq!(refused.unanswered(), UnansweredKind::Refused);
+    assert_eq!(
+        refused.to_string(),
+        "https://api.out-there/x may not be reached: \
+         its host stands for an address of this host's own"
+    );
+    let anywhere = Egress::new(&http, FakeResolver::default(), own.clone().internal_allowed());
+    let refused = answered(anywhere.send(get("https://192.88.99.10/x")))
+        .unwrap()
+        .unwrap_err();
+    assert_eq!(refused.unanswered(), UnansweredKind::Refused);
+    assert_eq!(http.finish(), Ok(()));
+
+    let http = answering([("https://api.out-there/x", moved("https://192.88.99.10/"))]);
+    let following = Policy {
+        redirects: 1,
+        ..own
+    };
+    let egress = Egress::new(&http, at(&[OUT_V6]), following);
+    let refused = answered(egress.send(get("https://api.out-there/x")))
+        .unwrap()
+        .unwrap_err();
+    assert_eq!(refused.unanswered(), UnansweredKind::Refused);
+    assert_eq!(http.finish(), Ok(()));
+}
