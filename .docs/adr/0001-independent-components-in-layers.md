@@ -37,38 +37,64 @@ not bring the others with it.
 
    | Layer | Components |
    |-------|------------|
-   | L0 base | `secret`, `clock`, `rand`, `lines`, `glob`, `port`, `shown`, `backoff`, `named`, `ip`, `cbor`, `units`, `bytes`, `calendar` |
-   | L1 values | `http`, `problem`, `locale`, `xml`, `json`, `yaml`, `sse`, `version`, `codegen`, `schedule`, `csv`, `ident`, `gitconfig`; `crypto`, and its adapter `crypto-rustcrypto` |
-   | L2 engines | `redact`, `webhook`, `statement`, `messageformat`, `facts`, `markdown`, `aws`, `feed`, `signature`, `oauth`, `codeowners`, `hls`, `ci`, `oci`, `mail`, `gateway`, `forge` |
-   | L3 edges | `egress`, and its adapters `egress-reqwest`, `egress-fetch`, `egress-spin`; `pace`; `store`, and its adapters `store-js` and `store-<backend>`; `files`, and its adapter `files-std`; `activitypub` |
+   | L0 base | `secret`, `clock`, `rand`, `lines`, `glob`, `port`, `shown`, `backoff`, `named`, `ip`, `cbor`, `units`, `slack`, `bytes`, `calendar` |
+   | L1 values | `http`, `socket`, `problem`, `locale`, `xml`, `json`, `yaml`, `sse`, `version`, `codegen`, `schedule`, `csv`, `ident`, `gitconfig`, `schema`; `crypto`, and its adapters `crypto-rustcrypto` and `crypto-native` |
+   | L2 engines | `redact`, `webhook`, `statement`, `messageformat`, `facts`, `markdown`, `aws`, and its adapter `aws-lambda`; `feed`, `signature`, `oauth`, `codeowners`, `hls`, `ci`, `oci`, `mail`, `gateway`, `forge`, `config`, `llm`, `token`, `webpush`, `ical`, `webauthn`, `registry`, `crawl`, `jsonld` |
+   | L3 edges | `egress`, and its adapters `egress-reqwest`, `egress-tokio`, `egress-fetch`, `egress-spin`, `egress-workers`, `egress-fastly`; `native`, what the native adapters share; `pace`; `store`, and its adapters `store-js` and `store-<backend>`, `store-fastly-kv` among them; `files`, and its adapter `files-std`; `activitypub`; `chat` |
    | L4 proof | `testkit`, `cassette`, `doctor` |
 
-   The `lunarlight` crate stands above all five, the bindings
-   (`bindings/php`, `bindings/wasm`) above it, and above them the
-   harnesses, the programs that run the components to prove them: the fuzz
-   targets and the Rust probes of the TypeScript packages' tests.
+   Above the five stand Moth's three layers, its core `moth`, its feature
+   crates and its hosts: a framework built over the components, which no
+   crate of the kit names ([ADR-0012](0012-moth-a-framework-above-the-kit.md)).
+   The `lunarlight` crate stands above them and names none of Moth's
+   crates all the same; the bindings (`bindings/php`, `bindings/bridge`,
+   `bindings/c`, `bindings/python`, `bindings/wasm`) stand above it, and
+   above them the harnesses, the programs that run the components to prove
+   them: the fuzz targets and the Rust probes of the TypeScript packages'
+   tests. Above the harnesses stand the tools, programs made of components
+   that a project building on Lunarlight runs (`check`).
 
-3. **Six edges that are not downward are allowed, and each is listed:**
+3. **Ten edges that are not downward are allowed, and each is listed,**
+   in the order SPEC 2.2 numbers them:
    - An adapter names the component it adapts, in its own layer. The
      adapter exists to keep a runtime, or a library that does not build
      everywhere, out of that component. The backends behind a JavaScript
-     binding name `store-js`, the glue they share, and `crypto` names its
-     adapter as a dev-dependency, to answer its vectors.
-   - `http`, `locale`, `xml`, `json`, `yaml`, `sse`, `version`, `schedule` and
-     `crypto` name `problem`, in their own layer, behind their `problem`
-     feature.
+     binding name `store-js`, the glue they share; `egress-reqwest`,
+     `egress-tokio` and `store-postgres` name `native`, what the native
+     adapters share; `crypto-native` names `crypto-rustcrypto` for what
+     neither of its libraries carries out; and `crypto` names
+     `crypto-rustcrypto` as a dev-dependency, to answer its vectors. No
+     core crate names an adapter but as a dev-dependency, unless its row in
+     the table lists it.
+   - `http`, `socket`, `locale`, `xml`, `json`, `yaml`, `sse`, `version`,
+     `schedule`, `csv`, `ident`, `gitconfig`, `schema` and `crypto` name
+     `problem`, in their own layer, behind their `problem` feature.
    - `secret`, `clock` and `rand` may name `port`, in their own layer, to
      write their ports: `port` names nothing, so no circle can close
      through it.
+   - Any component names `testkit` and `cassette` as dev-dependencies, and
+     the fuzz harness names `testkit` as a dependency of its own. A fake of
+     a port is how the crate that declares the port tests itself, a
+     recording is how a flow is replayed, and a dev-dependency is not part
+     of the crate it tests. `testkit` is never any other kind of
+     dependency, and `cassette` as any other kind keeps to its layer.
    - `shown` names `lines`, in its own layer, for where a line ends:
      `lines` names nothing either.
    - `units` names `named`, in its own layer, to find a unit by its
      symbol: `named` names nothing either.
-   - Any component names `testkit` and `cassette` as dev-dependencies. A
-     fake of a port is how the crate that declares the port tests itself,
-     a recording is how a flow is replayed, and a dev-dependency is not
-     part of the crate it tests. `testkit` is never any other kind of
-     dependency, and `cassette` as any other kind keeps to its layer.
+   - `socket` and `sse` name `http`, in their own layer, for how a request
+     goes unanswered, a host name's grammar and a request's headers:
+     `http` names no component of its layer but `problem`, which names
+     none.
+   - `native` names `egress`, in its own layer, behind its `policy`
+     feature, to read the TLS a policy asks for and to be the policy's
+     resolver: `egress` names no adapter and nothing that names `native`.
+   - `schema` names `json` and `http`, in its own layer, to read every
+     document through `json` and to resolve a `$ref` as `http` resolves a
+     reference: neither names a component of its layer but `problem`.
+   - `codegen` names `schema`, in its own layer, to write a client's types
+     from the model `schema` reads a schema into: `schema` names `json`,
+     `http` and `problem`, none of which names `codegen`.
 
 4. **`problem` is always optional, and `testkit` is never shipped.** A
    dependency on `problem` sits behind a feature that is off by default. A
@@ -91,14 +117,17 @@ not bring the others with it.
 
    | Layer | Outside crates |
    |-------|----------------|
-   | L0 | `getrandom`, `jiff`, `js-sys`, `serde`, `zeroize` |
-   | L1 | `base64`, `jiff`, `quick-xml`, `saphyr-parser`, `serde`, `serde_json`, `zeroize` |
+   | L0 | `getrandom`, `jiff`, `js-sys`, `serde`, `unicode-segmentation`, `zeroize` |
+   | L1 | `argon2`, `base16ct`, `base64`, `blowfish`, `http`, `jiff`, `pbkdf2`, `quick-xml`, `saphyr-parser`, `serde`, `serde_json`, `sha1`, `sha2`, `zeroize` |
    | L2 | `aho-corasick`, `base16ct`, `base64`, `ed25519-compact`, `fixed_decimal`, `form_urlencoded`, `hmac`, `icu_calendar`, `icu_datetime`, `icu_decimal`, `icu_list`, `icu_locale_core`, `icu_normalizer`, `jiff`, `markdown`, `oxc_allocator`, `oxc_ast`, `oxc_ast_visit`, `oxc_parser`, `oxc_span`, `oxc_str`, `php-ast`, `php-lexer`, `php-rs-parser`, `proc-macro2`, `regex`, `serde`, `serde_json`, `sha1`, `sha2`, `syn`, `toml`, `unicode-segmentation`, `url`, `zeroize` |
-   | L3 | `base16ct`, `jiff`, `serde_json`, `url` |
-   | L4 | `aho-corasick`, `base64`, `form_urlencoded`, `jiff`, `serde`, `serde_json`, `sha2` |
+   | L3 | `base16ct`, `jiff`, `serde_json`, `unicode-segmentation`, `url` |
+   | L4 | `aho-corasick`, `base64`, `form_urlencoded`, `jiff`, `serde`, `serde_json` |
 
-   An adapter, a binding, a harness and the tooling reach outside by their
-   purpose, and are held to no list.
+   A row may keep a list of its own, which holds its crate whatever its
+   role and stands in place of its layer's: every crate of Moth keeps one,
+   and so do the adapters `aws-lambda` and `egress-fastly`.
+   Any other adapter, a binding, a harness and the tooling reach outside by
+   their purpose, and are held to no list.
 
 7. **The rules are a test, not a convention.** `lunarlight-arch` reads
    `cargo metadata` and fails on any edge decisions 2 to 6 refuse. One table,
