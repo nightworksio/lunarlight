@@ -1,3 +1,4 @@
+use std::sync::Arc;
 use std::time::Duration;
 
 use http::{Request, StatusCode};
@@ -27,10 +28,10 @@ async fn broken() -> StatusCode {
     StatusCode::BAD_GATEWAY
 }
 
-/// An application traced by `tracer`.
-fn app(tracer: &Tracer) -> App<()> {
+/// An application traced by `tracer`, its spans sent to `collector`.
+fn app(tracer: &Tracer, collector: &Arc<ScriptedHttp>) -> App<()> {
     App::new(())
-        .traced(tracer, ScriptedHttp::default())
+        .traced(tracer, Arc::clone(collector))
         .get("/notes/{id}", read)
         .unwrap()
         .get("/broken", broken)
@@ -62,7 +63,8 @@ fn attribute<'s>(span: &'s Json, key: &str) -> &'s Json {
 #[test]
 fn a_request_is_a_server_span_of_its_route_carrying_on_its_trace() {
     let (tracer, _) = tracer();
-    let app = app(&tracer);
+    let collector = Arc::new(ScriptedHttp::default());
+    let app = app(&tracer, &collector);
     assert!(app.extension::<Tracer>().is_some());
     let response = answered(app.answer(request("GET", "/notes/7", Some(PARENT)))).unwrap();
     assert_eq!(response.body(), b"4bf92f3577b34da6a3ce929d0e0e4736");
@@ -93,12 +95,14 @@ fn a_request_is_a_server_span_of_its_route_carrying_on_its_trace() {
     assert_eq!(child["name"], "read");
     assert_eq!(child["parentSpanId"], served["spanId"]);
     assert_eq!(child["traceId"], served["traceId"]);
+    collector.finish().unwrap();
 }
 
 #[test]
 fn a_request_no_route_answers_is_named_by_its_method_and_a_fault_is_an_error() {
     let (tracer, _) = tracer();
-    let app = app(&tracer);
+    let collector = Arc::new(ScriptedHttp::default());
+    let app = app(&tracer, &collector);
     answered(app.answer(request("GET", "/nowhere/secret-token", None))).unwrap();
     answered(app.answer(request("GET", "/broken", None))).unwrap();
     answered(app.answer(request("BREW", "/pot", None))).unwrap();
@@ -130,23 +134,27 @@ fn a_request_no_route_answers_is_named_by_its_method_and_a_fault_is_an_error() {
         attribute(brewed[0], "http.request.method_original"),
         &json!({ "stringValue": "BREW" })
     );
+    collector.finish().unwrap();
 }
 
 #[test]
 fn a_restarting_tracer_begins_a_trace_of_its_own_for_every_request() {
+    let collector = Arc::new(ScriptedHttp::default());
     let (tracer, _) = started(tracing().restarting(), FakeRandom::seeded(9));
     let app = App::new(())
-        .traced(&tracer, ScriptedHttp::default())
+        .traced(&tracer, Arc::clone(&collector))
         .get("/", read)
         .unwrap();
     let response = answered(app.answer(request("GET", "/", Some(PARENT)))).unwrap();
     assert_ne!(response.body(), b"4bf92f3577b34da6a3ce929d0e0e4736");
     let sent = spans(&tracer.take().unwrap());
     assert_eq!(sent[1].get("parentSpanId"), None);
+    collector.finish().unwrap();
 }
 
 #[test]
 fn a_request_traced_by_none_carries_an_empty_trace() {
+    let collector = Arc::new(ScriptedHttp::default());
     let app = App::new(()).get("/", read).unwrap();
     assert_eq!(
         answered(app.answer(request("GET", "/", None)))
@@ -156,7 +164,7 @@ fn a_request_traced_by_none_carries_an_empty_trace() {
     );
     let (tracer, _) = started(tracing(), FakeRandom::of([]));
     let app = App::new(())
-        .traced(&tracer, ScriptedHttp::default())
+        .traced(&tracer, Arc::clone(&collector))
         .get("/", read)
         .unwrap();
     assert_eq!(
@@ -167,6 +175,7 @@ fn a_request_traced_by_none_carries_an_empty_trace() {
     );
     assert_eq!(tracer.counts().undrawn, 1);
     assert_eq!(format!("{:?}", Trace::default()), "Trace(None)");
+    collector.finish().unwrap();
 }
 
 #[test]
@@ -208,11 +217,13 @@ fn a_job_is_an_internal_span_of_its_own_trace_and_an_error_where_it_failed() {
 
 #[test]
 fn a_trace_shows_its_context() {
+    let collector = Arc::new(ScriptedHttp::default());
     let (tracer, _) = tracer();
     let app = App::new(())
-        .traced(&tracer, ScriptedHttp::default())
+        .traced(&tracer, Arc::clone(&collector))
         .get("/", |trace: Trace| async move { format!("{trace:?}") })
         .unwrap();
     let shown = answered(app.answer(request("GET", "/", None))).unwrap();
     assert!(String::from_utf8_lossy(shown.body()).starts_with("Trace(Some(SpanContext {"));
+    collector.finish().unwrap();
 }
