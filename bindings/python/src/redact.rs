@@ -4,8 +4,9 @@
 //! as the bridge's module writes them, and each secret they name is handed
 //! beside them.
 
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Mutex, MutexGuard};
 
+use lunarlight_bridge::Failure as Failed;
 use lunarlight_bridge::redact as bridge;
 use lunarlight_bridge::secret::Secret;
 use pyo3::prelude::*;
@@ -77,7 +78,7 @@ impl Redactor {
 }
 
 /// A chunked scrubber, which answers as the text does wherever its input
-/// is cut.
+/// is cut. One whose call broke off answers `fault` from then on.
 #[pyclass(frozen, module = "lunarlight_native")]
 pub(crate) struct Stream(Mutex<bridge::Stream>);
 
@@ -85,26 +86,31 @@ pub(crate) struct Stream(Mutex<bridge::Stream>);
 impl Stream {
     /// The redacted bytes that no later piece can change.
     fn push<'py>(&self, py: Python<'py>, piece: &[u8]) -> PyResult<Bound<'py, PyBytes>> {
-        let pushed = answered(|| self.held().push(piece))?;
+        let pushed = guarded(|| self.held().map(|mut stream| stream.push(piece)))?;
         Ok(PyBytes::new(py, &pushed))
     }
 
     /// The rest.
     fn finish<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyBytes>> {
-        let rest = answered(|| self.held().finish())?;
+        let rest = guarded(|| self.held().map(|mut stream| stream.finish()))?;
         Ok(PyBytes::new(py, &rest))
     }
 
     /// What was removed so far, by rule, as JSON.
     fn report(&self) -> PyResult<String> {
-        answered(|| self.held().report())
+        guarded(|| self.held().map(|stream| stream.report()))
     }
 }
 
 impl Stream {
-    /// The bridge's stream, for one call at a time.
-    fn held(&self) -> std::sync::MutexGuard<'_, bridge::Stream> {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    /// The bridge's stream, for one call at a time, or `fault` where a
+    /// call broke off inside it: what it holds may be half written, and a
+    /// scrubber that went on from there could let bytes it held back out
+    /// unredacted.
+    fn held(&self) -> Result<MutexGuard<'_, bridge::Stream>, Failed> {
+        self.0
+            .lock()
+            .map_err(|_| Failed::new(Failed::FAULT, Failed::FAULT_SAID))
     }
 }
 
