@@ -104,9 +104,9 @@ export class Options {
 
     /**
      * The name a type written `written` stands for: what follows the first vocabulary that begins
-     * it, where something does, and otherwise itself.
-     *
-     * @internal
+     * it, where something does, and otherwise itself. A node's `types()` names each type so, and
+     * its `is()` the name it is asked, so a caller that keeps a node's types matches a name as they
+     * do.
      */
     term(written: string): string {
         for (const iri of this.#vocabularies) {
