@@ -58,15 +58,19 @@ const made = await repository.openIssue(new NewIssue('It broke').body('Here is h
   keeps confidential; GitHub and Forgejo keep none, and are asked what
   they are asked without it. A single item the forge has not, or does not
   show the token, is `undefined`.
-- A listing of issues, pull requests, commits or releases a service polls is
-  read back with `readBack(cursor, mostPages)`, a `Poll` through the http
+- A listing of issues, pull requests, commits, releases, an owner's activity
+  or a repository's alerts a service polls is read back with `readBack(cursor, mostPages)`, a `Poll` through the http
   package's `ReadBack`: its first page asked only for what changed since the
   `Cursor`'s `Validators`, then each next page while the last held nothing
   read before, up to `mostPages`. It finds a `Polled` with the items the
   poll before had not read, each once, the next cursor, and whether the read
   was cut. An issue or a pull request is weighed by its number and when it
-  last changed, a release by its tag and when it was published, and a commit
-  by its sha alone. `poll.every()` reads the same pages and leaves the same
+  last changed, a release by its tag and when it was published, an alert by
+  its number and when it last changed, and a commit and an activity by its
+  sha or its id alone, as GitHub lists an event up to hours after it
+  happened. GitHub is asked for a tool's alerts by when each last changed,
+  and GitLab's vulnerabilities, listed by when each was detected, are read
+  to the end with no validators. `poll.every()` reads the same pages and leaves the same
   cursor, and hands back each item the pages listed, as often as they
   listed it, a `Judged` with whether the cursor holds it fresh, for a
   caller that sorts them by a record of its own. Any other listing refuses
@@ -117,11 +121,11 @@ const made = await repository.openIssue(new NewIssue('It broke').body('Here is h
   before 19.5 asked its older cancel where the newer is not routed. Forgejo
   has no queue. A refusal a forge writes in a success's body, as GraphQL's
   errors are, is `declined`, saying what it said.
-- `alerts` lists a repository's security `Alert`s, each read into one
-  `AlertTool`, `AlertState` and `Severity`: GitHub's code scanning,
-  Dependabot or secret scanning alerts, one tool at a time, and GitLab's
-  `Vulnerabilities` through its GraphQL API, page by page by the cursor each
-  ends at. A secret scanning alert's secret is never read into one. Forgejo
+- `alerts` lists a repository's security `Alert`s as one `Listing`, each
+  read into one `AlertTool`, `AlertState` and `Severity`: GitHub's code
+  scanning, Dependabot or secret scanning alerts, one tool at a time, and
+  GitLab's vulnerabilities through its GraphQL API, page by page by the
+  cursor each ends at, within the listing's limits. A secret scanning alert's secret is never read into one. Forgejo
   raises none.
 - `Api.organization` and `Api.user` name an `Owner`, a GitLab group by its
   full path. An owner lists its `Package`s, GitHub's one type at a time with
