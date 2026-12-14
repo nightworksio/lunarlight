@@ -222,7 +222,10 @@ mod tests {
         assert_eq!(server.open(), Ok(()));
         let two = [Value::Integer(1), Value::Text("token-1".to_owned())];
         assert_eq!(server.execute(&(), "DELETE", &two), Ok(2));
-        assert_eq!(server.query(&(), "SELECT", &[]).map(|r| r.rows.len()), Ok(0));
+        assert_eq!(
+            server.query(&(), "SELECT", &[]).map(|r| r.rows.len()),
+            Ok(0)
+        );
         assert_eq!(server.asked(), ["open", "execute DELETE", "query SELECT"]);
         assert_eq!(server.given().get(1).map(Vec::len), Some(2));
         let shown = format!("{server:?}");
