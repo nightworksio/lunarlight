@@ -181,7 +181,10 @@ workflow.
 Each try of a step is a `step.do` of the platform's, which records its
 value as text, and each wait, between two tries or the workflow's own,
 a `step.sleep`. The platform tries no step again itself: its tries and
-the waits between them are the workflow's, as on every host. A run
+the waits between them are the workflow's, as on every host. A try's
+key carries the instant the platform made the instance at, the same
+on every run of it, so an instance made again under its id keys its
+work afresh. A run
 that stops, its workflow's own failure or a step that failed for good,
 throws, and the platform ends the instance as errored, with what it
 threw; an instance's status reads it back. A `step.do` or a

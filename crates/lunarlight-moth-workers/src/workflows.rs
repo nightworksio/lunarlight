@@ -131,16 +131,24 @@ impl Instances for WorkersWorkflows {
 /// A `step.do` or a `step.sleep` that throws stops the run as unreached,
 /// and the first error thrown is kept, for the run to throw again as the
 /// platform threw it: the platform's own errors are its to deal with.
+///
+/// The instance's start is the instant the platform made it at, which
+/// every run of it is handed alike and an instance made again under its
+/// id is not, so that a try's key is the same on every run of one start
+/// and another for the next.
 pub(crate) struct Platform {
     step: SendWrapper<JsValue>,
+    start: String,
     thrown: SendWrapper<Rc<RefCell<First<JsValue>>>>,
 }
 
 impl Platform {
-    /// The steps of the run that was handed `step`.
-    pub(crate) fn new(step: JsValue) -> Self {
+    /// The steps of the run that was handed `step`, of the instance's
+    /// start `start`.
+    pub(crate) fn new(step: JsValue, start: String) -> Self {
         Self {
             step: SendWrapper::new(step),
+            start,
             thrown: SendWrapper::new(Rc::new(RefCell::new(First::new()))),
         }
     }
@@ -161,6 +169,10 @@ fn stopped(first: &RefCell<First<JsValue>>, thrown: JsValue) -> Stop {
 }
 
 impl Journal for Platform {
+    fn start(&self) -> &str {
+        &self.start
+    }
+
     fn record(&self, step: &str, work: Work) -> impl Future<Output = Result<Vec<u8>, Stop>> + Send {
         let (target, thrown) = (self.step.clone(), self.thrown.clone());
         let name = JsValue::from_str(step);

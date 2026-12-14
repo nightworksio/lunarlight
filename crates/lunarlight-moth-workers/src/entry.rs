@@ -218,7 +218,17 @@ where
     let input = read("input")
         .and_then(|input| isomorphic_bytes(&input).ok())
         .ok_or_else(unread)?;
-    let platform = Platform::new(step);
+    // The instant the platform made the instance at, in milliseconds: the
+    // same on every run of it, and another for an instance made again
+    // under its id, so it names the instance's start.
+    let made = member(&event, "timestamp");
+    let made = made
+        .dyn_ref::<js_sys::Date>()
+        .map(js_sys::Date::get_time)
+        .or_else(|| made.as_f64())
+        .filter(|millis| millis.is_finite())
+        .ok_or_else(|| thrown(&"the platform gave no instant the instance was made at"))?;
+    let platform = Platform::new(step, format!("{made:.0}"));
     let platform_threw = platform.thrown();
     let ran = workflows
         .run(&workflow, &id, &input, platform, SystemRandom)
