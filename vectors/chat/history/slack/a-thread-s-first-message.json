@@ -1,0 +1,29 @@
+{
+  "component": "chat",
+  "case": "history/slack/a-thread-s-first-message",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123456789"
+    },
+    "account": "B0123ABCD",
+    "status": 200,
+    "headers": [],
+    "body": "{\"ok\":true,\"messages\":[{\"type\":\"message\",\"user\":\"U0123ABCD\",\"bot_id\":\"B0123ABCD\",\"text\":\"Release 3\",\"ts\":\"1512085950.000216\",\"thread_ts\":\"1512085950.000216\",\"reply_count\":1,\"latest_reply\":\"1512104434.000490\",\"metadata\":{\"event_type\":\"lunarlight\",\"event_payload\":{\"marker\":\"release-3\"}}}],\"has_more\":false,\"response_metadata\":{\"next_cursor\":\"\"}}"
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": "1512085950.000216",
+          "permalink": null,
+          "marker": "release-3",
+          "pinned": false,
+          "replies_to": null
+        }
+      ],
+      "next": null
+    }
+  }
+}
