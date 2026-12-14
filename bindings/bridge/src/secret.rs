@@ -199,7 +199,8 @@ mod tests {
         let pieces = r#"[{ "plain": "Bearer " }, { "secret": 1 }, { "secret": 0 }]"#;
         let held = read(pieces, &[&named, &unnamed]).unwrap();
         assert_eq!(held.redacted(), "Bearer [REDACTED][REDACTED:TOKEN]");
-        assert_eq!(held.expose().as_str(), "Bearer second-secrethunter2-hunter2");
+        let exposed = held.expose();
+        assert_eq!(exposed.as_str(), "Bearer second-secrethunter2-hunter2");
         let beyond = read(r#"[{ "secret": 2 }]"#, &[&named, &unnamed]).unwrap_err();
         assert_eq!(
             (beyond.kind, beyond.message.as_str()),

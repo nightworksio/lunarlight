@@ -73,7 +73,8 @@ fn a_body_that_is_no_text_is_held_in_base64_and_one_left_out_says_why() {
         }],
     });
     let failed = Cassette::read(&failed.to_string(), "{}").unwrap();
-    assert_eq!(parsed(&failed.exchanges())["exchanges"][0]["failure"], "timed_out");
+    let recorded = parsed(&failed.exchanges());
+    assert_eq!(recorded["exchanges"][0]["failure"], "timed_out");
 }
 
 #[test]
@@ -119,7 +120,8 @@ fn a_scrub_takes_out_what_it_is_told_of_and_refuses_what_it_cannot() {
         .unwrap();
     let text = scrubbed.exchanges();
     assert!(!text.contains("n0tAr3al"), "{text}");
-    assert!(text.contains("acct-1") && !text.contains("acct-829"), "{text}");
+    assert!(text.contains("acct-1"), "{text}");
+    assert!(!text.contains("acct-829"), "{text}");
     let unhanded = cassette.scrubbed(r#"{ "knowing": [2] }"#, &[]).unwrap_err();
     assert_eq!(
         unhanded.message,
@@ -168,7 +170,8 @@ fn a_leak_is_refused_by_the_places_it_is_at_and_never_by_the_secret() {
     assert!(!places.is_empty());
     let shown = refused.json();
     let hexed = "746f6b2d396638653764366335623461";
-    assert!(!shown.contains("tok-9f8e") && !shown.contains(hexed), "{shown}");
+    assert!(!shown.contains("tok-9f8e"), "{shown}");
+    assert!(!shown.contains(hexed), "{shown}");
 }
 
 #[test]
@@ -257,7 +260,8 @@ fn a_request_takes_each_secret_by_its_place_and_a_method_http_sends() {
         "the method is none of GET, HEAD, POST, PUT, PATCH and DELETE"
     );
     let unhanded = json!({ "method": "GET", "url": [{ "secret": 0 }] });
-    assert_eq!(request(&unhanded.to_string(), &[]).unwrap_err().kind, "request");
+    let refused = request(&unhanded.to_string(), &[]).unwrap_err();
+    assert_eq!(refused.kind, "request");
     let put = |body: Value| {
         json!({ "method": "PUT", "url": "https://api.example/", "body": body }).to_string()
     };
@@ -296,7 +300,8 @@ fn a_recorder_asks_the_host_to_send_and_hands_over_no_secret_it_sent() {
     assert_eq!(answer["body"], json!({ "base64": "/wA=" }));
     let unkept = json!({ "ok": { "status": 200, "body": null } });
     let task = asked(recorder.send(&sent("https://api.example/v1/long"), &[]));
-    assert_eq!(parsed(&done(task.answer(&unkept.to_string())).unwrap())["body"], Value::Null);
+    let answer = parsed(&done(task.answer(&unkept.to_string())).unwrap());
+    assert_eq!(answer["body"], Value::Null);
     let cassette = recorder.cassette().unwrap();
     let file = cassette.written().unwrap();
     assert!(!file.contains("tok-9f8e"), "{file}");

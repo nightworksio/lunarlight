@@ -134,7 +134,10 @@ fn code(declared: Declared) -> Result<Code, Failure> {
         ));
     }
     let index = declared.index.ok_or_else(|| {
-        Failure::new(Failure::REQUEST, "a problem's code names the index it is in")
+        Failure::new(
+            Failure::REQUEST,
+            "a problem's code names the index it is in",
+        )
     })?;
     // Nothing that holds the lock can panic, so a poisoned lock holds what
     // it held.

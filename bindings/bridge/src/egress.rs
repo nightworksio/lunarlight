@@ -313,11 +313,9 @@ mod tests {
             task.question(),
             r#"{"call":"addresses","host":"api.out-there","port":"resolver"}"#
         );
-        assert_eq!(
-            looked_up(task.answer(r#"{ "ok": ["192.88.99.10", "2001:db8::1"] }"#), "")
-                .map(|answer| answer["addresses"].clone()),
-            Ok(json!(["192.88.99.10", "2001:db8::1"]))
-        );
+        let resolved = task.answer(r#"{ "ok": ["192.88.99.10", "2001:db8::1"] }"#);
+        let addresses = looked_up(resolved, "").map(|answer| answer["addresses"].clone());
+        assert_eq!(addresses, Ok(json!(["192.88.99.10", "2001:db8::1"])));
         let dialed = |answer: &str| looked_up(standard.dialing(&dial.to_string()), answer);
         assert_eq!(
             dialed(r#"{ "ok": ["10.0.0.7"] }"#).unwrap_err().kind,
@@ -354,16 +352,20 @@ mod tests {
         let refused = done(policy(&json!({})).dialing(&special.to_string())).unwrap_err();
         assert_eq!(refused.kind, "special_use");
         let looked = policy(&json!({ "special_use": "looked_up" }));
-        assert!(matches!(looked.dialing(&special.to_string()), Step::Asks(_)));
+        let asks = looked.dialing(&special.to_string());
+        assert!(matches!(asks, Step::Asks(_)));
         let own = policy(&json!({ "outward": "internal_allowed", "own": ["10.0.0.7"] }));
-        assert_eq!(done(own.dialing(&internal.to_string())).unwrap_err().kind, "own");
+        let refused = done(own.dialing(&internal.to_string())).unwrap_err();
+        assert_eq!(refused.kind, "own");
         let listed = policy(&json!({ "hosts": ["api.example"] }));
         let refused = done(listed.dialing(&named.to_string())).unwrap_err();
         assert_eq!(refused.kind, "unlisted");
         let port = json!({ "host": "api.example", "port": 0, "tls": false });
-        assert_eq!(done(listed.dialing(&port.to_string())).unwrap_err().kind, "port");
+        let refused = done(listed.dialing(&port.to_string())).unwrap_err();
+        assert_eq!(refused.kind, "port");
         let host = json!({ "host": "a b", "port": 1, "tls": true });
-        assert_eq!(done(listed.dialing(&host.to_string())).unwrap_err().kind, "host");
+        let refused = done(listed.dialing(&host.to_string())).unwrap_err();
+        assert_eq!(refused.kind, "host");
         assert_eq!(done(listed.dialing("{}")).unwrap_err().kind, "request");
     }
 
@@ -379,7 +381,8 @@ mod tests {
             });
             done(anywhere.opening(&handshake.to_string(), &[&token]))
         };
-        assert_eq!(signed("ws://10.0.0.1/", false).unwrap_err().kind, "cleartext");
+        let refused = signed("ws://10.0.0.1/", false).unwrap_err();
+        assert_eq!(refused.kind, "cleartext");
         assert_eq!(
             signed("ws://10.0.0.1/", true),
             Ok(r#"{"addresses":null,"url":"ws://10.0.0.1/"}"#.to_owned())
