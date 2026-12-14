@@ -45,7 +45,9 @@
 //!   value or `null` for one of no type every language reads alike, a
 //!   float, a date, a time, or an array that holds one. A TOML value is
 //!   one of `{ "text" }`, `{ "integer" }`, `{ "bool" }` and `{ "list":
-//!   [<value>, …] }`.
+//!   [<value>, …] }`; an integer is a JSON number from -(2^53 - 1) to
+//!   2^53 - 1, which every language's JSON reader holds exactly, and its
+//!   decimal text past them.
 //! - `toml/get/…`: `{ "text", "path" }`, and the TOML value at the path,
 //!   or `null`.
 //! - `toml/set/…`: `{ "text", "path", "typed" }`, `typed` a TOML value,
@@ -265,7 +267,10 @@ mod runner {
     fn toml_value(value: &TomlValue) -> Json {
         match value {
             TomlValue::Text(text) => json!({ "text": text }),
-            TomlValue::Integer(number) => json!({ "integer": number }),
+            TomlValue::Integer(number) if number.unsigned_abs() < 1 << 53 => {
+                json!({ "integer": number })
+            }
+            TomlValue::Integer(number) => json!({ "integer": number.to_string() }),
             TomlValue::Bool(flag) => json!({ "bool": flag }),
             TomlValue::List(items) => {
                 json!({ "list": items.iter().map(toml_value).collect::<Vec<_>>() })
@@ -281,7 +286,11 @@ mod runner {
             .expect("a value is an object of one key");
         match kind.as_str() {
             "text" => TomlValue::Text(held.as_str().expect("text").to_owned()),
-            "integer" => TomlValue::Integer(held.as_i64().expect("an integer")),
+            "integer" => TomlValue::Integer(
+                held.as_i64()
+                    .or_else(|| held.as_str().and_then(|text| text.parse().ok()))
+                    .expect("an integer"),
+            ),
             "bool" => TomlValue::Bool(held.as_bool().expect("a boolean")),
             "list" => TomlValue::List(
                 held.as_array()
