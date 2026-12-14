@@ -9,7 +9,7 @@
 // `tick` once the time `deadline` names has come.
 
 import { Backoff } from '@nightworksio/lunarlight-backoff';
-import { counted, debugQuoted, draw, type Random, utf8 } from '@nightworksio/lunarlight-bytes';
+import { counted, cut, debugQuoted, draw, type Random, utf8 } from '@nightworksio/lunarlight-bytes';
 import {
     Credential,
     type HttpRequest,
@@ -26,7 +26,7 @@ import {
     SecretText,
 } from '@nightworksio/lunarlight-secret';
 
-import { LINK_DISABLED, MOST_CODE, OPEN, REFUSED, SHORTEST_LIFETIME } from './slack/protocol.ts';
+import { LINK_DISABLED, OPEN, REFUSED, SHORTEST_LIFETIME } from './slack/protocol.ts';
 import { hostNames, under, wss } from './address.ts';
 import { GatewayError } from './error.ts';
 import {
@@ -44,9 +44,6 @@ import {
 } from './frame.ts';
 import { bodyText, retryAfter } from './http.ts';
 import { instant, later, millis } from './time.ts';
-
-/** A refusal named the way Slack names one: a short word of lower-case letters and `_`. */
-const CODE = new RegExp(`^[a-z_]{1,${String(MOST_CODE)}}$`);
 
 /**
  * Where Slack's Web API is, with no `/` at its end, which the request for a connection goes to where
@@ -396,13 +393,17 @@ export class Session {
      * over. Nothing where none of them is to come.
      */
     deadline(): Date | undefined {
-        const soonest = [
-            this.#state.at === 'waiting' ? this.#state.until : undefined,
-            this.#live?.greeting,
-            this.#fresh?.greeting,
-            this.#renewing()?.renew,
-        ].filter((at) => at !== undefined);
-        return instant(soonest.length === 0 ? undefined : Math.min(...soonest));
+        // At most one of them is ahead at a time: a wait has no connection to greet or renew beside
+        // it, a connection is renewed once Slack greeted it, and the one that is to take over is
+        // asked for once the one before it is greeted, which renews nothing.
+        return instant(
+            [
+                this.#state.at === 'waiting' ? this.#state.until : undefined,
+                this.#live?.greeting,
+                this.#fresh?.greeting,
+                this.#renewing()?.renew,
+            ].find((at) => at !== undefined),
+        );
     }
 
     /**
@@ -553,18 +554,19 @@ export class Session {
         return this.#stopped(undefined);
     }
 
+    /**
+     * The connection the session holds, where the session is after no other: its `renew` is when
+     * the session asks for the one that is to take over from it, where Slack said how long it lasts.
+     * A greeting Slack sends again on it while another is asked for or opens renews nothing.
+     */
+    #renewing(): Socket | undefined {
+        return this.#state.at === 'settled' && this.#fresh === undefined ? this.#live : undefined;
+    }
+
     /** Asks for a connection. */
     #ask(): Effect[] {
         this.#state = { at: 'asking' };
         return [{ act: 'open', request: this.opening() }];
-    }
-
-    /**
-     * The connection the session holds, where the session is after no other: its `renew` is when
-     * the session asks for the one that is to take over from it, where Slack said how long it lasts.
-     */
-    #renewing(): Socket | undefined {
-        return this.#state.at === 'settled' && this.#fresh === undefined ? this.#live : undefined;
     }
 
     /**
@@ -706,15 +708,11 @@ inspectedAs(Session, 'Session', (one) => one.toJSON());
  */
 function notOpened(answer: HttpResponse, root: Node): Opened {
     const code = textOf(member(root, 'error'));
-    if (code !== undefined && CODE.test(code)) {
-        if (REFUSED.has(code)) {
-            return { stop: new GatewayError('refused', { status: answer.status, said: code }) };
-        }
-        if (code === 'ratelimited') {
-            return { again: retryAfter(answer) };
-        }
+    // Each code read here is a short word, as `MOST_CODE` bounds one.
+    if (code !== undefined && REFUSED.has(code)) {
+        return { stop: new GatewayError('refused', { status: answer.status, said: code }) };
     }
-    return { again: undefined };
+    return { again: code === 'ratelimited' ? retryAfter(answer) : undefined };
 }
 
 /** The envelope `root` is, of `kind`, by `id`. */
@@ -754,8 +752,8 @@ function renewed(at: number, lasts: number, renew: number): number | undefined {
 
 /** `address` with its query, which holds the connection's ticket, kept as a secret. */
 function ticketed(address: string): SecretText {
-    const mark = address.indexOf('?');
-    return mark < 0
+    const query = cut(address, '?');
+    return query === undefined
         ? SecretText.of(address)
-        : SecretText.of(address.slice(0, mark + 1)).andSecret(Secret.of(address.slice(mark + 1)));
+        : SecretText.of(`${query[0]}?`).andSecret(Secret.of(query[1]));
 }

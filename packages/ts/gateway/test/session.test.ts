@@ -6,6 +6,7 @@ import { describe, expect, test } from 'vitest';
 
 import { tables } from '../../tools/files.ts';
 import * as discordProtocol from '../src/discord/protocol.ts';
+import { Sent } from '../src/discord/sent.ts';
 import { GatewayError, Limits, discord, slack } from '../src/index.ts';
 import * as slackProtocol from '../src/slack/protocol.ts';
 
@@ -612,5 +613,262 @@ describe('a Slack session', () => {
         expect(session.tick(at(400_000))).toEqual([]);
         expect(session.deadline()).toBeUndefined();
         expect(kindOf(() => session.acknowledge('e'))).toBe('not_ready');
+    });
+});
+
+describe('a Discord session at each bound', () => {
+    /** What `call` threw, which is a `GatewayError`. */
+    function refusal(call: () => unknown): GatewayError {
+        try {
+            call();
+        } catch (error) {
+            if (error instanceof GatewayError) {
+                return error;
+            }
+            throw error;
+        }
+        throw new Error('nothing was thrown');
+    }
+
+    /** The opcode of each frame `effects` send. */
+    const opsOf = (effects: discord.Effect[]) =>
+        effects.map((effect) =>
+            effect.act === 'send'
+                ? (JSON.parse(effect.frame.expose()) as { op: number }).op
+                : effect.act,
+        );
+
+    /** A session greeted, which has sent its identification and has seen nothing more. */
+    function greeted() {
+        const session = new discord.Session(Secret.of('t'), identify, undefined, none);
+        session.start(at(0));
+        session.received(at(0), '{"op":10,"d":{"heartbeat_interval":41250}}');
+        return session;
+    }
+
+    test('names every shard a count holds', () => {
+        const most = 2 ** 32 - 1;
+        expect(new discord.Identify(1).shard(most - 1, most)).toBeDefined();
+        expect(new discord.Identify(1).shard(0, most)).toBeDefined();
+    });
+
+    test('takes every close code and opcode a number of their size holds', () => {
+        expect(held().closed(at(20), 0)).toEqual([]);
+        expect(held().closed(at(20), 0xffff)).toEqual([]);
+        expect(() => held().closed(at(20), -1)).toThrow(
+            new RangeError('a close code is a number from 0 to 65535, not -1'),
+        );
+        expect(held().send(at(20), 0, '{}')).toHaveLength(1);
+        expect(held().send(at(20), 0xff, '{}')).toHaveLength(1);
+    });
+
+    test('names the byte a frame or a payload is wrong at', () => {
+        const session = held();
+        expect(refusal(() => session.received(at(20), '{"d":1}')).offset).toBe(0);
+        expect(refusal(() => session.received(at(20), '{"op":0,"d":1}')).offset).toBe(0);
+        expect(refusal(() => session.send(at(20), 3, '[1,]')).offset).toBe(3);
+    });
+
+    test('connects where it was told while a session is open, and resumes where Discord asks', () => {
+        const session = held();
+        expect(session.url()).toBe(discord.GATEWAY);
+        expect(session.received(at(20), '{"op":7}')).toEqual([{ act: 'close', code: 4200 }]);
+        const deadline = session.deadline() ?? at(0);
+        expect(session.tick(deadline)).toEqual([
+            { act: 'connect', url: 'wss://resume.discord.gg/?v=10&encoding=json' },
+        ]);
+        expect(opsOf(session.received(deadline, '{"op":10}'))).toEqual([6]);
+    });
+
+    test('resumes where Discord did not greet the connection in time', () => {
+        const session = held();
+        session.closed(at(20));
+        session.tick(session.deadline() ?? at(0));
+        const greeting = session.deadline() ?? at(0);
+        expect(session.tick(greeting)).toEqual([{ act: 'close', code: 4200 }]);
+        const deadline = session.deadline() ?? at(0);
+        session.tick(deadline);
+        expect(opsOf(session.received(deadline, '{"op":10}'))).toEqual([6]);
+    });
+
+    test('identifies afresh where Discord gave no sequence to resume from, and forgets the session', () => {
+        const session = greeted();
+        session.received(at(10), '{"op":0,"t":"READY","d":{"session_id":"s"}}');
+        expect(session.sessionId()?.expose()).toBe('s');
+        session.closed(at(20));
+        const deadline = session.deadline() ?? at(0);
+        session.tick(deadline);
+        expect(opsOf(session.received(deadline, '{"op":10}'))).toEqual([2]);
+        expect(session.sessionId()).toBeUndefined();
+    });
+
+    test('does not resume at the address Discord named where it named no session', () => {
+        const session = greeted();
+        session.received(
+            at(10),
+            '{"op":0,"s":1,"t":"READY","d":{"resume_gateway_url":"wss://resume.discord.gg/"}}',
+        );
+        session.closed(at(20));
+        expect(session.url()).toBe(discord.GATEWAY);
+    });
+
+    test('is ready to send once Discord takes it up again, and not for any other event', () => {
+        const other = greeted();
+        other.received(at(10), '{"op":0,"s":1,"t":"GUILD_CREATE","d":{}}');
+        expect(kindOf(() => other.send(at(20), 3, '{}'))).toBe('not_ready');
+        const resumed = discord.Session.resumeFrom(
+            Secret.of('t'),
+            identify,
+            new discord.Settings(),
+            none,
+            new discord.Resumable(Secret.of('s'), 7),
+        );
+        resumed.start(at(0));
+        resumed.received(at(0), '{"op":10}');
+        expect(kindOf(() => resumed.send(at(5), 3, '{}'))).toBe('not_ready');
+        resumed.received(at(10), '{"op":0,"s":8,"t":"RESUMED","d":{}}');
+        expect(resumed.send(at(20), 3, '{}')).toHaveLength(1);
+    });
+
+    test('names the gateway it is told as it was written, with the query it names', () => {
+        expect(
+            new discord.Session(
+                Secret.of('t'),
+                identify,
+                new discord.Settings().gateway('wss://proxy.example/?'),
+            ).url(),
+        ).toBe('wss://proxy.example/?');
+    });
+
+    test('waits for the frame whose leaving makes room for one more of the caller’s', () => {
+        // The identification and two beats Discord asked for went at 0, 10 and 20, and the
+        // caller filled the window but for the three frames held back for beats.
+        const session = held();
+        session.received(at(10), '{"op":1}');
+        session.received(at(20), '{"op":1}');
+        for (let sent = 0; sent < discord.MOST_SENT - 6; sent++) {
+            session.send(at(30), 3, '{}');
+        }
+        expect(refusal(() => session.send(at(40), 3, '{}')).wait).toBe(discord.RATE_WINDOW - 40);
+        // A beat more fills the window past the room held back, and room comes once the second
+        // frame leaves.
+        session.received(at(50), '{"op":1}');
+        expect(refusal(() => session.send(at(60), 3, '{}')).wait).toBe(
+            discord.RATE_WINDOW + 10 - 60,
+        );
+    });
+});
+
+describe('the frames a Discord connection sent', () => {
+    test('are no more than the limit, however many the session sends itself', () => {
+        const sent = new Sent();
+        for (let at = 0; at < discordProtocol.MOST_SENT + 5; at++) {
+            sent.add(at);
+        }
+        expect(sent.size).toBe(discordProtocol.MOST_SENT);
+    });
+
+    test('leave room for one more until as many as the limit are counted with those held back', () => {
+        const sent = new Sent();
+        for (let at = 0; at < discordProtocol.MOST_SENT - 4; at++) {
+            sent.add(at);
+        }
+        expect(sent.wait(200, 3)).toBeUndefined();
+        sent.add(200);
+        expect(sent.wait(200, 3)).toBe(discordProtocol.RATE_WINDOW - 200);
+        expect(sent.wait(200, 4)).toBe(discordProtocol.RATE_WINDOW + 1 - 200);
+    });
+
+    test('are forgotten once the window has passed since each was sent', () => {
+        const sent = new Sent();
+        sent.add(0);
+        expect(sent.wait(discordProtocol.RATE_WINDOW - 1, discordProtocol.MOST_SENT - 1)).toBe(1);
+        expect(
+            sent.wait(discordProtocol.RATE_WINDOW, discordProtocol.MOST_SENT - 1),
+        ).toBeUndefined();
+        expect(sent.size).toBe(0);
+    });
+});
+
+describe('a Slack session at each bound', () => {
+    const ok = '{"ok":true,"url":"wss://b.slack.com/"}';
+
+    /** A session that asked for its first connection and was answered with `status` and `body`. */
+    function answered(
+        status: number,
+        body: string,
+        headers: [string, string][] = [],
+        settings = new slack.Settings(),
+    ) {
+        const session = new slack.Session(Secret.of('x'), settings, none);
+        session.start();
+        const effects = session.answered(at(0), { status, headers, body });
+        return { effects, deadline: session.deadline()?.getTime() };
+    }
+
+    test('connects only where Slack answered with a success', () => {
+        expect(answered(199, ok)).toEqual({ effects: [], deadline: 1000 });
+        expect(answered(300, ok)).toEqual({ effects: [], deadline: 1000 });
+        for (const status of [200, 299]) {
+            expect(answered(status, ok).effects.map((effect) => effect.act)).toEqual(['connect']);
+        }
+    });
+
+    test('waits as Slack asks only where it says it is rate limited', () => {
+        const after: [string, string][] = [['Retry-After', '5']];
+        expect(answered(200, '{"ok":false,"error":"fatal_error"}', after).deadline).toBe(1000);
+        expect(answered(200, '{"ok":false,"error":"ratelimited"}', after).deadline).toBe(5000);
+    });
+
+    test('waits as its backoff says', () => {
+        const settings = new slack.Settings().backoff(new Backoff(10, 20, false));
+        expect(answered(500, '', [], settings).deadline).toBe(10);
+    });
+
+    test('names the byte an acknowledgement’s payload is wrong at', () => {
+        let offset: number | undefined;
+        try {
+            opened().acknowledge('e', '[1,]');
+        } catch (error) {
+            offset = (error as GatewayError).offset;
+        }
+        expect(offset).toBe(3);
+    });
+
+    test('renews halfway through a connection where its margin is longer than that', () => {
+        const session = opened(new slack.Settings().renewBefore(400_000));
+        session.received(
+            at(10),
+            1,
+            '{"type":"hello","debug_info":{"approximate_connection_time":600}}',
+        );
+        expect(session.deadline()).toEqual(at(300_010));
+    });
+
+    test('renews nothing while it asks for a connection or one opens, however often Slack greets', () => {
+        const hello = '{"type":"hello","debug_info":{"approximate_connection_time":600}}';
+        const session = opened(new slack.Settings().helloWithin(1_000_000));
+        session.received(at(10), 1, hello);
+        expect(session.tick(at(300_010)).map((effect) => effect.act)).toEqual(['open']);
+        session.received(at(300_011), 1, hello);
+        expect(session.tick(at(700_000))).toEqual([]);
+        session.answered(at(700_001), { status: 200, headers: [], body: ok });
+        session.received(at(700_002), 1, hello);
+        expect(session.tick(at(1_000_002))).toEqual([]);
+        expect(session.deadline()).toEqual(at(1_700_001));
+    });
+
+    test('goes on over the connection that took over, and waits for nothing', () => {
+        const session = opened();
+        session.received(
+            at(10),
+            1,
+            '{"type":"hello","debug_info":{"approximate_connection_time":600}}',
+        );
+        session.tick(at(300_010));
+        session.answered(at(300_020), { status: 200, headers: [], body: ok });
+        expect(session.closed(at(300_030), 1)).toEqual([]);
+        session.received(at(300_040), 2, '{"type":"hello"}');
+        expect(session.deadline()).toBeUndefined();
     });
 });

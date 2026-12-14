@@ -1,3 +1,4 @@
+import { Credential } from '@nightworksio/lunarlight-http';
 import { describe, expect, test } from 'vitest';
 
 import { hostNames, queryOf, under, withQuery, wss } from '../src/address.ts';
@@ -88,6 +89,11 @@ describe('a frame', () => {
         const accented = '{"é": "à"}';
         expect(raw(accented, member(readAll(accented), 'é'))).toBe('"à"');
         expect(count(member(parse('{"a": 1, "a": 2}', 100, 10).root(), 'a'))).toBe(2);
+        // A whole number written with an exponent is not written as digits alone.
+        expect(count(member(readAll('{"a": 1e3}'), 'a'))).toBeUndefined();
+        // A text of digits is no count, nor is a negative number.
+        expect(count(member(readAll('{"a": "5"}'), 'a'))).toBeUndefined();
+        expect(count(member(readAll('{"a": -5}'), 'a'))).toBeUndefined();
     });
 });
 
@@ -132,6 +138,12 @@ describe('an address', () => {
             true,
         );
         expect(under(wss('wss://wss-primary.slack.com/'), [])).toBe(false);
+        // An address is no name, whatever domain it would end in.
+        expect(under(wss('wss://192.0.2.1/'), ['0.2.1'])).toBe(false);
+        expect(under(wss('wss://[::1]/'), ['[::1]'])).toBe(false);
+        // A name with digits in its labels is a name.
+        expect(under(wss('wss://1a.example.com/'), ['example.com'])).toBe(true);
+        expect(under(wss('wss://gw.example.a1/'), ['example.a1'])).toBe(true);
     });
 
     test('names a domain by a host name', () => {
@@ -164,9 +176,28 @@ describe('an address', () => {
 
 describe('an error', () => {
     test('has a sentence of its own for each kind', () => {
-        const sentences = KINDS.map((kind) => new GatewayError(kind).message);
-        expect(new Set(sentences).size).toBe(17);
-        expect(KINDS).toHaveLength(17);
+        // Each as the Rust crate's `Display` writes it.
+        expect(
+            Object.fromEntries(KINDS.map((kind) => [kind, new GatewayError(kind).message])),
+        ).toEqual({
+            unreadable: 'the frame is not JSON',
+            too_large: 'the frame is longer than the session reads',
+            too_deep: 'the frame nests deeper than the session reads',
+            repeated: 'the frame names a member twice',
+            malformed: 'the frame is not written as the platform writes one',
+            closed: 'the platform closed the connection, and reconnecting cannot help',
+            disabled: 'Socket Mode is turned off for the app',
+            refused: 'the platform refused the token or the request for a connection',
+            unreachable: 'the request for a connection may not reach its host',
+            outside: 'the platform named an address outside the domains the session may connect to',
+            bad_url: 'the URL is not a wss address with a host',
+            bad_token: Credential.REFUSED,
+            not_ready: 'there is no connection ready to send on',
+            bad_payload: 'what was to be sent is not JSON',
+            oversized: 'what was to be sent is longer than the platform takes',
+            reserved: 'the session sends that itself',
+            limited: "sending more now would pass the platform's rate limit",
+        });
         const error = new GatewayError('refused', {
             offset: 7,
             closeCode: 4004,

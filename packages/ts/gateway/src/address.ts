@@ -1,7 +1,7 @@
 // The WebSocket addresses a session connects to, read as a WebSocket client reads them, and the
 // host names it may connect under.
 
-import { debugQuoted, trimmedEnd } from '@nightworksio/lunarlight-bytes';
+import { cut, debugQuoted, trimmedEnd } from '@nightworksio/lunarlight-bytes';
 import { HostName, hasLogin } from '@nightworksio/lunarlight-http';
 
 import { GatewayError } from './error.ts';
@@ -25,7 +25,7 @@ export function hostNames(names: readonly string[]): string[] {
 /**
  * `text`, where it is a `wss` URL with a host and no login before it, not even an empty one, as the
  * http package finds a login in either reading of a URL: a WebSocket client sends a login it finds
- * as a credential. `bad_url` otherwise.
+ * as a credential. `bad_url` otherwise. The URL parser refuses a `wss` URL with no host itself.
  */
 export function wss(text: string): URL {
     let url: URL;
@@ -34,7 +34,7 @@ export function wss(text: string): URL {
     } catch {
         throw new GatewayError('bad_url');
     }
-    if (url.protocol !== 'wss:' || url.hostname === '' || hasLogin(text)) {
+    if (url.protocol !== 'wss:' || hasLogin(text)) {
         throw new GatewayError('bad_url');
     }
     return url;
@@ -42,9 +42,7 @@ export function wss(text: string): URL {
 
 /** The query of `url`, empty where it ends with a bare `?`, and nothing where it has none. */
 export function queryOf(url: URL): string | undefined {
-    const before = url.href.replace(/#[^]*/, '');
-    const mark = before.indexOf('?');
-    return mark < 0 ? undefined : before.slice(mark + 1);
+    return cut(url.href.replace(/#[^]*/, ''), '?')?.[1];
 }
 
 /** `url` with `query` as its query, or with none where it is nothing, as it is written. */
@@ -65,13 +63,11 @@ export function withQuery(url: URL, query: string | undefined): string {
 export function under(url: URL, domains: readonly string[]): boolean {
     const { hostname } = url;
     // A URL parser writes an IPv6 address in brackets, and reads a host whose last label is a
-    // number as an IPv4 address, which it writes as four numbers.
-    if (hostname.startsWith('[') || /^\d+\.\d+\.\d+\.\d+$/.test(hostname)) {
+    // number as an IPv4 address, which it writes as four numbers: digits and dots alone.
+    if (hostname.startsWith('[') || /^[\d.]+$/.test(hostname)) {
         return false;
     }
     const host = trimmedEnd(hostname, '.');
-    return domains.some((domain) => {
-        const name = trimmedEnd(domain, '.');
-        return host === name || host.endsWith(`.${name}`);
-    });
+    // Each domain is in the form `hostNames` gives, without its root's dot.
+    return domains.some((domain) => host === domain || host.endsWith(`.${domain}`));
 }

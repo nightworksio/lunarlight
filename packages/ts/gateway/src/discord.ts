@@ -39,11 +39,14 @@ import {
     HELLO,
     IDENTIFY,
     INVALID_SESSION,
+    MOST_SENT,
+    RATE_WINDOW,
     RECONNECT,
     RESUME,
     SHORTEST_BEAT,
     UNRESUMABLE,
 } from './discord/protocol.ts';
+import { Sent } from './discord/sent.ts';
 import { hostNames, queryOf, under, withQuery, wss } from './address.ts';
 import { GatewayError } from './error.ts';
 import {
@@ -70,11 +73,7 @@ export const GATEWAY = 'wss://gateway.discord.gg/?v=10&encoding=json';
 /** The domain the Gateway is under, the only one where a session resumes unless it is told others. */
 export const DOMAIN = 'discord.gg';
 
-/** The most frames a connection may send in {@link RATE_WINDOW}, Discord's rate limit. */
-export const MOST_SENT = 120;
-
-/** The window {@link MOST_SENT} is counted over, in milliseconds. */
-export const RATE_WINDOW = 60_000;
+export { MOST_SENT, RATE_WINDOW } from './discord/protocol.ts';
 
 /** The most bytes of one frame a session sends. Discord closes a connection that sends a longer one. */
 export const MOST_PAYLOAD_BYTES = 4096;
@@ -203,7 +202,8 @@ export class Settings {
         const named = queryOf(read);
         const query = named ?? this.#query;
         return this.#with((settings) => {
-            settings.#gateway = named === undefined ? withQuery(read, query) : read.href;
+            // A URL that names its query is written as it was read.
+            settings.#gateway = withQuery(read, query);
             settings.#query = query;
         });
     }
@@ -449,9 +449,13 @@ export class Session {
     #sequence: number | undefined;
     #id: Secret | undefined;
     #resume: URL | undefined;
-    #resuming = false;
+    /**
+     * Whether the next connection takes the session up again: nothing, as no, before the first,
+     * which has no session to take up.
+     */
+    #resuming: boolean | undefined;
     #failures = 0;
-    #sent: number[] = [];
+    #sent = new Sent();
 
     /**
      * A session for the bot whose token is `token`, identifying as `identify` says, spreading its
@@ -685,13 +689,9 @@ export class Session {
             throw new GatewayError('oversized');
         }
         const reserved = heldForBeats(state.beat.every);
-        this.#forgetSent(at);
-        if (this.#sent.length + reserved >= MOST_SENT) {
-            // The beats held back are fewer than the frames the window holds, so one was sent.
-            const [opened = at] = this.#sent.slice(
-                Math.max(this.#sent.length - (MOST_SENT - reserved), 0),
-            );
-            throw new GatewayError('limited', { wait: Math.abs(later(opened, RATE_WINDOW) - at) });
+        const wait = this.#sent.wait(at, reserved);
+        if (wait !== undefined) {
+            throw new GatewayError('limited', { wait });
         }
         return [this.#sending(at, SecretText.of(written))];
     }
@@ -733,7 +733,7 @@ export class Session {
     /** Opens a connection where the session is to, at `at`, to be greeted within the bound its settings name. */
     #connect(at: number): Effect[] {
         this.#state = { at: 'greeting', until: later(at, this.#settings.hello) };
-        this.#sent = [];
+        this.#sent = new Sent();
         return [{ act: 'connect', url: this.url() }];
     }
 
@@ -816,18 +816,8 @@ export class Session {
 
     /** Sends `frame`, counting it against the rate limit. */
     #sending(at: number, frame: SecretText): Effect {
-        this.#forgetSent(at);
-        if (this.#sent.length >= MOST_SENT) {
-            this.#sent.shift();
-        }
-        this.#sent.push(at);
+        this.#sent.add(at);
         return { act: 'send', frame };
-    }
-
-    /** Forgets the frames sent longer ago than the rate limit's window. */
-    #forgetSent(at: number): void {
-        const kept = this.#sent.findIndex((sent) => later(sent, RATE_WINDOW) > at);
-        this.#sent.splice(0, kept < 0 ? this.#sent.length : kept);
     }
 
     /**

@@ -18,6 +18,11 @@ export const HELLO = 10;
 /** Discord acknowledging a beat. */
 export const HEARTBEAT_ACK = 11;
 
+/** The most frames a connection may send in {@link RATE_WINDOW}, Discord's rate limit. */
+export const MOST_SENT = 120;
+/** The window {@link MOST_SENT} is counted over, in milliseconds. */
+export const RATE_WINDOW = 60_000;
+
 /** How often to beat where Discord's greeting names no interval it can be. */
 export const BEAT = 41_250;
 /**
