@@ -108,6 +108,8 @@
 //!   not know keeps in it, one value of each type, which a feature crate
 //!   adds through an extension trait of its own and a host reads with
 //!   [`App::extension`] as it sets up.
+//! - [`Unserved`]: why a host answers a request in its application's
+//!   place, which every host answers alike, with its status alone.
 //!
 //! With the `problem` feature, on by default, a [`Refusal`], a
 //! [`RouteError`], a [`StartError`] and a [`JobError`] each explain
@@ -193,6 +195,7 @@ mod refusal;
 mod router;
 mod start;
 mod taken;
+mod unserved;
 #[cfg(feature = "webhook")]
 mod webhook;
 
@@ -212,5 +215,6 @@ pub use refusal::Refusal;
 pub use router::RouteError;
 pub use start::StartError;
 pub use taken::Taken;
+pub use unserved::Unserved;
 #[cfg(feature = "webhook")]
 pub use webhook::Webhook;

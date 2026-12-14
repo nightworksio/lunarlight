@@ -77,6 +77,12 @@ as `egress-workers` does.
 | Fastly Compute | `moth-fastly` | `fastly` | `store-fastly-kv` | none | none | none | no |
 | AWS Lambda | `moth-lambda` | `aws-lambda`'s runtime | `store-dynamodb` | none | SQS | an EventBridge rule | no |
 
+A host answers a request itself only where the application cannot, and
+answers each such case alike, with its status alone, as the core's
+`Unserved` says: `503` where the application could not be built or did
+not start, `400` where the request cannot be handed to it, and `500`
+where its start or its answer waited for what nothing on the host wakes.
+
 A host gives the application what it has and says what it has not: an
 application that asks for a queue on Fastly fails to build, by a missing
 implementation of the port, not at its first message. Each host turns its
