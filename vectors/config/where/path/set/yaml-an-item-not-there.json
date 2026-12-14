@@ -12,10 +12,10 @@
   },
   "expect": {
     "ok": {
-      "error": "no_path",
       "at": 8,
-      "line": 2,
       "column": 3,
+      "error": "no_path",
+      "line": 2,
       "path": [
         "list",
         "3"

@@ -1,0 +1,12 @@
+{
+  "component": "config",
+  "case": "dotenv/set/a-value-written-in-quotes",
+  "input": {
+    "text": "A=1\n",
+    "key": "A",
+    "value": "a b"
+  },
+  "expect": {
+    "ok": "A=\"a b\"\n"
+  }
+}

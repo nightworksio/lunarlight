@@ -12,10 +12,10 @@
   },
   "expect": {
     "ok": {
-      "error": "flow",
       "at": 13,
-      "line": 2,
       "column": 6,
+      "error": "flow",
+      "line": 2,
       "path": [
         "map",
         "y"

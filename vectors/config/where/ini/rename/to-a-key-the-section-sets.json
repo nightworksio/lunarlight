@@ -1,0 +1,21 @@
+{
+  "component": "config",
+  "case": "where/ini/rename/to-a-key-the-section-sets",
+  "input": {
+    "text": "a=1\nb=2\n",
+    "section": null,
+    "key": "a",
+    "to": "b"
+  },
+  "expect": {
+    "ok": {
+      "at": 4,
+      "column": 1,
+      "error": "key_exists",
+      "line": 2,
+      "path": [
+        "b"
+      ]
+    }
+  }
+}

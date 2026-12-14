@@ -1,0 +1,17 @@
+{
+  "component": "config",
+  "case": "ini/put/a-new-key-in-its-section-after-a-last-backslash",
+  "input": {
+    "text": "[s]\na=x\\\n",
+    "section": "s",
+    "key": "b",
+    "value": "2"
+  },
+  "expect": {
+    "ok": {
+      "at": 4,
+      "error": "unclosed",
+      "line": 2
+    }
+  }
+}

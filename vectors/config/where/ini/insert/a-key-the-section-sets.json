@@ -1,0 +1,22 @@
+{
+  "component": "config",
+  "case": "where/ini/insert/a-key-the-section-sets",
+  "input": {
+    "text": "[s]\n  k = 1\n",
+    "section": "s",
+    "key": "k",
+    "value": "2"
+  },
+  "expect": {
+    "ok": {
+      "at": 6,
+      "column": 3,
+      "error": "key_exists",
+      "line": 2,
+      "path": [
+        "s",
+        "k"
+      ]
+    }
+  }
+}

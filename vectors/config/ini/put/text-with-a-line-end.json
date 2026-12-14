@@ -1,0 +1,13 @@
+{
+  "component": "config",
+  "case": "ini/put/text-with-a-line-end",
+  "input": {
+    "text": "k=x\n",
+    "section": null,
+    "key": "k",
+    "value": "two\nlines"
+  },
+  "expect": {
+    "ok": "k=two\\nlines\n"
+  }
+}

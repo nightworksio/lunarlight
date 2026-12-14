@@ -11,10 +11,10 @@
   },
   "expect": {
     "ok": {
-      "error": "not_scalar",
       "at": 5,
-      "line": 2,
       "column": 3,
+      "error": "not_scalar",
+      "line": 2,
       "path": [
         "a"
       ]

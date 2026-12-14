@@ -1,0 +1,12 @@
+{
+  "component": "config",
+  "case": "dotenv/rename/a-key-to-itself",
+  "input": {
+    "text": "A=1\n",
+    "key": "A",
+    "to": "A"
+  },
+  "expect": {
+    "ok": "A=1\n"
+  }
+}

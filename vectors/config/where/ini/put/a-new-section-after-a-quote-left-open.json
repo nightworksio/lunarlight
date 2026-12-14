@@ -1,0 +1,21 @@
+{
+  "component": "config",
+  "case": "where/ini/put/a-new-section-after-a-quote-left-open",
+  "input": {
+    "text": "a=\"open\n",
+    "section": "s",
+    "key": "b",
+    "value": "2"
+  },
+  "expect": {
+    "ok": {
+      "at": 0,
+      "column": 1,
+      "error": "unclosed",
+      "line": 1,
+      "path": [
+        "a"
+      ]
+    }
+  }
+}

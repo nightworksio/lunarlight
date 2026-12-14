@@ -1,0 +1,13 @@
+{
+  "component": "config",
+  "case": "ini/set/the-last-of-a-key-set-twice",
+  "input": {
+    "text": "[s]\nk=1\n[s]\nk=2\n",
+    "section": "s",
+    "key": "k",
+    "value": "3"
+  },
+  "expect": {
+    "ok": "[s]\nk=1\n[s]\nk=3\n"
+  }
+}

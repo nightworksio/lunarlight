@@ -1,0 +1,19 @@
+{
+  "component": "config",
+  "case": "dotenv/put/past-the-bounds",
+  "input": {
+    "text": "A=1\n",
+    "key": "A",
+    "value": "1234",
+    "limits": {
+      "bytes": 6
+    }
+  },
+  "expect": {
+    "ok": {
+      "at": 6,
+      "error": "too_large",
+      "line": 1
+    }
+  }
+}

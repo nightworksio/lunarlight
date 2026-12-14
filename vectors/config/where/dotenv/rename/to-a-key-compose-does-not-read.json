@@ -1,0 +1,20 @@
+{
+  "component": "config",
+  "case": "where/dotenv/rename/to-a-key-compose-does-not-read",
+  "input": {
+    "text": "A=1\n",
+    "key": "A",
+    "to": "C D"
+  },
+  "expect": {
+    "ok": {
+      "at": null,
+      "column": null,
+      "error": "key",
+      "line": null,
+      "path": [
+        "C D"
+      ]
+    }
+  }
+}

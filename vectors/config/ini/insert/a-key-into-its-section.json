@@ -1,0 +1,13 @@
+{
+  "component": "config",
+  "case": "ini/insert/a-key-into-its-section",
+  "input": {
+    "text": "[s]\n  k = 1\n",
+    "section": "s",
+    "key": "j",
+    "value": "2"
+  },
+  "expect": {
+    "ok": "[s]\n  k = 1\nj = 2\n"
+  }
+}

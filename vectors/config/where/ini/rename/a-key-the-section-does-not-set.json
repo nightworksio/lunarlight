@@ -1,0 +1,21 @@
+{
+  "component": "config",
+  "case": "where/ini/rename/a-key-the-section-does-not-set",
+  "input": {
+    "text": "a=1\n",
+    "section": null,
+    "key": "c",
+    "to": "d"
+  },
+  "expect": {
+    "ok": {
+      "at": null,
+      "column": null,
+      "error": "no_path",
+      "line": null,
+      "path": [
+        "c"
+      ]
+    }
+  }
+}

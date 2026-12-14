@@ -1,0 +1,20 @@
+{
+  "component": "config",
+  "case": "where/dotenv/put/a-quote-left-open-names-its-setting",
+  "input": {
+    "text": "K=\"'\"\nQ='\"'\nA=\"never closed\nB=1\n",
+    "key": "B",
+    "value": "a b"
+  },
+  "expect": {
+    "ok": {
+      "at": 12,
+      "column": 1,
+      "error": "unclosed",
+      "line": 3,
+      "path": [
+        "A"
+      ]
+    }
+  }
+}

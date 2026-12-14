@@ -1,0 +1,12 @@
+{
+  "component": "config",
+  "case": "dotenv/insert/a-key-into-a-file-without-a-last-line-end",
+  "input": {
+    "text": "A=1",
+    "key": "B",
+    "value": "${HOME}"
+  },
+  "expect": {
+    "ok": "A=1\nB=\"\\${HOME}\"\n"
+  }
+}

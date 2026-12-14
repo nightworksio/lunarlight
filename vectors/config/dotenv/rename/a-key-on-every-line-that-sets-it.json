@@ -1,0 +1,12 @@
+{
+  "component": "config",
+  "case": "dotenv/rename/a-key-on-every-line-that-sets-it",
+  "input": {
+    "text": "# a\nexport A = 1 # one\nB=2\nA=3\n",
+    "key": "A",
+    "to": "C"
+  },
+  "expect": {
+    "ok": "# a\nexport C = 1 # one\nB=2\nC=3\n"
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "component": "config",
+  "case": "where/ini/rename/to-a-key-unnamed",
+  "input": {
+    "text": "a=1\n",
+    "section": null,
+    "key": "a",
+    "to": ""
+  },
+  "expect": {
+    "ok": {
+      "at": null,
+      "column": null,
+      "error": "key",
+      "line": null,
+      "path": [
+        ""
+      ]
+    }
+  }
+}

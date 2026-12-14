@@ -1,0 +1,13 @@
+{
+  "component": "config",
+  "case": "ini/rename/a-key-to-itself",
+  "input": {
+    "text": "k=1\n",
+    "section": null,
+    "key": "k",
+    "to": "k"
+  },
+  "expect": {
+    "ok": "k=1\n"
+  }
+}

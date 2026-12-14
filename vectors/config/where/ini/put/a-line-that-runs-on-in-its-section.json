@@ -1,0 +1,23 @@
+{
+  "component": "config",
+  "case": "where/ini/put/a-line-that-runs-on-in-its-section",
+  "input": {
+    "text": "[s]\nWebUI\\Port=x\\\n",
+    "section": "s",
+    "key": "b",
+    "value": "2"
+  },
+  "expect": {
+    "ok": {
+      "at": 4,
+      "column": 1,
+      "error": "unclosed",
+      "line": 2,
+      "path": [
+        "s",
+        "WebUI",
+        "Port"
+      ]
+    }
+  }
+}

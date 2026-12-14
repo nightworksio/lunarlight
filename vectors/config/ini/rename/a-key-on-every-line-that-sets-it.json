@@ -1,0 +1,13 @@
+{
+  "component": "config",
+  "case": "ini/rename/a-key-on-every-line-that-sets-it",
+  "input": {
+    "text": "[s]\nWebUI\\Port=1 ; c\n[t]\nWebUI\\Port=0\n[s]\nWebUI\\Port=2\n",
+    "section": "s",
+    "key": "WebUI/Port",
+    "to": "Web UI/Port"
+  },
+  "expect": {
+    "ok": "[s]\nWeb%20UI\\Port=1 ; c\n[t]\nWebUI\\Port=0\n[s]\nWeb%20UI\\Port=2\n"
+  }
+}

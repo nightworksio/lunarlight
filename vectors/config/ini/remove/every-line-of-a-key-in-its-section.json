@@ -1,0 +1,12 @@
+{
+  "component": "config",
+  "case": "ini/remove/every-line-of-a-key-in-its-section",
+  "input": {
+    "text": "[s]\nk=1\n[t]\nk=0\n[s]\nk=2\n",
+    "section": "s",
+    "key": "k"
+  },
+  "expect": {
+    "ok": "[s]\n[t]\nk=0\n[s]\n"
+  }
+}

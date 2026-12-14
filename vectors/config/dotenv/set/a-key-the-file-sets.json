@@ -1,0 +1,12 @@
+{
+  "component": "config",
+  "case": "dotenv/set/a-key-the-file-sets",
+  "input": {
+    "text": "# port\nPORT=80 # web\n",
+    "key": "PORT",
+    "value": "8080"
+  },
+  "expect": {
+    "ok": "# port\nPORT=8080\n"
+  }
+}

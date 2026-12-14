@@ -1,0 +1,20 @@
+{
+  "component": "config",
+  "case": "ini/set/a-value-of-a-type",
+  "input": {
+    "text": "[s]\nk=1\n",
+    "section": "s",
+    "key": "k",
+    "typed": {
+      "rect": [
+        1,
+        2,
+        3,
+        4
+      ]
+    }
+  },
+  "expect": {
+    "ok": "[s]\nk=@Rect(1 2 3 4)\n"
+  }
+}

@@ -6,9 +6,6 @@
     "key": "A"
   },
   "expect": {
-    "ok": {
-      "text": "B=2\n",
-      "removed": true
-    }
+    "ok": "B=2\n"
   }
 }

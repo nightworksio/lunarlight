@@ -1,0 +1,22 @@
+{
+  "component": "config",
+  "case": "where/ini/set/a-key-the-section-does-not-set",
+  "input": {
+    "text": "[s]\nk=1\n",
+    "section": "s",
+    "key": "j",
+    "value": "2"
+  },
+  "expect": {
+    "ok": {
+      "at": null,
+      "column": null,
+      "error": "no_path",
+      "line": null,
+      "path": [
+        "s",
+        "j"
+      ]
+    }
+  }
+}

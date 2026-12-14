@@ -1,0 +1,12 @@
+{
+  "component": "config",
+  "case": "dotenv/put/keeps-the-spacing-and-line-end",
+  "input": {
+    "text": "KEY = old\r\n",
+    "key": "KEY",
+    "value": "new"
+  },
+  "expect": {
+    "ok": "KEY = new\r\n"
+  }
+}

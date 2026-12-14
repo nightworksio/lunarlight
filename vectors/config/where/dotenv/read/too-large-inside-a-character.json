@@ -9,10 +9,10 @@
   },
   "expect": {
     "ok": {
-      "error": "too_large",
       "at": 3,
-      "line": 1,
       "column": 3,
+      "error": "too_large",
+      "line": 1,
       "path": null
     }
   }

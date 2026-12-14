@@ -1,0 +1,20 @@
+{
+  "component": "config",
+  "case": "where/dotenv/set/a-key-the-file-does-not-set",
+  "input": {
+    "text": "A=1\n",
+    "key": "B",
+    "value": "2"
+  },
+  "expect": {
+    "ok": {
+      "at": null,
+      "column": null,
+      "error": "no_path",
+      "line": null,
+      "path": [
+        "B"
+      ]
+    }
+  }
+}

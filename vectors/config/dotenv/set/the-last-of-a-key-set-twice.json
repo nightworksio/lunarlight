@@ -1,0 +1,12 @@
+{
+  "component": "config",
+  "case": "dotenv/set/the-last-of-a-key-set-twice",
+  "input": {
+    "text": "A=1\nA=2\n",
+    "key": "A",
+    "value": "3"
+  },
+  "expect": {
+    "ok": "A=1\nA=3\n"
+  }
+}

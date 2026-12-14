@@ -1,0 +1,20 @@
+{
+  "component": "config",
+  "case": "where/dotenv/insert/a-key-the-file-sets",
+  "input": {
+    "text": "A=1\nexport  B=2\n",
+    "key": "B",
+    "value": "3"
+  },
+  "expect": {
+    "ok": {
+      "at": 12,
+      "column": 9,
+      "error": "key_exists",
+      "line": 2,
+      "path": [
+        "B"
+      ]
+    }
+  }
+}

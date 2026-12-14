@@ -1,0 +1,13 @@
+{
+  "component": "config",
+  "case": "ini/put/text-with-beyond-ascii",
+  "input": {
+    "text": "k=x\n",
+    "section": null,
+    "key": "k",
+    "value": "é€"
+  },
+  "expect": {
+    "ok": "k=é€\n"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "config",
+  "case": "dotenv/remove/every-line-of-a-key-set-twice",
+  "input": {
+    "text": "A=1\nB=2\nA=3\n",
+    "key": "A"
+  },
+  "expect": {
+    "ok": "B=2\n"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "component": "config",
+  "case": "where/dotenv/remove/a-key-not-there",
+  "input": {
+    "text": "A=1\n",
+    "key": "B"
+  },
+  "expect": {
+    "ok": {
+      "at": null,
+      "column": null,
+      "error": "no_path",
+      "line": null,
+      "path": [
+        "B"
+      ]
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "component": "config",
+  "case": "where/ini/set/a-key-in-another-section",
+  "input": {
+    "text": "[s]\nk=1\n",
+    "section": null,
+    "key": "k",
+    "value": "2"
+  },
+  "expect": {
+    "ok": {
+      "at": null,
+      "column": null,
+      "error": "no_path",
+      "line": null,
+      "path": [
+        "k"
+      ]
+    }
+  }
+}

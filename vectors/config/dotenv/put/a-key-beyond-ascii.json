@@ -1,0 +1,16 @@
+{
+  "component": "config",
+  "case": "dotenv/put/a-key-beyond-ascii",
+  "input": {
+    "text": "A=1\n",
+    "key": "KÉ",
+    "value": "x"
+  },
+  "expect": {
+    "ok": {
+      "at": null,
+      "error": "key",
+      "line": null
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "config",
+  "case": "dotenv/put/a-value-a-quote-left-open-would-take",
+  "input": {
+    "text": "A=\"never closed\nB='open\\\n",
+    "key": "B",
+    "value": "${HOME}"
+  },
+  "expect": {
+    "ok": {
+      "at": 0,
+      "error": "unclosed",
+      "line": 1
+    }
+  }
+}
