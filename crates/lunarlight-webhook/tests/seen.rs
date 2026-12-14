@@ -10,6 +10,7 @@ mod seen {
     use lunarlight_crypto_rustcrypto::RustCrypto;
     use lunarlight_http::Headers;
     use lunarlight_secret::Secret;
+    use lunarlight_testkit::vectors::hex;
     use lunarlight_testkit::{FakeClock, FakeSeen, answered};
     use lunarlight_webhook::{
         DynSeen, Encoding, Hash, Key, Keys, Refused, Scheme, Seen, SeenError, Verified, verify,
@@ -42,7 +43,7 @@ mod seen {
     fn delivery(body: &str) -> Verified {
         let mac = <Hmac<Sha256> as KeyInit>::new_from_slice(KEY.as_bytes()).unwrap();
         let signature = mac.chain_update(format!("0.{body}")).finalize();
-        let hex = base16ct::lower::encode_string(&signature.into_bytes());
+        let hex = hex(&signature.into_bytes());
         verified(&Scheme::stamped("Acme"), format!("t=0,v1={hex}"), body)
     }
 
@@ -86,7 +87,7 @@ mod seen {
         let signature = mac.chain_update("one").finalize().into_bytes();
         let untimed = verified(
             &Scheme::body("Acme", "", Hash::Sha256, Encoding::Hex),
-            base16ct::lower::encode_string(&signature),
+            hex(&signature),
             "one",
         );
         assert_eq!(untimed.until(), None);

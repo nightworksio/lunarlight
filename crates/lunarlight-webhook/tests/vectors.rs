@@ -325,6 +325,7 @@ mod runner {
         use base64::engine::general_purpose::STANDARD;
         use lunarlight_crypto::PrivateKey;
         use lunarlight_testkit::FakeRandom;
+        use lunarlight_testkit::vectors::unhex;
         use lunarlight_webhook::{Outgoing, SendingKey, SignedHeaders, Unsigned};
 
         use super::*;
@@ -348,14 +349,10 @@ mod runner {
             answered(lunarlight_webhook::sign(&signer, scheme, key, outgoing)).unwrap()
         }
 
-        fn hex(text: &str) -> Vec<u8> {
-            base16ct::mixed::decode_vec(text).unwrap()
-        }
-
         /// RFC 8032's first key, as PKCS#8.
         fn private() -> PrivateKey {
-            let mut der = hex("302e020100300506032b657004220420");
-            der.extend(hex(SEED));
+            let mut der = unhex("302e020100300506032b657004220420").unwrap();
+            der.extend(unhex(SEED).unwrap());
             PrivateKey::from_pkcs8(Secret::new(der)).unwrap()
         }
 
@@ -449,7 +446,7 @@ mod runner {
                 let public = if scheme.name() == "discord" {
                     PUBLIC.to_owned()
                 } else {
-                    format!("whpk_{}", STANDARD.encode(hex(PUBLIC)))
+                    format!("whpk_{}", STANDARD.encode(unhex(PUBLIC).unwrap()))
                 };
                 let private = private();
                 let written = sign(&scheme, SendingKey::Private(&private, id), &outgoing).unwrap();
