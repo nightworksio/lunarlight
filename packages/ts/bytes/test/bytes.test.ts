@@ -14,6 +14,7 @@ import {
     first,
     fromBase64,
     fromLenientBase64,
+    halves,
     hex,
     joined,
     JSON_DEPTH,
@@ -31,6 +32,8 @@ import {
     Sha256,
     sha256,
     textOf,
+    turned32,
+    turned64,
     utf8,
     validUpTo,
     wellFormed,
@@ -391,6 +394,31 @@ test('the bounds of Rust's 64-bit integers are those of 64 bits', () => {
     expect(LEAST_I64).toBe(-9_223_372_036_854_775_808n);
     expect(MOST_I64).toBe(9_223_372_036_854_775_807n);
     expect(BigInt.asIntN(64, MOST_I64 + 1n)).toBe(LEAST_I64);
+});
+
+test('a word of 32 or 64 bits turns as a bigint of as many bits does', () => {
+    const turned = (value: bigint, bits: bigint, by: bigint): bigint =>
+        BigInt.asUintN(Number(bits), (value << by) | (value >> (bits - by)));
+    const word = 0x8123_4567n;
+    for (let by = 0; by < 32; by++) {
+        expect(BigInt(turned32(Number(word), by)), `${by}`).toBe(turned(word, 32n, BigInt(by)));
+    }
+    const wide = 0x8123_4567_89ab_cdefn;
+    for (let by = 0; by < 64; by++) {
+        const [high, low] = turned64(Number(wide >> 32n), Number(wide & 0xffff_ffffn), by);
+        expect((BigInt(high) << 32n) | BigInt(low), `${by}`).toBe(turned(wide, 64n, BigInt(by)));
+    }
+    // A half a bitwise operator left signed is read as its 32 bits.
+    expect(turned32(-1, 7)).toBe(0xffff_ffff);
+    expect(turned64(-1, -2, 4)).toEqual([0xffff_ffff, 0xffff_ffef]);
+    expect(turned64(-1, -2, 0)).toEqual([0xffff_ffff, 0xffff_fffe]);
+});
+
+test('a whole number is the high and the low half of a 64-bit word', () => {
+    expect(halves(0)).toEqual([0, 0]);
+    expect(halves(0xffff_ffff)).toEqual([0, 0xffff_ffff]);
+    expect(halves(0x1_0000_0000)).toEqual([1, 0]);
+    expect(halves(Number.MAX_SAFE_INTEGER)).toEqual([0x1f_ffff, 0xffff_ffff]);
 });
 
 test('limits default to the reader’s own, and each setter answers new limits of its class', () => {

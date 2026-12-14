@@ -3,6 +3,7 @@
 // the few lines of the algorithm are here instead.
 
 import type { Bytes } from './text.ts';
+import { turned32 } from './words.ts';
 
 /** The first 32 bits of the fractional parts of the cube roots of the first 64 primes. */
 const K = Uint32Array.from([
@@ -18,11 +19,6 @@ const K = Uint32Array.from([
 
 /** The eight words a hash is worked out in. */
 type Words = [number, number, number, number, number, number, number, number];
-
-/** `word` turned right by `by` bits. */
-function rotated(word: number, by: number): number {
-    return (word >>> by) | (word << (32 - by));
-}
 
 /** The words a hash starts from: the first 32 bits of the fractional parts of the square roots of the first 8 primes. */
 const INITIAL = Uint32Array.from([
@@ -101,7 +97,10 @@ export class Sha256 {
  */
 const SCHEDULE = new DataView(new ArrayBuffer(64 * 4));
 
-/** The block of `bytes` at `block` worked into `hash`, every word written taken modulo 2^32. */
+/**
+ * The block of `bytes` at `block` worked into `hash`, every word written taken modulo 2^32. Each
+ * turn right by `n` bits FIPS 180-4 writes, ROTR^n, is a turn left by `32 - n`.
+ */
 function compress(hash: DataView, bytes: Uint8Array, block: number): void {
     const view = new DataView(bytes.buffer, bytes.byteOffset + block, 64);
     const w = SCHEDULE;
@@ -111,8 +110,8 @@ function compress(hash: DataView, bytes: Uint8Array, block: number): void {
             w.setUint32(t * 4, view.getUint32(t * 4));
         } else {
             const [early, late] = [word(t - 15), word(t - 2)];
-            const s0 = rotated(early, 7) ^ rotated(early, 18) ^ (early >>> 3);
-            const s1 = rotated(late, 17) ^ rotated(late, 19) ^ (late >>> 10);
+            const s0 = turned32(early, 32 - 7) ^ turned32(early, 32 - 18) ^ (early >>> 3);
+            const s1 = turned32(late, 32 - 17) ^ turned32(late, 32 - 19) ^ (late >>> 10);
             w.setUint32(t * 4, word(t - 16) + s0 + word(t - 7) + s1);
         }
     }
@@ -120,10 +119,10 @@ function compress(hash: DataView, bytes: Uint8Array, block: number): void {
         hash.getUint32(at * 4),
     ) as Words;
     for (const [t, k] of K.entries()) {
-        const s1 = rotated(e, 6) ^ rotated(e, 11) ^ rotated(e, 25);
+        const s1 = turned32(e, 32 - 6) ^ turned32(e, 32 - 11) ^ turned32(e, 32 - 25);
         const choice = (e & f) ^ (~e & g);
         const first = (h + s1 + choice + k + word(t)) >>> 0;
-        const s0 = rotated(a, 2) ^ rotated(a, 13) ^ rotated(a, 22);
+        const s0 = turned32(a, 32 - 2) ^ turned32(a, 32 - 13) ^ turned32(a, 32 - 22);
         const majority = (a & b) ^ (a & c) ^ (b & c);
         [h, g, f, e, d, c, b, a] = [
             g,

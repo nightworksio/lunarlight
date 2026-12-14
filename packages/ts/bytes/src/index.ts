@@ -1,8 +1,10 @@
 /**
- * Text as bytes, bytes as text, Base64, SHA-256, JSON as serde_json reads it, a count and the bounds
- * a reader's limits hold, the moments a timestamp holds, an instant to the nanosecond, a
+ * Text as bytes, bytes as text, two texts ordered by their bytes, Base64 with its alphabets,
+ * SHA-256, JSON as serde_json reads it, a count, the bounds a reader's limits hold and those of
+ * Rust's 64-bit integers, the moments a timestamp holds, an instant to the nanosecond, a
  * structure's bytes read big-endian, a UUID as text, a source of random bytes with the draw a
- * wait is spread by, and an XML document read an event at a time.
+ * wait is spread by, an XML document read an event at a time, and the words of 32 and 64 bits a
+ * hash or a cipher written by hand turns.
  *
  * Internal to the Lunarlight packages. Every implementation reads a text as its bytes of UTF-8,
  * so a length, half a character and a byte order mark mean the same in each of them: this is the
@@ -70,6 +72,7 @@ export {
     widthOf,
 } from './text.ts';
 export { uuidBytes, uuidText } from './uuid.ts';
+export { halves, turned32, turned64 } from './words.ts';
 export {
     type Attribute as XmlAttribute,
     type Element as XmlElement,
