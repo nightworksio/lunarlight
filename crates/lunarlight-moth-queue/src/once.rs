@@ -117,7 +117,8 @@ impl<K: Kv, C: Clock> Once<K, C> {
     /// When the store fails, as [`StoreError`] says.
     pub async fn done(&self, queue: &QueueName, id: &MessageId) -> Result<bool, StoreError> {
         let kept = self.kv.get(&self.key(queue, id.as_str())).await?;
-        Ok(kept.is_some_and(|stamped| instant(&stamped.value).is_some()))
+        let marked = kept.and_then(|stamped| instant(&stamped.value));
+        Ok(marked.is_some())
     }
 
     /// Marks the work of `id` in `queue` done, and answers whether it was
@@ -139,7 +140,8 @@ impl<K: Kv, C: Clock> Once<K, C> {
         // The first day of the queue's marks, where none is kept yet.
         let first = day.to_string().into_bytes();
         let _first = self.kv.set_if(&self.by_day(queue), first, None).await?;
-        let set = self.kv.set_if(&self.key(queue, id.as_str()), written(now), None).await?;
+        let key = self.key(queue, id.as_str());
+        let set = self.kv.set_if(&key, written(now), None).await?;
         Ok(set.is_some())
     }
 
@@ -220,7 +222,8 @@ impl<K: Kv, C: Clock> Once<K, C> {
         };
         let mut forgotten: usize = 0;
         for day in first..through {
-            forgotten = forgotten.saturating_add(self.forget_day(queue, day, before).await?);
+            let gone = self.forget_day(queue, day, before).await?;
+            forgotten = forgotten.saturating_add(gone);
             // The next call goes on from the day after this one.
             if let Some(stamped) = self.kv.get(&by_day).await? {
                 let next = day.saturating_add(1).to_string().into_bytes();
