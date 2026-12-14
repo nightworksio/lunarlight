@@ -510,16 +510,14 @@ where
         versionstamp: Versionstamp,
     ) -> Result<Came, Stop> {
         let (name, id) = (workflow.as_str(), id.as_str());
-        self.kv
-            .set_if(&key(name, "done", id), start.as_bytes().to_vec(), None)
+        let done = key(name, "done", id);
+        let marked = self
+            .kv
+            .set_if(&done, start.as_bytes().to_vec(), None)
             .await
             .map_err(Stop::unreached)?;
-        if !self
-            .kv
-            .delete_if(&key(name, "instances", id), versionstamp)
-            .await
-            .map_err(Stop::unreached)?
-        {
+        let at = key(name, "instances", id);
+        if !self.moved(&at, versionstamp, &done, marked).await? {
             return Ok(Came::Elsewhere);
         }
         self.removed(&steps(name, id, start))
@@ -561,18 +559,42 @@ where
                 let failed = Some(stopped.to_string());
                 let kept = Kept { failed, ..kept };
                 let to = key(workflow.as_str(), "failed", id.as_str());
-                self.kv
+                let written = self
+                    .kv
                     .set_if(&to, kept.written(), None)
                     .await
                     .map_err(Stop::unreached)?;
-                let moved = self
-                    .kv
-                    .delete_if(&at, versionstamp)
-                    .await
-                    .map_err(Stop::unreached)?;
+                let moved = self.moved(&at, versionstamp, &to, written).await?;
                 Ok(if moved { Came::Failed } else { Came::Elsewhere })
             }
         }
+    }
+
+    /// Deletes the open record at `at`, read at `versionstamp`, once what
+    /// the run came to was written at `to`, at `written` where this run
+    /// wrote it, and answers whether it was.
+    ///
+    /// A record that moved on since is another run's: what this run wrote
+    /// at `to` is taken back, so that no run after reads that run's
+    /// instance as come to its end. A runner that stops between the two
+    /// writes leaves both, which the run after it finds and settles, as
+    /// what was written is what this run, holding the lease, came to.
+    async fn moved(
+        &self,
+        at: &[String],
+        versionstamp: Versionstamp,
+        to: &[String],
+        written: Option<Versionstamp>,
+    ) -> Result<bool, Stop> {
+        let moved = self
+            .kv
+            .delete_if(at, versionstamp)
+            .await
+            .map_err(Stop::unreached)?;
+        if !moved && let Some(written) = written {
+            drop(self.kv.delete_if(to, written).await);
+        }
+        Ok(moved)
     }
 
     /// Whether the instance `id` of `workflow` came to its end, or failed,

@@ -384,12 +384,13 @@ fn an_instance_another_runner_holds_is_left_to_it() {
 /// What another runner does to the store, once.
 type Meddle = Box<dyn FnOnce(&FakeKv) + Send>;
 
-/// A store that, once a key whose third part is `part` is first read, does
-/// what `meddle` does, as another runner would between that read and what
-/// comes after it.
+/// A store that, once a key whose third part is `part` is first read, or
+/// first written where it meddles on a write, does what `meddle` does, as
+/// another runner would between that and what comes after it.
 struct Meddling {
     kv: Arc<FakeKv>,
     part: &'static str,
+    on_write: bool,
     meddle: Mutex<Option<Meddle>>,
 }
 
@@ -402,7 +403,26 @@ impl Meddling {
         Self {
             kv: Arc::clone(kv),
             part,
+            on_write: false,
             meddle: Mutex::new(Some(Box::new(meddle))),
+        }
+    }
+
+    /// The same, meddling once a key whose third part is `part` is first
+    /// written.
+    fn on_write(mut self) -> Self {
+        self.on_write = true;
+        self
+    }
+
+    /// Does what it meddles with, once, where `key` is the one and `write`
+    /// is what it meddles on.
+    fn touched(&self, key: &[String], write: bool) {
+        if write == self.on_write
+            && key.get(2).is_some_and(|part| part == self.part)
+            && let Some(meddle) = self.meddle.lock().unwrap().take()
+        {
+            meddle(&self.kv);
         }
     }
 
@@ -415,11 +435,7 @@ impl Meddling {
 impl Kv for Meddling {
     async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
         let found = self.kv.get(key).await?;
-        if key.get(2).is_some_and(|part| part == self.part)
-            && let Some(meddle) = self.meddle.lock().unwrap().take()
-        {
-            meddle(&self.kv);
-        }
+        self.touched(key, false);
         Ok(found)
     }
 
@@ -429,7 +445,9 @@ impl Kv for Meddling {
         value: Vec<u8>,
         expected: Option<Versionstamp>,
     ) -> Result<Option<Versionstamp>, StoreError> {
-        self.kv.set_if(key, value, expected).await
+        let written = self.kv.set_if(key, value, expected).await?;
+        self.touched(key, true);
+        Ok(written)
     }
 
     async fn delete_if(&self, key: &[String], expected: Versionstamp) -> Result<bool, StoreError> {
@@ -1021,6 +1039,52 @@ fn a_start_while_its_instance_is_forgotten_is_a_start_of_its_own() {
     let came = answered(shared.engine("c").run(&workflows, &name(), &id("o-1"))).unwrap();
     assert_eq!(came, Ok(Came::Done));
     assert_eq!(*log.lock().unwrap(), ["charge 1", "charge 1", "ship 1"]);
+}
+
+/// Writes the open record of `o-1` again as it is, as another runner that
+/// took the instance over does.
+fn moved_on(kv: &FakeKv) {
+    let at = key("orders", "instances", "o-1");
+    let found = kept_at(kv, &at).unwrap();
+    let expected = Some(found.versionstamp);
+    answered(kv.set_if(&at, found.value, expected))
+        .unwrap()
+        .unwrap();
+}
+
+#[test]
+fn a_runner_whose_record_moved_on_as_it_finished_takes_its_mark_back() {
+    let (shared, log) = (Shared::new(), Log::default());
+    started(&shared.engine("a"), "o-1");
+    let finishing = Meddling::new(&shared.kv, "done", moved_on)
+        .on_write()
+        .engine(&shared.clock);
+    let workflows = workflows(&log, Duration::ZERO, None);
+    let came = answered(finishing.run(&workflows, &name(), &id("o-1"))).unwrap();
+    assert_eq!(came, Ok(Came::Elsewhere));
+    assert!(!shared.keys().iter().any(|key| key.contains("|done|")));
+    assert_eq!(status(&shared.engine("b"), "o-1"), Some(Status::Running));
+    // The runner that took the instance over ends it from its records.
+    let came = answered(shared.engine("b").run(&workflows, &name(), &id("o-1"))).unwrap();
+    assert_eq!(came, Ok(Came::Done));
+    assert_eq!(*log.lock().unwrap(), ["charge 1", "ship 1"]);
+}
+
+#[test]
+fn a_runner_whose_record_moved_on_as_it_failed_takes_its_failure_back() {
+    let (shared, log) = (Shared::new(), Log::default());
+    started(&shared.engine("a"), "o-1");
+    let failing = Meddling::new(&shared.kv, "failed", moved_on)
+        .on_write()
+        .engine(&shared.clock);
+    let refused: fn() -> Failure = || Failure::never("refused");
+    let workflows = workflows(&log, Duration::ZERO, Some(refused));
+    let came = answered(failing.run(&workflows, &name(), &id("o-1"))).unwrap();
+    assert_eq!(came, Ok(Came::Elsewhere));
+    assert!(!shared.keys().iter().any(|key| key.contains("|failed|")));
+    assert_eq!(status(&shared.engine("b"), "o-1"), Some(Status::Running));
+    let came = answered(shared.engine("b").run(&workflows, &name(), &id("o-1"))).unwrap();
+    assert_eq!(came, Ok(Came::Failed));
 }
 
 #[test]
