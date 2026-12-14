@@ -129,7 +129,8 @@ fn it_lists_the_engines_one_to_a_line() {
             "lunarlight-ical",
             "lunarlight-webauthn",
             "lunarlight-registry",
-            "lunarlight-crawl"
+            "lunarlight-crawl",
+            "lunarlight-jsonld"
         ]
     );
 }

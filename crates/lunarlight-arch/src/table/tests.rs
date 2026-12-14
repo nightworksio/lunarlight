@@ -18,7 +18,7 @@ fn the_layers_are_ordered_as_spec_2_2_orders_them() {
 #[test]
 fn the_core_crates_are_every_component_but_the_adapters_and_the_tooling() {
     let core: Vec<&str> = core_crates().collect();
-    assert_eq!(core.len(), 73);
+    assert_eq!(core.len(), 74);
     assert!(core.contains(&"lunarlight-egress"));
     assert!(
         !core
@@ -59,7 +59,8 @@ fn the_engines_are_the_crates_of_layer_two() {
             "lunarlight-ical",
             "lunarlight-webauthn",
             "lunarlight-registry",
-            "lunarlight-crawl"
+            "lunarlight-crawl",
+            "lunarlight-jsonld"
         ]
     );
 }
