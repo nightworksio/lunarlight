@@ -4,9 +4,15 @@
 use ext_php_rs::binary::Binary;
 #[cfg(feature = "redact")]
 use ext_php_rs::convert::IntoZval;
-#[cfg(any(feature = "clock", feature = "redact", feature = "webhook"))]
+#[cfg(any(
+    feature = "backoff",
+    feature = "clock",
+    feature = "redact",
+    feature = "webhook"
+))]
 use ext_php_rs::exception::PhpException;
 #[cfg(any(
+    feature = "backoff",
     feature = "clock",
     feature = "named",
     feature = "redact",
@@ -14,10 +20,16 @@ use ext_php_rs::exception::PhpException;
 ))]
 use ext_php_rs::types::Zval;
 
-#[cfg(any(feature = "clock", feature = "redact", feature = "webhook"))]
+#[cfg(any(
+    feature = "backoff",
+    feature = "clock",
+    feature = "redact",
+    feature = "webhook"
+))]
 use crate::failure;
 
 #[cfg(any(
+    feature = "backoff",
     feature = "clock",
     feature = "named",
     feature = "redact",
@@ -29,7 +41,12 @@ pub(crate) fn bytes(value: &Zval) -> Option<&[u8]> {
     value.zend_str().map(ext_php_rs::types::ZendStr::as_bytes)
 }
 
-#[cfg(any(feature = "clock", feature = "redact", feature = "webhook"))]
+#[cfg(any(
+    feature = "backoff",
+    feature = "clock",
+    feature = "redact",
+    feature = "webhook"
+))]
 /// `value` as PHP's `(string)` writes it, by PHP's own conversion, so that
 /// what it accepts and what it refuses are PHP's.
 ///

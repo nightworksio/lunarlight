@@ -28,6 +28,16 @@ pub(crate) fn invalid_argument_exception() -> &'static ClassEntry {
     unsafe { registered(spl_ce_InvalidArgumentException) }
 }
 
+#[cfg(feature = "backoff")]
+/// SPL's `UnexpectedValueException`, for a value read from elsewhere that
+/// is not what it was taken for.
+pub(crate) fn unexpected_value_exception() -> &'static ClassEntry {
+    // SAFETY: as `runtime_exception`'s: SPL wrote the static before any
+    // extension php.ini loads starts, at the class it registered, which
+    // lives until PHP shuts down, and never writes it again.
+    unsafe { registered(spl_ce_UnexpectedValueException) }
+}
+
 #[cfg(feature = "redact")]
 /// SPL's `OverflowException`, for a value larger than is read.
 pub(crate) fn overflow_exception() -> &'static ClassEntry {
@@ -37,7 +47,7 @@ pub(crate) fn overflow_exception() -> &'static ClassEntry {
     unsafe { registered(spl_ce_OverflowException) }
 }
 
-#[cfg(any(feature = "redact", feature = "secret"))]
+#[cfg(any(feature = "backoff", feature = "redact", feature = "secret"))]
 /// `JsonSerializable`, which ext/json registers before any extension that is
 /// loaded with `extension=` starts, and which `json_encode` asks a value for
 /// what to write through.
@@ -75,8 +85,10 @@ unsafe extern "C" {
     static spl_ce_InvalidArgumentException: *mut ClassEntry;
     #[cfg(feature = "redact")]
     static spl_ce_OverflowException: *mut ClassEntry;
+    #[cfg(feature = "backoff")]
+    static spl_ce_UnexpectedValueException: *mut ClassEntry;
     // ext/json's, which is part of every PHP this extension builds against:
     // json cannot be left out of PHP 8.
-    #[cfg(any(feature = "redact", feature = "secret"))]
+    #[cfg(any(feature = "backoff", feature = "redact", feature = "secret"))]
     static php_json_serializable_ce: *mut ClassEntry;
 }

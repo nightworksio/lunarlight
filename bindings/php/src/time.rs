@@ -7,7 +7,7 @@ use jiff::Timestamp;
 
 use crate::{failure, php};
 
-#[cfg(feature = "webhook")]
+#[cfg(any(feature = "backoff", feature = "webhook"))]
 /// The clocks a caller hands over where it tells the time: the extension's
 /// own, and PSR-20's, which a framework's clock implements. Both ask
 /// `now()` for a `DateTimeImmutable`, and an extension cannot implement an
@@ -16,7 +16,7 @@ use crate::{failure, php};
 /// without `clock`, a clock of it is never handed over.
 const CLOCKS: [&str; 2] = ["Lunarlight\\Clock\\Clock", "Psr\\Clock\\ClockInterface"];
 
-#[cfg(feature = "webhook")]
+#[cfg(any(feature = "backoff", feature = "webhook"))]
 /// The instant `clock` tells, a `Lunarlight\Clock\Clock` or a PSR-20
 /// `ClockInterface`, by its `now()`, or this moment where it is left out, as
 /// PHP's clock tells it.
@@ -85,6 +85,7 @@ pub(crate) fn instant(when: Option<&Zval>) -> Result<Timestamp, PhpException> {
         .map_err(|_| failure::type_error("the date is outside the years the engine reads"))
 }
 
+#[cfg(any(feature = "clock", feature = "webhook"))]
 /// `instant` as a `DateTimeImmutable` in UTC, as
 /// `DateTimeImmutable::createFromTimestamp` makes one.
 ///

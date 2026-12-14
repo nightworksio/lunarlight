@@ -11,6 +11,8 @@ use ext_php_rs::prelude::*;
 #[php_module]
 pub fn get_module(module: ModuleBuilder) -> ModuleBuilder {
     let module = module.name("lunarlight").startup_function(startup);
+    #[cfg(feature = "backoff")]
+    let module = crate::backoff::register(module);
     #[cfg(feature = "cbor")]
     let module = crate::cbor::register(module);
     #[cfg(feature = "clock")]

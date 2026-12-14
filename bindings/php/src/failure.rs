@@ -9,6 +9,7 @@
 #[cfg(any(feature = "messageformat", feature = "statement"))]
 use ext_php_rs::builders::{ClassBuilder, ClassProperty};
 #[cfg(any(
+    feature = "backoff",
     feature = "clock",
     feature = "messageformat",
     feature = "statement",
@@ -16,6 +17,7 @@ use ext_php_rs::builders::{ClassBuilder, ClassProperty};
 ))]
 use ext_php_rs::convert::IntoZval;
 #[cfg(any(
+    feature = "backoff",
     feature = "clock",
     feature = "messageformat",
     feature = "redact",
@@ -28,9 +30,15 @@ use ext_php_rs::exception::PhpException;
 use ext_php_rs::exception::PhpResult;
 #[cfg(any(feature = "messageformat", feature = "statement"))]
 use ext_php_rs::flags::{ClassFlags, PropertyFlags};
-#[cfg(any(feature = "clock", feature = "redact", feature = "webhook"))]
+#[cfg(any(
+    feature = "backoff",
+    feature = "clock",
+    feature = "redact",
+    feature = "webhook"
+))]
 use ext_php_rs::types::ZendCallable;
 #[cfg(any(
+    feature = "backoff",
     feature = "clock",
     feature = "messageformat",
     feature = "statement",
@@ -40,6 +48,7 @@ use ext_php_rs::types::ZendObject;
 #[cfg(any(feature = "messageformat", feature = "statement"))]
 use ext_php_rs::types::ZendStr;
 #[cfg(any(
+    feature = "backoff",
     feature = "clock",
     feature = "messageformat",
     feature = "redact",
@@ -49,6 +58,7 @@ use ext_php_rs::types::ZendStr;
 use ext_php_rs::types::Zval;
 use ext_php_rs::zend::ce;
 #[cfg(any(
+    feature = "backoff",
     feature = "clock",
     feature = "messageformat",
     feature = "statement",
@@ -64,7 +74,12 @@ use ext_php_rs::zend::{ClassEntry, ExecutorGlobals};
 ))]
 use lunarlight_bridge::Failure;
 
-#[cfg(any(feature = "clock", feature = "redact", feature = "webhook"))]
+#[cfg(any(
+    feature = "backoff",
+    feature = "clock",
+    feature = "redact",
+    feature = "webhook"
+))]
 /// What `method`, a static method written as `Class::method`, answers for
 /// `arguments`.
 ///
@@ -80,6 +95,7 @@ pub(crate) fn call(method: &str, arguments: Vec<&dyn IntoZvalDyn>) -> Result<Zva
 }
 
 #[cfg(any(
+    feature = "backoff",
     feature = "clock",
     feature = "messageformat",
     feature = "statement",
@@ -119,6 +135,7 @@ pub(crate) fn thrown_or(made: Result<Zval, PhpException>) -> PhpException {
 }
 
 #[cfg(any(
+    feature = "backoff",
     feature = "clock",
     feature = "messageformat",
     feature = "redact",
@@ -134,6 +151,7 @@ pub(crate) fn thrown() -> PhpException {
 }
 
 #[cfg(any(
+    feature = "backoff",
     feature = "cbor",
     feature = "clock",
     feature = "locale",
@@ -151,6 +169,7 @@ pub(crate) fn failed(what: &str, why: impl std::fmt::Display) -> PhpException {
 }
 
 #[cfg(any(
+    feature = "backoff",
     feature = "clock",
     feature = "messageformat",
     feature = "redact",
@@ -162,6 +181,7 @@ pub(crate) fn failed(what: &str, why: impl std::fmt::Display) -> PhpException {
 const MISSING: &str = "PHP has no such class or function";
 
 #[cfg(any(
+    feature = "backoff",
     feature = "clock",
     feature = "locale",
     feature = "messageformat",
@@ -176,6 +196,7 @@ pub(crate) fn type_error(message: impl Into<String>) -> PhpException {
 }
 
 #[cfg(any(
+    feature = "backoff",
     feature = "cbor",
     feature = "clock",
     feature = "messageformat",

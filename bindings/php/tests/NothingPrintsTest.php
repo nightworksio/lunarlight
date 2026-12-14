@@ -7,6 +7,19 @@ namespace Lunarlight\Native\Tests;
 use Closure;
 use DateTimeImmutable;
 use Exception;
+use Lunarlight\Backoff\Admission;
+use Lunarlight\Backoff\Backoff;
+use Lunarlight\Backoff\Breaker;
+use Lunarlight\Backoff\Bucket;
+use Lunarlight\Backoff\Draw;
+use Lunarlight\Backoff\Jitter;
+use Lunarlight\Backoff\Outcome;
+use Lunarlight\Backoff\Rate;
+use Lunarlight\Backoff\Taken;
+use Lunarlight\Backoff\Target;
+use Lunarlight\Backoff\Trip;
+use Lunarlight\Backoff\UnreadableBreaker;
+use Lunarlight\Backoff\UnreadableBucket;
 use Lunarlight\Cbor\CborError;
 use Lunarlight\Cbor\Document;
 use Lunarlight\Cbor\Entries;
@@ -95,6 +108,31 @@ final class NothingPrintsTest extends TestCase
         $token = self::idToken();
 
         return [
+            // backoff
+            Backoff::class => [static fn(): object => Backoff::standard(), self::SHOWN],
+            Jitter::class => [static fn(): object => Jitter::tenth(), self::SHOWN],
+            Draw::class => [null, self::SHOWN],
+            Target::class => [static fn(): object => Target::of(self::SECRET), self::SHOWN],
+            Trip::class => [static fn(): object => Trip::standard(), self::SHOWN],
+            Admission::class => [static fn(): object => Breaker::closed()->admit(Trip::standard()), self::SHOWN],
+            Outcome::class => [static fn(): object => Outcome::failedAbout(self::SECRET), self::SHOWN],
+            Breaker::class => [
+                static fn(): object => Breaker::fromArray(['failures' => 1, 'trips' => 0, 'target' => 7]),
+                self::SHOWN,
+            ],
+            UnreadableBreaker::class => [
+                static fn(): object => self::thrown(static fn(): mixed => Breaker::fromArray([self::SECRET => 1])),
+                self::SHOWN,
+            ],
+            Rate::class => [static fn(): object => new Rate(1000, 2), self::SHOWN],
+            Taken::class => [static fn(): object => Bucket::full()->take(new Rate(1000)), self::SHOWN],
+            Bucket::class => [static fn(): object => Bucket::fromArray(['full_at_ms' => 1]), self::SHOWN],
+            UnreadableBucket::class => [
+                static fn(): object => self::thrown(
+                    static fn(): mixed => Bucket::fromArray(['full_at_ms' => self::SECRET]),
+                ),
+                self::SHOWN,
+            ],
             // cbor
             CborError::class => [
                 static fn(): object => self::thrown(static fn(): mixed => Document::read(self::cbor() . "\x00")),
@@ -328,6 +366,10 @@ final class NothingPrintsTest extends TestCase
     public static function refusals(): array
     {
         return [
+            'a kept breaker that holds a text' => [
+                static fn(): mixed => Breaker::fromArray(['failures' => self::SECRET, 'trips' => 0]),
+            ],
+            'a kept bucket of another member' => [static fn(): mixed => Bucket::fromArray([self::SECRET => 1])],
             'a vendor there is not' => [static fn(): mixed => new Verifier('nobody', self::SECRET)],
             // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
             'a key that is no key' => [static fn(): mixed => new Verifier('stripe', self::SECRET, [self::SECRET])],

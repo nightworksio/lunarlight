@@ -2,6 +2,8 @@
 //!
 //! Each component is behind a feature of its own name (SPEC 2.3):
 //!
+//! - `backoff`: how long to wait before trying again, a circuit breaker,
+//!   and a token bucket, each a value a store keeps;
 //! - `cbor`: CBOR read in the one canonical form CTAP2 writes it, within
 //!   bounds;
 //! - `clock`: the interface a component is told the time through, the
@@ -26,9 +28,9 @@
 //! no engine. A port only PHP can answer, an application's functions or the
 //! store a delivery is accepted once by, is asked through the bridge's
 //! question loop, and answered by the callable or the object PHP handed
-//! over. A component the extension alone carries, as `secret`, `cbor`,
-//! `clock`, `named` or `shown`, is glue over its crate, which calls what PHP handed
-//! over as it calls its own port.
+//! over. A component the extension alone carries, as `secret`, `backoff`,
+//! `cbor`, `clock`, `named` or `shown`, is glue over its crate, which calls
+//! what PHP handed over as it calls its own port.
 //!
 //! The classes of those five are under `Lunarlight\Native\<Component>\`,
 //! and every other component's under `Lunarlight\<Component>\`; each takes
@@ -52,6 +54,8 @@
 //! principle 6). It holds it only where PHP's memory is read without a
 //! safe wrapper, and every block says why that is sound.
 
+#[cfg(feature = "backoff")]
+mod backoff;
 #[cfg(any(feature = "cbor", feature = "locale", feature = "webhook"))]
 mod cases;
 #[cfg(feature = "cbor")]
@@ -59,6 +63,7 @@ mod cbor;
 #[cfg(feature = "clock")]
 mod clock;
 #[cfg(any(
+    feature = "backoff",
     feature = "cbor",
     feature = "locale",
     feature = "redact",
@@ -69,6 +74,7 @@ mod entries;
 #[cfg(feature = "cbor")]
 mod enumeration;
 #[cfg(any(
+    feature = "backoff",
     feature = "cbor",
     feature = "clock",
     feature = "locale",
@@ -98,6 +104,7 @@ mod module;
 #[cfg(feature = "named")]
 mod named;
 #[cfg(any(
+    feature = "backoff",
     feature = "cbor",
     feature = "clock",
     feature = "named",
@@ -114,13 +121,14 @@ mod shown;
 #[cfg(feature = "statement")]
 mod statement;
 #[cfg(any(
+    feature = "backoff",
     feature = "cbor",
     feature = "locale",
     feature = "redact",
     feature = "webhook"
 ))]
 mod thrown;
-#[cfg(any(feature = "clock", feature = "webhook"))]
+#[cfg(any(feature = "backoff", feature = "clock", feature = "webhook"))]
 mod time;
 mod version;
 #[cfg(feature = "webhook")]

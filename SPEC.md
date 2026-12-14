@@ -332,7 +332,8 @@ wraps a crate, called as the crate calls its port.
 | `secret` | package | yes | no | Values, small in TypeScript: crossing into the module costs more than the work. In PHP the extension is the one implementation, as it is of every component PHP has. |
 | `clock` | package | yes | no | Values, small in TypeScript: crossing into the module costs more than the work. In PHP the extension is the one implementation, as it is of every component PHP has, and its `Clock` is asked as PSR-20's is, so one class of an application's can be both. |
 | `shown` | package | yes | no | Values, small in TypeScript: crossing into the module costs more than the work. In PHP the extension is the one implementation, as it is of every component PHP has. |
-| `codegen`, `schedule`, `problem`, `backoff`, `crypto` (+ `crypto-rustcrypto`), `http`, `json` | package | no | no | Values, small in every language: crossing into a binding costs more than the work. |
+| `backoff` | package | yes | no | Values, small in TypeScript: crossing into the module costs more than the work. In PHP the extension is the one implementation, as it is of every component PHP has, and a breaker and a bucket are told the time by a clock, its `Clock` or PSR-20's. |
+| `codegen`, `schedule`, `problem`, `crypto` (+ `crypto-rustcrypto`), `http`, `json` | package | no | no | Values, small in every language: crossing into a binding costs more than the work. |
 | `activitypub`, `forge`, `gateway`, `mail`, `oauth` | package | no | no | Requests and answers, sessions and documents: a few kilobytes read or written for each message, which crossing into a binding costs more than. |
 | `cassette`, `doctor` | package | no | no | Formats a test or a tool in any language writes and reads. |
 | `config`, `sse`, `yaml` | package | no | no | Text read where the application is: a configuration a person wrote, read once or edited a value at a time, or an event stream, read a chunk at a time. Each package answers the vectors with its own code, and neither binding carries them. |
@@ -342,7 +343,6 @@ wraps a crate, called as the crate calls its port.
 | `bytes` | package | no | no | A structure's bytes read big-endian are a few bytes read once for each structure, which crossing into a binding costs more than. The package of that name is what the other packages share, internal to them, and reads a structure with `ByteReader`, which refuses through the caller's own refusal. |
 | `glob` | package | no | no | A glob is a few dozen bytes read once from a configuration, and matched against each path or name a walk or a request hands over, which crossing into a binding costs more than. |
 | `lines` | package | no | no | A text is indexed once and asked for a line or a column a place at a time, and measured once for each field held to a limit, which crossing into a binding costs more than. |
-| `pace` | package | no | no | A pace, a retry or a breaker wraps the caller's own sender and works out a few numbers for each request it sends, which crossing into a binding costs more than. |
 | `calendar` | package | no | no | A date is three numbers, counted once for each date read, checked or stepped through, which crossing into a binding costs more than. |
 | `units` | package | no | no | A size, a length of time or a rate is a number and a unit, a few bytes read or written for each limit or each figure shown, which crossing into a binding costs more than. |
 | `csv` | package | no | no | A file a person uploads or downloads, read once or written a row at a time, which crossing into a binding costs more than. |
@@ -372,10 +372,10 @@ Each feature of the module has a size budget, gzipped, and
 
 - `ext-lunarlight`, built with `ext-php-rs`. Cargo features pick the
   components compiled in (`secret`, `clock`, `cbor`, `named`, `shown`,
-  `redact`, `webhook`, `statement`, `locale`, `messageformat`) and the
-  parts of one (`webhook-sign`), with one per layer (`base`, `values`,
-  `engines`) that turns on the components of that layer it carries; the
-  default is all of them. PHP ^8.4.
+  `backoff`, `redact`, `webhook`, `statement`, `locale`,
+  `messageformat`) and the parts of one (`webhook-sign`), with one per
+  layer (`base`, `values`, `engines`) that turns on the components of
+  that layer it carries; the default is all of them. PHP ^8.4.
 - It is a Cargo workspace of its own, as `fuzz/` is. It builds against a
   PHP with `php-config` and against libclang, and ext-php-rs's build brings
   crates the main `deny.toml` refuses, which its own `deny.toml` names. So
@@ -678,11 +678,9 @@ lunarlight/
   region put and taken out, a marked file the caller's until a byte of it
   changes, and any byte of any text read as where a TOML reader refused
   it), two of `llm` (`llm_read`, any
-  answer of each provider with any status, anything a host's binding
-  hands back or throws, and any decision of TypeSafe's, an answer that
-  meets its schema or its questions or a refusal of what came back, and
-  `llm_schema`, any JSON as a schema, written again as itself, and any
-  answer checked against one it took),
+  answer of each provider with any status, an answer that meets its schema
+  or a refusal of what came back, and `llm_schema`, any JSON as a schema,
+  written again as itself, and any answer checked against one it took),
   `token_read` (a text nobody signed read against a ring of keys it cannot
   sign with, and a token minted from any purpose, life, subject, nonce and
   time read back as the same claims and hash), `webpush_read` (any

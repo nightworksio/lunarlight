@@ -14,8 +14,8 @@ composer require nightworksio/lunarlight
 ## What it declares
 
 `stubs/` holds a file for each component the extension carries: `secret`,
-`clock`, `cbor`, `named`, `shown`, `redact`, `webhook`, `statement`,
-`locale` and `messageformat`. Each declares the classes the extension
+`clock`, `cbor`, `named`, `shown`, `backoff`, `redact`, `webhook`,
+`statement`, `locale` and `messageformat`. Each declares the classes the extension
 registers for that component under their final names,
 `Lunarlight\<Component>\`, but for those of `redact`, `webhook`,
 `statement`, `locale` and `messageformat` that are no enum, exception or
@@ -25,13 +25,14 @@ getter; what may hold a credential is behind a method, and every parameter
 that may carry one is a `SensitiveParameter`. The extension's README lists
 each class.
 
-Every check that reads the time, of a delivery, of the token it carries or
-of an ID token, is told it by a clock: the extension's own,
-`Lunarlight\Clock\Clock`, or one of PSR-20, `Psr\Clock\ClockInterface`,
-and PHP's own where none is given. Both answer `now()` with a
-`DateTimeImmutable`, so a framework's clock is handed over as it is and a
-test stops time with `Lunarlight\Clock\StoppedClock`. The package requires
-`psr/clock`, which declares PSR-20's, so an analysis knows the type.
+Everything that reads the time, a check of a delivery, of the token it
+carries or of an ID token, and a breaker or a bucket, is told it by a
+clock: the extension's own, `Lunarlight\Clock\Clock`, or one of PSR-20,
+`Psr\Clock\ClockInterface`, and PHP's own where none is given. Both answer
+`now()` with a `DateTimeImmutable`, so a framework's clock is handed over
+as it is and a test stops time with `Lunarlight\Clock\StoppedClock`. The
+package requires `psr/clock`, which declares PSR-20's, so an analysis
+knows the type.
 
 The stubs are never loaded, and nothing autoloads them: the extension
 defines these classes, and declaring one again is an error. A build of the
