@@ -6,17 +6,17 @@ import { own, properties } from '../src/properties.ts';
 
 /** A configuration a person keeps, with a comment for every setting. */
 const KEPT = `# Where each curator is reached.
-sonarr:
+app-x:
   main:
-    base_url: http://sonarr:8989 # the address inside the stack
+    base_url: http://app-x:8001 # the address inside the stack
     api_key: old
     include:
-      - template: sonarr-quality-definition-series
+      - template: app-x-defaults
 
 # Film.
-radarr:
+app-y:
   main:
-    base_url: 'http://radarr:7878'
+    base_url: 'http://app-y:8002'
     api_key: "old"
 `;
 
@@ -37,13 +37,13 @@ function refusal(text: string, path: string, adds = false): string {
 
 describe('a value set', () => {
     test('changes its own bytes and no others', () => {
-        expect(set(KEPT, ['sonarr', 'main', 'base_url'], 'http://other:8989')).toBe(
-            KEPT.replace('http://sonarr:8989 #', 'http://other:8989 #'),
+        expect(set(KEPT, ['app-x', 'main', 'base_url'], 'http://other:8001')).toBe(
+            KEPT.replace('http://app-x:8001 #', 'http://other:8001 #'),
         );
-        const radarr = ['radarr', 'main', 'base_url'];
-        expect(set(KEPT, radarr, "http://it's:1")).toContain("base_url: 'http://it''s:1'\n");
-        expect(set(KEPT, radarr, 'x\ny')).toContain('base_url: "x\\ny"\n');
-        expect(set(KEPT, ['radarr', 'main', 'api_key'], 'a"b')).toContain('api_key: "a\\"b"\n');
+        const other = ['app-y', 'main', 'base_url'];
+        expect(set(KEPT, other, "http://it's:1")).toContain("base_url: 'http://it''s:1'\n");
+        expect(set(KEPT, other, 'x\ny')).toContain('base_url: "x\\ny"\n');
+        expect(set(KEPT, ['app-y', 'main', 'api_key'], 'a"b')).toContain('api_key: "a\\"b"\n');
     });
 
     test.each([
@@ -167,14 +167,14 @@ describe('a value set', () => {
 
 describe('a key put', () => {
     test('is added after the last member of its mapping, as the text writes', () => {
-        expect(put(KEPT, ['sonarr', 'main', 'quality'], 'web')).toBe(
+        expect(put(KEPT, ['app-x', 'main', 'quality'], 'web')).toBe(
             KEPT.replace(
-                '      - template: sonarr-quality-definition-series\n',
-                '      - template: sonarr-quality-definition-series\n    quality: web\n',
+                '      - template: app-x-defaults\n',
+                '      - template: app-x-defaults\n    quality: web\n',
             ),
         );
-        expect(put(KEPT, ['lidarr', 'main', 'api_key'], 'k')).toBe(
-            `${KEPT}lidarr:\n  main:\n    api_key: k\n`,
+        expect(put(KEPT, ['app-z', 'main', 'api_key'], 'k')).toBe(
+            `${KEPT}app-z:\n  main:\n    api_key: k\n`,
         );
         const cases: [string, string[], Scalar, string][] = [
             ['a:\n    b: 1\n', ['a', 'c', 'd'], 2n, 'a:\n    b: 1\n    c:\n        d: 2\n'],
