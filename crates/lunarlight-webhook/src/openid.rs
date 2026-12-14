@@ -1,7 +1,9 @@
 //! Deliveries that carry a signed token instead of a signature: Google
 //! Pub/Sub push with [`verify`], and, with the `id-token` feature, any
 //! `OpenID` Connect ID token, held to the [`Rules`] a caller states, with
-//! [`Rules::check`].
+//! [`Rules::check`], and the activities a channel posts to a bot of
+//! Microsoft's Bot Framework, under the framework's rules, with
+//! [`BotFramework::verify`].
 //!
 //! A pushed token is the bearer token of the delivery's one
 //! `Authorization`, read as `lunarlight-http`'s `Authorization` reads
@@ -46,8 +48,11 @@ use lunarlight_clock::{Clock, whole_second};
 use lunarlight_crypto::jws::{Compact, JwsError};
 use lunarlight_crypto::{Algorithm, JwkSet, Verifier};
 use lunarlight_http::{Authorization, Headers};
+use lunarlight_secret::Secret;
 use serde_json::Value;
 
+#[cfg(feature = "id-token")]
+pub use bot_framework::{BOT_FRAMEWORK_LEEWAY, BotFramework, SERVICE_URL};
 #[cfg(feature = "id-token")]
 pub use id_token::{ALGORITHMS, IdToken, Rules, Screened};
 
@@ -55,6 +60,8 @@ use crate::delivery::one;
 use crate::refused::{Refused, Timing};
 use crate::verified::{ProofKind, Verified};
 
+#[cfg(feature = "id-token")]
+mod bot_framework;
 #[cfg(feature = "id-token")]
 mod id_token;
 #[cfg(feature = "id-token")]
@@ -192,9 +199,9 @@ async fn pushed(
     let malformed = || Refused::Malformed {
         what: HEADER.to_owned(),
     };
-    let credentials = Authorization::parse(&one(headers, HEADER)?).ok_or_else(malformed)?;
-    let written = credentials.bearer().ok_or_else(malformed)?.expose();
-    let token = Compact::read_within(written, MOST).map_err(|error| refused(error, HEADER))?;
+    let written = bearer(headers)?;
+    let token =
+        Compact::read_within(written.expose(), MOST).map_err(|error| refused(error, HEADER))?;
     let claims = serde_json::from_slice::<Value>(token.payload()).map_err(|_| malformed())?;
     // Before the key is looked for, so no token can choose how it is checked.
     let algorithm = token
@@ -210,6 +217,24 @@ async fn pushed(
         id: None,
         until: None,
     })
+}
+
+/// The bearer token of the delivery's one `Authorization`, read as
+/// `lunarlight-http`'s `Authorization` reads credentials: the scheme in any
+/// case, and space around the whole passed over. It is a credential, and
+/// stays one.
+///
+/// # Errors
+///
+/// [`Refused::Missing`] or [`Refused::Repeated`] where the delivery carries
+/// no `Authorization` or more than one, and [`Refused::Malformed`] where it
+/// carries no bearer token.
+fn bearer(headers: &Headers) -> Result<Secret<String>, Refused> {
+    let malformed = || Refused::Malformed {
+        what: HEADER.to_owned(),
+    };
+    let credentials = Authorization::parse(&one(headers, HEADER)?).ok_or_else(malformed)?;
+    credentials.bearer().cloned().ok_or_else(malformed)
 }
 
 /// Whether what the token says is what was expected.

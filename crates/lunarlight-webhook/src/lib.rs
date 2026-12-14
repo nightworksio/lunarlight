@@ -19,8 +19,10 @@
 //!
 //! - With the `id-token` feature, which is off by default, `openid::Rules`:
 //!   any `OpenID` Connect ID token, or a bearer token, held to the rules its
-//!   caller states. A receiver of vendors' deliveries never calls it, and
-//!   leaves it out.
+//!   caller states, and `openid::BotFramework`: the token Microsoft's Bot
+//!   Framework sends with what a channel posts to a bot, held to the
+//!   framework's rules with the keys endorsed for the channel. A receiver of
+//!   vendors' deliveries never calls either, and leaves them out.
 //! - With the `sign` feature, which is off by default, [`sign`]: the
 //!   sending side, a delivery signed under a scheme as its vendor signs
 //!   one, which [`verify`] accepts with the same key.

@@ -12,8 +12,11 @@ use crate::seen::SeenError;
 impl Explain for Refused {
     fn explain(&self, code: Code) -> Problem {
         let todo = match self {
-            Self::NoKey | Self::UnusableKey | Self::UnknownKey => {
+            Self::NoKey | Self::UnusableKey => {
                 "Copy the key from the vendor's settings again, as it is written there."
+            }
+            Self::UnknownKey => {
+                "Fetch the issuer's keys again, not more than once in a while, and keep those endorsed for the channel where its keys name channels, as the Bot Framework's do; or copy the key from the vendor's settings again, as it is written there."
             }
             Self::Unaddressed => "Verify it with the address the vendor was given.",
             Self::OutsideTolerance {
@@ -118,6 +121,8 @@ mod tests {
         let what = || "x-signature".to_owned();
         let all = [
             (Refused::NoKey, "Copy the key"),
+            (Refused::UnknownKey, "endorsed for the channel"),
+            (Refused::UnknownKey, "copy the key"),
             (Refused::Unaddressed, "address"),
             (
                 Refused::OutsideTolerance {

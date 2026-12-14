@@ -89,6 +89,7 @@ mod runner {
 
         use jiff::Timestamp;
         use lunarlight_crypto::{Algorithm, JwkSet};
+        use lunarlight_http::Headers;
         use lunarlight_secret::Secret;
         use lunarlight_testkit::{FakeClock, answered};
         use lunarlight_webhook::{Refused, Verified, openid};
@@ -171,6 +172,27 @@ mod runner {
             );
             Ok(accepted.verified().clone())
         }
+
+        /// The Bot Framework's token a `bot_framework` input's delivery
+        /// carries, checked at `now` with the keys of its set endorsed for
+        /// its channel.
+        pub(super) fn bot_framework(
+            given: &Value,
+            headers: &Headers,
+            now: Timestamp,
+        ) -> Result<Verified, Refused> {
+            let text = |name: &str| given[name].as_str().unwrap();
+            let cloud = given["cloud"]
+                .as_str()
+                .map_or(openid::BotFramework::Public, |name| {
+                    openid::BotFramework::named(name).unwrap()
+                });
+            let set = given["jwks"].to_string();
+            let keys = openid::BotFramework::endorsed(set.as_bytes(), text("channel"))?;
+            let clock = FakeClock::at(now);
+            let checked = cloud.verify(&verifier(), headers, text("app_id"), &keys, &clock);
+            Ok(answered(checked).unwrap()?.verified().clone())
+        }
     }
 
     fn answer(input: &Value) -> Result<Verified, Refused> {
@@ -197,6 +219,10 @@ mod runner {
         #[cfg(feature = "id-token")]
         if let Some(given) = input.get("id_token") {
             return once(input, id_token::id_token(given, now)?, now);
+        }
+        #[cfg(feature = "id-token")]
+        if let Some(given) = input.get("bot_framework") {
+            return once(input, id_token::bot_framework(given, &headers, now)?, now);
         }
         let body = &described::bytes(input, "body").unwrap();
         let keys: Keys = list(&input["keys"])
@@ -242,11 +268,12 @@ mod runner {
         lunarlight_testkit::vectors::answer_vectors_with(
             concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/webhook"),
             "webhook",
-            // Without the `id-token` feature, the vectors of an ID token are
-            // passed over: nothing here checks one. Without `sign`, nor are
-            // those of signing.
+            // Without the `id-token` feature, the vectors of an ID token and
+            // of the Bot Framework's are passed over: nothing here checks
+            // one. Without `sign`, nor are those of signing.
             |case, text| {
-                let held = (cfg!(feature = "id-token") || !case.starts_with("id-token/"))
+                let token = case.starts_with("id-token/") || case.starts_with("bot-framework/");
+                let held = (cfg!(feature = "id-token") || !token)
                     && (cfg!(feature = "sign") || !case.starts_with("sign/"));
                 held.then(|| without_seams(&text))
             },
