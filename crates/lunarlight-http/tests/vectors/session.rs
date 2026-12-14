@@ -1,9 +1,10 @@
 //! The `session/signed/` cases: flows sent through one session, as the head
 //! of `vectors.rs` describes them.
 
-use lunarlight_http::{Flow, Headers, Jar, Method, Request, Response, Session, SessionError, Step};
+use lunarlight_http::{Headers, Jar, Method, Request, Response, Session, SessionError};
 use lunarlight_secret::SecretText;
 use lunarlight_testkit::FakeClock;
+use lunarlight_testkit::exchange::{self, Each};
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
 
@@ -27,48 +28,13 @@ pub(crate) struct Answered {
     pub(crate) headers: Vec<(String, String)>,
 }
 
-/// Asks for each URL in turn with `GET`, and finds the status each was
-/// answered with.
-struct Each {
-    urls: Vec<String>,
-    found: Vec<u16>,
-}
-
-impl Flow for Each {
-    type Output = Vec<u16>;
-    type Error = SessionError;
-
-    fn start(&mut self) -> Request {
-        self.found.clear();
-        get(&self.urls[0])
-    }
-
-    fn answer(&mut self, response: Response) -> Result<Step<Vec<u16>>, SessionError> {
-        self.found.push(response.status);
-        Ok(match self.urls.get(self.found.len()) {
-            Some(url) => Step::Send(get(url)),
-            None => Step::Done(std::mem::take(&mut self.found)),
-        })
-    }
-}
-
-fn get(url: &str) -> Request {
-    Request::new(Method::Get, SecretText::plain(url))
-}
-
 /// A request sent, as a vector holds it: its method and URL, its `Cookie`,
 /// and the header the session rides in.
 fn seen(request: &Request, header: Option<&str>) -> Json {
-    let shown = |name: &str| {
-        request
-            .headers
-            .get(name)
-            .map(|value| value.expose().to_string())
-    };
     json!({
         "request": format!("{} {}", request.method.as_str(), &*request.url.expose()),
-        "cookie": shown("Cookie"),
-        "header": header.and_then(shown),
+        "cookie": exchange::header(request, "Cookie"),
+        "header": header.and_then(|name| exchange::header(request, name)),
     })
 }
 
@@ -97,26 +63,17 @@ pub(crate) fn answer(input: &Input) -> Json {
         .answers
         .clone()
         .expect("the vector names its answers")
-        .into_iter();
+        .into_iter()
+        .map(|next| Response::new(next.status, Headers::received(next.headers), ""));
     let mut sent = Vec::new();
     let mut runs = Vec::new();
     for urls in input.runs.clone().expect("the vector names its runs") {
-        let mut flow = session.signed(Each {
-            urls,
-            found: Vec::new(),
-        });
-        let mut request = flow.start();
-        let outcome = loop {
-            sent.push(seen(&request, header));
-            let next = answers.next().expect("the vector answers each request sent");
-            let response = Response::new(next.status, Headers::received(next.headers), "");
-            match flow.answer(response) {
-                Ok(Step::Send(following)) => request = following,
-                Ok(Step::Done(found)) => break json!({ "found": found }),
-                Err(refused) => {
-                    break json!({ "error": refused.kind(), "status": refused.status() });
-                }
-            }
+        let mut flow = session.signed(Each::<SessionError>::new(urls));
+        let ran = exchange::driven(&mut flow, &mut answers);
+        sent.extend(ran.sent.iter().map(|request| seen(request, header)));
+        let outcome = match ran.came.expect("the vector answers each request sent") {
+            Ok(found) => json!({ "found": found }),
+            Err(refused) => json!({ "error": refused.kind(), "status": refused.status() }),
         };
         runs.push(outcome);
     }
