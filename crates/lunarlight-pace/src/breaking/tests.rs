@@ -101,6 +101,28 @@ fn a_trial_closes_it_and_one_at_a_time_is_let_through() {
 }
 
 #[test]
+fn a_trial_given_up_as_it_goes_says_nothing_and_the_next_is_the_trial() {
+    let http = answering(&[503, 503])
+        .silent(Method::Get, NOTES)
+        .answering(Method::Get, NOTES, status(200));
+    let clock = FakeClock::default();
+    let held = Held::default();
+    let breaking = Breaking::new(&http, &clock, &held, TRIP);
+    sent(&breaking).unwrap();
+    sent(&breaking).unwrap();
+    clock.advance(Duration::from_secs(10));
+    // The trial goes, and is given up before its answer comes.
+    assert!(lunarlight_port::poll_once(breaking.send(get())).is_pending());
+    assert_eq!(breaking.unsettled().len(), 1);
+    // The next admission settles it as saying nothing, so the next request
+    // is the trial, and not refused as another's is out.
+    assert_eq!(sent(&breaking), Ok(200));
+    assert_eq!(held.breaker(), Breaker::CLOSED);
+    assert!(breaking.unsettled().is_empty());
+    http.finish().unwrap();
+}
+
+#[test]
 fn which_answers_are_failures() {
     let failed = Outcome::Failed(None);
     for (answer, expected) in [
@@ -332,7 +354,7 @@ fn it_is_an_http_of_any_kind_and_shows_no_closure() {
         "{shown}"
     );
     assert!(
-        shown.ends_with("hints: [], targeted: true, drawing: false }"),
+        shown.ends_with("hints: [], targeted: true, drawing: false, unsettled: 0 }"),
         "{shown}"
     );
     http.finish().unwrap();

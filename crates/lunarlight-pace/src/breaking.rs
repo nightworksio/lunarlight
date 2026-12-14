@@ -1,6 +1,7 @@
 //! A client that stops asking a service that keeps failing.
 
 use std::fmt;
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use jiff::Timestamp;
 use lunarlight_backoff::{Admission, AdmissionKind, Breaker, Outcome, Target, Trip};
@@ -29,6 +30,12 @@ const TRIES: usize = 8;
 /// nothing; and every other answer closes it. A
 /// failure is counted against the [`Target`] the request is about, where
 /// [`targeted`](Self::targeted) says which.
+///
+/// A request given up as it goes, its future dropped before its answer
+/// came, says nothing either: the next admission settles it so, before it
+/// reads the breaker, so a trial it was is given back and the next request
+/// is the trial, where it would otherwise hold the breaker half-open, and
+/// refuse every request, until its hold ran out.
 ///
 /// A refused request is an [`HttpError`] of kind
 /// [`Refused`](UnansweredKind::Refused) whose reason is a [`Tripped`],
@@ -97,6 +104,9 @@ pub struct Breaking<H, C, K> {
     hints: Vec<Hint>,
     targeting: Option<Targeting>,
     random: Option<Box<dyn Random + Send>>,
+    /// The admissions of requests given up as they went, which the next
+    /// admission settles as saying nothing.
+    unsettled: Mutex<Vec<Admission>>,
 }
 
 /// What reads the target a request is about.
@@ -114,6 +124,7 @@ impl<H: fmt::Debug, C: fmt::Debug, K: fmt::Debug> fmt::Debug for Breaking<H, C, 
             .field("hints", &self.hints)
             .field("targeted", &self.targeting.is_some())
             .field("drawing", &self.random.is_some())
+            .field("unsettled", &self.unsettled().len())
             .finish()
     }
 }
@@ -131,6 +142,7 @@ impl<H, C, K> Breaking<H, C, K> {
             hints: Vec::new(),
             targeting: None,
             random: None,
+            unsettled: Mutex::new(Vec::new()),
         }
     }
 
@@ -165,18 +177,31 @@ impl<H, C, K> Breaking<H, C, K> {
         self.random = Some(Box::new(random));
         self
     }
+
+    /// Nothing panics while it holds the admissions given up, and a list
+    /// that was held by a thread that panicked elsewhere is still right.
+    fn unsettled(&self) -> MutexGuard<'_, Vec<Admission>> {
+        self.unsettled.lock().unwrap_or_else(PoisonError::into_inner)
+    }
 }
 
 impl<H, C: Clock, K: Kept> Breaking<H, C, K> {
     /// Whether a request may go now, with the breaker kept holding it where
     /// it is the trial; the admission is handed to [`settle`](Self::settle)
-    /// once the request is answered. A [`Tripped`] where it may not.
+    /// once the request is answered. A [`Tripped`] where it may not. The
+    /// requests given up as they went are settled first, as saying nothing.
     ///
     /// # Errors
     ///
     /// Where the breaker is open, its trial is out, or the store cannot
     /// keep it.
     pub async fn admit(&self) -> Result<Admission, Tripped> {
+        // A request given up as it went said nothing of the service. A
+        // store that cannot keep that refuses this request below.
+        let given_up = std::mem::take(&mut *self.unsettled());
+        for admission in given_up {
+            let _ = self.settle(admission, Outcome::Untold).await;
+        }
         let now = self.clock.now();
         let admission = self
             .change(|breaker| breaker.admit(&self.trip, now))
@@ -230,7 +255,13 @@ impl<H: Http, C: Clock, K: Kept> Http for Breaking<H, C, K> {
             .admit()
             .await
             .map_err(|tripped| HttpError::new(UnansweredKind::Refused, &request.url, tripped))?;
+        let going = Going {
+            breaking: self,
+            admission,
+            answered: false,
+        };
         let answer = self.client.send(request).await;
+        let admission = going.answered();
         let outcome = match outcome(&answer, &self.hints) {
             Outcome::Failed(_) => Outcome::Failed(target),
             outcome => outcome,
@@ -239,6 +270,35 @@ impl<H: Http, C: Clock, K: Kept> Http for Breaking<H, C, K> {
         // store cannot keep now refuses the next request instead.
         let _ = self.settle(admission, outcome).await;
         answer
+    }
+}
+
+/// A request let through and not answered yet.
+///
+/// Let go of before its answer comes, as a request given up as it goes is,
+/// it leaves its admission for the next admission to settle as saying
+/// nothing: it cannot be settled as it is let go of, since the store is
+/// written by waiting.
+struct Going<'b, H, C, K> {
+    breaking: &'b Breaking<H, C, K>,
+    admission: Admission,
+    /// Whether its answer came.
+    answered: bool,
+}
+
+impl<H, C, K> Going<'_, H, C, K> {
+    /// Its answer came: its admission, to be settled with what it says.
+    fn answered(mut self) -> Admission {
+        self.answered = true;
+        self.admission
+    }
+}
+
+impl<H, C, K> Drop for Going<'_, H, C, K> {
+    fn drop(&mut self) {
+        if !self.answered {
+            self.breaking.unsettled().push(self.admission);
+        }
     }
 }
 
