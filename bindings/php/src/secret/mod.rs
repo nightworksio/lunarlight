@@ -18,11 +18,10 @@ mod withholder;
 use ext_php_rs::binary::Binary;
 use ext_php_rs::binary_slice::BinarySlice;
 use ext_php_rs::builders::{FunctionBuilder, ModuleBuilder};
-use ext_php_rs::convert::IntoZval;
 use ext_php_rs::exception::PhpException;
 use ext_php_rs::flags::{ClassFlags, DataType};
 use ext_php_rs::prelude::*;
-use ext_php_rs::types::Zval;
+use ext_php_rs::types::{ZendClassObject, Zval};
 use ext_php_rs::zend::ce;
 use lunarlight_secret::REDACTED;
 
@@ -171,14 +170,13 @@ impl Secret {
     }
 
     /// The secret of a text, as PHP holds one.
-    ///
-    /// # Errors
-    ///
-    /// None in practice: memory for the object.
-    pub(crate) fn object(secret: &lunarlight_secret::Secret<String>) -> PhpResult<Zval> {
+    pub(crate) fn object(secret: &lunarlight_secret::Secret<String>) -> Zval {
         let value = secret.expose().as_bytes();
-        Self::made(value, secret.name())
-            .into_zval(false)
-            .map_err(PhpException::from)
+        let mut object = ZendClassObject::new(Self::made(value, secret.name()));
+        // The value takes a reference of its own, and the box lets go of
+        // the one it held as it drops.
+        let mut held = Zval::new();
+        held.set_object(object.get_mut_zend_obj());
+        held
     }
 }

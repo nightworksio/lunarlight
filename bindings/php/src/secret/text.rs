@@ -120,7 +120,7 @@ impl SecretText {
     pub fn secrets(&self) -> PhpResult<ZBox<ZendHashTable>> {
         let mut secrets = ZendHashTable::new();
         for secret in self.0.secrets() {
-            secrets.push(Secret::object(secret)?)?;
+            secrets.push(Secret::object(secret))?;
         }
         Ok(secrets)
     }
@@ -141,7 +141,7 @@ impl SecretText {
         for segment in self.0.segments() {
             match segment {
                 Segment::Plain(plain) => segments.push(plain.as_str())?,
-                Segment::Secret(secret) => segments.push(Secret::object(secret)?)?,
+                Segment::Secret(secret) => segments.push(Secret::object(secret))?,
             }
         }
         Ok(segments)
@@ -220,10 +220,8 @@ const STAND_IN: &str = "what stands in for a secret is a callable";
 
 /// What `asked` answers stands in for `secret`, handed to it as a `Secret`.
 fn stood_in(asked: &Asked, secret: &lunarlight_secret::Secret<String>) -> String {
-    match Secret::object(secret) {
-        Ok(secret) => asked.ask(&secret, text_of, "what stands in for a secret is a string"),
-        Err(failed) => asked.failed(failed),
-    }
+    let secret = Secret::object(secret);
+    asked.ask(&secret, text_of, "what stands in for a secret is a string")
 }
 
 /// The text `answer` is, where it is a string.
