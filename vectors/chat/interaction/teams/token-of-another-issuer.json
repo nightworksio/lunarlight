@@ -41,6 +41,6 @@
     }
   },
   "expect": {
-    "refused": "wrong_issuer"
+    "error": "wrong_issuer"
   }
 }

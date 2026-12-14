@@ -41,6 +41,6 @@
     }
   },
   "expect": {
-    "refused": "unknown_key"
+    "error": "unknown_key"
   }
 }

@@ -20,6 +20,6 @@
     ]
   },
   "expect": {
-    "refused": "wrong_signature"
+    "error": "wrong_signature"
   }
 }
