@@ -14,7 +14,7 @@ use serde_json::json;
 use crate::der::MOST_TAG_NUMBER;
 use crate::password::{
     FEWEST_HASH_BYTES, FEWEST_SALT_BYTES, Hashing, MOST_BCRYPT_BYTES, MOST_HASH_BYTES,
-    MOST_SALT_BYTES, MOST_WRITTEN_BYTES, QT_ITERATIONS,
+    MOST_SALT_BYTES, MOST_WRITTEN_BYTES,
 };
 use crate::vapid::{LIFETIME, MOST_AUDIENCE_BYTES, MOST_LIFETIME, MOST_SUBJECT_BYTES};
 use crate::{
@@ -22,23 +22,26 @@ use crate::{
     MOST_PUSH_BYTES, PUSH_RECORD_SIZE, SALT_LENGTH,
 };
 
-/// The defaults and the bounds of a password's hash.
-fn password() -> serde_json::Value {
-    let (
+/// What a way of hashing is made of: Argon2id's memory, passes and lanes,
+/// bcrypt's cost and Qt's iterations.
+fn parameters(hashing: Hashing) -> serde_json::Value {
+    match hashing {
         Hashing::Argon2id {
             memory,
             passes,
             lanes,
-        },
-        Hashing::Bcrypt { cost },
-    ) = (Hashing::ARGON2ID, Hashing::BCRYPT)
-    else {
-        panic!("each default is of its own form");
-    };
+        } => json!({ "lanes": lanes, "memory": memory, "passes": passes }),
+        Hashing::Bcrypt { cost } => json!(cost),
+        Hashing::QtPbkdf2Sha512 { iterations } => json!(iterations),
+    }
+}
+
+/// The defaults and the bounds of a password's hash.
+fn password() -> serde_json::Value {
     let limits = crate::password::Limits::new();
     json!({
-        "argon2id": { "lanes": lanes, "memory": memory, "passes": passes },
-        "bcrypt_cost": cost,
+        "argon2id": parameters(Hashing::ARGON2ID),
+        "bcrypt_cost": parameters(Hashing::BCRYPT),
         "fewest_hash_bytes": FEWEST_HASH_BYTES,
         "fewest_salt_bytes": FEWEST_SALT_BYTES,
         "limits": {
@@ -51,7 +54,7 @@ fn password() -> serde_json::Value {
         "most_hash_bytes": MOST_HASH_BYTES,
         "most_salt_bytes": MOST_SALT_BYTES,
         "most_written_bytes": MOST_WRITTEN_BYTES,
-        "qt_iterations": QT_ITERATIONS,
+        "qt_iterations": parameters(Hashing::QT_PBKDF2_SHA512),
         "salt_length": crate::password::SALT_LENGTH,
     })
 }
