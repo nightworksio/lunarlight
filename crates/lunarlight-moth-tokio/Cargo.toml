@@ -62,7 +62,7 @@ jiff.workspace = true
 # The errands the tests' queues carry.
 lunarlight-json.workspace = true
 # The fakes: a clock and its timer, and a directory of a test's own.
-lunarlight-testkit = { workspace = true, features = ["clock"] }
+lunarlight-testkit = { workspace = true, features = ["clock", "schedule"] }
 tokio = { workspace = true, features = ["io-util", "macros", "rt", "test-util"] }
 
 # A signal raised by a test to the process it runs in.

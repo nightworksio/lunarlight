@@ -2,9 +2,8 @@ use std::io;
 use std::sync::Mutex;
 
 use jiff::Timestamp;
-use jiff::tz::TimeZone;
 use lunarlight_moth::{Fired, Line};
-use lunarlight_schedule::Cron;
+use lunarlight_testkit::schedule::utc;
 use lunarlight_testkit::{FakeClock, FakeTimer};
 use tokio::sync::watch;
 
@@ -14,7 +13,7 @@ use crate::testing::{redacted, said};
 
 /// The schedule of `cron`, on the wall clock of UTC.
 fn schedule(cron: &str) -> Schedule {
-    Schedule::new(Cron::parse(cron).unwrap(), TimeZone::UTC)
+    utc(cron).unwrap()
 }
 
 fn at(text: &str) -> Timestamp {
