@@ -159,9 +159,10 @@ mod tests {
             step("b", &ran, true),
             step("c", &ran, false),
         ];
-        let Poll::Ready(Err(failed)) = poll_once(run(steps)) else {
-            panic!("the second step fails at once");
-        };
+        // The second step fails at once.
+        let failed = lunarlight_testkit::answered(run(steps))
+            .unwrap()
+            .unwrap_err();
         assert_eq!(*ran.lock().unwrap(), ["a", "b"]);
         assert_eq!(failed.kind(), "failed");
         assert_eq!(failed.step(), "b");

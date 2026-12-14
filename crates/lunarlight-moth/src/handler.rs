@@ -126,3 +126,6 @@ handler!(
     (A7, a7),
     (A8, a8)
 );
+
+#[cfg(test)]
+mod tests;
