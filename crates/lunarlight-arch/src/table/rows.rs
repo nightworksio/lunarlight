@@ -493,7 +493,10 @@ pub(super) const ROWS: &[Component] = &[
         outside: Some(&["http", "spin-sdk"]),
         ..Row::new("lunarlight-moth-spin", Layer::MothHosts, Role::Host)
     },
-    // A Fastly Compute service, through `fastly`.
+    // A Fastly Compute service, through `fastly`. A workspace of its own,
+    // `standalone/lunarlight-moth-fastly`, beside the adapters it gives the
+    // application: Fastly's library brings second versions of crates the
+    // root's lockfile holds one of.
     Component {
         outside: Some(&["fastly", "http"]),
         ..Row::new("lunarlight-moth-fastly", Layer::MothHosts, Role::Host)

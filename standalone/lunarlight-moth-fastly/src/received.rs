@@ -1,0 +1,61 @@
+//! A request as Fastly hands it over, made the `http` crate's request the
+//! application answers.
+
+use std::io::Read;
+
+use http::{HeaderMap, HeaderName, HeaderValue, Method, Request, Uri, Version};
+
+use crate::body;
+use crate::unserved::Unserved;
+
+/// A request as the host received it: its method, its URL, its version and
+/// its headers as Fastly's library holds them, which are the `http` crate's
+/// types, and its body, not yet read.
+pub(crate) struct Received<'h, H, R> {
+    /// Its method.
+    pub(crate) method: &'h Method,
+    /// Its whole URL, as Fastly writes it: scheme, host, path and query.
+    pub(crate) url: &'h str,
+    /// The version of HTTP it arrived over.
+    pub(crate) version: Version,
+    /// Its headers, in the order they arrived.
+    pub(crate) headers: H,
+    /// Its body.
+    pub(crate) body: R,
+}
+
+impl<'h, H, R> Received<'h, H, R>
+where
+    H: IntoIterator<Item = (&'h HeaderName, &'h HeaderValue)>,
+    R: Read,
+{
+    /// The request, with as much of its body as an application that reads
+    /// at most `most` bytes of one is handed (`body::read`).
+    ///
+    /// Its target is its whole URL, as a request a proxy forwards names
+    /// one: the application routes by its path, and its host stays readable
+    /// beside it. Each header is kept, the values of one name in the order
+    /// they arrived.
+    ///
+    /// # Errors
+    ///
+    /// [`Unserved::Target`] where its URL is no URI the `http` crate reads,
+    /// and [`Unserved::Body`] where its body broke off before it was read.
+    pub(crate) fn request(self, most: Option<usize>) -> Result<Request<Vec<u8>>, Unserved> {
+        let uri = Uri::try_from(self.url).map_err(|_| Unserved::Target)?;
+        let mut headers = HeaderMap::new();
+        for (name, value) in self.headers {
+            headers.append(name.clone(), value.clone());
+        }
+        let body = body::read(self.body, &headers, most).map_err(|_| Unserved::Body)?;
+        let mut request = Request::new(body);
+        *request.method_mut() = self.method.clone();
+        *request.uri_mut() = uri;
+        *request.version_mut() = self.version;
+        *request.headers_mut() = headers;
+        Ok(request)
+    }
+}
+
+#[cfg(test)]
+mod tests;

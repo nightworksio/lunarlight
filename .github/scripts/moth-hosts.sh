@@ -5,7 +5,8 @@
 # Compute on wasm32-wasip1. A host reaches its runtime, so it is no core
 # crate and wasm.sh builds none of them. Each host and its target are asked
 # of lunarlight-arch, whose table says them, so a host added there is built
-# here and nothing here changes.
+# here and nothing here changes. A host that is a workspace of its own under
+# standalone/, as Fastly's is, is built from there, by its own lockfile.
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
@@ -22,15 +23,19 @@ fi
 
 for line in "${hosts[@]}"; do
   read -r name target <<< "$line"
+  apart=()
+  if [[ -f "standalone/${name}/Cargo.toml" ]]; then
+    apart=(--manifest-path "standalone/${name}/Cargo.toml")
+  fi
   if [[ "$target" == host ]]; then
     echo "moth-hosts: ${name} on the host"
-    RUSTFLAGS="-D warnings" cargo build --locked -p "$name"
+    RUSTFLAGS="-D warnings" cargo build --locked ${apart[@]+"${apart[@]}"} -p "$name"
   else
     echo "moth-hosts: ${name} for ${target}"
     # The toolchain file installs both wasm32 targets the core crates are
     # built for, and Fastly's is added here; adding one that is installed
     # does nothing.
     rustup target add "$target"
-    RUSTFLAGS="-D warnings" cargo build --locked -p "$name" --target "$target"
+    RUSTFLAGS="-D warnings" cargo build --locked ${apart[@]+"${apart[@]}"} -p "$name" --target "$target"
   fi
 done

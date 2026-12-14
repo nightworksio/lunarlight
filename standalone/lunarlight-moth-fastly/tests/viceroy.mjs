@@ -1,0 +1,124 @@
+// Builds the example into a Compute program, serves it with Viceroy over an empty KV
+// store, asks it over HTTP what a client would, and prints `it conforms`, or each answer
+// that was not what the host promises and exits with a failure.
+//
+// What is asked: that the start ran before the first request was answered, that a
+// request is routed by its path and answered as the application answers it, a `HEAD`
+// with no body, that each request's id is drawn from the host's random bytes or kept
+// where the client sent one, that a body is read as far as the application reads one
+// whether its length is announced or not, and that the KV store keeps what it is given.
+import { execFileSync, spawn } from "node:child_process";
+import { createServer } from "node:net";
+import { join } from "node:path";
+
+const crate = join(import.meta.dirname, "..");
+const built = execFileSync(
+  "cargo",
+  ["build", "--locked", "--example", "service", "--target", "wasm32-wasip1", "--message-format", "json"],
+  { cwd: crate, encoding: "utf8", maxBuffer: 2 ** 30, stdio: ["ignore", "pipe", "inherit"] },
+);
+const wasm = JSON.parse(built.match(/"[^"]*service\.wasm"/)[0]);
+
+// A port that is free, which Viceroy is then told to listen on.
+const port = await new Promise((found, failed) => {
+  const probe = createServer();
+  probe.on("error", failed);
+  probe.listen(0, "127.0.0.1", () => {
+    const { port } = probe.address();
+    probe.close(() => found(port));
+  });
+});
+const url = `http://127.0.0.1:${port}`;
+
+const config = join(crate, "tests", "viceroy.toml");
+const host = spawn("viceroy", ["serve", "-C", config, "--addr", `127.0.0.1:${port}`, wasm], {
+  stdio: ["ignore", "ignore", "inherit"],
+});
+const failures = [];
+try {
+  const gone = new Promise((_, failed) => {
+    host.on("error", failed);
+    host.on("exit", (code) => failed(new Error(`viceroy ended with ${code}`)));
+  });
+  // Viceroy says it listens in words that are not the same in every version, so it is
+  // asked until it answers.
+  const listening = async () => {
+    for (let tried = 0; tried < 300; tried++) {
+      try {
+        return await fetch(`${url}/started`);
+      } catch {
+        await new Promise((waited) => setTimeout(waited, 200));
+      }
+    }
+    throw new Error("viceroy did not listen within a minute");
+  };
+  const first = await Promise.race([listening(), gone]);
+
+  // Each answer to `request` on `path`, with its status, its headers and its body.
+  const ask = async (path, request = {}) => {
+    const answer = await fetch(`${url}${path}`, request);
+    return { status: answer.status, headers: answer.headers, body: await answer.text() };
+  };
+  const expect = (what, found, wanted) => {
+    if (found !== wanted) failures.push(`${what}: ${JSON.stringify(found)}, not ${JSON.stringify(wanted)}`);
+  };
+
+  // The start ran before the first request was answered.
+  expect("GET /started, first", `${first.status} ${await first.text()}`, "200 true");
+
+  // Each request's id is 16 random bytes in hexadecimal, or the one the client sent.
+  const drawn = await ask("/started");
+  const id = drawn.headers.get("x-request-id") ?? "";
+  if (!/^[0-9a-f]{32}$/.test(id)) failures.push(`a drawn request id: ${JSON.stringify(id)}`);
+  const other = (await ask("/started")).headers.get("x-request-id");
+  if (other === id) failures.push(`two requests were given the one id ${id}`);
+  const kept = await ask("/started", { headers: { "x-request-id": "client-7" } });
+  expect("a request id the client sent", kept.headers.get("x-request-id"), "client-7");
+
+  // A request is routed by its path, and a refusal answered as a problem.
+  const missing = await ask("/nowhere");
+  expect("GET /nowhere", missing.status, 404);
+  expect("GET /nowhere's type", missing.headers.get("content-type"), "application/problem+json");
+  const unallowed = await ask("/started", { method: "DELETE" });
+  expect("DELETE /started", unallowed.status, 405);
+  const allowed = (unallowed.headers.get("allow") ?? "").split(", ");
+  if (!allowed.includes("GET")) failures.push(`DELETE /started's Allow: ${allowed.join(", ")}`);
+  const head = await ask("/started", { method: "HEAD" });
+  expect("HEAD /started", `${head.status} ${head.body}`, "200 ");
+
+  // A body is read as far as the application reads one, sixteen bytes.
+  const echoed = await ask("/echo", { method: "POST", body: "sixteen bytes ok" });
+  expect("POST /echo of 16 bytes", `${echoed.status} ${echoed.body}`, "200 sixteen bytes ok");
+  const announced = await ask("/echo", { method: "POST", body: "seventeen bytes!!" });
+  expect("POST /echo of 17 bytes, announced", announced.status, 413);
+  // A body sent in chunks announces no length, and is read to one byte past the limit.
+  const chunks = new ReadableStream({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode("seventeen "));
+      controller.enqueue(new TextEncoder().encode("bytes!!"));
+      controller.close();
+    },
+  });
+  const streamed = await ask("/echo", { method: "POST", body: chunks, duplex: "half" });
+  expect("POST /echo of 17 bytes, in chunks", streamed.status, 413);
+
+  // The KV store keeps a note, and a note replaced.
+  expect("GET /notes/greeting, none", (await ask("/notes/greeting")).status, 404);
+  expect("PUT /notes/greeting", (await ask("/notes/greeting", { method: "PUT", body: "hello" })).status, 204);
+  const made = await ask("/notes/greeting");
+  expect("GET /notes/greeting, made", `${made.status} ${made.body}`, "200 hello");
+  expect("PUT /notes/greeting, again", (await ask("/notes/greeting", { method: "PUT", body: "hi" })).status, 204);
+  const replaced = await ask("/notes/greeting");
+  expect("GET /notes/greeting, replaced", `${replaced.status} ${replaced.body}`, "200 hi");
+} catch (error) {
+  failures.push(String(error));
+} finally {
+  host.kill();
+}
+
+if (failures.length === 0) {
+  console.log("it conforms");
+} else {
+  console.error(failures.join("\n"));
+  process.exitCode = 1;
+}

@@ -1,0 +1,104 @@
+# lunarlight-moth-fastly
+
+Moth on Fastly Compute: each request a service receives answered by an
+application, with the store in a Fastly KV store and egress through
+Fastly's dynamic backends.
+
+A Compute service runs once for each request: Fastly starts the program,
+hands it the request, and ends it once the answer is sent. So `serve`
+does in one call what a host that keeps running does once and then for
+each request: it awaits the application's start, reads the request into
+an `http` crate `Request`, has
+`App::answer` answer it, and sends the
+answer back. It exists where a Compute service runs (`wasm32-wasip1`),
+through the `fastly` crate; anywhere else this crate holds what it hands
+an application, and nothing a program can call.
+
+```rust
+use lunarlight_egress::{Egress, NoResolver, Policy};
+use lunarlight_moth::App;
+use lunarlight_moth_fastly::egress::FastlyHttp;
+use lunarlight_moth_fastly::kv::{Fastly, FastlyKv};
+use lunarlight_moth_fastly::{SystemClock, SystemRandom, egress, serve};
+
+/// What the application's handlers use, as this host gives it.
+struct Context {
+    sessions: FastlyKv<Fastly, SystemRandom>,
+    http: Egress<FastlyHttp, NoResolver>,
+    clock: SystemClock,
+}
+
+async fn home() -> &'static str {
+    "hello"
+}
+
+fn application() -> Result<App<Context>, Box<dyn std::error::Error>> {
+    let store = Fastly::open("sessions")?;
+    let sessions = FastlyKv::overwrite_protection_unproven(store, SystemRandom);
+    let http = egress::client(Policy::STANDARD.names_unchecked())?;
+    let context = Context { sessions, http, clock: SystemClock };
+    Ok(App::new(context).get("/", home)?)
+}
+
+fn main() {
+    serve(application());
+}
+```
+
+## What the application is given
+
+- **The store**: `kv`, which is `lunarlight-store-fastly-kv`, over a KV
+  store the service is linked to, opened by its name. That one writer
+  of several wins rests on Fastly's word alone, as its documentation
+  says, and a deleted key is kept a day as an empty item.
+- **Egress**: `egress`, which is `lunarlight-egress-fastly`, a client
+  held to an egress policy that sends through a backend it makes for
+  each origin. The service has to be allowed dynamic backends.
+- **The time**, `SystemClock`, and **random bytes**, `SystemRandom`,
+  which `serve` also draws each request's id from.
+- **No SQL database, no queue and no scheduled job.** Fastly Compute has
+  none, so an application that asks for one fails to build here, by a
+  port this host does not give, and not at its first message.
+
+The application's lines are written where it names a sink with
+`App::log`: what a Compute program writes
+to its standard error is shown by Fastly's log tail.
+
+## The body
+
+The application says the most of a body it reads,
+`App::most_body`, and no more of one
+is read: none where the request's `Content-Length` announces more, and
+otherwise one byte past it, so that the application refuses the request
+`413` as it refuses every body too long. An application without a limit
+is handed the whole body.
+
+## Waiting
+
+A Compute service has no executor, and needs none: Fastly answers each
+call before the program runs on, so the store and the egress client
+answer when they are first polled. The application's start and its
+answer are each polled once, and one that is not done by then waits for
+something nothing here will ever wake.
+
+## What is answered in the application's place
+
+Each with no body, and with a line on the standard error that says why,
+which names no value of the request:
+
+- `503` where the application could not be built or its start failed:
+  nothing of the request was looked at, and a service that is mended
+  answers it. The line names the step that failed and not its error,
+  whose words may quote what the step connected to, as Moth's own
+  explanation of a start withholds them; for the same reason, the error
+  of an application that was not built is not written.
+- `400` where the request's URL is no URI the `http` crate reads, or
+  its body broke off before it was read.
+- `500` where the application's start or its answer waited.
+
+## Moth
+
+A crate of [Moth](../../.docs/spec/moth.md), the framework built over
+[Lunarlight](../../README.md)'s components, none of which names it. It is
+source-available under the [Hippocratic License 3.0](../../LICENSE.md), which
+is not an open-source licence; [NOTICE.md](../../NOTICE.md) says why.

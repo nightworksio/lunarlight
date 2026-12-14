@@ -1,0 +1,8 @@
+# What Viceroy runs the tests with and serves the example with, linked to an
+# empty KV store of the name the example opens.
+manifest_version = 3
+name = "lunarlight-moth-fastly"
+language = "rust"
+
+[local_server.kv_stores]
+moth-test = []

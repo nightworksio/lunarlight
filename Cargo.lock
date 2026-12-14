@@ -2497,10 +2497,6 @@ name = "lunarlight-moth-contract"
 version = "0.0.0"
 
 [[package]]
-name = "lunarlight-moth-fastly"
-version = "0.0.0"
-
-[[package]]
 name = "lunarlight-moth-lambda"
 version = "0.0.0"
 

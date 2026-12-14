@@ -1,0 +1,71 @@
+# A workspace of its own. Fastly's library brings second versions of crates that
+# the main workspace holds one of. tests/rules.rs checks that the lints below, and
+# what deny.toml allows, are those of the main workspace.
+[workspace]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.98"
+license = "LicenseRef-Hippocratic-3.0"
+repository = "https://github.com/nightworksio/lunarlight"
+authors = ["NightWorksIO"]
+publish = false
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "deny"
+
+[workspace.lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"
+todo = "deny"
+dbg_macro = "deny"
+print_stdout = "deny"
+print_stderr = "deny"
+unimplemented = "deny"
+# `Vec::from_raw_parts` is `unsafe`, which these lints forbid, so this lint
+# can fire only on what a macro of another crate writes; the main workspace
+# allows it for the code `wit_bindgen::generate!` writes.
+same_length_and_capacity = "allow"
+
+[package]
+name = "lunarlight-moth-fastly"
+description = "Moth on Fastly Compute, with the store in Fastly's KV store"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+# The method, the target, the headers and the response, which the
+# application and Fastly's library both hold as this crate's types.
+http = "1"
+# The application a request is answered by.
+lunarlight-moth = { path = "../../crates/lunarlight-moth" }
+# What the host hands the application: the time, its random bytes, which each
+# request's id is drawn from as well, its egress and its KV store. The two
+# adapters are workspaces of their own beside this one.
+lunarlight-clock = { path = "../../crates/lunarlight-clock" }
+lunarlight-egress-fastly = { path = "../lunarlight-egress-fastly" }
+lunarlight-rand = { path = "../../crates/lunarlight-rand", features = ["system"] }
+lunarlight-store-fastly-kv = { path = "../lunarlight-store-fastly-kv" }
+# A future polled once, by a host with no executor.
+lunarlight-port = { path = "../../crates/lunarlight-port" }
+
+# Exactly this one: what deny.toml skips is what it brings.
+[target.'cfg(all(target_arch = "wasm32", target_os = "wasi"))'.dependencies]
+fastly = { version = "=0.13.3", default-features = false }
+
+# The port the example's handlers read and write its KV store through.
+[dev-dependencies]
+lunarlight-store = { path = "../../crates/lunarlight-store" }
+
+[lints]
+workspace = true

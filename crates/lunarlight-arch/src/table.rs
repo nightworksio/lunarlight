@@ -161,6 +161,7 @@ pub const WORKSPACES: &[&str] = &[
     "fuzz",
     "packages/ts/redact/test/rust/probe",
     "standalone/lunarlight-egress-fastly",
+    "standalone/lunarlight-moth-fastly",
     "standalone/lunarlight-store-fastly-kv",
 ];
 
