@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "hex/encode/rfc4648-empty",
+  "input": {
+    "base64": ""
+  },
+  "expect": {
+    "ok": ""
+  }
+}

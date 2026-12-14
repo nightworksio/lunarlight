@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "hex/encode/bytes-of-both-alphabets-ends",
+  "input": {
+    "base64": "+/+/ABCD"
+  },
+  "expect": {
+    "ok": "fbffbf001083"
+  }
+}

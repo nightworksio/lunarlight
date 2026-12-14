@@ -272,6 +272,18 @@
 //!   with the name and then the subject as its parts. `expect` is `{ "ok":
 //!   true }` where the place is below the percent, and `{ "ok": false }`
 //!   where it is not.
+//! - `base64/encode/…`: `input` is `{ "hex" }`, bytes, and `expect` is `{
+//!   "ok": "<them in standard base64, padded>" }`.
+//! - `base64/decode/…`: `input` is `{ "text" }`, and `expect` is `{ "ok":
+//!   "<the bytes in hex>" }` where the text is standard base64 as an encoder
+//!   writes it, padded, with no other character and no bit set past the last
+//!   byte, and `{ "ok": null }` where it is not.
+//! - `hex/encode/…`: `input` is `{ "base64" }`, bytes, and `expect` is `{
+//!   "ok": "<them in lower-case hex>" }`.
+//! - `hex/decode/…`: `input` is `{ "text" }`, and `expect` is `{ "ok":
+//!   "<the bytes in base64>" }` where the text is an even number of hex
+//!   digits in either case and nothing else, and `{ "ok": null }` where it is
+//!   not.
 //!
 //! No key here is a credential. Each is printed in an RFC to test against:
 //! the keys of RFC 7515's appendices A.1 to A.3, of RFC 8037's appendix A,
@@ -280,7 +292,10 @@
 //! alone. The signatures the RFCs print are theirs; every other expected
 //! value was made by OpenSSL, so no vector expects what the library under
 //! test made itself. Every digest, hash, bucket and rollout was worked out by
-//! Python's `hashlib` from the rules above. Every sealed box, and every box refused, was made or
+//! Python's `hashlib` from the rules above. The cases of `base64/` and `hex/` named
+//! after RFC 4648 are its section 10's; every other was written and read by
+//! Python's `base64` and `binascii`, held to the one spelling by writing
+//! what was read again. Every sealed box, and every box refused, was made or
 //! refused by libsodium, each box made opened by its `crypto_box_seal_open`;
 //! a box sealed with the bytes drawn is libsodium's `crypto_box_easy` under
 //! the key pair they are, with the nonce it derives. Its keys are those of
@@ -926,6 +941,20 @@ mod runner {
         ("hash/", |_, input, _| Ok(digest::hashed(input))),
         ("bucket/", |_, input, _| Ok(in_bucket(input))),
         ("rollout/", |_, input, _| Ok(reached(input))),
+        ("base64/encode/", |_, input, _| {
+            Ok(json!(lunarlight_crypto::encode_base64(&unhex(&input["hex"]))))
+        }),
+        ("base64/decode/", |_, input, _| {
+            let read = lunarlight_crypto::decode_base64(text(&input["text"]));
+            Ok(nothing_or(read.map(|bytes| hex(&bytes))))
+        }),
+        ("hex/encode/", |_, input, _| {
+            Ok(json!(lunarlight_crypto::encode_hex(&bytes(&input["base64"]))))
+        }),
+        ("hex/decode/", |_, input, _| {
+            let read = lunarlight_crypto::decode_hex(text(&input["text"]));
+            Ok(nothing_or(read.map(|bytes| STANDARD.encode(bytes))))
+        }),
     ];
 
     /// What this crate answers to the vector `case`, as the vector writes

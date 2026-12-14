@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "hex/decode/of-a-digit-outside-ascii",
+  "input": {
+    "text": "6٣"
+  },
+  "expect": {
+    "ok": null
+  }
+}

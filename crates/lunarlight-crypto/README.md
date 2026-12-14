@@ -81,7 +81,11 @@ What is here:
 - `encode_base64url` and `decode_base64url`, base64url without
   padding written and read in the one spelling an encoder writes, as a
   JWS and Web Authentication write bytes, so that no value is taken
-  under two.
+  under two; beside them `encode_base64` and `decode_base64`,
+  standard base64 with its padding, held to the same one spelling, and
+  `encode_hex` and `decode_hex`, hexadecimal written in lower case
+  and read in either, its digits read in the same time whatever they
+  are.
 - `Parts`, one SHA-256 of a named domain tag and a list of parts, each
   framed as its `Framing` says so that no two lists are the same
   bytes, and the `Digest` it gives, written as hex whole or half. A
