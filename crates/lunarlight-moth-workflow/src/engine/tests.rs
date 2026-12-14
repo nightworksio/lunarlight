@@ -876,12 +876,11 @@ fn a_value_at_an_instances_key_that_is_no_instance_is_left_alone() {
         .unwrap()
         .unwrap();
     let workflows = workflows(&log, Duration::ZERO, None);
-    assert_eq!(
-        answered(engine.run_due(&workflows)).unwrap().unwrap(),
-        Ran::default()
-    );
+    // It is refused, and said to be, rather than run or let go of.
+    let passed = answered(engine.run_due(&workflows)).unwrap();
+    assert_eq!(passed.unwrap_err().reason(), StopKind::Unreadable);
     let came = answered(engine.run(&workflows, &name(), &id("o-1"))).unwrap();
-    assert_eq!(came, Ok(Came::Idle));
+    assert_eq!(came.unwrap_err().reason(), StopKind::Unreadable);
     let status = answered(engine.status(&name(), &id("o-1"))).unwrap();
     assert_eq!(status.unwrap_err().kind(), "unreached");
     assert!(
@@ -889,6 +888,8 @@ fn a_value_at_an_instances_key_that_is_no_instance_is_left_alone() {
             .unwrap()
             .unwrap()
     );
+    assert!(log.lock().unwrap().is_empty());
+    assert_eq!(kept_at(&shared.kv, &at).unwrap().value, b"something else");
 }
 
 #[test]
@@ -1240,14 +1241,51 @@ fn a_record_keeps_its_input_whole_and_its_reason_on_one_line() {
     assert_eq!((read.wake, read.input.as_slice()), (-5, &b"line\nfeed"[..]));
     assert_eq!(read.start, kept.start);
     for record in [
-        &b"lunarlight-workflow 2\nopen\n0\ns\n\n"[..],
-        b"lunarlight-workflow 1\nshut\n0\ns\n\n",
-        b"lunarlight-workflow 1\nopen\n0\ns\n",
+        &b"lunarlight-workflow 1\nopen\n0\ns\n\n"[..],
+        b"lunarlight-workflow 3\nopen\n0\ns\n\n",
+        b"lunarlight-workflow 2\nshut\n0\ns\n\n",
+        b"lunarlight-workflow 2\nopen\n0\ns\n",
     ] {
         assert_eq!(Kept::read(record), None);
     }
     assert_eq!(instant(-1), UNIX_EPOCH);
     assert_eq!(millis(instant(1500)), 1500);
+}
+
+#[test]
+fn a_record_an_earlier_version_wrote_is_refused_rather_than_misread() {
+    let (shared, log) = (Shared::new(), Log::default());
+    // The first version's record, which kept no start: its mark, its
+    // state, its instant, its reason and its input, which holds a line,
+    // and would be read as a start, a reason and an input of its own.
+    let earlier = b"lunarlight-workflow 1\nopen\n0\n\nin\nput".to_vec();
+    assert_eq!(Kept::read(&earlier), None);
+    let at = key("orders", "instances", "o-1");
+    answered(shared.kv.set_if(&at, earlier, None))
+        .unwrap()
+        .unwrap();
+    let engine = shared.engine("a");
+    let workflows = workflows(&log, Duration::ZERO, None);
+    let refused = answered(engine.run(&workflows, &name(), &id("o-1")))
+        .unwrap()
+        .unwrap_err();
+    assert_eq!(refused.reason(), StopKind::Unreadable);
+    assert_eq!(
+        refused.said(),
+        "the instance's record is not one this version writes"
+    );
+    let passed = answered(engine.run_due(&workflows)).unwrap();
+    assert_eq!(
+        passed.map_err(|stop| stop.reason()),
+        Err(StopKind::Unreadable)
+    );
+    let status = answered(engine.status(&name(), &id("o-1"))).unwrap();
+    assert_eq!(
+        status.unwrap_err().said(),
+        "the instance's record is not one this version writes"
+    );
+    assert!(log.lock().unwrap().is_empty());
+    assert_eq!(shared.keys(), ["moth-workflow|orders|instances|o-1"]);
 }
 
 #[test]

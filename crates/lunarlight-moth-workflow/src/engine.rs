@@ -66,7 +66,11 @@ const LEASES: &str = "_leases";
 
 /// The first line of every instance's record, which tells a record from
 /// anything else kept at its key, and its version from a later one.
-const MARK: &str = "lunarlight-workflow 1";
+const MARK: &str = "lunarlight-workflow 2";
+
+/// What a record the engine does not read is answered with: one an
+/// earlier version wrote, which is refused rather than misread.
+const UNREAD: &str = "the instance's record is not one this version writes";
 
 /// The key of `what` of the instance `id` of `workflow`: `instances`,
 /// `failed` or `done`.
@@ -373,8 +377,10 @@ where
     /// # Errors
     ///
     /// [`Stop`] where the store did not answer: the instances could not be
-    /// listed, or one could not be run, which a later pass runs again. The
-    /// others are run all the same, and the first such stop is answered.
+    /// listed, or one could not be run, which a later pass runs again; or
+    /// where an instance's record is not one this version writes, which
+    /// every pass says until it is gone. The others are run all the same,
+    /// and the first such stop is answered.
     pub async fn run_due(&self, workflows: &Workflows) -> Result<Ran, Stop> {
         let mut ran = Ran::default();
         let mut first = None;
@@ -389,7 +395,9 @@ where
             };
             let now = self.now();
             for pair in listed {
-                let due = Kept::read(&pair.value).is_some_and(|kept| kept.due(now));
+                // A record this version does not read is run all the
+                // same, and its run refuses it, so that the pass says so.
+                let due = Kept::read(&pair.value).is_none_or(|kept| kept.due(now));
                 let id = pair.key.last().and_then(|id| InstanceId::new(id).ok());
                 let Some(id) = id.filter(|_| due) else {
                     continue;
@@ -412,7 +420,9 @@ where
     ///
     /// [`Stop`] of [`StopKind::Unreached`] where the store did not answer,
     /// the instance's lease is no lease, or `random` drew nothing to name
-    /// the run by; a later run goes on from the last step recorded.
+    /// the run by; a later run goes on from the last step recorded. Of
+    /// [`StopKind::Unreadable`] where the instance's record is not one
+    /// this version writes, which is left as it is.
     pub async fn run(
         &self,
         workflows: &Workflows,
@@ -423,9 +433,10 @@ where
         let Some(found) = self.kv.get(&at).await.map_err(Stop::unreached)? else {
             return Ok(Came::Idle);
         };
-        let Some(kept) = Kept::read(&found.value).filter(|kept| kept.due(self.now())) else {
+        let kept = Kept::read(&found.value).ok_or_else(|| Stop::unreadable(UNREAD))?;
+        if !kept.due(self.now()) {
             return Ok(Came::Idle);
-        };
+        }
         let work = format!("{workflow}/{id}");
         let lease = self.leases.lease(&work);
         let holder = self.runner()?;
@@ -808,9 +819,7 @@ where
                 .map_err(unreached)?;
             return Ok(done.map(|_| Status::Done));
         };
-        let kept = Kept::read(&found.value).ok_or_else(|| {
-            InstanceError::unreached("the instance's record is not one this version writes")
-        })?;
+        let kept = Kept::read(&found.value).ok_or_else(|| InstanceError::unreached(UNREAD))?;
         Ok(Some(match kept.failed {
             Some(reason) => Status::Failed(Quoted::new(reason)),
             None if kept.wake > self.now() => Status::Waiting,
