@@ -470,18 +470,18 @@ impl Target {
             .ok_or_else(|| Error::of(Kind::BadId, self.vendor))
     }
 
-    /// `request` with the target's credential and agent, carrying `body`
-    /// as JSON where there is one, reading at most
-    /// [`MOST_ANSWER_BYTES`] of its answer.
+    /// `request` with the target's credential, carrying `body` as JSON
+    /// where there is one, and its agent, its headers in the order a
+    /// post's are, reading at most [`MOST_ANSWER_BYTES`] of its answer.
     fn sent(&self, request: Request, body: Option<String>) -> Request {
-        let request = self.identify(self.authorized(request));
+        let request = self.authorized(request);
         let request = match body {
             Some(body) => request
                 .header("Content-Type", SecretText::plain(JSON))
                 .body(body),
             None => request,
         };
-        request.at_most(MOST_ANSWER_BYTES)
+        self.identify(request).at_most(MOST_ANSWER_BYTES)
     }
 }
 
