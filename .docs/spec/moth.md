@@ -817,9 +817,11 @@ stopped three times in a row fails. An instance that came to its end
 leaves a mark under its id, so that it is not started again, and lets
 go of its steps; one that failed is kept apart from the open ones, with
 its steps, and its id taken, until it is forgotten. A runner whose
-record moved on as it wrote that end takes the mark or the failure back,
-and one that stopped between the two writes leaves both for the next
-run, which lets the record and that start's steps go. Each start draws
+record moved on as it wrote that end takes the mark or the failure back;
+one whose record is gone, let go of by a runner that took the instance
+over and found that end, keeps it, as it is all that is left of the
+instance. One that stopped between the two writes leaves both for the
+next run, which lets the record and that start's steps go. Each start draws
 a name its record and its mark keep, and its steps are kept under it,
 so that letting go of one start's steps never touches another's, as an
 instance forgotten and started again under its id has steps of its own.
