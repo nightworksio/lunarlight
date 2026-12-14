@@ -34,12 +34,14 @@ impl Api {
     ///     "required": ["title"],
     ///     "additionalProperties": false
     /// }))?;
-    /// let ask = Ask::new("@cf/meta/llama-3.3-70b-instruct-fp8-fast", schema, 256)
+    /// let ask = Ask::new("@cf/openai/gpt-oss-120b", schema, 256)
     ///     .message(Message::user("A long text."));
     /// let inference = Api::workers_ai().infer(&ask)?;
     /// // `env.AI.run(inference.model(), inference.inputs())` in the Worker,
     /// // and what it resolves to, as JSON, handed to `inference.read`.
-    /// let answer = inference.read(br#"{"response":{"title":"A text"}}"#)?;
+    /// let answer = inference.read(
+    ///     br#"{"choices":[{"message":{"content":"{\"title\":\"A text\"}"},"finish_reason":"stop"}]}"#,
+    /// )?;
     /// assert_eq!(answer.value(), &json!({ "title": "A text" }));
     /// # Ok::<(), lunarlight_llm::Error>(())
     /// ```

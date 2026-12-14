@@ -73,13 +73,13 @@ fn a_model_a_host_runs_has_no_base_and_takes_no_url_or_key() {
             Kind::Unsupported
         );
     }
-    assert_eq!(Api::workers_ai().format(), ChatFormat::SchemaAlone);
+    assert_eq!(Api::workers_ai().format(), ChatFormat::JsonSchema);
     assert_eq!(Api::spin().format(), ChatFormat::JsonSchema);
     assert_eq!(
         Api::workers_ai()
-            .chat_format(ChatFormat::JsonSchema)
+            .chat_format(ChatFormat::SchemaAlone)
             .format(),
-        ChatFormat::JsonSchema
+        ChatFormat::SchemaAlone
     );
 }
 

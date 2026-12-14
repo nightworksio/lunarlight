@@ -23,6 +23,7 @@ fn ask(model: &str) -> Ask {
 fn workers_ai_is_handed_the_model_and_its_inputs() {
     let model = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
     let inference = Api::workers_ai()
+        .chat_format(ChatFormat::SchemaAlone)
         .infer(&ask(model).temperature(0.5))
         .unwrap();
     assert_eq!(inference.provider(), Provider::WorkersAi);
