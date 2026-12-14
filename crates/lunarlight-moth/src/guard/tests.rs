@@ -211,19 +211,13 @@ mod limits {
     use crate::{Fails, Line, RateLimits};
 
     /// A store of buckets the test reaches, and the clock they are judged by.
+    #[derive(Default)]
     struct Kept {
         kv: Arc<FakeKv>,
         clock: FakeClock,
     }
 
     impl Kept {
-        fn new() -> Self {
-            Self {
-                kv: Arc::new(FakeKv::default()),
-                clock: FakeClock::default(),
-            }
-        }
-
         /// Limits kept in its store, under `limits`.
         fn limits(&self) -> RateLimits {
             RateLimits::new(Limiter::new(
@@ -247,7 +241,7 @@ mod limits {
     #[test]
     fn a_client_past_its_limit_is_refused_429_with_a_retry_after_and_reaches_no_handler() {
         let ran = Arc::new(AtomicUsize::new(0));
-        let kept = Kept::new();
+        let kept = Kept::default();
         let limits = kept
             .limits()
             .limit(per_second("per-client", 2), Fails::Closed, Peer::subject_of);
@@ -274,7 +268,7 @@ mod limits {
     #[test]
     fn a_limit_holds_only_the_requests_it_makes_a_subject_of() {
         let ran = Arc::new(AtomicUsize::new(0));
-        let kept = Kept::new();
+        let kept = Kept::default();
         let putting = |request: &http::request::Parts| (request.method == Method::PUT).then(String::new);
         let limits = kept
             .limits()
@@ -302,7 +296,7 @@ mod limits {
     fn a_limit_that_fails_open_lets_a_request_through_where_its_store_fails_and_says_so() {
         let ran = Arc::new(AtomicUsize::new(0));
         let lines = Arc::new(Mutex::new(Vec::new()));
-        let kept = Kept::new();
+        let kept = Kept::default();
         let limits = kept
             .limits()
             .limit(per_second("courtesy", 1), Fails::Open, |_: &http::request::Parts| Some(String::new()));
@@ -320,7 +314,7 @@ mod limits {
     #[test]
     fn a_limit_that_fails_closed_refuses_a_request_where_its_store_fails() {
         let ran = Arc::new(AtomicUsize::new(0));
-        let kept = Kept::new();
+        let kept = Kept::default();
         let limits = kept
             .limits()
             .limit(per_second("sign-in", 5), Fails::Closed, |_: &http::request::Parts| Some(String::new()));
@@ -337,7 +331,7 @@ mod limits {
     #[test]
     fn where_an_open_limit_fails_beside_a_closed_one_the_closed_one_alone_holds_the_request() {
         let ran = Arc::new(AtomicUsize::new(0));
-        let kept = Kept::new();
+        let kept = Kept::default();
         let everyone = |_: &http::request::Parts| Some(String::new());
         let limits = kept
             .limits()
@@ -357,7 +351,7 @@ mod limits {
     #[test]
     fn a_preflight_and_a_request_sent_elsewhere_cost_a_limit_nothing() {
         let ran = Arc::new(AtomicUsize::new(0));
-        let kept = Kept::new();
+        let kept = Kept::default();
         let limits = kept
             .limits()
             .limit(per_second("all", 1), Fails::Closed, |_: &http::request::Parts| Some(String::new()));
