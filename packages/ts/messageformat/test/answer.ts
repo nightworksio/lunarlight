@@ -201,19 +201,26 @@ function formatted(asked: Fields, syntax: Syntax): unknown {
     const isolate = asked['isolate'];
     const formatter = new Formatter(text(asked['locale'] ?? 'en'), {
         ...(typeof isolate === 'boolean' ? { isolate } : {}),
-        functions: TESTED,
+        functions: { ...TESTED, 'test:answer': answering(asked) },
     });
     const values = (asked['arguments'] ?? {}) as Readonly<Record<string, Value>>;
     let written = '';
     let parts: unknown[] = [];
-    let found: readonly { kind: string; start: number; end: number }[];
+    let found: readonly { kind: string; start: number; end: number }[] = [];
+    let refused: string | undefined;
     try {
         const result = formatter.format(Message.parse(text(asked['message']), syntax), values);
         written = result.toString();
         parts = result.parts();
         found = result.errors();
     } catch (error) {
-        found = unreadable(error).errors;
+        // An answer of a function's in no shape an answer has is refused as the bridge refuses
+        // it, by a `request` error, which is a TypeError or a RangeError here.
+        if (error instanceof TypeError || error instanceof RangeError) {
+            refused = 'request';
+        } else {
+            found = unreadable(error).errors;
+        }
     }
     const kinds = found.map(({ kind }) => kind);
     return Object.fromEntries(
@@ -225,6 +232,8 @@ function formatted(asked: Fields, syntax: Syntax): unknown {
                     return [question, parts];
                 case 'errors':
                     return [question, errors(found)];
+                case 'refused':
+                    return [question, refused];
                 case 'an_error':
                     return [
                         question,
@@ -329,6 +338,17 @@ const LOCALED: MessageFunction = {
         return { matches: keys.filter((key) => key === locale) };
     },
 };
+
+/**
+ * `:test:answer`, which answers what the message `asked` holds as it is: its `answer` when it is
+ * asked to format, and its `selection` when it is asked to select.
+ */
+function answering(asked: Fields): MessageFunction {
+    return {
+        format: (): Answer => asked['answer'] as Answer,
+        select: (): Selection => asked['selection'] as Selection,
+    };
+}
 
 /** The functions of the conformance suite, and `:test:locale`, by their names. */
 export const TESTED: Functions = {

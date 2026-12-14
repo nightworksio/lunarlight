@@ -48,13 +48,15 @@ export interface AnswerOption {
 /**
  * What a function of the application's resolved to: its value, the options another function is
  * given with it, and how it is written, or the error that stops it being written, as for a value
- * that only selects. A value that `selects` is asked of with the keys of the variants.
+ * that only selects. A value that `selects` is asked of with the keys of the variants. A
+ * `direction` that is null is none; any other field that is null, or that is not named here, is
+ * refused.
  */
 export interface Answer {
     readonly value: Value;
     readonly text: string | { readonly error: FunctionErrorKind };
     readonly options?: Readonly<Record<string, AnswerOption>>;
-    readonly direction?: Direction;
+    readonly direction?: Direction | null;
     readonly selects?: boolean;
     readonly errors?: readonly FunctionErrorKind[];
 }
@@ -237,6 +239,26 @@ function fields(value: unknown): value is Readonly<Record<string, unknown>> {
     return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+/** The fields of what a function resolved to, of an option of it, and of a selection. */
+const RESOLVED = new Set(['value', 'text', 'options', 'direction', 'selects', 'errors']);
+const OPTION = new Set(['value', 'options']);
+const SELECTION = new Set(['matches', 'bad']);
+
+/**
+ * Refuses a field of `answer` that is none of `known`, as the bridge refuses one, so that a field
+ * written wrong is not taken for one left out.
+ */
+function only(
+    answer: Readonly<Record<string, unknown>>,
+    known: ReadonlySet<string>,
+    of: string,
+): void {
+    const other = Object.keys(answer).find((name) => !known.has(name));
+    if (other !== undefined) {
+        throw new TypeError(`${other} is no field of ${of}`);
+    }
+}
+
 function texts(list: unknown): string[] {
     if (!Array.isArray(list)) {
         throw new TypeError('a list of strings was expected');
@@ -260,11 +282,15 @@ function options(answered: unknown): Map<string, Taken> {
         throw new TypeError('the options are an object of values');
     }
     for (const [name, option] of Object.entries(answered)) {
-        if (!fields(option) || option['value'] === undefined || option['value'] === null) {
+        if (!fields(option)) {
             throw new TypeError('an option is a value and its options');
         }
-        // The value is read last, as every engine reads it, so that each says the same of an
-        // option with two faults.
+        only(option, OPTION, 'an option');
+        if (option['value'] === undefined || option['value'] === null) {
+            throw new TypeError('an option is a value and its options');
+        }
+        // The value is read last, as every implementation reads it, so that each refuses the same
+        // fault of an option with two.
         const own = options(option['options']);
         read.set(whole(name), { value: given(option['value']), options: own });
     }
@@ -296,32 +322,53 @@ function read(answer: unknown, name: string): Resolved {
     if (!fields(answer)) {
         throw new TypeError('a function answers text or what it resolved to');
     }
+    only(answer, RESOLVED, 'what a function resolved to');
     const value = answer['value'];
     if (value === null || value === undefined) {
         throw new TypeError('a function resolves to a value');
     }
     const own = options(answer['options']);
     const shown = written(answer['text']);
-    const direction = text(answer['direction']);
-    if (direction !== undefined && direction !== 'ltr' && direction !== 'rtl') {
-        throw new RangeError(`${direction} is no direction; it is ltr or rtl`);
+    const direction = towards(answer['direction']);
+    const selects = answer['selects'];
+    if (selects !== undefined && typeof selects !== 'boolean') {
+        throw new TypeError('whether a value selects is true or false');
     }
     const errors = answer['errors'] === undefined ? [] : texts(answer['errors']).map(kind);
-    // The value is read last, as every engine reads it, so that each says the same of an answer
-    // with two faults.
+    // The value is read last, as every implementation reads it, so that each refuses the same
+    // fault of an answer with two.
     return {
         value: given(value),
         ...shown,
         options: own,
-        by: answer['selects'] === true ? name : undefined,
+        by: selects === true ? name : undefined,
         direction,
         errors,
     };
 }
 
+/** The direction a function answered: `ltr`, `rtl`, or none where it is left out or null. */
+function towards(answered: unknown): Direction | undefined {
+    if (answered === undefined || answered === null) {
+        return undefined;
+    }
+    const direction = text(answered);
+    if (direction === undefined) {
+        throw new TypeError('a direction is ltr or rtl');
+    }
+    if (direction !== 'ltr' && direction !== 'rtl') {
+        throw new RangeError(`${direction} is no direction; it is ltr or rtl`);
+    }
+    return direction;
+}
+
 /** What a function answered of the keys of the variants. */
 function selection(answer: unknown): Chosen {
-    if (!fields(answer) || !Array.isArray(answer['matches'])) {
+    if (!fields(answer)) {
+        throw new TypeError('a function selects with the keys it matches and those it finds bad');
+    }
+    only(answer, SELECTION, 'a selection');
+    if (!Array.isArray(answer['matches'])) {
         throw new TypeError('a function selects with the keys it matches and those it finds bad');
     }
     const bad = answer['bad'] === undefined ? [] : texts(answer['bad']);

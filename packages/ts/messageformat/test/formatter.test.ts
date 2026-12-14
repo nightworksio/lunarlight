@@ -320,6 +320,14 @@ test('what a function resolves to is given to the next', () => {
     expect(second.options['k']?.options).toEqual({ deep: { value: 'x', options: {} } });
 });
 
+test('a direction that is null is none', () => {
+    const functions: Functions = { 'a:b': () => ({ value: 'x', text: 'y', direction: null }) };
+    const formatted = new Formatter('en', { isolate: false, functions }).format(
+        Message.parse('{x :a:b}'),
+    );
+    expect(formatted.parts()).toEqual([{ value: 'y' }]);
+});
+
 describe('an answer that is none is thrown once the message is written', () => {
     test.each([
         ['a number', 1, TypeError, 'a function answers text or what it resolved to'],
@@ -422,6 +430,48 @@ describe('an answer that is none is thrown once the message is written', () => {
             RangeError,
             'up is no direction; it is ltr or rtl',
         ],
+        [
+            'a direction that is no text',
+            { value: 1, text: 'x', direction: 5 },
+            TypeError,
+            'a direction is ltr or rtl',
+        ],
+        [
+            'selects that is no boolean',
+            { value: 1, text: 'x', selects: 1 },
+            TypeError,
+            'whether a value selects is true or false',
+        ],
+        [
+            'selects that is null',
+            { value: 1, text: 'x', selects: null },
+            TypeError,
+            'whether a value selects is true or false',
+        ],
+        [
+            'options that are null',
+            { value: 1, text: 'x', options: null },
+            TypeError,
+            'the options are an object of values',
+        ],
+        [
+            'errors that are null',
+            { value: 1, text: 'x', errors: null },
+            TypeError,
+            'a list of strings was expected',
+        ],
+        [
+            'a field of another name',
+            { value: 1, text: 'x', colour: 'red' },
+            TypeError,
+            'colour is no field of what a function resolved to',
+        ],
+        [
+            'an option with a field of another name',
+            { value: 1, text: 'x', options: { a: { value: 1, colour: 'red' } } },
+            TypeError,
+            'colour is no field of an option',
+        ],
     ] as const)('%s', (_, answer, kind, message) => {
         let calls = 0;
         const functions = {
@@ -450,6 +500,12 @@ describe('a selection that is none is thrown once the message is written', () =>
         ],
         ['matches that are no text', { matches: [1] }, 'a list of strings was expected'],
         ['bad keys that are no list', { matches: [], bad: 'x' }, 'a list of strings was expected'],
+        ['bad keys that are null', { matches: [], bad: null }, 'a list of strings was expected'],
+        [
+            'a field of another name',
+            { matches: [], colour: 1 },
+            'colour is no field of a selection',
+        ],
     ] as const)('%s', (_, answer, said) => {
         const selector = {
             format: () => ({ value: 'x', text: 'x', selects: true }),
