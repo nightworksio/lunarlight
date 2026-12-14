@@ -1,5 +1,6 @@
 // A value written back as JSON as the Rust crate writes one it read without knowing its shape.
 
+import { byBytes } from '@nightworksio/lunarlight-bytes';
 import { type Node, quoted } from '@nightworksio/lunarlight-json';
 
 import { malformed, textIn } from './read.ts';
@@ -45,20 +46,6 @@ function object(node: Node): string {
         .sort(([one], [other]) => byBytes(one, other))
         .map(([name, member]) => `${quoted(name)}:${compact(member)}`);
     return `{${written.join(',')}}`;
-}
-
-/** The order of `one` and `other` by their bytes of UTF-8, which is the order of their code points. */
-export function byBytes(one: string, other: string): number {
-    const points = (text: string): number[] =>
-        Array.from(text, (character) => Number(character.codePointAt(0)));
-    const [a, b] = [points(one), points(other)];
-    for (let at = 0; at < Math.min(a.length, b.length); at++) {
-        const differs = Number(a[at]) - Number(b[at]);
-        if (differs !== 0) {
-            return differs;
-        }
-    }
-    return a.length - b.length;
 }
 
 function numberWritten(written: string): string {

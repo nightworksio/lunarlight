@@ -1,7 +1,7 @@
 // A GitHub App's installation tokens, as the Rust crate's `app` module holds them: the JWT the app
 // asserts itself with, its installation looked up, and a token asked for it and read.
 
-import { longerThan, lower, secondIn, utf8 } from '@nightworksio/lunarlight-bytes';
+import { byBytes, longerThan, lower, secondIn, utf8 } from '@nightworksio/lunarlight-bytes';
 import {
     JwtClaims,
     type PrivateKey,
@@ -28,7 +28,6 @@ import { inspectedAs, Secret } from '@nightworksio/lunarlight-secret';
 import { Account } from './account.ts';
 import { checked } from './answer.ts';
 import type { Api } from './api.ts';
-import { byBytes } from './compact.ts';
 import { ForgeError } from './error.ts';
 import { Create } from './flow.ts';
 import type { Moment } from './moment.ts';
