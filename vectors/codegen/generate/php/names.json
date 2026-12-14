@@ -1,0 +1,28 @@
+{
+  "component": "codegen",
+  "case": "generate/php/names",
+  "input": {
+    "language": "php",
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"Mod\": {\"type\": \"object\", \"properties\": {\"type\": {\"type\": \"string\"}, \"str\": {\"type\": \"string\"}, \"id\": {\"$ref\": \"#/$defs/Index\"}, \"tree\": {\"$ref\": \"#/$defs/Tree\"}}, \"required\": [\"type\", \"tree\"]}, \"Index\": {\"oneOf\": [{\"type\": \"string\"}, {\"type\": \"integer\"}]}, \"Tree\": {\"type\": \"array\", \"items\": {\"$ref\": \"#/$defs/Tree\"}}}}"
+      ]
+    ],
+    "namespace": "acme\\pets"
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "Mod.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Acme\\Pets;\n\nfinal readonly class Mod\n{\n    /** @param list<mixed> $tree */\n    public function __construct(\n        public string $type,\n        public array $tree,\n        public string|_Unset $str = _Unset::Unset,\n        public string|int|_Unset $id = _Unset::Unset,\n    ) {\n    }\n}\n"
+        },
+        {
+          "path": "_Unset.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Acme\\Pets;\n\n/** The value of a field that is left out, which no JSON value is. */\nenum _Unset\n{\n    case Unset;\n}\n"
+        }
+      ]
+    }
+  }
+}

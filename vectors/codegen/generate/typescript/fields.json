@@ -1,0 +1,36 @@
+{
+  "component": "codegen",
+  "case": "generate/typescript/fields",
+  "input": {
+    "language": "typescript",
+    "documents": [
+      [
+        "",
+        "{\"type\": \"object\", \"properties\": {\"name\": {\"type\": \"string\", \"description\": \"What it is called.\"}, \"tag\": {\"type\": [\"string\", \"null\"]}, \"age\": {\"type\": \"integer\"}, \"nickname\": {\"type\": [\"string\", \"null\"]}, \"x-ray\": {\"type\": \"boolean\"}, \"kind\": {\"enum\": [\"cat\", \"dog\"]}, \"owner\": {\"type\": \"object\", \"properties\": {\"id\": {\"type\": \"string\"}}, \"required\": [\"id\"], \"additionalProperties\": false}}, \"required\": [\"name\", \"tag\", \"kind\"], \"additionalProperties\": false}"
+      ]
+    ],
+    "root": "Pet"
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "index.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type { Pet } from \"./pet.js\";\nexport type { PetKind } from \"./pet-kind.js\";\nexport type { PetOwner } from \"./pet-owner.js\";\n"
+        },
+        {
+          "path": "pet-kind.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type PetKind = \"cat\" | \"dog\";\n"
+        },
+        {
+          "path": "pet-owner.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport interface PetOwner {\n  id: string;\n}\n"
+        },
+        {
+          "path": "pet.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { PetKind } from \"./pet-kind.js\";\nimport type { PetOwner } from \"./pet-owner.js\";\n\nexport interface Pet {\n  /** What it is called. */\n  name: string;\n  tag: string | null;\n  age?: number;\n  nickname?: string | null;\n  \"x-ray\"?: boolean;\n  kind: PetKind;\n  owner?: PetOwner;\n}\n"
+        }
+      ]
+    }
+  }
+}

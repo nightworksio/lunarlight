@@ -1,0 +1,36 @@
+{
+  "component": "codegen",
+  "case": "generate/php/fields",
+  "input": {
+    "language": "php",
+    "documents": [
+      [
+        "",
+        "{\"type\": \"object\", \"properties\": {\"name\": {\"type\": \"string\", \"description\": \"What it is called.\"}, \"tag\": {\"type\": [\"string\", \"null\"]}, \"age\": {\"type\": \"integer\"}, \"nickname\": {\"type\": [\"string\", \"null\"]}, \"x-ray\": {\"type\": \"boolean\"}, \"kind\": {\"enum\": [\"cat\", \"dog\"]}, \"owner\": {\"type\": \"object\", \"properties\": {\"id\": {\"type\": \"string\"}}, \"required\": [\"id\"], \"additionalProperties\": false}}, \"required\": [\"name\", \"tag\", \"kind\"], \"additionalProperties\": false}"
+      ]
+    ],
+    "root": "Pet"
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "Pet.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nfinal readonly class Pet\n{\n    public function __construct(\n        /** What it is called. */\n        public string $name,\n        public ?string $tag,\n        public PetKind $kind,\n        public int|_Unset $age = _Unset::Unset,\n        public string|_Unset|null $nickname = _Unset::Unset,\n        public bool|_Unset $xRay = _Unset::Unset,\n        public PetOwner|_Unset $owner = _Unset::Unset,\n    ) {\n    }\n}\n"
+        },
+        {
+          "path": "PetKind.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nenum PetKind: string\n{\n    case Cat = 'cat';\n    case Dog = 'dog';\n}\n"
+        },
+        {
+          "path": "PetOwner.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nfinal readonly class PetOwner\n{\n    public function __construct(\n        public string $id,\n    ) {\n    }\n}\n"
+        },
+        {
+          "path": "_Unset.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\n/** The value of a field that is left out, which no JSON value is. */\nenum _Unset\n{\n    case Unset;\n}\n"
+        }
+      ]
+    }
+  }
+}

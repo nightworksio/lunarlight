@@ -1,0 +1,39 @@
+{
+  "component": "codegen",
+  "case": "generate/python/names",
+  "input": {
+    "language": "python",
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"Mod\": {\"type\": \"object\", \"properties\": {\"type\": {\"type\": \"string\"}, \"str\": {\"type\": \"string\"}, \"id\": {\"$ref\": \"#/$defs/Index\"}, \"tree\": {\"$ref\": \"#/$defs/Tree\"}}, \"required\": [\"type\", \"tree\"]}, \"Index\": {\"oneOf\": [{\"type\": \"string\"}, {\"type\": \"integer\"}]}, \"Tree\": {\"type\": \"array\", \"items\": {\"$ref\": \"#/$defs/Tree\"}}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "__init__.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom ._unset import _UNSET as _UNSET\nfrom ._unset import _Unset as _Unset\nfrom .index import Index as Index\nfrom .mod import Mod as Mod\nfrom .tree import Tree as Tree\n"
+        },
+        {
+          "path": "_unset.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nimport enum as _enum\nimport typing as _typing\n\n\nclass _Unset(_enum.Enum):\n    \"\"\"The value of a field that is left out, which no JSON value is.\"\"\"\n\n    UNSET = _enum.auto()\n\n\n_UNSET: _typing.Final = _Unset.UNSET\n\"\"\"A field that is left out.\"\"\"\n"
+        },
+        {
+          "path": "index.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\n\ntype Index = str | int\n"
+        },
+        {
+          "path": "mod.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport dataclasses as _dataclasses\nimport typing as _typing\n\nfrom ._unset import _UNSET, _Unset\n\nif _typing.TYPE_CHECKING:\n    from .index import Index\n    from .tree import Tree\n\n\n@_dataclasses.dataclass(kw_only=True)\nclass Mod:\n    type: str\n    str_2: str | _Unset = _dataclasses.field(default=_UNSET, metadata={\"json\": \"str\"})\n    id: Index | _Unset = _UNSET\n    tree: Tree\n"
+        },
+        {
+          "path": "tree.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\n\ntype Tree = list[Tree]\n"
+        }
+      ]
+    }
+  }
+}

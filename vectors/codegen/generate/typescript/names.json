@@ -1,0 +1,35 @@
+{
+  "component": "codegen",
+  "case": "generate/typescript/names",
+  "input": {
+    "language": "typescript",
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"Mod\": {\"type\": \"object\", \"properties\": {\"type\": {\"type\": \"string\"}, \"str\": {\"type\": \"string\"}, \"id\": {\"$ref\": \"#/$defs/Index\"}, \"tree\": {\"$ref\": \"#/$defs/Tree\"}}, \"required\": [\"type\", \"tree\"]}, \"Index\": {\"oneOf\": [{\"type\": \"string\"}, {\"type\": \"integer\"}]}, \"Tree\": {\"type\": \"array\", \"items\": {\"$ref\": \"#/$defs/Tree\"}}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "index.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type { Index2 } from \"./index2.js\";\nexport type { Mod } from \"./mod.js\";\nexport type { Tree } from \"./tree.js\";\n"
+        },
+        {
+          "path": "index2.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type Index2 = string | number;\n"
+        },
+        {
+          "path": "mod.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { Index2 } from \"./index2.js\";\nimport type { Tree } from \"./tree.js\";\n\nexport interface Mod {\n  type: string;\n  str?: string;\n  id?: Index2;\n  tree: Tree;\n}\n"
+        },
+        {
+          "path": "tree.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type Tree = Tree[];\n"
+        }
+      ]
+    }
+  }
+}
