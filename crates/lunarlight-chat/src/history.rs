@@ -1,0 +1,587 @@
+//! A channel's history read back, to find the posts a target marked.
+//!
+//! An application that lost what it kept of its posts, or never kept it,
+//! finds them again where it posted them: each post carries a marker of
+//! the application's choosing, and the channel's messages are read back,
+//! page by page and newest first, for the account's own that carry one.
+//! A post's marker is written where the vendor keeps it and gives it back
+//! as it was written: in a Slack message's metadata, in a Matrix event's
+//! content, and as the fragment of the link of a Discord bot's or a
+//! Mastodon post, which shows it to whoever follows the link and changes
+//! nothing of where it leads.
+
+use lunarlight_http::percent::{Kept, encode};
+use lunarlight_http::{Method, Request, Response};
+use lunarlight_json::{Limits, Node, Options, Step, Value, parse};
+use lunarlight_secret::SecretText;
+
+use crate::answer::{MOST_ANSWER_BYTES, MOST_ID_BYTES, Posted, matrix_to, member, object, shaped};
+use crate::error::{Error, Kind};
+use crate::post::web;
+use crate::request::{MATRIX_MESSAGE, room_url};
+use crate::target::{Target, Way};
+use crate::vendor::Vendor;
+use crate::write::{MATRIX_REPLACE, MATRIX_THREAD};
+
+/// The name a target marks each post under where it is given none. An
+/// application gives one of its own, so that it finds its posts and no
+/// other's.
+pub const MARKING: &str = "lunarlight";
+/// The most bytes of a post's marker.
+pub const MOST_MARKER_BYTES: usize = 64;
+/// The most bytes of the name a target marks posts under.
+pub const MOST_MARKING_BYTES: usize = 64;
+/// The most bytes of a page of history that is read: a hundred messages,
+/// each with its blocks, its embeds or its HTML, are rarely a megabyte, and
+/// a longer page is refused rather than read in part.
+pub const MOST_PAGE_BYTES: usize = 4 * 1024 * 1024;
+/// How many messages a page of Slack's, Discord's or Matrix's history asks
+/// for: the most Discord gives
+/// (<https://discord.com/developers/docs/resources/message#get-channel-messages>),
+/// and the number Slack advises
+/// (<https://docs.slack.dev/reference/methods/conversations.history/>).
+pub const PAGE_MESSAGES: usize = 100;
+/// How many statuses a page of a Mastodon account's asks for: the most it
+/// gives (<https://docs.joinmastodon.org/methods/accounts/#statuses>).
+pub const PAGE_STATUSES: usize = 40;
+
+/// How deep a page is read: a Slack message's blocks nest their elements,
+/// and no member read is deeper than five objects below the top.
+const MOST_PAGE_DEPTH: usize = 64;
+
+/// Whether `marker` is written as a post's marker is: lower-case ASCII
+/// letters, digits, `-` and `_`, which a link's fragment, a Matrix event's
+/// content and Slack's metadata each hold as they are written.
+pub(crate) fn marker_value(marker: &str) -> bool {
+    (1..=MOST_MARKER_BYTES).contains(&marker.len())
+        && marker.bytes().all(|byte| {
+            byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-' || byte == b'_'
+        })
+}
+
+/// Whether `name` is written as the name posts are marked under is:
+/// lower-case ASCII letters, digits, `_` and `.`, beginning with a letter
+/// and ending with a letter or a digit. It holds no `-`, so a link's
+/// fragment, the name, `-` and the marker, is read back one way alone.
+pub(crate) fn marking_name(name: &str) -> bool {
+    let bytes = name.as_bytes();
+    (1..=MOST_MARKING_BYTES).contains(&bytes.len())
+        && bytes.first().is_some_and(u8::is_ascii_lowercase)
+        && bytes
+            .last()
+            .is_some_and(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit())
+        && bytes.iter().all(|byte| {
+            byte.is_ascii_lowercase() || byte.is_ascii_digit() || *byte == b'_' || *byte == b'.'
+        })
+}
+
+/// The account a target posts as, whose messages its history is searched
+/// for: a Slack bot's `bot_id`, a Discord bot's user id, a Matrix user id,
+/// a Mastodon account's id.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Account {
+    vendor: Vendor,
+    id: String,
+}
+
+impl Account {
+    /// The account of `vendor` whose id is `id`, as an earlier answer gave
+    /// it and the caller kept it.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadId`] where `id` is empty, longer than
+    /// [`MOST_ID_BYTES`](crate::MOST_ID_BYTES), or holds a byte that is not
+    /// printable ASCII.
+    pub fn kept(vendor: Vendor, id: &str) -> Result<Self, Error> {
+        let named = !id.is_empty()
+            && id.len() <= MOST_ID_BYTES
+            && id.bytes().all(|byte| byte.is_ascii_graphic());
+        if !named {
+            return Err(Error::of(Kind::BadId, vendor));
+        }
+        Ok(Self {
+            vendor,
+            id: id.to_owned(),
+        })
+    }
+
+    /// The vendor it is an account of.
+    #[must_use]
+    pub const fn vendor(&self) -> Vendor {
+        self.vendor
+    }
+
+    /// Its id.
+    #[must_use]
+    pub fn id(&self) -> &str {
+        &self.id
+    }
+}
+
+/// Where the next page of a history begins, as the vendor named it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Cursor(String);
+
+impl Cursor {
+    /// The cursor `text`, as a page named it and the caller kept it.
+    #[must_use]
+    pub fn new(text: &str) -> Self {
+        Self(text.to_owned())
+    }
+
+    /// The cursor, as the vendor wrote it.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+/// One of the account's own messages, found in a page of history.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Found {
+    posted: Posted,
+    marker: Option<String>,
+    pinned: Option<bool>,
+    replies_to: Option<String>,
+}
+
+impl Found {
+    /// The message, as an answer to its post names it.
+    #[must_use]
+    pub const fn posted(&self) -> &Posted {
+        &self.posted
+    }
+
+    /// The marker it carries under the target's name, where it carries
+    /// one.
+    #[must_use]
+    pub fn marker(&self) -> Option<&str> {
+        self.marker.as_deref()
+    }
+
+    /// Whether it is pinned, where the vendor says: Slack, Discord and
+    /// Mastodon do, and a Matrix room keeps its pins apart.
+    #[must_use]
+    pub const fn pinned(&self) -> Option<bool> {
+        self.pinned
+    }
+
+    /// The id of the message it replies to in a thread, where it is a
+    /// reply: the first of its Slack or Matrix thread, the Mastodon status
+    /// it replies to.
+    #[must_use]
+    pub fn replies_to(&self) -> Option<&str> {
+        self.replies_to.as_deref()
+    }
+}
+
+/// A page of history: the account's own messages on it, newest first, and
+/// where the next page begins, where there is one.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Page {
+    found: Vec<Found>,
+    next: Option<Cursor>,
+}
+
+impl Page {
+    /// The account's own messages on it, newest first.
+    #[must_use]
+    pub fn found(&self) -> &[Found] {
+        &self.found
+    }
+
+    /// The first of them that carries `marker`.
+    #[must_use]
+    pub fn marked(&self, marker: &str) -> Option<&Found> {
+        self.found
+            .iter()
+            .find(|found| found.marker.as_deref() == Some(marker))
+    }
+
+    /// Where the next page begins, where there is one.
+    #[must_use]
+    pub const fn next(&self) -> Option<&Cursor> {
+        self.next.as_ref()
+    }
+}
+
+impl Target {
+    /// The request that asks who the target posts as: Slack's `auth.test`,
+    /// Discord's `/users/@me`, Matrix's `/account/whoami`, Mastodon's
+    /// `verify_credentials`.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Unsupported`] where the target reads no history: a webhook,
+    /// a Teams bot, ntfy, Gotify.
+    pub fn whoami(&self) -> Result<Request, Error> {
+        let url = match (&self.way, self.vendor) {
+            (Way::Api { base, .. }, Vendor::Slack) => format!("{base}/auth.test"),
+            (Way::Api { base, .. }, Vendor::Discord) => format!("{base}/users/@me"),
+            (Way::Api { base, .. }, Vendor::Matrix) => {
+                format!("{base}/_matrix/client/v3/account/whoami")
+            }
+            (Way::Server { base, .. }, Vendor::Mastodon) => {
+                format!("{base}/api/v1/accounts/verify_credentials")
+            }
+            _ => return Err(Error::of(Kind::Unsupported, self.vendor)),
+        };
+        Ok(self.reading(url, MOST_ANSWER_BYTES))
+    }
+
+    /// What `response`, the answer to the request
+    /// [`whoami`](Self::whoami) wrote, says the target posts as.
+    ///
+    /// A Slack token that is no bot's names no `bot_id`, and its messages
+    /// are not found.
+    ///
+    /// # Errors
+    ///
+    /// As [`read`](Self::read), and [`Kind::BadId`] where the answer names
+    /// no account.
+    pub fn read_whoami(&self, response: &Response) -> Result<Account, Error> {
+        let vendor = self.vendor;
+        self.read(response)?;
+        let name = match vendor {
+            Vendor::Slack => "bot_id",
+            Vendor::Matrix => "user_id",
+            _ => "id",
+        };
+        let id = response
+            .body
+            .as_deref()
+            .filter(|body| body.len() <= MOST_ANSWER_BYTES)
+            .and_then(object)
+            .and_then(|read| member(&read, name).and_then(|id| id.as_str().map(ToOwned::to_owned)))
+            .ok_or_else(|| {
+                Error::of(Kind::BadId, vendor).answered(response.status, None, None, None)
+            })?;
+        Account::kept(vendor, &id)
+    }
+
+    /// The request for a page of the channel's history, newest first:
+    /// the first page, or the one `cursor` names.
+    ///
+    /// Slack's `conversations.history`, with each message's metadata;
+    /// Discord's channel messages, before the oldest of the page before;
+    /// Matrix's room messages, backwards from the token of the page before;
+    /// the Mastodon account's own statuses, none of them a boost. Each
+    /// reads at most [`MOST_PAGE_BYTES`].
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Unsupported`] as [`whoami`](Self::whoami); [`Kind::BadId`]
+    /// where `account` is another vendor's.
+    pub fn history(&self, account: &Account, cursor: Option<&Cursor>) -> Result<Request, Error> {
+        let vendor = self.vendor;
+        if account.vendor != vendor {
+            return Err(Error::of(Kind::BadId, vendor));
+        }
+        let after = |name: &str| {
+            cursor
+                .map(|cursor| format!("&{name}={}", segment(cursor.as_str())))
+                .unwrap_or_default()
+        };
+        let url = match (&self.way, vendor) {
+            (Way::Api { base, place, .. }, Vendor::Slack) => format!(
+                "{base}/conversations.history?channel={}&limit={PAGE_MESSAGES}&include_all_metadata=true{}",
+                segment(place),
+                after("cursor")
+            ),
+            (Way::Api { base, place, .. }, Vendor::Discord) => format!(
+                "{base}/channels/{place}/messages?limit={PAGE_MESSAGES}{}",
+                after("before")
+            ),
+            (Way::Api { base, place, .. }, Vendor::Matrix) => format!(
+                "{}/messages?dir=b&limit={PAGE_MESSAGES}{}",
+                room_url(base, place),
+                after("from")
+            ),
+            (Way::Server { base, .. }, Vendor::Mastodon) => format!(
+                "{base}/api/v1/accounts/{}/statuses?limit={PAGE_STATUSES}&exclude_reblogs=true{}",
+                segment(&account.id),
+                after("max_id")
+            ),
+            _ => return Err(Error::of(Kind::Unsupported, vendor)),
+        };
+        Ok(self.reading(url, MOST_PAGE_BYTES))
+    }
+
+    /// What `response`, the answer to the request
+    /// [`history`](Self::history) wrote, holds: the messages of `account`
+    /// on the page, each with the marker it carries under the target's
+    /// name, and where the next page begins.
+    ///
+    /// Slack names the next page by its cursor, and Matrix by its token,
+    /// where there is one; Discord's and Mastodon's next page begins
+    /// before the oldest message of a page that is full. A Matrix edit or
+    /// a redacted event is no message of its own.
+    ///
+    /// # Errors
+    ///
+    /// As [`read`](Self::read) for a refusal; [`Kind::Refused`] with the
+    /// status for a page that is not read: longer than
+    /// [`MOST_PAGE_BYTES`], not JSON, or with a member named twice;
+    /// [`Kind::BadId`] where `account` is another vendor's;
+    /// [`Kind::Unsupported`] as [`whoami`](Self::whoami).
+    pub fn read_history(&self, account: &Account, response: &Response) -> Result<Page, Error> {
+        let vendor = self.vendor;
+        if account.vendor != vendor {
+            return Err(Error::of(Kind::BadId, vendor));
+        }
+        let unread = || Error::of(Kind::Refused, vendor).answered(response.status, None, None, None);
+        if !response.succeeded() {
+            return Err(self.refusal(response).unwrap_or_else(unread));
+        }
+        let text = response
+            .body
+            .as_deref()
+            .filter(|body| body.len() <= MOST_PAGE_BYTES)
+            .and_then(|body| std::str::from_utf8(body).ok())
+            .ok_or_else(unread)?;
+        let read = parse(
+            text,
+            &Options::new().limits(
+                Limits::default()
+                    .bytes(MOST_PAGE_BYTES)
+                    .depth(MOST_PAGE_DEPTH),
+            ),
+        )
+        .map_err(|_| unread())?;
+        if read.duplicates().next().is_some() {
+            return Err(unread());
+        }
+        let root = read.root();
+        let page = match (&self.way, vendor) {
+            (Way::Api { .. }, Vendor::Slack) => {
+                if !matches!(at(&root, "ok").map(|ok| ok.value()), Some(Value::Bool(true))) {
+                    return Err(self.refusal(response).unwrap_or_else(unread));
+                }
+                self.slack_page(account, &root)
+            }
+            (Way::Api { .. }, Vendor::Discord) => self.discord_page(account, &root),
+            (Way::Api { place, .. }, Vendor::Matrix) => self.matrix_page(account, &root, place),
+            (Way::Server { .. }, Vendor::Mastodon) => self.mastodon_page(account, &root),
+            _ => return Err(Error::of(Kind::Unsupported, vendor)),
+        };
+        page.ok_or_else(unread)
+    }
+
+    /// The refusal `response` is, as [`read`](Self::read) reads it.
+    fn refusal(&self, response: &Response) -> Option<Error> {
+        self.read(response).err()
+    }
+
+    /// A `GET` of `url` with the target's credential and agent, reading at
+    /// most `most` bytes of its answer.
+    fn reading(&self, url: String, most: usize) -> Request {
+        let request = self.authorized(Request::new(Method::Get, SecretText::plain(url)));
+        self.identify(request).at_most(most)
+    }
+
+    /// The marker the link `url` carries as its fragment under the
+    /// target's name.
+    fn marked_link<'u>(&self, url: &'u str) -> Option<&'u str> {
+        let (_, fragment) = url.split_once('#')?;
+        let marker = fragment
+            .strip_prefix(self.marking.as_str())?
+            .strip_prefix('-')?;
+        marker_value(marker).then_some(marker)
+    }
+
+    /// A page of Slack's history: the messages the bot `account` posted,
+    /// each with the marker its metadata carries, whether it is pinned to
+    /// a channel, and the thread it replies in.
+    fn slack_page(&self, account: &Account, root: &Node<'_>) -> Option<Page> {
+        let event = self.marking.replace('.', "_");
+        let messages = at(root, "messages")?;
+        let found = messages
+            .children()
+            .filter(|message| text_at(message, "bot_id") == Some(account.id()))
+            .filter_map(|message| {
+                let ts = text_at(&message, "ts").filter(|ts| shaped(Vendor::Slack, ts))?;
+                let marker = at(&message, "metadata")
+                    .filter(|metadata| text_at(metadata, "event_type") == Some(event.as_str()))
+                    .and_then(|metadata| at(&metadata, "event_payload"))
+                    .and_then(|payload| text_at(&payload, "marker"))
+                    .filter(|marker| marker_value(marker))
+                    .map(ToOwned::to_owned);
+                let pinned = at(&message, "pinned_to")
+                    .is_some_and(|channels| channels.children().next().is_some());
+                let replies_to = text_at(&message, "thread_ts")
+                    .filter(|root| *root != ts && shaped(Vendor::Slack, root))
+                    .map(ToOwned::to_owned);
+                Some(Found {
+                    posted: Posted::found(Vendor::Slack, ts.to_owned(), None),
+                    marker,
+                    pinned: Some(pinned),
+                    replies_to,
+                })
+            })
+            .collect();
+        let next = at(root, "response_metadata")
+            .and_then(|metadata| text_at(&metadata, "next_cursor"))
+            .filter(|cursor| !cursor.is_empty())
+            .map(Cursor::new);
+        Some(Page { found, next })
+    }
+
+    /// A page of a Discord channel's messages: those the bot `account`
+    /// posted, each with the marker its embed's link carries and whether
+    /// it is pinned.
+    fn discord_page(&self, account: &Account, root: &Node<'_>) -> Option<Page> {
+        if !matches!(root.value(), Value::Array(_)) {
+            return None;
+        }
+        let messages: Vec<Node<'_>> = root.children().collect();
+        let found = messages
+            .iter()
+            .filter(|message| {
+                at(message, "author").and_then(|author| text_at(&author, "id"))
+                    == Some(account.id())
+            })
+            .filter_map(|message| {
+                let id = text_at(message, "id").filter(|id| shaped(Vendor::Discord, id))?;
+                let marker = at(message, "embeds")
+                    .and_then(|embeds| embeds.children().next())
+                    .and_then(|embed| text_at(&embed, "url"))
+                    .and_then(|url| self.marked_link(url))
+                    .map(ToOwned::to_owned);
+                Some(Found {
+                    posted: Posted::found(Vendor::Discord, id.to_owned(), None),
+                    marker,
+                    pinned: flag(message, "pinned"),
+                    replies_to: None,
+                })
+            })
+            .collect();
+        let next = oldest(&messages, PAGE_MESSAGES, Vendor::Discord);
+        Some(Page { found, next })
+    }
+
+    /// A page of a Matrix room's events, newest first: the messages the
+    /// user `account` sent, each with the marker its content carries, and
+    /// the thread it is in. An edit, which replaces another, and a
+    /// redacted event, whose content is gone, are passed over.
+    fn matrix_page(&self, account: &Account, root: &Node<'_>, room: &str) -> Option<Page> {
+        let member = format!("{}.marker", self.marking);
+        let events: Vec<Node<'_>> = at(root, "chunk")?.children().collect();
+        let found = events
+            .iter()
+            .filter(|event| {
+                text_at(event, "type") == Some(MATRIX_MESSAGE)
+                    && text_at(event, "sender") == Some(account.id())
+            })
+            .filter_map(|event| {
+                let id = text_at(event, "event_id").filter(|id| shaped(Vendor::Matrix, id))?;
+                let content = at(event, "content")?;
+                text_at(&content, "body")?;
+                let relation = at(&content, "m.relates_to");
+                let kind = relation.as_ref().and_then(|relation| text_at(relation, "rel_type"));
+                if kind == Some(MATRIX_REPLACE) {
+                    return None;
+                }
+                let replies_to = relation
+                    .as_ref()
+                    .filter(|_| kind == Some(MATRIX_THREAD))
+                    .and_then(|relation| text_at(relation, "event_id"))
+                    .filter(|root| shaped(Vendor::Matrix, root))
+                    .map(ToOwned::to_owned);
+                let marker = text_at(&content, &member)
+                    .filter(|marker| marker_value(marker))
+                    .map(ToOwned::to_owned);
+                Some(Found {
+                    posted: Posted::found(Vendor::Matrix, id.to_owned(), Some(matrix_to(room, id))),
+                    marker,
+                    pinned: None,
+                    replies_to,
+                })
+            })
+            .collect();
+        let next = text_at(root, "end")
+            .filter(|_| !events.is_empty())
+            .map(Cursor::new);
+        Some(Page { found, next })
+    }
+
+    /// A page of the Mastodon account's statuses: each of `account`'s own,
+    /// with the marker a link in its content carries, whether it is pinned
+    /// to the profile, the status it replies to and its page.
+    fn mastodon_page(&self, account: &Account, root: &Node<'_>) -> Option<Page> {
+        if !matches!(root.value(), Value::Array(_)) {
+            return None;
+        }
+        let statuses: Vec<Node<'_>> = root.children().collect();
+        let found = statuses
+            .iter()
+            .filter(|status| {
+                at(status, "account").and_then(|owner| text_at(&owner, "id"))
+                    == Some(account.id())
+            })
+            .filter_map(|status| {
+                let id = text_at(status, "id").filter(|id| shaped(Vendor::Mastodon, id))?;
+                let marker = text_at(status, "content")
+                    .and_then(|html| {
+                        html.split("href=\"")
+                            .skip(1)
+                            .filter_map(|rest| rest.split('"').next())
+                            .find_map(|url| self.marked_link(url))
+                    })
+                    .map(ToOwned::to_owned);
+                let replies_to = text_at(status, "in_reply_to_id")
+                    .filter(|before| shaped(Vendor::Mastodon, before))
+                    .map(ToOwned::to_owned);
+                let permalink = text_at(status, "url")
+                    .filter(|url| web(url))
+                    .map(ToOwned::to_owned);
+                Some(Found {
+                    posted: Posted::found(Vendor::Mastodon, id.to_owned(), permalink),
+                    marker,
+                    pinned: flag(status, "pinned"),
+                    replies_to,
+                })
+            })
+            .collect();
+        let next = oldest(&statuses, PAGE_STATUSES, Vendor::Mastodon);
+        Some(Page { found, next })
+    }
+}
+
+/// The member `name` of the object `node`.
+fn at<'a>(node: &Node<'a>, name: &str) -> Option<Node<'a>> {
+    node.get(Step::Key(name))
+}
+
+/// The text of the member `name` of the object `node`.
+fn text_at<'a>(node: &Node<'a>, name: &str) -> Option<&'a str> {
+    at(node, name)?.as_str()
+}
+
+/// The member `name` of the object `node`, where it is `true` or `false`.
+fn flag(node: &Node<'_>, name: &str) -> Option<bool> {
+    match at(node, name)?.value() {
+        Value::Bool(flag) => Some(flag),
+        _ => None,
+    }
+}
+
+/// Where the page after `page` begins, where `page` is full: before its
+/// last, oldest, message, whose id is written as `vendor` writes one.
+fn oldest(page: &[Node<'_>], full: usize, vendor: Vendor) -> Option<Cursor> {
+    if page.len() < full {
+        return None;
+    }
+    page.last()
+        .and_then(|last| text_at(last, "id"))
+        .filter(|id| shaped(vendor, id))
+        .map(Cursor::new)
+}
+
+/// `text` as one segment of a path or a query's value.
+fn segment(text: &str) -> String {
+    encode(text.as_bytes(), Kept::UNRESERVED)
+}
+
+#[cfg(test)]
+mod tests;

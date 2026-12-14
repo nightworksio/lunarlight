@@ -27,7 +27,7 @@ const CARD_VERSION: &str = "1.0";
 const MATRIX_HTML: &str = "org.matrix.custom.html";
 /// The relation of a Matrix message in a thread to the message it started
 /// under (<https://spec.matrix.org/latest/client-server-api/#threading>).
-const MATRIX_THREAD: &str = "m.thread";
+pub(crate) const MATRIX_THREAD: &str = "m.thread";
 /// How many hexadecimal digits a message's key is.
 const KEY_DIGITS: usize = 32;
 /// How many characters of a message's key a Discord nonce takes.
@@ -124,7 +124,13 @@ fn written(target: &Target, head: &Head, part: &Text, first: bool, writing: Writ
         Vendor::Slack => {
             let fallback = joined(first, title, text, link.map(Message::body), BREAK);
             let fallback = with_mentions(fallback, head, first, BREAK);
-            slack(head, text, link, place, writing, &fallback, first)
+            let event = target.marking.replace('.', "_");
+            let marker = head
+                .marker
+                .as_deref()
+                .filter(|_| first)
+                .map(|marker| (event.as_str(), marker));
+            slack(head, (text, link), place, writing, (&fallback, marker), first)
         }
         Vendor::Discord => discord(head, text, place.is_some(), writing, first),
         Vendor::Teams => teams(head, text, link, first),
@@ -148,15 +154,21 @@ fn written(target: &Target, head: &Head, part: &Text, first: bool, writing: Writ
             } else {
                 formatted
             };
+            let member = format!("{}.marker", target.marking);
+            let marker = head
+                .marker
+                .as_deref()
+                .filter(|_| first)
+                .map(|marker| (member.as_str(), marker));
             match writing {
-                Writing::Post(ids) => matrix(head, &body, &formatted, first, ids),
+                Writing::Post(ids) => matrix(head, (&body, &formatted), marker, first, ids),
                 Writing::Edit(id) => {
                     let most = target
                         .limits
                         .most_message()
                         .or_else(|| target.most_message())
                         .unwrap_or(usize::MAX);
-                    matrix_edit(head, (&body, &formatted), first, id, most)
+                    matrix_edit(head, (&body, &formatted), marker, (first, id), most)
                 }
             }
         }
@@ -259,13 +271,17 @@ fn section(text: &str) -> New<'_> {
 /// Its edit names the message by its channel and its `ts`, and says what
 /// the message says now; the unfurling stays as the message was posted
 /// (<https://docs.slack.dev/reference/methods/chat.update/>).
+///
+/// A first message that carries the post's marker holds it in its
+/// metadata, typed by the event the marker's pair names, which
+/// `conversations.history` gives back
+/// (<https://docs.slack.dev/messaging/message-metadata/>).
 fn slack(
     head: &Head,
-    text: &str,
-    link: Option<&Message>,
+    (text, link): (&str, Option<&Message>),
     channel: Option<&str>,
     writing: Writing<'_>,
-    fallback: &str,
+    (fallback, marker): (&str, Option<(&str, &str)>),
     first: bool,
 ) -> String {
     let mut blocks = Vec::new();
@@ -307,6 +323,18 @@ fn slack(
         ("text", New::String(fallback)),
         ("blocks", New::Array(blocks)),
     ]);
+    if let Some((event, marker)) = marker {
+        members.push((
+            "metadata",
+            New::Object(vec![
+                ("event_type", New::String(event)),
+                (
+                    "event_payload",
+                    New::Object(vec![("marker", New::String(marker))]),
+                ),
+            ]),
+        ));
+    }
     if let Writing::Post(_) = writing {
         members.extend([
             ("unfurl_links", New::Bool(false)),
@@ -466,7 +494,16 @@ fn teams(head: &Head, text: &str, link: Option<&Message>, first: bool) -> String
 /// (<https://spec.matrix.org/latest/client-server-api/#user-and-room-mentions>),
 /// and for a later one its place in the thread the first opened, a reply
 /// to the one before it for a client that shows no threads.
-fn matrix(head: &Head, body: &str, formatted: &str, first: bool, ids: &Ids) -> String {
+///
+/// A first message that carries the post's marker holds it in its content,
+/// as the member the marker's pair names.
+fn matrix(
+    head: &Head,
+    (body, formatted): (&str, &str),
+    marker: Option<(&str, &str)>,
+    first: bool,
+    ids: &Ids,
+) -> String {
     let users = ids_of(head, Whom::User);
     let mentions = if first && !users.is_empty() {
         New::Object(vec![("user_ids", New::strings(&users))])
@@ -480,6 +517,9 @@ fn matrix(head: &Head, body: &str, formatted: &str, first: bool, ids: &Ids) -> S
         ("formatted_body", New::String(formatted)),
         ("m.mentions", mentions),
     ];
+    if let Some((member, marker)) = marker {
+        members.push((member, New::String(marker)));
+    }
     if let (Some(root), Some(before)) = (&ids.root, &ids.before) {
         members.push((
             "m.relates_to",
@@ -499,7 +539,7 @@ fn matrix(head: &Head, body: &str, formatted: &str, first: bool, ids: &Ids) -> S
 
 /// How Matrix names an event that replaces another
 /// (<https://spec.matrix.org/latest/client-server-api/#event-replacements>).
-const MATRIX_REPLACE: &str = "m.replace";
+pub(crate) const MATRIX_REPLACE: &str = "m.replace";
 /// What marks an edit's fallback as an edit, for a client that shows an
 /// edit as a message of its own.
 const EDIT_FALLBACK: &str = "* ";
@@ -516,11 +556,11 @@ const EDIT_FALLBACK: &str = "* ";
 fn matrix_edit(
     head: &Head,
     (body, formatted): (&str, &str),
-    first: bool,
-    id: &str,
+    marker: Option<(&str, &str)>,
+    (first, id): (bool, &str),
     most: usize,
 ) -> String {
-    let content = matrix(head, body, formatted, first, &Ids::default());
+    let content = matrix(head, (body, formatted), marker, first, &Ids::default());
     let edit = |fallback: &str, formatted: Option<&str>| {
         let mut members = vec![
             ("msgtype", New::String("m.text")),

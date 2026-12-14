@@ -1,0 +1,528 @@
+use lunarlight_http::IdempotencyKey;
+use lunarlight_secret::Secret;
+use lunarlight_testkit::exchange::{header, response as answer};
+use serde_json::{Value as Json, json};
+
+use super::*;
+use crate::{Post, Statuses};
+
+fn secret(text: &str) -> Secret<String> {
+    Secret::new(text.to_owned())
+}
+
+fn slack() -> Target {
+    Target::slack(secret("xoxb-hidden"), "C0123").unwrap()
+}
+
+fn discord() -> Target {
+    Target::discord(secret("hidden"), "222").unwrap()
+}
+
+fn matrix() -> Target {
+    Target::matrix("https://m.example", secret("hidden"), "!room:m.example").unwrap()
+}
+
+fn mastodon() -> Target {
+    Target::mastodon("https://social.example", secret("hidden"), Statuses::new()).unwrap()
+}
+
+fn account(vendor: Vendor, id: &str) -> Account {
+    Account::kept(vendor, id).unwrap()
+}
+
+fn post() -> Post {
+    Post::new("Release 2", "Now ready")
+        .unwrap()
+        .link("https://example.org/r/2")
+        .unwrap()
+        .key(&IdempotencyKey::new("k").unwrap())
+        .marker("release-2")
+        .unwrap()
+}
+
+/// The body of the first message `target` writes of `post`.
+fn first(target: &Target, post: &Post) -> Json {
+    let thread = target.cut(post).unwrap();
+    serde_json::from_slice(&target.request(&thread, 0, &[]).unwrap().body).unwrap()
+}
+
+#[test]
+fn a_marker_and_a_marking_name_are_written_as_each_place_holds_them() {
+    for marker in ["a", "release-2", "x_1", &"m".repeat(MOST_MARKER_BYTES)] {
+        assert!(marker_value(marker), "{marker}");
+    }
+    for marker in ["", "A", "a b", "a.b", "a#b", "é", &"m".repeat(MOST_MARKER_BYTES + 1)] {
+        assert!(!marker_value(marker), "{marker}");
+        assert_eq!(
+            Post::new("t", "").unwrap().marker(marker).unwrap_err().reason(),
+            Kind::BadMarker
+        );
+    }
+    for name in ["lunarlight", "org.example.app", "a_b2", "a"] {
+        assert!(marking_name(name), "{name}");
+    }
+    for name in ["", "1a", "a.", "a-b", "A", "a_", &"n".repeat(MOST_MARKING_BYTES + 1)] {
+        assert!(!marking_name(name), "{name}");
+        assert_eq!(slack().marking(name).unwrap_err().reason(), Kind::BadMarker);
+    }
+    assert_eq!(slack().marking_name(), MARKING);
+    assert_eq!(
+        slack().marking("org.example").unwrap().marking_name(),
+        "org.example"
+    );
+}
+
+#[test]
+fn each_target_that_reads_its_history_writes_the_marker_where_it_keeps_it() {
+    let marking = |target: Target| target.marking("org.example").unwrap();
+    let slack = marking(slack());
+    let written = first(&slack, &post());
+    assert_eq!(
+        written["metadata"],
+        json!({ "event_type": "org_example", "event_payload": { "marker": "release-2" } })
+    );
+    assert!(slack.cut(&post()).unwrap().marked());
+    let matrix = marking(matrix());
+    assert_eq!(first(&matrix, &post())["org.example.marker"], "release-2");
+    let discord = marking(discord());
+    assert_eq!(
+        first(&discord, &post())["embeds"][0]["url"],
+        "https://example.org/r/2#org.example-release-2"
+    );
+    let mastodon = marking(mastodon());
+    let status = first(&mastodon, &post());
+    assert!(
+        status["status"]
+            .as_str()
+            .unwrap()
+            .ends_with("https://example.org/r/2#org.example-release-2"),
+        "{status}"
+    );
+    // A later message carries none.
+    let long = Post::new("t", "one\n\ntwo")
+        .unwrap()
+        .key(&IdempotencyKey::new("k").unwrap())
+        .marker("m")
+        .unwrap();
+    let narrow = matrix.limits(crate::Limits::new().first(3).rest(3));
+    let thread = narrow.cut(&long).unwrap();
+    assert_eq!(thread.len(), 2);
+    let posted = [Posted::kept(Vendor::Matrix, "$a:m").unwrap()];
+    let later: Json =
+        serde_json::from_slice(&narrow.request(&thread, 1, &posted).unwrap().body).unwrap();
+    assert_eq!(later.get("org.example.marker"), None);
+}
+
+#[test]
+fn a_marker_is_not_written_where_it_is_not_read_back() {
+    let unlinked = Post::new("t", "x").unwrap().marker("m").unwrap();
+    let fragment = Post::new("t", "x")
+        .unwrap()
+        .link("https://example.org/#top")
+        .unwrap()
+        .marker("m")
+        .unwrap();
+    for (target, post) in [
+        (discord(), &unlinked),
+        (discord(), &fragment),
+        (mastodon(), &unlinked),
+        (
+            Target::slack_webhook(secret("https://hooks.slack.com/x")).unwrap(),
+            &post(),
+        ),
+        (
+            Target::discord_webhook(secret("https://discord.com/api/webhooks/1/x")).unwrap(),
+            &post(),
+        ),
+        (
+            Target::teams_bot("https://smba.example", secret("t"), "a").unwrap(),
+            &post(),
+        ),
+        (
+            Target::ntfy("https://ntfy.sh", secret("a"), None).unwrap(),
+            &post(),
+        ),
+    ] {
+        let thread = target.cut(post).unwrap();
+        assert!(!thread.marked(), "{:?}", target.vendor());
+        let body = String::from_utf8(target.request(&thread, 0, &[]).unwrap().body).unwrap();
+        assert!(!body.contains("lunarlight-m"), "{body}");
+        assert!(!body.contains("metadata"), "{body}");
+    }
+    let hook = Target::discord_webhook(secret("https://discord.com/api/webhooks/1/x")).unwrap();
+    assert_eq!(
+        first(&hook, &post())["embeds"][0]["url"],
+        "https://example.org/r/2"
+    );
+}
+
+#[test]
+fn whoami_asks_each_vendor_who_the_token_is() {
+    for (target, url) in [
+        (slack(), "https://slack.com/api/auth.test"),
+        (discord(), "https://discord.com/api/v10/users/@me"),
+        (matrix(), "https://m.example/_matrix/client/v3/account/whoami"),
+        (
+            mastodon(),
+            "https://social.example/api/v1/accounts/verify_credentials",
+        ),
+    ] {
+        let request = target.whoami().unwrap();
+        assert_eq!(request.method, Method::Get);
+        assert_eq!(request.url.expose().as_str(), url);
+        assert!(request.body.is_empty());
+        assert!(header(&request, "authorization").is_some());
+        assert!(!format!("{request:?}").contains("hidden"));
+    }
+    let hook = Target::slack_webhook(secret("https://hooks.slack.com/x")).unwrap();
+    assert_eq!(hook.whoami().unwrap_err().reason(), Kind::Unsupported);
+}
+
+#[test]
+fn whoami_s_answer_names_the_account() {
+    for (target, body, id) in [
+        (
+            slack(),
+            r#"{"ok":true,"user_id":"U1","bot_id":"B0123"}"#,
+            "B0123",
+        ),
+        (discord(), r#"{"id":"80351110224678912","bot":true}"#, "80351110224678912"),
+        (matrix(), r#"{"user_id":"@bot:m.example"}"#, "@bot:m.example"),
+        (mastodon(), r#"{"id":"14715","username":"bot"}"#, "14715"),
+    ] {
+        let account = target.read_whoami(&answer(200, &[], body)).unwrap();
+        assert_eq!((account.vendor(), account.id()), (target.vendor(), id));
+    }
+    let error = slack()
+        .read_whoami(&answer(200, &[], r#"{"ok":true,"user_id":"U1"}"#))
+        .unwrap_err();
+    assert_eq!((error.reason(), error.status()), (Kind::BadId, Some(200)));
+    assert_eq!(
+        slack()
+            .read_whoami(&answer(200, &[], r#"{"ok":false,"error":"invalid_auth"}"#))
+            .unwrap_err()
+            .reason(),
+        Kind::AuthFailed
+    );
+    assert_eq!(
+        Account::kept(Vendor::Slack, "a b").unwrap_err().reason(),
+        Kind::BadId
+    );
+}
+
+#[test]
+fn each_page_of_history_is_asked_for_after_the_one_before() {
+    let cursor = Cursor::new("dXNlcjpVMDYxTkZUVDI=");
+    for (target, account, urls) in [
+        (
+            slack(),
+            account(Vendor::Slack, "B1"),
+            [
+                "https://slack.com/api/conversations.history?channel=C0123&limit=100&include_all_metadata=true",
+                "https://slack.com/api/conversations.history?channel=C0123&limit=100&include_all_metadata=true&cursor=dXNlcjpVMDYxTkZUVDI%3D",
+            ],
+        ),
+        (
+            discord(),
+            account(Vendor::Discord, "9"),
+            [
+                "https://discord.com/api/v10/channels/222/messages?limit=100",
+                "https://discord.com/api/v10/channels/222/messages?limit=100&before=dXNlcjpVMDYxTkZUVDI%3D",
+            ],
+        ),
+        (
+            matrix(),
+            account(Vendor::Matrix, "@bot:m.example"),
+            [
+                "https://m.example/_matrix/client/v3/rooms/%21room%3Am.example/messages?dir=b&limit=100",
+                "https://m.example/_matrix/client/v3/rooms/%21room%3Am.example/messages?dir=b&limit=100&from=dXNlcjpVMDYxTkZUVDI%3D",
+            ],
+        ),
+        (
+            mastodon(),
+            account(Vendor::Mastodon, "14715"),
+            [
+                "https://social.example/api/v1/accounts/14715/statuses?limit=40&exclude_reblogs=true",
+                "https://social.example/api/v1/accounts/14715/statuses?limit=40&exclude_reblogs=true&max_id=dXNlcjpVMDYxTkZUVDI%3D",
+            ],
+        ),
+    ] {
+        for (cursor, url) in [None, Some(&cursor)].into_iter().zip(urls) {
+            let request = target.history(&account, cursor).unwrap();
+            assert_eq!(request.method, Method::Get);
+            assert_eq!(request.url.expose().as_str(), url);
+            assert_eq!(request.most, MOST_PAGE_BYTES);
+        }
+    }
+    assert_eq!(
+        slack()
+            .history(&account(Vendor::Discord, "9"), None)
+            .unwrap_err()
+            .reason(),
+        Kind::BadId
+    );
+}
+
+#[test]
+fn a_slack_page_finds_the_bot_s_own_messages_and_their_markers() {
+    let body = json!({
+        "ok": true,
+        "messages": [
+            {
+                "type": "message", "ts": "3.000", "bot_id": "B1", "thread_ts": "1.000",
+                "text": "a reply"
+            },
+            { "type": "message", "ts": "2.000", "user": "U9", "text": "someone else's" },
+            {
+                "type": "message", "ts": "1.000", "bot_id": "B1", "text": "Release",
+                "pinned_to": ["C0123"],
+                "metadata": { "event_type": "lunarlight", "event_payload": { "marker": "release-2" } }
+            },
+            {
+                "type": "message", "ts": "0.500", "bot_id": "B1",
+                "metadata": { "event_type": "another_app", "event_payload": { "marker": "release-2" } }
+            },
+        ],
+        "has_more": true,
+        "response_metadata": { "next_cursor": "bmV4dA==" }
+    });
+    let page = slack()
+        .read_history(
+            &account(Vendor::Slack, "B1"),
+            &answer(200, &[], body.to_string()),
+        )
+        .unwrap();
+    let found: Vec<_> = page
+        .found()
+        .iter()
+        .map(|found| {
+            (
+                found.posted().id(),
+                found.marker(),
+                found.pinned(),
+                found.replies_to(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        found,
+        [
+            (Some("3.000"), None, Some(false), Some("1.000")),
+            (Some("1.000"), Some("release-2"), Some(true), None),
+            (Some("0.500"), None, Some(false), None),
+        ]
+    );
+    assert_eq!(
+        page.marked("release-2").map(|found| found.posted().id()),
+        Some(Some("1.000"))
+    );
+    assert_eq!(page.next(), Some(&Cursor::new("bmV4dA==")));
+    let last = json!({ "ok": true, "messages": [], "response_metadata": { "next_cursor": "" } });
+    let page = slack()
+        .read_history(&account(Vendor::Slack, "B1"), &answer(200, &[], last.to_string()))
+        .unwrap();
+    assert_eq!(page, Page::default());
+}
+
+#[test]
+fn a_discord_page_finds_the_bot_s_messages_by_their_embed_s_link() {
+    let mut messages = vec![
+        json!({
+            "id": "300", "author": { "id": "9" }, "pinned": true,
+            "embeds": [{ "title": "t", "url": "https://example.org/r/2#lunarlight-release-2" }]
+        }),
+        json!({ "id": "299", "author": { "id": "8" }, "pinned": false }),
+        json!({
+            "id": "298", "author": { "id": "9" }, "pinned": false,
+            "embeds": [{ "url": "https://example.org/#lunarlightx-other" }]
+        }),
+    ];
+    let target = discord();
+    let read = |messages: &[Json]| {
+        target
+            .read_history(
+                &account(Vendor::Discord, "9"),
+                &answer(200, &[], Json::Array(messages.to_vec()).to_string()),
+            )
+            .unwrap()
+    };
+    let page = read(&messages);
+    let found: Vec<_> = page
+        .found()
+        .iter()
+        .map(|found| (found.posted().id(), found.marker(), found.pinned()))
+        .collect();
+    assert_eq!(
+        found,
+        [
+            (Some("300"), Some("release-2"), Some(true)),
+            (Some("298"), None, Some(false)),
+        ]
+    );
+    assert_eq!(page.next(), None);
+    messages.resize(PAGE_MESSAGES, json!({ "id": "100", "author": { "id": "8" } }));
+    assert_eq!(read(&messages).next(), Some(&Cursor::new("100")));
+}
+
+#[test]
+fn a_matrix_page_finds_the_user_s_messages_passing_over_edits_and_redactions() {
+    let body = json!({
+        "chunk": [
+            {
+                "type": "m.room.message", "event_id": "$edit:m", "sender": "@bot:m.example",
+                "content": { "body": "* x", "m.relates_to": { "rel_type": "m.replace", "event_id": "$root:m" } }
+            },
+            {
+                "type": "m.room.message", "event_id": "$reply:m", "sender": "@bot:m.example",
+                "content": { "body": "two", "m.relates_to": { "rel_type": "m.thread", "event_id": "$root:m" } }
+            },
+            { "type": "m.room.message", "event_id": "$gone:m", "sender": "@bot:m.example", "content": {} },
+            { "type": "m.room.member", "event_id": "$join:m", "sender": "@bot:m.example", "content": { "body": "x" } },
+            { "type": "m.room.message", "event_id": "$other:m", "sender": "@ann:m.example", "content": { "body": "hi" } },
+            {
+                "type": "m.room.message", "event_id": "$root:m", "sender": "@bot:m.example",
+                "content": { "body": "Release", "lunarlight.marker": "release-2" }
+            },
+        ],
+        "start": "t1", "end": "t2"
+    });
+    let page = matrix()
+        .read_history(
+            &account(Vendor::Matrix, "@bot:m.example"),
+            &answer(200, &[], body.to_string()),
+        )
+        .unwrap();
+    let found: Vec<_> = page
+        .found()
+        .iter()
+        .map(|found| {
+            (
+                found.posted().id(),
+                found.marker(),
+                found.pinned(),
+                found.replies_to(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        found,
+        [
+            (Some("$reply:m"), None, None, Some("$root:m")),
+            (Some("$root:m"), Some("release-2"), None, None),
+        ]
+    );
+    assert_eq!(
+        page.found()[1].posted().permalink(),
+        Some("https://matrix.to/#/%21room%3Am.example/%24root%3Am")
+    );
+    assert_eq!(page.next(), Some(&Cursor::new("t2")));
+    let end = json!({ "chunk": [], "start": "t2" });
+    let page = matrix()
+        .read_history(
+            &account(Vendor::Matrix, "@bot:m.example"),
+            &answer(200, &[], end.to_string()),
+        )
+        .unwrap();
+    assert_eq!(page.next(), None);
+}
+
+#[test]
+fn a_mastodon_page_finds_the_account_s_statuses_by_a_link_in_their_content() {
+    let statuses = json!([
+        {
+            "id": "103", "account": { "id": "14715" }, "pinned": false, "in_reply_to_id": "102",
+            "url": "https://social.example/@bot/103", "content": "<p>more</p>"
+        },
+        {
+            "id": "102", "account": { "id": "14715" }, "pinned": true, "in_reply_to_id": null,
+            "url": "https://social.example/@bot/102",
+            "content": "<p>Release 2</p><p><a href=\"https://example.org/r/2#lunarlight-release-2\" rel=\"nofollow noopener\" target=\"_blank\">example.org/r/2</a></p>"
+        }
+    ]);
+    let page = mastodon()
+        .read_history(
+            &account(Vendor::Mastodon, "14715"),
+            &answer(200, &[], statuses.to_string()),
+        )
+        .unwrap();
+    let found: Vec<_> = page
+        .found()
+        .iter()
+        .map(|found| {
+            (
+                found.posted().id(),
+                found.posted().permalink(),
+                found.marker(),
+                found.pinned(),
+                found.replies_to(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        found,
+        [
+            (
+                Some("103"),
+                Some("https://social.example/@bot/103"),
+                None,
+                Some(false),
+                Some("102")
+            ),
+            (
+                Some("102"),
+                Some("https://social.example/@bot/102"),
+                Some("release-2"),
+                Some(true),
+                None
+            ),
+        ]
+    );
+    assert_eq!(page.next(), None);
+}
+
+#[test]
+fn a_page_that_is_not_read_is_refused_and_a_refusal_read_as_one() {
+    let slack_account = account(Vendor::Slack, "B1");
+    for body in ["not json", r#"{"ok":true,"messages":[],"messages":[]}"#, "{}"] {
+        let error = slack()
+            .read_history(&slack_account, &answer(200, &[], body))
+            .unwrap_err();
+        assert!(
+            matches!(error.reason(), Kind::Refused),
+            "{body}: {error:?}"
+        );
+    }
+    let error = slack()
+        .read_history(
+            &slack_account,
+            &answer(200, &[], r#"{"ok":false,"error":"channel_not_found"}"#),
+        )
+        .unwrap_err();
+    assert_eq!(
+        (error.reason(), error.code()),
+        (Kind::Gone, Some("channel_not_found"))
+    );
+    let error = discord()
+        .read_history(
+            &account(Vendor::Discord, "9"),
+            &answer(429, &[("Retry-After", "2")], r#"{"retry_after":1.5,"code":0}"#),
+        )
+        .unwrap_err();
+    assert_eq!(error.reason(), Kind::RateLimited);
+    let error = discord()
+        .read_history(&account(Vendor::Discord, "9"), &answer(200, &[], "{}"))
+        .unwrap_err();
+    assert_eq!((error.reason(), error.status()), (Kind::Refused, Some(200)));
+    let long = vec![b' '; MOST_PAGE_BYTES + 1];
+    let error = discord()
+        .read_history(&account(Vendor::Discord, "9"), &answer(200, &[], long))
+        .unwrap_err();
+    assert_eq!(error.reason(), Kind::Refused);
+    let ntfy = Target::ntfy("https://ntfy.sh", secret("a"), None).unwrap();
+    assert_eq!(
+        ntfy.history(&account(Vendor::Ntfy, "x"), None)
+            .unwrap_err()
+            .reason(),
+        Kind::Unsupported
+    );
+}

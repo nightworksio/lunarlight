@@ -12,7 +12,8 @@
 //!   ntfy topic, and `base`, the API's base, which a Teams bot, Matrix,
 //!   Mastodon, ntfy and Gotify need and Slack and Discord take in place of
 //!   their own. It may have `agent`, the
-//!   `User-Agent`; `priority`, each ntfy or Gotify notice's;
+//!   `User-Agent`; `priority`, each ntfy or Gotify notice's; `marking`,
+//!   the name each post is marked under;
 //!   `statuses`, Mastodon's `{ "visibility", "language",
 //!   "warning", "url_length" }`, each of which may be left out;
 //!   `limits`, `{ "title", "first", "rest", "message", "parts",
@@ -23,7 +24,7 @@
 //!
 //! - `post/<vendor>/…`: `input` is `{ "target", "post" }`, the post `{
 //!   "title", "markdown" }` with `link`, `color` as `[red, green, blue]`,
-//!   `time` in RFC 3339, `key` and `mentions`, each `{ "user" }` or `{
+//!   `time` in RFC 3339, `key`, `marker` and `mentions`, each `{ "user" }` or `{
 //!   "role" }` with the vendor's id and perhaps `name`, each of which may
 //!   be left out. It may
 //!   have `posted`, the id the vendor answered each message with, in
@@ -51,6 +52,16 @@
 //!   "headers", "body" }`, the answer to the request of `act`, written as
 //!   an `answer/` case writes one. `expect` is `{ "ok": {} }` where the act
 //!   is done, and a refusal as an `answer/` case names one.
+//! - `whoami/<vendor>/…`: `input` is `{ "target" }` and `expect` the
+//!   request that asks who the target posts as; or `{ "target", "status",
+//!   "headers", "body" }`, its answer, and `expect` `{ "ok": { "account" }
+//!   }`, the account's id.
+//! - `history/<vendor>/…`: `input` is `{ "target", "account" }`, the
+//!   account's id, with `cursor` where the page is a later one, and
+//!   `expect` the request for the page; or `{ "target", "account",
+//!   "status", "headers", "body" }`, its answer, and `expect` `{ "ok": {
+//!   "found", "next" } }`, each message found as `{ "id", "permalink",
+//!   "marker", "pinned", "replies_to" }`, each `null` where there is none.
 //! - `pins/<vendor>/…`: `input` is `{ "target" }` and `expect` the request
 //!   that reads the room's pins; or `{ "target", "status", "headers",
 //!   "body" }`, its answer, and `expect` `{ "ok": { "pinned" } }`, the ids
@@ -63,8 +74,8 @@
 mod runner {
     use jiff::Timestamp;
     use lunarlight_chat::{
-        Act, Error, Limits, Mention, Pins, Post, Posted, Statuses, Target, Thread, Vendor,
-        Visibility,
+        Account, Act, Cursor, Error, Limits, Mention, Pins, Post, Posted, Statuses, Target,
+        Thread, Vendor, Visibility,
     };
     use lunarlight_http::{Headers, IdempotencyKey, Request, Response};
     use lunarlight_secret::Secret;
@@ -82,6 +93,7 @@ mod runner {
         base: Option<String>,
         agent: Option<String>,
         priority: Option<u8>,
+        marking: Option<String>,
         statuses: Option<Written>,
         limits: Option<Bounds>,
         #[serde(default)]
@@ -125,6 +137,7 @@ mod runner {
         color: Option<[u8; 3]>,
         time: Option<String>,
         key: Option<String>,
+        marker: Option<String>,
         #[serde(default)]
         mentions: Vec<Named>,
     }
@@ -164,6 +177,18 @@ mod runner {
         target: Aimed,
         act: String,
         status: u16,
+        headers: Vec<(String, String)>,
+        body: Option<String>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Asking {
+        target: Aimed,
+        account: Option<String>,
+        cursor: Option<String>,
+        status: Option<u16>,
+        #[serde(default)]
         headers: Vec<(String, String)>,
         body: Option<String>,
     }
@@ -298,6 +323,9 @@ mod runner {
         if let Some(level) = aimed.priority {
             target = target.priority(level)?;
         }
+        if let Some(name) = &aimed.marking {
+            target = target.marking(name)?;
+        }
         if aimed.single {
             target = target.single();
         }
@@ -317,6 +345,9 @@ mod runner {
         }
         if let Some(key) = &said.key {
             post = post.key(&IdempotencyKey::new(key).unwrap());
+        }
+        if let Some(marker) = &said.marker {
+            post = post.marker(marker)?;
         }
         for named in &said.mentions {
             let mention = match (&named.user, &named.role) {
@@ -412,6 +443,54 @@ mod runner {
         Ok(json!({}))
     }
 
+    fn whoami(input: Json) -> Result<Json, Error> {
+        let input: Asking = serde_json::from_value(input).unwrap();
+        let target = target(input.target)?;
+        let Some(status) = input.status else {
+            return Ok(written(&target.whoami()?));
+        };
+        let response = Response {
+            status,
+            headers: Headers::received(input.headers),
+            body: input.body.map(String::into_bytes),
+        };
+        let account = target.read_whoami(&response)?;
+        Ok(json!({ "account": account.id() }))
+    }
+
+    fn history(input: Json) -> Result<Json, Error> {
+        let input: Asking = serde_json::from_value(input).unwrap();
+        let target = target(input.target)?;
+        let account = Account::kept(
+            target.vendor(),
+            &input.account.expect("a history names its account"),
+        )?;
+        let Some(status) = input.status else {
+            let cursor = input.cursor.as_deref().map(Cursor::new);
+            return Ok(written(&target.history(&account, cursor.as_ref())?));
+        };
+        let response = Response {
+            status,
+            headers: Headers::received(input.headers),
+            body: input.body.map(String::into_bytes),
+        };
+        let page = target.read_history(&account, &response)?;
+        let found: Vec<Json> = page
+            .found()
+            .iter()
+            .map(|found| {
+                json!({
+                    "id": found.posted().id(),
+                    "permalink": found.posted().permalink(),
+                    "marker": found.marker(),
+                    "pinned": found.pinned(),
+                    "replies_to": found.replies_to(),
+                })
+            })
+            .collect();
+        Ok(json!({ "found": found, "next": page.next().map(Cursor::as_str) }))
+    }
+
     fn pinning(input: Json) -> Result<Json, Error> {
         let input: Pinning = serde_json::from_value(input).unwrap();
         let target = target(input.target)?;
@@ -464,6 +543,8 @@ mod runner {
             Some("act") => acting(input),
             Some("done") => done(input),
             Some("pins") => pinning(input),
+            Some("whoami") => whoami(input),
+            Some("history") => history(input),
             _ => panic!("{case}: no such kind of case"),
         };
         match answer {

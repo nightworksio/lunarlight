@@ -52,6 +52,11 @@ What is here:
   pin it to its channel, and `Target::read_act` reads the answer,
   where a message already as asked is done. A Matrix room's `Pins`
   are read, changed and written whole.
+- A post carries a `marker` where the target reads its
+  history back, and `Target::history` asks for the channel's
+  messages, page by page, which `Target::read_history` reads into a
+  `Page` of the `Account`'s own, each `Found` with its marker, so
+  that an application finds what it posted without keeping it.
 
 Whatever the Markdown says, nothing posted mentions anyone the post does
 not name: the title and the text are written inert, as

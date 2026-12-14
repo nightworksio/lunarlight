@@ -225,6 +225,7 @@ pub struct Target {
     pub(crate) limits: Limits,
     pub(crate) statuses: Statuses,
     pub(crate) priority: Option<u8>,
+    pub(crate) marking: String,
     pub(crate) single: bool,
 }
 
@@ -238,6 +239,7 @@ impl Target {
             limits: Limits::new(),
             statuses: Statuses::new(),
             priority: None,
+            marking: crate::history::MARKING.to_owned(),
             single: false,
         }
     }
@@ -546,6 +548,35 @@ impl Target {
     #[must_use]
     pub const fn is_single(&self) -> bool {
         self.single
+    }
+
+    /// The same target, marking each post under `name` in place of
+    /// [`MARKING`](crate::MARKING): the name Slack's metadata is typed by,
+    /// with `_` for each `.`, the member of a Matrix event's content,
+    /// `name` and `.marker`, and a link's fragment, `name`, `-` and the
+    /// marker. An application gives a name of its own, so that it finds
+    /// its posts and no other's.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadMarker`] where `name` is not 1 to
+    /// [`MOST_MARKING_BYTES`](crate::MOST_MARKING_BYTES) lower-case ASCII
+    /// letters, digits, `_` and `.`, beginning with a letter and ending
+    /// with a letter or a digit.
+    pub fn marking(self, name: &str) -> Result<Self, Error> {
+        if !crate::history::marking_name(name) {
+            return Err(Error::of(Kind::BadMarker, self.vendor));
+        }
+        Ok(Self {
+            marking: name.to_owned(),
+            ..self
+        })
+    }
+
+    /// The name each post is marked under.
+    #[must_use]
+    pub fn marking_name(&self) -> &str {
+        &self.marking
     }
 
     /// The priority each notice is given, where one is.

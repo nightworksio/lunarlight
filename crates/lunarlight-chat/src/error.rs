@@ -41,6 +41,9 @@ pub enum Kind {
     BadLanguage,
     /// A priority is not one the vendor takes.
     BadPriority,
+    /// A post's marker, or the name a target marks posts under, is not
+    /// written as one is.
+    BadMarker,
     /// An id of an earlier message is not one the vendor gives.
     BadId,
     /// The target cannot do what is asked of it: a base set for a webhook,
@@ -98,6 +101,7 @@ impl Kind {
             Self::BadToken => "bad_token",
             Self::BadLanguage => "bad_language",
             Self::BadPriority => "bad_priority",
+            Self::BadMarker => "bad_marker",
             Self::BadId => "bad_id",
             Self::Unsupported => "unsupported",
             Self::BadMention => "bad_mention",
@@ -133,6 +137,7 @@ impl fmt::Display for Kind {
             Self::BadToken => Credential::REFUSED,
             Self::BadLanguage => "the language is not two or three lower-case letters",
             Self::BadPriority => "the priority is not one the vendor takes",
+            Self::BadMarker => "the marker or the name posts are marked under is not written as one is",
             Self::BadId => "the id of an earlier message is not one the vendor gives",
             Self::Unsupported => "the target cannot do what is asked of it",
             Self::BadMention => "a mention is not one the vendor writes",

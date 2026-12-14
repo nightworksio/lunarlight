@@ -10,7 +10,7 @@ use unicode_segmentation::UnicodeSegmentation;
 use crate::error::{Error, Kind};
 use crate::mention::{self, Mention};
 use crate::post::Post;
-use crate::target::Target;
+use crate::target::{Target, Way};
 use crate::vendor::{
     MOST_DISCORD_CONTENT_CHARS, MOST_DISCORD_EMBED_CHARS, MOST_SLACK_SECTION_CHARS, Vendor,
 };
@@ -42,6 +42,8 @@ pub(crate) struct Head {
     pub(crate) time: Option<Timestamp>,
     /// Whom the first message mentions, each held to the vendor.
     pub(crate) mentions: Vec<Mention>,
+    /// The post's marker, where the first message carries it.
+    pub(crate) marker: Option<String>,
 }
 
 /// The text of one message in the vendor's markup, and its HTML where the
@@ -148,6 +150,13 @@ impl Thread {
         &self.head.plain
     }
 
+    /// Whether its first message carries the post's marker, which only a
+    /// target that reads its history back writes.
+    #[must_use]
+    pub fn marked(&self) -> bool {
+        self.head.marker.is_some()
+    }
+
     /// The key message `index` is sent under, where the post has a key: the
     /// first 32 hexadecimal digits of a SHA-256 of the post's key and the
     /// message's place, so that each message is taken once and no two
@@ -197,12 +206,20 @@ impl Target {
         let most = self.limits.most_title().unwrap_or_else(|| vendor.title());
         let plain = shortened(post.title(), most, vendor.measure())
             .ok_or_else(|| Error::of(Kind::TooNarrow, vendor))?;
+        let marker = post.marked_as().filter(|_| self.carries_marker(post.link_url()));
         let link = post
             .link_url()
             .map(|url| {
+                // Discord and Mastodon carry the marker on the link alone.
+                let url = match (marker, vendor) {
+                    (Some(marker), Vendor::Discord | Vendor::Mastodon) => {
+                        format!("{url}#{}-{marker}", self.marking)
+                    }
+                    _ => url.to_owned(),
+                };
                 profile
                     .convert(&format!("<{url}>"))
-                    .map(|written| (url.to_owned(), written))
+                    .map(|written| (url, written))
             })
             .transpose()
             .map_err(|error| Error::unreadable(&error, vendor))?;
@@ -214,6 +231,7 @@ impl Target {
             color: post.color_value(),
             time: post.at(),
             mentions,
+            marker: marker.map(ToOwned::to_owned),
         };
         let key = post.idempotency_key().cloned();
         // One message alone keeps the room its `…` takes, and anything after
@@ -251,6 +269,20 @@ impl Target {
             return Err(Error::of(Kind::TooManyParts, vendor).sized(parts.len(), most));
         }
         Ok(Thread { head, parts, key })
+    }
+
+    /// Whether a post that leads to `link` carries its marker to this
+    /// target where it reads it back: Slack's Web API in a message's
+    /// metadata, Matrix in an event's content, a Discord bot and Mastodon
+    /// on a link with no fragment.
+    fn carries_marker(&self, link: Option<&str>) -> bool {
+        match (&self.way, self.vendor) {
+            (Way::Api { .. }, Vendor::Slack | Vendor::Matrix) => true,
+            (Way::Api { .. }, Vendor::Discord) | (Way::Server { .. }, Vendor::Mastodon) => {
+                link.is_some_and(|link| !link.contains('#'))
+            }
+            _ => false,
+        }
     }
 
     /// Whether `part` fits as the first message or a later one: its text

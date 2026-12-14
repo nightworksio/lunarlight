@@ -17,10 +17,10 @@ const UNPOSTED: &str = "The chat did not take the message, and no one reads it."
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
         let (what, means, todo) = match self.reason() {
-            Kind::NoTitle | Kind::BadLink => (
-                "The post's title or its link is not one a chat shows.",
+            Kind::NoTitle | Kind::BadLink | Kind::BadMarker => (
+                "The post's title, its link or its marker is not one a chat shows.",
                 UNASKED,
-                "Give the post a title, and a link that is https:// or http:// with its address percent-encoded.",
+                "Give the post a title, a link that is https:// or http:// with its address percent-encoded, and a marker, and a name to mark under, of lower-case letters and digits.",
             ),
             Kind::BadMention | Kind::TooManyMentions => (
                 "The post mentions someone the chat cannot mention.",
@@ -124,6 +124,7 @@ mod tests {
         for (error, what, means) in [
             (Error::new(Kind::NoTitle), "The post's title", UNASKED),
             (Error::new(Kind::BadLink), "The post's title", UNASKED),
+            (Error::new(Kind::BadMarker), "The post's title", UNASKED),
             (
                 Error::of(Kind::BadMention, Vendor::Teams),
                 "The post mentions",

@@ -50,6 +50,11 @@
 //!   pin it to its channel, and [`Target::read_act`] reads the answer,
 //!   where a message already as asked is done. A Matrix room's [`Pins`]
 //!   are read, changed and written whole.
+//! - A post carries a [`marker`](Post::marker) where the target reads its
+//!   history back, and [`Target::history`] asks for the channel's
+//!   messages, page by page, which [`Target::read_history`] reads into a
+//!   [`Page`] of the [`Account`]'s own, each [`Found`] with its marker, so
+//!   that an application finds what it posted without keeping it.
 //!
 //! Whatever the Markdown says, nothing posted mentions anyone the post does
 //! not name: the title and the text are written inert, as
@@ -73,6 +78,7 @@ mod act;
 mod answer;
 mod bot;
 mod error;
+mod history;
 mod limits;
 mod mention;
 mod post;
@@ -90,6 +96,10 @@ pub use act::{Act, Pins};
 pub use answer::{MOST_ANSWER_BYTES, MOST_CODE, MOST_ID_BYTES, Posted};
 pub use bot::{Cloud, MOST_TEAMS_BOT_BYTES};
 pub use error::{Error, Kind};
+pub use history::{
+    Account, Cursor, Found, MARKING, MOST_MARKER_BYTES, MOST_MARKING_BYTES, MOST_PAGE_BYTES,
+    PAGE_MESSAGES, PAGE_STATUSES, Page,
+};
 pub use limits::{Limits, MOST_PARTS};
 pub use mention::{MOST_MENTION_NAME_CHARS, MOST_MENTIONS, Mention, Whom};
 pub use post::Post;

@@ -35,6 +35,7 @@ pub struct Post {
     time: Option<Timestamp>,
     key: Option<IdempotencyKey>,
     mentions: Vec<Mention>,
+    marker: Option<String>,
 }
 
 impl Post {
@@ -61,6 +62,7 @@ impl Post {
             time: None,
             key: None,
             mentions: Vec::new(),
+            marker: None,
         })
     }
 
@@ -130,6 +132,36 @@ impl Post {
     pub fn mention(mut self, mention: Mention) -> Self {
         self.mentions.push(mention);
         self
+    }
+
+    /// The same post, carrying `marker` where the target can read it back
+    /// from the channel's history, so that the post is found again: in a
+    /// Slack message's metadata, in a Matrix event's content, and on a
+    /// Discord bot's or a Mastodon post's link as its fragment, where it
+    /// has a link that has none.
+    /// [`Thread::marked`](crate::Thread::marked) says whether it was
+    /// written.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadMarker`] where `marker` is not 1 to
+    /// [`MOST_MARKER_BYTES`](crate::MOST_MARKER_BYTES) lower-case ASCII
+    /// letters, digits, `-` and `_`, which each of those places holds as it
+    /// is written.
+    pub fn marker(self, marker: &str) -> Result<Self, Error> {
+        if !crate::history::marker_value(marker) {
+            return Err(Error::new(Kind::BadMarker));
+        }
+        Ok(Self {
+            marker: Some(marker.to_owned()),
+            ..self
+        })
+    }
+
+    /// The marker it carries, where it has one.
+    #[must_use]
+    pub fn marked_as(&self) -> Option<&str> {
+        self.marker.as_deref()
     }
 
     /// The title, on one line.

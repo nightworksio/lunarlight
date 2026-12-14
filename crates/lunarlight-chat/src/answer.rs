@@ -89,6 +89,16 @@ impl Posted {
         })
     }
 
+    /// The message of `vendor` whose id is `id`, found where it can be
+    /// read at `permalink`.
+    pub(crate) const fn found(vendor: Vendor, id: String, permalink: Option<String>) -> Self {
+        Self {
+            vendor,
+            id: Some(id),
+            permalink,
+        }
+    }
+
     /// The vendor that took it.
     #[must_use]
     pub const fn vendor(&self) -> Vendor {
@@ -192,13 +202,7 @@ impl Target {
     /// names, where it is a web address.
     fn permalink(&self, read: Option<&Document<'_>>, id: Option<&str>) -> Option<String> {
         match (&self.way, self.vendor) {
-            (Way::Api { place, .. }, Vendor::Matrix) => id.map(|id| {
-                format!(
-                    "{MATRIX_TO}#/{}/{}",
-                    encode(place.as_bytes(), Kept::UNRESERVED),
-                    encode(id.as_bytes(), Kept::UNRESERVED)
-                )
-            }),
+            (Way::Api { place, .. }, Vendor::Matrix) => id.map(|id| matrix_to(place, id)),
             (_, Vendor::Mastodon) => read
                 .and_then(|read| text(read, "url"))
                 .filter(|url| web(url))
@@ -206,6 +210,15 @@ impl Target {
             _ => None,
         }
     }
+}
+
+/// The `matrix.to` link of the event `id` in the room `room`.
+pub(crate) fn matrix_to(room: &str, id: &str) -> String {
+    format!(
+        "{MATRIX_TO}#/{}/{}",
+        encode(room.as_bytes(), Kept::UNRESERVED),
+        encode(id.as_bytes(), Kept::UNRESERVED)
+    )
 }
 
 /// The member of a success that names the message: Slack's `ts`, Matrix's
@@ -237,7 +250,7 @@ fn given_id<'d>(read: &'d Document<'_>, vendor: Vendor) -> Option<&'d str> {
 /// ASCII letters, digits, `-` and `_`, which covers Mastodon's numbers and
 /// the ids of the servers that speak its API; an ntfy id, of ASCII letters
 /// and digits; a Gotify id, a number in decimal. Teams gives no id.
-fn shaped(vendor: Vendor, id: &str) -> bool {
+pub(crate) fn shaped(vendor: Vendor, id: &str) -> bool {
     let digits = |text: &str| !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit());
     id.len() <= MOST_ID_BYTES
         && match vendor {
