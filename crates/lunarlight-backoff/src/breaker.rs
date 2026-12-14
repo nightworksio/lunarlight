@@ -204,8 +204,8 @@ impl Breaker {
 
     /// When its pause ends, where it opened: nothing where it is closed.
     /// Past it, it is half-open. An instant past the latest a timestamp
-    /// holds, at the end of the year 9999, is that latest one;
-    /// [`open_until_ms`](Self::open_until_ms) says it exactly.
+    /// holds, at the end of the year 9999, is the last whole millisecond
+    /// one holds; [`open_until_ms`](Self::open_until_ms) says it exactly.
     #[must_use]
     pub fn open_until(&self) -> Option<Timestamp> {
         self.open_until.map(timestamp)
@@ -280,13 +280,18 @@ pub(crate) fn instant(now: Timestamp) -> u64 {
     u64::try_from(now.as_millisecond()).unwrap_or(0)
 }
 
-/// The instant `ms` milliseconds after 1970, or the latest a timestamp
-/// holds where it is later.
+/// The last whole millisecond a timestamp holds, at the end of the year
+/// 9999: the latest instant a breaker's and a bucket's times are written
+/// as, alike in every language, since a date in JavaScript holds no finer.
+const LATEST: Timestamp = Timestamp::constant(253_402_207_200, 999_000_000);
+
+/// The instant `ms` milliseconds after 1970, or [`LATEST`] where it is
+/// later.
 pub(crate) fn timestamp(ms: u64) -> Timestamp {
     i64::try_from(ms)
         .ok()
         .and_then(|ms| Timestamp::from_millisecond(ms).ok())
-        .unwrap_or(Timestamp::MAX)
+        .unwrap_or(LATEST)
 }
 
 /// Whether a breaker lets a request go, and until when it does not.
@@ -319,7 +324,8 @@ impl Admission {
     /// and where it refused, when to ask again: when the pause or the
     /// trial's hold ends. Nothing where the breaker is closed. An instant
     /// past the latest a timestamp holds, at the end of the year 9999, is
-    /// that latest one; [`until_ms`](Self::until_ms) says it exactly.
+    /// the last whole millisecond one holds; [`until_ms`](Self::until_ms)
+    /// says it exactly.
     #[must_use]
     pub fn until(self) -> Option<Timestamp> {
         self.until_ms().map(timestamp)

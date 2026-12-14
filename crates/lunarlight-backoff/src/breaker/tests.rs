@@ -347,12 +347,15 @@ fn every_instant_is_held_to_the_latest_a_breaker_holds() {
         None,
     );
     assert_eq!(breaker.open_until, Some(most));
-    assert_eq!(breaker.open_until(), Some(Timestamp::MAX));
+    assert_eq!(breaker.open_until(), Some(LATEST));
+    // The last whole millisecond, written as every language writes it.
+    assert_eq!(LATEST.to_string(), "9999-12-30T22:00:00.999Z");
+    assert_eq!(LATEST.as_millisecond(), 253_402_207_200_999);
     assert_eq!(breaker.open_until_ms(), Some(most));
     assert_eq!(breaker.trial_until_ms(), None);
     let refused = breaker.admit(&longest, Timestamp::MAX);
     assert_eq!(refused.kind(), AdmissionKind::Open);
-    assert_eq!(refused.until(), Some(Timestamp::MAX));
+    assert_eq!(refused.until(), Some(LATEST));
     assert_eq!(refused.until_ms(), Some(most));
     let kept = Breaker {
         open_until: Some(0),
@@ -361,14 +364,15 @@ fn every_instant_is_held_to_the_latest_a_breaker_holds() {
     let mut kept = kept;
     let trial = kept.admit(&longest, Timestamp::MAX);
     assert_eq!(kept.trial_until, Some(most));
-    assert_eq!(trial.until(), Some(Timestamp::MAX));
+    assert_eq!(trial.until(), Some(LATEST));
     assert_eq!(trial.until_ms(), Some(most));
-    assert_eq!(kept.trial_until(), Some(Timestamp::MAX));
+    assert_eq!(kept.trial_until(), Some(LATEST));
     assert_eq!(kept.trial_until_ms(), Some(most));
     // A time before 1970 is 1970.
     assert_eq!(instant(at(-5)), 0);
     assert!(instant(Timestamp::MAX) < MOST_INSTANT_MS);
-    assert_eq!(timestamp(u64::MAX), Timestamp::MAX);
+    assert_eq!(timestamp(u64::MAX), LATEST);
+    assert_eq!(timestamp(MOST_INSTANT_MS), LATEST);
 }
 
 #[test]

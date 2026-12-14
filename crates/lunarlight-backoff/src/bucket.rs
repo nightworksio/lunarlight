@@ -126,8 +126,8 @@ impl Bucket {
 
     /// When it is full again, where it is not full before `now`. An
     /// instant past the latest a timestamp holds, at the end of the year
-    /// 9999, is that latest one; [`full_at_ms`](Self::full_at_ms) says it
-    /// exactly.
+    /// 9999, is the last whole millisecond one holds;
+    /// [`full_at_ms`](Self::full_at_ms) says it exactly.
     #[must_use]
     pub fn full_at(&self) -> Timestamp {
         crate::breaker::timestamp(self.full_at)

@@ -201,7 +201,7 @@ fn an_instant_before_1970_is_1970_and_none_passes_the_latest() {
     let taken = bucket.take(rate, Timestamp::MAX, 1);
     assert!(taken.admitted());
     assert_eq!(kept(bucket), r#"{"full_at_ms":9007199254740991}"#);
-    assert_eq!(bucket.full_at(), Timestamp::MAX);
+    assert_eq!(bucket.full_at().to_string(), "9999-12-30T22:00:00.999Z");
     assert_eq!(bucket.full_at_ms(), MOST_INSTANT_MS);
 }
 
