@@ -1,0 +1,47 @@
+# lunarlight-messageformat
+
+Reading, checking and writing translated messages in Python, in ICU
+MessageFormat (`mf1`) and MessageFormat 2 (`mf2`), CLDR's plural rules, and
+gettext's `Plural-Forms`, with the engine of the Rust crate
+`lunarlight-messageformat`, reached through `lunarlight-native`.
+
+```python
+from lunarlight.messageformat import Formatter, Message, PluralRules
+
+message = Message.parse("You have {$count :number} files")
+Formatter("nl").format(message, {"count": 3}).text
+message.arguments()                    # {'count': Argument(kinds=[...], start=..., end=...)}
+PluralRules.cardinal("en").category("1.0")  # 'other': 1.0 is not 1
+```
+
+A `Message` is read once, raising `Unreadable` with every error it holds,
+and then asked about: its `arguments()`, what a translator should look at
+in it for a locale (`check`), and how a translation differs from its
+source (`compare`), each a `Finding` with its kind, the name it is about
+and its place. A place is the first byte of the message in UTF-8 and the
+one after the last.
+
+A `Formatter(locale, isolate=None, functions=None)` writes a message with
+arguments: texts, lists of texts, numbers, and a `Number` or a `Decimal`
+where the spelling of a number matters. The application's own functions
+are a callable, or a mapping of them by name, handed a `Call` and
+answering a `Resolved` value, `None` where it has no such function, or
+raising `FunctionError` with one of `FUNCTION_ERROR_KINDS`. The answer is a
+`Formatted` text with its parts and the errors found while writing it.
+
+`PluralRules.cardinal` and `PluralRules.ordinal` give a locale's category
+of a number, its rules and CLDR's samples. `PluralForms` reads a
+`Plural-Forms` field or a PO header, evaluates it for a count, raising
+`Unevaluable` where it has no value, and says how its forms go with the
+categories CLDR gives a locale.
+
+Every answer is the engine's, the answer of the Rust crate, the PHP
+extension and the TypeScript package to the cases of
+`vectors/messageformat/`.
+
+## Lunarlight
+
+One of [Lunarlight](../../../README.md)'s independent components. It is
+source-available under the
+[Hippocratic License 3.0](../../../LICENSE.md), which is not an open-source
+licence; [NOTICE.md](../../../NOTICE.md) says why.

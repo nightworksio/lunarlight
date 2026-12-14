@@ -9,6 +9,7 @@ resolution-markers = [
 [manifest]
 members = [
     "lunarlight-locale",
+    "lunarlight-messageformat",
     "lunarlight-redact",
     "lunarlight-secret",
     "lunarlight-statement",
@@ -226,6 +227,17 @@ wheels = [
 name = "lunarlight-locale"
 version = "0.0.0"
 source = { editable = "locale" }
+dependencies = [
+    { name = "lunarlight-native" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "lunarlight-native", directory = "../../bindings/python" }]
+
+[[package]]
+name = "lunarlight-messageformat"
+version = "0.0.0"
+source = { editable = "messageformat" }
 dependencies = [
     { name = "lunarlight-native" },
 ]

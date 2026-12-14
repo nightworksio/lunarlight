@@ -1,0 +1,20 @@
+[build-system]
+requires = ["hatchling>=1.27,<2"]
+build-backend = "hatchling.build"
+
+[project]
+name = "lunarlight-messageformat"
+version = "0.0.0"
+description = "Reading, checking and writing MessageFormat messages, CLDR plural rules and gettext Plural-Forms, with the engine of Lunarlight's messageformat"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "LicenseRef-Hippocratic-3.0"
+authors = [{ name = "NightWorksIO" }]
+classifiers = ["Programming Language :: Python :: 3", "Typing :: Typed"]
+dependencies = ["lunarlight-native==0.0.0"]
+
+[project.urls]
+Repository = "https://github.com/nightworksio/lunarlight"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/lunarlight"]
