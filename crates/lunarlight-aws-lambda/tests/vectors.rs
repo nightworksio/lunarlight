@@ -52,15 +52,13 @@ mod runner {
 
     use base64::Engine as _;
     use base64::engine::general_purpose::STANDARD;
-    use lunarlight_aws::lambda::RequestPayload;
     use lunarlight_aws_lambda::{
-        Context, Failure, Function, Given, Invocation, Next, RequestId, Runtime, Serve, Served,
-        Stopped,
+        Context, Failure, Function, Given, Invocation, Next, RequestId, Runtime, Served, Stopped,
     };
     use lunarlight_http::{Headers, HttpError, Request, Response, UnansweredKind};
     use lunarlight_secret::{Secret, SecretText};
-    use lunarlight_testkit::answered;
     use lunarlight_testkit::vectors::Vector;
+    use lunarlight_testkit::{FakeFunction, FakeServe, answered};
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
 
@@ -110,30 +108,6 @@ mod runner {
         status: u16,
         headers: Vec<(String, String)>,
         body_base64: String,
-    }
-
-    /// Answers every request with the response a case names.
-    struct Fixed(Responding);
-
-    impl Serve for Fixed {
-        fn serve(&self, _: RequestPayload, _: Context) -> impl Future<Output = Response> + Send {
-            let headers = Headers::received(self.0.headers.iter().cloned());
-            let body = STANDARD.decode(&self.0.body_base64).unwrap();
-            core::future::ready(Response::new(self.0.status, headers, body))
-        }
-    }
-
-    /// Answers every event with its length in bytes.
-    struct Counted;
-
-    impl Function for Counted {
-        fn invoked(
-            &self,
-            invocation: Invocation,
-        ) -> impl Future<Output = Result<SecretText, Failure>> + Send {
-            let length = invocation.event().len();
-            core::future::ready(Ok(SecretText::plain(length.to_string())))
-        }
     }
 
     fn runtime() -> Runtime {
@@ -260,9 +234,23 @@ mod runner {
     fn served(input: Json) -> Json {
         let input: Serving = serde_json::from_value(input).unwrap();
         let invocation = Invocation::new(Context::new(id("request-1")), input.event);
-        let served = Served::new(Fixed(input.response));
+        // Every request is answered with the response the case names.
+        let Responding {
+            status,
+            headers,
+            body_base64,
+        } = input.response;
+        let body = STANDARD.decode(body_base64).unwrap();
+        let served = Served::new(FakeServe::new(move |_, _| {
+            let headers = Headers::received(headers.iter().cloned());
+            Response::new(status, headers, body.clone())
+        }));
         let outcome = if input.otherwise {
-            answered(served.otherwise(Counted).invoked(invocation))
+            // Every other event is answered with its length in bytes.
+            let counted = FakeFunction::new(|invocation| {
+                Ok(SecretText::plain(invocation.event().len().to_string()))
+            });
+            answered(served.otherwise(counted).invoked(invocation))
         } else {
             answered(served.invoked(invocation))
         };
