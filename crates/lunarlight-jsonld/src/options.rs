@@ -117,8 +117,11 @@ impl Options {
 
     /// The name a type written `written` stands for: what follows the first
     /// vocabulary that begins it, where something does, and otherwise
-    /// itself.
-    pub(crate) fn term<'w>(&self, written: &'w str) -> &'w str {
+    /// itself. [`Node::types`](crate::Node::types) names each type so, and
+    /// [`Node::is`](crate::Node::is) the name it is asked, so a caller that
+    /// keeps a node's types matches a name as they do.
+    #[must_use]
+    pub fn term<'w>(&self, written: &'w str) -> &'w str {
         self.vocabularies
             .iter()
             .find_map(|iri| {
