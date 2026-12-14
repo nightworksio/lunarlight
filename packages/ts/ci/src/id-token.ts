@@ -216,8 +216,7 @@ function endpoint(url: Secret, ci: Ci): Url {
         // `Base` refuses with a `BaseError` alone.
         throw new IdTokenError('address', ci);
     }
-    const kept = url.name === undefined ? Secret.of(written) : Secret.named(url.name, written);
-    return { secret: kept, query: written.includes('?'), added: '' };
+    return { secret: new Secret(written, url.name), query: written.includes('?'), added: '' };
 }
 
 /**
