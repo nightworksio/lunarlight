@@ -152,8 +152,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // period, the file's own zones, the expansion with its exceptions and overrides, and the
     // VTIMEZONE written from `Intl`'s offsets; alarms read and fired, free/busy answers read and
     // written, and busy times merged, a window's bounds and busy times to the nanosecond. UTF-8 is
-    // `bytes`', a date's days from 1970 are `calendar`'s, the rest of the calendar's counts and the
-    // database's zones `schedule`'s. Raised so that a zone's changes, a rule's day parts, a
+    // `bytes`', the calendar's counts (a date's days from 1970, a month's days, leap years,
+    // weekdays and the 400-year era) `calendar`'s, and the wall clock and the database's zones
+    // `schedule`'s. Raised so that a zone's changes, a rule's day parts, a
     // recurring event's times and the years a calendar names, an event's, an alarm's and a
     // free/busy answer's properties and a content line's continuations are each read in steps a
     // reader can follow, and a length read by three patterns, each one a reader can follow.
