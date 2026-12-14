@@ -4,10 +4,15 @@ import { TagError } from '@nightworksio/lunarlight-locale';
 import { describe, expect, test } from 'vitest';
 
 import {
+    type Answer,
     type Call,
     Formatter,
+    FunctionError,
+    type FunctionErrorKind,
     type Functions,
+    type Input,
     Message,
+    type MessageFunction,
     MessageNumber,
     type Value,
 } from '../src/index.ts';
@@ -158,127 +163,165 @@ test('a locale that is no tag is refused', () => {
     expect(() => new Formatter('')).toThrow(TagError);
 });
 
-test('a function of the application’s is called', () => {
-    const asked: [string, Call][] = [];
-    const functions: Functions = (name, call) => {
-        asked.push([name, call]);
-        if (name !== 'shop:price') {
-            return undefined;
-        }
+test('a function of the application’s is called by its name', () => {
+    const asked: Call[] = [];
+    const price = (call: Call): Answer => {
+        asked.push(call);
         const value = call.operand?.value;
         expect(value).toBeInstanceOf(MessageNumber);
         return {
             value: MessageNumber.of(`${String(value)}0`),
             text: `EUR ${String(value)}`,
-            options: { currency: 'EUR' },
-            chooses: ['priced'],
+            options: { currency: { value: 'EUR' } },
             direction: 'ltr',
             errors: [],
         };
     };
-    const formatter = new Formatter('nl', { isolate: false, functions });
+    const formatter = new Formatter('nl', { isolate: false, functions: { 'shop:price': price } });
     const message = Message.parse(
         '.local $p = {$n :number}\n.local $q = {$p :shop:price}\n.match $q\npriced {{{$q} {$n :shop:none}}}\n* {{none}}',
     );
     const formatted = formatter.format(message, { n: 1.5, x: 'y' });
-    expect(formatted.toString()).toBe('EUR 1.5 {$n}');
+    expect(formatted.toString()).toBe('none');
     expect(formatted.errors().map(({ kind, start, end }) => [kind, start, end])).toEqual([
-        ['bad_variant_key', 64, 95],
-        ['unknown_function', 78, 93],
+        ['bad_selector', 61, 63],
     ]);
-    expect(asked.map(([name]) => name)).toEqual(['shop:price', 'shop:none']);
-    const [, call] = asked[0] ?? [];
+    const [call] = asked;
+    expect(asked).toHaveLength(1);
     expect(call?.locale).toBe('nl');
     expect(call?.options).toEqual({});
     expect(call?.variable).toEqual([]);
-    expect(call?.operand?.textError).toBeUndefined();
-    expect(call?.operand?.text).toBe('1.5');
-    expect(call?.operand?.chooses).toEqual(['1.5', 'other']);
-    expect(call?.operand?.direction).toBe('ltr');
-    expect(call?.operand?.errors).toEqual([]);
+    expect(Object.keys(call?.operand ?? {})).toEqual(['value', 'options']);
+    expect(call?.operand?.value.toString()).toBe('1.5');
+    expect(call?.operand?.options).toEqual({});
+    const unknown = formatter.format(Message.parse('{$n :shop:none}'), { n: 1 });
+    expect(unknown.errors().map(({ kind }) => kind)).toEqual(['unknown_function']);
 });
 
-test('a function is given the options a variable set', () => {
+test('a function that selects is asked of with the keys of its variants', () => {
+    const keys: (readonly string[])[] = [];
+    const values: Input[] = [];
+    const gender: MessageFunction = {
+        format: (call) => ({ value: call.operand?.value ?? '', text: 'x', selects: true }),
+        select(value, offered) {
+            values.push(value);
+            keys.push(offered);
+            return value.value === 'f'
+                ? { matches: ['f', 'x'], bad: ['é'] }
+                : { matches: ['x', 'f'] };
+        },
+    };
+    const formatter = new Formatter('en', { isolate: false, functions: { 'shop:gender': gender } });
+    const message =
+        '.local $g = {$who :shop:gender}\n.match $g $g\nf é {{fé}}\nx * {{x}}\nf * {{f}}\n* * {{other}}';
+    const chosen = formatter.format(Message.parse(message), { who: 'f' });
+    expect(chosen.toString()).toBe('f');
+    expect(chosen.errors().map(({ kind, start, end }) => [kind, start, end])).toEqual([
+        ['bad_variant_key', 45, 57],
+    ]);
+    expect(keys).toEqual([['f', 'x'], ['é']]);
+    expect(values[0]).toEqual({ value: 'f', options: {} });
+    expect(formatter.format(Message.parse(message), { who: 'm' }).toString()).toBe('x');
+});
+
+test('a function answers text alone for a value that selects nothing', () => {
+    const functions: Functions = { 'shop:name': () => 'Ada' };
+    const formatter = new Formatter('en', { isolate: false, functions });
+    expect(written(formatter, '{x :shop:name}')).toBe('Ada');
+    const chosen = '.local $n = {x :shop:name}\n.match $n\nAda {{a}}\n* {{other}}';
+    expect(places(formatter, chosen)).toEqual([['bad_selector', 34, 36]]);
+});
+
+test('a function is given the options a variable set, each as an operand is', () => {
     const asked: Call[] = [];
-    const functions: Functions = (_, call) => {
-        asked.push(call);
-        return { value: 'v', textError: 'bad_operand', options: { b: 'x', a: 'y' } };
+    const functions: Functions = {
+        'a:b': (call) => {
+            asked.push(call);
+            return { value: 'v', text: { error: 'bad_operand' }, options: { b: { value: 'x' } } };
+        },
     };
     const formatter = new Formatter('en', { isolate: false, functions });
-    const formatted = formatter.format(Message.parse('{:a:b k=$v j=|w| i=$v}'), { v: 'value' });
+    const formatted = formatter.format(Message.parse('{:a:b k=$v j=|w| i=$n}'), {
+        v: 'value',
+        n: 2,
+    });
     expect(formatted.toString()).toBe('{:a:b}');
     expect(formatted.errors().map(({ kind, start, end }) => [kind, start, end])).toEqual([
         ['bad_operand', 0, 22],
     ]);
     expect(asked[0]?.operand).toBeUndefined();
-    expect(asked[0]?.options).toEqual({ i: 'value', j: 'w', k: 'value' });
+    const options = asked[0]?.options ?? {};
+    expect(Object.keys(options)).toEqual(['i', 'j', 'k']);
+    expect(options['i']?.value).toBeInstanceOf(MessageNumber);
+    expect(options['j']).toEqual({ value: 'w', options: {} });
+    expect(options['k']).toEqual({ value: 'value', options: {} });
     expect(asked[0]?.variable).toEqual(['i', 'k']);
 });
 
-test('an option whose variable is no text is refused', () => {
+test('an option whose variable is no text is the function’s to refuse', () => {
     const formatter = new Formatter('en', { isolate: false });
     expect(places(formatter, '{|1| :number minimumFractionDigits=$l}', { l: ['a'] })).toEqual([
-        ['bad_option', 13, 37],
+        ['bad_option', 0, 38],
     ]);
     expect(written(formatter, '{|1| :number minimumFractionDigits=$d}', { d: 2 })).toBe('1.00');
     expect(places(formatter, '{|1| :number minimumFractionDigits=$gone}')).toEqual([
         ['unresolved_variable', 13, 40],
         ['bad_option', 13, 40],
     ]);
+    expect(places(formatter, '{x :string u:id=$l}{#b k=$l /}', { l: ['a'] })).toEqual([
+        ['bad_option', 0, 19],
+        ['bad_option', 23, 27],
+    ]);
 });
 
-test('a function that refuses says why', () => {
-    const formatter = new Formatter('en', { isolate: false, functions: () => 'bad_option' });
+test('a function that fails says why', () => {
+    const fails = (): never => {
+        throw new FunctionError('bad_option');
+    };
+    const formatter = new Formatter('en', { isolate: false, functions: { 'a:b': fails } });
     expect(places(formatter, '{x :a:b}')).toEqual([['bad_option', 0, 8]]);
+    expect(new FunctionError('bad_operand').message).toBe('the function cannot take this value');
+    expect(() => new FunctionError('syntax_error' as FunctionErrorKind)).toThrow(
+        new RangeError('syntax_error is no kind of error a function gives'),
+    );
 });
 
 test('what a function resolves to is given to the next', () => {
     const operands: unknown[] = [];
-    const functions: Functions = (name, call) => {
-        operands.push(call.operand);
-        return name === 'a:first'
-            ? {
-                  value: ['l', 'm'],
-                  textError: 'bad_operand',
-                  chooses: ['k'],
-                  direction: 'rtl',
-                  errors: ['bad_option'],
-              }
-            : { value: 2, text: 'two' };
+    const functions: Functions = {
+        'a:first': (call) => {
+            operands.push(call.operand);
+            return {
+                value: ['l', 'm'],
+                text: { error: 'bad_operand' },
+                options: { k: { value: 1n, options: { deep: { value: 'x' } } } },
+                selects: true,
+                direction: 'rtl',
+                errors: ['bad_option'],
+            };
+        },
+        'a:second': (call) => {
+            operands.push(call.operand);
+            return { value: 2, text: 'two' };
+        },
     };
     const formatter = new Formatter('en', { isolate: false, functions });
     const formatted = formatter.format(
         Message.parse('.local $a = {x :a:first}\n{{{$a :a:second}}}'),
     );
     expect(formatted.toString()).toBe('two');
-    expect(operands[1]).toEqual({
-        value: ['l', 'm'],
-        options: {},
-        text: undefined,
-        textError: 'bad_operand',
-        chooses: ['k'],
-        direction: 'rtl',
-        errors: ['bad_option'],
-    });
+    const second = operands[1] as Input;
+    expect(second.value).toEqual(['l', 'm']);
+    expect(Object.keys(second.options)).toEqual(['k']);
+    expect(second.options['k']?.value.toString()).toBe('1');
+    expect(second.options['k']?.options).toEqual({ deep: { value: 'x', options: {} } });
 });
 
 describe('an answer that is none is thrown once the message is written', () => {
     test.each([
-        ['a number', 1, TypeError, 'a function answers nothing, an error or what it resolved to'],
-        ['a list', [], TypeError, 'a function answers nothing, an error or what it resolved to'],
-        ['no kind of error', 'wrong', RangeError, 'wrong is no kind of error a function gives'],
-        [
-            'a syntax error',
-            'syntax_error',
-            RangeError,
-            'syntax_error is no kind of error a function gives',
-        ],
-        [
-            'too many calls',
-            'too_many_calls',
-            RangeError,
-            'too_many_calls is no kind of error a function gives',
-        ],
+        ['a number', 1, TypeError, 'a function answers text or what it resolved to'],
+        ['a list', [], TypeError, 'a function answers text or what it resolved to'],
+        ['nothing', null, TypeError, 'a function answers text or what it resolved to'],
         ['no value', { text: 'x' }, TypeError, 'a function resolves to a value'],
         [
             'a value of null',
@@ -287,35 +330,70 @@ describe('an answer that is none is thrown once the message is written', () => {
             'a function resolves to a value',
         ],
         [
-            'an option that is no text',
-            { value: 1, text: 'x', options: { a: 1 } },
+            'options that are no object',
+            { value: 1, text: 'x', options: 'x' },
             TypeError,
-            'an option is text',
+            'the options are an object of values',
         ],
-        ['no text', { value: 1 }, TypeError, 'a function resolves to a text or a textError'],
+        [
+            'an option that is text alone',
+            { value: 1, text: 'x', options: { a: 'b' } },
+            TypeError,
+            'an option is a value and its options',
+        ],
+        [
+            'an option of no value',
+            { value: 1, text: 'x', options: { a: { options: {} } } },
+            TypeError,
+            'an option is a value and its options',
+        ],
+        [
+            'an option the value of which a message takes not',
+            { value: 1, text: 'x', options: { a: { value: true } } },
+            TypeError,
+            'a value of a message is a number, a bigint, a string, a MessageNumber or a list of strings',
+        ],
+        [
+            'no text',
+            { value: 1 },
+            TypeError,
+            'a function resolves to a text or the error that stops it',
+        ],
         [
             'a text that is no text',
             { value: 1, text: 1 },
             TypeError,
-            'a function resolves to a text or a textError',
+            'a function resolves to a text or the error that stops it',
         ],
         [
-            'no kind of text error',
-            { value: 1, textError: 'wrong' },
+            'an error with more',
+            { value: 1, text: { error: 'bad_option', more: 1 } },
+            TypeError,
+            'a function resolves to a text or the error that stops it',
+        ],
+        [
+            'no kind of error that stops it',
+            { value: 1, text: { error: 'wrong' } },
             RangeError,
             'wrong is no kind of error a function gives',
         ],
         [
-            'keys that are no text',
-            { value: 1, text: 'x', chooses: [1] },
-            TypeError,
-            'a list of strings was expected',
+            'a syntax error that stops it',
+            { value: 1, text: { error: 'syntax_error' } },
+            RangeError,
+            'syntax_error is no kind of error a function gives',
         ],
         [
             'no direction',
             { value: 1, text: 'x', direction: 'up' },
             RangeError,
             'up is no direction; it is ltr or rtl',
+        ],
+        [
+            'errors that are no list',
+            { value: 1, text: 'x', errors: 'bad_option' },
+            TypeError,
+            'a list of strings was expected',
         ],
         [
             'errors that are no text',
@@ -325,9 +403,9 @@ describe('an answer that is none is thrown once the message is written', () => {
         ],
         [
             'no kind of errors',
-            { value: 1, text: 'x', errors: ['wrong'] },
+            { value: 1, text: 'x', errors: ['too_many_calls'] },
             RangeError,
-            'wrong is no kind of error a function gives',
+            'too_many_calls is no kind of error a function gives',
         ],
         [
             'a value a message takes not',
@@ -343,10 +421,12 @@ describe('an answer that is none is thrown once the message is written', () => {
         ],
     ] as const)('%s', (_, answer, kind, message) => {
         let calls = 0;
-        const functions = (() => {
-            calls++;
-            return answer;
-        }) as unknown as Functions;
+        const functions = {
+            'a:b': () => {
+                calls++;
+                return answer;
+            },
+        } as unknown as Functions;
         expect(() =>
             new Formatter('en', { isolate: false, functions }).format(
                 Message.parse('{x :a:b} {y :a:b}'),
@@ -356,21 +436,66 @@ describe('an answer that is none is thrown once the message is written', () => {
     });
 });
 
-test('options that are no record are none', () => {
-    const functions: Functions = () => ({
-        value: 'v',
-        text: 'w',
-        options: 'x' as unknown as Record<string, string>,
+describe('a selection that is none is thrown once the message is written', () => {
+    const message = '.local $x = {x :a:b}\n.match $x\nx {{x}}\n* {{other}}';
+    test.each([
+        ['nothing', null, 'a function selects with the keys it matches and those it finds bad'],
+        [
+            'no matches',
+            { bad: [] },
+            'a function selects with the keys it matches and those it finds bad',
+        ],
+        ['matches that are no text', { matches: [1] }, 'a list of strings was expected'],
+        ['bad keys that are no list', { matches: [], bad: 'x' }, 'a list of strings was expected'],
+    ] as const)('%s', (_, answer, said) => {
+        const selector = {
+            format: () => ({ value: 'x', text: 'x', selects: true }),
+            select: () => answer,
+        } as unknown as MessageFunction;
+        expect(() =>
+            new Formatter('en', { functions: { 'a:b': selector } }).format(Message.parse(message)),
+        ).toThrow(new TypeError(said));
     });
-    expect(written(new Formatter('en', { isolate: false, functions }), '{x :a:b}')).toBe('w');
+
+    test('a function that says it selects has a select', () => {
+        const functions: Functions = { 'a:b': () => ({ value: 'x', text: 'x', selects: true }) };
+        expect(() => new Formatter('en', { functions }).format(Message.parse(message))).toThrow(
+            new TypeError('a function that selects is an object with format and select'),
+        );
+    });
+
+    test('a selector that fails says why', () => {
+        const selector: MessageFunction = {
+            format: () => ({ value: 'x', text: 'x', selects: true }),
+            select: () => {
+                throw new FunctionError('bad_selector');
+            },
+        };
+        const formatter = new Formatter('en', { isolate: false, functions: { 'a:b': selector } });
+        expect(written(formatter, message)).toBe('other');
+        expect(places(formatter, message)).toEqual([['bad_selector', 28, 30]]);
+    });
+});
+
+test('a function is a function, or an object with format and select', () => {
+    for (const function_ of [1, null, {}, { format: () => 'x' }]) {
+        const functions = { 'a:b': function_ } as unknown as Functions;
+        expect(() => new Formatter('en', { functions })).toThrow(
+            new TypeError('a function is a function, or an object with format and select'),
+        );
+    }
+    const functions: Functions = { 'a:\u00E5': () => 'å' };
+    expect(written(new Formatter('en', { isolate: false, functions }), '{x :a:a\u030A}')).toBe('å');
 });
 
 test('what a function throws is thrown once the message is written', () => {
     const thrown = new Error('the price list is gone');
     let calls = 0;
-    const functions: Functions = () => {
-        calls++;
-        throw thrown;
+    const functions: Functions = {
+        'a:b': () => {
+            calls++;
+            throw thrown;
+        },
     };
     expect(() =>
         new Formatter('en', { isolate: false, functions }).format(
@@ -486,9 +611,11 @@ test('a selector chooses the best variant, by its first key and then its second'
 
 test('a message calls the application’s functions as often as it may, and no more', () => {
     let called = 0;
-    const functions: Functions = () => {
-        called += 1;
-        return { value: 'x', text: 'x' };
+    const functions: Functions = {
+        'shop:f': () => {
+            called += 1;
+            return 'x';
+        },
     };
     const calls = (count: number): string =>
         Array.from({ length: count }, (_, at) => `{${at} :shop:f}`).join('');
@@ -501,8 +628,9 @@ test('a message calls the application’s functions as often as it may, and no m
     expect(past.toString()).toBe(`${'x'.repeat(most)}{|64|}{|65|}`);
     expect(past.errors().map(({ kind }) => kind)).toEqual(['too_many_calls', 'too_many_calls']);
     expect(called).toBe(2 * most);
-    // Without functions each call is counted all the same.
+    // A name there is no function of is no call.
     const none = places(new Formatter('en', { isolate: false }), calls(most + 1));
-    expect((none as string[][]).at(-1)?.[0]).toBe('too_many_calls');
-    expect((none as string[][]).at(-2)?.[0]).toBe('unknown_function');
+    expect((none as string[][]).map(([kind]) => kind)).toEqual(
+        Array.from({ length: most + 1 }, () => 'unknown_function'),
+    );
 });

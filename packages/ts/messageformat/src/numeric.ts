@@ -3,7 +3,8 @@ import { trimmedEnd } from '@nightworksio/lunarlight-bytes';
 import type { Tag } from '@nightworksio/lunarlight-locale';
 
 import { Decimal, type Mode, type SignDisplay } from './decimal.ts';
-import type { Called, FunctionErrorKind, Resolved } from './function.ts';
+import type { FunctionErrorKind } from './error.ts';
+import { type Called, type Resolved, type Taken, textOf } from './function.ts';
 import { Plural, find } from './plural.ts';
 
 /** How many digits after the decimal point are written when a message does not say, as in ICU and in JavaScript. */
@@ -94,22 +95,23 @@ const GROUPINGS: ReadonlyMap<string, true> = new Map([
 
 /** The options a function is asked for with, and what is wrong with them. */
 class Asked {
-    readonly options = new Map<string, string>();
+    readonly options = new Map<string, Taken>();
     readonly errors: FunctionErrorKind[] = [];
 
     /**
-     * An option, when `read` knows its value, in a list of one. Another value is an error, and the
-     * option is as if it was not there.
+     * An option, when `read` knows its value, in a list of one. Another value, and one that is no
+     * text, is an error, and the option is as if it was not there.
      */
     take<T>(
         name: string,
         read: (value: string) => readonly [T] | undefined,
     ): readonly [T] | undefined {
-        const value = this.options.get(name);
-        if (value === undefined) {
+        const option = this.options.get(name);
+        if (option === undefined) {
             return undefined;
         }
-        const known = read(value);
+        const value = textOf(option);
+        const known = value === undefined ? undefined : read(value);
         if (known === undefined) {
             this.options.delete(name);
             this.errors.push('bad_option');
@@ -203,12 +205,12 @@ function knows(name: string, option: string): boolean {
  * The options a number is asked for with, its own before those of the function before it. And
  * whether nothing can be chosen by it.
  */
-function askedOf(name: string, operand: Resolved, call: Called): [Asked, boolean] {
+function askedOf(name: string, operand: Taken, call: Called): [Asked, boolean] {
     const asked = new Asked();
     // An option no function has is left out, or a long row of declarations would have ever more
     // of them.
     for (const option of KNOWN.filter((known) => knows(name, known))) {
-        const value = call.options.get(option) ?? operand.options?.get(option);
+        const value = call.options.get(option) ?? operand.options.get(option);
         if (value !== undefined) {
             asked.options.set(option, value);
         }
@@ -216,7 +218,7 @@ function askedOf(name: string, operand: Resolved, call: Called): [Asked, boolean
     // How to choose is written where the variants are, or a translator could not know which keys
     // there can be.
     const elsewhere =
-        (operand.options?.has('select') === true || call.variable.includes('select')) &&
+        (operand.options.has('select') || call.variable.includes('select')) &&
         knows(name, 'select');
     if (elsewhere) {
         asked.options.delete('select');
@@ -300,8 +302,8 @@ function write(asked: Asked, number: Decimal): string {
 
 /** The number an `:offset` makes of `number`, or the kind of error. */
 function offset(number: Decimal, call: Called): Decimal | FunctionErrorKind {
-    const add = call.options.get('add');
-    const subtract = call.options.get('subtract');
+    const add = textOf(call.options.get('add'));
+    const subtract = textOf(call.options.get('subtract'));
     let by: number | undefined;
     if (add !== undefined && subtract === undefined) {
         by = small(add);

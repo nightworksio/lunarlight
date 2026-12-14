@@ -94,16 +94,20 @@ test('each type and style is the function of MF2 that formats it', () => {
 
 test('another style is an option of ICU’s function, braces and quotes in it included', () => {
     const asked: [string, Call][] = [];
-    const functions: Functions = (name, call) => {
+    const named = (name: string) => (call: Call) => {
         asked.push([name, call]);
-        return { value: 'v', text: 'v' };
+        return 'v';
+    };
+    const functions: Functions = {
+        'icu:number': named('icu:number'),
+        'icu:spellout': named('icu:spellout'),
     };
     const formatter = new Formatter('en', { functions });
     const message = Message.parse("{a, number, {x}} {a, spellout, '{'x}", 'mf1');
     expect(formatter.format(message, { a: 1 }).toString()).toBe('v v');
     expect(asked.map(([name, call]) => [name, call.options])).toEqual([
-        ['icu:number', { style: '{x}' }],
-        ['icu:spellout', { style: "'{'x" }],
+        ['icu:number', { style: { value: '{x}', options: {} } }],
+        ['icu:spellout', { style: { value: "'{'x", options: {} } }],
     ]);
 });
 

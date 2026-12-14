@@ -32,11 +32,22 @@ new Formatter('en').format(message, { name: 'Ana', count: 3 }).toString();
   a list of strings is a list. A `MessageNumber` keeps `1.0` as it was
   written, which a `number` would not. A `number` is written with the fewest
   digits that read back as it, as Rust writes a float.
-- The application's own functions are one function, given in the options
-  with `functions`, which is given the name of the function and what it is
-  called with. Whatever it throws is thrown once the message is written. A
-  message calls them `Formatter.MOST_CALLS` (64) times at most, as the crate
-  does: a call past that is not made, and is a `too_many_calls` error.
+- The application's own functions are given in the options with
+  `functions`, by their names: each a `MessageFunction`, whose `format`
+  resolves a value and whose `select` is asked of a value it said `selects`,
+  with the keys of the variants, or a function that only formats. A function
+  answers what it resolved to: the value, its options, its text or
+  `{ error }`, its direction, whether it selects and the errors it recovers
+  from; or text alone, a value that selects nothing. `select` answers the
+  keys it `matches`, best first, and those it finds `bad`. An operand and an
+  option are each an `Input`, a value and its options. A function fails by
+  throwing a `FunctionError` of one of MF2's five kinds, `bad_operand`,
+  `bad_option`, `bad_selector`, `bad_variant_key` and
+  `unsupported_operation`; whatever else it throws is thrown once the
+  message is written. A message calls them, to format and to select,
+  `Formatter.MOST_CALLS` (64) times at most, as the crate does: a call past
+  that is not made, and is a `too_many_calls` error, and a name with no
+  function is an `unknown_function` and no call.
 - `PluralRules` gives the cardinal or ordinal category of a number in a
   locale, the first number of each category, and CLDR's samples of the
   numbers each is for.

@@ -5,15 +5,19 @@ import type { Tag } from '@nightworksio/lunarlight-locale';
 
 import { item, nfc } from './chars.ts';
 import { Decimal } from './decimal.ts';
-import { type ErrorKind, MessageError } from './error.ts';
+import { type ErrorKind, type FunctionErrorKind, MessageError } from './error.ts';
 import {
     type Bridge,
     type Called,
+    type Chosen,
     type Direction,
-    type FunctionErrorKind,
+    type FormatFunction,
     type Held,
+    type MessageFunction,
     type Resolved,
+    type Taken,
     listed,
+    textOf,
 } from './function.ts';
 import { numeric, plain } from './numeric.ts';
 import { isCategory } from './plural.ts';
@@ -23,9 +27,10 @@ import type { Annotation, Expression, Markup, Pattern, Setting, Tree, Variant } 
 export const MOST_BYTES = 1_048_576;
 
 /**
- * How many times one message calls the application's functions: a call past it is not made, and
- * is an error of its own. No message a translator writes calls them as often, and a host asked
- * each call across a boundary that cannot call back writes the message once for each one.
+ * How many times one message calls the application's functions, to format a value or to select by
+ * one: a call past it is not made, and is an error of its own. No message a translator writes
+ * calls them as often, and a host asked each call across a boundary that cannot call back writes
+ * the message once for each one.
  */
 export const MOST_CALLS = 64;
 
@@ -66,11 +71,11 @@ interface Found {
     from: Set<string>;
 }
 
-/** The keys a selector chooses, best first, where it chooses any, and whether they are those of a number. */
-type Chosen = readonly [readonly string[] | undefined, boolean];
-
-/** Why a call has no answer: a function's own error, or the bound on calls, the formatter's. */
-type Unanswered = FunctionErrorKind | 'too_many_calls';
+/**
+ * Why a call has no answer: a function's own error, or the formatter's, that there is no function
+ * of the name or that the message calls too often.
+ */
+type Unanswered = FunctionErrorKind | 'unknown_function' | 'too_many_calls';
 
 function found(value?: Resolved, errors: MessageError[] = []): Found {
     return { value, id: undefined, direction: undefined, directed: false, errors, from: new Set() };
@@ -80,7 +85,7 @@ function found(value?: Resolved, errors: MessageError[] = []): Found {
 function builtin(
     name: string,
     call: Called,
-    others: (name: string, call: Called) => Resolved | Unanswered | undefined,
+    others: (name: string, call: Called) => Resolved | Unanswered,
 ): Resolved | Unanswered {
     switch (name) {
         case 'string':
@@ -98,7 +103,7 @@ function builtin(
         case 'datetime':
             return 'unsupported_operation';
         default:
-            return others(name, call) ?? 'unknown_function';
+            return others(name, call);
     }
 }
 
@@ -108,12 +113,45 @@ function list(call: Called): Resolved | FunctionErrorKind {
 }
 
 function string(call: Called): Resolved | FunctionErrorKind {
-    const value = call.operand?.value;
-    if (value === undefined || Array.isArray(value)) {
-        return 'bad_operand';
+    const text = textOf(call.operand);
+    return text === undefined ? 'bad_operand' : { value: text, text, chooses: [nfc(text)] };
+}
+
+/**
+ * The keys the variants have for the selector at `at`, each once, in the order the message has
+ * them: those a selector is asked about.
+ */
+function offered(variants: readonly Variant[], at: number): string[] {
+    const keys = new Set<string>();
+    for (const variant of variants) {
+        const key = variant.keys[at];
+        if (key !== undefined) {
+            keys.add(key);
+        }
     }
-    const text = value.toString();
-    return { value: text, text, chooses: [nfc(text)] };
+    return [...keys];
+}
+
+/**
+ * What one of the functions every message can use answers of the keys the variants have for the
+ * selector at `at`: those it matches, best first, and, by a number, the keys that are neither a
+ * number nor a plural category.
+ */
+function own(
+    chooses: readonly string[],
+    number: boolean,
+    variants: readonly Variant[],
+    at: number,
+): Chosen {
+    const bad = offered(variants, at).filter(
+        (key) => number && !Decimal.isNumber(key) && !isCategory(key),
+    );
+    return { matches: chooses, bad };
+}
+
+/** A value and its options, as a function is given one. */
+function taken(resolved: Resolved): Taken {
+    return { value: resolved.value, options: resolved.options ?? new Map() };
 }
 
 /** What is written of an expression that has no value. */
@@ -144,13 +182,13 @@ export class Writing {
     readonly #rtl: boolean;
     readonly #locale: Tag;
     readonly #arguments: ReadonlyMap<string, Held>;
-    readonly #functions: Bridge | undefined;
+    readonly #functions: Bridge;
     readonly #isolate: boolean;
 
     private constructor(
         locale: Tag,
         values: ReadonlyMap<string, Held>,
-        functions: Bridge | undefined,
+        functions: Bridge,
         isolate: boolean,
     ) {
         this.#locale = locale;
@@ -170,7 +208,7 @@ export class Writing {
         locale: Tag,
         values: ReadonlyMap<string, Held>,
         isolate: boolean | undefined,
-        functions: Bridge | undefined,
+        functions: Bridge,
     ): Writing {
         const writing = new Writing(locale, values, functions, isolate ?? message.mf2);
         for (const declaration of message.declarations) {
@@ -190,7 +228,8 @@ export class Writing {
             } else if (part.type === 'markup') {
                 this.#markup(part);
             } else {
-                this.#pattern(this.#choose(this.#selectors(part.selectors), part.variants));
+                const chosen = this.#selectors(part.selectors, part.variants);
+                this.#pattern(this.#choose(chosen, part.variants));
             }
         }
     }
@@ -239,7 +278,16 @@ export class Writing {
 
     #markup(markup: Markup): void {
         const marked = found();
-        const [options] = this.#options(markup.options, marked);
+        const known = new Map<string, string>();
+        for (const option of markup.options) {
+            const text = textOf(this.#option(option, marked));
+            if (text === undefined) {
+                marked.errors.push(new MessageError('bad_option', option.start, option.end));
+            } else {
+                known.set(option.name, text);
+            }
+        }
+        const options = new Map([...known].sort(([one], [other]) => byBytes(one, other)));
         if (options.has('u:dir')) {
             options.delete('u:dir');
             this.errors.push(new MessageError('bad_option', markup.start, markup.end));
@@ -255,19 +303,25 @@ export class Writing {
     }
 
     /**
-     * The keys each selector chooses, best first, or none where nothing can be chosen by it, and
-     * whether they are those of a number.
+     * What each selector answers of the keys its variants have for it: the keys it matches, best
+     * first, and those it finds bad. A selector nothing can be chosen by matches none.
      */
-    #selectors(selectors: readonly Expression[]): Chosen[] {
-        return selectors.map((selector) => {
+    #selectors(selectors: readonly Expression[], variants: readonly Variant[]): Chosen[] {
+        return selectors.map((selector, at) => {
             const resolved = this.#resolve(selector);
             const value = resolved.value;
-            const chooses = value?.chooses;
             this.#tell(resolved);
-            if (chooses === undefined) {
-                this.#error('bad_selector', selector);
+            let answer: Chosen | Unanswered = 'bad_selector';
+            if (value?.chooses !== undefined) {
+                answer = own(value.chooses, value.value instanceof Decimal, variants, at);
+            } else if (value?.by !== undefined) {
+                answer = this.#selected(value.by, taken(value), offered(variants, at));
             }
-            return [chooses, value?.value instanceof Decimal];
+            if (typeof answer === 'string') {
+                this.#error(answer, selector);
+                return { matches: [], bad: [] };
+            }
+            return answer;
         });
     }
 
@@ -296,19 +350,19 @@ export class Writing {
      * Where each key of `variant` stands among those its selector chooses, best first: nothing for
      * one that is not chosen, and a key that matches anything after every one that is chosen.
      */
-    #ranks(keys: readonly Chosen[], variant: Variant): (number | undefined)[] {
+    #ranks(chosen: readonly Chosen[], variant: Variant): (number | undefined)[] {
         const ranks: (number | undefined)[] = [];
         // A message that was read has as many keys in each variant as it has selectors.
-        for (const [at, [chooses, number]] of keys.entries()) {
+        for (const [at, { matches, bad }] of chosen.entries()) {
             const key = variant.keys[at];
             if (key === undefined) {
                 ranks.push(Number.MAX_SAFE_INTEGER);
                 continue;
             }
-            if (number && !Decimal.isNumber(key) && !isCategory(key)) {
+            if (bad.includes(key)) {
                 this.errors.push(new MessageError('bad_variant_key', variant.start, variant.end));
             }
-            const rank = chooses?.indexOf(key) ?? -1;
+            const rank = matches.indexOf(key);
             ranks.push(rank < 0 ? undefined : rank);
         }
         return ranks;
@@ -355,16 +409,37 @@ export class Writing {
     }
 
     /**
-     * The application's functions, each call of them counted, whether or not there is one of the
-     * name, and none made once {@link MOST_CALLS} were.
+     * The application's function of this name, to be called once: a name it has no function of is
+     * unknown, and no call, and each call past {@link MOST_CALLS} is too many, which is the
+     * formatter's to say and no function's. A call that may be made is counted.
      */
-    readonly #others = (name: string, call: Called): Resolved | Unanswered | undefined => {
+    #counted(name: string): MessageFunction | FormatFunction | Unanswered {
+        const function_ = this.#functions.get(name);
+        if (function_ === undefined) {
+            return 'unknown_function';
+        }
         if (this.#calls >= MOST_CALLS) {
             return 'too_many_calls';
         }
         this.#calls += 1;
-        return this.#functions?.call(name, call);
+        return function_;
+    }
+
+    /** What the application's function of this name makes of `call`, the call counted. */
+    readonly #others = (name: string, call: Called): Resolved | Unanswered => {
+        const function_ = this.#counted(name);
+        return typeof function_ === 'string'
+            ? function_
+            : this.#functions.format(name, function_, call);
     };
+
+    /** What the application's function of this name answers of `keys` by `value`, the call counted. */
+    #selected(name: string, value: Taken, keys: readonly string[]): Chosen | Unanswered {
+        const function_ = this.#counted(name);
+        return typeof function_ === 'string'
+            ? function_
+            : this.#functions.select(function_, value, keys);
+    }
 
     /** A value the message was given, as it is when no function says how. */
     #given(value: Held): Resolved {
@@ -380,16 +455,25 @@ export class Writing {
     /** Makes of `resolved` what a function makes of it. */
     #call(called: Annotation, expression: Expression, resolved: Found): void {
         const [options, variable] = this.#options(called.options, resolved);
-        const id = options.get('u:id');
-        const asked = options.get('u:dir');
-        options.delete('u:id');
-        options.delete('u:dir');
+        const errors: ErrorKind[] = [];
+        // What the message says of a value itself is text, and a value that is none is a bad option.
+        const said = (name: string): string | undefined => {
+            const option = options.get(name);
+            options.delete(name);
+            const text = textOf(option);
+            if (option !== undefined && text === undefined) {
+                errors.push('bad_option');
+            }
+            return text;
+        };
+        const id = said('u:id');
+        const asked = said('u:dir');
+        const operand = resolved.value === undefined ? undefined : taken(resolved.value);
         const answer = builtin(
             called.name,
-            { locale: this.#locale, operand: resolved.value, options, variable },
+            { locale: this.#locale, operand, options, variable },
             this.#others,
         );
-        const errors: ErrorKind[] = [];
         resolved.id = id;
         if (typeof answer === 'string') {
             errors.push(answer);
@@ -416,35 +500,46 @@ export class Writing {
     }
 
     /**
-     * The options that have a value, in the order of their names, and the names of those that
-     * have it from a variable, in order. What is wrong with the others is added to `resolved`.
+     * The options that have a value, each as a function is given an operand, in the order of their
+     * names, and the names of those that have it from a variable, in order. An option of a variable
+     * that has no value is a bad option, which is added to `resolved` with what is wrong with the
+     * variable.
      */
-    #options(options: readonly Setting[], resolved: Found): [Map<string, string>, string[]] {
-        const known = new Map<string, string>();
+    #options(options: readonly Setting[], resolved: Found): [Map<string, Taken>, string[]] {
+        const known = new Map<string, Taken>();
         const variable = new Set<string>();
         for (const option of options) {
-            const value = option.value;
-            let text: string | undefined = value.value;
-            if (value.variable) {
+            if (option.value.variable) {
                 variable.add(option.name);
-                const other = this.#variable(value.value, option.start, option.end);
-                resolved.errors.push(...other.errors);
-                for (const name of other.from) {
-                    resolved.from.add(name);
-                }
-                const given = other.value?.value;
-                text = given === undefined || Array.isArray(given) ? undefined : given.toString();
             }
-            if (text === undefined) {
+            const value = this.#option(option, resolved);
+            if (value === undefined) {
                 resolved.errors.push(new MessageError('bad_option', option.start, option.end));
             } else {
-                known.set(option.name, text);
+                known.set(option.name, value);
             }
         }
         return [
             new Map([...known].sort(([one], [other]) => byBytes(one, other))),
             [...variable].sort(byBytes),
         ];
+    }
+
+    /**
+     * The value of an option, as a function is given an operand, or nothing where it is a variable
+     * that has none. What is wrong with the variable is added to `resolved`.
+     */
+    #option(option: Setting, resolved: Found): Taken | undefined {
+        const value = option.value;
+        if (!value.variable) {
+            return { value: value.value, options: new Map() };
+        }
+        const other = this.#variable(value.value, option.start, option.end);
+        resolved.errors.push(...other.errors);
+        for (const name of other.from) {
+            resolved.from.add(name);
+        }
+        return other.value === undefined ? undefined : taken(other.value);
     }
 
     /**

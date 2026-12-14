@@ -3,14 +3,18 @@ import { type Fields, fields, list, text } from '../../tools/vectors.ts';
 import {
     type Answer,
     type Call,
-    type FunctionErrorKind,
     type Finding,
     Formatter,
+    FunctionError,
+    type Functions,
+    type Input,
     Message,
+    type MessageFunction,
     MessageNumber,
     PluralForms,
     PluralRules,
     type Sample,
+    type Selection,
     type Syntax,
     Unevaluable,
     Unreadable,
@@ -197,7 +201,7 @@ function formatted(asked: Fields, syntax: Syntax): unknown {
     const isolate = asked['isolate'];
     const formatter = new Formatter(text(asked['locale'] ?? 'en'), {
         ...(typeof isolate === 'boolean' ? { isolate } : {}),
-        functions: tested,
+        functions: TESTED,
     });
     const values = (asked['arguments'] ?? {}) as Readonly<Record<string, Value>>;
     let written = '';
@@ -233,53 +237,88 @@ function formatted(asked: Fields, syntax: Syntax): unknown {
     );
 }
 
-/** The functions of the conformance suite, which `vectors/messageformat/README.md` describes. */
-export function tested(name: string, call: Call): Answer | FunctionErrorKind | undefined {
-    const does: Readonly<Record<string, readonly [boolean, boolean]>> = {
-        'test:function': [true, true],
-        'test:format': [true, false],
-        'test:select': [false, true],
-    };
-    const [writes, chooses] = does[name] ?? [];
-    if (writes === undefined || chooses === undefined) {
-        return undefined;
+/**
+ * The text of an option: empty where it is not there, and `[]` where it is a list, which is none of
+ * the values an option of theirs takes.
+ */
+function option(options: Readonly<Record<string, Input>>, name: string): string {
+    const value = options[name]?.value;
+    if (value === undefined) {
+        return '';
     }
-    const operand = call.operand;
-    if (operand === undefined) {
-        return 'bad_operand';
-    }
-    let number: MessageNumber;
+    return Array.isArray(value) ? '[]' : value.toString();
+}
+
+/** The number a value is, where it is one or text that is one. */
+function number(input: Input): MessageNumber {
+    const value = input.value;
     try {
-        const value = operand.value;
-        number =
-            value instanceof MessageNumber
-                ? value
-                : MessageNumber.of(typeof value === 'string' ? value : '');
+        return value instanceof MessageNumber
+            ? value
+            : MessageNumber.of(typeof value === 'string' ? value : '');
     } catch {
-        return 'bad_operand';
+        throw new FunctionError('bad_operand');
     }
-    const options: Record<string, string> = { ...operand.options, ...call.options };
-    const shown = number.toString();
-    const [whole = '', fraction = '0'] = shown.split('.');
-    const places = options['decimalPlaces'] ?? '';
-    if (places !== '' && places !== '0' && places !== '1') {
-        return 'bad_option';
-    }
-    const one = places === '1';
-    const written = one ? `${whole}.${fraction.charAt(0)}` : whole;
-    const keys = shown === '1' ? (one ? ['1.0', '1'] : ['1']) : [];
-    const fails = options['fails'] ?? '';
-    const known = ['', 'never', 'format', 'select', 'always'].includes(fails);
-    const canWrite = writes && fails !== 'format' && fails !== 'always';
-    const canChoose = chooses && fails !== 'select' && fails !== 'always';
+}
+
+/**
+ * A function of the conformance suite, which `vectors/messageformat/README.md` describes: whether
+ * it writes its value and whether it selects by it.
+ */
+function testing(writes: boolean, selects: boolean): MessageFunction {
     return {
-        value: number,
-        options,
-        ...(canWrite ? { text: written } : { textError: 'bad_option' as const }),
-        ...(canChoose ? { chooses: keys } : {}),
-        errors: known ? [] : (['bad_option'] as const),
+        format(call: Call): Answer {
+            if (call.operand === undefined) {
+                throw new FunctionError('bad_operand');
+            }
+            const value = number(call.operand);
+            const options = { ...call.operand.options, ...call.options };
+            const shown = value.toString();
+            const [whole = '', fraction = '0'] = shown.split('.');
+            const places = option(options, 'decimalPlaces');
+            if (places !== '' && places !== '0' && places !== '1') {
+                throw new FunctionError('bad_option');
+            }
+            const written = places === '1' ? `${whole}.${fraction.charAt(0)}` : whole;
+            const fails = option(options, 'fails');
+            const known = ['', 'never', 'format', 'select', 'always'].includes(fails);
+            const canWrite = writes && fails !== 'format' && fails !== 'always';
+            return {
+                value,
+                options,
+                text: canWrite ? written : { error: 'bad_option' },
+                selects,
+                errors: known ? [] : ['bad_option'],
+            };
+        },
+        select(value: Input, keys: readonly string[]): Selection {
+            if (['select', 'always'].includes(option(value.options, 'fails'))) {
+                throw new FunctionError('bad_selector');
+            }
+            const shown = number(value).toString();
+            const best = option(value.options, 'decimalPlaces') === '1' ? ['1.0', '1'] : ['1'];
+            const isNumber = (key: string): boolean => {
+                try {
+                    MessageNumber.of(key);
+                    return true;
+                } catch {
+                    return false;
+                }
+            };
+            return {
+                matches: best.filter((key) => shown === '1' && keys.includes(key)),
+                bad: keys.filter((key) => !isNumber(key)),
+            };
+        },
     };
 }
+
+/** The functions of the conformance suite, by their names. */
+export const TESTED: Functions = {
+    'test:function': testing(true, true),
+    'test:format': testing(true, false),
+    'test:select': testing(false, true),
+};
 
 /** A sample as CLDR writes it: a number, or a range as `first~last`. */
 function asWritten({ first, last }: Sample): string {

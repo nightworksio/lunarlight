@@ -41,20 +41,55 @@ const WORDS: Readonly<Record<Exclude<ErrorKind, 'syntax_error'>, string>> = {
     bad_selector: 'nothing can be chosen by this value',
     bad_operand: 'the function cannot take this value',
     bad_option: 'the function cannot take these options',
-    bad_variant_key: 'the key is neither a number nor a plural category',
+    bad_variant_key: 'the key is none the selector chooses by',
     unsupported_operation: 'the function cannot do what its options ask',
     too_many_calls: "the message calls the application's functions over 64 times",
 };
 
 /**
- * The kinds a function may answer with: every one but a syntax error, which is the reader's alone,
- * and too many calls, which is the formatter's, as a function that answered it would read as the
- * bound on calls.
+ * What is wrong with what a function was asked, by MF2's names for the errors of a function: the
+ * value, an option, the value as a selector, a key of a variant, or what is asked of it at all. The
+ * other kinds are the reader's and the formatter's, which a function has no way to say.
  */
-export function isFunctionKind(
-    name: string,
-): name is Exclude<ErrorKind, 'syntax_error' | 'too_many_calls'> {
-    return name !== 'too_many_calls' && Object.hasOwn(WORDS, name);
+export type FunctionErrorKind =
+    'bad_selector' | 'bad_operand' | 'bad_option' | 'bad_variant_key' | 'unsupported_operation';
+
+/** The kinds a function fails by, in the order the Rust crate names them. */
+const FUNCTION_KINDS: readonly FunctionErrorKind[] = [
+    'bad_selector',
+    'bad_operand',
+    'bad_option',
+    'bad_variant_key',
+    'unsupported_operation',
+];
+
+/** Whether `name` is a kind a function fails by. */
+export function isFunctionKind(name: string): name is FunctionErrorKind {
+    return (FUNCTION_KINDS as readonly string[]).includes(name);
+}
+
+/**
+ * Why one of the application's functions fails: one of MF2's five kinds of a function's error. A
+ * function throws it, and the expression is written as its fallback, or, from `select`, no
+ * variant is chosen by the value but the one for every value.
+ */
+export class FunctionError extends Error {
+    /** What is wrong, by the name it has in every language. */
+    readonly kind: FunctionErrorKind;
+
+    /**
+     * The failure of kind `kind`.
+     *
+     * @throws RangeError where it is no kind a function fails by
+     */
+    constructor(kind: FunctionErrorKind) {
+        if (!isFunctionKind(kind)) {
+            throw new RangeError(`${String(kind)} is no kind of error a function gives`);
+        }
+        super(WORDS[kind]);
+        this.name = 'FunctionError';
+        this.kind = kind;
+    }
 }
 
 /** What it means that a message was written with errors. */

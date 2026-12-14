@@ -2,9 +2,9 @@
 import { byBytes } from '@nightworksio/lunarlight-bytes';
 import type { Direction, Tag } from '@nightworksio/lunarlight-locale';
 
-import { whole } from './chars.ts';
+import { nfc, whole } from './chars.ts';
 import { Decimal } from './decimal.ts';
-import { type ErrorKind, isFunctionKind } from './error.ts';
+import { FunctionError, type FunctionErrorKind, isFunctionKind } from './error.ts';
 import { MessageNumber } from './number.ts';
 
 /**
@@ -17,27 +17,14 @@ export type Value = number | bigint | string | MessageNumber | readonly string[]
 export type { Direction };
 
 /**
- * A kind of error a function may answer with: any but `syntax_error`, which is the reader's alone,
- * and `too_many_calls`, which is the formatter's.
+ * A value as a function is given it: the value, and the options the function that resolved it
+ * gives the next with it, each a value as a function is given one.
  */
-export type FunctionErrorKind = Exclude<ErrorKind, 'syntax_error' | 'too_many_calls'>;
-
-/** A value as a function is given it: what the function before it resolved to. */
-export interface Operand {
+export interface Input {
     /** Text, a number or a list. */
     readonly value: string | MessageNumber | readonly string[];
-    /** The options it was resolved with, which another function is given with it, by name in order. */
-    readonly options: Readonly<Record<string, string>>;
-    /** How it is written, where it can be. */
-    readonly text: string | undefined;
-    /** Why it cannot be written, where it cannot. */
-    readonly textError: FunctionErrorKind | undefined;
-    /** The keys of the variants it chooses, best first, where anything can be chosen by it. */
-    readonly chooses: readonly string[] | undefined;
-    /** Which way it is read, where that is known. */
-    readonly direction: Direction | undefined;
-    /** What is wrong, though there is an answer. */
-    readonly errors: readonly FunctionErrorKind[];
+    /** Its options, by name in order. */
+    readonly options: Readonly<Record<string, Input>>;
 }
 
 /** What a function of the application's is called with. */
@@ -45,41 +32,76 @@ export interface Call {
     /** The locale the message is written for. */
     readonly locale: string;
     /** What the function before it resolved to, where there is a value. */
-    readonly operand: Operand | undefined;
-    /** Its options that have a value, by name in order. */
-    readonly options: Readonly<Record<string, string>>;
+    readonly operand: Input | undefined;
+    /** Its options that have a value, each resolved as an operand is, by name in order. */
+    readonly options: Readonly<Record<string, Input>>;
     /** The names of the options whose value is a variable's, in order. */
     readonly variable: readonly string[];
 }
 
+/** An option of what a function resolved to: a value, and its own options where it has any. */
+export interface AnswerOption {
+    readonly value: Value;
+    readonly options?: Readonly<Record<string, AnswerOption>>;
+}
+
 /**
- * What a function of the application's resolved to: `value` and `text` at least, and `textError`
- * in place of `text` where it cannot be written.
+ * What a function of the application's resolved to: its value, the options another function is
+ * given with it, and how it is written, or the error that stops it being written, as for a value
+ * that only selects. A value that `selects` is asked of with the keys of the variants.
  */
 export interface Answer {
     readonly value: Value;
-    readonly text?: string;
-    readonly textError?: FunctionErrorKind;
-    readonly options?: Readonly<Record<string, string>>;
-    readonly chooses?: readonly string[];
+    readonly text: string | { readonly error: FunctionErrorKind };
+    readonly options?: Readonly<Record<string, AnswerOption>>;
     readonly direction?: Direction;
+    readonly selects?: boolean;
     readonly errors?: readonly FunctionErrorKind[];
 }
 
 /**
- * The application's own functions: one function, given the name of the function and what it is
- * called with. It answers nothing where it has no function of that name, the kind of an error
- * where the function refuses, and else what the function resolved to. Its names should have a
- * namespace, as in `shop:price`.
+ * What a function answers of the keys of the variants: those it matches, best first, and those it
+ * finds bad, each a `bad_variant_key` at every variant that has it.
  */
-export type Functions = (name: string, call: Call) => Answer | FunctionErrorKind | null | undefined;
+export interface Selection {
+    readonly matches: readonly string[];
+    readonly bad?: readonly string[];
+}
+
+/**
+ * One of the application's functions that selects. It is asked to `format` each value it is
+ * called with, and to `select` by a value it resolved and said it selects by, with the keys the
+ * variants have for it, each once, in the order the message has them. Either throws a
+ * {@link FunctionError} where it fails.
+ */
+export interface MessageFunction {
+    format(call: Call): string | Answer;
+    select(value: Input, keys: readonly string[]): Selection;
+}
+
+/** One of the application's functions that never selects: what it resolves a call to. */
+export type FormatFunction = (call: Call) => string | Answer;
+
+/**
+ * The application's own functions, by their names, each a {@link MessageFunction} or a
+ * {@link FormatFunction}. A name should have a namespace, as in `shop:price`. A function answers
+ * text alone for a value that is that text and selects nothing.
+ */
+export type Functions = Readonly<Record<string, MessageFunction | FormatFunction>>;
 
 /** A value as a message holds it once it is given: text, a number, or a list. */
 export type Held = string | Decimal | readonly string[];
 
+/** A value and its options, as the engine gives a function one. */
+export interface Taken {
+    readonly value: Held;
+    /** Its options, in the order of their names. */
+    readonly options: ReadonlyMap<string, Taken>;
+}
+
 /**
- * How a value is written, or nothing where it only chooses: or in its place the error of a value
- * that cannot be written.
+ * How a value is written, or in its place the error that stops it being written, as for a value
+ * that only selects.
  */
 export type Written =
     | { readonly text: string; readonly textError?: undefined }
@@ -93,9 +115,14 @@ export interface Resolving {
     /** The value another function is given: text, a number, or a list. */
     readonly value: Held;
     /** The options another function is given with it, in the order of their names. */
-    readonly options?: ReadonlyMap<string, string>;
-    /** The keys of the variants it chooses, best first, and none for a value nothing can be chosen by. */
+    readonly options?: ReadonlyMap<string, Taken>;
+    /**
+     * The keys of the variants one of the functions every message can use matches by it, best
+     * first, and none for a value nothing can be chosen by.
+     */
     readonly chooses?: readonly string[] | undefined;
+    /** The application's function that is asked to select by it, where it selects. */
+    readonly by?: string | undefined;
     /** `ltr` or `rtl`, when it is known which way the text is read. */
     readonly direction?: Direction | undefined;
     /** What is wrong, though there is an answer. */
@@ -105,16 +132,28 @@ export interface Resolving {
 /** What a function is given, within the engine. */
 export interface Called {
     readonly locale: Tag;
-    readonly operand: Resolved | undefined;
+    readonly operand: Taken | undefined;
     /** Its options, in the order of their names. */
-    readonly options: ReadonlyMap<string, string>;
+    readonly options: ReadonlyMap<string, Taken>;
     /** The names of the options that have the value of a variable, in order. */
     readonly variable: readonly string[];
+}
+
+/** What a selector answers within the engine: the keys it matches, best first, and those it finds bad. */
+export interface Chosen {
+    readonly matches: readonly string[];
+    readonly bad: readonly string[];
 }
 
 /** A list, as it is written where nothing says how: with commas, as no locale's data is here. */
 export function listed(items: readonly string[]): string {
     return items.join(', ');
+}
+
+/** The text of a value that can be read as one: text itself, or a number as MF2 writes it. */
+export function textOf(taken: Taken | undefined): string | undefined {
+    const value = taken?.value;
+    return value === undefined || Array.isArray(value) ? undefined : value.toString();
 }
 
 /** A number no decimal holds, as Rust writes it: `NaN`, `inf` or `-inf`. */
@@ -165,69 +204,18 @@ export function given(value: unknown): Held {
     );
 }
 
-/** `options` as a record, by name in order. */
-function record(options: ReadonlyMap<string, string> | undefined): Record<string, string> {
-    return Object.fromEntries(options ?? []);
-}
-
-/**
- * The application's functions. What they throw is kept, and thrown once the message is written:
- * the call is an unsupported operation, and so is every call after it.
- */
-export class Bridge {
-    /** What the functions threw, where they threw. */
-    thrown: { readonly error: unknown } | undefined = undefined;
-    readonly #functions: Functions;
-
-    constructor(functions: Functions) {
-        this.#functions = functions;
-    }
-
-    /** What the function resolved to, the kind of error, or nothing where there is no such function. */
-    call(name: string, call: Called): Resolved | FunctionErrorKind | undefined {
-        if (this.thrown !== undefined) {
-            return 'unsupported_operation';
-        }
-        try {
-            return this.#answer(name, call);
-        } catch (error) {
-            this.thrown = { error };
-            return 'unsupported_operation';
-        }
-    }
-
-    #answer(name: string, call: Called): Resolved | FunctionErrorKind | undefined {
-        const answer: unknown = this.#functions(name, {
-            locale: call.locale.toString(),
-            operand: call.operand === undefined ? undefined : operand(call.operand),
-            options: record(call.options),
-            variable: [...call.variable],
-        });
-        if (answer === null || answer === undefined) {
-            return undefined;
-        }
-        if (typeof answer === 'string') {
-            return kind(answer);
-        }
-        if (typeof answer !== 'object' || Array.isArray(answer)) {
-            throw new TypeError('a function answers nothing, an error or what it resolved to');
-        }
-        return read(answer as Readonly<Record<string, unknown>>);
-    }
-}
-
-/** `resolved` as a function is given it. */
-function operand(resolved: Resolved): Operand {
-    const value = resolved.value;
+/** `taken` as a function is given it. */
+function input(taken: Taken): Input {
+    const value = taken.value;
     return {
         value: value instanceof Decimal ? MessageNumber.decimal(value) : value,
-        options: record(resolved.options),
-        text: resolved.text,
-        textError: resolved.textError,
-        chooses: resolved.chooses,
-        direction: resolved.direction,
-        errors: resolved.errors ?? [],
+        options: inputs(taken.options),
     };
+}
+
+/** `options` as a function is given them, by name in order. */
+function inputs(options: ReadonlyMap<string, Taken>): Record<string, Input> {
+    return Object.fromEntries([...options].map(([name, option]) => [name, input(option)]));
 }
 
 /** The kind of error named `name`. */
@@ -243,8 +231,16 @@ function text(value: unknown): string | undefined {
     return typeof value === 'string' ? whole(value) : undefined;
 }
 
-function texts(list: readonly unknown[]): string[] {
-    return list.map((one) => {
+/** Whether `value` is an object of fields, and no list. */
+function fields(value: unknown): value is Readonly<Record<string, unknown>> {
+    return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function texts(list: unknown): string[] {
+    if (!Array.isArray(list)) {
+        throw new TypeError('a list of strings was expected');
+    }
+    return (list as readonly unknown[]).map((one) => {
         const read = text(one);
         if (read === undefined) {
             throw new TypeError('a list of strings was expected');
@@ -253,50 +249,169 @@ function texts(list: readonly unknown[]): string[] {
     });
 }
 
+/** Options a function answered, each a value and its own options, in the order of their names. */
+function options(answered: unknown): Map<string, Taken> {
+    const read = new Map<string, Taken>();
+    if (answered === undefined) {
+        return read;
+    }
+    if (!fields(answered)) {
+        throw new TypeError('the options are an object of values');
+    }
+    for (const [name, option] of Object.entries(answered)) {
+        if (!fields(option) || option['value'] === undefined || option['value'] === null) {
+            throw new TypeError('an option is a value and its options');
+        }
+        // The value is read last, as every engine reads it, so that each says the same of an
+        // option with two faults.
+        const own = options(option['options']);
+        read.set(whole(name), { value: given(option['value']), options: own });
+    }
+    return new Map([...read].sort(([one], [other]) => byBytes(one, other)));
+}
+
+/** How a value a function resolved is written, or the error that stops it. */
+function written(answered: unknown): Written {
+    const shown = text(answered);
+    if (shown !== undefined) {
+        return { text: shown };
+    }
+    const error = fields(answered) ? text(answered['error']) : undefined;
+    if (!fields(answered) || error === undefined || Object.keys(answered).length !== 1) {
+        throw new TypeError('a function resolves to a text or the error that stops it');
+    }
+    return { textError: kind(error) };
+}
+
 /**
- * What a function resolved to, from what it answered: `value` and `text` at least, and
- * `textError` in place of `text` where it cannot be written.
+ * What a function resolved to, from what it answered: text alone, or a value with its text or the
+ * error that stops it being written. A value that selects is asked of by the function of `name`.
  */
-function read(answer: Readonly<Record<string, unknown>>): Resolved {
+function read(answer: unknown, name: string): Resolved {
+    const alone = text(answer);
+    if (alone !== undefined) {
+        return { value: alone, text: alone };
+    }
+    if (!fields(answer)) {
+        throw new TypeError('a function answers text or what it resolved to');
+    }
     const value = answer['value'];
     if (value === null || value === undefined) {
         throw new TypeError('a function resolves to a value');
     }
-    const options = new Map<string, string>();
-    const asked = answer['options'];
-    if (typeof asked === 'object' && asked !== null && !Array.isArray(asked)) {
-        for (const [option, written] of Object.entries(asked)) {
-            const read = text(written);
-            if (read === undefined) {
-                throw new TypeError('an option is text');
-            }
-            options.set(whole(option), read);
-        }
-    }
-    const written = text(answer['text']);
-    const error = text(answer['textError']);
-    let shown: Written;
-    if (written !== undefined) {
-        shown = { text: written };
-    } else if (error === undefined) {
-        throw new TypeError('a function resolves to a text or a textError');
-    } else {
-        shown = { textError: kind(error) };
-    }
-    const chooses = Array.isArray(answer['chooses']) ? texts(answer['chooses']) : undefined;
+    const own = options(answer['options']);
+    const shown = written(answer['text']);
     const direction = text(answer['direction']);
     if (direction !== undefined && direction !== 'ltr' && direction !== 'rtl') {
         throw new RangeError(`${direction} is no direction; it is ltr or rtl`);
     }
-    const errors = Array.isArray(answer['errors']) ? texts(answer['errors']).map(kind) : [];
+    const errors = answer['errors'] === undefined ? [] : texts(answer['errors']).map(kind);
     // The value is read last, as every engine reads it, so that each says the same of an answer
     // with two faults.
     return {
         value: given(value),
         ...shown,
-        options: new Map([...options].sort(([one], [other]) => byBytes(one, other))),
-        chooses,
+        options: own,
+        by: answer['selects'] === true ? name : undefined,
         direction,
         errors,
     };
+}
+
+/** What a function answered of the keys of the variants. */
+function selection(answer: unknown): Chosen {
+    if (!fields(answer) || !Array.isArray(answer['matches'])) {
+        throw new TypeError('a function selects with the keys it matches and those it finds bad');
+    }
+    const bad = answer['bad'] === undefined ? [] : texts(answer['bad']);
+    return { matches: texts(answer['matches']), bad };
+}
+
+/**
+ * The application's functions, by their names in NFC.
+ *
+ * @throws TypeError where one is neither a function nor an object with `format` and `select`
+ */
+export function named(functions: Functions): ReadonlyMap<string, MessageFunction | FormatFunction> {
+    const table = new Map<string, MessageFunction | FormatFunction>();
+    for (const [name, function_] of Object.entries(functions)) {
+        const given: unknown = function_;
+        const selects =
+            fields(given) &&
+            typeof given['format'] === 'function' &&
+            typeof given['select'] === 'function';
+        if (typeof given !== 'function' && !selects) {
+            throw new TypeError('a function is a function, or an object with format and select');
+        }
+        table.set(nfc(whole(name)), function_);
+    }
+    return table;
+}
+
+/**
+ * The application's functions. What they throw but a {@link FunctionError} is kept, and thrown once
+ * the message is written: the call is an unsupported operation, and so is every call after it.
+ */
+export class Bridge {
+    /** What the functions threw, where they threw. */
+    thrown: { readonly error: unknown } | undefined = undefined;
+    readonly #functions: ReadonlyMap<string, MessageFunction | FormatFunction>;
+
+    constructor(functions: ReadonlyMap<string, MessageFunction | FormatFunction>) {
+        this.#functions = functions;
+    }
+
+    /** The function of this name, where there is one. */
+    get(name: string): MessageFunction | FormatFunction | undefined {
+        return this.#functions.get(name);
+    }
+
+    /** What `function_`, of this name, resolved to, or the kind of error. */
+    format(
+        name: string,
+        function_: MessageFunction | FormatFunction,
+        call: Called,
+    ): Resolved | FunctionErrorKind {
+        return this.#asked(() => {
+            const asked: Call = {
+                locale: call.locale.toString(),
+                operand: call.operand === undefined ? undefined : input(call.operand),
+                options: inputs(call.options),
+                variable: [...call.variable],
+            };
+            const answer: unknown =
+                typeof function_ === 'function' ? function_(asked) : function_.format(asked);
+            return read(answer, name);
+        });
+    }
+
+    /** What `function_` answered of `keys` by `value`, or the kind of error. */
+    select(
+        function_: MessageFunction | FormatFunction,
+        value: Taken,
+        keys: readonly string[],
+    ): Chosen | FunctionErrorKind {
+        return this.#asked(() => {
+            if (typeof function_ !== 'object') {
+                throw new TypeError('a function that selects is an object with format and select');
+            }
+            return selection(function_.select(input(value), [...keys]));
+        });
+    }
+
+    /** What `ask` answers, the kind of a {@link FunctionError} it throws, or what it throws kept. */
+    #asked<T>(ask: () => T): T | FunctionErrorKind {
+        if (this.thrown !== undefined) {
+            return 'unsupported_operation';
+        }
+        try {
+            return ask();
+        } catch (error) {
+            if (error instanceof FunctionError) {
+                return error.kind;
+            }
+            this.thrown = { error };
+            return 'unsupported_operation';
+        }
+    }
 }

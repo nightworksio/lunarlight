@@ -81,7 +81,7 @@ test('each error of a message says what the crate says', () => {
         bad_selector: 'nothing can be chosen by this value',
         bad_operand: 'the function cannot take this value',
         bad_option: 'the function cannot take these options',
-        bad_variant_key: 'the key is neither a number nor a plural category',
+        bad_variant_key: 'the key is none the selector chooses by',
         unsupported_operation: 'the function cannot do what its options ask',
         too_many_calls: "the message calls the application's functions over 64 times",
     };

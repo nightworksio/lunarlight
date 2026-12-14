@@ -27,7 +27,7 @@ test('a date and a time are not written, for the data they need is not here', ()
 });
 
 test('a value read from left to right is isolated in a message that is not, or that says so', () => {
-    const functions: Functions = () => ({ value: 'v', text: 'v', direction: 'ltr' });
+    const functions: Functions = { 'x:y': () => ({ value: 'v', text: 'v', direction: 'ltr' }) };
     const message = Message.parse('{$a :x:y}');
     expect(new Formatter('ar', { functions }).format(message, { a: '1' }).toString()).toBe(
         `${LRI}v${PDI}`,
@@ -43,21 +43,24 @@ test('a value read from left to right is isolated in a message that is not, or t
 
 test('a function is given its options in the order of their names, without u:id and u:dir', () => {
     const asked: Call[] = [];
-    const functions: Functions = (_, call) => {
+    const answer = (call: Call): { value: string; text: string; options: object } => {
         asked.push(call);
-        return { value: 'v', text: 'v', options: { b: '1', a: '2' } };
+        return { value: 'v', text: 'v', options: { b: { value: '1' }, a: { value: 2 } } };
     };
-    const formatter = new Formatter('en', { functions });
+    const formatter = new Formatter('en', { functions: { 'x:a': answer, 'x:b': answer } });
     formatter.format(
         Message.parse('.local $p = {$n :x:a u:id=1 u:dir=ltr k=v j=w} {{{$p :x:b}}}'),
         { n: '1' },
     );
     expect(asked.map((call) => Object.keys(call.options))).toEqual([['j', 'k'], []]);
-    expect(Object.keys(asked[1]?.operand?.options ?? {})).toEqual(['a', 'b']);
+    expect(asked[0]?.options['k']).toEqual({ value: 'v', options: {} });
+    const options = asked[1]?.operand?.options ?? {};
+    expect(Object.keys(options)).toEqual(['a', 'b']);
+    expect(options['a']?.value.toString()).toBe('2');
 });
 
-test('a function that answers null has no function of the name', () => {
-    const formatter = new Formatter('en', { functions: () => null });
+test('a name the formatter has no function of is unknown', () => {
+    const formatter = new Formatter('en', { functions: { 'x:z': () => 'z' } });
     expect(kinds(formatter, '{$a :x:y}', { a: '1' })).toEqual(['unknown_function']);
 });
 

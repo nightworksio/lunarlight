@@ -8,7 +8,8 @@
  *   it translates.
  * - A {@link Formatter} always answers: what could not be written is its source in braces, and the
  *   {@link Formatted} has its text, its parts and its errors. The application's own functions are
- *   one function, given the name and what it is called with.
+ *   given by their names, each a {@link MessageFunction} that formats and selects, or a function
+ *   that only formats; one fails with a {@link FunctionError} of MF2's five kinds.
  * - {@link PluralRules} gives the cardinal or ordinal category of a number in a locale, and CLDR's
  *   samples of the numbers each category is for.
  * - {@link PluralForms} reads the `Plural-Forms` of a PO header within bounds, evaluates it as
@@ -24,6 +25,8 @@ export {
     type EvaluationKind,
     type FormsError,
     type FormsErrorKind,
+    FunctionError,
+    type FunctionErrorKind,
     MessageError,
     Unevaluable,
     Unreadable,
@@ -32,11 +35,14 @@ export { type FormFinding, type FormMapping } from './forms.ts';
 export { Formatted, Formatter, type FormatterOptions } from './formatter.ts';
 export {
     type Answer,
+    type AnswerOption,
     type Call,
     type Direction,
-    type FunctionErrorKind,
+    type FormatFunction,
     type Functions,
-    type Operand,
+    type Input,
+    type MessageFunction,
+    type Selection,
     type Value,
 } from './function.ts';
 export { Message, type Syntax } from './message.ts';

@@ -3,7 +3,16 @@ import { Tag } from '@nightworksio/lunarlight-locale';
 
 import { nfc, whole } from './chars.ts';
 import type { MessageError } from './error.ts';
-import { Bridge, type Functions, type Held, type Value, given } from './function.ts';
+import {
+    Bridge,
+    type FormatFunction,
+    type Functions,
+    type Held,
+    type MessageFunction,
+    type Value,
+    given,
+    named,
+} from './function.ts';
 import { type Message, treeOf } from './message.ts';
 import { type FormattedPart, MOST_BYTES, MOST_CALLS, Writing } from './writing.ts';
 
@@ -15,7 +24,7 @@ export interface FormatterOptions {
      * `dir` of an element.
      */
     readonly isolate?: boolean;
-    /** The application's own functions. */
+    /** The application's own functions, by their names. */
     readonly functions?: Functions;
 }
 
@@ -66,22 +75,27 @@ export class Formatter {
     /** How many bytes of values are written before the rest are left out. A short message can use a long value very often. */
     static readonly MOST_BYTES: number = MOST_BYTES;
 
-    /** How many times one message calls the application's functions: a call past it is not made, and is a `too_many_calls` error. */
+    /**
+     * How many times one message calls the application's functions, to format a value or to select
+     * by one: a call past it is not made, and is a `too_many_calls` error.
+     */
     static readonly MOST_CALLS: number = MOST_CALLS;
 
     readonly #tag: Tag;
     readonly #isolate: boolean | undefined;
-    readonly #functions: Functions | undefined;
+    readonly #functions: ReadonlyMap<string, MessageFunction | FormatFunction>;
 
     /**
      * A formatter for `locale`.
      *
      * @throws TagError where `locale` is no language tag
+     * @throws TypeError where a function is neither a function nor an object with `format` and
+     *     `select`
      */
-    constructor(locale: string, { isolate, functions }: FormatterOptions = {}) {
+    constructor(locale: string, { isolate, functions = {} }: FormatterOptions = {}) {
         this.#tag = Tag.parse(locale);
         this.#isolate = isolate;
-        this.#functions = functions;
+        this.#functions = named(functions);
     }
 
     /**
@@ -104,9 +118,9 @@ export class Formatter {
         for (const [name, value] of Object.entries(values)) {
             named.set(nfc(whole(name)), given(value));
         }
-        const bridge = this.#functions === undefined ? undefined : new Bridge(this.#functions);
+        const bridge = new Bridge(this.#functions);
         const writing = Writing.format(treeOf(message), this.#tag, named, this.#isolate, bridge);
-        if (bridge?.thrown !== undefined) {
+        if (bridge.thrown !== undefined) {
             throw bridge.thrown.error;
         }
         return new Formatted(writing);
