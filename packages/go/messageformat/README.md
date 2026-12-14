@@ -23,9 +23,15 @@ source (`Compare`). A message that cannot be read is an
 `*UnreadableError` listing every `Problem`. A `Formatter` writes a message
 for a locale with arguments, each a text, a list of texts, a `Number` (which
 keeps its spelling, so `1.0` stays `1.0`) or a number of Go's, and asks the
-application's own functions through a `Function`, which answers a `Call`
-with what it `Resolved` it to or refuses it with a `*FunctionError`. A
-function may call this package itself. `Cardinal` and `Ordinal` are CLDR's
+application's own functions by their names (`WithFunction`). Each is a
+`MessageFunction`, or a `FormatFunction` that only formats: `Format`
+answers a `Call`, whose operand and options are each an `Input`, a value
+and its options, with what it `Resolved` it to, its text or the kind of the
+error that `Stopped` it, and whether it `Selects`; `Select` is asked of
+such a value with the keys of the variants, and answers a `Selection`, the
+keys it matches, best first, and those it finds bad. A function fails with
+a `*FunctionError` of one of MF2's five kinds, and may call this package
+itself. `Cardinal` and `Ordinal` are CLDR's
 plural rules of a locale, and `ParsePluralForms` and `PluralFormsFromHeader`
 read gettext's field, whose expression may be an `*UnevaluableError` for a
 count.

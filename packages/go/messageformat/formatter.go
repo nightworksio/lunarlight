@@ -11,42 +11,76 @@ import (
 	"github.com/nightworksio/lunarlight-go/internal/native"
 )
 
+// Input is a value as a function is given it: the Value, a string, a
+// []string or a [Number], and the Options the function that resolved it
+// gives the next with it, each an input itself. A function answers its
+// options as inputs too, whose Value is any value a message takes.
+type Input struct {
+	Value   any
+	Options map[string]Input
+}
+
 // Call is a call of an application's function, as the engine asks it: the
-// function's Name, the Locale, the resolved Operand or nil, the Options by
-// name, and the names of those whose value is a variable's.
+// Locale, the Operand or nil, the Options by name, each resolved as an
+// operand is, and the names of those whose value is a variable's.
 type Call struct {
-	Name     string         `json:"name"`
-	Locale   string         `json:"locale"`
-	Operand  map[string]any `json:"operand"`
-	Options  map[string]any `json:"options"`
-	Variable []string       `json:"variable"`
+	Locale   string
+	Operand  *Input
+	Options  map[string]Input
+	Variable []string
 }
 
 // Resolved is what an application's function resolves a call to: the Value
-// another function is given, how it is written as Text, or TextError where
-// it cannot be, the Options another function is given with it, the keys it
-// Chooses best first (nil where it chooses none, and empty where none
-// matches), its Direction, `ltr` or `rtl`, and the kinds of the Errors
-// wrong with it though there is an answer. Only Value and Text or
-// TextError are needed.
+// another function is given, how it is written as Text, or Stopped, the
+// kind of the error that stops it where it cannot be written, the Options
+// another function is given with it, its Direction, `ltr` or `rtl`, whether
+// a variant is chosen by it (Selects), and the kinds of the Errors wrong
+// with it though there is an answer. One with no Value is its Text alone,
+// which is written as itself and selects nothing.
 type Resolved struct {
-	Value     any            `json:"value"`
-	Text      *string        `json:"text,omitempty"`
-	TextError string         `json:"text_error,omitempty"`
-	Options   map[string]any `json:"options,omitempty"`
-	Chooses   []string       `json:"chooses"`
-	Direction string         `json:"direction,omitempty"`
-	Errors    []string       `json:"errors,omitempty"`
+	Value     any
+	Text      string
+	Stopped   string
+	Options   map[string]Input
+	Direction string
+	Selects   bool
+	Errors    []string
 }
 
-// Function is an application's function: what it resolves a call to, nil
-// where it has no function of that name, or a [*FunctionError] to refuse
-// the call. Any other error gives the writing of the message up, and is
-// what [Formatter.Format] answers.
+// Selection is what a function answers of a value it said it selects by:
+// the keys it Matches, best first, and those it finds Bad, each a
+// `bad_variant_key` error at every variant that has it.
+type Selection struct {
+	Matches []string
+	Bad     []string
+}
+
+// MessageFunction is an application's function: Format resolves a call,
+// and Select is asked of a value it resolved and said it selects by, with
+// the keys the variants have for it, each once, in the message's order.
+// Each answers a [*FunctionError] where it cannot answer; any other error
+// gives the writing of the message up, and is what [Formatter.Format]
+// answers.
 //
 // It may be called from the goroutine that formats while the engine is let
 // go of, and may call this package itself.
-type Function func(call Call) (*Resolved, error)
+type MessageFunction interface {
+	Format(call Call) (Resolved, error)
+	Select(value Input, keys []string) (Selection, error)
+}
+
+// FormatFunction is an application's function that only formats, as a
+// [MessageFunction] whose Select is never asked: a value it says it
+// selects by gives the writing of the message up.
+type FormatFunction func(call Call) (Resolved, error)
+
+// Format is what the function resolves call to.
+func (f FormatFunction) Format(call Call) (Resolved, error) { return f(call) }
+
+// Select refuses, as a function that selects is a MessageFunction.
+func (FormatFunction) Select(Input, []string) (Selection, error) {
+	return Selection{}, lunarlight.NewError(lunarlight.Request, "a function that selects is a MessageFunction", nil)
+}
 
 // Formatted is a message as it was written: its Text, its Parts, a text
 // itself and every other an object of one of `value`, `isolate`,
@@ -62,21 +96,19 @@ type Formatted struct {
 //
 // Unless an isolate is set, the characters that keep the direction of a
 // value from moving the text around it are written in MF2 and not in MF1.
-// Functions are the application's own: one that answers every function the
-// engine has not of its own, or each by its name. A function is asked again
-// with the same call each time the message is written, so it answers the
-// same.
+// Functions are the application's own, by their names. A function is asked
+// again with the same call each time the message is written, so it answers
+// the same.
 type Formatter struct {
-	locale   string
-	isolate  *bool
-	named    any
-	function Function
+	locale    string
+	isolate   *bool
+	functions map[string]MessageFunction
 }
 
 // NewFormatter is what writes messages for locale, with none of the
 // application's functions.
 func NewFormatter(locale string) *Formatter {
-	return &Formatter{locale: locale, named: []string{}}
+	return &Formatter{locale: locale, functions: map[string]MessageFunction{}}
 }
 
 // WithIsolate is the same, writing the characters that keep a value's
@@ -87,26 +119,15 @@ func (f *Formatter) WithIsolate(isolate bool) *Formatter {
 	return &made
 }
 
-// WithFunction is the same, asking function of every function the engine
-// has not of its own.
-func (f *Formatter) WithFunction(function Function) *Formatter {
+// WithFunction is the same, with function as the application's function
+// of name: a [MessageFunction], or a [FormatFunction] that only formats.
+func (f *Formatter) WithFunction(name string, function MessageFunction) *Formatter {
 	made := *f
-	made.named, made.function = true, function
-	return &made
-}
-
-// WithFunctions is the same, asking each of functions by its name.
-func (f *Formatter) WithFunctions(functions map[string]Function) *Formatter {
-	table := maps.Clone(functions)
-	made := *f
-	made.named = slices.Sorted(maps.Keys(table))
-	made.function = func(call Call) (*Resolved, error) {
-		function, ok := table[call.Name]
-		if !ok {
-			return nil, nil
-		}
-		return function(call)
+	made.functions = maps.Clone(f.functions)
+	if made.functions == nil {
+		made.functions = map[string]MessageFunction{}
 	}
+	made.functions[name] = function
 	return &made
 }
 
@@ -140,7 +161,11 @@ func (f *Formatter) Format(message *Message, arguments map[string]any) (Formatte
 		}
 		values[name] = held
 	}
-	request := map[string]any{"locale": f.locale, "arguments": values, "functions": f.named}
+	named := slices.Sorted(maps.Keys(f.functions))
+	if named == nil {
+		named = []string{}
+	}
+	request := map[string]any{"locale": f.locale, "arguments": values, "functions": named}
 	if f.isolate != nil {
 		request["isolate"] = *f.isolate
 	}
@@ -158,21 +183,149 @@ func (f *Formatter) Format(message *Message, arguments map[string]any) (Formatte
 	return formatted, raised(err)
 }
 
-// answer is the answer to the engine's question about a call of a
-// function: `{"ok": resolved}`, or `{"error": kind}` where the function
-// refuses the call.
-func (f *Formatter) answer(question []byte) ([]byte, error) {
-	if f.function == nil {
-		return []byte(`{"ok":null}`), nil
+// asked is a question of the engine's about a call of a function: to
+// format, with the Locale, the Operand, the Options and the names of those
+// a Variable set, or to select, with the Value and the Keys.
+type asked struct {
+	Call     string            `json:"call"`
+	Name     string            `json:"name"`
+	Locale   string            `json:"locale"`
+	Operand  *handed           `json:"operand"`
+	Options  map[string]handed `json:"options"`
+	Variable []string          `json:"variable"`
+	Value    *handed           `json:"value"`
+	Keys     []string          `json:"keys"`
+}
+
+// handed is an input as the engine hands one out: a number is
+// `{"number": …}`.
+type handed struct {
+	Value   any               `json:"value"`
+	Options map[string]handed `json:"options"`
+}
+
+// input is the input the engine handed out, a number a [Number].
+func (g handed) input() Input {
+	options := make(map[string]Input, len(g.Options))
+	for name, one := range g.Options {
+		options[name] = one.input()
 	}
-	var call Call
+	switch held := g.Value.(type) {
+	case map[string]any:
+		text, _ := held["number"].(string)
+		return Input{Value: Number{text: text}, Options: options}
+	case []any:
+		texts := make([]string, 0, len(held))
+		for _, one := range held {
+			text, _ := one.(string)
+			texts = append(texts, text)
+		}
+		return Input{Value: texts, Options: options}
+	default:
+		return Input{Value: held, Options: options}
+	}
+}
+
+// sent is an input a function answered, as the engine reads one.
+func sent(answered Input) (map[string]any, error) {
+	held, err := value(answered.Value)
+	if err != nil {
+		return nil, err
+	}
+	options := map[string]any{}
+	for name, one := range answered.Options {
+		option, err := sent(one)
+		if err != nil {
+			return nil, err
+		}
+		options[name] = option
+	}
+	return map[string]any{"value": held, "options": options}, nil
+}
+
+// resolved is what a function resolved a call to, as the engine reads it:
+// its text alone, or its value with its text or the error that stops it,
+// and what it has besides.
+func resolved(answered Resolved) (any, error) {
+	if answered.Value == nil {
+		return answered.Text, nil
+	}
+	held, err := value(answered.Value)
+	if err != nil {
+		return nil, err
+	}
+	read := map[string]any{"value": held, "text": answered.Text}
+	if answered.Stopped != "" {
+		read["text"] = map[string]string{"error": answered.Stopped}
+	}
+	if len(answered.Options) > 0 {
+		options := map[string]any{}
+		for name, one := range answered.Options {
+			option, err := sent(one)
+			if err != nil {
+				return nil, err
+			}
+			options[name] = option
+		}
+		read["options"] = options
+	}
+	if answered.Direction != "" {
+		read["direction"] = answered.Direction
+	}
+	if answered.Selects {
+		read["selects"] = true
+	}
+	if len(answered.Errors) > 0 {
+		read["errors"] = answered.Errors
+	}
+	return read, nil
+}
+
+// listed is keys, and an empty list for none.
+func listed(keys []string) []string {
+	if keys == nil {
+		return []string{}
+	}
+	return keys
+}
+
+// answer is the answer to the engine's question about a call of a
+// function: `{"ok": …}`, or `{"error": kind}` where the function answers a
+// [*FunctionError].
+func (f *Formatter) answer(question []byte) ([]byte, error) {
+	var call asked
 	if err := native.Unmarshal(question, &call); err != nil {
 		return nil, err
 	}
-	if call.Options == nil {
-		call.Options = map[string]any{}
+	function, ok := f.functions[call.Name]
+	if !ok {
+		return nil, lunarlight.NewError(lunarlight.Request, "a function was asked for by a name none was given by", nil)
 	}
-	resolved, err := f.function(call)
+	var answer any
+	var err error
+	if call.Call == "select" {
+		var by Input
+		if call.Value != nil {
+			by = call.Value.input()
+		}
+		var selection Selection
+		selection, err = function.Select(by, listed(call.Keys))
+		answer = map[string]any{"matches": listed(selection.Matches), "bad": listed(selection.Bad)}
+	} else {
+		formatted := Call{Locale: call.Locale, Options: map[string]Input{}, Variable: listed(call.Variable)}
+		if call.Operand != nil {
+			operand := call.Operand.input()
+			formatted.Operand = &operand
+		}
+		for name, one := range call.Options {
+			formatted.Options[name] = one.input()
+		}
+		var got Resolved
+		got, err = function.Format(formatted)
+		if err == nil {
+			answer, err = resolved(got)
+		}
+	}
 	var refused *FunctionError
 	if errors.As(err, &refused) {
 		return native.Marshal(map[string]string{"error": refused.kind})
@@ -180,9 +333,9 @@ func (f *Formatter) answer(question []byte) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	written, err := native.Marshal(map[string]any{"ok": resolved})
+	answered, err := native.Marshal(map[string]any{"ok": answer})
 	if err != nil {
-		return nil, lunarlight.NewError(lunarlight.Request, "what the function resolved to cannot be written as JSON: "+err.Error(), nil)
+		return nil, lunarlight.NewError(lunarlight.Request, "what the function answered cannot be written as JSON: "+err.Error(), nil)
 	}
-	return written, nil
+	return answered, nil
 }

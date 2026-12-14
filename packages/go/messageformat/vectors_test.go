@@ -16,7 +16,7 @@ import (
 // package as the bridge's own runner answers it, and the constants of the
 // crate's tables.json. The functions of the conformance suite, which its
 // README describes, are the application's own: this test answers them as
-// an application's Function does.
+// an application's MessageFunction does.
 
 // each is what answer gives for each entry of an object, under its name.
 func each(asked any, answer func(name string, one any) (any, error)) (any, error) {
@@ -224,134 +224,115 @@ func refuse(kind string) error {
 	return refused
 }
 
-// tested is the functions of the conformance suite, as an application's
-// Function answers a call of one.
-func tested(call messageformat.Call) (*messageformat.Resolved, error) {
-	kinds := map[string][2]bool{"test:function": {true, true}, "test:format": {true, false}, "test:select": {false, true}}
-	kind, ok := kinds[call.Name]
-	if !ok {
-		return nil, nil
-	}
-	written, err := operandNumber(call.Operand)
-	if err != nil {
-		return nil, err
-	}
-	options := calledOptions(call)
-	places, _ := options["decimalPlaces"].(string)
-	text, keys, err := rounded(written, places)
-	if err != nil {
-		return nil, err
-	}
-	found := []string{}
-	fails, _ := options["fails"].(string)
-	able, known := failing[fails]
-	if !known {
-		able = [2]bool{true, true}
-		found = append(found, "bad_option")
-	}
-	writes, chooses := kind[0] && able[0], kind[1] && able[1]
-	resolved := &messageformat.Resolved{
-		Value:   map[string]any{"number": written},
-		Options: options,
-		Errors:  found,
-	}
-	if chooses {
-		resolved.Chooses = keys
-	}
-	if writes {
-		resolved.Text = &text
-	} else {
-		resolved.TextError = "bad_option"
-	}
-	return resolved, nil
-}
+// conformance is a function of the conformance suite: `test:function`
+// writes and selects, `test:format` only writes, and `test:select` only
+// selects.
+type conformance struct{ writes, selects bool }
 
-// failing is what the conformance functions' `fails` option leaves one
-// able to do, by its value: write, and choose.
-var failing = map[string][2]bool{
-	"":       {true, true},
-	"never":  {true, true},
-	"format": {false, true},
-	"select": {true, false},
-	"always": {false, false},
-}
-
-// operandNumber is the number a conformance function is called on, as
-// text, and a bad operand where the operand holds none.
-func operandNumber(operand map[string]any) (string, error) {
-	var written string
-	switch held := operand["value"].(type) {
-	case map[string]any:
-		number, ok := held["number"].(string)
-		if !ok {
-			return "", refuse("bad_operand")
-		}
-		written = number
-	case string:
-		written = held
-	default:
-		return "", refuse("bad_operand")
+// Format is what the function resolves call to: its operand to the
+// decimal places its options ask, failing as its `fails` option says.
+func (c conformance) Format(call messageformat.Call) (messageformat.Resolved, error) {
+	if call.Operand == nil {
+		return messageformat.Resolved{}, refuse("bad_operand")
 	}
-	// A text that is no number is a bad operand, as MF2 reads a number.
-	rules, err := messageformat.Cardinal("en")
+	number, err := operandNumber(call.Operand.Value)
 	if err != nil {
-		return "", err
+		return messageformat.Resolved{}, err
 	}
-	if _, err := rules.Category(written); errors.Is(err, lunarlight.ErrRequest) {
-		return "", refuse("bad_operand")
-	} else if err != nil {
-		return "", err
-	}
-	return written, nil
-}
-
-// calledOptions is the options a conformance function is called with: the
-// operand's own, where every one of them is a text, under the call's.
-func calledOptions(call messageformat.Call) map[string]any {
-	options := map[string]any{}
-	if given, ok := call.Operand["options"].(map[string]any); ok && allTexts(given) {
-		for name, one := range given {
-			options[name] = one
-		}
+	options := map[string]messageformat.Input{}
+	for name, one := range call.Operand.Options {
+		options[name] = one
 	}
 	for name, one := range call.Options {
 		options[name] = one
 	}
-	return options
-}
-
-// allTexts answers whether every value of given is a text.
-func allTexts(given map[string]any) bool {
-	for _, one := range given {
-		if _, isText := one.(string); !isText {
-			return false
-		}
-	}
-	return true
-}
-
-// rounded is written as a conformance function writes it to places
-// decimal places, and the keys it chooses for it, which only 1 has; a bad
-// option where places is neither 0 nor 1.
-func rounded(written, places string) (string, []string, error) {
-	whole, fraction, _ := strings.Cut(written, ".")
+	whole, fraction, _ := strings.Cut(number.String(), ".")
 	if fraction == "" {
 		fraction = "0"
 	}
 	var text string
-	var keys []string
-	switch places {
+	switch option(options, "decimalPlaces") {
 	case "", "0":
-		text, keys = whole, []string{"1"}
+		text = whole
 	case "1":
-		text, keys = whole+"."+fraction[:1], []string{"1.0", "1"}
+		text = whole + "." + fraction[:1]
 	default:
-		return "", nil, refuse("bad_option")
+		return messageformat.Resolved{}, refuse("bad_option")
 	}
-	if written != "1" {
-		keys = []string{}
+	fails := option(options, "fails")
+	resolved := messageformat.Resolved{Value: number, Text: text, Options: options, Selects: c.selects, Errors: []string{}}
+	if !slices.Contains([]string{"", "never", "select", "format", "always"}, fails) {
+		resolved.Errors = append(resolved.Errors, "bad_option")
 	}
-	return text, keys, nil
+	if !c.writes || fails == "format" || fails == "always" {
+		resolved.Stopped = "bad_option"
+	}
+	return resolved, nil
+}
+
+// Select is the keys value matches, 1 alone and 1.0 before it where it is
+// written to one decimal place, and the keys that are no number.
+func (c conformance) Select(value messageformat.Input, keys []string) (messageformat.Selection, error) {
+	if fails := option(value.Options, "fails"); fails == "select" || fails == "always" {
+		return messageformat.Selection{}, refuse("bad_selector")
+	}
+	number, err := operandNumber(value.Value)
+	if err != nil {
+		return messageformat.Selection{}, err
+	}
+	best := []string{"1"}
+	if option(value.Options, "decimalPlaces") == "1" {
+		best = []string{"1.0", "1"}
+	}
+	selection := messageformat.Selection{Matches: []string{}, Bad: []string{}}
+	for _, key := range best {
+		if number.String() == "1" && slices.Contains(keys, key) {
+			selection.Matches = append(selection.Matches, key)
+		}
+	}
+	for _, key := range keys {
+		if _, err := messageformat.ParseNumber(key); errors.Is(err, lunarlight.ErrRequest) {
+			selection.Bad = append(selection.Bad, key)
+		} else if err != nil {
+			return messageformat.Selection{}, err
+		}
+	}
+	return selection, nil
+}
+
+// operandNumber is the number a conformance function is called on, and a
+// bad operand where the value is none.
+func operandNumber(value any) (messageformat.Number, error) {
+	switch held := value.(type) {
+	case messageformat.Number:
+		return held, nil
+	case string:
+		number, err := messageformat.ParseNumber(held)
+		if errors.Is(err, lunarlight.ErrRequest) {
+			return messageformat.Number{}, refuse("bad_operand")
+		}
+		return number, err
+	default:
+		return messageformat.Number{}, refuse("bad_operand")
+	}
+}
+
+// option is the text of an option: empty where it is not there, and `[]`
+// where it is a list, which is none of the values an option of theirs
+// takes.
+func option(options map[string]messageformat.Input, name string) string {
+	given, ok := options[name]
+	if !ok {
+		return ""
+	}
+	switch held := given.Value.(type) {
+	case string:
+		return held
+	case messageformat.Number:
+		return held.String()
+	default:
+		return "[]"
+	}
 }
 
 // formatted is what is asked of a message that is written: all that
@@ -378,7 +359,10 @@ func formatted(asked map[string]any, syntax messageformat.Syntax, expected map[s
 	if !ok {
 		locale = "en"
 	}
-	formatter := messageformat.NewFormatter(locale).WithFunction(tested)
+	formatter := messageformat.NewFormatter(locale).
+		WithFunction("test:function", conformance{writes: true, selects: true}).
+		WithFunction("test:format", conformance{writes: true}).
+		WithFunction("test:select", conformance{selects: true})
 	if isolate, ok := asked["isolate"].(bool); ok {
 		formatter = formatter.WithIsolate(isolate)
 	}

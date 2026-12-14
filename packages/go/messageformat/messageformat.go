@@ -11,19 +11,9 @@ import (
 // component is the name the engine carries this package's engine by.
 const component = "messageformat"
 
-// functionErrorKinds is the kinds of error an application's function may
-// answer with, in the crate's order.
+// functionErrorKinds is the kinds of error an application's function
+// fails by, MF2's five, in the crate's order.
 var functionErrorKinds = []string{
-	"too_long",
-	"too_deep",
-	"variant_key_mismatch",
-	"missing_fallback_variant",
-	"missing_selector_annotation",
-	"duplicate_declaration",
-	"duplicate_option_name",
-	"duplicate_variant",
-	"unresolved_variable",
-	"unknown_function",
 	"bad_selector",
 	"bad_operand",
 	"bad_option",
@@ -31,8 +21,8 @@ var functionErrorKinds = []string{
 	"unsupported_operation",
 }
 
-// FunctionErrorKinds is the kinds of error an application's function may
-// answer with.
+// FunctionErrorKinds is the kinds of error an application's function
+// fails by.
 func FunctionErrorKinds() []string { return slices.Clone(functionErrorKinds) }
 
 // Problem is something wrong with a message, by its kind and its place.
@@ -93,8 +83,8 @@ func (e *UnevaluableError) Error() string { return e.said.Error() }
 // Unwrap is the engine's failure the error is read from.
 func (e *UnevaluableError) Unwrap() error { return e.said }
 
-// FunctionError is what an application's function answers to refuse a
-// call, by one of [FunctionErrorKinds], such as `bad_operand`: the message
+// FunctionError is what an application's function answers where it cannot
+// answer, by one of [FunctionErrorKinds], such as `bad_operand`: the message
 // is written with the error, as it is for a function of the engine's own.
 type FunctionError struct {
 	kind string
