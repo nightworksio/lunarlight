@@ -1,9 +1,10 @@
 // What this package answers for a vector of `vectors/json/parse/`, `edit/`, `session/`, `quoted/`,
 // `pointer/`, `compact/`, `indented/`, `where/`, `duration/` and `rpc/`, here and inside workerd,
 // as the Rust crate's `tests/vectors.rs` describes them. A `where/` case reads as a `parse/` one
-// does, and an `rpc/requests/` or `rpc/answers/` case holds a text alone, so `workerd.ts` hands
+// does, or its bytes as one object where it asks so, and an `rpc/requests/` or `rpc/answers/` case holds a text alone, so `workerd.ts` hands
 // each over with its kind.
 
+import { fromBase64, utf8 } from '@nightworksio/lunarlight-bytes';
 import { readTimeUnit } from '@nightworksio/lunarlight-units';
 
 import { type Fields, fields, list, number, optional, text } from '../../tools/vectors.ts';
@@ -20,6 +21,7 @@ import {
     Pointer,
     PointerError,
     parse,
+    parseObject,
     parseUnique,
     pointed,
     quoted,
@@ -47,8 +49,13 @@ const ON = ['text', 'limits', 'indent', 'line_end'];
 /** What this package answers for `input`. */
 export function answer(input: Fields): unknown {
     if (input['kind'] === 'where') {
-        fields(input, ['kind', 'text', 'limits', 'unique']);
-        return refusedAt(text(input['text']), limitsOf(input), uniqueOf(input));
+        fields(input, ['kind', 'text', 'base64', 'limits', 'unique', 'object']);
+        const limits = limitsOf(input);
+        if (flagOf(input, 'object')) {
+            return refusedAt(() => parseObject(bytesOf(input), limits));
+        }
+        const once = flagOf(input, 'unique');
+        return refusedAt(() => (once ? parseUnique : parse)(text(input['text']), limits));
     }
     if (input['kind'] === 'requests' || input['kind'] === 'answers') {
         fields(input, ['kind', 'text']);
@@ -128,7 +135,7 @@ export function answer(input: Fields): unknown {
             throw refused;
         }
     }
-    const document = (uniqueOf(input) ? parseUnique : parse)(text(input['text']), limits);
+    const document = (flagOf(input, 'unique') ? parseUnique : parse)(text(input['text']), limits);
     if ('pointer' in input) {
         return pointed(document, Pointer.parse(text(input['pointer'])))?.span ?? null;
     }
@@ -219,24 +226,38 @@ function limitsOf(input: Fields): Limits {
 }
 
 /**
- * Whether `input` asks for each key once, as `unique`: `false` where it is left out, and a vector
- * that gives it as anything but `true` or `false` is refused.
+ * Whether `input` asks what the flag `name` says, `unique` for each key once and `object` for bytes
+ * read as one object: `false` where it is left out, and a vector that gives it as anything but
+ * `true` or `false` is refused.
  */
-function uniqueOf(input: Fields): boolean {
-    const asked = input['unique'] ?? false;
+function flagOf(input: Fields, name: string): boolean {
+    const asked = input[name] ?? false;
     if (typeof asked !== 'boolean') {
         throw new TypeError(`${JSON.stringify(asked)} is no flag`);
     }
     return asked;
 }
 
+/** The bytes `input` gives: its `base64`, for bytes that are no UTF-8, or its `text`. */
+function bytesOf(input: Fields): Uint8Array {
+    const written = input['base64'];
+    if (written === undefined) {
+        return utf8(text(input['text']));
+    }
+    const bytes = fromBase64(text(written));
+    if (bytes === undefined) {
+        throw new TypeError(`${JSON.stringify(written)} is no base64`);
+    }
+    return bytes;
+}
+
 /**
- * Where `written` is refused, as its kind, its byte and its line, or `null` where it is read: read
- * with each key once where `once` is `true`.
+ * Where what `read` reads is refused, as its kind, its byte and its line, or `null` where it is
+ * read.
  */
-function refusedAt(written: string, limits: Limits, once: boolean): unknown {
+function refusedAt(read: () => unknown): unknown {
     try {
-        (once ? parseUnique : parse)(written, limits);
+        read();
         return null;
     } catch (refused) {
         if (refused instanceof JsonError) {
