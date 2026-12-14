@@ -1,0 +1,21 @@
+{
+  "component": "json",
+  "case": "rpc/answers/a-null-result",
+  "input": {
+    "text": "{\"jsonrpc\": \"2.0\", \"result\": null, \"id\": \"a\"}"
+  },
+  "expect": {
+    "ok": {
+      "one": {
+        "answer": {
+          "version": "2.0",
+          "id": "a",
+          "result": [
+            29,
+            33
+          ]
+        }
+      }
+    }
+  }
+}

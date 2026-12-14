@@ -1,0 +1,19 @@
+{
+  "component": "json",
+  "case": "rpc/call/version-1-0-notification",
+  "input": {
+    "call": {
+      "version": "1.0",
+      "method": "postMessage",
+      "params": {
+        "positional": [
+          "Hi"
+        ]
+      },
+      "id": null
+    }
+  },
+  "expect": {
+    "ok": "{\"method\":\"postMessage\",\"params\":[\"Hi\"],\"id\":null}"
+  }
+}

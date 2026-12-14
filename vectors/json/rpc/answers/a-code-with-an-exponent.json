@@ -1,0 +1,21 @@
+{
+  "component": "json",
+  "case": "rpc/answers/a-code-with-an-exponent",
+  "input": {
+    "text": "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":1e3,\"message\":\"no\"},\"id\":1}"
+  },
+  "expect": {
+    "ok": {
+      "one": {
+        "invalid": {
+          "flaw": "error",
+          "at": 25,
+          "version": "2.0",
+          "id": {
+            "number": "1"
+          }
+        }
+      }
+    }
+  }
+}

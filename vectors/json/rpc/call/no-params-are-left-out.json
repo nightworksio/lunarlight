@@ -1,0 +1,14 @@
+{
+  "component": "json",
+  "case": "rpc/call/no-params-are-left-out",
+  "input": {
+    "call": {
+      "version": "2.0",
+      "method": "get_data",
+      "id": "9"
+    }
+  },
+  "expect": {
+    "ok": "{\"jsonrpc\":\"2.0\",\"method\":\"get_data\",\"id\":\"9\"}"
+  }
+}

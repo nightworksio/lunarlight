@@ -1,0 +1,21 @@
+{
+  "component": "json",
+  "case": "rpc/requests/version-1-0-without-params",
+  "input": {
+    "text": "{\"method\": \"echo\", \"id\": 1}"
+  },
+  "expect": {
+    "ok": {
+      "one": {
+        "invalid": {
+          "flaw": "params",
+          "at": 0,
+          "version": "1.0",
+          "id": {
+            "number": "1"
+          }
+        }
+      }
+    }
+  }
+}

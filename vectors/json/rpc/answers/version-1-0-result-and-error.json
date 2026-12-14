@@ -1,0 +1,21 @@
+{
+  "component": "json",
+  "case": "rpc/answers/version-1-0-result-and-error",
+  "input": {
+    "text": "{\"result\":1,\"error\":2,\"id\":1}"
+  },
+  "expect": {
+    "ok": {
+      "one": {
+        "invalid": {
+          "flaw": "outcome",
+          "at": 0,
+          "version": "1.0",
+          "id": {
+            "number": "1"
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "component": "json",
+  "case": "rpc/requests/an-invalid-request-keeps-its-id",
+  "input": {
+    "text": "{\"jsonrpc\":\"2.0\",\"method\":1,\"id\":7}"
+  },
+  "expect": {
+    "ok": {
+      "one": {
+        "invalid": {
+          "flaw": "method",
+          "at": 26,
+          "version": "2.0",
+          "id": {
+            "number": "7"
+          }
+        }
+      }
+    }
+  }
+}

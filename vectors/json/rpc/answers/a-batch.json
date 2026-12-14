@@ -1,0 +1,44 @@
+{
+  "component": "json",
+  "case": "rpc/answers/a-batch",
+  "input": {
+    "text": "[{\"jsonrpc\": \"2.0\", \"result\": 7, \"id\": \"1\"}, {\"jsonrpc\": \"2.0\", \"error\": {\"code\": -32601, \"message\": \"Method not found\"}, \"id\": \"5\"}, 3]"
+  },
+  "expect": {
+    "ok": {
+      "batch": [
+        {
+          "answer": {
+            "version": "2.0",
+            "id": "1",
+            "result": [
+              30,
+              31
+            ]
+          }
+        },
+        {
+          "answer": {
+            "version": "2.0",
+            "id": "5",
+            "fault": {
+              "code": -32601,
+              "message": "Method not found",
+              "span": [
+                73,
+                120
+              ]
+            }
+          }
+        },
+        {
+          "invalid": {
+            "flaw": "not_an_object",
+            "at": 134,
+            "version": "2.0"
+          }
+        }
+      ]
+    }
+  }
+}

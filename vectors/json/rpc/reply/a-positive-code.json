@@ -1,0 +1,19 @@
+{
+  "component": "json",
+  "case": "rpc/reply/a-positive-code",
+  "input": {
+    "reply": {
+      "version": "2.0",
+      "id": {
+        "number": "5"
+      },
+      "error": {
+        "code": 7,
+        "message": "Seven"
+      }
+    }
+  },
+  "expect": {
+    "ok": "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":7,\"message\":\"Seven\"},\"id\":5}"
+  }
+}

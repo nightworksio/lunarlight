@@ -1,0 +1,29 @@
+{
+  "component": "json",
+  "case": "rpc/reply/an-error-with-data",
+  "input": {
+    "reply": {
+      "version": "2.0",
+      "id": {
+        "number": "5"
+      },
+      "error": {
+        "code": -32000,
+        "message": "Busy",
+        "data": {
+          "object": [
+            [
+              "retry",
+              {
+                "number": "3"
+              }
+            ]
+          ]
+        }
+      }
+    }
+  },
+  "expect": {
+    "ok": "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32000,\"message\":\"Busy\",\"data\":{\"retry\":3}},\"id\":5}"
+  }
+}

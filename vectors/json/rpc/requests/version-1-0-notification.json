@@ -1,0 +1,23 @@
+{
+  "component": "json",
+  "case": "rpc/requests/version-1-0-notification",
+  "input": {
+    "text": "{\"method\": \"postMessage\", \"params\": [\"Hi\"], \"id\": null}"
+  },
+  "expect": {
+    "ok": {
+      "one": {
+        "request": {
+          "version": "1.0",
+          "method": "postMessage",
+          "params": [
+            36,
+            42
+          ],
+          "id": null,
+          "notification": true
+        }
+      }
+    }
+  }
+}

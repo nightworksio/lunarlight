@@ -1,0 +1,14 @@
+{
+  "component": "json",
+  "case": "rpc/call/a-string-id-escaped",
+  "input": {
+    "call": {
+      "version": "2.0",
+      "method": "ping",
+      "id": "say \"hi\"\n"
+    }
+  },
+  "expect": {
+    "ok": "{\"jsonrpc\":\"2.0\",\"method\":\"ping\",\"id\":\"say \\\"hi\\\"\\n\"}"
+  }
+}

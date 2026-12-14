@@ -1,0 +1,21 @@
+{
+  "component": "json",
+  "case": "rpc/answers/version-1-0-neither",
+  "input": {
+    "text": "{\"error\":null,\"id\":1}"
+  },
+  "expect": {
+    "ok": {
+      "one": {
+        "invalid": {
+          "flaw": "outcome",
+          "at": 0,
+          "version": "1.0",
+          "id": {
+            "number": "1"
+          }
+        }
+      }
+    }
+  }
+}

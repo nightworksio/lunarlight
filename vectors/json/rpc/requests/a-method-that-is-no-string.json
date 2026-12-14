@@ -1,0 +1,18 @@
+{
+  "component": "json",
+  "case": "rpc/requests/a-method-that-is-no-string",
+  "input": {
+    "text": "{\"jsonrpc\": \"2.0\", \"method\": 1, \"params\": \"bar\"}"
+  },
+  "expect": {
+    "ok": {
+      "one": {
+        "invalid": {
+          "flaw": "method",
+          "at": 29,
+          "version": "2.0"
+        }
+      }
+    }
+  }
+}

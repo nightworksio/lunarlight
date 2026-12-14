@@ -1,0 +1,26 @@
+{
+  "component": "json",
+  "case": "rpc/answers/version-1-0-error-with-a-code-that-is-no-number",
+  "input": {
+    "text": "{\"error\": {\"code\": \"x\", \"message\": \"no\"}, \"id\": 1}"
+  },
+  "expect": {
+    "ok": {
+      "one": {
+        "answer": {
+          "version": "1.0",
+          "id": {
+            "number": "1"
+          },
+          "fault": {
+            "message": "no",
+            "span": [
+              10,
+              40
+            ]
+          }
+        }
+      }
+    }
+  }
+}

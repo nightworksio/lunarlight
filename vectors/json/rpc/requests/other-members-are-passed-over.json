@@ -1,0 +1,21 @@
+{
+  "component": "json",
+  "case": "rpc/requests/other-members-are-passed-over",
+  "input": {
+    "text": "{\"jsonrpc\":\"2.0\",\"method\":\"ping\",\"id\":1.50,\"extra\":[true]}"
+  },
+  "expect": {
+    "ok": {
+      "one": {
+        "request": {
+          "version": "2.0",
+          "method": "ping",
+          "id": {
+            "number": "1.50"
+          },
+          "notification": false
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,59 @@
+{
+  "component": "json",
+  "case": "rpc/call/params-of-every-kind",
+  "input": {
+    "call": {
+      "version": "2.0",
+      "method": "store",
+      "params": {
+        "named": [
+          [
+            "a",
+            null
+          ],
+          [
+            "b",
+            true
+          ],
+          [
+            "c",
+            "x"
+          ],
+          [
+            "d",
+            [
+              {
+                "number": "1"
+              }
+            ]
+          ],
+          [
+            "e",
+            {
+              "object": [
+                [
+                  "f",
+                  {
+                    "number": "2"
+                  }
+                ]
+              ]
+            }
+          ],
+          [
+            "g",
+            {
+              "raw": "[ 1 ]"
+            }
+          ]
+        ]
+      },
+      "id": {
+        "number": "2"
+      }
+    }
+  },
+  "expect": {
+    "ok": "{\"jsonrpc\":\"2.0\",\"method\":\"store\",\"params\":{\"a\":null,\"b\":true,\"c\":\"x\",\"d\":[1],\"e\":{\"f\":2},\"g\":[ 1 ]},\"id\":2}"
+  }
+}

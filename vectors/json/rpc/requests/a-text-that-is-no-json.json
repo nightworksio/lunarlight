@@ -1,0 +1,10 @@
+{
+  "component": "json",
+  "case": "rpc/requests/a-text-that-is-no-json",
+  "input": {
+    "text": "{\"jsonrpc\": \"2.0\", \"method\": \"foobar, \"params\": \"bar\", \"baz]"
+  },
+  "expect": {
+    "error": "unexpected"
+  }
+}

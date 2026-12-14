@@ -1,0 +1,27 @@
+{
+  "component": "json",
+  "case": "rpc/answers/the-least-code",
+  "input": {
+    "text": "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-9007199254740991,\"message\":\"least\"},\"id\":1}"
+  },
+  "expect": {
+    "ok": {
+      "one": {
+        "answer": {
+          "version": "2.0",
+          "id": {
+            "number": "1"
+          },
+          "fault": {
+            "code": -9007199254740991,
+            "message": "least",
+            "span": [
+              25,
+              69
+            ]
+          }
+        }
+      }
+    }
+  }
+}

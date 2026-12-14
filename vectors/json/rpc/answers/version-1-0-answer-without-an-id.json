@@ -1,0 +1,24 @@
+{
+  "component": "json",
+  "case": "rpc/answers/version-1-0-answer-without-an-id",
+  "input": {
+    "text": "{\"version\": \"1.1\", \"error\": {\"name\": \"JSONRPCError\", \"code\": 1, \"message\": \"Wrong parameters\"}}"
+  },
+  "expect": {
+    "ok": {
+      "one": {
+        "answer": {
+          "version": "1.0",
+          "fault": {
+            "code": 1,
+            "message": "Wrong parameters",
+            "span": [
+              28,
+              94
+            ]
+          }
+        }
+      }
+    }
+  }
+}

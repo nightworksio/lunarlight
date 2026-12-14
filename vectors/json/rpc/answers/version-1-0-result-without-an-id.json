@@ -1,0 +1,20 @@
+{
+  "component": "json",
+  "case": "rpc/answers/version-1-0-result-without-an-id",
+  "input": {
+    "text": "{\"version\": \"1.1\", \"result\": [1, 2]}"
+  },
+  "expect": {
+    "ok": {
+      "one": {
+        "answer": {
+          "version": "1.0",
+          "result": [
+            29,
+            35
+          ]
+        }
+      }
+    }
+  }
+}

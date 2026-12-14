@@ -1,0 +1,34 @@
+{
+  "component": "json",
+  "case": "rpc/requests/a-batch-of-no-envelopes",
+  "input": {
+    "text": "[1,2,3]"
+  },
+  "expect": {
+    "ok": {
+      "batch": [
+        {
+          "invalid": {
+            "flaw": "not_an_object",
+            "at": 1,
+            "version": "2.0"
+          }
+        },
+        {
+          "invalid": {
+            "flaw": "not_an_object",
+            "at": 3,
+            "version": "2.0"
+          }
+        },
+        {
+          "invalid": {
+            "flaw": "not_an_object",
+            "at": 5,
+            "version": "2.0"
+          }
+        }
+      ]
+    }
+  }
+}

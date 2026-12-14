@@ -1,0 +1,19 @@
+{
+  "component": "json",
+  "case": "rpc/requests/a-string-id-as-it-reads",
+  "input": {
+    "text": "{\"jsonrpc\":\"2.0\",\"method\":\"ping\",\"id\":\"a\\u0041\"}"
+  },
+  "expect": {
+    "ok": {
+      "one": {
+        "request": {
+          "version": "2.0",
+          "method": "ping",
+          "id": "aA",
+          "notification": false
+        }
+      }
+    }
+  }
+}

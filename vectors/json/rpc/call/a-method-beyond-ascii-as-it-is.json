@@ -1,0 +1,16 @@
+{
+  "component": "json",
+  "case": "rpc/call/a-method-beyond-ascii-as-it-is",
+  "input": {
+    "call": {
+      "version": "2.0",
+      "method": "naïve",
+      "id": {
+        "number": "1"
+      }
+    }
+  },
+  "expect": {
+    "ok": "{\"jsonrpc\":\"2.0\",\"method\":\"naïve\",\"id\":1}"
+  }
+}

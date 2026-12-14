@@ -1,0 +1,18 @@
+{
+  "component": "json",
+  "case": "rpc/requests/an-id-that-is-an-object",
+  "input": {
+    "text": "{\"jsonrpc\":\"2.0\",\"method\":\"a\",\"id\":{\"n\":1}}"
+  },
+  "expect": {
+    "ok": {
+      "one": {
+        "invalid": {
+          "flaw": "id",
+          "at": 35,
+          "version": "2.0"
+        }
+      }
+    }
+  }
+}

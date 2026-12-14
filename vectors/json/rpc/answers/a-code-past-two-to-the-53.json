@@ -1,0 +1,21 @@
+{
+  "component": "json",
+  "case": "rpc/answers/a-code-past-two-to-the-53",
+  "input": {
+    "text": "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":9007199254740992,\"message\":\"no\"},\"id\":1}"
+  },
+  "expect": {
+    "ok": {
+      "one": {
+        "invalid": {
+          "flaw": "error",
+          "at": 25,
+          "version": "2.0",
+          "id": {
+            "number": "1"
+          }
+        }
+      }
+    }
+  }
+}

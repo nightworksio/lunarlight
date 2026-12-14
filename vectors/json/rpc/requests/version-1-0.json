@@ -1,0 +1,25 @@
+{
+  "component": "json",
+  "case": "rpc/requests/version-1-0",
+  "input": {
+    "text": "{\"method\": \"echo\", \"params\": [\"Hello\"], \"id\": 1}"
+  },
+  "expect": {
+    "ok": {
+      "one": {
+        "request": {
+          "version": "1.0",
+          "method": "echo",
+          "params": [
+            29,
+            38
+          ],
+          "id": {
+            "number": "1"
+          },
+          "notification": false
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "component": "json",
+  "case": "rpc/requests/a-key-twice",
+  "input": {
+    "text": "{\"jsonrpc\":\"2.0\",\"method\":\"a\",\"method\":\"b\",\"id\":1}"
+  },
+  "expect": {
+    "ok": {
+      "one": {
+        "invalid": {
+          "flaw": "repeated",
+          "at": 30,
+          "version": "2.0"
+        }
+      }
+    }
+  }
+}

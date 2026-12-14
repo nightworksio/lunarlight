@@ -1,0 +1,21 @@
+{
+  "component": "json",
+  "case": "rpc/requests/params-that-are-a-string",
+  "input": {
+    "text": "{\"jsonrpc\":\"2.0\",\"method\":\"a\",\"params\":\"b\",\"id\":1}"
+  },
+  "expect": {
+    "ok": {
+      "one": {
+        "invalid": {
+          "flaw": "params",
+          "at": 39,
+          "version": "2.0",
+          "id": {
+            "number": "1"
+          }
+        }
+      }
+    }
+  }
+}

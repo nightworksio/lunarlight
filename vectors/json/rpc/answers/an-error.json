@@ -1,0 +1,29 @@
+{
+  "component": "json",
+  "case": "rpc/answers/an-error",
+  "input": {
+    "text": "{\"jsonrpc\": \"2.0\", \"error\": {\"code\": -32601, \"message\": \"Method not found\", \"data\": {\"method\": \"foo\"}}, \"id\": \"1\"}"
+  },
+  "expect": {
+    "ok": {
+      "one": {
+        "answer": {
+          "version": "2.0",
+          "id": "1",
+          "fault": {
+            "code": -32601,
+            "message": "Method not found",
+            "data": [
+              84,
+              101
+            ],
+            "span": [
+              28,
+              102
+            ]
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "json",
+  "case": "rpc/reply/version-1-0-result",
+  "input": {
+    "reply": {
+      "version": "1.0",
+      "id": {
+        "number": "1"
+      },
+      "result": "Hello"
+    }
+  },
+  "expect": {
+    "ok": "{\"result\":\"Hello\",\"error\":null,\"id\":1}"
+  }
+}

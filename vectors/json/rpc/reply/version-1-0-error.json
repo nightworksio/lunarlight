@@ -1,0 +1,19 @@
+{
+  "component": "json",
+  "case": "rpc/reply/version-1-0-error",
+  "input": {
+    "reply": {
+      "version": "1.0",
+      "id": {
+        "number": "1"
+      },
+      "error": {
+        "code": -32603,
+        "message": "Internal error"
+      }
+    }
+  },
+  "expect": {
+    "ok": "{\"result\":null,\"error\":{\"code\":-32603,\"message\":\"Internal error\"},\"id\":1}"
+  }
+}

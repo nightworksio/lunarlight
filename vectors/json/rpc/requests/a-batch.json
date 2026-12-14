@@ -1,0 +1,75 @@
+{
+  "component": "json",
+  "case": "rpc/requests/a-batch",
+  "input": {
+    "text": "[{\"jsonrpc\": \"2.0\", \"method\": \"sum\", \"params\": [1,2,4], \"id\": \"1\"}, {\"jsonrpc\": \"2.0\", \"method\": \"notify_hello\", \"params\": [7]}, {\"jsonrpc\": \"2.0\", \"method\": \"subtract\", \"params\": [42,23], \"id\": \"2\"}, {\"foo\": \"boo\"}, {\"jsonrpc\": \"2.0\", \"method\": \"foo.get\", \"params\": {\"name\": \"myself\"}, \"id\": \"5\"}, {\"jsonrpc\": \"2.0\", \"method\": \"get_data\", \"id\": \"9\"}]"
+  },
+  "expect": {
+    "ok": {
+      "batch": [
+        {
+          "request": {
+            "version": "2.0",
+            "method": "sum",
+            "params": [
+              47,
+              54
+            ],
+            "id": "1",
+            "notification": false
+          }
+        },
+        {
+          "request": {
+            "version": "2.0",
+            "method": "notify_hello",
+            "params": [
+              123,
+              126
+            ],
+            "notification": true
+          }
+        },
+        {
+          "request": {
+            "version": "2.0",
+            "method": "subtract",
+            "params": [
+              180,
+              187
+            ],
+            "id": "2",
+            "notification": false
+          }
+        },
+        {
+          "invalid": {
+            "flaw": "method",
+            "at": 201,
+            "version": "1.0"
+          }
+        },
+        {
+          "request": {
+            "version": "2.0",
+            "method": "foo.get",
+            "params": [
+              267,
+              285
+            ],
+            "id": "5",
+            "notification": false
+          }
+        },
+        {
+          "request": {
+            "version": "2.0",
+            "method": "get_data",
+            "id": "9",
+            "notification": false
+          }
+        }
+      ]
+    }
+  }
+}

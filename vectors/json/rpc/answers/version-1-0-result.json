@@ -1,0 +1,23 @@
+{
+  "component": "json",
+  "case": "rpc/answers/version-1-0-result",
+  "input": {
+    "text": "{\"result\": \"Hello\", \"error\": null, \"id\": 1}"
+  },
+  "expect": {
+    "ok": {
+      "one": {
+        "answer": {
+          "version": "1.0",
+          "id": {
+            "number": "1"
+          },
+          "result": [
+            11,
+            18
+          ]
+        }
+      }
+    }
+  }
+}

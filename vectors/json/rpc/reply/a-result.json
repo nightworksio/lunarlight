@@ -1,0 +1,18 @@
+{
+  "component": "json",
+  "case": "rpc/reply/a-result",
+  "input": {
+    "reply": {
+      "version": "2.0",
+      "id": {
+        "number": "1"
+      },
+      "result": {
+        "number": "19"
+      }
+    }
+  },
+  "expect": {
+    "ok": "{\"jsonrpc\":\"2.0\",\"result\":19,\"id\":1}"
+  }
+}

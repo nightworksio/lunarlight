@@ -1,0 +1,25 @@
+{
+  "component": "json",
+  "case": "rpc/requests/positional-params",
+  "input": {
+    "text": "{\"jsonrpc\": \"2.0\", \"method\": \"subtract\", \"params\": [42, 23], \"id\": 1}"
+  },
+  "expect": {
+    "ok": {
+      "one": {
+        "request": {
+          "version": "2.0",
+          "method": "subtract",
+          "params": [
+            51,
+            59
+          ],
+          "id": {
+            "number": "1"
+          },
+          "notification": false
+        }
+      }
+    }
+  }
+}

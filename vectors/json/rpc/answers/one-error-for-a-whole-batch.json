@@ -1,0 +1,25 @@
+{
+  "component": "json",
+  "case": "rpc/answers/one-error-for-a-whole-batch",
+  "input": {
+    "text": "{\"jsonrpc\": \"2.0\", \"error\": {\"code\": -32600, \"message\": \"Invalid Request\"}, \"id\": null}"
+  },
+  "expect": {
+    "ok": {
+      "one": {
+        "answer": {
+          "version": "2.0",
+          "id": null,
+          "fault": {
+            "code": -32600,
+            "message": "Invalid Request",
+            "span": [
+              28,
+              74
+            ]
+          }
+        }
+      }
+    }
+  }
+}

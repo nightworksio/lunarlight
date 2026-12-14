@@ -68,6 +68,29 @@
 //!   it, a whole number written as a string so that no double rounds it,
 //!   or `{ "ok": null }` where it reads none.
 //!
+//! - `rpc/call/…`: `input` is `{ "call": { "version", "method", "params",
+//!   "id" } }`: `version` is `"1.0"` or `"2.0"`, `params`, which may be
+//!   left out, is `{ "positional": [<new value>, …] }` or `{ "named":
+//!   [[key, <new value>], …] }`, and `id`, which may be left out for a call
+//!   that has none, is a string, `{ "number": "<as it is written>" }` or
+//!   `null`. `expect` is `{ "ok": "<the call as compact JSON>" }`, as
+//!   `rpc::Call::compact` writes it.
+//! - `rpc/reply/…`: `input` is `{ "reply": { "version", "id", "result" } }`
+//!   or `{ "reply": { "version", "id", "error": { "code", "message",
+//!   "data" } } }`, a result and `data` being new values and `data` left
+//!   out where there is none. `expect` is `{ "ok": "<the reply as compact
+//!   JSON>" }`, as `rpc::Reply::compact` writes it.
+//! - `rpc/requests/…` and `rpc/answers/…`: `input` is `{ "text" }`, read
+//!   with the default limits, and `expect` is `{ "ok": { "one": <item> } }`
+//!   or `{ "ok": { "batch": [<item>, …] } }`, as `rpc::requests` and
+//!   `rpc::answers` read it, or the kind a text that is not JSON is refused
+//!   for. An item is `{ "request": { "version", "method", "params", "id",
+//!   "notification" } }`, `{ "answer": { "version", "id", "result" } }`,
+//!   `{ "answer": { "version", "id", "fault": { "code", "message", "data",
+//!   "span" } } }` or `{ "invalid": { "flaw", "at", "version", "id" } }`:
+//!   `params`, `result`, `data` and `span` are spans, an id is written as
+//!   for `rpc/call/…`, and a key is left out where there is nothing.
+//!
 //! A path is a list of keys, as strings, and indexes, as numbers. A new
 //! value is written as JSON, but for a number, which is `{ "number":
 //! "<as it is written>" }`, an object, which is `{ "object": [[key,
@@ -78,6 +101,7 @@
 
 #[cfg(test)]
 mod runner {
+    use lunarlight_json::rpc::{self, Batched, Call, Failure, Id, Invalid, Params, Reply, Version};
     use lunarlight_json::{
         Document, Edits, Error, Indent, Integers, Limits, LineEnd, New, Node, Options, Pointer,
         Session, Step, Unit, Value, parse,
@@ -104,6 +128,8 @@ mod runner {
         pointer: Option<String>,
         unit: Option<String>,
         edits: Option<Vec<Asked>>,
+        call: Option<Json>,
+        reply: Option<Json>,
         /// `null` is a value here, so a vector without one reads as `null`
         /// too.
         #[serde(default)]
@@ -256,6 +282,8 @@ mod runner {
                         .map(|span| span.as_nanos().to_string())
                 )
             })
+        } else if case.starts_with("rpc/") {
+            rpc_answer(case, input)
         } else if case.starts_with("canonical/") {
             parse(&input.text, &input.options())
                 .and_then(|document| document.canonical(input.integers()))
@@ -266,6 +294,171 @@ mod runner {
         match answered {
             Ok(answer) => json!({ "ok": answer }),
             Err(error) => json!({ "error": error.kind() }),
+        }
+    }
+
+    /// The version a vector names.
+    fn version(given: &Json) -> Version {
+        match given.as_str() {
+            Some("1.0") => Version::One,
+            Some("2.0") => Version::Two,
+            _ => panic!("{given} is no version"),
+        }
+    }
+
+    /// An id, as a vector writes one.
+    fn id(given: &Json) -> Id<'_> {
+        match given {
+            Json::Null => Id::Null,
+            Json::String(text) => Id::String(text),
+            Json::Object(tagged) => match tagged.get("number") {
+                Some(Json::String(number)) if tagged.len() == 1 => Id::Number(number),
+                _ => panic!("{given} is no id"),
+            },
+            _ => panic!("{given} is no id"),
+        }
+    }
+
+    /// An id, as a vector expects one.
+    fn id_shown(id: Id<'_>) -> Json {
+        match id {
+            Id::Number(number) => json!({ "number": number }),
+            Id::String(text) => json!(text),
+            Id::Null => Json::Null,
+        }
+    }
+
+    /// The fields of `given`, an object that holds none but `known`.
+    fn object<'a>(given: &'a Json, known: &[&str]) -> &'a serde_json::Map<String, Json> {
+        let fields = given.as_object().expect("an object");
+        for name in fields.keys() {
+            assert!(known.contains(&name.as_str()), "{name} is no field");
+        }
+        fields
+    }
+
+    /// The parameters of a call, as a vector writes them.
+    fn params(given: &Json) -> Params<'_> {
+        let fields = object(given, &["positional", "named"]);
+        match (fields.get("positional"), fields.get("named")) {
+            (Some(Json::Array(items)), None) => Params::Positional(items.iter().map(new).collect()),
+            (None, Some(Json::Array(members))) => Params::Named(
+                members
+                    .iter()
+                    .map(|member| match member.as_array().map(Vec::as_slice) {
+                        Some([Json::String(key), value]) => (key.as_str(), new(value)),
+                        _ => panic!("{member} is no member"),
+                    })
+                    .collect(),
+            ),
+            _ => panic!("{given} are no params"),
+        }
+    }
+
+    /// The answer to a vector of `case` below `rpc/`.
+    fn rpc_answer(case: &str, input: &Input) -> Result<Json, Error> {
+        if case.starts_with("rpc/call/") {
+            let given = input.call.as_ref().expect("the vector names a call");
+            let fields = object(given, &["version", "method", "params", "id"]);
+            let method = fields["method"].as_str().expect("a method");
+            let mut call = Call::new(version(&fields["version"]), method);
+            if let Some(given) = fields.get("params") {
+                call = call.params(params(given));
+            }
+            if let Some(given) = fields.get("id") {
+                call = call.id(id(given));
+            }
+            return Ok(Json::String(call.compact()));
+        }
+        if case.starts_with("rpc/reply/") {
+            let given = input.reply.as_ref().expect("the vector names a reply");
+            let fields = object(given, &["version", "id", "result", "error"]);
+            let (version, id) = (version(&fields["version"]), id(&fields["id"]));
+            let reply = match (fields.get("result"), fields.get("error")) {
+                (Some(result), None) => Reply::result(version, id, new(result)),
+                (None, Some(error)) => {
+                    let error = object(error, &["code", "message", "data"]);
+                    let code = error["code"].as_i64().expect("a code");
+                    let message = error["message"].as_str().expect("a message");
+                    let mut failure = Failure::new(code, message);
+                    if let Some(data) = error.get("data") {
+                        failure = failure.data(new(data));
+                    }
+                    Reply::error(version, id, failure)
+                }
+                _ => panic!("{given} is no reply"),
+            };
+            return Ok(Json::String(reply.compact()));
+        }
+        let document = parse(&input.text, &input.options())?;
+        if case.starts_with("rpc/requests/") {
+            Ok(batched(rpc::requests(&document), |request| {
+                let mut shown = json!({
+                    "version": request.version().name(),
+                    "method": request.method(),
+                    "notification": request.is_notification(),
+                });
+                if let Some(params) = request.params() {
+                    shown["params"] = span(&params);
+                }
+                if let Some(id) = request.id() {
+                    shown["id"] = id_shown(id);
+                }
+                json!({ "request": shown })
+            }))
+        } else if case.starts_with("rpc/answers/") {
+            Ok(batched(rpc::answers(&document), |answer| {
+                let mut shown = json!({ "version": answer.version().name() });
+                if let Some(id) = answer.id() {
+                    shown["id"] = id_shown(id);
+                }
+                match answer.outcome() {
+                    Ok(result) => shown["result"] = span(&result),
+                    Err(fault) => {
+                        let mut said = json!({ "span": span(&fault.node()) });
+                        if let Some(code) = fault.code() {
+                            said["code"] = json!(code);
+                        }
+                        if let Some(message) = fault.message() {
+                            said["message"] = json!(message);
+                        }
+                        if let Some(data) = fault.data() {
+                            said["data"] = span(&data);
+                        }
+                        shown["fault"] = said;
+                    }
+                }
+                json!({ "answer": shown })
+            }))
+        } else {
+            panic!("{case} is no kind of case this runner knows");
+        }
+    }
+
+    /// The span of `node`, as `[start, end]`.
+    fn span(node: &Node<'_>) -> Json {
+        json!([node.span().start, node.span().end])
+    }
+
+    /// What `read` holds, each envelope as `shown` writes it or as invalid.
+    fn batched<'d, T>(read: Batched<Result<T, Invalid<'d>>>, shown: impl Fn(&T) -> Json) -> Json {
+        let item = |one: &Result<T, Invalid<'d>>| match one {
+            Ok(one) => shown(one),
+            Err(invalid) => {
+                let mut said = json!({
+                    "flaw": invalid.kind(),
+                    "at": invalid.at(),
+                    "version": invalid.version().name(),
+                });
+                if let Some(id) = invalid.id() {
+                    said["id"] = id_shown(id);
+                }
+                json!({ "invalid": said })
+            }
+        };
+        match read {
+            Batched::One(one) => json!({ "one": item(&one) }),
+            Batched::Batch(items) => json!({ "batch": items.iter().map(item).collect::<Vec<_>>() }),
         }
     }
 

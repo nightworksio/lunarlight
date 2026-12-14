@@ -1,0 +1,22 @@
+{
+  "component": "json",
+  "case": "rpc/requests/a-notification",
+  "input": {
+    "text": "{\"jsonrpc\": \"2.0\", \"method\": \"update\", \"params\": [1,2,3,4,5]}"
+  },
+  "expect": {
+    "ok": {
+      "one": {
+        "request": {
+          "version": "2.0",
+          "method": "update",
+          "params": [
+            49,
+            60
+          ],
+          "notification": true
+        }
+      }
+    }
+  }
+}

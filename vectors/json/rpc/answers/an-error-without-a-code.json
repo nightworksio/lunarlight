@@ -1,0 +1,21 @@
+{
+  "component": "json",
+  "case": "rpc/answers/an-error-without-a-code",
+  "input": {
+    "text": "{\"jsonrpc\":\"2.0\",\"error\":{\"message\":\"no\"},\"id\":1}"
+  },
+  "expect": {
+    "ok": {
+      "one": {
+        "invalid": {
+          "flaw": "error",
+          "at": 25,
+          "version": "2.0",
+          "id": {
+            "number": "1"
+          }
+        }
+      }
+    }
+  }
+}

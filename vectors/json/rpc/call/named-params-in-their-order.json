@@ -1,0 +1,32 @@
+{
+  "component": "json",
+  "case": "rpc/call/named-params-in-their-order",
+  "input": {
+    "call": {
+      "version": "2.0",
+      "method": "subtract",
+      "params": {
+        "named": [
+          [
+            "subtrahend",
+            {
+              "number": "23"
+            }
+          ],
+          [
+            "minuend",
+            {
+              "number": "42"
+            }
+          ]
+        ]
+      },
+      "id": {
+        "number": "3"
+      }
+    }
+  },
+  "expect": {
+    "ok": "{\"jsonrpc\":\"2.0\",\"method\":\"subtract\",\"params\":{\"subtrahend\":23,\"minuend\":42},\"id\":3}"
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "component": "json",
+  "case": "rpc/answers/neither-a-result-nor-an-error",
+  "input": {
+    "text": "{\"jsonrpc\":\"2.0\",\"id\":1}"
+  },
+  "expect": {
+    "ok": {
+      "one": {
+        "invalid": {
+          "flaw": "outcome",
+          "at": 0,
+          "version": "2.0",
+          "id": {
+            "number": "1"
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "component": "json",
+  "case": "rpc/requests/a-version-not-2-0",
+  "input": {
+    "text": "{\"jsonrpc\":\"1.1\",\"method\":\"ping\",\"id\":\"x\"}"
+  },
+  "expect": {
+    "ok": {
+      "one": {
+        "invalid": {
+          "flaw": "version",
+          "at": 11,
+          "version": "2.0",
+          "id": "x"
+        }
+      }
+    }
+  }
+}

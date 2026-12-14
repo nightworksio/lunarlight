@@ -1,0 +1,25 @@
+{
+  "component": "json",
+  "case": "rpc/answers/version-1-0-error-of-any-shape",
+  "input": {
+    "text": "{\"result\": null, \"error\": \"it broke\", \"id\": 1}"
+  },
+  "expect": {
+    "ok": {
+      "one": {
+        "answer": {
+          "version": "1.0",
+          "id": {
+            "number": "1"
+          },
+          "fault": {
+            "span": [
+              26,
+              36
+            ]
+          }
+        }
+      }
+    }
+  }
+}

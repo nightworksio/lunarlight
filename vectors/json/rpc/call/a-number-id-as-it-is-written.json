@@ -1,0 +1,16 @@
+{
+  "component": "json",
+  "case": "rpc/call/a-number-id-as-it-is-written",
+  "input": {
+    "call": {
+      "version": "2.0",
+      "method": "ping",
+      "id": {
+        "number": "1.0"
+      }
+    }
+  },
+  "expect": {
+    "ok": "{\"jsonrpc\":\"2.0\",\"method\":\"ping\",\"id\":1.0}"
+  }
+}
