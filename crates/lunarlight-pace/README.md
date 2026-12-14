@@ -42,6 +42,10 @@ What is here:
   whatever store the caller's processes share. `outcome` says what an
   answer is to it, and `Tripped` why it refused a request; a breaker
   whose store fails refuses every request.
+- `Gate`, what `AtOnce` holds: so many through at once, the rest
+  waiting their turn in the order they came, and with room for one, a
+  lock held across an `await` for work that has no runtime to lend it
+  one. `Entering` waits for room, and `Inside` holds it.
 
 With the `problem` feature, which is off by default, a `Spent`, an
 `Overdrawn`, a `Tripped` and a `KeptError` explain themselves as

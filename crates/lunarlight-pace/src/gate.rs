@@ -3,7 +3,9 @@
 //!
 //! Written here rather than taken from a crate, because the ones there are
 //! belong to a runtime or bring their own notification machinery, and this
-//! needs a lock, a queue and the waker of each that waits.
+//! needs a lock, a queue and the waker of each that waits. It is public, so
+//! that a crate that must not hold a runtime takes its turns through this
+//! one rather than writing another.
 
 use std::collections::VecDeque;
 use std::future::Future;
@@ -12,9 +14,25 @@ use std::pin::Pin;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::task::{Context, Poll, Waker};
 
-/// So many inside at once, and a queue of those waiting.
+/// A gate that lets so many through at once, the rest waiting their turn
+/// in the order they came: with room for one, a lock held across an
+/// `await`, which needs no runtime.
+///
+/// ```
+/// use std::num::NonZeroUsize;
+///
+/// use lunarlight_pace::Gate;
+///
+/// # lunarlight_testkit::FakeTimer::default().ran(async {
+/// let gate = Gate::new(NonZeroUsize::MIN);
+/// let inside = gate.enter().await;
+/// // What enters next waits until `inside` is dropped.
+/// drop(inside);
+/// let _again = gate.enter().await;
+/// # }).unwrap();
+/// ```
 #[derive(Debug)]
-pub(crate) struct Gate {
+pub struct Gate {
     most: usize,
     state: Mutex<State>,
 }
@@ -40,7 +58,8 @@ impl State {
 
 impl Gate {
     /// A gate that lets `most` through at once.
-    pub(crate) fn new(most: NonZeroUsize) -> Self {
+    #[must_use]
+    pub fn new(most: NonZeroUsize) -> Self {
         Self {
             most: most.get(),
             state: Mutex::new(State::default()),
@@ -48,7 +67,7 @@ impl Gate {
     }
 
     /// Waits for room, and holds it until what this answers is dropped.
-    pub(crate) const fn enter(&self) -> Entering<'_> {
+    pub const fn enter(&self) -> Entering<'_> {
         Entering {
             gate: self,
             ticket: None,
@@ -77,7 +96,8 @@ impl Gate {
 /// Waiting for room at a gate. Dropped while it waits, it gives its place
 /// in the queue up, and wakes the next where there is room for it.
 #[derive(Debug)]
-pub(crate) struct Entering<'g> {
+#[must_use = "a gate is entered only once what enter answers is awaited"]
+pub struct Entering<'g> {
     gate: &'g Gate,
     ticket: Option<u64>,
 }
@@ -137,7 +157,8 @@ impl Drop for Entering<'_> {
 
 /// Room held at a gate, given back when it is dropped.
 #[derive(Debug)]
-pub(crate) struct Inside<'g> {
+#[must_use = "the room is given back as soon as it is dropped"]
+pub struct Inside<'g> {
     gate: &'g Gate,
 }
 

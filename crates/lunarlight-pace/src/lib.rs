@@ -40,6 +40,10 @@
 //!   whatever store the caller's processes share. [`outcome`] says what an
 //!   answer is to it, and [`Tripped`] why it refused a request; a breaker
 //!   whose store fails refuses every request.
+//! - [`Gate`], what [`AtOnce`] holds: so many through at once, the rest
+//!   waiting their turn in the order they came, and with room for one, a
+//!   lock held across an `await` for work that has no runtime to lend it
+//!   one. [`Entering`] waits for room, and [`Inside`] holds it.
 //!
 //! With the `problem` feature, which is off by default, a [`Spent`], an
 //! [`Overdrawn`], a [`Tripped`] and a [`KeptError`] explain themselves as
@@ -133,6 +137,7 @@ pub use allowance::{Allowance, Overdrawn, Reserved, Unit};
 pub use at_once::AtOnce;
 pub use breaking::{Breaking, Tripped, outcome};
 pub use budget::{Budget, Spent};
+pub use gate::{Entering, Gate, Inside};
 pub use hint::Hint;
 pub use kept::{Boxed, DynKept, Held, Kept, KeptError};
 /// How far a wait the sender chose is moved, as [`Retrying::jittered`]
