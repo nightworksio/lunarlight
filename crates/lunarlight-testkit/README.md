@@ -50,6 +50,18 @@ What is here:
   that does nothing: a future made of fakes answers at once, so a test needs
   no runtime. And `sendable`, which lets a future through only where it
   may move to another thread, as a port's futures may.
+- `hosted`, a suite run inside a host such as workerd, wasmtime or
+  Spin: `conforms_in_node!` has `node` run a script of the crate's that
+  starts the host and runs the suite there, and answers whether it wrote
+  `hosted::CONFORMS`; inside the host, `hosted::said` is what the
+  suite answers its script.
+- `key`, a store's key written as its parts, and `fits`, whether a
+  `Display` fits a writer with room for so many bytes: the test of one
+  that writes into another and hands on its error.
+- `escaping_secret` and `long_secret`, a secret's value with a sign
+  of every way a format escapes text, and a long plain one; both as
+  `kept_secrets`; and `exposed`, the values of a list of secrets:
+  what a check for a leak is built over.
 - `vectors`, which reads a component's shared vectors when its test
   runs, answers every case, and fails once, naming each that was answered
   otherwise, and reads and writes bytes in hex as a vector writes them.
