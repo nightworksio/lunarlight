@@ -70,6 +70,10 @@ fn each_flaw_fails_the_case_that_is_about_it() {
                 "what the store holds is not a record of the type asked for: not a bucket as it is kept, an object of its full_at_ms alone",
             )],
         ),
+        (
+            Flaw::ListsNothing,
+            &[(swept, "a full bucket was not swept")],
+        ),
     ] {
         let failures = finished(limit_conformance().run(&Store::new(Some(flaw)))).unwrap_err();
         let cases: Vec<&str> = fails.iter().map(|(case, _)| *case).collect();
