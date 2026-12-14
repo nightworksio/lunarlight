@@ -334,6 +334,20 @@ fn a_body_longer_than_the_limit_is_refused_before_it_is_routed() {
 }
 
 #[test]
+fn a_host_reads_a_body_as_far_as_the_application_reads_one() {
+    let app = app().limits(Limits::new().body(3));
+    let mut taken = app.taken(&http::HeaderMap::new());
+    taken.took(b"four!");
+    assert_eq!(taken.into_body(), b"four");
+    let mut announced = http::HeaderMap::new();
+    announced.insert(http::header::CONTENT_LENGTH, http::HeaderValue::from_static("4"));
+    assert!(app.taken(&announced).announced_over());
+    let unlimited = app.without(Stage::BodyLimit);
+    assert!(!unlimited.taken(&announced).announced_over());
+    assert_eq!(unlimited.taken(&announced).wanted(), Some(usize::MAX));
+}
+
+#[test]
 fn each_request_is_logged_with_its_id_through_the_redactor() {
     let (lines, sink) = kept();
     let app = app()

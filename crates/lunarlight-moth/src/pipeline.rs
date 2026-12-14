@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 #[cfg(feature = "problem")]
 use http::header::RETRY_AFTER;
-use http::header::{CONTENT_LENGTH, CONTENT_TYPE};
+use http::header::CONTENT_TYPE;
 use http::{HeaderMap, HeaderValue, Method, StatusCode};
 use lunarlight_http::media;
 use lunarlight_json::Limits as JsonLimits;
@@ -15,6 +15,7 @@ use crate::document;
 use crate::ids::{Ids, RequestId};
 use crate::log::{Level, Logs};
 use crate::refusal::Refusal;
+use crate::taken;
 
 /// A part of the pipeline every request passes through. Each is on unless
 /// the application takes it out by its name with `App::without`.
@@ -180,19 +181,14 @@ impl Pipeline {
 
     /// The refusal of a request with `headers` and a body of `length`
     /// bytes, where the body limit is on and the body, or the length its
-    /// `Content-Length` announces, is longer than it.
+    /// `Content-Length` announces, is longer than it: the announcement read
+    /// as a host's [`Taken`](crate::Taken) reads it.
     pub(crate) fn oversized(&self, headers: &HeaderMap, length: usize) -> Option<Refusal> {
         if !self.is_on(Stage::BodyLimit) {
             return None;
         }
         let most = self.limits.most_body();
-        let announced = headers
-            .get(CONTENT_LENGTH)
-            .and_then(|value| value.to_str().ok())
-            .and_then(|text| text.parse::<u64>().ok());
-        let bound = u64::try_from(most).unwrap_or(u64::MAX);
-        let over = length > most || announced.is_some_and(|announced| announced > bound);
-        over.then_some(Refusal::TooLarge { most })
+        taken::over(most, length, taken::announced(headers)).then_some(Refusal::TooLarge { most })
     }
 
     /// The response `answered` is written as, with the request's id, its

@@ -134,7 +134,9 @@
 //!   before the application's [`Log`] sees it, and where no redactor could
 //!   be built, a line that says so is written in its place.
 //! - [`Stage::BodyLimit`]: a body longer than [`Limits::most_body`], or
-//!   announced so, is refused `413` before it is routed.
+//!   announced so, is refused `413` before it is routed. A host reads a
+//!   body through [`App::taken`], a [`Taken`] that reads no more of it
+//!   than the application needs to refuse it.
 //!
 //! ```
 //! use std::sync::mpsc;
@@ -190,6 +192,7 @@ mod problem;
 mod refusal;
 mod router;
 mod start;
+mod taken;
 #[cfg(feature = "webhook")]
 mod webhook;
 
@@ -208,5 +211,6 @@ pub use pipeline::{Limits, Stage};
 pub use refusal::Refusal;
 pub use router::RouteError;
 pub use start::StartError;
+pub use taken::Taken;
 #[cfg(feature = "webhook")]
 pub use webhook::Webhook;

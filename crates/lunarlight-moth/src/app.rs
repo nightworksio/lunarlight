@@ -31,6 +31,7 @@ use crate::pipeline::{Limits, Pipeline, Said, Stage};
 use crate::refusal::Refusal;
 use crate::router::{Found, RouteError, Router};
 use crate::start::{self, StartError, Step};
+use crate::taken::Taken;
 #[cfg(feature = "webhook")]
 use crate::webhook::{Hooked, Webhook};
 
@@ -188,6 +189,15 @@ impl<C: Send + Sync + 'static> App<C> {
     #[must_use]
     pub fn most_body(&self) -> Option<usize> {
         self.is_on(Stage::BodyLimit).then(|| self.pipeline.limits.most_body())
+    }
+
+    /// What a host reads of the body of a request with `headers` before it
+    /// hands the request over: as much as [`App::most_body`] says, its
+    /// `Content-Length` read as the application reads it, as [`Taken`]
+    /// says.
+    #[must_use]
+    pub fn taken(&self, headers: &http::HeaderMap) -> Taken {
+        Taken::new(self.most_body(), headers)
     }
 
     /// The application, reading and answering each request's id where

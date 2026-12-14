@@ -453,9 +453,12 @@ on for each part below):
 - **A body limit.** A body longer than the limit, 1 MiB unless the
   application sets its own, or a `Content-Length` that announces one, is
   refused `too_large` before the request is routed, and the limit is what
-  a host reads of a body before it hands the request over. A `Json` body
-  is held to `json`'s bounds as well, which the application sets beside
-  it.
+  a host reads of a body before it hands the request over: every host
+  reads one through the core's `Taken`, none where its first
+  `Content-Length` announces more than the limit and one byte past the
+  limit otherwise, so that a host and the application read the
+  announcement alike. A `Json` body is held to `json`'s bounds as well,
+  which the application sets beside it.
 - **Auth.** Bearer tokens checked by `token`; sign-in by OAuth and OpenID
   Connect through `oauth` and `webhook`'s ID tokens; passkeys through
   `webauthn`; sessions in a cookie of `http`'s, with a CSRF check on every

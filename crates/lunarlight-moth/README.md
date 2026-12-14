@@ -135,7 +135,9 @@ application takes it out with `App::without`:
   before the application's `Log` sees it, and where no redactor could
   be built, a line that says so is written in its place.
 - `Stage::BodyLimit`: a body longer than `Limits::most_body`, or
-  announced so, is refused `413` before it is routed.
+  announced so, is refused `413` before it is routed. A host reads a
+  body through `App::taken`, a `Taken` that reads no more of it
+  than the application needs to refuse it.
 
 ```rust
 use std::sync::mpsc;
