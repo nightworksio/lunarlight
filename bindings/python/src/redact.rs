@@ -230,7 +230,7 @@ impl Learned {
     /// valid where it expires `expires` milliseconds after the Unix epoch.
     #[pyo3(signature = (value, name = None, expires = None))]
     fn keep(&self, value: &str, name: Option<&str>, expires: Option<f64>) -> PyResult<()> {
-        let secret = expiring(Secret::new(value.as_bytes(), name), expires);
+        let secret = Secret::new(value.as_bytes(), name).with_expires_if(expires);
         guarded(|| self.0.keep(&secret))
     }
 
@@ -260,7 +260,7 @@ impl Learned {
         let mut expires = expires.into_iter();
         let secrets: Vec<Secret> = secrets
             .into_iter()
-            .map(|secret| expiring(secret, expires.next().flatten()))
+            .map(|secret| secret.with_expires_if(expires.next().flatten()))
             .collect();
         guarded(|| self.0.sent(text, &lent(&secrets)))
     }
@@ -279,15 +279,6 @@ impl Learned {
     /// A gate for every value held now of at least the shortest length.
     fn gate(&self) -> PyResult<Gate> {
         guarded(|| self.0.gate().map(Gate))
-    }
-}
-
-/// `secret`, expiring `expires` milliseconds after the Unix epoch where it
-/// is given that.
-fn expiring(secret: Secret, expires: Option<f64>) -> Secret {
-    match expires {
-        Some(expires) => secret.with_expires(expires),
-        None => secret,
     }
 }
 
