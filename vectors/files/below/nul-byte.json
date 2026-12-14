@@ -1,6 +1,6 @@
 {
   "component": "files",
-  "case": "below/nul",
+  "case": "below/nul-byte",
   "input": {
     "path": "a/b\u0000c"
   },
