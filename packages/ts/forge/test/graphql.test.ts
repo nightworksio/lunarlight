@@ -21,7 +21,7 @@ import {
     Validators,
 } from '../src/index.ts';
 import type { OwnedRepository } from '../src/index.ts';
-import { connectionIn, data, globalNumber, graphedOf } from '../src/graphql.ts';
+import { connectionIn, data, found, globalNumber, graphedOf } from '../src/graphql.ts';
 import type { Graphed } from '../src/listing.ts';
 import { members, root, text, textIn } from '../src/read.ts';
 import { kindOf, refused } from './thrown.ts';
