@@ -5,8 +5,7 @@ use std::fmt;
 use http::header::UPGRADE;
 use http::request::Parts;
 use http::{HeaderName, HeaderValue, Method, Request, Uri};
-
-use crate::instance::bytes;
+use lunarlight_http::isomorphic_bytes;
 
 /// Why the head of a request a Worker was handed is no `http` request.
 ///
@@ -51,7 +50,8 @@ pub(crate) fn head(
     parts.uri = Uri::try_from(url).map_err(|_| Unread::Target)?;
     for (name, value) in headers {
         let name = HeaderName::from_bytes(name.as_bytes()).map_err(|_| Unread::Header)?;
-        let value = bytes(&value)
+        let value = isomorphic_bytes(&value)
+            .ok()
             .and_then(|bytes| HeaderValue::from_bytes(&bytes).ok())
             .ok_or(Unread::Header)?;
         parts.headers.append(name, value);

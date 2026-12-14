@@ -1,11 +1,11 @@
 //! What a Worker's workflows hold in Cloudflare's Workflows, apart from the
-//! runtime: an instance's id there, its input and a step's value read back
-//! from text, and where an instance stands by the status the platform
-//! gives it.
+//! runtime: an instance's id there, and where an instance stands by the
+//! status the platform gives it.
 //!
 //! Bytes the platform keeps are written as text a character for each byte,
-//! as `lunarlight-http`'s `isomorphic` writes a header's value for Fetch,
-//! since the platform keeps text whole and bytes as it chooses.
+//! and read back so, by `lunarlight-http`'s `isomorphic` and
+//! `isomorphic_bytes`, as Fetch holds a header's value, since the platform
+//! keeps text whole and bytes as it chooses.
 
 use lunarlight_moth_workflow::{InstanceId, Status, WorkflowName};
 use lunarlight_secret::withheld::Quoted;
@@ -17,15 +17,6 @@ use lunarlight_secret::withheld::Quoted;
 /// have there, and begins with a letter or a digit, as one must.
 pub(crate) fn platform_id(workflow: &WorkflowName, id: &InstanceId) -> String {
     format!("{workflow}_{id}")
-}
-
-/// The bytes of `text`, a byte for each of its characters, or `None` where
-/// one of them is past what a byte holds, as no text this host wrote is:
-/// how a header's value Fetch holds is read, and a step's value.
-pub(crate) fn bytes(text: &str) -> Option<Vec<u8>> {
-    text.chars()
-        .map(|character| u8::try_from(u32::from(character)).ok())
-        .collect()
 }
 
 /// Where an instance stands, by the `status` the platform gives it and the
@@ -68,9 +59,7 @@ mod tests {
         let every: Vec<u8> = (0..=u8::MAX).collect();
         let carried = lunarlight_http::isomorphic(&every);
         assert_eq!(carried.chars().count(), 256);
-        assert_eq!(bytes(&carried), Some(every));
-        assert_eq!(bytes("ā"), None);
-        assert_eq!(bytes(""), Some(Vec::new()));
+        assert_eq!(lunarlight_http::isomorphic_bytes(&carried), Ok(every));
     }
 
     #[test]

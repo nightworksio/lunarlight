@@ -8,6 +8,7 @@ use std::rc::Rc;
 
 use http::request::Parts;
 use js_sys::{Array, ArrayBuffer, JSON, Object as Dictionary, Promise, Reflect, Uint8Array};
+use lunarlight_http::isomorphic_bytes;
 use lunarlight_moth::{Taken, Then};
 use lunarlight_moth_workflow::{InstanceId, WorkflowName};
 use lunarlight_rand::SystemRandom;
@@ -31,7 +32,6 @@ use crate::console::said;
 use crate::env::Env;
 use crate::host::{Build, Host, Worker, erased, started};
 use crate::incoming::{Unread, head, upgrades};
-use crate::instance::bytes;
 use crate::jobs::fire;
 use crate::outgoing::Outgoing;
 use crate::sender::sent;
@@ -214,7 +214,7 @@ where
     let id = read("id").ok_or_else(unread)?;
     let id = InstanceId::new(&id).map_err(|misnamed| thrown(&misnamed))?;
     let input = read("input")
-        .and_then(|input| bytes(&input))
+        .and_then(|input| isomorphic_bytes(&input).ok())
         .ok_or_else(unread)?;
     let ran = workflows
         .run(&workflow, &id, &input, Platform::new(step), SystemRandom)

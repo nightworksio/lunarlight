@@ -10,7 +10,7 @@ use std::future::Future;
 use std::time::Duration;
 
 use js_sys::{Array, Function, Object, Promise, Reflect};
-use lunarlight_http::isomorphic;
+use lunarlight_http::{isomorphic, isomorphic_bytes};
 use lunarlight_moth_workflow::{
     InstanceError, InstanceId, Instances, Journal, Started, Status, Stop, Work, WorkflowName,
 };
@@ -19,7 +19,7 @@ use send_wrapper::SendWrapper;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::{JsFuture, future_to_promise};
 
-use crate::instance::{bytes, platform_id, status};
+use crate::instance::{platform_id, status};
 
 /// The instances of an application's workflows in one Workflow of
 /// Cloudflare's, through the Worker's binding to it: `lunarlight-moth-workflow`'s
@@ -152,7 +152,7 @@ impl Journal for Platform {
                 .map_err(|thrown| Stop::unreached(message(&thrown)))?;
             recorded
                 .as_string()
-                .and_then(|recorded| bytes(&recorded))
+                .and_then(|recorded| isomorphic_bytes(&recorded).ok())
                 .ok_or_else(|| Stop::unreadable("a step's record is no text this host wrote"))
         })
     }
