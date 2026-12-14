@@ -1,0 +1,17 @@
+{
+  "component": "moth",
+  "case": "cors/answer/any-origin-none-named",
+  "input": {
+    "cors": {
+      "origins": "*"
+    },
+    "method": "GET",
+    "headers": []
+  },
+  "expect": {
+    "ok": {
+      "status": 200,
+      "headers": {}
+    }
+  }
+}

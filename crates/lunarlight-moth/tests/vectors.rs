@@ -1,0 +1,161 @@
+//! The shared vectors of `vectors/moth/`, run through this crate.
+//!
+//! # The shape of a vector
+//!
+//! - `cors/…`: `input` is `{ "cors", "method", "headers" }`: the policy,
+//!   the request's method and its headers, each as `[name, value]`, in
+//!   order. The policy is `{ "origins", "methods", "headers", "exposed",
+//!   "credentials", "max_age" }`, each but `origins` left out where it is
+//!   empty, false or none: `origins` is `"*"` for every origin or a list
+//!   of them, `methods` the methods let in besides `GET`, `HEAD` and
+//!   `POST`, `headers` the headers a page may send besides those every
+//!   page may, `exposed` the headers of an answer a page may read besides
+//!   those every page may, `credentials` whether a page may send its
+//!   cookies, and `max_age` how many seconds a browser may keep an answer
+//!   to a preflight. The request is sent to `/`, which answers `GET`,
+//!   `POST`, `PUT` and `DELETE` with `200`. `expect` is `{ "ok": {
+//!   "status", "headers" } }`, the answer's status and each of its headers
+//!   named `access-control-…` or `vary`, by its name, the values of one
+//!   name joined by `, `.
+//!
+//! An error is the kind of the policy that cannot be made: `origin`, an
+//! origin that is not one alone, and `credentials`, credentials let in
+//! from every origin.
+//!
+//! Each case holds to the CORS protocol of the Fetch standard: a
+//! preflight is an `OPTIONS` with an `Origin` and an
+//! `Access-Control-Request-Method`, answered `204` with what is let in and
+//! `403` where its origin, its method or a header it asks for is not; any
+//! other answer lets a page of an origin let in read it, and varies by
+//! `Origin` where the origins are listed.
+
+#[cfg(test)]
+mod runner {
+    use std::collections::BTreeMap;
+    use std::task::Poll;
+    use std::time::Duration;
+
+    use http::{HeaderName, Method, Request};
+    use lunarlight_moth::{App, Cors, CorsError};
+    use lunarlight_testkit::vectors::Vector;
+    use serde::Deserialize;
+    use serde_json::{Value as Json, json};
+
+    /// A policy as a case writes it.
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Policy {
+        origins: Json,
+        #[serde(default)]
+        methods: Vec<String>,
+        #[serde(default)]
+        headers: Vec<String>,
+        #[serde(default)]
+        exposed: Vec<String>,
+        #[serde(default)]
+        credentials: bool,
+        max_age: Option<u64>,
+    }
+
+    /// A request as a case writes it.
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Crossed {
+        cors: Policy,
+        method: String,
+        headers: Vec<(String, String)>,
+    }
+
+    /// Each of `names` as a header's name.
+    fn names(names: &[String]) -> Vec<HeaderName> {
+        names
+            .iter()
+            .map(|name| HeaderName::from_bytes(name.as_bytes()).unwrap())
+            .collect()
+    }
+
+    /// The policy `policy` writes.
+    fn policy(policy: &Policy) -> Result<Cors, CorsError> {
+        let cors = match &policy.origins {
+            Json::String(any) if any == "*" => Cors::any(),
+            Json::Array(origins) => Cors::origins(origins.iter().map(|origin| origin.as_str().unwrap()))?,
+            other => panic!("no origins: {other}"),
+        };
+        let methods = policy
+            .methods
+            .iter()
+            .map(|method| Method::from_bytes(method.as_bytes()).unwrap());
+        let mut cors = cors
+            .methods(methods)
+            .headers(names(&policy.headers))
+            .exposed(names(&policy.exposed));
+        if policy.credentials {
+            cors = cors.credentials()?;
+        }
+        if let Some(seconds) = policy.max_age {
+            cors = cors.max_age(Duration::from_secs(seconds));
+        }
+        Ok(cors)
+    }
+
+    fn crossed(input: Json) -> Json {
+        let crossed: Crossed = serde_json::from_value(input).unwrap();
+        let cors = match policy(&crossed.cors) {
+            Ok(cors) => cors,
+            Err(error) => return json!({ "error": error.kind() }),
+        };
+        let ok = || async { "ok" };
+        let app = App::new(())
+            .cors(cors)
+            .get("/", ok)
+            .and_then(|app| app.post("/", ok))
+            .and_then(|app| app.put("/", ok))
+            .and_then(|app| app.delete("/", ok))
+            .unwrap();
+        let mut request = Request::builder()
+            .method(Method::from_bytes(crossed.method.as_bytes()).unwrap())
+            .uri("/");
+        for (name, value) in &crossed.headers {
+            request = request.header(name, value);
+        }
+        let request = request.body(Vec::new()).unwrap();
+        let Poll::Ready(response) = lunarlight_port::poll_once(app.answer(request)) else {
+            panic!("an application whose handlers answer at once answers when first polled");
+        };
+        let mut headers: BTreeMap<String, Vec<&str>> = BTreeMap::new();
+        for (name, value) in response.headers() {
+            let name = name.as_str();
+            if name.starts_with("access-control-") || name == "vary" {
+                headers
+                    .entry(name.to_owned())
+                    .or_default()
+                    .push(value.to_str().unwrap());
+            }
+        }
+        let headers: BTreeMap<String, String> = headers
+            .into_iter()
+            .map(|(name, values)| (name, values.join(", ")))
+            .collect();
+        json!({ "ok": { "status": response.status().as_u16(), "headers": headers } })
+    }
+
+    fn answer(case: &str, input: Json) -> Json {
+        match case.split('/').next() {
+            Some("cors") => crossed(input),
+            _ => panic!("{case}: no such kind of case"),
+        }
+    }
+
+    #[test]
+    fn every_vector_is_answered_as_it_expects() {
+        lunarlight_testkit::vectors::answer_vectors(
+            concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/moth"),
+            "moth",
+            |vector: Vector| {
+                let answer = answer(&vector.case, vector.input);
+                (vector.expect, answer)
+            },
+        )
+        .unwrap();
+    }
+}

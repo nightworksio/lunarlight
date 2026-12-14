@@ -1,0 +1,27 @@
+{
+  "component": "moth",
+  "case": "cors/answer/refusal-let-in",
+  "input": {
+    "cors": {
+      "origins": [
+        "https://app.example"
+      ]
+    },
+    "method": "PATCH",
+    "headers": [
+      [
+        "origin",
+        "https://app.example"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "status": 405,
+      "headers": {
+        "access-control-allow-origin": "https://app.example",
+        "vary": "origin"
+      }
+    }
+  }
+}

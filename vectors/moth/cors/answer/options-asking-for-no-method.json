@@ -1,0 +1,42 @@
+{
+  "component": "moth",
+  "case": "cors/answer/options-asking-for-no-method",
+  "input": {
+    "cors": {
+      "origins": [
+        "https://app.example"
+      ],
+      "methods": [
+        "PUT",
+        "DELETE"
+      ],
+      "headers": [
+        "content-type",
+        "authorization"
+      ],
+      "exposed": [
+        "retry-after"
+      ],
+      "credentials": true,
+      "max_age": 600
+    },
+    "method": "OPTIONS",
+    "headers": [
+      [
+        "origin",
+        "https://app.example"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "status": 405,
+      "headers": {
+        "access-control-allow-origin": "https://app.example",
+        "access-control-allow-credentials": "true",
+        "access-control-expose-headers": "retry-after",
+        "vary": "origin"
+      }
+    }
+  }
+}

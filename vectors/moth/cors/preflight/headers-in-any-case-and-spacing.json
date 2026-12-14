@@ -1,0 +1,40 @@
+{
+  "component": "moth",
+  "case": "cors/preflight/headers-in-any-case-and-spacing",
+  "input": {
+    "cors": {
+      "origins": [
+        "https://app.example"
+      ],
+      "headers": [
+        "content-type",
+        "x-trace"
+      ]
+    },
+    "method": "OPTIONS",
+    "headers": [
+      [
+        "origin",
+        "https://app.example"
+      ],
+      [
+        "access-control-request-method",
+        "GET"
+      ],
+      [
+        "access-control-request-headers",
+        "Content-Type , X-Trace,"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "status": 204,
+      "headers": {
+        "access-control-allow-origin": "https://app.example",
+        "access-control-allow-headers": "content-type, x-trace",
+        "vary": "origin, access-control-request-method, access-control-request-headers"
+      }
+    }
+  }
+}

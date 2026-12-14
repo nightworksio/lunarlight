@@ -1,0 +1,16 @@
+{
+  "component": "moth",
+  "case": "cors/policy/origin-with-a-path",
+  "input": {
+    "cors": {
+      "origins": [
+        "https://app.example/settings"
+      ]
+    },
+    "method": "GET",
+    "headers": []
+  },
+  "expect": {
+    "error": "origin"
+  }
+}

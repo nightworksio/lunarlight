@@ -1,0 +1,43 @@
+{
+  "component": "moth",
+  "case": "cors/preflight/origin-null",
+  "input": {
+    "cors": {
+      "origins": [
+        "https://app.example"
+      ],
+      "methods": [
+        "PUT",
+        "DELETE"
+      ],
+      "headers": [
+        "content-type",
+        "authorization"
+      ],
+      "exposed": [
+        "retry-after"
+      ],
+      "credentials": true,
+      "max_age": 600
+    },
+    "method": "OPTIONS",
+    "headers": [
+      [
+        "origin",
+        "null"
+      ],
+      [
+        "access-control-request-method",
+        "PUT"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "status": 403,
+      "headers": {
+        "vary": "origin, access-control-request-method, access-control-request-headers"
+      }
+    }
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "component": "moth",
+  "case": "cors/answer/any-origin",
+  "input": {
+    "cors": {
+      "origins": "*",
+      "exposed": [
+        "x-request-id"
+      ]
+    },
+    "method": "POST",
+    "headers": [
+      [
+        "origin",
+        "null"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "status": 200,
+      "headers": {
+        "access-control-allow-origin": "*",
+        "access-control-expose-headers": "x-request-id"
+      }
+    }
+  }
+}

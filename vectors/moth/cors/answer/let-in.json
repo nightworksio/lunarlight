@@ -1,0 +1,42 @@
+{
+  "component": "moth",
+  "case": "cors/answer/let-in",
+  "input": {
+    "cors": {
+      "origins": [
+        "https://app.example"
+      ],
+      "methods": [
+        "PUT",
+        "DELETE"
+      ],
+      "headers": [
+        "content-type",
+        "authorization"
+      ],
+      "exposed": [
+        "retry-after"
+      ],
+      "credentials": true,
+      "max_age": 600
+    },
+    "method": "GET",
+    "headers": [
+      [
+        "origin",
+        "https://app.example"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "status": 200,
+      "headers": {
+        "access-control-allow-origin": "https://app.example",
+        "access-control-allow-credentials": "true",
+        "access-control-expose-headers": "retry-after",
+        "vary": "origin"
+      }
+    }
+  }
+}

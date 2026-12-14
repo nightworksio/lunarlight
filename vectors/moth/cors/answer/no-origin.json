@@ -1,0 +1,34 @@
+{
+  "component": "moth",
+  "case": "cors/answer/no-origin",
+  "input": {
+    "cors": {
+      "origins": [
+        "https://app.example"
+      ],
+      "methods": [
+        "PUT",
+        "DELETE"
+      ],
+      "headers": [
+        "content-type",
+        "authorization"
+      ],
+      "exposed": [
+        "retry-after"
+      ],
+      "credentials": true,
+      "max_age": 600
+    },
+    "method": "GET",
+    "headers": []
+  },
+  "expect": {
+    "ok": {
+      "status": 200,
+      "headers": {
+        "vary": "origin"
+      }
+    }
+  }
+}

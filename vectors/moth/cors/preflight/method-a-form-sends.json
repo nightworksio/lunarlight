@@ -1,0 +1,29 @@
+{
+  "component": "moth",
+  "case": "cors/preflight/method-a-form-sends",
+  "input": {
+    "cors": {
+      "origins": "*"
+    },
+    "method": "OPTIONS",
+    "headers": [
+      [
+        "origin",
+        "https://anyone.example"
+      ],
+      [
+        "access-control-request-method",
+        "POST"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "status": 204,
+      "headers": {
+        "access-control-allow-origin": "*",
+        "vary": "origin, access-control-request-method, access-control-request-headers"
+      }
+    }
+  }
+}
