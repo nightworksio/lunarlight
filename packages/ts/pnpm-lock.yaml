@@ -719,6 +719,9 @@ importers:
       '@nightworksio/lunarlight-bytes':
         specifier: workspace:^
         version: link:../bytes
+      '@nightworksio/lunarlight-glob':
+        specifier: workspace:^
+        version: link:../glob
 
   webauthn:
     dependencies:

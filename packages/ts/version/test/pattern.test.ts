@@ -1,5 +1,5 @@
 // What the vectors do not ask: a refusal's words and what it holds, a title held to its bytes in
-// UTF-8, a configuration's patterns read before the bots' forms, and the match the table stands
+// UTF-8, a configuration's patterns read before the bots' forms, and the match the glob stands
 // for, held to a search for every small pattern and title.
 import { expect, test } from 'vitest';
 
@@ -79,6 +79,38 @@ test('a character outside the basic plane is one character', () => {
     });
 });
 
+test('what a glob reads otherwise stands for itself', () => {
+    for (const [written, title] of [
+        ['{package}?', 'a?'],
+        ['{package}\\', 'a\\'],
+        ['\\*{package}', '\\*a'],
+        ['[ab]{package}', '[AB]x'],
+        ['}{package}}', '}a}'],
+        ['{package}/{to}', 'a/b/2'],
+        ['{package}**/*{to}', 'a/b/2'],
+    ] as const) {
+        expect(new BumpPattern(written).read(title), `${written} ${title}`).toBeDefined();
+    }
+    expect(new BumpPattern('{package}?').read('ab')).toBeUndefined();
+    expect(new BumpPattern('[ab]{package}').read('ax')).toBeUndefined();
+    expect(new BumpPattern('\\*{package}').read('xa')).toBeUndefined();
+    // A `/` is a character like any other.
+    expect(new BumpPattern('{package}/{to}').read('A/B/2')).toEqual({
+        package: 'A',
+        from: undefined,
+        to: 'B/2',
+    });
+});
+
+test('many wildcards against a long title still answer', () => {
+    const title = 'a'.repeat(MOST_TITLE_BYTES);
+    expect(new BumpPattern('*a*a*a*a*a*a*a*a*{package}*b').read(title)).toBeUndefined();
+    const stars = new BumpPattern(`${'*'.repeat(MOST_PATTERN_BYTES - 9)}{package}`);
+    expect(stars.read(title)?.package).toBe(title);
+    // A version may start and end anywhere, and is held at each end to what follows it.
+    expect(new BumpPattern('*{from}*{package}*{to}').read(title)).toBeUndefined();
+});
+
 test("a configuration's patterns read before the bots' forms", () => {
     const own = [new BumpPattern('Bump {package} *')];
     expect(readBump('Bump serde from 1 to 2', own)).toEqual({
@@ -129,7 +161,7 @@ function pieces(text: string): Piece[] {
     return parts;
 }
 
-/** The match the table stands for, written as a search: each part takes the shortest run first. */
+/** The match the glob stands for, written as a search: each part takes the shortest run first. */
 function searched(
     parts: readonly Piece[],
     text: readonly string[],
@@ -169,7 +201,7 @@ function searched(
     return false;
 }
 
-test('the table answers what a search does for every small pattern and title', () => {
+test('the glob answers what a search does for every small pattern and title', () => {
     const grown = (
         seeds: readonly string[],
         letters: readonly string[],
@@ -186,8 +218,8 @@ test('the table answers what a search does for every small pattern and title', (
         }
         return all.filter((one) => seeds.length === 0 || one !== '');
     };
-    const patterns = grown([], ['a', ' ', '*', '{package}', '{from}', '{to}'], 3);
-    const titles = grown([], ['A', 'v', '1', ' '], 4);
+    const patterns = grown([], ['a', ' ', '*', '?', '{package}', '{from}', '{to}'], 3);
+    const titles = grown([], ['A', 'v', '1', ' ', '?'], 4);
     let read = 0;
     for (const written of patterns) {
         let pattern: BumpPattern;

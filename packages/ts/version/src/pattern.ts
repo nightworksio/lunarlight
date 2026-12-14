@@ -2,6 +2,7 @@
 // reads it, whose `pattern` module says why each rule is as it is; and the size of a bump.
 
 import { isWhite, longerThan, lower } from '@nightworksio/lunarlight-bytes';
+import { type Candidate, Glob, Limits, Options } from '@nightworksio/lunarlight-glob';
 
 import { type Bump, MOST_TITLE_BYTES, bare } from './bump.ts';
 
@@ -16,6 +17,17 @@ type Part = { readonly character: string } | 'any' | 'package' | 'from' | 'to';
 
 /** The placeholders a pattern names, as it writes them, in the order a repeated one is named. */
 const PLACEHOLDERS = ['package', 'from', 'to'] as const;
+
+/**
+ * How a pattern's glob is read: over a name, so a `/` in a title is a character like any other;
+ * with slots for the placeholders and escapes for the characters a glob would read otherwise; and
+ * with a slot that takes the longest title read, as a package or a version may be all of one.
+ */
+const OPTIONS = new Options()
+    .segments(false)
+    .slots(true)
+    .escapes(true)
+    .limits(new Limits().slot(MOST_TITLE_BYTES));
 
 /** Why a text is not a bump pattern, the same in every language. */
 export type PatternKind = 'too_long' | 'unclosed' | 'unknown' | 'repeated' | 'no_package';
@@ -63,7 +75,7 @@ function said(kind: PatternKind, placeholder: string | undefined): string {
 export class BumpPattern {
     /** The pattern, as written. */
     readonly text: string;
-    readonly #parts: readonly Part[];
+    readonly #glob: Glob;
 
     /**
      * The pattern `text` writes. Throws a {@link PatternError}: `too_long` past
@@ -105,7 +117,9 @@ export class BumpPattern {
             throw new PatternError('no_package');
         }
         this.text = text;
-        this.#parts = parts;
+        // A pattern at its most bytes is a glob of twice as many at most, each character escaped,
+        // which is fewer than a glob reads.
+        this.#glob = Glob.with(written(parts), OPTIONS);
     }
 
     /**
@@ -117,95 +131,59 @@ export class BumpPattern {
         if (longerThan(title, MOST_TITLE_BYTES)) {
             return undefined;
         }
-        const text = Array.from(title);
-        const runs = runsOf(text);
-        const { matched, steps } = this.#table(text, runs);
-        if (!matched) {
+        // Lower-cased as ASCII, each character stays where it is, so each run is the title's.
+        const captures = this.#glob.capturesWith(lower(title), takes);
+        if (captures === undefined) {
             return undefined;
         }
         // Every pattern names its package, so this is taken from the title below.
         let pkg = title;
         let from: string | undefined;
         let to: string | undefined;
-        let at = 0;
-        for (const { part, after } of steps) {
-            let end: number;
-            if (typeof part === 'object') {
-                end = at + 1;
-            } else if (part === 'any') {
-                end = after.indexOf(true, at);
-            } else if (part === 'package') {
-                end = after.indexOf(true, at + 1);
-            } else {
-                end = runs[at] ?? at;
-            }
-            const run = text.slice(at, end).join('');
-            if (part === 'package') {
+        for (const { name, start, end } of captures) {
+            const run = title.slice(start, end);
+            if (name === 'package') {
                 pkg = run;
-            } else if (part === 'from') {
+            } else if (name === 'from') {
                 from = bare(run);
-            } else if (part === 'to') {
+            } else if (name === 'to') {
                 to = bare(run);
             }
-            at = end;
         }
         return { package: pkg, from, to };
     }
-
-    /**
-     * Whether the whole pattern matches `text`, and for each part, the row after it: whether the
-     * parts after it match from each character on, to its end, a column for each character and one
-     * after the last.
-     */
-    #table(
-        text: readonly string[],
-        runs: readonly number[],
-    ): { matched: boolean; steps: { part: Part; after: boolean[] }[] } {
-        const width = text.length + 1;
-        let after: boolean[] = Array.from({ length: width }, (_, at) => at === text.length);
-        const steps: { part: Part; after: boolean[] }[] = [];
-        for (const part of this.#parts.toReversed()) {
-            const row: boolean[] = [];
-            // Whether the parts after this one match from a character after this cell's.
-            let later = false;
-            for (let at = text.length; at >= 0; at -= 1) {
-                const here = after[at] === true;
-                if (typeof part === 'object') {
-                    row[at] = same(text[at], part.character) && after[at + 1] === true;
-                } else if (part === 'any') {
-                    row[at] = here || later;
-                } else if (part === 'package') {
-                    row[at] = later;
-                } else {
-                    const end = runs[at] ?? at;
-                    row[at] = end > at && after[end] === true;
-                }
-                later ||= here;
-            }
-            steps.unshift({ part, after });
-            after = row;
-        }
-        return { matched: after[0] === true, steps };
-    }
-}
-
-/** Whether `held`, a character of a title, is `wanted`, an ASCII letter in either case. */
-function same(held: string | undefined, wanted: string): boolean {
-    return held !== undefined && lower(held) === lower(wanted);
 }
 
 /**
- * Where the run of characters other than white space that starts at each character of `text`
- * ends, and one more for its end.
+ * The glob `parts` are matched by: each character lower-cased as ASCII, `?` and `\` escaped, which
+ * the glob reads as a wildcard and an escape, and each placeholder a slot of its name.
  */
-function runsOf(text: readonly string[]): number[] {
-    let end = text.length;
-    const ends = [end];
-    for (const [at, character] of [...text.entries()].reverse()) {
-        end = isWhite(character) ? at : end;
-        ends.unshift(end);
-    }
-    return ends;
+function written(parts: readonly Part[]): string {
+    return parts
+        .map((part) => {
+            if (part === 'any') {
+                return '*';
+            }
+            if (typeof part === 'string') {
+                return `{${part}}`;
+            }
+            const { character } = part;
+            return character === '?' || character === '\\' ? `\\${character}` : lower(character);
+        })
+        .join('');
+}
+
+/**
+ * Whether a placeholder may take `candidate`: the package a run of one character or more, and a
+ * version the whole run of characters up to white space, never part of one. What follows is asked
+ * first: one character, where the text may be as long as the title.
+ */
+function takes({ name, text, after }: Candidate): boolean {
+    return (
+        text !== '' &&
+        (name === 'package' ||
+            ((after === '' || isWhite(after.charAt(0))) && !Array.from(text).some(isWhite)))
+    );
 }
 
 /** How far a bump moves its package, as the crate's `Step` names it. */
