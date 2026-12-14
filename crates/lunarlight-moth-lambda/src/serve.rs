@@ -63,17 +63,29 @@ where
     F: Future<Output = Result<Lambda<C>, E>>,
     E: fmt::Display,
 {
-    let runtime = match Runtime::from_vars(&vars) {
-        Ok(runtime) => runtime,
-        Err(error) => return Ended::NotLambda(error),
-    };
-    let executor = match tokio::runtime::Builder::new_current_thread()
+    match hosted(vars, policy, build) {
+        Ok(ended) | Err(ended) => ended,
+    }
+}
+
+/// What [`serve`] ends with: an error where it ends before the runtime API
+/// is asked anything.
+fn hosted<C, B, F, E>(
+    vars: impl Fn(&str) -> Option<String>,
+    policy: Policy,
+    build: B,
+) -> Result<Ended, Ended>
+where
+    C: Send + Sync + 'static,
+    B: FnOnce(LambdaHost) -> F,
+    F: Future<Output = Result<Lambda<C>, E>>,
+    E: fmt::Display,
+{
+    let runtime = Runtime::from_vars(&vars).map_err(Ended::NotLambda)?;
+    let executor = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
-    {
-        Ok(executor) => executor,
-        Err(error) => return Ended::NoRuntime(error),
-    };
+        .map_err(Ended::NoRuntime)?;
     // The clients are built where tokio's runtime is, which their
     // connections are made on.
     let entered = executor.enter();
@@ -81,17 +93,15 @@ where
         total: WAITED,
         ..Policy::STANDARD
     };
-    let api = match client(waiting.internal_allowed()) {
-        Ok(api) => api,
-        Err(error) => return Ended::NoClient(error),
-    };
-    let host = match client(policy) {
-        Ok(http) => Host::from_vars(&vars, http, SystemClock, SystemRandom)
-            .map_err(|unset| Failure::new(UNSTARTED, unset.to_string())),
-        Err(error) => Err(Failure::new(UNSTARTED, error.to_string())),
-    };
+    let api = client(waiting.internal_allowed()).map_err(Ended::NoClient)?;
+    let host = client(policy)
+        .map_err(|error| Failure::new(UNSTARTED, error.to_string()))
+        .and_then(|http| {
+            Host::from_vars(&vars, http, SystemClock, SystemRandom)
+                .map_err(|unset| Failure::new(UNSTARTED, unset.to_string()))
+        });
     drop(entered);
-    executor.block_on(served(&runtime, &api, host, build))
+    Ok(executor.block_on(served(&runtime, &api, host, build)))
 }
 
 /// What comes of `host` once the runtime API is at `runtime` and reached

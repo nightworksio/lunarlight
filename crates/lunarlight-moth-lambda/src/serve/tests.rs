@@ -166,10 +166,38 @@ fn a_program_not_run_by_lambda_ends_before_anything_starts() {
     ));
 }
 
+/// A runtime API at an address of this machine where nothing listens.
+fn nowhere(name: &str) -> Option<String> {
+    (name == "AWS_LAMBDA_RUNTIME_API").then(|| "127.0.0.1:1".to_owned())
+}
+
+#[test]
+fn a_function_that_cannot_be_hosted_did_not_start_where_lambda_cannot_be_told() {
+    // The host cannot be read, with no credentials; and no client is built
+    // of a policy that leaves names unchecked. Lambda is not reached, which
+    // is no answer of its runtime API's.
+    let unchecked = BuildError::Unchecked.to_string();
+    let cases = [
+        (
+            Policy::STANDARD,
+            "the variable AWS_ACCESS_KEY_ID is not set",
+        ),
+        (Policy::STANDARD.names_unchecked(), unchecked.as_str()),
+    ];
+    for (policy, why) in cases {
+        let ended = serve(nowhere, policy, |_: LambdaHost| async {
+            Lambda::new(App::new(()))
+        });
+        assert!(matches!(ended, Ended::Unstarted(_)), "{ended:?}");
+        assert!(ended.to_string().contains(why), "{ended}");
+    }
+}
+
 #[test]
 fn each_end_is_named_and_says_why() {
     let ended = [
         Ended::NoRuntime(io::Error::other("no threads")),
+        Ended::NoClient(BuildError::Unchecked),
         Ended::Unstarted(Failure::new(UNSTARTED, "no table")),
         Ended::Stopped(Stopped::Refused(500)),
     ];
@@ -183,6 +211,13 @@ fn each_end_is_named_and_says_why() {
             (
                 "no_runtime",
                 "tokio's runtime could not be made: no threads".to_owned()
+            ),
+            (
+                "no_client",
+                format!(
+                    "the client of the runtime API could not be built: {}",
+                    BuildError::Unchecked
+                )
             ),
             (
                 "unstarted",
