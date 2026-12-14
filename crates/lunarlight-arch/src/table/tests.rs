@@ -420,16 +420,16 @@ fn moth_s_core_and_features_are_core_crates_and_its_hosts_are_hosts() {
             ("lunarlight-moth-auth", Layer::MothFeatures, Role::Core),
             ("lunarlight-moth-otel", Layer::MothFeatures, Role::Core),
             ("lunarlight-moth-contract", Layer::MothFeatures, Role::Core),
-            ("lunarlight-moth-cli", Layer::MothFeatures, Role::Core),
             ("lunarlight-moth-tokio", Layer::MothHosts, Role::Host),
             ("lunarlight-moth-workers", Layer::MothHosts, Role::Host),
             ("lunarlight-moth-spin", Layer::MothHosts, Role::Host),
             ("lunarlight-moth-fastly", Layer::MothHosts, Role::Host),
             ("lunarlight-moth-lambda", Layer::MothHosts, Role::Host),
+            ("lunarlight-moth-cli", Layer::MothHosts, Role::Core),
         ]
     );
     let core: Vec<&str> = core_crates().collect();
-    for row in moth().filter(|row| row.layer != Layer::MothHosts) {
+    for row in moth().filter(|row| row.role == Role::Core) {
         assert!(core.contains(&row.name), "{} is built for wasm32", row.name);
     }
     for row in moth() {
@@ -473,8 +473,8 @@ fn every_crate_of_moth_lists_its_outside_crates_and_only_a_host_a_runtime() {
     assert_eq!(
         lists,
         [
-            ("lunarlight-moth", &["http"][..]),
-            ("lunarlight-moth-cli", &["clap"][..]),
+            ("lunarlight-moth", &["http", "serde", "serde_json"][..]),
+            ("lunarlight-moth-auth", &["http"][..]),
             ("lunarlight-moth-tokio", &["http", "hyper", "hyper-util", "tokio"][..]),
             (
                 "lunarlight-moth-workers",
@@ -490,6 +490,7 @@ fn every_crate_of_moth_lists_its_outside_crates_and_only_a_host_a_runtime() {
             ("lunarlight-moth-spin", &["http", "wasip2", "wit-bindgen"][..]),
             ("lunarlight-moth-fastly", &["fastly", "http"][..]),
             ("lunarlight-moth-lambda", &["http", "jiff", "tokio"][..]),
+            ("lunarlight-moth-cli", &["clap"][..]),
         ]
     );
     assert!(
@@ -502,12 +503,13 @@ fn every_crate_of_moth_lists_its_outside_crates_and_only_a_host_a_runtime() {
 }
 
 /// A host of Moth is built in CI for the target it runs on, which the table
-/// says for each host and for nothing else.
+/// says for each host and for nothing else: `moth-cli`, on the hosts' line,
+/// is a core crate, which the wasm32 builds compile.
 #[test]
 fn every_host_of_moth_names_the_target_it_runs_on() {
     let hosts: Vec<&str> = COMPONENTS
         .iter()
-        .filter(|row| row.layer == Layer::MothHosts)
+        .filter(|row| row.layer == Layer::MothHosts && row.role == Role::Host)
         .map(|row| row.name)
         .collect();
     let targeted: Vec<&str> = TARGETS.iter().map(|(name, _)| *name).collect();

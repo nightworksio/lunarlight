@@ -113,7 +113,7 @@ HTTP fixtures, and `doctor` reports.
    Adapters that need a runtime (reqwest, Workers `fetch`, Spin) are separate
    `lunarlight-<component>-<adapter>` crates or features off by default.
    A core crate is every component that is not such an adapter crate, and
-   each of Moth's core and feature crates (2.4). The
+   each of Moth's core and feature crates and `moth-cli` (2.4). The
    architecture test fails a core crate that reaches one of thirteen crates
    (runtimes, their executors and reactors, `async-trait`, `reqwest`,
    `hyper`) through its normal dependencies, as the committed lockfile
@@ -225,8 +225,9 @@ L3 edges     egress (+ egress-reqwest, egress-tokio, egress-fetch, egress-spin, 
 L4 proof     testkit · cassette · doctor
 moth core    moth
 moth features moth-sql · moth-queue · moth-workflow · moth-auth · moth-otel
-             moth-contract · moth-cli
+             moth-contract
 moth hosts   moth-tokio · moth-workers · moth-spin · moth-fastly · moth-lambda
+             moth-cli
 umbrella     lunarlight
 bindings     php (ext-lunarlight) · bridge · c (lunarlight.h) · python (lunarlight-native) · wasm (@nightworksio/lunarlight-wasm)
 harnesses    fuzz · redact-probe
@@ -635,11 +636,14 @@ core, its feature crates and its host crates are the three `moth` lines
 of 2.2's diagram, above the five layers and beside the umbrella: each
 names the components and adapters of the five, a feature crate names
 `moth` too and a host the feature crates whose ports it gives, and none
-names the umbrella, a binding, a harness or a tool. Each is published as
-a component is, as `lunarlight-` and its name: `lunarlight-moth`,
-`lunarlight-moth-sql`, `lunarlight-moth-tokio` and so on, and this
-specification calls each by its name alone. Its
-design is in [.docs/spec/moth.md](.docs/spec/moth.md), and why it is so in
+names the umbrella, a binding, a harness or a tool. `moth-cli`, a tool
+that drives an application, stands on the hosts' line, so that it names
+the feature crates whose commands it runs, the migrations of `moth-sql`
+among them; it names no runtime, and builds for both wasm32 targets as a
+core crate does. Each is published as a component is, as `lunarlight-`
+and its name: `lunarlight-moth`, `lunarlight-moth-sql`,
+`lunarlight-moth-tokio` and so on, and this specification calls each by
+its name alone. Its design is in [.docs/spec/moth.md](.docs/spec/moth.md), and why it is so in
 [ADR-0012](.docs/adr/0012-moth-a-framework-above-the-kit.md).
 
 ## 3. Repository layout

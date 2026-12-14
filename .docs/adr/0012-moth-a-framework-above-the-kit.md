@@ -24,8 +24,9 @@ ADR-0001's lists, runtimes, and decisions about an application's shape.
 ## Decision
 
 1. **Moth is a framework above the kit, in this repository.** Its crates
-   are `moth`, a feature crate per part an application may leave out, and
-   a host crate per host, each published as a component is, as
+   are `moth`, a feature crate per part an application may leave out, a
+   host crate per host, and `moth-cli`, the tool that drives an
+   application, beside the hosts, each published as a component is, as
    `lunarlight-` and its name: `lunarlight-moth`, `lunarlight-moth-sql`,
    `lunarlight-moth-tokio`. No crate of the kit names one of them, and
    `lunarlight-arch` holds it. Moth is optional: the kit is whole without

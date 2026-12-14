@@ -56,13 +56,16 @@ pub enum Layer {
     Moth,
     /// Moth's feature crates, each a part an application may leave out:
     /// `moth-sql`, `moth-queue`, `moth-workflow`, `moth-auth`, `moth-otel`,
-    /// `moth-contract`, `moth-cli`. Each names `moth` and the components,
-    /// and none names another.
+    /// `moth-contract`. Each names `moth` and the components, and none
+    /// names another.
     MothFeatures,
     /// Moth's host crates, the only crates of Moth that name a runtime:
     /// `moth-tokio`, `moth-workers`, `moth-spin`, `moth-fastly`,
     /// `moth-lambda`. Each names `moth`, the feature crates whose ports it
     /// gives, and the kit's adapters for its host, and none names another.
+    /// Beside them stands `moth-cli`, a tool that drives an application,
+    /// which names the feature crates whose commands it runs and is a core
+    /// crate, reaching no runtime.
     MothHosts,
     /// Above the five layers: the `lunarlight` crate, which re-exports
     /// every component behind a feature of its own (ADR-0011). It names

@@ -452,10 +452,9 @@ pub(super) const ROWS: &[Component] = &[
     },
     // Its feature crates, each a part an application may leave out, built
     // for both wasm32 targets with no runtime. Each is held to an empty
-    // list until the box that builds it says what it takes: the commands
-    // read the command line with `clap`, and auth reads a request's
-    // headers and writes its answer's in the `http` crate's types, as the
-    // core does.
+    // list until the box that builds it says what it takes: auth reads a
+    // request's headers and writes its answer's in the `http` crate's
+    // types, as the core does.
     Component {
         outside: Some(&[]),
         ..core("lunarlight-moth-sql", Layer::MothFeatures)
@@ -479,10 +478,6 @@ pub(super) const ROWS: &[Component] = &[
     Component {
         outside: Some(&[]),
         ..core("lunarlight-moth-contract", Layer::MothFeatures)
-    },
-    Component {
-        outside: Some(&["clap"]),
-        ..core("lunarlight-moth-cli", Layer::MothFeatures)
     },
     // Its hosts, the one kind of crate of Moth that names a runtime: each
     // turns its own request into an `http` crate `Request` and back, over
@@ -530,6 +525,15 @@ pub(super) const ROWS: &[Component] = &[
     Component {
         outside: Some(&["http", "jiff", "tokio"]),
         ..Row::new("lunarlight-moth-lambda", Layer::MothHosts, Role::Host)
+    },
+    // Its commands: a tool that drives an application, so it stands on the
+    // hosts' line, where it may name the feature crates whose commands it
+    // runs, as a host names those whose ports it gives. It is a core crate
+    // all the same, reaching no runtime, and reads the command line with
+    // `clap`.
+    Component {
+        outside: Some(&["clap"]),
+        ..core("lunarlight-moth-cli", Layer::MothHosts)
     },
     // The engines as a PHP extension: glue to PHP through ext-php-rs, built
     // against a PHP and run there by its own step. A workspace of its own,

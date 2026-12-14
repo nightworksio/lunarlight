@@ -40,8 +40,9 @@ What Moth is not:
 | Crate | What it holds | May name |
 |-------|---------------|----------|
 | `moth` | the core: the router, the context and its extractors, the pipeline, the entry points | kit components, and the outside crates its row lists |
-| `moth-<feature>` | a part that an application may leave out: `moth-sql`, `moth-queue`, `moth-workflow`, `moth-auth`, `moth-otel`, `moth-contract`, `moth-cli` | `moth`, kit components, and the outside crates its row lists |
+| `moth-<feature>` | a part that an application may leave out: `moth-sql`, `moth-queue`, `moth-workflow`, `moth-auth`, `moth-otel`, `moth-contract` | `moth`, kit components, and the outside crates its row lists |
 | `moth-<host>` | a host: `moth-tokio`, `moth-workers`, `moth-spin`, `moth-fastly`, `moth-lambda` | `moth`, the feature crates whose ports it gives, the kit's adapters for its host, and the outside crates its row lists |
+| `moth-cli` | the commands: a tool that drives an application, on the hosts' line | `moth`, the feature crates whose commands it runs, kit components, and the outside crates its row lists |
 
 Each crate is published as a component is, as `lunarlight-` and its
 name: `lunarlight-moth`, `lunarlight-moth-sql`, `lunarlight-moth-tokio`
@@ -55,8 +56,9 @@ kit's are:
    or tool of the kit names a crate of Moth. Moth names the kit's
    components and adapters, and not the `lunarlight` crate, which nothing
    but the bindings and the harnesses uses.
-2. **The core is runtime-free.** `moth` and every feature crate build for
-   `wasm32-unknown-unknown` and `wasm32-wasip2`, and reach none of the
+2. **The core is runtime-free.** `moth`, every feature crate and
+   `moth-cli` build for `wasm32-unknown-unknown` and `wasm32-wasip2`, and
+   reach none of the
    crates SPEC 2.1 principle 2 names. Only a host crate names `tokio`,
    `hyper`, `worker`, `wasip2` or `fastly`.
 3. **An outside crate is listed.** Each crate's row in the architecture
