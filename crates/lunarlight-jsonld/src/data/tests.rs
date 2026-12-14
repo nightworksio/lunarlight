@@ -1,6 +1,4 @@
-use lunarlight_json::Limits;
-
-use crate::{Options, read};
+use crate::{Limits, Options, read};
 
 /// A page of one block holding `json`.
 fn page(json: &str) -> String {
@@ -84,7 +82,7 @@ fn a_node_past_the_depth_is_not_taken() {
         r#"{"@type":"A","b":{"@type":"B","@graph":[{"@type":"C","d":{"@type":"D"}}]}}"#,
     );
     let at = |depth| {
-        nodes(&html, &Options::new().depth(depth))
+        nodes(&html, &Options::new().limits(Limits::new().depth(depth)))
             .into_iter()
             .map(|(_, depth, _, types)| (depth, types.concat()))
             .collect::<Vec<_>>()
@@ -184,12 +182,13 @@ fn a_block_that_is_not_json_is_skipped_and_named() {
 #[test]
 fn a_block_past_the_json_limits_is_skipped() {
     let html = page(r#"{"a":{"b":{}}}"#);
-    let deep = read(&html, &Options::new().json(Limits::new().depth(2)));
+    let within = |json| Options::new().limits(Limits::new().json(json));
+    let deep = read(&html, &within(lunarlight_json::Limits::new().depth(2)));
     let deep = deep.data();
     let kinds: Vec<&str> = deep.skipped().map(|(_, error)| error.kind()).collect();
     assert_eq!(kinds, ["too_deep"]);
     assert!(deep.nodes().is_empty());
-    let large = read(&html, &Options::new().json(Limits::new().bytes(4)));
+    let large = read(&html, &within(lunarlight_json::Limits::new().bytes(4)));
     let kinds: Vec<&str> = large.data().skipped().map(|(_, error)| error.kind()).collect();
     assert_eq!(kinds, ["too_large"]);
 }

@@ -18,9 +18,10 @@ value of it can end early.
   A block's text has the references HTML writes read, as some writers
   escape it, and a carriage return, a line feed or a tab written as it
   is inside one of its strings is taken as its escape, as writers leave
-  them there. The page is read as deep as `Options` allow, and where
-  it is too deep, or ends inside a tag, the `Page` says where reading
-  stopped and keeps every block before it.
+  them there. The page is read within the `Limits` of its
+  `Options`: one of more bytes than they read is not read at all, and
+  where one is too deep, or ends inside a tag, the `Page` says where
+  reading stopped and keeps every block before it.
 - `Page::data` reads each block as JSON, through `json`, within the
   limits of the options, and lists the ones that are not JSON. Its
   `Data::nodes` are the things the blocks describe: every object
@@ -46,12 +47,13 @@ data in a page, not as a graph a JSON-LD processor expands, and no
 `@context` is fetched or applied.
 
 With the `problem` feature, which is off by default, a
-`DurationError` explains itself as a `lunarlight_problem::Problem`.
+`DurationError` and a `Stop` explain themselves as a
+`lunarlight_problem::Problem`.
 
 Nothing here fails on a page: a block that is not JSON is skipped and
 named, and a page cut short keeps what came before the cut. Time and
-memory are linear in the page, times the depth of its HTML, which the
-options bound.
+memory are linear in the page, times the depth of its HTML, and the
+limits bound both.
 
 The answers are in `vectors/jsonld/`, for every implementation that
 reads them.

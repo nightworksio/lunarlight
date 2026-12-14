@@ -7,16 +7,17 @@
 //! # The shapes
 //!
 //! - `read/…`: `input` is `{ "html", "options" }`, the page and, where it
-//!   is given, any of `html_depth`, `depth`, `json` (`{ "bytes", "depth"
-//!   }`, the limits each block's JSON is read within) and `vocabularies` (a
-//!   list of IRIs), each left out the reader's own (512, 6, `json`'s own
-//!   and schema.org's two). `expect` is `{ "ok": {
+//!   is given, any of `page_bytes`, `html_depth`, `depth`, `json` (`{
+//!   "bytes", "depth" }`, the limits each block's JSON is read within) and
+//!   `vocabularies` (a list of IRIs), each left out the reader's own (10
+//!   MiB, 512, 6, `json`'s own and schema.org's two). `expect` is `{ "ok": {
 //!   "blocks", "skipped", "stop", "nodes" } }`: each block as `{ "span",
 //!   "text" }`, where its text is in the page in bytes and the text its JSON
 //!   is read from; each block that is not JSON as `{ "block", "error",
 //!   "at" }`, its index, `json`'s kind and the byte of its text the
 //!   refusal is at; where reading the page stopped, `{ "error", "at" }`
-//!   with `too_deep` or `syntax` and the byte of the page, or `null`; and
+//!   with `too_large`, `too_deep` or `syntax` and the byte of the page, or
+//!   `null`; and
 //!   each node, in order, as `{ "block", "depth", "path", "types" }`, the
 //!   path a list of keys and indexes from its block's own value.
 //! - `is/…`: `input` is `{ "html", "name", "options" }`, and `expect` is
@@ -37,7 +38,8 @@
 //! web page's graph and its breadcrumbs, and as careless and hostile pages
 //! are: a block broken by a `</script` in a string, a `&quot;`, a raw line
 //! end or a comma too many, a script in a comment, in raw text and in SVG,
-//! a page cut off in a tag and one nested past the bound. Each span was
+//! a page cut off in a tag, one nested past the bound and one past its
+//! bytes, a byte past the bound in the middle of a character. Each span was
 //! counted on the page as it was built, each text read by Python's
 //! `html.unescape` and the repair the crate makes, and each node found by a
 //! walk of Python's own, written from what the crate documents. Every
@@ -48,7 +50,7 @@
 mod runner {
     use std::time::Duration;
 
-    use lunarlight_json::Step;
+    use lunarlight_json::{Limits as JsonLimits, Step};
     use lunarlight_jsonld::{
         Limits, Node, Options, Page, read, read_duration, script, script_text, write_duration,
     };
@@ -59,6 +61,7 @@ mod runner {
     #[derive(Deserialize, Default)]
     #[serde(deny_unknown_fields)]
     struct Set {
+        page_bytes: Option<usize>,
         html_depth: Option<usize>,
         depth: Option<usize>,
         json: Option<Bounds>,
@@ -67,14 +70,18 @@ mod runner {
 
     impl Set {
         fn options(self) -> Options {
-            let mut options = Options::new();
+            let mut limits = Limits::new();
+            if let Some(bytes) = self.page_bytes {
+                limits = limits.page_bytes(bytes);
+            }
             if let Some(depth) = self.html_depth {
-                options = options.html_depth(depth);
+                limits = limits.html_depth(depth);
             }
             if let Some(depth) = self.depth {
-                options = options.depth(depth);
+                limits = limits.depth(depth);
             }
-            options = options.json(Bounds::set(self.json, Limits::bytes, Limits::depth));
+            limits = limits.json(Bounds::set(self.json, JsonLimits::bytes, JsonLimits::depth));
+            let mut options = Options::new().limits(limits);
             if let Some(iris) = self.vocabularies {
                 options = options.vocabularies(iris);
             }
@@ -209,7 +216,7 @@ mod runner {
             }
             _ => {
                 let Written { json: text, limits } = serde_json::from_value(given).unwrap();
-                let limits = Bounds::set(limits, Limits::bytes, Limits::depth);
+                let limits = Bounds::set(limits, JsonLimits::bytes, JsonLimits::depth);
                 match (script_text(&text, limits), script(&text, limits)) {
                     (Ok(text), Ok(element)) => {
                         json!({ "ok": { "text": text, "element": element } })

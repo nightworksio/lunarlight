@@ -117,16 +117,21 @@ and sitemaps, and the data its pages hold; the others are in
   skipped; a block the page ends in runs to its end. Its text has HTML's
   references read, as between tags, and a raw carriage return, line feed
   or tab inside one of its strings taken as its escape, as careless
-  writers leave them there. The page is read to a depth of elements, 512
-  by default; where it is too deep or ends inside a tag, reading stops,
-  the page says where (`too_deep`, `syntax`) and every block before is
-  kept.
+  writers leave them there. What a caller bounds is a `Limits`: the
+  page's bytes (10 MiB by default), the depth of its elements (512), the
+  depth of the walk (6) and `json`'s limits for each block. A page past
+  its bytes is not read, since reading costs its bytes times the depth of
+  its elements: it has no blocks and stops at the byte past the bound
+  (`too_large`). Where a page is too deep or ends inside a tag, reading
+  stops, the page says where (`too_deep`, `syntax`) and every block
+  before is kept. A stop is a refusal of the kit's one shape, with its
+  kind, its byte and its line, and words of its own.
 - `Page::data` reads each block with `json`'s reader within the caller's
   limits and names each one that is not JSON with `json`'s refusal; the
   rest are read. Its nodes are every object reached from a block's own
   value, in the order written: through arrays and `@graph`, which are
   flattened, and through any other member's value, a step deeper each, to
-  a depth of 6 by default. What `@context` holds is no node, and a member
+  the depth of the walk. What `@context` holds is no node, and a member
   a later one of its key hides is passed over.
 - A node's types are its `@type`, a string or the strings of an array,
   each full IRI in one of the caller's vocabularies (schema.org's, `https`
@@ -146,7 +151,8 @@ and sitemaps, and the data its pages hold; the others are in
   and read first, into a script element with every `<` written as
   `\u003c`, so nothing in the data closes the element or opens a comment
   in it, and a byte order mark left out. With the `problem` feature a
-  duration's refusal explains itself. Vectors under `vectors/jsonld/`.
+  duration's refusal and a page's stop explain themselves. Vectors under
+  `vectors/jsonld/`.
 - The TS package reads pages through its own HTML reader, which follows
   `xml`'s line by line, and answers the same vectors: a block's span is
   in bytes of the page's UTF-8, a node's JSON is `json`'s, and a

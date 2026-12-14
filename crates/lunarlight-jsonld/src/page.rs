@@ -8,6 +8,7 @@ use lunarlight_xml::{Element, Event, Reader, html};
 use crate::data::Data;
 use crate::options::Options;
 use crate::repair::repaired;
+use crate::stop::{Stop, StopKind, from_html};
 
 /// The type a script element's `type` names for it to hold JSON-LD, as
 /// browsers and search engines read it: whatever its case, with the space
@@ -19,7 +20,7 @@ pub const TYPE: &str = "application/ld+json";
 #[derive(Clone, PartialEq, Eq)]
 pub struct Page {
     blocks: Vec<Block>,
-    stop: Option<lunarlight_xml::Error>,
+    stop: Option<Stop>,
     options: Options,
 }
 
@@ -31,13 +32,14 @@ impl Page {
         &self.blocks
     }
 
-    /// Why reading the page stopped before its end, and at which byte: an
-    /// element past the depth of the options (`too_deep`), or a tag the page
-    /// ends inside (`syntax`), as a page cut off on its way often does.
-    /// `None` where the whole page was read. Every block before the stop is
-    /// kept, and one it stops inside ends there.
+    /// Why reading the page stopped before its end, and at which byte: a
+    /// page past the bytes of the limits (`too_large`), which is not read at
+    /// all, an element past their depth (`too_deep`), or a tag the page ends
+    /// inside (`syntax`), as a page cut off on its way often does. `None`
+    /// where the whole page was read. Every block before the stop is kept,
+    /// and one it stops inside ends there.
     #[must_use]
-    pub const fn stop(&self) -> Option<lunarlight_xml::Error> {
+    pub const fn stop(&self) -> Option<Stop> {
         self.stop
     }
 
@@ -102,8 +104,12 @@ impl fmt::Debug for Block {
     }
 }
 
-/// The JSON-LD blocks of `html`, found through `xml`'s HTML reader as
-/// deep as `options` allow.
+/// The JSON-LD blocks of `html`, found through `xml`'s HTML reader within
+/// the limits of `options`.
+///
+/// A page of more bytes than the limits read is not read: it has no
+/// blocks, and stops with [`StopKind::TooLarge`] at the first byte past
+/// them. Any other is read as deep as the limits allow.
 ///
 /// A block is a `script` element whose `type` is [`TYPE`]. Its text is the
 /// raw text up to where a browser ends the element: the first `</script`,
@@ -119,9 +125,18 @@ impl fmt::Debug for Block {
 /// no block.
 #[must_use]
 pub fn read(html: &str, options: &Options) -> Page {
+    let limits = options.read_within();
+    let most = limits.most_page_bytes();
+    if html.len() > most {
+        return Page {
+            blocks: Vec::new(),
+            stop: Some(Stop::new(StopKind::TooLarge { limit: most }, html, most)),
+            options: options.clone(),
+        };
+    }
     let mut reader = Reader::new(
         html,
-        lunarlight_xml::Options::new(options.most_html_depth()).html(),
+        lunarlight_xml::Options::new(limits.most_html_depth()).html(),
     );
     let mut blocks = Vec::new();
     // The block whose start tag was just read, waiting for its text.
@@ -130,7 +145,7 @@ pub fn read(html: &str, options: &Options) -> Page {
         let event = match reader.read() {
             Ok(Event::Eof) => break None,
             Ok(event) => event,
-            Err(error) => break Some(error),
+            Err(error) => break Some(from_html(error, html)),
         };
         if let Some(at) = opened.take() {
             if let Event::Text(text) = &event {

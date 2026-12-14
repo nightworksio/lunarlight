@@ -5,7 +5,7 @@
 use lunarlight_testkit::tables::Tables;
 use serde_json::json;
 
-use crate::{DEPTH, DurationError, HTML_DEPTH, TYPE, VOCABULARIES};
+use crate::{DEPTH, DurationError, HTML_DEPTH, PAGE_BYTES, TYPE, VOCABULARIES};
 
 #[test]
 fn the_tables_are_the_constants() {
@@ -15,6 +15,7 @@ fn the_tables_are_the_constants() {
             "DEPTH": DEPTH,
             "DURATION_KINDS": kinds,
             "HTML_DEPTH": HTML_DEPTH,
+            "PAGE_BYTES": PAGE_BYTES,
             "TYPE": TYPE,
             "VOCABULARIES": VOCABULARIES,
         }))

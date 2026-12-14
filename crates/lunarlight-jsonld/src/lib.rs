@@ -16,9 +16,10 @@
 //!   A block's text has the references HTML writes read, as some writers
 //!   escape it, and a carriage return, a line feed or a tab written as it
 //!   is inside one of its strings is taken as its escape, as writers leave
-//!   them there. The page is read as deep as [`Options`] allow, and where
-//!   it is too deep, or ends inside a tag, the [`Page`] says where reading
-//!   stopped and keeps every block before it.
+//!   them there. The page is read within the [`Limits`] of its
+//!   [`Options`]: one of more bytes than they read is not read at all, and
+//!   where one is too deep, or ends inside a tag, the [`Page`] says where
+//!   reading stopped and keeps every block before it.
 //! - [`Page::data`] reads each block as JSON, through `json`, within the
 //!   limits of the options, and lists the ones that are not JSON. Its
 //!   [`Data::nodes`] are the things the blocks describe: every object
@@ -44,12 +45,13 @@
 //! `@context` is fetched or applied.
 //!
 //! With the `problem` feature, which is off by default, a
-//! [`DurationError`] explains itself as a `lunarlight_problem::Problem`.
+//! [`DurationError`] and a [`Stop`] explain themselves as a
+//! `lunarlight_problem::Problem`.
 //!
 //! Nothing here fails on a page: a block that is not JSON is skipped and
 //! named, and a page cut short keeps what came before the cut. Time and
-//! memory are linear in the page, times the depth of its HTML, which the
-//! options bound.
+//! memory are linear in the page, times the depth of its HTML, and the
+//! limits bound both.
 //!
 //! The answers are in `vectors/jsonld/`, for every implementation that
 //! reads them.
@@ -63,22 +65,21 @@
 
 mod data;
 mod duration;
+mod limits;
 mod options;
 mod page;
 #[cfg(feature = "problem")]
 mod problem;
 mod repair;
 mod script;
+mod stop;
 #[cfg(test)]
 mod tables;
 
 pub use data::{Data, Node};
 pub use duration::{DurationError, MOST_SECONDS, read_duration, write_duration};
-pub use options::{DEPTH, HTML_DEPTH, Options, VOCABULARIES};
+pub use limits::{DEPTH, HTML_DEPTH, Limits, PAGE_BYTES};
+pub use options::{Options, VOCABULARIES};
 pub use page::{Block, Page, TYPE, read};
 pub use script::{script, script_text};
-
-/// The limits of the JSON a block is read within, and of the JSON a
-/// script is written from: `json`'s own, so that a caller sets them as it
-/// sets them for any JSON it reads.
-pub use lunarlight_json::Limits;
+pub use stop::{Stop, StopKind};

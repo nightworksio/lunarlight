@@ -27,7 +27,7 @@ pub struct Data<'p> {
 
 impl<'p> Data<'p> {
     pub(crate) fn new(page: &'p Page) -> Self {
-        let options = JsonOptions::new().limits(page.options().json_limits());
+        let options = JsonOptions::new().limits(page.options().read_within().json_limits());
         Self {
             read: page
                 .blocks()
@@ -70,7 +70,7 @@ impl<'p> Data<'p> {
     #[must_use]
     pub fn nodes(&self) -> Vec<Node<'_>> {
         let mut nodes = Vec::new();
-        let most = self.options.most_depth();
+        let most = self.options.read_within().most_depth();
         for (block, read) in self.read.iter().enumerate() {
             let Ok(document) = read else {
                 continue;

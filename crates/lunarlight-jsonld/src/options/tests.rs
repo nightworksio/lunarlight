@@ -3,9 +3,7 @@ use super::*;
 #[test]
 fn the_options_are_the_crate_s_own_until_set() {
     let options = Options::new();
-    assert_eq!(options.most_html_depth(), 512);
-    assert_eq!(options.most_depth(), 6);
-    assert_eq!(options.json_limits(), Limits::new());
+    assert_eq!(options.read_within(), Limits::new());
     assert_eq!(
         options.vocabulary_iris(),
         ["https://schema.org/", "http://schema.org/"]
@@ -15,18 +13,16 @@ fn the_options_are_the_crate_s_own_until_set() {
 
 #[test]
 fn each_option_is_set_alone() {
+    let limits = Limits::new().html_depth(3).depth(0);
     let options = Options::new()
-        .html_depth(3)
-        .depth(0)
-        .json(Limits::new().bytes(10).depth(2))
+        .limits(limits)
         .vocabularies(["https://example.com/vocab#"]);
-    assert_eq!(options.most_html_depth(), 3);
-    assert_eq!(options.most_depth(), 0);
-    assert_eq!(options.json_limits(), Limits::new().bytes(10).depth(2));
+    assert_eq!(options.read_within(), limits);
     assert_eq!(options.vocabulary_iris(), ["https://example.com/vocab#"]);
-    let other = Options::new().depth(2);
-    assert_eq!(other.most_html_depth(), HTML_DEPTH);
+    let other = Options::new().limits(limits);
     assert_eq!(other.vocabulary_iris().len(), 2);
+    let own = Options::new().vocabularies(["https://example.com/"]);
+    assert_eq!(own.read_within(), Limits::new());
 }
 
 #[test]

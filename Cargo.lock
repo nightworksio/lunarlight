@@ -2445,6 +2445,7 @@ name = "lunarlight-jsonld"
 version = "0.0.0"
 dependencies = [
  "lunarlight-json",
+ "lunarlight-lines",
  "lunarlight-problem",
  "lunarlight-testkit",
  "lunarlight-units",

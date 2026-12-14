@@ -1,0 +1,21 @@
+{
+  "component": "jsonld",
+  "case": "read/a-bound-inside-a-character-stops-the-page-at-the-bound",
+  "input": {
+    "html": "<p>é</p><script type=\"application/ld+json\">{\"@type\":\"Recipe\"}</script>",
+    "options": {
+      "page_bytes": 4
+    }
+  },
+  "expect": {
+    "ok": {
+      "blocks": [],
+      "skipped": [],
+      "stop": {
+        "error": "too_large",
+        "at": 4
+      },
+      "nodes": []
+    }
+  }
+}

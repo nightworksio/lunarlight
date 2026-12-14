@@ -4,7 +4,8 @@
 //! The first byte of the input chooses options that are the defaults or
 //! small; the rest is the text.
 //!
-//! A page read holds blocks in order, each within the page and before
+//! A page past its bytes holds no block and stops at the bound; any other
+//! page read holds blocks in order, each within the page and before
 //! where reading stopped, and a block's text is its span's own where
 //! nothing in it is read or repaired. Every block not read as JSON is
 //! named once, with a refusal within its text, and every node is of a
@@ -20,16 +21,22 @@
 use std::collections::HashSet;
 
 use libfuzzer_sys::fuzz_target;
-use lunarlight_json::{Options as Json, parse};
+use lunarlight_json::{Limits as JsonLimits, Options as Json, parse};
 use lunarlight_jsonld::{
     Limits, MOST_SECONDS, Options, TYPE, read, read_duration, script, script_text, write_duration,
 };
 
 fn page(html: &str, options: &Options) {
     let page = read(html, options);
+    let limits = options.read_within();
     let end = page.stop().map_or(html.len(), |stop| {
-        assert!(matches!(stop.kind(), "too_deep" | "syntax"), "{stop:?}");
-        assert!(stop.at() <= html.len());
+        if stop.kind() == "too_large" {
+            assert!(html.len() > limits.most_page_bytes() && page.blocks().is_empty());
+            assert_eq!(stop.at(), limits.most_page_bytes());
+        } else {
+            assert!(matches!(stop.kind(), "too_deep" | "syntax"), "{stop:?}");
+            assert!(stop.at() <= html.len());
+        }
         stop.at()
     });
     let mut after = 0;
@@ -54,7 +61,7 @@ fn page(html: &str, options: &Options) {
     for node in data.nodes() {
         assert!(node.block() >= last && !skipped.contains(&node.block()));
         last = node.block();
-        assert!(node.depth() <= options.most_depth());
+        assert!(node.depth() <= limits.most_depth());
         for name in node.types() {
             // A name that is itself an IRI may be read again as a shorter
             // one, so only a name with no scheme is held to its own match.
@@ -74,13 +81,13 @@ fn duration(text: &str) {
     }
 }
 
-fn written(json: &str, limits: Limits) {
+fn written(json: &str, limits: JsonLimits) {
     let (Ok(text), Ok(element)) = (script_text(json, limits), script(json, limits)) else {
         assert!(script_text(json, limits).is_err() && script(json, limits).is_err());
         return;
     };
     assert!(!text.contains('<'));
-    assert!(parse(&text, &Json::new().limits(Limits::new())).is_ok(), "{text}");
+    assert!(parse(&text, &Json::new().limits(JsonLimits::new())).is_ok(), "{text}");
     let open = format!("<script type=\"{TYPE}\">");
     assert_eq!(element, format!("{open}{text}</script>"));
     let page = read(&element, &Options::new());
@@ -100,14 +107,17 @@ fuzz_target!(|data: &[u8]| {
         return;
     };
     let options = if choices & 1 != 0 {
-        Options::new()
-            .html_depth(4)
-            .depth(1)
-            .json(Limits::new().bytes(256).depth(4))
+        Options::new().limits(
+            Limits::new()
+                .page_bytes(4096)
+                .html_depth(4)
+                .depth(1)
+                .json(JsonLimits::new().bytes(256).depth(4)),
+        )
     } else {
         Options::new()
     };
     page(text, &options);
     duration(text);
-    written(text, options.json_limits());
+    written(text, options.read_within().json_limits());
 });

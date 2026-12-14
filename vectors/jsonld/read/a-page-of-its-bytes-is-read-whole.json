@@ -1,0 +1,35 @@
+{
+  "component": "jsonld",
+  "case": "read/a-page-of-its-bytes-is-read-whole",
+  "input": {
+    "html": "<p>é</p><script type=\"application/ld+json\">{\"@type\":\"Recipe\"}</script>",
+    "options": {
+      "page_bytes": 71
+    }
+  },
+  "expect": {
+    "ok": {
+      "blocks": [
+        {
+          "span": [
+            44,
+            62
+          ],
+          "text": "{\"@type\":\"Recipe\"}"
+        }
+      ],
+      "skipped": [],
+      "stop": null,
+      "nodes": [
+        {
+          "block": 0,
+          "depth": 0,
+          "path": [],
+          "types": [
+            "Recipe"
+          ]
+        }
+      ]
+    }
+  }
+}

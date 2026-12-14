@@ -15,6 +15,7 @@
     ]
   ],
   "HTML_DEPTH": 512,
+  "PAGE_BYTES": 10485760,
   "TYPE": "application/ld+json",
   "VOCABULARIES": [
     "https://schema.org/",

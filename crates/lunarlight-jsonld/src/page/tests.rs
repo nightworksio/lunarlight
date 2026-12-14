@@ -1,4 +1,10 @@
 use super::*;
+use crate::Limits;
+
+/// The options that read a page at most `depth` deep.
+fn deep(depth: usize) -> Options {
+    Options::new().limits(Limits::new().html_depth(depth))
+}
 
 /// Each block of `html` as where it is and its text.
 fn blocks(html: &str) -> Vec<(Range<usize>, String)> {
@@ -143,12 +149,12 @@ fn a_page_too_deep_keeps_what_came_before_the_stop() {
         "<div><div><div>",
         r#"<script type="application/ld+json">[2]</script>"#,
     );
-    let page = read(html, &Options::new().html_depth(2));
+    let page = read(html, &deep(2));
     assert_eq!(page.blocks().len(), 1);
     let stop = page.stop().unwrap();
     assert_eq!((stop.kind(), stop.at()), ("too_deep", 57));
-    assert_eq!(read(html, &Options::new().html_depth(3)).blocks().len(), 1);
-    let whole = read(html, &Options::new().html_depth(4));
+    assert_eq!(read(html, &deep(3)).blocks().len(), 1);
+    let whole = read(html, &deep(4));
     assert_eq!(whole.blocks().len(), 2);
     assert_eq!(whole.stop(), None);
     // A tag cut off in a script's raw text is text, and stops nothing.
@@ -168,6 +174,26 @@ fn a_page_too_deep_keeps_what_came_before_the_stop() {
     assert_eq!(blocks(html), [(40..40, String::new())]);
     let stop = page.stop().unwrap();
     assert_eq!((stop.kind(), stop.at()), ("syntax", 40));
+}
+
+#[test]
+fn a_page_past_its_bytes_is_not_read() {
+    // Seven bytes of UTF-8 in five characters.
+    let html = "\u{e9}\u{e9}<b>";
+    let short = |most| Options::new().limits(Limits::new().page_bytes(most));
+    let page = read(html, &short(6));
+    assert!(page.blocks().is_empty());
+    let stop = page.stop().unwrap();
+    assert_eq!(stop.reason(), StopKind::TooLarge { limit: 6 });
+    assert_eq!((stop.kind(), stop.at(), stop.line()), ("too_large", 6, 1));
+    assert_eq!(stop.to_string(), "line 1: the page is larger than 6 bytes");
+    assert_eq!(read(html, &short(7)).stop(), None);
+    // The bound is held before the page is read, so a block in it is not
+    // found.
+    let html = r#"<script type="application/ld+json">[1]</script>"#;
+    assert!(read(html, &short(html.len() - 1)).blocks().is_empty());
+    assert_eq!(read(html, &short(html.len())).blocks().len(), 1);
+    assert_eq!(read("", &short(0)).stop(), None);
 }
 
 #[test]
