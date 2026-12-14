@@ -85,5 +85,8 @@ mod tests {
             assert!(explained.todo().starts_with(todo), "{}", explained.todo());
             assert_eq!(explained.detail(), Some(error.to_string().as_str()));
         }
+        // The flow asks for its page once the session is open.
+        let answered = One.answer(Response::new(200, Headers::default(), ""));
+        assert!(matches!(answered, Ok(Step::Done(()))));
     }
 }

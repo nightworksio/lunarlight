@@ -281,9 +281,13 @@ impl<C: Clock> Session<C> {
 enum State {
     /// Nothing asked for yet.
     Idle,
-    /// The sign-in is sent, and `pending` waits for the session it opens;
-    /// `again` where `pending` was refused once.
-    SigningIn { pending: Request, again: bool },
+    /// The sign-in to `url` is sent, and `pending` waits for the session
+    /// it opens; `again` where `pending` was refused once.
+    SigningIn {
+        url: SecretText,
+        pending: Request,
+        again: bool,
+    },
     /// `request` is sent carrying the session opened `opened` times;
     /// `again` where it was refused once.
     Sending {
@@ -324,6 +328,7 @@ impl<C: Clock, F: Flow> Signed<'_, C, F> {
         {
             let sign_in = sign_in.clone();
             self.state = State::SigningIn {
+                url: sign_in.url.clone(),
                 pending: request,
                 again,
             };
@@ -360,12 +365,12 @@ where
     fn answer(&mut self, response: Response) -> Result<Step<Self::Output>, Self::Error> {
         let session = self.session;
         match std::mem::replace(&mut self.state, State::Idle) {
-            State::SigningIn { pending, again } => {
-                let Opening::SignIn(sign_in) = &session.opening else {
-                    // Only a session signed in to signs in.
-                    return Ok(Step::Send(self.sending(pending, again)));
-                };
-                let kept = session.keep(&sign_in.url, &response);
+            State::SigningIn {
+                url,
+                pending,
+                again,
+            } => {
+                let kept = session.keep(&url, &response);
                 if !response.succeeded() {
                     return Err(SessionError::new(SessionKind::Refused, &response).into());
                 }
