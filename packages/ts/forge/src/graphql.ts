@@ -81,12 +81,46 @@ export function data<T>(
     response: HttpResponse,
     read: (node: Node) => T,
 ): T | undefined {
-    const found = members(root(checked(forge, response)));
-    const given = maybe(found, 'data');
-    const answered = given === undefined ? undefined : read(given);
-    const errors = listed(found, 'errors');
+    return answered(forge, response, read, false);
+}
+
+/**
+ * The data a query of one thing answered, as {@link data} reads it: none where the forge says the
+ * thing the query asks of is not there, as GitHub answers a `repository` it has no such one of, or
+ * shows none of to the token, with `null` and an error of the type `NOT_FOUND` at that field. A
+ * listing reads that as it reads a repository answered `null`: nothing on its first page, and gone
+ * on a later one.
+ *
+ * @throws {ForgeError} as {@link data} says, where any error it lists is another, or is at a field
+ *   below the query's own
+ */
+export function found<T>(
+    forge: Forge,
+    response: HttpResponse,
+    read: (node: Node) => T,
+): T | undefined {
+    return answered(forge, response, read, true);
+}
+
+/**
+ * The data `forge` answered, as {@link data} reads it; and none where `one` says the query asks of
+ * one thing, and every error says it is not there.
+ */
+function answered<T>(
+    forge: Forge,
+    response: HttpResponse,
+    read: (node: Node) => T,
+    one: boolean,
+): T | undefined {
+    const envelope = members(root(checked(forge, response)));
+    const given = maybe(envelope, 'data');
+    const answer = given === undefined ? undefined : read(given);
+    const errors = listed(envelope, 'errors');
     if (errors.length === 0) {
-        return answered;
+        return answer;
+    }
+    if (one && errors.every(notThere)) {
+        return undefined;
     }
     const said = errors.flatMap((error) => {
         // Each error is read as any JSON is, its `message` the last it writes.
@@ -100,6 +134,24 @@ export function data<T>(
         throw limitedInBody(response, said.join('; '));
     }
     throw declined(response.status, said.join('; '));
+}
+
+/** The type of the error GitHub's GraphQL API lists where what a field names is not there. */
+const NOT_FOUND = 'NOT_FOUND';
+
+/**
+ * Whether `error` says the field the query asks of is not there: of the type `NOT_FOUND`, at a path
+ * of that one field. One at a field below it says a part of the thing is not there, which is no
+ * answer of it.
+ */
+function notThere(error: Node): boolean {
+    const path = lastIn(error, 'path');
+    return (
+        textOf(error, 'type') === NOT_FOUND &&
+        path?.kind === 'array' &&
+        path.children.length === 1 &&
+        path.children[0]?.kind === 'string'
+    );
 }
 
 /**
@@ -164,9 +216,9 @@ export interface Connection<W> {
  * @internal
  */
 export function connectionIn<W>(node: Node, read: (node: Node) => W): Connection<W> {
-    const found = members(node);
-    const nodes = items(needed(found, 'nodes')).map(read);
-    const info = members(needed(found, 'pageInfo'));
+    const page = members(node);
+    const nodes = items(needed(page, 'nodes')).map(read);
+    const info = members(needed(page, 'pageInfo'));
     return { nodes, next: needFlag(info, 'hasNextPage'), cursor: maybeText(info, 'endCursor') };
 }
 

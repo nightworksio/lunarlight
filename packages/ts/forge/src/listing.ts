@@ -378,13 +378,14 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
      * The page `response` answered, every item it lists weighed where `weighing`, as a poll reads
      * it, or else its items alone; or nothing where the forge has no such listing, or shows none to
      * the token: a first page not there, or a first GraphQL answer that names no such project or
-     * connection.
+     * connection, or says what it asks of is not there.
      *
      * @internal
      * @throws {ForgeError} where the forge refuses the page, or answers one that is too long or not
-     *   a listing, or a GraphQL answer that lists errors; `missing` where a later GraphQL answer
-     *   names no such project or connection, so that the pages read before it are not taken for
-     *   the whole listing, nor thrown away as if there were none
+     *   a listing, or a GraphQL answer that lists other errors; `missing` where a later GraphQL
+     *   answer names no such project or connection, or says what it asks of is not there, so that
+     *   the pages read before it are not taken for the whole listing, nor thrown away as if there
+     *   were none
      */
     read(response: HttpResponse, weighing: boolean): Read<T> | undefined {
         const forge = this.#api.forge();

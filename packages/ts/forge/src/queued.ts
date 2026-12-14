@@ -8,7 +8,7 @@ import type { Node } from '@nightworksio/lunarlight-json';
 import { Account, type Page, type Weighed } from './account.ts';
 import { ForgeError } from './error.ts';
 import type { Forge } from './forge.ts';
-import { type Connection, connectionIn, data, graphedOf } from './graphql.ts';
+import { type Connection, connectionIn, found, graphedOf } from './graphql.ts';
 import { type Graphed, Listing } from './listing.ts';
 import type { Moment } from './moment.ts';
 import { segment } from './names.ts';
@@ -227,14 +227,15 @@ function connection(node: Node): Connection<Written> | undefined {
 
 /**
  * One page of a GitHub branch's merge queue, and the cursor the next begins after: nothing where
- * GitHub has no such repository, or the branch no queue.
+ * GitHub has no such repository, or shows none to the token, which it answers with an error that
+ * says so, or the branch has no queue.
  *
  * @throws {ForgeError} where GitHub refuses the page, answers one that is too long or not a page of
- *   entries, or lists errors, which `declined` says, or `rate_limited` where they are the rate
+ *   entries, or lists other errors, which `declined` says, or `rate_limited` where they are the rate
  *   limit's; and `malformed` where it says there is a next page but names no cursor for it
  */
 function page(forge: Forge, response: HttpResponse): Graphed<QueueEntry> | undefined {
-    const read = data(forge, response, connection);
+    const read = found(forge, response, connection);
     return read === undefined ? undefined : graphedOf(read, entry);
 }
 

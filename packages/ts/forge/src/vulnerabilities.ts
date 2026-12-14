@@ -14,7 +14,7 @@ import {
 } from './alert.ts';
 import { ForgeError } from './error.ts';
 import type { Forge, Which } from './forge.ts';
-import { type Connection, connectionIn, data, globalNumber, graphedOf } from './graphql.ts';
+import { type Connection, connectionIn, found, globalNumber, graphedOf } from './graphql.ts';
 import { type Graphed, Listing } from './listing.ts';
 import { at, atAny, malformed, maybe, maybeText, members, text } from './read.ts';
 import type { Repository } from './repository.ts';
@@ -162,11 +162,11 @@ function connection(node: Node): Connection<Written> | undefined {
  * token, as it does on a tier without them.
  *
  * @throws {ForgeError} where GitLab refuses the page, answers one that is too long or not a page of
- *   vulnerabilities, or lists errors, which `declined` says, or `rate_limited` where they are the
- *   rate limit's; and `malformed` where it says there is a next page but names no cursor for it
+ *   vulnerabilities, or lists errors other than that the project is not there, which `declined`
+ *   says, or `rate_limited` where they are the rate limit's; and `malformed` where it says there is a next page but names no cursor for it
  */
 function page(forge: Forge, response: HttpResponse): Graphed<Alert> | undefined {
-    const read = data(forge, response, connection);
+    const read = found(forge, response, connection);
     return read === undefined
         ? undefined
         : graphedOf(read, (node) => alertWeighed(vulnerability(node)));

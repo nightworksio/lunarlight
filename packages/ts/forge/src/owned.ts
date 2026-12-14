@@ -8,7 +8,7 @@ import type { Node } from '@nightworksio/lunarlight-json';
 
 import type { Page, Weighed } from './account.ts';
 import type { Forge } from './forge.ts';
-import { type Connection, connectionIn, data, globalNumber, graphedOf } from './graphql.ts';
+import { type Connection, connectionIn, found, globalNumber, graphedOf } from './graphql.ts';
 import { type Graphed, Listing } from './listing.ts';
 import type { Moment } from './moment.ts';
 import type { Owner } from './owner.ts';
@@ -298,13 +298,13 @@ function connection(node: Node, read: (node: Node) => Written): Connection<Writt
  * nothing where the forge has no such owner, or shows none to the token.
  *
  * @throws {ForgeError} where the forge refuses the page, answers one that is too long or not a page
- *   of repositories, or lists errors, which `declined` says, or `rate_limited` where they are the
- *   rate limit's; and `malformed` where it says there is a next page but names no cursor for it
+ *   of repositories, or lists errors other than that the owner is not there, which `declined`
+ *   says, or `rate_limited` where they are the rate limit's; and `malformed` where it says there is a next page but names no cursor for it
  */
 function page(forge: Forge, response: HttpResponse): Graphed<OwnedRepository> | undefined {
     const read = forge === 'gitlab' ? labWritten : hubWritten;
-    const found = data(forge, response, (node) => connection(node, read));
-    return found === undefined ? undefined : graphedOf(found, (written) => weighed(made(written)));
+    const named = found(forge, response, (node) => connection(node, read));
+    return named === undefined ? undefined : graphedOf(named, (written) => weighed(made(written)));
 }
 
 /** A repository, as Forgejo's REST API lists an owner's. */

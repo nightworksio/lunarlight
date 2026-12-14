@@ -180,6 +180,36 @@ describe('a GraphQL error', () => {
     });
 });
 
+describe('a GraphQL query of one thing', () => {
+    const login = (node: Node): string => text(members(node), 'login');
+    const errored = (errors: string): HttpResponse => response(200, `{"errors": ${errors}}`);
+
+    test('finds nothing where the forge says it is not there', () => {
+        const gone = response(
+            200,
+            '{"data": null, "errors": [{"type": "NOT_FOUND", "path": ["viewer"], "message": "Could not resolve to a User."}]}',
+            [['x-ratelimit-remaining', '0']],
+        );
+        expect(found('github', gone, login)).toBeUndefined();
+        // A write's errors say why it was refused, whatever their type.
+        expect(kindOf(() => data('github', gone, login))).toBe('declined');
+        for (const errors of [
+            '[{"type": "NOT_FOUND", "path": ["viewer", "login"]}]',
+            '[{"type": "NOT_FOUND", "path": [0]}]',
+            '[{"type": "NOT_FOUND", "path": "viewer"}]',
+            '[{"type": "NOT_FOUND"}]',
+            '[{"type": "FORBIDDEN", "path": ["viewer"]}]',
+            '[{"type": "NOT_FOUND", "path": ["viewer"]}, {"message": "x"}]',
+        ]) {
+            expect(
+                kindOf(() => found('github', errored(errors), login)),
+                errors,
+            ).toBe('declined');
+        }
+        expect(found('github', response(200, '{"data": {"login": "a"}}'), login)).toBe('a');
+    });
+});
+
 describe("a GraphQL connection's page", () => {
     const read = (body: string): Graphed<string> => {
         const connection = connectionIn(root(body), textIn);
