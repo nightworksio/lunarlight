@@ -533,6 +533,11 @@ pub const SPEC: Spec<Layer> = Spec {
             word: "wasm",
             column: "wasm module",
         },
+        Binding {
+            name: "lunarlight-c",
+            word: "c",
+            column: "C ABI",
+        },
     ],
 };
 

@@ -46,7 +46,10 @@ module, `@nightworksio/lunarlight-wasm`, each carrying every component it
 holds by default. Beside the extension is one Composer package,
 `nightworksio/lunarlight`, which requires it at its own version and
 declares its classes for an analysis and an editor; beside the module is
-an npm package per component, with the same API.
+an npm package per component, with the same API. Any other language that
+calls C, a mobile plugin's Swift or Kotlin among them, gets `lunarlight-c`:
+the engines as a C ABI with its header, `lunarlight.h`, and a secret as a
+handle beside them.
 
 In PHP the extension is the one implementation, and a host that cannot
 load it, as shared hosting or NativePHP, is not served. A TypeScript
