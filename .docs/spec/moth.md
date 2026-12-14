@@ -897,9 +897,9 @@ credential is a `Secret`, and nothing prints one.
   it to be carried, and the span is a child of the request's
   `traceparent`; a service at the edge of what it trusts is traced with
   `restarting`, and begins a trace of its own for each request. A
-  `tracestate` of more than its 32 members is refused whole, and the trace
-  goes on without it, rather than cut to the members a service might not
-  have chosen. A span that ends waits in a queue of bounded length, which
+  `tracestate` of more than 32 members, the most W3C Trace Context allows,
+  is refused whole, and the trace goes on without it, rather than cut to
+  members its sender did not choose. A span that ends waits in a queue of bounded length, which
   counts and drops what it cannot hold, and is sent as OTLP/HTTP in JSON,
   through the client the application's requests go through, by the
   core's `After`: the work an application does once it has answered,
