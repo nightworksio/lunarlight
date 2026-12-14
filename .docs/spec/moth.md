@@ -250,10 +250,11 @@ WebSocket.
   clock and its random bytes, which each request's id is drawn from as
   well.
 - **What it answers itself.** A status alone, and a line on the standard
-  error, through a redactor: `500` where the configuration could not be
-  read, the application could not be built or did not start, or the
-  answer waited; `400` where the request is no `http` request or its body
-  broke off.
+  error, through the application's redactor or, where there is no
+  application, one of the rules that ship: `503` where the configuration
+  could not be read, or the application could not be built or did not
+  start; `400` where the request is no `http` request or its body broke
+  off; and `500` where the start or the answer waited.
 
 Its mapping and its tick are tested off the target, the tick over SQLite
 in memory. CI builds an example component, serves it with two instances

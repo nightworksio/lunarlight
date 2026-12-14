@@ -61,9 +61,16 @@ fn a_response_sent_shows_no_value_and_no_body() {
 }
 
 #[test]
-fn a_status_alone_is_sent_with_no_field_and_no_body() {
-    let sent = Sent::status(500);
-    assert_eq!(sent.status, 500);
-    assert!(sent.fields.is_empty());
-    assert!(sent.body.is_empty());
+fn what_the_application_could_not_answer_is_a_status_alone() {
+    for (unserved, status) in [
+        (Unserved::Unbuilt, 503),
+        (Unserved::Unstarted, 503),
+        (Unserved::Unread, 400),
+        (Unserved::Waited, 500),
+    ] {
+        let sent = Sent::unserved(unserved);
+        assert_eq!(sent.status, status, "{unserved}");
+        assert!(sent.fields.is_empty());
+        assert!(sent.body.is_empty());
+    }
 }

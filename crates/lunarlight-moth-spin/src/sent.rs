@@ -3,7 +3,7 @@
 use std::fmt;
 
 use http::header::CONTENT_LENGTH;
-use lunarlight_moth::Response;
+use lunarlight_moth::{Response, Unserved};
 
 /// A response as `wasi:http` takes one: its status, its fields in order,
 /// and its body whole.
@@ -54,14 +54,10 @@ impl Sent {
         }
     }
 
-    /// A response of `status` alone, with no field and no body: what a
-    /// component answers where its application could not.
-    pub(crate) const fn status(status: u16) -> Self {
-        Self {
-            status,
-            fields: Vec::new(),
-            body: Vec::new(),
-        }
+    /// What a component answers where its application could not, as
+    /// `unserved` says: a status alone, with no field and no body.
+    pub(crate) fn unserved(unserved: Unserved) -> Self {
+        Self::of(unserved.response(), false)
     }
 }
 

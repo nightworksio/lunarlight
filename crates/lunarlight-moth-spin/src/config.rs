@@ -5,10 +5,8 @@ use std::fmt;
 use std::time::Duration;
 
 use lunarlight_secret::{Secret, SecretError, Secrets};
-
-/// The variable [`Config::from_secrets`] reads a database's address from,
-/// as most hosts name it.
-pub const DATABASE_URL: &str = "DATABASE_URL";
+use lunarlight_store::address::Address;
+pub use lunarlight_store::address::{DATABASE_URL, Unaddressed};
 
 /// The database a component has unless it is told another: Spin's own
 /// SQLite, which every component that names it under `sqlite_databases`
@@ -18,12 +16,6 @@ const DEFAULT: &str = "default";
 /// How long a transaction waits for another component to let go of a
 /// SQLite database, unless the configuration says otherwise.
 const BUSY: Duration = Duration::from_secs(5);
-
-/// The beginnings of a Postgres server's address.
-const POSTGRES: [&str; 2] = ["postgres://", "postgresql://"];
-
-/// The beginning of a SQLite database's address, before its label.
-const SQLITE: &str = "sqlite:";
 
 /// How a Spin component is run.
 ///
@@ -107,34 +99,38 @@ impl Backend {
         }
     }
 
-    /// The database `address` names:
+    /// The database `address` names, as `lunarlight_store`'s `Address`
+    /// reads it:
     ///
     /// - `postgres://…` or `postgresql://…`, a Postgres server;
-    /// - `sqlite:` and a label, a SQLite database of Spin's, as
-    ///   `sqlite:default`, waited for five seconds while another component
-    ///   writes to it.
+    /// - `sqlite:` and a label, or `sqlite://` and a label, a SQLite
+    ///   database of Spin's, as `sqlite:default`, waited for five seconds
+    ///   while another component writes to it.
     ///
     /// # Errors
     ///
-    /// [`ConfigError::Unaddressed`] where `address` names neither, or names
-    /// no label after `sqlite:`. The error names the secret, and never
-    /// quotes it.
+    /// [`ConfigError::Unaddressed`] where `address` names neither, names
+    /// no label after `sqlite:`, names one with options after a `?`, or
+    /// names a database in memory, which Spin keeps none of. The error
+    /// names the secret, and never quotes it.
     pub fn from_address(address: Secret<String>) -> Result<Self, ConfigError> {
-        let text = address.expose();
-        if POSTGRES.iter().any(|scheme| text.starts_with(scheme)) {
-            return Ok(Self::Postgres {
-                address,
-                roots: None,
-            });
-        }
         let unaddressed = |why| ConfigError::Unaddressed {
             address: address.redacted(),
             why,
         };
-        match text.strip_prefix(SQLITE) {
-            Some("") => Err(unaddressed(Unaddressed::NoLabel)),
+        let label = match Address::read(&address) {
+            Ok(Address::Postgres) => None,
+            Ok(Address::Sqlite(label)) => Some(label.to_owned()),
+            Ok(Address::Memory) => return Err(unaddressed(Unaddressed::Memory)),
+            Ok(_) => return Err(unaddressed(Unaddressed::Unknown)),
+            Err(why) => return Err(unaddressed(why)),
+        };
+        match label {
             Some(label) => Ok(Self::sqlite(label)),
-            None => Err(unaddressed(Unaddressed::Unknown)),
+            None => Ok(Self::Postgres {
+                address,
+                roots: None,
+            }),
         }
     }
 }
@@ -176,37 +172,6 @@ impl Default for Polling {
     }
 }
 
-/// Why an address names no database a Spin component opens.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[non_exhaustive]
-pub enum Unaddressed {
-    /// It begins as no address this host opens.
-    Unknown,
-    /// It is `sqlite:` and no label.
-    NoLabel,
-}
-
-impl Unaddressed {
-    /// Why, in `snake_case`.
-    #[must_use]
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::Unknown => "unknown",
-            Self::NoLabel => "no_label",
-        }
-    }
-
-    /// Why, as a sentence's end.
-    const fn said(self) -> &'static str {
-        match self {
-            Self::Unknown => {
-                "names no database this host opens: it begins postgres://, postgresql:// or sqlite:"
-            }
-            Self::NoLabel => "names no SQLite database of Spin's: sqlite: is followed by its label",
-        }
-    }
-}
-
 /// Why a configuration could not be read.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
@@ -237,7 +202,7 @@ impl fmt::Display for ConfigError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Unread(unread) => fmt::Display::fmt(unread, f),
-            Self::Unaddressed { address, why } => write!(f, "{address} {}", why.said()),
+            Self::Unaddressed { address, why } => write!(f, "{address} {why}"),
         }
     }
 }

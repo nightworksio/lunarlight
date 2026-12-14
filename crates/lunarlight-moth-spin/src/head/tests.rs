@@ -111,16 +111,6 @@ fn a_refusal_names_what_was_wrong_and_never_quotes_it() {
 }
 
 #[test]
-fn the_length_announced_is_read_from_its_content_length() {
-    assert_eq!(head(None, &[]).announced(), None);
-    assert_eq!(head(None, &[("Content-Length", b" 42 ")]).announced(), Some(42));
-    let fields: &[(&str, &[u8])] = &[("content-length", b"many"), ("content-length", b"7")];
-    assert_eq!(head(None, fields).announced(), Some(7));
-    assert_eq!(head(None, &[("content-type", b"9")]).announced(), None);
-    assert_eq!(head(None, &[("content-length", b"\xff")]).announced(), None);
-}
-
-#[test]
 fn a_head_shows_its_method_and_the_names_of_its_fields_alone() {
     let sent = head(Some("/?token=tok-4f9a"), &[("authorization", b"Bearer tok-4f9a")]);
     let shown = format!("{sent:?}");

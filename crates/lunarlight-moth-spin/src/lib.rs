@@ -31,13 +31,15 @@
 //! start step is cheap once it has run, as a migration that has run is one
 //! read. The host draws request ids from the machine's randomness. A
 //! component whose application could not be built or started answers
-//! `500`, and writes why to its standard error, which Spin keeps in its
-//! log; each line passes through a redactor first.
+//! `503`, as `lunarlight_moth::Unserved` says, and writes why to its
+//! standard error, which Spin keeps in its log; each line passes through
+//! the application's redactor first, or one of the rules that ship where
+//! there is no application.
 //!
-//! A request's body is read no further than one byte past the
-//! application's body limit, and not at all where its `Content-Length`
-//! announces more, so that the application refuses it `413` without the
-//! host holding it whole.
+//! A request's body is read as `lunarlight_moth::App::taken` reads one:
+//! no further than one byte past the application's body limit, and not at
+//! all where its `Content-Length` announces more, so that the application
+//! refuses it `413` without the host holding it whole.
 //!
 //! # What the host hands the application
 //!

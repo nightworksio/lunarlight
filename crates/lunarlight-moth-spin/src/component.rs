@@ -5,7 +5,7 @@
 use std::fmt::Display;
 
 use lunarlight_clock::SystemClock;
-use lunarlight_moth::{App, Level};
+use lunarlight_moth::{App, Level, Line, Taken, Unserved};
 use wasip2::exports::http::incoming_handler::{IncomingRequest, ResponseOutparam};
 use wasip2::http::types::{Fields, IncomingBody, OutgoingBody, OutgoingResponse};
 use wasip2::io::streams::StreamError;
@@ -14,8 +14,8 @@ use crate::config::Config;
 use crate::cron::tick;
 use crate::head::Head;
 use crate::host::Host;
-use crate::notes;
-use crate::reading::Reading;
+use crate::notes::{self, shipped};
+use crate::reading::asked;
 use crate::run::run;
 use crate::sent::Sent;
 
@@ -23,13 +23,16 @@ use crate::sent::Sent;
 /// it takes in one call.
 const WRITTEN: usize = 4096;
 
-/// The application `build` makes over its host, started, or what was
-/// noted where it could not be.
+/// The application `build` makes over its host, started, or why there is
+/// none, with what was noted of it in `notes`.
+///
+/// The host holds no application until it starts, so what is noted here
+/// passes through a redactor of the rules that ship.
 fn started<C, E>(
     configure: fn(Config) -> Config,
     build: impl FnOnce(&Host) -> Result<App<C>, E>,
-    notes: &mut Vec<(Level, String)>,
-) -> Option<(Host, App<C>)>
+    notes: &mut Vec<Line>,
+) -> Result<(Host, App<C>), Unserved>
 where
     C: Send + Sync + 'static,
     E: Display,
@@ -37,26 +40,30 @@ where
     let host = match Host::open(configure) {
         Ok(host) => host,
         Err(fault) => {
-            notes.push((Level::Error, format!("the configuration could not be read: {fault}")));
-            return None;
+            let line = format!("the configuration could not be read: {fault}");
+            notes.push(shipped(Level::Error, &line));
+            return Err(Unserved::Unbuilt);
         }
     };
     let app = match build(&host) {
         Ok(app) => host.readied(app),
         Err(fault) => {
-            notes.push((Level::Error, format!("the application could not be built: {fault}")));
-            return None;
+            let line = format!("{}: {fault}", Unserved::Unbuilt);
+            notes.push(shipped(Level::Error, &line));
+            return Err(Unserved::Unbuilt);
         }
     };
     match run(app.start()) {
-        Ok(Ok(app)) => Some((host, app)),
+        Ok(Ok(app)) => Ok((host, app)),
         Ok(Err(fault)) => {
-            notes.push((Level::Error, format!("the application did not start: {fault}")));
-            None
+            let line = format!("{}: {fault}", Unserved::Unstarted);
+            notes.push(shipped(Level::Error, &line));
+            Err(Unserved::Unstarted)
         }
         Err(stalled) => {
-            notes.push((Level::Error, format!("the application did not start: {stalled}")));
-            None
+            let line = format!("{}: {stalled}", Unserved::Unstarted);
+            notes.push(shipped(Level::Error, &line));
+            Err(Unserved::Waited)
         }
     }
 }
@@ -64,9 +71,10 @@ where
 /// Answers `request`, which Spin's HTTP trigger hands over, with what the
 /// application `build` makes answers, configured by `configure`.
 ///
-/// A component that cannot answer, because its application could not be
-/// built or started, answers `500` with no body, and writes why to its
-/// log; a request that is no HTTP request is answered `400`.
+/// A component that cannot answer is answered as `Unserved` says, and
+/// writes why to its log: `503` where its application could not be built
+/// or did not start, `400` where the request is no HTTP request or its
+/// body broke off, and `500` where its start or its answer waited.
 pub fn serve<C, E>(
     configure: fn(Config) -> Config,
     build: impl FnOnce(&Host) -> Result<App<C>, E>,
@@ -82,40 +90,44 @@ pub fn serve<C, E>(
     send(out, sent);
 }
 
-/// What the application answers `request`, or the status it is answered
-/// with where it cannot answer it.
+/// What the application answers `request`, or what the component answers
+/// in its place where it cannot answer it.
 fn answered<C, E>(
     configure: fn(Config) -> Config,
     build: impl FnOnce(&Host) -> Result<App<C>, E>,
     request: IncomingRequest,
-    notes: &mut Vec<(Level, String)>,
+    notes: &mut Vec<Line>,
 ) -> Sent
 where
     C: Send + Sync + 'static,
     E: Display,
 {
-    let Some((_host, app)) = started(configure, build, notes) else {
-        return Sent::status(500);
+    let (_host, app) = match started(configure, build, notes) {
+        Ok(started) => started,
+        Err(unserved) => return Sent::unserved(unserved),
     };
     let head = head_of(&request);
-    let reading = Reading::new(app.most_body(), head.announced());
-    let Some(body) = read(request, reading) else {
-        notes.push((Level::Warning, "the request's body could not be read".to_owned()));
-        return Sent::status(400);
-    };
     let is_head = head.method == "HEAD";
-    let request = match head.request(body) {
-        Ok(request) => request,
+    let mut asked_for = match head.request(Vec::new()) {
+        Ok(asked_for) => asked_for,
         Err(unreceived) => {
-            notes.push((Level::Warning, format!("the request was not received: {unreceived}")));
-            return Sent::status(400);
+            let line = format!("{}: {unreceived}", Unserved::Unread);
+            notes.push(app.host_line(Level::Warning, &line));
+            return Sent::unserved(Unserved::Unread);
         }
     };
-    match run(app.answer(request)) {
+    let Some(body) = read(request, app.taken(asked_for.headers())) else {
+        let line = format!("{}: its body broke off", Unserved::Unread);
+        notes.push(app.host_line(Level::Warning, &line));
+        return Sent::unserved(Unserved::Unread);
+    };
+    *asked_for.body_mut() = body;
+    match run(app.answer(asked_for)) {
         Ok(response) => Sent::of(response, is_head),
         Err(stalled) => {
-            notes.push((Level::Error, format!("the request was not answered: {stalled}")));
-            Sent::status(500)
+            let line = format!("the request was not answered: {stalled}");
+            notes.push(app.host_line(Level::Error, &line));
+            Sent::unserved(Unserved::Waited)
         }
     }
 }
@@ -150,25 +162,25 @@ fn head_of(request: &IncomingRequest) -> Head {
     }
 }
 
-/// The body of `request`, read as `reading` asks, or nothing where the
-/// host failed to hand it over.
-fn read(request: IncomingRequest, mut reading: Reading) -> Option<Vec<u8>> {
-    if reading.wanted().is_none() {
-        return Some(reading.into_body());
+/// The body of `request`, read into `taken` as far as it reads one, or
+/// nothing where the host failed to hand it over.
+fn read(request: IncomingRequest, mut taken: Taken) -> Option<Vec<u8>> {
+    if asked(&taken).is_none() {
+        return Some(taken.into_body());
     }
     let body = request.consume().ok()?;
     {
         let stream = body.stream().ok()?;
-        while let Some(wanted) = reading.wanted() {
+        while let Some(wanted) = asked(&taken) {
             match stream.blocking_read(wanted) {
-                Ok(part) => reading.took(&part),
-                Err(StreamError::Closed) => reading.ended(),
+                Ok(part) => taken.took(&part),
+                Err(StreamError::Closed) => break,
                 Err(StreamError::LastOperationFailed(_)) => return None,
             }
         }
     }
     drop(IncomingBody::finish(body));
-    Some(reading.into_body())
+    Some(taken.into_body())
 }
 
 /// Hands `sent` to the host. A response the host refuses a field of is
@@ -222,17 +234,17 @@ where
     said
 }
 
-/// What a tick came to, its notes kept in `notes`.
+/// What a tick came to, its lines kept in `notes`.
 fn ticked<C, E>(
     configure: fn(Config) -> Config,
     build: impl FnOnce(&Host) -> Result<App<C>, E>,
-    notes: &mut Vec<(Level, String)>,
+    notes: &mut Vec<Line>,
 ) -> Result<(), String>
 where
     C: Send + Sync + 'static,
     E: Display,
 {
-    let Some((host, app)) = started(configure, build, notes) else {
+    let Ok((host, app)) = started(configure, build, notes) else {
         return Err("the application did not start".to_owned());
     };
     let sql = host.sql();
@@ -240,13 +252,14 @@ where
     let ticked = match run(tick(&sql, &SystemClock, &app, polling)) {
         Ok(ticked) => ticked,
         Err(stalled) => {
-            notes.push((Level::Error, format!("the tick did not end: {stalled}")));
+            let line = format!("the tick did not end: {stalled}");
+            notes.push(app.host_line(Level::Error, &line));
             return Err("the tick did not end".to_owned());
         }
     };
     notes.extend(ticked.lines().into_iter().map(|(failed, line)| {
         let level = if failed { Level::Error } else { Level::Info };
-        (level, line)
+        app.host_line(level, &line)
     }));
     ticked.said()
 }

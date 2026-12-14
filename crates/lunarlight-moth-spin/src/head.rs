@@ -3,7 +3,7 @@
 
 use std::fmt;
 
-use http::header::{CONTENT_LENGTH, HOST, HeaderName, HeaderValue};
+use http::header::{HOST, HeaderName, HeaderValue};
 use http::uri::{Authority, PathAndQuery, Scheme, Uri};
 use http::{Method, Request};
 
@@ -62,15 +62,6 @@ impl fmt::Display for Unreceived {
 impl std::error::Error for Unreceived {}
 
 impl Head {
-    /// The length its `Content-Length` announces, where it announces one
-    /// that is a number.
-    pub(crate) fn announced(&self) -> Option<u64> {
-        self.fields
-            .iter()
-            .filter(|(name, _)| name.eq_ignore_ascii_case(CONTENT_LENGTH.as_str()))
-            .find_map(|(_, value)| std::str::from_utf8(value).ok()?.trim().parse().ok())
-    }
-
     /// The request of this head and `body`, as the `http` crate holds one.
     ///
     /// Its URI is whole, its scheme and its authority before its target,

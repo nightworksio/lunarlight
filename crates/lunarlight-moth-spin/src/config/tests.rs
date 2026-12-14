@@ -73,11 +73,23 @@ fn an_address_of_no_database_this_host_opens_is_refused_by_its_name_alone() {
     let refused = Backend::from_address(address("sqlite:")).unwrap_err();
     assert_eq!(
         refused.to_string(),
-        "[REDACTED:DATABASE_URL] names no SQLite database of Spin's: sqlite: is followed by its label"
+        "[REDACTED:DATABASE_URL] names no SQLite database: sqlite: is followed by its path or its label"
     );
-    assert_eq!(Unaddressed::Unknown.name(), "unknown");
-    assert_eq!(Unaddressed::NoLabel.name(), "no_label");
     assert!(!format!("{refused:?}").contains("sqlite:\""));
+    for (text, why) in [
+        ("sqlite::memory:", Unaddressed::Memory),
+        ("sqlite:notes?mode=ro", Unaddressed::Options),
+    ] {
+        let refused = Backend::from_address(address(text)).unwrap_err();
+        assert_eq!(
+            refused,
+            ConfigError::Unaddressed {
+                address: "[REDACTED:DATABASE_URL]".to_owned(),
+                why,
+            }
+        );
+    }
+    assert_eq!(Backend::from_address(address("sqlite://notes")), Ok(Backend::sqlite("notes")));
 }
 
 #[test]
