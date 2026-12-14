@@ -594,7 +594,7 @@ lunarlight/
                           oauth, codeowners, oci, mail, gateway, activitypub,
                           forge, schedule, config, llm, token, ip, ci,
                           lines, csv, units, registry, socket, aws, xml,
-                          crawl
+                          crawl, jsonld
   deny.toml clippy.toml rustfmt.toml cliff.toml typos.toml lychee.toml justfile
   LICENSE.md (Hippocratic 3.0) NOTICE.md SECURITY.md CONTRIBUTING.md CODE_OF_CONDUCT.md
 ```
@@ -730,7 +730,10 @@ lunarlight/
   as each forge reads it, and the owners of any path), `crawl_read` (any
   text read as a robots.txt within its bounds, every path answered by a
   rule the file has, and any bytes read as a sitemap and written back as
-  its entries), `oci_reference`
+  its entries), `jsonld_read` (any text read as a page within its
+  bounds, every block and node where the page and the options put it,
+  any duration read written back as itself, and any JSON written into a
+  script found again as the one block of its element), `oci_reference`
   (an image reference, a digest and a platform read and written back), three
   of `mail` (`mail_reply`, a server's replies however the bytes are cut,
   and a delivery over a connection that sends them, which ends, says

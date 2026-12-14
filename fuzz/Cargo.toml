@@ -48,6 +48,7 @@ lunarlight-llm = { path = "../crates/lunarlight-llm" }
 lunarlight-http = { path = "../crates/lunarlight-http" }
 lunarlight-ip = { path = "../crates/lunarlight-ip" }
 lunarlight-json = { path = "../crates/lunarlight-json" }
+lunarlight-jsonld = { path = "../crates/lunarlight-jsonld" }
 lunarlight-lines = { path = "../crates/lunarlight-lines" }
 lunarlight-locale = { path = "../crates/lunarlight-locale" }
 # With `vendors`, which is off by default: any answer of each provider is a
@@ -690,6 +691,17 @@ bench = false
 [[bin]]
 name = "crawl_read"
 path = "fuzz_targets/crawl_read.rs"
+test = false
+doc = false
+bench = false
+
+# `jsonld`'s reading of any text as a page, within the default options or
+# small ones, every block and node within its bounds, any text read as a
+# duration and written back as itself, and any JSON written into a script
+# found again as its one block.
+[[bin]]
+name = "jsonld_read"
+path = "fuzz_targets/jsonld_read.rs"
 test = false
 doc = false
 bench = false
