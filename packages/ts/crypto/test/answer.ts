@@ -538,7 +538,8 @@ async function passwordMade(input: Fields): Promise<string> {
     const hashing = fields(input['hashing']) as unknown as password.Hashing;
     const secret = Secret.of(text(input['password']));
     const made = await password.PasswordHash.salted(hashing, secret, unhex(text(input['salt'])));
-    const other = Secret.of(`${secret.expose()}.`);
+    // The other password differs in its first byte, which bcrypt reads of one of any length.
+    const other = Secret.of(`.${secret.expose()}`);
     if (!(await made.verifies(secret)) || (await made.verifies(other))) {
         throw new TypeError('the hash made does not check the password it was made of alone');
     }
