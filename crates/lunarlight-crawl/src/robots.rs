@@ -384,9 +384,11 @@ impl Reading {
         if value.is_empty() {
             return;
         }
-        let pattern = encoded(value, false);
-        let wildcards = pattern.bytes().filter(|byte| *byte == b'*').count();
         let limits = robots.limits;
+        // A pattern longer than the bound is skipped, so its encoding
+        // stops just past it.
+        let pattern = encoded(value, false, limits.most_rule_bytes());
+        let wildcards = pattern.bytes().filter(|byte| *byte == b'*').count();
         if robots.rules.len() >= limits.most_rules()
             || pattern.len() > limits.most_rule_bytes()
             || wildcards > limits.most_wildcards()

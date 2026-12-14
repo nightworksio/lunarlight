@@ -4,38 +4,54 @@ use super::*;
 /// took.
 fn matched(pattern: &str, path: &str) -> (bool, usize) {
     let mut left = usize::MAX;
-    let answer = matches(&encoded(pattern, false), encoded(path, true).as_bytes(), &mut left);
+    let answer = matches(
+        &encoded(pattern, false, usize::MAX),
+        encoded(path, true, usize::MAX).as_bytes(),
+        &mut left,
+    );
     (answer.unwrap(), usize::MAX - left)
 }
 
 #[test]
 fn rfc_9309_s_paths_are_encoded_as_its_table_writes_them() {
     // Section 2.2.2: each path, and what it is matched as.
-    assert_eq!(encoded("/foo/bar?baz=quz", true), "/foo/bar?baz=quz");
-    assert_eq!(encoded("/foo/bar/\u{30c4}", true), "/foo/bar/%E3%83%84");
-    assert_eq!(encoded("/foo/bar/%E3%83%84", true), "/foo/bar/%E3%83%84");
-    assert_eq!(encoded("/foo/bar/%62%61%7A", true), "/foo/bar/baz");
+    assert_eq!(encoded("/foo/bar?baz=quz", true, usize::MAX), "/foo/bar?baz=quz");
+    assert_eq!(encoded("/foo/bar/\u{30c4}", true, usize::MAX), "/foo/bar/%E3%83%84");
+    assert_eq!(encoded("/foo/bar/%E3%83%84", true, usize::MAX), "/foo/bar/%E3%83%84");
+    assert_eq!(encoded("/foo/bar/%62%61%7A", true, usize::MAX), "/foo/bar/baz");
 }
 
 #[test]
 fn an_encoding_is_written_in_capitals_and_a_lone_percent_is_kept() {
-    assert_eq!(encoded("/a%2fb%c3%a9", false), "/a%2Fb%C3%A9");
-    assert_eq!(encoded("/100%", false), "/100%");
-    assert_eq!(encoded("/%zz%4", false), "/%zz%4");
-    assert_eq!(encoded("/%7e%2D%2e%5F", false), "/~-._");
-    assert_eq!(encoded("/%41%5a%30%39", false), "/AZ09");
-    assert_eq!(encoded("/%40%2F%20", false), "/%40%2F%20");
+    assert_eq!(encoded("/a%2fb%c3%a9", false, usize::MAX), "/a%2Fb%C3%A9");
+    assert_eq!(encoded("/100%", false, usize::MAX), "/100%");
+    assert_eq!(encoded("/%zz%4", false, usize::MAX), "/%zz%4");
+    assert_eq!(encoded("/%7e%2D%2e%5F", false, usize::MAX), "/~-._");
+    assert_eq!(encoded("/%41%5a%30%39", false, usize::MAX), "/AZ09");
+    assert_eq!(encoded("/%40%2F%20", false, usize::MAX), "/%40%2F%20");
 }
 
 #[test]
 fn a_star_and_a_dollar_are_themselves_in_a_path_alone() {
-    assert_eq!(encoded("/a*b$", true), "/a%2Ab%24");
-    assert_eq!(encoded("/a*b$", false), "/a*b$");
-    assert_eq!(encoded("/a$b$", false), "/a%24b$");
+    assert_eq!(encoded("/a*b$", true, usize::MAX), "/a%2Ab%24");
+    assert_eq!(encoded("/a*b$", false, usize::MAX), "/a*b$");
+    assert_eq!(encoded("/a$b$", false, usize::MAX), "/a%24b$");
     // Section 2.2.3: a rule writes them encoded to match them as they are.
     assert!(matched("/path/file-with-a-%24.html", "/path/file-with-a-$.html").0);
     assert!(matched("/path/foo-%2A.html", "/path/foo-*.html").0);
     assert!(!matched("/path/foo-%2A.html", "/path/foo-bar.html").0);
+}
+
+#[test]
+fn an_encoding_stops_once_it_is_past_its_bound() {
+    // It writes to the bound and one step past it, a start of the whole.
+    assert_eq!(encoded("/\u{e9}\u{e9}\u{e9}", true, 4), "/%C3%A9");
+    assert_eq!(encoded("/abcdef", false, 2), "/ab");
+    assert_eq!(encoded("/%61bcdef", true, 1), "/a");
+    // Within the bound, it is the whole encoding.
+    assert_eq!(encoded("/\u{e9}", true, 7), "/%C3%A9");
+    assert_eq!(encoded("/a$", false, 3), "/a$");
+    assert_eq!(encoded("", true, 0), "");
 }
 
 #[test]
@@ -92,8 +108,8 @@ fn a_rule_costs_at_most_its_length_times_the_path_s() {
 
 #[test]
 fn the_steps_are_counted_one_by_one_and_stop_the_match() {
-    let pattern = encoded("/a*a*a*b$", false);
-    let path = encoded(&format!("/{}", "a".repeat(64)), true);
+    let pattern = encoded("/a*a*a*b$", false, usize::MAX);
+    let path = encoded(&format!("/{}", "a".repeat(64)), true, usize::MAX);
     let mut left = usize::MAX;
     assert_eq!(matches(&pattern, path.as_bytes(), &mut left), Some(false));
     let needed = usize::MAX - left;

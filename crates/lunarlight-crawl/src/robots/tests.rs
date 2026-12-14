@@ -287,6 +287,18 @@ fn a_path_past_its_bytes_is_disallowed() {
         said(&robots, "x", Grouping::Named, &["/abc", "/abcd", "/\u{e9}"]),
         [(true, "matched"), (false, "too_long"), (false, "too_long")]
     );
+    // The robots.txt is longer than the bound, and is still allowed; a path
+    // far longer than the bound is refused as one just past it.
+    let long = format!("/{}", "\u{e9}".repeat(100_000));
+    assert_eq!(
+        said(&robots, "x", Grouping::Named, &["/robots.txt", "/robots.txtx", &long]),
+        [(true, "robots_txt"), (false, "too_long"), (false, "too_long")]
+    );
+    let none = Robots::read("User-agent: *\nAllow: /\n", Limits::new().path_bytes(0));
+    assert_eq!(
+        said(&none, "x", Grouping::Named, &["/robots.txt", "/"]),
+        [(true, "robots_txt"), (false, "too_long")]
+    );
 }
 
 #[test]

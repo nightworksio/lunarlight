@@ -6,6 +6,10 @@ use std::time::Duration;
 use super::{Availability, Group, Name, Robots, Rule};
 use crate::path::{encoded, matches};
 
+/// The path of the robots.txt itself, as it is matched: RFC 9309 always
+/// allows it.
+const ROBOTS_TXT: &str = "/robots.txt";
+
 /// Which groups of a robots.txt apply to a crawler.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum Grouping {
@@ -165,11 +169,16 @@ impl<'r> Agent<'r> {
             Availability::Unavailable => return Verdict::Unavailable,
             Availability::Read => {}
         }
-        let path = encoded(if path.is_empty() { "/" } else { path }, true);
-        if path == "/robots.txt" {
+        let limits = self.robots.limits;
+        // The encoding stops just past the longer of the bound and
+        // `/robots.txt`: one it stops is longer than both, so it is
+        // neither the robots.txt nor a path that is answered, and the
+        // rest of a long path is never encoded.
+        let most = limits.most_path_bytes().max(ROBOTS_TXT.len());
+        let path = encoded(if path.is_empty() { "/" } else { path }, true, most);
+        if path == ROBOTS_TXT {
             return Verdict::RobotsTxt;
         }
-        let limits = self.robots.limits;
         if path.len() > limits.most_path_bytes() {
             return Verdict::TooLong;
         }

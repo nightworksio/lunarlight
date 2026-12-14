@@ -48,11 +48,19 @@ fn percent(written: &mut String, byte: u8) {
 /// section 2.2.3 has a rule write them to match them as they are: in a rule
 /// a `*` is a wildcard, and a `$` the end of the path where it ends the
 /// rule, and itself, so `%24`, anywhere else.
-pub(crate) fn encoded(text: &str, path: bool) -> String {
+///
+/// It stops once it has written more than `most` bytes, and answers what
+/// it has written: a start of the whole encoding, longer than `most`. A
+/// caller that refuses what is longer than `most` so refuses it without
+/// encoding the rest of a stranger's text, which may be far longer.
+pub(crate) fn encoded(text: &str, path: bool, most: usize) -> String {
     let bytes = text.as_bytes();
-    let mut written = String::with_capacity(bytes.len());
+    // An encoding writes at most three bytes past `most` before it stops.
+    let mut written = String::with_capacity(bytes.len().min(most.saturating_add(3)));
     let mut at = 0;
-    while let Some(&byte) = bytes.get(at) {
+    while written.len() <= most
+        && let Some(&byte) = bytes.get(at)
+    {
         let next = at.saturating_add(1);
         if byte == b'%'
             && let Some(high) = bytes.get(next).copied().and_then(digit)
