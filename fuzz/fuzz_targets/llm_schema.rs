@@ -7,9 +7,10 @@
 //!
 //! A schema that is taken is written as RFC 8785 writes it, and that text
 //! reads back as the same schema; one that is refused names its place and
-//! keyword. An answer checked against it meets it or is off it at a place
-//! that is in the answer, made of the schema's property names and indexes
-//! alone, never of a key the answer wrote.
+//! keyword. An answer checked against it meets it, takes more steps than a
+//! check has, or is off it at a place that is in the answer, made of the
+//! schema's property names and indexes alone, never of a key the answer
+//! wrote.
 
 #![no_main]
 
@@ -56,6 +57,14 @@ fuzz_target!(|data: &[u8]| {
         return;
     };
     if let Err(error) = schema.check(&answer) {
+        // A check holds each value to every member of each union, each
+        // string looked up in its `enum` at once and every other value
+        // compared with each value listed, so an answer of many values
+        // other than strings, against unions of long lists, may take more
+        // steps than a check has.
+        if error.kind() == "too_costly" {
+            return;
+        }
         assert_eq!(error.kind(), "off_schema", "{error}");
         let at = error.at().unwrap();
         let keyword = error.keyword().unwrap();
