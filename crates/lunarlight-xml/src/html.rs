@@ -18,8 +18,11 @@
 //! Template syntax, such as `{{ $name }}`, `{% if %}` or `@lang`, is text
 //! to this reader, as it is to a browser.
 //!
-//! What is public here is [`is_reference_name`]: the reader itself is
-//! [`Reader`](crate::Reader) with [`Options::html`](crate::Options::html).
+//! What is public here is [`is_reference_name`] and [`unescape`]: the
+//! reader itself is [`Reader`](crate::Reader) with
+//! [`Options::html`](crate::Options::html).
+
+use std::borrow::Cow;
 
 mod entities;
 mod lex;
@@ -45,6 +48,23 @@ pub fn is_reference_name(name: &str) -> bool {
     entities::NAMED
         .binary_search_by(|(listed, _)| listed.cmp(&name))
         .is_ok()
+}
+
+/// What `raw` says as text between tags in HTML: each reference read as a
+/// browser reads one there, a name HTML gives a character with or without
+/// its `;` where WHATWG lets it go without, and a character by its number,
+/// and each line's end made `\n`. It is borrowed where nothing in it reads
+/// as anything but itself, and nothing in it is refused: a reference HTML
+/// does not know is text.
+///
+/// The text of a `script` or a `style` is raw: a browser reads no
+/// reference in it, and [`Text::as_str`](crate::Text::as_str) gives it as it
+/// is written. Some writers of data held there, JSON-LD most often, escape
+/// it as HTML all the same, and a reader that takes their data reads it
+/// back through this.
+#[must_use]
+pub fn unescape(raw: &str) -> Cow<'_, str> {
+    crate::decode::html(raw, false)
 }
 
 #[cfg(test)]

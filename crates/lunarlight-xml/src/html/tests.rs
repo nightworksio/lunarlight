@@ -142,3 +142,38 @@ fn a_name_html_gives_a_character_is_told_from_one_it_does_not() {
         assert!(!crate::html::is_reference_name(name), "{name}");
     }
 }
+
+#[test]
+fn a_text_says_what_html_reads_between_tags() {
+    use std::borrow::Cow;
+
+    use crate::html::unescape;
+
+    // Nothing to read is borrowed as it is.
+    assert!(matches!(unescape("{\"a\": 1}"), Cow::Borrowed(_)));
+    assert_eq!(unescape(""), "");
+    for (raw, said) in [
+        ("Tom &amp; Jerry", "Tom & Jerry"),
+        ("&quot;a&quot;", "\"a\""),
+        ("&lt;b&gt;", "<b>"),
+        ("&hellip;", "\u{2026}"),
+        // A legacy name goes without its `;`, between tags as in a
+        // browser, and the longest of them is read.
+        ("&amp &copy2026", "& \u{a9}2026"),
+        ("&notit;", "\u{ac}it;"),
+        // A number names a character, a number of Windows-1252's own its
+        // character there, and one with no character U+FFFD.
+        ("&#38;&#x26;&#X26;", "&&&"),
+        ("&#150;", "\u{2013}"),
+        ("&#0;&#xD800;", "\u{fffd}\u{fffd}"),
+        // A name HTML does not know, and an `&` that starts none, are
+        // text.
+        ("&mystery; & &#; &#x;", "&mystery; & &#; &#x;"),
+        // Each line's end is `\n`, as a browser reads every one.
+        ("a\r\nb\rc\nd", "a\nb\nc\nd"),
+        // A carriage return written by number is one.
+        ("a&#13;b", "a\rb"),
+    ] {
+        assert_eq!(unescape(raw), said, "{raw:?}");
+    }
+}

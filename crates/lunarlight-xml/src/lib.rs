@@ -45,7 +45,9 @@
 //! HTML's names are most of what the crate weighs, so a reader of XML alone
 //! carries neither: [`Entities::Html`] comes with the same feature, and so
 //! does [`html::is_reference_name`], which says whether a name is one of
-//! them, for a writer that has to know which `&name;` a reader decodes.
+//! them, for a writer that has to know which `&name;` a reader decodes,
+//! and [`html::unescape`], which reads a text's references as HTML reads
+//! them between tags, for raw text whose writer escaped it all the same.
 //!
 //! With the `problem` feature, which is off by default, an [`Error`]
 //! explains itself as a `lunarlight_problem::Problem`.
