@@ -51,12 +51,18 @@ test('a peek answers as a take would and keeps the bucket', () => {
 
 test('a cost past the burst never goes, and a cost is a count of 32 bits', () => {
     const rate = new Rate(1000, 5);
-    expect(Bucket.FULL.take(rate, T, 6)).toMatchObject({ admitted: false, wait: undefined });
+    expect(Bucket.FULL.take(rate, T, 6)).toMatchObject({
+        admitted: false,
+        remaining: 5,
+        wait: undefined,
+    });
     expect(() => Bucket.FULL.take(rate, T, -1)).toThrow(
         'a cost is a count from 0 to 4294967295, not -1',
     );
     expect(() => Bucket.FULL.peek(rate, T, 1.5)).toThrow(RangeError);
-    expect(() => Bucket.FULL.giveBack(rate, 2 ** 32)).toThrow(RangeError);
+    expect(() => Bucket.FULL.giveBack(rate, 2 ** 32)).toThrow(
+        new RangeError('a cost is a count from 0 to 4294967295, not 4294967296'),
+    );
 });
 
 test('a rate that paces nothing lets everything through and keeps the bucket', () => {

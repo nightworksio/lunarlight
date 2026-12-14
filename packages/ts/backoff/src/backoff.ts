@@ -81,14 +81,9 @@ export class Backoff {
         }
         const longest = Math.max(this.longest, this.first);
         // Two to the power of 32 or more does not fit the 32 bits Rust counts it in, and is longer
-        // than any longest wait in any case.
-        let wait = longest;
-        if (failures < 32) {
-            const times = 2 ** failures;
-            if (this.first <= Math.floor(MOST_WAIT / times)) {
-                wait = Math.min(this.first * times, longest);
-            }
-        }
+        // than any longest wait in any case. A doubled wait past what a number holds exactly is
+        // still past the longest, which is held to it.
+        const wait = failures < 32 ? Math.min(this.first * 2 ** failures, longest) : longest;
         if (!this.jitter || drawn === undefined) {
             return wait;
         }

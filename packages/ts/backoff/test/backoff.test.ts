@@ -54,10 +54,12 @@ test("what Rust's types hold is refused", () => {
         [() => Backoff.STANDARD.wait(0.5), 'not 0.5'],
         [() => Backoff.STANDARD.wait(0, 0x1_0000), 'a draw is a number from 0 to 65535'],
         [() => Backoff.STANDARD.wait(0, 0.5), 'not 0.5'],
+        [() => new Backoff(1, 2, false).wait(0, 0x1_0000), 'a draw is a number from 0 to 65535'],
         [() => share(1, -1), 'not -1'],
         [() => share(-1, 0), 'the whole is a count'],
         [() => Jitter.TENTH.spread(-1, 0), 'the wait is a count'],
         [() => Jitter.TENTH.spread(most + 1, 0), 'not 9007199254740992'],
+        [() => Jitter.TENTH.spread(1000, 0x1_0000), 'a draw is a number from 0 to 65535'],
     ];
     for (const [call, said] of refused) {
         expect(call).toThrow(RangeError);

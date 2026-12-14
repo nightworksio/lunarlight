@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 
 import { tables } from '../../tools/files.ts';
+import { thrown } from '../../tools/thrown.ts';
 import {
     type Admission,
     Backoff,
@@ -274,4 +275,30 @@ test('a half-open breaker never holds two trials at once', () => {
         }
     }
     expect(tried).toBeGreaterThan(400);
+});
+
+test('a closed breaker kept with a trial holds none once it opens', () => {
+    const once = new Trip(1, new Backoff(10_000, 40_000, false), 5_000);
+    const kept = Breaker.from({ failures: 0, trips: 0, trial_until_ms: 50_000 });
+    expect(kept.trialUntil).toBe(50_000);
+    const breaker = asked(kept, 0, failedAbout('a'), once);
+    expect([breaker.openUntil, breaker.trialUntil]).toEqual([10_000, undefined]);
+});
+
+test('the bounds of a hash and of the failures that open a breaker are taken', () => {
+    expect(Target.hashed(0).get()).toBe(0);
+    expect(new Trip(0xff_ff_ff_ff, Backoff.STANDARD, 1).failures).toBe(0xff_ff_ff_ff);
+});
+
+test('a refusal of a kept breaker says what it holds, as it is written', () => {
+    const said = (kept: unknown): string => (thrown(() => Breaker.from(kept)) as Error).message;
+    expect(said({ failures: 0, trips: 0, more: 1, less: 2 })).toBe(
+        'a kept breaker holds no more, less',
+    );
+    expect(said({ failures: 'abc', trips: 0 })).toBe(
+        `a kept breaker's failures is a number from 0 to 4294967295, not "abc"`,
+    );
+    expect(said({ failures: 'x'.repeat(33), trips: 0 })).toBe(
+        `a kept breaker's failures is a number from 0 to 4294967295, not "${'x'.repeat(32)}"…`,
+    );
 });

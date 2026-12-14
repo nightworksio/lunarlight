@@ -150,25 +150,27 @@ export class Bucket {
     giveBack(rate: Rate, cost: number): Bucket {
         const back = BigInt(rate.every) * BigInt(counted(cost, 'a cost'));
         const at = BigInt(this.#fullAt) - back;
-        return new Bucket(at > 0n ? Number(at) : 0);
+        // A sum past what a number holds exactly is still below nothing, which it is held to.
+        return new Bucket(Math.max(Number(at), 0));
     }
 
     /** What taking `cost` at `now` comes to, the bucket kept where `taking` and it goes. */
     #taking(rate: Rate, now: number, cost: number, taking: boolean): Taken {
         counted(cost, 'a cost');
         const held = BigInt(Math.max(rate.burst, 1));
-        const at = BigInt(instant(now));
+        const moment = instant(now);
+        const at = BigInt(moment);
         if (rate.every === 0) {
             return { admitted: true, remaining: Number(held), wait: 0, fullIn: 0, bucket: this };
         }
         // Worked out in whole numbers past what a number holds exactly, as Rust's 64 bits are.
         const every = BigInt(rate.every);
         const whole = every * held;
-        const fullAt = BigInt(this.#fullAt);
-        const start = fullAt > at ? fullAt : at;
-        const most = BigInt(MOST_INSTANT);
+        const start = BigInt(Math.max(this.#fullAt, moment));
+        // A reach past what a number holds exactly is still past the latest instant, which it is
+        // held to.
         const reach = start + every * BigInt(cost);
-        const next = reach < most ? reach : most;
+        const next = BigInt(Math.min(Number(reach), MOST_INSTANT));
         const ahead = next - at;
         const fits = BigInt(cost) <= held;
         if (fits && ahead <= whole) {
@@ -179,7 +181,7 @@ export class Bucket {
         const behind = start - at;
         return {
             admitted: false,
-            remaining: requests(whole > behind ? whole - behind : 0n, every),
+            remaining: Math.max(requests(whole - behind, every), 0),
             wait: fits ? Number(ahead - whole) : undefined,
             fullIn: Number(behind),
             bucket: this,
@@ -189,7 +191,7 @@ export class Bucket {
 
 /**
  * How many whole requests `ms` of a bucket hold, at one each `every` milliseconds: never more than
- * the bucket holds, so never more than 32 bits.
+ * the bucket holds, so never more than 32 bits, and none or fewer where `ms` is below nothing.
  */
 function requests(ms: bigint, every: bigint): number {
     return Number(ms / every);
