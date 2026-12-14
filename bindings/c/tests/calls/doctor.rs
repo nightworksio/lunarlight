@@ -77,7 +77,10 @@ fn a_report_renders_as_the_bridge_s_and_shows_no_secret() {
         (report.sarif(None, None), bridged.sarif(None, None)),
         (report.sarif(unplaced, root), bridged.sarif(unplaced, root)),
         (report.code_quality(None), bridged.code_quality(None)),
-        (report.code_quality(unplaced), bridged.code_quality(unplaced)),
+        (
+            report.code_quality(unplaced),
+            bridged.code_quality(unplaced),
+        ),
     ];
     for (through, bridged) in rendered {
         assert_eq!(through, bridged);

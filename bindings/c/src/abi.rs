@@ -519,10 +519,7 @@ pub extern "C" fn lunarlight_buffer_new(
     called(failure, || {
         let mut held = Vec::new();
         held.try_reserve_exact(len).map_err(|_| {
-            Failure::new(
-                Failure::REQUEST,
-                "no buffer of that many bytes can be made",
-            )
+            Failure::new(Failure::REQUEST, "no buffer of that many bytes can be made")
         })?;
         held.resize(len, 0);
         answered(out, held)

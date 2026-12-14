@@ -7,8 +7,8 @@ use lunarlight_c::messageformat::{
     lunarlight_plural_forms_evaluate, lunarlight_plural_forms_form, lunarlight_plural_forms_free,
     lunarlight_plural_forms_from_header, lunarlight_plural_forms_parse,
     lunarlight_plural_forms_written, lunarlight_plural_rules_cardinal,
-    lunarlight_plural_rules_category, lunarlight_plural_rules_free, lunarlight_plural_rules_ordinal,
-    lunarlight_plural_rules_samples,
+    lunarlight_plural_rules_category, lunarlight_plural_rules_free,
+    lunarlight_plural_rules_ordinal, lunarlight_plural_rules_samples,
 };
 
 use super::{Failure, Owned, Step, called, kept, stepped, text};

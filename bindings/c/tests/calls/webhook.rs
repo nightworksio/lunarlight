@@ -5,6 +5,7 @@ use std::ptr;
 
 use lunarlight_bridge::secret::Secret as Held;
 use lunarlight_bridge::webhook as bridge;
+use lunarlight_c::secret::LunarlightSecrets;
 #[cfg(feature = "webhook-id-token")]
 use lunarlight_c::webhook::id_token::{
     lunarlight_id_token_claim, lunarlight_id_token_said, lunarlight_id_token_verified,
@@ -12,7 +13,6 @@ use lunarlight_c::webhook::id_token::{
 };
 #[cfg(feature = "webhook-sign")]
 use lunarlight_c::webhook::sign::lunarlight_webhook_refused_to_sign;
-use lunarlight_c::secret::LunarlightSecrets;
 use lunarlight_c::webhook::{
     lunarlight_verified_free, lunarlight_verified_once, lunarlight_verified_proven,
     lunarlight_webhook_check_jwks, lunarlight_webhook_refused, lunarlight_webhook_timing,
@@ -256,7 +256,10 @@ fn the_bot_framework_s_token_is_checked_as_the_bridge_checks_it() {
     let mut lent_framed = framed.clone();
     let mut bearer = String::new();
     for header in lent_framed["headers"].as_array_mut().into_iter().flatten() {
-        if header[0].as_str().is_some_and(|name| name.eq_ignore_ascii_case("authorization")) {
+        if header[0]
+            .as_str()
+            .is_some_and(|name| name.eq_ignore_ascii_case("authorization"))
+        {
             bearer = header[1].as_str().unwrap().to_owned();
             header[1] = json!([{ "secret": 0 }]);
         }
@@ -269,12 +272,16 @@ fn the_bot_framework_s_token_is_checked_as_the_bridge_checks_it() {
     let name = "serviceurl";
     let claim = called(|out, failure| {
         // SAFETY: the name is lent for the call.
-        unsafe { lunarlight_id_token_claim(token.0.lent(), name.as_ptr(), name.len(), out, failure) }
+        unsafe {
+            lunarlight_id_token_claim(token.0.lent(), name.as_ptr(), name.len(), out, failure)
+        }
     });
     assert_eq!(surface::text_or_none(claim.unwrap()), bridged.claim(name));
     assert_eq!(token.verified().proven(), bridged.verified().proven());
     framed["channel"] = json!("webchat");
-    let refused = check_bot_framework(&framed.to_string(), &[]).map(|_| ()).unwrap_err();
+    let refused = check_bot_framework(&framed.to_string(), &[])
+        .map(|_| ())
+        .unwrap_err();
     assert_eq!(refused.kind, "unknown_key");
     let lost = nowhere(|failure| {
         // SAFETY: the request is lent for the call.

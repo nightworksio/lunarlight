@@ -29,7 +29,9 @@ impl Secret {
 /// list with [`lent`] for as long as they are held.
 pub fn handles(secrets: &[&Secret]) -> Vec<*const LunarlightSecret> {
     let handles = secrets.iter().map(|secret| secret.0.lent());
-    handles.map(|handle| handle.map_or(ptr::null(), ptr::from_ref)).collect()
+    handles
+        .map(|handle| handle.map_or(ptr::null(), ptr::from_ref))
+        .collect()
 }
 
 /// `handles`, lent to a call as a list.

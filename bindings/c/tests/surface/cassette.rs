@@ -36,9 +36,8 @@ impl Cassette {
     }
 
     pub fn exchanges(&self) -> String {
-        let held = called(|out, failure| {
-            lunarlight_cassette_exchanges(self.0.lent(), out, failure)
-        });
+        let held =
+            called(|out, failure| lunarlight_cassette_exchanges(self.0.lent(), out, failure));
         text(held.unwrap())
     }
 

@@ -244,7 +244,9 @@ pub extern "C" fn lunarlight_learned_keep_until(
 ) -> LunarlightStatus {
     called(failure, || {
         let learned = held(learned, "the learned handle")?;
-        learned.0.keep_until(&held(secret, "the secret")?.0, expires)?;
+        learned
+            .0
+            .keep_until(&held(secret, "the secret")?.0, expires)?;
         Ok(LunarlightStatus::Done)
     })
 }

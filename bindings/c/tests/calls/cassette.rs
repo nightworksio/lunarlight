@@ -105,7 +105,9 @@ fn a_cassette_is_read_scrubbed_and_written_as_the_bridge_s() {
     let secrets = [Secret::new(token, None), Secret::new(account, None)];
     let kept = [Held::new(token, None), Held::new(account, None)];
     let scrubbed = Cassette::read(&filed, "{}").unwrap();
-    let scrubbed = scrubbed.scrubbed(&scrub, &[&secrets[0], &secrets[1]]).unwrap();
+    let scrubbed = scrubbed
+        .scrubbed(&scrub, &[&secrets[0], &secrets[1]])
+        .unwrap();
     let bridged = bridge::Cassette::read(&filed, "{}").unwrap();
     let bridged = bridged.scrubbed(&scrub, &[&kept[0], &kept[1]]).unwrap();
     assert_eq!(scrubbed.exchanges(), bridged.exchanges());
@@ -126,7 +128,10 @@ fn a_replay_answers_and_says_what_strayed_as_the_bridge_s() {
     let replay = Replay::new(&cassette, rules).unwrap();
     let held = bridge::Cassette::read(&one(), "{}").unwrap();
     let bridged = bridge::Replay::new(&held, rules).unwrap();
-    for url in ["https://api.example/v1/notes/8", "https://api.example/v1/other"] {
+    for url in [
+        "https://api.example/v1/notes/8",
+        "https://api.example/v1/other",
+    ] {
         let through = replay.send(&sent(url), &[]);
         assert_eq!(through, bridged.send(&sent(url), &[]), "{url}");
     }
@@ -158,8 +163,8 @@ fn a_recorder_asks_the_host_to_send_and_hands_over_no_secret_it_sent() {
         "headers": [["content-type", "text/plain"]],
         "body": { "text": "your token is tok-9f8e7d6c5b4a" },
     } });
-    let answer: Value = serde_json::from_str(&done(task.answer(&echoed.to_string())).unwrap())
-        .unwrap();
+    let answer: Value =
+        serde_json::from_str(&done(task.answer(&echoed.to_string())).unwrap()).unwrap();
     assert_eq!(answer["status"], 200);
     let dropped = sent("https://api.example/v1/dropped");
     drop(asked(recorder.send(&dropped, &[])));
@@ -209,9 +214,7 @@ fn a_handle_or_a_task_that_is_not_there_is_refused() {
     assert_eq!(refusal(played), "the cassette is null");
     let answered = called(|out, failure| {
         // SAFETY: the request is lent for the call, and no secret.
-        unsafe {
-            lunarlight_replay_send(None, request.as_ptr(), request.len(), NONE, out, failure)
-        }
+        unsafe { lunarlight_replay_send(None, request.as_ptr(), request.len(), NONE, out, failure) }
     });
     assert_eq!(refusal(answered), "the replay is null");
     let finished = checked(|failure| lunarlight_replay_finish(None, failure));

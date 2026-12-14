@@ -55,9 +55,8 @@ impl Report {
     }
 
     pub fn markdown(&self, within: usize) -> String {
-        let written = called(|out, failure| {
-            lunarlight_report_markdown(self.0.lent(), within, out, failure)
-        });
+        let written =
+            called(|out, failure| lunarlight_report_markdown(self.0.lent(), within, out, failure));
         text(written.unwrap())
     }
 

@@ -158,8 +158,6 @@ pub mod redact;
 pub mod secret;
 #[cfg(feature = "statement")]
 pub mod statement;
-#[cfg(feature = "webhook")]
-pub mod webhook;
 #[cfg(any(
     feature = "cassette",
     feature = "egress",
@@ -167,6 +165,8 @@ pub mod webhook;
     feature = "webhook"
 ))]
 pub mod task;
+#[cfg(feature = "webhook")]
+pub mod webhook;
 
 use std::mem::MaybeUninit;
 
