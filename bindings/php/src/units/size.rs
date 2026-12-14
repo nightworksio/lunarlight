@@ -284,7 +284,7 @@ impl Places {
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[php(no_constructor, modifier = made_by_factories)]
 pub struct Written {
-    written: units::Written,
+    rounded: units::Written,
     whole: i64,
     fraction: i64,
 }
@@ -294,7 +294,7 @@ pub struct Written {
 impl Default for Written {
     fn default() -> Self {
         Self {
-            written: units::Written::of(0, units::System::Decimal, units::Places::ONE),
+            rounded: units::Written::of(0, units::System::Decimal, units::Places::ONE),
             whole: 0,
             fraction: 0,
         }
@@ -313,25 +313,25 @@ impl Written {
     /// A `ValueError` where `bytes` is below zero.
     pub fn of(bytes: i64, system: System, places: Option<&Places>) -> PhpResult<Self> {
         let places = places.map_or(units::Places::ONE, |places| places.0);
-        let written = units::Written::of(count(bytes, BYTES)?, system.read(), places);
+        let rounded = units::Written::of(count(bytes, BYTES)?, system.read(), places);
         Ok(Self {
-            written,
-            whole: whole(written.whole())?,
-            fraction: whole(written.fraction())?,
+            rounded,
+            whole: whole(rounded.whole())?,
+            fraction: whole(rounded.fraction())?,
         })
     }
 
     /// The unit it is written in.
     #[php(getter)]
     pub fn get_unit(&self) -> Unit {
-        Unit::of(self.written.unit())
+        Unit::of(self.rounded.unit())
     }
 
     /// How many places it is written with: none for bytes, and as many as
     /// asked for otherwise.
     #[php(getter)]
     pub fn get_places(&self) -> i64 {
-        i64::from(self.written.places())
+        i64::from(self.rounded.places())
     }
 
     /// The number before the point.
@@ -350,6 +350,6 @@ impl Written {
     /// The number with a point and its places, a space and the unit's
     /// symbol: `1.5 GB`.
     pub fn __to_string(&self) -> String {
-        self.written.to_string()
+        self.rounded.to_string()
     }
 }

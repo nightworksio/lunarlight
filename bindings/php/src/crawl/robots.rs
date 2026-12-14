@@ -222,7 +222,7 @@ impl Verdict {
 #[php(no_constructor, modifier = made_by_factories)]
 pub struct Agent {
     robots: Arc<lunarlight_crawl::Robots>,
-    agent: String,
+    name: String,
     grouping: lunarlight_crawl::Grouping,
 }
 
@@ -233,7 +233,7 @@ impl Default for Agent {
     fn default() -> Self {
         Self {
             robots: Arc::new(lunarlight_crawl::Robots::unreachable()),
-            agent: String::new(),
+            name: String::new(),
             grouping: lunarlight_crawl::Grouping::Named,
         }
     }
@@ -277,7 +277,7 @@ impl Agent {
     /// The crate's crawler, gathered again from the file: its groups are
     /// borrowed from it, which PHP's object cannot hold.
     fn asked(&self) -> lunarlight_crawl::Agent<'_> {
-        self.robots.agent(&self.agent, self.grouping)
+        self.robots.agent(&self.name, self.grouping)
     }
 }
 
@@ -372,7 +372,7 @@ impl Robots {
         let grouping = grouping.map_or(lunarlight_crawl::Grouping::Named, Grouping::read);
         Agent {
             robots: Arc::clone(&self.0),
-            agent: String::from_utf8_lossy(agent.into()).into_owned(),
+            name: String::from_utf8_lossy(agent.into()).into_owned(),
             grouping,
         }
     }

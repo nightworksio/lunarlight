@@ -263,7 +263,7 @@ impl Read {
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[php(no_constructor, modifier = made_by_factories)]
 pub struct Page {
-    page: lunarlight_jsonld::Page,
+    found: lunarlight_jsonld::Page,
     options: lunarlight_jsonld::Options,
     repaired: Repaired,
     stop: Option<Stop>,
@@ -281,17 +281,17 @@ impl Default for Page {
 }
 
 impl Page {
-    /// The crate's `page`, read from a text `repaired` tells the bytes of,
-    /// as the caller's `options` asked and stopped at `stop`, its blocks
-    /// not yet read as JSON.
+    /// What the crate `found` on a page, read from a text `repaired` tells
+    /// the bytes of, as the caller's `options` asked and stopped at `stop`,
+    /// its blocks not yet read as JSON.
     fn of(
-        page: lunarlight_jsonld::Page,
+        found: lunarlight_jsonld::Page,
         options: lunarlight_jsonld::Options,
         repaired: Repaired,
         stop: Option<Stop>,
     ) -> Self {
         Self {
-            page,
+            found,
             options,
             repaired,
             stop,
@@ -301,7 +301,7 @@ impl Page {
 
     /// What its blocks say, read the first time it is asked.
     fn data(&self) -> &Read {
-        self.read.get_or_init(|| Read::of(&self.page))
+        self.read.get_or_init(|| Read::of(&self.found))
     }
 }
 
@@ -343,7 +343,7 @@ impl Page {
     /// Every block found, in order.
     #[php(getter)]
     pub fn get_blocks(&self) -> Vec<Block> {
-        let blocks = self.page.blocks().iter();
+        let blocks = self.found.blocks().iter();
         blocks
             .map(|block| Block::of(block, &self.repaired))
             .collect()
