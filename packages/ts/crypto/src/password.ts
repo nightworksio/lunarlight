@@ -29,6 +29,8 @@
 // allows.
 
 import {
+    BASE64_ALPHABET,
+    BASE64URL_ALPHABET,
     type Bytes,
     HOST_RANDOM,
     type Random,
@@ -193,10 +195,11 @@ export class PasswordError extends TypeError {
     }
 }
 
-/** The alphabets the forms write base64 in, and base64url's, which each is read through. */
-const STANDARD = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+/**
+ * bcrypt's alphabet, which its form writes base64 in beside the standard one, and which is read
+ * through base64url's.
+ */
 const BCRYPT_ALPHABET = './ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
-const URL = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 
 /**
  * `text` with each character of `from` as the one at its place in `to`, or nothing where one is not
@@ -216,7 +219,7 @@ function translated(text: string, from: string, to: string): string | undefined 
 
 /** `bytes` in base64 of `alphabet` without padding. */
 function unpadded(bytes: Uint8Array, alphabet: string): string {
-    return translated(base64(bytes, false), STANDARD, alphabet) ?? '';
+    return translated(base64(bytes, false), BASE64_ALPHABET, alphabet) ?? '';
 }
 
 /**
@@ -225,7 +228,7 @@ function unpadded(bytes: Uint8Array, alphabet: string): string {
  * last byte.
  */
 function fromUnpadded(text: string, alphabet: string): Bytes {
-    const read = fromBase64url(translated(text, alphabet, URL) ?? '=');
+    const read = fromBase64url(translated(text, alphabet, BASE64URL_ALPHABET) ?? '=');
     if (read === undefined) {
         throw new PasswordError('malformed');
     }
@@ -396,8 +399,8 @@ function argon2Read(rest: string): Read {
             lanes: namedDecimal(lanes, 'p='),
         },
         letter: 'b',
-        salt: fromUnpadded(salt, STANDARD),
-        hash: fromUnpadded(hash, STANDARD),
+        salt: fromUnpadded(salt, BASE64_ALPHABET),
+        hash: fromUnpadded(hash, BASE64_ALPHABET),
     };
 }
 
@@ -565,7 +568,7 @@ export class PasswordHash extends HoldsSecret {
             case 'argon2id': {
                 const { memory, passes, lanes } = hashing;
                 const parameters = `m=${memory},t=${passes},p=${lanes}`;
-                const [s, h] = [unpadded(salt, STANDARD), unpadded(hash, STANDARD)];
+                const [s, h] = [unpadded(salt, BASE64_ALPHABET), unpadded(hash, BASE64_ALPHABET)];
                 return Secret.of(`$argon2id$v=19$${parameters}$${s}$${h}`);
             }
             case 'bcrypt': {
