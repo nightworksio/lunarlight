@@ -68,6 +68,45 @@ impl<'a> Capture<'a> {
     }
 }
 
+/// What a named slot would take of a path, which the predicate of
+/// [`Glob::captures_with`] is asked of: the slot's name, the text, where in
+/// the path it is, and what of the path follows it, so that a caller may
+/// hold a slot to what stands after it as well as to what it takes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Candidate<'a> {
+    name: &'a str,
+    text: &'a str,
+    start: usize,
+    after: &'a str,
+}
+
+impl<'a> Candidate<'a> {
+    /// The name of the slot.
+    #[must_use]
+    pub const fn name(&self) -> &'a str {
+        self.name
+    }
+
+    /// What the slot would take, which may be nothing.
+    #[must_use]
+    pub const fn as_str(&self) -> &'a str {
+        self.text
+    }
+
+    /// Where in the path what it would take is, in bytes.
+    #[must_use]
+    pub const fn range(&self) -> Range<usize> {
+        self.start..self.start.saturating_add(self.text.len())
+    }
+
+    /// The rest of the path after it, which the rest of the glob is to
+    /// take: empty where the slot would take the path to its end.
+    #[must_use]
+    pub const fn after(&self) -> &'a str {
+        self.after
+    }
+}
+
 /// What each wildcard of a glob took of a path it matches, in the order the
 /// glob writes them: [`Glob::captures`].
 ///
@@ -120,15 +159,18 @@ impl Glob {
     /// predicate of it.
     #[must_use]
     pub fn captures<'a>(&'a self, path: &'a str) -> Option<Captures<'a>> {
-        self.captures_with(path, |_, _| true)
+        self.captures_with(path, |_| true)
     }
 
     /// What each wildcard took of `path`, as [`Glob::captures`] says, where
     /// each named slot takes only a text that `accepts` accepts, asked with
-    /// the slot's name and the text: `lang/{locale}/*.php` matches
-    /// `lang/nl/auth.php` where `accepts("locale", "nl")` is true, and
-    /// `{locale}.*` over `pt.BR.json`, where `pt` is no language the
-    /// predicate knows and `pt.BR` is not either, takes nothing.
+    /// a [`Candidate`]: the slot's name, the text, and what of the path
+    /// follows it. `lang/{locale}/*.php` matches `lang/nl/auth.php` where
+    /// `accepts` takes `nl` for `locale`, and `{locale}.*` over
+    /// `pt.BR.json`, where `pt` is no language the predicate knows and
+    /// `pt.BR` is not either, takes nothing. A slot is tried from its
+    /// shortest text on, so a predicate that takes a run only where white
+    /// space or the end follows it has the slot take the whole run.
     ///
     /// It walks the path once, never backtracking, so it takes time in
     /// proportion to the glob's length times the path's, and for each slot
@@ -138,7 +180,7 @@ impl Glob {
     pub fn captures_with<'a>(
         &'a self,
         path: &'a str,
-        mut accepts: impl FnMut(&str, &str) -> bool,
+        mut accepts: impl FnMut(Candidate<'_>) -> bool,
     ) -> Option<Captures<'a>> {
         if self.confined && stays_below(path).is_err() {
             return None;
@@ -277,7 +319,7 @@ enum Next {
 struct Walk<'g, 'f> {
     glob: &'g Glob,
     path: &'g str,
-    accepts: &'f mut dyn FnMut(&str, &str) -> bool,
+    accepts: &'f mut dyn FnMut(Candidate<'_>) -> bool,
     /// Whether a wildcard starts or ends at each place.
     marked: Vec<bool>,
     /// The step at which each place was last reached, so that a place is
@@ -403,9 +445,13 @@ impl Walk<'_, '_> {
                 }
                 Some(Token::Slot(slot)) => {
                     ahead.push(Next::Keep(place, trail.clone()));
-                    let name = self.glob.slots.get(slot).map_or("", String::as_str);
-                    let text = self.path.get(started..at).unwrap_or_default();
-                    if (self.accepts)(name, text) {
+                    let candidate = Candidate {
+                        name: self.glob.slots.get(slot).map_or("", String::as_str),
+                        text: self.path.get(started..at).unwrap_or_default(),
+                        start: started,
+                        after: self.path.get(at..).unwrap_or_default(),
+                    };
+                    if (self.accepts)(candidate) {
                         ahead.push(Next::Reach(next, trail, true));
                     }
                 }

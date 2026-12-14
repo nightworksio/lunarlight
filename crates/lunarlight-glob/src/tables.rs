@@ -25,7 +25,11 @@ fn the_tables_are_the_constants() {
     .map(|kind| json!([kind.kind(), kind.to_string()]));
     let limits = Limits::new();
     assert_eq!(
-        (limits.most_bytes(), limits.most_product(), limits.most_slot()),
+        (
+            limits.most_bytes(),
+            limits.most_product(),
+            limits.most_slot()
+        ),
         (MOST_BYTES, MOST_PRODUCT, MOST_SLOT)
     );
     Tables::new(env!("CARGO_MANIFEST_DIR"))

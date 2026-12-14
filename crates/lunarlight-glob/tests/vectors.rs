@@ -54,8 +54,8 @@ mod runner {
     use std::collections::BTreeMap;
 
     use lunarlight_glob::{
-        Captures, Error, Glob, Limits, MOST_BYTES, MOST_PRODUCT, MOST_SLOT, Options, Wildcard,
-        stays_below,
+        Candidate, Captures, Error, Glob, Limits, MOST_BYTES, MOST_PRODUCT, MOST_SLOT, Options,
+        Wildcard, stays_below,
     };
     use lunarlight_testkit::vectors::Vector;
     use serde::Deserialize;
@@ -119,9 +119,10 @@ mod runner {
     fn captures(input: &Input) -> Result<Json, Error> {
         let text = input.glob.as_deref().expect("the vector names a glob");
         let glob = Glob::with(text, options(input))?;
-        let accepts = |name: &str, text: &str| {
-            let accepted = input.accepts.as_ref().and_then(|accepts| accepts.get(name));
-            accepted.is_none_or(|texts| texts.iter().any(|accepted| accepted == text))
+        let accepts = |candidate: Candidate<'_>| {
+            let accepts = input.accepts.as_ref();
+            let accepted = accepts.and_then(|accepts| accepts.get(candidate.name()));
+            accepted.is_none_or(|texts| texts.iter().any(|text| text == candidate.as_str()))
         };
         let paths = input.paths.iter().flatten();
         let taken = paths.map(|path| {

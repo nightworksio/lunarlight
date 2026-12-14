@@ -1,4 +1,5 @@
 use std::collections::HashSet;
+use std::ops::Range;
 
 use super::*;
 use crate::{Limits, MOST_SLOT, Options};
@@ -127,8 +128,8 @@ fn a_confined_glob_captures_nothing_of_a_path_that_leaves() {
 }
 
 /// The languages the predicate of these tests knows.
-fn language(name: &str, text: &str) -> bool {
-    name == "locale" && ["nl", "pt", "pt.BR", "zh-Hant"].contains(&text)
+fn language(candidate: Candidate<'_>) -> bool {
+    candidate.name() == "locale" && ["nl", "pt", "pt.BR", "zh-Hant"].contains(&candidate.as_str())
 }
 
 #[test]
@@ -152,11 +153,61 @@ fn a_slot_takes_only_what_its_predicate_accepts() {
 }
 
 #[test]
+fn a_slot_is_asked_with_what_follows_it() {
+    let bump = glob("update {package} to {to}*", slots().segments(false));
+    // A version is the whole run up to white space or the end.
+    let version = |candidate: Candidate<'_>| {
+        let after = candidate.after();
+        candidate.name() != "to"
+            || (!candidate.as_str().is_empty()
+                && !candidate.as_str().contains(char::is_whitespace)
+                && (after.is_empty() || after.starts_with(char::is_whitespace)))
+    };
+    let found = bump
+        .captures_with("update x to v2.1 (major)", version)
+        .unwrap();
+    assert_eq!(found.named("to"), Some("v2.1"));
+    assert_eq!(found.named("package"), Some("x"));
+    assert_eq!(
+        bump.captures_with("update x to v2.1", version)
+            .and_then(|found| found.named("to")),
+        Some("v2.1")
+    );
+    // Without it, the slot takes as little as it may.
+    assert_eq!(
+        bump.captures("update x to v2.1 (major)")
+            .and_then(|found| found.named("to")),
+        Some("")
+    );
+    let mut asked = Vec::new();
+    let placed = glob("a{s}c", slots());
+    let _ = placed.captures_with("abbc", |candidate| {
+        let (text, after) = (candidate.as_str().to_owned(), candidate.after().to_owned());
+        asked.push((text, candidate.range(), after));
+        true
+    });
+    let asked: Vec<(&str, Range<usize>, &str)> = asked
+        .iter()
+        .map(|(text, range, after)| (text.as_str(), range.clone(), after.as_str()))
+        .collect();
+    // The walk goes on to the end of the path, and asks of each text once.
+    assert_eq!(
+        asked,
+        [
+            ("", 1..1, "bbc"),
+            ("b", 1..2, "bc"),
+            ("bb", 1..3, "c"),
+            ("bbc", 1..4, "")
+        ]
+    );
+}
+
+#[test]
 fn a_slot_is_tried_longer_where_a_shorter_text_is_refused() {
     let named = glob("{locale}.*", slots());
     let both = |text: &str| text == "pt.BR";
     let found = named
-        .captures_with("pt.BR.json", |_, text| both(text))
+        .captures_with("pt.BR.json", |candidate| both(candidate.as_str()))
         .unwrap();
     assert_eq!(found.named("locale"), Some("pt.BR"));
     assert_eq!(found.get(1).map(|capture| capture.as_str()), Some("json"));
@@ -231,7 +282,8 @@ fn a_slot_takes_no_more_than_its_bound() {
 fn a_predicate_is_asked_once_of_each_text_a_slot_may_take() {
     let mut asked = Vec::new();
     let named = glob("{s}*{t}", slots());
-    let found = named.captures_with("abcdef", |name, text| {
+    let found = named.captures_with("abcdef", |candidate| {
+        let (name, text) = (candidate.name(), candidate.as_str());
         asked.push((name.to_owned(), text.to_owned()));
         name == "s" || text == "ef"
     });
@@ -314,13 +366,13 @@ fn a_long_run_of_stars_is_captured_at_once() {
 fn reference(
     glob: &Glob,
     path: &str,
-    accepts: &dyn Fn(&str, &str) -> bool,
+    accepts: &dyn Fn(&str, &str, &str) -> bool,
 ) -> Option<Vec<(String, String)>> {
     fn walk(
         glob: &Glob,
         place: usize,
         rest: &str,
-        accepts: &dyn Fn(&str, &str) -> bool,
+        accepts: &dyn Fn(&str, &str, &str) -> bool,
     ) -> Option<Vec<(String, String)>> {
         let Some(token) = glob.tokens.get(place) else {
             return rest.is_empty().then(Vec::new);
@@ -376,7 +428,9 @@ fn reference(
                     ends.iter()
                         .map(|end| &rest[..*end])
                         .filter(|text| {
-                            within(text) && text.len() <= glob.slot && accepts(name, text)
+                            within(text)
+                                && text.len() <= glob.slot
+                                && accepts(name, text, &rest[text.len()..])
                         })
                         .collect(),
                     after,
@@ -422,7 +476,10 @@ fn every(pieces: &[&str], longest: usize) -> Vec<String> {
 /// where it captures.
 #[test]
 fn every_short_glob_captures_what_trying_every_split_finds_first() {
-    let accepts = |name: &str, text: &str| name != "n" || text != "b";
+    // `{n}` takes no `b`, and nothing that a `b` follows.
+    let accepts = |name: &str, text: &str, after: &str| {
+        name != "n" || (text != "b" && !after.starts_with('b'))
+    };
     let globs = every(&["a", "/", "*", "?", "**", "{s}", "{n}", "[ab]"], 3);
     let paths = every(&["a", "b", "/"], 4);
     let mut found: usize = 0;
@@ -437,9 +494,16 @@ fn every_short_glob_captures_what_trying_every_split_finds_first() {
             let read = glob(written, options);
             for path in &paths {
                 let expected = reference(&read, path, &accepts);
-                let captured = read.captures_with(path, accepts).map(|found| words(&found));
+                let candidate = |candidate: Candidate<'_>| {
+                    assert_eq!(path.get(candidate.range()), Some(candidate.as_str()));
+                    assert_eq!(path.get(candidate.range().end..), Some(candidate.after()));
+                    accepts(candidate.name(), candidate.as_str(), candidate.after())
+                };
+                let captured = read
+                    .captures_with(path, candidate)
+                    .map(|found| words(&found));
                 assert_eq!(captured, expected, "{written:?} {path:?} {options:?}");
-                let all = reference(&read, path, &|_, _| true);
+                let all = reference(&read, path, &|_, _, _| true);
                 assert_eq!(read.matches(path), all.is_some(), "{written:?} {path:?}");
                 found = found.saturating_add(usize::from(expected.is_some()));
             }

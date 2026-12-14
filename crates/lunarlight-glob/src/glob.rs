@@ -919,7 +919,7 @@ pub fn stays_below(path: &str) -> Result<(), Error> {
 mod captures;
 mod overlap;
 
-pub use captures::{Capture, Captures, Wildcard};
+pub use captures::{Candidate, Capture, Captures, Wildcard};
 #[cfg(test)]
 mod reference;
 #[cfg(test)]

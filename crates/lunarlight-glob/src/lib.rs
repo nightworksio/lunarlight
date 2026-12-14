@@ -28,8 +28,9 @@
 //! - [`Glob::captures`] says what each wildcard took of a path it matches,
 //!   each taking as little as the rest of the glob lets it, the first
 //!   first, and [`Glob::captures_with`] holds each named slot, such as the
-//!   `{locale}` of `lang/{locale}/*.php`, to a predicate the caller gives:
-//!   a file is found where it is, and its place with another language is
+//!   `{locale}` of `lang/{locale}/*.php`, to a predicate the caller gives,
+//!   asked with a [`Candidate`]: the text and what of the path follows it.
+//!   A file is found where it is, and its place with another language is
 //!   written from what its wildcards took.
 //! - [`stays_below`] says whether a path read from a directory stays in it:
 //!   relative, parted by `/`, and climbing through no `..`.
@@ -57,7 +58,7 @@
 //! it as it is written. An [`Error`] holds a number at most.
 //!
 //! ```
-//! use lunarlight_glob::{Glob, Options};
+//! use lunarlight_glob::{Candidate, Glob, Options};
 //!
 //! let rust = Glob::new("src/**/*.rs")?;
 //! assert!(rust.matches("src/lib.rs"));
@@ -70,7 +71,7 @@
 //! assert!(!claim.matches("org/repo/fork"));
 //!
 //! let lang = Glob::with("lang/{locale}/*.php", Options::new().slots(true))?;
-//! let known = |_: &str, locale: &str| ["en", "nl"].contains(&locale);
+//! let known = |locale: Candidate<'_>| ["en", "nl"].contains(&locale.as_str());
 //! let found = lang.captures_with("lang/nl/auth.php", known);
 //! assert_eq!(found.as_ref().and_then(|found| found.named("locale")), Some("nl"));
 //! assert!(lang.captures_with("lang/vendor/auth.php", known).is_none());
@@ -90,6 +91,6 @@ mod tables;
 
 pub use error::Error;
 pub use glob::{
-    Capture, Captures, Glob, Limits, MOST_BYTES, MOST_PRODUCT, MOST_SLOT, Options, Wildcard,
-    stays_below,
+    Candidate, Capture, Captures, Glob, Limits, MOST_BYTES, MOST_PRODUCT, MOST_SLOT, Options,
+    Wildcard, stays_below,
 };
