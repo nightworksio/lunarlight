@@ -1,5 +1,6 @@
 import { inspect } from 'node:util';
 
+import { parse } from '@nightworksio/lunarlight-json';
 import { expect, test } from 'vitest';
 
 import { tables } from '../../tools/files.ts';
@@ -21,7 +22,7 @@ import {
     SchemaError,
     WORK,
 } from '../src/index.ts';
-import { held } from '../src/found.ts';
+import { held, Index, resolved, uriOf } from '../src/found.ts';
 import { holds, taken } from '../src/keyword.ts';
 import { same } from '../src/model.ts';
 
@@ -218,6 +219,13 @@ test('an index this package handed out names an item, and any other is its fault
     expect(held(['a'], 0)).toBe('a');
     expect(() => held(['a'], 1)).toThrow(RangeError);
     expect(() => Schema.read('{}').place(1)).toThrow(RangeError);
+    expect(resolved('https://a.example/b/c', '../d#e')).toBe('https://a.example/d#e');
+    expect(() => resolved('no/scheme', 'a')).toThrow(RangeError);
+    const document = parse('{"minimum": 1}');
+    const index = new Index([{ name: '', uri: uriOf(''), document }], new Limits());
+    const root = document.root();
+    expect(index.placedAt(0, root)).toBe(0);
+    expect(() => index.placedAt(0, root.children[0] ?? root)).toThrow(RangeError);
 });
 
 test('a change between two models is named at its place, with whom it breaks', () => {
