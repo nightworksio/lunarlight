@@ -139,6 +139,16 @@ one set in `.cargo/config.toml` gives way to the bound in a shard.
 This is the Rust tier. The TypeScript and PHP tiers mutate the change since
 the last commit where their mutants passed.
 
+The TypeScript tier runs its commands in `mutants-shards` jobs at once, 1
+by default, `<caller> / mutants shard <index>`, each with `SHARD`, its
+index from 0, and `SHARDS`, the count, in the environment, so a project
+whose mutants are more than one job tests in `mutants-minutes` gives each
+shard its own files. `mutants-plan`, a command that reads `EVENT`, `BASE`
+and `SHARDS`, prints the shards that have something to mutate as a JSON
+list, so a change starts only those; with none, every shard starts.
+`<caller> / mutants` is their one answer: it fails where a shard failed or
+reported nothing, as one cancelled or timed out reports nothing.
+
 ## lunarlight-check
 
 `crates/lunarlight-check` is the same baseline as one command, for a
