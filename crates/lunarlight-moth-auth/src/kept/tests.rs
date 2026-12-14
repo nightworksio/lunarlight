@@ -154,7 +154,7 @@ impl Kv for Failing<'_> {
     ) -> impl Future<Output = Result<Option<Stamped>, StoreError>> + Send {
         let left = self
             .reads
-            .fetch_update(SeqCst, SeqCst, |left| left.checked_sub(1));
+            .try_update(SeqCst, SeqCst, |left| left.checked_sub(1));
         async move {
             if left.is_err() {
                 return down();
@@ -208,7 +208,7 @@ impl Kv for Busy<'_> {
     ) -> impl Future<Output = Result<Option<Stamped>, StoreError>> + Send {
         let writes = self
             .writes
-            .fetch_update(SeqCst, SeqCst, |left| left.checked_sub(1));
+            .try_update(SeqCst, SeqCst, |left| left.checked_sub(1));
         async move {
             let read = self.kv.get(key).await?;
             if let (Ok(_), Some(stamped)) = (writes, &read) {

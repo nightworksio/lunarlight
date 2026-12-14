@@ -279,8 +279,8 @@ impl Provider {
         V: Verifier,
         C: Clock,
     {
-        let taken = self.flow.take(kv, clock, &callback.headers).await?;
-        let record = Record::read(taken.expose()).ok_or(AuthRefusal::NoFlow)?;
+        let flow = self.flow.take(kv, clock, &callback.headers).await?;
+        let record = Record::read(flow.expose()).ok_or(AuthRefusal::NoFlow)?;
         let kept = |name: &str| {
             record
                 .text(name)

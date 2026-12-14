@@ -81,7 +81,7 @@ fn a_cookie_lasts_no_longer_than_a_browser_keeps_one() {
     let jar = Jar::fixed("__Host-session");
     for lasts in [
         Duration::from_secs(u64::MAX),
-        Duration::from_secs(500 * 24 * 60 * 60),
+        Duration::from_hours(500 * 24),
     ] {
         let cookie = jar
             .issued(Secret::new("abc".to_owned()), lasts, "cookie")

@@ -17,7 +17,7 @@ const REVOKE: &str = "https://id.example/revoke";
 const REDIRECT: &str = "https://notes.example/signed-in";
 const CLIENT: &str = "notes";
 
-/// What signs and checks here: RustCrypto, with random bytes it never
+/// What signs and checks here: `RustCrypto`, with random bytes it never
 /// draws for Ed25519.
 pub(crate) fn crypto() -> RustCrypto<FakeRandom> {
     RustCrypto::new(FakeRandom::seeded(5))
@@ -528,7 +528,10 @@ fn no_sign_in_is_begun_without_a_client_an_endpoint_or_random_bytes() {
             "{drawn} bytes"
         );
     }
-    assert!(run(ports.kv.list(&[])).unwrap().is_empty());
+    assert_eq!(
+        run(ports.kv.list(&[])).unwrap(),
+        Vec::<lunarlight_store::Pair>::new()
+    );
 }
 
 #[test]

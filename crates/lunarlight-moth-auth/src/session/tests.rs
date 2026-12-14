@@ -254,7 +254,10 @@ fn an_ended_session_is_gone_and_its_cookie_cleared() {
         loaded(&ports, &sessions, &carrying(started.cookie())),
         Err(AuthRefusal::NoSession)
     );
-    assert!(run(ports.kv.list(&[])).unwrap().is_empty());
+    assert_eq!(
+        run(ports.kv.list(&[])).unwrap(),
+        Vec::<lunarlight_store::Pair>::new()
+    );
 }
 
 #[test]
@@ -326,7 +329,10 @@ fn no_session_is_begun_for_nobody_or_without_random_bytes() {
             AuthRefusal::Unrandom
         );
     }
-    assert!(run(ports.kv.list(&[])).unwrap().is_empty());
+    assert_eq!(
+        run(ports.kv.list(&[])).unwrap(),
+        Vec::<lunarlight_store::Pair>::new()
+    );
 }
 
 #[test]
@@ -459,8 +465,8 @@ fn the_session_extractor_refuses_with_what_its_cookie_was_refused_for() {
         })
         .unwrap();
     let answer = |request: http::Request<()>| {
-        let (parts, ()) = request.into_parts();
-        run(app.answer(http::Request::from_parts(parts, Vec::<u8>::new())))
+        let (head, ()) = request.into_parts();
+        run(app.answer(http::Request::from_parts(head, Vec::<u8>::new())))
     };
     assert_eq!(
         answer(incoming(Some(Admitted(Ok(session))))).status(),
@@ -478,18 +484,13 @@ fn the_session_extractor_refuses_with_what_its_cookie_was_refused_for() {
 struct Racing<'k>(&'k FakeKv);
 
 impl Kv for Racing<'_> {
-    fn get(
-        &self,
-        key: &[String],
-    ) -> impl Future<Output = Result<Option<Stamped>, StoreError>> + Send {
-        async move {
-            let read = self.0.get(key).await?;
-            if let Some(stamped) = &read {
-                let stamp = Some(stamped.versionstamp.clone());
-                self.0.set_if(key, stamped.value.clone(), stamp).await?;
-            }
-            Ok(read)
+    async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
+        let read = self.0.get(key).await?;
+        if let Some(stamped) = &read {
+            let stamp = Some(stamped.versionstamp.clone());
+            self.0.set_if(key, stamped.value.clone(), stamp).await?;
         }
+        Ok(read)
     }
 
     fn set_if(

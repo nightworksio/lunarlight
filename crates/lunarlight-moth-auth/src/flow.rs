@@ -30,7 +30,7 @@ const EXPIRES: &str = "expires";
 /// How long a sign-in or a ceremony lasts unless the application says:
 /// long enough to type a password and answer a second factor at the
 /// provider, and short enough that a flow left open is soon of no use.
-pub const FLOW_LASTS: Duration = Duration::from_secs(10 * 60);
+pub const FLOW_LASTS: Duration = Duration::from_mins(10);
 
 /// One kind of flow: the cookie that names it in the browser, how long it
 /// lasts, and where it is kept.
@@ -152,7 +152,8 @@ impl Flow {
     {
         let key = self.named(headers)?;
         let taken = kept::take(kv, &key).await?.ok_or(AuthRefusal::NoFlow)?;
-        let record = Secret::new(String::from_utf8(taken).map_err(|_| AuthRefusal::NoFlow)?);
+        let record: Secret<String> =
+            Secret::new(String::from_utf8(taken).map_err(|_| AuthRefusal::NoFlow)?);
         Self::standing(record.expose(), clock)?;
         Ok(record)
     }
@@ -175,7 +176,7 @@ impl Flow {
     {
         let key = self.named(headers)?;
         let stamped = kept::read(kv, &key).await?.ok_or(AuthRefusal::NoFlow)?;
-        let record =
+        let record: Secret<String> =
             Secret::new(String::from_utf8(stamped.value).map_err(|_| AuthRefusal::NoFlow)?);
         if let Err(refused) = Self::standing(record.expose(), clock) {
             kept::remove(kv, &key).await?;

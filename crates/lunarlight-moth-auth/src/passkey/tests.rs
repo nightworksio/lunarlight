@@ -151,7 +151,10 @@ fn a_passkey_is_registered_by_the_browser_that_was_asked() {
     );
     let record = registered.into_record();
     assert_eq!(record.user(), b"user");
-    assert!(run(ports.kv.list(&[])).unwrap().is_empty());
+    assert_eq!(
+        run(ports.kv.list(&[])).unwrap(),
+        Vec::<lunarlight_store::Pair>::new()
+    );
 }
 
 #[test]
@@ -233,9 +236,13 @@ fn a_person_signs_in_with_their_passkey_once() {
     let passkeys = passkeys();
     let record = record(&ports, &passkeys);
     let random = drawing(AUTHENTICATION_CHALLENGE);
-    let asked =
-        run(passkeys.begin_authentication(&ports.kv, &random, &ports.clock, &[record.clone()]))
-            .unwrap();
+    let asked = run(passkeys.begin_authentication(
+        &ports.kv,
+        &random,
+        &ports.clock,
+        std::slice::from_ref(&record),
+    ))
+    .unwrap();
     assert!(
         asked
             .options()
@@ -321,7 +328,10 @@ fn no_ceremony_is_begun_for_no_user_or_without_random_bytes() {
             "{drawn} bytes"
         );
     }
-    assert!(run(ports.kv.list(&[])).unwrap().is_empty());
+    assert_eq!(
+        run(ports.kv.list(&[])).unwrap(),
+        Vec::<lunarlight_store::Pair>::new()
+    );
 }
 
 #[test]

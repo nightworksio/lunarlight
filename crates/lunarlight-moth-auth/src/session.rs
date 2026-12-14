@@ -39,11 +39,11 @@ use crate::refused::{AuthRefusal, stored};
 pub const SESSION_COOKIE: &str = "__Host-session";
 
 /// How long a session is kept unused unless the application says.
-pub const IDLE: Duration = Duration::from_secs(2 * 60 * 60);
+pub const IDLE: Duration = Duration::from_hours(2);
 
 /// How long a session is kept from its sign-in, however much it is used,
 /// unless the application says.
-pub const ABSOLUTE: Duration = Duration::from_secs(24 * 60 * 60);
+pub const ABSOLUTE: Duration = Duration::from_hours(24);
 
 /// How often, at most, a session's last use is written: every request
 /// that writes it is a write to the store, and a minute's error is nothing

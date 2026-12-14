@@ -281,7 +281,7 @@ fn a_token_endpoint_that_does_not_answer_is_asked_again() {
         5,
         "the flow stands"
     );
-    assert!(http.sent().is_empty());
+    assert_eq!(http.sent(), Vec::<lunarlight_http::Request>::new());
     ports.later(5);
     assert_eq!(waits(polled(&ports, &provider, &http, &begun)), 5);
     http.finish().unwrap();
@@ -366,7 +366,10 @@ fn no_device_is_begun_without_an_endpoint_codes_or_random_bytes() {
         AuthRefusal::Unrandom
     );
     http.finish().unwrap();
-    assert!(run(ports.kv.list(&[])).unwrap().is_empty());
+    assert_eq!(
+        run(ports.kv.list(&[])).unwrap(),
+        Vec::<lunarlight_store::Pair>::new()
+    );
 }
 
 #[test]

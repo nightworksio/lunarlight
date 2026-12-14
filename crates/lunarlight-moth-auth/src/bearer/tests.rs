@@ -158,9 +158,9 @@ fn a_handler_takes_the_bearer_a_request_was_admitted_with() {
         run(app.answer(request))
     };
     let bearer = format!("Bearer {token}");
-    let taken = asked(Some(bearer.as_str()));
-    assert_eq!(taken.status(), StatusCode::OK);
-    assert_eq!(taken.body(), b"account-7");
+    let admitted = asked(Some(bearer.as_str()));
+    assert_eq!(admitted.status(), StatusCode::OK);
+    assert_eq!(admitted.body(), b"account-7");
     let none = asked(None);
     assert_eq!(none.status(), StatusCode::UNAUTHORIZED);
     assert_eq!(none.headers()[http::header::WWW_AUTHENTICATE], "Bearer");

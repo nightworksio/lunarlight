@@ -32,8 +32,8 @@ mod tests {
         for refusal in crate::refused::tests::every() {
             let explained = refusal.explain(REFUSED);
             assert_eq!(explained.code(), REFUSED);
-            assert!(!explained.what().is_empty());
-            assert!(!explained.todo().is_empty());
+            assert_ne!(explained.what(), "");
+            assert_ne!(explained.todo(), "");
             let detail = match refusal.cause() {
                 Some(cause) => format!("{refusal} ({cause})"),
                 None => refusal.to_string(),

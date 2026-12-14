@@ -121,7 +121,7 @@ fn a_flow_begun_for_a_time_of_its_own_lasts_that_long() {
         &ports.random,
         &ports.clock,
         Vec::new(),
-        Some(Duration::from_secs(900)),
+        Some(Duration::from_mins(15)),
     ))
     .unwrap();
     assert_eq!(cookie.max_age_seconds(), Some(900));
@@ -197,7 +197,10 @@ fn a_held_flow_whose_time_is_up_is_no_longer_kept() {
         run(flow.hold(&ports.kv, &ports.clock, &carrying(&cookie))).unwrap_err(),
         AuthRefusal::FlowExpired
     );
-    assert!(run(ports.kv.list(&[])).unwrap().is_empty());
+    assert_eq!(
+        run(ports.kv.list(&[])).unwrap(),
+        Vec::<lunarlight_store::Pair>::new()
+    );
 }
 
 #[test]
@@ -251,5 +254,8 @@ fn no_flow_is_begun_without_random_bytes() {
         None,
     ));
     assert_eq!(refused.unwrap_err(), AuthRefusal::Unrandom);
-    assert!(run(ports.kv.list(&[])).unwrap().is_empty());
+    assert_eq!(
+        run(ports.kv.list(&[])).unwrap(),
+        Vec::<lunarlight_store::Pair>::new()
+    );
 }

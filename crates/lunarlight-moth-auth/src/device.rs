@@ -39,11 +39,9 @@ impl Provider {
     /// # Errors
     ///
     /// [`AuthRefusal::Setting`] where `name` is not a token.
-    pub fn device_cookie(self, name: &str) -> Result<Self, AuthRefusal> {
-        Ok(Self {
-            device_flow: self.device_flow.cookie(name)?,
-            ..self
-        })
+    pub fn device_cookie(mut self, name: &str) -> Result<Self, AuthRefusal> {
+        self.device_flow = self.device_flow.cookie(name)?;
+        Ok(self)
     }
 
     /// A device's sign-in begun: its codes asked of the provider's device
@@ -198,11 +196,11 @@ impl Provider {
                 let id_token = self
                     .identified(verifier, clock, keys, &token, (None, None))
                     .await?;
-                return Ok(Polled::SignedIn(SignedIn {
+                return Ok(Polled::SignedIn(Box::new(SignedIn {
                     token,
                     id_token,
                     cleared: self.device_flow.cleared()?,
-                }));
+                })));
             }
             Err(error) => {
                 Flow::end(kv, &held).await?;
@@ -308,8 +306,9 @@ pub enum Polled {
         /// How long the page waits before it asks again.
         interval: Duration,
     },
-    /// The person answered, and is signed in.
-    SignedIn(SignedIn),
+    /// The person answered, and is signed in. Boxed, as a sign-in holds
+    /// its tokens and is far larger than a wait.
+    SignedIn(Box<SignedIn>),
 }
 
 #[cfg(test)]
