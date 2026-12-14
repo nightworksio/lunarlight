@@ -28,8 +28,11 @@ use crate::budget::{Budget, Spent};
 ///
 /// Requests take their turns in the order they came: each is given its
 /// turn when it arrives, and waits for it. A request that is given up
-/// while it waits keeps its turn and its count, as one that went out and
-/// was never answered does.
+/// while it waits, its future dropped before it is sent, is not counted,
+/// and its turn is given back where no request has taken one after it,
+/// and otherwise left empty, so the rate is never passed. It never went
+/// out, and spends nothing a service could have seen; one that went out
+/// and was never answered may have been acted on, and is counted.
 #[derive(Debug)]
 pub struct Pace<H, C, T> {
     client: H,
@@ -133,20 +136,63 @@ impl<H, C, T> Pace<H, C, T> {
 }
 
 impl<H, C: Clock, T> Pace<H, C, T> {
-    /// Lets a request through and says how long it waits for its turn, or
-    /// says which limit it is refused for.
+    /// Lets a request through and says how long it waits for its turn,
+    /// with its place in the ledger until it is sent, or says which limit
+    /// it is refused for.
     ///
     /// The clock is read before the ledger is held, so that a slow clock
     /// holds up no other request. Two answers taken out of order then read
     /// as a step back, which counts as no time.
-    fn admit(&self) -> Result<Duration, Spent> {
+    fn admit(&self) -> Result<(Duration, Waiting<'_, H, C, T>), Spent> {
         let now = self.clock.now();
         let mut ledger = self.ledger();
         if let Some(spent) = self.budget.spent(ledger.sent, ledger.read) {
             return Err(spent);
         }
         ledger.sent = ledger.sent.saturating_add(1);
-        Ok(ledger.turn(now, self.rate))
+        let wait = ledger.turn(now, self.rate);
+        let waiting = Waiting {
+            pace: self,
+            due: ledger.due,
+            waiting: true,
+        };
+        Ok((wait, waiting))
+    }
+}
+
+/// A request that has its turn and its count, and is not sent yet.
+///
+/// Let go of before it is sent, as a request given up while it waits for
+/// its turn is, it gives back its count, and its turn where no request has
+/// taken one after it: the next request then goes when this one would
+/// have. A turn a later request waits behind is left empty, so the rate is
+/// never passed.
+struct Waiting<'p, H, C, T> {
+    pace: &'p Pace<H, C, T>,
+    /// When the next turn is once this one is taken, which it still is
+    /// where no request has taken a turn after it.
+    due: Duration,
+    /// Whether it is still to be sent.
+    waiting: bool,
+}
+
+impl<H, C, T> Waiting<'_, H, C, T> {
+    /// The request goes out, and keeps its count and its turn.
+    fn sent(mut self) {
+        self.waiting = false;
+    }
+}
+
+impl<H, C, T> Drop for Waiting<'_, H, C, T> {
+    fn drop(&mut self) {
+        if !self.waiting {
+            return;
+        }
+        let mut ledger = self.pace.ledger();
+        ledger.sent = ledger.sent.saturating_sub(1);
+        if ledger.due == self.due {
+            ledger.due = self.due.saturating_sub(self.pace.rate.every);
+        }
     }
 }
 
@@ -155,12 +201,13 @@ impl<H: Http, C: Clock, T: Timer> Http for Pace<H, C, T> {
         if let Some(refused) = request.unsendable() {
             return Err(refused);
         }
-        let wait = self
+        let (wait, waiting) = self
             .admit()
             .map_err(|spent| HttpError::new(UnansweredKind::Refused, &request.url, spent))?;
         if !wait.is_zero() {
             self.timer.sleep(wait).await;
         }
+        waiting.sent();
         let response = self.client.send(request).await?;
         let read = response.body.as_ref().map_or(0, Vec::len);
         let mut ledger = self.ledger();

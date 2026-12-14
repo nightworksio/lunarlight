@@ -241,7 +241,31 @@ fn an_answer_without_a_body_reads_nothing_and_a_request_nothing_answered_still_c
 }
 
 #[test]
-fn a_request_given_up_while_it_waits_keeps_its_turn_and_its_count() {
+fn a_request_given_up_while_it_waits_gives_back_its_count_and_its_turn() {
+    let http = answering(2, "[]");
+    let (clock, timer) = time();
+    let pace = Pace::new(
+        &http,
+        &clock,
+        &timer,
+        Rate::every(SECOND),
+        Budget::UNLIMITED.requests(2),
+    );
+    assert!(timer.ran(pace.send(get(NOTES))).unwrap().is_ok());
+    assert!(poll_once(pace.send(get(NOTES))).is_pending(), "given up");
+    assert_eq!(pace.sent(), 1);
+    assert_eq!(pace.spent(), None);
+    // The third takes the turn the second gave back, and the budget the
+    // second did not spend.
+    assert!(timer.ran(pace.send(get(NOTES))).unwrap().is_ok());
+    assert_eq!(timer.waits(), [SECOND, SECOND]);
+    assert_eq!(pace.sent(), 2);
+    assert_eq!(http.sent().len(), 2);
+    assert_eq!(http.finish(), Ok(()));
+}
+
+#[test]
+fn a_turn_a_later_request_waits_behind_is_left_empty() {
     let http = answering(2, "[]");
     let (clock, timer) = time();
     let pace = Pace::new(
@@ -252,11 +276,35 @@ fn a_request_given_up_while_it_waits_keeps_its_turn_and_its_count() {
         Budget::UNLIMITED,
     );
     assert!(timer.ran(pace.send(get(NOTES))).unwrap().is_ok());
-    assert!(poll_once(pace.send(get(NOTES))).is_pending(), "given up");
-    assert!(timer.ran(pace.send(get(NOTES))).unwrap().is_ok());
+    let mut second = Box::pin(pace.send(get(NOTES)));
+    assert!(poll_once(second.as_mut()).is_pending());
+    let mut third = Box::pin(pace.send(get(NOTES)));
+    assert!(poll_once(third.as_mut()).is_pending());
+    drop(second);
+    assert_eq!(pace.sent(), 2);
+    assert!(timer.ran(third).unwrap().is_ok());
+    // The third took the turn after the second's, which stays empty.
     assert_eq!(timer.waits(), [SECOND, SECOND * 2]);
-    assert_eq!(pace.sent(), 3);
+    assert_eq!(pace.sent(), 2);
     assert_eq!(http.sent().len(), 2);
+    assert_eq!(http.finish(), Ok(()));
+}
+
+#[test]
+fn a_request_sent_keeps_its_count_and_its_turn() {
+    let http = answering(2, "[]");
+    let (clock, timer) = time();
+    let pace = Pace::new(
+        &http,
+        &clock,
+        &timer,
+        Rate::every(SECOND),
+        Budget::UNLIMITED,
+    );
+    assert!(timer.ran(pace.send(get(NOTES))).unwrap().is_ok());
+    assert!(timer.ran(pace.send(get(NOTES))).unwrap().is_ok());
+    assert_eq!(timer.waits(), [SECOND]);
+    assert_eq!(pace.sent(), 2);
     assert_eq!(http.finish(), Ok(()));
 }
 
