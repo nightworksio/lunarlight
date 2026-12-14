@@ -279,7 +279,7 @@ pub(crate) use entries::tests;
 /// words of no secret outside it, which the hook before the extension's
 /// tells of.
 mod entries {
-    use std::{panic, thread};
+    use std::thread;
 
     use ext_php_rs::builders::{FunctionBuilder, ModuleBuilder};
     use ext_php_rs::types::Zval;
@@ -313,13 +313,13 @@ mod entries {
 
     /// Panics in a handler of the extension's own.
     extern "C" fn panicked(_: &mut ExecuteData, _: &mut Zval) {
-        caught(|| panic::panic_any(SAID.to_owned()));
+        caught(|| refused(SAID));
     }
 
     /// Panics where ext-php-rs catches it, as it does in a handler it
     /// writes.
     extern "C" fn panicked_where_ext_php_rs_catches(_: &mut ExecuteData, _: &mut Zval) {
-        run_handler(|| panic::panic_any(SAID.to_owned()));
+        run_handler(|| refused(SAID));
     }
 
     /// Starts a thread that panics twice, and waits for it: the function
@@ -327,15 +327,26 @@ mod entries {
     /// told by the hook before the extension's.
     extern "C" fn panicked_on_another_thread(_: &mut ExecuteData, _: &mut Zval) {
         caught(|| {
-            // What the thread panicked with is told by the hook alone.
-            let _ = thread::spawn(panicking).join();
+            // What the thread panicked with is told by the hook alone. Where
+            // the system starts no thread nothing panics, and the test, which
+            // reads what the hook told, fails.
+            if let Ok(thread) = thread::Builder::new().spawn(panicking) {
+                let _ = thread.join();
+            }
         });
     }
 
     /// What the thread `panicked_on_another_thread` starts runs: a panic
     /// in the extension's own code, and then one out of it.
     fn panicking() {
-        let _ = unwound::<()>(|| panic::panic_any(SAID.to_owned()));
-        panic::panic_any(ELSEWHERE.to_owned());
+        let _ = unwound(|| refused(SAID));
+        refused(ELSEWHERE);
+    }
+
+    /// Panics with `said`, as an engine's check panics that quotes what it
+    /// was handed: it holds for no text but the empty one, and each of these
+    /// is handed one that is not.
+    fn refused(said: &str) {
+        assert!(said.is_empty(), "{said}");
     }
 }
