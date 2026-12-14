@@ -215,3 +215,10 @@ which is taken when; each box earns its place by P8's rule.
       it ended, and compares each statement it prepares, and each text
       it refuses, with what `scan::statements` cuts there; the cases a
       JSON file both suites read.
+- [ ] **P9.105 `crypto-rustcrypto`: a key drawn.** (agent:
+      `lunarlight-extractor`, M) A private key made from the `rand`
+      port's bytes, so a certificate made (P9.84) needs no key from
+      outside: Ed25519 from 32 bytes, and P-256 and P-384 scalars drawn
+      again until one is in range, each written as PKCS#8 and held in a
+      `Secret`; vectors from fixed bytes, and the TypeScript twin.
+      Decided with the owner on 2026-12-14.
