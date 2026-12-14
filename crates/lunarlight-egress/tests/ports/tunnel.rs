@@ -20,15 +20,15 @@ fn judged(policy: Policy, resolver: &FakeResolver, target: &str) -> Result<Tunne
 }
 
 /// The addresses written, read.
-fn addresses(written: &[&str]) -> Option<Vec<std::net::IpAddr>> {
-    Some(written.iter().map(|one| ip(one)).collect())
+fn addresses(written: &[&str]) -> Vec<std::net::IpAddr> {
+    written.iter().map(|one| ip(one)).collect()
 }
 
 #[test]
 fn a_tunnel_is_held_to_the_addresses_its_host_was_checked_against() {
     let resolver = at(&[OUT_V4, OUT_V6]);
     let tunnel = judged(Policy::STANDARD, &resolver, "api.out-there:443").unwrap();
-    assert_eq!(tunnel.dial().addresses, addresses(&[OUT_V4, OUT_V6]));
+    assert_eq!(tunnel.dial().addresses, Some(addresses(&[OUT_V4, OUT_V6])));
     assert_eq!(tunnel.dial().host(), "api.out-there");
     assert_eq!(tunnel.dial().port(), 443);
     assert_eq!(tunnel.head(), asked("api.out-there:443").head());
