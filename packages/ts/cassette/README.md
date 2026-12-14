@@ -42,7 +42,9 @@ replay.finish(); // throws Strayed where a request was not recorded, or a record
   of what the code does with that refusal; an exchange not asked for still
   fails it. `Matching` says which
   requests are the same: path templates, the query keys that count, the headers
-  that are compared, or a test's own comparison of bodies. A marker in what was
+  that are compared, or a test's own comparison of bodies. A path template is
+  read as `lunarlight-http` reads one, and one it refuses is refused with a
+  `TemplateError` of the same kind, such as `adjacent` for `/{a}{b}`. A marker in what was
   recorded stands for any text, and two JSON bodies are the same where they say
   the same.
 - `Cassette.fromJson` and `toJson` read and write the file's text, byte for

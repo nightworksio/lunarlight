@@ -41,7 +41,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // The reader of CTAP2's canonical CBOR, each item asked as the crate asks it, with an integer
     // held whole as a bigint; UTF-8 and the order of bytes are `bytes`'.
     cbor: 2_300,
-    cassette: 9_700,
+    // Raised for the reader of a path template, which refuses one as `lunarlight-http` does and in
+    // its words.
+    cassette: 10_400,
     // Each CI told by its variable, the request for the run's ID token and its answer read, and the
     // JWT's claims checked; base64url is `crypto`'s, the request, the URL's checks and the request
     // token's `http`'s.

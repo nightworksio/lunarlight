@@ -497,18 +497,6 @@ test('a url and a body are compared by what they say', () => {
             }),
         ),
     ).toBe(false);
-    // Parameters side by side take a character each at least.
-    const adjacent = new Matching().path('/notes/{a}{b}{c}');
-    const three = asked('https://api.example/notes/abc');
-    for (const [id, matches] of [
-        ['123', true],
-        ['12', false],
-        ['1', false],
-    ] as const) {
-        expect(adjacent.matches(three, request(`https://api.example/notes/${id}`)), id).toBe(
-            matches,
-        );
-    }
     const valued = askedWith(asked(NOTES), { body: new Held(utf8('{"a":1,"b":null}')) });
     expect(new Matching().matches(valued, request(NOTES, '{"b":null,"a":1}'))).toBe(true);
     expect(new Matching().matches(valued, request(NOTES, '{"b":false,"a":1}'))).toBe(false);
@@ -520,8 +508,6 @@ test('a template is no prefix, and a path is no other', () => {
     for (const [template, path, fitting] of [
         ['/a/{id}', '/a/2', true],
         ['/a/{id}', '/a/2/b', false],
-        ['/a/{id', '/a/2', false],
-        ['/a/id}', '/a/2', false],
         ['/b/{id}', '/a/2', false],
         ['/{a}/{id}', '/b/2', true],
         ['/a/{id}', '/a/', false],
@@ -553,11 +539,11 @@ test('a template is no prefix, and a path is no other', () => {
         ['/a/v{x}.{y}z', '/a/v1.2z', '/a/vb.cq', false],
         ['/a/v{x}.{y}z', '/a/v1.2z', '/a/vb.z', false],
         ['/a/{x}.json', '/a/1.json', '/a/2.xml', false],
-        ['/a/{x}{y}', '/a/12', '/a/\u{1F600}', false],
-        ['/a/{x}{y}', '/a/12', '/a/\u{10000}', false],
-        ['/a/{x}{y}', '/a/12', '/a/\u{1F600}b', true],
-        ['/a/{x}{y}', '/a/12', '/a/\uFFFFb', true],
-        ['/a/{x}{y}', '/a/12', '/a/\uE000b', true],
+        ['/a/{x}-{y}', '/a/1-2', '/a/\u{1F600}-', false],
+        ['/a/{x}-{y}', '/a/1-2', '/a/\u{1F600}', false],
+        ['/a/{x}-{y}', '/a/1-2', '/a/-\u{1F600}', false],
+        ['/a/{x}-{y}', '/a/1-2', '/a/\u{1F600}--', true],
+        ['/a/{x}-{y}', '/a/1-2', '/a/--\u{1F600}', true],
         ['/a/{x}/', '/a/1/', '/a/2/', true],
         ['/a/{x}/', '/a/1/', '/a/2/b', false],
     ] as const) {

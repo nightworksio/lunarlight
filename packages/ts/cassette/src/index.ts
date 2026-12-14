@@ -43,3 +43,4 @@ export { Recorder } from './recorder.ts';
 export { Replay, Strayed, Unanswered } from './replay.ts';
 export { Refused, type RefusedKind, SHORTEST_FROM_URL, Scrub } from './scrub.ts';
 export { type Fetch, Sent } from './sent.ts';
+export { TemplateError, type TemplateErrorKind } from './template.ts';

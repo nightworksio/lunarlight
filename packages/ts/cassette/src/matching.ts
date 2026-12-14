@@ -6,6 +6,7 @@ import { type Asked, address } from './cassette.ts';
 import { alone, covers } from './marker.ts';
 import { parsed } from './parse.ts';
 import type { Sent } from './sent.ts';
+import { type Segment, segments } from './template.ts';
 
 /** No templates and no headers: a list that can hold nothing else. */
 const NONE: readonly never[] = [];
@@ -22,18 +23,27 @@ export type SameBody = (recorded: Body, sent: Uint8Array) => boolean;
  * where they say the same. Each method gives other rules, and leaves these as they are.
  */
 export class Matching {
-    readonly #paths: readonly string[];
+    readonly #written: readonly string[];
+    readonly #paths: readonly (readonly Segment[])[];
     readonly #query: readonly string[] | undefined;
     readonly #headers: readonly string[];
     readonly #body: SameBody | undefined;
 
+    /**
+     * Rules that take two paths for the same where both fit one of `paths`, compare the query by the
+     * values of `query` alone, compare `headers`, and compare bodies by `body`, as the method of
+     * each says.
+     *
+     * @throws {TemplateError} where one of `paths` is no template, as {@link Matching.path} says
+     */
     constructor(
         paths: readonly string[] = NONE,
         query?: readonly string[],
         headers: readonly string[] = NONE,
         body?: SameBody,
     ) {
-        this.#paths = paths;
+        this.#written = paths;
+        this.#paths = paths.map(segments);
         this.#query = query;
         this.#headers = headers;
         this.#body = body;
@@ -41,10 +51,15 @@ export class Matching {
 
     /**
      * Also takes two paths for the same where both fit `template`, in which `{id}` is any one
-     * character or more within its segment.
+     * character or more within its segment. A template is read as the Rust crate reads one: it
+     * starts with `/`, holds outside its parameters only what a path segment holds as it is, has no
+     * `.`, `..` or empty segment but the last, and names each parameter once, closed, unnested and
+     * parted from the next by text.
+     *
+     * @throws {TemplateError} where `template` is no template, of the kind the Rust crate names
      */
     path(template: string): Matching {
-        return new Matching([...this.#paths, template], this.#query, this.#headers, this.#body);
+        return new Matching([...this.#written, template], this.#query, this.#headers, this.#body);
     }
 
     /**
@@ -52,17 +67,17 @@ export class Matching {
      * the values are encoded. Without keys it is not compared.
      */
     query(keys: readonly string[]): Matching {
-        return new Matching(this.#paths, [...keys], this.#headers, this.#body);
+        return new Matching(this.#written, [...keys], this.#headers, this.#body);
     }
 
     /** Also compares the header `name`, every value of it. */
     header(name: string): Matching {
-        return new Matching(this.#paths, this.#query, [...this.#headers, name], this.#body);
+        return new Matching(this.#written, this.#query, [...this.#headers, name], this.#body);
     }
 
     /** Compares two bodies by `same`, which is given the recorded one and what was sent. */
     body(same: SameBody): Matching {
-        return new Matching(this.#paths, this.#query, this.#headers, same);
+        return new Matching(this.#written, this.#query, this.#headers, same);
     }
 
     /** Whether `request` is the one `recorded` was. */
@@ -108,36 +123,18 @@ function apart(url: string): [origin: string, path: string, query: string] {
  * A path with a `.` or `..` segment, encoded or not, is none of the template's, as the template has
  * none.
  */
-function fits(template: string, path: string): boolean {
-    const [wanted, given] = [template.split('/'), path.split('/')];
+function fits(template: readonly Segment[], path: string): boolean {
+    const given = path.slice(1).split('/');
     return (
-        wanted.length === given.length &&
+        given.length === template.length &&
         !given.some(dot) &&
-        wanted.every((segment, at) => fitsSegment(pieces(segment), String(given[at])))
+        template.every(({ texts }, at) => fitsSegment(texts, String(given[at])))
     );
 }
 
 /** Whether `segment` is `.` or `..` as a URL reads it, where a `.` may be written `%2e`. */
 function dot(segment: string): boolean {
     return /^(?:\.|%2e){1,2}$/i.test(segment);
-}
-
-/**
- * The texts of a segment of a template, around and between its parameters: one more than it has
- * parameters. A `{` that is not closed is text.
- */
-function pieces(segment: string): [...string[], string] {
-    const texts: string[] = [];
-    let rest = segment;
-    for (let open = rest.indexOf('{'); open >= 0; open = rest.indexOf('{')) {
-        const close = rest.indexOf('}', open);
-        if (close === -1) {
-            break;
-        }
-        texts.push(rest.slice(0, open));
-        rest = rest.slice(close + 1);
-    }
-    return [...texts, rest];
 }
 
 /** Whether `part` of a path is the segment of a template whose texts are `texts`. */
@@ -156,11 +153,10 @@ function fitsSegment(texts: readonly [...string[], string], part: string): boole
     }
     rest = rest.slice(0, rest.length - last.length);
     for (const text of after.slice(0, -1)) {
-        // A value is one character or more, and a character past U+FFFF is a pair of surrogates.
-        // Where nothing is left, nothing more is found but the empty text between two parameters
-        // side by side, and the last of them is left nothing.
-        const one = (rest.codePointAt(0) ?? 0) > 0xffff ? 2 : 1;
-        const found = rest.indexOf(text, one);
+        // A value is one character or more, and the text after it is ASCII and holds one, so it is
+        // looked for from the second code unit on, even where the value starts with a pair of
+        // surrogates.
+        const found = rest.indexOf(text, 1);
         if (found === -1) {
             return false;
         }
