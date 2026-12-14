@@ -315,18 +315,15 @@ fn listed(entry: &str) -> Option<IpAddr> {
 /// (`_` and letters, digits, `.`, `_` and `-`) only where `obfuscated`
 /// says. `unknown` and an obfuscated name name none.
 fn node(text: &str, obfuscated: bool) -> Option<IpAddr> {
-    let (address, after) = match text.strip_prefix('[') {
-        Some(rest) => {
-            let (address, after) = rest.split_once(']')?;
-            let address = lunarlight_ip::read(address).ok().filter(IpAddr::is_ipv6)?;
-            (address, after)
-        }
-        None => {
-            let end = text.find(':').unwrap_or(text.len());
-            let (address, after) = text.split_at_checked(end)?;
-            let address = lunarlight_ip::read(address).ok().filter(IpAddr::is_ipv4)?;
-            (address, after)
-        }
+    let (address, after) = if let Some(rest) = text.strip_prefix('[') {
+        let (address, after) = rest.split_once(']')?;
+        let address = lunarlight_ip::read(address).ok().filter(IpAddr::is_ipv6)?;
+        (address, after)
+    } else {
+        let end = text.find(':').unwrap_or(text.len());
+        let (address, after) = text.split_at_checked(end)?;
+        let address = lunarlight_ip::read(address).ok().filter(IpAddr::is_ipv4)?;
+        (address, after)
     };
     let ported = match after.strip_prefix(':') {
         None => after.is_empty(),
