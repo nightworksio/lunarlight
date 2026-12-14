@@ -1,0 +1,310 @@
+package webhook
+
+import (
+	"encoding/json"
+	"time"
+
+	"github.com/nightworksio/lunarlight-go/internal/native"
+	"github.com/nightworksio/lunarlight-go/secret"
+)
+
+// keys is an issuer's keys as JSON, to be written into a request as they
+// are: nil where there are none.
+func keys(jwks []byte) any {
+	if jwks == nil {
+		return nil
+	}
+	return json.RawMessage(jwks)
+}
+
+// PushedToken is a token pushed to the caller, in the Authorization
+// header among Headers, to be checked with the issuer's keys JWKS, as it
+// publishes them, for Audience and the account Email at Now. Issuers are
+// the names the issuer calls itself by, Google's where they are nil.
+type PushedToken struct {
+	Headers  []Header
+	JWKS     []byte
+	Audience string
+	Email    string
+	Now      time.Time
+	Issuers  []string
+}
+
+// VerifyToken is the token, checked. It refuses one that is not accepted
+// with a [*RefusedError].
+func VerifyToken(token PushedToken) (*Verified, error) {
+	request := map[string]any{
+		"headers":  written(token.Headers),
+		"jwks":     keys(token.JWKS),
+		"audience": token.Audience,
+		"email":    token.Email,
+		"now":      instant(token.Now),
+	}
+	if token.Issuers != nil {
+		request["issuers"] = token.Issuers
+	}
+	made, err := native.Run(component, func(f *native.Frame) (*Verified, error) {
+		if _, err := f.Call("lunarlight_webhook_verify_token", f.JSON(request), f.OutHandle()); err != nil {
+			return nil, err
+		}
+		return verified(f)
+	})
+	if err != nil {
+		return nil, refused(err, nil)
+	}
+	return made, nil
+}
+
+// CheckJWKS checks an issuer's keys where they are read, before they are
+// used. It refuses keys that cannot be used with a [*RefusedError].
+func CheckJWKS(jwks []byte) error {
+	_, err := native.Run(component, func(f *native.Frame) (struct{}, error) {
+		_, err := f.Call("lunarlight_webhook_check_jwks", f.Bytes(jwks))
+		return struct{}{}, err
+	})
+	return refused(err, nil)
+}
+
+// IsTokenAlgorithm answers whether name names an algorithm an ID token is
+// checked with, as JWS names it.
+func IsTokenAlgorithm(name string) (bool, error) {
+	is, err := native.Run(component, func(f *native.Frame) (bool, error) {
+		if _, err := f.Call("lunarlight_webhook_is_token_algorithm", f.Text(name), f.OutBool()); err != nil {
+			return false, err
+		}
+		return f.ReadBool()
+	})
+	return is, refused(err, nil)
+}
+
+// IDTokenRules is what an ID token is held to: one of Issuers issued it
+// for one of Audiences, valid at Now. Profile is `id_token`, where it is
+// empty, or `jwt` for a bearer token that need not name `sub` or `iat`; a
+// rule that is empty or nil is the engine's own; the durations are counted
+// in whole seconds; Claims holds each claim named to a pattern.
+type IDTokenRules struct {
+	Issuers       []string
+	Audiences     []string
+	Now           time.Time
+	Profile       string
+	Party         string
+	Nonce         string
+	AccessToken   *secret.Secret
+	Code          *secret.Secret
+	RequireHashes *bool
+	Algorithms    []string
+	Leeway        *time.Duration
+	MaxAge        *time.Duration
+	Lifetime      *time.Duration
+	FewestRSABits *uint64
+	Claims        map[string]string
+}
+
+// presented is token held to rules, as the engine is handed it.
+func presented(token secret.Secret, rules IDTokenRules) map[string]any {
+	request := map[string]any{
+		"token":     token.Expose(),
+		"issuers":   append([]string{}, rules.Issuers...),
+		"audiences": append([]string{}, rules.Audiences...),
+		"now":       instant(rules.Now),
+	}
+	for name, value := range map[string]string{"profile": rules.Profile, "party": rules.Party, "nonce": rules.Nonce} {
+		if value != "" {
+			request[name] = value
+		}
+	}
+	for name, value := range map[string]*secret.Secret{"access_token": rules.AccessToken, "code": rules.Code} {
+		if value != nil {
+			request[name] = value.Expose()
+		}
+	}
+	if rules.RequireHashes != nil {
+		request["require_hashes"] = *rules.RequireHashes
+	}
+	if rules.Algorithms != nil {
+		request["algorithms"] = rules.Algorithms
+	}
+	for name, value := range map[string]*time.Duration{"leeway": rules.Leeway, "max_age": rules.MaxAge, "lifetime": rules.Lifetime} {
+		if value != nil {
+			request[name] = int64(*value / time.Second)
+		}
+	}
+	if rules.FewestRSABits != nil {
+		request["fewest_rsa_bits"] = *rules.FewestRSABits
+	}
+	if rules.Claims != nil {
+		request["claims"] = rules.Claims
+	}
+	return request
+}
+
+// IDToken is an ID token that was checked. What it says is asked for, and
+// is not shown: it is printed as its issuer alone.
+type IDToken struct {
+	handle  *native.Handle
+	issuer  string
+	subject *string
+}
+
+// idToken is the token the call that wrote OutHandle answers, with what it
+// says.
+func idToken(f *native.Frame) (*IDToken, error) {
+	handle, err := f.TakeHandle("lunarlight_id_token_free")
+	if err != nil {
+		return nil, err
+	}
+	if handle == nil {
+		return nil, native.Fault("the engine answered no token")
+	}
+	if _, err := f.Call("lunarlight_id_token_said", f.Handle(handle), f.OutBuffer()); err != nil {
+		f.Free(handle)
+		return nil, err
+	}
+	var said struct {
+		Issuer  string  `json:"issuer"`
+		Subject *string `json:"subject"`
+	}
+	if err := f.TakeJSON(&said); err != nil {
+		f.Free(handle)
+		return nil, err
+	}
+	return &IDToken{handle: handle, issuer: said.Issuer, subject: said.Subject}, nil
+}
+
+// Issuer is who issued it.
+func (t *IDToken) Issuer() string { return t.issuer }
+
+// Subject is whom it is about, and false where a bearer token names none.
+func (t *IDToken) Subject() (string, bool) {
+	if t.subject == nil {
+		return "", false
+	}
+	return *t.subject, true
+}
+
+// String names the token by its issuer.
+func (t *IDToken) String() string { return "IDToken(issuer=" + t.issuer + ")" }
+
+// Close frees the token now, rather than when it is no longer reached.
+func (t *IDToken) Close() { t.handle.Close() }
+
+// Verified is what was proven, which [Verified.Once] accepts once.
+func (t *IDToken) Verified() (*Verified, error) {
+	made, err := native.Run(component, func(f *native.Frame) (*Verified, error) {
+		if _, err := f.Call("lunarlight_id_token_verified", f.Handle(t.handle), f.OutHandle()); err != nil {
+			return nil, err
+		}
+		return verified(f)
+	})
+	return made, refused(err, nil)
+}
+
+// Claim is its claim name as text, where it carries one a pattern reads.
+func (t *IDToken) Claim(name string) (string, bool, error) {
+	type claimed struct {
+		text  string
+		found bool
+	}
+	found, err := native.Run(component, func(f *native.Frame) (claimed, error) {
+		if _, err := f.Call("lunarlight_id_token_claim", f.Handle(t.handle), f.Text(name), f.OutBuffer()); err != nil {
+			return claimed{}, err
+		}
+		text, ok, err := f.TakeOptional()
+		return claimed{text: text, found: ok}, err
+	})
+	return found.text, found.found, refused(err, nil)
+}
+
+// checkedBy is the token the call name answers of request.
+func checkedBy(name string, request map[string]any) (*IDToken, error) {
+	token, err := native.Run(component, func(f *native.Frame) (*IDToken, error) {
+		if _, err := f.Call(name, f.JSON(request), f.OutHandle()); err != nil {
+			return nil, err
+		}
+		return idToken(f)
+	})
+	if err != nil {
+		return nil, refused(err, nil)
+	}
+	return token, nil
+}
+
+// CheckIDToken is the ID token token, checked with the issuer's keys jwks,
+// as it publishes them, against rules. It refuses one that is not accepted
+// with a [*RefusedError].
+func CheckIDToken(token secret.Secret, jwks []byte, rules IDTokenRules) (*IDToken, error) {
+	request := presented(token, rules)
+	if jwks != nil {
+		request["jwks"] = keys(jwks)
+	}
+	return checkedBy("lunarlight_webhook_check_id_token", request)
+}
+
+// Screened is a token the screen passed: its Issuer, and the KeyID it
+// names, empty where it names none. Nothing is proven until it is checked
+// whole.
+type Screened struct {
+	Issuer string
+	KeyID  string
+}
+
+// ScreenIDToken is the ID token token held to rules with no key, as
+// [CheckIDToken] holds it, for a caller that fetches the issuer's keys for
+// each token: the issuer and the key it names. Nothing is proven: a token
+// the screen passes is checked whole, its signature first. It refuses one
+// that is not accepted with a [*RefusedError].
+func ScreenIDToken(token secret.Secret, rules IDTokenRules) (Screened, error) {
+	request := presented(token, rules)
+	screened, err := native.Run(component, func(f *native.Frame) (Screened, error) {
+		if _, err := f.Call("lunarlight_webhook_screen_id_token", f.JSON(request), f.OutBuffer()); err != nil {
+			return Screened{}, err
+		}
+		var said struct {
+			Issuer string  `json:"issuer"`
+			KeyID  *string `json:"key_id"`
+		}
+		if err := f.TakeJSON(&said); err != nil {
+			return Screened{}, err
+		}
+		screened := Screened{Issuer: said.Issuer}
+		if said.KeyID != nil {
+			screened.KeyID = *said.KeyID
+		}
+		return screened, nil
+	})
+	return screened, refused(err, nil)
+}
+
+// Activity is what a channel posted to a bot through the Bot Framework:
+// the Headers it arrived with, whose Authorization header carries the
+// token, to be checked with the keys of the framework's set JWKS, as it
+// publishes them, for the bot AppID, endorsed for Channel, such as
+// `msteams`, at Now, under the rules of Cloud: `public`, where it is
+// empty, or `us_government`.
+type Activity struct {
+	Headers []Header
+	JWKS    []byte
+	AppID   string
+	Channel string
+	Now     time.Time
+	Cloud   string
+}
+
+// CheckBotFramework is the token the Bot Framework sent with the activity,
+// checked. Its `serviceUrl` claim names the service the activity is
+// answered through, which the activity names too, and the caller holds the
+// one to the other. It refuses one that is not accepted with a
+// [*RefusedError].
+func CheckBotFramework(activity Activity) (*IDToken, error) {
+	request := map[string]any{
+		"headers": written(activity.Headers),
+		"jwks":    keys(activity.JWKS),
+		"app_id":  activity.AppID,
+		"channel": activity.Channel,
+		"now":     instant(activity.Now),
+	}
+	if activity.Cloud != "" {
+		request["cloud"] = activity.Cloud
+	}
+	return checkedBy("lunarlight_webhook_check_bot_framework", request)
+}
