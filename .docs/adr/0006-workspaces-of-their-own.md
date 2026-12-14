@@ -10,7 +10,7 @@ set of lints and one toolchain, and `cargo` commands with `--workspace`
 build all of it. That is what holds the components to one bar
 ([ADR-0001](0001-independent-components-in-layers.md)).
 
-Three kinds of crate cannot live under those terms without changing them for
+Four kinds of crate cannot live under those terms without changing them for
 everyone:
 
 - **The fuzz targets** build on the nightly toolchain with a sanitizer, and
@@ -23,6 +23,8 @@ everyone:
 - **The PHP extension** builds against a PHP with `php-config` and against
   libclang, and ext-php-rs's build tree brings licences and duplicates
   `deny.toml` refuses.
+- **The Python extension** builds against a Python through PyO3, and
+  maturin builds its wheels from it.
 
 In the main workspace, each would make every contributor install what only
 it needs, or loosen a rule for all crates so that one passes.
@@ -32,15 +34,16 @@ it needs, or loosen a rule for all crates so that one passes.
 1. **Such a crate is the root of a workspace of its own:** `fuzz/`,
    `standalone/lunarlight-egress-fastly/`,
    `standalone/lunarlight-moth-fastly/`,
-   `standalone/lunarlight-store-fastly-kv/` and `bindings/php/`. Each has
-   its own `Cargo.lock`, and depends on the components by path, and Moth's
-   Fastly host on the two Fastly adapters by path as well.
+   `standalone/lunarlight-store-fastly-kv/`, `bindings/php/` and
+   `bindings/python/`. Each has its own `Cargo.lock`, and depends on the
+   components by path, and Moth's Fastly host on the two Fastly adapters by
+   path as well.
 
 2. **No command of the main workspace needs what such a crate needs.**
-   `just ci` runs without PHP, libclang, the nightly toolchain or Fastly's
-   tools. Each workspace has a recipe and a CI job of its own, but those
-   under `standalone/`, which all ask for the same: they share one script
-   of gates (`standalone.sh <name>`), one recipe and one CI job run for
+   `just ci` runs without PHP, libclang, a Python, the nightly toolchain or
+   Fastly's tools. Each workspace has a recipe and a CI job of its own, but
+   those under `standalone/`, which all ask for the same: they share one
+   script of gates (`standalone.sh <name>`), one recipe and one CI job run for
    each, over the list `lunarlight-arch standalone` prints from the table.
 
 3. **A workspace of its own keeps the rules, apart from what it names.** Its
@@ -51,8 +54,8 @@ it needs, or loosen a rule for all crates so that one passes.
    hold there.
 
    `lunarlight-arch` reads every workspace below the root beside the root's
-   own, from the list in its table: `bindings/php`, `fuzz`,
-   `standalone/lunarlight-egress-fastly`,
+   own, from the list in its table: `bindings/php`, `bindings/python`,
+   `fuzz`, `standalone/lunarlight-egress-fastly`,
    `standalone/lunarlight-moth-fastly`,
    `standalone/lunarlight-store-fastly-kv`, and the Rust probe the
    TypeScript redact package's tests ask for answers,
@@ -62,9 +65,10 @@ it needs, or loosen a rule for all crates so that one passes.
    held to its own `[workspace.dependencies]`, and commits its lockfile.
 
 4. **A dependency both workspaces name is declared alike in both,** so the
-   lockfiles agree on every crate they share. A component in the PHP
-   extension's graph that changes its dependencies updates
-   `bindings/php/Cargo.lock` in the same commit.
+   lockfiles agree on every crate they share. A component in either
+   extension's graph that changes its dependencies updates that
+   extension's lockfile, `bindings/php/Cargo.lock` or
+   `bindings/python/Cargo.lock`, in the same commit.
 
 ## Alternatives
 

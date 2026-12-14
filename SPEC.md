@@ -106,8 +106,8 @@ HTTP fixtures, and `doctor` reports.
    does not allow it. The table it
    reads, `crates/lunarlight-arch/src/table.rs`, places every crate, and a
    crate that is not in it fails too. The rules read the root's workspace
-   and the four the table lists as one (ADR-0006), and fail a manifest with
-   a `[workspace]` table that the list leaves out.
+   and every workspace of its own the table lists as one (ADR-0006), and
+   fail a manifest with a `[workspace]` table that the list leaves out.
 2. **No runtime in a core crate.** Every core crate builds for
    `wasm32-unknown-unknown` and `wasm32-wasip2`, and CI checks both.
    Adapters that need a runtime (reqwest, Workers `fetch`, Spin) are separate
