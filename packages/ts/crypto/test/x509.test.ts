@@ -434,6 +434,9 @@ test('a time is its digits and a Z, of a day its month has', () => {
         at(UTC_TIME, '250101000000Z0'),
         at(GENERALIZED_TIME, '020250101000000Z'),
         at(GENERALIZED_TIME, '20250101000000Z0'),
+        // A digit more after the seconds, where each field before it is of a time.
+        at(UTC_TIME, '2501010000000Z'),
+        at(GENERALIZED_TIME, '202501010000000Z'),
         write(UTC_TIME, Uint8Array.of(0xff, ...utf8('50101000000Z'))),
         write(UTF8_STRING, utf8('250101000000Z')),
     ]) {

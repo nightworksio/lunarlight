@@ -494,8 +494,9 @@ function bcryptRead(rest: string): Read {
         throw new PasswordError('unsupported');
     }
     const after = rest.slice(1);
-    // The four characters are the cost alone where they are its two digits between two `$`.
-    const cost = /\$([0-9]{2})\$/.exec(after.slice(0, 4))?.[1];
+    // The cost is two digits between two `$`. A `$` past the first four characters is in the salt
+    // or the hash, which refuse it, so the first such digits are the cost where any are.
+    const cost = /\$([0-9]{2})\$/.exec(after)?.[1];
     if (!['a', 'b', 'y'].includes(letter) || after.length !== 57 || cost === undefined) {
         throw new PasswordError('malformed');
     }
