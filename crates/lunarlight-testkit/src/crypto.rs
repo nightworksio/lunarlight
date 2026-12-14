@@ -45,8 +45,8 @@ const UNCOMPRESSED: u8 = 0x04;
 ///   [`FakeCrypto::signature_of`].
 /// - A sealed value is a nonce of [`NONCE_LENGTH`] bytes, as many bytes as
 ///   the plain value has, and a tag of [`TAG_LENGTH`] bytes, and it opens
-///   only under the same key, for the same purpose, bound to the same data
-///   and unchanged. The nonce counts up from one, so two values sealed by
+///   only under the same key, for the same purpose, bound to the same data,
+///   with the same cipher and unchanged. The nonce counts up from one, so two values sealed by
 ///   one fake differ, and a test knows each.
 /// - A sealed box is [`BOX_SEAL_BYTES`] longer than its value, and opens
 ///   only under the private key whose public half it was sealed for, and
@@ -192,6 +192,7 @@ fn signature(algorithm: Algorithm, identity: &[u8], message: &[u8]) -> Vec<u8> {
 fn mask(key: &SharedKey, sealing: Sealing<'_>, nonce: &[u8], length: usize) -> Vec<u8> {
     Mixed::of("mask")
         .part(key.secret().expose())
+        .part(sealing.cipher.name().as_bytes())
         .part(sealing.purpose.as_bytes())
         .part(nonce)
         .bytes(length)
@@ -201,6 +202,7 @@ fn mask(key: &SharedKey, sealing: Sealing<'_>, nonce: &[u8], length: usize) -> V
 fn tag(key: &SharedKey, sealing: Sealing<'_>, nonce: &[u8], masked: &[u8]) -> Vec<u8> {
     Mixed::of("tag")
         .part(key.secret().expose())
+        .part(sealing.cipher.name().as_bytes())
         .part(sealing.purpose.as_bytes())
         .part(sealing.bound)
         .part(nonce)

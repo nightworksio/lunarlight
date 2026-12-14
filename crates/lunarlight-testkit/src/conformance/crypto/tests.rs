@@ -39,6 +39,8 @@ enum Flaw {
     SignsOverSha1,
     /// It opens a value for whatever purpose and data it is asked.
     IgnoresTheSealing,
+    /// It seals and opens with one cipher whichever it is asked for.
+    IgnoresTheCipher,
     /// It seals with the nonce it sealed with before.
     SealsAlike,
     /// It writes a byte after a sealed value.
@@ -210,6 +212,11 @@ impl Sealer for Flawed {
         sealing: Sealing<'_>,
         plain: &[u8],
     ) -> Result<Vec<u8>, CryptoError> {
+        let sealing = if self.is(Flaw::IgnoresTheCipher) {
+            sealing.with_cipher(Cipher::Aes256Gcm)
+        } else {
+            sealing
+        };
         if self.is(Flaw::SealsAlike) {
             return FakeCrypto::new().seal(key, sealing, plain).await;
         }
@@ -233,7 +240,9 @@ impl Sealer for Flawed {
             return Ok(Secret::new(vec![]));
         }
         let sealing = if self.is(Flaw::IgnoresTheSealing) {
-            super::sealing()
+            super::sealing(sealing.cipher)
+        } else if self.is(Flaw::IgnoresTheCipher) {
+            sealing.with_cipher(Cipher::Aes256Gcm)
         } else {
             sealing
         };
@@ -535,6 +544,10 @@ const EXPECTED: &[(Flaw, &[&str])] = &[
     (
         Flaw::IgnoresTheSealing,
         &["a sealed value does not open under another key purpose or data"],
+    ),
+    (
+        Flaw::IgnoresTheCipher,
+        &["a value sealed with one cipher does not open with the other"],
     ),
     (
         Flaw::SealsAlike,

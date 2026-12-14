@@ -1,4 +1,4 @@
-use lunarlight_crypto::Material;
+use lunarlight_crypto::{Cipher, Material};
 
 use super::*;
 use crate::testing::finished;
@@ -215,6 +215,10 @@ fn seal(crypto: &FakeCrypto, key: &SharedKey) -> Vec<u8> {
     finished(crypto.seal(key, SEALING, PLAIN)).unwrap()
 }
 
+fn seal_with(key: &SharedKey, sealing: Sealing<'_>) -> Vec<u8> {
+    finished(FakeCrypto::new().seal(key, sealing, PLAIN)).unwrap()
+}
+
 fn open(key: &SharedKey, sealing: Sealing<'_>, sealed: &[u8]) -> Result<Vec<u8>, CryptoError> {
     finished(FakeCrypto::new().open(key, sealing, sealed)).map(|opened| opened.expose().clone())
 }
@@ -276,6 +280,14 @@ fn a_sealed_value_opens_only_as_it_was_sealed() {
     // A purpose and bound data that run together to the same bytes.
     let run_together = Sealing::new("sessionsrecord", b" 7");
     assert_eq!(open(&key, run_together, &sealed), Err(unsealed()));
+    let cipher = SEALING.with_cipher(Cipher::ChaCha20Poly1305);
+    assert_eq!(open(&key, cipher, &sealed), Err(unsealed()));
+    let other = seal_with(&key, cipher);
+    assert_eq!(open(&key, cipher, &other), Ok(PLAIN.to_vec()));
+    assert_eq!(open(&key, SEALING, &other), Err(unsealed()));
+    // The mask is the cipher's own too, so the same nonce under another
+    // cipher hides the value another way.
+    assert_ne!(other.get(NONCE_LENGTH..), sealed.get(NONCE_LENGTH..));
 
     for at in [
         0,

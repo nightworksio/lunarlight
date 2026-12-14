@@ -16,7 +16,7 @@
 
 use lunarlight_crypto::{
     AGREED_LENGTH, AgreementPrivateKey, AgreementPublicKey, Algorithm, AuthSecret, BOX_SEAL_BYTES,
-    BoxPrivateKey, BoxSealer, Coding, CryptoError, KeyAgreement, MOST_PUSH_BYTES, NONCE_LENGTH,
+    BoxPrivateKey, BoxSealer, Cipher, Coding, CryptoError, KeyAgreement, MOST_PUSH_BYTES, NONCE_LENGTH,
     PUSH_RECORD_SIZE, PrivateKey, PushSealer, SALT_LENGTH, Sealer, Sealing, SharedKey, Signer,
     SigningKey, Subscription, TAG_LENGTH, Verifier, VerifyingKey,
 };
@@ -42,15 +42,17 @@ crate::suite! {
 }
 
 crate::suite! {
-    /// What every [`Sealer`] does: a value opens under the key it was sealed
-    /// under, for its purpose and bound to its data, and under nothing else
-    /// and changed in no way; it is a nonce, the value and a tag; and two
-    /// values sealed alike are sealed two ways.
+    /// What every [`Sealer`] does, with each [`Cipher`]: a value opens under
+    /// the key it was sealed under, for its purpose and bound to its data,
+    /// with its cipher, and under nothing else and changed in no way; it is
+    /// a nonce, the value and a tag; and two values sealed alike are sealed
+    /// two ways.
     pub fn sealer_conformance<C: Sealer>:
         a_sealed_value_opens_under_its_key_for_its_purpose_and_its_data,
         a_sealed_value_is_a_nonce_the_value_and_a_tag,
         a_value_sealed_twice_is_sealed_two_ways,
         a_sealed_value_does_not_open_under_another_key_purpose_or_data,
+        a_value_sealed_with_one_cipher_does_not_open_with_the_other,
         a_changed_or_cut_sealed_value_does_not_open,
 }
 
@@ -160,8 +162,8 @@ fn sum(parts: &[usize]) -> usize {
     parts.iter().fold(0, |sum, part| sum.saturating_add(*part))
 }
 
-fn sealing() -> Sealing<'static> {
-    Sealing::new(PURPOSE, BOUND)
+fn sealing(cipher: Cipher) -> Sealing<'static> {
+    Sealing::new(PURPOSE, BOUND).with_cipher(cipher)
 }
 
 fn shared(name: &str, bytes: &[u8]) -> Result<SharedKey, Failure> {
@@ -463,13 +465,15 @@ async fn a_sealed_value_opens_under_its_key_for_its_purpose_and_its_data<C: Seal
     crypto: &C,
 ) -> Result<(), Failure> {
     let key = shared("SEALING_KEY", b"lunarlight-conformance-key")?;
-    for plain in [VALUE, b""] {
-        let sealed = crypto.seal(&key, sealing(), plain).await?;
-        let opened = crypto.open(&key, sealing(), &sealed).await?;
-        ensure(
-            opened.expose().as_slice() == plain,
-            "a sealed value opened as another",
-        )?;
+    for cipher in Cipher::ALL {
+        for plain in [VALUE, b""] {
+            let sealed = crypto.seal(&key, sealing(cipher), plain).await?;
+            let opened = crypto.open(&key, sealing(cipher), &sealed).await?;
+            ensure(
+                opened.expose().as_slice() == plain,
+                "a sealed value opened as another",
+            )?;
+        }
     }
     Ok(())
 }
@@ -478,29 +482,34 @@ async fn a_sealed_value_is_a_nonce_the_value_and_a_tag<C: Sealer>(
     crypto: &C,
 ) -> Result<(), Failure> {
     let key = shared("SEALING_KEY", b"lunarlight-conformance-key")?;
-    for plain in [VALUE, b""] {
-        let sealed = crypto.seal(&key, sealing(), plain).await?;
-        ensure(
-            sealed.len() == sum(&[NONCE_LENGTH, plain.len(), TAG_LENGTH]),
-            "a sealed value is longer or shorter than its nonce, the value and its tag",
-        )?;
-        ensure(
-            plain.is_empty() || !sealed.windows(plain.len()).any(|window| window == plain),
-            "a sealed value shows the value",
-        )?;
+    for cipher in Cipher::ALL {
+        for plain in [VALUE, b""] {
+            let sealed = crypto.seal(&key, sealing(cipher), plain).await?;
+            ensure(
+                sealed.len() == sum(&[NONCE_LENGTH, plain.len(), TAG_LENGTH]),
+                "a sealed value is longer or shorter than its nonce, the value and its tag",
+            )?;
+            ensure(
+                plain.is_empty() || !sealed.windows(plain.len()).any(|window| window == plain),
+                "a sealed value shows the value",
+            )?;
+        }
     }
     Ok(())
 }
 
 async fn a_value_sealed_twice_is_sealed_two_ways<C: Sealer>(crypto: &C) -> Result<(), Failure> {
     let key = shared("SEALING_KEY", b"lunarlight-conformance-key")?;
-    let once = crypto.seal(&key, sealing(), VALUE).await?;
-    let again = crypto.seal(&key, sealing(), VALUE).await?;
-    ensure(once != again, "one value was sealed alike twice")?;
-    ensure(
-        once.get(..NONCE_LENGTH) != again.get(..NONCE_LENGTH),
-        "two values were sealed with one nonce",
-    )
+    for cipher in Cipher::ALL {
+        let once = crypto.seal(&key, sealing(cipher), VALUE).await?;
+        let again = crypto.seal(&key, sealing(cipher), VALUE).await?;
+        ensure(once != again, "one value was sealed alike twice")?;
+        ensure(
+            once.get(..NONCE_LENGTH) != again.get(..NONCE_LENGTH),
+            "two values were sealed with one nonce",
+        )?;
+    }
+    Ok(())
 }
 
 async fn a_sealed_value_does_not_open_under_another_key_purpose_or_data<C: Sealer>(
@@ -508,50 +517,81 @@ async fn a_sealed_value_does_not_open_under_another_key_purpose_or_data<C: Seale
 ) -> Result<(), Failure> {
     let key = shared("SEALING_KEY", b"lunarlight-conformance-key")?;
     let other = shared("OTHER_KEY", b"lunarlight-conformance-other")?;
-    let sealed = crypto.seal(&key, sealing(), VALUE).await?;
-    refused(
-        crypto.open(&other, sealing(), &sealed).await,
-        &unsealed("OTHER_KEY"),
-        "a value opened under another key",
-    )?;
-    refused(
-        crypto
-            .open(&key, Sealing::new("another purpose", BOUND), &sealed)
-            .await,
-        &unsealed("SEALING_KEY"),
-        "a value opened for another purpose",
-    )?;
-    refused(
-        crypto
-            .open(&key, Sealing::new(PURPOSE, b"record 2"), &sealed)
-            .await,
-        &unsealed("SEALING_KEY"),
-        "a value opened bound to other data",
-    )
+    for cipher in Cipher::ALL {
+        let sealed = crypto.seal(&key, sealing(cipher), VALUE).await?;
+        refused(
+            crypto.open(&other, sealing(cipher), &sealed).await,
+            &unsealed("OTHER_KEY"),
+            "a value opened under another key",
+        )?;
+        refused(
+            crypto
+                .open(
+                    &key,
+                    Sealing::new("another purpose", BOUND).with_cipher(cipher),
+                    &sealed,
+                )
+                .await,
+            &unsealed("SEALING_KEY"),
+            "a value opened for another purpose",
+        )?;
+        refused(
+            crypto
+                .open(
+                    &key,
+                    Sealing::new(PURPOSE, b"record 2").with_cipher(cipher),
+                    &sealed,
+                )
+                .await,
+            &unsealed("SEALING_KEY"),
+            "a value opened bound to other data",
+        )?;
+    }
+    Ok(())
+}
+
+async fn a_value_sealed_with_one_cipher_does_not_open_with_the_other<C: Sealer>(
+    crypto: &C,
+) -> Result<(), Failure> {
+    let key = shared("SEALING_KEY", b"lunarlight-conformance-key")?;
+    for (cipher, other) in [
+        (Cipher::Aes256Gcm, Cipher::ChaCha20Poly1305),
+        (Cipher::ChaCha20Poly1305, Cipher::Aes256Gcm),
+    ] {
+        let sealed = crypto.seal(&key, sealing(cipher), VALUE).await?;
+        refused(
+            crypto.open(&key, sealing(other), &sealed).await,
+            &unsealed("SEALING_KEY"),
+            "a value opened with another cipher than it was sealed with",
+        )?;
+    }
+    Ok(())
 }
 
 async fn a_changed_or_cut_sealed_value_does_not_open<C: Sealer>(crypto: &C) -> Result<(), Failure> {
     let key = shared("SEALING_KEY", b"lunarlight-conformance-key")?;
-    let sealed = crypto.seal(&key, sealing(), VALUE).await?;
-    let last = sealed.len().saturating_sub(1);
-    let mut damaged: Vec<Vec<u8>> = [0, NONCE_LENGTH, sum(&[NONCE_LENGTH, VALUE.len()]), last]
-        .into_iter()
-        .map(|at| changed(&sealed, at))
-        .collect();
-    damaged.extend([
-        sealed.get(..last).unwrap_or_default().to_vec(),
-        sealed
-            .get(..NONCE_LENGTH + TAG_LENGTH - 1)
-            .unwrap_or_default()
-            .to_vec(),
-        vec![],
-    ]);
-    for damaged in damaged {
-        refused(
-            crypto.open(&key, sealing(), &damaged).await,
-            &unsealed("SEALING_KEY"),
-            "a changed or cut sealed value opened",
-        )?;
+    for cipher in Cipher::ALL {
+        let sealed = crypto.seal(&key, sealing(cipher), VALUE).await?;
+        let last = sealed.len().saturating_sub(1);
+        let mut damaged: Vec<Vec<u8>> = [0, NONCE_LENGTH, sum(&[NONCE_LENGTH, VALUE.len()]), last]
+            .into_iter()
+            .map(|at| changed(&sealed, at))
+            .collect();
+        damaged.extend([
+            sealed.get(..last).unwrap_or_default().to_vec(),
+            sealed
+                .get(..NONCE_LENGTH + TAG_LENGTH - 1)
+                .unwrap_or_default()
+                .to_vec(),
+            vec![],
+        ]);
+        for damaged in damaged {
+            refused(
+                crypto.open(&key, sealing(cipher), &damaged).await,
+                &unsealed("SEALING_KEY"),
+                "a changed or cut sealed value opened",
+            )?;
+        }
     }
     Ok(())
 }
