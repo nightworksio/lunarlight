@@ -77,14 +77,21 @@ export type Functions = (name: string, call: Call) => Answer | FunctionErrorKind
 /** A value as a message holds it once it is given: text, a number, or a list. */
 export type Held = string | Decimal | readonly string[];
 
+/**
+ * How a value is written, or nothing where it only chooses: or in its place the error of a value
+ * that cannot be written.
+ */
+export type Written =
+    | { readonly text: string; readonly textError?: undefined }
+    | { readonly text?: undefined; readonly textError: FunctionErrorKind };
+
 /** A value, and what it is as a part of a message. */
-export interface Resolved {
+export type Resolved = Written & Resolving;
+
+/** A value, and what it is as a part of a message beside how it is written. */
+export interface Resolving {
     /** The value another function is given: text, a number, or a list. */
     readonly value: Held;
-    /** How it is written, or nothing where it only chooses. */
-    readonly text: string;
-    /** The error of a value that cannot be written. */
-    readonly textError?: FunctionErrorKind | undefined;
     /** The options another function is given with it, in the order of their names. */
     readonly options?: ReadonlyMap<string, string>;
     /** The keys of the variants it chooses, best first, and none for a value nothing can be chosen by. */
@@ -115,7 +122,7 @@ function unread(value: number): string {
     if (Number.isNaN(value)) {
         return 'NaN';
     }
-    return value > 0 ? 'inf' : '-inf';
+    return value === Infinity ? 'inf' : '-inf';
 }
 
 /**
@@ -215,7 +222,7 @@ function operand(resolved: Resolved): Operand {
     return {
         value: value instanceof Decimal ? MessageNumber.decimal(value) : value,
         options: record(resolved.options),
-        text: resolved.textError === undefined ? resolved.text : undefined,
+        text: resolved.text,
         textError: resolved.textError,
         chooses: resolved.chooses,
         direction: resolved.direction,
@@ -268,12 +275,13 @@ function read(answer: Readonly<Record<string, unknown>>): Resolved {
     }
     const written = text(answer['text']);
     const error = text(answer['textError']);
-    let textError: FunctionErrorKind | undefined;
-    if (written === undefined) {
-        if (error === undefined) {
-            throw new TypeError('a function resolves to a text or a textError');
-        }
-        textError = kind(error);
+    let shown: Written;
+    if (written !== undefined) {
+        shown = { text: written };
+    } else if (error === undefined) {
+        throw new TypeError('a function resolves to a text or a textError');
+    } else {
+        shown = { textError: kind(error) };
     }
     const chooses = Array.isArray(answer['chooses']) ? texts(answer['chooses']) : undefined;
     const direction = text(answer['direction']);
@@ -285,8 +293,7 @@ function read(answer: Readonly<Record<string, unknown>>): Resolved {
     // with two faults.
     return {
         value: given(value),
-        text: written ?? '',
-        textError,
+        ...shown,
         options: new Map([...options].sort(([one], [other]) => byBytes(one, other))),
         chooses,
         direction,

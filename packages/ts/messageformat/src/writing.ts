@@ -63,14 +63,17 @@ interface Found {
     directed: boolean;
     errors: MessageError[];
     /** The declared variables it is made of. */
-    from: string[];
+    from: Set<string>;
 }
+
+/** The keys a selector chooses, best first, where it chooses any, and whether they are those of a number. */
+type Chosen = readonly [readonly string[] | undefined, boolean];
 
 /** Why a call has no answer: a function's own error, or the bound on calls, the formatter's. */
 type Unanswered = FunctionErrorKind | 'too_many_calls';
 
 function found(value?: Resolved, errors: MessageError[] = []): Found {
-    return { value, id: undefined, direction: undefined, directed: false, errors, from: [] };
+    return { value, id: undefined, direction: undefined, directed: false, errors, from: new Set() };
 }
 
 /** What every message can call: the functions MF2 has here, and the application's own beside them. */
@@ -201,30 +204,30 @@ export class Writing {
                 ...(resolved.id === undefined ? {} : { id: resolved.id }),
                 value: value.text,
             };
-            this.#isolated(part, value.text, resolved.direction, resolved.directed);
+            this.#isolated(part, value.text, this.#mark(resolved.direction, resolved.directed));
         } else {
             if (value?.textError !== undefined) {
                 this.#error(value.textError, expression);
             }
             const written = source(expression);
-            this.#isolated({ fallback: written }, `{${written}}`, undefined, false);
+            this.#isolated({ fallback: written }, `{${written}}`, FIRST_STRONG);
         }
         this.#tell(resolved);
     }
 
-    /** Adds a part that may be read in another direction than the message, written as `text`. */
-    #isolated(
-        part: FormattedPart,
-        text: string,
-        direction: Direction | undefined,
-        always: boolean,
-    ): void {
-        let mark: string | undefined = FIRST_STRONG;
+    /**
+     * The mark that isolates a part read in `direction`, where it needs one: one that is read from
+     * left to right needs none in a message that is too, unless it says which way it is read.
+     */
+    #mark(direction: Direction | undefined, directed: boolean): string | undefined {
         if (direction === 'ltr') {
-            mark = this.#rtl || always ? LTR : undefined;
-        } else if (direction === 'rtl') {
-            mark = RTL;
+            return this.#rtl || directed ? LTR : undefined;
         }
+        return direction === 'rtl' ? RTL : FIRST_STRONG;
+    }
+
+    /** Adds a part that may be read in another direction than the message, written as `text`, isolated by `mark`. */
+    #isolated(part: FormattedPart, text: string, mark: string | undefined): void {
         if (!this.#isolate || mark === undefined) {
             this.parts.push(part);
             this.text += text;
@@ -251,8 +254,11 @@ export class Writing {
         this.#tell(marked);
     }
 
-    /** The keys each selector chooses, best first, and whether they are those of a number. */
-    #selectors(selectors: readonly Expression[]): [readonly string[], boolean][] {
+    /**
+     * The keys each selector chooses, best first, or none where nothing can be chosen by it, and
+     * whether they are those of a number.
+     */
+    #selectors(selectors: readonly Expression[]): Chosen[] {
         return selectors.map((selector) => {
             const resolved = this.#resolve(selector);
             const value = resolved.value;
@@ -261,7 +267,7 @@ export class Writing {
             if (chooses === undefined) {
                 this.#error('bad_selector', selector);
             }
-            return [chooses ?? [], value?.value instanceof Decimal];
+            return [chooses, value?.value instanceof Decimal];
         });
     }
 
@@ -269,7 +275,7 @@ export class Writing {
      * The pattern of the best variant: the one whose first key is the best, then its second. A
      * message that was read has a variant for every value.
      */
-    #choose(keys: readonly [readonly string[], boolean][], variants: readonly Variant[]): Pattern {
+    #choose(keys: readonly Chosen[], variants: readonly Variant[]): Pattern {
         let best: Pattern = [];
         let bestRanks: number[] | undefined;
         for (const variant of variants) {
@@ -290,13 +296,10 @@ export class Writing {
      * Where each key of `variant` stands among those its selector chooses, best first: nothing for
      * one that is not chosen, and a key that matches anything after every one that is chosen.
      */
-    #ranks(
-        keys: readonly [readonly string[], boolean][],
-        variant: Variant,
-    ): (number | undefined)[] {
+    #ranks(keys: readonly Chosen[], variant: Variant): (number | undefined)[] {
         const ranks: (number | undefined)[] = [];
-        // As many keys as both have, as Rust zips them.
-        for (const [at, [chooses, number]] of keys.slice(0, variant.keys.length).entries()) {
+        // A message that was read has as many keys in each variant as it has selectors.
+        for (const [at, [chooses, number]] of keys.entries()) {
             const key = variant.keys[at];
             if (key === undefined) {
                 ranks.push(Number.MAX_SAFE_INTEGER);
@@ -305,7 +308,7 @@ export class Writing {
             if (number && !Decimal.isNumber(key) && !isCategory(key)) {
                 this.errors.push(new MessageError('bad_variant_key', variant.start, variant.end));
             }
-            const rank = chooses.indexOf(key);
+            const rank = chooses?.indexOf(key) ?? -1;
             ranks.push(rank < 0 ? undefined : rank);
         }
         return ranks;
@@ -338,7 +341,7 @@ export class Writing {
         const given = this.#arguments.get(name);
         let resolved: Found;
         if (declared !== undefined) {
-            resolved = { ...declared, errors: [], from: [name] };
+            resolved = { ...declared, errors: [], from: new Set([name]) };
         } else if (given !== undefined) {
             const value = this.#given(given);
             resolved = { ...found(value), direction: value.direction };
@@ -426,7 +429,9 @@ export class Writing {
                 variable.add(option.name);
                 const other = this.#variable(value.value, option.start, option.end);
                 resolved.errors.push(...other.errors);
-                resolved.from.push(...other.from);
+                for (const name of other.from) {
+                    resolved.from.add(name);
+                }
                 const given = other.value?.value;
                 text = given === undefined || Array.isArray(given) ? undefined : given.toString();
             }
@@ -469,8 +474,9 @@ export class Writing {
  * variants of a message that was read have as many keys each.
  */
 function below(ranks: readonly number[], others: readonly number[]): boolean {
-    // Where they are the same, no rank differs: `at` is -1, where neither has one, and neither is
-    // below the other.
+    // The first rank that differs decides. No two variants have the same ranks, for then they
+    // would have the same keys.
     const at = ranks.findIndex((rank, at) => rank !== item(others, at, 0));
-    return item(ranks, at, 0) < item(others, at, 0);
+    const rank = item(ranks, at, 0);
+    return Math.min(rank, item(others, at, 0)) === rank;
 }

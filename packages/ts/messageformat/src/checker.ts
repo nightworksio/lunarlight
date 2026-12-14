@@ -93,7 +93,8 @@ function allMarks(message: Tree): Map<string, readonly [number, number]> {
     for (let pattern = patterns.pop(); pattern !== undefined; pattern = patterns.pop()) {
         for (const [, name, start, end] of marksOf(pattern)) {
             const first = found.get(name);
-            if (first === undefined || start < first[0]) {
+            // Two marks of one name at the same place are in the same text.
+            if (first === undefined || Math.min(start, first[0]) === start) {
                 found.set(name, [start, end]);
             }
         }
@@ -111,15 +112,9 @@ function variants(pattern: Pattern): Pattern[] {
 
 /** Whether there is a key for each whole number of a category. A category with a number in every hundred has one in the first two. */
 function covers(rules: Plural, category: string, seen: ReadonlySet<string>): boolean {
-    for (let number = 0; number < 200; number++) {
-        if (
-            rules.category(Decimal.integer(String(number))) === category &&
-            !seen.has(String(number))
-        ) {
-            return false;
-        }
-    }
-    return true;
+    return Array.from({ length: 200 }, (_, number) => String(number)).every(
+        (number) => rules.category(Decimal.integer(number)) !== category || seen.has(number),
+    );
 }
 
 class Checker {
