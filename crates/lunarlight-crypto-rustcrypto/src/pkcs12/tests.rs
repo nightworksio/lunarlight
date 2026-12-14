@@ -59,7 +59,9 @@ struct Parts {
     safe: Vec<u8>,
     mac: Vec<u8>,
     mac_salt: Vec<u8>,
-    mac_iterations: Vec<u8>,
+    /// The MAC's iterations, none where they are left out as the one
+    /// `macData` takes by default.
+    mac_iterations: Option<Vec<u8>>,
 }
 
 /// A value encrypted under PBES2, and its parameters.
@@ -127,7 +129,8 @@ fn parts(bundle: &[u8]) -> Parts {
     assert_eq!(digest_algorithm.rest(), NULL);
     let mac = next(&mut digest_info, Tag::OCTET_STRING).to_vec();
     let mac_salt = next(&mut mac_data, Tag::OCTET_STRING).to_vec();
-    let mac_iterations = next(&mut mac_data, Tag::INTEGER).to_vec();
+    let mac_iterations =
+        (!mac_data.is_empty()).then(|| next(&mut mac_data, Tag::INTEGER).to_vec());
     assert!(mac_data.is_empty());
 
     let mut infos = Reader::new(der::whole(&safe, Tag::SEQUENCE).unwrap());
@@ -299,13 +302,10 @@ fn a_bundle_holds_the_certificate_and_the_key_under_its_password() {
     assert_eq!(taken.key.salt, sixteen(32));
     assert_eq!(taken.key.iv, sixteen(48));
     assert_eq!(taken.mac_salt, sixteen(64));
-    for iterations in [
-        &taken.certificates.iterations,
-        &taken.key.iterations,
-        &taken.mac_iterations,
-    ] {
+    for iterations in [&taken.certificates.iterations, &taken.key.iterations] {
         assert_eq!(iterations, &[0x27, 0x10]);
     }
+    assert_eq!(taken.mac_iterations, Some(vec![0x27, 0x10]));
 
     // The MAC holds the whole to its password, and the key and the
     // certificate open under it alone.
@@ -353,7 +353,9 @@ fn a_bundle_without_a_name_or_a_password_carries_the_hash_alone() {
     let bundling = Bundling::new(&password).iterated(1);
     let bundle = of(drawn()).bundled(&certificate, &key, &bundling).unwrap();
     let taken = parts(bundle.expose());
-    assert_eq!(taken.mac_iterations, [1]);
+    // A MAC of one iteration leaves them out, as DER leaves out a value
+    // its field takes by default, while PBKDF2's count has none.
+    assert_eq!(taken.mac_iterations, None);
     assert_eq!(taken.key.iterations, [1]);
     assert_eq!(opened(&taken.key, "").unwrap(), *key.pkcs8_der().expose());
     let identifier = der::write(Tag::OCTET_STRING, &[&Sha256::digest(certificate.der())]);
@@ -374,7 +376,10 @@ fn a_bundle_without_a_name_or_a_password_carries_the_hash_alone() {
     assert_ne!(other.expose(), bundle.expose());
     let most = Bundling::new(&password).iterated(MOST_PKCS12_ITERATIONS);
     let written = of(drawn()).bundled(&certificate, &key, &most).unwrap();
-    assert_eq!(parts(written.expose()).mac_iterations, [0x01, 0x86, 0xa0]);
+    assert_eq!(
+        parts(written.expose()).mac_iterations,
+        Some(vec![0x01, 0x86, 0xa0])
+    );
 }
 
 #[test]

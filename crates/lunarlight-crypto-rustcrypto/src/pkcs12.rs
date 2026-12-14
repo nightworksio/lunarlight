@@ -294,17 +294,19 @@ fn written(
     let safe = der::write(Tag::SEQUENCE, &[&first, &second]);
     let mac = mac(password, &mac_salt, iterations, &safe);
     let digest_algorithm = der::write(Tag::SEQUENCE, &[&oid(SHA256), NULL]);
-    let mac_data = der::write(
+    let digest_info = der::write(
         Tag::SEQUENCE,
-        &[
-            &der::write(
-                Tag::SEQUENCE,
-                &[&digest_algorithm, &der::write(Tag::OCTET_STRING, &[&mac])],
-            ),
-            &der::write(Tag::OCTET_STRING, &[&mac_salt]),
-            &der::integer(&iterations.to_be_bytes()),
-        ],
+        &[&digest_algorithm, &der::write(Tag::OCTET_STRING, &[&mac])],
     );
+    let salted = der::write(Tag::OCTET_STRING, &[&mac_salt]);
+    // `macData` takes one iteration by default, and DER leaves out a value
+    // its field takes by default.
+    let counted = if iterations == 1 {
+        Vec::new()
+    } else {
+        der::integer(&iterations.to_be_bytes())
+    };
+    let mac_data = der::write(Tag::SEQUENCE, &[&digest_info, &salted, &counted]);
     let authenticated = content_info(DATA, &der::write(Tag::OCTET_STRING, &[&safe]));
     der::write(
         Tag::SEQUENCE,
