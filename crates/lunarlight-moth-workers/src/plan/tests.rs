@@ -29,7 +29,7 @@ fn a_wait_is_its_whole_seconds_rounded_up_and_none_past_twelve_hours() {
         (Duration::from_nanos(1), Some(1)),
         (Duration::from_millis(1_500), Some(2)),
         (Duration::from_secs(90), Some(90)),
-        (Duration::from_secs(43_200), Some(43_200)),
+        (Duration::from_hours(12), Some(43_200)),
         (Duration::new(43_199, 1), Some(43_200)),
         (Duration::new(43_200, 1), None),
         (Duration::from_secs(43_201), None),
@@ -110,7 +110,7 @@ fn a_batch_holds_the_bytes_a_batch_takes_at_most() {
 
 #[test]
 fn nothing_is_a_batch_of_nothing() {
-    assert!(batches(Vec::new()).unwrap().is_empty());
+    assert_eq!(batches(Vec::new()).unwrap(), Vec::<Vec<Planned>>::new());
 }
 
 #[test]

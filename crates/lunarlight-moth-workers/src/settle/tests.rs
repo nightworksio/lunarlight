@@ -164,7 +164,8 @@ fn a_body_that_is_no_envelope_is_set_aside_unread_under_the_platform_id() {
 #[test]
 fn a_message_unread_under_a_platform_id_that_is_no_id_is_handed_back() {
     let queues = queues();
-    let settling = consuming(&queues).settle("mail", "has space", Some("words"), 1);
+    let consumer = consuming(&queues);
+    let settling = consumer.settle("mail", "has space", Some("words"), 1);
     assert_eq!(answered(settling).unwrap(), Settled::Retry { delay: None });
 }
 
@@ -236,7 +237,10 @@ fn the_letters_of_a_batch_are_sent_in_batches_that_say_where_each_message_is() {
         aside("d", 1),
     ];
     let letters = letters(&settled);
-    assert!(letters.unsent.is_empty());
+    assert_eq!(
+        letters.unsent,
+        Vec::<(usize, lunarlight_moth_queue::SenderError)>::new()
+    );
     let letters = letters.batches;
     let at: Vec<&[usize]> = letters.iter().map(|(at, _)| at.as_slice()).collect();
     assert_eq!(at, [&[1, 3][..], &[4, 5][..]]);
@@ -256,8 +260,14 @@ fn the_letters_of_a_batch_are_sent_in_batches_that_say_where_each_message_is() {
 fn a_batch_with_nothing_set_aside_has_no_letters() {
     let settled = [Settled::Ack, Settled::Retry { delay: Some(3) }];
     let letters = letters(&settled);
-    assert!(letters.batches.is_empty());
-    assert!(letters.unsent.is_empty());
+    assert_eq!(
+        letters.batches,
+        Vec::<(Vec<usize>, Vec<crate::plan::Planned>)>::new()
+    );
+    assert_eq!(
+        letters.unsent,
+        Vec::<(usize, lunarlight_moth_queue::SenderError)>::new()
+    );
 }
 
 #[test]

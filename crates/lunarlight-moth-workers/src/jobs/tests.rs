@@ -119,7 +119,7 @@ fn a_firing_with_no_time_runs_no_job() {
         Unfired::Untimed.to_string(),
         "the cron trigger fired with no time it was set for"
     );
-    assert!(ran(&app).is_empty());
+    assert_eq!(ran(&app), Vec::<(String, std::time::SystemTime)>::new());
 }
 
 #[test]

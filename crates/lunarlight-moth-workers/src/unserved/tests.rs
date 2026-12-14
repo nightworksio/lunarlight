@@ -25,8 +25,14 @@ fn only_a_websocket_without_its_upgrade_names_a_header() {
         Unserved::Unupgraded.outgoing().headers,
         [("upgrade".to_owned(), "websocket".to_owned())]
     );
-    assert!(Unserved::Unstarted.outgoing().headers.is_empty());
-    assert!(Unserved::Body.outgoing().headers.is_empty());
+    assert_eq!(
+        Unserved::Unstarted.outgoing().headers,
+        Vec::<(String, String)>::new()
+    );
+    assert_eq!(
+        Unserved::Body.outgoing().headers,
+        Vec::<(String, String)>::new()
+    );
 }
 
 #[test]

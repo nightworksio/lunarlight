@@ -102,7 +102,7 @@ impl Consuming<'_> {
             None => self.queues.deliver(&queue, delivery).await,
         };
         match verdict {
-            Ok(verdict) => settled(verdict, queue, kept),
+            Ok(verdict) => settled(verdict, queue, &kept),
             Err(_) => handed_back,
         }
     }
@@ -114,7 +114,7 @@ impl Consuming<'_> {
 /// A wait longer than Workers Queues hold a message back is set aside, as
 /// a failure that names one is: delivered early, the message would be
 /// tried before its time.
-fn settled(verdict: Verdict, queue: QueueName, delivery: Delivery) -> Settled {
+fn settled(verdict: Verdict, queue: QueueName, delivery: &Delivery) -> Settled {
     let aside = match verdict {
         Verdict::Done => return Settled::Ack,
         Verdict::Again { after } => match seconds(after) {
