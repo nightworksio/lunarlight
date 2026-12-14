@@ -153,3 +153,17 @@ test('a whole path segment is anything but empty, one dot or two', () => {
     expect(['', '.', '..'].map(isSegmentValue)).toEqual([false, false, false]);
     expect(['...', '.a', 'a/b', '%2E%2E'].map(isSegmentValue)).toEqual([true, true, true, true]);
 });
+
+test('a `%` kept is not kept, and nothing is kept in its place', () => {
+    expect(percentEncode(' !', '%')).toBe('%20%21');
+    expect(new PercentError('text', 0).name).toBe('PercentError');
+});
+
+test('a form is cut at each `&`, an empty field and a trailing one read past', () => {
+    expect(formFields('a=1&&b&')).toEqual([
+        ['a', '1'],
+        ['b', ''],
+    ]);
+    expect(formFields('')).toEqual([]);
+    expect(formFields('\ud800=\udc00x')).toEqual([['�', '�x']]);
+});

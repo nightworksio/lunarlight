@@ -41,9 +41,6 @@ const OFFSET_PART = String.raw`(?:([Zz])|([+-])(\d{2})(?:(:?)(\d{2})(?:\15(\d{2}
  */
 const TIMESTAMP = new RegExp(String.raw`^${DATE_PART}[Tt ]${TIME_PART}${OFFSET_PART}(\[[^\n]*)?$`);
 
-/** A time zone's offset in an annotation, to the minute. */
-const ZONE_OFFSET = /^\[!?[+-](\d{2})(?::(\d{2})|(\d{2}))?\]/;
-
 /** What a part of a time zone's name in an annotation starts with, as RFC 9557 writes one. */
 const ZONE_STARTS = /[_.A-Za-z]/;
 
@@ -72,7 +69,8 @@ export function timestamp(text: string): bigint | undefined {
     if (found === null || !annotated(found[19] ?? '')) {
         return undefined;
     }
-    const [, sign, signed, plain, , month = '', day = '', hour = '', , minute, second] = found;
+    // The month, the day and the hour are in each timestamp that is read.
+    const [, sign, signed, plain, , month, day, hour, , minute, second] = found;
     const year = Number(signed ?? plain);
     // A year with a sign is written in six digits, and none of them is a year less than zero.
     if (sign === '-' && year === 0) {
@@ -112,9 +110,7 @@ export function timestamp(text: string): bigint | undefined {
  * where it is more than 25:59:59.
  */
 function offsetOf(found: RegExpExecArray): number | undefined {
-    if (found[12] !== undefined) {
-        return 0;
-    }
+    // A `Z` names no hours, minutes or seconds, and so the offset 0.
     const [hours, minutes, seconds] = [found[14], found[16], found[17]].map((part) =>
         Number(part ?? 0),
     ) as [number, number, number];
@@ -136,10 +132,8 @@ function offsetOf(found: RegExpExecArray): number | undefined {
  * against the offset, which alone says the moment.
  */
 function annotated(rest: string): boolean {
-    if (rest === '') {
-        return true;
-    }
-    let at = /^\[!?[+-]/.test(rest) ? offsetEnd(rest) : zoneEnd(rest);
+    // No annotation at all is no time zone, which ends where it starts.
+    let at = offsetEnd(rest) ?? zoneEnd(rest);
     // Anything else that opens with a bracket is read as a key, and refused as none.
     while (at !== undefined && at < rest.length) {
         at = annotation(rest, at);
@@ -152,7 +146,8 @@ function annotated(rest: string): boolean {
  * hours and 59 minutes.
  */
 function offsetEnd(rest: string): number | undefined {
-    const offset = ZONE_OFFSET.exec(rest);
+    // Sticky, the offset is read where `rest` opens, and the pattern is made anew for each.
+    const offset = /\[!?[+-](\d{2})(?::(\d{2})|(\d{2}))?\]/y.exec(rest);
     if (offset === null || Number(offset[1]) > 25 || Number(offset[2] ?? offset[3] ?? 0) > 59) {
         return undefined;
     }

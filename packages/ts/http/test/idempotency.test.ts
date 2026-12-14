@@ -77,3 +77,24 @@ test('a UUID is written in lower case and read back in either, as the crate does
         '8e03978e-40d5-43e8-bc93-6894a57f9324',
     );
 });
+
+test('a fault says what is wrong in a sentence of its own', () => {
+    const long = new IdempotencyKeyError('too_long', 255);
+    expect([long.name, long.message]).toEqual([
+        'IdempotencyKeyError',
+        'an idempotency key is at most 255 bytes, at byte 255',
+    ]);
+    expect(new IdempotencyKeyError('character', 0).message).toBe(
+        'an idempotency key is printable ASCII and spaces, with no space at an end and no `"` first, at byte 0',
+    );
+});
+
+test('a quoted key is read with its escapes undone, and refused where its quote is not closed at its end', () => {
+    const read = (value: string) => IdempotencyKey.read([['Idempotency-Key', value]])?.asStr();
+    expect(read('"a\\"b\\\\c"')).toBe('a"b\\c');
+    expect(read('"a\\"')).toBeUndefined();
+    expect(read('"a"b"')).toBeUndefined();
+    expect(read('"a\\b"')).toBeUndefined();
+    expect(read('"a')).toBeUndefined();
+    expect(read('"')).toBeUndefined();
+});

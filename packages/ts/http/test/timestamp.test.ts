@@ -74,3 +74,32 @@ test('long annotations are read a run at a time, without running out of stack', 
     expect(timestamp(`${moment}[a/`)).toBeUndefined();
     expect(timestamp(`${moment}[k=b]`)).toBe(NEW_YEAR);
 });
+
+test('a month, a day and an offset are held to what they can be', () => {
+    for (const text of [
+        '2024-00-01T00:00:00Z',
+        '2024-13-01T00:00:00Z',
+        '2024-01-00T00:00:00Z',
+        '2024-01-01T00:00:00+26:00',
+        '2024-01-01T00:00:00+00:00:60',
+        '2024-01-01T00:00:00+25:59:59.5',
+    ]) {
+        expect(timestamp(text), text).toBeUndefined();
+    }
+    expect(timestamp('2024-01-01T00:00:00+25:59:59.4')).toBe(
+        BigInt(Date.UTC(2023, 11, 30, 22, 0, 1) / 1000) * 1_000_000_000n,
+    );
+    expect(timestamp('2024-01-01T00:00:00z')).toBe(
+        BigInt(Date.UTC(2024, 0, 1) / 1000) * 1_000_000_000n,
+    );
+});
+
+test('an annotation opens with its bracket, and a key is followed by its `=`', () => {
+    const at = BigInt(Date.UTC(2024, 0, 1) / 1000) * 1_000_000_000n;
+    expect(timestamp('2024-01-01T00:00:00Z[Europe/Paris][u-ca=iso8601]')).toBe(at);
+    expect(timestamp('2024-01-01T00:00:00Z[+01:00][u-ca=iso8601]')).toBe(at);
+    expect(timestamp('2024-01-01T00:00:00Z[!+0100]')).toBe(at);
+    expect(timestamp('2024-01-01T00:00:00Z[Europe/Paris]xu=a]')).toBeUndefined();
+    expect(timestamp('2024-01-01T00:00:00Z[ab]c]')).toBeUndefined();
+    expect(timestamp('2024-01-01T00:00:00Z[+26:00]')).toBeUndefined();
+});

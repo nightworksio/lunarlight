@@ -124,24 +124,26 @@ export class IdempotencyKey {
  * of any length is read without a pattern that runs out of stack.
  */
 function unquoted(quoted: string): string | undefined {
+    const end = quoted.length - 1;
+    if (quoted.charAt(end) !== '"') {
+        return undefined;
+    }
     let text = '';
-    for (let at = 0; at < quoted.length; at++) {
-        const character = quoted.charAt(at);
-        if (character === '"') {
-            return at === quoted.length - 1 ? text : undefined;
-        }
+    for (let at = 0; at < end; at++) {
+        let character = quoted.charAt(at);
         if (character === '\\') {
             at++;
-            const escaped = quoted.charAt(at);
-            if (escaped !== '"' && escaped !== '\\') {
+            character = quoted.charAt(at);
+            // An escape is of a `"` or a `\`, and the quote that closes the string is none.
+            if (at === end || (character !== '"' && character !== '\\')) {
                 return undefined;
             }
-            text += escaped;
-        } else {
-            text += character;
+        } else if (character === '"') {
+            return undefined;
         }
+        text += character;
     }
-    return undefined;
+    return text;
 }
 
 /**

@@ -56,7 +56,8 @@ export function retryAfter(headers: Headers): bigint | undefined {
         return readDecimalDuration(after, 's');
     }
     const at = httpDate(after);
-    const date = httpDate(header(headers, 'date') ?? '');
+    const written = header(headers, 'date');
+    const date = written === undefined ? undefined : httpDate(written);
     return at === undefined || date === undefined || at < date
         ? undefined
         : BigInt(at - date) * NANOS;

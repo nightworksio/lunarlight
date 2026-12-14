@@ -72,11 +72,11 @@ export class Target {
             throw new TargetError('not_origin', 0);
         }
         const hash = raw.indexOf('#');
-        if (hash >= 0) {
+        if (hash !== -1) {
             throw new TargetError('not_origin', utf8(raw.slice(0, hash)).length);
         }
         const ask = raw.indexOf('?');
-        const target = new Target(raw, ask < 0 ? raw.length : ask);
+        const target = new Target(raw, ask === -1 ? raw.length : ask);
         target.#check();
         return target;
     }
@@ -128,7 +128,8 @@ export class Target {
         }
         for (let at = 0; at < raw.length; at++) {
             const character = raw.charAt(at);
-            if (!PATH.has(character) && !(at >= this.#pathEnd && character === '?')) {
+            // The first `?` ends the path, so each `?` is the query's.
+            if (!PATH.has(character) && character !== '?') {
                 throw new TargetError('character', at);
             }
         }
@@ -145,7 +146,8 @@ export class Target {
                 throw new TargetError('trimmed', start);
             }
         }
-        const encoded = encodedName(this.query() ?? '', this.#pathEnd + 1);
+        const query = this.query();
+        const encoded = query === undefined ? undefined : encodedName(query, this.#pathEnd + 1);
         if (encoded !== undefined) {
             throw new TargetError('encoded_name', encoded);
         }
@@ -195,10 +197,10 @@ function segmentFault(path: string): number | undefined {
     const length = utf8(path).length;
     for (const segment of path.slice(1).split('/')) {
         const bytes = utf8(segment).length;
-        const last = at + bytes === length;
         const parts = pieces(segment);
         const parted = parts.length > 1 && parts.some((piece) => ['', '.', '..'].includes(piece));
-        if (segment === '.' || segment === '..' || (segment === '' && !last) || parted) {
+        // An empty segment ends the path where it starts at its end: the path ends in a `/`.
+        if (segment === '.' || segment === '..' || (segment === '' && at !== length) || parted) {
             return at;
         }
         const semicolon = segment.indexOf(';');
@@ -215,21 +217,33 @@ function segmentFault(path: string): number | undefined {
  * digits, a backslash or a control character in the path, or a byte that needs no escape.
  */
 function escapeFault(raw: string, pathEnd: number): void {
-    for (const { index: at } of raw.matchAll(/%/g)) {
-        const digits = raw.slice(at + 1, at + 3);
-        if (!/^[0-9A-Fa-f]{2}$/.test(digits)) {
-            throw new TargetError('escape', at);
-        }
-        const code = Number.parseInt(digits, 16);
+    // The path's escapes come before the query's, so each is asked of in the order they stand.
+    for (const { index: at } of raw.slice(0, pathEnd).matchAll(/%/g)) {
+        const code = escaped(raw, at);
         const named = String.fromCodePoint(code);
-        if (at < pathEnd && named === '\\') {
+        if (named === '\\') {
             throw new TargetError('segment', at);
         }
-        if (at < pathEnd && (code < 0x20 || code === 0x7f)) {
+        if (code < 0x20 || code === 0x7f) {
             throw new TargetError('control', at);
         }
-        if (at < pathEnd && `${UNRESERVED}%`.includes(named)) {
+        if (`${UNRESERVED}%`.includes(named)) {
             throw new TargetError('needless_escape', at);
         }
     }
+    for (const { index: at } of raw.slice(pathEnd).matchAll(/%/g)) {
+        escaped(raw, pathEnd + at);
+    }
+}
+
+/**
+ * The byte the escape at `at` of `raw` names: a {@link TargetError} where the two characters after
+ * its `%` are not hexadecimal digits.
+ */
+function escaped(raw: string, at: number): number {
+    const digits = raw.slice(at + 1, at + 3);
+    if (!/[0-9A-Fa-f]{2}/.test(digits)) {
+        throw new TargetError('escape', at);
+    }
+    return Number.parseInt(digits, 16);
 }

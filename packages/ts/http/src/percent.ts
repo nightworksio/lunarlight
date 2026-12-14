@@ -89,28 +89,15 @@ export function percentForm(bytes: Uint8Array | string): string {
  * nothing between two `&` is no field.
  */
 export function formFields(written: string | Uint8Array): [string, string][] {
-    if (typeof written === 'string' && !/[%+]/u.test(written)) {
-        // Nothing is escaped, so each field is the text as it is written, with half a character
-        // as U+FFFD, as its UTF-8 reads: cut where it is written, and neither encoded nor decoded.
-        return written
-            .replace(/[\uD800-\uDFFF]/gu, '\uFFFD')
-            .split('&')
-            .filter((field) => field !== '')
-            .map((field) => {
-                const equals = field.indexOf('=');
-                return equals < 0 ? [field, ''] : [field.slice(0, equals), field.slice(equals + 1)];
-            });
-    }
     // The form is cut where it is written and each part decoded as its bytes: a decoder of text
     // would replace half a character that the other half follows encoded. Each part is a view of
     // the bytes, so nothing is copied before it is decoded.
     const bytes = typeof written === 'string' ? utf8(written) : written;
     const fields: [string, string][] = [];
-    for (let at = 0; at < bytes.length;) {
+    for (let at = 0; ;) {
         const ampersand = bytes.indexOf(0x26, at);
-        const end = ampersand < 0 ? bytes.length : ampersand;
+        const end = ampersand === -1 ? bytes.length : ampersand;
         const field = bytes.subarray(at, end);
-        at = end + 1;
         if (field.length > 0) {
             const equals = field.indexOf(0x3d);
             fields.push(
@@ -122,8 +109,11 @@ export function formFields(written: string | Uint8Array): [string, string][] {
                       ],
             );
         }
+        if (end === bytes.length) {
+            return fields;
+        }
+        at = end + 1;
     }
-    return fields;
 }
 
 /** `part` with `+` as a space and each `%2F` as its byte, as UTF-8. */

@@ -130,3 +130,10 @@ test('a lenient reading takes a parameter no grammar reads', () => {
         expect(lenient(refused), refused).toBeUndefined();
     }
 });
+
+test('a type is followed by its `/`, and a strict parameter by its `=`', () => {
+    expect(MediaType.parse('text;plain')).toBeUndefined();
+    expect(MediaType.parse('a/b; c d')).toBeUndefined();
+    expect(MediaType.parse('application/+json')?.suffix()).toBe('json');
+    expect(MediaType.read('a/b; c=;d=e', 'lenient')?.parameter('d')).toBe('e');
+});

@@ -66,6 +66,16 @@ export class PartError extends Error {
     }
 }
 
+/**
+ * The less of `a` and `b`, each a count 64 bits hold: their difference shifted past those bits is
+ * all ones where it is negative and none where it is not, so it masks the difference to itself or
+ * to nothing.
+ */
+function least(a: bigint, b: bigint): bigint {
+    const difference = a - b;
+    return b + (difference & (difference >> 64n));
+}
+
 /** `value`, which a caller gives as a byte's position or a length: within what 64 bits count. */
 function position(value: bigint): bigint {
     if (value < 0n || value > MOST_U64) {
@@ -101,8 +111,9 @@ export class Part {
 
     /** How many bytes it is, up to what 64 bits count, as the Rust crate counts them. */
     length(): bigint {
-        const length = this.#last - this.#first + 1n;
-        return length > MOST_U64 ? MOST_U64 : length;
+        const span = this.#last - this.#first;
+        // The part of every byte 64 bits count is one byte longer than they count.
+        return span === MOST_U64 ? MOST_U64 : span + 1n;
     }
 }
 
@@ -181,10 +192,9 @@ export class ByteRange {
         const end = length - 1n;
         if (this.#first === undefined) {
             const suffix = this.#suffix;
-            return Part.of(suffix > length ? 0n : length - suffix, end);
+            return Part.of(length - least(suffix, length), end);
         }
-        const last = this.#last ?? end;
-        return Part.of(this.#first, last < end ? last : end);
+        return Part.of(this.#first, least(this.#last ?? end, end));
     }
 
     /** The range as a `Range` writes it: `0-99`, `100-` or `-500`. */
@@ -276,8 +286,9 @@ export class ByteRanges {
                 ? { status: 206, contentRange: ContentRange.of(part, length) }
                 : WHOLE;
         }
+        // A suffix of some bytes asks for a part of any whole but an empty one.
         const someOfNothing = this.#ranges.some((range) => (range.suffixLength() ?? 0n) > 0n);
-        return length === 0n && someOfNothing
+        return someOfNothing
             ? WHOLE
             : { status: 416, contentRange: ContentRange.unsatisfied(length) };
     }
@@ -422,7 +433,7 @@ export function rangeReceived(asked: ByteRange | undefined, response: HttpRespon
     try {
         range = field === undefined || more !== undefined ? undefined : ContentRange.read(field);
     } catch {
-        range = undefined;
+        // A Content-Range that cannot be read names no part, as one that is missing names none.
     }
     const part = range?.part();
     if (range === undefined || part === undefined) {
@@ -442,7 +453,7 @@ function answers(asked: ByteRange, part: Part, complete: bigint | undefined): bo
         if (complete === undefined) {
             return false;
         }
-        return endsTheWhole && part.length() === (suffix < complete ? suffix : complete);
+        return endsTheWhole && part.length() === least(suffix, complete);
     }
     const first = asked.first();
     const last = asked.last();
@@ -452,31 +463,32 @@ function answers(asked: ByteRange, part: Part, complete: bigint | undefined): bo
     return part.first() === first && part.last() <= last && (part.last() === last || endsTheWhole);
 }
 
-/** A field being read, and the byte of it next, past the spaces and tabs at either end of it. */
+/**
+ * A field being read, and the byte of it next, past the spaces and tabs at either end of it. The
+ * field is held without those at its end, so the byte of each fault is the same as in the field.
+ */
 class Reader {
     readonly #field: string;
-    readonly #end: number;
     at: number;
 
     constructor(field: string) {
-        this.#field = field;
+        this.#field = trimmedEnd(field, ' \t');
         let at = 0;
         while (field[at] === ' ' || field[at] === '\t') {
             at += 1;
         }
+        // A field of blanks alone is read from past them, where its fault is.
         this.at = at;
-        // A field of blanks alone ends where its blanks do, where its fault is.
-        this.#end = Math.max(trimmedEnd(field, ' \t').length, at);
     }
 
     /** Whether every byte has been read. */
     done(): boolean {
-        return this.at >= this.#end;
+        return this.at >= this.#field.length;
     }
 
     /** Past `char`, where it is next. */
     eat(char: string): boolean {
-        const next = this.at < this.#end && this.#field[this.at] === char;
+        const next = this.#field[this.at] === char;
         if (next) {
             this.at += 1;
         }
@@ -539,7 +551,7 @@ class Reader {
         }
         const first = this.number();
         this.expect('-');
-        if (!/[0-9]/.test(this.#field[this.at] ?? '')) {
+        if (!/[0-9]/.test(this.#field.charAt(this.at))) {
             return ByteRange.startingAt(first);
         }
         const range = ByteRange.span(first, this.number());

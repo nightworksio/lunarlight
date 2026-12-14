@@ -139,3 +139,69 @@ test('each refusal is named and says its rule, never the field', () => {
     expect(other.message).toBe('the part that came back is not the part asked for');
     expect(() => ByteRanges.read('bytes=secret')).toThrow(new ByteRangeError('malformed', 6));
 });
+
+test('a fault says what is wrong in a sentence of its own', () => {
+    const kinds = ['unit', 'malformed', 'number', 'backwards', 'beyond', 'too_many'] as const;
+    expect(kinds.map((kind) => new ByteRangeError(kind, 3).message)).toEqual([
+        'a range is counted in bytes, and no other unit is read, at byte 3',
+        'the range is not written as RFC 9110 writes one, at byte 3',
+        'a byte of a range is past what 64 bits count, at byte 3',
+        "a range's last byte comes before its first, at byte 3",
+        'the whole ends before the part it is said to hold, at byte 3',
+        'a Range names more ranges than are read, at byte 3',
+    ]);
+    const parts = ['partial', 'whole', 'unsatisfiable', 'status', 'content_range'] as const;
+    expect(parts.map((kind) => new PartError(kind).message)).toEqual([
+        'a part came back where the whole was asked for',
+        'the whole came back where a part was asked for',
+        'no part asked for is in the whole',
+        'the status answers no request for bytes',
+        'a partial answer has no one Content-Range that names a part',
+    ]);
+    expect(() => Part.of(-1n, 0n)).toThrow(new RangeError('-1 is no position 64 bits count'));
+});
+
+test('a part is as long as 64 bits count at most, and a range takes what of a whole is there', () => {
+    expect(Part.of(0n, U64)?.length()).toBe(U64);
+    expect(Part.of(1n, U64)?.length()).toBe(U64);
+    expect(Part.of(2n, U64)?.length()).toBe(U64 - 1n);
+    const within = (range: ByteRange | undefined, length: bigint) => {
+        const part = range?.within(length);
+        return part === undefined ? undefined : [part.first(), part.last()];
+    };
+    expect(within(ByteRange.suffix(10n), 10n)).toEqual([0n, 9n]);
+    expect(within(ByteRange.suffix(11n), 10n)).toEqual([0n, 9n]);
+    expect(within(ByteRange.suffix(9n), 10n)).toEqual([1n, 9n]);
+    expect(within(ByteRange.span(2n, 9n), 10n)).toEqual([2n, 9n]);
+    expect(within(ByteRange.span(2n, 8n), 10n)).toEqual([2n, 8n]);
+    expect(within(ByteRange.span(2n, 10n), 10n)).toEqual([2n, 9n]);
+    expect(within(ByteRange.span(0n, U64), U64)).toEqual([0n, U64 - 1n]);
+});
+
+test('an empty whole answers a suffix of some bytes whole, whatever else is asked', () => {
+    expect(ByteRanges.read('bytes=0-1, -5').answer(0n).status).toBe(200);
+    expect(ByteRanges.read('bytes=0-1').answer(0n).status).toBe(416);
+});
+
+test('a part that ends past the range is no answer to it, and a whole suffix is', () => {
+    const asked = ByteRange.span(0n, 5n);
+    expect(() => rangeReceived(asked, answered(206, 'bytes 0-9/10'))).toThrow(
+        new PartError('other_part'),
+    );
+    expect(String(rangeReceived(ByteRange.suffix(10n), answered(206, 'bytes 0-9/10')))).toBe(
+        'bytes 0-9/10',
+    );
+    expect(String(rangeReceived(ByteRange.suffix(11n), answered(206, 'bytes 0-9/10')))).toBe(
+        'bytes 0-9/10',
+    );
+    expect(() => rangeReceived(ByteRange.suffix(9n), answered(206, 'bytes 0-9/10'))).toThrow(
+        new PartError('other_part'),
+    );
+});
+
+test('a field is spaced with tabs as with spaces, and its fault is at its byte', () => {
+    expect(ByteRanges.read('bytes=0-1,\t2-3').toString()).toBe('bytes=0-1, 2-3');
+    expect(ByteRanges.read(' \tbytes=0-1 \t').toString()).toBe('bytes=0-1');
+    expect(() => ByteRanges.read('bytes=0-1 x')).toThrow(new ByteRangeError('malformed', 10));
+    expect(() => ByteRanges.read('  ')).toThrow(new ByteRangeError('malformed', 2));
+});

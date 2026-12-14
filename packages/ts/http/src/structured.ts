@@ -92,9 +92,7 @@ export function dictionary(text: string): Dictionary {
             ? reader.member()
             : { bare: { kind: 'boolean', value: true }, parameters: reader.parameters() };
         members.set(key, member);
-        if (reader.listEnds()) {
-            break;
-        }
+        reader.pastComma();
     }
     return members;
 }
@@ -112,7 +110,8 @@ class Reader {
         while (bytes[start] === 0x20) {
             start++;
         }
-        while (end > start && bytes[end - 1] === 0x20) {
+        // A field of spaces alone is read as empty, its end before its start.
+        while (bytes[end - 1] === 0x20) {
             end--;
         }
         this.#bytes = bytes;
@@ -159,14 +158,14 @@ class Reader {
     }
 
     /**
-     * Past the comma between two members, with the space around it. Whether the text ended
+     * Past the comma between two members, with the space around it, where the text does not end
      * instead; a comma with nothing after it is refused.
      */
-    listEnds(): boolean {
+    pastComma(): void {
         const space = (byte: number) => byte === 0x20 || byte === 0x09;
         this.#takeWhile(space);
         if (this.done()) {
-            return true;
+            return;
         }
         if (!this.eat(0x2c)) {
             throw this.#malformed();
@@ -175,7 +174,6 @@ class Reader {
         if (this.done()) {
             throw this.#malformed();
         }
-        return false;
     }
 
     /** An item or an inner list. */

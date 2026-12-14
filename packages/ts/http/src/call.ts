@@ -21,13 +21,13 @@ const MOST_READ = 4096;
 /** Why the answer to a JSON call is not the JSON it should be, by its name in every language. */
 export type CallKind = 'status' | 'too_long' | 'not_json';
 
-/** The answer to a JSON call is not the JSON it should be: why, its status, and what a refusal said. */
 /** What a refusal of each kind but `status` says, which says the status and what the body said. */
 const CALL_SAYS: Readonly<Record<Exclude<CallKind, 'status'>, string>> = {
     too_long: 'the answer is longer than the request reads',
     not_json: 'the answer is not JSON',
 };
 
+/** The answer to a JSON call is not the JSON it should be: why, its status, and what a refusal said. */
 export class CallError extends Error {
     override readonly name = 'CallError';
     /** The kind's name, the same in every language. */

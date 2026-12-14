@@ -3,12 +3,16 @@ import { describe, expect, test } from 'vitest';
 import {
     StructuredError,
     announcedLengthOf,
+    cookiesSetBy,
     dictionary,
     header,
     headerOf,
     httpDate,
+    nextPageOf,
+    resolve,
     retryAfter,
     retryAfterOf,
+    split,
     succeeded,
 } from '../src/index.ts';
 
@@ -204,5 +208,76 @@ describe('a dictionary', () => {
         expect(refused('a=?')).toBe(3);
         expect(refused('a="\\')).toBe(4);
         expect(refused('secret=hunter2 x')).toBe(15);
+    });
+});
+
+describe('what a response says', () => {
+    test('a Retry-After of digits is read up to the bound, and past it is no wait', () => {
+        const after = (value: string) => retryAfter([['Retry-After', value]]);
+        expect(after(`${'0'.repeat(63)}1`)).toBe(1_000_000_000n);
+        expect(after(`${'0'.repeat(64)}1`)).toBeUndefined();
+    });
+
+    test('a Content-Length that is no length announces nothing, wherever it is', () => {
+        const announced = (value: string) =>
+            announcedLengthOf({ status: 200, headers: [['Content-Length', value]], body: '' });
+        expect(announced('x, 5')).toBeUndefined();
+        expect(announced('5, 5')).toBe(5n);
+    });
+
+    test('only a Set-Cookie sets a cookie', () => {
+        expect(cookiesSetBy({ status: 200, headers: [['X-A', 'a=b']], body: '' })).toEqual([]);
+    });
+
+    test('a next page is followed only where the page has an origin it shares', () => {
+        const response = { status: 200, headers: [['Link', '<y>; rel=next']] as const, body: '' };
+        expect(() => nextPageOf(response, 'ftp://a.example/x')).toThrow();
+    });
+});
+
+describe('a reference', () => {
+    test('is resolved below a base with no authority as a path is', () => {
+        expect(resolve('a:', 'b')).toBe('a:b');
+        expect(resolve('a://h', 'b')).toBe('a://h/b');
+        expect(split('http:///a').path).toBe('/a');
+    });
+});
+
+describe('a structured field', () => {
+    /** The byte `field` is refused at, where it is. */
+    const refusedAt = (field: string) => {
+        try {
+            dictionary(field);
+            return undefined;
+        } catch (error) {
+            return (error as StructuredError).at;
+        }
+    };
+
+    test('is read without the spaces at its end, its fault at its byte', () => {
+        expect(refusedAt('a="b  ')).toBe(4);
+        expect(refusedAt('   ')).toBeUndefined();
+        expect(dictionary('a=1 \t').get('a')).toMatchObject({
+            bare: { kind: 'integer', value: 1 },
+        });
+    });
+
+    test('a string and a display string hold printable ASCII, the space and the tilde among it', () => {
+        expect(dictionary('a=" ~"').get('a')).toMatchObject({
+            bare: { kind: 'string', value: ' ~' },
+        });
+        expect(dictionary('a=%" ~"').get('a')).toMatchObject({
+            bare: { kind: 'display', value: ' ~' },
+        });
+        expect(refusedAt('a="\u001f"')).toBe(4);
+        expect(refusedAt('a=%"\u001f"')).toBe(5);
+        expect(refusedAt('a="\u007f"')).toBe(4);
+        expect(refusedAt('a=%"\u007f"')).toBe(5);
+    });
+
+    test('a boolean is ?1 or ?0', () => {
+        expect(dictionary('a=?1, b=?0').get('a')).toMatchObject({
+            bare: { kind: 'boolean', value: true },
+        });
     });
 });

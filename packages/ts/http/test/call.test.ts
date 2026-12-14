@@ -61,3 +61,12 @@ test('a success hands over its bytes as they are', () => {
         body,
     );
 });
+
+test('a refusal says what it is, and what the service said where it said something', () => {
+    expect(new CallError('status', 503, 'busy').message).toBe('the service answered 503: busy');
+    expect(new CallError('too_long', 200).message).toBe(
+        'the answer is longer than the request reads',
+    );
+    expect(new CallError('not_json', 200).message).toBe('the answer is not JSON');
+    expect(new CallError('not_json', 200).name).toBe('CallError');
+});

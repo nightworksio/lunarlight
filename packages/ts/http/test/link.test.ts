@@ -354,3 +354,35 @@ test('a next page as written is refused only past the bounds', () => {
         expect.objectContaining({ kind: 'too_long' }),
     );
 });
+
+test('a link opens with its target after any space, and the target runs to its first `>`', () => {
+    expect(Link.parse(' <https://a.example/>').map((link) => link.target().expose())).toEqual([
+        'https://a.example/',
+    ]);
+    expect(Link.parseAsWritten('x<a>')).toEqual([]);
+    expect(Link.parseAsWritten('<a').length).toBe(0);
+    expect(fault('<https://a.example/')).toBe('malformed');
+    expect(
+        Link.parse('<https://a.example/a,>; rel=next').map((link) => link.target().expose()),
+    ).toEqual(['https://a.example/a,']);
+});
+
+test('a quoted value keeps its commas and its escaped quotes, wherever it is not read as one', () => {
+    const [titled] = Link.parse('<https://a.example/>; title="x\\", <b>"');
+    expect(titled?.parameter('title')?.expose()).toBe('x", <b>');
+    expect(
+        Link.parseLenient(
+            '<https://a.example/> x="b, <https://c.example/>, <https://d.example/>"',
+        ).map((link) => link.target().expose()),
+    ).toEqual(['https://c.example/']);
+    expect(Link.parseLenient('<https://a.example/>; title="x\\')).toEqual([]);
+});
+
+test('a parameter that describes the link is shown, and any other held as a secret', () => {
+    const shown = ['hreflang', 'media', 'rel', 'rev', 'title', 'title*', 'type'];
+    const [link] = Link.parse(
+        `<https://a.example/>; ${[...shown, 'anchor'].map((name) => `${name}=v`).join('; ')}`,
+    );
+    expect(shown.map((name) => String(link?.parameter(name)))).toEqual(shown.map(() => 'v'));
+    expect(String(link?.parameter('anchor'))).toBe('[REDACTED]');
+});

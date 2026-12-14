@@ -99,7 +99,8 @@ function resetOf(headers: Headers, name: string): bigint | undefined {
  * nothing where it has no `Date` or the moment is before it.
  */
 function until(headers: Headers, moment: bigint): bigint | undefined {
-    const date = httpDate(header(headers, 'date') ?? '');
+    const written = header(headers, 'date');
+    const date = written === undefined ? undefined : httpDate(written);
     if (date === undefined) {
         return undefined;
     }
@@ -130,7 +131,10 @@ function decimal(text: string): string | undefined {
  * bits hold, as HTTP writes a count of requests or a length.
  */
 export function count(text: string | undefined): bigint | undefined {
-    const digits = trimmed(text ?? '', SPACE);
+    if (text === undefined) {
+        return undefined;
+    }
+    const digits = trimmed(text, SPACE);
     if (!/^\d+$/.test(digits)) {
         return undefined;
     }

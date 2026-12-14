@@ -364,14 +364,15 @@ function elements(text: string): string[] {
 function elementEnd(text: string, at: number): number {
     at = pastSpace(text, at);
     if (text[at] === '<') {
-        const close = text.indexOf('>', at + 1);
-        if (close < 0) {
+        // The `<` is no `>`, so the search may start at it.
+        const close = text.indexOf('>', at);
+        if (close === -1) {
             return text.length;
         }
         at = close + 1;
     }
-    while (at < text.length) {
-        const c = text[at++];
+    for (let c = text[at]; c !== undefined; c = text[at]) {
+        at++;
         if (c === ',') {
             return at - 1;
         }
@@ -400,8 +401,8 @@ function pastValue(text: string, at: number): number {
         return at;
     }
     at++;
-    while (at < text.length) {
-        const c = text[at++];
+    for (let c = text[at]; c !== undefined; c = text[at]) {
+        at++;
         if (c === '"') {
             return at;
         }
@@ -450,18 +451,13 @@ class Reader {
 
     /** `<target>` and its parameters. */
     #link(checked: boolean): Link {
-        if (this.#text[this.#at] !== '<') {
-            throw new LinkError('malformed');
-        }
-        const close = this.#text.indexOf('>', this.#at + 1);
-        if (close < 0) {
-            throw new LinkError('malformed');
-        }
-        const target = this.#text.slice(this.#at + 1, close);
+        // A target runs from its `<` to the first `>` after it.
+        const found = /^<([^>]*)>/.exec(this.#text.slice(this.#at)) ?? fault();
+        const [whole, target] = [...found] as [string, string];
         if (checked && !isReference(target)) {
             throw new LinkError('malformed');
         }
-        this.#at = close + 1;
+        this.#at += whole.length;
         const parameters: (readonly [string, SecretText])[] = [];
         for (;;) {
             this.#space();

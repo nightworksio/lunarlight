@@ -79,3 +79,9 @@ test('a URL held as a secret text is shown without its secrets, in the URL and i
         'https://api.example/v1/[REDACTED]/items',
     );
 });
+
+test('an error that nothing answered is named as such', () => {
+    expect(new HttpError('unconnected', SecretText.of('https://a.example/'), 'down').name).toBe(
+        'HttpError',
+    );
+});

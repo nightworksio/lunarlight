@@ -226,7 +226,7 @@ export type MediaReading = 'strict' | 'lenient';
  */
 function loose(text: string, at: number): readonly [string, number] | undefined {
     const semicolon = text.indexOf(';', at);
-    const end = semicolon < 0 ? text.length : semicolon;
+    const end = semicolon === -1 ? text.length : semicolon;
     const value = trimmedEnd(text.slice(at, end), ' \t');
     return /^[\t !#-~]*$/.test(value) ? [value, end] : undefined;
 }

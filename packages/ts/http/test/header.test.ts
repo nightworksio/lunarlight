@@ -170,3 +170,14 @@ test('a header received is found in any case of ASCII: its first value, or every
     expect(headerValues(headers, 'vary')).toEqual(['Accept', 'Origin']);
     expect(headerValues(headers, 'Date')).toEqual([]);
 });
+
+test('a header refused says which part is wrong, and at which byte', () => {
+    const named = new HeaderError('name', 2);
+    expect([named.name, named.message]).toEqual([
+        'HeaderError',
+        "a header's name is a token of RFC 9110, at byte 2",
+    ]);
+    expect(new HeaderError('value', 0).message).toBe(
+        "a header's value is ASCII, with no control byte but a tab and no white space at either end, at byte 0",
+    );
+});
