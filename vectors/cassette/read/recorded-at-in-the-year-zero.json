@@ -1,0 +1,17 @@
+{
+  "component": "cassette",
+  "case": "read/recorded-at-in-the-year-zero",
+  "input": {
+    "cassette": {
+      "version": 1,
+      "recorded_at": "0000-01-01T00:00:00Z",
+      "exchanges": []
+    }
+  },
+  "expect": {
+    "ok": {
+      "recorded_at": "0000-01-01T00:00:00Z",
+      "exchanges": []
+    }
+  }
+}

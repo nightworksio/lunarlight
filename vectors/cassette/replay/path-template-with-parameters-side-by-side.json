@@ -1,0 +1,46 @@
+{
+  "component": "cassette",
+  "case": "replay/path-template-with-parameters-side-by-side",
+  "input": {
+    "cassette": {
+      "version": 1,
+      "exchanges": [
+        {
+          "request": {
+            "method": "GET",
+            "url": "https://api.example/notes/1/tags",
+            "headers": [],
+            "body": {
+              "text": []
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": [],
+            "body": {
+              "text": [
+                "x"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "matching": {
+      "paths": [
+        "/notes/{a}{b}"
+      ]
+    },
+    "requests": [
+      {
+        "method": "GET",
+        "url": "https://api.example/notes/12",
+        "headers": [],
+        "body": ""
+      }
+    ]
+  },
+  "expect": {
+    "error": "adjacent"
+  }
+}

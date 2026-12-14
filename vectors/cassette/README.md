@@ -47,7 +47,9 @@ and a `body`, which is `null` where the cassette does not hold it; or a
 case, in the order of their names and each once, which is how a `fetch`
 `Response` answers them.
 `unmatched` is how many requests that were, and `unused` has the place of each
-exchange that had to be asked for and was not.
+exchange that had to be asked for and was not. A path template `lunarlight-http`
+does not read is refused before a request is asked, with the error of its kind
+in `http`'s `template/check/`, such as `adjacent`.
 
 ## `scrub/`
 

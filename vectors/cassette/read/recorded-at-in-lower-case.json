@@ -1,0 +1,34 @@
+{
+  "component": "cassette",
+  "case": "read/recorded-at-in-lower-case",
+  "input": {
+    "cassette": {
+      "version": 1,
+      "exchanges": [
+        {
+          "request": {
+            "method": "GET",
+            "url": "https://api.example/",
+            "headers": [],
+            "body": {
+              "text": []
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": [],
+            "body": {
+              "text": [
+                "ok"
+              ]
+            }
+          }
+        }
+      ],
+      "recorded_at": "2027-01-15t08:00:00z"
+    }
+  },
+  "expect": {
+    "error": "invalid"
+  }
+}

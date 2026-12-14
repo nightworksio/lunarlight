@@ -17,7 +17,7 @@ mod runner {
     use base64::Engine;
     use base64::engine::general_purpose::STANDARD;
     use lunarlight_cassette::{Body, Cassette, Limits, Matching, Replay, Scrub};
-    use lunarlight_http::{Http, Method, PathTemplate, Request, Response};
+    use lunarlight_http::{Http, Method, PathTemplate, Request, Response, TemplateError};
     use lunarlight_redact::{Redactor, Shape};
     use lunarlight_secret::{Secret, SecretText};
     use lunarlight_testkit::answered;
@@ -91,11 +91,13 @@ mod runner {
         items.map(|item| item.as_str().unwrap()).collect()
     }
 
-    fn matching(input: &Value) -> Matching {
+    /// The rules of `input` for which requests are the same, or why one
+    /// of its path templates cannot be read.
+    fn matching(input: &Value) -> Result<Matching, TemplateError> {
         let rules = &input["matching"];
         let mut matching = Matching::default();
         for template in texts(&rules["paths"]) {
-            matching = matching.path(PathTemplate::new(template).unwrap());
+            matching = matching.path(PathTemplate::new(template)?);
         }
         for name in texts(&rules["headers"]) {
             matching = matching.header(name);
@@ -103,7 +105,7 @@ mod runner {
         if rules["query"].is_array() {
             matching = matching.query(&texts(&rules["query"]));
         }
-        matching
+        Ok(matching)
     }
 
     fn request(asked: &Value) -> Request {
@@ -142,7 +144,11 @@ mod runner {
     }
 
     fn replayed(input: &Value, cassette: Cassette) -> Value {
-        let mut replay = Replay::new(cassette).matching(matching(input));
+        let rules = match matching(input) {
+            Ok(rules) => rules,
+            Err(refused) => return json!({ "error": refused.kind() }),
+        };
+        let mut replay = Replay::new(cassette).matching(rules);
         if input["repeating"] == true {
             replay = replay.repeating();
         }
@@ -177,7 +183,7 @@ mod runner {
             .finish()
             .map_or_else(|strayed| strayed.unused().to_vec(), |()| vec![]);
         let unused: Vec<usize> = unused.into_iter().map(|(index, _)| index).collect();
-        json!({ "answers": answers, "unmatched": unmatched, "unused": unused })
+        json!({ "ok": { "answers": answers, "unmatched": unmatched, "unused": unused } })
     }
 
     #[test]
@@ -209,9 +215,7 @@ mod runner {
                         Some(meant) => json!({ "error": error.kind(), "meant": meant }),
                         None => json!({ "error": error.kind() }),
                     },
-                    Ok(cassette) if input["requests"].is_array() => {
-                        json!({ "ok": replayed(input, cassette) })
-                    }
+                    Ok(cassette) if input["requests"].is_array() => replayed(input, cassette),
                     Ok(cassette) if input["scrub"].is_object() => {
                         scrubbed(&input["scrub"], &cassette)
                     }
