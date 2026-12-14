@@ -784,6 +784,9 @@ impl Glob {
                             .get(at)
                             .is_some_and(|class| class.takes(character, self.segments)),
                     ),
+                    // A glob with a slot or a word is matched by `captures`
+                    // above, so neither is met here; they are named so that
+                    // the match is whole.
                     Token::Star | Token::Slot(_) | Token::Word(_) => {
                         (!self.segments || character != SLASH, false)
                     }
@@ -807,7 +810,9 @@ impl Glob {
 
     /// Adds to `reached` every place past a token that may take nothing.
     /// Each such token leads only to places after it, so one pass from the
-    /// first place to the last finds them all.
+    /// first place to the last finds them all. Only [`matches`](Self::matches)
+    /// walks a glob this way, and never one with a slot or a word, which may
+    /// not take nothing: they are named so that the match is whole.
     fn skip_empty(&self, reached: &mut [bool]) {
         for (at, token) in self.tokens.iter().enumerate() {
             if reached.get(at) != Some(&true) {
