@@ -23,7 +23,8 @@
 # the default branch takes its commits, as Lunarlight's on `next`, a commit
 # that passed on either is green, and the first push to a new branch builds
 # on the default branch's last green run.
-# It asks the API through `gh api`, or the command GREEN_BASE_API names, and
+# It asks the API through `gh api`, or the command GREEN_BASE_API names, which
+# takes `--paginate --slurp` before a path whose every page it reads, and
 # needs GH_TOKEN with `actions: read` and GITHUB_REPOSITORY.
 set -euo pipefail
 
@@ -49,9 +50,11 @@ done | jq -s '[.[].workflow_runs[]] | unique_by(.id) | reverse')"
 while IFS=$'\t' read -r id sha; do
   [[ "$id" != "${GITHUB_RUN_ID:-}" ]] || continue
   git cat-file -e "${sha}^{commit}" 2>/dev/null || continue
-  answer="$("${api[@]}" "repos/${repository}/actions/runs/${id}/jobs?filter=latest&per_page=100")"
+  # Every page of the run's jobs: a run of many shards holds more than the
+  # 100 a page does, and a job on a later page is as much the run's.
+  answer="$("${api[@]}" --paginate --slurp "repos/${repository}/actions/runs/${id}/jobs?filter=latest&per_page=100")"
   passed="$(jq --arg jobs "^(${jobs})$" --argjson answers "$answers" \
-    '[.jobs[] | select(.name | test($jobs))] | length > 0 and all(.conclusion | IN($answers[]))' <<<"$answer")"
+    '[.[].jobs[] | select(.name | test($jobs))] | length > 0 and all(.conclusion | IN($answers[]))' <<<"$answer")"
   if [[ "$passed" == true ]]; then
     echo "green-base: ${jobs} ${said} on ${sha}" >&2
     git merge-base "$sha" HEAD

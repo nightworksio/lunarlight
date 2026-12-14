@@ -13,9 +13,15 @@ import unittest
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 REPOSITORY = "nightworksio/lunarlight"
+# `gh api`, answered from JSON by the path it is given last. An answer held
+# as {"pages": [...]} is a listing GitHub pages: `--paginate --slurp` reads
+# every page, as one array of them, and a reader without both reads the first.
 FAKE = """import json, os, sys
 answers = json.loads(os.environ["FAKE_ANSWERS"])
-print(json.dumps(answers[sys.argv[1]]))
+answer = answers[sys.argv[-1]]
+if isinstance(answer, dict) and "pages" in answer:
+    answer = answer["pages"] if {"--paginate", "--slurp"} <= set(sys.argv[1:-1]) else answer["pages"][0]
+print(json.dumps(answer))
 """
 # The history is the test's own, so the person running it is not asked for
 # what their git configuration asks of a commit.
@@ -237,11 +243,11 @@ class Base(History):
             f"repos/{REPOSITORY}/actions/workflows/ci.yml/runs?branch=main&event=push&per_page=20": {
                 "workflow_runs": [{"id": 2, "head_sha": b, "head_repository": {"full_name": REPOSITORY}},
                                   {"id": 1, "head_sha": a, "head_repository": {"full_name": REPOSITORY}}]},
-            f"repos/{REPOSITORY}/actions/runs/2/jobs?filter=latest&per_page=100": {
+            f"repos/{REPOSITORY}/actions/runs/2/jobs?filter=latest&per_page=100": {"pages": [{
                 "jobs": [{"name": "rust / mutants", "conclusion": "failure"},
-                         {"name": "ts / mutants", "conclusion": "success"}]},
-            f"repos/{REPOSITORY}/actions/runs/1/jobs?filter=latest&per_page=100": {
-                "jobs": [{"name": "rust / mutants", "conclusion": "success"}]},
+                         {"name": "ts / mutants", "conclusion": "success"}]}]},
+            f"repos/{REPOSITORY}/actions/runs/1/jobs?filter=latest&per_page=100": {"pages": [{
+                "jobs": [{"name": "rust / mutants", "conclusion": "success"}]}]},
         }
         run = self.base("push", BEFORE=b, GITHUB_REPOSITORY=REPOSITORY, FAKE_ANSWERS=json.dumps(answers),
                         GREEN_BASE_API=f"{sys.executable} {self.root / 'fake.py'}",

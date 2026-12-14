@@ -12,9 +12,15 @@ import unittest
 
 SCRIPT = pathlib.Path(__file__).resolve().parent / "green-base.sh"
 REPOSITORY = "nightworksio/lunarlight"
+# `gh api`, answered from JSON by the path it is given last. An answer held
+# as {"pages": [...]} is a listing GitHub pages: `--paginate --slurp` reads
+# every page, as one array of them, and a reader without both reads the first.
 FAKE = """import json, os, sys
 answers = json.loads(os.environ["FAKE_ANSWERS"])
-print(json.dumps(answers[sys.argv[1]]))
+answer = answers[sys.argv[-1]]
+if isinstance(answer, dict) and "pages" in answer:
+    answer = answer["pages"] if {"--paginate", "--slurp"} <= set(sys.argv[1:-1]) else answer["pages"][0]
+print(json.dumps(answer))
 """
 
 
@@ -48,8 +54,10 @@ class GreenBase(unittest.TestCase):
         answers = listing("main", runs) | listing("next", more.get("next", []))
         runs = runs + more.get("next", [])
         for number, _, conclusions in runs:
+            held = [{"name": name, "conclusion": conclusion} for name, conclusion in conclusions.items()]
             answers[f"repos/{REPOSITORY}/actions/runs/{number}/jobs?filter=latest&per_page=100"] = {
-                "jobs": [{"name": name, "conclusion": conclusion} for name, conclusion in conclusions.items()]}
+                "pages": [{"total_count": len(held), "jobs": held[at:at + 100]}
+                          for at in range(0, max(1, len(held)), 100)]}
         env = {**os.environ, "FAKE_ANSWERS": json.dumps(answers), "GITHUB_REPOSITORY": REPOSITORY,
                "GREEN_BASE_API": f"{sys.executable} {self.root / 'fake.py'}",
                "GITHUB_RUN_ID": str(more.get("current", 0)), "ANSWERED": more.get("ANSWERED", ""),
@@ -82,6 +90,16 @@ class GreenBase(unittest.TestCase):
         a, b, _, _ = self.commits
         found, _ = self.base([(2, b, {"php 8.4": "success", "php 8.5": "failure", "phpx": "success"}),
                               (1, a, {"php 8.4": "success", "php 8.5": "success"})], jobs="php [0-9.]+")
+        self.assertEqual(found, a)
+
+    def test_a_job_past_the_first_page_of_a_run_s_jobs_is_read(self):
+        """A run of many shards lists more jobs than a page holds, 100, and
+        the job asked of may be on a later page."""
+        a, b, _, _ = self.commits
+        many = {f"shard {number}": "success" for number in range(100)}
+        found, _ = self.base([(2, b, {**many, "mutants": "success"}), (1, a, {"mutants": "success"})])
+        self.assertEqual(found, b)
+        found, _ = self.base([(2, b, {**many, "mutants": "failure"}), (1, a, {"mutants": "success"})])
         self.assertEqual(found, a)
 
     def test_a_run_without_the_job_did_not_pass_it(self):
