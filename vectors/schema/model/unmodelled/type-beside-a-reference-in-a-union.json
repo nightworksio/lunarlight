@@ -1,0 +1,17 @@
+{
+  "component": "schema",
+  "case": "model/unmodelled/type-beside-a-reference-in-a-union",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"oneOf\": [{\"$ref\": \"#/$defs/A\", \"properties\": {\"kind\": {\"const\": \"a\"}}, \"required\": [\"kind\"]}, {\"properties\": {\"kind\": {\"const\": \"b\"}}, \"required\": [\"kind\"]}], \"$defs\": {\"A\": {}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "unmodelled",
+    "at": "/oneOf/0/$ref",
+    "keyword": "$ref"
+  }
+}
