@@ -427,9 +427,9 @@ func (f *Frame) ReadBool() (bool, error) {
 	return value != 0, nil
 }
 
-// ReadByte is the byte the call wrote to OutBool, which a call that answers
-// a number of eight bits writes there too.
-func (f *Frame) ReadByte() (uint8, error) {
+// ReadU8 is the number of eight bits the call wrote to OutBool, which a
+// call that answers one writes where a flag goes.
+func (f *Frame) ReadU8() (uint8, error) {
 	value, ok := f.inst.memory.ReadByte(f.inst.scratch + slotBool)
 	if !ok {
 		return 0, fault("the engine answered past the end of its memory")
@@ -480,7 +480,7 @@ func (f *Frame) Asked(status Status, out Arg, ask func(question []byte) ([]byte,
 			f.release("lunarlight_task_free", uint64(ptr))
 			return Failed, err
 		}
-		answer, refused, panicked := f.unlocked(func() ([]byte, error) { return ask([]byte(question)) })
+		answer, panicked, refused := f.unlocked(func() ([]byte, error) { return ask([]byte(question)) })
 		current := f.inst == engine.current
 		if panicked != nil || refused != nil {
 			if current {
@@ -509,7 +509,7 @@ func (f *Frame) Asked(status Status, out Arg, ask func(question []byte) ([]byte,
 
 // unlocked runs work with the engine let go of, and takes it again: what
 // work answers, or what it panicked with.
-func (f *Frame) unlocked(work func() ([]byte, error)) (answer []byte, refused error, panicked any) {
+func (f *Frame) unlocked(work func() ([]byte, error)) (answer []byte, panicked any, refused error) {
 	f.locked = false
 	engine.mu.Unlock()
 	defer func() {
@@ -520,5 +520,5 @@ func (f *Frame) unlocked(work func() ([]byte, error)) (answer []byte, refused er
 		}
 	}()
 	answer, refused = work()
-	return answer, refused, nil
+	return answer, nil, refused
 }

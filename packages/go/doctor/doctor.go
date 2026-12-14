@@ -123,7 +123,7 @@ func (r *Report) ExitCode(warn, fail uint8) (uint8, error) {
 		if _, err := f.Call("lunarlight_report_exit_code", f.Handle(r.handle), f.U32(uint32(warn)), f.U32(uint32(fail)), f.OutBool()); err != nil {
 			return 0, err
 		}
-		code, err := f.ReadByte()
+		code, err := f.ReadU8()
 		return code, err
 	})
 }
