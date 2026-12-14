@@ -14,6 +14,7 @@ use crate::link::{LinkError, NextPageError};
 mod converted;
 mod local;
 mod range;
+mod session;
 mod values;
 
 /// What it means that nothing of the request left.

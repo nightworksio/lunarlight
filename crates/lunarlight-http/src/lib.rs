@@ -116,6 +116,11 @@
 //! - A [`Flow`], a conversation with a service of several requests held as
 //!   values, which [`run`] sends through any client and a caller may
 //!   drive by hand.
+//! - A [`Session`] with a service, kept and carried on each request of a
+//!   flow it [`signed`](Session::signed): the cookies a sign-in sets, a
+//!   token it answers with, or a session id the service hands in a header
+//!   of a `409`, opened again where a request is refused for it and the
+//!   request sent once more ([`session`]).
 //! - [`Http`], the port a request is sent through, with [`DynHttp`] for the
 //!   caller that needs it as a trait object, and [`HttpError`] for why
 //!   nothing answered.
@@ -174,6 +179,7 @@ mod ratelimit;
 pub mod reference;
 mod request;
 mod response;
+pub mod session;
 pub mod status;
 pub mod structured;
 pub mod target;
@@ -209,5 +215,6 @@ pub use port::{Boxed, DynHttp, Http};
 pub use range::{ByteRange, ByteRangeError, ByteRanges, ContentRange, PartError};
 pub use request::{Request, WithBody};
 pub use response::Response;
+pub use session::{Session, SessionError, SessionKind, Signed};
 pub use target::{Target, TargetError, TargetKind};
 pub use template::{FillError, PathTemplate, TemplateError, encode_segment, is_segment_value};
