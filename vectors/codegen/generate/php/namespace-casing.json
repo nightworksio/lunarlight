@@ -1,0 +1,24 @@
+{
+  "component": "codegen",
+  "case": "generate/php/namespace-casing",
+  "input": {
+    "language": "php",
+    "documents": [
+      [
+        "",
+        "{\"type\": \"object\", \"properties\": {\"name\": {\"type\": \"string\"}}, \"required\": [\"name\"]}"
+      ]
+    ],
+    "namespace": "acme corp\\pet-store\\v2 api"
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "Root.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace AcmeCorp\\PetStore\\V2Api;\n\nfinal readonly class Root\n{\n    public function __construct(\n        public string $name,\n    ) {\n    }\n}\n"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "component": "codegen",
+  "case": "generate/typescript/holds-itself",
+  "input": {
+    "language": "typescript",
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"Node\": {\"type\": \"object\", \"properties\": {\"value\": {\"type\": \"integer\"}, \"next\": {\"$ref\": \"#/$defs/Node\"}}, \"required\": [\"value\"]}}, \"$ref\": \"#/$defs/Node\"}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "index.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type { Node } from \"./node.js\";\n"
+        },
+        {
+          "path": "node.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport interface Node {\n  value: number;\n  next?: Node;\n}\n"
+        }
+      ]
+    }
+  }
+}

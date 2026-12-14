@@ -1,0 +1,28 @@
+{
+  "component": "codegen",
+  "case": "generate/typescript/mixed-enum",
+  "input": {
+    "language": "typescript",
+    "documents": [
+      [
+        "",
+        "{\"type\": \"object\", \"properties\": {\"score\": {\"enum\": [1, 2.5, \"x\", true, null]}}, \"required\": [\"score\"]}"
+      ]
+    ],
+    "root": "Grade"
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "grade.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport interface Grade {\n  score: 1 | 2.5 | \"x\" | true | null;\n}\n"
+        },
+        {
+          "path": "index.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type { Grade } from \"./grade.js\";\n"
+        }
+      ]
+    }
+  }
+}

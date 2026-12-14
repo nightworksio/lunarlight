@@ -1,0 +1,31 @@
+{
+  "component": "codegen",
+  "case": "generate/rust/named-as-a-crate",
+  "input": {
+    "language": "rust",
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"Serde\": {\"type\": \"string\"}, \"Uuid\": {\"type\": \"string\", \"format\": \"uuid\"}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "mod.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nmod serde;\nmod uuid;\n\npub use self::serde::Serde;\npub use self::uuid::Uuid;\n"
+        },
+        {
+          "path": "serde.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\npub type Serde = ::std::string::String;\n"
+        },
+        {
+          "path": "uuid.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\npub type Uuid = ::std::string::String;\n"
+        }
+      ]
+    }
+  }
+}

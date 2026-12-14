@@ -1,0 +1,32 @@
+{
+  "component": "codegen",
+  "case": "generate/typescript/nullable-union",
+  "input": {
+    "language": "typescript",
+    "documents": [
+      [
+        "",
+        "{\"type\": \"object\", \"properties\": {\"id\": {\"oneOf\": [{\"type\": \"string\"}, {\"type\": \"integer\"}, {\"type\": \"null\"}]}}, \"required\": [\"id\"]}"
+      ]
+    ],
+    "root": "Holder"
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "holder-id.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type HolderId = string | number;\n"
+        },
+        {
+          "path": "holder.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { HolderId } from \"./holder-id.js\";\n\nexport interface Holder {\n  id: HolderId | null;\n}\n"
+        },
+        {
+          "path": "index.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type { Holder } from \"./holder.js\";\nexport type { HolderId } from \"./holder-id.js\";\n"
+        }
+      ]
+    }
+  }
+}

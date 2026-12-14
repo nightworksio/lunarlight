@@ -16,7 +16,7 @@
       "files": [
         {
           "path": "Pet.php",
-          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nfinal readonly class Pet\n{\n    public function __construct(\n        /** What it is called. */\n        public string $name,\n        public ?string $tag,\n        public PetKind $kind,\n        public int|_Unset $age = _Unset::Unset,\n        public string|_Unset|null $nickname = _Unset::Unset,\n        public bool|_Unset $xRay = _Unset::Unset,\n        public PetOwner|_Unset $owner = _Unset::Unset,\n    ) {\n    }\n}\n"
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nfinal readonly class Pet\n{\n    public function __construct(\n        /** What it is called. */\n        public string $name,\n        public ?string $tag,\n        public PetKind $kind,\n        public int|_Unset $age = _Unset::Unset,\n        public string|_Unset|null $nickname = _Unset::Unset,\n        #[_Json('x-ray')]\n        public bool|_Unset $xRay = _Unset::Unset,\n        public PetOwner|_Unset $owner = _Unset::Unset,\n    ) {\n    }\n}\n"
         },
         {
           "path": "PetKind.php",
@@ -25,6 +25,10 @@
         {
           "path": "PetOwner.php",
           "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nfinal readonly class PetOwner\n{\n    public function __construct(\n        public string $id,\n    ) {\n    }\n}\n"
+        },
+        {
+          "path": "_Json.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\n/** The name a property has in the JSON, where it is named apart from it. */\n#[\\Attribute(\\Attribute::TARGET_PARAMETER | \\Attribute::TARGET_PROPERTY)]\nfinal readonly class _Json\n{\n    public function __construct(\n        public string $name,\n    ) {\n    }\n}\n"
         },
         {
           "path": "_Unset.php",

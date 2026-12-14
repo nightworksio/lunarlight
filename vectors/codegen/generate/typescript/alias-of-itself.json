@@ -1,0 +1,27 @@
+{
+  "component": "codegen",
+  "case": "generate/typescript/alias-of-itself",
+  "input": {
+    "language": "typescript",
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"A\": {\"anyOf\": [{\"type\": \"null\"}, {\"$ref\": \"#/$defs/A\"}]}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "a.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type A = unknown;\n"
+        },
+        {
+          "path": "index.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type { A } from \"./a.js\";\n"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "component": "codegen",
+  "case": "generate/python/nullable-union",
+  "input": {
+    "language": "python",
+    "documents": [
+      [
+        "",
+        "{\"type\": \"object\", \"properties\": {\"id\": {\"oneOf\": [{\"type\": \"string\"}, {\"type\": \"integer\"}, {\"type\": \"null\"}]}}, \"required\": [\"id\"]}"
+      ]
+    ],
+    "root": "Holder"
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "__init__.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom .holder import Holder as Holder\nfrom .holder_id import HolderId as HolderId\n"
+        },
+        {
+          "path": "holder.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport dataclasses as _dataclasses\nimport typing as _typing\n\nif _typing.TYPE_CHECKING:\n    from .holder_id import HolderId\n\n\n@_dataclasses.dataclass(kw_only=True)\nclass Holder:\n    id: HolderId | None\n"
+        },
+        {
+          "path": "holder_id.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\n\ntype HolderId = str | int\n"
+        }
+      ]
+    }
+  }
+}

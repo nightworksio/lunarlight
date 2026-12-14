@@ -1,0 +1,24 @@
+{
+  "component": "codegen",
+  "case": "generate/php/nullable-union",
+  "input": {
+    "language": "php",
+    "documents": [
+      [
+        "",
+        "{\"type\": \"object\", \"properties\": {\"id\": {\"oneOf\": [{\"type\": \"string\"}, {\"type\": \"integer\"}, {\"type\": \"null\"}]}}, \"required\": [\"id\"]}"
+      ]
+    ],
+    "root": "Holder"
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "Holder.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nfinal readonly class Holder\n{\n    public function __construct(\n        public string|int|null $id,\n    ) {\n    }\n}\n"
+        }
+      ]
+    }
+  }
+}

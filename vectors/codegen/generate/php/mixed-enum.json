@@ -1,0 +1,24 @@
+{
+  "component": "codegen",
+  "case": "generate/php/mixed-enum",
+  "input": {
+    "language": "php",
+    "documents": [
+      [
+        "",
+        "{\"type\": \"object\", \"properties\": {\"score\": {\"enum\": [1, 2.5, \"x\", true, null]}}, \"required\": [\"score\"]}"
+      ]
+    ],
+    "root": "Grade"
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "Grade.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nfinal readonly class Grade\n{\n    /** @param 1|float|'x'|true|null $score */\n    public function __construct(\n        public int|float|string|bool|null $score,\n    ) {\n    }\n}\n"
+        }
+      ]
+    }
+  }
+}

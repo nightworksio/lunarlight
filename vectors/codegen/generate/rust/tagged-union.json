@@ -15,7 +15,7 @@
       "files": [
         {
           "path": "mod.rs",
-          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nmod shape;\nmod shape_circle;\nmod shape_square;\n\npub use shape::Shape;\npub use shape_circle::ShapeCircle;\npub use shape_square::ShapeSquare;\n"
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nmod shape;\nmod shape_circle;\nmod shape_square;\n\npub use self::shape::Shape;\npub use self::shape_circle::ShapeCircle;\npub use self::shape_square::ShapeSquare;\n"
         },
         {
           "path": "shape.rs",

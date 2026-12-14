@@ -16,7 +16,7 @@
       "files": [
         {
           "path": "mod.rs",
-          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nmod pet;\nmod pet_kind;\nmod pet_owner;\n\npub use pet::Pet;\npub use pet_kind::PetKind;\npub use pet_owner::PetOwner;\n\n/// Reads a field that may be left out and may be null: `None` where it is\n/// left out, as its default says, and `Some(None)` where it is null.\nfn _some<'de, D, T>(deserializer: D) -> ::std::result::Result<::std::option::Option<T>, D::Error>\nwhere\n    D: ::serde::Deserializer<'de>,\n    T: ::serde::Deserialize<'de>,\n{\n    <T as ::serde::Deserialize<'de>>::deserialize(deserializer).map(::std::option::Option::Some)\n}\n"
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nmod pet;\nmod pet_kind;\nmod pet_owner;\n\npub use self::pet::Pet;\npub use self::pet_kind::PetKind;\npub use self::pet_owner::PetOwner;\n\n/// Reads a field that may be left out and may be null: `None` where it is\n/// left out, as its default says, and `Some(None)` where it is null.\nfn _some<'de, D, T>(deserializer: D) -> ::std::result::Result<::std::option::Option<T>, D::Error>\nwhere\n    D: ::serde::Deserializer<'de>,\n    T: ::serde::Deserialize<'de>,\n{\n    <T as ::serde::Deserialize<'de>>::deserialize(deserializer).map(::std::option::Option::Some)\n}\n"
         },
         {
           "path": "pet.rs",

@@ -19,7 +19,7 @@
         },
         {
           "path": "mod.rs",
-          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nmod index;\nmod mod2;\nmod tree;\n\npub use index::Index;\npub use mod2::Mod2;\npub use tree::Tree;\n"
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nmod index;\nmod mod2;\nmod tree;\n\npub use self::index::Index;\npub use self::mod2::Mod2;\npub use self::tree::Tree;\n"
         },
         {
           "path": "mod2.rs",

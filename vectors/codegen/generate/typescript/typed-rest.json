@@ -1,0 +1,28 @@
+{
+  "component": "codegen",
+  "case": "generate/typescript/typed-rest",
+  "input": {
+    "language": "typescript",
+    "documents": [
+      [
+        "",
+        "{\"type\": \"object\", \"properties\": {\"id\": {\"type\": \"string\"}}, \"required\": [\"id\"], \"additionalProperties\": {\"type\": \"integer\"}}"
+      ]
+    ],
+    "root": "Tally"
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "index.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type { Tally } from \"./tally.js\";\n"
+        },
+        {
+          "path": "tally.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport interface Tally {\n  id: string;\n  [key: string]: number | string;\n}\n"
+        }
+      ]
+    }
+  }
+}

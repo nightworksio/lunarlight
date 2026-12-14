@@ -1,0 +1,32 @@
+{
+  "component": "codegen",
+  "case": "generate/rust/nullable-union",
+  "input": {
+    "language": "rust",
+    "documents": [
+      [
+        "",
+        "{\"type\": \"object\", \"properties\": {\"id\": {\"oneOf\": [{\"type\": \"string\"}, {\"type\": \"integer\"}, {\"type\": \"null\"}]}}, \"required\": [\"id\"]}"
+      ]
+    ],
+    "root": "Holder"
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "holder.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\npub struct Holder {\n    #[serde(deserialize_with = \"::serde::Deserialize::deserialize\")]\n    pub id: ::std::option::Option<super::HolderId>,\n}\n"
+        },
+        {
+          "path": "holder_id.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\n#[derive(\n    ::std::fmt::Debug,\n    ::std::clone::Clone,\n    ::std::cmp::PartialEq,\n    ::serde::Serialize,\n    ::serde::Deserialize,\n)]\n#[serde(untagged)]\npub enum HolderId {\n    String(::std::string::String),\n    Integer(i64),\n}\n"
+        },
+        {
+          "path": "mod.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nmod holder;\nmod holder_id;\n\npub use self::holder::Holder;\npub use self::holder_id::HolderId;\n"
+        }
+      ]
+    }
+  }
+}
