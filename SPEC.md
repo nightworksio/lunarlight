@@ -148,7 +148,10 @@ HTTP fixtures, and `doctor` reports.
    With the `problem` feature on, each converts into a `Problem` through
    `Explain::explain(code)`: the code is the caller's.
    It is off by default, so `problem` is never forced on anyone, and the
-   architecture test fails a required dependency on it. The base layer is
+   architecture test fails a required dependency on it. Moth's crates turn
+   it on by default, as an application answers each error as a problem,
+   and keep it an optional dependency for one that answers otherwise
+   (2.4). The base layer is
    the exception: `problem` depends on `secret`, so `secret` cannot depend on
    `problem` even optionally (cargo refuses the cycle). The conversions of
    the L0 errors therefore live in `lunarlight-problem` itself:
@@ -630,7 +633,9 @@ declared once, its routes, jobs, queues, webhooks, commands, ports and
 config, runs natively, on Cloudflare Workers, on Spin, on Fastly Compute
 and on AWS Lambda. It is optional, and written in Rust only. Its core and
 its feature crates keep the kit's rules, building for both wasm32 targets
-with no runtime; only its host crates name one. Each of its crates names
+with no runtime; only its host crates name one. Its crates turn the
+`problem` feature on by default, since an application answers each error
+as a problem, and keep it optional (2.1 principle 5). Each of its crates names
 in its row of the architecture table the outside crates it may use, and no
 crate of the kit, binding, harness or tool names a crate of Moth. Its
 core, its feature crates and its host crates are the three `moth` lines

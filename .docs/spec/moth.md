@@ -65,6 +65,12 @@ kit's are:
    table names the outside crates it may use, and the test fails one it
    leaves out. Taking another is a reviewed change to that row.
 
+Moth's crates turn the `problem` feature on by default, where a
+component of the kit leaves it off (SPEC 2.1 principle 5): an
+application answers each error as a problem, so each of their errors
+explains itself as one unless the application turns the feature off, and
+`problem` stays an optional dependency.
+
 Handlers, jobs and ports return `impl Future + Send`, as the kit's ports
 do (ADR-0002). A host whose values are not `Send`, Workers', wraps them
 as `egress-workers` does.
