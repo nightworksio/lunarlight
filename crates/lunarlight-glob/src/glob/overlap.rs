@@ -4,7 +4,8 @@
 use std::cmp::Ordering;
 use std::collections::VecDeque;
 
-use super::{ANY, Glob, SLASH_RANGE, Token, without};
+use super::class::{ANY, SLASH_RANGE, without};
+use super::{Glob, Token};
 
 impl Glob {
     /// Whether a path matches both this glob and `other`, worked out by a
@@ -126,7 +127,7 @@ impl Glob {
 }
 
 /// Whether two sets of ranges, each in order as
-/// [`normal`](super::normal) writes them, share a value.
+/// [`normal`](super::class::normal) writes them, share a value.
 fn meet(one: &[(u32, u32)], other: &[(u32, u32)]) -> bool {
     let (mut at, mut on) = (0, 0);
     while let (Some(&(low, high)), Some(&(other_low, other_high))) = (one.get(at), other.get(on)) {

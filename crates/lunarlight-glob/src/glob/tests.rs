@@ -1,3 +1,4 @@
+use super::class::LAST;
 use super::reference::reference;
 use super::*;
 
