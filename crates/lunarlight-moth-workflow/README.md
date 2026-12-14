@@ -51,10 +51,13 @@ every run.
 
 A step whose work fails in a way that may pass is tried again after
 `lunarlight-backoff`'s doubling wait, spread at random, or after the
-wait its failure names; each try is a step of its own, and so is each
+wait its failure names, by the rule Moth's core's
+`Failure::decide` holds for a
+queue's message as well; each try is a step of its own, and so is each
 wait, so a restart between two tries waits the rest of the wait and no
-more. A step that fails for good, or after its last try, fails its
-instance, which keeps why.
+more. A step that fails for good, after its last try, or naming a wait
+longer than its `Tries::longest_named`, fails its instance, which
+keeps why.
 
 A step's work is done at least once: a runner that stops after the
 work and before its record leaves the work to be done again by the run

@@ -7,8 +7,8 @@ use std::time::Duration;
 use lunarlight_backoff::Backoff;
 use lunarlight_moth::Failure;
 
-/// How many times a step is tried in all, and how long it waits before
-/// each try after the first.
+/// How many times a step is tried in all, how long it waits before each
+/// try after the first, and the longest wait a failure may name.
 ///
 /// The waits are [`backoff`](Self::backoff)'s: its first after the first
 /// try, doubled after each, never longer than its longest, and, where it
@@ -21,16 +21,22 @@ pub struct Tries {
     pub attempts: u32,
     /// The wait before the second try, doubled before each after it.
     pub backoff: Backoff,
+    /// The longest wait a failure may name. A step whose failure names a
+    /// longer one fails its instance, as a queue sets its message aside.
+    pub longest_named: Duration,
 }
 
 impl Tries {
     /// Five tries, the second ten seconds after the first and each later
     /// one after twice the wait before, up to ten minutes, spread at
-    /// random.
+    /// random; and a wait a failure names taken up to twelve hours.
     ///
     /// Nobody waits for a workflow's step as a request is waited for, so
     /// its tries are spread over the minutes a service may take to come
     /// back, and a step that still fails after them fails its instance.
+    /// Twelve hours as a queue's message waits at most, so that a
+    /// service's `Retry-After` of a year fails the step rather than
+    /// holding its instance for a year.
     pub const STANDARD: Self = Self {
         attempts: 5,
         backoff: Backoff {
@@ -38,6 +44,7 @@ impl Tries {
             longest: Duration::from_mins(10),
             jitter: true,
         },
+        longest_named: Duration::from_hours(12),
     };
 
     /// One try: a step that fails fails its instance at once.
@@ -54,27 +61,25 @@ impl Tries {
 
     /// What comes of a step whose try numbered `attempt`, the first being
     /// 1, failed as `failure` says: tried again after a wait, the
-    /// backoff's moved by `draw` where it is jittered, or given up.
+    /// backoff's moved by `draw` where it is jittered, or given up, as
+    /// Moth's core decides it for a queue's message as well.
     ///
-    /// A failure that will never pass is given up whatever its try, and
-    /// one that may where this try was the last.
+    /// A failure that will never pass is given up whatever its try; one
+    /// that may where this try was the last, or where it names a wait
+    /// longer than [`longest_named`](Self::longest_named).
     pub(crate) fn decide(&self, attempt: u32, failure: &Failure, draw: Option<u16>) -> Outcome {
-        let reason = failure.reason();
-        if !failure.passes() {
-            return Outcome::Spent(reason.to_owned());
-        }
-        if attempt >= self.most() {
-            let most = self.most();
-            return Outcome::Spent(format!(
-                "its last try, {attempt} of {most}, failed: {reason}"
-            ));
-        }
-        // A try numbered from 1 is the failure numbered from 0 that the
-        // backoff counts: the first waits its first wait.
-        let wait = failure
-            .named()
-            .unwrap_or_else(|| self.backoff.wait(attempt.saturating_sub(1), draw));
-        Outcome::Again(wait)
+        failure
+            .decide(
+                attempt,
+                self.most(),
+                &self.backoff,
+                self.longest_named,
+                draw,
+            )
+            .map_or_else(
+                |given_up| Outcome::Spent(given_up.said().to_owned()),
+                Outcome::Again,
+            )
     }
 }
 
@@ -152,6 +157,7 @@ mod tests {
             longest: Duration::from_secs(25),
             jitter: false,
         },
+        ..Tries::STANDARD
     };
 
     #[test]
@@ -172,6 +178,21 @@ mod tests {
         assert_eq!(decided, Outcome::Again(Duration::from_secs(90)));
         assert_eq!(failure.kind(), "after");
         assert!(failure.passes());
+    }
+
+    #[test]
+    fn a_wait_a_failure_names_past_the_longest_fails_the_step() {
+        let year = Failure::after("busy", Duration::from_hours(24 * 365));
+        let Outcome::Spent(said) = TRIES.decide(1, &year, None) else {
+            panic!("a wait of a year is not waited");
+        };
+        assert!(
+            said.contains("longer than the 43200s it may wait"),
+            "{said}"
+        );
+        let twelve = Failure::after("busy", Duration::from_hours(12));
+        let decided = TRIES.decide(1, &twelve, None);
+        assert_eq!(decided, Outcome::Again(Duration::from_hours(12)));
     }
 
     #[test]

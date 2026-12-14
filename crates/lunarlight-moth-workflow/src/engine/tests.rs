@@ -29,6 +29,7 @@ const TRIES: Tries = Tries {
         longest: Duration::from_mins(5),
         jitter: false,
     },
+    ..Tries::STANDARD
 };
 
 /// The store and the clock the runners of a test share.

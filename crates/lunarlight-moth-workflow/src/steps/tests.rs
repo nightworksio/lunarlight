@@ -72,6 +72,7 @@ const TRIES: Tries = Tries {
         longest: Duration::from_mins(1),
         jitter: false,
     },
+    ..Tries::STANDARD
 };
 
 /// Work that counts its tries in `tries`, and answers each try's key.
