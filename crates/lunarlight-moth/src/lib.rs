@@ -134,7 +134,9 @@
 //!   each refusal and problem, and each line a handler writes through its
 //!   [`Logger`]; every one passes through a `lunarlight_redact::Redactor`
 //!   before the application's [`Log`] sees it, and where no redactor could
-//!   be built, a line that says so is written in its place.
+//!   be built, a line that says so is written in its place. A host's own
+//!   lines pass through the same, with [`App::host_line`], or through a
+//!   redactor of its own with [`host_line`] where it holds no application.
 //! - [`Stage::BodyLimit`]: a body longer than [`Limits::most_body`], or
 //!   announced so, is refused `413` before it is routed. A host reads a
 //!   body through [`App::taken`], a [`Taken`] that reads no more of it
@@ -209,7 +211,7 @@ pub use incoming::Incoming;
 #[cfg(feature = "schedule")]
 pub use jobs::{Fired, JobError};
 pub use json::Json;
-pub use log::{Level, Line, Log, Logger};
+pub use log::{Level, Line, Log, Logger, host_line};
 pub use pipeline::{Limits, Stage};
 pub use refusal::Refusal;
 pub use router::RouteError;

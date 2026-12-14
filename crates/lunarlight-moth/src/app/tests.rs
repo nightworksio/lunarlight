@@ -398,6 +398,17 @@ fn an_application_names_its_id_header_its_redactor_and_takes_ids_out() {
 }
 
 #[test]
+fn a_host_s_line_passes_through_the_application_s_redactor() {
+    let redactor = lunarlight_redact::Redactor::builder()
+        .known(vec![lunarlight_secret::Secret::new("hunter2".to_owned())])
+        .build()
+        .unwrap();
+    let app = app().redactor(redactor).without(Stage::Logs);
+    let line = app.host_line(crate::Level::Warning, "the database said hunter2");
+    assert_eq!(line.to_string(), "warning the database said [REDACTED]");
+}
+
+#[test]
 fn a_refusal_is_answered_as_a_problem_document_until_problems_are_taken_out() {
     let app = app().get("/page", page).unwrap();
     let unpaged = answered(&app, request(Method::GET, "/page", b""));

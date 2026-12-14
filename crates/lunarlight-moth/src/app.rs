@@ -24,9 +24,7 @@ use crate::ids::{RequestId, RequestIds};
 use crate::incoming::Incoming;
 #[cfg(feature = "schedule")]
 use crate::jobs::{self, Fired, Job, JobError};
-#[cfg(feature = "schedule")]
-use crate::log::Level;
-use crate::log::{Log, Logger};
+use crate::log::{Level, Line, Log, Logger};
 use crate::pipeline::{Limits, Pipeline, Said, Stage};
 use crate::refusal::Refusal;
 use crate::router::{Found, RouteError, Router};
@@ -231,6 +229,14 @@ impl<C: Send + Sync + 'static> App<C> {
     pub fn redactor(mut self, redactor: Redactor) -> Self {
         self.pipeline.logs = Arc::new((*self.pipeline.logs).clone().through(redactor));
         self
+    }
+
+    /// A line of its host's own, `text` at `level`, through the redactor
+    /// its lines pass through, for the host to write where it writes its
+    /// own, as [`host_line`](crate::host_line) says.
+    #[must_use]
+    pub fn host_line(&self, level: Level, text: &str) -> Line {
+        self.pipeline.logs.host_line(level, text)
     }
 
     /// The application, answering each refusal that `codes` names a code

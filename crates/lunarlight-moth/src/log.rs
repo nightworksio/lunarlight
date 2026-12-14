@@ -151,20 +151,60 @@ impl Logs {
         let Some(sink) = self.sink.as_ref().filter(|_| self.on) else {
             return;
         };
-        let line = match &self.redactor {
-            Some(redactor) => Line {
-                level,
-                id: id.map(|id| redactor.text(id.as_str()).into_owned()),
-                text: redactor.text(text).into_owned(),
-            },
-            None => Line {
-                level: Level::Error,
-                id: None,
-                text: WITHHELD.to_owned(),
-            },
-        };
-        sink.write(&line);
+        sink.write(&redacted(self.redactor.as_ref(), level, id, text));
     }
+
+    /// A host's line of `text` at `level`, through the same redactor, for
+    /// the host to write where it writes its own.
+    pub(crate) fn host_line(&self, level: Level, text: &str) -> Line {
+        redacted(self.redactor.as_ref(), level, None, text)
+    }
+}
+
+/// The line `text` is written as at `level` for the request `id`, each
+/// passed through `redactor`; where there is none, a line at
+/// [`Level::Error`] that says a line was withheld, in its place.
+fn redacted(redactor: Option<&Redactor>, level: Level, id: Option<&RequestId>, text: &str) -> Line {
+    match redactor {
+        Some(redactor) => Line {
+            level,
+            id: id.map(|id| redactor.text(id.as_str()).into_owned()),
+            text: redactor.text(text).into_owned(),
+        },
+        None => Line {
+            level: Level::Error,
+            id: None,
+            text: WITHHELD.to_owned(),
+        },
+    }
+}
+
+/// A line of a host's own, `text` at `level`, passed through `redactor`;
+/// where there is none, as none could be built, a line at [`Level::Error`]
+/// that says a line was withheld, in its place.
+///
+/// A host says what it does and what kept a request or a job from the
+/// application: that it listens, that the application did not start, that
+/// a job panicked. Its words may quote what it connected to, so each of its
+/// lines passes through a redactor as each of the application's does, and
+/// is written alike, by [`Line`]'s `Display`. A host that holds the
+/// application writes through its redactor with [`App::host_line`](crate::App::host_line);
+/// one that has none yet, as the application could not be built, through
+/// a redactor of the rules that ship.
+///
+/// ```
+/// use lunarlight_moth::{Level, host_line};
+/// use lunarlight_redact::Redactor;
+///
+/// let redactor = Redactor::builder().build()?;
+/// let line = host_line(Some(&redactor), Level::Info, "listening on 127.0.0.1:8080");
+/// assert_eq!(line.to_string(), "info listening on 127.0.0.1:8080");
+/// assert_eq!(host_line(None, Level::Info, "password: hunter2").level(), Level::Error);
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
+#[must_use]
+pub fn host_line(redactor: Option<&Redactor>, level: Level, text: &str) -> Line {
+    redacted(redactor, level, None, text)
 }
 
 /// What a handler logs through: each line it writes is the request's,
@@ -302,6 +342,23 @@ mod tests {
         assert_eq!(line.text(), WITHHELD);
         assert_eq!(line.level(), Level::Error);
         assert_eq!(line.id(), None);
+    }
+
+    #[test]
+    fn a_host_s_line_passes_through_the_redactor_with_no_request_s_id() {
+        let redactor = Redactor::builder()
+            .known(vec![Secret::new("hunter2".to_owned())])
+            .build()
+            .unwrap();
+        let line = host_line(Some(&redactor), Level::Warning, "the poll failed: hunter2");
+        assert_eq!(line.level(), Level::Warning);
+        assert_eq!(line.id(), None);
+        assert_eq!(line.to_string(), "warning the poll failed: [REDACTED]");
+        let withheld = host_line(None, Level::Info, "the poll failed: hunter2");
+        assert_eq!(withheld.level(), Level::Error);
+        assert_eq!(withheld.text(), WITHHELD);
+        let logs = Logs::new().through(redactor);
+        assert_eq!(logs.host_line(Level::Info, "hunter2").text(), "[REDACTED]");
     }
 
     #[test]
