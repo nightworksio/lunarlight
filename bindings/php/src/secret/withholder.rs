@@ -39,12 +39,12 @@ impl Withholder {
     /// What is shown in place of a value unless a project words it
     /// otherwise: the secret's marker, so a scan for it finds what any
     /// component took out.
-    const REDACTED: &'static str = REDACTED;
+    const REDACTED: &str = REDACTED;
 
     /// The one rule a JWT is told by, as a pattern PCRE, JavaScript and Rust
     /// read alike: what may stand before it, then the token itself as the
     /// first group.
-    const JWT: &'static str = JWT;
+    const JWT: &str = JWT;
 
     /// The rules, showing `[REDACTED]` in place of a value.
     pub fn standard() -> Self {

@@ -32,10 +32,10 @@ impl Shown {
     /// show as nothing or shape the characters around them, as the body of
     /// a PCRE character class, for a caller that drops them otherwise. The
     /// crate holds the same list, and a test holds this one to it.
-    const FORMAT: &'static str = "\\x{ad}\\x{600}-\\x{605}\\x{61c}\\x{6dd}\\x{70f}\\x{890}-\\x{891}\\x{8e2}\\x{180e}\\x{200b}-\\x{200f}\\x{202a}-\\x{202e}\\x{2060}-\\x{206f}\\x{feff}\\x{fff9}-\\x{fffb}\\x{110bd}\\x{110cd}\\x{13430}-\\x{1343f}\\x{1bca0}-\\x{1bca3}\\x{1d173}-\\x{1d17a}\\x{e0000}-\\x{e007f}";
+    const FORMAT: &str = "\\x{ad}\\x{600}-\\x{605}\\x{61c}\\x{6dd}\\x{70f}\\x{890}-\\x{891}\\x{8e2}\\x{180e}\\x{200b}-\\x{200f}\\x{202a}-\\x{202e}\\x{2060}-\\x{206f}\\x{feff}\\x{fff9}-\\x{fffb}\\x{110bd}\\x{110cd}\\x{13430}-\\x{1343f}\\x{1bca0}-\\x{1bca3}\\x{1d173}-\\x{1d17a}\\x{e0000}-\\x{e007f}";
     /// The line and paragraph separators, which end a line without being a
     /// line feed, as the body of a PCRE character class.
-    const LINE_SEPARATORS: &'static str = "\\x{2028}\\x{2029}";
+    const LINE_SEPARATORS: &str = "\\x{2028}\\x{2029}";
 
     /// One value, such as a name or a path, with every control character
     /// and every character that shows as nothing written as its escape,

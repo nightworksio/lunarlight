@@ -88,7 +88,7 @@ impl Secret {
     /// What is shown in place of a secret's value: one spelling for the whole
     /// of Lunarlight, so a scan for it finds every place a value was taken
     /// out.
-    const REDACTED: &'static str = REDACTED;
+    const REDACTED: &str = REDACTED;
 
     /// The secret whose value is `value`, named `name` where it has a name.
     #[php(sensitive(value))]
