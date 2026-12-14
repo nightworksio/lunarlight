@@ -1,8 +1,8 @@
 //! What crosses the boundary, and the few places that read or free what a
 //! pointer says.
 //!
-//! A host lends its input as a pointer and a length, which [`text`] and
-//! [`bytes`] read for the call. The library answers through out-parameters:
+//! A host lends its input as a pointer and a length, which the library
+//! reads for the call alone. The library answers through out-parameters:
 //! a [`LunarlightBuffer`] the host frees with [`lunarlight_buffer_free`], a
 //! handle it frees with the handle's own `_free`, a number, a flag, or a
 //! [`LunarlightStr`] it reads and never frees. Every function answers a
