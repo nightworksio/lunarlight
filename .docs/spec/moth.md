@@ -828,7 +828,10 @@ instance forgotten and started again under its id has steps of its own.
 A start writes its record before it reads whether the instance came to
 its end, so that a start racing an instance's end does not run it
 again; forgetting deletes the mark first, at the stamp it read, and the
-steps of its start after, so that a start made meanwhile is its own.
+steps of its start after, so that a start made meanwhile is its own. A
+record names the version of its layout, and one of another version is
+refused, by its run, by every pass and by its status, rather than read
+as this one's.
 
 On Workers each try of a step is a `step.do` the platform tries once,
 its value carried as text, a character for each byte, and each wait a
