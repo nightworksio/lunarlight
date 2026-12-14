@@ -3,7 +3,7 @@
 use std::error::Error;
 
 use bytes::BytesMut;
-use lunarlight_store::{Column, Said, StoreError, Unreadable, Value};
+use lunarlight_store::{StoreError, Value, postgres};
 use tokio_postgres::Row;
 use tokio_postgres::types::{Format, FromSql, IsNull, ToSql, Type, to_sql_checked};
 
@@ -49,7 +49,8 @@ impl ToSql for Bound<'_> {
 /// another is refused as its rows are read, inside the transaction, so the
 /// transaction is not committed and nothing it wrote is kept. The refusal
 /// names no column; what was said of it names the column and its type, as
-/// [`Unreadable::Type`], for a caller that words it.
+/// [`Unreadable::Type`](lunarlight_store::Unreadable::Type), for a caller
+/// that words it.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Columns {
@@ -96,19 +97,9 @@ pub(crate) fn values(row: &Row, place: usize, columns: Columns) -> Result<Vec<Va
 }
 
 /// Why the column at `index`, called `name`, is not read: it is of the type
-/// `other`, which no [`Value`] holds.
-///
-/// The reason names no column; the error's [`Said`] names it and its type,
-/// for a caller that words it.
+/// `other`, which no [`Value`] holds, as [`postgres::typed`] words it.
 fn typed(index: usize, name: &str, other: &Type, place: usize) -> StoreError {
-    let why = format!("a column is of the type {other}; cast it to text in the statement");
-    let column = Column {
-        index,
-        name: name.to_owned(),
-        held: Unreadable::Type(other.to_string()),
-    };
-    let refused = StoreError::refused(&why).with_said(Said::new(why).with_column(column));
-    refused.at_statement(place)
+    postgres::typed(index, name, &other.to_string()).at_statement(place)
 }
 
 /// The value at `index` of `row`.

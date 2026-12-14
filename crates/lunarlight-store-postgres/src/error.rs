@@ -6,9 +6,15 @@
 //! driver's, whose words quote nothing, and is the source of the store's; one
 //! that is the server's has none, because the driver's error prints the
 //! server's detail.
+//!
+//! Which of the server's errors may work the next time, and the words each
+//! is told by, are `lunarlight-store`'s, which every backend over Postgres
+//! reads alike.
 
+use lunarlight_store::postgres::{self, ServerError};
 use lunarlight_store::{Said, StoreError};
 use tokio_postgres::Error;
+use tokio_postgres::error::DbError;
 
 /// The database could not be reached, or a transaction could not begin or end.
 pub(crate) fn unconnected(error: Error) -> StoreError {
@@ -31,9 +37,8 @@ pub(crate) fn unrun(place: usize, error: Error) -> StoreError {
     told(error, &reason).at_statement(place)
 }
 
-/// The code of `error`, and not its message. Once a statement runs, Postgres
-/// quotes the value it could not read, and while a connection is made it quotes
-/// the login. The name of a constraint is the table's own.
+/// The code of `error` and its constraint, and not its message, as
+/// [`postgres::named`] words them.
 ///
 /// An error that is not the database's says what could not be done, and leaves the
 /// address it could not be done at to its cause, which is not told.
@@ -41,53 +46,38 @@ pub(crate) fn named(error: &Error) -> String {
     let Some(database) = error.as_db_error() else {
         return error.to_string();
     };
-    let code = database.code().code();
-    match database.constraint() {
-        Some(constraint) => format!("error {code} of the constraint {constraint}"),
-        None => format!("error {code}"),
-    }
+    postgres::named(database.code().code(), database.constraint())
 }
-
-/// The classes of error that are about the moment and not about the statement: a
-/// connection, a conflict with another transaction, resources, a lock, an
-/// operator or a timeout, and the machine.
-const PASSING: [&str; 6] = ["08", "40", "53", "55", "57", "58"];
 
 /// `error` as a store's, for `reason`, with all that was said of it kept. An
 /// error that is not the database's is of the way there.
 fn told(error: Error, reason: &str) -> StoreError {
-    let told = match error.code() {
-        Some(code) if !PASSING.iter().any(|class| code.code().starts_with(class)) => {
-            StoreError::refused(reason)
-        }
-        _ => StoreError::unavailable(reason),
-    };
-    let told = told.with_said(said(&error));
-    // The driver's error prints the server's detail, so the chain stops here.
-    if error.as_db_error().is_some() {
-        told
-    } else {
-        told.with_source(error)
+    if let Some(database) = error.as_db_error() {
+        // The driver's error prints the server's detail, so the chain stops
+        // here.
+        return server(database).told(reason);
     }
+    let told = StoreError::unavailable(reason).with_said(said(&error));
+    told.with_source(error)
 }
 
 /// All that was said of `error`: by the server, where it is the server's, and
 /// otherwise the driver's words, which go on to their cause.
 pub(crate) fn said(error: &Error) -> Said {
-    let Some(database) = error.as_db_error() else {
-        return Said::new(error.to_string());
-    };
-    let mut said = Said::new(database.message())
-        .with_severity(database.severity())
-        .with_sqlstate(database.code().code());
-    if let Some(detail) = database.detail() {
-        said = said.with_detail(detail);
+    error.as_db_error().map_or_else(
+        || Said::new(error.to_string()),
+        |database| server(database).said(),
+    )
+}
+
+/// What the server said, in the fields every backend over Postgres reads.
+fn server(database: &DbError) -> ServerError {
+    ServerError {
+        severity: database.severity().to_owned(),
+        sqlstate: database.code().code().to_owned(),
+        message: database.message().to_owned(),
+        detail: database.detail().map(str::to_owned),
+        hint: database.hint().map(str::to_owned),
+        constraint: database.constraint().map(str::to_owned),
     }
-    if let Some(hint) = database.hint() {
-        said = said.with_hint(hint);
-    }
-    if let Some(constraint) = database.constraint() {
-        said = said.with_constraint(constraint);
-    }
-    said
 }
