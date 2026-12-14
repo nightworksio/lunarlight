@@ -5,6 +5,7 @@ use std::future::Future;
 
 use js_sys::{Error, Promise, Uint8Array};
 use lunarlight_files::{ObjectFiles, Objects, ObjectsError};
+use lunarlight_secret::withheld::Quoted;
 use send_wrapper::SendWrapper;
 use wasm_bindgen::prelude::*;
 
@@ -73,12 +74,20 @@ impl fmt::Debug for R2Objects {
     }
 }
 
-/// What R2 threw, in its words: what is no error says nothing, and may be
+/// The most characters of what R2 said that an error quotes: enough for a
+/// message, and no more of one that quotes a whole document back.
+const MOST_SAID: usize = 300;
+
+/// What R2 threw, in its words, as far as [`MOST_SAID`] characters with
+/// every credential withheld: what is no error says nothing, and may be
 /// anything, so nothing of it is told.
 fn thrown(threw: &JsValue) -> ObjectsError {
     let said = threw.dyn_ref::<Error>().map(Error::message);
     match said {
-        Some(said) => ObjectsError::refused(format_args!("R2 threw: {}", String::from(said))),
+        Some(said) => {
+            let said = Quoted::excerpt(&String::from(said), MOST_SAID);
+            ObjectsError::refused(format_args!("R2 threw: {}", said.as_str()))
+        }
         None => ObjectsError::refused("R2 threw what is no error"),
     }
 }

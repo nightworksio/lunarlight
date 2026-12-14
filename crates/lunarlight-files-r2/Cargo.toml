@@ -20,6 +20,8 @@ lunarlight-files.workspace = true
 
 [target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dependencies]
 js-sys.workspace = true
+# R2's words, quoted as far as an excerpt, every credential withheld.
+lunarlight-secret.workspace = true
 send_wrapper.workspace = true
 wasm-bindgen.workspace = true
 wasm-bindgen-futures.workspace = true
