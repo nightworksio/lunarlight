@@ -248,8 +248,9 @@ fn afterwards(app: &dyn Application, ctx: &Context) {
             work.await;
             Ok(JsValue::UNDEFINED)
         });
-        // A runtime that refuses the work lets it go: nothing waits on it,
-        // and what sends it counts what was not sent.
+        // The work runs from the moment the promise is made; a runtime
+        // that refuses to wait for it lets it run unwaited for, and an
+        // isolate evicted before it is done cuts it with no word.
         ctx.wait_until(&promise).ok();
     }
 }
