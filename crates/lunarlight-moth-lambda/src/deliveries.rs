@@ -5,7 +5,7 @@ use std::fmt;
 
 use lunarlight_clock::Clock;
 use lunarlight_http::Http;
-use lunarlight_json::{New, quoted};
+use lunarlight_json::New;
 use lunarlight_moth_queue::{
     Aside, AsideKind, DeadLetter, Delivery, MessageId, Once, QueueName, Queues, Unconsumed,
     Verdict,
@@ -147,44 +147,52 @@ impl<H: Http + Send + 'static, K: Clock + Send + 'static> Deliveries<H, K> {
         let Some(queue) = queue.filter(|queue| self.queues.tries(queue).is_some()) else {
             return false;
         };
-        let (id, json, verdict) = match Delivery::from_envelope(&record.body, record.attempt) {
-            Ok(delivery) => {
-                let (id, json) = (delivery.id().clone(), delivery.json().to_owned());
-                match self.deliver(&queue, delivery).await {
-                    Ok(verdict) => (id, json, verdict),
-                    Err(_) => return false,
-                }
-            }
+        let delivery = match Delivery::from_envelope(&record.body, record.attempt) {
+            Ok(delivery) => delivery,
             Err(unreadable) => {
                 let Ok(id) = MessageId::new(&record.message_id) else {
                     return false;
                 };
                 let aside = Aside::new(AsideKind::Unreadable, unreadable);
-                (id, quoted(&record.body), Verdict::Aside(aside))
+                let body = Some(record.body.as_str());
+                let letter = DeadLetter::unread(queue, id, body, record.attempt, aside);
+                return self.set_aside(record, &letter).await;
             }
         };
-        let url = self.sqs.url_of(&record.source);
+        let (id, json) = (delivery.id().clone(), delivery.json().to_owned());
+        let Ok(verdict) = self.deliver(&queue, delivery).await else {
+            return false;
+        };
         match verdict {
             Verdict::Done => true,
             Verdict::Again { after } => {
                 // It is named as failed whether or not its wait was kept:
                 // where it was not, SQS delivers it again after the
                 // queue's own visibility timeout.
+                let url = self.sqs.url_of(&record.source);
                 let _kept = self.sqs.hide(&url, &record.receipt, after).await;
                 false
             }
             Verdict::Aside(aside) => {
                 let letter = DeadLetter::new(queue, id, json, record.attempt, aside);
-                if self.sqs.set_aside(&record.source, &letter).await.is_err() {
-                    return false;
-                }
-                // Lambda deletes it as well, as it is not named as failed;
-                // this deletes it where the mapping reads no partial batch
-                // response, and does no harm where it does.
-                let _deleted = self.sqs.delete(&url, &record.receipt).await;
-                true
+                self.set_aside(record, &letter).await
             }
         }
+    }
+
+    /// Sends `letter`, the letter of `record`, to its queue's dead-letter
+    /// queue, and deletes `record` once it was sent; answers whether Lambda
+    /// may delete it.
+    async fn set_aside(&self, record: &Record, letter: &DeadLetter) -> bool {
+        if self.sqs.set_aside(&record.source, letter).await.is_err() {
+            return false;
+        }
+        // Lambda deletes it as well, as it is not named as failed; this
+        // deletes it where the mapping reads no partial batch response, and
+        // does no harm where it does.
+        let url = self.sqs.url_of(&record.source);
+        let _deleted = self.sqs.delete(&url, &record.receipt).await;
+        true
     }
 
     /// What comes of `delivery` from `queue`: through the marks of work
