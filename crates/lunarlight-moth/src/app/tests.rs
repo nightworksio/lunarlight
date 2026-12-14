@@ -228,6 +228,35 @@ fn an_application_s_answer_can_be_sent_to_another_thread() {
     assert_eq!(response.status(), StatusCode::OK);
 }
 
+/// What a feature crate keeps in an application, of a type of its own.
+#[derive(Debug, PartialEq)]
+struct Consumers(Vec<&'static str>);
+
+#[test]
+fn an_application_keeps_one_value_of_each_type_for_its_host_to_read() {
+    let mut app = app().extend(Consumers(vec!["mail"]));
+    assert_eq!(app.extension::<Consumers>(), Some(&Consumers(vec!["mail"])));
+    assert_eq!(app.extension::<String>(), None);
+    if let Some(consumers) = app.extension_mut::<Consumers>() {
+        consumers.0.push("pages");
+    }
+    let mut app = app.extend("kept".to_owned());
+    assert_eq!(app.extension::<String>().map(String::as_str), Some("kept"));
+    assert_eq!(
+        app.take_extension::<Consumers>(),
+        Some(Consumers(vec!["mail", "pages"]))
+    );
+    assert_eq!(app.take_extension::<Consumers>(), None);
+    assert_eq!(app.extension_mut::<Consumers>(), None);
+    let app = app.extend(Consumers(Vec::new())).extend(Consumers(vec!["again"]));
+    assert_eq!(app.extension::<Consumers>(), Some(&Consumers(vec!["again"])));
+    // What it keeps travels with it through its start.
+    let Poll::Ready(Ok(started)) = poll_once(app.start()) else {
+        panic!("an application with no step starts at once");
+    };
+    assert_eq!(started.extension::<String>().map(String::as_str), Some("kept"));
+}
+
 /// A source that answers each byte as `7`.
 struct Sevens;
 

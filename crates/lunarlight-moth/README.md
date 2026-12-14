@@ -91,6 +91,10 @@ assert_eq!(response.body(), b"Buy milk");
   a body limit, set with `Limits`, `RequestIds` and a `Log`.
 - `App::starting`: the steps an application runs once before it
   serves, and `StartError`, why it did not start.
+- `App::extend`: what a part of the application that the core does
+  not know keeps in it, one value of each type, which a feature crate
+  adds through an extension trait of its own and a host reads with
+  `App::extension` as it sets up.
 
 With the `problem` feature, on by default, a `Refusal`, a
 `RouteError` and a `StartError` each explain themselves as a

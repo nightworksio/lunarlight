@@ -14,6 +14,7 @@ use lunarlight_rand::Random;
 use lunarlight_redact::Redactor;
 
 use crate::answer::{Answer, Response};
+use crate::extensions::Extensions;
 use crate::handler::{Answering, Handler};
 use crate::ids::{RequestId, RequestIds};
 use crate::incoming::Incoming;
@@ -45,6 +46,9 @@ pub struct App<C> {
     /// builders and its start reach through `&mut` alone, for the
     /// application to be shared across threads as a host serves it.
     steps: Mutex<Vec<Step>>,
+    /// What the parts of the application that the core does not know keep
+    /// in it, one value of each type.
+    extensions: Extensions,
 }
 
 impl<C: Send + Sync + 'static> App<C> {
@@ -61,6 +65,7 @@ impl<C: Send + Sync + 'static> App<C> {
             router: Router::new(),
             pipeline: Pipeline::new(),
             steps: Mutex::new(Vec::new()),
+            extensions: Extensions::default(),
         }
     }
 
@@ -102,6 +107,42 @@ impl<C: Send + Sync + 'static> App<C> {
             start::run(steps).await?;
             Ok(self)
         }
+    }
+
+    /// The application, keeping `value` beside it, in place of any value of
+    /// its type it kept before.
+    ///
+    /// A feature crate adds to an application through an extension trait
+    /// of its own, and keeps what it adds here, under a type of its own:
+    /// the consumers of its queues, say, which its host reads as it sets
+    /// up. The core holds the value and knows nothing of it, so it names
+    /// no feature crate. A value is read by its type as the host sets up,
+    /// before it serves, and never while a request is answered: a handler
+    /// takes what it needs from the context, which the compiler checks.
+    #[must_use]
+    pub fn extend<T: Send + Sync + 'static>(mut self, value: T) -> Self {
+        self.extensions.insert(value);
+        self
+    }
+
+    /// The value of type `T` it keeps, where it keeps one: what a host
+    /// reads of the parts a feature crate added.
+    #[must_use]
+    pub fn extension<T: 'static>(&self) -> Option<&T> {
+        self.extensions.get()
+    }
+
+    /// The value of type `T` it keeps, to change, where it keeps one.
+    #[must_use]
+    pub fn extension_mut<T: 'static>(&mut self) -> Option<&mut T> {
+        self.extensions.get_mut()
+    }
+
+    /// The value of type `T` it keeps, taken out, where it keeps one: for
+    /// an extension trait that rebuilds the value it keeps, or a host that
+    /// owns what it reads.
+    pub fn take_extension<T: 'static>(&mut self) -> Option<T> {
+        self.extensions.remove()
     }
 
     /// The application, with `stage` of its pipeline taken out.
