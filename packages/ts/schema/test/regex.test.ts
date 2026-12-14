@@ -154,6 +154,7 @@ test('what is not taken is refused', () => {
         'a{1',
         'a{1,',
         'a{2,1}',
+        'a{1a}',
         '{',
         '}',
         ']',
