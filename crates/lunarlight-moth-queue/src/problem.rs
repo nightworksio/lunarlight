@@ -65,7 +65,7 @@ impl Explain for SenderError {
                 UNSENT,
                 "Send a message the queue takes, as the detail says.",
             ],
-            _ => [
+            SenderErrorKind::Unavailable => [
                 "The queue could not be reached.",
                 UNSENT,
                 "Try again later; a message sent again under its id is sent once.",
