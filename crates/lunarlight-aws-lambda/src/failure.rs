@@ -27,19 +27,19 @@ pub struct Failure {
 impl Failure {
     /// The kind of an event that is no HTTP request of payload 2.0, given
     /// to a [`Served`](crate::Served) that hands no other event on.
-    pub const UNHANDLED_EVENT: &'static str = "Runtime.UnhandledEvent";
+    pub const UNHANDLED_EVENT: &str = "Runtime.UnhandledEvent";
     /// The kind of an event that could not be read as JSON, or as an HTTP
     /// request of payload 2.0 that Lambda would write.
-    pub const UNREADABLE_EVENT: &'static str = "Runtime.UnreadableEvent";
+    pub const UNREADABLE_EVENT: &str = "Runtime.UnreadableEvent";
     /// The kind of an invocation the runtime API handed over that could
     /// not be read: its event too long, or its deadline no moment.
-    pub const UNREADABLE_INVOCATION: &'static str = "Runtime.UnreadableInvocation";
+    pub const UNREADABLE_INVOCATION: &str = "Runtime.UnreadableInvocation";
     /// The kind of a response that cannot be written as payload 2.0: its
     /// status is not one Lambda answers with.
-    pub const UNWRITABLE_RESPONSE: &'static str = "Runtime.UnwritableResponse";
+    pub const UNWRITABLE_RESPONSE: &str = "Runtime.UnwritableResponse";
     /// The kind of an answer the runtime API refused, too large say, whose
     /// invocation then fails with this in its place.
-    pub const REFUSED_ANSWER: &'static str = "Runtime.RefusedAnswer";
+    pub const REFUSED_ANSWER: &str = "Runtime.RefusedAnswer";
 
     /// A failure of the kind `kind`, saying `message`.
     #[must_use]
