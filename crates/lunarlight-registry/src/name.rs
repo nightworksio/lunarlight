@@ -3,6 +3,8 @@
 
 use std::ops::RangeInclusive;
 
+use lunarlight_http::is_segment_value;
+
 use crate::error::{Error, Kind};
 use crate::registry::Registry;
 
@@ -15,14 +17,13 @@ pub const MOST_NAME: usize = 256;
 pub const OFFICIAL: &str = "library";
 
 /// Whether `text` is `count` names joined by `/`, each of ASCII letters,
-/// digits, `.`, `_` and `-`, and none of them empty, `.` or `..`: a name
-/// that cannot climb out of the path it is put in.
+/// digits, `.`, `_` and `-`, and each one a whole segment of a path, as
+/// http's [`is_segment_value`] tells: none empty, `.` or `..`, so that no
+/// name climbs out of the path it is put in.
 fn names(text: &str, count: &RangeInclusive<usize>) -> bool {
     let mut seen = 0_usize;
     for name in text.split('/') {
-        let written = !name.is_empty()
-            && name != "."
-            && name != ".."
+        let written = is_segment_value(name)
             && name
                 .bytes()
                 .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'-'));
