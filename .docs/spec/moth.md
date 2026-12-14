@@ -201,7 +201,9 @@ runtime and the kit's Workers adapters.
   Workflows, one Workflow of the class `Flow` for them all: each try of
   a step a `step.do`, tried once by the platform, and each wait a
   `step.sleep`, as Workflows below says. A run that stops throws, and
-  the platform ends its instance as errored.
+  the platform ends its instance as errored; one stopped by a `step.do`
+  or a `step.sleep` that threw throws the platform's own error again,
+  which the platform deals with as it deals with any of its own.
 - **Connections.** A request the Worker names a Durable Object for is
   sent on to that object of the class `Held`, where the application's
   connections open a WebSocket, held through the runtime's hibernation
@@ -766,11 +768,14 @@ is the one started first.
   counted, so a step in a loop is one for each turn.
 - **Tries.** A step's work that failed in a way that may pass is tried
   again after `backoff`'s doubling wait, spread at random, or after the
-  wait it named, five times unless the step says otherwise. Each try is
-  a step of its own, and so is each wait, so a restart between two tries
-  waits the rest of the wait. A step that fails for good, or at its last
-  try, fails its instance, which keeps the reason, every credential in
-  it withheld. A workflow's own sleep is a step as well.
+  wait it named, five times unless the step says otherwise, by the rule
+  the core's `Failure::decide` holds for a queue's message as well. Each
+  try is a step of its own, and so is each wait, so a restart between
+  two tries waits the rest of the wait. A step that fails for good, at
+  its last try, or naming a wait past twelve hours, the longest a
+  queue's message waits, fails its instance, which keeps the reason,
+  every credential in it withheld. A workflow's own sleep is a step as
+  well.
 - **At least once.** A step's work is done at least once: a runner that
   stops after the work and before its record leaves the work to be done
   again. Each try has a key, of its workflow, its instance, its step and
@@ -783,19 +788,29 @@ is the one started first.
 | Cloudflare Workers | Cloudflare's Workflows, through a Workflow binding | the platform's `step.sleep` |
 | Fastly Compute | none: it has no scheduled trigger to run them from | |
 
-The engine keeps each instance in the store's `Kv` with the instant it
-is due at, and each step's record at a key of its own, written once. A
-pass lists each workflow's instances and runs each that is due under
-its lease (P9.97), so that of the runners that pass together one runs
-an instance. The runner reads the instance again once it holds the
-lease, renews the lease before each step, and records a step only while
-the lease holds by its own clock. A runner that finds its lease lost or
-run out records nothing more and leaves the instance to the runner that
-took it over, which does the step that was under way again. One that
-stopped with the lease leaves it to lapse, and an instance whose runners
+The engine keeps each open instance in the store's `Kv` with the
+instant it is due at, and each step's record at a key of its own,
+written once. A pass lists each workflow's open instances and runs each
+that is due under its lease (P9.97), so that of the runners that pass
+together one runs an instance. Each run takes the lease under a name of
+its own, the runner's and a random draw, so that two runs of one runner
+never both hold an instance, and a runner that stopped and started
+again waits for its last run's lease to lapse, and has the lapse
+counted. The runner reads the instance again once it holds the lease,
+and renews the lease by compare and swap, one renewal at a time for
+steps that run at once, before each step's work, before each record and
+before it writes what the run came to: a step that outlasted the lease
+is recorded where nobody took it over, and a runner whose lease was
+taken over records nothing more and leaves the instance to the runner
+that took it, which does the step that was under way again. A run that
+finds a step recorded first goes on with that record. One that stopped
+with the lease leaves it to lapse, and an instance whose runners
 stopped three times in a row fails. An instance that came to its end
 leaves a mark under its id, so that it is not started again, and lets
-go of its steps; one that failed keeps them until it is forgotten.
+go of its steps; one that failed is kept apart from the open ones, with
+its steps, and its id taken, until it is forgotten. A start writes its
+record before it reads whether the instance came to its end, so that a
+start racing an instance's end does not run it again.
 
 On Workers each try of a step is a `step.do` the platform tries once,
 its value carried as text, a character for each byte, and each wait a
