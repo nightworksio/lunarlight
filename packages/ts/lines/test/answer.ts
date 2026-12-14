@@ -14,6 +14,7 @@ import {
     LinesError,
     MEASURES,
     Position,
+    Refusal,
     type Unit,
     fits,
     lineOf,
@@ -35,6 +36,7 @@ const KNOWN = [
     'utf16',
     'first',
     'windows_1252',
+    'at',
 ];
 
 /** What this package answers for `input`, by its kind. */
@@ -77,6 +79,8 @@ export function answer(input: Fields): unknown {
             );
         case 'decode':
             return decoded(read, ends);
+        case 'refusal':
+            return refused(read, ends);
         default:
             throw new TypeError(`no kind of case ${String(read['kind'])}`);
     }
@@ -96,11 +100,41 @@ function agree(found: unknown, wanted: unknown, what: string): void {
     }
 }
 
-/** The text the vector's bytes are read as, and the bytes each of its lines was read from. */
-function decoded(read: Fields, ends: Ends): unknown {
-    const bytes = Uint8Array.from(text(read['hex']).match(/../g) ?? [], (pair) =>
+/** The vector's bytes, written as `hex`. */
+function bytesOf(read: Fields): Uint8Array {
+    return Uint8Array.from(text(read['hex']).match(/../g) ?? [], (pair) =>
         Number.parseInt(pair, 16),
     );
+}
+
+/**
+ * The line a refusal of the vector's bytes at its byte `at` is on, which keeps `at` as it is and,
+ * where the bytes are UTF-8, is the line of that byte of the text.
+ */
+function refused(read: Fields, ends: Ends): number {
+    const bytes = bytesOf(read);
+    const at = number(read['at']);
+    const refusal = new Refusal('refused', 'the bytes are refused', bytes, at, ends);
+    agree(refusal.at, at, 'the byte refused');
+    const source = textOf(bytes);
+    if (source !== undefined) {
+        agree(lineOf(source, ends, at), refusal.line, 'the line in the text');
+    }
+    return refusal.line;
+}
+
+/** `bytes` read as UTF-8, or nothing where they are not. */
+function textOf(bytes: Uint8Array): string | undefined {
+    try {
+        return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
+    } catch {
+        return undefined;
+    }
+}
+
+/** The text the vector's bytes are read as, and the bytes each of its lines was read from. */
+function decoded(read: Fields, ends: Ends): unknown {
+    const bytes = bytesOf(read);
     let decoding = new Decoding(number(read['most'])).ends(ends);
     if (read['utf16'] === true) {
         decoding = decoding.utf16();
