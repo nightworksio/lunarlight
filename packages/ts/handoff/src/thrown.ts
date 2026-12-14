@@ -21,7 +21,7 @@ export const FAULT = 'fault';
  * nothing the panic said, as the other bindings' does not.
  */
 export class Fault extends Error {
-    readonly kind = FAULT;
+    readonly kind: typeof FAULT = FAULT;
 
     constructor() {
         super('the library broke off where it panicked');
