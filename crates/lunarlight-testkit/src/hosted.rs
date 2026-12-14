@@ -1,6 +1,6 @@
 //! A suite run inside a host: a script of the crate's starts the host with
 //! the crate built for it, runs the suite there, and writes what failed, or
-//! `it conforms`.
+//! `it conforms`, as [`said`] words it.
 //!
 //! The host is no part of a test's process: workerd, wasmtime and Spin are
 //! programs of their own, which `node` drives. So a test that runs one is
@@ -31,6 +31,32 @@ macro_rules! conforms_in_node {
                 .output(),
         )
     };
+}
+
+/// What a suite run inside a host answers its script: [`CONFORMS`] where
+/// nothing of `ran` failed, and otherwise what failed of each, a line for
+/// each.
+///
+/// Each of `ran` is one suite's answer, or one check of the host's own, so
+/// a host that runs several says each that failed, and not only the first.
+///
+/// ```
+/// use lunarlight_testkit::hosted::{CONFORMS, said};
+///
+/// assert_eq!(said([Ok::<(), String>(()), Ok(())]), CONFORMS);
+/// assert_eq!(said([Err("one"), Ok(()), Err("two")]), "one\ntwo");
+/// ```
+pub fn said<E: fmt::Display>(ran: impl IntoIterator<Item = Result<(), E>>) -> String {
+    let failed: Vec<String> = ran
+        .into_iter()
+        .filter_map(Result::err)
+        .map(|failed| failed.to_string())
+        .collect();
+    if failed.is_empty() {
+        CONFORMS.to_owned()
+    } else {
+        failed.join("\n")
+    }
 }
 
 /// Whether the script that `ran` wrote [`CONFORMS`], and nothing else, to
@@ -123,6 +149,17 @@ mod tests {
             quiet.to_string(),
             "the suite said \"it conforms, mostly\", not \"it conforms\""
         );
+    }
+
+    #[test]
+    fn a_host_says_it_conforms_or_each_failure_on_a_line() {
+        assert_eq!(said(Vec::<Result<(), String>>::new()), "it conforms");
+        assert_eq!(said([Ok::<(), &str>(()), Ok(())]), "it conforms");
+        assert_eq!(
+            said([Ok(()), Err("kv: 1 of 9 cases failed")]),
+            "kv: 1 of 9 cases failed"
+        );
+        assert_eq!(said([Err("one"), Ok(()), Err("two")]), "one\ntwo");
     }
 
     #[test]
