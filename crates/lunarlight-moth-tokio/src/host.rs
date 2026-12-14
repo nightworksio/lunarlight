@@ -4,6 +4,7 @@
 use std::fmt;
 use std::future::Future;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use lunarlight_clock::SystemClock;
 use lunarlight_egress::Egress;
@@ -53,6 +54,9 @@ pub struct Host {
     http: HttpEgress,
     sockets: SocketEgress,
     queue: Arc<TableQueue>,
+    /// Whether the application was handed the queue, whose table its start
+    /// then lays out.
+    queued: AtomicBool,
     notes: Notes,
 }
 
@@ -95,6 +99,7 @@ impl Host {
             http,
             sockets,
             queue: Arc::new(queue),
+            queued: AtomicBool::new(false),
             notes: Notes::new(),
         })
     }
@@ -141,9 +146,11 @@ impl Host {
     /// message with, as a `lunarlight_moth_queue::Sender`, and what lists,
     /// takes up again and lets go of the messages set aside. The consumers
     /// the application added with `lunarlight_moth_queue::AppQueues` are
-    /// handed each message as it serves.
+    /// handed each message as it serves. The application's start lays
+    /// its table out.
     #[must_use]
     pub fn queue(&self) -> Arc<TableQueue> {
+        self.queued.store(true, Ordering::Relaxed);
         Arc::clone(&self.queue)
     }
 
@@ -207,8 +214,9 @@ impl Host {
     /// done.
     ///
     /// First the application is given this process's source of random bytes
-    /// for its requests' ids and started, its start steps run, and the
-    /// queues' table laid out where it consumes a queue. Then each of its
+    /// for its requests' ids and started: its start steps run, the last of
+    /// them laying the queues' table out where it consumes a queue or was
+    /// handed one to send to. Then each of its
     /// scheduled jobs is fired at the instants its schedule fires, its
     /// queues are polled and each message handed to its consumer, and each
     /// connection is served in HTTP/1.1 or HTTP/2 as its first bytes say,
@@ -223,9 +231,9 @@ impl Host {
     ///
     /// # Errors
     ///
-    /// [`HostError::Start`] where the application did not start, and
-    /// [`HostError::Table`] where the queues' table could not be laid out;
-    /// nothing is served then.
+    /// [`HostError::Start`] where the application did not start, a step
+    /// that laid the queues' table out among those it names; nothing is
+    /// served then.
     pub async fn serve_on<C: Send + Sync + 'static>(
         self,
         app: App<C>,
@@ -235,20 +243,19 @@ impl Host {
         let Self {
             config,
             queue,
+            queued,
             notes,
             ..
         } = self;
-        let mut app = app
-            .random(SystemRandom)
-            .start()
-            .await
-            .map_err(HostError::Start)?;
+        let mut app = app.random(SystemRandom);
+        if app.extension::<Queues>().is_some() || queued.into_inner() {
+            let table = Arc::clone(&queue);
+            app = app.starting("the queues' table", async move { table.lay_out().await });
+        }
+        let mut app = app.start().await.map_err(HostError::Start)?;
         // The consumers are read once, as the host sets up: the
         // application answers no request with them.
         let queues = app.take_extension::<Queues>();
-        if queues.is_some() {
-            queue.lay_out().await.map_err(HostError::Table)?;
-        }
         let app = Arc::new(app);
         let (stopping, told) = watch::channel(false);
         let mut tasks = JoinSet::new();

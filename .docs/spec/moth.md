@@ -101,12 +101,15 @@ machine's own, Workers on `wasm32-unknown-unknown`, Spin on
 over `hyper` on `tokio`.
 
 - **Its database, by configuration.** An address names it, read from
-  `DATABASE_URL` where the process reads its environment: `postgres://`
-  or `postgresql://` for `store-postgres`, `sqlite:` and a path for a
-  file of `store-sqlite`'s, and `sqlite::memory:` for a database in
-  memory. The application names the host's store and not the backend, so
-  one build runs over either, chosen where it is deployed. The address
-  is a secret: an error names it, and never quotes it.
+  `DATABASE_URL` where the process reads its environment, as `store`'s
+  `Address` reads one: `postgres://` or `postgresql://` for
+  `store-postgres`, `sqlite:` or `sqlite://` and a path for a file of
+  `store-sqlite`'s, and `sqlite::memory:` for a database in memory. A
+  SQLite address with options after a `?` is refused, as a file opened
+  otherwise than it says would be a surprise found later. The
+  application names the host's store and not the backend, so one build
+  runs over either, chosen where it is deployed. The address is a
+  secret: an error names it, and never quotes it.
 - **Where it listens.** `LISTEN`, a whole address, or else `PORT`, at
   every address of the machine; `127.0.0.1:8080` without either.
 - **What it gives.** The database behind `store`'s `Sql` port and a `Kv`
@@ -118,16 +121,19 @@ over `hyper` on `tokio`.
   bytes say, in plain text; TLS is a proxy's in front of the process. A
   client that has not sent a request's head in thirty seconds is let go
   of.
-- **The body.** As Fastly's: none where its `Content-Length` announces
-  more than the limit, and one byte past the limit otherwise. A body
-  that breaks off is answered `400` and reaches no handler.
+- **The body.** As `App::taken` reads one: none where its
+  `Content-Length` announces more than the limit, and one byte past the
+  limit otherwise. A body that breaks off is answered `400` and reaches
+  no handler.
 - **Jobs.** Each of the application's jobs is fired by a timer at each
   instant its schedule fires, the wall clock read again once a minute at
   least, so that a clock set right or a machine that slept moves a run by
   no more than that. Two runs of one job never overlap: a run that
   outlasts the time to the next instant passes over those it missed.
-- **Queues.** Where the application consumes a queue, the queues' table
-  is laid out as it starts, and polled for as long as it serves: at once
+- **Queues.** Where the application consumes a queue, or was handed one
+  to send to, the queues' table is laid out by the last of its start
+  steps, so that a table that cannot be is a start that failed. A queue
+  it consumes is polled for as long as it serves: at once
   again where a poll claimed a whole batch of a queue, and after a pause,
   a second unless it is set, otherwise.
 - **Stopping.** On `SIGTERM` or `SIGINT` it accepts no connection, begins

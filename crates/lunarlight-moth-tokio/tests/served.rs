@@ -347,7 +347,7 @@ async fn the_queues_are_polled_while_it_serves() {
 }
 
 #[tokio::test]
-async fn a_queue_table_that_cannot_be_laid_out_is_refused() {
+async fn a_queue_table_that_cannot_be_laid_out_is_a_start_that_failed() {
     let (host, _) = opened(Backend::Memory).await;
     let taken = Statement::change("CREATE TABLE lunarlight_queue (x INTEGER)", Vec::new());
     host.store().transaction(vec![taken]).await.unwrap();
@@ -357,7 +357,28 @@ async fn a_queue_table_that_cannot_be_laid_out_is_refused() {
         .serve_on(consuming(done), listener, std::future::pending())
         .await
         .unwrap_err();
-    assert_eq!(refused.kind(), "table");
+    assert_eq!(refused.kind(), "start");
+    let HostError::Start(failed) = refused else {
+        panic!("the start failed");
+    };
+    assert_eq!(failed.step(), "the queues' table");
+}
+
+#[tokio::test]
+async fn an_application_handed_the_queue_lays_its_table_out_as_it_starts() {
+    let (host, _) = opened(Backend::Memory).await;
+    let _sender = host.queue();
+    let taken = Statement::change("CREATE TABLE lunarlight_queue (x INTEGER)", Vec::new());
+    host.store().transaction(vec![taken]).await.unwrap();
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let refused = host
+        .serve_on(hello(), listener, std::future::pending())
+        .await
+        .unwrap_err();
+    let HostError::Start(failed) = refused else {
+        panic!("the start failed");
+    };
+    assert_eq!(failed.step(), "the queues' table");
 }
 
 /// A scheduled job's wait runs beside the connections and stops with them;

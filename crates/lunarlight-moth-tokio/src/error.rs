@@ -7,7 +7,7 @@ use std::io;
 use lunarlight_egress_tokio::BuildError;
 use lunarlight_moth::StartError;
 use lunarlight_moth_queue::NoVisibility;
-use lunarlight_store::{MigrateError, StoreError};
+use lunarlight_store::StoreError;
 
 /// Why a native process did not open, or stopped serving before it was
 /// told to.
@@ -28,15 +28,14 @@ pub enum HostError {
     Signal(io::Error),
     /// The address could not be listened on.
     Bind(io::Error),
-    /// The application did not start.
+    /// The application did not start: a start step of its own failed, or
+    /// the one that lays the queues' table out.
     Start(StartError),
-    /// The queues' table could not be laid out.
-    Table(MigrateError),
 }
 
 impl HostError {
     /// The error's kind, in `snake_case`: `store`, `egress`, `visibility`,
-    /// `signal`, `bind`, `start` or `table`.
+    /// `signal`, `bind` or `start`.
     #[must_use]
     pub const fn kind(&self) -> &'static str {
         match self {
@@ -46,7 +45,6 @@ impl HostError {
             Self::Signal(_) => "signal",
             Self::Bind(_) => "bind",
             Self::Start(_) => "start",
-            Self::Table(_) => "table",
         }
     }
 }
@@ -60,7 +58,6 @@ impl fmt::Display for HostError {
             Self::Signal(_) => "the signals a process stops on could not be listened for",
             Self::Bind(_) => "the address could not be listened on",
             Self::Start(_) => "the application did not start",
-            Self::Table(_) => "the queues' table could not be laid out",
         })
     }
 }
@@ -83,7 +80,6 @@ impl Error for HostError {
             Self::Visibility(error) => error,
             Self::Signal(error) | Self::Bind(error) => error,
             Self::Start(error) => error,
-            Self::Table(error) => error,
         };
         Some(source)
     }
@@ -110,7 +106,6 @@ mod tests {
     fn each_error_names_its_kind_says_what_failed_and_holds_why() {
         let in_use = io::Error::from(io::ErrorKind::AddrInUse).to_string();
         let unchecked = BuildError::Unchecked.to_string();
-        let foreign = MigrateError::Foreign.to_string();
         let errors = [
             (
                 HostError::Store(StoreError::unavailable("connection refused")),
@@ -147,12 +142,6 @@ mod tests {
                 "start",
                 "the application did not start",
                 "the start step `migrations` failed".to_owned(),
-            ),
-            (
-                HostError::Table(MigrateError::Foreign),
-                "table",
-                "the queues' table could not be laid out",
-                foreign,
             ),
         ];
         for (error, kind, said, held) in errors {
