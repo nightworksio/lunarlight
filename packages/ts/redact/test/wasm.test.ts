@@ -11,6 +11,7 @@ import { Secret } from '@nightworksio/lunarlight-secret';
 import { vectorsOf } from '../../tools/files.ts';
 import { counted } from '../../tools/module.ts';
 import { deep } from '../../tools/nesting.ts';
+import { quick } from '../../tools/quick.ts';
 import { failures } from '../../tools/vectors.ts';
 import {
     Alike,
@@ -54,7 +55,13 @@ test('the version is the one of the package', () => {
 
 test('every vector is answered through a module', async () => {
     expect(await useWasm(fake())).toBe(true);
-    expect(await failures(vectorsOf('redact'), answer)).toEqual([]);
+    // Where every mutant runs the tests, instrumented, the vectors of size/ take minutes through a
+    // module, past a test's time: each holds up to a million values. vectors.test.ts answers each of
+    // them there in a test of its own.
+    const vectors = vectorsOf('redact').filter(({ path }) =>
+        quick(true, !path.startsWith('size/')),
+    );
+    expect(await failures(vectors, answer)).toEqual([]);
 });
 
 test.each(Object.entries(VALUES))('%s', async (_, value) => {
@@ -78,13 +85,18 @@ test('a report is added to, through a module as without one', async () => {
 
 test('a value that holds too many values is refused through a module as without one', async () => {
     const [own, wasm] = await both();
-    // What a key keeps is read by an engine and not before, so this is refused by the engine.
-    const kept = Array.from({ length: 500_000 }, () => ({ test_pass: 'passed' }));
+    // What a key keeps is read by an engine and not before, so this is refused by the engine. Where
+    // every mutant runs the tests, instrumented, a million objects take minutes, past a test's time:
+    // the bound is asked of numbers there, which are read the fastest.
+    const most = quick<unknown[]>(
+        Array.from({ length: 500_000 }, () => ({ test_pass: 'passed' })),
+        Array.from({ length: 1_000_000 }, () => 7),
+    );
     for (const redactor of [own, wasm]) {
         const report: Report = new Map([['key:token', 1]]);
-        expect(() => redactor.value(kept, report)).toThrow(TooMany);
+        expect(() => redactor.value(most, report)).toThrow(TooMany);
         expect(Object.fromEntries(report)).toEqual({ 'key:token': 1 });
-        expect(redactor.value(kept.slice(1), report)).toHaveLength(499_999);
+        expect(redactor.value(most.slice(1), report)).toHaveLength(most.length - 1);
     }
 });
 
