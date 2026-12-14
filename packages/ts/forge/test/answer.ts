@@ -7,6 +7,7 @@ import { PrivateKey, type Sign } from '@nightworksio/lunarlight-crypto';
 import { type HttpRequest, exposedBody, headerIn } from '@nightworksio/lunarlight-http';
 import { Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
 
+import { driven } from '../../tools/flows.ts';
 import { type Fields, fields, list, number, optional, text } from '../../tools/vectors.ts';
 import {
     Api,
@@ -432,7 +433,7 @@ function flowed(input: Fields): unknown {
             body: body === null || body === undefined ? null : text(body),
         };
     });
-    const { found, requests } = driven(flow(asked, input['call']), responses);
+    const { found, requests } = writtenOver(flow(asked, input['call']), responses);
     return { found, asked: requests.map(writtenRequest) };
 }
 
@@ -444,7 +445,7 @@ function answered(input: Fields): unknown {
         headers: headersOf(input['headers']),
         body: input['body'] === null ? null : text(input['body']),
     };
-    return driven(flow(asked, input['call']), [response]).found;
+    return writtenOver(flow(asked, input['call']), [response]).found;
 }
 
 /** What a listing finds in the pages the input holds, and the URL of each page it asked for. */
@@ -459,7 +460,7 @@ function pages(input: Fields): unknown {
             body: text(body),
         };
     });
-    const { found, requests } = driven(flow(asked, input['call']), responses);
+    const { found, requests } = writtenOver(flow(asked, input['call']), responses);
     const listing = (found ?? { found: null, whole: null }) as Fields;
     return {
         found: listing['found'] ?? null,
@@ -530,54 +531,56 @@ function polled(input: Fields): unknown {
             body: text(body),
         };
     });
-    const first = poll.start();
-    const requests = [first];
+    const { found, requests } = came(poll, responses);
+    const [first] = requests;
     const conditional = ['If-None-Match', 'If-Modified-Since'].flatMap((name) => {
-        const value = headerIn(first, name);
+        const value = first === undefined ? undefined : headerIn(first, name);
         return value === undefined ? [] : [[name, value.expose()]];
     });
-    for (const response of responses) {
-        const step = poll.answer(response);
-        if (step.act === 'send') {
-            requests.push(step.request);
-            continue;
-        }
-        const found = step.found;
-        const cursor = found?.cursor();
-        return {
-            found: found === undefined ? null : keyed(found.items()),
-            cut: found?.cut() ?? null,
-            changed: found?.changed() ?? null,
-            cursor:
-                cursor === undefined
-                    ? null
-                    : {
-                          etag: cursor.validators.etag ?? null,
-                          last_modified: cursor.validators.lastModified ?? null,
-                          mark: cursor.mark === undefined ? null : String(cursor.mark),
-                          seen: cursor.seen,
-                      },
-            asked: requests.map((request) => request.url.expose()),
-            conditional,
-        };
+    const cursor = found?.cursor();
+    return {
+        found: found === undefined ? null : keyed(found.items()),
+        cut: found?.cut() ?? null,
+        changed: found?.changed() ?? null,
+        cursor:
+            cursor === undefined
+                ? null
+                : {
+                      etag: cursor.validators.etag ?? null,
+                      last_modified: cursor.validators.lastModified ?? null,
+                      mark: cursor.mark === undefined ? null : String(cursor.mark),
+                      seen: cursor.seen,
+                  },
+        asked: requests.map((request) => request.url.expose()),
+        conditional,
+    };
+}
+
+/**
+ * What `flow` found over `answers`, each request it asked for, and what it found; what it threw is
+ * thrown, as the case reads it.
+ */
+function came<T>(
+    asking: Flow<T>,
+    answers: readonly HttpResponse[],
+): { readonly found: T; readonly requests: HttpRequest[] } {
+    const ran = driven(asking, answers[Symbol.iterator]());
+    if (ran.came === undefined) {
+        throw new Error('the flow asked for more than was answered');
     }
-    throw new Error('the poll asked for more than was answered');
+    if ('failed' in ran.came) {
+        throw ran.came.failed;
+    }
+    return { found: ran.came.found, requests: ran.sent };
 }
 
 /** What `flow` makes of `answers`, written as a vector writes it, and each request it asked for. */
-function driven(
+function writtenOver(
     asking: Flow<unknown>,
     answers: readonly HttpResponse[],
 ): { readonly found: unknown; readonly requests: HttpRequest[] } {
-    const requests = [asking.start()];
-    for (const response of answers) {
-        const step = asking.answer(response);
-        if (step.act === 'done') {
-            return { found: written(step.found), requests };
-        }
-        requests.push(step.request);
-    }
-    throw new Error('the flow asked for more than was answered');
+    const { found, requests } = came(asking, answers);
+    return { found: written(found), requests };
 }
 
 /** The flow the call names. */
