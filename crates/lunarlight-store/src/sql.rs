@@ -5,6 +5,7 @@ use std::fmt;
 use lunarlight_secret::REDACTED;
 
 use crate::error::StoreError;
+use crate::scan;
 
 /// The largest integer every host carries exactly, JavaScript's included:
 /// 2^53 - 1. A database behind a JavaScript binding rounds a larger one.
@@ -93,7 +94,8 @@ pub enum Answers {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Statement {
     /// The SQL of one statement, with numbered parameters. Text that holds a
-    /// second statement is refused.
+    /// second statement is refused, and so is one that begins or ends a
+    /// transaction: the store begins and ends each itself.
     pub sql: String,
     /// The values bound to them.
     pub params: Vec<Value>,
@@ -124,6 +126,25 @@ impl Statement {
             params,
             answers: Answers::Changes,
         }
+    }
+
+    /// Refuses it, the statement at `place`, where it begins or ends a
+    /// transaction, as `dialect` reads its first words.
+    ///
+    /// A store runs the statements of a transaction between a begin and an
+    /// end of its own. A `COMMIT` among them would keep what came before it
+    /// however the rest went, and leave what follows it in no transaction,
+    /// so a store holds to all or none only where no statement ends its
+    /// transaction for it.
+    pub(crate) fn uncontrolled(&self, place: usize, dialect: Dialect) -> Result<(), StoreError> {
+        if scan::controls(&self.sql, dialect) {
+            let why = concat!(
+                "the statement begins or ends a transaction, ",
+                "which the store begins and ends itself"
+            );
+            return Err(StoreError::refused(why).at_statement(place));
+        }
+        Ok(())
     }
 }
 

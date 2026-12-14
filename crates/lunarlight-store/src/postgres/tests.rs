@@ -110,6 +110,21 @@ fn a_statement_is_given_as_many_values_as_it_has_parameters() {
         error.reason(),
         "statement 1: it has 0 parameters and was given 1 values"
     );
+    // A statement that ends the transaction is refused, whatever it counts.
+    let ends = [
+        Statement::change(insert, two()),
+        Statement::change("COMMIT", vec![]),
+    ];
+    for refused in [checked(&ends), uncontrolled(&ends)] {
+        assert_eq!(
+            refused.map_err(|error| error.reason().to_owned()),
+            Err("statement 2: the statement begins or ends a transaction, \
+                 which the store begins and ends itself"
+                .to_owned())
+        );
+    }
+    assert_eq!(uncontrolled(&fine), Ok(()));
+    assert_eq!(uncontrolled(&short), Ok(()));
     assert_eq!(bound(3, 3), Ok(()));
     assert_eq!(
         bound(1, 0).map_err(|error| error.reason().to_owned()),

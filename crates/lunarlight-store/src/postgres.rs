@@ -17,6 +17,9 @@
 //! neither that the statement was refused nor which one it was. [`checked`]
 //! counts them in each statement's text before any is run, and [`bound`]
 //! words the refusal alike for a backend that asks the server instead.
+//! A backend of either kind holds each statement to leaving the transaction
+//! to the store through [`uncontrolled`], which [`checked`] calls, so that
+//! none ends it early.
 //!
 //! The refusal of a column of a type no [`Value`](crate::Value) holds is
 //! here too, which [`typed`] words alike for every backend.
@@ -158,15 +161,36 @@ pub fn bound(parameters: usize, given: usize) -> Result<(), StoreError> {
 /// on, its default, where a backslash escapes nothing but in an `E'…'`
 /// string.
 ///
+/// It holds each to [`uncontrolled`] as well.
+///
 /// # Errors
 ///
-/// Where one is not, as [`bound`] words it; the reason says which statement
-/// it is, counted from 1.
+/// Where one is not, as [`bound`] words it, or where one begins or ends a
+/// transaction; the reason says which statement it is, counted from 1.
 pub fn checked(statements: &[Statement]) -> Result<(), StoreError> {
+    uncontrolled(statements)?;
     (1..).zip(statements).try_for_each(|(place, statement)| {
         let count = parameters(&statement.sql);
         bound(count, statement.params.len()).map_err(|error| error.at_statement(place))
     })
+}
+
+/// Whether each of `statements` leaves the transaction it is run in to the
+/// store, for a backend that asks the server how many parameters each has
+/// and so needs no more of [`checked`].
+///
+/// A statement that begins or ends a transaction would end the store's
+/// early: what came before it is kept however the rest goes, what follows
+/// runs in none, and a `BEGIN` leaves the connection inside one of its own.
+///
+/// # Errors
+///
+/// Where one begins or ends a transaction, as its first words say; the
+/// reason says which statement it is, counted from 1.
+pub fn uncontrolled(statements: &[Statement]) -> Result<(), StoreError> {
+    (1..)
+        .zip(statements)
+        .try_for_each(|(place, statement)| statement.uncontrolled(place, Dialect::Postgres))
 }
 
 /// How many parameters Postgres gives the statement `sql`, as [`scan`]

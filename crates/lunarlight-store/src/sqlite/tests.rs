@@ -148,6 +148,24 @@ fn a_text_of_none_or_two_statements_is_told_by_its_place() {
 }
 
 #[test]
+fn a_statement_that_begins_or_ends_a_transaction_is_refused_by_its_place() {
+    let one = Statement::change("INSERT INTO notes VALUES (1)", vec![]);
+    for control in ["COMMIT", "begin immediate", "-- done\nEND", "SAVEPOINT a"] {
+        let error = checked(&[one.clone(), Statement::change(control, vec![])]).unwrap_err();
+        assert_eq!(error.failed(), crate::FailedKind::Refused, "{control}");
+        assert_eq!(
+            error.reason(),
+            "statement 2: the statement begins or ends a transaction, \
+             which the store begins and ends itself",
+            "{control}",
+        );
+    }
+    // A word that is a name, or in a string, begins nothing.
+    let named = Statement::change("UPDATE notes SET \"end\" = 'COMMIT'", vec![]);
+    assert_eq!(checked(&[one, named]), Ok(()));
+}
+
+#[test]
 fn a_statement_s_count_is_its_own_only_where_the_total_moved() {
     let total = |total: i64| Value::Integer(total);
     assert_eq!(moved(&total(10), &total(10)), Ok(false));

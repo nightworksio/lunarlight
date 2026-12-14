@@ -11,8 +11,8 @@
 //! is about the table alone and for what quotes the statement's own text.
 //!
 //! A binding that is handed a text runs every statement in it, and binds the
-//! values to the last. [`checked`] holds each statement to being one, before
-//! any is run.
+//! values to the last. [`checked`] holds each statement to being one, and to
+//! leaving the transaction to the store, before any is run.
 //!
 //! What a backend asks SQLite for itself is written here too: how many rows
 //! a statement changed, which [`own_changes`] tells of SQLite's counts and
@@ -197,20 +197,24 @@ pub fn quotes_the_text(said: &str, statements: &[Statement]) -> bool {
 }
 
 /// Whether each of `statements` is one statement, which a binding does not
-/// ask, as [`scan`] reads a text of SQLite's.
+/// ask, as [`scan`] reads a text of SQLite's, and one that leaves the
+/// transaction it is run in to the store.
 ///
-/// It runs every statement of a text it was given, and binds the values to
-/// the last of them. A second one is how a value that was spliced into the
-/// first does its harm.
+/// A binding runs every statement of a text it was given, and binds the
+/// values to the last of them. A second one is how a value that was spliced
+/// into the first does its harm. And a statement that begins or ends a
+/// transaction would end the store's early, which keeps what came before
+/// it however the rest goes.
 ///
 /// # Errors
 ///
-/// When a text holds no statement, or more than one; the reason says which
-/// statement it is, counted from 1.
+/// When a text holds no statement, or more than one, or one that begins or
+/// ends a transaction; the reason says which statement it is, counted from
+/// 1.
 pub fn checked(statements: &[Statement]) -> Result<(), StoreError> {
     (1..).zip(statements).try_for_each(|(place, statement)| {
         let why = match scan::statements(&statement.sql, Dialect::Sqlite).len() {
-            1 => return Ok(()),
+            1 => return statement.uncontrolled(place, Dialect::Sqlite),
             0 => "the text holds no statement",
             _ => "the text holds more than one statement",
         };
