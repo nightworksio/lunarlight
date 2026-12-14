@@ -14,9 +14,10 @@
 //! the token the Bot Framework sends with an activity into an `IdToken`.
 //! Where a class takes one of the enums, `Vendor`, `Hash` or `Encoding`, it
 //! takes the case or its value; `Verified::$proof` is a `Proof`, and
-//! `Verified::$scheme` names the scheme it was checked under. A refusal is
-//! a `Refused`, of the same reason in every language, with its `Timing`
-//! where a time is not accepted, and a refusal to sign an `Unsigned`.
+//! `Verified::$scheme` names the scheme it was checked under, as the engine
+//! names it. A refusal is a `Refused`, of the same reason in every
+//! language, with its `Timing` where a time is not accepted, and a refusal
+//! to sign an `Unsigned`.
 //!
 //! The enums, the refusals and `Seen`, the store an application
 //! implements, are named `Lunarlight\Webhook\…`, as an application
@@ -65,11 +66,6 @@ pub(crate) use seen::Seen;
 #[cfg(feature = "webhook-sign")]
 pub(crate) use unsigned::Unsigned;
 pub(crate) use verified::Verified;
-
-/// The name of the scheme a token is checked under, as the engine names
-/// it: what a delivery an `OpenId`, an `IdTokenRules` or a `BotFramework`
-/// checked says it was checked under.
-const OPENID: &str = "openid";
 
 /// The header whose value is a credential, a bearer token, in lower case,
 /// as a name is compared without regard to case: its value is lent to the
@@ -468,7 +464,7 @@ impl Verifier {
         }
         let request = Value::Object(request).to_string();
         bridge::verify(&request, body.into(), &lent.all())
-            .map(|verified| Verified::under(self.scheme.name(), verified))
+            .map(Verified::new)
             .map_err(|failure| refusal(&failure))
     }
 }
@@ -580,7 +576,7 @@ impl OpenId {
             fields.insert("issuers".to_owned(), json!(issuers));
         }
         bridge::verify_token(&request.to_string(), &lent.all())
-            .map(|verified| Verified::under(OPENID, verified))
+            .map(Verified::new)
             .map_err(|failure| refusal(&failure))
     }
 }

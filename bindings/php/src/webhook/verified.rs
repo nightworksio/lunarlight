@@ -17,26 +17,18 @@ use crate::{bridged, failure, time};
 #[php_class]
 #[php(name = "Lunarlight\\Native\\Webhook\\Verified")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
-pub struct Verified {
-    /// The name of the scheme it was checked under, which the extension
-    /// knows as it asks the bridge to check under it.
-    scheme: String,
-    verified: bridge::Verified,
-}
+pub struct Verified(bridge::Verified);
 
 impl Verified {
-    /// `verified`, which the bridge checked under the scheme named `scheme`:
-    /// a vendor's, the header of a scheme made here, or `openid` for a token.
-    pub(super) fn under(scheme: &str, verified: bridge::Verified) -> Self {
-        Self {
-            scheme: scheme.to_owned(),
-            verified,
-        }
+    /// `verified`, as the bridge checked it.
+    pub(super) fn new(verified: bridge::Verified) -> Self {
+        Self(verified)
     }
 
-    /// What the bridge says was proven: `proof`, `id` and `until`.
+    /// What the bridge says was proven: `scheme`, `proof`, `id` and
+    /// `until`.
     fn proven(&self, name: &str) -> PhpResult<Option<String>> {
-        let proven = bridged::read(&self.verified.proven())?;
+        let proven = bridged::read(&self.0.proven())?;
         Ok(proven.get(name).and_then(Value::as_str).map(str::to_owned))
     }
 }
@@ -48,10 +40,15 @@ impl Verified {
     ///
     /// A reader that takes deliveries from one service alone asks it: a
     /// delivery whose proof was presented names no id, and nothing else
-    /// tells one service's credential from another's.
+    /// tells one service's credential from another's. The engine names it,
+    /// as it names it in every language.
+    ///
+    /// # Errors
+    ///
+    /// None in practice: the bridge answers JSON of the shape it writes.
     #[php(getter)]
-    pub fn get_scheme(&self) -> String {
-        self.scheme.clone()
+    pub fn get_scheme(&self) -> PhpResult<String> {
+        Ok(self.proven("scheme")?.unwrap_or_default())
     }
 
     /// What the vendor proved.
@@ -116,7 +113,7 @@ impl Verified {
         seen: Seen<'_>,
         until: &Zval,
     ) -> PhpResult<&'a ZendClassObject<Verified>> {
-        let verified = self_.try_borrow()?.verified.clone();
+        let verified = self_.try_borrow()?.0.clone();
         let asked = time::instant(Some(until))?;
         let given = failure::call("DateTimeImmutable::createFromInterface", vec![until])?;
         let store = Store {

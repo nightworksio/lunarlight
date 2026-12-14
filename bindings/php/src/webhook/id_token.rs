@@ -10,7 +10,7 @@ use lunarlight_bridge::secret::Secret;
 use lunarlight_bridge::webhook as bridge;
 use serde_json::{Map, Value, json};
 
-use super::{Jwks, OPENID, Verified, refusal};
+use super::{Jwks, Verified, refusal};
 use crate::bridged::Lent;
 use crate::{bridged, failure, time};
 
@@ -339,7 +339,7 @@ impl IdToken {
     /// That it was presented, which token it is, and until when it holds.
     #[php(getter)]
     pub fn get_verified(&self) -> Verified {
-        Verified::under(OPENID, self.0.verified())
+        Verified::new(self.0.verified())
     }
 
     /// Who it is about, at its issuer.
