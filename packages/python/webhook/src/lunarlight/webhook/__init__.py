@@ -341,9 +341,10 @@ class Seen(Protocol):
 
 @final
 class Verified:
-    """A delivery that is its vendor's: what proved it, ``signed`` or
-    ``presented``, the delivery's ``id`` where something signed says which
-    it is, and the instant ``until`` which its signed time is accepted."""
+    """A delivery that is its vendor's: the ``scheme`` it was checked under,
+    what proved it, ``signed`` or ``presented``, the delivery's ``id`` where
+    something signed says which it is, and the instant ``until`` which its
+    signed time is accepted."""
 
     __slots__ = ("_native", "_proven")
 
@@ -359,6 +360,15 @@ class Verified:
         verified._native = held
         verified._proven = json.loads(held.proven())
         return verified
+
+    @property
+    def scheme(self) -> str:
+        """The name of the scheme it was checked under: a vendor's of
+        :data:`VENDORS`, the header of a :class:`Scheme` of one's own, or
+        ``openid`` for a token. A reader that takes one service's deliveries
+        alone asks it: a delivery whose proof was presented names no id, and
+        nothing else tells one service's credential from another's."""
+        return str(self._proven["scheme"])
 
     @property
     def proof(self) -> str:
@@ -378,7 +388,7 @@ class Verified:
         return _read_instant(self._proven.get("until"))
 
     def __repr__(self) -> str:
-        return f"Verified(proof={self.proof!r}, id={self.id!r})"
+        return f"Verified(scheme={self.scheme!r}, proof={self.proof!r}, id={self.id!r})"
 
     def once(self, seen: Seen, until: datetime | str) -> Verified:
         """The delivery, unless ``seen`` was told of it before. It is

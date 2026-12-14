@@ -25,8 +25,9 @@ except Refused as refused:
 `verify` holds a delivery to its vendor's scheme, one of `VENDORS`, or a
 `Scheme` of your own (`Scheme.body`, `Scheme.stamped`, `Scheme.token`),
 with the `Key`s it may be signed with, at the instant you read from your
-own clock, and answers what is `Verified`: what proved it, the delivery's
-`id` and `until` when its signed time is accepted. `Verified.once(seen,
+own clock, and answers what is `Verified`: the `scheme` it was checked
+under, what proved it, the delivery's `id` and `until` when its signed
+time is accepted. `Verified.once(seen,
 until)` accepts it once, asking your store, anything with
 `insert(id, until) -> bool` that looks and remembers in one step, such as
 an insert a unique key refuses. A store that raises refuses the delivery as

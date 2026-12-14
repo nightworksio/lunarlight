@@ -174,11 +174,24 @@ def answer(given: dict[str, Any]) -> Any:
         except Unsigned as refused:
             return {"error": refused.kind}
     try:
-        return {"ok": proven(delivered(given))}
+        verified = delivered(given)
     except Refused as refused:
         if refused.timing is None:
             return {"error": refused.kind}
         return {"error": refused.kind, "timing": str(refused.timing)}
+    assert verified.scheme == asked(given), f"the delivery names the scheme {verified.scheme!r}"
+    return {"ok": proven(verified)}
+
+
+def asked(given: dict[str, Any]) -> str:
+    """The name of the scheme a vector's delivery is checked under: its
+    vendor, the header of the scheme it describes, or ``openid`` for a
+    token."""
+    if given.get("vendor"):
+        return str(given["vendor"])
+    if "scheme" in given:
+        return str(given["scheme"]["header"])
+    return "openid"
 
 
 def test_every_vector_is_answered_as_it_expects() -> None:
