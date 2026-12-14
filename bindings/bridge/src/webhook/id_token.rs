@@ -370,6 +370,7 @@ mod tests {
         assert_eq!(said["issuer"], "https://token.actions.example");
         assert_eq!(said["subject"], "repo:org/plugin:ref:refs/heads/main");
         assert_eq!(said["proven"]["proof"], "presented");
+        assert_eq!(said["proven"]["scheme"], "openid");
         assert!(
             said["proven"]["id"]
                 .as_str()
@@ -609,6 +610,7 @@ mod bot_framework {
         assert_eq!(said["issuer"], "https://api.botframework.com");
         assert_eq!(said["subject"], Value::Null);
         assert_eq!(said["proven"]["proof"], "presented");
+        assert_eq!(said["proven"]["scheme"], "openid");
         assert_eq!(
             token.claim("serviceurl").as_deref(),
             Some("https://smba.trafficmanager.net/emea/")

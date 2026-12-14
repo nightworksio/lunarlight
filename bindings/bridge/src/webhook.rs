@@ -333,13 +333,20 @@ pub fn check_jwks(jwks: &[u8]) -> Result<(), Failure> {
 pub struct Verified(lunarlight_webhook::Verified);
 
 impl Verified {
-    /// What was proven, as JSON: `{ "proof": "signed" | "presented", "id",
-    /// "until" }`, with `until` in RFC 3339, or `null` where nothing signed
-    /// a time.
+    /// What was proven, as JSON: `{ "scheme", "proof": "signed" |
+    /// "presented", "id", "until" }`, with `scheme` the name of the scheme
+    /// it was checked under, `openid` for a token, which tells a credential
+    /// that signs nothing, and so names no id, from another service's, and
+    /// `until` in RFC 3339, or `null` where nothing signed a time.
     #[must_use]
     pub fn proven(&self) -> String {
         let until = self.0.until().map(|until| until.to_string());
-        written(&json!({ "proof": self.0.proof().name(), "id": self.0.id(), "until": until }))
+        written(&json!({
+            "scheme": self.0.scheme(),
+            "proof": self.0.proof().name(),
+            "id": self.0.id(),
+            "until": until,
+        }))
     }
 
     /// The delivery, unless the host's store was told of it before, which
@@ -581,9 +588,10 @@ mod tests {
             let mut request: Value = serde_json::from_str(&request(&fields)).unwrap();
             request["headers"] = json!([["x-sig", signature]]);
             let verified = verify(&request.to_string(), b"a").unwrap();
+            let proven: Value = serde_json::from_str(&verified.proven()).unwrap();
             assert_eq!(
-                serde_json::from_str::<Value>(&verified.proven()).unwrap()["proof"],
-                "signed"
+                (&proven["scheme"], &proven["proof"]),
+                (&json!("x-sig"), &json!("signed"))
             );
         }
         let token = json!({ "scheme": { "kind": "token", "header": "x-token" } });
@@ -591,7 +599,7 @@ mod tests {
         request["headers"] = json!([["x-token", "key"]]);
         assert_eq!(
             verify(&request.to_string(), b"").unwrap().proven(),
-            r#"{"id":null,"proof":"presented","until":null}"#
+            r#"{"id":null,"proof":"presented","scheme":"x-token","until":null}"#
         );
     }
 
