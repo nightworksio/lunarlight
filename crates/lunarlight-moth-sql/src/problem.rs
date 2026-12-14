@@ -206,13 +206,17 @@ mod tests {
     fn each_run_that_failed_explains_itself() {
         let (version, name) = (1, "notes".to_owned());
         for error in [
-            MigrationError::Foreign { ran: Box::default() },
+            MigrationError::Foreign {
+                ran: Box::default(),
+            },
             MigrationError::Busy {
                 holder: Some("web-2".to_owned()),
             },
             MigrationError::Busy { holder: None },
             MigrationError::LeaseForeign,
-            MigrationError::LeaseLost { ran: Box::default() },
+            MigrationError::LeaseLost {
+                ran: Box::default(),
+            },
             MigrationError::Changed {
                 version,
                 name: name.clone(),

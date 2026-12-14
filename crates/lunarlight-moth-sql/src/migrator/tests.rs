@@ -198,7 +198,9 @@ fn a_failed_write_is_settled_by_what_the_record_holds() {
     ));
     assert_eq!(
         settled(&row(&migrations, 1, "odd"), notes, true),
-        Err(MigrationError::Foreign { ran: Box::default() })
+        Err(MigrationError::Foreign {
+            ran: Box::default()
+        })
     );
 }
 
@@ -207,7 +209,9 @@ fn a_row_in_another_state_records_no_migration() {
     let migrations = list();
     assert_eq!(
         planned(&migrations, &[row(&migrations, 1, "odd")]),
-        Err(MigrationError::Foreign { ran: Box::default() })
+        Err(MigrationError::Foreign {
+            ran: Box::default()
+        })
     );
 }
 
@@ -422,7 +426,9 @@ fn each_kind_that_stops_a_run_midway_names_what_ran_before_it() {
     for error in [
         unreached(away.clone()),
         foreign(),
-        MigrationError::LeaseLost { ran: Box::default() },
+        MigrationError::LeaseLost {
+            ran: Box::default(),
+        },
         MigrationError::Changed {
             version,
             name: name.clone(),

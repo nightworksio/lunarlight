@@ -617,12 +617,16 @@ mod migrator {
             Database::new(&sqlite).change(row, ()).await.unwrap();
             assert_eq!(
                 runner.run(&list(&[NOTES])).await,
-                Err(MigrationError::Foreign { ran: Box::default() }),
+                Err(MigrationError::Foreign {
+                    ran: Box::default()
+                }),
                 "{row}"
             );
             assert_eq!(
                 runner.status(&list(&[NOTES])).await,
-                Err(MigrationError::Foreign { ran: Box::default() }),
+                Err(MigrationError::Foreign {
+                    ran: Box::default()
+                }),
                 "{row}"
             );
         }

@@ -340,7 +340,9 @@ fn unreached(error: StoreError) -> MigrationError {
 /// The error of a record that holds a row that records no migration,
 /// before a run ran any.
 fn foreign() -> MigrationError {
-    MigrationError::Foreign { ran: Box::default() }
+    MigrationError::Foreign {
+        ran: Box::default(),
+    }
 }
 
 impl fmt::Display for MigrationError {
@@ -762,11 +764,7 @@ impl<S: Sql, K: Kv, C: Clock, T: Timer> Migrator<S, K, C, T> {
         let mut waited = Duration::ZERO;
         let mut holder = None;
         loop {
-            match lease
-                .take(&self.holder)
-                .await
-                .map_err(unreached)?
-            {
+            match lease.take(&self.holder).await.map_err(unreached)? {
                 Taken::Held(held) => return Ok(held),
                 Taken::Foreign => return Err(MigrationError::LeaseForeign),
                 Taken::Busy { holder: other, .. } => holder = Some(other),
