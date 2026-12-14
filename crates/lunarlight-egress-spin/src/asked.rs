@@ -65,6 +65,7 @@ mod tests {
     use std::net::{IpAddr, Ipv4Addr};
 
     use lunarlight_secret::SecretText;
+    use lunarlight_testkit::exchange::refusal;
 
     use super::*;
 
@@ -74,10 +75,7 @@ mod tests {
 
     /// Why `request` is refused, where it is, as a refusal.
     fn refused(request: &Request) -> Option<String> {
-        Asked::of(request).err().map(|refused| {
-            assert_eq!(refused.unanswered(), UnansweredKind::Refused);
-            refused.reason().to_owned()
-        })
+        refusal(Asked::of(request))
     }
 
     #[test]
