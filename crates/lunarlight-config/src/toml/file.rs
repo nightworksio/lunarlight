@@ -15,8 +15,9 @@ use crate::{Error, Kind, Limits};
 /// The edits are those of `lunarlight-json`'s session and mean what they
 /// mean there: [`set`](Self::set) a value the file has, [`put`](Self::put)
 /// one with the keys on the way added, [`insert`](Self::insert) a key a
-/// table lacks, [`remove`](Self::remove) and [`rename`](Self::rename), and
-/// a path that names nothing is refused as there. A refused edit leaves
+/// table lacks, or [`insert_at`](Self::insert_at) an index among its
+/// members, [`remove`](Self::remove) and [`rename`](Self::rename), and a
+/// path that names nothing is refused as there. A refused edit leaves
 /// the file as it was.
 ///
 /// A key path names a value as [`Error::path`] holds one: each step a key
@@ -197,6 +198,143 @@ impl Toml {
             Some(Some(&held)) => Err(self.refusal(Kind::KeyExists, held, &steps)),
             None => Err(self.refusal(Kind::Mismatch, table, &steps)),
         }
+    }
+
+    /// Adds the key `key` with `value` to the table at `path`, as
+    /// [`insert`](Self::insert) does, at `index` among the table's members
+    /// in the order the file names them: `0` for the first, and the number
+    /// of members for after the last.
+    ///
+    /// The key is written where the member at `index` is: a line before
+    /// that member's line, with its indentation, or an entry before its
+    /// entry in braces. Where that member is a table a header names, the
+    /// key goes where [`insert`](Self::insert) puts it, which is before the
+    /// header only where the table's own lines come first; a table only
+    /// named on the way to a header's is given a header of its own before
+    /// that member's.
+    ///
+    /// # Errors
+    ///
+    /// As [`insert`](Self::insert), [`Kind::NoPath`] where `index` is past
+    /// the last member, and [`Kind::Mismatch`] where TOML has no place for
+    /// a key at `index`: a table a header names comes before the table's
+    /// own lines, or the key would be written after a member it is to come
+    /// before. At the first byte that names the member in the way.
+    pub fn insert_at<S: AsRef<str>>(
+        &mut self,
+        path: &[S],
+        index: usize,
+        key: &str,
+        value: &Value,
+    ) -> Result<(), Error> {
+        let mut steps = steps(path);
+        let table = if steps.is_empty() {
+            0
+        } else {
+            self.found(&steps)?
+        };
+        let within = steps.clone();
+        steps.push(key);
+        match self.document.table(table).map(|held| held.keys.get(key)) {
+            Some(None) => {}
+            Some(Some(&held)) => return Err(self.refusal(Kind::KeyExists, held, &steps)),
+            None => return Err(self.refusal(Kind::Mismatch, table, &steps)),
+        }
+        let members = self.document.members(table);
+        let text = match members.get(index) {
+            Some(&member) => self.before(table, member, key, value),
+            None if index == members.len() => self.added(table, &[key], value),
+            None => return Err(self.refusal(Kind::NoPath, table, &steps)),
+        };
+        let made = Self::read(&text, self.limits)?;
+        // Where the key landed is read back: TOML has no place for it at
+        // `index` where it is read anywhere else.
+        let landed = match made.document.walk(&within) {
+            Walk::Found(table) => made.document.members(table).iter().position(|&member| {
+                made.document
+                    .nodes
+                    .get(member)
+                    .is_some_and(|held| held.key == key)
+            }),
+            _ => None,
+        };
+        if landed != Some(index) {
+            let in_way = members
+                .get(index)
+                .or(members.last())
+                .copied()
+                .unwrap_or(table);
+            return Err(self.refusal(Kind::Mismatch, in_way, &steps));
+        }
+        self.made(made.text())
+    }
+
+    /// The text with `key` set to `value` in the table `table`, written
+    /// before its member `member`.
+    fn before(&self, table: usize, member: usize, key: &str, value: &Value) -> String {
+        let written = value.written(false);
+        let at = self.document.nodes.get(member).map_or(0, |held| held.at);
+        let headed = match self.document.nodes.get(member).map(|held| &held.shape) {
+            Some(Shape::Tables(_)) => true,
+            Some(Shape::Table(held)) => matches!(held.how, How::Header | How::Implicit),
+            _ => false,
+        };
+        let Some(held) = self.document.table(table) else {
+            return self.text.clone();
+        };
+        match held.how {
+            How::Inline => self.entry_before(table, at, &dotted(&[key]), &written),
+            How::Dotted => {
+                let mut keys = self.document.keys_from(held.owner, table);
+                keys.push(key.to_owned());
+                let inline = self
+                    .document
+                    .table(held.owner)
+                    .is_some_and(|owner| owner.how == How::Inline);
+                if inline {
+                    self.entry_before(held.owner, at, &dotted(&keys), &written)
+                } else {
+                    self.line_before(at, &format!("{} = {written}", dotted(&keys)))
+                }
+            }
+            How::Implicit => {
+                let end = line_end(&self.text);
+                let opened = dotted(&self.document.header_path(table));
+                let line = dotted(&[key]);
+                self.line_before(at, &format!("[{opened}]{end}{line} = {written}{end}"))
+            }
+            _ if headed => self.added(table, &[key], value),
+            _ => self.line_before(at, &format!("{} = {written}", dotted(&[key]))),
+        }
+    }
+
+    /// The text with `line` on a line of its own before the line byte `at`
+    /// is on, with that line's indentation.
+    fn line_before(&self, at: usize, line: &str) -> String {
+        let start = self
+            .slice(..at)
+            .rfind('\n')
+            .map_or(self.document.start, |end| end.saturating_add(1))
+            .max(self.document.start);
+        let from = self.slice(start..);
+        let width = from
+            .len()
+            .saturating_sub(from.trim_start_matches([' ', '\t']).len());
+        let indent = self.slice(start..start.saturating_add(width));
+        let end = line_end(&self.text);
+        self.spliced(start..start, &format!("{indent}{line}{end}"))
+    }
+
+    /// The text with the entry `key = written` in the inline table
+    /// `table`, before the entry byte `at` is in.
+    fn entry_before(&self, table: usize, at: usize, key: &str, written: &str) -> String {
+        let start = self
+            .document
+            .nodes
+            .get(table)
+            .and_then(|held| held.members.iter().find(|member| member.contains(&at)))
+            .map_or(at, |member| member.start);
+        self.spliced(start..start, &format!("{key} = {written}, "))
     }
 
     /// Takes out what `path` names: a setting's lines, a member of an

@@ -98,7 +98,7 @@ fn dotenv(text: &str, limits: Limits, which: u8, value: &str) {
         })
         .collect();
     let mut set = file.clone();
-    if set.set(&key, value).is_ok() {
+    if set.put(&key, value).is_ok() {
         assert_eq!(
             set.get(&key).map(|held| held.text()),
             Some(value),
@@ -109,10 +109,11 @@ fn dotenv(text: &str, limits: Limits, which: u8, value: &str) {
         }
     }
     let mut taken = file;
-    if taken.remove(&key) {
-        assert!(
-            taken.keys().filter(|other| *other == key).count()
-                < keys.iter().filter(|other| **other == key).count()
+    if taken.remove(&key).is_ok() {
+        assert_eq!(taken.get(&key), None, "every line of a key taken out goes");
+        assert_eq!(
+            taken.remove(&key).map_err(|error| error.kind()),
+            Err("no_path")
         );
     }
 }
@@ -131,7 +132,10 @@ fn ini(text: &str, limits: Limits, which: u8, value: &str) {
         .cloned()
         .unwrap_or_else(|| (Some("new".to_owned()), "key".to_owned()));
     let mut set = file.clone();
-    if set.set(section.as_deref(), &key, value).is_ok() {
+    if set
+        .put(section.as_deref(), &key, &Value::Text(value.to_owned()))
+        .is_ok()
+    {
         assert_eq!(
             set.get(section.as_deref(), &key),
             Some(&Value::Text(value.to_owned())),

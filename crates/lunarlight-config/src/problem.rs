@@ -141,7 +141,7 @@ mod tests {
             path::set(Format::Dotenv, "A=\"open\n", &["B"], "a b", &Limits::new()).unwrap_err(),
             Ini::read("", Limits::new())
                 .unwrap()
-                .set_value(None, "k", &Value::List(vec![Value::List(vec![])]))
+                .put(None, "k", &Value::List(vec![Value::List(vec![])]))
                 .unwrap_err(),
             Toml::read("", Limits::new())
                 .unwrap()

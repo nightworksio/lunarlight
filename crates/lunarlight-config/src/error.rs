@@ -34,18 +34,20 @@ pub enum Kind {
     /// path that escapes neither `.` nor `\`, or a number of steps the
     /// format has no place for.
     Path,
-    /// In a TOML file, a path that names no value: a key the table does
-    /// not have, an item past the end of the array, or, for an edit that
-    /// needs a key of a table, the file's own table. At the first byte
-    /// that names the table or the array the path stops in.
+    /// A key the file, its section or its table does not have, or in a
+    /// TOML file an item past the end of an array or, for an edit that
+    /// needs a key of a table, the file's own table. In a TOML file it is
+    /// at the first byte that names the table or the array the path stops
+    /// in; in a `.env` or an INI file, what was asked is the reason.
     NoPath,
     /// In a TOML file, a path that steps into a value of another kind: a
-    /// key into what is no table, an index into what is no array, or a
-    /// value that can only be a table, an item of an array of tables. At
-    /// the first byte that names that value.
+    /// key into what is no table, an index into what is no array, a value
+    /// that can only be a table, an item of an array of tables, or an index
+    /// among a table's members that TOML has no place for a key at. At the
+    /// first byte that names that value.
     Mismatch,
-    /// In a TOML file, a key added to a table that has it already, at the
-    /// first byte that names it.
+    /// A key added to the file, its section or its table, which has it
+    /// already, at the first byte of the key that is there.
     KeyExists,
     /// The marks of a region or of a file are not each one line that says
     /// something, or the mark that opens a region begins the one that

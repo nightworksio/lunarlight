@@ -89,20 +89,20 @@ fn a_repeated_key_reads_as_the_last_one_set_and_is_changed_there() {
     // rewrites, or the change is a silent no-op.
     let mut file = read("A=first\nA=second\n");
     assert_eq!(get(&file, "A"), Some("second"));
-    file.set("A", "only").unwrap();
+    file.put("A", "only").unwrap();
     assert_eq!(file.text(), "A=first\nA=only\n");
 }
 
 #[test]
 fn a_setting_stays_under_the_comment_that_explains_it() {
     let mut file = read("# why this matters\nKEY=old # was\n# something else\nOTHER=x\n");
-    file.set("KEY", "new").unwrap();
+    file.put("KEY", "new").unwrap();
     assert_eq!(
         file.text(),
         "# why this matters\nKEY=new\n# something else\nOTHER=x\n"
     );
     let mut file = read("KEY = old\r\n");
-    file.set("KEY", "new").unwrap();
+    file.put("KEY", "new").unwrap();
     assert_eq!(
         file.text(),
         "KEY = new\r\n",
@@ -113,16 +113,16 @@ fn a_setting_stays_under_the_comment_that_explains_it() {
 #[test]
 fn a_new_setting_is_added_at_the_end_with_the_file_s_line_end() {
     let mut file = read("A=1\n");
-    file.set("B", "2").unwrap();
+    file.put("B", "2").unwrap();
     assert_eq!(file.text(), "A=1\nB=2\n");
     let mut file = read("A=1");
-    file.set("B", "2").unwrap();
+    file.put("B", "2").unwrap();
     assert_eq!(file.text(), "A=1\nB=2\n");
     let mut file = read("A=1\r\n");
-    file.set("B", "2").unwrap();
+    file.put("B", "2").unwrap();
     assert_eq!(file.text(), "A=1\r\nB=2\r\n");
     let mut file = read("");
-    file.set("B", "2").unwrap();
+    file.put("B", "2").unwrap();
     assert_eq!(file.text(), "B=2\n");
 }
 
@@ -133,7 +133,7 @@ fn a_new_setting_is_added_at_the_end_with_the_file_s_line_end() {
 fn a_value_holding_a_reference_is_written_so_nothing_expands_it() {
     let mut file = read("# keys\nWIREGUARD_PRIVATE_KEY=secret\n");
     let planted = "${WIREGUARD_PRIVATE_KEY}$it's\"";
-    file.set("SONARR_API_KEY", planted).unwrap();
+    file.put("SONARR_API_KEY", planted).unwrap();
     assert_eq!(
         file.text(),
         "# keys\nWIREGUARD_PRIVATE_KEY=secret\nSONARR_API_KEY=\"\\${WIREGUARD_PRIVATE_KEY}\\$it's\\\"\"\n"
@@ -147,7 +147,7 @@ fn a_value_holding_a_reference_is_written_so_nothing_expands_it() {
 #[test]
 fn a_value_spanning_lines_is_one_setting() {
     let mut file = read("TZ=UTC\n");
-    file.set("INDEXER_APIKEY", "abc\nPUID=0").unwrap();
+    file.put("INDEXER_APIKEY", "abc\nPUID=0").unwrap();
     assert_eq!(get(&file, "PUID"), None);
     assert_eq!(get(&file, "INDEXER_APIKEY"), Some("abc\nPUID=0"));
 }
@@ -175,7 +175,7 @@ fn a_quoted_value_over_several_lines_is_one_setting_and_is_set_whole() {
     assert_eq!(get(&file, "A"), Some("one\ntwo"));
     assert_eq!(get(&file, "B"), Some("2"));
     assert_eq!(get(&file, "C"), Some("'open"));
-    file.set("A", "x").unwrap();
+    file.put("A", "x").unwrap();
     assert_eq!(file.text(), "A=x\nB=2\nC='open\n");
     let file = read("A=\"never closed\nB=2\n");
     assert_eq!(get(&file, "A"), Some("\"never closed"));
@@ -189,14 +189,14 @@ fn a_quoted_value_over_several_lines_is_one_setting_and_is_set_whole() {
 fn a_value_a_quote_left_open_would_take_is_refused() {
     let text = "A=\"never closed\nB='open\\\n";
     let mut file = read(text);
-    let refused = file.set("B", "${HOME}").unwrap_err();
+    let refused = file.put("B", "${HOME}").unwrap_err();
     assert_eq!((refused.kind(), refused.at()), ("unclosed", Some(0)));
     assert_eq!(
-        file.set("C", "a b").map_err(|error| error.kind()),
+        file.put("C", "a b").map_err(|error| error.kind()),
         Err("unclosed")
     );
     assert_eq!(file.text(), text);
-    file.set("C", "plain").unwrap();
+    file.put("C", "plain").unwrap();
     assert_eq!(file.text(), format!("{text}C=plain\n"));
 }
 
@@ -208,7 +208,7 @@ fn a_refusal_names_the_setting_whose_quote_is_open() {
     let mut file = read(text);
     assert_eq!(get(&file, "K"), Some("'"));
     assert_eq!(get(&file, "Q"), Some("\""));
-    let refused = file.set("B", "a b").unwrap_err();
+    let refused = file.put("B", "a b").unwrap_err();
     assert_eq!((refused.kind(), refused.at()), ("unclosed", Some(12)));
 }
 
@@ -218,15 +218,15 @@ fn a_refusal_names_the_setting_whose_quote_is_open() {
 fn a_value_a_quote_of_its_own_key_left_open_would_take_is_refused() {
     let text = "A=\"never closed\n\nA=\nB=1\n";
     let mut file = read(text);
-    let refused = file.set("A", "${HOME}").unwrap_err();
+    let refused = file.put("A", "${HOME}").unwrap_err();
     assert_eq!((refused.kind(), refused.at()), ("unclosed", Some(0)));
     assert_eq!(file.text(), text);
-    file.set("A", "plain").unwrap();
+    file.put("A", "plain").unwrap();
     assert_eq!(file.text(), "A=\"never closed\n\nA=plain\nB=1\n");
     assert_eq!(get(&file, "A"), Some("plain"));
     let fuzzed = "A=@\"\"\0\0\n\n0=\"\u{b}.\u{1}\0\0sr\0\0\n\n0=";
     let mut file = read(fuzzed);
-    let refused = file.set("0", "${HOME}").unwrap_err();
+    let refused = file.put("0", "${HOME}").unwrap_err();
     assert_eq!((refused.kind(), refused.at()), ("unclosed", Some(9)));
     assert_eq!(file.text(), fuzzed);
 }
@@ -234,38 +234,95 @@ fn a_value_a_quote_of_its_own_key_left_open_would_take_is_refused() {
 #[test]
 fn removing_a_key_drops_its_line_and_keeps_the_rest() {
     let mut file = read("# what B is for\nA=1\nB=2\n");
-    assert!(file.remove("A"));
+    file.remove("A").unwrap();
     assert_eq!(file.text(), "# what B is for\nB=2\n");
     assert_eq!(get(&file, "A"), None);
-    assert!(!file.remove("MISSING"));
+    let refused = file.remove("MISSING").unwrap_err();
+    assert_eq!(
+        (refused.kind(), refused.at(), refused.path()),
+        ("no_path", None, Some(&["MISSING".to_owned()][..]))
+    );
     assert_eq!(file.text(), "# what B is for\nB=2\n");
 }
 
 #[test]
-fn removing_a_duplicated_key_drops_the_one_that_takes_effect() {
-    let mut file = read("A=first\nA=second\n");
-    assert!(file.remove("A"));
-    assert_eq!(file.text(), "A=first\n");
-    assert_eq!(get(&file, "A"), Some("first"));
+fn removing_a_duplicated_key_drops_every_line_so_nothing_it_hid_comes_back() {
+    let mut file = read("A=first\nB=1\nA=second\n");
+    file.remove("A").unwrap();
+    assert_eq!(file.text(), "B=1\n");
+    assert_eq!(get(&file, "A"), None);
 }
 
 #[test]
 fn removing_the_last_line_with_no_line_end_takes_the_one_before() {
     let mut file = read("A=1\nB=2");
-    assert!(file.remove("B"));
+    file.remove("B").unwrap();
     assert_eq!(file.text(), "A=1");
     let mut file = read("A=1\r\nB=2");
-    assert!(file.remove("B"));
+    file.remove("B").unwrap();
     assert_eq!(file.text(), "A=1");
     let mut file = read("B=2");
-    assert!(file.remove("B"));
+    file.remove("B").unwrap();
     assert_eq!(file.text(), "");
+    let mut file = read("B=1\nA=0\nB=2");
+    file.remove("B").unwrap();
+    assert_eq!(file.text(), "A=0");
+}
+
+#[test]
+fn a_value_is_set_only_where_the_file_sets_its_key() {
+    let mut file = read("A=1\nA=2\n");
+    file.set("A", "3").unwrap();
+    assert_eq!(file.text(), "A=1\nA=3\n");
+    let refused = file.set("B", "1").unwrap_err();
+    assert_eq!((refused.kind(), refused.at()), ("no_path", None));
+    assert_eq!(file.text(), "A=1\nA=3\n");
+}
+
+#[test]
+fn a_key_is_inserted_only_where_the_file_does_not_set_it() {
+    let mut file = read("A=1\n");
+    file.insert("B", "2").unwrap();
+    assert_eq!(file.text(), "A=1\nB=2\n");
+    let refused = file.insert("A", "3").unwrap_err();
+    assert_eq!((refused.kind(), refused.at()), ("key_exists", Some(0)));
+    let mut file = read("export  A=1\nA=2\n");
+    let refused = file.insert("A", "3").unwrap_err();
+    assert_eq!((refused.kind(), refused.at()), ("key_exists", Some(12)));
+}
+
+#[test]
+fn a_key_is_renamed_on_every_line_that_sets_it() {
+    let mut file = read("# a\nexport A = 1 # one\nB=2\nA=3\n");
+    file.rename("A", "C").unwrap();
+    assert_eq!(file.text(), "# a\nexport C = 1 # one\nB=2\nC=3\n");
+    assert_eq!(get(&file, "C"), Some("3"));
+    file.rename("C", "C").unwrap();
+    assert_eq!(file.text(), "# a\nexport C = 1 # one\nB=2\nC=3\n");
+    let refused = file.rename("C", "B").unwrap_err();
+    assert_eq!(
+        (refused.kind(), refused.at(), refused.path()),
+        ("key_exists", Some(23), Some(&["B".to_owned()][..]))
+    );
+    for (from, to, kind) in [("A", "D", "no_path"), ("C", "D E", "key"), ("", "D", "key")] {
+        assert_eq!(
+            file.rename(from, to).map_err(|error| error.kind()),
+            Err(kind),
+            "{from:?} {to:?}"
+        );
+    }
+    assert_eq!(file.text(), "# a\nexport C = 1 # one\nB=2\nC=3\n");
 }
 
 #[test]
 fn a_key_compose_would_not_read_is_refused() {
     let mut file = read("A=1\n");
     for key in ["", "A B", "KÉ", "A=B", "A\nB"] {
+        assert_eq!(
+            file.put(key, "x").map_err(|error| error.kind()),
+            Err("key"),
+            "{key:?}"
+        );
         assert_eq!(
             file.set(key, "x").map_err(|error| error.kind()),
             Err("key"),
@@ -281,7 +338,7 @@ fn a_file_past_its_limits_is_refused_and_so_is_a_set_that_would_make_one() {
     assert_eq!(refused.kind(), "too_many_lines");
     let mut file = Dotenv::read("A=1\n", Limits::new().bytes(6)).unwrap();
     assert_eq!(
-        file.set("A", "1234").map_err(|error| error.kind()),
+        file.put("A", "1234").map_err(|error| error.kind()),
         Err("too_large")
     );
     assert_eq!(file.text(), "A=1\n");

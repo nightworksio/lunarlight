@@ -67,6 +67,8 @@ impl fmt::Debug for Value {
 #[derive(Clone, PartialEq, Eq)]
 struct Entry {
     key: String,
+    /// Where its key is written.
+    name: Range<usize>,
     value: Value,
     /// Where its first line starts.
     start: usize,
@@ -150,39 +152,69 @@ impl Dotenv {
             .map(|entry| (entry.key.as_str(), &entry.value))
     }
 
-    /// Sets `key` to `value`, written so that Compose reads back exactly
-    /// `value` and expands nothing in it: as it is where it holds nothing
-    /// but letters, digits and `_-./:@+,=%~`, and in double quotes with
-    /// `\`, `"` and `$` escaped, and a line end written as its escape,
-    /// otherwise.
+    /// Sets `key`, which the file sets, to `value`, written so that
+    /// Compose reads back exactly `value` and expands nothing in it: as it
+    /// is where it holds nothing but letters, digits and `_-./:@+,=%~`, and
+    /// in double quotes with `\`, `"` and `$` escaped, and a line end
+    /// written as its escape, otherwise.
     ///
-    /// Where the key is set, what follows its `=` is rewritten, but for the
-    /// white space straight after it, which keeps it under the comment that
-    /// explains it; where it is set more than
-    /// once, the last, which Compose reads. A new key is added at the end,
-    /// since anywhere else would be a guess, with the file's line end.
+    /// What follows its `=` is rewritten, but for the white space straight
+    /// after it, which keeps it under the comment that explains it; where
+    /// it is set more than once, the last, which Compose reads.
     ///
     /// # Errors
     ///
-    /// [`Kind::Key`] for a key Compose would not read, [`Kind::Unclosed`]
-    /// where a setting before it opens a quote nothing closes, which the
-    /// value written would close, and the bounds of the limits it was read
-    /// within over the file it would make.
+    /// [`Kind::Key`] for a key Compose would not read, [`Kind::NoPath`]
+    /// for one the file does not set, [`Kind::Unclosed`] where a setting
+    /// before it opens a quote nothing closes, which the value written
+    /// would close, and the bounds of the limits it was read within over
+    /// the file it would make.
     pub fn set(&mut self, key: &str, value: &str) -> Result<(), Error> {
-        if !is_key(key) {
-            return Err(Error::asked(Kind::Key).about(&[key]));
+        let raw = self.found(key)?.raw.clone();
+        let (before, after) = (self.slice(..raw.start), self.slice(raw.end..));
+        let text = format!("{before}{}{after}", quoted::written(value));
+        self.written(key, value, &text)
+    }
+
+    /// Sets `key` to `value` as [`set`](Self::set) does, and adds it where
+    /// the file does not set it: at the end, since anywhere else would be a
+    /// guess, with the file's line end.
+    ///
+    /// # Errors
+    ///
+    /// As [`set`](Self::set), but for [`Kind::NoPath`].
+    pub fn put(&mut self, key: &str, value: &str) -> Result<(), Error> {
+        if self.last(key).is_some() {
+            return self.set(key, value);
         }
+        self.insert(key, value)
+    }
+
+    /// Adds `key`, which the file does not set, with `value`, where
+    /// [`put`](Self::put) adds one.
+    ///
+    /// # Errors
+    ///
+    /// As [`set`](Self::set), but for [`Kind::NoPath`], and
+    /// [`Kind::KeyExists`] where the file sets `key`, at the key it sets
+    /// last.
+    pub fn insert(&mut self, key: &str, value: &str) -> Result<(), Error> {
+        checked(key)?;
+        if let Some(entry) = self.last(key) {
+            return Err(Error::new(Kind::KeyExists, &self.text, entry.name.start).about(&[key]));
+        }
+        let end = line_end(&self.text);
+        let ended = self.text.is_empty() || self.text.ends_with('\n');
+        let first = if ended { "" } else { end };
         let written = quoted::written(value);
-        let text = if let Some(entry) = self.last(key) {
-            let (before, after) = (self.slice(..entry.raw.start), self.slice(entry.raw.end..));
-            format!("{before}{written}{after}")
-        } else {
-            let end = line_end(&self.text);
-            let ended = self.text.is_empty() || self.text.ends_with('\n');
-            let first = if ended { "" } else { end };
-            format!("{}{first}{key}={written}{end}", self.text)
-        };
-        let read = Self::read(&text, self.limits)?;
+        let text = format!("{}{first}{key}={written}{end}", self.text);
+        self.written(key, value, &text)
+    }
+
+    /// Makes the file `text`, in which `key` was given `value`: where it
+    /// reads back, and every other setting is as it was.
+    fn written(&mut self, key: &str, value: &str, text: &str) -> Result<(), Error> {
+        let read = Self::read(text, self.limits)?;
         // A quote an earlier setting leaves open, which Compose refuses,
         // would close at a quote the value is written in: that setting
         // would read otherwise, and so would every one after it. Where the
@@ -215,35 +247,81 @@ impl Dotenv {
             .collect()
     }
 
-    /// Takes out the lines that set `key` last, the ones [`set`](Self::set)
-    /// would rewrite, and keeps the lines around them. Says whether there
-    /// were any.
+    /// Takes out every line that sets `key`, so that no value a later one
+    /// hid comes back, and keeps the lines around them.
     ///
-    /// What it does not put back is a line end a set added before a new
-    /// key: the file holds no record of whether it ended in one before.
-    pub fn remove(&mut self, key: &str) -> bool {
-        let Some(entry) = self.last(key) else {
-            return false;
-        };
-        let unended = entry.end == self.text.len() && !self.text.ends_with('\n');
-        let start = if unended {
-            // The last line had no line end, so the one before it goes.
-            let before = self.slice(..entry.start);
-            before
-                .strip_suffix("\r\n")
-                .or_else(|| before.strip_suffix('\n'))
-                .map_or(entry.start, str::len)
-        } else {
-            entry.start
-        };
-        let text = format!("{}{}", self.slice(..start), self.slice(entry.end..));
+    /// What it does not put back is a line end an added key took before
+    /// it: the file holds no record of whether it ended in one before.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::NoPath`] where the file does not set `key`.
+    pub fn remove(&mut self, key: &str) -> Result<(), Error> {
+        self.found(key)?;
+        let mut text = String::with_capacity(self.text.len());
+        let mut kept = 0;
+        for entry in self.entries.iter().filter(|entry| entry.key == key) {
+            let unended = entry.end == self.text.len() && !self.text.ends_with('\n');
+            let start = if unended {
+                // The last line had no line end, so the one before it goes.
+                let before = self.slice(kept..entry.start);
+                before
+                    .strip_suffix("\r\n")
+                    .or_else(|| before.strip_suffix('\n'))
+                    .map_or(entry.start, |left| kept.saturating_add(left.len()))
+            } else {
+                entry.start
+            };
+            text.push_str(self.slice(kept..start));
+            kept = entry.end;
+        }
+        text.push_str(self.slice(kept..));
         // What is left is shorter and has fewer lines, so it reads within
         // the limits the file was read within; it is read again so that
         // every place in it is where it is.
-        if let Ok(read) = Self::read(&text, self.limits) {
-            *self = read;
+        *self = Self::read(&text, self.limits)?;
+        Ok(())
+    }
+
+    /// Gives every line that sets `key` the key `to`, and changes nothing
+    /// else.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Key`] for a key Compose would not read, [`Kind::NoPath`]
+    /// where the file does not set `key`, and [`Kind::KeyExists`] where it
+    /// sets `to`, at the key it sets last.
+    pub fn rename(&mut self, key: &str, to: &str) -> Result<(), Error> {
+        checked(to)?;
+        self.found(key)?;
+        if key == to {
+            return Ok(());
         }
-        true
+        if let Some(entry) = self.last(to) {
+            return Err(Error::new(Kind::KeyExists, &self.text, entry.name.start).about(&[to]));
+        }
+        let mut text = String::with_capacity(self.text.len());
+        let mut kept = 0;
+        for entry in self.entries.iter().filter(|entry| entry.key == key) {
+            text.push_str(self.slice(kept..entry.name.start));
+            text.push_str(to);
+            kept = entry.name.end;
+        }
+        text.push_str(self.slice(kept..));
+        *self = Self::read(&text, self.limits)?;
+        Ok(())
+    }
+
+    /// The last setting of `key`, which Compose reads.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Key`] for a key Compose would not read, and
+    /// [`Kind::NoPath`] for one the file does not set.
+    fn found(&self, key: &str) -> Result<&Entry, Error> {
+        checked(key)?;
+        self.last(key)
+            .ok_or_else(|| Error::asked(Kind::NoPath).about(&[key]))
     }
 
     fn last(&self, key: &str) -> Option<&Entry> {
@@ -252,6 +330,15 @@ impl Dotenv {
 
     fn slice<R: std::slice::SliceIndex<str, Output = str>>(&self, range: R) -> &str {
         self.text.get(range).unwrap_or_default()
+    }
+}
+
+/// Refuses `key` as [`Kind::Key`] where Compose would not read it.
+fn checked(key: &str) -> Result<(), Error> {
+    if is_key(key) {
+        Ok(())
+    } else {
+        Err(Error::asked(Kind::Key).about(&[key]))
     }
 }
 
@@ -281,6 +368,11 @@ fn entry(text: &str, lines: &[Line], line: Line, next: &mut usize) -> Option<Ent
     if !is_key(key) {
         return None;
     }
+    // The key is the last word before the `=`.
+    let name = line
+        .start
+        .saturating_add(before.trim_end_matches([' ', '\t']).len())
+        .saturating_sub(key.len());
     let raw = line.start.saturating_add(before.len()).saturating_add(1);
     let after = text.get(raw..line.content).unwrap_or_default();
     let value_at = raw.saturating_add(
@@ -307,6 +399,7 @@ fn entry(text: &str, lines: &[Line], line: Line, next: &mut usize) -> Option<Ent
     };
     Some(Entry {
         key: key.to_owned(),
+        name: name..name.saturating_add(key.len()),
         value,
         start: line.start,
         raw: value_at..raw_end,

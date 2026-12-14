@@ -14,19 +14,26 @@ the bytes of one value, and a file read and written back unchanged is
 the same bytes.
 
 - `Dotenv` reads an environment file as Compose reads it, quotes,
-  escapes, `export` and `$$` among them, and sets a value so that
+  escapes, `export` and `$$` among them, and writes a value so that
   Compose reads back exactly that value and expands nothing in it.
 - `Ini` reads an INI file as Qt's settings do: its sections and keys
   unescaped, a key's groups parted by `/`, and each value a
   `ini::Value` of the type Qt reads, text, a list, bytes, a geometry,
-  no value or a binary stream kept as written; and it sets a value as Qt
-  writes it.
+  no value or a binary stream kept as written; and it writes a value as
+  Qt writes it.
 - `Toml` reads a TOML file's structure as a TOML reader does, a table
-  or a key defined twice refused among it, and edits it with the edits
-  of `lunarlight-json`'s session: it sets a value the file has, puts one
-  with the keys on the way added, inserts a key, takes one out and
-  renames one, a `toml::Value` of the types every language reads
-  alike, with every other byte as it was.
+  or a key defined twice refused among it, each value a `toml::Value`
+  of the types every language reads alike.
+
+Each of the three is edited with the edits of `lunarlight-json`'s
+session, which mean what they mean there: `set` a value the file has,
+`put` one with what is missing on the way added, `insert` a key the
+file or its table lacks, `remove` and `rename`, and for a TOML table
+`insert_at` an index among its members. A key that is missing is
+refused as `Kind::NoPath`, a step into a value of another kind as
+`Kind::Mismatch`, and a key added that is there as
+`Kind::KeyExists`. Every other byte stays as it was.
+
 - `path` reaches a value by a dotted path, `server.auth.token`, in a
   YAML, an INI, a `.env` or a TOML file alike, through `Format`. YAML
   is read and edited by `lunarlight-yaml`.
@@ -79,7 +86,7 @@ first line. A `\r` before that `\n` is part of the line end.
 use lunarlight_config::{Dotenv, Format, Limits, Marker, Regions, Standing, Toml, path, toml};
 
 let mut env = Dotenv::read("# Where the stack keeps its data.\nDATA=./data\n", Limits::new())?;
-env.set("TOKEN", "${OTHER}")?;
+env.put("TOKEN", "${OTHER}")?;
 assert_eq!(env.text(), "# Where the stack keeps its data.\nDATA=./data\nTOKEN=\"\\${OTHER}\"\n");
 assert_eq!(env.get("TOKEN").map(|value| value.text()), Some("${OTHER}"));
 

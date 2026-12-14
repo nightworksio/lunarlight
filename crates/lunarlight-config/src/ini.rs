@@ -57,6 +57,8 @@ struct Entry {
     /// The header it stands under, or none before the first.
     header: Option<usize>,
     key: String,
+    /// Where its key is written.
+    name: Range<usize>,
     value: Value,
     /// Where its first line starts.
     start: usize,
@@ -160,60 +162,82 @@ impl Ini {
             .map(|entry| (self.section_of(entry), entry.key.as_str(), &entry.value))
     }
 
-    /// Sets `key` in `section`, or in no section, to the text `value`, as
-    /// [`set_value`](Self::set_value) sets a [`Value::Text`].
+    /// Sets `key` in `section`, or in no section, which the file sets, to
+    /// `value`, written as Qt writes it.
+    ///
+    /// Its value is rewritten, the white space after the `=` and a comment
+    /// after the value kept; where it is set more than once, the last,
+    /// which Qt reads.
     ///
     /// # Errors
     ///
-    /// As [`set_value`](Self::set_value).
-    pub fn set(&mut self, section: Option<&str>, key: &str, value: &str) -> Result<(), Error> {
-        self.set_value(section, key, &Value::Text(value.to_owned()))
+    /// [`Kind::Key`] for an empty key or section, [`Kind::NoPath`] for a
+    /// key the section does not set, [`Kind::Nested`] for a list within a
+    /// list, which Qt writes only as its binary stream, [`Kind::Unclosed`]
+    /// where a line before it runs on through an open quote or a last `\`
+    /// and would take the value as its own, and the bounds of the limits it
+    /// was read within over the file it would make.
+    pub fn set(&mut self, section: Option<&str>, key: &str, value: &Value) -> Result<(), Error> {
+        let raw = self.found(section, key)?.raw.clone();
+        let written = escaped(value, section, key)?;
+        let text = format!(
+            "{}{written}{}",
+            self.slice(..raw.start),
+            self.slice(raw.end..)
+        );
+        self.written(section, key, &written, &text, raw.start)
     }
 
-    /// Sets `key` in `section`, or in no section, to `value`, written as Qt
-    /// writes it.
-    ///
-    /// Where the key is set, its value is rewritten, the white space after
-    /// the `=` and a comment after the value kept; where it is set more
-    /// than once, the last. A new key goes after the last setting of the
-    /// last header of its section, or straight after that header, written
-    /// with the `=` and its spacing as the setting before it writes them. A
-    /// key in no section goes after the last such key, or before the first
-    /// section. A new section goes at the end, after a blank line.
+    /// Sets `key` in `section` as [`set`](Self::set) does, and adds it
+    /// where the file does not set it, as [`insert`](Self::insert) adds it.
     ///
     /// # Errors
     ///
-    /// [`Kind::Key`] for an empty key or section, [`Kind::Nested`] for a
-    /// list within a list, which Qt writes only as its binary stream,
-    /// [`Kind::Unclosed`] where a line before the new key's place runs on
-    /// to the end of the file, through an open quote or a last `\`, and
-    /// would take the new line as its own, and the bounds of the limits it
-    /// was read within over the file it would make.
-    pub fn set_value(
+    /// As [`set`](Self::set), but for [`Kind::NoPath`].
+    pub fn put(&mut self, section: Option<&str>, key: &str, value: &Value) -> Result<(), Error> {
+        if self.last(section, key).is_some() {
+            return self.set(section, key, value);
+        }
+        self.insert(section, key, value)
+    }
+
+    /// Adds `key`, which `section` does not set, with `value`.
+    ///
+    /// A new key goes after the last setting of the last header of its
+    /// section, or straight after that header, written with the `=` and its
+    /// spacing as the setting before it writes them. A key in no section
+    /// goes after the last such key, or before the first section. A new
+    /// section goes at the end, after a blank line.
+    ///
+    /// # Errors
+    ///
+    /// As [`set`](Self::set), but for [`Kind::NoPath`], and
+    /// [`Kind::KeyExists`] where `section` sets `key`, at the key it sets
+    /// last.
+    pub fn insert(&mut self, section: Option<&str>, key: &str, value: &Value) -> Result<(), Error> {
+        let asked = checked(section, key)?;
+        if let Some(entry) = self.last(section, key) {
+            return Err(Error::new(Kind::KeyExists, &self.text, entry.name.start).about(&asked));
+        }
+        let written = escaped(value, section, key)?;
+        let (text, at) = self.added(section, &qt::escaped_key(key), &written);
+        self.written(section, key, &written, &text, at)
+    }
+
+    /// Makes the file `text`, in which `key` of `section` was written
+    /// `written` at byte `at`: where what is written reads back as what Qt
+    /// reads of it, unless a line before it went on over its own line end
+    /// and took it in.
+    fn written(
         &mut self,
         section: Option<&str>,
         key: &str,
-        value: &Value,
+        written: &str,
+        text: &str,
+        at: usize,
     ) -> Result<(), Error> {
-        let asked = steps(section, key);
-        if key.is_empty() || section.is_some_and(str::is_empty) {
-            return Err(Error::asked(Kind::Key).about(&asked));
-        }
-        let written = qt::escaped(value).map_err(|_| Error::asked(Kind::Nested).about(&asked))?;
-        let (text, at) = if let Some(entry) = self.last(section, key) {
-            let text = format!(
-                "{}{written}{}",
-                self.slice(..entry.raw.start),
-                self.slice(entry.raw.end..)
-            );
-            (text, entry.raw.start)
-        } else {
-            self.added(section, &qt::escaped_key(key), &written)
-        };
-        let read = Self::read(&text, self.limits)?;
-        // What is written reads back as what Qt reads of it, unless a line
-        // before it went on over its own line end and took it in.
-        if read.get(section, key) != Some(&qt::unescaped(&written)) {
+        let read = Self::read(text, self.limits)?;
+        if read.get(section, key) != Some(&qt::unescaped(written)) {
             let taking = self.taking(at);
             let refused = Error::new(Kind::Unclosed, &self.text, taking);
             // The line that would take it in is a setting's, or a header's
@@ -240,31 +264,86 @@ impl Ini {
         last
     }
 
-    /// Takes out the lines that set `key` in `section` last, the ones
-    /// [`set_value`](Self::set_value) would rewrite, and keeps the lines
-    /// around them. Says whether there were any.
-    pub fn remove(&mut self, section: Option<&str>, key: &str) -> bool {
-        let Some(entry) = self.last(section, key) else {
-            return false;
-        };
-        let unended = entry.end == self.text.len() && !self.text.ends_with('\n');
-        let start = if unended {
-            // The last line had no line end, so the one before it goes.
-            let before = self.slice(..entry.start);
-            before
-                .strip_suffix("\r\n")
-                .or_else(|| before.strip_suffix('\n'))
-                .map_or(entry.start, str::len)
-        } else {
-            entry.start
-        };
-        let text = format!("{}{}", self.slice(..start), self.slice(entry.end..));
+    /// Takes out every line that sets `key` in `section`, so that no value
+    /// a later one hid comes back, and keeps the lines around them.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Key`] for an empty key or section, and [`Kind::NoPath`]
+    /// where `section` does not set `key`.
+    pub fn remove(&mut self, section: Option<&str>, key: &str) -> Result<(), Error> {
+        self.found(section, key)?;
+        let mut text = String::with_capacity(self.text.len());
+        let mut kept = 0;
+        for entry in self.of(section, key) {
+            let unended = entry.end == self.text.len() && !self.text.ends_with('\n');
+            let start = if unended {
+                // The last line had no line end, so the one before it goes.
+                let before = self.slice(kept..entry.start);
+                before
+                    .strip_suffix("\r\n")
+                    .or_else(|| before.strip_suffix('\n'))
+                    .map_or(entry.start, |left| kept.saturating_add(left.len()))
+            } else {
+                entry.start
+            };
+            text.push_str(self.slice(kept..start));
+            kept = entry.end;
+        }
+        text.push_str(self.slice(kept..));
         // What is left is shorter and has fewer lines, so it reads within
         // the limits the file was read within.
-        if let Ok(read) = Self::read(&text, self.limits) {
-            *self = read;
+        *self = Self::read(&text, self.limits)?;
+        Ok(())
+    }
+
+    /// Gives every line that sets `key` in `section` the key `to`, written
+    /// as Qt writes a key, and changes nothing else.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Key`] for an empty key or section, [`Kind::NoPath`] where
+    /// `section` does not set `key`, and [`Kind::KeyExists`] where it sets
+    /// `to`, at the key it sets last.
+    pub fn rename(&mut self, section: Option<&str>, key: &str, to: &str) -> Result<(), Error> {
+        let asked = checked(section, to)?;
+        self.found(section, key)?;
+        if key == to {
+            return Ok(());
         }
-        true
+        if let Some(entry) = self.last(section, to) {
+            return Err(Error::new(Kind::KeyExists, &self.text, entry.name.start).about(&asked));
+        }
+        let written = qt::escaped_key(to);
+        let mut text = String::with_capacity(self.text.len());
+        let mut kept = 0;
+        for entry in self.of(section, key) {
+            text.push_str(self.slice(kept..entry.name.start));
+            text.push_str(&written);
+            kept = entry.name.end;
+        }
+        text.push_str(self.slice(kept..));
+        *self = Self::read(&text, self.limits)?;
+        Ok(())
+    }
+
+    /// The last setting of `key` in `section`, which Qt reads.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Key`] for an empty key or section, and [`Kind::NoPath`]
+    /// where `section` does not set `key`.
+    fn found(&self, section: Option<&str>, key: &str) -> Result<&Entry, Error> {
+        let asked = checked(section, key)?;
+        self.last(section, key)
+            .ok_or_else(|| Error::asked(Kind::NoPath).about(&asked))
+    }
+
+    /// Every setting of `key` in `section`, in the order the file has them.
+    fn of<'s>(&'s self, section: Option<&'s str>, key: &'s str) -> impl Iterator<Item = &'s Entry> {
+        self.entries
+            .iter()
+            .filter(move |entry| entry.key == key && self.section_of(entry) == section)
     }
 
     /// The text with the key written `key` set to `written` in `section`,
@@ -366,6 +445,22 @@ impl Ini {
     fn slice<R: std::slice::SliceIndex<str, Output = str>>(&self, range: R) -> &str {
         self.text.get(range).unwrap_or_default()
     }
+}
+
+/// The key path of `key` in `section`, refused as [`Kind::Key`] where
+/// either is empty.
+fn checked<'k>(section: Option<&'k str>, key: &'k str) -> Result<Vec<&'k str>, Error> {
+    let asked = steps(section, key);
+    if key.is_empty() || section.is_some_and(str::is_empty) {
+        return Err(Error::asked(Kind::Key).about(&asked));
+    }
+    Ok(asked)
+}
+
+/// `value` as Qt writes it, refused as [`Kind::Nested`] for a list within
+/// a list, which Qt writes only as its binary stream.
+fn escaped(value: &Value, section: Option<&str>, key: &str) -> Result<String, Error> {
+    qt::escaped(value).map_err(|_| Error::asked(Kind::Nested).about(&steps(section, key)))
 }
 
 /// The key path of the key `key` of `section`, as
@@ -484,9 +579,15 @@ fn entry(text: &str, line: &Logical, header: Option<usize>) -> Option<Entry> {
     let value_end = equals
         .saturating_add(1)
         .saturating_add(after.trim_end_matches([' ', '\t']).len());
+    let name = line.start.saturating_add(
+        before
+            .len()
+            .saturating_sub(before.trim_start_matches(BLANK).len()),
+    );
     Some(Entry {
         header,
         key: qt::unescaped_key(key),
+        name: name..name.saturating_add(key.len()),
         value: qt::unescaped(after),
         start: text
             .get(..line.start)

@@ -978,6 +978,16 @@ impl Document {
         Walk::Found(at)
     }
 
+    /// The members of the table `index`, in the order the file names them.
+    pub(super) fn members(&self, index: usize) -> Vec<usize> {
+        let mut members: Vec<usize> = self
+            .table(index)
+            .map(|table| table.keys.values().copied().collect())
+            .unwrap_or_default();
+        members.sort_unstable();
+        members
+    }
+
     /// The value the node `index` of `text` holds, where it is one this
     /// crate reads: a string, a boolean, an integer within 64 bits, or an
     /// array of them.

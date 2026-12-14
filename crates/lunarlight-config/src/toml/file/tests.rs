@@ -621,6 +621,150 @@ fn a_key_is_inserted_into_a_table_that_lacks_it() {
     );
 }
 
+/// Inserts `key = 1` at `index` of the table at `path` of `text`, and
+/// answers the text it becomes, which a TOML reader reads as `text` with
+/// that key added and nothing else changed.
+#[track_caller]
+fn inserted_at(text: &str, path: &[&str], index: usize, key: &str) -> String {
+    let mut file = read(text);
+    file.insert_at(path, index, key, &Value::Integer(1))
+        .unwrap_or_else(|error| panic!("{text:?} {path:?} {index}: {error:?}"));
+    let written = file.text().to_owned();
+    let mut asked = path.to_vec();
+    asked.push(key);
+    let mut expected = oracle(text);
+    changed(&mut expected, &asked, Some(Read::Integer(1)));
+    assert_eq!(oracle(&written), expected, "{written:?}");
+    written
+}
+
+#[test]
+fn a_key_is_inserted_at_its_place_among_the_members() {
+    assert_eq!(
+        inserted_at("a = 1\nb = 2\n", &[], 0, "k"),
+        "k = 1\na = 1\nb = 2\n"
+    );
+    assert_eq!(
+        inserted_at("a = 1\n  b = 2\n", &[], 1, "k"),
+        "a = 1\n  k = 1\n  b = 2\n"
+    );
+    assert_eq!(
+        inserted_at("a = 1\nb = 2\n", &[], 2, "k"),
+        "a = 1\nb = 2\nk = 1\n"
+    );
+    assert_eq!(
+        inserted_at("\u{feff}a = 1\n", &[], 0, "k"),
+        "\u{feff}k = 1\na = 1\n"
+    );
+    // Before a member a dotted key or a header names.
+    assert_eq!(
+        inserted_at("[t]\nx = 1\ny.z = 2\n", &["t"], 1, "k"),
+        "[t]\nx = 1\nk = 1\ny.z = 2\n"
+    );
+    assert_eq!(
+        inserted_at("a = 1\n[t]\nx = 1\n", &[], 1, "k"),
+        "a = 1\nk = 1\n[t]\nx = 1\n"
+    );
+    assert_eq!(
+        inserted_at("[t]\nx = 1\n[t.u]\n", &["t"], 1, "k"),
+        "[t]\nx = 1\nk = 1\n[t.u]\n"
+    );
+    // Within a dotted table, an inline table, and a dotted table in one.
+    assert_eq!(
+        inserted_at("a.b = 1\na.c = 2\n", &["a"], 1, "k"),
+        "a.b = 1\na.k = 1\na.c = 2\n"
+    );
+    assert_eq!(
+        inserted_at("t = { a = 1, b.c = 2 }\n", &["t"], 1, "k"),
+        "t = { a = 1, k = 1, b.c = 2 }\n"
+    );
+    assert_eq!(
+        inserted_at("t = { a.b = 1, a.c = 2 }\n", &["t", "a"], 0, "k"),
+        "t = { a.k = 1, a.b = 1, a.c = 2 }\n"
+    );
+    // A table only named on the way is given a header before the member.
+    assert_eq!(
+        inserted_at("[t.u]\nx = 1\n[t.v]\n", &["t"], 1, "k"),
+        "[t.u]\nx = 1\n[t]\nk = 1\n\n[t.v]\n"
+    );
+    assert_eq!(
+        inserted_at("[t.u]\nx = 1\n", &["t"], 1, "k"),
+        "[t.u]\nx = 1\n\n[t]\nk = 1\n"
+    );
+    // An item of an array of tables.
+    assert_eq!(
+        inserted_at("[[p]]\nn = 1\n[p.s]\n", &["p", "0"], 1, "k"),
+        "[[p]]\nn = 1\nk = 1\n[p.s]\n"
+    );
+}
+
+#[test]
+fn a_key_toml_has_no_place_for_at_its_index_is_refused() {
+    let refused = |text: &str, path: &[&str], index: usize, key: &str| {
+        let mut file = read(text);
+        let error = file
+            .insert_at(path, index, key, &Value::Integer(1))
+            .unwrap_err();
+        assert_eq!(file.text(), text);
+        (
+            error.kind(),
+            error.at(),
+            error.path().map(<[String]>::to_vec).unwrap_or_default(),
+        )
+    };
+    // A header that names a member comes before the table's own lines.
+    assert_eq!(
+        refused("[t.u]\n[t]\nx = 1\n", &["t"], 0, "k"),
+        ("mismatch", Some(3), steps(&["t", "k"]))
+    );
+    // After the last member, which a header names after the table's lines.
+    assert_eq!(
+        refused("[t]\nx = 1\n[t.u]\n", &["t"], 2, "k"),
+        ("mismatch", Some(13), steps(&["t", "k"]))
+    );
+    assert_eq!(
+        refused("a = 1\n", &[], 2, "k"),
+        ("no_path", Some(0), steps(&["k"]))
+    );
+    assert_eq!(
+        refused("a = 1\n", &[], 0, "a"),
+        ("key_exists", Some(0), steps(&["a"]))
+    );
+    assert_eq!(
+        refused("a = 1\n", &["a"], 0, "k"),
+        ("mismatch", Some(0), steps(&["a", "k"]))
+    );
+}
+
+/// Inserts a key at every index of the table at `steps` of `text`, up to
+/// one past its last member: each is read by a TOML reader as that key
+/// added and nothing else, or refused with the file as it was. Answers how
+/// many were made.
+fn inserted_at_every_index(text: &str, steps: &[&str]) -> usize {
+    let mut made: usize = 0;
+    for index in 0..=4 {
+        let mut file = read(text);
+        match file.insert_at(steps, index, "inserted", &Value::Integer(1)) {
+            Ok(()) => {
+                let mut asked = steps.to_vec();
+                asked.push("inserted");
+                let mut expected = oracle(text);
+                changed(&mut expected, &asked, Some(Read::Integer(1)));
+                assert_eq!(oracle(file.text()), expected, "{text:?} {steps:?} {index}");
+                made = made.saturating_add(1);
+            }
+            Err(error) => {
+                assert!(
+                    matches!(error.kind(), "mismatch" | "no_path"),
+                    "{text:?} {steps:?} {index}: {error:?}"
+                );
+                assert_eq!(file.text(), text);
+            }
+        }
+    }
+    made
+}
+
 /// Renames what `path` of `text` names to `key` and answers the text it
 /// becomes, which a TOML reader reads as `text` with the value under its
 /// new key and nothing else changed.
@@ -1104,7 +1248,7 @@ fn every_edit_of_every_path_is_read_by_a_toml_reader_as_that_edit_alone() {
         "[f]\napple.color = \"red\"\napple.taste.sweet = true\n[f.apple.texture]\nsmooth = true\n\n[g]\n",
         "[x.y.z]\n[x]\n[x.y]\nk = 1\n",
     ];
-    let mut edits = (0, 0, 0);
+    let mut edits = (0, 0, 0, 0);
     let values = [
         Value::Text("it's \"new\"\n".to_owned()),
         Value::Integer(-7),
@@ -1141,6 +1285,7 @@ fn every_edit_of_every_path_is_read_by_a_toml_reader_as_that_edit_alone() {
                 edits.0 += 1;
             }
         }
+        edits.3 += inserted_at_every_index(text, &[]);
         for path in &paths {
             let steps: Vec<&str> = path.iter().map(String::as_str).collect();
             let mut file = read(text);
@@ -1151,6 +1296,7 @@ fn every_edit_of_every_path_is_read_by_a_toml_reader_as_that_edit_alone() {
             emptied(&mut expected, &oracle(&written), &steps);
             assert_eq!(oracle(&written), expected, "{text:?} {steps:?}\n{written}");
             edits.1 += 1;
+            edits.3 += inserted_at_every_index(text, &steps);
             if steps
                 .last()
                 .is_some_and(|step| step.parse::<usize>().is_err())
@@ -1164,7 +1310,8 @@ fn every_edit_of_every_path_is_read_by_a_toml_reader_as_that_edit_alone() {
     }
     assert_eq!(
         edits,
-        (474, 49, 74),
-        "every put, every taking out and every renaming the corpus holds"
+        (474, 49, 74, 53),
+        "every put, every taking out, every renaming and every insertion at an index the \
+         corpus holds"
     );
 }

@@ -143,12 +143,13 @@ fn got(
 /// `text`, a file in `format`, with the value at `path` set to `value`, and
 /// every other byte as it was.
 ///
-/// In a `.env` and an INI file the value is written as [`Dotenv::set`] and
-/// [`Ini::set`] write it. In YAML a value keeps its kind: where the value
-/// at the path is an integer or a boolean and `value` is one too, as YAML
-/// reads it written plainly, it is written as one, and anything else is
-/// written as text; the keys on the way that a block mapping does not have
-/// are added, as `lunarlight_yaml::edit::put` adds them. In TOML a value
+/// In a `.env` and an INI file the value is written as [`Dotenv::put`] and
+/// [`Ini::put`] write it, the key added where the file lacks it. In YAML a
+/// value keeps its kind: where the value at the path is an integer or a
+/// boolean and `value` is one too, as YAML reads it written plainly, it is
+/// written as one, and anything else is written as text; the keys on the
+/// way that a block mapping does not have are added, as
+/// `lunarlight_yaml::edit::put` adds them. In TOML a value
 /// keeps its kind the same way, `value` read as a bare value of TOML is,
 /// and is set as [`Toml::put`] sets it, the keys on the way added.
 ///
@@ -195,13 +196,13 @@ fn written(
         Format::Dotenv => {
             let key = only(path)?;
             let mut file = Dotenv::read(text, *limits)?;
-            file.set(key, value)?;
+            file.put(key, value)?;
             Ok(file.text().to_owned())
         }
         Format::Ini => {
             let (section, key) = section_and_key(path)?;
             let mut file = Ini::read(text, *limits)?;
-            file.set(section, &key, value)?;
+            file.put(section, &key, &IniValue::Text(value.to_owned()))?;
             Ok(file.text().to_owned())
         }
         Format::Yaml => {

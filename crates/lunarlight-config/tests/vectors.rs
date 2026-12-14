@@ -10,9 +10,12 @@
 //! - `dotenv/read/…`: `input` is `{ "text" }`, and `expect` is `{ "ok": {
 //!   "settings" } }`, every setting in the order the file has them, each `{
 //!   "key", "value", "refers" }`.
-//! - `dotenv/set/…`: `{ "text", "key", "value" }`, and the text the file is
-//!   once the key is set.
-//! - `dotenv/remove/…`: `{ "text", "key" }`, and `{ "text", "removed" }`.
+//! - `dotenv/set/…`, `dotenv/put/…` and `dotenv/insert/…`: `{ "text",
+//!   "key", "value" }`; `dotenv/remove/…`: `{ "text", "key" }`; and
+//!   `dotenv/rename/…`: `{ "text", "key", "to" }`. Each answers the text
+//!   the file is once it is edited, by `set` only where the file sets the
+//!   key, by `put` with it added where it does not, and by `insert` only
+//!   where it does not.
 //! - `ini/read/…`: `{ "text" }`, and `{ "sections", "settings" }`: the name
 //!   of every section header in order, `null` for `General`, and every
 //!   setting, each `{ "section", "key", "value" }`, `section` `null` for
@@ -20,10 +23,11 @@
 //!   "text" }`, `{ "list": [<value>, …] }`, `{ "bytes_hex" }`, `{ "rect":
 //!   [x, y, width, height] }`, `{ "size": [width, height] }`, `{ "point":
 //!   [x, y] }`, `{ "invalid": true }` and `{ "kept" }`.
-//! - `ini/set/…`: `{ "text", "section", "key", "value" }`, `value` text, or
-//!   `typed` in its place, a value as above; and the text.
-//! - `ini/remove/…`: `{ "text", "section", "key" }`, and `{ "text",
-//!   "removed" }`.
+//! - `ini/set/…`, `ini/put/…` and `ini/insert/…`: `{ "text", "section",
+//!   "key", "value" }`, `value` text, or `typed` in its place, a value as
+//!   above; `ini/remove/…`: `{ "text", "section", "key" }`; and
+//!   `ini/rename/…`: `{ "text", "section", "key", "to" }`. Each answers the
+//!   text, as the `.env` edits do.
 //! - `path/dotted/…`: `{ "path" }`, and its steps.
 //! - `path/get/…`: `{ "format", "text", "path" }`, `format` one of `yaml`,
 //!   `ini`, `dotenv` and `toml` and `path` a list of steps, and the value
@@ -56,6 +60,9 @@
 //!   keys on the way added.
 //! - `toml/insert/…`: `{ "text", "path", "key", "typed" }`, and the text
 //!   the file is once the table at the path has the key.
+//! - `toml/insert_at/…`: `{ "text", "path", "index", "key", "typed" }`,
+//!   and the text the file is once the table at the path has the key at
+//!   that index among its members, in the order the file names them.
 //! - `toml/remove/…`: `{ "text", "path" }`, and the text the file is
 //!   without what the path names.
 //! - `toml/rename/…`: `{ "text", "path", "key" }`, and the text the file
@@ -124,6 +131,10 @@ mod runner {
         closes: Option<String>,
         note: Option<String>,
         owner: Option<String>,
+        /// The key a key is renamed to.
+        to: Option<String>,
+        /// Where among a table's members a key is inserted.
+        index: Option<usize>,
         body: Option<String>,
         desired: Option<String>,
         prefix: Option<String>,
@@ -353,9 +364,7 @@ mod runner {
     /// for `input`.
     fn asking(kind: &[&str], case: &str, input: &Input) -> Result<Json, Error> {
         let limits = input.limits();
-        let key = || Input::given(input.key.as_ref(), "key");
         let value = || Input::given(input.value.as_ref(), "value");
-        let section = || input.section.as_str().map(str::to_owned);
         match kind {
             ["dotenv", "read"] => Dotenv::read(input.text(), limits).map(|file| {
                 let settings: Vec<Json> = file
@@ -366,14 +375,7 @@ mod runner {
                     .collect();
                 json!({ "settings": settings })
             }),
-            ["dotenv", "set"] => Dotenv::read(input.text(), limits).and_then(|mut file| {
-                file.set(&key(), &value())?;
-                Ok(json!(file.text()))
-            }),
-            ["dotenv", "remove"] => Dotenv::read(input.text(), limits).map(|mut file| {
-                let removed = file.remove(&key());
-                json!({ "text": file.text(), "removed": removed })
-            }),
+            ["dotenv", how] => dotenv(how, input),
             ["ini", "read"] => Ini::read(input.text(), limits).map(|file| {
                 let sections: Vec<Option<&str>> = file.sections().collect();
                 let settings: Vec<Json> = file
@@ -384,19 +386,7 @@ mod runner {
                     .collect();
                 json!({ "sections": sections, "settings": settings })
             }),
-            ["ini", "set"] => Ini::read(input.text(), limits).and_then(|mut file| {
-                match &input.typed {
-                    Some(typed) => {
-                        file.set_value(section().as_deref(), &key(), &ini_typed(typed))?;
-                    }
-                    None => file.set(section().as_deref(), &key(), &value())?,
-                }
-                Ok(json!(file.text()))
-            }),
-            ["ini", "remove"] => Ini::read(input.text(), limits).map(|mut file| {
-                let removed = file.remove(section().as_deref(), &key());
-                json!({ "text": file.text(), "removed": removed })
-            }),
+            ["ini", how] => ini(how, input),
             ["path", "dotted"] => {
                 let dotted = input
                     .path
@@ -454,6 +444,44 @@ mod runner {
         }
     }
 
+    /// What a case of an edit of a `.env` file, `how` it asks, answers for
+    /// `input`: the text the file becomes.
+    fn dotenv(how: &str, input: &Input) -> Result<Json, Error> {
+        let mut file = Dotenv::read(input.text(), input.limits())?;
+        let key = Input::given(input.key.as_ref(), "key");
+        let value = || Input::given(input.value.as_ref(), "value");
+        match how {
+            "set" => file.set(&key, &value())?,
+            "put" => file.put(&key, &value())?,
+            "insert" => file.insert(&key, &value())?,
+            "remove" => file.remove(&key)?,
+            "rename" => file.rename(&key, &Input::given(input.to.as_ref(), "to"))?,
+            other => panic!("no kind of .env case {other}"),
+        }
+        Ok(json!(file.text()))
+    }
+
+    /// What a case of an edit of an INI file, `how` it asks, answers for
+    /// `input`: the text the file becomes.
+    fn ini(how: &str, input: &Input) -> Result<Json, Error> {
+        let mut file = Ini::read(input.text(), input.limits())?;
+        let key = Input::given(input.key.as_ref(), "key");
+        let section = input.section.as_str();
+        let value = || match &input.typed {
+            Some(typed) => ini_typed(typed),
+            None => IniValue::Text(Input::given(input.value.as_ref(), "value")),
+        };
+        match how {
+            "set" => file.set(section, &key, &value())?,
+            "put" => file.put(section, &key, &value())?,
+            "insert" => file.insert(section, &key, &value())?,
+            "remove" => file.remove(section, &key)?,
+            "rename" => file.rename(section, &key, &Input::given(input.to.as_ref(), "to"))?,
+            other => panic!("no kind of INI case {other}"),
+        }
+        Ok(json!(file.text()))
+    }
+
     /// What a case of a TOML file, `how` it asks, answers for `input`.
     fn toml(how: &str, input: &Input) -> Result<Json, Error> {
         let mut file = Toml::read(input.text(), input.limits())?;
@@ -484,6 +512,11 @@ mod runner {
                     "put" => file.put(&path(), &typed)?,
                     "insert" => {
                         file.insert(&path(), &Input::given(input.key.as_ref(), "key"), &typed)?;
+                    }
+                    "insert_at" => {
+                        let index = input.index.expect("the case has an index");
+                        let key = Input::given(input.key.as_ref(), "key");
+                        file.insert_at(&path(), index, &key, &typed)?;
                     }
                     other => panic!("no kind of TOML case {other}"),
                 }

@@ -20,9 +20,17 @@ fn text(value: &str) -> Value {
     Value::Text(value.to_owned())
 }
 
+/// `text` with `key` of `section` put to the text `value`; where `text`
+/// sets it, setting it makes the same text, and otherwise is refused.
 fn set(text: &str, section: Option<&str>, key: &str, value: &str) -> String {
     let mut file = read(text);
-    file.set(section, key, value).unwrap();
+    file.put(section, key, &Value::Text(value.to_owned()))
+        .unwrap();
+    let mut set = read(text);
+    match set.set(section, key, &Value::Text(value.to_owned())) {
+        Ok(()) => assert_eq!(set.text(), file.text()),
+        Err(error) => assert_eq!((error.kind(), set.text()), ("no_path", text)),
+    }
     file.text().to_owned()
 }
 
@@ -122,10 +130,10 @@ fn a_value_of_each_type_is_set_as_qt_writes_it() {
         (Value::List(Vec::new()), "@Invalid()"),
     ];
     for (value, spelled) in values {
-        file.set_value(Some("a"), "k", &value).unwrap();
+        file.set(Some("a"), "k", &value).unwrap();
         assert_eq!(file.text(), format!("[a]\nk={spelled}\n"));
     }
-    let refused = file.set_value(Some("a"), "k", &Value::List(vec![Value::List(Vec::new())]));
+    let refused = file.set(Some("a"), "k", &Value::List(vec![Value::List(Vec::new())]));
     assert_eq!(refused.map_err(|error| error.kind()), Err("nested"));
 }
 
@@ -203,11 +211,12 @@ fn a_new_section_goes_at_the_end_after_a_blank_line() {
 fn an_empty_key_or_section_is_refused() {
     let mut file = read("k=1\n");
     assert_eq!(
-        file.set(None, "", "v").map_err(|error| error.kind()),
+        file.put(None, "", &text("v")).map_err(|error| error.kind()),
         Err("key")
     );
     assert_eq!(
-        file.set(Some(""), "k", "v").map_err(|error| error.kind()),
+        file.put(Some(""), "k", &text("v"))
+            .map_err(|error| error.kind()),
         Err("key")
     );
     assert_eq!(file.text(), "k=1\n");
@@ -216,15 +225,91 @@ fn an_empty_key_or_section_is_refused() {
 #[test]
 fn removing_a_key_drops_its_lines_alone() {
     let mut file = read(QT);
-    assert!(file.remove(Some("Preferences"), "WebUI/Username"));
+    file.remove(Some("Preferences"), "WebUI/Username").unwrap();
     assert_eq!(file.text(), QT.replace("WebUI\\Username=admin\n", ""));
-    assert!(!file.remove(Some("Preferences"), "WebUI/Username"));
+    let refused = file
+        .remove(Some("Preferences"), "WebUI/Username")
+        .unwrap_err();
+    assert_eq!(
+        (
+            refused.kind(),
+            refused.at(),
+            refused.path().map(<[String]>::len)
+        ),
+        ("no_path", None, Some(3))
+    );
     let mut file = read("a=1\r\nb=2");
-    assert!(file.remove(None, "b"));
+    file.remove(None, "b").unwrap();
     assert_eq!(file.text(), "a=1");
     let mut file = read("b=2");
-    assert!(file.remove(None, "b"));
+    file.remove(None, "b").unwrap();
     assert_eq!(file.text(), "");
+    // Every line of the key goes, in every header of its section.
+    let mut file = read("[s]\nk=1\n[t]\nk=0\n[s]\nk=2\n");
+    file.remove(Some("s"), "k").unwrap();
+    assert_eq!(file.text(), "[s]\n[t]\nk=0\n[s]\n");
+}
+
+#[test]
+fn a_value_is_set_only_where_the_section_sets_its_key() {
+    let mut file = read("[s]\nk=1\n");
+    for (section, key) in [(Some("s"), "j"), (None, "k"), (Some("t"), "k")] {
+        let refused = file.set(section, key, &text("2")).unwrap_err();
+        assert_eq!((refused.kind(), refused.at()), ("no_path", None));
+    }
+    assert_eq!(file.text(), "[s]\nk=1\n");
+}
+
+#[test]
+fn a_key_is_inserted_only_where_its_section_does_not_set_it() {
+    let mut file = read("[s]\n  k = 1\n");
+    file.insert(Some("s"), "j", &text("2")).unwrap();
+    assert_eq!(file.text(), "[s]\n  k = 1\nj = 2\n");
+    let refused = file.insert(Some("s"), "k", &text("3")).unwrap_err();
+    assert_eq!(
+        (
+            refused.kind(),
+            refused.at(),
+            refused.path().map(<[String]>::len)
+        ),
+        ("key_exists", Some(6), Some(2))
+    );
+    file.insert(None, "k", &text("4")).unwrap();
+    assert_eq!(file.text(), "k = 4\n[s]\n  k = 1\nj = 2\n");
+}
+
+#[test]
+fn a_key_is_renamed_on_every_line_that_sets_it_in_its_section() {
+    let mut file = read("[s]\nWebUI\\Port=1 ; c\n[t]\nWebUI\\Port=0\n[s]\nWebUI\\Port=2\n");
+    file.rename(Some("s"), "WebUI/Port", "Web UI/Port").unwrap();
+    assert_eq!(
+        file.text(),
+        "[s]\nWeb%20UI\\Port=1 ; c\n[t]\nWebUI\\Port=0\n[s]\nWeb%20UI\\Port=2\n"
+    );
+    assert_eq!(file.get(Some("s"), "Web UI/Port"), Some(&text("2")));
+    file.rename(Some("t"), "WebUI/Port", "WebUI/Port").unwrap();
+    let refused = file
+        .rename(Some("s"), "Web UI/Port", "x")
+        .map(|()| file.text().to_owned());
+    assert_eq!(
+        refused,
+        Ok("[s]\nx=1 ; c\n[t]\nWebUI\\Port=0\n[s]\nx=2\n".to_owned())
+    );
+    let mut file = read("a=1\nb=2\n");
+    let refused = file.rename(None, "a", "b").unwrap_err();
+    assert_eq!((refused.kind(), refused.at()), ("key_exists", Some(4)));
+    for (section, from, to, kind) in [
+        (None, "c", "d", "no_path"),
+        (None, "a", "", "key"),
+        (Some(""), "a", "d", "key"),
+    ] {
+        assert_eq!(
+            file.rename(section, from, to).map_err(|error| error.kind()),
+            Err(kind),
+            "{from:?} {to:?}"
+        );
+    }
+    assert_eq!(file.text(), "a=1\nb=2\n");
 }
 
 #[test]
@@ -233,7 +318,8 @@ fn a_file_past_its_limits_is_refused_and_so_is_a_set_that_would_make_one() {
     assert_eq!(refused.kind(), "too_many_lines");
     let mut file = Ini::read("a=1\n", Limits::new().lines(1)).unwrap();
     assert_eq!(
-        file.set(None, "b", "2").map_err(|error| error.kind()),
+        file.put(None, "b", &text("2"))
+            .map_err(|error| error.kind()),
         Err("too_many_lines")
     );
     assert_eq!(file.text(), "a=1\n");
@@ -266,7 +352,9 @@ fn a_new_key_a_line_left_open_would_take_is_refused_where_that_line_starts() {
         ("k=1\njust \"words\n", Some("s"), 4),
     ] {
         let mut file = read(text);
-        let refused = file.set(section, "b", "2").unwrap_err();
+        let refused = file
+            .put(section, "b", &Value::Text("2".to_owned()))
+            .unwrap_err();
         assert_eq!(
             (refused.kind(), refused.at()),
             ("unclosed", Some(at)),
@@ -275,6 +363,6 @@ fn a_new_key_a_line_left_open_would_take_is_refused_where_that_line_starts() {
         assert_eq!(file.text(), text);
     }
     let mut file = read("a=x\\\nb=1\n");
-    file.set(None, "a", "y").unwrap();
+    file.set(None, "a", &text("y")).unwrap();
     assert_eq!(file.text(), "a=y\n");
 }
