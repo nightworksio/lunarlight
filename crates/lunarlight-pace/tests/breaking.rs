@@ -19,11 +19,7 @@ mod breaking {
     /// trial held for 5 s.
     const TRIP: Trip = Trip {
         failures: 2,
-        pause: Backoff {
-            first: Duration::from_secs(10),
-            longest: Duration::from_secs(40),
-            jitter: false,
-        },
+        pause: Backoff::new(Duration::from_secs(10), Duration::from_secs(40)),
         trial: Duration::from_secs(5),
     };
 

@@ -205,12 +205,7 @@ impl Retry {
     /// [`Retrying::jittered`](crate::Retrying::jittered), and moves the
     /// wait either way rather than below it alone.
     fn backed_off(&self, sent: u32) -> Duration {
-        Backoff {
-            first: self.wait.min(self.longest),
-            longest: self.longest,
-            jitter: false,
-        }
-        .wait(sent, None)
+        Backoff::new(self.wait.min(self.longest), self.longest).wait(sent, None)
     }
 }
 
