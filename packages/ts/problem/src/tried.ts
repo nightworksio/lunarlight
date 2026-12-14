@@ -26,7 +26,7 @@ export class Retry {
      */
     readonly backoff: Backoff;
 
-    constructor(attempts = 3, backoff: Backoff = new Backoff(FIRST_RETRY, MOST_WAIT, false)) {
+    constructor(attempts = 3, backoff: Backoff = new Backoff(FIRST_RETRY, MOST_WAIT)) {
         this.attempts = attempts;
         this.backoff = backoff;
     }
