@@ -422,6 +422,22 @@ mod webhook {
         webhook::screen_id_token(request).map_err(thrown)
     }
 
+    /// Checks the token Microsoft's Bot Framework sent with the delivery
+    /// `request` describes, as JSON: `{ "headers", "jwks", "cloud",
+    /// "app_id", "channel", "now" }`. It is held to the rules of its cloud
+    /// for its bot, with the keys of the set endorsed for its channel.
+    ///
+    /// # Errors
+    ///
+    /// An `Error` of the kind of the refusal, or of kind `request`.
+    #[cfg(feature = "webhook-id-token")]
+    #[wasm_bindgen(js_name = checkBotFramework)]
+    pub fn check_bot_framework(request: &str) -> Result<IdToken, JsValue> {
+        webhook::check_bot_framework(request)
+            .map(IdToken)
+            .map_err(thrown)
+    }
+
     /// An ID token that was checked. What it says is asked for, and never
     /// shown.
     #[cfg(feature = "webhook-id-token")]

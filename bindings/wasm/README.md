@@ -114,7 +114,11 @@ as `what`.
   nothing it says is shown otherwise. `screenIdToken(request)` holds the
   same request with no keys to the rules a token can be held to before its
   issuer's keys are fetched, and answers, as JSON, its issuer and the key it
-  names, `{ "issuer", "key_id" }`; nothing is proven by it. `once(verified, seen, until)` accepts a
+  names, `{ "issuer", "key_id" }`; nothing is proven by it.
+  `checkBotFramework(request)` holds the token Microsoft's Bot Framework
+  sends with an activity to the rules of its cloud for a bot, with the keys
+  of the set endorsed for a channel, and answers the same `IdToken`.
+  `once(verified, seen, until)` accepts a
   verified delivery once, asking `seen.insert(id, until)` of the host's store, and leaves `verified`
   to its caller. A store's failure is never quoted: what it says may hold a
   credential. In a build with `webhook-sign`, `sign(request, body)` writes
