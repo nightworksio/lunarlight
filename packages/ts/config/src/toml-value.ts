@@ -1,12 +1,10 @@
 // A value of a TOML file, read from what the file writes and written so that a TOML reader reads
 // back exactly it, as the Rust crate's `toml::Value` is.
 
+import { LEAST_I64, MOST_I64 } from '@nightworksio/lunarlight-bytes';
+
 /** The kinds of a {@link TomlValue}, by the names every language gives them. */
 export type TomlKind = 'text' | 'integer' | 'bool' | 'list';
-
-/** The least and the most integer 64 bits hold, which a TOML reader reads. */
-const LEAST = -(2n ** 63n);
-const MOST = 2n ** 63n - 1n;
 
 /**
  * A value a TOML file holds, of a type every language reads the same way: text, an integer that
@@ -39,7 +37,7 @@ export class TomlValue {
      * @throws {RangeError} for one that 64 bits do not hold, which a TOML reader refuses
      */
     static integer(integer: bigint): TomlValue {
-        if (integer < LEAST || integer > MOST) {
+        if (integer < LEAST_I64 || integer > MOST_I64) {
             throw new RangeError('a TOML integer is held in 64 bits');
         }
         return new TomlValue('integer', integer);
@@ -177,5 +175,5 @@ export function integer(word: string): bigint | undefined {
     }
     const magnitude = BigInt((base === undefined ? '' : prefix) + parts.join(''));
     const value = word.startsWith('-') ? -magnitude : magnitude;
-    return value < LEAST || value > MOST ? undefined : value;
+    return value < LEAST_I64 || value > MOST_I64 ? undefined : value;
 }
