@@ -89,10 +89,10 @@ const BCRYPT_HASH_BYTES = 23;
 const QT_HASH_BYTES = 64;
 
 /** The most lanes Argon2 splits its memory into. */
-const MOST_LANES = 0xff_ffff;
+const MOST_LANES = 0xff_ff_ff;
 
 /** The largest number a parameter is: the Rust crate holds each in 32 bits. */
-const MOST_PARAMETER = 0xffff_ffff;
+const MOST_PARAMETER = 0xff_ff_ff_ff;
 
 /** Argon2id, version 19. */
 export interface Argon2id {
@@ -414,7 +414,7 @@ async function derived(
 
 /** The number `text` writes in decimal, as the PHC string format writes one, or a refusal. */
 function decimal(text: string): number {
-    const value = /^(?:0|[1-9][0-9]*)$/.test(text) ? Number(text) : Number.NaN;
+    const value = /^(?:0|[1-9]\d*)$/.test(text) ? Number(text) : Number.NaN;
     if (!(value <= MOST_PARAMETER)) {
         throw new PasswordError('malformed');
     }
@@ -496,7 +496,7 @@ function bcryptRead(rest: string): Read {
     const after = rest.slice(1);
     // The cost is two digits between two `$`. A `$` past the first four characters is in the salt
     // or the hash, which refuse it, so the first such digits are the cost where any are.
-    const cost = /\$([0-9]{2})\$/.exec(after)?.[1];
+    const cost = /\$(\d{2})\$/.exec(after)?.[1];
     if (!['a', 'b', 'y'].includes(letter) || after.length !== 57 || cost === undefined) {
         throw new PasswordError('malformed');
     }

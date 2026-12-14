@@ -8,7 +8,10 @@
 import { type Bytes, halves, joined, turned64 } from '@nightworksio/lunarlight-bytes';
 
 /** 2^32, past which a half carries. */
-const HALF = 0x1_0000_0000;
+const HALF = 2 ** 32;
+
+/** 2^16, past which a 16-bit part of a product carries. */
+const PART = 2 ** 16;
 
 /** The low half of the word at `word` of `view`. */
 function low(view: DataView, word: number): number {
@@ -40,10 +43,10 @@ function product(one: number, other: number): [number, number] {
     const [oneLow, oneHigh] = [one & 0xffff, one >>> 16];
     const [otherLow, otherHigh] = [other & 0xffff, other >>> 16];
     const lowest = oneLow * otherLow;
-    const middle = oneHigh * otherLow + oneLow * otherHigh + Math.floor(lowest / 0x1_0000);
+    const middle = oneHigh * otherLow + oneLow * otherHigh + Math.floor(lowest / PART);
     return [
-        oneHigh * otherHigh + Math.floor(middle / 0x1_0000),
-        (middle % 0x1_0000) * 0x1_0000 + (lowest % 0x1_0000),
+        oneHigh * otherHigh + Math.floor(middle / PART),
+        (middle % PART) * PART + (lowest % PART),
     ];
 }
 
@@ -117,7 +120,7 @@ export function blake2b(bytes: Uint8Array, length: number): Bytes {
         put(hash, word, upper, lower);
     });
     // The parameter block: the length, no key, a fan-out and a depth of one.
-    put(hash, 0, high(hash, 0), low(hash, 0) ^ 0x0101_0000 ^ length);
+    put(hash, 0, high(hash, 0), low(hash, 0) ^ 0x01_01_00_00 ^ length);
     const state = new DataView(new ArrayBuffer(128));
     const blocks = Math.max(1, Math.ceil(bytes.length / 128));
     for (let block = 0; block < blocks; block += 1) {
@@ -203,7 +206,7 @@ const KEPT = new DataView(new ArrayBuffer(BLOCK));
 function multiplied(view: DataView, into: number, from: number): void {
     const [upper, lower] = product(low(view, into), low(view, from));
     add(view, into, high(view, from), low(view, from));
-    add(view, into, upper * 2 + Math.floor(lower / 0x8000_0000), (lower * 2) % HALF);
+    add(view, into, upper * 2 + Math.floor((lower * 2) / HALF), (lower * 2) % HALF);
 }
 
 /**
@@ -262,16 +265,36 @@ function referenced(
     sameLane: boolean,
 ): number {
     const { lane, segment } = filling;
+    // The blocks of the finished segments it may draw from: in the first pass the slices before
+    // this one, none in the first, which so refers to its own lane alone; in a later pass every
+    // segment but this one.
+    const finished = pass === 0 ? slice * segment : lane - segment;
+    // Of the segment being filled, its own lane's blocks made so far, the one before it left out;
+    // of another lane's, none, and one less where the segment starts.
     const passed = index === 0 ? -1 : 0;
-    // The first slice of the first pass refers to its own lane alone.
-    const area =
-        pass === 0
-            ? slice * segment + (sameLane ? index - 1 : passed)
-            : lane - segment + (sameLane ? index - 1 : passed);
+    const area = finished + (sameLane ? index - 1 : passed);
     const relative = area - 1 - productHigh(area, productHigh(random, random));
     // The slice after the last starts at the lane's length, which is its start modulo the lane.
     const start = pass === 0 ? 0 : (slice + 1) * segment;
     return (start + relative) % lane;
+}
+
+/**
+ * The lane and the column of the block the block at `index` of the segment `slice` of `lane` is
+ * mixed with, from the two halves of its pseudo-random word: the lane from the high half, but the
+ * segment's own in the first slice of the first pass, which has no other lane's blocks yet, and the
+ * column from the low half.
+ */
+function reference(
+    filling: Filling,
+    pass: number,
+    slice: number,
+    lane: number,
+    index: number,
+    [upper, lower]: readonly [number, number],
+): [number, number] {
+    const otherLane = pass === 0 && slice === 0 ? lane : upper % filling.lanes;
+    return [otherLane, referenced(filling, pass, slice, index, lower, otherLane === lane)];
 }
 
 /** A block of zeros, the first input of the compression that makes the addresses. */
@@ -309,16 +332,8 @@ function fillSegment(filling: Filling, pass: number, slice: number, lane: number
         }
         const source = independent ? addresses : previous;
         const word = independent ? index % 128 : 0;
-        const otherLane = pass === 0 && slice === 0 ? lane : high(source, word) % lanes;
-        const otherColumn = referenced(
-            filling,
-            pass,
-            slice,
-            index,
-            low(source, word),
-            otherLane === lane,
-        );
-        const other = block(filling, otherLane, otherColumn);
+        const pseudo = [high(source, word), low(source, word)] as const;
+        const other = block(filling, ...reference(filling, pass, slice, lane, index, pseudo));
         // The first pass finds the block still zeros, which XOR with it leaves as they are.
         compress(previous, other, block(filling, lane, column), true);
     }

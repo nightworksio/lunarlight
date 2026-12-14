@@ -15,9 +15,13 @@ const GUARD = 64n;
 function arctangentOf(x: bigint, scale: bigint): bigint {
     let power = scale / x;
     let sum = power;
-    for (let odd = 3n, sign = -1n; power !== 0n; odd += 2n, sign = -sign) {
+    let odd = 3n;
+    let sign = -1n;
+    while (power !== 0n) {
         power /= x * x;
         sum += sign * (power / odd);
+        odd += 2n;
+        sign = -sign;
     }
     return sum;
 }
