@@ -115,6 +115,46 @@ An application is built with `App::new(context)` and its builders:
   migrations, administration and a tool's own commands, with `clap` in
   `moth-cli`.
 
+### Routes and handlers
+
+- A route is a method, any the `http` crate holds, and a path template of
+  `http`'s, `/notes/{id}` or `/v1/{name}:cancel`, and a handler.
+  `App::route` takes one, and `get`, `post`, `put`, `patch` and `delete`
+  name its method. A template that is none is refused as `template`, and
+  a method routed already to a template written alike, its parameters
+  perhaps named otherwise, as `repeated`.
+- A path is matched as it is written, a segment at a time: text before a
+  parameter, of two segments with parameters the one with more text and
+  then the one added first, and a route that leads nowhere, or does not
+  answer the method, gives way to the next. A path no route matches is
+  answered `404`, and one routed for other methods alone `405`, with an
+  `Allow` that names them, `HEAD` beside `GET`. A `HEAD` is answered by
+  its `GET` where it has no route of its own, with no body. A `.` or `..`
+  segment, encoded or not, matches no route.
+- The router is a tree of segments in which each node is the child of
+  one alone, so a search visits each node once at most: it takes no more
+  steps than twice the nodes of the table, whatever the path, and none
+  for a path with more segments than the deepest route. Its tests count
+  the steps.
+- A handler is an `async fn` or a closure whose arguments, up to eight,
+  are extractors, and whose future is `Send`. Its arguments are taken in
+  their order, and the first that cannot be is answered in its place.
+  An extractor reads the request and the context and does not wait.
+- The extractors: a `Part<T>` of the context, which the context
+  `Holds<T>`; the context whole; the `Path`'s values, each decoded
+  strictly; the `Query`, read as a form, `+` a space; the `Body` as bytes
+  or as `Text`; and the method, the target, the version and the headers,
+  as the `http` crate holds them, or the headers as `http`'s received
+  ones, for a verifier.
+- A handler answers with a text (`200`, `text/plain`), bytes (`200`,
+  `application/octet-stream`), a status, a response, nothing (`204`), a
+  status beside an answer, a `Refusal`, or a `Result` of them.
+- Each refusal is its own kind with its own status: `not_found` (404),
+  `method_not_allowed` (405), `parameter`, `query`, `missing`,
+  `unreadable` and `text` (400), and `unnamed` (500), a handler that asks
+  for a parameter its route does not name. Each names a parameter and
+  never a value the request wrote, and explains itself as a problem.
+
 ## The pipeline
 
 Each part is on by default, and an application takes out any it does not
