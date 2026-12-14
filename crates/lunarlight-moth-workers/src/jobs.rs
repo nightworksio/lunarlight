@@ -65,7 +65,14 @@ pub(crate) async fn fire(
     every: Duration,
 ) -> Result<usize, Unfired> {
     let until = instant(milliseconds).ok_or(Unfired::Untimed)?;
-    let after = until.checked_sub(every).unwrap_or(SystemTime::UNIX_EPOCH);
+    // A firing's instant counts from the epoch, so the window before it is
+    // read from no earlier, on a system whose clock reaches before the
+    // epoch as on one whose clock does not.
+    let after = until
+        .checked_sub(every)
+        .map_or(SystemTime::UNIX_EPOCH, |after| {
+            after.max(SystemTime::UNIX_EPOCH)
+        });
     let due = app.due(after, until);
     let mut failed = Vec::new();
     for (name, at) in &due {
