@@ -103,43 +103,79 @@ export function segments(text: string): Segment[] {
 
 /** The texts and parameters of `segment`, a segment of a template. */
 function segmentOf(segment: string): Segment {
-    const texts: string[] = [];
-    const names: string[] = [];
-    let text = '';
-    let parameter: string | undefined;
+    const reading = new SegmentReading();
     for (const character of segment) {
-        if (parameter === undefined) {
-            if (character === '{') {
-                if (names.length > 0 && text === '') {
-                    throw new TemplateError('adjacent');
-                }
-                texts.push(text);
-                text = '';
-                parameter = '';
-            } else if (character === '}') {
-                throw new TemplateError('unopened');
-            } else if (HELD.includes(character)) {
-                text += character;
-            } else {
-                throw new TemplateError('character');
-            }
-        } else if (character === '{') {
-            throw new TemplateError('nested');
-        } else if (character === '}') {
-            if (!NAME.test(parameter)) {
-                throw new TemplateError('name');
-            }
-            if (names.includes(parameter)) {
-                throw new TemplateError('repeated');
-            }
-            names.push(parameter);
-            parameter = undefined;
+        reading.read(character);
+    }
+    return reading.end();
+}
+
+/** A segment of a template, read a character at a time: what it holds so far, and where it is. */
+class SegmentReading {
+    readonly #texts: string[] = [];
+    readonly #names: string[] = [];
+    /** The text since the last parameter, or since the segment started. */
+    #text = '';
+    /** What is read of the name of the parameter a `{` opened, where one is open. */
+    #parameter: string | undefined;
+
+    /** Reads the next character. */
+    read(character: string): void {
+        if (this.#parameter === undefined) {
+            this.#outside(character);
         } else {
-            parameter += character;
+            this.#inside(character, this.#parameter);
         }
     }
-    if (parameter !== undefined) {
-        throw new TemplateError('unclosed');
+
+    /** The segment that was read, which leaves no parameter open. */
+    end(): Segment {
+        if (this.#parameter !== undefined) {
+            throw new TemplateError('unclosed');
+        }
+        return { texts: [...this.#texts, this.#text], names: this.#names };
     }
-    return { texts: [...texts, text], names };
+
+    /**
+     * A character of a text: a `{` opens a parameter, where text parts it from the one before; a
+     * character a path segment holds as it is is held; anything else is refused.
+     */
+    #outside(character: string): void {
+        if (character === '{') {
+            if (this.#names.length > 0 && this.#text === '') {
+                throw new TemplateError('adjacent');
+            }
+            this.#texts.push(this.#text);
+            this.#text = '';
+            this.#parameter = '';
+        } else if (character === '}') {
+            throw new TemplateError('unopened');
+        } else if (HELD.includes(character)) {
+            this.#text += character;
+        } else {
+            throw new TemplateError('character');
+        }
+    }
+
+    /**
+     * A character of the parameter whose name so far is `parameter`: a `}` closes it, where its name
+     * is one and is not taken in the segment yet, and a `{` would nest one in it.
+     */
+    #inside(character: string, parameter: string): void {
+        if (character === '{') {
+            throw new TemplateError('nested');
+        }
+        if (character !== '}') {
+            this.#parameter = parameter + character;
+            return;
+        }
+        if (!NAME.test(parameter)) {
+            throw new TemplateError('name');
+        }
+        if (this.#names.includes(parameter)) {
+            throw new TemplateError('repeated');
+        }
+        this.#names.push(parameter);
+        this.#parameter = undefined;
+    }
 }
