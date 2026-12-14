@@ -26,6 +26,10 @@ pub enum Kind {
     /// and a bundle ID within
     /// [`MOST_APP_ID_BYTES`](crate::MOST_APP_ID_BYTES), or is given twice.
     AppId,
+    /// No Android app is given to a key attestation check, or one's
+    /// package name is not one, it names no signing certificate or one
+    /// twice, or two are of one package.
+    AndroidApps,
     /// No origin is given, or one is not an origin a page or an app
     /// writes, or is given twice.
     Origins,
@@ -162,12 +166,18 @@ pub enum Kind {
     /// The certificate Apple made for the passkey is of another ceremony.
     Nonce,
     /// The Android key's description cannot be read, is of another
-    /// ceremony, or is of a key any app may use or that was not made to
-    /// sign.
+    /// ceremony or challenge, or is of a key any app may use, that the
+    /// keystore did not make, or, for a passkey, that was not made to sign.
     KeyDescription,
     /// The Android key is kept in software, which the relying party does
     /// not take.
     Software,
+    /// The Android key is kept, or was attested, below the security level
+    /// the key attestation check takes.
+    SecurityLevel,
+    /// The Android key was made for no app the key attestation check
+    /// takes, by its package and the certificates it is signed with.
+    AndroidApp,
     /// The attestation's signature does not hold.
     AttestationSignature,
     /// A certificate of the Android key's chain is one Google's status
@@ -198,6 +208,7 @@ impl Kind {
             Self::Configuration => "configuration",
             Self::RpId => "rp_id",
             Self::AppId => "app_id",
+            Self::AndroidApps => "android_apps",
             Self::Origins => "origins",
             Self::TopOrigins => "top_origins",
             Self::Algorithms => "algorithms",
@@ -247,6 +258,8 @@ impl Kind {
             Self::Nonce => "nonce",
             Self::KeyDescription => "key_description",
             Self::Software => "software",
+            Self::SecurityLevel => "security_level",
+            Self::AndroidApp => "android_app",
             Self::AttestationSignature => "attestation_signature",
             Self::Revoked => "revoked",
             Self::Chain => "chain",
@@ -266,6 +279,9 @@ impl Kind {
             Self::RpId => "the relying party's id is not a domain written in lower case",
             Self::AppId => {
                 "the App IDs are none, or one is not a Team ID, a dot and a bundle ID, or is given twice"
+            }
+            Self::AndroidApps => {
+                "the Android apps are none, or one is not a package name with its signing certificates' SHA-256, or is given twice"
             }
             Self::Origins => {
                 "the origins are none, or one is not an https origin, http on localhost or an Android app's, or is given twice"
@@ -353,9 +369,11 @@ impl Kind {
             Self::CertInfo => "what the TPM signed is not of this key and this ceremony",
             Self::Nonce => "the certificate Apple made for the passkey is of another ceremony",
             Self::KeyDescription => {
-                "the Android key's description is unreadable, of another ceremony, or of a key not kept for signing for this relying party"
+                "the Android key's description is unreadable, of another challenge, or of a key not made as it must be"
             }
             Self::Software => "the Android key is kept in software",
+            Self::SecurityLevel => "the Android key is kept below the security level taken",
+            Self::AndroidApp => "the Android key was made for no app taken",
             Self::AttestationSignature => "the attestation's signature does not hold",
             Self::Revoked => {
                 "a certificate of the Android key's chain is one Google's status list names"

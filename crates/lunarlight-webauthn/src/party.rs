@@ -502,14 +502,20 @@ fn roots(mut builder: Builder, value: &Value) -> Result<Builder, Error> {
         };
         let mut read = Vec::new();
         for written in texts(listed)? {
-            let der = STANDARD
-                .decode(written)
-                .map_err(|_| Error::new(Kind::Roots))?;
-            read.push(Certificate::read(&der).map_err(|_| Error::new(Kind::Roots))?);
+            read.push(root(written)?);
         }
         builder = builder.roots(format, &read);
     }
     Ok(builder)
+}
+
+/// The root `written` writes, a certificate in DER in base64 with its
+/// padding, as every configuration writes one.
+pub(crate) fn root(written: &str) -> Result<Certificate, Error> {
+    let der = STANDARD
+        .decode(written)
+        .map_err(|_| Error::new(Kind::Roots))?;
+    Certificate::read(&der).map_err(|_| Error::new(Kind::Roots))
 }
 
 /// The text of the member `name`, where it has one.

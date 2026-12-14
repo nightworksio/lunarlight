@@ -283,7 +283,7 @@ fn root_of(written: &str) -> Certificate {
 
 /// The certificate `written` writes in base64, as a root is read.
 fn root_or(written: &str) -> Result<Certificate, Error> {
-    super::root(written)
+    crate::party::root(written)
 }
 
 #[test]

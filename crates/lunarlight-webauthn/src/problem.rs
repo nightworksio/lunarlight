@@ -47,6 +47,11 @@ fn setting(kind: Kind) -> Option<(&'static str, &'static str, &'static str)> {
             UNBUILT,
             "List each App ID once, as the app's Team ID, a dot and its bundle ID: ABCDE12345.com.example.app.",
         ),
+        Kind::AndroidApps => (
+            "An Android app is not one a key attestation names an app by.",
+            UNBUILT,
+            "List each app once, by its package name and the SHA-256 of each certificate it is signed with, in base64url.",
+        ),
         Kind::Origins => (
             "An origin is one no browser writes.",
             UNBUILT,
@@ -166,6 +171,9 @@ mod tests {
             (Kind::Random, UNBEGUN, "source of random"),
             (Kind::Record, UNREAD, "whole"),
             (Kind::AppId, UNBUILT, "Team ID"),
+            (Kind::AndroidApps, UNBUILT, "package name"),
+            (Kind::AndroidApp, REFUSED, PROBED),
+            (Kind::SecurityLevel, REFUSED, PROBED),
             (Kind::AppKey, UNREAD, "last assertion"),
             (Kind::KeyId, REFUSED, PROBED),
             (Kind::Ceremony, UNREAD, "sealed"),

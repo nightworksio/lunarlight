@@ -64,6 +64,14 @@
 //!   it afterwards, each counted, for the App IDs and the [`Environment`]s
 //!   it takes, built by [`AppAttest::builder`] or read from JSON by
 //!   [`AppAttest::from_json`].
+//! - [`AndroidAttest`], Android's key attestation outside Web
+//!   Authentication, App Attest's counterpart: the chain an app's key in
+//!   an Android phone's keystore answers, its description holding the
+//!   challenge, the key's [`SecurityLevel`] and the [`AndroidApp`] it was
+//!   made for, checked to [`ANDROID_ATTESTATION_ROOTS`] and against
+//!   Google's status list where it is handed over, built by
+//!   [`AndroidAttest::builder`] or read from JSON by
+//!   [`AndroidAttest::from_json`].
 //! - [`AuthenticatorData`], the authenticator's data read within bounds:
 //!   attested data and extensions only where the flags say, and nothing
 //!   after them.
@@ -95,6 +103,7 @@
 // sum is checked or saturating, and says why it cannot pass its bound.
 #![deny(clippy::arithmetic_side_effects)]
 
+mod android_attest;
 mod app_attest;
 mod attestation;
 mod auth_data;
@@ -115,6 +124,10 @@ mod tables;
 #[cfg(test)]
 mod testing;
 
+pub use android_attest::{
+    ANDROID_ATTESTATION_ROOTS, AndroidApp, AndroidAttest, AndroidAttestBuilder, AndroidAttested,
+    SecurityLevel,
+};
 pub use app_attest::{
     APP_ATTESTATION_ROOT, AppAsserted, AppAttest, AppAttestBuilder, AppAttested, AppKey,
     Environment, MOST_APP_ID_BYTES,

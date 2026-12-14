@@ -38,6 +38,14 @@
 //!   "client_data_hash" }`. `ok` is `{ "key", "validation_category",
 //!   "bundle_version" }`.
 //! - `app-attest/key/`: `{ "key" }`. `ok` is the text written again.
+//! - `android-attest/configuration/`: `{ "configuration" }`, Android's key
+//!   attestation's. `ok` is `true`.
+//! - `android-attest/attestation/`: `{ "configuration", "chain",
+//!   "challenge", "now" }`, the chain a list of certificates' DER and the
+//!   challenge bytes, each in base64url. `ok` is `{ "key", "package",
+//!   "version", "security_level" }`: the key's DER `SubjectPublicKeyInfo`
+//!   in base64url, the app's package name and version code, and the name
+//!   of the security level.
 //!
 //! `expect` is `{ "ok": … }` or `{ "error": <kind> }`, the kinds of
 //! `lunarlight_webauthn::Kind`, in the order a ceremony is checked in.
@@ -80,6 +88,17 @@
 //!   client data's hash, answered at a moment its credential certificate
 //!   holds, and changed in what it is checked with. Its other cases are it
 //!   changed so that it fails one check as it is read.
+//! - `android-attest/attestation/google/` are the sample chains of
+//!   Google's key attestation library, under the Apache License 2.0
+//!   (<https://github.com/google/android-key-attestation>, its test
+//!   resources): a key on P-256 and one of RSA in the trusted environment,
+//!   chained to Google's root, and one of RSA in `StrongBox` under a root
+//!   of its own, each made with the challenge `abc` for the system's apps,
+//!   answered at a moment their authorities hold and changed in what they
+//!   are checked with; its sample of a key on P-256 in `StrongBox` names an
+//!   issuer that is not the certificate after it. `android-attest/attestation/made/`
+//!   are chains made for these vectors under a root of their own, each
+//!   with the key's description a case needs.
 //! - `app-attest/attestation/made/` and `app-attest/assertion/` are made
 //!   for these vectors: a chain under a root of their own, which each
 //!   configuration gives, and a key that signs each assertion.
@@ -96,7 +115,7 @@ mod runner {
     use lunarlight_testkit::vectors::{self, Vector, unhex};
     use lunarlight_testkit::{FakeRandom, answered};
     use lunarlight_webauthn::{
-        AppAttest, AppKey, AuthenticationResponse, Ceremony, CredentialRecord, Error,
+        AndroidAttest, AppAttest, AppKey, AuthenticationResponse, Ceremony, CredentialRecord, Error,
         RegistrationResponse, RelyingParty, User,
     };
     use serde_json::{Value as Json, json};
@@ -234,6 +253,39 @@ mod runner {
         }))
     }
 
+    fn android_attestation(input: &Json) -> Result<Json, Error> {
+        let check = AndroidAttest::from_json(text(&input["configuration"]).as_bytes())?;
+        let chain: Vec<Vec<u8>> = input["chain"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|certificate| lunarlight_crypto::decode_base64url(text(certificate)).unwrap())
+            .collect();
+        let verifier = RustCrypto::verifying();
+        let attested = answered(check.attest(
+            &verifier,
+            &chain,
+            &bytes(input, "challenge"),
+            now(input),
+        ))
+        .unwrap()?;
+        Ok(json!({
+            "key": lunarlight_crypto::encode_base64url(&attested.key().to_spki()),
+            "package": attested.package(),
+            "version": attested.version(),
+            "security_level": attested.security_level().name(),
+        }))
+    }
+
+    fn android_attest_case(case: &str, input: &Json) -> Result<Json, Error> {
+        match case.split('/').nth(1) {
+            Some("configuration") => AndroidAttest::from_json(text(&input["configuration"]).as_bytes())
+                .map(|_| json!(true)),
+            Some("attestation") => android_attestation(input),
+            _ => panic!("a case the runner does not know: {case}"),
+        }
+    }
+
     fn app_attest_case(case: &str, input: &Json) -> Result<Json, Error> {
         match case.split('/').nth(1) {
             Some("configuration") => app_attest(input).map(|_| json!(true)),
@@ -249,6 +301,7 @@ mod runner {
     fn answer_case(case: &str, input: &Json) -> Json {
         let answer = match case.split('/').next() {
             Some("app-attest") => app_attest_case(case, input),
+            Some("android-attest") => android_attest_case(case, input),
             Some("configuration") => party(input).map(|_| json!(true)),
             Some("registration-options") => registration_options(input),
             Some("authentication-options") => authentication_options(input),

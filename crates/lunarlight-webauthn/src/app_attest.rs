@@ -56,8 +56,6 @@
 //! Apple asks the server to hold to a value of its own, so neither is read
 //! here: no App ID a check takes is written as such a requirement.
 
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
 use lunarlight_cbor::{Document, Item, Limits};
 use lunarlight_crypto::x509::{Certificate, ChainError, Check};
@@ -67,7 +65,7 @@ use serde_json::Value;
 use crate::attestation::{AttestationObject, NONCE, X5c, certificates, chain, holds, nonce};
 use crate::auth_data::AuthenticatorData;
 use crate::error::{Error, Kind};
-use crate::party::{MOST_CONFIGURATION_BYTES, listed_once, texts};
+use crate::party::{MOST_CONFIGURATION_BYTES, listed_once, root, texts};
 
 mod key;
 
@@ -602,14 +600,6 @@ fn read_assertion(assertion: &[u8]) -> Result<(Vec<u8>, Vec<u8>), Error> {
     signature
         .zip(auth_data)
         .ok_or_else(|| Kind::Assertion.into())
-}
-
-/// The root `written` writes, a certificate in DER in base64 with padding.
-fn root(written: &str) -> Result<Certificate, Error> {
-    let der = STANDARD
-        .decode(written)
-        .map_err(|_| Error::new(Kind::Roots))?;
-    Certificate::read(&der).map_err(|_| Error::new(Kind::Roots))
 }
 
 /// Whether `app_id` is written as an App ID is: a Team ID of ten capital

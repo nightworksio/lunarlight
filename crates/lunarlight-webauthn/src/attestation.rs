@@ -38,6 +38,7 @@ mod packed;
 mod tpm;
 mod u2f;
 
+pub(crate) use android::{Description, KEY_DESCRIPTION};
 pub(crate) use apple::{NONCE, nonce};
 
 /// The most statements a `compound` attestation carries: room for one of
@@ -373,7 +374,7 @@ async fn signed_by<V: Verifier + ?Sized>(
 /// [`Attestation::Certified`] where it reaches one of them, and
 /// [`Attestation::Uncertified`] where it reaches none and the relying party
 /// allows that.
-async fn rooted<V: Verifier + ?Sized>(
+pub(crate) async fn rooted<V: Verifier + ?Sized>(
     verifier: &V,
     trust: &Trust<'_>,
     chain: &[Certificate],

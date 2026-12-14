@@ -16,6 +16,9 @@
 //! whose certificates the list names is refused, after the signature and
 //! before the chain is checked to the roots, so that a revoked key is
 //! refused as that whether its chain reaches a root or not.
+//!
+//! The description is read here for Android's key attestation outside Web
+//! Authentication too, which also reads the app it names.
 
 use lunarlight_crypto::Verifier;
 use lunarlight_crypto::der::{self, Class, Reader, Tag};
@@ -26,12 +29,13 @@ use crate::party::Keystore;
 use crate::record::Attestation;
 
 /// The extension the key's description is written in.
-const KEY_DESCRIPTION: &str = "1.3.6.1.4.1.11129.2.1.17";
+pub(crate) const KEY_DESCRIPTION: &str = "1.3.6.1.4.1.11129.2.1.17";
 
 /// The authorizations read here, by their numbers.
 const PURPOSE: u32 = 1;
 const ALL_APPLICATIONS: u32 = 600;
 const ORIGIN: u32 = 702;
+const APPLICATION: u32 = 709;
 
 /// The purpose of a key that signs (`KM_PURPOSE_SIGN`).
 const SIGN: &[u8] = &[2];
@@ -88,13 +92,13 @@ pub(super) async fn checked<V: Verifier + ?Sized>(
 }
 
 /// What a key's description says, as far as it is read here.
-struct Description<'a> {
+pub(crate) struct Description<'a> {
     /// Where the attestation was made.
     attested: u8,
     /// Where the key is kept.
     kept: u8,
     /// The challenge the key was certified for.
-    challenge: &'a [u8],
+    pub(crate) challenge: &'a [u8],
     /// What the operating system enforces.
     software: Authorizations<'a>,
     /// What the keystore's secure hardware enforces.
@@ -106,7 +110,7 @@ impl<'a> Description<'a> {
     /// its two versions and security levels, the challenge, the key's
     /// unique id, and its two lists of authorizations, in that order.
     /// Fields a later version adds after them are passed over.
-    fn read(value: &'a [u8]) -> Option<Self> {
+    pub(crate) fn read(value: &'a [u8]) -> Option<Self> {
         let mut fields = Reader::new(der::whole(value, Tag::SEQUENCE)?);
         fields.element(Tag::INTEGER)?;
         let attested = level(fields.element(Tag::ENUMERATED)?)?;
@@ -130,12 +134,43 @@ impl<'a> Description<'a> {
     /// those of a generated key that signs, and one of them names each.
     fn made_to_sign(&self) -> bool {
         let lists = [&self.software, &self.hardware];
-        let origins = lists.iter().filter_map(|list| list.origin);
         let purposes = lists.iter().filter_map(|list| list.purpose.as_ref());
-        origins.clone().count() > 0
-            && origins.clone().all(|origin| origin == GENERATED)
+        self.generated()
             && purposes.clone().count() > 0
             && purposes.clone().all(|purpose| signs(purpose))
+    }
+
+    /// Whether the keystore made the key rather than took it in from
+    /// outside, as both lists together say: each that names the key's
+    /// origin names a generated key's, and one of them names it.
+    pub(crate) fn generated(&self) -> bool {
+        let lists = [&self.software, &self.hardware];
+        let origins = lists.iter().filter_map(|list| list.origin);
+        origins.clone().count() > 0 && origins.clone().all(|origin| origin == GENERATED)
+    }
+
+    /// Whether either list lets any app use the key.
+    pub(crate) const fn for_all_applications(&self) -> bool {
+        self.software.all_applications || self.hardware.all_applications
+    }
+
+    /// The lower of where the attestation was made and where the key is
+    /// kept: 0 for software, 1 for the trusted environment and 2 for a
+    /// secure chip.
+    pub(crate) fn level(&self) -> u8 {
+        self.attested.min(self.kept)
+    }
+
+    /// Whether the secure hardware itself says the keystore made the key.
+    pub(crate) fn generated_in_hardware(&self) -> bool {
+        self.hardware.origin == Some(GENERATED)
+    }
+
+    /// The content of each field naming the app the key was made for, the
+    /// operating system's and the hardware's, in that order: an
+    /// `OCTET STRING` holding the app's `AttestationApplicationId`.
+    pub(crate) fn applications(&self) -> Vec<&'a [u8]> {
+        [&self.software.applications[..], &self.hardware.applications[..]].concat()
     }
 
     /// Whether the key is kept and was attested in the phone's secure
@@ -143,7 +178,7 @@ impl<'a> Description<'a> {
     fn in_hardware(&self) -> bool {
         self.attested != SOFTWARE
             && self.kept != SOFTWARE
-            && self.hardware.origin == Some(GENERATED)
+            && self.generated_in_hardware()
             && self
                 .hardware
                 .purpose
@@ -167,12 +202,15 @@ fn level(content: &[u8]) -> Option<u8> {
 }
 
 /// What a list of authorizations says, as far as it is read here: the
-/// key's purposes, its origin, and whether any app may use it.
+/// key's purposes, its origin, whether any app may use it, and the app it
+/// was made for, each time it is written, which a reader of that app
+/// holds to once.
 #[derive(Default)]
 struct Authorizations<'a> {
     purpose: Option<Vec<&'a [u8]>>,
     origin: Option<&'a [u8]>,
     all_applications: bool,
+    applications: Vec<&'a [u8]>,
 }
 
 impl<'a> Authorizations<'a> {
@@ -204,6 +242,7 @@ impl<'a> Authorizations<'a> {
                 ORIGIN => {
                     read.origin = Some(der::whole(field.content(), Tag::INTEGER)?);
                 }
+                APPLICATION => read.applications.push(field.content()),
                 _ => {}
             }
         }
