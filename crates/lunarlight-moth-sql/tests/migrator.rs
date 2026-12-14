@@ -15,7 +15,7 @@ mod migrator {
     use lunarlight_clock::Timer;
     use lunarlight_moth_sql::{
         Applied, Database, Ddl, Dialect, Migrated, Migration, MigrationError, Migrations,
-        Migrator, Repair, SetError, Sql, State, migrations,
+        Migrator, Repair, SetError, Sql, migrations,
     };
     use lunarlight_store::{
         Answer, Kv, Leases, Pair, SqlKv, Stamped, Statement, StoreError, Taken, Versionstamp,
@@ -143,10 +143,11 @@ mod migrator {
             .unwrap()
     }
 
-    fn states(entries: &[lunarlight_moth_sql::Entry]) -> Vec<(i64, State)> {
+    /// Where each entry stands, by its version and the name of its state.
+    fn states(entries: &[lunarlight_moth_sql::Entry]) -> Vec<(i64, &'static str)> {
         entries
             .iter()
-            .map(|entry| (entry.version, entry.state))
+            .map(|entry| (entry.version, entry.state.name()))
             .collect()
     }
 
@@ -195,7 +196,7 @@ mod migrator {
         let entries = runner.status(&all).await.unwrap();
         assert_eq!(
             states(&entries),
-            [(1, State::Done), (2, State::Done), (3, State::Done)]
+            [(1, "done"), (2, "done"), (3, "done")]
         );
         assert!(entries.iter().all(|entry| entry.ran_at.is_some()));
         assert!(free(&sqlite, &timer).await, "the lease was let go");
@@ -207,7 +208,7 @@ mod migrator {
         let (sqlite, timer) = (database().await, Passing::default());
         let runner = migrator(&sqlite, &sqlite, &timer, "web-1");
         let entries = runner.status(&list(&[NOTES, TAGS])).await.unwrap();
-        assert_eq!(states(&entries), [(1, State::Pending), (2, State::Pending)]);
+        assert_eq!(states(&entries), [(1, "pending"), (2, "pending")]);
         assert!(entries.iter().all(|entry| entry.ran_at.is_none()));
         assert_eq!(tables(&sqlite).await, Vec::<String>::new());
     }
@@ -420,7 +421,7 @@ mod migrator {
         let entries = runner.status(&list(&[NOTES, BROKEN, LINKS])).await.unwrap();
         assert_eq!(
             states(&entries),
-            [(1, State::Done), (2, State::Pending), (3, State::Pending)]
+            [(1, "done"), (2, "pending"), (3, "pending")]
         );
         assert!(free(&sqlite, &timer).await, "the lease was let go");
         // Mended, it runs from its start.
@@ -450,7 +451,7 @@ mod migrator {
         );
         let mended = list(&[NOTES, TAGS]);
         let entries = runner.status(&mended).await.unwrap();
-        assert_eq!(states(&entries), [(1, State::Done), (2, State::Unfinished)]);
+        assert_eq!(states(&entries), [(1, "done"), (2, "unfinished")]);
         assert_eq!(
             runner.run(&mended).await,
             Err(MigrationError::Unfinished {
@@ -484,7 +485,7 @@ mod migrator {
         assert_eq!(runner.repair(&mended, 2, Repair::Done).await, Ok(true));
         assert_eq!(runner.repair(&mended, 2, Repair::Done).await, Ok(false));
         let entries = runner.status(&mended).await.unwrap();
-        assert_eq!(states(&entries), [(1, State::Done), (2, State::Done)]);
+        assert_eq!(states(&entries), [(1, "done"), (2, "done")]);
         assert_eq!(runner.run(&mended).await.unwrap().ran, Vec::<Applied>::new());
         assert_eq!(
             runner.repair(&mended, 9, Repair::Done).await,
@@ -528,7 +529,7 @@ mod migrator {
         )
         .unwrap();
         assert_eq!(runner.run(&queue).await.unwrap().ran, applied(&[(1, "jobs")]));
-        assert_eq!(states(&runner.status(&queue).await.unwrap()), [(1, State::Done)]);
+        assert_eq!(states(&runner.status(&queue).await.unwrap()), [(1, "done")]);
         assert_eq!(recorded(&sqlite).await, [(1, "done".to_owned())]);
     }
 
