@@ -112,6 +112,19 @@ export class Decimal {
         );
     }
 
+    /**
+     * The number `written`, which a JSON reader read as one, so that it has a digit.
+     *
+     * @throws {RangeError} where it has none, which is a fault of the caller
+     */
+    static written(written: string): Decimal {
+        const number = Decimal.read(written);
+        if (number === undefined) {
+            throw new RangeError(`${JSON.stringify(written)} writes no number`);
+        }
+        return number;
+    }
+
     /** Zero. */
     static zero(): Decimal {
         return new Decimal(false, '', 0);

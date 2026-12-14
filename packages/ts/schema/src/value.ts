@@ -55,9 +55,9 @@ function saidOf(node: Node): Said {
         case 'bool':
             return { kind: 'boolean', value: said === true };
         case 'number': {
-            // `json` reads no number without a digit, so this is never zero for want of one.
+            // `json` reads no number without a digit.
             const written = String(said);
-            return { kind: 'number', number: Decimal.read(written) ?? Decimal.zero(), written };
+            return { kind: 'number', number: Decimal.written(written), written };
         }
         case 'string':
             return { kind: 'string', text: String(said) };

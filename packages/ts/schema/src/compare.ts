@@ -33,6 +33,7 @@ import {
     type Struct,
     type Type,
 } from './model.ts';
+import { held } from './found.ts';
 import { Decimal } from './number.ts';
 
 /**
@@ -101,11 +102,9 @@ export function compare(before: Model, after: Model): Change[] {
 
 /** Whether two values of a closed set are one: numbers as numbers. */
 function sameValue(one: Constant, other: Constant): boolean {
+    // A number of a closed set is one a schema's JSON wrote.
     if (one.kind === 'number' && other.kind === 'number') {
-        const [left, right] = [Decimal.read(one.written), Decimal.read(other.written)];
-        if (left !== undefined && right !== undefined) {
-            return left.compare(right) === 0;
-        }
+        return Decimal.written(one.written).compare(Decimal.written(other.written)) === 0;
     }
     return same(one, other);
 }
@@ -166,11 +165,9 @@ class Comparer {
             after.kind === 'untagged' &&
             before.options.length === after.options.length
         ) {
+            // Both have as many options, so each has its other.
             for (const [place, one] of before.options.entries()) {
-                const other = after.options[place];
-                if (other !== undefined) {
-                    this.type(`${at}|${place}`, one, other);
-                }
+                this.type(`${at}|${place}`, one, held(after.options, place));
             }
         } else if (before.kind === 'alias' && after.kind === 'alias') {
             this.type(at, before.type, after.type);
@@ -246,11 +243,9 @@ class Comparer {
             after.kind === 'tuple' &&
             before.items.length === after.items.length
         ) {
+            // Both have as many items, so each has its other.
             for (const [place, one] of before.items.entries()) {
-                const other = after.items[place];
-                if (other !== undefined) {
-                    this.type(`${at}[${place}]`, one, other);
-                }
+                this.type(`${at}[${place}]`, one, held(after.items, place));
             }
         } else if (before.kind === 'inline' && after.kind === 'inline') {
             this.shape(at, before.shape, after.shape);
