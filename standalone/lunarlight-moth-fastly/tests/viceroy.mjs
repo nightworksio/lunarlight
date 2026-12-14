@@ -59,12 +59,14 @@ try {
     const answer = await fetch(`${url}${path}`, request);
     return { status: answer.status, headers: answer.headers, body: await answer.text() };
   };
-  const expect = (what, found, wanted) => {
+  // Notes where what was found is not what was wanted, so that the run tells each
+  // failure at its end rather than the first alone.
+  const checkEqual = (what, found, wanted) => {
     if (found !== wanted) failures.push(`${what}: ${JSON.stringify(found)}, not ${JSON.stringify(wanted)}`);
   };
 
   // The start ran before the first request was answered.
-  expect("GET /started, first", `${first.status} ${await first.text()}`, "200 true");
+  checkEqual("GET /started, first", `${first.status} ${await first.text()}`, "200 true");
 
   // Each request's id is 16 random bytes in hexadecimal, or the one the client sent.
   const drawn = await ask("/started");
@@ -73,24 +75,24 @@ try {
   const other = (await ask("/started")).headers.get("x-request-id");
   if (other === id) failures.push(`two requests were given the one id ${id}`);
   const kept = await ask("/started", { headers: { "x-request-id": "client-7" } });
-  expect("a request id the client sent", kept.headers.get("x-request-id"), "client-7");
+  checkEqual("a request id the client sent", kept.headers.get("x-request-id"), "client-7");
 
   // A request is routed by its path, and a refusal answered as a problem.
   const missing = await ask("/nowhere");
-  expect("GET /nowhere", missing.status, 404);
-  expect("GET /nowhere's type", missing.headers.get("content-type"), "application/problem+json");
+  checkEqual("GET /nowhere", missing.status, 404);
+  checkEqual("GET /nowhere's type", missing.headers.get("content-type"), "application/problem+json");
   const unallowed = await ask("/started", { method: "DELETE" });
-  expect("DELETE /started", unallowed.status, 405);
+  checkEqual("DELETE /started", unallowed.status, 405);
   const allowed = (unallowed.headers.get("allow") ?? "").split(", ");
   if (!allowed.includes("GET")) failures.push(`DELETE /started's Allow: ${allowed.join(", ")}`);
   const head = await ask("/started", { method: "HEAD" });
-  expect("HEAD /started", `${head.status} ${head.body}`, "200 ");
+  checkEqual("HEAD /started", `${head.status} ${head.body}`, "200 ");
 
   // A body is read as far as the application reads one, sixteen bytes.
   const echoed = await ask("/echo", { method: "POST", body: "sixteen bytes ok" });
-  expect("POST /echo of 16 bytes", `${echoed.status} ${echoed.body}`, "200 sixteen bytes ok");
+  checkEqual("POST /echo of 16 bytes", `${echoed.status} ${echoed.body}`, "200 sixteen bytes ok");
   const announced = await ask("/echo", { method: "POST", body: "seventeen bytes!!" });
-  expect("POST /echo of 17 bytes, announced", announced.status, 413);
+  checkEqual("POST /echo of 17 bytes, announced", announced.status, 413);
   // A body sent in chunks announces no length, and is read to one byte past the limit.
   const chunks = new ReadableStream({
     start(controller) {
@@ -100,16 +102,16 @@ try {
     },
   });
   const streamed = await ask("/echo", { method: "POST", body: chunks, duplex: "half" });
-  expect("POST /echo of 17 bytes, in chunks", streamed.status, 413);
+  checkEqual("POST /echo of 17 bytes, in chunks", streamed.status, 413);
 
   // The KV store keeps a note, and a note replaced.
-  expect("GET /notes/greeting, none", (await ask("/notes/greeting")).status, 404);
-  expect("PUT /notes/greeting", (await ask("/notes/greeting", { method: "PUT", body: "hello" })).status, 204);
+  checkEqual("GET /notes/greeting, none", (await ask("/notes/greeting")).status, 404);
+  checkEqual("PUT /notes/greeting", (await ask("/notes/greeting", { method: "PUT", body: "hello" })).status, 204);
   const made = await ask("/notes/greeting");
-  expect("GET /notes/greeting, made", `${made.status} ${made.body}`, "200 hello");
-  expect("PUT /notes/greeting, again", (await ask("/notes/greeting", { method: "PUT", body: "hi" })).status, 204);
+  checkEqual("GET /notes/greeting, made", `${made.status} ${made.body}`, "200 hello");
+  checkEqual("PUT /notes/greeting, again", (await ask("/notes/greeting", { method: "PUT", body: "hi" })).status, 204);
   const replaced = await ask("/notes/greeting");
-  expect("GET /notes/greeting, replaced", `${replaced.status} ${replaced.body}`, "200 hi");
+  checkEqual("GET /notes/greeting, replaced", `${replaced.status} ${replaced.body}`, "200 hi");
 } catch (error) {
   failures.push(String(error));
 } finally {
