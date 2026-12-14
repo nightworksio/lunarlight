@@ -1,4 +1,5 @@
-// The service `suite.rs` is sent to: one path for each way a service can answer.
+// The service `lunarlight_testkit::hosted::egress_conformance` is sent to: one
+// path for each way a service can answer.
 import { createServer } from "node:http";
 
 // How often an answer without end was given up by whoever read it.
