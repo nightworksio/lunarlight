@@ -119,7 +119,11 @@ fn checked(
     if text.len() > most {
         return Err(refused(MisnamedKind::Long, most));
     }
-    match text.bytes().enumerate().find(|&(at, byte)| !takes(at, byte)) {
+    match text
+        .bytes()
+        .enumerate()
+        .find(|&(at, byte)| !takes(at, byte))
+    {
         Some((at, _)) => Err(refused(MisnamedKind::Byte, at)),
         None => Ok(text.to_owned()),
     }
@@ -209,7 +213,10 @@ mod tests {
         assert_eq!(refused("-orders").at(), 0);
         assert_eq!(refused("my_orders").at(), 2);
         let long = refused(&"a".repeat(MOST_NAME_BYTES + 1));
-        assert_eq!((long.reason(), long.at()), (MisnamedKind::Long, MOST_NAME_BYTES));
+        assert_eq!(
+            (long.reason(), long.at()),
+            (MisnamedKind::Long, MOST_NAME_BYTES)
+        );
         assert!(WorkflowName::new(&"a".repeat(MOST_NAME_BYTES)).is_ok());
     }
 
@@ -217,7 +224,10 @@ mod tests {
     fn an_instance_is_known_by_letters_digits_underscores_and_hyphens() {
         assert_eq!(InstanceId::new("_Order-7").unwrap().as_str(), "_Order-7");
         assert_eq!(InstanceId::new("a").unwrap().to_string(), "a");
-        assert_eq!(InstanceId::new("-a").unwrap_err().reason(), MisnamedKind::Byte);
+        assert_eq!(
+            InstanceId::new("-a").unwrap_err().reason(),
+            MisnamedKind::Byte
+        );
         assert_eq!(InstanceId::new("a b").unwrap_err().at(), 1);
         assert!(InstanceId::new(&"a".repeat(MOST_ID_BYTES)).is_ok());
         let long = InstanceId::new(&"a".repeat(MOST_ID_BYTES + 1)).unwrap_err();
@@ -239,7 +249,10 @@ mod tests {
     fn a_refusal_names_what_was_refused_and_where_and_never_the_byte() {
         let refused = WorkflowName::new("ab!").unwrap_err();
         assert_eq!(refused.kind(), "misnamed");
-        assert_eq!(refused.to_string(), "a workflow's name holds a byte it may not at 2");
+        assert_eq!(
+            refused.to_string(),
+            "a workflow's name holds a byte it may not at 2"
+        );
         let empty = InstanceId::new("").unwrap_err();
         assert_eq!(empty.to_string(), "an instance's id is empty");
         let long = step(&"a".repeat(200)).unwrap_err();

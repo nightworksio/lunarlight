@@ -62,7 +62,13 @@ fn a_run_is_handed_its_input_read_back_as_its_type() {
     let running = workflows.run(orders().name(), &id(), b"milk", Forgetful, Undrawn);
     answered(running).unwrap().unwrap();
     assert_eq!(*seen.lock().unwrap(), ["milk"]);
-    assert_eq!(workflows.names().map(WorkflowName::as_str).collect::<Vec<_>>(), ["orders"]);
+    assert_eq!(
+        workflows
+            .names()
+            .map(WorkflowName::as_str)
+            .collect::<Vec<_>>(),
+        ["orders"]
+    );
 }
 
 #[test]
@@ -72,7 +78,11 @@ fn an_input_that_is_none_of_the_workflows_stops_the_run_as_unreadable() {
     let running = workflows.run(orders().name(), &id(), b"\xff", Forgetful, Undrawn);
     let stopped = answered(running).unwrap().unwrap_err();
     assert_eq!(stopped.reason(), StopKind::Unreadable);
-    assert!(stopped.said().starts_with("the instance's input cannot be read: "));
+    assert!(
+        stopped
+            .said()
+            .starts_with("the instance's input cannot be read: ")
+    );
     assert!(seen.lock().unwrap().is_empty());
 }
 
@@ -92,17 +102,33 @@ fn a_second_workflow_of_one_name_is_refused() {
     let seen = Arc::new(Mutex::new(Vec::new()));
     let workflows = Workflows::new().with(seeing(&seen)).unwrap();
     let doubled = workflows.clone().with(seeing(&seen)).unwrap_err();
-    assert_eq!((doubled.kind(), doubled.name().as_str()), ("doubled", "orders"));
-    assert_eq!(doubled.to_string(), "the application has a workflow `orders` already");
+    assert_eq!(
+        (doubled.kind(), doubled.name().as_str()),
+        ("doubled", "orders")
+    );
+    assert_eq!(
+        doubled.to_string(),
+        "the application has a workflow `orders` already"
+    );
     assert_eq!(format!("{workflows:?}"), r#"{WorkflowName("orders")}"#);
     let declared = seeing(&seen);
     assert_eq!(declared.flow().name().as_str(), "orders");
-    assert_eq!(format!("{declared:?}"), r#"Workflow { flow: Flow(WorkflowName("orders")), .. }"#);
+    assert_eq!(
+        format!("{declared:?}"),
+        r#"Workflow { flow: Flow(WorkflowName("orders")), .. }"#
+    );
 }
 
 #[test]
 fn an_instance_is_started_through_its_flow_once_under_its_id() {
-    let engine = Engine::new(FakeKv::default(), FakeClock::default(), Undrawn, "a", LIFETIME).unwrap();
+    let engine = Engine::new(
+        FakeKv::default(),
+        FakeClock::default(),
+        Undrawn,
+        "a",
+        LIFETIME,
+    )
+    .unwrap();
     let flow = orders();
     let started = answered(flow.start(&engine, &id(), &String::from("milk"))).unwrap();
     assert_eq!(started, Ok(Started::Created));
@@ -128,9 +154,18 @@ impl Record for Unwritable {
 
 #[test]
 fn an_input_that_cannot_be_written_starts_nothing() {
-    let engine = Engine::new(FakeKv::default(), FakeClock::default(), Undrawn, "a", LIFETIME).unwrap();
+    let engine = Engine::new(
+        FakeKv::default(),
+        FakeClock::default(),
+        Undrawn,
+        "a",
+        LIFETIME,
+    )
+    .unwrap();
     let flow: Flow<Unwritable> = Flow::new(WorkflowName::new("orders").unwrap());
-    let refused = answered(flow.start(&engine, &id(), &Unwritable)).unwrap().unwrap_err();
+    let refused = answered(flow.start(&engine, &id(), &Unwritable))
+        .unwrap()
+        .unwrap_err();
     assert_eq!(refused.kind(), "unfit");
     assert_eq!(answered(flow.status(&engine, &id())).unwrap(), Ok(None));
 }

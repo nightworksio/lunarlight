@@ -189,7 +189,10 @@ mod tests {
         ];
         for (stop, kind, ends) in stops {
             assert_eq!((stop.kind(), stop.reason().ends()), (kind, ends));
-            assert!(stop.to_string().starts_with(&format!("the run stopped, {kind}: ")));
+            assert!(
+                stop.to_string()
+                    .starts_with(&format!("the run stopped, {kind}: "))
+            );
         }
         assert_eq!(Stop::asleep(at).until(), Some(at));
         assert_eq!(Stop::lost().until(), None);

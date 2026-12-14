@@ -60,17 +60,16 @@ fn key(workflow: &str, what: &str, id: &str) -> Vec<String> {
 
 /// The instant `at` as milliseconds since the Unix epoch, 0 before it.
 fn millis(at: SystemTime) -> i64 {
-    at.duration_since(UNIX_EPOCH)
-        .map_or(0, |since| i64::try_from(since.as_millis()).unwrap_or(i64::MAX))
+    at.duration_since(UNIX_EPOCH).map_or(0, |since| {
+        i64::try_from(since.as_millis()).unwrap_or(i64::MAX)
+    })
 }
 
 /// The instant `millis` milliseconds after the Unix epoch: the epoch
 /// itself where it is before it, or past what the host's instants count.
 fn instant(millis: i64) -> SystemTime {
     let since = Duration::from_millis(u64::try_from(millis).unwrap_or(0));
-    UNIX_EPOCH
-        .checked_add(since)
-        .unwrap_or(UNIX_EPOCH)
+    UNIX_EPOCH.checked_add(since).unwrap_or(UNIX_EPOCH)
 }
 
 /// An instance as its record keeps it.
@@ -381,7 +380,10 @@ where
             let stopped = Stop::failed(format!(
                 "its runners stopped {lapses} times in a row while they ran it"
             ));
-            (self.ended(&at, found.versionstamp, kept, &stopped).await, held)
+            (
+                self.ended(&at, found.versionstamp, kept, &stopped).await,
+                held,
+            )
         } else {
             let ledger = Arc::new(Ledger {
                 kv: Arc::clone(&self.kv),
@@ -393,7 +395,9 @@ where
             });
             let journal = Arc::clone(&ledger);
             let random = Arc::clone(&self.random);
-            let ran = workflows.run(workflow, id, &kept.input, journal, random).await;
+            let ran = workflows
+                .run(workflow, id, &kept.input, journal, random)
+                .await;
             let Some(held) = ledger.holding() else {
                 return Ok(Came::Elsewhere);
             };
@@ -467,7 +471,11 @@ where
             .set_if(at, kept.written(), Some(versionstamp))
             .await
             .map_err(Stop::unreached)?;
-        Ok(if written.is_some() { came } else { Came::Elsewhere })
+        Ok(if written.is_some() {
+            came
+        } else {
+            Came::Elsewhere
+        })
     }
 
     /// Deletes each value under `prefix`, at the versionstamp it is read
@@ -496,7 +504,11 @@ where
     /// # Errors
     ///
     /// [`InstanceError`] where the store did not answer.
-    pub async fn forget(&self, workflow: &WorkflowName, id: &InstanceId) -> Result<bool, InstanceError> {
+    pub async fn forget(
+        &self,
+        workflow: &WorkflowName,
+        id: &InstanceId,
+    ) -> Result<bool, InstanceError> {
         let (name, id) = (workflow.as_str(), id.as_str());
         let at = key(name, "instances", id);
         let unreached = InstanceError::unreached;
@@ -507,8 +519,13 @@ where
             }
         }
         let record = self.deleted(&at).await.map_err(unreached)?;
-        let mark = self.deleted(&key(name, "done", id)).await.map_err(unreached)?;
-        self.removed(&key(name, "steps", id)).await.map_err(unreached)?;
+        let mark = self
+            .deleted(&key(name, "done", id))
+            .await
+            .map_err(unreached)?;
+        self.removed(&key(name, "steps", id))
+            .await
+            .map_err(unreached)?;
         Ok(record || mark)
     }
 }
@@ -532,7 +549,13 @@ where
     ) -> Result<Started, InstanceError> {
         let (name, id) = (workflow.as_str(), id.as_str());
         let done = key(name, "done", id);
-        if self.kv.get(&done).await.map_err(InstanceError::unreached)?.is_some() {
+        if self
+            .kv
+            .get(&done)
+            .await
+            .map_err(InstanceError::unreached)?
+            .is_some()
+        {
             return Ok(Started::Already);
         }
         let kept = Kept {
@@ -560,8 +583,17 @@ where
     ) -> Result<Option<Status>, InstanceError> {
         let (name, id) = (workflow.as_str(), id.as_str());
         let unreached = |error: StoreError| InstanceError::unreached(error);
-        let Some(found) = self.kv.get(&key(name, "instances", id)).await.map_err(unreached)? else {
-            let done = self.kv.get(&key(name, "done", id)).await.map_err(unreached)?;
+        let Some(found) = self
+            .kv
+            .get(&key(name, "instances", id))
+            .await
+            .map_err(unreached)?
+        else {
+            let done = self
+                .kv
+                .get(&key(name, "done", id))
+                .await
+                .map_err(unreached)?;
             return Ok(done.map(|_| Status::Done));
         };
         let kept = Kept::read(&found.value).ok_or_else(|| {
@@ -635,7 +667,11 @@ impl<K: Kv + Send + 'static, C: Clock + Send + 'static> Ledger<K, C> {
     /// Writes `record` at `key`, once and while the lease holds.
     async fn written(&self, key: &[String], record: Vec<u8>) -> Result<(), Stop> {
         self.holds()?;
-        let written = self.kv.set_if(key, record, None).await.map_err(Stop::unreached)?;
+        let written = self
+            .kv
+            .set_if(key, record, None)
+            .await
+            .map_err(Stop::unreached)?;
         if written.is_none() {
             // Another runner recorded the step first: the instance is its.
             self.keep(None);
@@ -664,7 +700,9 @@ impl<K: Kv + Send + 'static, C: Clock + Send + 'static> Journal for Ledger<K, C>
             std::str::from_utf8(&found.value)
                 .ok()
                 .and_then(|text| text.parse::<i64>().ok())
-                .ok_or_else(|| Stop::unreadable("a sleep's record is not one this version writes"))?
+                .ok_or_else(|| {
+                    Stop::unreadable("a sleep's record is not one this version writes")
+                })?
         } else {
             let wait = i64::try_from(wait.as_millis()).unwrap_or(i64::MAX);
             let until = now.saturating_add(wait);

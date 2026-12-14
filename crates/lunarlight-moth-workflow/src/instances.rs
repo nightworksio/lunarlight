@@ -179,17 +179,30 @@ mod tests {
             Status::Ended,
         ];
         let names: Vec<&str> = statuses.iter().map(Status::name).collect();
-        assert_eq!(names, ["running", "waiting", "paused", "done", "failed", "ended"]);
+        assert_eq!(
+            names,
+            ["running", "waiting", "paused", "done", "failed", "ended"]
+        );
     }
 
     #[test]
     fn an_error_says_its_kind_and_withholds_every_credential() {
         let unfit = InstanceError::unfit("too deep");
-        assert_eq!((unfit.kind(), unfit.reason()), ("unfit", InstanceErrorKind::Unfit));
-        assert_eq!(unfit.to_string(), "the instance's input cannot be written: too deep");
+        assert_eq!(
+            (unfit.kind(), unfit.reason()),
+            ("unfit", InstanceErrorKind::Unfit)
+        );
+        assert_eq!(
+            unfit.to_string(),
+            "the instance's input cannot be written: too deep"
+        );
         let unreached = InstanceError::unreached("postgres://app:hunter2@db/app is down");
         assert_eq!(unreached.kind(), "unreached");
-        assert!(unreached.to_string().starts_with("the instances could not be reached: "));
+        assert!(
+            unreached
+                .to_string()
+                .starts_with("the instances could not be reached: ")
+        );
         assert!(!unreached.said().contains("hunter2"));
     }
 }

@@ -65,7 +65,9 @@ impl Tries {
         }
         if attempt >= self.most() {
             let most = self.most();
-            return Outcome::Spent(format!("its last try, {attempt} of {most}, failed: {reason}"));
+            return Outcome::Spent(format!(
+                "its last try, {attempt} of {most}, failed: {reason}"
+            ));
         }
         match failure.again {
             Again::After(after) => Outcome::Again(after),
@@ -214,7 +216,9 @@ impl Outcome {
             DONE => Some(Self::Done(rest.to_vec())),
             AGAIN => {
                 let millis: [u8; 8] = rest.try_into().ok()?;
-                Some(Self::Again(Duration::from_millis(u64::from_be_bytes(millis))))
+                Some(Self::Again(Duration::from_millis(u64::from_be_bytes(
+                    millis,
+                ))))
             }
             SPENT => std::str::from_utf8(rest)
                 .ok()
@@ -285,14 +289,21 @@ mod tests {
         };
         assert_eq!((none.most(), Tries::ONCE.most(), TRIES.most()), (1, 1, 3));
         let spent = none.decide(1, &Failure::again("down"), None);
-        assert_eq!(spent, Outcome::Spent("its last try, 1 of 1, failed: down".to_owned()));
+        assert_eq!(
+            spent,
+            Outcome::Spent("its last try, 1 of 1, failed: down".to_owned())
+        );
     }
 
     #[test]
     fn a_reason_is_kept_with_every_credential_withheld() {
         let said = "connect failed: postgres://app:hunter2@db/app password=hunter2";
         let failure = Failure::again(said);
-        assert!(!failure.reason().contains("hunter2"), "{}", failure.reason());
+        assert!(
+            !failure.reason().contains("hunter2"),
+            "{}",
+            failure.reason()
+        );
         assert!(!format!("{failure:?}").contains("hunter2"));
         let Outcome::Spent(kept) = Tries::ONCE.decide(1, &failure, None) else {
             panic!("one try is spent at once");

@@ -75,7 +75,9 @@ const TRIES: Tries = Tries {
 };
 
 /// Work that counts its tries in `tries`, and answers each try's key.
-fn counted(tries: &Arc<AtomicU32>) -> impl Fn(Attempt) -> std::future::Ready<Result<String, Failure>> + Send + Sync + 'static {
+fn counted(
+    tries: &Arc<AtomicU32>,
+) -> impl Fn(Attempt) -> std::future::Ready<Result<String, Failure>> + Send + Sync + 'static {
     let tries = Arc::clone(tries);
     move |attempt: Attempt| {
         tries.fetch_add(1, Ordering::SeqCst);
@@ -88,10 +90,14 @@ fn a_step_does_its_work_once_and_a_replay_reads_its_record_back() {
     let notebook = Arc::new(Notebook::default());
     let tries = Arc::new(AtomicU32::new(0));
     let first = steps(&notebook);
-    let value: String = answered(first.run("fetch", TRIES, counted(&tries))).unwrap().unwrap();
+    let value: String = answered(first.run("fetch", TRIES, counted(&tries)))
+        .unwrap()
+        .unwrap();
     assert_eq!(value, "orders/o-1/fetch-1/1");
     let replayed = steps(&notebook);
-    let again: String = answered(replayed.run("fetch", TRIES, counted(&tries))).unwrap().unwrap();
+    let again: String = answered(replayed.run("fetch", TRIES, counted(&tries)))
+        .unwrap()
+        .unwrap();
     assert_eq!((again, tries.load(Ordering::SeqCst)), (value, 1));
     assert_eq!(notebook.keys(), ["fetch-1/1"]);
 }
@@ -102,10 +108,23 @@ fn each_step_of_one_name_in_a_loop_is_a_step_of_its_own() {
     let tries = Arc::new(AtomicU32::new(0));
     let steps = steps(&notebook);
     let keys: Vec<String> = (0..3)
-        .map(|_| answered(steps.run("item", TRIES, counted(&tries))).unwrap().unwrap())
+        .map(|_| {
+            answered(steps.run("item", TRIES, counted(&tries)))
+                .unwrap()
+                .unwrap()
+        })
         .collect();
-    let last: String = answered(steps.run("other", TRIES, counted(&tries))).unwrap().unwrap();
-    assert_eq!(keys, ["orders/o-1/item-1/1", "orders/o-1/item-2/1", "orders/o-1/item-3/1"]);
+    let last: String = answered(steps.run("other", TRIES, counted(&tries)))
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        keys,
+        [
+            "orders/o-1/item-1/1",
+            "orders/o-1/item-2/1",
+            "orders/o-1/item-3/1"
+        ]
+    );
     assert_eq!(last, "orders/o-1/other-1/1");
     assert_eq!(tries.load(Ordering::SeqCst), 4);
 }
@@ -127,7 +146,11 @@ fn a_try_that_may_pass_sleeps_its_wait_and_the_next_run_tries_again() {
     let work = Arc::new(work);
     let asked = |steps: Steps| {
         let work = Arc::clone(&work);
-        async move { steps.run("pay", TRIES, move |attempt| (*work)(attempt)).await }
+        async move {
+            steps
+                .run("pay", TRIES, move |attempt| (*work)(attempt))
+                .await
+        }
     };
     let slept = answered(asked(steps(&notebook))).unwrap().unwrap_err();
     assert_eq!(slept.reason(), StopKind::Asleep);
@@ -145,11 +168,19 @@ fn a_step_tried_as_often_as_it_may_fails_its_instance_with_its_last_reason() {
     notebook.awake.store(true, Ordering::SeqCst);
     let steps = steps(&notebook);
     let down = |_: Attempt| std::future::ready(Err::<String, _>(Failure::again("down")));
-    let stopped = answered(steps.run("pay", TRIES, down)).unwrap().unwrap_err();
+    let stopped = answered(steps.run("pay", TRIES, down))
+        .unwrap()
+        .unwrap_err();
     assert_eq!(stopped.reason(), StopKind::Failed);
     let said = "the step `pay` failed: its last try, 3 of 3, failed: down";
     assert_eq!(stopped.said(), said);
-    let waits: Vec<Duration> = notebook.slept.lock().unwrap().iter().map(|(_, wait)| *wait).collect();
+    let waits: Vec<Duration> = notebook
+        .slept
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|(_, wait)| *wait)
+        .collect();
     assert_eq!(waits, [Duration::from_secs(10), Duration::from_secs(20)]);
 }
 
@@ -158,7 +189,9 @@ fn a_step_that_never_passes_fails_its_instance_at_once() {
     let notebook = Arc::new(Notebook::default());
     let steps = steps(&notebook);
     let refused = |_: Attempt| std::future::ready(Err::<String, _>(Failure::never("refused")));
-    let stopped = answered(steps.run("pay", TRIES, refused)).unwrap().unwrap_err();
+    let stopped = answered(steps.run("pay", TRIES, refused))
+        .unwrap()
+        .unwrap_err();
     assert_eq!(stopped.said(), "the step `pay` failed: refused");
     assert!(notebook.slept.lock().unwrap().is_empty());
 }
@@ -182,9 +215,15 @@ fn a_value_that_cannot_be_written_fails_its_step_for_good() {
     let notebook = Arc::new(Notebook::default());
     let steps = steps(&notebook);
     let work = |_: Attempt| std::future::ready(Ok(Unwritable));
-    let stopped = answered(steps.run("keep", TRIES, work)).unwrap().unwrap_err();
+    let stopped = answered(steps.run("keep", TRIES, work))
+        .unwrap()
+        .unwrap_err();
     assert_eq!(stopped.reason(), StopKind::Failed);
-    assert!(stopped.said().contains("its value cannot be written: "), "{}", stopped.said());
+    assert!(
+        stopped.said().contains("its value cannot be written: "),
+        "{}",
+        stopped.said()
+    );
 }
 
 #[test]
@@ -194,10 +233,18 @@ fn a_record_that_cannot_be_read_back_stops_the_run_as_unreadable() {
     notebook.keep("other-1/1", b"?".to_vec());
     let steps = steps(&notebook);
     let work = |_: Attempt| std::future::ready(Ok(String::new()));
-    let text = answered(steps.run("text", TRIES, work)).unwrap().unwrap_err();
+    let text = answered(steps.run("text", TRIES, work))
+        .unwrap()
+        .unwrap_err();
     assert_eq!(text.reason(), StopKind::Unreadable);
-    assert!(text.said().starts_with("the value of the step `text`: "), "{}", text.said());
-    let other = answered(steps.run("other", TRIES, work)).unwrap().unwrap_err();
+    assert!(
+        text.said().starts_with("the value of the step `text`: "),
+        "{}",
+        text.said()
+    );
+    let other = answered(steps.run("other", TRIES, work))
+        .unwrap()
+        .unwrap_err();
     let said = "the record of the step `other` is not one this version writes";
     assert_eq!((other.reason(), other.said()), (StopKind::Unreadable, said));
 }
@@ -207,9 +254,13 @@ fn a_step_whose_name_is_no_steps_stops_the_run() {
     let notebook = Arc::new(Notebook::default());
     let steps = steps(&notebook);
     let work = |_: Attempt| std::future::ready(Ok(String::new()));
-    let stopped = answered(steps.run("a/b", TRIES, work)).unwrap().unwrap_err();
+    let stopped = answered(steps.run("a/b", TRIES, work))
+        .unwrap()
+        .unwrap_err();
     assert_eq!(stopped.reason(), StopKind::Misnamed);
-    let slept = answered(steps.sleep("", Duration::from_secs(1))).unwrap().unwrap_err();
+    let slept = answered(steps.sleep("", Duration::from_secs(1)))
+        .unwrap()
+        .unwrap_err();
     assert_eq!(slept.reason(), StopKind::Misnamed);
     assert_eq!(notebook.keys(), Vec::<String>::new());
 }
@@ -219,11 +270,19 @@ fn a_sleep_is_a_step_of_its_own_that_answers_once_its_wait_is_over() {
     let notebook = Arc::new(Notebook::default());
     let steps = steps(&notebook);
     let minute = Duration::from_mins(1);
-    let asleep = answered(steps.sleep("cool off", minute)).unwrap().unwrap_err();
+    let asleep = answered(steps.sleep("cool off", minute))
+        .unwrap()
+        .unwrap_err();
     assert_eq!(asleep.reason(), StopKind::Asleep);
     notebook.awake.store(true, Ordering::SeqCst);
     answered(steps.sleep("cool off", minute)).unwrap().unwrap();
-    let slept: Vec<String> = notebook.slept.lock().unwrap().iter().map(|(key, _)| key.clone()).collect();
+    let slept: Vec<String> = notebook
+        .slept
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|(key, _)| key.clone())
+        .collect();
     assert_eq!(slept, ["cool off-1", "cool off-2"]);
 }
 
@@ -231,9 +290,15 @@ fn a_sleep_is_a_step_of_its_own_that_answers_once_its_wait_is_over() {
 fn the_steps_show_their_instance_and_nothing_else_and_can_be_sent() {
     let notebook = Arc::new(Notebook::default());
     let steps = steps(&notebook);
-    assert_eq!((steps.workflow().as_str(), steps.instance().as_str()), ("orders", "o-1"));
+    assert_eq!(
+        (steps.workflow().as_str(), steps.instance().as_str()),
+        ("orders", "o-1")
+    );
     let shown = format!("{steps:?}");
-    assert_eq!(shown, r#"Steps { workflow: WorkflowName("orders"), instance: InstanceId("o-1"), .. }"#);
+    assert_eq!(
+        shown,
+        r#"Steps { workflow: WorkflowName("orders"), instance: InstanceId("o-1"), .. }"#
+    );
     let work = |_: Attempt| std::future::ready(Ok(String::new()));
     drop(sendable(steps.run("send", TRIES, work)));
     let attempt = Attempt {

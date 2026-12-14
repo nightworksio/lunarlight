@@ -122,7 +122,10 @@ mod tests {
     fn each_error_explains_itself_with_its_own_sentence_as_the_detail() {
         let misnamed = InstanceId::new("").unwrap_err();
         let doubled = Doubled(WorkflowName::new("orders").unwrap());
-        let (unfit, unreached) = (InstanceError::unfit("deep"), InstanceError::unreached("down"));
+        let (unfit, unreached) = (
+            InstanceError::unfit("deep"),
+            InstanceError::unreached("down"),
+        );
         let (again, never) = (Failure::again("down"), Failure::never("gone"));
         let stops = [
             Stop::asleep(SystemTime::UNIX_EPOCH),
@@ -138,7 +141,11 @@ mod tests {
             (again.explain(FAILED), again.to_string()),
             (never.explain(FAILED), never.to_string()),
         ];
-        problems.extend(stops.iter().map(|stop| (stop.explain(FAILED), stop.to_string())));
+        problems.extend(
+            stops
+                .iter()
+                .map(|stop| (stop.explain(FAILED), stop.to_string())),
+        );
         for (problem, detail) in problems {
             assert_eq!(problem.code(), FAILED);
             assert!(!problem.what().is_empty() && !problem.todo().is_empty());
@@ -153,7 +160,10 @@ mod tests {
         assert_eq!(failed.what(), "An instance failed.");
         assert_eq!(asleep.what(), "An instance sleeps.");
         let never = Failure::never("gone").explain(FAILED);
-        assert_eq!(never.means(), "The step is not tried again, and its instance fails.");
+        assert_eq!(
+            never.means(),
+            "The step is not tried again, and its instance fails."
+        );
         let unfit = InstanceError::unfit("deep").explain(FAILED);
         assert_eq!(unfit.what(), "An instance's input cannot be written.");
     }

@@ -195,7 +195,8 @@ impl Steps {
                     return Err(Stop::failed(format!("the step `{name}` failed: {reason}")));
                 }
                 None => {
-                    let said = format!("the record of the step `{name}` is not one this version writes");
+                    let said =
+                        format!("the record of the step `{name}` is not one this version writes");
                     return Err(Stop::unreadable(said));
                 }
             }
