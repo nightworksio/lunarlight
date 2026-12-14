@@ -6,7 +6,8 @@
 //! largest DER tag number read, so that every reader takes the same keys
 //! and the same tags; and the lengths, the defaults and the bounds of a
 //! password's hash, so that every implementation makes and reads the same
-//! hashes.
+//! hashes; and the dates and the common name a certificate is made with,
+//! so that every implementation makes the same certificates.
 
 use lunarlight_testkit::tables::Tables;
 use serde_json::json;
@@ -17,6 +18,7 @@ use crate::password::{
     MOST_SALT_BYTES, MOST_WRITTEN_BYTES,
 };
 use crate::vapid::{LIFETIME, MOST_AUDIENCE_BYTES, MOST_LIFETIME, MOST_SUBJECT_BYTES};
+use crate::x509::{FIRST_SECOND, LAST_SECOND, MOST_COMMON_NAME};
 use crate::{
     AUTH_LENGTH, FEWEST_RECORD_BYTES, Limits, ML_DSA_44_LENGTH, ML_DSA_65_LENGTH, ML_DSA_87_LENGTH,
     MOST_PUSH_BYTES, PUSH_RECORD_SIZE, SALT_LENGTH,
@@ -80,6 +82,11 @@ fn the_tables_are_the_constants() {
             "VAPID_MOST_AUDIENCE_BYTES": MOST_AUDIENCE_BYTES,
             "VAPID_MOST_LIFETIME_SECONDS": MOST_LIFETIME.as_secs(),
             "VAPID_MOST_SUBJECT_BYTES": MOST_SUBJECT_BYTES,
+            "X509_MADE": {
+                "first_second": FIRST_SECOND,
+                "last_second": LAST_SECOND,
+                "most_common_name": MOST_COMMON_NAME,
+            },
         }))
         .unwrap();
 }
