@@ -1,6 +1,6 @@
 // Where a text's lines are, one after another, without an index.
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { lineAt, utf8 } from '@nightworksio/lunarlight-bytes';
 
 /**
  * Which line ends a text's lines end at.
@@ -95,19 +95,12 @@ export function split(text: string, ends: Ends = 'all'): Generator<Line, void, u
 }
 
 /**
- * The line of `bytes`, which need not all be UTF-8, that the byte `offset` is on, from 1. A line end
- * is a byte of ASCII, which UTF-8 never puts inside a character, so a line ends where it does
- * whatever the bytes around it are.
+ * The line of `bytes`, which need not all be UTF-8, that the byte `offset` is on, from 1, as `ends`
+ * ends them: counted by `bytes`' `lineAt`, the count a refusal's line is, so that a file has one
+ * count of its lines.
  */
 export function lineIn(bytes: Uint8Array, ends: Ends, offset: number): number {
-    let line = 1;
-    for (const { content, whole } of linesIn(bytes, ends)) {
-        if (content[1] === whole[1] || whole[1] > offset) {
-            break;
-        }
-        line++;
-    }
-    return line;
+    return lineAt(bytes, offset, ends === 'all');
 }
 
 /**
