@@ -20,12 +20,13 @@ use crate::RustCrypto;
 const KEY_LENGTH: usize = 32;
 
 /// The cipher `C` under the key HKDF-SHA256 derives from `key` for
-/// `purpose`, with no salt. The derived bytes are zeroed once the cipher
-/// holds them, and the cipher zeroes its own when it is dropped.
-fn derived<C: KeyInit>(key: &SharedKey, purpose: &str) -> Option<C> {
+/// `sealing`, with no salt and the sealing's info, which names the cipher
+/// where it is not AES-256-GCM. The derived bytes are zeroed once the
+/// cipher holds them, and the cipher zeroes its own when it is dropped.
+fn derived<C: KeyInit>(key: &SharedKey, sealing: Sealing<'_>) -> Option<C> {
     let mut bytes = Zeroizing::new([0; KEY_LENGTH]);
     Hkdf::<Sha256>::new(None, key.secret().expose())
-        .expand(purpose.as_bytes(), bytes.as_mut_slice())
+        .expand_multi_info(&sealing.info(), bytes.as_mut_slice())
         .ok()?;
     C::new_from_slice(bytes.as_slice()).ok()
 }
@@ -42,7 +43,7 @@ fn opened_with<C: AeadInOut + KeyInit>(
     let nonce: &Nonce<C> = nonce.try_into().ok()?;
     let tag: &Tag<C> = tag.try_into().ok()?;
     let mut held = Zeroizing::new(held.to_vec());
-    derived::<C>(key, sealing.purpose)?
+    derived::<C>(key, sealing)?
         .decrypt_inout_detached(nonce, sealing.bound, InOutBuf::from(held.as_mut_slice()), tag)
         .ok()?;
     Some(Secret::new(std::mem::take(&mut *held)))
@@ -65,7 +66,7 @@ fn sealed_with<C: AeadInOut + KeyInit>(
     nonce: &[u8; NONCE_LENGTH],
     plain: &[u8],
 ) -> Option<Vec<u8>> {
-    let cipher = derived::<C>(key, sealing.purpose)?;
+    let cipher = derived::<C>(key, sealing)?;
     let drawn: &Nonce<C> = nonce.as_slice().try_into().ok()?;
     let mut out = Zeroizing::new(Vec::with_capacity(NONCE_LENGTH + plain.len() + TAG_LENGTH));
     out.extend_from_slice(nonce);

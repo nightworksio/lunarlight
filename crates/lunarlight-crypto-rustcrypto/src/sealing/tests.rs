@@ -126,10 +126,12 @@ fn the_port_answers_what_the_plain_methods_answer() {
 }
 
 /// `ghs_minted` sealed with ChaCha20-Poly1305 by libsodium, under the key
-/// HKDF-SHA256 derives from `the App's key` for `token`, bound to `bound`,
-/// its nonce the bytes 0 to 11.
+/// HKDF-SHA256 derives from `the App's key` with the info `token`, a zero
+/// byte and `ChaCha20-Poly1305`, which libsodium's and OpenSSL's HKDF both
+/// derive as `a7e55db1…1c8268ce`, bound to `bound`, its nonce the bytes 0
+/// to 11.
 const SEALED_WITH_CHACHA: &str =
-    "000102030405060708090a0b990537119b7c72ae4ea1e3118a86a97cec3f8508567eafd1a1d3";
+    "000102030405060708090a0b2331508903256f5fb85b5c636dc3de7b469c366cbebcb3b0f60f";
 
 #[test]
 fn a_value_is_sealed_with_chacha20_poly1305_as_libsodium_seals_it() {
