@@ -43,6 +43,7 @@ where
         url: request.get_url_str(),
         version: request.get_version(),
         headers: request.get_headers(),
+        client: request.get_client_ip_addr(),
         body: Box::new(body),
     };
     let (response, after) = match respond(made, SystemRandom, received) {

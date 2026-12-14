@@ -31,6 +31,7 @@ pub(crate) fn received<'h>(
         url,
         version: Version::HTTP_11,
         headers: headers.iter().map(pair),
+        client: None,
         body: Box::new(body),
     }
 }

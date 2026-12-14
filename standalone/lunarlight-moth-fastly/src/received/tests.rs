@@ -22,6 +22,7 @@ fn a_request_is_its_method_its_url_its_version_its_headers_and_its_body() {
         url: "https://notes.example/notes/7?sort=new",
         version: Version::HTTP_2,
         headers: headers.iter().map(|(name, value)| (name, value)),
+        client: Some("192.0.2.7".parse().unwrap()),
         body: Box::new(&b"hello"[..]),
     };
     let request = received.request(None).unwrap();
@@ -37,6 +38,8 @@ fn a_request_is_its_method_its_url_its_version_its_headers_and_its_body() {
     assert_eq!(request.headers()[CONTENT_LENGTH], "5");
     assert_eq!(request.headers().len(), 4);
     assert_eq!(request.body(), b"hello");
+    let peer = request.extensions().get::<Peer>().copied();
+    assert_eq!(peer.map(Peer::subject).as_deref(), Some("192.0.2.7"));
 }
 
 /// Where the requests below are sent.
@@ -68,6 +71,7 @@ fn a_url_that_is_no_uri_is_refused() {
             url,
             version: Version::HTTP_11,
             headers: Vec::<(&HeaderName, &HeaderValue)>::new(),
+            client: None,
             body: Box::new(Broken),
         };
         assert!(
@@ -98,6 +102,7 @@ fn a_body_that_breaks_off_is_refused() {
         url: "https://notes.example/notes",
         version: Version::HTTP_11,
         headers: Vec::<(&HeaderName, &HeaderValue)>::new(),
+        client: None,
         body: Box::new(Broken),
     };
     assert!(matches!(received.request(Some(16)), Err(Unserved::Body)));

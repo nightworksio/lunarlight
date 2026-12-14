@@ -2,15 +2,18 @@
 //! application answers.
 
 use std::io::Read;
+use std::net::IpAddr;
 
 use http::{HeaderMap, HeaderName, HeaderValue, Method, Request, Uri, Version};
+use lunarlight_moth::Peer;
 
 use crate::body;
 use crate::unserved::Unserved;
 
 /// A request as the host received it: its method, its URL, its version and
 /// its headers as Fastly's library holds them, which are the `http` crate's
-/// types, and its body, not yet read.
+/// types, the address of the client that sent it, and its body, not yet
+/// read.
 ///
 /// The body is read through one type, so that reading it is one function
 /// whatever the host hands over.
@@ -23,6 +26,8 @@ pub(crate) struct Received<'h, H> {
     pub(crate) version: Version,
     /// Its headers, in the order they arrived.
     pub(crate) headers: H,
+    /// The address of its client, where Fastly names one.
+    pub(crate) client: Option<IpAddr>,
     /// Its body.
     pub(crate) body: Box<dyn Read + 'h>,
 }
@@ -37,7 +42,8 @@ where
     /// Its target is its whole URL, as a request a proxy forwards names
     /// one: the application routes by its path, and its host stays readable
     /// beside it. Each header is kept, the values of one name in the order
-    /// they arrived.
+    /// they arrived, and the [`Peer`] of its client is put beside it, for
+    /// the application's rate limits.
     ///
     /// # Errors
     ///
@@ -55,6 +61,9 @@ where
         *request.uri_mut() = uri;
         *request.version_mut() = self.version;
         *request.headers_mut() = headers;
+        if let Some(client) = self.client {
+            request.extensions_mut().insert(Peer::new(client));
+        }
         Ok(request)
     }
 }
