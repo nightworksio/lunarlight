@@ -176,6 +176,14 @@ fn helper() { let replay = Replay::new(cassette()); }
         ..test_file("src/lib.rs", text)
     };
     assert_eq!(held(&[shipped]), ["unfinished", "helper"]);
+    let inner = Source {
+        test: false,
+        ..test_file(
+            "src/testing.rs",
+            "#![cfg(test)]\nfn helper() { let replay = Replay::new(cassette()); }\n",
+        )
+    };
+    assert_eq!(held(&[inner]), ["helper"]);
     assert_eq!(
         held(&[test_file("src/lib.rs", "fn broken( {")]),
         [] as [&str; 0]
