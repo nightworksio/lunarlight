@@ -1,0 +1,526 @@
+//! What is done to a message already posted: what it says edited, the
+//! message deleted, pinned or unpinned.
+//!
+//! Each is one request, written from the message as the vendor answered it
+//! when it was posted, and the answer is read as a post's is. What the
+//! vendor answers where the message already is as asked, a message deleted
+//! that is gone or one pinned that was, is read as done: a request sent
+//! again after its answer was lost then finds its work done.
+
+use lunarlight_crypto::{Framing, Parts};
+use lunarlight_http::base::{LED, led};
+use lunarlight_http::percent::{Kept, encode};
+use lunarlight_http::{Method, Request, Response};
+use lunarlight_json::New;
+use lunarlight_secret::{Secret, SecretText};
+
+use crate::answer::{MOST_ANSWER_BYTES, Posted, member, object};
+use crate::error::{Error, Kind};
+use crate::request::{JSON, MATRIX_MESSAGE, activities_url, room_url};
+use crate::target::{Target, Way};
+use crate::thread::Thread;
+use crate::vendor::Vendor;
+use crate::write;
+
+/// The tag a Matrix edit's transaction id is drawn under, from the post's
+/// key, the message's place and the event it edits.
+const EDIT_TXN: &str = "lunarlight-chat/edit/1";
+/// The tag a Matrix redaction's transaction id is drawn under, from the
+/// event it redacts.
+const REDACT_TXN: &str = "lunarlight-chat/redact/1";
+/// The state event that holds a Matrix room's pinned events
+/// (<https://spec.matrix.org/latest/client-server-api/#mroompinned_events>).
+const PINNED_EVENTS: &str = "m.room.pinned_events";
+/// Slack's error of a message that is not there, to delete or to unpin
+/// (<https://docs.slack.dev/reference/methods/chat.delete/>;
+/// <https://docs.slack.dev/reference/methods/pins.remove/>).
+const SLACK_GONE: &str = "message_not_found";
+/// Slack's error of a message to pin that is pinned
+/// (<https://docs.slack.dev/reference/methods/pins.add/>).
+const SLACK_PINNED: &str = "already_pinned";
+/// Slack's error of a message to unpin that is not pinned
+/// (<https://docs.slack.dev/reference/methods/pins.remove/>).
+const SLACK_UNPINNED: &str = "no_pin";
+/// Discord's code of a message that is not there, `10008`, `Unknown
+/// Message`
+/// (<https://discord.com/developers/docs/topics/opcodes-and-status-codes#json-json-error-codes>).
+const DISCORD_NO_MESSAGE: &str = "10008";
+/// Matrix's code of what is not there
+/// (<https://spec.matrix.org/latest/client-server-api/#common-error-codes>).
+const MATRIX_NOT_FOUND: &str = "M_NOT_FOUND";
+/// The status of a message that is not there.
+const NOT_FOUND: u16 = 404;
+
+/// What is done to a message already posted.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum Act {
+    /// What it says is replaced.
+    Edit,
+    /// It is deleted, or redacted on Matrix.
+    Delete,
+    /// It is pinned to its channel or to the account.
+    Pin,
+    /// It is unpinned.
+    Unpin,
+}
+
+impl Act {
+    /// Every act, in the order they are declared.
+    pub const ALL: [Self; 4] = [Self::Edit, Self::Delete, Self::Pin, Self::Unpin];
+
+    /// The act's name, in `snake_case`: the word a vector names it by, the
+    /// same in every language.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Edit => "edit",
+            Self::Delete => "delete",
+            Self::Pin => "pin",
+            Self::Unpin => "unpin",
+        }
+    }
+}
+
+/// The pinned events of a Matrix room, in the order the room holds them.
+///
+/// A room keeps its pins as one list, which is read, changed and written
+/// whole, so a pin of another's is kept as the room holds it.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Pins {
+    events: Vec<String>,
+}
+
+impl Pins {
+    /// The ids of the pinned events, in order.
+    #[must_use]
+    pub fn events(&self) -> &[String] {
+        &self.events
+    }
+
+    /// Whether `message` is pinned.
+    #[must_use]
+    pub fn holds(&self, message: &Posted) -> bool {
+        matrix_id(message).is_some_and(|id| self.events.iter().any(|event| event == id))
+    }
+
+    /// The same pins and `message` after them, where it is a Matrix
+    /// message with an id that is not pinned yet.
+    #[must_use]
+    pub fn with(mut self, message: &Posted) -> Self {
+        if let Some(id) = matrix_id(message).filter(|_| !self.holds(message)) {
+            self.events.push(id.to_owned());
+        }
+        self
+    }
+
+    /// The same pins without `message`.
+    #[must_use]
+    pub fn without(mut self, message: &Posted) -> Self {
+        if let Some(id) = matrix_id(message) {
+            self.events.retain(|event| event != id);
+        }
+        self
+    }
+}
+
+/// The id of `message`, where it is a Matrix message that has one.
+fn matrix_id(message: &Posted) -> Option<&str> {
+    message.id().filter(|_| message.vendor() == Vendor::Matrix)
+}
+
+impl Target {
+    /// The request that makes `message`, posted as message `index` of a
+    /// thread, say message `index` of `thread`, the post as it reads now,
+    /// cut by this target.
+    ///
+    /// The message keeps where it is: in its thread, after the one before
+    /// it. A post that is cut into more messages, or fewer, than it was
+    /// is the caller's to post on or delete the rest of. Slack's Web API
+    /// edits through `chat.update`, a Discord bot or webhook a message it
+    /// posted, a Teams bot an activity, Mastodon a status. A Matrix edit is
+    /// an `m.replace` event, sent under a transaction id drawn from the
+    /// post's key, the message's place and the event, so that each version
+    /// of a post is given a key of its own, and an edit sent again under
+    /// the same key is taken once.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Unsupported`] where `thread` was cut for another vendor, or
+    /// the target edits nothing: a Slack or a Teams webhook, ntfy, Gotify;
+    /// [`Kind::NoPart`] where `thread` has no message `index`;
+    /// [`Kind::BadId`] where `message` is another vendor's or has no id;
+    /// [`Kind::NoKey`] for Matrix, where the post has no key;
+    /// [`Kind::TooNarrow`] where a Matrix edit, which says its text twice,
+    /// is longer than a message may be even with its fallback shortened:
+    /// a message cut to the very bound leaves no room for the edit's own
+    /// members, so a post that may be edited is cut with a few hundred
+    /// bytes to spare.
+    pub fn edit(&self, thread: &Thread, index: usize, message: &Posted) -> Result<Request, Error> {
+        let vendor = self.vendor;
+        if thread.vendor() != vendor {
+            return Err(Error::of(Kind::Unsupported, vendor));
+        }
+        let part = thread
+            .parts
+            .get(index)
+            .ok_or_else(|| Error::of(Kind::NoPart, vendor))?;
+        let id = self.aimed(message)?;
+        let body = write::edit_body(self, &thread.head, part, index == 0, id);
+        let request = match (&self.way, vendor) {
+            (Way::Webhook { url }, Vendor::Discord) => {
+                Request::new(Method::Patch, message_url(url, id))
+            }
+            (Way::Api { base, .. }, Vendor::Slack) => under(Method::Post, base, "chat.update"),
+            (Way::Api { base, place, .. }, Vendor::Discord) => under(
+                Method::Patch,
+                base,
+                &format!("channels/{place}/messages/{}", segment(id)),
+            ),
+            (Way::Api { base, place, .. }, Vendor::Teams) => Request::new(
+                Method::Put,
+                SecretText::plain(format!("{}/{}", activities_url(base, place), segment(id))),
+            ),
+            (Way::Api { base, place, .. }, Vendor::Matrix) => {
+                let most = self
+                    .limits
+                    .most_message()
+                    .or_else(|| self.most_message())
+                    .unwrap_or(usize::MAX);
+                if body.len() > most {
+                    return Err(Error::of(Kind::TooNarrow, vendor));
+                }
+                let key = thread
+                    .key
+                    .as_ref()
+                    .ok_or_else(|| Error::of(Kind::NoKey, vendor))?;
+                let place_of = u64::try_from(index).unwrap_or(u64::MAX);
+                let txn = Parts::new(Framing::BigEndian, EDIT_TXN)
+                    .part(key.as_str())
+                    .part(place_of.to_be_bytes())
+                    .part(id)
+                    .digest()
+                    .half_hex();
+                Request::new(
+                    Method::Put,
+                    SecretText::plain(format!(
+                        "{}/send/{MATRIX_MESSAGE}/{txn}",
+                        room_url(base, place)
+                    )),
+                )
+                .repeatable()
+            }
+            (Way::Server { base, .. }, Vendor::Mastodon) => under(
+                Method::Put,
+                base,
+                &format!("api/v1/statuses/{}", segment(id)),
+            ),
+            _ => return Err(Error::of(Kind::Unsupported, vendor)),
+        };
+        Ok(self.sent(request, Some(body)))
+    }
+
+    /// The request that deletes `message`.
+    ///
+    /// Slack's Web API deletes through `chat.delete`, a Discord bot or
+    /// webhook the message it posted, a Teams bot its activity, Mastodon a
+    /// status. A Matrix message is redacted, under a transaction id drawn
+    /// from its event, so that a homeserver that keeps transactions per
+    /// endpoint never answers it with the redaction of another event.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Unsupported`] where the target deletes nothing: a Slack or a
+    /// Teams webhook, ntfy, Gotify, whose application may post and not
+    /// delete; [`Kind::BadId`] as [`edit`](Self::edit).
+    pub fn delete(&self, message: &Posted) -> Result<Request, Error> {
+        let vendor = self.vendor;
+        let id = self.aimed(message)?;
+        let (request, body) = match (&self.way, vendor) {
+            (Way::Webhook { url }, Vendor::Discord) => {
+                (Request::new(Method::Delete, message_url(url, id)), None)
+            }
+            (Way::Api { base, place, .. }, Vendor::Slack) => (
+                under(Method::Post, base, "chat.delete"),
+                Some(slack_message(place, "ts", id)),
+            ),
+            (Way::Api { base, place, .. }, Vendor::Discord) => (
+                under(
+                    Method::Delete,
+                    base,
+                    &format!("channels/{place}/messages/{}", segment(id)),
+                ),
+                None,
+            ),
+            (Way::Api { base, place, .. }, Vendor::Teams) => (
+                Request::new(
+                    Method::Delete,
+                    SecretText::plain(format!("{}/{}", activities_url(base, place), segment(id))),
+                ),
+                None,
+            ),
+            (Way::Api { base, place, .. }, Vendor::Matrix) => {
+                let txn = Parts::new(Framing::BigEndian, REDACT_TXN)
+                    .part(id)
+                    .digest()
+                    .half_hex();
+                (
+                    Request::new(
+                        Method::Put,
+                        SecretText::plain(format!(
+                            "{}/redact/{}/{txn}",
+                            room_url(base, place),
+                            segment(id)
+                        )),
+                    )
+                    .repeatable(),
+                    Some("{}".to_owned()),
+                )
+            }
+            (Way::Server { base, .. }, Vendor::Mastodon) => (
+                under(
+                    Method::Delete,
+                    base,
+                    &format!("api/v1/statuses/{}", segment(id)),
+                ),
+                None,
+            ),
+            _ => return Err(Error::of(Kind::Unsupported, vendor)),
+        };
+        Ok(self.sent(request, body))
+    }
+
+    /// The request that pins `message`: to its channel on Slack's Web API
+    /// (`pins.add`) and for a Discord bot, to the account's profile on
+    /// Mastodon. A Matrix room's pins are one list, read with
+    /// [`pins`](Self::pins) and written with [`repin`](Self::repin).
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Unsupported`] where the target pins nothing this way: a
+    /// webhook, a Teams bot, Matrix, ntfy, Gotify; [`Kind::BadId`] as
+    /// [`edit`](Self::edit).
+    pub fn pin(&self, message: &Posted) -> Result<Request, Error> {
+        self.pinned(message, Act::Pin)
+    }
+
+    /// The request that unpins `message`, as [`pin`](Self::pin) pins it
+    /// (`pins.remove` on Slack).
+    ///
+    /// # Errors
+    ///
+    /// As [`pin`](Self::pin).
+    pub fn unpin(&self, message: &Posted) -> Result<Request, Error> {
+        self.pinned(message, Act::Unpin)
+    }
+
+    /// The request that pins `message`, or unpins it where `act` is
+    /// [`Act::Unpin`].
+    fn pinned(&self, message: &Posted, act: Act) -> Result<Request, Error> {
+        let vendor = self.vendor;
+        let id = self.aimed(message)?;
+        let pin = act == Act::Pin;
+        let (request, body) = match (&self.way, vendor) {
+            (Way::Api { base, place, .. }, Vendor::Slack) => (
+                under(
+                    Method::Post,
+                    base,
+                    if pin { "pins.add" } else { "pins.remove" },
+                ),
+                Some(slack_message(place, "timestamp", id)),
+            ),
+            (Way::Api { base, place, .. }, Vendor::Discord) => (
+                under(
+                    if pin { Method::Put } else { Method::Delete },
+                    base,
+                    &format!("channels/{place}/messages/pins/{}", segment(id)),
+                ),
+                None,
+            ),
+            (Way::Server { base, .. }, Vendor::Mastodon) => (
+                under(
+                    Method::Post,
+                    base,
+                    &format!(
+                        "api/v1/statuses/{}/{}",
+                        segment(id),
+                        if pin { "pin" } else { "unpin" }
+                    ),
+                ),
+                None,
+            ),
+            _ => return Err(Error::of(Kind::Unsupported, vendor)),
+        };
+        Ok(self.sent(request, body))
+    }
+
+    /// What `response`, the answer to the request of `act` this target
+    /// wrote, says: done, or why not.
+    ///
+    /// A refusal is read as [`read`](Self::read) reads a post's, but where
+    /// the message already is as asked, which is done: on Slack a message
+    /// to delete or to unpin that is not found, one to pin that is pinned
+    /// and one to unpin that is not; a Discord message to delete or unpin
+    /// that is not there (`10008`); a Teams activity, a Matrix event or a
+    /// Mastodon status to delete that is not found.
+    ///
+    /// # Errors
+    ///
+    /// As [`read`](Self::read).
+    pub fn read_act(&self, act: Act, response: &Response) -> Result<(), Error> {
+        match self.read(response) {
+            Ok(_) => Ok(()),
+            Err(error) if self.already(act, &error) => Ok(()),
+            Err(error) => Err(error),
+        }
+    }
+
+    /// Whether `error`, a refusal of `act`, says the message already is as
+    /// asked.
+    fn already(&self, act: Act, error: &Error) -> bool {
+        let code = error.code().unwrap_or_default();
+        let missing = error.status() == Some(NOT_FOUND);
+        match (self.vendor, act) {
+            (Vendor::Slack, Act::Delete) => code == SLACK_GONE,
+            (Vendor::Slack, Act::Pin) => code == SLACK_PINNED,
+            (Vendor::Slack, Act::Unpin) => code == SLACK_UNPINNED || code == SLACK_GONE,
+            (Vendor::Discord, Act::Delete | Act::Unpin) => code == DISCORD_NO_MESSAGE,
+            (Vendor::Matrix, Act::Delete) => missing && code == MATRIX_NOT_FOUND,
+            (Vendor::Teams | Vendor::Mastodon, Act::Delete) => {
+                missing && error.reason() != Kind::Gone
+            }
+            _ => false,
+        }
+    }
+
+    /// The request that reads the pinned events of the Matrix room.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Unsupported`] for a target that is not a Matrix room.
+    pub fn pins(&self) -> Result<Request, Error> {
+        let url = self.pins_url()?;
+        Ok(self.sent(Request::new(Method::Get, SecretText::plain(url)), None))
+    }
+
+    /// What `response`, the answer to the request [`pins`](Self::pins)
+    /// wrote, holds: the room's pinned events, each id as the room holds
+    /// it; none where the room has never pinned one, which Matrix answers
+    /// as `404`.
+    ///
+    /// # Errors
+    ///
+    /// As [`read`](Self::read), and [`Kind::Unsupported`] for a target that
+    /// is not a Matrix room.
+    pub fn read_pins(&self, response: &Response) -> Result<Pins, Error> {
+        self.pins_url()?;
+        if response.status == NOT_FOUND {
+            return Ok(Pins::default());
+        }
+        self.read(response)?;
+        let events = response
+            .body
+            .as_deref()
+            .filter(|body| body.len() <= MOST_ANSWER_BYTES)
+            .and_then(object)
+            .and_then(|read| {
+                let pinned = member(&read, "pinned")?;
+                Some(
+                    pinned
+                        .children()
+                        .filter_map(|event| event.as_str().map(ToOwned::to_owned))
+                        .collect(),
+                )
+            })
+            .unwrap_or_default();
+        Ok(Pins { events })
+    }
+
+    /// The request that sets the pinned events of the Matrix room to
+    /// `pins`.
+    ///
+    /// # Errors
+    ///
+    /// As [`pins`](Self::pins).
+    pub fn repin(&self, pins: &Pins) -> Result<Request, Error> {
+        let url = self.pins_url()?;
+        let events: Vec<&str> = pins.events.iter().map(String::as_str).collect();
+        let body = New::Object(vec![("pinned", New::strings(&events))]).compact();
+        Ok(self.sent(
+            Request::new(Method::Put, SecretText::plain(url)).repeatable(),
+            Some(body),
+        ))
+    }
+
+    /// The URL of the Matrix room's pinned events.
+    fn pins_url(&self) -> Result<String, Error> {
+        match (&self.way, self.vendor) {
+            (Way::Api { base, place, .. }, Vendor::Matrix) => {
+                Ok(format!("{}/state/{PINNED_EVENTS}", room_url(base, place)))
+            }
+            _ => Err(Error::of(Kind::Unsupported, self.vendor)),
+        }
+    }
+
+    /// The id of `message`, where it is this target's vendor's and has one.
+    fn aimed<'p>(&self, message: &'p Posted) -> Result<&'p str, Error> {
+        message
+            .id()
+            .filter(|_| message.vendor() == self.vendor)
+            .ok_or_else(|| Error::of(Kind::BadId, self.vendor))
+    }
+
+    /// `request` with the target's credential and agent, carrying `body`
+    /// as JSON where there is one, reading at most
+    /// [`MOST_ANSWER_BYTES`] of its answer.
+    fn sent(&self, request: Request, body: Option<String>) -> Request {
+        let request = self.identify(self.authorized(request));
+        let request = match body {
+            Some(body) => request
+                .header("Content-Type", SecretText::plain(JSON))
+                .body(body),
+            None => request,
+        };
+        request.at_most(MOST_ANSWER_BYTES)
+    }
+}
+
+/// The URL of the message `id` of the Discord webhook `url`: its path and
+/// `/messages/` and the id, then its query, which names the thread it posts
+/// in (<https://discord.com/developers/docs/resources/webhook#edit-webhook-message>),
+/// its origin shown and the rest held.
+fn message_url(url: &Secret<String>, id: &str) -> SecretText {
+    let whole = url.expose();
+    let (path, query) = whole
+        .split_once('?')
+        .map_or((whole.as_str(), None), |(path, query)| (path, Some(query)));
+    let path = path.trim_end_matches('/');
+    let url = match query {
+        Some(query) => format!("{path}/messages/{}?{query}", segment(id)),
+        None => format!("{path}/messages/{}", segment(id)),
+    };
+    led(&url, LED)
+}
+
+/// A request of `method` to `path` under the API at `base`.
+fn under(method: Method, base: &str, path: &str) -> Request {
+    Request::new(method, SecretText::plain(format!("{base}/{path}")))
+}
+
+/// A Slack message named by its channel and its timestamp, the member
+/// `name` holds.
+fn slack_message(channel: &str, name: &str, ts: &str) -> String {
+    New::Object(vec![
+        ("channel", New::String(channel)),
+        (name, New::String(ts)),
+    ])
+    .compact()
+}
+
+/// `id` as one segment of a path.
+fn segment(id: &str) -> String {
+    encode(id.as_bytes(), Kept::UNRESERVED)
+}
+
+#[cfg(test)]
+mod tests;

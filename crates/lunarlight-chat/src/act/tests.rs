@@ -1,0 +1,626 @@
+use lunarlight_http::IdempotencyKey;
+use lunarlight_testkit::exchange::{header, response as answer};
+use serde_json::{Value as Json, json};
+
+use super::*;
+use crate::{Limits, Mention, Post, Statuses};
+
+fn secret(text: &str) -> Secret<String> {
+    Secret::new(text.to_owned())
+}
+
+fn slack() -> Target {
+    Target::slack(secret("xoxb-hidden"), "C0123").unwrap()
+}
+
+fn discord() -> Target {
+    Target::discord(secret("hidden"), "222").unwrap()
+}
+
+fn discord_hook(url: &str) -> Target {
+    Target::discord_webhook(secret(url)).unwrap()
+}
+
+fn teams() -> Target {
+    Target::teams_bot(
+        "https://smba.example/teams",
+        secret("hidden"),
+        "19:a@thread.tacv2",
+    )
+    .unwrap()
+}
+
+fn matrix() -> Target {
+    Target::matrix("https://m.example", secret("hidden"), "!room:m.example").unwrap()
+}
+
+fn mastodon() -> Target {
+    Target::mastodon("https://social.example", secret("hidden"), Statuses::new()).unwrap()
+}
+
+fn posted(vendor: Vendor, id: &str) -> Posted {
+    Posted::kept(vendor, id).unwrap()
+}
+
+fn post() -> Post {
+    Post::new("Release 2", "Now *ready*.")
+        .unwrap()
+        .key(&IdempotencyKey::new("post-2").unwrap())
+}
+
+fn body(request: &Request) -> Json {
+    serde_json::from_slice(&request.body).unwrap()
+}
+
+/// The method, the URL and the body of `request`, `null` where it has none.
+fn sent(request: &Request) -> (Method, String, Json) {
+    let body = if request.body.is_empty() {
+        Json::Null
+    } else {
+        body(request)
+    };
+    (request.method, request.url.expose().to_string(), body)
+}
+
+#[test]
+fn each_act_is_named_as_a_vector_names_it() {
+    assert_eq!(Act::ALL.map(Act::name), ["edit", "delete", "pin", "unpin"]);
+}
+
+#[test]
+fn a_slack_message_is_edited_deleted_pinned_and_unpinned_by_its_channel_and_ts() {
+    let target = slack();
+    let thread = target.cut(&post()).unwrap();
+    let message = posted(Vendor::Slack, "1503435956.000247");
+    let edit = target.edit(&thread, 0, &message).unwrap();
+    assert_eq!(edit.method, Method::Post);
+    assert_eq!(
+        edit.url.expose().as_str(),
+        "https://slack.com/api/chat.update"
+    );
+    assert_eq!(
+        body(&edit),
+        json!({
+            "channel": "C0123",
+            "ts": "1503435956.000247",
+            "text": "Release 2\n\nNow _ready_.",
+            "blocks": [
+                { "type": "header", "text": { "type": "plain_text", "text": "Release 2", "emoji": true } },
+                { "type": "section", "text": { "type": "mrkdwn", "text": "Now _ready_." } },
+            ],
+        })
+    );
+    assert_eq!(
+        header(&edit, "authorization").as_deref(),
+        Some("Bearer xoxb-hidden")
+    );
+    assert_eq!(header(&edit, "content-type").as_deref(), Some(JSON));
+    assert!(!format!("{edit:?}").contains("hidden"));
+    assert_eq!(edit.most, MOST_ANSWER_BYTES);
+    for (request, url, named) in [
+        (target.delete(&message).unwrap(), "chat.delete", "ts"),
+        (target.pin(&message).unwrap(), "pins.add", "timestamp"),
+        (target.unpin(&message).unwrap(), "pins.remove", "timestamp"),
+    ] {
+        assert_eq!(
+            sent(&request),
+            (
+                Method::Post,
+                format!("https://slack.com/api/{url}"),
+                json!({ "channel": "C0123", named: "1503435956.000247" })
+            )
+        );
+    }
+}
+
+#[test]
+fn a_discord_bot_s_message_is_edited_with_no_nonce_and_its_content_said() {
+    let target = discord();
+    let thread = target.cut(&post()).unwrap();
+    let message = posted(Vendor::Discord, "333");
+    let edit = target.edit(&thread, 0, &message).unwrap();
+    assert_eq!(
+        sent(&edit),
+        (
+            Method::Patch,
+            "https://discord.com/api/v10/channels/222/messages/333".to_owned(),
+            json!({
+                "content": "",
+                "embeds": [{ "title": "Release 2", "description": "Now *ready*\\." }],
+                "allowed_mentions": { "parse": [] },
+            })
+        )
+    );
+    assert_eq!(
+        header(&edit, "authorization").as_deref(),
+        Some("Bot hidden")
+    );
+    assert!(header(&edit, "user-agent").is_some());
+    assert!(!edit.repeatable);
+    let mentioning = post().mention(Mention::user("444"));
+    let thread = target.cut(&mentioning).unwrap();
+    let edit = target.edit(&thread, 0, &message).unwrap();
+    assert_eq!(body(&edit)["content"], "<@444>");
+    assert_eq!(
+        body(&edit)["allowed_mentions"],
+        json!({ "parse": [], "users": ["444"] })
+    );
+    for (request, method, url) in [
+        (
+            target.delete(&message).unwrap(),
+            Method::Delete,
+            "https://discord.com/api/v10/channels/222/messages/333",
+        ),
+        (
+            target.pin(&message).unwrap(),
+            Method::Put,
+            "https://discord.com/api/v10/channels/222/messages/pins/333",
+        ),
+        (
+            target.unpin(&message).unwrap(),
+            Method::Delete,
+            "https://discord.com/api/v10/channels/222/messages/pins/333",
+        ),
+    ] {
+        assert_eq!(sent(&request), (method, url.to_owned(), Json::Null));
+        assert_eq!(header(&request, "content-type"), None);
+    }
+}
+
+#[test]
+fn a_discord_webhook_s_message_is_edited_and_deleted_in_its_thread() {
+    for (url, expected) in [
+        (
+            "https://discord.com/api/webhooks/1/hidden",
+            "https://discord.com/api/webhooks/1/hidden/messages/333",
+        ),
+        (
+            "https://discord.com/api/webhooks/1/hidden/?thread_id=9",
+            "https://discord.com/api/webhooks/1/hidden/messages/333?thread_id=9",
+        ),
+    ] {
+        let target = discord_hook(url);
+        let thread = target.cut(&post()).unwrap();
+        let message = posted(Vendor::Discord, "333");
+        let edit = target.edit(&thread, 0, &message).unwrap();
+        assert_eq!(edit.method, Method::Patch);
+        assert_eq!(edit.url.expose().as_str(), expected);
+        assert!(!format!("{edit:?}{edit}").contains("hidden"));
+        assert_eq!(header(&edit, "authorization"), None);
+        let delete = target.delete(&message).unwrap();
+        assert_eq!(
+            (delete.method, delete.url.expose().as_str()),
+            (Method::Delete, expected)
+        );
+        assert_eq!(
+            target.pin(&message).unwrap_err().reason(),
+            Kind::Unsupported
+        );
+    }
+}
+
+#[test]
+fn a_teams_bot_s_activity_is_replaced_and_deleted() {
+    let target = teams();
+    let thread = target.cut(&post()).unwrap();
+    let message = posted(Vendor::Teams, "1:1fJ");
+    let url =
+        "https://smba.example/teams/v3/conversations/19%3Aa%40thread.tacv2/activities/1%3A1fJ"
+            .to_owned();
+    let edit = target.edit(&thread, 0, &message).unwrap();
+    assert_eq!(
+        (edit.method, edit.url.expose().to_string()),
+        (Method::Put, url.clone())
+    );
+    assert_eq!(body(&edit)["type"], "message");
+    assert_eq!(
+        header(&edit, "authorization").as_deref(),
+        Some("Bearer hidden")
+    );
+    assert_eq!(
+        sent(&target.delete(&message).unwrap()),
+        (Method::Delete, url, Json::Null)
+    );
+    assert_eq!(
+        target.pin(&message).unwrap_err().reason(),
+        Kind::Unsupported
+    );
+}
+
+#[test]
+fn a_matrix_edit_replaces_the_event_and_pings_no_one_again() {
+    let target = matrix();
+    let mentioning = post().mention(Mention::user("@ann:m.example"));
+    let thread = target.cut(&mentioning).unwrap();
+    let message = posted(Vendor::Matrix, "$event:m.example");
+    let edit = target.edit(&thread, 0, &message).unwrap();
+    assert_eq!(edit.method, Method::Put);
+    assert!(edit.repeatable);
+    let url = edit.url.expose().to_string();
+    let txn = url
+        .strip_prefix(
+            "https://m.example/_matrix/client/v3/rooms/%21room%3Am.example/send/m.room.message/",
+        )
+        .unwrap();
+    assert_eq!(txn.len(), 32);
+    let edited = body(&edit);
+    let content = &edited["m.new_content"];
+    assert_eq!(content["msgtype"], "m.text");
+    assert_eq!(
+        content["m.mentions"],
+        json!({ "user_ids": ["@ann:m.example"] })
+    );
+    assert_eq!(content.get("m.relates_to"), None);
+    assert_eq!(edited["m.mentions"], json!({}));
+    assert_eq!(
+        edited["m.relates_to"],
+        json!({ "rel_type": "m.replace", "event_id": "$event:m.example" })
+    );
+    assert_eq!(
+        edited["body"],
+        format!("* {}", content["body"].as_str().unwrap())
+    );
+    assert_eq!(
+        edited["formatted_body"],
+        format!("* {}", content["formatted_body"].as_str().unwrap())
+    );
+    // The same edit is sent under the same transaction; another key, the
+    // next version of the post, under another.
+    let again = target.edit(&thread, 0, &message).unwrap();
+    assert_eq!(again.url.expose(), edit.url.expose());
+    let next = mentioning.key(&IdempotencyKey::new("post-3").unwrap());
+    let next = target
+        .edit(&target.cut(&next).unwrap(), 0, &message)
+        .unwrap();
+    assert_ne!(next.url.expose(), edit.url.expose());
+    let unkeyed = target.cut(&Post::new("Release 2", "x").unwrap()).unwrap();
+    assert_eq!(
+        target.edit(&unkeyed, 0, &message).unwrap_err().reason(),
+        Kind::NoKey
+    );
+}
+
+#[test]
+fn a_matrix_edit_too_long_keeps_its_fallback_short() {
+    let words = "word ".repeat(40);
+    let post = Post::new("t", &words)
+        .unwrap()
+        .key(&IdempotencyKey::new("k").unwrap());
+    let message = posted(Vendor::Matrix, "$e:m.example");
+    let whole = matrix()
+        .edit(&matrix().cut(&post).unwrap(), 0, &message)
+        .unwrap();
+    // Without its formatted fallback, and with half its plain one, the
+    // edit fits: the plain fallback is shortened.
+    let escaped = |field: &str| serde_json::to_string(&body(&whole)[field]).unwrap().len();
+    let formatted =
+        escaped("formatted_body") + escaped("format") + r#","format":,"formatted_body":"#.len();
+    let most = whole.body.len() - formatted - escaped("body") / 2;
+    let target = matrix().limits(Limits::new().message(most));
+    let thread = target.cut(&post).unwrap();
+    assert_eq!(thread.len(), 1);
+    let edit = target.edit(&thread, 0, &message).unwrap();
+    assert!(edit.body.len() <= most, "{} > {most}", edit.body.len());
+    let edited = body(&edit);
+    assert_eq!(edited.get("formatted_body"), None);
+    assert_eq!(edited.get("format"), None);
+    let fallback = edited["body"].as_str().unwrap();
+    assert!(fallback.starts_with("* t"), "{fallback}");
+    assert!(fallback.ends_with('\u{2026}'), "{fallback}");
+    assert_eq!(edited["m.new_content"], body(&whole)["m.new_content"]);
+    // A message cut to the very bound leaves no room for an edit's
+    // wrapper, whatever its fallback.
+    let short = Post::new("t", "")
+        .unwrap()
+        .key(&IdempotencyKey::new("k").unwrap());
+    let content = matrix()
+        .request(&matrix().cut(&short).unwrap(), 0, &[])
+        .unwrap()
+        .body
+        .len();
+    let narrow = matrix().limits(Limits::new().message(content));
+    let thread = narrow.cut(&short).unwrap();
+    assert_eq!(
+        narrow.edit(&thread, 0, &message).unwrap_err().reason(),
+        Kind::TooNarrow
+    );
+}
+
+#[test]
+fn a_matrix_redaction_is_sent_under_its_event_s_own_transaction() {
+    let target = matrix();
+    let first = target
+        .delete(&posted(Vendor::Matrix, "$a:m.example"))
+        .unwrap();
+    let second = target
+        .delete(&posted(Vendor::Matrix, "$b:m.example"))
+        .unwrap();
+    assert_eq!(first.method, Method::Put);
+    assert!(first.repeatable);
+    assert_eq!(body(&first), json!({}));
+    let url = first.url.expose().to_string();
+    assert!(
+        url.starts_with(
+            "https://m.example/_matrix/client/v3/rooms/%21room%3Am.example/redact/%24a%3Am.example/"
+        ),
+        "{url}"
+    );
+    assert_ne!(first.url.expose(), second.url.expose());
+    assert_eq!(
+        target
+            .delete(&posted(Vendor::Matrix, "$a:m.example"))
+            .unwrap()
+            .url
+            .expose(),
+        first.url.expose()
+    );
+    assert_eq!(
+        target
+            .pin(&posted(Vendor::Matrix, "$a:m.example"))
+            .unwrap_err()
+            .reason(),
+        Kind::Unsupported
+    );
+}
+
+#[test]
+fn a_mastodon_status_is_edited_deleted_pinned_and_unpinned() {
+    let target = Target::mastodon(
+        "https://social.example",
+        secret("hidden"),
+        Statuses::new().language("en").unwrap(),
+    )
+    .unwrap();
+    let thread = target.cut(&post()).unwrap();
+    let message = posted(Vendor::Mastodon, "109372843234");
+    let edit = target.edit(&thread, 0, &message).unwrap();
+    assert_eq!(
+        sent(&edit),
+        (
+            Method::Put,
+            "https://social.example/api/v1/statuses/109372843234".to_owned(),
+            json!({ "status": "Release 2\n\nNow ready.", "language": "en", "spoiler_text": "" })
+        )
+    );
+    assert_eq!(header(&edit, "idempotency-key"), None);
+    let url = "https://social.example/api/v1/statuses/109372843234";
+    for (request, method, url) in [
+        (
+            target.delete(&message).unwrap(),
+            Method::Delete,
+            url.to_owned(),
+        ),
+        (
+            target.pin(&message).unwrap(),
+            Method::Post,
+            format!("{url}/pin"),
+        ),
+        (
+            target.unpin(&message).unwrap(),
+            Method::Post,
+            format!("{url}/unpin"),
+        ),
+    ] {
+        assert_eq!(sent(&request), (method, url, Json::Null));
+        assert_eq!(
+            header(&request, "authorization").as_deref(),
+            Some("Bearer hidden")
+        );
+    }
+}
+
+#[test]
+fn what_a_target_cannot_do_is_refused() {
+    let ntfy = Target::ntfy("https://ntfy.sh", secret("a"), None).unwrap();
+    let gotify = Target::gotify("https://g.example", secret("t")).unwrap();
+    let slack_hook = Target::slack_webhook(secret("https://hooks.slack.com/x")).unwrap();
+    let teams_hook = Target::teams_webhook(secret("https://h.example/x")).unwrap();
+    for target in [ntfy, gotify, slack_hook, teams_hook] {
+        let thread = target.cut(&post()).unwrap();
+        let message = Posted::kept(target.vendor(), "1")
+            .unwrap_or_else(|_| Posted::kept(Vendor::Slack, "1.2").unwrap());
+        let refused = [
+            target.edit(&thread, 0, &message),
+            target.delete(&message),
+            target.pin(&message),
+            target.unpin(&message),
+            target.pins(),
+            target.repin(&Pins::default()),
+        ];
+        for request in refused {
+            assert!(
+                matches!(
+                    request.unwrap_err().reason(),
+                    Kind::Unsupported | Kind::BadId
+                ),
+                "{:?}",
+                target.vendor()
+            );
+        }
+    }
+}
+
+#[test]
+fn a_message_of_another_vendor_or_of_no_id_is_refused() {
+    let target = discord();
+    let thread = target.cut(&post()).unwrap();
+    for message in [posted(Vendor::Slack, "1.2"), {
+        let read = target.read(&answer(204, &[], "")).unwrap();
+        assert_eq!(read.id(), None);
+        read
+    }] {
+        assert_eq!(
+            target.edit(&thread, 0, &message).unwrap_err().reason(),
+            Kind::BadId
+        );
+        assert_eq!(target.delete(&message).unwrap_err().reason(), Kind::BadId);
+        assert_eq!(target.pin(&message).unwrap_err().reason(), Kind::BadId);
+    }
+    let message = posted(Vendor::Discord, "1");
+    assert_eq!(
+        target.edit(&thread, 1, &message).unwrap_err().reason(),
+        Kind::NoPart
+    );
+    let other = slack().cut(&post()).unwrap();
+    assert_eq!(
+        target.edit(&other, 0, &message).unwrap_err().reason(),
+        Kind::Unsupported
+    );
+}
+
+#[test]
+fn an_act_already_done_is_read_as_done() {
+    let slack_error = |code: &str| answer(200, &[], format!(r#"{{"ok":false,"error":"{code}"}}"#));
+    let discord_error =
+        |status: u16, code: u32| answer(status, &[], format!(r#"{{"code":{code},"message":"x"}}"#));
+    let done = [
+        (slack(), Act::Delete, slack_error("message_not_found")),
+        (slack(), Act::Pin, slack_error("already_pinned")),
+        (slack(), Act::Unpin, slack_error("no_pin")),
+        (slack(), Act::Unpin, slack_error("message_not_found")),
+        (
+            slack(),
+            Act::Edit,
+            answer(200, &[], r#"{"ok":true,"ts":"1.2"}"#),
+        ),
+        (discord(), Act::Delete, discord_error(404, 10008)),
+        (discord(), Act::Unpin, discord_error(404, 10008)),
+        (discord(), Act::Pin, answer(204, &[], "")),
+        (teams(), Act::Delete, answer(404, &[], "")),
+        (
+            matrix(),
+            Act::Delete,
+            answer(404, &[], r#"{"errcode":"M_NOT_FOUND","error":"x"}"#),
+        ),
+        (
+            mastodon(),
+            Act::Delete,
+            answer(404, &[], r#"{"error":"Record not found"}"#),
+        ),
+    ];
+    for (target, act, response) in done {
+        assert_eq!(
+            target.read_act(act, &response),
+            Ok(()),
+            "{:?} {act:?}",
+            target.vendor()
+        );
+    }
+    let refused = [
+        (
+            slack(),
+            Act::Pin,
+            slack_error("message_not_found"),
+            Kind::Refused,
+        ),
+        (
+            slack(),
+            Act::Delete,
+            slack_error("cant_delete_message"),
+            Kind::Refused,
+        ),
+        (
+            slack(),
+            Act::Edit,
+            slack_error("message_not_found"),
+            Kind::Refused,
+        ),
+        (
+            discord(),
+            Act::Pin,
+            discord_error(404, 10008),
+            Kind::Refused,
+        ),
+        (
+            discord(),
+            Act::Delete,
+            discord_error(404, 10003),
+            Kind::Gone,
+        ),
+        (
+            discord(),
+            Act::Unpin,
+            discord_error(403, 50013),
+            Kind::AuthFailed,
+        ),
+        (
+            teams(),
+            Act::Delete,
+            answer(
+                404,
+                &[],
+                r#"{"error":{"code":"ConversationNotFound","message":"x"}}"#,
+            ),
+            Kind::Gone,
+        ),
+        (
+            matrix(),
+            Act::Delete,
+            answer(403, &[], r#"{"errcode":"M_FORBIDDEN","error":"x"}"#),
+            Kind::AuthFailed,
+        ),
+        (mastodon(), Act::Edit, answer(404, &[], ""), Kind::Refused),
+        (mastodon(), Act::Pin, answer(422, &[], ""), Kind::Refused),
+    ];
+    for (target, act, response, kind) in refused {
+        assert_eq!(
+            target.read_act(act, &response).unwrap_err().reason(),
+            kind,
+            "{:?} {act:?}",
+            target.vendor()
+        );
+    }
+}
+
+#[test]
+fn a_matrix_room_s_pins_are_read_changed_and_written_whole() {
+    let target = matrix();
+    let read = target.pins().unwrap();
+    assert_eq!(
+        sent(&read),
+        (
+            Method::Get,
+            "https://m.example/_matrix/client/v3/rooms/%21room%3Am.example/state/m.room.pinned_events"
+                .to_owned(),
+            Json::Null
+        )
+    );
+    assert_eq!(
+        header(&read, "authorization").as_deref(),
+        Some("Bearer hidden")
+    );
+    let pins = target
+        .read_pins(&answer(200, &[], r#"{"pinned":["$a:m","$b:m",7]}"#))
+        .unwrap();
+    assert_eq!(pins.events(), ["$a:m", "$b:m"]);
+    assert_eq!(
+        target
+            .read_pins(&answer(404, &[], r#"{"errcode":"M_NOT_FOUND"}"#))
+            .unwrap(),
+        Pins::default()
+    );
+    assert_eq!(
+        target
+            .read_pins(&answer(403, &[], r#"{"errcode":"M_FORBIDDEN"}"#))
+            .unwrap_err()
+            .reason(),
+        Kind::AuthFailed
+    );
+    assert_eq!(
+        target.read_pins(&answer(200, &[], "{}")).unwrap(),
+        Pins::default()
+    );
+    let c = posted(Vendor::Matrix, "$c:m");
+    let a = posted(Vendor::Matrix, "$a:m");
+    assert!(pins.holds(&a));
+    assert!(!pins.holds(&c));
+    let pins = pins.with(&c).with(&c).with(&posted(Vendor::Discord, "1"));
+    assert_eq!(pins.events(), ["$a:m", "$b:m", "$c:m"]);
+    let pins = pins.without(&a);
+    assert_eq!(pins.events(), ["$b:m", "$c:m"]);
+    let write = target.repin(&pins).unwrap();
+    assert_eq!(write.method, Method::Put);
+    assert!(write.repeatable);
+    assert_eq!(body(&write), json!({ "pinned": ["$b:m", "$c:m"] }));
+    assert_eq!(write.url.expose(), read.url.expose());
+}

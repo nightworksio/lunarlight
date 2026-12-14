@@ -44,6 +44,12 @@
 //!   [`Error`] whose kind tells a rate limit with the wait asked for, a
 //!   credential refused, a webhook or a channel that is gone, a message
 //!   too large and a vendor that is down apart.
+//! - A message posted is acted on, each [`Act`] one request:
+//!   [`Target::edit`] makes it say the post as it reads now,
+//!   [`Target::delete`] deletes it, [`Target::pin`] and [`Target::unpin`]
+//!   pin it to its channel, and [`Target::read_act`] reads the answer,
+//!   where a message already as asked is done. A Matrix room's [`Pins`]
+//!   are read, changed and written whole.
 //!
 //! Whatever the Markdown says, nothing posted mentions anyone the post does
 //! not name: the title and the text are written inert, as
@@ -63,6 +69,7 @@
 // sum is checked or saturating, and says why it cannot pass its bound.
 #![deny(clippy::arithmetic_side_effects)]
 
+mod act;
 mod answer;
 mod bot;
 mod error;
@@ -79,6 +86,7 @@ mod thread;
 mod vendor;
 mod write;
 
+pub use act::{Act, Pins};
 pub use answer::{MOST_ANSWER_BYTES, MOST_CODE, MOST_ID_BYTES, Posted};
 pub use bot::{Cloud, MOST_TEAMS_BOT_BYTES};
 pub use error::{Error, Kind};

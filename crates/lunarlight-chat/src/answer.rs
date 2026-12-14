@@ -272,7 +272,7 @@ fn shaped(vendor: Vendor, id: &str) -> bool {
 /// `body`, read as one JSON object in which no member is named twice, where
 /// it is one: a member named twice is read as the first by some readers and
 /// the last by others, so such an answer names nothing.
-fn object(body: &[u8]) -> Option<Document<'_>> {
+pub(crate) fn object(body: &[u8]) -> Option<Document<'_>> {
     let read = parse(
         std::str::from_utf8(body).ok()?,
         &Options::new().limits(Limits::default().bytes(MOST_ANSWER_BYTES).depth(MOST_DEPTH)),
@@ -283,7 +283,7 @@ fn object(body: &[u8]) -> Option<Document<'_>> {
 }
 
 /// The member `name` of the top object of `read`.
-fn member<'d>(read: &'d Document<'_>, name: &str) -> Option<Node<'d>> {
+pub(crate) fn member<'d>(read: &'d Document<'_>, name: &str) -> Option<Node<'d>> {
     read.find(&[Step::Key(name)])
 }
 

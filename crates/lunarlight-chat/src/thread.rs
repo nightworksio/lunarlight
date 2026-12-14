@@ -17,7 +17,7 @@ use crate::vendor::{
 use crate::write::{self, Ids};
 
 /// What a title that is cut short ends with.
-const ELLIPSIS: &str = "\u{2026}";
+pub(crate) const ELLIPSIS: &str = "\u{2026}";
 
 /// The tag each message's key is drawn under, from the post's key and the
 /// message's place.

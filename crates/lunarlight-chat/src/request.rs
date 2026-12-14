@@ -14,13 +14,13 @@ use crate::write::{self, Ids};
 
 /// The content type of every body: JSON, in UTF-8, as Slack and Teams ask
 /// it to be named.
-const JSON: &str = "application/json; charset=utf-8";
+pub(crate) const JSON: &str = "application/json; charset=utf-8";
 /// The header a Gotify application's token is carried in
 /// (<https://gotify.net/docs/pushmsg>).
 const GOTIFY_KEY: &str = "X-Gotify-Key";
 /// The event every Matrix message is
 /// (<https://spec.matrix.org/latest/client-server-api/#mroommessage>).
-const MATRIX_MESSAGE: &str = "m.room.message";
+pub(crate) const MATRIX_MESSAGE: &str = "m.room.message";
 
 impl Target {
     /// The request for message `index` of `thread`, which this target cut,
@@ -64,6 +64,10 @@ impl Target {
         let ids = self.ids(thread, index, posted)?;
         let body = write::body(self, &thread.head, part, first, &ids);
         let key = thread.part_key(index);
+        let json = |method: Method, url: String| {
+            self.authorized(Request::new(method, SecretText::plain(url)))
+                .header("Content-Type", SecretText::plain(JSON))
+        };
         let request = match &self.way {
             Way::Webhook { url } => {
                 let url = match vendor {
@@ -74,12 +78,9 @@ impl Target {
                 };
                 Request::new(Method::Post, url).header("Content-Type", SecretText::plain(JSON))
             }
-            Way::Api { base, token, place } => match vendor {
+            Way::Api { base, place, .. } => match vendor {
                 Vendor::Discord => {
-                    let url = format!("{base}/channels/{place}/messages");
-                    let request = Request::new(Method::Post, SecretText::plain(url))
-                        .header("Authorization", token.under("Bot"))
-                        .header("Content-Type", SecretText::plain(JSON));
+                    let request = json(Method::Post, format!("{base}/channels/{place}/messages"));
                     if key.is_some() {
                         request.repeatable()
                     } else {
@@ -88,57 +89,33 @@ impl Target {
                 }
                 Vendor::Matrix => {
                     let txn = key.ok_or_else(|| Error::of(Kind::NoKey, vendor))?;
-                    let url = format!(
-                        "{base}/_matrix/client/v3/rooms/{}/send/{MATRIX_MESSAGE}/{}",
-                        encode(place.as_bytes(), Kept::UNRESERVED),
-                        encode(txn.as_bytes(), Kept::UNRESERVED),
-                    );
-                    Request::new(Method::Put, SecretText::plain(url))
-                        .bearer(token)
-                        .header("Content-Type", SecretText::plain(JSON))
-                        .repeatable()
+                    json(
+                        Method::Put,
+                        format!(
+                            "{}/send/{MATRIX_MESSAGE}/{}",
+                            room_url(base, place),
+                            encode(txn.as_bytes(), Kept::UNRESERVED),
+                        ),
+                    )
+                    .repeatable()
                 }
-                Vendor::Teams => Request::new(
-                    Method::Post,
-                    SecretText::plain(format!(
-                        "{base}/v3/conversations/{}/activities",
-                        encode(place.as_bytes(), Kept::UNRESERVED)
-                    )),
-                )
-                .bearer(token)
-                .header("Content-Type", SecretText::plain(JSON)),
-                _ => Request::new(
-                    Method::Post,
-                    SecretText::plain(format!("{base}/chat.postMessage")),
-                )
-                .bearer(token)
-                .header("Content-Type", SecretText::plain(JSON)),
+                Vendor::Teams => json(Method::Post, activities_url(base, place)),
+                _ => json(Method::Post, format!("{base}/chat.postMessage")),
             },
-            Way::Server { base, token } if vendor == Vendor::Gotify => {
-                Request::new(Method::Post, SecretText::plain(format!("{base}/message")))
-                    .header(GOTIFY_KEY, token.value())
-                    .header("Content-Type", SecretText::plain(JSON))
+            Way::Server { base, .. } if vendor == Vendor::Gotify => {
+                json(Method::Post, format!("{base}/message"))
             }
-            Way::Server { base, token } => {
-                let request = Request::new(
-                    Method::Post,
-                    SecretText::plain(format!("{base}/api/v1/statuses")),
-                )
-                .bearer(token)
-                .header("Content-Type", SecretText::plain(JSON));
+            Way::Server { base, .. } => {
+                let request = json(Method::Post, format!("{base}/api/v1/statuses"));
                 match key.as_deref().map(IdempotencyKey::new) {
                     Some(Ok(key)) => request.idempotent(&key),
                     _ => request,
                 }
             }
-            Way::Topic { base, token, .. } => {
-                let request = Request::new(Method::Post, SecretText::plain(format!("{base}/")))
-                    .header("Content-Type", SecretText::plain(JSON));
-                match token {
-                    Some(token) => request.bearer(token),
-                    None => request,
-                }
-            }
+            Way::Topic { base, .. } => self.authorized(
+                Request::new(Method::Post, SecretText::plain(format!("{base}/")))
+                    .header("Content-Type", SecretText::plain(JSON)),
+            ),
         };
         let request = self.identify(request);
         // An ntfy topic is named in the body, which is sealed: whoever
@@ -148,6 +125,27 @@ impl Target {
             _ => request.body(body),
         };
         Ok(request.at_most(MOST_ANSWER_BYTES))
+    }
+
+    /// `request`, carrying the target's credential as its vendor takes it:
+    /// a Discord bot's token under `Bot`, a Gotify application's in its own
+    /// header, every other token as a bearer's, and none for a webhook,
+    /// whose URL is its credential, or an ntfy topic no token guards.
+    pub(crate) fn authorized(&self, request: Request) -> Request {
+        match &self.way {
+            Way::Api { token, .. } if self.vendor == Vendor::Discord => {
+                request.header("Authorization", token.under("Bot"))
+            }
+            Way::Server { token, .. } if self.vendor == Vendor::Gotify => {
+                request.header(GOTIFY_KEY, token.value())
+            }
+            Way::Api { token, .. }
+            | Way::Server { token, .. }
+            | Way::Topic {
+                token: Some(token), ..
+            } => request.bearer(token),
+            Way::Webhook { .. } | Way::Topic { token: None, .. } => request,
+        }
     }
 
     /// `request`, saying who sends it where the target names an agent.
@@ -185,6 +183,23 @@ impl Target {
         };
         Ok(Ids { root, before, key })
     }
+}
+
+/// The URL of the Matrix room `room` on the homeserver at `base`.
+pub(crate) fn room_url(base: &str, room: &str) -> String {
+    format!(
+        "{base}/_matrix/client/v3/rooms/{}",
+        encode(room.as_bytes(), Kept::UNRESERVED)
+    )
+}
+
+/// The URL of the activities of the Teams conversation `conversation`
+/// through the Bot Framework's service at `base`.
+pub(crate) fn activities_url(base: &str, conversation: &str) -> String {
+    format!(
+        "{base}/v3/conversations/{}/activities",
+        encode(conversation.as_bytes(), Kept::UNRESERVED)
+    )
 }
 
 /// The URL of the Discord webhook `url`, asking it to wait for the message

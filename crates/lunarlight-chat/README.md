@@ -46,6 +46,12 @@ What is here:
   `Error` whose kind tells a rate limit with the wait asked for, a
   credential refused, a webhook or a channel that is gone, a message
   too large and a vendor that is down apart.
+- A message posted is acted on, each `Act` one request:
+  `Target::edit` makes it say the post as it reads now,
+  `Target::delete` deletes it, `Target::pin` and `Target::unpin`
+  pin it to its channel, and `Target::read_act` reads the answer,
+  where a message already as asked is done. A Matrix room's `Pins`
+  are read, changed and written whole.
 
 Whatever the Markdown says, nothing posted mentions anyone the post does
 not name: the title and the text are written inert, as

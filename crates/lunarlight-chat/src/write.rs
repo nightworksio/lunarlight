@@ -65,9 +65,53 @@ impl Ids {
     }
 }
 
+/// What a body is written for: a message posted, naming the messages and
+/// the key its ids hold, or the edit of the message whose id it holds.
+#[derive(Debug, Clone, Copy)]
+enum Writing<'a> {
+    /// A message posted.
+    Post(&'a Ids),
+    /// The edit of a message posted.
+    Edit(&'a str),
+}
+
+impl Writing<'_> {
+    /// The ids a message names; none for an edit, which replaces what a
+    /// message says and keeps where it is.
+    fn ids(&self) -> &Ids {
+        static NONE: Ids = Ids {
+            root: None,
+            before: None,
+            key: None,
+        };
+        match self {
+            Self::Post(ids) => ids,
+            Self::Edit(_) => &NONE,
+        }
+    }
+}
+
 /// The body of `part` of a thread headed by `head`, the first message of it
 /// where `first`, for `target`, naming the messages and the key `ids` holds.
 pub(crate) fn body(target: &Target, head: &Head, part: &Text, first: bool, ids: &Ids) -> String {
+    written(target, head, part, first, Writing::Post(ids))
+}
+
+/// The body that makes the message whose id is `id` say `part` of a thread
+/// headed by `head`, the first message of it where `first`, for `target`.
+pub(crate) fn edit_body(
+    target: &Target,
+    head: &Head,
+    part: &Text,
+    first: bool,
+    id: &str,
+) -> String {
+    written(target, head, part, first, Writing::Edit(id))
+}
+
+/// The body of `part` of a thread headed by `head`, the first message of it
+/// where `first`, for `target`, as `writing` says.
+fn written(target: &Target, head: &Head, part: &Text, first: bool, writing: Writing<'_>) -> String {
     let text = part.body();
     let html = part.html().unwrap_or_default();
     let title = head.title.body();
@@ -80,9 +124,9 @@ pub(crate) fn body(target: &Target, head: &Head, part: &Text, first: bool, ids: 
         Vendor::Slack => {
             let fallback = joined(first, title, text, link.map(Message::body), BREAK);
             let fallback = with_mentions(fallback, head, first, BREAK);
-            slack(head, text, link, place, ids, &fallback, first)
+            slack(head, text, link, place, writing, &fallback, first)
         }
-        Vendor::Discord => discord(head, text, place.is_some(), ids, first),
+        Vendor::Discord => discord(head, text, place.is_some(), writing, first),
         Vendor::Teams => teams(head, text, link, first),
         Vendor::Matrix => {
             let body = joined(first, title, text, link.map(Message::body), BREAK);
@@ -104,7 +148,17 @@ pub(crate) fn body(target: &Target, head: &Head, part: &Text, first: bool, ids: 
             } else {
                 formatted
             };
-            matrix(head, &body, &formatted, first, ids)
+            match writing {
+                Writing::Post(ids) => matrix(head, &body, &formatted, first, ids),
+                Writing::Edit(id) => {
+                    let most = target
+                        .limits
+                        .most_message()
+                        .or_else(|| target.most_message())
+                        .unwrap_or(usize::MAX);
+                    matrix_edit(head, (&body, &formatted), first, id, most)
+                }
+            }
         }
         Vendor::Mastodon => {
             let status = joined(
@@ -114,7 +168,7 @@ pub(crate) fn body(target: &Target, head: &Head, part: &Text, first: bool, ids: 
                 head.link.as_ref().map(|(url, _)| url.as_str()),
                 BREAK,
             );
-            mastodon(target, &status, ids)
+            mastodon(target, &status, writing)
         }
         Vendor::Ntfy => ntfy(target, head, &notice(head, part, first), first),
         Vendor::Gotify => gotify(target, head, &notice(head, part, first), first),
@@ -201,12 +255,16 @@ fn section(text: &str) -> New<'_> {
 /// text the notification shows beside them. The links it holds are not
 /// unfurled, so that it shows nothing it does not say
 /// (<https://docs.slack.dev/reference/methods/chat.postMessage/>).
+///
+/// Its edit names the message by its channel and its `ts`, and says what
+/// the message says now; the unfurling stays as the message was posted
+/// (<https://docs.slack.dev/reference/methods/chat.update/>).
 fn slack(
     head: &Head,
     text: &str,
     link: Option<&Message>,
     channel: Option<&str>,
-    ids: &Ids,
+    writing: Writing<'_>,
     fallback: &str,
     first: bool,
 ) -> String {
@@ -237,16 +295,24 @@ fn slack(
     let mut members = Vec::new();
     if let Some(channel) = channel {
         members.push(("channel", New::String(channel)));
-        if let Some(root) = &ids.root {
-            members.push(("thread_ts", New::String(root)));
+        match writing {
+            Writing::Post(Ids {
+                root: Some(root), ..
+            }) => members.push(("thread_ts", New::String(root))),
+            Writing::Edit(ts) => members.push(("ts", New::String(ts))),
+            Writing::Post(_) => {}
         }
     }
     members.extend([
         ("text", New::String(fallback)),
         ("blocks", New::Array(blocks)),
-        ("unfurl_links", New::Bool(false)),
-        ("unfurl_media", New::Bool(false)),
     ]);
+    if let Writing::Post(_) = writing {
+        members.extend([
+            ("unfurl_links", New::Bool(false)),
+            ("unfurl_media", New::Bool(false)),
+        ]);
+    }
     New::Object(members).compact()
 }
 
@@ -256,12 +322,17 @@ fn slack(
 /// roles the first mentions and no one else, whatever its text holds
 /// (<https://discord.com/developers/docs/resources/message#allowed-mentions-object>).
 /// A bot's message carries a nonce, so that one sent twice is taken once.
-fn discord(head: &Head, text: &str, bot: bool, ids: &Ids, first: bool) -> String {
+///
+/// An edit carries no nonce, and the first message's content even where it
+/// mentions no one, since what an edit leaves out Discord keeps
+/// (<https://discord.com/developers/docs/resources/message#edit-message>).
+fn discord(head: &Head, text: &str, bot: bool, writing: Writing<'_>, first: bool) -> String {
     let color = head.color.map(|color| color.to_string());
     let time = head.time.map(|at| at.to_string());
     let mentioned = mentioned(head);
+    let edit = matches!(writing, Writing::Edit(_));
     let mut members = Vec::new();
-    if first && !mentioned.is_empty() {
+    if first && (edit || !mentioned.is_empty()) {
         members.push(("content", New::String(&mentioned)));
     }
     if first {
@@ -291,7 +362,8 @@ fn discord(head: &Head, text: &str, bot: bool, ids: &Ids, first: bool) -> String
         allowed.push(("roles", New::strings(&roles)));
     }
     members.push(("allowed_mentions", New::Object(allowed)));
-    let nonce = ids
+    let nonce = writing
+        .ids()
         .key
         .as_deref()
         .filter(|_| bot)
@@ -425,19 +497,113 @@ fn matrix(head: &Head, body: &str, formatted: &str, first: bool, ids: &Ids) -> S
     New::Object(members).compact()
 }
 
+/// How Matrix names an event that replaces another
+/// (<https://spec.matrix.org/latest/client-server-api/#event-replacements>).
+const MATRIX_REPLACE: &str = "m.replace";
+/// What marks an edit's fallback as an edit, for a client that shows an
+/// edit as a message of its own.
+const EDIT_FALLBACK: &str = "* ";
+
+/// A Matrix edit of the event `id`: the message's new content, mentioning
+/// whom the first mentions, and beside it a fallback marked `* ` for a
+/// client that shows no edits, which pings no one again
+/// (<https://spec.matrix.org/latest/client-server-api/#mentions-and-edits>).
+/// The new content holds no relation: the event keeps the thread it is in.
+///
+/// An edit says its text twice, so where it is more than `most` bytes, the
+/// fallback is its plain text alone, shortened between graphemes and
+/// ended with `…` until the edit fits.
+fn matrix_edit(
+    head: &Head,
+    (body, formatted): (&str, &str),
+    first: bool,
+    id: &str,
+    most: usize,
+) -> String {
+    let content = matrix(head, body, formatted, first, &Ids::default());
+    let edit = |fallback: &str, formatted: Option<&str>| {
+        let mut members = vec![
+            ("msgtype", New::String("m.text")),
+            ("body", New::String(fallback)),
+        ];
+        let marked = formatted.map(|formatted| format!("{EDIT_FALLBACK}{formatted}"));
+        if let Some(marked) = &marked {
+            members.push(("format", New::String(MATRIX_HTML)));
+            members.push(("formatted_body", New::String(marked)));
+        }
+        members.extend([
+            ("m.mentions", New::Object(Vec::new())),
+            ("m.new_content", New::Raw(&content)),
+            (
+                "m.relates_to",
+                New::Object(vec![
+                    ("rel_type", New::String(MATRIX_REPLACE)),
+                    ("event_id", New::String(id)),
+                ]),
+            ),
+        ]);
+        New::Object(members).compact()
+    };
+    let whole = edit(&format!("{EDIT_FALLBACK}{body}"), Some(formatted));
+    if whole.len() <= most {
+        return whole;
+    }
+    let bare = edit(EDIT_FALLBACK, None);
+    let room = most.saturating_sub(bare.len());
+    edit(
+        &format!("{EDIT_FALLBACK}{}", escaped_within(body, room)),
+        None,
+    )
+}
+
+/// `text`, shortened between graphemes and ended with `…` where it was
+/// cut, so that it is at most `most` bytes as a JSON string escapes it;
+/// nothing where not even the `…` fits.
+fn escaped_within(text: &str, most: usize) -> String {
+    let escaped = |piece: &str| New::String(piece).compact().len().saturating_sub(2);
+    if escaped(text) <= most {
+        return text.to_owned();
+    }
+    let ending = crate::thread::ELLIPSIS;
+    let Some(room) = most.checked_sub(escaped(ending)) else {
+        return String::new();
+    };
+    let mut kept = String::new();
+    let mut size = 0_usize;
+    for grapheme in unicode_segmentation::UnicodeSegmentation::graphemes(text, true) {
+        size = size.saturating_add(escaped(grapheme));
+        if size > room {
+            break;
+        }
+        kept.push_str(grapheme);
+    }
+    kept.push_str(ending);
+    kept
+}
+
 /// A Mastodon status: its text, its language and its warning where they
 /// are named, who sees it, and for a later one the status it replies to.
-fn mastodon(target: &Target, status: &str, ids: &Ids) -> String {
+///
+/// An edit says its text, its language and its warning, empty where there
+/// is none so that a warning taken away is gone; who sees a status and what
+/// it replies to are not edited
+/// (<https://docs.joinmastodon.org/methods/statuses/#edit>).
+fn mastodon(target: &Target, status: &str, writing: Writing<'_>) -> String {
     let statuses = &target.statuses;
+    let edit = matches!(writing, Writing::Edit(_));
     let mut members = vec![("status", New::String(status))];
     if let Some(language) = statuses.language_code() {
         members.push(("language", New::String(language)));
     }
-    if let Some(warning) = statuses.content_warning() {
-        members.push(("spoiler_text", New::String(warning)));
+    match statuses.content_warning() {
+        Some(warning) => members.push(("spoiler_text", New::String(warning))),
+        None if edit => members.push(("spoiler_text", New::String(""))),
+        None => {}
     }
-    members.push(("visibility", New::String(statuses.seen_by().name())));
-    if let Some(before) = &ids.before {
+    if !edit {
+        members.push(("visibility", New::String(statuses.seen_by().name())));
+    }
+    if let Some(before) = &writing.ids().before {
         members.push(("in_reply_to_id", New::String(before)));
     }
     New::Object(members).compact()

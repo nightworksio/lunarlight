@@ -41,6 +41,21 @@
 //!   longer than a request reads. `expect` is `{ "ok": { "id", "permalink"
 //!   } }`, each `null` where there is none; a refusal names `status`, and
 //!   `code` and `wait_ms` where it has them.
+//! - `act/<vendor>/…`: `input` is `{ "target", "act", "message" }`, the
+//!   act `edit`, `delete`, `pin` or `unpin` done to the message whose id
+//!   the vendor gave as `message`, and for `edit` the `post` as it reads
+//!   now and the `index` of the message in it, 0 where it is left out.
+//!   `expect` is `{ "ok": <request> }`, the request written as a `post/`
+//!   case writes each, its body `null` where it has none.
+//! - `done/<vendor>/…`: `input` is `{ "target", "act", "status",
+//!   "headers", "body" }`, the answer to the request of `act`, written as
+//!   an `answer/` case writes one. `expect` is `{ "ok": {} }` where the act
+//!   is done, and a refusal as an `answer/` case names one.
+//! - `pins/<vendor>/…`: `input` is `{ "target" }` and `expect` the request
+//!   that reads the room's pins; or `{ "target", "status", "headers",
+//!   "body" }`, its answer, and `expect` `{ "ok": { "pinned" } }`, the ids
+//!   read; or `{ "target", "pinned" }`, the ids to set, and `expect` the
+//!   request that sets them.
 //!
 //! An error is its kind, as `Kind::name` writes it.
 
@@ -48,7 +63,8 @@
 mod runner {
     use jiff::Timestamp;
     use lunarlight_chat::{
-        Error, Limits, Mention, Post, Posted, Statuses, Target, Thread, Vendor, Visibility,
+        Act, Error, Limits, Mention, Pins, Post, Posted, Statuses, Target, Thread, Vendor,
+        Visibility,
     };
     use lunarlight_http::{Headers, IdempotencyKey, Request, Response};
     use lunarlight_secret::Secret;
@@ -129,6 +145,45 @@ mod runner {
         status: u16,
         headers: Vec<(String, String)>,
         body: Option<String>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Acting {
+        target: Aimed,
+        act: String,
+        message: String,
+        post: Option<Said>,
+        #[serde(default)]
+        index: usize,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Done {
+        target: Aimed,
+        act: String,
+        status: u16,
+        headers: Vec<(String, String)>,
+        body: Option<String>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Pinning {
+        target: Aimed,
+        pinned: Option<Vec<String>>,
+        status: Option<u16>,
+        #[serde(default)]
+        headers: Vec<(String, String)>,
+        body: Option<String>,
+    }
+
+    fn act(name: &str) -> Act {
+        Act::ALL
+            .into_iter()
+            .find(|act| act.name() == name)
+            .unwrap_or_else(|| panic!("no act {name}"))
     }
 
     fn vendor(name: &str) -> Vendor {
@@ -284,7 +339,11 @@ mod runner {
             .iter()
             .map(|(name, value)| format!("{name}: {}", value.expose().as_str()))
             .collect();
-        let body: Json = serde_json::from_slice(&request.body).unwrap();
+        let body: Json = if request.body.is_empty() {
+            Json::Null
+        } else {
+            serde_json::from_slice(&request.body).unwrap()
+        };
         json!({
             "method": request.method.as_str(),
             "url": request.url.expose().as_str(),
@@ -323,6 +382,58 @@ mod runner {
         Ok(json!({ "id": posted.id(), "permalink": posted.permalink() }))
     }
 
+    fn acting(input: Json) -> Result<Json, Error> {
+        let input: Acting = serde_json::from_value(input).unwrap();
+        let target = target(input.target)?;
+        let message = Posted::kept(target.vendor(), &input.message)?;
+        let request = match act(&input.act) {
+            Act::Edit => {
+                let said = input.post.expect("an edit names the post");
+                let thread = target.cut(&post(&said)?)?;
+                target.edit(&thread, input.index, &message)?
+            }
+            Act::Delete => target.delete(&message)?,
+            Act::Pin => target.pin(&message)?,
+            Act::Unpin => target.unpin(&message)?,
+            other => panic!("no act {other:?}"),
+        };
+        Ok(written(&request))
+    }
+
+    fn done(input: Json) -> Result<Json, Error> {
+        let input: Done = serde_json::from_value(input).unwrap();
+        let target = target(input.target)?;
+        let response = Response {
+            status: input.status,
+            headers: Headers::received(input.headers),
+            body: input.body.map(String::into_bytes),
+        };
+        target.read_act(act(&input.act), &response)?;
+        Ok(json!({}))
+    }
+
+    fn pinning(input: Json) -> Result<Json, Error> {
+        let input: Pinning = serde_json::from_value(input).unwrap();
+        let target = target(input.target)?;
+        if let Some(pinned) = input.pinned {
+            let mut pins = Pins::default();
+            for id in &pinned {
+                pins = pins.with(&Posted::kept(Vendor::Matrix, id)?);
+            }
+            return Ok(written(&target.repin(&pins)?));
+        }
+        let Some(status) = input.status else {
+            return Ok(written(&target.pins()?));
+        };
+        let response = Response {
+            status,
+            headers: Headers::received(input.headers),
+            body: input.body.map(String::into_bytes),
+        };
+        let pins = target.read_pins(&response)?;
+        Ok(json!({ "pinned": pins.events() }))
+    }
+
     /// An error as a vector expects it: its kind, and the places it names.
     fn refused(error: &Error) -> Json {
         let mut expected = json!({ "error": error.kind() });
@@ -350,6 +461,9 @@ mod runner {
         let answer = match case.split('/').next() {
             Some("post") => posting(input),
             Some("answer") => answering(input),
+            Some("act") => acting(input),
+            Some("done") => done(input),
+            Some("pins") => pinning(input),
             _ => panic!("{case}: no such kind of case"),
         };
         match answer {
