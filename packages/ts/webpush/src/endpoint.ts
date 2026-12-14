@@ -1,13 +1,19 @@
 // A subscription's URL, read as a URL from a stranger that is posted to.
 
 import { longerThan } from '@nightworksio/lunarlight-bytes';
-import { Base, BaseError, LED, led } from '@nightworksio/lunarlight-http';
+import { Base, BaseError, led } from '@nightworksio/lunarlight-http';
 import type { SecretText } from '@nightworksio/lunarlight-secret';
 
 import { MOST_ENDPOINT_BYTES } from './bounds.ts';
 import { WebPushError } from './error.ts';
 
 const HTTPS = 'https://';
+
+/**
+ * What the path of an endpoint is named where it is redacted: a browser handed it over, and it
+ * names that browser to its push service.
+ */
+const SHOWN = "a push endpoint's path";
 
 /**
  * A subscription's URL as the browser handed it out: where its pushes are posted.
@@ -69,10 +75,10 @@ export class Endpoint {
     /**
      * @internal The URL a request is sent to, as it was given: its origin plain and the rest a
      * secret where it starts with its origin as the origin is written, and the whole a secret where
-     * it does not, as where its host is written in capitals.
+     * it does not, as where its host is written in capitals. The secret is named `SHOWN`.
      */
     url(): SecretText {
-        return led(this.expose(), LED);
+        return led(this.expose(), SHOWN);
     }
 
     /** Its origin, and not the rest. */

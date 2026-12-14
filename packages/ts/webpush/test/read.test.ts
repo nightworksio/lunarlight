@@ -91,15 +91,13 @@ test('it shows its origin and not the path that names the browser', () => {
     const read = Endpoint.of('https://push.example.net/push/s3cr3t');
     expect(JSON.stringify(read)).toBe('{"origin":"https://push.example.net"}');
     expect(inspect(read)).not.toContain('s3cr3t');
-    expect(read.url().redacted()).toBe(
-        'https://push.example.net[REDACTED:a URL the service led to]',
-    );
+    expect(read.url().redacted()).toBe("https://push.example.net[REDACTED:a push endpoint's path]");
     expect(read.url().expose()).toBe('https://push.example.net/push/s3cr3t');
     for (const [text, redacted] of [
-        ['https://Push.Example.NET/push/s3cr3t', '[REDACTED:a URL the service led to]'],
+        ['https://Push.Example.NET/push/s3cr3t', "[REDACTED:a push endpoint's path]"],
         [
             'https://push.example.net:443/push/s3cr3t',
-            'https://push.example.net[REDACTED:a URL the service led to]',
+            "https://push.example.net[REDACTED:a push endpoint's path]",
         ],
     ] as const) {
         expect(Endpoint.of(text).url().expose()).toBe(text);
