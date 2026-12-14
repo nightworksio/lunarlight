@@ -35,6 +35,9 @@ are written once here, for `Language::Rust`, `Language::TypeScript`,
 The answers are in `vectors/codegen/`, for every implementation that
 reads them, and the TypeScript package gives the same.
 
+With the `problem` feature, which is off by default, an `Unread`
+explains itself as a `lunarlight_problem::Problem`.
+
 ```rust
 use lunarlight_codegen::{Casing, Language, Place, Style, Writer};
 

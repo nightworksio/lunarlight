@@ -224,6 +224,13 @@ impl Unread {
     pub fn reason(&self) -> &str {
         &self.reason
     }
+
+    /// Its kind, `unread`: the one fault a generator's files are refused
+    /// for, the same in every language whatever the grammar said.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        "unread"
+    }
 }
 
 impl fmt::Display for Unread {

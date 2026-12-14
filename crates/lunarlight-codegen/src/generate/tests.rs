@@ -161,6 +161,7 @@ fn a_file_its_grammar_does_not_read_is_never_kept() {
     assert_eq!(refused.path(), "pet.py");
     assert_eq!(refused.reason(), "no");
     assert_eq!(refused.to_string(), "pet.py is not read back: no");
+    assert_eq!(refused.kind(), "unread");
 }
 
 #[test]

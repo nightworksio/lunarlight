@@ -33,6 +33,9 @@
 //! The answers are in `vectors/codegen/`, for every implementation that
 //! reads them, and the TypeScript package gives the same.
 //!
+//! With the `problem` feature, which is off by default, an [`Unread`]
+//! explains itself as a `lunarlight_problem::Problem`.
+//!
 //! ```
 //! use lunarlight_codegen::{Casing, Language, Place, Style, Writer};
 //!
@@ -64,6 +67,8 @@ mod escape;
 mod generate;
 mod language;
 mod literal;
+#[cfg(feature = "problem")]
+mod problem;
 #[cfg(test)]
 mod random;
 #[cfg(test)]
