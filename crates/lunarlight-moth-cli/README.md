@@ -92,8 +92,9 @@ command of the application's takes one (`RESERVED`):
   or `--done`, each with `--history` to name one list, where the
   application keeps lists of `moth-sql`'s migrations: run, read and
   repaired through the runner that runs them as the application starts,
-  after the steps before them, without starting it. With the `sql`
-  feature, on by default.
+  after the steps before them, without starting it. A run that stops
+  says, before why, the migrations it ran of that list, which are kept.
+  With the `sql` feature, on by default.
 - Each command of the application's own: the application started, and
   the command handed its context and what `clap` read of its arguments.
 

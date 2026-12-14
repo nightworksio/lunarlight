@@ -177,7 +177,8 @@ fn flag(matches: &ArgMatches, id: &str) -> bool {
 }
 
 /// Runs each of `lists` in turn, and stops at the first that fails: what
-/// ran of each, and why the run failed where one did.
+/// ran of each, and why the run failed where one did, after the migrations
+/// it ran of that list before it stopped, which are kept.
 fn run(lists: &[&Listed], out_of_order: bool) -> Boxed<'static, Said> {
     let runs: Vec<_> = lists
         .iter()
@@ -205,8 +206,19 @@ fn run(lists: &[&Listed], out_of_order: bool) -> Boxed<'static, Said> {
                     }
                 }
                 Err(error) => {
-                    let said = format!("{history}: {}", told(&error));
-                    return (lines, vec![(Level::Error, said)]);
+                    let mut failure: Vec<(Level, String)> = error
+                        .ran()
+                        .iter()
+                        .map(|applied| {
+                            let said = format!(
+                                "{history}: ran {} {} before it stopped",
+                                applied.version, applied.name
+                            );
+                            (Level::Info, said)
+                        })
+                        .collect();
+                    failure.push((Level::Error, format!("{history}: {}", told(&error))));
+                    return (lines, failure);
                 }
             }
         }

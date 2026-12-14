@@ -604,7 +604,8 @@ both wasm32 targets.
   kept in, laid out.
 - **Migrations.** `migrate run` runs each list in the order it was
   given, says each migration it ran, and stops at the first list that
-  fails; `--out-of-order` tells the runner to run one below the last
+  fails, saying, before why, the migrations it ran of that list, which
+  are kept; `--out-of-order` tells the runner to run one below the last
   that ran. `migrate status` says where each migration stands, its
   history, its version, its state, its name and when it ran, and runs
   none. `migrate repair` repairs one begun as undone or as done, and

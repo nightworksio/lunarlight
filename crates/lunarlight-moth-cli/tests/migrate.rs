@@ -166,16 +166,19 @@ mod migrate {
         };
         let failed = run(kept(&sqlite), &["migrate", "run"]).await;
         assert_eq!(failed.code(), 1);
-        // A run that fails answers its error alone; where each migration
-        // stands is the status's to say.
+        // A run that fails answers nothing; why it stopped is said after
+        // what it ran of the list before it, which is kept.
         assert_eq!(failed.out(), "");
+        let mut said = failed.err().lines();
+        assert_eq!(said.next(), Some("info app: ran 1 notes before it stopped"));
+        let stopped = said.next().unwrap();
         assert!(
-            failed.err().starts_with(
+            stopped.starts_with(
                 "error app: migration 2, \"tags\", failed, and what it changed before may be kept"
             ),
-            "{}",
-            failed.err()
+            "{stopped}"
         );
+        assert_eq!(said.next(), None);
         let status = run(kept(&sqlite), &["migrate", "status"]).await;
         let done = status.out().lines().next().unwrap();
         assert!(done.starts_with("app 1 done notes "), "{done}");
@@ -208,7 +211,10 @@ mod migrate {
         let sqlite = sqlite();
         let failing = list("app", &[(1, "notes", "INSERT INTO nowhere VALUES (1);")]);
         let app = laid_out(&sqlite).migrate(runner(&sqlite).ddl(Ddl::Kept), failing.clone());
-        assert_eq!(run(program(app.unwrap()), &["migrate", "run"]).await.code(), 1);
+        let failed = run(program(app.unwrap()), &["migrate", "run"]).await;
+        assert_eq!(failed.code(), 1);
+        // It stopped at its first migration, before which it ran none.
+        assert_eq!(failed.err().lines().count(), 1, "{}", failed.err());
         let cli = program(laid_out(&sqlite).migrate(runner(&sqlite), failing).unwrap());
         let repaired = run(cli, &["migrate", "repair", "1", "--done"]).await;
         assert_eq!(repaired.out(), "app: migration 1 repaired as done\n");
@@ -320,6 +326,31 @@ mod migrate {
         let ran = run(program(app), &["migrate", "run"]).await;
         assert_eq!(ran.code(), 0, "{}", ran.err());
         assert_eq!(ran.out(), "app: ran 1 notes\napp: ran 2 tags\n");
+    }
+
+    #[tokio::test]
+    async fn a_list_that_stops_after_another_ran_says_what_ran_of_each() {
+        let sqlite = sqlite();
+        let broken = list(
+            "queues",
+            &[
+                (1, "jobs", "CREATE TABLE jobs (id INTEGER PRIMARY KEY);"),
+                (2, "runs", "INSERT INTO nowhere VALUES (1);"),
+            ],
+        );
+        let failed = run(cli(&sqlite, vec![app_list(), broken]), &["migrate", "run"]).await;
+        assert_eq!(failed.code(), 1);
+        // The lists that ran whole are its answer; the one that stopped is
+        // its failure, through the redactor.
+        assert_eq!(failed.out(), "app: ran 1 notes\napp: ran 2 tags\n");
+        let said: Vec<&str> = failed.err().lines().collect();
+        assert_eq!(said.len(), 2, "{said:?}");
+        assert_eq!(said[0], "info queues: ran 1 jobs before it stopped");
+        assert!(
+            said[1].starts_with("error queues: migration 2, \"runs\", failed, and nothing of it was kept"),
+            "{}",
+            said[1]
+        );
     }
 
     #[tokio::test]
