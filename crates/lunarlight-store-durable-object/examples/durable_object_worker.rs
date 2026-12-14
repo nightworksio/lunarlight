@@ -7,19 +7,20 @@ mod worker {
     use lunarlight_store::Sql;
     use lunarlight_store_durable_object::{DurableObject, Reached};
     use lunarlight_testkit::conformance::{sql_conformance, sql_kv_conformance};
+    use lunarlight_testkit::hosted::said;
     use wasm_bindgen::prelude::*;
 
     /// Runs the suites over `storage`, in the object, and answers what failed.
     #[wasm_bindgen]
     pub async fn conformance(storage: JsValue) -> String {
-        said(&DurableObject::new(storage)).await
+        suites(&DurableObject::new(storage)).await
     }
 
     /// Runs the suites over the object `reached` of `namespace`, from the
     /// Worker, and answers what failed.
     #[wasm_bindgen]
     pub async fn reached(namespace: JsValue) -> String {
-        said(&Reached::new(namespace, "reached")).await
+        suites(&Reached::new(namespace, "reached")).await
     }
 
     /// What the object answers a Worker's transaction with.
@@ -28,19 +29,10 @@ mod worker {
         DurableObject::new(storage).answer(asked)
     }
 
-    async fn said(sql: &impl Sql) -> String {
-        let failed: Vec<String> = [
+    async fn suites(sql: &impl Sql) -> String {
+        said([
             sql_conformance().run(sql).await,
             sql_kv_conformance().run(sql).await,
-        ]
-        .into_iter()
-        .filter_map(Result::err)
-        .map(|failures| failures.to_string())
-        .collect();
-        if failed.is_empty() {
-            "it conforms".to_owned()
-        } else {
-            failed.join("\n")
-        }
+        ])
     }
 }
