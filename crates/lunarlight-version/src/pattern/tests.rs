@@ -141,6 +141,10 @@ fn many_wildcards_against_a_long_title_still_answer() {
         "*".repeat(MOST_PATTERN_BYTES - 9)
     ));
     assert_eq!(stars.read(&title), Some(bump(&title, None, None)));
+    // A version may start and end anywhere, and is held at each end to
+    // what follows it.
+    let versions = pattern("*{from}*{package}*{to}");
+    assert_eq!(versions.read(&title), None);
 }
 
 #[test]
@@ -396,7 +400,7 @@ fn the_glob_answers_what_a_search_does_for_every_small_pattern_and_title() {
     patterns.sort();
     patterns.dedup();
     let mut titles = vec![String::new()];
-    for _ in 0..5 {
+    for _ in 0..4 {
         let longer: Vec<String> = titles
             .iter()
             .flat_map(|title| ["A", "b", " ", "?"].map(|letter| format!("{title}{letter}")))

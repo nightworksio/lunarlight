@@ -290,13 +290,15 @@ fn takes(candidate: Candidate<'_>) -> bool {
     if text.is_empty() {
         return false;
     }
+    // What follows is asked first: one character, where the text may be
+    // as long as the title.
     candidate.name() == "package"
-        || (!text.contains(char::is_whitespace)
-            && candidate
-                .after()
-                .chars()
-                .next()
-                .is_none_or(char::is_whitespace))
+        || (candidate
+            .after()
+            .chars()
+            .next()
+            .is_none_or(char::is_whitespace)
+            && !text.contains(char::is_whitespace))
 }
 
 /// What a pattern's placeholders took from a title.
