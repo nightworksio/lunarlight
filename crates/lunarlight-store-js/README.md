@@ -9,10 +9,10 @@ reach one through its binding are written with what is here, so that they
 answer as the native ones do, and a change to it is no change to the ports of
 `lunarlight-store`.
 
-`checked` holds each statement to being one, `at` says which statement
-an error is of, `failed` words what the database said without a value it
-said it about, and `number` and `integer` carry an integer exactly or
-not at all, the second naming the column it would not read. On
+`checked` holds each statement to being one, `failed` words what the
+database said without a value it said it about, and `number` and
+`integer` carry an integer exactly or not at all, the second naming the
+column it would not read. On
 `wasm32-unknown-unknown`, `bound`, `read` and `message` convert values and
 what was thrown, and `member` reads a member of what a binding answers.
 

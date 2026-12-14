@@ -7,10 +7,10 @@
 //! answer as the native ones do, and a change to it is no change to the ports of
 //! `lunarlight-store`.
 //!
-//! [`checked`] holds each statement to being one, [`at`] says which statement
-//! an error is of, [`failed`] words what the database said without a value it
-//! said it about, and [`number`] and [`integer`] carry an integer exactly or
-//! not at all, the second naming the column it would not read. On
+//! [`checked`] holds each statement to being one, [`failed`] words what the
+//! database said without a value it said it about, and [`number`] and
+//! [`integer`] carry an integer exactly or not at all, the second naming the
+//! column it would not read. On
 //! `wasm32-unknown-unknown`, `bound`, `read` and `message` convert values and
 //! what was thrown, and `member` reads a member of what a binding answers.
 
@@ -31,19 +31,6 @@ pub use lunarlight_store::sqlite::checked;
 pub use value::{bound, member, message, read};
 
 use lunarlight_store::{Column, EXACT_INTEGER, Said, StoreError, Unreadable, sqlite};
-
-/// `answered`, whose error says which statement it is of, counted from 1,
-/// and keeps all that was said of it.
-///
-/// # Errors
-///
-/// Where `answered` is one.
-pub fn at<T>(place: usize, answered: Result<T, StoreError>) -> Result<T, StoreError> {
-    answered.map_err(|error| {
-        let reason = format!("statement {place}: {}", error.reason());
-        error.with_reason(reason)
-    })
-}
 
 /// `integer` as the one number JavaScript has.
 ///
@@ -91,22 +78,6 @@ fn rounded() -> StoreError {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn an_error_is_told_by_the_place_of_its_statement() {
-        let busy = at::<()>(3, Err(StoreError::unavailable("busy")));
-        assert_eq!(busy, Err(StoreError::unavailable("statement 3: busy")));
-        assert_eq!(at(1, Ok::<_, StoreError>(7)), Ok(7));
-    }
-
-    #[test]
-    fn what_was_said_of_an_error_is_kept_as_its_place_is_told() {
-        let said = Said::new("a column holds a fraction");
-        let refused = StoreError::refused("a fraction").with_said(said.clone());
-        let told = at::<()>(2, Err(refused)).unwrap_err();
-        assert_eq!(told.reason(), "statement 2: a fraction");
-        assert_eq!(told.said(), Some(&said));
-    }
 
     #[test]
     fn an_integer_is_carried_exactly_or_not_at_all() {
