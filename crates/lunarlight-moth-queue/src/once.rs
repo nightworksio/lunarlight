@@ -51,7 +51,9 @@ fn day_of(millisecond: i64) -> i64 {
 /// would deliver a message again after. So that it never reads every mark
 /// of a busy queue at once, which `Kv::list` would hold in memory whole,
 /// each mark is also listed under the day it was written, and `forget`
-/// lists a day of them at a time.
+/// lists a day of them at a time, from the first day not yet let go of. A
+/// mark dated before that day, by a clock that is behind, moves it back,
+/// so that every mark is let go of in the end.
 pub struct Once<K, C> {
     kv: K,
     clock: C,
@@ -74,6 +76,12 @@ fn written(millisecond: i64) -> Vec<u8> {
 fn instant(value: &[u8]) -> Option<i64> {
     let text = std::str::from_utf8(value).ok()?;
     text.strip_prefix(MARK)?.strip_prefix('\n')?.parse().ok()
+}
+
+/// The day the first day not yet let go of holds as its `value`, or
+/// `None` where it holds none.
+fn first_day(value: &[u8]) -> Option<i64> {
+    std::str::from_utf8(value).ok()?.parse().ok()
 }
 
 impl<K: Kv, C: Clock> Once<K, C> {
@@ -124,9 +132,12 @@ impl<K: Kv, C: Clock> Once<K, C> {
     /// Marks the work of `id` in `queue` done, and answers whether it was
     /// not before.
     ///
-    /// The mark is listed under its day first, and written after, so that
-    /// no mark is kept that [`forget`](Self::forget) cannot find; a listing
-    /// whose mark was not written is let go of with the day.
+    /// The mark is listed under its day first, and the first day not yet
+    /// let go of is held to that day or before it, and the mark is written
+    /// after, so that no mark is kept that [`forget`](Self::forget) cannot
+    /// find; a listing whose mark was not written is let go of with the
+    /// day. Where a `forget` let go of the listing before the mark was
+    /// written, it is listed again.
     ///
     /// # Errors
     ///
@@ -137,12 +148,41 @@ impl<K: Kv, C: Clock> Once<K, C> {
         let mut listed = self.on(queue, day);
         listed.push(id.as_str().to_owned());
         let _listed = self.kv.set_if(&listed, Vec::new(), None).await?;
-        // The first day of the queue's marks, where none is kept yet.
-        let first = day.to_string().into_bytes();
-        let _first = self.kv.set_if(&self.by_day(queue), first, None).await?;
+        self.walk_from(queue, day).await?;
         let key = self.key(queue, id.as_str());
         let set = self.kv.set_if(&key, written(now), None).await?;
+        if set.is_some() && self.kv.set_if(&listed, Vec::new(), None).await?.is_some() {
+            // A `forget` walked the day between the listing and the mark,
+            // found no mark, and let go of the listing.
+            self.walk_from(queue, day).await?;
+        }
         Ok(set.is_some())
+    }
+
+    /// Has [`forget`](Self::forget) walk `day` of `queue`'s marks.
+    ///
+    /// The first day not yet let go of is set to `day` where none is kept,
+    /// or none that is a day; moved back to it where it is later, as it is
+    /// for a mark dated by a clock that is behind; and written again where
+    /// it is `day`, so that a `forget` walking that day meanwhile, which
+    /// goes on only from the first day it read, walks it once more. Where
+    /// it is earlier, `forget` reaches `day` after the mark is listed.
+    async fn walk_from(&self, queue: &QueueName, day: i64) -> Result<(), StoreError> {
+        let by_day = self.by_day(queue);
+        loop {
+            let expected = match self.kv.get(&by_day).await? {
+                Some(kept) if first_day(&kept.value).is_some_and(|first| first < day) => {
+                    return Ok(());
+                }
+                Some(kept) => Some(kept.versionstamp),
+                None => None,
+            };
+            let first = day.to_string().into_bytes();
+            // Another writer moved it in between: it is read again.
+            if self.kv.set_if(&by_day, first, expected).await?.is_some() {
+                return Ok(());
+            }
+        }
     }
 
     /// What comes of `delivery`, from the queue `queue`, as `queues` says,
@@ -189,6 +229,10 @@ impl<K: Kv, C: Clock> Once<K, C> {
     /// the first day not yet let go of, so that no more than a day's marks
     /// are read at once. A mark is kept up to a day past `older_than`.
     ///
+    /// The walk goes on to the next day only where the first day is still
+    /// the one it read before it listed the day; where a mark moved it in
+    /// between, the walk goes on from where it says.
+    ///
     /// Choose `older_than` beyond the longest a host's queue keeps a
     /// message, retries included: SQS keeps one for up to fourteen days,
     /// Workers Queues for up to fourteen. A message delivered after its
@@ -211,25 +255,17 @@ impl<K: Kv, C: Clock> Once<K, C> {
             .saturating_sub(millis(older_than));
         let through = day_of(before);
         let by_day = self.by_day(queue);
-        let Some(first) = self.kv.get(&by_day).await? else {
-            return Ok(0);
-        };
-        let Some(first) = std::str::from_utf8(&first.value)
-            .ok()
-            .and_then(|day| day.parse::<i64>().ok())
-        else {
-            return Ok(0);
-        };
         let mut forgotten: usize = 0;
-        for day in first..through {
+        while let Some(first) = self.kv.get(&by_day).await?
+            && let Some(day) = first_day(&first.value).filter(|day| *day < through)
+        {
             let gone = self.forget_day(queue, day, before).await?;
             forgotten = forgotten.saturating_add(gone);
-            // The next call goes on from the day after this one.
-            if let Some(stamped) = self.kv.get(&by_day).await? {
-                let next = day.saturating_add(1).to_string().into_bytes();
-                let stamp = Some(stamped.versionstamp);
-                let _went_on = self.kv.set_if(&by_day, next, stamp).await?;
-            }
+            // The next call goes on from the day after this one, unless a
+            // mark moved the first day since it was read.
+            let next = day.saturating_add(1).to_string().into_bytes();
+            let stamp = Some(first.versionstamp);
+            let _went_on = self.kv.set_if(&by_day, next, stamp).await?;
         }
         Ok(forgotten)
     }

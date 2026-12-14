@@ -1,4 +1,4 @@
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
 use lunarlight_rand::Undrawn;
 use lunarlight_store::{Kv, Pair, Stamped, Versionstamp};
@@ -207,6 +207,165 @@ fn a_listing_whose_mark_was_never_written_is_let_go_of_with_its_day() {
         "0".to_owned(),
     ];
     assert!(now(kv.list(&day)).unwrap().is_empty());
+}
+
+/// The key of the first day of `mail`'s marks not yet let go of.
+fn first_of_mail() -> Vec<String> {
+    vec!["once".to_owned(), "marks by day".to_owned(), "mail".to_owned()]
+}
+
+#[test]
+fn a_mark_dated_by_a_clock_that_is_behind_is_let_go_of_too() {
+    let kv = FakeKv::default();
+    let (ahead, behind) = (FakeClock::default(), FakeClock::default());
+    ahead.advance(DAY.saturating_mul(5));
+    behind.advance(DAY);
+    let on_time = Once::new(&kv, &ahead, prefix());
+    let late = Once::new(&kv, &behind, prefix());
+    now(on_time.mark(&mail(), &id("ahead"))).unwrap();
+    now(late.mark(&mail(), &id("behind"))).unwrap();
+    // `behind` is listed under day 1, before the first day the marks
+    // began on, so that day moves back to it.
+    let first = now(kv.get(&first_of_mail())).unwrap().unwrap();
+    assert_eq!(first.value, b"1");
+    // It is day 7, and days 1 to 5 ended more than a day ago.
+    ahead.advance(DAY.saturating_mul(2));
+    assert_eq!(now(on_time.forget(&mail(), DAY)), Ok(2));
+    assert_eq!(now(on_time.done(&mail(), &id("behind"))), Ok(false));
+    assert_eq!(now(on_time.done(&mail(), &id("ahead"))), Ok(false));
+    let first = now(kv.get(&first_of_mail())).unwrap().unwrap();
+    assert_eq!(first.value, b"6");
+}
+
+#[test]
+fn a_first_day_that_is_no_day_is_set_by_the_next_mark() {
+    let kv = FakeKv::default();
+    let clock = FakeClock::default();
+    let once = Once::new(&kv, &clock, prefix());
+    now(kv.set_if(&first_of_mail(), b"soon".to_vec(), None)).unwrap();
+    clock.advance(DAY.saturating_mul(3));
+    assert_eq!(now(once.forget(&mail(), DAY)), Ok(0));
+    clock.advance(DAY);
+    now(once.mark(&mail(), &id("n-1"))).unwrap();
+    let first = now(kv.get(&first_of_mail())).unwrap().unwrap();
+    assert_eq!(first.value, b"4");
+    clock.advance(DAY.saturating_mul(2));
+    assert_eq!(now(once.forget(&mail(), DAY)), Ok(1));
+}
+
+/// A store whose first listing, once `armed`, is followed before it is
+/// answered by a mark of `meanwhile` that `clock` dates: a mark written
+/// while a `forget` walks its day.
+struct MarkedMeanwhile {
+    kv: FakeKv,
+    clock: FakeClock,
+    armed: AtomicBool,
+}
+
+impl Kv for MarkedMeanwhile {
+    async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
+        self.kv.get(key).await
+    }
+
+    async fn set_if(
+        &self,
+        key: &[String],
+        value: Vec<u8>,
+        expected: Option<Versionstamp>,
+    ) -> Result<Option<Versionstamp>, StoreError> {
+        self.kv.set_if(key, value, expected).await
+    }
+
+    async fn delete_if(&self, key: &[String], expected: Versionstamp) -> Result<bool, StoreError> {
+        self.kv.delete_if(key, expected).await
+    }
+
+    async fn list(&self, under: &[String]) -> Result<Vec<Pair>, StoreError> {
+        let listed = self.kv.list(under).await?;
+        if self.armed.swap(false, Ordering::SeqCst) {
+            let once = Once::new(&self.kv, &self.clock, prefix());
+            once.mark(&mail(), &id("meanwhile")).await?;
+        }
+        Ok(listed)
+    }
+}
+
+#[test]
+fn a_day_a_mark_is_listed_under_while_it_is_walked_is_walked_again() {
+    let kv = MarkedMeanwhile {
+        kv: FakeKv::default(),
+        clock: FakeClock::default(),
+        armed: AtomicBool::new(false),
+    };
+    let clock = FakeClock::default();
+    let once = Once::new(&kv, &clock, prefix());
+    now(once.mark(&mail(), &id("first"))).unwrap();
+    clock.advance(DAY.saturating_mul(3));
+    kv.armed.store(true, Ordering::SeqCst);
+    // Day 0 is listed before `meanwhile` is, and walked again after.
+    assert_eq!(now(once.forget(&mail(), DAY)), Ok(2));
+    assert_eq!(now(once.done(&mail(), &id("first"))), Ok(false));
+    assert_eq!(now(once.done(&mail(), &id("meanwhile"))), Ok(false));
+    let first = now(kv.get(&first_of_mail())).unwrap().unwrap();
+    assert_eq!(first.value, b"2");
+}
+
+/// A store whose first write of a mark of `mail`, once `armed`, waits for
+/// a `forget` that `clock` dates: a day walked between a mark's listing
+/// and the mark.
+struct ForgottenMeanwhile {
+    kv: FakeKv,
+    clock: FakeClock,
+    armed: AtomicBool,
+}
+
+impl Kv for ForgottenMeanwhile {
+    async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
+        self.kv.get(key).await
+    }
+
+    async fn set_if(
+        &self,
+        key: &[String],
+        value: Vec<u8>,
+        expected: Option<Versionstamp>,
+    ) -> Result<Option<Versionstamp>, StoreError> {
+        let a_mark = key.get(1).is_some_and(|queue| queue == "mail");
+        if a_mark && self.armed.swap(false, Ordering::SeqCst) {
+            let once = Once::new(&self.kv, &self.clock, prefix());
+            once.forget(&mail(), DAY).await?;
+        }
+        self.kv.set_if(key, value, expected).await
+    }
+
+    async fn delete_if(&self, key: &[String], expected: Versionstamp) -> Result<bool, StoreError> {
+        self.kv.delete_if(key, expected).await
+    }
+
+    async fn list(&self, under: &[String]) -> Result<Vec<Pair>, StoreError> {
+        self.kv.list(under).await
+    }
+}
+
+#[test]
+fn a_mark_whose_listing_was_let_go_of_before_it_was_written_is_listed_again() {
+    let late = FakeClock::default();
+    late.advance(DAY.saturating_mul(3));
+    let kv = ForgottenMeanwhile {
+        kv: FakeKv::default(),
+        clock: late,
+        armed: AtomicBool::new(true),
+    };
+    let clock = FakeClock::default();
+    let once = Once::new(&kv, &clock, prefix());
+    // The `forget` meanwhile found day 0's listing with no mark yet, let
+    // go of it and went on to day 2.
+    assert_eq!(now(once.mark(&mail(), &id("n-1"))), Ok(true));
+    let first = now(kv.get(&first_of_mail())).unwrap().unwrap();
+    assert_eq!(first.value, b"0");
+    let forgetting = Once::new(&kv, &kv.clock, prefix());
+    assert_eq!(now(forgetting.forget(&mail(), DAY)), Ok(1));
+    assert_eq!(now(once.done(&mail(), &id("n-1"))), Ok(false));
 }
 
 #[test]

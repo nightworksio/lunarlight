@@ -652,7 +652,8 @@ once, by the table where the queue is one, and through a mark kept in the
 store's `Kv` where the host's queue cannot tell. Each mark is listed under
 the day it was written as well, so that the marks older than the host's
 queue keeps a message are let go of a day at a time, and never read all
-at once.
+at once. A mark dated by a clock that is behind moves back the first day
+not yet let go of, so every mark is let go of in the end.
 
 | Host | The queue | A message tried again | A message set aside |
 |------|-----------|-----------------------|---------------------|
