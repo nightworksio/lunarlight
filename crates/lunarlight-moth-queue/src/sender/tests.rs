@@ -11,12 +11,17 @@ struct Kept {
 }
 
 impl Sender for Kept {
-    async fn send(&self, queue: &QueueName, messages: Vec<Outgoing>) -> Result<(), SenderError> {
-        if self.refusing {
-            return Err(SenderError::refused("the message is too large"));
-        }
-        self.sent.lock().unwrap().push((queue.clone(), messages));
-        Ok(())
+    fn send(
+        &self,
+        queue: &QueueName,
+        messages: Vec<Outgoing>,
+    ) -> impl Future<Output = Result<(), SenderError>> + Send {
+        std::future::ready(if self.refusing {
+            Err(SenderError::refused("the message is too large"))
+        } else {
+            self.sent.lock().unwrap().push((queue.clone(), messages));
+            Ok(())
+        })
     }
 }
 

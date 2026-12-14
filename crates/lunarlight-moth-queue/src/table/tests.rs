@@ -195,7 +195,7 @@ fn messages_are_sent_in_one_transaction_each_due_after_its_delay() {
 fn nothing_to_send_asks_nothing() {
     let sql = ScriptedSql::new(Dialect::Sqlite);
     now(queue(&sql).send(&mail(), vec![])).unwrap();
-    assert!(sql.sent().is_empty());
+    assert_eq!(sql.sent(), Vec::<Vec<Statement>>::new());
 }
 
 #[test]

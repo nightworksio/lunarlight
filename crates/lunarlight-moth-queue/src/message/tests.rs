@@ -17,7 +17,7 @@ fn a_message_is_written_as_compact_json_and_read_back() {
 fn what_is_no_json_or_no_such_message_is_unreadable_and_says_why() {
     let broken = read::<Note>("{\"text\":").unwrap_err();
     assert_eq!(broken.kind(), "unreadable");
-    assert!(!broken.reason().is_empty());
+    assert_ne!(broken.reason(), "");
     let twice = read::<Note>(r#"{"text":"a","text":"b","count":1}"#).unwrap_err();
     assert!(
         twice
@@ -81,7 +81,7 @@ fn what_is_no_envelope_is_refused_with_why() {
         why(r#"{"id":"a b","message":{}}"#),
         "a message's id may not hold the byte at 1"
     );
-    assert!(!why("not json").is_empty());
+    assert_ne!(why("not json"), "");
 }
 
 #[test]

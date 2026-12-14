@@ -54,7 +54,13 @@ pub trait Message: Sized + Send {
 
 /// `message` as compact JSON, the text a queue keeps.
 pub(crate) fn written<M: Message>(message: &M) -> String {
-    message.json(|value| value.compact())
+    message.json(compact)
+}
+
+/// `value` as compact JSON, whatever the lifetime of what it borrows: the
+/// method alone names one.
+fn compact(value: &New<'_>) -> String {
+    value.compact()
 }
 
 /// The message `json` holds, each member of each object named once: of

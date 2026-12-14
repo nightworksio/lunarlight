@@ -146,9 +146,9 @@ fn a_reason_is_kept_with_its_credentials_withheld() {
     assert!(!kept.to_string().contains("hunter2"));
 }
 
-fn answer(status: u16, headers: &[(&str, &str)]) -> Result<Response, HttpError> {
+fn answer(status: u16, headers: &[(&str, &str)]) -> Response {
     let headers = Headers::received(headers.iter().copied());
-    Ok(Response::new(status, headers, ""))
+    Response::new(status, headers, "")
 }
 
 fn unanswered(kind: UnansweredKind) -> Result<Response, HttpError> {
@@ -160,18 +160,18 @@ fn unanswered(kind: UnansweredKind) -> Result<Response, HttpError> {
 fn a_request_that_failed_is_decided_as_pace_decides_it() {
     let retry = Retry::STANDARD;
     let failure = |answer| Failure::answered("the request failed", &answer, &retry, &[]);
-    let down = failure(answer(503, &[]));
+    let down = failure(Ok(answer(503, &[])));
     assert!(down.passes());
     assert_eq!(down.named(), None);
     assert_eq!(down.reason(), "the request failed");
-    let limited = failure(answer(429, &[("Retry-After", "120")]));
+    let limited = failure(Ok(answer(429, &[("Retry-After", "120")])));
     assert_eq!(limited.named(), Some(120 * SECOND));
     // A wait longer than the request would wait is the queue's to judge.
-    let later = failure(answer(503, &[("Retry-After", "7200")]));
+    let later = failure(Ok(answer(503, &[("Retry-After", "7200")])));
     assert_eq!(later.named(), Some(Duration::from_hours(2)));
-    assert!(!failure(answer(429, &[])).passes());
-    assert!(!failure(answer(400, &[])).passes());
-    assert!(!failure(answer(501, &[])).passes());
+    assert!(!failure(Ok(answer(429, &[]))).passes());
+    assert!(!failure(Ok(answer(400, &[]))).passes());
+    assert!(!failure(Ok(answer(501, &[]))).passes());
     assert!(failure(unanswered(UnansweredKind::Unconnected)).passes());
     assert!(failure(unanswered(UnansweredKind::Broken)).passes());
     assert!(!failure(unanswered(UnansweredKind::TimedOut)).passes());

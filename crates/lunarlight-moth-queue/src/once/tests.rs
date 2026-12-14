@@ -21,7 +21,7 @@ fn delivery(text: &str, attempt: u32) -> Delivery {
 /// The queue `mail`, whose handler counts each note it is handed and
 /// answers `answer`.
 fn counting(handled: &'static AtomicU32, answer: Result<(), Failure>) -> Queues {
-    let handler = move |_: Received<Note>| {
+    let handle = move |_: Received<Note>| {
         handled.fetch_add(1, Ordering::SeqCst);
         let answer = answer.clone();
         async move { answer }
@@ -31,7 +31,7 @@ fn counting(handled: &'static AtomicU32, answer: Result<(), Failure>) -> Queues 
         ..Tries::STANDARD
     });
     Queues::new()
-        .with(Consumer::new(queue, handler, Undrawn))
+        .with(Consumer::new(queue, handle, Undrawn))
         .unwrap()
 }
 
@@ -100,13 +100,13 @@ impl Kv for Unwritable {
         self.0.get(key).await
     }
 
-    async fn set_if(
+    fn set_if(
         &self,
         _: &[String],
         _: Vec<u8>,
         _: Option<Versionstamp>,
-    ) -> Result<Option<Versionstamp>, StoreError> {
-        Err(StoreError::unavailable("the disk is full"))
+    ) -> impl Future<Output = Result<Option<Versionstamp>, StoreError>> + Send {
+        std::future::ready(Err(StoreError::unavailable("the disk is full")))
     }
 
     async fn delete_if(&self, key: &[String], expected: Versionstamp) -> Result<bool, StoreError> {
@@ -154,7 +154,7 @@ fn a_queue_with_no_consumer_is_unconsumed() {
 }
 
 /// A day.
-const DAY: Duration = Duration::from_secs(86_400);
+const DAY: Duration = Duration::from_hours(24);
 
 #[test]
 fn marks_of_days_older_than_a_while_are_let_go_of_a_day_at_a_time() {
@@ -187,7 +187,7 @@ fn marks_of_days_older_than_a_while_are_let_go_of_a_day_at_a_time() {
         "mail".to_owned(),
         "1".to_owned(),
     ];
-    assert!(now(kv.list(&listed)).unwrap().is_empty());
+    assert_eq!(now(kv.list(&listed)).unwrap(), Vec::<Pair>::new());
     let first = now(kv.get(&listed[..3])).unwrap().unwrap();
     assert_eq!(first.value, b"3");
     assert_eq!(now(once.forget(&mail(), DAY)), Ok(0));
@@ -213,7 +213,7 @@ fn a_listing_whose_mark_was_never_written_is_let_go_of_with_its_day() {
         "mail".to_owned(),
         "0".to_owned(),
     ];
-    assert!(now(kv.list(&day)).unwrap().is_empty());
+    assert_eq!(now(kv.list(&day)).unwrap(), Vec::<Pair>::new());
 }
 
 /// The key of the first day of `mail`'s marks not yet let go of.
