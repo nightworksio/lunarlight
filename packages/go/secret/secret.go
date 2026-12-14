@@ -8,18 +8,26 @@ import (
 	"log/slog"
 	"slices"
 	"strings"
+	"time"
 )
 
 // Redacted is what is shown in place of a secret's value, in every
 // language.
 const Redacted = "[REDACTED]"
 
-// Named is what a named secret is shown opening with, before its name and a
-// `]`: a search for `[REDACTED` finds both.
-const Named = "[REDACTED:"
+// RedactedPrefix is what every redaction opens with, named or not: what a
+// scan for a place a value was taken out looks for, and what a text
+// already redacted is told by.
+const RedactedPrefix = "[REDACTED"
 
-// Redaction is how a secret named name is shown: `[REDACTED:NAME]`. A
-// secret with no name is shown as [Redacted].
+// Named is what a named secret is shown opening with, before its name and a
+// `]`: [RedactedPrefix] and a `:`.
+const Named = RedactedPrefix + ":"
+
+// Redaction is how a secret named name is shown: `[REDACTED:NAME]`, with
+// the name as it is. A secret with no name is shown as [Redacted]. It is
+// what [Secret.Redacted] answers, for a caller that writes a redaction by a
+// name it holds no secret of.
 func Redaction(name string) string {
 	return Named + name + "]"
 }
@@ -36,15 +44,18 @@ func shown(state fmt.State, redaction string) {
 }
 
 // Secret is a secret's value, with the name its configuration gives it
-// where it has one. The zero Secret holds the empty value and no name.
+// where it has one, and when it stops being good where it is issued for a
+// time. The zero Secret holds the empty value, no name and no expiry.
 //
 // The value is held in a function's closure rather than in a field, so a
 // printer that walks a struct's fields, or follows its pointers, finds no
 // text of it. It leaves through [Secret.Expose] and nothing else.
 type Secret struct {
-	name  string
-	named bool
-	value func() string
+	name    string
+	named   bool
+	expires time.Time
+	timed   bool
+	value   func() string
 }
 
 // held is value, kept in a closure.
@@ -69,6 +80,30 @@ func (s Secret) Name() (string, bool) {
 	return s.name, s.named
 }
 
+// WithExpires is the same secret, good until at and not from then on: a
+// credential issued for a time, such as a token minted for an hour. The
+// instant is no secret, and [Secret.Expires] answers it, but the secret is
+// shown by its name alone, as every secret is. A caller that sends the
+// value asks [Secret.ExpiredAt] whether to renew it first, at the instant
+// its clock tells.
+func (s Secret) WithExpires(at time.Time) Secret {
+	s.expires, s.timed = at, true
+	return s
+}
+
+// Expires is when the secret stops being good, and whether it was issued
+// for a time.
+func (s Secret) Expires() (time.Time, bool) {
+	return s.expires, s.timed
+}
+
+// ExpiredAt answers whether the secret is no longer good at now: from the
+// instant it expires on, that instant included, as a token valid until a
+// time is refused at it. A secret issued for no time never expires.
+func (s Secret) ExpiredAt(now time.Time) bool {
+	return s.timed && !now.Before(s.expires)
+}
+
 // Expose is the value, for the code that sends it and nothing else:
 // whatever is done with what it answers, writing it to a log included, is
 // done by a caller that wrote Expose.
@@ -88,12 +123,13 @@ func (s Secret) Redacted() string {
 	return Redacted
 }
 
-// SameAs answers whether other has the same name and the same value. Every
-// byte of the values is compared whatever the first difference, so the
-// time taken says nothing of where they differ.
+// SameAs answers whether other has the same name, the same expiry and the
+// same value. Every byte of the values is compared whatever the first
+// difference, so the time taken says nothing of where they differ.
 func (s Secret) SameAs(other Secret) bool {
 	same := subtle.ConstantTimeCompare([]byte(s.Expose()), []byte(other.Expose())) == 1
-	return same && s.named == other.named && s.name == other.name
+	timed := s.timed == other.timed && s.expires.Equal(other.expires)
+	return same && timed && s.named == other.named && s.name == other.name
 }
 
 // String is the redaction.

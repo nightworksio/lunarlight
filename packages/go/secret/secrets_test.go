@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/nightworksio/lunarlight-go/secret"
 )
@@ -185,5 +186,50 @@ func TestATextIsNotChangedByWhatIsAddedToIt(t *testing.T) {
 	right := base.And("c")
 	if left.Expose() != "ab" || right.Expose() != "ac" || base.Expose() != "a" {
 		t.Fatalf("adding to a text changed another: %q %q %q", left.Expose(), right.Expose(), base.Expose())
+	}
+}
+
+func TestARedactionByANameIsWhatASecretOfThatNameShows(t *testing.T) {
+	if secret.Redaction("STRIPE") != secret.NewNamed("STRIPE", "x").Redacted() {
+		t.Fatalf("a redaction by a name differs from the secret's")
+	}
+	for _, shown := range []string{secret.Redaction("STRIPE"), secret.Redaction(""), secret.Redacted} {
+		if !strings.HasPrefix(shown, secret.RedactedPrefix) {
+			t.Fatalf("%s does not open as every redaction does", shown)
+		}
+	}
+}
+
+func TestASecretExpiresAtItsInstantAndFromThenOn(t *testing.T) {
+	until := time.Date(2026, 12, 14, 13, 0, 0, 0, time.UTC)
+	minted := secret.NewNamed("TOKEN", "hunter2").WithExpires(until)
+	if expires, ok := minted.Expires(); !ok || !expires.Equal(until) {
+		t.Fatalf("the expiry is %v, %v", expires, ok)
+	}
+	if minted.ExpiredAt(until.Add(-time.Nanosecond)) || !minted.ExpiredAt(until) || !minted.ExpiredAt(until.Add(time.Second)) {
+		t.Fatalf("a secret expires at its instant and from then on")
+	}
+	unlimited := secret.NewNamed("TOKEN", "hunter2")
+	if _, ok := unlimited.Expires(); ok || unlimited.ExpiredAt(time.Date(9999, 1, 1, 0, 0, 0, 0, time.UTC)) {
+		t.Fatalf("a secret issued for no time expired")
+	}
+	if minted.Redacted() != "[REDACTED:TOKEN]" || fmt.Sprint(minted) != "[REDACTED:TOKEN]" || minted.Expose() != "hunter2" {
+		t.Fatalf("an expiry changed what the secret shows or holds")
+	}
+}
+
+func TestSecretsAreTheSameByTheirExpiryToo(t *testing.T) {
+	until := time.Date(2026, 12, 14, 13, 0, 0, 0, time.UTC)
+	minted := secret.NewNamed("TOKEN", "hunter2").WithExpires(until)
+	if !minted.SameAs(secret.NewNamed("TOKEN", "hunter2").WithExpires(until.In(time.FixedZone("", 3600)))) {
+		t.Fatalf("one instant in two zones is one expiry")
+	}
+	for _, other := range []secret.Secret{
+		secret.NewNamed("TOKEN", "hunter2"),
+		secret.NewNamed("TOKEN", "hunter2").WithExpires(until.Add(time.Second)),
+	} {
+		if minted.SameAs(other) || other.SameAs(minted) {
+			t.Fatalf("secrets of two expiries are the same")
+		}
 	}
 }

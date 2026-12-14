@@ -32,6 +32,14 @@ does not reach it, so a struct of yours that holds one prints none of
 it. The value leaves only through a method whose name starts with
 `Expose`.
 
+`Redaction(name)` is what a secret of that name shows, and `RedactedPrefix`,
+`[REDACTED`, what every redaction opens with, for a redactor of your own
+that writes or finds one. A secret issued for a time, such as a token
+minted for an hour, carries when it stops being good, which is no secret:
+`WithExpires(at)` gives it, `Expires()` answers it, and `ExpiredAt(now)`
+is true from that instant on, and never for a secret issued for no time.
+`SameAs` compares the expiry too.
+
 `IsSecret` is the one rule for a setting's name that holds a credential,
 and `Withheld`, `WithheldText`, `Excerpt`, `WithoutQuery` and
 `WithoutCredentials`, with a `Withholder` of a marker of your own, take

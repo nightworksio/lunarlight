@@ -9,7 +9,10 @@
 // and hold their value where reflection does not reach it, so a struct that
 // holds one in a field of its own, exported or not, prints none of it. The
 // value leaves only through a method whose name starts with Expose, so
-// every place it does is found by that name. A type made from a secret,
+// every place it does is found by that name. Every redaction opens with
+// [RedactedPrefix]. A secret issued for a time carries when it expires,
+// which is no secret, and [Secret.ExpiredAt] answers whether it has passed
+// at an instant the caller's clock told. A type made from a secret,
 // such as a key read from one, embeds a [Held] and is shown the same way,
 // as is the [Login] that [LoginIn] finds in a URL.
 //

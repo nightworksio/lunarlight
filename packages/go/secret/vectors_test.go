@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/nightworksio/lunarlight-go/internal/vectors"
 	"github.com/nightworksio/lunarlight-go/secret"
@@ -88,6 +89,47 @@ func takenOut(given map[string]any) (string, error) {
 	}), nil
 }
 
+// redaction is the redaction a vector of redaction/ asks for: of its name,
+// or of none where that is null.
+func redaction(given map[string]any) (string, error) {
+	values, err := fields(given, "redaction")
+	if err != nil {
+		return "", err
+	}
+	if values[0] == nil {
+		return secret.Redacted, nil
+	}
+	name, ok := values[0].(string)
+	if !ok {
+		return "", fmt.Errorf("redaction is no name")
+	}
+	return secret.Redaction(name), nil
+}
+
+// expired answers whether a secret issued until the input's expires, or for
+// no time where that is null, has expired at its at.
+func expired(given map[string]any) (map[string]any, error) {
+	values, err := fields(given, "expires", "at")
+	if err != nil {
+		return nil, err
+	}
+	held := secret.NewNamed("TOKEN", "hunter2")
+	if values[0] != nil {
+		text, _ := values[0].(string)
+		expires, err := time.Parse(time.RFC3339Nano, text)
+		if err != nil {
+			return nil, err
+		}
+		held = held.WithExpires(expires)
+	}
+	text, _ := values[1].(string)
+	at, err := time.Parse(time.RFC3339Nano, text)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"expired": held.ExpiredAt(at)}, nil
+}
+
 // answer is what this package answers for the input of name.
 func answer(name string, given map[string]any) (any, error) {
 	kind, _, _ := strings.Cut(name, "/")
@@ -130,6 +172,18 @@ func answer(name string, given map[string]any) (any, error) {
 			return nil, err
 		}
 		return map[string]any{"ok": text}, nil
+	case "redaction":
+		text, err := redaction(given)
+		if err != nil {
+			return nil, err
+		}
+		return map[string]any{"ok": text}, nil
+	case "expired":
+		got, err := expired(given)
+		if err != nil {
+			return nil, err
+		}
+		return map[string]any{"ok": got}, nil
 	default:
 		return nil, fmt.Errorf("%s: no such kind of case", name)
 	}
@@ -170,7 +224,8 @@ func texts(t *testing.T, tables map[string]any, key string) []string {
 
 func TestTheConstantsAreTheCrates(t *testing.T) {
 	tables := vectors.Tables(t, "secret")
-	if tables["REDACTED"] != secret.Redacted || tables["NAMED"] != secret.Named || tables["JWT"] != secret.JWT {
+	if tables["REDACTED"] != secret.Redacted || tables["REDACTED_PREFIX"] != secret.RedactedPrefix ||
+		tables["NAMED"] != secret.Named || tables["JWT"] != secret.JWT {
 		t.Fatalf("a redaction or the JWT pattern differs from the crate's")
 	}
 	for key, own := range map[string][]string{
