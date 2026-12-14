@@ -10,8 +10,9 @@ authors.workspace = true
 publish.workspace = true
 
 [features]
-# `Spent` and `Tripped` convert into a `lunarlight_problem::Problem`. Off by default, so
-# that taking this crate never brings in the error model.
+# `Spent`, `Overdrawn`, `Tripped` and `KeptError` convert into a
+# `lunarlight_problem::Problem`. Off by default, so that taking this crate never brings
+# in the error model.
 problem = ["dep:lunarlight-problem"]
 
 [dependencies]

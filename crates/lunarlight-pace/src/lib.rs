@@ -42,8 +42,8 @@
 //!   whose store fails refuses every request.
 //!
 //! With the `problem` feature, which is off by default, a [`Spent`], an
-//! [`Overdrawn`] and a [`Tripped`] explain themselves as a
-//! `lunarlight_problem::Problem`.
+//! [`Overdrawn`], a [`Tripped`] and a [`KeptError`] explain themselves as
+//! a `lunarlight_problem::Problem`.
 //!
 //! # With the egress policy
 //!
