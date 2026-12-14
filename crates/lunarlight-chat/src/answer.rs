@@ -13,7 +13,7 @@ use std::time::Duration;
 use lunarlight_http::MediaReading;
 use lunarlight_http::Response;
 use lunarlight_http::percent::{Kept, encode};
-use lunarlight_json::{Document, Limits, Node, Options, Step, Unit, Value, parse};
+use lunarlight_json::{Document, Limits, Node, Options, Step, Unit, Value, parse_unique};
 use lunarlight_slack::Refusal;
 
 use crate::error::{Error, Kind};
@@ -286,13 +286,12 @@ pub(crate) fn shaped(vendor: Vendor, id: &str) -> bool {
 /// it is one: a member named twice is read as the first by some readers and
 /// the last by others, so such an answer names nothing.
 pub(crate) fn object(body: &[u8]) -> Option<Document<'_>> {
-    let read = parse(
+    let read = parse_unique(
         std::str::from_utf8(body).ok()?,
         &Options::new().limits(Limits::default().bytes(MOST_ANSWER_BYTES).depth(MOST_DEPTH)),
     )
     .ok()?;
-    (matches!(read.root().value(), Value::Object(_)) && read.duplicates().next().is_none())
-        .then_some(read)
+    matches!(read.root().value(), Value::Object(_)).then_some(read)
 }
 
 /// The member `name` of the top object of `read`.

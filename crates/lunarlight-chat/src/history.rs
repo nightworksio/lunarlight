@@ -11,7 +11,7 @@
 //! nothing of where it leads.
 
 use lunarlight_http::{Method, Request, Response};
-use lunarlight_json::{Limits, Node, Options, Step, Value, parse};
+use lunarlight_json::{Limits, Node, Options, Step, Value, parse_unique};
 use lunarlight_secret::SecretText;
 
 use crate::act::segment;
@@ -340,7 +340,9 @@ impl Target {
             .filter(|body| body.len() <= MOST_PAGE_BYTES)
             .and_then(|body| std::str::from_utf8(body).ok())
             .ok_or_else(unread)?;
-        let read = parse(
+        // A member named twice is read as the first by some readers and the
+        // last by others, so such a page is not read.
+        let read = parse_unique(
             text,
             &Options::new().limits(
                 Limits::default()
@@ -349,9 +351,6 @@ impl Target {
             ),
         )
         .map_err(|_| unread())?;
-        if read.duplicates().next().is_some() {
-            return Err(unread());
-        }
         let root = read.root();
         let page = match (&self.way, vendor) {
             (Way::Api { .. }, Vendor::Slack) => {

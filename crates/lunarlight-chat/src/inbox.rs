@@ -15,7 +15,7 @@ use std::time::Duration;
 
 use lunarlight_crypto::{Algorithm, JwkSet};
 use lunarlight_http::base::origin_of;
-use lunarlight_json::{Document, Limits, New, Node, Options, Value, parse};
+use lunarlight_json::{Document, Limits, New, Node, Options, Value, parse_unique};
 use lunarlight_secret::Secret;
 use lunarlight_webhook::openid::{IdToken, Rules};
 use lunarlight_webhook::{ProofKind, Scheme, Verified, vendors};
@@ -625,12 +625,11 @@ pub(crate) fn document(body: &[u8], most: usize) -> Option<Document<'_>> {
     if body.len() > most {
         return None;
     }
-    let read = parse(
+    parse_unique(
         std::str::from_utf8(body).ok()?,
         &Options::new().limits(Limits::default().bytes(most).depth(MOST_DELIVERY_DEPTH)),
     )
-    .ok()?;
-    read.duplicates().next().is_none().then_some(read)
+    .ok()
 }
 
 /// The member `name` of `node`, where it is a whole number.
