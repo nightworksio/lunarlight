@@ -39,9 +39,14 @@ const WEEK: u32 = 10_080;
 const NAMES: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 /// How many days before the one an instant falls on a stretch that holds it
-/// may start. A run is shorter than a week, and two that the clocks bring
-/// together are shorter than one with the minutes between them.
-const DAYS_BEFORE: i8 = 8;
+/// may start: two weeks. A run is shorter than a week, so the one that holds
+/// the instant, or comes next, starts within a week before it. Where the
+/// clocks skip the minutes between that run and the one before, the two are
+/// one stretch, which starts within the week before that: the run a week
+/// earlier is the earliest it can take in, as taking in an earlier one would
+/// need the same minutes of the week skipped twice, a week apart, and no
+/// zone of the time zone database does that.
+const DAYS_BEFORE: i8 = 14;
 
 /// How many days after the one an instant falls on the stretch after it is
 /// looked for: a week to the next run, another where that one falls wholly

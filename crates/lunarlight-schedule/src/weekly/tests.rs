@@ -365,6 +365,77 @@ fn a_part_the_clocks_skip_whole_is_passed_over() {
     assert!(!window.holds(utc("2026-03-29T01:00:00Z")));
 }
 
+/// A week but for a minute on Sunday, 02:30, which is skipped on 29 March
+/// 2026, when Amsterdam's clocks go from 02:00 to 03:00: the weeks either
+/// side are one stretch, found whole from the last day of the second, two
+/// weeks on from its start.
+#[test]
+fn a_stretch_the_clocks_join_starts_two_weeks_back() {
+    let window = weekly(
+        "Sun 02:31-00:00; Mon-Sat; Sun 00:00-02:30",
+        "Europe/Amsterdam",
+    );
+    let joined = (utc("2026-03-22T01:31:00Z"), utc("2026-04-05T00:30:00Z"));
+    assert_eq!(stretch(&window, "2026-03-23T12:00:00Z"), joined);
+    assert_eq!(stretch(&window, "2026-04-04T23:00:00Z"), joined);
+}
+
+/// A zone made by hand, as the time zone database's files are written: UTC,
+/// and an hour ahead from the first instant of each of `summers` to the
+/// second.
+fn made(summers: &[(&str, &str)]) -> TimeZone {
+    let header = |changes: usize, kinds: u32| {
+        let mut header = b"TZif2".to_vec();
+        header.extend([0; 15]);
+        let changes = u32::try_from(changes).unwrap();
+        for count in [0, 0, 0, changes, kinds, 1] {
+            header.extend(count.to_be_bytes());
+        }
+        header
+    };
+    // The first block, of 32-bit times, which a reader of the second skips:
+    // no change, and one kind of time, UTC, with an empty name.
+    let mut file = header(0, 1);
+    file.extend([0; 7]);
+    // Each change, as the second it is at and the kind of time from then.
+    let changes: Vec<(i64, u8)> = summers
+        .iter()
+        .flat_map(|(start, end)| [(utc(start).as_second(), 1), (utc(end).as_second(), 0)])
+        .collect();
+    file.extend(header(changes.len(), 2));
+    for (second, _) in &changes {
+        file.extend(second.to_be_bytes());
+    }
+    file.extend(changes.iter().map(|(_, kind)| kind));
+    // UTC, and an hour ahead of it, both with the empty name.
+    file.extend([0, 0, 0, 0, 0, 0, 0, 0, 0x0e, 0x10, 1, 0, 0]);
+    file.extend(b"\n\n");
+    TimeZone::tzif("Made", &file).unwrap()
+}
+
+/// Runs are looked for two weeks back, and no further. In a zone made to
+/// skip the same minute of two Sundays a week apart, which no zone of the
+/// time zone database does, three weeks are one stretch. From the second
+/// of those Sundays it is found whole; from the Monday after, two weeks and
+/// a day on from its start, it is found from the first skipped minute on.
+#[test]
+fn a_stretch_is_looked_for_two_weeks_back() {
+    let zone = made(&[
+        ("2030-03-03T02:00:00Z", "2030-03-06T02:00:00Z"),
+        ("2030-03-10T02:00:00Z", "2030-03-13T02:00:00Z"),
+    ]);
+    let window = Weekly::parse("Sun 02:31-00:00; Mon-Sat; Sun 00:00-02:30", zone).unwrap();
+    let end = utc("2030-03-17T02:30:00Z");
+    assert_eq!(
+        stretch(&window, "2030-03-10T11:00:00Z"),
+        (utc("2030-02-24T02:31:00Z"), end)
+    );
+    assert_eq!(
+        stretch(&window, "2030-03-11T11:00:00Z"),
+        (utc("2030-03-03T02:00:00Z"), end)
+    );
+}
+
 #[test]
 fn there_is_no_stretch_past_the_year_9999() {
     let window = weekly("Mon-Sun 22:00-07:00", "UTC");
