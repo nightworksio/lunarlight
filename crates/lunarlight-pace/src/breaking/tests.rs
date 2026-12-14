@@ -123,6 +123,31 @@ fn a_trial_given_up_as_it_goes_says_nothing_and_the_next_is_the_trial() {
 }
 
 #[test]
+fn a_breaker_open_past_the_latest_timestamp_is_open_until_its_last_millisecond() {
+    let endless = Trip {
+        failures: 1,
+        pause: Backoff {
+            first: Duration::MAX,
+            longest: Duration::MAX,
+            jitter: false,
+        },
+        trial: Duration::from_secs(1),
+    };
+    let http = answering(&[503]);
+    let clock = FakeClock::default();
+    let breaking = Breaking::new(&http, &clock, Held::default(), endless);
+    assert_eq!(sent(&breaking), Ok(503));
+    let tripped = now(breaking.admit()).unwrap_err();
+    // The last millisecond of the latest second a timestamp holds, as the
+    // twin writes it, whose dates hold no finer.
+    assert_eq!(
+        tripped.to_string(),
+        "the breaker is open until 9999-12-30T22:00:00.999Z"
+    );
+    http.finish().unwrap();
+}
+
+#[test]
 fn which_answers_are_failures() {
     let failed = Outcome::Failed(None);
     for (answer, expected) in [
