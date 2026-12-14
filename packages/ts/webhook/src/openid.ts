@@ -1,4 +1,3 @@
-import { jsonTree } from '@nightworksio/lunarlight-bytes';
 import type { Clock } from '@nightworksio/lunarlight-clock';
 import {
     type Algorithm,
@@ -15,6 +14,7 @@ import type { Secret } from '@nightworksio/lunarlight-secret';
 import { secondAt } from './clock.ts';
 import { type Received, field, held, one } from './delivery.ts';
 import { Refused, type Timing, outside } from './refused.ts';
+import { uniqueValue } from './unique.ts';
 import type { Verified } from './verified.ts';
 
 /** A delivery that carries a signed token, as a Google Pub/Sub push does. */
@@ -67,7 +67,7 @@ export const FEWEST_RSA_BITS: number = 8 * 255 + 1;
 export async function verifyToken(delivery: TokenDelivery): Promise<Verified> {
     const keys = setOf(delivery.jwks);
     const token = read(bearerOf(delivery.headers).expose(), HEADER);
-    const claims = jsonTree(token.payload())?.[0] ?? refused(new JwsError('malformed'), HEADER);
+    const claims = uniqueValue(token.payload()) ?? refused(new JwsError('malformed'), HEADER);
     // Before the key is looked for, so no token can choose how it is checked.
     const algorithm = asked(() => token.algorithm([ALGORITHM]), HEADER);
     if (token.keyId() === undefined) {

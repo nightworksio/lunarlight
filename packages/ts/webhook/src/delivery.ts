@@ -6,7 +6,6 @@ import {
     fromBase64,
     hex,
     joined,
-    jsonTree,
     LATEST_TIMESTAMP_MILLIS,
     lower,
     trimmedWhite,
@@ -19,6 +18,7 @@ import type { Secret } from '@nightworksio/lunarlight-secret';
 import { unhex } from './bytes.ts';
 import type { Carried, KeyForm, Row } from './catalogue.ts';
 import { Refused } from './refused.ts';
+import { uniqueTree } from './unique.ts';
 
 /** The headers of a delivery, such as a `Headers`. Names may be in any case. */
 export type Received = Iterable<readonly [string, string]>;
@@ -155,7 +155,12 @@ function carried(carried: Carried, headers: Received, body: Uint8Array): [string
     if (as !== 'field') {
         return [header, one(headers, header)];
     }
-    return [header, field(jsonTree(body)?.[0], header) ?? one([], header)];
+    // A body that names a key twice says two things to two readers.
+    const read = uniqueTree(body);
+    if (read === 'repeated') {
+        malformed(header);
+    }
+    return [header, field(read?.[0], header) ?? one([], header)];
 }
 
 /** What the JSON `value` has in its field `name`, if it is an object. */

@@ -9,7 +9,6 @@
 import {
     byBytes,
     hex,
-    jsonTree,
     LATEST_TIMESTAMP_MILLIS,
     sha256,
     utf8,
@@ -29,6 +28,7 @@ import { secondAt } from './clock.ts';
 import { field, held } from './delivery.ts';
 import { FEWEST_RSA_BITS, asked, instant, read, setOf, signed, time } from './openid.ts';
 import { Refused, outside } from './refused.ts';
+import { uniqueValue } from './unique.ts';
 import type { Verified } from './verified.ts';
 
 /**
@@ -353,7 +353,7 @@ function readToken(
     readonly algorithm: Algorithm;
 } {
     const token = read(given.token.expose(), WHAT);
-    const claims = jsonTree(token.payload())?.[0];
+    const claims = uniqueValue(token.payload());
     if (!isObject(claims)) {
         malformed();
     }
