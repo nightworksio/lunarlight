@@ -1,6 +1,7 @@
 // The package's own comparison by shape, for a host that has no module, or a module of another
 // version, and for a value the module does not read.
 
+import { byBytes } from '@nightworksio/lunarlight-bytes';
 import { realDate } from '@nightworksio/lunarlight-ident';
 import { Pointer } from '@nightworksio/lunarlight-json';
 
@@ -127,29 +128,6 @@ function isObject(value: unknown): value is Readonly<Record<string, unknown>> {
 /** The names of both objects, once each, in the order of their bytes of UTF-8. */
 function names(held: object, taken: object): string[] {
     return Array.from(new Set([...Object.keys(held), ...Object.keys(taken)])).sort(byBytes);
-}
-
-/**
- * By the bytes of their UTF-8, which is the order of their code points. The order of their code
- * units puts a character past U+FFFF, written as a pair of surrogates, before U+E000, so the first
- * unit that differs is moved to where its code points are.
- */
-export function byBytes(one: string, other: string): number {
-    for (let at = 0; at < one.length && at < other.length; at++) {
-        const [a, b] = [one.charCodeAt(at), other.charCodeAt(at)];
-        if (a !== b) {
-            return placed(a) - placed(b);
-        }
-    }
-    return one.length - other.length;
-}
-
-/** Where a unit of UTF-16 is among the code points: a surrogate after every other unit. */
-function placed(unit: number): number {
-    if (unit < 0xd800) {
-        return unit;
-    }
-    return unit < 0xe000 ? unit + 0x2000 : unit - 0x800;
 }
 
 /**

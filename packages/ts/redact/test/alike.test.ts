@@ -1,7 +1,6 @@
 import { expect, test } from 'vitest';
 
 import { Alike, Difference } from '../src/index.ts';
-import { byBytes } from '../src/comparison.ts';
 
 const alike = new Alike();
 
@@ -76,14 +75,4 @@ test('values of other kinds differ, and equal ones do not', () => {
     expect(pointers({ a: [] }, { a: [] })).toBeNull();
     expect(pointers(true, true)).toBeNull();
     expect(pointers(0, -0)).toBeNull();
-});
-
-test('names are in the order of their bytes of UTF-8', () => {
-    expect(['\u{10000}', '￿', 'z', 'za', 'é'].sort(byBytes)).toEqual([
-        'z',
-        'za',
-        'é',
-        '￿',
-        '\u{10000}',
-    ]);
 });
