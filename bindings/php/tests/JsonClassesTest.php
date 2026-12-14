@@ -252,6 +252,7 @@ final class JsonClassesTest extends TestCase
             }
         }
         $this->expectException(TypeError::class);
+        // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
         NewValue::null()->indented(1.5);
     }
 
@@ -267,8 +268,11 @@ final class JsonClassesTest extends TestCase
         );
         self::assertSame('{"c": 1}', NewValue::raw('{"c": 1}')->compact());
         foreach ([
+            // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
             static fn(): NewValue => NewValue::array(['x']),
+            // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
             static fn(): NewValue => NewValue::object([['a']]),
+            // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
             static fn(): NewValue => NewValue::object([[1, NewValue::null()]]),
         ] as $wrong) {
             try {
@@ -298,6 +302,7 @@ final class JsonClassesTest extends TestCase
             self::addToAssertionCount(1);
         }
         $this->expectException(TypeError::class);
+        // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
         $document->remove([1.5]);
     }
 
@@ -384,6 +389,7 @@ final class JsonClassesTest extends TestCase
             $invalid->reply(),
         );
         $this->expectException(TypeError::class);
+        // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
         $call->withId(1);
     }
 

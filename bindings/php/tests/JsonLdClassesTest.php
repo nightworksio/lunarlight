@@ -146,6 +146,7 @@ final class JsonLdClassesTest extends TestCase
         self::assertSame('Recipe', $options->term('https://schema.org/Recipe'));
         self::assertSame('schema:Recipe', $options->term('schema:Recipe'));
         self::assertSame('https://schema.org/Recipe', $options->vocabularies([])->term('https://schema.org/Recipe'));
+        // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
         self::assertInstanceOf(TypeError::class, self::refusal(static fn(): mixed => $options->vocabularies([1])));
     }
 

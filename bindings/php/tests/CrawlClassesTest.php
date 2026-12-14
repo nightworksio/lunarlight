@@ -249,12 +249,14 @@ final class CrawlClassesTest extends TestCase
     {
         $this->expectException(TypeError::class);
         $this->expectExceptionMessage('an Entry was expected');
+        // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
         Sitemap::urls([new Entry('/a'), new stdClass()]);
     }
 
     public function testAnIndexOfWhatIsNoEntryIsATypeError(): void
     {
         $this->expectException(TypeError::class);
+        // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
         Sitemap::index(['/a']);
     }
 
