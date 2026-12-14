@@ -58,7 +58,7 @@ kit's are:
 2. **The core is runtime-free.** `moth` and every feature crate build for
    `wasm32-unknown-unknown` and `wasm32-wasip2`, and reach none of the
    crates SPEC 2.1 principle 2 names. Only a host crate names `tokio`,
-   `hyper`, `worker`, `spin-sdk`, `fastly` or `lambda_runtime`.
+   `hyper`, `worker`, `spin-sdk` or `fastly`.
 3. **An outside crate is listed.** Each crate's row in the architecture
    table names the outside crates it may use, and the test fails one it
    leaves out. Taking another is a reviewed change to that row.
@@ -75,7 +75,7 @@ wraps them as `egress-workers` does.
 | Cloudflare Workers | `moth-workers` | `worker` | `store-d1`, `store-durable-object` | D1 | Workers Queues | a cron trigger | in a Durable Object |
 | Spin | `moth-spin` | `spin-sdk`'s wasi-http | `store-spin` | Spin's SQLite, or a Postgres server Spin reaches | none; a scheduled job polls a table | Spin's cron trigger | where Spin holds one |
 | Fastly Compute | `moth-fastly` | `fastly` | `store-fastly-kv` | none | none | none | no |
-| AWS Lambda | `moth-lambda` | `lambda_runtime` | `store-dynamodb` | none | SQS | an EventBridge rule | no |
+| AWS Lambda | `moth-lambda` | `aws-lambda`'s runtime | `store-dynamodb` | none | SQS | an EventBridge rule | no |
 
 A host gives the application what it has and says what it has not: an
 application that asks for a queue on Fastly fails to build, by a missing
@@ -118,6 +118,50 @@ under `standalone/` (ADR-0006), beside the two adapters it names by path.
 
 Its mapping is tested off the target. CI builds an example service,
 serves it in Viceroy over an empty KV store, and asks it over HTTP.
+
+### AWS Lambda
+
+`moth-lambda` runs an application as a function on an OS-only runtime,
+through the kit's `aws-lambda`, which holds the conversation with
+Lambda's runtime API as values over any client.
+
+- **One invocation at a time.** `serve` reads where the runtime API is,
+  the region and the role's credentials from the environment, builds the
+  application from what the host gives, awaits its start, and asks the
+  runtime API for each invocation in turn until it is gone. It runs on
+  one thread of a runtime of `tokio`'s, which drives the requests of its
+  two clients of `egress-reqwest`'s: one to the runtime API, which allows
+  the internal address it is at, and one held to the application's
+  policy. Where the host cannot be read, or the build or a start step
+  fails, Lambda is told so as `Moth.Unstarted`, every credential in the
+  words withheld.
+- **Requests.** A function URL's or an HTTP API's request of payload 2.0
+  becomes an `http` crate `Request`, its cookies joined into its `cookie`
+  header and each value that is a secret marked sensitive, and the
+  response goes back as payload 2.0, each `Set-Cookie` in `cookies`. A
+  request the `http` crate cannot hold is answered `400`.
+- **Queues.** A Moth queue is the SQS queue of its name, after a prefix,
+  and a message is sent as `moth-queue`'s envelope; on a FIFO queue its
+  id is its deduplication id and its group. A batch's messages are handed
+  to their queues' consumers, each try SQS's `ApproximateReceiveCount`,
+  and settled as the verdict says: a message done is left for Lambda to
+  delete; one tried again is hidden for its wait with
+  `ChangeMessageVisibility` and named as a batch item failure; one set
+  aside is sent to its queue's dead-letter queue, its name with
+  `-dead-letters` after it, and then deleted. In a FIFO batch every
+  message after the first failure is named as failed too, unhandled. The
+  event source mapping lists `ReportBatchItemFailures`.
+- **Scheduled jobs.** A job is fired by the EventBridge rule of its name,
+  after a prefix, for the instant the rule's event says it fired at. A
+  job that fails fails its invocation as `Moth.JobFailed`, which Lambda
+  tries again; a rule that names no job fails as `Moth.UnknownJob`.
+- **What it gives.** `store-dynamodb`'s store in a table, SQS as
+  `moth-queue`'s sender, `egress-reqwest`'s client, the system's clock and
+  its random bytes.
+
+Its mapping is tested off the target, by stepping `aws-lambda`'s runtime
+through answers a test scripted. CI builds it for the machine's own
+target, and calls no AWS service.
 
 ## An application
 
