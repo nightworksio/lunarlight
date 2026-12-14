@@ -136,7 +136,9 @@ impl Client {
             .collect();
         let calls: Vec<Call<'_>> = contract.operations().iter().map(Call::new).collect();
         files.extend(match language {
-            Language::TypeScript => typescript::files(&calls, generated.is_empty()),
+            Language::TypeScript => {
+                typescript::files(&calls, contract.model(), generated.is_empty())
+            }
             Language::Php => {
                 let classes: Vec<String> = generated
                     .iter()

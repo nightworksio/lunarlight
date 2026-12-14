@@ -178,7 +178,8 @@ fn typescript_sends_each_operation_with_fetch() {
         "  async writeNote(draft: string, body: _types.NewNote): Promise<_types.Note> {"
     ));
     assert!(client.contains("      body: _json(body),\n"));
-    assert!(client.contains("    return (await _answer.json()) as _types.Note;\n"));
+    assert!(client.contains("    return (await _answered(_answer, \"Note\")) as _types.Note;\n"));
+    assert!(client.contains("const _TYPES: Record<string, _Shape> = {\n  \"NewNote\": {\n    \"fields\": [\n      [\n        \"text\",\n        \"string\",\n        true\n      ]\n    ]\n  },\n"), "{client}");
     assert!(client.contains("  async forgetNote(id: string): Promise<void> {"));
     assert!(client.contains("function _query("));
     let bare = Contract::new()
@@ -188,6 +189,7 @@ fn typescript_sends_each_operation_with_fetch() {
     assert!(!text(&files, "client.ts").contains("function _query("));
     assert!(!text(&files, "client.ts").contains("function _encoded("));
     assert!(!text(&files, "client.ts").contains("function _json("));
+    assert!(!text(&files, "client.ts").contains("const _TYPES"));
     assert!(text(&files, "types/index.ts").ends_with("export {};\n"));
 }
 

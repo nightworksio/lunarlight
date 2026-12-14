@@ -20,6 +20,12 @@ const answers = [
   [204, ""],
   [200, '{"kind": "square", "side": 3}'],
   [404, '{"title": "Not Found", "status": 404}'],
+  [200, '{"text": 3}'],
+  [200, "not JSON"],
+  [200, '{"text": "hi", "owner": {"id": 1}}'],
+  [200, '{"text": "hi", "meta": {"n": 2.5}}'],
+  [200, '{"kind": "triangle"}'],
+  [200, '{"kind": "circle"}'],
 ];
 const sent = [];
 async function fetch(input, init) {
@@ -51,5 +57,14 @@ assert.equal(sent.length, 4);
 assert.deepEqual(await client.showShape("s"), { kind: "square", side: 3 });
 
 await assert.rejects(client.showNote("x"), (error) => error instanceof ClientError && error.status === 404);
+
+// An answer that is no JSON of its type is refused as the other clients refuse it.
+const unfit = (error) => error instanceof ClientError && error.status === 200 && error.message === "the answer is not of its type";
+for (let at = 0; at < 4; at += 1) {
+  await assert.rejects(client.showNote("x"), unfit);
+}
+for (let at = 0; at < 2; at += 1) {
+  await assert.rejects(client.showShape("s"), unfit);
+}
 
 console.log("it conforms");
