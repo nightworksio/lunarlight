@@ -24,7 +24,7 @@ import type { OwnedRepository } from '../src/index.ts';
 import { connectionIn, data, globalNumber, graphedOf } from '../src/graphql.ts';
 import type { Graphed } from '../src/listing.ts';
 import { members, root, text, textIn } from '../src/read.ts';
-import { kindOf } from './thrown.ts';
+import { kindOf, refused } from './thrown.ts';
 
 /** A response of `status`, `headers` and `body`. */
 function response(
@@ -33,19 +33,6 @@ function response(
     headers: readonly (readonly [string, string])[] = [],
 ): HttpResponse {
     return { status, headers, body };
-}
-
-/** The refusal `asked` throws. */
-function refused(asked: () => unknown): ForgeError {
-    try {
-        asked();
-    } catch (error) {
-        if (error instanceof ForgeError) {
-            return error;
-        }
-        throw error;
-    }
-    throw new Error('it was not refused');
 }
 
 /** What `request` asks: its URL, and its body read as JSON where it sends one. */

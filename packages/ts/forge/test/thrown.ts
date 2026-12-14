@@ -13,3 +13,16 @@ export function kindOf(asked: () => unknown): Kind | undefined {
     }
     return undefined;
 }
+
+/** The refusal `asked` throws. */
+export function refused(asked: () => unknown): ForgeError {
+    try {
+        asked();
+    } catch (error) {
+        if (error instanceof ForgeError) {
+            return error;
+        }
+        throw error;
+    }
+    throw new Error('it was not refused');
+}

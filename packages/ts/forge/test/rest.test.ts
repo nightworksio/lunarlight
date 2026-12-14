@@ -11,7 +11,6 @@ import {
     Acting,
     Api,
     DEPLOYMENT_STATES,
-    ForgeError,
     type HttpRequest,
     type HttpResponse,
     ISSUE_ACTIONS,
@@ -25,24 +24,11 @@ import {
 import { data, endpoint, graphqlRequest } from '../src/graphql.ts';
 import { members, text } from '../src/read.ts';
 import { QUERY } from '../src/vulnerabilities.ts';
-import { kindOf } from './thrown.ts';
+import { kindOf, refused } from './thrown.ts';
 
 /** A response of `status` and `body`. */
 function response(status: number, body: string | Uint8Array | null = ''): HttpResponse {
     return { status, headers: [], body };
-}
-
-/** The refusal `asked` throws. */
-function refused(asked: () => unknown): ForgeError {
-    try {
-        asked();
-    } catch (error) {
-        if (error instanceof ForgeError) {
-            return error;
-        }
-        throw error;
-    }
-    throw new Error('it was not refused');
 }
 
 /** What `request` sends, read as JSON where it is text. */
