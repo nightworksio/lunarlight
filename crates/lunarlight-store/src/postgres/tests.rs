@@ -9,7 +9,9 @@ fn an_error_of_a_class_about_the_moment_may_work_later() {
         assert!(may_work_later(sqlstate), "{sqlstate}");
         assert_eq!(told(sqlstate, "why").failed(), FailedKind::Unavailable);
     }
-    for sqlstate in ["23505", "22P02", "42601", "42P01", "25P02", "0A000", "", "4"] {
+    for sqlstate in [
+        "23505", "22P02", "42601", "42P01", "25P02", "0A000", "", "4",
+    ] {
         assert!(!may_work_later(sqlstate), "{sqlstate}");
         assert_eq!(told(sqlstate, "why").failed(), FailedKind::Refused);
     }

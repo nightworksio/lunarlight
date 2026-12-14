@@ -165,18 +165,29 @@ mod tests {
             let secret = named(text);
             assert_eq!(Address::read(&secret), Ok(Address::Sqlite(path)), "{text}");
         }
-        assert_eq!(Address::read(&named("sqlite::memory:")), Ok(Address::Memory));
+        assert_eq!(
+            Address::read(&named("sqlite::memory:")),
+            Ok(Address::Memory)
+        );
     }
 
     #[test]
     fn an_address_of_no_database_says_why_by_its_name() {
         for (text, why, name) in [
-            ("mysql://root:hunter2@db/app", Unaddressed::Unknown, "unknown"),
+            (
+                "mysql://root:hunter2@db/app",
+                Unaddressed::Unknown,
+                "unknown",
+            ),
             ("postgres:db", Unaddressed::Unknown, "unknown"),
             ("", Unaddressed::Unknown, "unknown"),
             ("sqlite:", Unaddressed::NoPath, "no_path"),
             ("sqlite://", Unaddressed::NoPath, "no_path"),
-            ("sqlite:app.db?mode=ro&password=hunter2", Unaddressed::Options, "options"),
+            (
+                "sqlite:app.db?mode=ro&password=hunter2",
+                Unaddressed::Options,
+                "options",
+            ),
         ] {
             assert_eq!(Address::read(&named(text)), Err(why), "{text}");
             assert_eq!(why.name(), name);

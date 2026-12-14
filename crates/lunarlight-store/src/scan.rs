@@ -42,7 +42,14 @@ use crate::Dialect;
 
 /// The words that begin or end a transaction, or a part of one.
 const CONTROLS: &[&str] = &[
-    "ABORT", "BEGIN", "COMMIT", "END", "RELEASE", "ROLLBACK", "SAVEPOINT", "START",
+    "ABORT",
+    "BEGIN",
+    "COMMIT",
+    "END",
+    "RELEASE",
+    "ROLLBACK",
+    "SAVEPOINT",
+    "START",
 ];
 
 /// What a token is.
@@ -430,8 +437,7 @@ impl Reading {
         self.span = Some((start, token.end));
         let sqlite = dialect == Dialect::Sqlite;
         self.body |= sqlite && self.creates && token.is("TRIGGER");
-        self.routine |=
-            !sqlite && self.creates && (token.is("FUNCTION") || token.is("PROCEDURE"));
+        self.routine |= !sqlite && self.creates && (token.is("FUNCTION") || token.is("PROCEDURE"));
         self.creates &= if sqlite {
             token.is("TEMP") || token.is("TEMPORARY")
         } else {

@@ -130,7 +130,10 @@ fn a_function_of_postgres_begun_atomic_holds_its_body_whole() {
             "CREATE PROCEDURE p() LANGUAGE sql BEGIN ATOMIC END; SELECT 3",
             postgres
         ),
-        ["CREATE PROCEDURE p() LANGUAGE sql BEGIN ATOMIC END", "SELECT 3"],
+        [
+            "CREATE PROCEDURE p() LANGUAGE sql BEGIN ATOMIC END",
+            "SELECT 3"
+        ],
     );
     // `ATOMIC` opens no body where an end comes between it and a `BEGIN`.
     assert_eq!(
@@ -161,11 +164,22 @@ fn a_function_of_postgres_begun_atomic_holds_its_body_whole() {
     // Nor anywhere but in a function or a procedure made, where `begin` is
     // a column and `atomic` a label.
     assert_eq!(
-        statements("SELECT begin atomic FROM t; COMMIT; DROP TABLE t; END", postgres),
-        ["SELECT begin atomic FROM t", "COMMIT", "DROP TABLE t", "END"],
+        statements(
+            "SELECT begin atomic FROM t; COMMIT; DROP TABLE t; END",
+            postgres
+        ),
+        [
+            "SELECT begin atomic FROM t",
+            "COMMIT",
+            "DROP TABLE t",
+            "END"
+        ],
     );
     assert_eq!(
-        statements("CREATE VIEW v AS SELECT begin atomic FROM t; SELECT 2", postgres),
+        statements(
+            "CREATE VIEW v AS SELECT begin atomic FROM t; SELECT 2",
+            postgres
+        ),
         ["CREATE VIEW v AS SELECT begin atomic FROM t", "SELECT 2"],
     );
 }
@@ -281,7 +295,11 @@ fn a_parameter_of_sqlite_s_is_read_as_a_name_of_tcl_s() {
     }
     assert_eq!(
         spans("$a(') ; x"),
-        [("$a(')", Kind::Other), (";", Kind::End), ("x", Kind::Word("x"))],
+        [
+            ("$a(')", Kind::Other),
+            (";", Kind::End),
+            ("x", Kind::Word("x"))
+        ],
     );
     assert_eq!(
         spans(":b(;) @c::d(x;y) #e $f::"),
@@ -305,7 +323,11 @@ fn a_parameter_of_sqlite_s_is_read_as_a_name_of_tcl_s() {
     // The `(` part ends at space, a NUL or the end, short of a `)`.
     assert_eq!(
         spans("$a(x y)"),
-        [("$a(x", Kind::Other), ("y", Kind::Word("y")), (")", Kind::Other)],
+        [
+            ("$a(x", Kind::Other),
+            ("y", Kind::Word("y")),
+            (")", Kind::Other)
+        ],
     );
     assert_eq!(
         spans("$a(x\ty"),
@@ -336,22 +358,28 @@ fn a_parameter_of_sqlite_s_is_read_as_a_name_of_tcl_s() {
         ],
     );
     // A name past ASCII is one, as SQLite reads every byte past it.
-    assert_eq!(spans(":\u{e9}(\u{2713})"), [(":\u{e9}(\u{2713})", Kind::Other)]);
+    assert_eq!(
+        spans(":\u{e9}(\u{2713})"),
+        [(":\u{e9}(\u{2713})", Kind::Other)]
+    );
     // In Postgres each is an operator of its own.
     let kinds: Vec<Kind<'_>> = Tokens::new(":b(;)", Dialect::Postgres)
         .map(|token| token.kind)
         .collect();
     assert_eq!(
         kinds,
-        [Kind::Other, Kind::Word("b"), Kind::Other, Kind::End, Kind::Other]
+        [
+            Kind::Other,
+            Kind::Word("b"),
+            Kind::Other,
+            Kind::End,
+            Kind::Other
+        ]
     );
     // SQLite is handed a name it reads as one, and no number in it.
     assert_eq!(
         numbered("SELECT $1(x), $2::a, $3", Dialect::Sqlite),
-        (
-            "SELECT $1(x), $2::a, ?3".to_owned(),
-            BTreeSet::from([3])
-        ),
+        ("SELECT $1(x), $2::a, ?3".to_owned(), BTreeSet::from([3])),
     );
 }
 
