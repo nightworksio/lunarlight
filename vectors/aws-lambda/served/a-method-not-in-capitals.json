@@ -1,0 +1,31 @@
+{
+  "component": "aws-lambda",
+  "case": "served/a-method-not-in-capitals",
+  "input": {
+    "event": "{\"version\":\"2.0\",\"routeKey\":\"$default\",\"rawPath\":\"/hello\",\"rawQueryString\":\"\",\"cookies\":[\"session=s1\"],\"headers\":{\"accept\":\"text/plain\"},\"requestContext\":{\"http\":{\"method\":\"get\",\"path\":\"/hello\"}},\"isBase64Encoded\":false}",
+    "response": {
+      "status": 200,
+      "headers": [
+        [
+          "Content-Type",
+          "text/plain"
+        ],
+        [
+          "Set-Cookie",
+          "a=1"
+        ],
+        [
+          "Set-Cookie",
+          "b=2"
+        ]
+      ],
+      "body_base64": "aGk="
+    },
+    "otherwise": true
+  },
+  "expect": {
+    "ok": {
+      "failure": "Runtime.UnreadableEvent"
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "component": "aws-lambda",
+  "case": "invoked/no-id",
+  "input": {
+    "status": 200,
+    "headers": [],
+    "body": "{}"
+  },
+  "expect": {
+    "error": "unidentified"
+  }
+}

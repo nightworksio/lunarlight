@@ -1,0 +1,12 @@
+{
+  "component": "aws-lambda",
+  "case": "given/bad-request",
+  "input": {
+    "status": 400
+  },
+  "expect": {
+    "ok": {
+      "refused": 400
+    }
+  }
+}

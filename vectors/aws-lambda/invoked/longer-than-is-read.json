@@ -1,0 +1,22 @@
+{
+  "component": "aws-lambda",
+  "case": "invoked/longer-than-is-read",
+  "input": {
+    "status": 200,
+    "headers": [
+      [
+        "Lambda-Runtime-Aws-Request-Id",
+        "request-1"
+      ]
+    ],
+    "body": "\"abcdefghi\"",
+    "most": 10
+  },
+  "expect": {
+    "ok": {
+      "next": "unanswerable",
+      "id": "request-1",
+      "failure": "Runtime.UnreadableInvocation"
+    }
+  }
+}

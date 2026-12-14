@@ -1,0 +1,12 @@
+{
+  "component": "aws-lambda",
+  "case": "invoked/timed-out",
+  "input": {
+    "unanswered": "timed_out"
+  },
+  "expect": {
+    "ok": {
+      "next": "again"
+    }
+  }
+}

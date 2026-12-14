@@ -1,0 +1,25 @@
+{
+  "component": "aws-lambda",
+  "case": "invoked/a-deadline-past-every-instant",
+  "input": {
+    "status": 200,
+    "headers": [
+      [
+        "Lambda-Runtime-Aws-Request-Id",
+        "request-1"
+      ],
+      [
+        "Lambda-Runtime-Deadline-Ms",
+        "9223372036854775807"
+      ]
+    ],
+    "body": "{}"
+  },
+  "expect": {
+    "ok": {
+      "next": "unanswerable",
+      "id": "request-1",
+      "failure": "Runtime.UnreadableInvocation"
+    }
+  }
+}

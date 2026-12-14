@@ -1,0 +1,12 @@
+{
+  "component": "aws-lambda",
+  "case": "given/payload-too-large",
+  "input": {
+    "status": 413
+  },
+  "expect": {
+    "ok": {
+      "refused": 413
+    }
+  }
+}

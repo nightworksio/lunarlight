@@ -1,0 +1,24 @@
+{
+  "component": "aws-lambda",
+  "case": "invoked/an-id-alone",
+  "input": {
+    "status": 200,
+    "headers": [
+      [
+        "Lambda-Runtime-Aws-Request-Id",
+        "request-1"
+      ]
+    ],
+    "body": "{}"
+  },
+  "expect": {
+    "ok": {
+      "next": "invoked",
+      "id": "request-1",
+      "deadline": null,
+      "function_arn": null,
+      "trace_id": null,
+      "event": "{}"
+    }
+  }
+}

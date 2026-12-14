@@ -1,0 +1,28 @@
+{
+  "component": "aws-lambda",
+  "case": "invoked/names-in-lower-case",
+  "input": {
+    "status": 200,
+    "headers": [
+      [
+        "lambda-runtime-aws-request-id",
+        "request-1"
+      ],
+      [
+        "lambda-runtime-deadline-ms",
+        "0"
+      ]
+    ],
+    "body": "[]"
+  },
+  "expect": {
+    "ok": {
+      "next": "invoked",
+      "id": "request-1",
+      "deadline": "1970-01-01T00:00:00Z",
+      "function_arn": null,
+      "trace_id": null,
+      "event": "[]"
+    }
+  }
+}

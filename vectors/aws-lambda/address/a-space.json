@@ -1,0 +1,12 @@
+{
+  "component": "aws-lambda",
+  "case": "address/a-space",
+  "input": {
+    "variables": {
+      "AWS_LAMBDA_RUNTIME_API": "127.0.0.1 9001"
+    }
+  },
+  "expect": {
+    "error": "not_an_address"
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "component": "aws-lambda",
+  "case": "served/a-request",
+  "input": {
+    "event": "{\"version\":\"2.0\",\"routeKey\":\"$default\",\"rawPath\":\"/hello\",\"rawQueryString\":\"\",\"cookies\":[\"session=s1\"],\"headers\":{\"accept\":\"text/plain\"},\"requestContext\":{\"http\":{\"method\":\"GET\",\"path\":\"/hello\"}},\"isBase64Encoded\":false}",
+    "response": {
+      "status": 200,
+      "headers": [
+        [
+          "Content-Type",
+          "text/plain"
+        ],
+        [
+          "Set-Cookie",
+          "a=1"
+        ],
+        [
+          "Set-Cookie",
+          "b=2"
+        ]
+      ],
+      "body_base64": "aGk="
+    },
+    "otherwise": false
+  },
+  "expect": {
+    "ok": {
+      "answer": "{\"statusCode\":200,\"headers\":{\"content-type\":\"text/plain\"},\"cookies\":[\"a=1\",\"b=2\"],\"body\":\"hi\",\"isBase64Encoded\":false}"
+    }
+  }
+}

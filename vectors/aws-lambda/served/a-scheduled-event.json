@@ -1,0 +1,31 @@
+{
+  "component": "aws-lambda",
+  "case": "served/a-scheduled-event",
+  "input": {
+    "event": "{\"source\":\"aws.events\"}",
+    "response": {
+      "status": 200,
+      "headers": [
+        [
+          "Content-Type",
+          "text/plain"
+        ],
+        [
+          "Set-Cookie",
+          "a=1"
+        ],
+        [
+          "Set-Cookie",
+          "b=2"
+        ]
+      ],
+      "body_base64": "aGk="
+    },
+    "otherwise": false
+  },
+  "expect": {
+    "ok": {
+      "failure": "Runtime.UnhandledEvent"
+    }
+  }
+}

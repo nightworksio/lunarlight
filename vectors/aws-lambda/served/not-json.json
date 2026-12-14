@@ -1,0 +1,31 @@
+{
+  "component": "aws-lambda",
+  "case": "served/not-json",
+  "input": {
+    "event": "not json",
+    "response": {
+      "status": 200,
+      "headers": [
+        [
+          "Content-Type",
+          "text/plain"
+        ],
+        [
+          "Set-Cookie",
+          "a=1"
+        ],
+        [
+          "Set-Cookie",
+          "b=2"
+        ]
+      ],
+      "body_base64": "aGk="
+    },
+    "otherwise": true
+  },
+  "expect": {
+    "ok": {
+      "failure": "Runtime.UnreadableEvent"
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "component": "aws-lambda",
+  "case": "failure/a-message-escaped",
+  "input": {
+    "id": "request-1",
+    "type": "Function.Refused",
+    "message": "a \"b\"\n\tc\\"
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "http://127.0.0.1:9001/2018-06-01/runtime/invocation/request-1/error",
+      "headers": [
+        [
+          "Content-Type",
+          "application/json"
+        ],
+        [
+          "Lambda-Runtime-Function-Error-Type",
+          "Function.Refused"
+        ]
+      ],
+      "body": "{\"errorMessage\":\"a \\\"b\\\"\\n\\tc\\\\\",\"errorType\":\"Function.Refused\"}",
+      "sealed": false
+    }
+  }
+}

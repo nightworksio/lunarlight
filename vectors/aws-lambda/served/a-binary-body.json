@@ -1,0 +1,18 @@
+{
+  "component": "aws-lambda",
+  "case": "served/a-binary-body",
+  "input": {
+    "event": "{\"version\":\"2.0\",\"routeKey\":\"$default\",\"rawPath\":\"/hello\",\"rawQueryString\":\"\",\"cookies\":[\"session=s1\"],\"headers\":{\"accept\":\"text/plain\"},\"requestContext\":{\"http\":{\"method\":\"GET\",\"path\":\"/hello\"}},\"isBase64Encoded\":false}",
+    "response": {
+      "status": 200,
+      "headers": [],
+      "body_base64": "/w=="
+    },
+    "otherwise": false
+  },
+  "expect": {
+    "ok": {
+      "answer": "{\"statusCode\":200,\"headers\":{},\"body\":\"/w==\",\"isBase64Encoded\":true}"
+    }
+  }
+}

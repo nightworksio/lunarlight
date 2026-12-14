@@ -1,0 +1,27 @@
+{
+  "component": "aws-lambda",
+  "case": "failure/to-start",
+  "input": {
+    "id": null,
+    "type": "Runtime.ConfigInvalid",
+    "message": "the configuration is not TOML"
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "http://127.0.0.1:9001/2018-06-01/runtime/init/error",
+      "headers": [
+        [
+          "Content-Type",
+          "application/json"
+        ],
+        [
+          "Lambda-Runtime-Function-Error-Type",
+          "Runtime.ConfigInvalid"
+        ]
+      ],
+      "body": "{\"errorMessage\":\"the configuration is not TOML\",\"errorType\":\"Runtime.ConfigInvalid\"}",
+      "sealed": false
+    }
+  }
+}

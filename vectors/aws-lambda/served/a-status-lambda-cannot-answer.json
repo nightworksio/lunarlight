@@ -1,0 +1,18 @@
+{
+  "component": "aws-lambda",
+  "case": "served/a-status-lambda-cannot-answer",
+  "input": {
+    "event": "{\"version\":\"2.0\",\"routeKey\":\"$default\",\"rawPath\":\"/hello\",\"rawQueryString\":\"\",\"cookies\":[\"session=s1\"],\"headers\":{\"accept\":\"text/plain\"},\"requestContext\":{\"http\":{\"method\":\"GET\",\"path\":\"/hello\"}},\"isBase64Encoded\":false}",
+    "response": {
+      "status": 600,
+      "headers": [],
+      "body_base64": ""
+    },
+    "otherwise": false
+  },
+  "expect": {
+    "ok": {
+      "failure": "Runtime.UnwritableResponse"
+    }
+  }
+}

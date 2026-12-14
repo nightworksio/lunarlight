@@ -1,0 +1,23 @@
+{
+  "component": "aws-lambda",
+  "case": "failure/a-type-no-header-carries",
+  "input": {
+    "id": "request-1",
+    "type": "Function.Échec",
+    "message": "m"
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "http://127.0.0.1:9001/2018-06-01/runtime/invocation/request-1/error",
+      "headers": [
+        [
+          "Content-Type",
+          "application/json"
+        ]
+      ],
+      "body": "{\"errorMessage\":\"m\",\"errorType\":\"Function.Échec\"}",
+      "sealed": false
+    }
+  }
+}

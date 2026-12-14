@@ -1,0 +1,10 @@
+{
+  "component": "aws-lambda",
+  "case": "invoked/unconnected",
+  "input": {
+    "unanswered": "unconnected"
+  },
+  "expect": {
+    "error": "unreachable"
+  }
+}

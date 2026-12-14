@@ -1,0 +1,12 @@
+{
+  "component": "aws-lambda",
+  "case": "address/unset",
+  "input": {
+    "variables": {
+      "AWS_REGION": "eu-west-1"
+    }
+  },
+  "expect": {
+    "error": "unset"
+  }
+}

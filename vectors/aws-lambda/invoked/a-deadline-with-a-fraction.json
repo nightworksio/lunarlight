@@ -1,0 +1,25 @@
+{
+  "component": "aws-lambda",
+  "case": "invoked/a-deadline-with-a-fraction",
+  "input": {
+    "status": 200,
+    "headers": [
+      [
+        "Lambda-Runtime-Aws-Request-Id",
+        "request-1"
+      ],
+      [
+        "Lambda-Runtime-Deadline-Ms",
+        "1542409706888.5"
+      ]
+    ],
+    "body": "{}"
+  },
+  "expect": {
+    "ok": {
+      "next": "unanswerable",
+      "id": "request-1",
+      "failure": "Runtime.UnreadableInvocation"
+    }
+  }
+}

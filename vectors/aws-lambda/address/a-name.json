@@ -1,0 +1,14 @@
+{
+  "component": "aws-lambda",
+  "case": "address/a-name",
+  "input": {
+    "variables": {
+      "AWS_LAMBDA_RUNTIME_API": "localhost:9001"
+    }
+  },
+  "expect": {
+    "ok": {
+      "next": "http://localhost:9001/2018-06-01/runtime/invocation/next"
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "component": "aws-lambda",
+  "case": "address/empty",
+  "input": {
+    "variables": {
+      "AWS_LAMBDA_RUNTIME_API": ""
+    }
+  },
+  "expect": {
+    "error": "unset"
+  }
+}

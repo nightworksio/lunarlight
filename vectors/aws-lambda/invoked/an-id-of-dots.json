@@ -1,0 +1,17 @@
+{
+  "component": "aws-lambda",
+  "case": "invoked/an-id-of-dots",
+  "input": {
+    "status": 200,
+    "headers": [
+      [
+        "Lambda-Runtime-Aws-Request-Id",
+        ".."
+      ]
+    ],
+    "body": "{}"
+  },
+  "expect": {
+    "error": "unidentified"
+  }
+}

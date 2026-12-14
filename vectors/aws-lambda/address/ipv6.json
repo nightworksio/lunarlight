@@ -1,0 +1,14 @@
+{
+  "component": "aws-lambda",
+  "case": "address/ipv6",
+  "input": {
+    "variables": {
+      "AWS_LAMBDA_RUNTIME_API": "[::1]:9001"
+    }
+  },
+  "expect": {
+    "ok": {
+      "next": "http://[::1]:9001/2018-06-01/runtime/invocation/next"
+    }
+  }
+}

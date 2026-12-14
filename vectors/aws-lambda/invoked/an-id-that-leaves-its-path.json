@@ -1,0 +1,17 @@
+{
+  "component": "aws-lambda",
+  "case": "invoked/an-id-that-leaves-its-path",
+  "input": {
+    "status": 200,
+    "headers": [
+      [
+        "Lambda-Runtime-Aws-Request-Id",
+        "../../init/error"
+      ]
+    ],
+    "body": "{}"
+  },
+  "expect": {
+    "error": "unidentified"
+  }
+}

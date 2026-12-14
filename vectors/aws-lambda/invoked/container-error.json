@@ -1,0 +1,13 @@
+{
+  "component": "aws-lambda",
+  "case": "invoked/container-error",
+  "input": {
+    "status": 500,
+    "headers": [],
+    "body": ""
+  },
+  "expect": {
+    "error": "refused",
+    "status": 500
+  }
+}

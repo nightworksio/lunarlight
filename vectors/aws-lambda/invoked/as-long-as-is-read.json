@@ -1,0 +1,25 @@
+{
+  "component": "aws-lambda",
+  "case": "invoked/as-long-as-is-read",
+  "input": {
+    "status": 200,
+    "headers": [
+      [
+        "Lambda-Runtime-Aws-Request-Id",
+        "request-1"
+      ]
+    ],
+    "body": "\"abcdefgh\"",
+    "most": 10
+  },
+  "expect": {
+    "ok": {
+      "next": "invoked",
+      "id": "request-1",
+      "deadline": null,
+      "function_arn": null,
+      "trace_id": null,
+      "event": "\"abcdefgh\""
+    }
+  }
+}

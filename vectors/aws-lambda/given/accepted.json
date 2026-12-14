@@ -1,0 +1,10 @@
+{
+  "component": "aws-lambda",
+  "case": "given/accepted",
+  "input": {
+    "status": 202
+  },
+  "expect": {
+    "ok": "accepted"
+  }
+}
