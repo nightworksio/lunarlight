@@ -333,6 +333,24 @@ describe('where an element ends', () => {
         expect(outerOf(selected, 'select', 0)).toBe('<select><option>a');
         expect(outerOf(selected, 'td', 1)).toBe('<td>b');
         expect(outerOf('<table><caption><td>x</table>', 'caption', 0)).toBe('<caption>');
+        // A caption or the columns end the row and the section they are written in.
+        for (const [part, end] of [
+            ['caption', 21],
+            ['col', 16],
+            ['colgroup', 21],
+        ] as const) {
+            const row = `<table><tr><${part}>${part === 'caption' ? 'x' : ''}</table>`;
+            expect(outerOf(row, 'tr', 0), row).toBe('<tr>');
+            expect(steps(row).at(-3), row).toBe(`>@${String(end)}`);
+            const section = `<table><tbody><${part}></table>`;
+            expect(outerOf(section, 'tbody', 0), section).toBe('<tbody>');
+            expect(outerOf(section, part, 0), section).toBe(`<${part}>`);
+        }
+        // Any other tag in a caption, a row, a section or a table is an element of it.
+        for (const within of ['<caption>', '<tr>', '<tbody>', '', '<select>']) {
+            const html = `<table>${within}<b>x</b></table>`;
+            expect(outerOf(html, 'b', 0), html).toBe('<b>x</b>');
+        }
         // Table parts in a template that a table includes are elements.
         const part = '<tr><td>a<td>b</tr>';
         expect(outerOf(part, 'td', 0)).toBe('<td>a');
@@ -350,6 +368,15 @@ describe('where an element ends', () => {
             '></tr>',
             '-</tbody>',
             '></table>',
+            'eof',
+        ]);
+        // A table in a row a template holds, with no table open, is passed over.
+        expect(steps('<template><tr><table></template>')).toEqual([
+            '<<template>',
+            '<<tr>',
+            '-<table>',
+            '>@21',
+            '></template>',
             'eof',
         ]);
         expect(steps('<table></caption></table>')).toEqual([
@@ -752,6 +779,22 @@ describe('SVG and MathML', () => {
         ]);
     });
 
+    test('an HTML element in SVG within an HTML element ends the SVG there', () => {
+        expect(steps('<div><svg><p>x</p></div>')).toEqual([
+            '<<div>',
+            '<<svg>',
+            '>@10',
+            '<<p>',
+            'tx',
+            '></p>',
+            '></div>',
+            'eof',
+        ]);
+        const annotated =
+            '<math><annotation-xml encoding="application/xhtml+xml"><p>x</p></annotation-xml></math>';
+        expect(outerOf(annotated, 'p', 0)).toBe('<p>x</p>');
+    });
+
     test('an end tag in SVG closes the nearest of its name', () => {
         expect(steps('<div><svg><g><a></G></div>')).toEqual([
             '<<div>',
@@ -894,6 +937,36 @@ describe('the rest of a page', () => {
         const html = '\ufeff<p>&amp;</p>';
         expect(steps(html)).toEqual(['<<p>', 't&amp;', '></p>', 'eof']);
         expect(events(html)[2]).toEqual({ kind: 'end', start: 11, end: 15 });
+    });
+
+    test('an attribute whose value is empty may end its tag at the `>`', () => {
+        expect(steps('<div a=>x</div>')).toEqual(['<<div a=>', 'tx', '></div>', 'eof']);
+        const [start] = events('<div a=>x</div>');
+        expect(start?.kind === 'start' && start.tag.attributes).toEqual([{ name: 'a', value: '' }]);
+    });
+
+    test('a template end tag with no template open is no part of the elements', () => {
+        expect(steps('<div></template></div>')).toEqual([
+            '<<div>',
+            '-</template>',
+            '></div>',
+            'eof',
+        ]);
+    });
+
+    test('a table tag clears what the table holds that is no part of it', () => {
+        expect(steps('<table><b><tr><td>x</table>')).toEqual([
+            '<<table>',
+            '<<b>',
+            '>@10',
+            '<<tr>',
+            '<<td>',
+            'tx',
+            '>@19',
+            '>@19',
+            '></table>',
+            'eof',
+        ]);
     });
 
     test('reading on after the end gives the end', () => {

@@ -376,6 +376,9 @@ test('nothing a block says is shown when it is logged', () => {
     expect(JSON.stringify(data.nodes())).toBe('[{"block":0,"depth":0,"span":[0,18]}]');
     const stopped = read('<a', new Options());
     expect(JSON.stringify(stopped)).toBe('{"blocks":[],"stop":{"kind":"syntax","at":0}}');
+    // A block that is no JSON is named by its index, why and where, not by what it says.
+    const skipped = read(`${OPEN}{"token": s3cr3t}</script>`).data();
+    expect(JSON.stringify(skipped)).toBe('{"blocks":1,"skipped":[[0,"unexpected",10]]}');
 });
 
 test('durations are read exactly, and refused for each of their faults', () => {
