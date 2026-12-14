@@ -58,14 +58,14 @@ kit's are:
 2. **The core is runtime-free.** `moth` and every feature crate build for
    `wasm32-unknown-unknown` and `wasm32-wasip2`, and reach none of the
    crates SPEC 2.1 principle 2 names. Only a host crate names `tokio`,
-   `hyper`, `worker`, `spin-sdk` or `fastly`.
+   `hyper`, `worker`, `wasip2` or `fastly`.
 3. **An outside crate is listed.** Each crate's row in the architecture
    table names the outside crates it may use, and the test fails one it
    leaves out. Taking another is a reviewed change to that row.
 
 Handlers, jobs and ports return `impl Future + Send`, as the kit's ports
-do (ADR-0002). A host whose values are not `Send`, Workers' and Spin's,
-wraps them as `egress-workers` does.
+do (ADR-0002). A host whose values are not `Send`, Workers', wraps them
+as `egress-workers` does.
 
 ## Hosts
 
@@ -73,7 +73,7 @@ wraps them as `egress-workers` does.
 |------|-------|---------------------------|-------|-----|-------|---------------|-----------------|
 | A native process | `moth-tokio` | `hyper` | `store-postgres`, `store-sqlite` | postgres, sqlite | a table in the SQL store | a timer | yes |
 | Cloudflare Workers | `moth-workers` | `worker` | `store-d1`, `store-durable-object` | D1 | Workers Queues | a cron trigger | in a Durable Object |
-| Spin | `moth-spin` | `spin-sdk`'s wasi-http | `store-spin` | Spin's SQLite, or a Postgres server Spin reaches | none; a scheduled job polls a table | Spin's cron trigger | where Spin holds one |
+| Spin | `moth-spin` | `wasip2`'s wasi-http | `store-spin` | Spin's SQLite, or a Postgres server Spin reaches | a table in the SQL store, polled at each tick of the cron trigger | Spin's cron trigger | where Spin holds one |
 | Fastly Compute | `moth-fastly` | `fastly` | `store-fastly-kv` | none | none | none | no |
 | AWS Lambda | `moth-lambda` | `aws-lambda`'s runtime | `store-dynamodb` | none | SQS | an EventBridge rule | no |
 
@@ -136,6 +136,60 @@ over `hyper` on `tokio`.
 Its tests serve it on a listener of the machine and ask it with clients
 of HTTP/1.1 and HTTP/2. CI runs its queues against a Postgres server of
 the job's own, as `store-postgres`'s suite.
+
+### Spin
+
+`moth-spin` runs an application as a Spin component, over `wasip2`'s
+`wasi:http` and the world of Spin's cron trigger, which it binds with
+`wit-bindgen` as the kit's Spin adapters bind their host's.
+
+- **One instance, one call.** Spin makes an instance of the component for
+  each request and each tick, so `export!` builds the application from
+  the component's function each time, awaits its start and answers the
+  call. A start step that has run is cheap, as a migration that has run
+  is one read.
+- **Requests.** A request's method, scheme, authority, target and fields
+  become an `http` crate `Request`, its URI whole where Spin names its
+  scheme and authority, with a `Host` field of its authority where it has
+  none. A body is read as far as the application reads one: none where
+  its `Content-Length` announces more than the limit, and one byte past
+  the limit otherwise. The answer to a `HEAD` leaves out the length its
+  `GET` announces, which Spin would hold its empty body to.
+- **No executor.** Spin answers each call of the component before it
+  runs on, so the start, the answer and a tick are each polled until they
+  are done, and one that waits for what nothing in the component wakes is
+  a fault rather than a wait.
+- **Its database.** `DATABASE_URL` names a Postgres server,
+  `postgres://…`, or a SQLite database of Spin's, `sqlite:` and its
+  label; without it the database is Spin's own SQLite. A function of the
+  component's own may change what the environment said before the host
+  opens anything: how long SQLite is waited for, the certificate authority
+  of the Postgres server, and how the queues are polled.
+- **Scheduled jobs and queues.** Spin's cron trigger calls the component
+  on the manifest's schedule, on every instance of Spin that runs it. A
+  tick runs each job whose schedule fired after the instant the table
+  `lunarlight_cron` holds for it: the tick that moves that instant on, in
+  one `UPDATE` held to the instant it read, runs the job, once, for the
+  last instant it missed; a job the table does not know yet runs from its
+  next instant on. The tick then polls the queues the application
+  consumes from `moth-queue`'s table, a batch at a time, again while a
+  whole batch was due, as many rounds as its configuration allows. The
+  trigger is told what broke, each by its name alone.
+- **What it gives.** The database through `store-spin`, a queue of
+  `moth-queue`'s in its table, `egress-spin`'s client, Spin's key-value
+  stores through `store-spin`, the environment as secrets, the system's
+  clock and its random bytes, which each request's id is drawn from as
+  well.
+- **What it answers itself.** A status alone, and a line on the standard
+  error, through a redactor: `500` where the configuration could not be
+  read, the application could not be built or did not start, or the
+  answer waited; `400` where the request is no `http` request or its body
+  broke off.
+
+Its mapping and its tick are tested off the target, the tick over SQLite
+in memory. CI builds an example component, serves it with two instances
+of Spin at once and their cron triggers, over Spin's SQLite and over a
+Postgres server, and asks it over HTTP.
 
 ### Fastly Compute
 
