@@ -23,6 +23,11 @@
 # mypy, strict, over each package with its tests. features is clippy once with each feature
 # alone, by cargo hack, so a component a build takes alone builds clean by
 # itself. It needs uv, and features needs cargo-hack.
+#
+# uv builds no package from an index (--no-build), so no setup script of
+# one runs: each comes as a wheel the lockfile pins. The packages built are
+# the kit's own, the extension with maturin and each member, which `own`
+# names to uv as packages to build from source; ruff needs none of them.
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
@@ -58,6 +63,13 @@ if [[ "${#packages[@]}" -eq 0 ]]; then
   exit 2
 fi
 
+# The kit's own packages, by the names uv knows them by: the extension and
+# each member, as its pyproject.toml names it.
+own=(--no-binary-package lunarlight-native)
+for package in "${packages[@]}"; do
+  own+=(--no-binary-package "$(awk -F'"' '/^name = /{ print $2; exit }' "packages/python/${package}/pyproject.toml")")
+done
+
 step() {
   local name="$1"
   if [[ "$name" == list ]]; then
@@ -68,21 +80,22 @@ step() {
   case "$name" in
     fmt)
       cargo fmt --check "${manifest[@]}"
-      (cd packages/python && uv run --locked ruff format --config pyproject.toml --check . ../../bindings/python/python)
+      (cd packages/python && uv run --locked --no-build --only-group lint ruff format --config pyproject.toml --check . ../../bindings/python/python)
       ;;
     clippy) cargo clippy "${manifest[@]}" --all-targets --locked -- -D warnings ;;
     deny) cargo deny "${manifest[@]}" --locked check bans licenses sources ;;
     features) cargo hack clippy "${manifest[@]}" --each-feature --all-targets --locked -- -D warnings ;;
     vectors)
-      (cd packages/python && uv sync --all-packages --locked --reinstall-package lunarlight-native && uv run --locked pytest)
+      (cd packages/python && uv sync --all-packages --locked --no-build "${own[@]}" --reinstall-package lunarlight-native \
+        && uv run --locked --no-build "${own[@]}" pytest)
       ;;
     lint)
       (
         cd packages/python
-        uv run --locked ruff check --config pyproject.toml . ../../bindings/python/python
-        uv run --locked mypy ../../bindings/python/python/lunarlight_native testing
+        uv run --locked --no-build --only-group lint ruff check --config pyproject.toml . ../../bindings/python/python
+        uv run --locked --no-build "${own[@]}" mypy ../../bindings/python/python/lunarlight_native testing
         for package in "${packages[@]}"; do
-          uv run --locked mypy "${package}/src" "${package}/tests"
+          uv run --locked --no-build "${own[@]}" mypy "${package}/src" "${package}/tests"
         done
       )
       ;;
