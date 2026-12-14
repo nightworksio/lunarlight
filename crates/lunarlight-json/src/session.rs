@@ -115,25 +115,31 @@ impl Session {
     pub fn edits(&self) -> Edits {
         let mut edits = Edits::new();
         let mut from = 0;
-        let mut added = String::new();
+        let mut added: Vec<&str> = Vec::new();
         for piece in &self.pieces {
             match piece {
-                Piece::Added(text) => added.push_str(text),
+                Piece::Added(text) => added.push(text),
                 Piece::Kept(range) => {
-                    self.change(&mut edits, from..range.start, std::mem::take(&mut added));
+                    self.change(&mut edits, from..range.start, &added);
+                    added.clear();
                     from = range.end;
                 }
             }
         }
-        self.change(&mut edits, from..self.original.len(), added);
+        self.change(&mut edits, from..self.original.len(), &added);
         edits
     }
 
     /// Adds to `edits` the change of the bytes `range` of the text as it was
-    /// given to `text`, where that is a change.
-    fn change(&self, edits: &mut Edits, range: Range<usize>, text: String) {
+    /// given to the text `added` joins, where that is a change.
+    ///
+    /// The joined text is made at its whole length and wiped when it is let
+    /// go of, so that no buffer it outgrew, and no copy the change does not
+    /// keep, is let go of unwiped.
+    fn change(&self, edits: &mut Edits, range: Range<usize>, added: &[&str]) {
+        let text = Zeroizing::new(added.concat());
         if self.original.get(range.clone()) != Some(text.as_str()) {
-            edits.replace(range, text);
+            edits.replace(range, text.as_str());
         }
     }
 
@@ -203,17 +209,20 @@ impl Session {
     }
 
     /// Reads the text as it is now, plans an edit on it with `plan`, and
-    /// makes it.
+    /// makes it. The planned changes are wiped once they are made, or
+    /// refused: what they add is kept in the session's own pieces.
     fn edit(
         &mut self,
         plan: impl FnOnce(&Document<'_>) -> Result<Edits, Error>,
     ) -> Result<(), Error> {
         let document = parse(&self.text, &self.options)?;
         let edits = plan(&document)?;
-        let text = Zeroizing::new(edits.apply(&self.text)?);
-        self.pieces = spliced(&self.pieces, &edits);
-        self.text = text;
-        Ok(())
+        let made = edits.apply(&self.text).map(|text| {
+            self.pieces = spliced(&self.pieces, &edits);
+            self.text = Zeroizing::new(text);
+        });
+        edits.wipe();
+        made
     }
 }
 
@@ -267,7 +276,15 @@ fn push(pieces: &mut Vec<Piece>, piece: Piece) {
         (Some(Piece::Kept(last)), Piece::Kept(next)) if last.end == next.start => {
             last.end = next.end;
         }
-        (Some(Piece::Added(last)), Piece::Added(next)) => last.push_str(&next),
+        (Some(Piece::Added(last)), Piece::Added(next)) => {
+            // Made at the length of both, so that no buffer the last outgrew
+            // is let go of unwiped; the two it joins are wiped as they go.
+            let mut joined =
+                Zeroizing::new(String::with_capacity(last.len().saturating_add(next.len())));
+            joined.push_str(last.as_str());
+            joined.push_str(next.as_str());
+            *last = joined;
+        }
         (_, piece) => pieces.push(piece),
     }
 }

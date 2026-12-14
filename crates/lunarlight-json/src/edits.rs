@@ -3,6 +3,8 @@
 use std::fmt;
 use std::ops::Range;
 
+use zeroize::Zeroize;
+
 use crate::{Error, Kind};
 
 /// The changes to one text, each with the bytes it replaces.
@@ -96,6 +98,14 @@ impl Edits {
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.replacements.is_empty()
+    }
+
+    /// Lets the changes go, with the text of each wiped first: an edit a
+    /// session plans and makes at once may set a credential.
+    pub(crate) fn wipe(mut self) {
+        for replacement in &mut self.replacements {
+            replacement.text.zeroize();
+        }
     }
 
     /// How long a text of `length` bytes is with the changes made.
