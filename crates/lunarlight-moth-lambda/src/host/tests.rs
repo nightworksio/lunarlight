@@ -64,6 +64,35 @@ fn the_host_reads_what_lambda_sets_and_shows_none_of_its_secrets() {
 }
 
 #[test]
+fn the_host_shows_each_endpoint_without_the_login_in_it() {
+    let http = unsent();
+    let named = vars(&[
+        (
+            "AWS_ENDPOINT_URL_DYNAMODB",
+            "http://user:dynamo-pass@localhost:8000",
+        ),
+        (
+            "AWS_ENDPOINT_URL_SQS",
+            "http://user:queue-pass@localhost:9324/",
+        ),
+        ("AWS_ENDPOINT_URL_S3", "https://user:pass@minio.local"),
+    ]);
+    let shown = format!("{:?}", hosted(&named, &http).unwrap());
+    assert!(
+        !shown.contains("pass") && !shown.contains("user"),
+        "{shown}"
+    );
+    for origin in [
+        "http://localhost:8000",
+        "http://localhost:9324",
+        "https://minio.local",
+    ] {
+        assert!(shown.contains(&format!("\"{origin}\"")), "{shown}");
+    }
+    http.finish().unwrap();
+}
+
+#[test]
 fn a_variable_lambda_sets_that_is_missing_is_named() {
     let http = unsent();
     for name in ["AWS_REGION", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY"] {

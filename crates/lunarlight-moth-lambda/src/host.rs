@@ -7,6 +7,7 @@ use std::sync::Arc;
 use lunarlight_aws::s3;
 use lunarlight_aws::{
     ACCESS_KEY_ID, Credentials, REGION, SECRET_ACCESS_KEY, SESSION_TOKEN, configured,
+    shown_endpoint,
 };
 use lunarlight_clock::Clock;
 use lunarlight_files::ObjectsError;
@@ -58,15 +59,18 @@ pub struct Host<H, K, R> {
     random: Arc<R>,
 }
 
-/// The region and the endpoints alone; never the credentials, nor the
-/// client.
+/// The region and the endpoints, each by its origin alone; never the
+/// credentials, nor the client. An endpoint is read as its port is made,
+/// which refuses one with a login in it, so it is not shown with its
+/// password before.
 impl<H, K, R> fmt::Debug for Host<H, K, R> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let shown = |endpoint: &Option<String>| endpoint.as_deref().map(shown_endpoint);
         f.debug_struct("Host")
             .field("region", &self.region)
-            .field("dynamodb", &self.dynamodb)
-            .field("sqs", &self.sqs)
-            .field("s3", &self.s3)
+            .field("dynamodb", &shown(&self.dynamodb))
+            .field("sqs", &shown(&self.sqs))
+            .field("s3", &shown(&self.s3))
             .finish_non_exhaustive()
     }
 }
