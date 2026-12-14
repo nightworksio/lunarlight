@@ -1,9 +1,9 @@
 import { type Bytes, fromBase64 } from '@nightworksio/lunarlight-bytes';
-import { PrivateKey, PublicKey, fromBase64url } from '@nightworksio/lunarlight-crypto';
+import { PrivateKey, PublicKey, ed25519Weak, fromBase64url } from '@nightworksio/lunarlight-crypto';
 import { SecretBytes } from '@nightworksio/lunarlight-secret';
 import { describe, expect, test, vi } from 'vitest';
 
-import { ed25519Signed, ed25519Verifies, ed25519Weak } from '../src/index.ts';
+import { ed25519Signed, ed25519Verifies } from '../src/index.ts';
 
 /** An Ed25519 key as PKCS#8, version 0. */
 const PKCS8 = 'MC4CAQAwBQYDK2VwBCIEINTuctv5E1hK1bbY8fdp+K06/nwoy/HU++CXqI9EdVhC';

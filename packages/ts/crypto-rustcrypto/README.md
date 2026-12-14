@@ -44,8 +44,9 @@ await verify('EcdsaP256Sha256', published, message, signature); // true
   SHA-1 among its hashes, for the senders that still sign with it.
 - `ed25519Verifies` refuses what a strict verifier refuses, before WebCrypto
   is asked: a key or a signature's point of small order, and a coordinate
-  that is not reduced (`ed25519Weak`). RFC 8032 lets a verifier take them,
-  and each lets one signature fit more than one message.
+  that is not reduced (the crypto package's `ed25519Weak`). RFC 8032 lets
+  a verifier take them, and each lets one signature fit more than one
+  message.
 - `ed25519Signed` signs with the seed the key exposes, and wipes the copies
   it signed with.
 - `agreed` is ECDH on P-256, the `x` coordinate of the point two keys make,
@@ -67,10 +68,9 @@ await verify('EcdsaP256Sha256', published, message, signature); // true
   12 bytes of a nonce, the ciphertext and the 16 bytes of the tag, under
   the key HKDF-SHA256 derives from the shared key for the purpose, and for
   ChaCha20-Poly1305 its name too, so one key never seals under two
-  algorithms. The
-  `Sealing` names the cipher: AES-256-GCM, by WebCrypto, where it names
-  none, or ChaCha20-Poly1305 of RFC 8439, by code of its own, since
-  WebCrypto does not carry it, for a host without AES in its
+  algorithms. The `Sealing` names the cipher: AES-256-GCM, by WebCrypto,
+  where it names none, or ChaCha20-Poly1305 of RFC 8439, by code of its
+  own, since WebCrypto does not carry it, for a host without AES in its
   instructions. A value opens with the cipher it was sealed with alone, as
   a `SecretBytes`; `open` throws a `CryptoError` of `unsealed` for a value
   sealed otherwise, changed or cut, and `seal` one of `unsealable` where no

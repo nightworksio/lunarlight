@@ -10,8 +10,8 @@
  *   {@link macHolds} an HMAC over the bytes of a key, SHA-1 among its hashes.
  * - ML-DSA is checked here rather than by WebCrypto, which in a Worker checks none, with SHAKE of
  *   its own, so that every runtime gives the same answer.
- * - {@link ed25519Verifies} refuses what a strict verifier refuses before WebCrypto is asked, and
- *   {@link ed25519Weak} says which points those are.
+ * - {@link ed25519Verifies} refuses what a strict verifier refuses before WebCrypto is asked, the
+ *   points `@nightworksio/lunarlight-crypto`'s `ed25519Weak` names.
  * - {@link ed25519Signed} signs with the seed a private key exposes.
  * - {@link agreed} and {@link agreementPublic} are ECDH on P-256, and {@link sealPush} and
  *   {@link openPush} seal and open a Web Push message as RFC 8291 has it, in RFC 8188's
@@ -23,7 +23,7 @@
  */
 
 export { agreed, agreementPublic } from './agreement.ts';
-export { ed25519Signed, ed25519Verifies, ed25519Weak } from './ed25519.ts';
+export { ed25519Signed, ed25519Verifies } from './ed25519.ts';
 export { openCoded, openPush, sealCoded, sealPush } from './push.ts';
 export type { Random } from '@nightworksio/lunarlight-bytes';
 export { open, seal } from './sealing.ts';
