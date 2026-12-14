@@ -50,8 +50,8 @@
 mod runner {
     use std::collections::BTreeMap;
 
-    use lunarlight_gitconfig::{Entry, Error, GitConfig, Identity, Limits, Remote, git_dir};
-    use lunarlight_testkit::vectors::Vector;
+    use lunarlight_gitconfig::{Entry, GitConfig, Identity, Limits, Remote, git_dir};
+    use lunarlight_testkit::vectors::{Vector, error_on_line};
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
 
@@ -81,14 +81,6 @@ mod runner {
                 })
             })
             .collect()
-    }
-
-    fn refused(error: &Error) -> Json {
-        let mut answer = json!({ "error": error.kind() });
-        if let Some(line) = error.line() {
-            answer["line"] = json!(line);
-        }
-        answer
     }
 
     fn remote(remote: Option<Remote>) -> Json {
@@ -124,7 +116,7 @@ mod runner {
             .map_or_else(Limits::new, |bytes| Limits::new().bytes(bytes));
         let config = match GitConfig::read(text, limits) {
             Ok(config) => config,
-            Err(error) => return refused(&error),
+            Err(error) => return error_on_line(error.kind(), error.line()),
         };
         let ok = match kind {
             "read" => entries(config.entries()),
