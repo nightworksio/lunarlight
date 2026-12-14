@@ -1,0 +1,472 @@
+//! The engine over a key-value store in memory and a clock the test moves:
+//! an instance run to its end, a run that stopped going on at the first
+//! step it did not record, a try that waits and a sleep, the lease that has
+//! one runner run an instance, a lease lost while a step works, and an
+//! instance whose runners kept stopping.
+
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use lunarlight_backoff::Backoff;
+use lunarlight_rand::Undrawn;
+use lunarlight_store::{Stamped, StoreError};
+use lunarlight_testkit::{FakeClock, FakeKv, answered, sendable};
+
+use super::*;
+use crate::steps::{Attempt, Steps};
+use crate::tries::{Failure, Tries};
+use crate::workflow::{Flow, Workflow};
+
+/// How long a lease holds in these tests.
+const LEASE: Duration = Duration::from_mins(1);
+
+/// Three tries, thirty seconds apart, unspread.
+const TRIES: Tries = Tries {
+    attempts: 3,
+    backoff: Backoff {
+        first: Duration::from_secs(30),
+        longest: Duration::from_mins(5),
+        jitter: false,
+    },
+};
+
+/// The store and the clock the runners of a test share.
+#[derive(Clone)]
+struct Shared {
+    kv: Arc<FakeKv>,
+    clock: FakeClock,
+}
+
+impl Shared {
+    fn new() -> Self {
+        Self {
+            kv: Arc::new(FakeKv::default()),
+            clock: FakeClock::default(),
+        }
+    }
+
+    /// The runner `holder`, over the shared store and clock.
+    fn engine(&self, holder: &str) -> Engine<Arc<FakeKv>, FakeClock, Undrawn> {
+        Engine::new(Arc::clone(&self.kv), self.clock.clone(), Undrawn, holder, LEASE).unwrap()
+    }
+
+    /// Each key kept, its parts joined by `|`.
+    fn keys(&self) -> Vec<String> {
+        let pairs = answered(self.kv.list(&[])).unwrap().unwrap();
+        let mut keys: Vec<String> = pairs.into_iter().map(|pair| pair.key.join("|")).collect();
+        keys.sort();
+        keys
+    }
+}
+
+fn name() -> WorkflowName {
+    WorkflowName::new("orders").unwrap()
+}
+
+fn id(text: &str) -> InstanceId {
+    InstanceId::new(text).unwrap()
+}
+
+/// What the steps of the tests' workflow did: each step's work, in order.
+type Log = Arc<Mutex<Vec<String>>>;
+
+/// The work of a step that writes `what` and its try in `log`, and
+/// answers `what`; it fails its first try as `first` says, where it says.
+fn logged(
+    log: &Log,
+    what: &'static str,
+    first: Option<fn() -> Failure>,
+) -> impl Fn(Attempt) -> std::future::Ready<Result<String, Failure>> + Send + Sync + 'static {
+    let log = Arc::clone(log);
+    move |attempt: Attempt| {
+        log.lock().unwrap().push(format!("{what} {}", attempt.number()));
+        std::future::ready(match first {
+            Some(failure) if attempt.number() == 1 => Err(failure()),
+            _ => Ok(what.to_owned()),
+        })
+    }
+}
+
+/// The tests' workflow: `charge`, then a sleep of `nap` where it is not
+/// zero, then `ship`, the charge failing its first try as `first` says.
+fn workflows(log: &Log, nap: Duration, first: Option<fn() -> Failure>) -> Workflows {
+    let log = Arc::clone(log);
+    let body = move |steps: Steps, _: String| {
+        let log = Arc::clone(&log);
+        async move {
+            steps.run("charge", TRIES, logged(&log, "charge", first)).await?;
+            if !nap.is_zero() {
+                steps.sleep("nap", nap).await?;
+            }
+            steps.run("ship", TRIES, logged(&log, "ship", None)).await?;
+            Ok(())
+        }
+    };
+    Workflows::new()
+        .with(Workflow::new(Flow::new(name()), body))
+        .unwrap()
+}
+
+/// Starts the instance `of` with an input of no matter.
+fn started(engine: &Engine<Arc<FakeKv>, FakeClock, Undrawn>, of: &str) -> Started {
+    answered(engine.create(&name(), &id(of), b"input".to_vec()))
+        .unwrap()
+        .unwrap()
+}
+
+fn status(engine: &Engine<Arc<FakeKv>, FakeClock, Undrawn>, of: &str) -> Option<Status> {
+    answered(engine.status(&name(), &id(of))).unwrap().unwrap()
+}
+
+#[test]
+fn an_instance_runs_to_its_end_each_step_once_and_is_let_go_of() {
+    let (shared, log) = (Shared::new(), Log::default());
+    let engine = shared.engine("a");
+    assert_eq!(started(&engine, "o-1"), Started::Created);
+    assert_eq!(status(&engine, "o-1"), Some(Status::Running));
+    let workflows = workflows(&log, Duration::ZERO, None);
+    let ran = answered(engine.run_due(&workflows)).unwrap().unwrap();
+    assert_eq!(ran, Ran { done: 1, ..Ran::default() });
+    assert_eq!(*log.lock().unwrap(), ["charge 1", "ship 1"]);
+    assert_eq!(status(&engine, "o-1"), Some(Status::Done));
+    assert_eq!(shared.keys(), ["moth-workflow|orders|done|o-1"]);
+    assert_eq!(started(&engine, "o-1"), Started::Already);
+    let again = answered(engine.run_due(&workflows)).unwrap().unwrap();
+    assert_eq!((again, log.lock().unwrap().len()), (Ran::default(), 2));
+}
+
+#[test]
+fn an_instance_started_twice_under_one_id_runs_once_with_its_first_input() {
+    let shared = Shared::new();
+    let engine = shared.engine("a");
+    assert_eq!(started(&engine, "o-1"), Started::Created);
+    let second = answered(engine.create(&name(), &id("o-1"), b"other".to_vec())).unwrap();
+    assert_eq!(second, Ok(Started::Already));
+    let found = answered(shared.kv.get(&key("orders", "instances", "o-1"))).unwrap().unwrap();
+    assert_eq!(Kept::read(&found.unwrap().value).unwrap().input, b"input");
+    assert_eq!(status(&engine, "o-2"), None);
+}
+
+#[test]
+fn a_run_that_stopped_goes_on_at_the_first_step_it_did_not_record() {
+    let (shared, log) = (Shared::new(), Log::default());
+    let engine = shared.engine("a");
+    started(&engine, "o-1");
+    let workflows = workflows(&log, Duration::ZERO, None);
+    // The store does not take the record of the charge: the work was done,
+    // and is not known to have been.
+    let failing = {
+        let log = Arc::clone(&log);
+        let kv = Arc::clone(&shared.kv);
+        let body = move |steps: Steps, _: String| {
+            let (log, kv) = (Arc::clone(&log), Arc::clone(&kv));
+            async move {
+                steps.run("charge", TRIES, logged(&log, "charge", None)).await?;
+                kv.fail_next(StoreError::unavailable("the store went away"));
+                steps.run("ship", TRIES, logged(&log, "ship", None)).await?;
+                Ok(())
+            }
+        };
+        Workflows::new().with(Workflow::new(Flow::new(name()), body)).unwrap()
+    };
+    let stopped = answered(engine.run_due(&failing)).unwrap().unwrap_err();
+    assert_eq!(stopped.reason(), StopKind::Unreached);
+    assert_eq!(*log.lock().unwrap(), ["charge 1"]);
+    assert_eq!(status(&engine, "o-1"), Some(Status::Running));
+    // The lease was let go of, so the next pass runs it at once.
+    let ran = answered(engine.run_due(&workflows)).unwrap().unwrap();
+    assert_eq!(ran.done, 1);
+    assert_eq!(*log.lock().unwrap(), ["charge 1", "ship 1"]);
+}
+
+#[test]
+fn a_try_that_may_pass_sleeps_and_the_instance_goes_on_once_its_wait_is_over() {
+    let (shared, log) = (Shared::new(), Log::default());
+    let engine = shared.engine("a");
+    started(&engine, "o-1");
+    let busy: fn() -> Failure = || Failure::after("busy", Duration::from_secs(90));
+    let workflows = workflows(&log, Duration::ZERO, Some(busy));
+    let ran = answered(engine.run_due(&workflows)).unwrap().unwrap();
+    assert_eq!(ran, Ran { asleep: 1, ..Ran::default() });
+    assert_eq!(status(&engine, "o-1"), Some(Status::Waiting));
+    shared.clock.advance(Duration::from_secs(89));
+    assert_eq!(answered(engine.run_due(&workflows)).unwrap().unwrap(), Ran::default());
+    shared.clock.advance(Duration::from_secs(1));
+    assert_eq!(answered(engine.run_due(&workflows)).unwrap().unwrap().done, 1);
+    assert_eq!(*log.lock().unwrap(), ["charge 1", "charge 2", "ship 1"]);
+}
+
+#[test]
+fn a_sleep_of_the_workflows_own_is_kept_across_runs() {
+    let (shared, log) = (Shared::new(), Log::default());
+    let engine = shared.engine("a");
+    started(&engine, "o-1");
+    let workflows = workflows(&log, Duration::from_hours(1), None);
+    assert_eq!(answered(engine.run_due(&workflows)).unwrap().unwrap().asleep, 1);
+    shared.clock.advance(Duration::from_mins(59));
+    let early = answered(engine.run(&workflows, &name(), &id("o-1"))).unwrap();
+    assert_eq!(early, Ok(Came::Idle));
+    shared.clock.advance(Duration::from_mins(1));
+    let done = answered(engine.run(&workflows, &name(), &id("o-1"))).unwrap();
+    assert_eq!(done, Ok(Came::Done));
+    assert_eq!(*log.lock().unwrap(), ["charge 1", "ship 1"]);
+}
+
+#[test]
+fn a_step_that_fails_for_good_fails_its_instance_which_keeps_why() {
+    let (shared, log) = (Shared::new(), Log::default());
+    let engine = shared.engine("a");
+    started(&engine, "o-1");
+    let refused: fn() -> Failure = || Failure::never("the card was refused");
+    let workflows = workflows(&log, Duration::ZERO, Some(refused));
+    let ran = answered(engine.run_due(&workflows)).unwrap().unwrap();
+    assert_eq!(ran, Ran { failed: 1, ..Ran::default() });
+    let Some(Status::Failed(reason)) = status(&engine, "o-1") else {
+        panic!("the instance failed");
+    };
+    assert!(reason.as_str().ends_with("the card was refused"), "{reason}");
+    assert_eq!(answered(engine.run_due(&workflows)).unwrap().unwrap(), Ran::default());
+    assert!(answered(engine.forget(&name(), &id("o-1"))).unwrap().unwrap());
+    assert_eq!(shared.keys(), Vec::<String>::new());
+    assert_eq!(started(&engine, "o-1"), Started::Created);
+}
+
+#[test]
+fn an_instance_another_runner_holds_is_left_to_it() {
+    let (shared, log) = (Shared::new(), Log::default());
+    let (one, other) = (shared.engine("a"), shared.engine("b"));
+    started(&one, "o-1");
+    let held = answered(one.leases.lease("orders/o-1").take("a")).unwrap().unwrap();
+    assert!(matches!(held, Taken::Held(_)));
+    let workflows = workflows(&log, Duration::ZERO, None);
+    let ran = answered(other.run_due(&workflows)).unwrap().unwrap();
+    assert_eq!(ran, Ran { elsewhere: 1, ..Ran::default() });
+    assert!(log.lock().unwrap().is_empty());
+}
+
+/// A store that, once the record of an instance is first read, has it
+/// written again, as by another runner between that read and the take of
+/// the lease.
+struct Racing {
+    kv: Arc<FakeKv>,
+    raced: std::sync::atomic::AtomicBool,
+}
+
+impl Kv for Racing {
+    async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
+        let found = self.kv.get(key).await?;
+        let instance = key.get(2).is_some_and(|part| part == "instances");
+        if instance
+            && !self.raced.swap(true, std::sync::atomic::Ordering::SeqCst)
+            && let Some(found) = &found
+        {
+            let expected = Some(found.versionstamp.clone());
+            self.kv.set_if(key, found.value.clone(), expected).await?;
+        }
+        Ok(found)
+    }
+
+    async fn set_if(
+        &self,
+        key: &[String],
+        value: Vec<u8>,
+        expected: Option<Versionstamp>,
+    ) -> Result<Option<Versionstamp>, StoreError> {
+        self.kv.set_if(key, value, expected).await
+    }
+
+    async fn delete_if(&self, key: &[String], expected: Versionstamp) -> Result<bool, StoreError> {
+        self.kv.delete_if(key, expected).await
+    }
+
+    async fn list(&self, prefix: &[String]) -> Result<Vec<lunarlight_store::Pair>, StoreError> {
+        self.kv.list(prefix).await
+    }
+}
+
+#[test]
+fn a_runner_that_finds_the_instance_changed_once_it_holds_the_lease_leaves_it() {
+    let (shared, log) = (Shared::new(), Log::default());
+    started(&shared.engine("a"), "o-1");
+    let racing = Racing {
+        kv: Arc::clone(&shared.kv),
+        raced: std::sync::atomic::AtomicBool::new(false),
+    };
+    let engine = Engine::new(racing, shared.clock.clone(), Undrawn, "a", LEASE).unwrap();
+    let workflows = workflows(&log, Duration::ZERO, None);
+    let came = answered(engine.run(&workflows, &name(), &id("o-1"))).unwrap();
+    assert_eq!(came, Ok(Came::Elsewhere));
+    assert!(log.lock().unwrap().is_empty());
+    // It let the lease go, so a run of the record as it is goes on at once.
+    let came = answered(engine.run(&workflows, &name(), &id("o-1"))).unwrap();
+    assert_eq!(came, Ok(Came::Done));
+    assert_eq!(*log.lock().unwrap(), ["charge 1", "ship 1"]);
+}
+
+#[test]
+fn a_runner_whose_lease_ran_out_while_a_step_worked_records_nothing_and_another_goes_on() {
+    let (shared, log) = (Shared::new(), Log::default());
+    let (one, other) = (shared.engine("a"), shared.engine("b"));
+    started(&one, "o-1");
+    // The charge takes longer than the lease: its runner's lease runs out
+    // by its own clock while it works.
+    let slow = {
+        let (log, clock) = (Arc::clone(&log), shared.clock.clone());
+        let body = move |steps: Steps, _: String| {
+            let (log, clock) = (Arc::clone(&log), clock.clone());
+            async move {
+                let charge = move |attempt: Attempt| {
+                    log.lock().unwrap().push(format!("charge {}", attempt.key()));
+                    clock.advance(LEASE);
+                    std::future::ready(Ok::<String, Failure>(String::new()))
+                };
+                steps.run("charge", TRIES, charge).await?;
+                Ok(())
+            }
+        };
+        Workflows::new().with(Workflow::new(Flow::new(name()), body)).unwrap()
+    };
+    let lost = answered(one.run(&slow, &name(), &id("o-1"))).unwrap();
+    assert_eq!(lost, Ok(Came::Elsewhere));
+    assert_eq!(shared.keys(), ["moth-workflow|_leases|orders/o-1", "moth-workflow|orders|instances|o-1"]);
+    // The other runner takes the lapsed lease over and does the charge
+    // again, under the same key: work done at least once is keyed by it.
+    let workflows = workflows(&log, Duration::ZERO, None);
+    assert_eq!(answered(other.run(&workflows, &name(), &id("o-1"))).unwrap(), Ok(Came::Done));
+    let key = "charge orders/o-1/charge-1/1";
+    assert_eq!(*log.lock().unwrap(), [key, "charge 1", "ship 1"]);
+}
+
+#[test]
+fn a_runner_that_finds_a_step_recorded_by_another_stops_as_lost() {
+    let (shared, log) = (Shared::new(), Log::default());
+    let engine = shared.engine("a");
+    started(&engine, "o-1");
+    // Another runner records the charge while this one works on it.
+    let raced = {
+        let (log, kv) = (Arc::clone(&log), Arc::clone(&shared.kv));
+        let body = move |steps: Steps, _: String| {
+            let (log, kv) = (Arc::clone(&log), Arc::clone(&kv));
+            async move {
+                let charge = move |_: Attempt| {
+                    log.lock().unwrap().push(String::from("charge"));
+                    let key = key("orders", "steps", "o-1");
+                    let at = [key, vec![String::from("charge-1/1")]].concat();
+                    answered(kv.set_if(&at, b"dtheirs".to_vec(), None)).unwrap().unwrap();
+                    std::future::ready(Ok::<String, Failure>(String::from("ours")))
+                };
+                steps.run("charge", TRIES, charge).await?;
+                Ok(())
+            }
+        };
+        Workflows::new().with(Workflow::new(Flow::new(name()), body)).unwrap()
+    };
+    let came = answered(engine.run(&raced, &name(), &id("o-1"))).unwrap();
+    assert_eq!(came, Ok(Came::Elsewhere));
+    assert_eq!(status(&engine, "o-1"), Some(Status::Running));
+}
+
+#[test]
+fn an_instance_whose_runners_kept_stopping_fails() {
+    let (shared, log) = (Shared::new(), Log::default());
+    let engine = shared.engine("a").most_lapses(2);
+    started(&engine, "o-1");
+    for holder in ["x", "y"] {
+        let lease = engine.leases.lease("orders/o-1");
+        assert!(matches!(answered(lease.take(holder)).unwrap().unwrap(), Taken::Held(_)));
+        shared.clock.advance(LEASE);
+    }
+    let workflows = workflows(&log, Duration::ZERO, None);
+    let came = answered(engine.run(&workflows, &name(), &id("o-1"))).unwrap();
+    assert_eq!(came, Ok(Came::Failed));
+    let Some(Status::Failed(reason)) = status(&engine, "o-1") else {
+        panic!("the instance failed");
+    };
+    assert!(reason.as_str().contains("stopped 2 times in a row"), "{reason}");
+    assert!(log.lock().unwrap().is_empty());
+}
+
+#[test]
+fn an_instance_of_a_workflow_the_application_has_not_fails_when_it_is_run() {
+    let (shared, log) = (Shared::new(), Log::default());
+    let engine = shared.engine("a");
+    started(&engine, "o-1");
+    let unknown = answered(engine.run(&Workflows::new(), &name(), &id("o-1"))).unwrap();
+    assert_eq!(unknown, Ok(Came::Failed));
+    let missing = answered(engine.run(&workflows(&log, Duration::ZERO, None), &name(), &id("o-2")));
+    assert_eq!(missing.unwrap(), Ok(Came::Idle));
+}
+
+#[test]
+fn a_store_that_does_not_answer_fails_the_pass_and_runs_the_others() {
+    let (shared, log) = (Shared::new(), Log::default());
+    let engine = shared.engine("a");
+    started(&engine, "o-1");
+    let workflows = workflows(&log, Duration::ZERO, None);
+    shared.kv.fail_next(StoreError::unavailable("the store went away"));
+    let stopped = answered(engine.run_due(&workflows)).unwrap().unwrap_err();
+    assert_eq!(stopped.reason(), StopKind::Unreached);
+    shared.kv.fail_next(StoreError::unavailable("the store went away"));
+    let created = answered(engine.create(&name(), &id("o-2"), Vec::new())).unwrap();
+    assert_eq!(created.unwrap_err().kind(), "unreached");
+    shared.kv.fail_next(StoreError::unavailable("the store went away"));
+    assert!(answered(engine.status(&name(), &id("o-1"))).unwrap().is_err());
+    assert_eq!(answered(engine.run_due(&workflows)).unwrap().unwrap().done, 1);
+}
+
+#[test]
+fn a_value_at_an_instances_key_that_is_no_instance_is_left_alone() {
+    let (shared, log) = (Shared::new(), Log::default());
+    let engine = shared.engine("a");
+    let at = key("orders", "instances", "o-1");
+    answered(shared.kv.set_if(&at, b"something else".to_vec(), None)).unwrap().unwrap();
+    let workflows = workflows(&log, Duration::ZERO, None);
+    assert_eq!(answered(engine.run_due(&workflows)).unwrap().unwrap(), Ran::default());
+    let came = answered(engine.run(&workflows, &name(), &id("o-1"))).unwrap();
+    assert_eq!(came, Ok(Came::Idle));
+    let status = answered(engine.status(&name(), &id("o-1"))).unwrap();
+    assert_eq!(status.unwrap_err().kind(), "unreached");
+    assert!(!answered(engine.forget(&name(), &id("o-1"))).unwrap().unwrap());
+}
+
+#[test]
+fn an_instance_still_open_is_not_forgotten() {
+    let shared = Shared::new();
+    let engine = shared.engine("a");
+    started(&engine, "o-1");
+    assert!(!answered(engine.forget(&name(), &id("o-1"))).unwrap().unwrap());
+    assert!(!answered(engine.forget(&name(), &id("o-2"))).unwrap().unwrap());
+    assert_eq!(status(&engine, "o-1"), Some(Status::Running));
+}
+
+#[test]
+fn a_record_keeps_its_input_whole_and_its_reason_on_one_line() {
+    let kept = Kept {
+        failed: Some(String::from("first\nsecond")),
+        wake: -5,
+        input: b"line\nfeed".to_vec(),
+    };
+    let read = Kept::read(&kept.written()).unwrap();
+    assert_eq!(read.failed.as_deref(), Some("first second"));
+    assert_eq!((read.wake, read.input.as_slice()), (-5, &b"line\nfeed"[..]));
+    for record in [&b"lunarlight-workflow 2\nopen\n0\n\n"[..], b"lunarlight-workflow 1\nshut\n0\n\n", b"lunarlight-workflow 1\nopen\n0\n"] {
+        assert_eq!(Kept::read(record), None);
+    }
+    assert_eq!(instant(-1), UNIX_EPOCH);
+    assert_eq!(millis(instant(1500)), 1500);
+}
+
+#[test]
+fn what_came_of_a_run_has_its_name_and_the_engine_shows_no_store() {
+    let names: Vec<&str> = [Came::Done, Came::Asleep, Came::Failed, Came::Elsewhere, Came::Idle]
+        .into_iter()
+        .map(Came::name)
+        .collect();
+    assert_eq!(names, ["done", "asleep", "failed", "elsewhere", "idle"]);
+    let engine = Shared::new().engine("a");
+    let shown = format!("{:?}", engine.clone());
+    assert!(shown.starts_with(r#"Engine { holder: "a", "#), "{shown}");
+    assert!(Engine::new(FakeKv::default(), FakeClock::default(), Undrawn, "a", Duration::ZERO).is_err());
+    let workflows = Workflows::new();
+    drop(sendable(engine.run_due(&workflows)));
+}

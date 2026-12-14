@@ -1,0 +1,64 @@
+//! An application that keeps its workflows, and one whose scheduled job
+//! runs them over a store.
+
+use std::sync::Arc;
+use std::time::{Duration, SystemTime};
+
+use lunarlight_rand::Undrawn;
+use lunarlight_testkit::schedule::utc;
+use lunarlight_testkit::{FakeClock, FakeKv, answered};
+
+use super::*;
+use crate::engine::LIFETIME;
+use crate::instances::{Instances, Status};
+use crate::name::{InstanceId, WorkflowName};
+use crate::steps::{Attempt, Steps};
+use crate::stop::Stop;
+use crate::tries::{Failure, Tries};
+use crate::workflow::{Flow, Workflow};
+
+fn orders() -> Workflows {
+    let body = |steps: Steps, input: String| async move {
+        let echo = move |_: Attempt| {
+            let input = input.clone();
+            async move { Ok::<String, Failure>(input) }
+        };
+        steps.run("echo", Tries::ONCE, echo).await?;
+        Ok::<(), Stop>(())
+    };
+    let flow = Flow::new(WorkflowName::new("orders").unwrap());
+    Workflows::new().with(Workflow::new(flow, body)).unwrap()
+}
+
+#[test]
+fn an_application_keeps_its_workflows_for_its_host() {
+    let app = App::new(()).keep_workflows(orders());
+    let names: Vec<&str> = app.workflows().unwrap().names().map(WorkflowName::as_str).collect();
+    assert_eq!(names, ["orders"]);
+    assert_eq!(app.jobs().count(), 0);
+    assert!(App::new(()).workflows().is_none());
+}
+
+#[test]
+fn the_job_runs_each_instance_that_is_due_over_the_engine() {
+    let kv = Arc::new(FakeKv::default());
+    let engine = Engine::new(Arc::clone(&kv), FakeClock::default(), Undrawn, "a", LIFETIME).unwrap();
+    let id = InstanceId::new("o-1").unwrap();
+    let name = WorkflowName::new("orders").unwrap();
+    answered(engine.create(&name, &id, b"milk".to_vec())).unwrap().unwrap();
+    let app = App::new(()).run_workflows(orders(), engine.clone(), utc("* * * * *").unwrap()).unwrap();
+    let due = SystemTime::UNIX_EPOCH.checked_add(Duration::from_mins(1)).unwrap();
+    answered(app.fire(JOB, due)).unwrap().unwrap();
+    assert_eq!(answered(engine.status(&name, &id)).unwrap(), Ok(Some(Status::Done)));
+}
+
+#[test]
+fn a_firing_whose_store_does_not_answer_fails_and_a_second_job_is_refused() {
+    let kv = Arc::new(FakeKv::default());
+    let engine = Engine::new(Arc::clone(&kv), FakeClock::default(), Undrawn, "a", LIFETIME).unwrap();
+    let app = App::new(()).run_workflows(orders(), engine.clone(), utc("* * * * *").unwrap()).unwrap();
+    kv.fail_next(lunarlight_store::StoreError::unavailable("down"));
+    assert!(answered(app.fire(JOB, SystemTime::UNIX_EPOCH)).unwrap().is_err());
+    let again = app.run_workflows(orders(), engine, utc("* * * * *").unwrap());
+    assert!(matches!(again, Err(JobError::Repeated { .. })));
+}

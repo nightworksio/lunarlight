@@ -1,0 +1,683 @@
+//! Workflows over a store: each instance, its steps and the lease that
+//! has one runner run it at a time, kept in a `Kv`.
+//!
+//! What is kept, under `moth-workflow` and the workflow's name:
+//!
+//! - `instances` and the id: the instance that has not come to its end,
+//!   whether it failed, the instant it is due at, and its input. A runner
+//!   lists these, and no more, to find the instances that are due.
+//! - `steps`, the id and a step's key: what each try and each sleep of the
+//!   instance recorded, once.
+//! - `done` and the id: that the instance came to its end, so that it is
+//!   not started again under its id. It is never listed.
+//!
+//! And under `moth-workflow` and `_leases`, which no workflow's name can
+//! be, the lease of each instance, as `lunarlight-store`'s `Leases` keeps
+//! one, by the workflow's name and the id.
+
+use std::fmt;
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use lunarlight_clock::Clock;
+use lunarlight_rand::Random;
+use lunarlight_secret::withheld::Quoted;
+use lunarlight_store::{Held, Kv, Leases, NoLifetime, StoreError, Taken, Versionstamp};
+
+use crate::instances::{InstanceError, Instances, Started, Status};
+use crate::journal::{Journal, Work};
+use crate::name::{InstanceId, WorkflowName};
+use crate::stop::{Stop, StopKind};
+use crate::workflow::Workflows;
+
+/// How long a runner's lease on an instance holds, unless the engine is
+/// made with another: five minutes, well beyond the step that takes
+/// longest, since the lease is renewed before each step and not during
+/// one.
+pub const LIFETIME: Duration = Duration::from_mins(5);
+
+/// How many runners in a row may stop while they run an instance before
+/// the next fails it, unless the engine says otherwise: an instance whose
+/// step stops every runner that takes it does not stop them all for ever.
+pub const MOST_LAPSES: u32 = 3;
+
+/// The first part of every key the engine keeps.
+const ROOT: &str = "moth-workflow";
+
+/// The second part of the key of every lease, which no workflow's name can
+/// be, so that a workflow's keys and the leases never meet.
+const LEASES: &str = "_leases";
+
+/// The first line of every instance's record, which tells a record from
+/// anything else kept at its key, and its version from a later one.
+const MARK: &str = "lunarlight-workflow 1";
+
+/// The key of `what` of the instance `id` of `workflow`: `instances`,
+/// `done` or `steps`.
+fn key(workflow: &str, what: &str, id: &str) -> Vec<String> {
+    [ROOT, workflow, what, id].map(str::to_owned).to_vec()
+}
+
+/// The instant `at` as milliseconds since the Unix epoch, 0 before it.
+fn millis(at: SystemTime) -> i64 {
+    at.duration_since(UNIX_EPOCH)
+        .map_or(0, |since| i64::try_from(since.as_millis()).unwrap_or(i64::MAX))
+}
+
+/// The instant `millis` milliseconds after the Unix epoch: the epoch
+/// itself where it is before it, or past what the host's instants count.
+fn instant(millis: i64) -> SystemTime {
+    let since = Duration::from_millis(u64::try_from(millis).unwrap_or(0));
+    UNIX_EPOCH
+        .checked_add(since)
+        .unwrap_or(UNIX_EPOCH)
+}
+
+/// An instance as its record keeps it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Kept {
+    /// Why it failed, where it did; it is run no more.
+    failed: Option<String>,
+    /// The instant it is due at, in milliseconds since the Unix epoch.
+    wake: i64,
+    /// Its input, as its type wrote it.
+    input: Vec<u8>,
+}
+
+impl Kept {
+    /// The record: the mark, `open` or `failed`, the instant it is due at
+    /// and why it failed, each on a line of its own, its reason's line
+    /// ends written as spaces; and then its input, last, so that an input
+    /// that holds a line feed is read back whole.
+    fn written(&self) -> Vec<u8> {
+        let (state, reason) = match &self.failed {
+            Some(reason) => ("failed", reason.replace(['\n', '\r'], " ")),
+            None => ("open", String::new()),
+        };
+        let head = format!("{MARK}\n{state}\n{}\n{reason}\n", self.wake);
+        [head.into_bytes(), self.input.clone()].concat()
+    }
+
+    /// What `record` keeps, or `None` where it is no instance's.
+    fn read(record: &[u8]) -> Option<Self> {
+        let mut lines = record.splitn(5, |&byte| byte == b'\n');
+        let mut line = || lines.next().and_then(|line| std::str::from_utf8(line).ok());
+        let (mark, state, wake, reason) = (line()?, line()?, line()?, line()?);
+        let input = lines.next()?.to_vec();
+        let failed = match state {
+            "open" => None,
+            "failed" => Some(reason.to_owned()),
+            _ => return None,
+        };
+        if mark != MARK {
+            return None;
+        }
+        Some(Self {
+            failed,
+            wake: wake.parse().ok()?,
+            input,
+        })
+    }
+
+    /// Whether it is to run at `now`: open, and due.
+    fn due(&self, now: i64) -> bool {
+        self.failed.is_none() && self.wake <= now
+    }
+}
+
+/// What a run of one instance came to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum Came {
+    /// It came to its end, and is let go of.
+    Done,
+    /// It sleeps, and is due again at an instant still to come.
+    Asleep,
+    /// It failed, and keeps why.
+    Failed,
+    /// Another runner holds it, or took it over while it ran.
+    Elsewhere,
+    /// There was nothing to run: no such instance, one not yet due, or
+    /// one that failed before.
+    Idle,
+}
+
+impl Came {
+    /// Its name, in `snake_case`.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Done => "done",
+            Self::Asleep => "asleep",
+            Self::Failed => "failed",
+            Self::Elsewhere => "elsewhere",
+            Self::Idle => "idle",
+        }
+    }
+}
+
+/// What a pass over the instances that were due came to: how many came to
+/// each end.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub struct Ran {
+    /// Those that came to their end.
+    pub done: u32,
+    /// Those that sleep until an instant still to come.
+    pub asleep: u32,
+    /// Those that failed.
+    pub failed: u32,
+    /// Those another runner held, or took over.
+    pub elsewhere: u32,
+}
+
+impl Ran {
+    /// The same, with one more that came to `came`.
+    fn counted(mut self, came: Came) -> Self {
+        let count = match came {
+            Came::Done => &mut self.done,
+            Came::Asleep => &mut self.asleep,
+            Came::Failed => &mut self.failed,
+            Came::Elsewhere => &mut self.elsewhere,
+            Came::Idle => return self,
+        };
+        *count = count.saturating_add(1);
+        self
+    }
+}
+
+/// The engine of workflows over a store, for a host without workflows of
+/// its own: it starts each instance in a `Kv`, records its steps there,
+/// and runs the instances that are due, each held by a lease so that one
+/// runner runs it at a time.
+///
+/// A host runs [`run_due`](Self::run_due) from a timer or a trigger of
+/// its own, as `AppWorkflows::run_workflows` has a scheduled job do; an
+/// instance that sleeps goes on at the first run at or after its instant.
+/// Several copies of an application may run it at once, each under a
+/// holder's name of its own: the lease has each instance run by one.
+///
+/// # A step, a restart and a lost lease
+///
+/// A run takes the instance's lease, replays the steps recorded, and
+/// renews the lease before each step's work. A step's record is written
+/// once, while the lease holds by the runner's clock: a runner that finds
+/// its lease lost or run out when the work is done records nothing,
+/// stops, and leaves the instance to the runner that took it over, which
+/// does the step's work again. So a step's work is done at least once and
+/// may be done twice, and work that must not be is keyed by the try's
+/// [`Attempt::key`](crate::Attempt::key). The lifetime is chosen well
+/// beyond the longest step, so that this is the rare case of a runner
+/// that stopped, or a clock that jumped.
+///
+/// A runner that stops while it holds the lease leaves it to lapse, and
+/// the next takes it over; one that lapsed [`MOST_LAPSES`] times in a row
+/// fails the instance, as `lunarlight-store`'s lease says such work is
+/// set aside.
+pub struct Engine<K, C, R> {
+    kv: Arc<K>,
+    clock: Arc<C>,
+    random: Arc<R>,
+    leases: Arc<Leases<Arc<K>, Arc<C>>>,
+    holder: Arc<str>,
+    most_lapses: u32,
+}
+
+/// Its clones are the same engine.
+impl<K, C, R> Clone for Engine<K, C, R> {
+    fn clone(&self) -> Self {
+        Self {
+            kv: Arc::clone(&self.kv),
+            clock: Arc::clone(&self.clock),
+            random: Arc::clone(&self.random),
+            leases: Arc::clone(&self.leases),
+            holder: Arc::clone(&self.holder),
+            most_lapses: self.most_lapses,
+        }
+    }
+}
+
+/// Neither the store, the clock nor the source of draws is shown.
+impl<K, C, R> fmt::Debug for Engine<K, C, R> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Engine")
+            .field("holder", &self.holder)
+            .field("leases", &self.leases)
+            .field("most_lapses", &self.most_lapses)
+            .finish_non_exhaustive()
+    }
+}
+
+impl<K, C, R> Engine<K, C, R>
+where
+    K: Kv + Send + 'static,
+    C: Clock + Send + 'static,
+    R: Random + Send + 'static,
+{
+    /// The engine that keeps its instances in `kv`, reads the time from
+    /// `clock`, spreads each wait by a draw from `random`, and runs as
+    /// `holder`, a name no other runner has, under leases of `lifetime`,
+    /// [`LIFETIME`] where nothing else is chosen.
+    ///
+    /// # Errors
+    ///
+    /// [`NoLifetime`] where `lifetime` is zero, or longer than a clock can
+    /// count.
+    pub fn new(
+        kv: K,
+        clock: C,
+        random: R,
+        holder: impl Into<String>,
+        lifetime: Duration,
+    ) -> Result<Self, NoLifetime> {
+        let (kv, clock) = (Arc::new(kv), Arc::new(clock));
+        let prefix = vec![ROOT.to_owned(), LEASES.to_owned()];
+        let leases = Leases::new(Arc::clone(&kv), Arc::clone(&clock), prefix, lifetime)?;
+        Ok(Self {
+            kv,
+            clock,
+            random: Arc::new(random),
+            leases: Arc::new(leases),
+            holder: Arc::from(holder.into()),
+            most_lapses: MOST_LAPSES,
+        })
+    }
+
+    /// The same, failing an instance whose runners stopped `most` times in
+    /// a row while they ran it.
+    #[must_use]
+    pub fn most_lapses(mut self, most: u32) -> Self {
+        self.most_lapses = most;
+        self
+    }
+
+    /// The instant the clock reads, in milliseconds since the Unix epoch.
+    fn now(&self) -> i64 {
+        self.clock.now().as_millisecond()
+    }
+
+    /// Runs each instance of `workflows` that is due, as
+    /// [`run`](Self::run) does, one after the other, and answers what
+    /// they came to.
+    ///
+    /// # Errors
+    ///
+    /// [`Stop`] where the store did not answer: the instances could not be
+    /// listed, or one could not be run, which a later pass runs again. The
+    /// others are run all the same, and the first such stop is answered.
+    pub async fn run_due(&self, workflows: &Workflows) -> Result<Ran, Stop> {
+        let mut ran = Ran::default();
+        let mut first = None;
+        for workflow in workflows.names() {
+            let prefix = [ROOT, workflow.as_str(), "instances"].map(str::to_owned);
+            let listed = match self.kv.list(&prefix).await {
+                Ok(listed) => listed,
+                Err(error) => {
+                    first = first.or(Some(Stop::unreached(error)));
+                    continue;
+                }
+            };
+            let now = self.now();
+            for pair in listed {
+                let due = Kept::read(&pair.value).is_some_and(|kept| kept.due(now));
+                let id = pair.key.last().and_then(|id| InstanceId::new(id).ok());
+                let Some(id) = id.filter(|_| due) else {
+                    continue;
+                };
+                match self.run(workflows, workflow, &id).await {
+                    Ok(came) => ran = ran.counted(came),
+                    Err(stop) => first = first.or(Some(stop)),
+                }
+            }
+        }
+        first.map_or(Ok(ran), Err)
+    }
+
+    /// Runs the instance `id` of `workflow`, where it is due and no other
+    /// runner holds it: its steps replayed from their records, the first
+    /// that has none done, and on until it comes to its end, fails, or
+    /// sleeps, which [`Came`] says.
+    ///
+    /// # Errors
+    ///
+    /// [`Stop`] of [`StopKind::Unreached`] where the store did not answer,
+    /// or the instance's lease is no lease; a later run goes on from the
+    /// last step recorded.
+    pub async fn run(
+        &self,
+        workflows: &Workflows,
+        workflow: &WorkflowName,
+        id: &InstanceId,
+    ) -> Result<Came, Stop> {
+        let at = key(workflow.as_str(), "instances", id.as_str());
+        let Some(found) = self.kv.get(&at).await.map_err(Stop::unreached)? else {
+            return Ok(Came::Idle);
+        };
+        let Some(kept) = Kept::read(&found.value).filter(|kept| kept.due(self.now())) else {
+            return Ok(Came::Idle);
+        };
+        let work = format!("{workflow}/{id}");
+        let lease = self.leases.lease(&work);
+        let held = match lease.take(&self.holder).await.map_err(Stop::unreached)? {
+            Taken::Held(held) => held,
+            Taken::Busy { .. } | Taken::Lost => return Ok(Came::Elsewhere),
+            Taken::Foreign => {
+                return Err(Stop::unreached(
+                    "the instance's lease is kept where something other than a lease is",
+                ));
+            }
+        };
+        // Another runner may have run the instance to its end, and let go of
+        // its steps and its lease, between the read and the take: a run of
+        // what was read then would do every step again. So the record is
+        // read once more under the lease, and must be the same.
+        let again = self.kv.get(&at).await.map_err(Stop::unreached);
+        if !matches!(&again, Ok(Some(now)) if now.versionstamp == found.versionstamp) {
+            drop(lease.release(held).await);
+            return again.map(|_| Came::Elsewhere);
+        }
+        let lapses = held.lapses();
+        let (came, held) = if lapses >= self.most_lapses {
+            let stopped = Stop::failed(format!(
+                "its runners stopped {lapses} times in a row while they ran it"
+            ));
+            (self.ended(&at, found.versionstamp, kept, &stopped).await, held)
+        } else {
+            let ledger = Arc::new(Ledger {
+                kv: Arc::clone(&self.kv),
+                clock: Arc::clone(&self.clock),
+                leases: Arc::clone(&self.leases),
+                work: work.clone(),
+                steps: key(workflow.as_str(), "steps", id.as_str()),
+                held: Mutex::new(Some(held)),
+            });
+            let journal = Arc::clone(&ledger);
+            let random = Arc::clone(&self.random);
+            let ran = workflows.run(workflow, id, &kept.input, journal, random).await;
+            let Some(held) = ledger.holding() else {
+                return Ok(Came::Elsewhere);
+            };
+            let came = match ran {
+                Ok(()) => self.finished(workflow, id, &at, found.versionstamp).await,
+                Err(stopped) => self.ended(&at, found.versionstamp, kept, &stopped).await,
+            };
+            (came, held)
+        };
+        // A lease that is not let go of lapses at its time all the same, so
+        // a release that fails fails nothing the run did.
+        drop(lease.release(held).await);
+        came
+    }
+
+    /// Lets the instance at `at` go once it came to its end: marks it done,
+    /// so that it is not started again under its id, deletes its record,
+    /// and then its steps, which nothing reads once the record is gone.
+    async fn finished(
+        &self,
+        workflow: &WorkflowName,
+        id: &InstanceId,
+        at: &[String],
+        versionstamp: Versionstamp,
+    ) -> Result<Came, Stop> {
+        let done = key(workflow.as_str(), "done", id.as_str());
+        let mark = millis_text(self.now());
+        self.kv
+            .set_if(&done, mark, None)
+            .await
+            .map_err(Stop::unreached)?;
+        if !self
+            .kv
+            .delete_if(at, versionstamp)
+            .await
+            .map_err(Stop::unreached)?
+        {
+            return Ok(Came::Elsewhere);
+        }
+        self.removed(&key(workflow.as_str(), "steps", id.as_str()))
+            .await
+            .map_err(Stop::unreached)?;
+        Ok(Came::Done)
+    }
+
+    /// Writes what came of a run that stopped as `stopped` says into the
+    /// record at `at`, read at `versionstamp` as `kept`: due again at its
+    /// instant where it sleeps, and failed with its words where the stop
+    /// ends it.
+    async fn ended(
+        &self,
+        at: &[String],
+        versionstamp: Versionstamp,
+        kept: Kept,
+        stopped: &Stop,
+    ) -> Result<Came, Stop> {
+        let (kept, came) = match stopped.reason() {
+            StopKind::Asleep => {
+                let wake = stopped.until().map_or(kept.wake, millis);
+                (Kept { wake, ..kept }, Came::Asleep)
+            }
+            StopKind::Lost => return Ok(Came::Elsewhere),
+            reason if !reason.ends() => return Err(stopped.clone()),
+            _ => {
+                let failed = Some(stopped.to_string());
+                (Kept { failed, ..kept }, Came::Failed)
+            }
+        };
+        let written = self
+            .kv
+            .set_if(at, kept.written(), Some(versionstamp))
+            .await
+            .map_err(Stop::unreached)?;
+        Ok(if written.is_some() { came } else { Came::Elsewhere })
+    }
+
+    /// Deletes each value under `prefix`, at the versionstamp it is read
+    /// at.
+    async fn removed(&self, prefix: &[String]) -> Result<(), StoreError> {
+        for pair in self.kv.list(prefix).await? {
+            self.deleted(&pair.key).await?;
+        }
+        Ok(())
+    }
+
+    /// Deletes the value at `key`, at the versionstamp it is read at, and
+    /// answers whether there was one.
+    async fn deleted(&self, key: &[String]) -> Result<bool, StoreError> {
+        match self.kv.get(key).await? {
+            Some(found) => self.kv.delete_if(key, found.versionstamp).await,
+            None => Ok(false),
+        }
+    }
+
+    /// Lets go of everything kept of the instance `id` of `workflow`, where
+    /// it came to its end or failed: its record, its steps and its mark,
+    /// so that it may be started again under its id. One that has not is
+    /// left as it is, and `false` answered.
+    ///
+    /// # Errors
+    ///
+    /// [`InstanceError`] where the store did not answer.
+    pub async fn forget(&self, workflow: &WorkflowName, id: &InstanceId) -> Result<bool, InstanceError> {
+        let (name, id) = (workflow.as_str(), id.as_str());
+        let at = key(name, "instances", id);
+        let unreached = InstanceError::unreached;
+        if let Some(found) = self.kv.get(&at).await.map_err(unreached)? {
+            let failed = Kept::read(&found.value).is_some_and(|kept| kept.failed.is_some());
+            if !failed {
+                return Ok(false);
+            }
+        }
+        let record = self.deleted(&at).await.map_err(unreached)?;
+        let mark = self.deleted(&key(name, "done", id)).await.map_err(unreached)?;
+        self.removed(&key(name, "steps", id)).await.map_err(unreached)?;
+        Ok(record || mark)
+    }
+}
+
+/// `millis` as the text a record keeps it in.
+fn millis_text(millis: i64) -> Vec<u8> {
+    millis.to_string().into_bytes()
+}
+
+impl<K, C, R> Instances for Engine<K, C, R>
+where
+    K: Kv + Send + 'static,
+    C: Clock + Send + 'static,
+    R: Random + Send + 'static,
+{
+    async fn create(
+        &self,
+        workflow: &WorkflowName,
+        id: &InstanceId,
+        input: Vec<u8>,
+    ) -> Result<Started, InstanceError> {
+        let (name, id) = (workflow.as_str(), id.as_str());
+        let done = key(name, "done", id);
+        if self.kv.get(&done).await.map_err(InstanceError::unreached)?.is_some() {
+            return Ok(Started::Already);
+        }
+        let kept = Kept {
+            failed: None,
+            wake: self.now(),
+            input,
+        };
+        let at = key(name, "instances", id);
+        let written = self
+            .kv
+            .set_if(&at, kept.written(), None)
+            .await
+            .map_err(InstanceError::unreached)?;
+        Ok(if written.is_some() {
+            Started::Created
+        } else {
+            Started::Already
+        })
+    }
+
+    async fn status(
+        &self,
+        workflow: &WorkflowName,
+        id: &InstanceId,
+    ) -> Result<Option<Status>, InstanceError> {
+        let (name, id) = (workflow.as_str(), id.as_str());
+        let unreached = |error: StoreError| InstanceError::unreached(error);
+        let Some(found) = self.kv.get(&key(name, "instances", id)).await.map_err(unreached)? else {
+            let done = self.kv.get(&key(name, "done", id)).await.map_err(unreached)?;
+            return Ok(done.map(|_| Status::Done));
+        };
+        let kept = Kept::read(&found.value).ok_or_else(|| {
+            InstanceError::unreached("the instance's record is not one this version writes")
+        })?;
+        Ok(Some(match kept.failed {
+            Some(reason) => Status::Failed(Quoted::new(reason)),
+            None if kept.wake > self.now() => Status::Waiting,
+            None => Status::Running,
+        }))
+    }
+}
+
+/// The journal of one run of an instance over the store: each step's
+/// record at a key of its own, written once and while the run's lease
+/// holds.
+struct Ledger<K, C> {
+    kv: Arc<K>,
+    clock: Arc<C>,
+    leases: Arc<Leases<Arc<K>, Arc<C>>>,
+    /// The name of the instance's lease.
+    work: String,
+    /// The prefix its steps are kept under.
+    steps: Vec<String>,
+    /// The lease as it was last taken or renewed, `None` once it was lost.
+    held: Mutex<Option<Held>>,
+}
+
+impl<K: Kv + Send + 'static, C: Clock + Send + 'static> Ledger<K, C> {
+    /// The key of the step `step`.
+    fn key(&self, step: &str) -> Vec<String> {
+        let mut key = self.steps.clone();
+        key.push(step.to_owned());
+        key
+    }
+
+    /// The lease, where it still holds by the clock.
+    fn holding(&self) -> Option<Held> {
+        let held = self
+            .held
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()?;
+        (held.until() > self.clock.now()).then_some(held)
+    }
+
+    /// Keeps `held` as the lease, or `None` where it was lost.
+    fn keep(&self, held: Option<Held>) {
+        *self.held.lock().unwrap_or_else(PoisonError::into_inner) = held;
+    }
+
+    /// The lease, where it still holds: lost, and kept so, where it does
+    /// not.
+    fn holds(&self) -> Result<Held, Stop> {
+        self.holding().ok_or_else(|| {
+            self.keep(None);
+            Stop::lost()
+        })
+    }
+
+    /// Renews the lease, before a step's work.
+    async fn renewed(&self) -> Result<(), Stop> {
+        let held = self.holds()?;
+        let lease = self.leases.lease(&self.work);
+        let renewed = lease.renew(&held).await.map_err(Stop::unreached)?;
+        let lost = renewed.is_none();
+        self.keep(renewed);
+        if lost { Err(Stop::lost()) } else { Ok(()) }
+    }
+
+    /// Writes `record` at `key`, once and while the lease holds.
+    async fn written(&self, key: &[String], record: Vec<u8>) -> Result<(), Stop> {
+        self.holds()?;
+        let written = self.kv.set_if(key, record, None).await.map_err(Stop::unreached)?;
+        if written.is_none() {
+            // Another runner recorded the step first: the instance is its.
+            self.keep(None);
+            return Err(Stop::lost());
+        }
+        Ok(())
+    }
+}
+
+impl<K: Kv + Send + 'static, C: Clock + Send + 'static> Journal for Ledger<K, C> {
+    async fn record(&self, step: &str, work: Work) -> Result<Vec<u8>, Stop> {
+        let key = self.key(step);
+        if let Some(found) = self.kv.get(&key).await.map_err(Stop::unreached)? {
+            return Ok(found.value);
+        }
+        self.renewed().await?;
+        let record = work.done().await;
+        self.written(&key, record.clone()).await?;
+        Ok(record)
+    }
+
+    async fn sleep(&self, step: &str, wait: Duration) -> Result<(), Stop> {
+        let key = self.key(step);
+        let now = self.clock.now().as_millisecond();
+        let until = if let Some(found) = self.kv.get(&key).await.map_err(Stop::unreached)? {
+            std::str::from_utf8(&found.value)
+                .ok()
+                .and_then(|text| text.parse::<i64>().ok())
+                .ok_or_else(|| Stop::unreadable("a sleep's record is not one this version writes"))?
+        } else {
+            let wait = i64::try_from(wait.as_millis()).unwrap_or(i64::MAX);
+            let until = now.saturating_add(wait);
+            self.written(&key, millis_text(until)).await?;
+            until
+        };
+        if now >= until {
+            Ok(())
+        } else {
+            Err(Stop::asleep(instant(until)))
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

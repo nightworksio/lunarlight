@@ -9,5 +9,43 @@ repository.workspace = true
 authors.workspace = true
 publish.workspace = true
 
+[features]
+default = ["problem"]
+# Every error explains itself as a `lunarlight_problem::Problem` under the
+# application's code. On by default, as Moth's core is, since an
+# application answers each error as a problem; the crate of problems stays
+# an optional dependency, for an application that answers otherwise.
+problem = ["dep:lunarlight-problem", "lunarlight-moth/problem", "lunarlight-store/problem"]
+
+[dependencies]
+# The doubling wait between two tries of a step, spread at random.
+lunarlight-backoff.workspace = true
+# The time a lease is judged by, and an instance is due at.
+lunarlight-clock.workspace = true
+# The application the workflows are kept in, and the scheduled job that
+# runs them over a store.
+lunarlight-moth = { workspace = true, features = ["schedule"] }
+# The boxed future of a try's work and of a run, which every port's twin
+# answers.
+lunarlight-port.workspace = true
+# Each error explained, with the `problem` feature.
+lunarlight-problem = { workspace = true, optional = true }
+# The draws that spread a wait.
+lunarlight-rand.workspace = true
+# When the job that runs the workflows over a store fires.
+lunarlight-schedule.workspace = true
+# A reason kept with every credential in it withheld.
+lunarlight-secret.workspace = true
+# How an input and a step's value are written and read back, the store
+# the engine keeps its instances in, and the lease that has one runner run
+# an instance at a time.
+lunarlight-store = { workspace = true, features = ["lease"] }
+
+[dev-dependencies]
+# The fakes: a key-value store in memory, a clock the tests move, a
+# schedule on UTC's wall clock, and the check that a future answers at
+# once.
+lunarlight-testkit = { workspace = true, features = ["clock", "schedule", "store"] }
+
 [lints]
 workspace = true
