@@ -145,7 +145,7 @@ pub struct Key {
 impl Key {
     /// The key `secret`, with the id the vendor tells it apart by.
     #[php(sensitive(secret, id))]
-    pub fn __construct(secret: String, id: Option<String>) -> Self {
+    pub fn __construct(secret: &str, id: Option<String>) -> Self {
         Self {
             secret: Secret::new(secret.as_bytes(), None),
             id,

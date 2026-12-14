@@ -32,7 +32,7 @@ pub struct PrivateKey {
 impl PrivateKey {
     /// The key whose PEM is `pem`, with the id the signature covers.
     #[php(sensitive(pem, id))]
-    pub fn __construct(pem: String, id: Option<String>) -> Self {
+    pub fn __construct(pem: &str, id: Option<String>) -> Self {
         Self {
             pem: Secret::new(pem.as_bytes(), None),
             id,

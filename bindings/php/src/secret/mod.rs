@@ -93,7 +93,7 @@ impl Secret {
 
     /// The secret whose value is `value`, named `name` where it has a name.
     #[php(sensitive(value))]
-    pub fn __construct(value: BinarySlice<u8>, name: Option<String>) -> Self {
+    pub fn __construct(value: BinarySlice<u8>, name: Option<&str>) -> Self {
         Self::made(value.into(), name)
     }
 
@@ -107,7 +107,7 @@ impl Secret {
     /// The secret `name`, whose value is `value`. The name is shown wherever
     /// the value would be, so it is never a part of the secret itself.
     #[php(sensitive(value))]
-    pub fn named(name: String, value: BinarySlice<u8>) -> Self {
+    pub fn named(name: &str, value: BinarySlice<u8>) -> Self {
         Self::made(value.into(), Some(name))
     }
 
@@ -150,8 +150,8 @@ impl Secret {
 
 impl Secret {
     /// The secret whose value is `value`, named `name` where it has one.
-    pub(crate) fn made(value: &[u8], name: Option<String>) -> Self {
-        Self(lunarlight_secret::Secret::named_if(name.as_deref(), value))
+    pub(crate) fn made(value: &[u8], name: Option<&str>) -> Self {
+        Self(lunarlight_secret::Secret::named_if(name, value))
     }
 
     /// The secret as one a text holds, whose value is text.
@@ -177,7 +177,7 @@ impl Secret {
     /// None in practice: memory for the object.
     pub(crate) fn object(secret: &lunarlight_secret::Secret<String>) -> PhpResult<Zval> {
         let value = secret.expose().as_bytes();
-        Self::made(value, secret.name().map(str::to_owned))
+        Self::made(value, secret.name())
             .into_zval(false)
             .map_err(PhpException::from)
     }

@@ -121,7 +121,7 @@ impl IdTokenRules {
     /// These rules, and the access token issued with the token, which its
     /// `at_hash` has to name where it carries one.
     #[php(sensitive(token))]
-    pub fn with_access_token(&self, token: String) -> Self {
+    pub fn with_access_token(&self, token: &str) -> Self {
         Self {
             access_token: Some(Secret::new(token.as_bytes(), None)),
             ..self.clone()
@@ -131,7 +131,7 @@ impl IdTokenRules {
     /// These rules, and the authorization code issued with the token, which
     /// its `c_hash` has to name where it carries one.
     #[php(sensitive(code))]
-    pub fn with_code(&self, code: String) -> Self {
+    pub fn with_code(&self, code: &str) -> Self {
         Self {
             code: Some(Secret::new(code.as_bytes(), None)),
             ..self.clone()
