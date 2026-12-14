@@ -83,8 +83,7 @@ def names_a_field(word: str) -> bool:
     itself. The marker words are ordinary English, and a clause that ends on
     one keeps its sentence."""
     return not all(
-        is_alphabetic(character) and (at == 0 or is_lowercase(character))
-        for at, character in enumerate(word)
+        is_alphabetic(character) and (at == 0 or is_lowercase(character)) for at, character in enumerate(word)
     )
 
 

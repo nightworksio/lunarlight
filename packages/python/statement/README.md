@@ -8,7 +8,7 @@ through `lunarlight-native`.
 from lunarlight.statement import Options, detect, read
 
 data = open("export.sta", "rb").read()
-detect(data)                       # 'mt940'
+detect(data)  # 'mt940'
 found = read(data, Options(year=2026))
 for statement, check in zip(found.statements, found.checks):
     print(statement["account"], check)

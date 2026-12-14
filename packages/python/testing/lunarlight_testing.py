@@ -63,9 +63,7 @@ def files(component: str) -> list[tuple[str, bytes]]:
 def read(component: str) -> list[tuple[str, str]]:
     """Every vector of ``component``, each as its case and its text."""
     return [
-        (name.removesuffix(".json"), raw.decode("utf-8"))
-        for name, raw in files(component)
-        if name.endswith(".json")
+        (name.removesuffix(".json"), raw.decode("utf-8")) for name, raw in files(component) if name.endswith(".json")
     ]
 
 

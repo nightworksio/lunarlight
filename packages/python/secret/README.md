@@ -8,10 +8,10 @@ Python.
 from lunarlight.secret import Secret, SecretText
 
 key = Secret.named("STRIPE", "sk_live_…")
-print(key)                      # [REDACTED:STRIPE]
+print(key)  # [REDACTED:STRIPE]
 header = SecretText.of("Bearer ").and_secret(key)
-print(f"sending {header}")      # sending Bearer [REDACTED:STRIPE]
-send(header.expose())           # the value, where it is sent
+print(f"sending {header}")  # sending Bearer [REDACTED:STRIPE]
+send(header.expose())  # the value, where it is sent
 ```
 
 A `Secret` and a `SecretText` show their redaction wherever Python would

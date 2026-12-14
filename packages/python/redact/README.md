@@ -10,7 +10,7 @@ from lunarlight.secret import Secret
 redactor = Redactor(known=[Secret.named("DATABASE", "hunter2")])
 report = Report()
 redactor.text("password=hunter2 sent", report)  # 'password=[REDACTED] sent'
-redactor.value({"token": "abc"})                # {'token': '[REDACTED]'}
+redactor.value({"token": "abc"})  # {'token': '[REDACTED]'}
 # report counts what each rule took out, by the rule's name
 ```
 

@@ -239,8 +239,7 @@ class Message:
 
 def _findings(written: str) -> list[Finding]:
     return [
-        Finding(one["kind"], one["name"], one["start"], one["end"], one.get("meant"))
-        for one in json.loads(written)
+        Finding(one["kind"], one["name"], one["start"], one["end"], one.get("meant")) for one in json.loads(written)
     ]
 
 

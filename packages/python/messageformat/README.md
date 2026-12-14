@@ -10,7 +10,7 @@ from lunarlight.messageformat import Formatter, Message, PluralRules
 
 message = Message.parse("You have {$count :number} files")
 Formatter("nl").format(message, {"count": 3}).text
-message.arguments()                    # {'count': Argument(kinds=[...], start=..., end=...)}
+message.arguments()  # {'count': Argument(kinds=[...], start=..., end=...)}
 PluralRules.cardinal("en").category("1.0")  # 'other': 1.0 is not 1
 ```
 

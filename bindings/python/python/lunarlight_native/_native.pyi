@@ -10,6 +10,7 @@ class Failure(Exception):
     """Why an engine did not answer: one argument, the failure as JSON."""
 
 def versions() -> str: ...
+
 @final
 class Task:
     """An operation that waits for the host to answer its question."""

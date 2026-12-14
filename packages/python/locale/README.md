@@ -9,11 +9,11 @@ reached through `lunarlight-native`.
 from lunarlight.locale import AcceptLanguage, Tag
 
 tag = Tag.parse("ZH-hant-tw")
-tag.text                     # 'zh-Hant-TW'
-tag.english_name             # what CLDR calls the language in English
+tag.text  # 'zh-Hant-TW'
+tag.english_name  # what CLDR calls the language in English
 available = [Tag.parse("en"), Tag.parse("nl")]
 AcceptLanguage("nl-BE, en;q=0.8").lookup(available)  # the very Tag('nl')
-Tag.parse("nl-BE").spelled("posix")                  # 'nl_BE'
+Tag.parse("nl-BE").spelled("posix")  # 'nl_BE'
 ```
 
 A `Tag` is read from its text or its bytes, as a header or a file hands it
