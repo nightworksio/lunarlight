@@ -1,4 +1,4 @@
-use lunarlight_http::Headers;
+use lunarlight_testkit::exchange::response as answered;
 
 use super::*;
 
@@ -10,11 +10,6 @@ fn runtime() -> Runtime {
 
 fn id(text: &str) -> RequestId {
     RequestId::new(text).unwrap()
-}
-
-/// The runtime API's answer with `headers` and `body`.
-fn answered(status: u16, headers: &[(&str, &str)], body: &str) -> Response {
-    Response::new(status, Headers::received(headers.iter().copied()), body)
 }
 
 fn unanswered(kind: UnansweredKind) -> Result<Response, HttpError> {
