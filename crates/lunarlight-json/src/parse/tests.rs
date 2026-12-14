@@ -226,3 +226,28 @@ fn a_unique_reader_is_held_to_the_limits_before_it_looks_for_a_key_twice() {
     let read = parse_unique(r#"{"a": [1], "b": 2}"#, &options).expect("within");
     assert_eq!(read.limits, Limits::default().bytes(20).depth(2));
 }
+
+#[test]
+fn bytes_are_read_as_one_object_with_each_key_once() {
+    let options = Options::new().limits(Limits::default().bytes(16).depth(2));
+    let refused = |bytes: &[u8]| {
+        let error = parse_object(bytes, &options).expect_err("refused");
+        (error.reason(), error.at(), error.line())
+    };
+    let read = parse_object(b"\xEF\xBB\xBF {\"a\": [1]}", &options).expect("an object");
+    assert_eq!(read.root().span(), 4..14);
+    assert_eq!(read.limits, Limits::default().bytes(16).depth(2));
+    // Past the limit, before a byte is read, whatever the bytes are.
+    assert_eq!(
+        refused(b"{\"a\": \"\xFF\", \"b\": 1}"),
+        (Kind::TooLarge { limit: 16 }, 16, 1)
+    );
+    // A byte that is no part of a character, where it stands.
+    assert_eq!(refused(b"{\n\"\xC3\": 1}"), (Kind::Unexpected, 3, 2));
+    assert_eq!(refused(b"{\"a\": 1, \"a\": 2}"), (Kind::Repeated, 9, 1));
+    assert_eq!(refused(b"{\"a\": [[1]]}"), (Kind::TooDeep { limit: 2 }, 7, 1));
+    assert_eq!(refused(b"{\"a\": 1"), (Kind::End, 7, 1));
+    // Any other value is no object, at where it starts.
+    assert_eq!(refused(b"\n [1]"), (Kind::NotAnObject, 2, 2));
+    assert_eq!(refused(b"null"), (Kind::NotAnObject, 0, 1));
+}

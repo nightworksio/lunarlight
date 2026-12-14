@@ -77,6 +77,7 @@ fn each_kind_has_a_name_and_a_message() {
             "inexact",
             "an integer reads as a double written otherwise",
         ),
+        (Kind::NotAnObject, "not_an_object", "the value is no object"),
     ];
     for (kind, name, message) in kinds {
         assert_eq!(kind.name(), name);

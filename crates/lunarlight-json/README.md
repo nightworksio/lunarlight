@@ -16,6 +16,9 @@ an edit is a list of byte ranges to replace.
   `Document::duplicates`, never dropped. `parse_unique` reads the
   same and refuses a text with a key twice, for a reader of a
   stranger's JSON, which two readers could read as saying two things.
+  `parse_object` reads a stranger's bytes so in one call, as UTF-8
+  and as one object, which is what an answer, a delivery or a record
+  is.
 - `Document::set`, `put`, `insert`,
   `remove` and `rename` plan an
   edit by path as `Edits`, which a caller applies with

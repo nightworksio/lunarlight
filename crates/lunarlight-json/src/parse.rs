@@ -8,7 +8,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::document::{Document, KeySlot, Slot, What};
+use crate::document::{Document, KeySlot, Slot, Value, What};
 use crate::scan::{self, Said, Wrong};
 use crate::style::{Marks, Style};
 use crate::{Error, Kind, Options};
@@ -89,6 +89,36 @@ pub fn parse_unique<'t>(text: &'t str, options: &Options) -> Result<Document<'t>
             .key()
             .map_or(later.span().start, |key| key.span().start);
         return Err(Error::new(Kind::Repeated, text, at));
+    }
+    Ok(document)
+}
+
+/// Reads `bytes` as one JSON object, as [`parse_unique`] reads a text: its
+/// bytes as UTF-8, each key once and an object at the root, in one call.
+///
+/// What a stranger sends, an answer, a delivery or a record, is read for
+/// its members by name, so this is the one step every reader of one takes,
+/// within the size and the depth of its own limits. A value that is no
+/// object names no member, and a key written twice names two.
+///
+/// # Errors
+///
+/// [`Kind::TooLarge`] for more bytes than the limits allow, before any is
+/// read, as [`parse`] refuses a text; [`Kind::Unexpected`] at the first
+/// byte that is no part of a UTF-8 character, as JSON is written in UTF-8;
+/// as [`parse_unique`] for the text; and [`Kind::NotAnObject`] at the
+/// value, where it is no object.
+pub fn parse_object<'b>(bytes: &'b [u8], options: &Options) -> Result<Document<'b>, Error> {
+    let most = options.limits.most_bytes();
+    if bytes.len() > most {
+        return Err(Error::in_bytes(Kind::TooLarge { limit: most }, bytes, most));
+    }
+    let text = std::str::from_utf8(bytes)
+        .map_err(|wrong| Error::in_bytes(Kind::Unexpected, bytes, wrong.valid_up_to()))?;
+    let document = parse_unique(text, options)?;
+    let root = document.root();
+    if !matches!(root.value(), Value::Object(_)) {
+        return Err(Error::new(Kind::NotAnObject, text, root.span().start));
     }
     Ok(document)
 }

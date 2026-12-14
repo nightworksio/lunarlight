@@ -72,6 +72,11 @@ impl Explain for Kind {
                 TWICE,
                 "Give each member of an object a key of its own.",
             ),
+            Kind::NotAnObject => (
+                "The JSON is not an object.",
+                UNREAD,
+                "Send one JSON object, whose members are named.",
+            ),
             Kind::Overflow | Kind::Inexact => (
                 UNCANONICAL,
                 UNSIGNED,
@@ -254,6 +259,17 @@ mod tests {
 
     /// Each error explains itself as its line says: what went wrong, what
     /// it means, and the start of what to do.
+    #[test]
+    fn bytes_that_hold_no_object_say_nothing_was_read() {
+        let error = crate::parse_object(b"[1]", &Options::new()).expect_err("no object");
+        says([(
+            error,
+            "The JSON is not an object.",
+            UNREAD,
+            "Send one JSON object",
+        )]);
+    }
+
     fn says<'a>(cases: impl IntoIterator<Item = (Error, &'a str, &'a str, &'a str)>) {
         for (error, what, means, todo) in cases {
             let problem = error.explain(NO_FILE);

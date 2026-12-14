@@ -72,6 +72,9 @@ pub enum Kind {
     /// as writes otherwise, so its canonical form would be another number.
     /// Written as a string, it is kept as it is.
     Inexact,
+    /// The value of a text read by [`parse_object`](crate::parse_object)
+    /// is no object, so it names no member.
+    NotAnObject,
 }
 
 impl Kind {
@@ -98,6 +101,7 @@ impl Kind {
             Self::Repeated => "repeated",
             Self::Overflow => "overflow",
             Self::Inexact => "inexact",
+            Self::NotAnObject => "not_an_object",
         }
     }
 }
@@ -123,6 +127,7 @@ impl fmt::Display for Kind {
             Self::Repeated => f.write_str("an object has a key more than once"),
             Self::Overflow => f.write_str("a number is past the largest double"),
             Self::Inexact => f.write_str("an integer reads as a double written otherwise"),
+            Self::NotAnObject => f.write_str("the value is no object"),
         }
     }
 }
@@ -146,7 +151,8 @@ impl Reason for Kind {
 /// stops, or of the replacement that does not fit. For a canonical form,
 /// the number that has none; for it and for a text read by
 /// [`parse_unique`](crate::parse_unique), the key that repeats an earlier
-/// one.
+/// one. For bytes read by [`parse_object`](crate::parse_object), the first
+/// that is no part of a UTF-8 character, and the value that is no object.
 pub type Error = Refusal<Kind>;
 
 #[cfg(test)]
