@@ -35,7 +35,8 @@ use std::time::Duration;
 
 use lunarlight_clock::Clock;
 use lunarlight_store::{
-    Dialect, EXACT_INTEGER, MigrateError, Migration, Sql, Statement, StoreError, Value, migrate,
+    Answer, Dialect, EXACT_INTEGER, MigrateError, Migration, Sql, Statement, StoreError, Value,
+    migrate,
 };
 
 use crate::consumer::Delivery;
@@ -252,9 +253,9 @@ impl<S: Sql, C: Clock> SqlQueue<S, C> {
             .transaction(vec![Statement::query(claimed, params)])
             .await?;
         // The transaction is one statement, so its rows are the claim's.
-        let mut claimed = answers
+        let mut claimed = Answer::first(answers)
+            .rows
             .into_iter()
-            .flat_map(|answer| answer.rows)
             .map(|row| match row.as_slice() {
                 [
                     Value::Text(text),
@@ -346,7 +347,7 @@ impl<S: Sql, C: Clock> SqlQueue<S, C> {
             .sql
             .transaction(vec![Statement::change(written, params)])
             .await?;
-        Ok(answers.first().is_some_and(|answer| answer.changed > 0))
+        Ok(Answer::first(answers).changed > 0)
     }
 
     /// Claims a batch of each queue of `queues`, in the order of their
@@ -399,9 +400,9 @@ impl<S: Sql, C: Clock> SqlQueue<S, C> {
         );
         let statement = Statement::query(listed, vec![queue.as_str().into()]);
         let answers = self.sql.transaction(vec![statement]).await?;
-        answers
+        Answer::first(answers)
+            .rows
             .into_iter()
-            .flat_map(|answer| answer.rows)
             .map(|row| match row.as_slice() {
                 [
                     Value::Text(text),
@@ -449,7 +450,7 @@ impl<S: Sql, C: Clock> SqlQueue<S, C> {
             .sql
             .transaction(vec![Statement::change(revived, params)])
             .await?;
-        Ok(answers.first().is_some_and(|answer| answer.changed > 0))
+        Ok(Answer::first(answers).changed > 0)
     }
 
     /// Lets go of every message of `queue` whose work was done more than
@@ -471,7 +472,7 @@ impl<S: Sql, C: Clock> SqlQueue<S, C> {
             .sql
             .transaction(vec![Statement::change(forgotten, params)])
             .await?;
-        Ok(answers.first().map_or(0, |answer| answer.changed))
+        Ok(Answer::first(answers).changed)
     }
 }
 
