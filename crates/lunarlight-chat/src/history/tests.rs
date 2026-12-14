@@ -3,8 +3,8 @@ use lunarlight_testkit::exchange::{header, response as answer};
 use serde_json::{Value as Json, json};
 
 use super::*;
-use crate::testing::{discord, mastodon, matrix, secret, slack};
 use crate::Post;
+use crate::testing::{discord, mastodon, matrix, secret, slack};
 
 fn account(vendor: Vendor, id: &str) -> Account {
     Account::kept(vendor, id).unwrap()
