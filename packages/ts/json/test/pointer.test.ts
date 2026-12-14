@@ -30,3 +30,30 @@ test('an error says where and never what, and the pointer shows its tokens by th
     expect(JSON.stringify(pointer)).toBe('{"tokens":2}');
     expect(inspect(pointer, { customInspect: false })).not.toContain('s3cr3t');
 });
+
+test('a refusal is named and says why in the words every language says it in', () => {
+    const says = (text: string): [string, string] => {
+        try {
+            Pointer.parse(text, new Limits().bytes(8).depth(1));
+        } catch (wrong) {
+            return [(wrong as PointerError).name, (wrong as PointerError).message];
+        }
+        throw new Error(`${text} was read`);
+    };
+    expect(says('/abcdefgh')).toEqual([
+        'PointerError',
+        'the pointer is longer than is read, at byte 8',
+    ]);
+    expect(says('/a/b')).toEqual(['PointerError', 'the pointer is deeper than is read, at byte 2']);
+    expect(says('a')).toEqual(['PointerError', 'a pointer is empty or starts with `/`, at byte 0']);
+    expect(says('/~2')).toEqual([
+        'PointerError',
+        'a `~` in a pointer is written `~0`, and a `/` in a token `~1`, at byte 1',
+    ]);
+});
+
+test('a pointer of a token names no root, and an index of more than one digit is read', () => {
+    expect(Pointer.parse('/a').isRoot()).toBe(false);
+    const document = parse(`[${'0,'.repeat(10)}10]`);
+    expect(pointed(document, Pointer.parse('/10'))?.span).toEqual([21, 23]);
+});

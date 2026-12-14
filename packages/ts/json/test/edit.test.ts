@@ -8,6 +8,7 @@ import { describe, expect, test } from 'vitest';
 import { punctuation } from '../src/marks.ts';
 import { line, Style } from '../src/style.ts';
 import {
+    BYTES,
     Edits,
     JsonError,
     type Layout,
@@ -272,9 +273,10 @@ describe('the style of a document', () => {
     });
 
     test('knows ASCII punctuation but the quote and the backslash', () => {
-        expect(punctuation(0x2f)).toBe(0x2f);
-        expect(punctuation(0x7e)).toBe(0x7e);
-        for (const byte of [0x22, 0x5c, 0x61, 0x30, 0x20, 0x7f, 0xc3]) {
+        for (const byte of [0x21, 0x2f, 0x3a, 0x40, 0x5b, 0x60, 0x7b, 0x7e]) {
+            expect(punctuation(byte)).toBe(byte);
+        }
+        for (const byte of [0x22, 0x5c, 0x61, 0x30, 0x39, 0x41, 0x5a, 0x7a, 0x20, 0x7f, 0xc3]) {
             expect(punctuation(byte)).toBeUndefined();
         }
     });
@@ -433,5 +435,122 @@ describe('an edit', () => {
         expect(applied(text, parse(text).insert([], '\uffff', NewValue.null()))).toBe(
             '{"ﬀ": 1, "\uffff": null, "😀": 2}',
         );
+    });
+});
+
+/** How a document whose strings are `strings` writes `text` it is given, with its quotes. */
+function written(strings: string, text: string): string {
+    const document = `{"x": 0, "d": [${strings}]}`;
+    const edited = parse(document).set(['x'], NewValue.string(text)).apply(document);
+    return edited.slice('{"x": '.length, edited.indexOf(', "d": ['));
+}
+
+describe('what a document shows of its strings', () => {
+    test('escapes a character past ASCII where it escapes one and writes none as it is', () => {
+        expect(written('"\\u00e9", "\x7f"', 'é')).toBe('"\\u00e9"');
+        expect(written('"\\u0080"', 'é')).toBe('"\\u00e9"');
+        expect(written('"\\u00e9"', '\u0080')).toBe('"\\u0080"');
+        expect(written('"\\u00e9", "é"', 'é')).toBe('"é"');
+    });
+
+    test('writes the digits of an escape in upper case where its letters are all so', () => {
+        expect(written('"\\u000A"', '\u001b')).toBe('"\\u001B"');
+        expect(written('"\\u000F"', '\u001b')).toBe('"\\u001B"');
+        expect(written('"\\u0021"', '\u001b')).toBe('"\\u001b"');
+        expect(written('"\\u000a\\u000B"', '\u001b')).toBe('"\\u001b"');
+        expect(written('"\\u000f\\u000B"', '\u001b')).toBe('"\\u001b"');
+    });
+
+    test('writes a slash short only where it is escaped short and never written', () => {
+        expect(written('"\\/"', '/a')).toBe('"\\/a"');
+        expect(written('"\\/", "/"', '/')).toBe('"/"');
+        expect(written('"\\u002f\\n"', '/')).toBe('"\\u002f"');
+        expect(written('"\\u002f\\ud83d\\ude00"', '/')).toBe('"\\u002f"');
+        expect(written('"\\/", "\\u003c"', '<')).toBe('"\\u003c"');
+    });
+
+    test('writes half of a pair of surrogates as U+FFFD, and no whole character so', () => {
+        expect(written('"a"', '\ud800')).toBe('"\ufffd"');
+        expect(written('"a"', '\udfff')).toBe('"\ufffd"');
+        expect(written('"a"', '\ud7ff')).toBe('"\ud7ff"');
+        expect(written('"a"', '\ue000')).toBe('"\ue000"');
+    });
+
+    test('is never shown by a value written on its own', () => {
+        expect(NewValue.string('\ud800 \udfff \ud7ff \ue000 /').compact()).toBe(
+            '"\\ud800 \\udfff \ud7ff \ue000 /"',
+        );
+        expect(Style.compact().lead).toBe('');
+    });
+});
+
+describe('an edit, at its edges', () => {
+    test('that inserts at a place that is no whole number says so', () => {
+        const document = parse('{}');
+        expect(() => document.insertAt([], -1, 'a', NewValue.null())).toThrow(
+            new RangeError('-1 is no place among the members of an object'),
+        );
+    });
+
+    test('holds an inserted value to the depth its object leaves', () => {
+        const document = parse('{"a": {}}', new Limits(BYTES, 2));
+        expect(refused(() => document.insert(['a'], 'b', NewValue.object([])))).toEqual([
+            'too_deep',
+            6,
+        ]);
+        expect(document.insert(['a'], 'b', NewValue.null()).apply('{"a": {}}')).toBe(
+            '{"a": {"b": null}}',
+        );
+    });
+
+    test('takes the space around the comma nearest where it inserts', () => {
+        const text = '{"a":1,"b":2, "c":3}';
+        expect(applied(text, parse(text).insertAt([], 2, 'x', NewValue.number('0')))).toBe(
+            '{"a":1,"b":2, "x":0, "c":3}',
+        );
+    });
+
+    test('may make a text as long as the limits allow', () => {
+        expect(parse('[1]', new Limits(4)).set([0], NewValue.number('12')).apply('[1]')).toBe(
+            '[12]',
+        );
+    });
+
+    test('reads keys written twice in a row as in order', () => {
+        const text = '{"a":1,"a":2,"c":3}';
+        expect(applied(text, parse(text).insert([], 'b', NewValue.number('0')))).toBe(
+            '{"a":1,"a":2,"b":0,"c":3}',
+        );
+    });
+
+    test('changes nothing where the value says what the new one does, and only then', () => {
+        const unchanged = (text: string, value: NewValue): boolean =>
+            parse(text).set([0], value).isEmpty();
+        expect(unchanged('[null]', NewValue.null())).toBe(true);
+        expect(unchanged('[true]', NewValue.bool(true))).toBe(true);
+        expect(unchanged('[true]', NewValue.bool(false))).toBe(false);
+        expect(unchanged('["1"]', NewValue.string('1'))).toBe(true);
+        expect(applied('["1"]', parse('["1"]').set([0], NewValue.number('1')))).toBe('[1]');
+        expect(applied('[1]', parse('[1]').set([0], NewValue.string('1')))).toBe('["1"]');
+    });
+
+    test('keeps a replacement inside another after it, and refuses the two at the inner one', () => {
+        const edits = new Edits();
+        edits.replace(0, 10, 'a');
+        edits.replace(5, 6, 'b');
+        expect(edits.replacements().map(({ range }) => range)).toEqual([
+            [0, 10],
+            [5, 6],
+        ]);
+        expect(refused(() => edits.apply('0123456789'))).toEqual(['range', 5]);
+    });
+
+    test('shows its name and what it holds by their counts', () => {
+        const edits = new Edits();
+        edits.replace(1, 2, 'é');
+        expect(inspect(edits)).toBe(
+            'Edits { replacements: [ Replacement { range: [ 1, 2 ], bytes: 2 } ] }',
+        );
+        expect(inspect(NewValue.string('s'))).toBe("NewValue { kind: 'string' }");
     });
 });

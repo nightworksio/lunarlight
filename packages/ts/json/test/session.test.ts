@@ -165,3 +165,17 @@ describe('a session', () => {
         expect(edited.text()).toBe('{"é": "ü", "a": "ß"}');
     });
 });
+
+describe('a session, at its edges', () => {
+    test('answers a change to the end of its text', () => {
+        const edited = new Session('1');
+        edited.set([], NewValue.number('2'));
+        expect(changes(edited)).toEqual([[0, 1, '2']]);
+    });
+
+    test('shows its length and whether it changed', () => {
+        const edited = new Session('[1]');
+        edited.set([0], NewValue.number('22'));
+        expect(inspect(edited)).toBe('Session { bytes: 4, changed: true }');
+    });
+});

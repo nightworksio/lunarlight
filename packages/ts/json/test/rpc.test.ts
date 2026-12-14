@@ -286,3 +286,25 @@ describe('an answer', () => {
         expect(Object.is((read as { fault: { code: number } }).fault.code, 0)).toBe(true);
     });
 });
+
+describe('at its edges', () => {
+    test('a reply refuses a code that is no whole number, and says so', () => {
+        expect(() =>
+            rpcReply({ version: '2.0', id: null, error: { code: 1.5, message: 'm' } }),
+        ).toThrow(
+            new RangeError("a failure's code is a whole number within ±(2⁵³ − 1), and 1.5 is not"),
+        );
+    });
+
+    test('a version is the string 2.0 and no number written so', () => {
+        expect(refused(request('{"jsonrpc":2.0,"method":"m","id":1}'))).toEqual(['version', 11]);
+    });
+
+    test('an answer of 2.0 has a result or an error and never both, null or not', () => {
+        expect(
+            refused(
+                answer('{"jsonrpc":"2.0","result":null,"error":{"code":1,"message":"m"},"id":1}'),
+            ),
+        ).toEqual(['outcome', 0]);
+    });
+});

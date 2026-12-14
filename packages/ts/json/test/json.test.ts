@@ -14,6 +14,7 @@ import {
     parseUnique,
     quoted,
     read,
+    type Reason,
 } from '../src/index.ts';
 
 function error(text: string, limits: Limits = new Limits()): JsonError {
@@ -313,5 +314,65 @@ describe('nothing a document holds', () => {
             '',
             '',
         ]);
+    });
+});
+
+describe('a text at its edges', () => {
+    test('passes over a byte order mark, and no other character of the same bytes', () => {
+        const refusal = (text: string): [string, number] => {
+            const wrong = error(text);
+            return [wrong.kind, wrong.at];
+        };
+        expect(read('﻿1')).toEqual(new JsonNumber('1'));
+        expect(refusal('໿')).toEqual(['unexpected', 0]);
+        expect(refusal('')).toEqual(['unexpected', 0]);
+        expect(refusal('ﻀ')).toEqual(['unexpected', 0]);
+        expect(refusal('1¿')).toEqual(['trailing', 1]);
+    });
+
+    test('reads an escape of a whole character, and refuses one of half of it', () => {
+        expect(read('"\\ud7ff\\ue000"')).toBe('퟿');
+        expect(read('"\\ud800\\udc00\\udbff\\udfff"')).toBe('\u{10000}\u{10ffff}');
+        for (const text of [
+            '"\\ud800"',
+            '"\\udbff\\ue000"',
+            '"\\ud800\\udbff"',
+            '"\\udc00\\udc00"',
+            '"\\udfff"',
+            '"\\ud800xudc00"',
+            '"\\ud800\\ndc00"',
+        ]) {
+            const wrong = error(text);
+            expect([wrong.kind, wrong.at], text).toEqual(['surrogate', 1]);
+        }
+    });
+
+    test('may be as long as the limits allow, in bytes', () => {
+        expect(read('[1]', new Limits(3))).toEqual([new JsonNumber('1')]);
+        expect(error('[1] ', new Limits(3)).kind).toBe('too_large');
+        expect(read('"é"', new Limits(4))).toBe('é');
+        expect(error('"é"', new Limits(3)).kind).toBe('too_large');
+    });
+
+    test('is refused in the words every language says it in', () => {
+        const says = (kind: Reason, limit = 0): string =>
+            new JsonError(kind, new Uint8Array(), 0, limit).message;
+        expect(says('end')).toBe('line 1: the text ends before the value does');
+        expect(says('unexpected')).toBe('line 1: a character stands where JSON allows none');
+        expect(says('number')).toBe('line 1: a number is not written as JSON writes one');
+        expect(says('escape')).toBe('line 1: a string holds a backslash that starts no escape');
+        expect(says('surrogate')).toBe('line 1: an escape names half of a character');
+        expect(says('control')).toBe('line 1: a string holds a control character unescaped');
+        expect(says('trailing')).toBe('line 1: something follows the value');
+        expect(says('too_large', 7)).toBe('line 1: the text is longer than 7 bytes');
+        expect(says('too_deep', 7)).toBe('line 1: the text nests deeper than 7');
+        expect(says('repeated')).toBe('line 1: an object has a key more than once');
+        expect(says('not_an_object')).toBe('line 1: the value is no object');
+        expect(says('no_path')).toBe('line 1: the path names no value');
+        expect(says('mismatch')).toBe('line 1: the path steps into a value of another kind');
+        expect(says('key_exists')).toBe('line 1: the object has that key already');
+        expect(says('duplicate_key')).toBe('line 1: the object has that key more than once');
+        expect(says('spelling')).toBe('line 1: the new value is not spelled as JSON spells one');
+        expect(says('range')).toBe('line 1: a replacement does not fit the text');
     });
 });
