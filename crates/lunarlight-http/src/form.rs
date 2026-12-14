@@ -152,7 +152,7 @@ impl Form {
 
     /// The value of each field named `name`, as it is written, in the order
     /// they were written.
-    pub fn all<'f>(&'f self, name: &'f str) -> impl Iterator<Item = &'f Secret<String>> {
+    pub fn all<'f>(&'f self, name: &str) -> impl Iterator<Item = &'f Secret<String>> {
         self.held
             .iter()
             .filter(move |(given, _)| given == name)
