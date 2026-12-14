@@ -484,7 +484,7 @@ impl Inbox {
     /// What the delivery `body` asks, `vouched` for as its service vouches
     /// for one: a delivery verified under the [`scheme`](Self::scheme), or
     /// a Teams activity's token checked under the [`rules`](Self::rules),
-    /// whose `serviceUrl` claim names the service the activity does.
+    /// whose `serviceurl` claim names the service the activity does.
     ///
     /// Slack, Discord and Teams send one in each delivery; a Matrix
     /// transaction carries the commands of many events, and none where it
