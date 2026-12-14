@@ -106,14 +106,14 @@ def test_an_input_the_runner_does_not_know_is_refused() -> None:
 
 def test_the_constants_are_the_crates() -> None:
     held = tables("secret")
-    assert secret.REDACTED == held["REDACTED"]
-    assert secret.NAMED == held["NAMED"]
+    assert held["REDACTED"] == secret.REDACTED
+    assert held["NAMED"] == secret.NAMED
     assert list(secret.CREDENTIAL_WORDS) == held["CREDENTIAL_WORDS"]
     assert list(secret.ACCOUNT_WORDS) == held["ACCOUNT_WORDS"]
     assert list(secret.WHOLE_WORDS) == held["WHOLE_WORDS"]
     assert list(secret.SECRET_HEADERS) == held["SECRET_HEADERS"]
-    assert secret.KEY_LENGTH == held["KEY_LENGTH"]
-    assert secret.JWT == held["JWT"]
+    assert held["KEY_LENGTH"] == secret.KEY_LENGTH
+    assert held["JWT"] == secret.JWT
 
 
 def test_the_jwt_pattern_finds_what_the_withholder_finds() -> None:
