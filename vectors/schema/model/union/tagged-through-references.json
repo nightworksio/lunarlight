@@ -1,0 +1,141 @@
+{
+  "component": "schema",
+  "case": "model/union/tagged-through-references",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"Circle\": {\"type\": \"object\", \"properties\": {\"kind\": {\"const\": \"circle\"}, \"radius\": {\"type\": \"number\"}}, \"required\": [\"kind\", \"radius\"], \"description\": \"A circle\"}, \"Square\": {\"type\": \"object\", \"properties\": {\"kind\": {\"const\": \"square\"}, \"side\": {\"type\": \"number\"}}, \"required\": [\"kind\", \"side\"], \"description\": \"Four sides\"}, \"Boxed\": {\"$ref\": \"#/$defs/Square\"}, \"Shape\": {\"oneOf\": [{\"$ref\": \"#/$defs/Circle\"}, {\"$ref\": \"#/$defs/Boxed\", \"description\": \"A square\"}, {\"properties\": {\"kind\": {\"const\": \"dot\"}}, \"required\": [\"kind\"]}]}}, \"$ref\": \"#/$defs/Shape\"}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "definitions": [
+        {
+          "name": "Boxed",
+          "doc": null,
+          "shape": {
+            "alias": {
+              "named": "Square"
+            }
+          }
+        },
+        {
+          "name": "Circle",
+          "doc": "A circle",
+          "shape": {
+            "struct": {
+              "fields": [
+                {
+                  "name": "kind",
+                  "type": {
+                    "enum": [
+                      "circle"
+                    ]
+                  },
+                  "required": true,
+                  "doc": null
+                },
+                {
+                  "name": "radius",
+                  "type": {
+                    "number": null
+                  },
+                  "required": true,
+                  "doc": null
+                }
+              ],
+              "rest": "open"
+            }
+          }
+        },
+        {
+          "name": "Shape",
+          "doc": null,
+          "shape": {
+            "tagged": {
+              "tag": "kind",
+              "variants": [
+                {
+                  "value": "circle",
+                  "doc": "A circle",
+                  "fields": {
+                    "fields": [
+                      {
+                        "name": "radius",
+                        "type": {
+                          "number": null
+                        },
+                        "required": true,
+                        "doc": null
+                      }
+                    ],
+                    "rest": "open"
+                  }
+                },
+                {
+                  "value": "square",
+                  "doc": "A square",
+                  "fields": {
+                    "fields": [
+                      {
+                        "name": "side",
+                        "type": {
+                          "number": null
+                        },
+                        "required": true,
+                        "doc": null
+                      }
+                    ],
+                    "rest": "open"
+                  }
+                },
+                {
+                  "value": "dot",
+                  "doc": null,
+                  "fields": {
+                    "fields": [],
+                    "rest": "open"
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Square",
+          "doc": "Four sides",
+          "shape": {
+            "struct": {
+              "fields": [
+                {
+                  "name": "kind",
+                  "type": {
+                    "enum": [
+                      "square"
+                    ]
+                  },
+                  "required": true,
+                  "doc": null
+                },
+                {
+                  "name": "side",
+                  "type": {
+                    "number": null
+                  },
+                  "required": true,
+                  "doc": null
+                }
+              ],
+              "rest": "open"
+            }
+          }
+        }
+      ],
+      "entry": {
+        "named": "Shape"
+      }
+    }
+  }
+}

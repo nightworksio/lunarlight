@@ -1,0 +1,56 @@
+{
+  "component": "schema",
+  "case": "model/union/references-that-tag-nothing",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"oneOf\": [{\"$ref\": \"#/$defs/A\"}, {\"$ref\": \"#/$defs/B\"}], \"$defs\": {\"A\": {\"type\": \"string\"}, \"B\": {\"properties\": {\"x\": {}}}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "definitions": [
+        {
+          "name": "A",
+          "doc": null,
+          "shape": {
+            "alias": {
+              "string": null
+            }
+          }
+        },
+        {
+          "name": "B",
+          "doc": null,
+          "shape": {
+            "struct": {
+              "fields": [
+                {
+                  "name": "x",
+                  "type": "any",
+                  "required": false,
+                  "doc": null
+                }
+              ],
+              "rest": "open"
+            }
+          }
+        }
+      ],
+      "entry": {
+        "inline": {
+          "untagged": [
+            {
+              "named": "A"
+            },
+            {
+              "named": "B"
+            }
+          ]
+        }
+      }
+    }
+  }
+}
