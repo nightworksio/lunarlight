@@ -302,7 +302,7 @@ fn whole(within: &ZendHashTable, name: &str, said: [&str; 2]) -> PhpResult<Optio
 #[php_class]
 #[php(name = "Lunarlight\\Native\\Webhook\\IdToken")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
-pub struct IdToken(bridge::IdToken);
+pub struct IdToken(pub(super) bridge::IdToken);
 
 impl IdToken {
     /// What the token says by `name`, `issuer` or `subject`.

@@ -382,4 +382,32 @@ namespace Lunarlight\Native\Webhook {
 
         public function claim(string $name): ?string {}
     }
+
+    final class BotFramework
+    {
+        public readonly string $appId;
+
+        /** `public` or `us_government`. */
+        public readonly string $cloud;
+
+        /** @throws \ValueError where `$cloud` is neither `public` nor `us_government` */
+        public function __construct(string $appId, ?string $cloud = null) {}
+
+        /**
+         * The token the activity carries, where one of `$keys` endorsed for `$channel`, such as `msteams`,
+         * signed it and it keeps to the cloud's rules for the bot at the time `$clock` tells: PHP's own, where
+         * it is left out. Its `serviceUrl` claim names the service the activity is answered through.
+         *
+         * @param array<array<?string>|string|null> $headers
+         *
+         * @throws \Lunarlight\Webhook\Refused
+         */
+        public function verify(
+            #[\SensitiveParameter]
+            array $headers,
+            Jwks $keys,
+            string $channel,
+            \Lunarlight\Clock\Clock|\Psr\Clock\ClockInterface|null $clock = null,
+        ): IdToken {}
+    }
 }

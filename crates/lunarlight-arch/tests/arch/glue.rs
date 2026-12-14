@@ -86,6 +86,7 @@ const CAPS: &[(&str, usize)] = &[
     ("bindings/php/src/units/size.rs", 450),
     ("bindings/php/src/units/time.rs", 250),
     ("bindings/php/src/version.rs", 100),
+    ("bindings/php/src/webhook/bot_framework.rs", 150),
     ("bindings/php/src/webhook/enums.rs", 450),
     ("bindings/php/src/webhook/id_token.rs", 400),
     ("bindings/php/src/webhook/mod.rs", 650),

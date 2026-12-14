@@ -7,6 +7,7 @@ namespace Lunarlight\Native\Tests;
 use DateTimeImmutable;
 use Error;
 use Lunarlight\Clock\StoppedClock;
+use Lunarlight\Native\Webhook\BotFramework;
 use Lunarlight\Native\Webhook\IdTokenRules;
 use Lunarlight\Native\Webhook\Jwks;
 use Lunarlight\Native\Webhook\Key;
@@ -284,6 +285,45 @@ final class WebhookClassesTest extends TestCase
             self::assertSame('wrong_claim', $refused->reason->value);
             self::assertSame('at_hash', $refused->what);
         }
+    }
+
+    public function testTheBotFrameworkSTokenIsHeldToItsCloudItsBotAndItsChannel(): void
+    {
+        $input = self::vector('bot-framework/accepted');
+        $given = $input->object('bot_framework');
+        $clock = Stopped::at($input->text('now'));
+        $headers = [];
+        foreach ($input->list('headers') as $header) {
+            self::assertIsArray($header);
+            [$name, $value] = $header;
+            self::assertIsString($name);
+            self::assertIsString($value);
+            $headers[$name][] = $value;
+        }
+        $keys = Jwks::read(Vector::json($given->any('jwks')));
+        $bot = new BotFramework($given->text('app_id'));
+        self::assertSame($given->text('app_id'), $bot->appId);
+        self::assertSame('public', $bot->cloud);
+        $checked = $bot->verify($headers, $keys, 'msteams', $clock);
+        self::assertSame('https://api.botframework.com', $checked->issuer);
+        self::assertSame('https://smba.trafficmanager.net/emea/', $checked->claim('serviceUrl'));
+        self::assertSame(Proof::Presented, $checked->verified->proof);
+        // Five minutes past its expiry, the leeway the framework names.
+        self::assertEquals(new DateTimeImmutable('@1800003900'), $checked->verified->until);
+        foreach ([
+            'wrong_issuer' => [new BotFramework($given->text('app_id'), 'us_government'), 'msteams'],
+            'wrong_audience' => [new BotFramework('another-bot'), 'msteams'],
+            'unknown_key' => [$bot, 'webchat'],
+        ] as $reason => [$other, $channel]) {
+            try {
+                $other->verify($headers, $keys, $channel, $clock);
+                self::fail("a token was taken that is refused as {$reason}");
+            } catch (Refused $refused) {
+                self::assertSame($reason, $refused->reason->value);
+            }
+        }
+        $this->expectException(ValueError::class);
+        new BotFramework($given->text('app_id'), 'moon');
     }
 
     /** The input of the webhook vector `case`. */

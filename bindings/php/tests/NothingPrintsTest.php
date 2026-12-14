@@ -70,6 +70,7 @@ use Lunarlight\Native\Redact\Shape;
 use Lunarlight\Native\Redact\Spelling;
 use Lunarlight\Native\Statement\Options;
 use Lunarlight\Native\Statement\Reader;
+use Lunarlight\Native\Webhook\BotFramework;
 use Lunarlight\Native\Webhook\IdTokenRules;
 use Lunarlight\Native\Webhook\Jwks;
 use Lunarlight\Native\Webhook\Key;
@@ -403,6 +404,7 @@ final class NothingPrintsTest extends TestCase
                 static fn(): object => $token['rules']->screen($token['token'], $token['clock']),
                 $token['subject'],
             ],
+            BotFramework::class => [static fn(): object => new BotFramework(self::SECRET), self::SHOWN],
             'Lunarlight\\Native\\Webhook\\IdToken' => [
                 static fn(): object => $token['rules']
                     ->check($token['token'], Jwks::read($token['jwks']), $token['clock']),

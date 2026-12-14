@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Native\Tests;
 
 use DateTimeImmutable;
+use Lunarlight\Native\Webhook\BotFramework;
 use Lunarlight\Native\Webhook\IdTokenRules;
 use Lunarlight\Native\Webhook\Jwks;
 use Lunarlight\Native\Webhook\Key;
@@ -59,6 +60,11 @@ final class WebhookVectorsTest extends VectorsTestCase
             $verified = match (true) {
                 $input->has('id_token') => self::idToken($input->object('id_token'), new Stopped($now)),
                 $input->has('openid') => self::openId($input->object('openid'), $headers, new Stopped($now)),
+                $input->has('bot_framework') => self::botFramework(
+                    $input->object('bot_framework'),
+                    $headers,
+                    new Stopped($now),
+                ),
                 default => self::signed($input, $headers, $body, new Stopped($now)),
             };
             if ($input->has('seen')) {
@@ -142,6 +148,21 @@ final class WebhookVectorsTest extends VectorsTestCase
         $expected = OpenId::google($given->text('audience'), $given->text('email'));
 
         return $expected->verify($headers, Jwks::read(Vector::json($given->any('jwks'))), $clock);
+    }
+
+    /**
+     * The token the Bot Framework sent with an activity, held to its cloud's rules for the bot with the keys
+     * endorsed for the channel.
+     *
+     * @param array<string, list<string>> $headers
+     */
+    private static function botFramework(Input $given, array $headers, Stopped $clock): Verified
+    {
+        // Made before the keys are read, which may refuse them before the token is asked about.
+        $bot = new BotFramework($given->text('app_id'), $given->maybe('cloud'));
+        $keys = Jwks::read(Vector::json($given->any('jwks')));
+
+        return $bot->verify($headers, $keys, $given->text('channel'), $clock)->verified;
     }
 
     /**

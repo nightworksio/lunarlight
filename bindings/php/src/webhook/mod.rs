@@ -2,10 +2,11 @@
 //! component, over the bridge's `webhook`.
 //!
 //! `Key`, `Sent`, `Scheme`, `Verifier`, `Verified`, `OpenId`, `Jwks`,
-//! `IdTokenRules`, `IdToken`, and in a build with `webhook-sign`
-//! `PrivateKey` and `Signer`, are its classes. `IdTokenRules` takes a
-//! token's profile and its floor of RSA bits beside, and screens a token
-//! with no key into a `Screened`. Where a class takes one of the enums,
+//! `IdTokenRules`, `IdToken`, `BotFramework`, and in a build with
+//! `webhook-sign` `PrivateKey` and `Signer`, are its classes.
+//! `IdTokenRules` takes a token's profile and its floor of RSA bits beside,
+//! and screens a token with no key into a `Screened`. `BotFramework` checks
+//! the token the Bot Framework sends with an activity into an `IdToken`. Where a class takes one of the enums,
 //! `Vendor`, `Hash` or `Encoding`, it takes the case or its value;
 //! `Verified::$proof` is a `Proof`. A refusal is a `Refused`, of the same
 //! reason in every language, with its `Timing` where a time is not
@@ -19,6 +20,7 @@
 //! `crypto`, and the application's store answers the bridge's questions
 //! when a delivery is accepted once.
 
+mod bot_framework;
 mod enums;
 mod id_token;
 mod refused;
@@ -47,6 +49,7 @@ use crate::{failure, json, php, time};
 
 #[cfg(feature = "webhook-sign")]
 pub(crate) use enums::UnsignedReason;
+pub(crate) use bot_framework::BotFramework;
 pub(crate) use enums::{Encoding, Hash, Proof, Reason, Timing, Vendor};
 pub(crate) use id_token::{IdToken, IdTokenRules, Screened};
 pub(crate) use refused::Refused;
@@ -71,7 +74,8 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .class::<Jwks>()
         .class::<IdTokenRules>()
         .class::<Screened>()
-        .class::<IdToken>();
+        .class::<IdToken>()
+        .class::<BotFramework>();
     #[cfg(feature = "webhook-sign")]
     let module = module
         .class::<Unsigned>()
