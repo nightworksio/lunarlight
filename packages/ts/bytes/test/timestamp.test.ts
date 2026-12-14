@@ -4,6 +4,7 @@ import {
     EARLIEST_TIMESTAMP,
     EARLIEST_TIMESTAMP_MILLIS,
     HOST_RANDOM,
+    draw,
     LATEST_TIMESTAMP,
     LATEST_TIMESTAMP_MILLIS,
     secondsOf,
@@ -23,6 +24,22 @@ test("the host's random source fills the bytes it is given", () => {
     const bytes = new Uint8Array(32);
     HOST_RANDOM(bytes);
     expect(bytes.some((byte) => byte !== 0)).toBe(true);
+});
+
+test('a draw is two bytes big-endian, or none where the source has none', () => {
+    expect(
+        draw((bytes) => {
+            bytes.set([0x12, 0x34]);
+        }),
+    ).toBe(0x1234);
+    expect(
+        draw(() => {
+            throw new Error('no bytes');
+        }),
+    ).toBeUndefined();
+    const drawn = draw();
+    expect(drawn).toBeGreaterThanOrEqual(0);
+    expect(drawn).toBeLessThanOrEqual(0xffff);
 });
 
 test('a date is its whole seconds from 1970, where a timestamp holds it', () => {

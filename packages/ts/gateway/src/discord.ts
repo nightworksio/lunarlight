@@ -15,6 +15,7 @@ import { Backoff, share } from '@nightworksio/lunarlight-backoff';
 import {
     counted,
     debugQuoted,
+    draw,
     longerThan,
     type Random,
     utf8,
@@ -43,7 +44,6 @@ import {
     SHORTEST_BEAT,
     UNRESUMABLE,
 } from './discord/protocol.ts';
-import { draw } from './draw.ts';
 import { hostNames, queryOf, under, withQuery, wss } from './address.ts';
 import { GatewayError } from './error.ts';
 import {

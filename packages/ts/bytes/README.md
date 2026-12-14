@@ -47,6 +47,10 @@ the Rust crates do:
 - `Random`: a source of random bytes, which fills the bytes it is given or
   throws where it has none to give: what a package that draws bytes takes in
   place of the host's own.
+- `draw`: two bytes of a `Random` read as a big-endian number, or nothing
+  where it has none to give, as the Rust crate `lunarlight-rand` draws one:
+  what a wait is spread by, so that a package that cannot draw waits all of
+  it rather than stopping.
 - `counts`: the bounds a reader's `Limits` is given, where each is a count,
   a whole number and not negative, as Rust's `usize` is; a `RangeError`
   where one is not.
