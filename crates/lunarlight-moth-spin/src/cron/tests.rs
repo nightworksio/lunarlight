@@ -1,0 +1,349 @@
+//! A tick over SQLite in memory: what the statements say is what a real
+//! database keeps.
+
+use std::error::Error;
+use std::sync::{Arc, Mutex};
+
+use jiff::Timestamp;
+use jiff::tz::TimeZone;
+use lunarlight_json::{New, Node};
+use lunarlight_moth::Fired;
+use lunarlight_moth_queue::{
+    Consumer, Failure, Message, MessageId, Queue, QueueName, Received, Unfit,
+};
+use lunarlight_rand::Undrawn;
+use lunarlight_schedule::{Cron, Schedule};
+use lunarlight_store::{Dialect, FailedKind};
+use lunarlight_store_sqlite::Sqlite;
+use lunarlight_testkit::{FakeClock, ScriptedSql};
+
+use super::*;
+
+/// Each run of a job: its name and the instant it was due at.
+#[derive(Debug, Default)]
+struct Ran(Mutex<Vec<(String, SystemTime)>>);
+
+impl Ran {
+    fn runs(&self) -> Vec<(String, SystemTime)> {
+        self.0.lock().unwrap().clone()
+    }
+}
+
+/// A job's own fault, which may quote what it connects to.
+#[derive(Debug)]
+struct Stuck;
+
+impl fmt::Display for Stuck {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("the mail server at mail://u:hunter2@mail.example did not answer")
+    }
+}
+
+impl Error for Stuck {}
+
+async fn mark(ran: Arc<Ran>, fired: Fired) -> Result<(), Stuck> {
+    ran.0.lock().unwrap().push((fired.name().to_owned(), fired.due()));
+    Ok(())
+}
+
+async fn stuck(_: Arc<Ran>, _: Fired) -> Result<(), Stuck> {
+    Err(Stuck)
+}
+
+/// The schedule of `cron`, in UTC.
+fn every(cron: &str) -> Schedule {
+    Schedule::new(Cron::parse(cron).unwrap(), TimeZone::UTC)
+}
+
+/// The first of January 2026 at midnight, UTC, in seconds since the Unix
+/// epoch.
+const MIDNIGHT: i64 = 1_767_225_600;
+
+/// [`MIDNIGHT`], and `seconds` after.
+fn at(seconds: i64) -> Timestamp {
+    Timestamp::from_second(MIDNIGHT.checked_add(seconds).unwrap()).unwrap()
+}
+
+/// What a job is handed as the instant it was due at, `seconds` after
+/// [`MIDNIGHT`].
+fn due(seconds: i64) -> SystemTime {
+    SystemTime::try_from(at(seconds)).unwrap()
+}
+
+/// An application whose job `sweep` runs each minute.
+fn sweeping() -> App<Ran> {
+    App::new(Ran::default())
+        .schedule("sweep", every("* * * * *"), mark)
+        .unwrap()
+}
+
+/// The rows of the table, by the job's name.
+async fn rows(sqlite: &Sqlite) -> Vec<(String, i64)> {
+    let read = Statement::query("SELECT job, ran_to FROM lunarlight_cron ORDER BY job", vec![]);
+    let answers = sqlite.transaction(vec![read]).await.unwrap();
+    Answer::first(answers)
+        .rows
+        .into_iter()
+        .map(|row| match row.as_slice() {
+            [Value::Text(job), Value::Integer(ran_to)] => (job.clone(), *ran_to),
+            _ => panic!("a row of no job"),
+        })
+        .collect()
+}
+
+/// Runs `text` in a transaction of its own.
+async fn run_sql(sqlite: &Sqlite, text: &str) {
+    let statement = Statement::change(text, vec![]);
+    sqlite.transaction(vec![statement]).await.unwrap();
+}
+
+#[tokio::test]
+async fn a_job_the_table_does_not_know_is_written_in_and_runs_from_its_next_instant() {
+    let (sqlite, clock, app) = (Sqlite::in_memory().unwrap(), FakeClock::at(at(30)), sweeping());
+    let ticked = tick(&sqlite, &clock, &app, Polling::new()).await;
+    assert_eq!(ticked.said(), Ok(()));
+    assert_eq!(rows(&sqlite).await, [("sweep".to_owned(), at(30).as_millisecond())]);
+    assert!(app.context().runs().is_empty());
+
+    clock.set(at(70));
+    tick(&sqlite, &clock, &app, Polling::new()).await;
+    assert_eq!(app.context().runs(), [("sweep".to_owned(), due(60))]);
+    assert_eq!(rows(&sqlite).await, [("sweep".to_owned(), at(70).as_millisecond())]);
+
+    // Its instant is read up to now: the same tick again runs nothing.
+    tick(&sqlite, &clock, &app, Polling::new()).await;
+    assert_eq!(app.context().runs().len(), 1);
+}
+
+#[tokio::test]
+async fn a_job_that_fell_behind_runs_once_for_the_last_instant_it_missed() {
+    let (sqlite, clock, app) = (Sqlite::in_memory().unwrap(), FakeClock::at(at(30)), sweeping());
+    tick(&sqlite, &clock, &app, Polling::new()).await;
+    clock.set(at(10 * 60 + 5));
+    tick(&sqlite, &clock, &app, Polling::new()).await;
+    assert_eq!(app.context().runs(), [("sweep".to_owned(), due(10 * 60))]);
+}
+
+#[tokio::test]
+async fn an_instant_a_clock_ahead_wrote_is_not_due_until_now_reaches_it() {
+    let (sqlite, clock, app) = (Sqlite::in_memory().unwrap(), FakeClock::at(at(30)), sweeping());
+    tick(&sqlite, &clock, &app, Polling::new()).await;
+    let ahead = at(3600).as_millisecond();
+    run_sql(&sqlite, &format!("UPDATE lunarlight_cron SET ran_to = {ahead}")).await;
+    clock.set(at(600));
+    tick(&sqlite, &clock, &app, Polling::new()).await;
+    assert!(app.context().runs().is_empty());
+    assert_eq!(rows(&sqlite).await, [("sweep".to_owned(), ahead)]);
+    assert_eq!(behind(1_000, 400), Some(Duration::from_millis(600)));
+    assert_eq!(behind(400, 1_000), None);
+    assert_eq!(behind(i64::MIN, 1), None);
+}
+
+#[tokio::test]
+async fn of_two_ticks_that_read_one_instant_one_claims_the_run() {
+    let sqlite = Sqlite::in_memory().unwrap();
+    lay_out(&sqlite).await.unwrap();
+    met(&sqlite, "sweep", 1_000).await.unwrap();
+    // A second tick that met it at once leaves it as the first wrote it.
+    met(&sqlite, "sweep", 2_000).await.unwrap();
+    assert_eq!(rows(&sqlite).await, [("sweep".to_owned(), 1_000)]);
+    assert!(claim(&sqlite, "sweep", 1_000, 61_000).await.unwrap());
+    assert!(!claim(&sqlite, "sweep", 1_000, 61_001).await.unwrap());
+    assert_eq!(rows(&sqlite).await, [("sweep".to_owned(), 61_000)]);
+}
+
+#[tokio::test]
+async fn a_job_that_fails_is_said_by_its_name_and_keeps_no_other_from_running() {
+    let app = App::new(Ran::default())
+        .schedule("stuck", every("* * * * *"), stuck)
+        .unwrap()
+        .schedule("sweep", every("* * * * *"), mark)
+        .unwrap();
+    let (sqlite, clock) = (Sqlite::in_memory().unwrap(), FakeClock::at(at(30)));
+    tick(&sqlite, &clock, &app, Polling::new()).await;
+    clock.set(at(90));
+    let ticked = tick(&sqlite, &clock, &app, Polling::new()).await;
+    assert_eq!(app.context().runs(), [("sweep".to_owned(), due(60))]);
+    assert_eq!(ticked.said(), Err("the job `stuck` failed".to_owned()));
+    // The application logged the failure as it fired the job.
+    assert!(ticked.lines().is_empty());
+    assert!(!format!("{:?}", ticked.broke).contains("hunter2"));
+}
+
+#[tokio::test]
+async fn an_application_of_no_job_and_no_queue_asks_nothing_of_the_database() {
+    let sql = ScriptedSql::new(Dialect::Sqlite);
+    let app = App::new(());
+    let ticked = tick(&sql, &FakeClock::at(at(0)), &app, Polling::new()).await;
+    assert!(ticked.broke.is_empty());
+    assert_eq!(ticked.polled, Polled::default());
+    sql.finish().unwrap();
+}
+
+#[tokio::test]
+async fn a_table_that_cannot_be_made_is_said_and_runs_nothing() {
+    // The script answers nothing, so the first statement of the layout fails.
+    let sql = ScriptedSql::new(Dialect::Sqlite);
+    let ticked = tick(&sql, &FakeClock::at(at(0)), &sweeping(), Polling::new()).await;
+    assert!(matches!(ticked.broke.as_slice(), [Broke::Layout(_)]));
+    let said = "the table of the scheduled jobs could not be made".to_owned();
+    assert_eq!(ticked.said(), Err(said.clone()));
+    let lines = ticked.lines();
+    assert_eq!(lines.len(), 1);
+    assert!(lines[0].0);
+    assert!(lines[0].1.starts_with(&format!("{said}: ")));
+}
+
+#[tokio::test]
+async fn a_table_that_cannot_be_read_is_said() {
+    let (sqlite, clock, app) = (Sqlite::in_memory().unwrap(), FakeClock::at(at(30)), sweeping());
+    lay_out(&sqlite).await.unwrap();
+    run_sql(&sqlite, "DROP TABLE lunarlight_cron").await;
+    let ticked = tick(&sqlite, &clock, &app, Polling::new()).await;
+    assert!(matches!(ticked.broke.as_slice(), [Broke::Table(_)]));
+    assert_eq!(
+        ticked.said(),
+        Err("the table of the scheduled jobs could not be read".to_owned())
+    );
+    let lines = ticked.lines();
+    assert!(lines[0].1.starts_with("the table of the scheduled jobs could not be read: "));
+}
+
+#[tokio::test]
+async fn a_row_this_host_did_not_write_is_said_and_runs_nothing() {
+    let (sqlite, clock, app) = (Sqlite::in_memory().unwrap(), FakeClock::at(at(30)), sweeping());
+    lay_out(&sqlite).await.unwrap();
+    run_sql(&sqlite, "INSERT INTO lunarlight_cron (job, ran_to) VALUES ('sweep', 'soon')").await;
+    let ticked = tick(&sqlite, &clock, &app, Polling::new()).await;
+    assert!(matches!(ticked.broke.as_slice(), [Broke::Row]));
+    let said = "the table of the scheduled jobs holds a row of no job";
+    assert_eq!(ticked.said(), Err(said.to_owned()));
+    assert_eq!(ticked.lines(), [(true, said.to_owned())]);
+}
+
+#[tokio::test]
+async fn a_row_that_cannot_be_written_is_said_and_its_job_does_not_run() {
+    let (sqlite, clock, app) = (Sqlite::in_memory().unwrap(), FakeClock::at(at(30)), sweeping());
+    lay_out(&sqlite).await.unwrap();
+    let refuse = |when: &str| {
+        format!(
+            "CREATE TRIGGER refused_{when} BEFORE {when} ON lunarlight_cron BEGIN SELECT RAISE(ABORT, 'refused'); END"
+        )
+    };
+    run_sql(&sqlite, &refuse("INSERT")).await;
+    let ticked = tick(&sqlite, &clock, &app, Polling::new()).await;
+    assert!(matches!(ticked.broke.as_slice(), [Broke::Table(_)]));
+
+    run_sql(&sqlite, "DROP TRIGGER refused_INSERT").await;
+    tick(&sqlite, &clock, &app, Polling::new()).await;
+    run_sql(&sqlite, &refuse("UPDATE")).await;
+    clock.set(at(90));
+    let ticked = tick(&sqlite, &clock, &app, Polling::new()).await;
+    assert!(matches!(ticked.broke.as_slice(), [Broke::Table(_)]));
+    assert!(app.context().runs().is_empty());
+}
+
+/// A message that holds nothing.
+struct Nudge;
+
+impl Message for Nudge {
+    fn json<R>(&self, write: impl FnOnce(&New<'_>) -> R) -> R {
+        write(&New::Object(vec![]))
+    }
+
+    fn read(_: Node<'_>) -> Result<Self, Unfit> {
+        Ok(Self)
+    }
+}
+
+fn nudges() -> Queue<Nudge> {
+    Queue::new(QueueName::new("nudges").unwrap())
+}
+
+/// An application that consumes the queue `nudges`, each message done.
+fn nudged() -> App<Ran> {
+    let handler = |_: Received<Nudge>| async { Ok::<(), Failure>(()) };
+    App::new(Ran::default())
+        .queue(Consumer::new(nudges(), handler, Undrawn))
+        .unwrap()
+}
+
+/// Sends `count` nudges to the queue of `sqlite`, laid out first.
+async fn nudge(sqlite: &Sqlite, clock: &FakeClock, count: u32) {
+    let queue = SqlQueue::new(sqlite, clock.clone(), Duration::from_secs(10)).unwrap();
+    queue.lay_out().await.unwrap();
+    for n in 0..count {
+        let id = MessageId::new(&format!("nudge-{n}")).unwrap();
+        nudges().send(&queue, id, &Nudge).await.unwrap();
+    }
+}
+
+#[tokio::test]
+async fn a_tick_polls_the_queues_a_batch_at_a_time_as_many_rounds_as_it_may() {
+    let (sqlite, clock, app) = (Sqlite::in_memory().unwrap(), FakeClock::at(at(0)), nudged());
+    nudge(&sqlite, &clock, 5).await;
+    let mut polling = Polling::new();
+    polling.batch = 2;
+    polling.rounds = 2;
+    let ticked = tick(&sqlite, &clock, &app, polling).await;
+    assert_eq!(ticked.polled.done, 4);
+    assert!(ticked.polled.more);
+    let said = "the queues were polled: 4 done, 0 to be tried again, 0 set aside, 0 lost, \
+                and more are due";
+    assert_eq!(ticked.lines(), [(false, said.to_owned())]);
+    let ticked = tick(&sqlite, &clock, &app, polling).await;
+    assert_eq!(ticked.polled.done, 1);
+    assert!(!ticked.polled.more);
+    assert_eq!(
+        ticked.lines()[0].1,
+        "the queues were polled: 1 done, 0 to be tried again, 0 set aside, 0 lost"
+    );
+    // A queue with nothing due is polled once, and nothing is said of it.
+    let ticked = tick(&sqlite, &clock, &app, polling).await;
+    assert_eq!(ticked.polled, Polled::default());
+    assert!(ticked.lines().is_empty());
+}
+
+#[tokio::test]
+async fn no_round_is_still_one_round() {
+    let (sqlite, clock, app) = (Sqlite::in_memory().unwrap(), FakeClock::at(at(0)), nudged());
+    nudge(&sqlite, &clock, 3).await;
+    let mut polling = Polling::new();
+    polling.batch = 1;
+    polling.rounds = 0;
+    let ticked = tick(&sqlite, &clock, &app, polling).await;
+    assert_eq!(ticked.polled.done, 1);
+}
+
+#[tokio::test]
+async fn queues_that_cannot_be_polled_are_said() {
+    let (sqlite, clock, app) = (Sqlite::in_memory().unwrap(), FakeClock::at(at(0)), nudged());
+    let ticked = tick(&sqlite, &clock, &app, Polling::new()).await;
+    assert!(matches!(ticked.broke.as_slice(), [Broke::Queues(_)]));
+    assert_eq!(ticked.said(), Err("the queues could not be polled".to_owned()));
+    assert!(ticked.lines()[0].1.starts_with("the queues could not be polled: "));
+
+    let mut polling = Polling::new();
+    polling.visibility = Duration::ZERO;
+    let ticked = tick(&sqlite, &clock, &app, polling).await;
+    assert!(matches!(ticked.broke.as_slice(), [Broke::Visibility]));
+    let said = "the queues' polling claims a message for no while";
+    assert_eq!(ticked.said(), Err(said.to_owned()));
+    assert_eq!(ticked.lines(), [(true, said.to_owned())]);
+}
+
+#[tokio::test]
+async fn what_broke_is_said_in_the_order_it_did() {
+    let failed = StoreError::new(FailedKind::Unavailable, "the disk is full");
+    let ticked = Ticked {
+        broke: vec![Broke::Row, Broke::Queues(failed)],
+        ..Ticked::default()
+    };
+    assert_eq!(
+        ticked.said(),
+        Err(
+            "the table of the scheduled jobs holds a row of no job; the queues could not be polled"
+                .to_owned()
+        )
+    );
+}

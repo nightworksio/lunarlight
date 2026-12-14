@@ -1,0 +1,24 @@
+// The world of Spin's cron trigger, as its plugin 0.6.8 declares it: a
+// component that exports `handle-cron-event` is called on each tick of the
+// schedules its manifest gives under `[[trigger.cron]]`.
+
+package spin:cron@3.0.0;
+
+interface cron-types {
+    record metadata {
+        timestamp: u64,
+    }
+
+    variant error {
+        other(string),
+    }
+}
+
+world spin-cron {
+    use cron-types.{metadata, error};
+    export handle-cron-event: async func(metadata: metadata) -> result<_, error>;
+}
+
+world spin-cron-sdk {
+    import cron-types;
+}

@@ -1,18 +1,102 @@
 # lunarlight-moth-spin
 
-Moth on Spin: requests through `spin-sdk`'s wasi-http, egress through
-`egress-spin`, the store in `store-spin`, Spin's SQLite, and its cron
-trigger, by which a scheduled job polls a table where a queue would be.
+Moth on Spin: an application answers the requests of Spin's HTTP
+trigger, runs its scheduled jobs and its queues' consumers from Spin's
+cron trigger, and keeps its state in Spin's SQLite or in a Postgres
+server Spin reaches, as its configuration says.
 
 A host crate turns its own request into an `http` crate `Request`, and a
 `Response` back into its own, and gives the application what its host
-has. Its row in the architecture table lists `http` and `spin-sdk`, and
-it is built for `wasm32-wasip2`, where a Spin component runs. Spin's
-values are not `Send`, so it wraps them as `egress-spin` does. It names
-`moth`, the feature crates whose ports it gives, and the kit's adapters
-for its host.
+has. This one is built for `wasm32-wasip2`, where a Spin component runs,
+over `wasi:http` through `wasip2` and over the world of Spin's cron
+trigger through `wit-bindgen`, as the kit's Spin adapters are. Its row in
+the architecture table lists `http`, `wasip2` and `wit-bindgen`.
 
-The crate is empty: it is TODO's P10.6.
+## A component
+
+A component is a function that builds the application over its
+`Host`, and `export!` of it, which exports both of its entries:
+
+```rust
+use lunarlight_moth::{App, RouteError};
+use lunarlight_moth_spin::Host;
+
+fn app(host: &Host) -> Result<App<()>, RouteError> {
+    App::new(()).log(host.log()).get("/hello", || async { "hello" })
+}
+
+lunarlight_moth_spin::export!(app);
+```
+
+Spin makes a new instance of a component for each request and each
+tick, so the function runs, and the application starts, each time: a
+start step is cheap once it has run, as a migration that has run is one
+read. The host draws request ids from the machine's randomness. A
+component whose application could not be built or started answers
+`500`, and writes why to its standard error, which Spin keeps in its
+log; each line passes through a redactor first.
+
+A request's body is read no further than one byte past the
+application's body limit, and not at all where its `Content-Length`
+announces more, so that the application refuses it `413` without the
+host holding it whole.
+
+## What the host hands the application
+
+`Host`, which exists only on `wasm32-wasip2`, holds the component's
+configuration and hands over:
+
+- `sql`, the database, Spin's SQLite or a Postgres server, as
+  `lunarlight-store-spin` reaches each;
+- `queue`, the queue the application sends to, a table of that
+  database, as `lunarlight-moth-queue`'s `SqlQueue` keeps one;
+- `egress`, outbound HTTP through `lunarlight-egress-spin`,
+  which Spin sends only to the hosts the manifest names under
+  `allowed_outbound_hosts`;
+- `kv`, a key-value store of Spin's, through
+  `lunarlight-store-spin`;
+- `secrets`, the component's environment, and `clock`, `random` and
+  `log`.
+
+## Its configuration
+
+`Config::from_secrets` reads `DATABASE_URL` from the component's
+environment: `postgres://…` or `postgresql://…` is a Postgres server,
+`sqlite:` and a label one of Spin's SQLite databases, and nothing at all
+Spin's own, `default`. `export!(app, configure)` hands that
+configuration to `configure`, a `fn(Config) -> Config`, before the host
+opens anything, so a component sets what its environment does not say:
+how long SQLite is waited for, the certificate authority of its own
+Postgres server, and how its queues are polled.
+
+## Its scheduled jobs and its queues
+
+Spin has no timer a component keeps and no queue of its own. Its cron
+trigger calls the component on the schedule the manifest gives it, on
+every instance of Spin that runs it:
+
+```toml
+[[trigger.cron]]
+component = "app"
+cron_expression = "0 * * * * *"
+```
+
+Each tick runs every job the application added with `App::schedule`
+whose schedule fired since it last ran, then polls the queues it
+consumes, which `lunarlight-moth-queue`'s `queue` adds. Which job is due is kept in a table
+of the database, `lunarlight_cron`, so that of the instances that tick
+at once one runs each job. A job that fell behind runs once, for the
+last instant it missed; a job the table does not know yet runs from its
+next instant on. A queue is the table `lunarlight_queue`, which each
+tick polls a batch at a time, again while a whole batch was due, as
+many rounds as `Polling` allows, and which the application's start
+makes where it consumes a queue or was handed one. The tick answers the
+trigger with what broke, each by its name alone.
+
+A job runs no more often than the trigger ticks, so the trigger's
+schedule is at least as frequent as the most frequent job's: each
+minute, at its first second, as above, for jobs of `lunarlight-schedule`,
+whose finest field is the minute.
 
 ## Moth
 

@@ -9,5 +9,61 @@ repository.workspace = true
 authors.workspace = true
 publish.workspace = true
 
+[dependencies]
+# The request a component is handed and the response it answers, as the
+# application takes and gives them.
+http.workspace = true
+# The time a tick reads which jobs are due by, and a claim on a message
+# runs out at.
+lunarlight-clock.workspace = true
+# The application, its pipeline and its scheduled jobs.
+lunarlight-moth = { workspace = true, features = ["schedule"] }
+# The queues an application consumes, polled at each tick from a table.
+lunarlight-moth-queue.workspace = true
+# What the host writes of itself, through the same rules as the
+# application's lines.
+lunarlight-redact.workspace = true
+# The address of the database, read from the component's environment.
+lunarlight-secret.workspace = true
+# The table of the scheduled jobs, laid out and claimed through the SQL
+# port.
+lunarlight-store.workspace = true
+
+# What only a component reaches: the host's `wasi:http`, the world of its
+# cron trigger, and the kit's adapters of Spin, each of which exists only
+# there.
+[target.'cfg(all(target_os = "wasi", target_env = "p2"))'.dependencies]
+lunarlight-egress.workspace = true
+lunarlight-egress-spin.workspace = true
+lunarlight-rand = { workspace = true, features = ["system"] }
+lunarlight-store-spin.workspace = true
+wasip2.workspace = true
+wit-bindgen.workspace = true
+
+# The component `tests/component.rs` runs in Spin.
+[[example]]
+name = "spin_component"
+crate-type = ["cdylib"]
+
+[dev-dependencies]
+# The instants the tests tick at, and the zone their schedules are read in.
+jiff.workspace = true
+# The message the tests and the component of the test send.
+lunarlight-json.workspace = true
+# The consumer of the tests' queue, which draws nothing.
+lunarlight-rand.workspace = true
+# The schedules of the tests' jobs.
+lunarlight-schedule.workspace = true
+# The fakes: a clock a test sets, a database that answers what a test
+# scripted, and the script that runs the component in Spin.
+lunarlight-testkit = { workspace = true, features = ["clock"] }
+
+# What a real database keeps of the table's statements, which no fake of
+# one can stand in for; it runs each transaction on one of tokio's blocking
+# threads. Not where the component is built, which has no C compiler.
+[target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
+lunarlight-store-sqlite.workspace = true
+tokio = { workspace = true, features = ["macros", "rt"] }
+
 [lints]
 workspace = true

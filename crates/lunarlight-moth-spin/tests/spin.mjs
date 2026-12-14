@@ -1,0 +1,160 @@
+// Builds the example application into a component, serves it with two instances
+// of Spin at once over one database in the directory it is given, and prints that
+// it conforms, or what went wrong.
+//
+// Each instance runs the component from Spin's HTTP trigger and from its cron
+// trigger, which ticks each second. The application answers a request as Moth
+// does, refuses a body past its limit, consumes from its queue at a tick what a
+// request sent to it, and runs its job of each minute once a minute, however many
+// instances tick. With `postgres` after the directory, the database is the
+// Postgres server at the address `LUNARLIGHT_TEST_POSTGRES` holds, which the
+// component is given as its `DATABASE_URL`; otherwise it is Spin's SQLite, which
+// both instances open in the one directory.
+import { execFileSync, spawn } from "node:child_process";
+import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:net";
+import { join } from "node:path";
+
+const MODE = process.argv[3] ?? "";
+
+// What the manifest gives the component of the Postgres server: its address, and
+// leave to reach it at its host and port, 5432 unless the address says another.
+let server = "";
+if (MODE === "postgres") {
+  const address = process.env.LUNARLIGHT_TEST_POSTGRES;
+  if (!address) throw new Error("LUNARLIGHT_TEST_POSTGRES is not set");
+  const { hostname, port } = new URL(address);
+  server = `allowed_outbound_hosts = [${JSON.stringify(`postgres://${hostname}:${port || 5432}`)}]
+environment = { DATABASE_URL = ${JSON.stringify(address)} }
+`;
+}
+
+const built = execFileSync(
+  "cargo",
+  ["build", "--example", "spin_component", "--target", "wasm32-wasip2", "--message-format", "json"],
+  { cwd: join(import.meta.dirname, ".."), encoding: "utf8", maxBuffer: 2 ** 30, stdio: ["ignore", "pipe", "inherit"] },
+);
+const wasm = JSON.parse(built.match(/"[^"]*spin_component\.wasm"/)[0]);
+
+// The one component, as each trigger runs it.
+const component = (name) => `[component.${name}]
+source = "app.wasm"
+sqlite_databases = ["default"]
+${server}`;
+
+// Spin keeps the database `default` in `.spin` beside the manifest, so an
+// application in a directory of its own starts with an empty one, which both
+// instances share.
+const home = mkdtempSync(join(process.argv[2], "spin-"));
+copyFileSync(wasm, join(home, "app.wasm"));
+writeFileSync(
+  join(home, "spin.toml"),
+  `spin_manifest_version = 2
+
+[application]
+name = "lunarlight-moth-spin-app"
+version = "0.0.0"
+
+[[trigger.http]]
+route = "/..."
+component = "web"
+
+[[trigger.cron]]
+component = "tick"
+cron_expression = "* * * * * *"
+
+${component("web")}
+${component("tick")}`,
+);
+
+// A port that is free, which an instance of Spin is then told to listen on.
+const free = () =>
+  new Promise((found, failed) => {
+    const probe = createServer();
+    probe.on("error", failed);
+    probe.listen(0, "127.0.0.1", () => {
+      const { port } = probe.address();
+      probe.close(() => found(port));
+    });
+  });
+
+const waited = (ms) => new Promise((done) => setTimeout(done, ms));
+
+const hosts = [];
+try {
+  const ports = [await free(), await free()];
+  const gone = new Promise((_, failed) => {
+    for (const port of ports) {
+      const host = spawn("spin", ["up", "--listen", `127.0.0.1:${port}`], { cwd: home, stdio: ["ignore", "ignore", "inherit"] });
+      host.on("error", failed);
+      host.on("exit", (code) => failed(new Error(`spin ended with ${code}`)));
+      hosts.push(host);
+    }
+  });
+  const url = `http://127.0.0.1:${ports[0]}`;
+  const ask = (path, init) => fetch(`${url}${path}`, init);
+  const mark = async (name) => (await ask(`/marks/${name}`)).text();
+
+  // Spin does not say when it listens in a way that is the same in every version,
+  // so it is asked until it answers.
+  const listening = async () => {
+    for (let tried = 0; tried < 300; tried++) {
+      try {
+        return await (await ask("/hello")).text();
+      } catch {
+        await waited(200);
+      }
+    }
+    throw new Error("spin did not listen within a minute");
+  };
+  const race = (work) => Promise.race([work, gone]);
+  await race(listening());
+
+  const failures = [];
+  const expect = (what, got, wanted) => {
+    if (got !== wanted) failures.push(`${what}: ${JSON.stringify(got)}, not ${JSON.stringify(wanted)}`);
+  };
+
+  // A request is answered by the application.
+  const hello = await ask("/hello");
+  expect("the greeting's status", hello.status, 200);
+  expect("the greeting", await hello.text(), "hello");
+  const head = await ask("/hello", { method: "HEAD" });
+  expect("the status of a HEAD of the greeting", head.status, 200);
+  expect("the body of a HEAD of the greeting", await head.text(), "");
+  const echo = await ask("/echo", { method: "POST", body: "ping" });
+  expect("the echo's status", echo.status, 200);
+  expect("the echo", await echo.text(), "ping");
+  const over = await ask("/echo", { method: "POST", body: "x".repeat(2048) });
+  expect("the status of a body past the limit", over.status, 413);
+  expect("the status of a path of no route", (await ask("/nowhere")).status, 404);
+
+  // A message sent is consumed at a tick. Its name is the run's own, so that a
+  // server that holds the marks of an earlier run still says what this one did.
+  const name = `sent-${Date.now()}`;
+  expect("the status of a message sent", (await ask(`/queue/${name}`, { method: "POST" })).status, 202);
+  let consumed = "0";
+  for (let tried = 0; tried < 60 && consumed === "0"; tried++) {
+    await race(waited(500));
+    consumed = await mark(name);
+  }
+  expect("the mark of the message, after it was consumed", consumed, "1");
+
+  // The job of each minute adds one to its mark once each minute, however many
+  // instances tick: the mark rises one at a time, a minute apart.
+  const first = Number(await mark("job"));
+  const seen = [first];
+  const deadline = Date.now() + 150_000;
+  while (seen.at(-1) < first + 2 && Date.now() < deadline) {
+    await race(waited(500));
+    const now = Number(await mark("job"));
+    if (now !== seen.at(-1)) seen.push(now);
+  }
+  const rose = seen.map((count) => count - first);
+  if (rose.join() !== "0,1,2") failures.push(`the job's mark rose ${rose.join(", ")}, and not one a minute`);
+
+  console.log(failures.length === 0 ? "it conforms" : failures.join("\n"));
+} finally {
+  for (const host of hosts) host.kill();
+  rmSync(home, { recursive: true, force: true });
+}

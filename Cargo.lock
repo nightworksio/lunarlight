@@ -2609,6 +2609,27 @@ dependencies = [
 [[package]]
 name = "lunarlight-moth-spin"
 version = "0.0.0"
+dependencies = [
+ "http",
+ "jiff",
+ "lunarlight-clock",
+ "lunarlight-egress",
+ "lunarlight-egress-spin",
+ "lunarlight-json",
+ "lunarlight-moth",
+ "lunarlight-moth-queue",
+ "lunarlight-rand",
+ "lunarlight-redact",
+ "lunarlight-schedule",
+ "lunarlight-secret",
+ "lunarlight-store",
+ "lunarlight-store-spin",
+ "lunarlight-store-sqlite",
+ "lunarlight-testkit",
+ "tokio",
+ "wasip2 2.0.2+wasi-0.2.12",
+ "wit-bindgen 0.64.0",
+]
 
 [[package]]
 name = "lunarlight-moth-sql"
