@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "host/special/eth-addr-not-listed",
+  "input": {
+    "name": "8.3.3.3.3.eth-addr.arpa"
+  },
+  "expect": {
+    "ok": {
+      "special_use": null,
+      "customary": null
+    }
+  }
+}
