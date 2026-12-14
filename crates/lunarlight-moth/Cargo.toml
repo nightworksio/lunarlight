@@ -10,17 +10,27 @@ authors.workspace = true
 publish.workspace = true
 
 [features]
-default = ["problem"]
+default = ["problem", "webhook"]
 # A refusal, a route that cannot be added and a start that failed convert
 # into a `lunarlight_problem::Problem`, and a handler answers with one. On by
 # default, as an application answers each error as a problem; the crate of
 # problems stays an optional dependency, as it is of every crate, for an
 # application that answers otherwise.
 problem = ["dep:lunarlight-problem"]
+# Inbound webhooks: a route whose request `lunarlight-webhook` verifies by
+# its vendor's scheme before its handler runs. On by default, as every part
+# of an application is; an application that takes no webhook leaves out
+# the verifier and its schemes.
+webhook = ["dep:lunarlight-clock", "dep:lunarlight-crypto", "dep:lunarlight-webhook"]
 
 [dependencies]
 # The method, the target, the headers and the response a host hands over.
 http.workspace = true
+# The clock a webhook's signed time is judged by, and a delivery remembered
+# until.
+lunarlight-clock = { workspace = true, optional = true }
+# The port a webhook's signature is checked through.
+lunarlight-crypto = { workspace = true, optional = true }
 # The path templates routes are written as, the strict decoder of a path's
 # values and a query's, and the headers received a verifier reads.
 lunarlight-http = { workspace = true, features = ["http"] }
@@ -37,6 +47,9 @@ lunarlight-problem = { workspace = true, optional = true }
 lunarlight-rand.workspace = true
 # What every line a request logs passes through before it is written.
 lunarlight-redact.workspace = true
+# A webhook's delivery verified by its vendor's scheme, and a replay
+# refused.
+lunarlight-webhook = { workspace = true, optional = true }
 # The types a JSON body is read into and an answer written from, which are
 # the application's own.
 serde.workspace = true
@@ -44,10 +57,17 @@ serde.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
+# The time the tests' deliveries are judged at.
+jiff.workspace = true
+# The verifier of the tests' webhooks, which answers at once.
+lunarlight-crypto-rustcrypto.workspace = true
 # A secret an application's own redactor knows, in the tests of its logs.
 lunarlight-secret.workspace = true
 # The types the tests read a JSON body into and write an answer from.
 serde = { workspace = true, features = ["derive", "std"] }
+# A clock the tests move, and a store of deliveries that remembers them on
+# it.
+lunarlight-testkit = { workspace = true, features = ["clock", "webhook"] }
 
 [lints]
 workspace = true

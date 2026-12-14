@@ -89,6 +89,21 @@ pub enum Refusal {
     /// such as a map whose keys are not text: the application's fault.
     /// `500`.
     Unwritten,
+    /// The request is not a delivery its webhook verifies: `403`; `500`
+    /// where the application's keys or its address can verify none, and
+    /// `503` where its store of deliveries did not answer, so that the
+    /// vendor sends it again. Its answer says that it was refused and
+    /// never why, which would help whoever forged it; the application's
+    /// log says why.
+    #[cfg(feature = "webhook")]
+    Unverified {
+        /// Why, as `lunarlight-webhook` says it.
+        refused: lunarlight_webhook::Refused,
+    },
+    /// The handler asks for a webhook's verified delivery, and its route
+    /// verifies none: the application's fault. `500`.
+    #[cfg(feature = "webhook")]
+    Unhooked,
 }
 
 impl Refusal {
@@ -111,6 +126,10 @@ impl Refusal {
             Self::TooLarge { .. } => "too_large",
             Self::Unnamed { .. } => "unnamed",
             Self::Unwritten => "unwritten",
+            #[cfg(feature = "webhook")]
+            Self::Unverified { .. } => "unverified",
+            #[cfg(feature = "webhook")]
+            Self::Unhooked => "unhooked",
         }
     }
 
@@ -134,7 +153,28 @@ impl Refusal {
             Self::Unfit { .. } => StatusCode::UNPROCESSABLE_ENTITY,
             Self::TooLarge { .. } => StatusCode::PAYLOAD_TOO_LARGE,
             Self::Unnamed { .. } | Self::Unwritten => StatusCode::INTERNAL_SERVER_ERROR,
+            #[cfg(feature = "webhook")]
+            Self::Unverified { refused } => match refused {
+                lunarlight_webhook::Refused::Unkept { .. } => StatusCode::SERVICE_UNAVAILABLE,
+                lunarlight_webhook::Refused::NoKey
+                | lunarlight_webhook::Refused::UnusableKey
+                | lunarlight_webhook::Refused::Unaddressed => StatusCode::INTERNAL_SERVER_ERROR,
+                _ => StatusCode::FORBIDDEN,
+            },
+            #[cfg(feature = "webhook")]
+            Self::Unhooked => StatusCode::INTERNAL_SERVER_ERROR,
         }
+    }
+
+    /// Its sentence, and beside it why where its answer does not say: what
+    /// the application's log holds of it, and a problem's detail, which its
+    /// document leaves out.
+    pub(crate) fn detailed(&self) -> String {
+        #[cfg(feature = "webhook")]
+        if let Self::Unverified { refused } = self {
+            return format!("{self} ({}: {refused})", refused.kind());
+        }
+        self.to_string()
     }
 
     /// The methods answered at the path, which its answer's `Allow` names:
@@ -193,6 +233,14 @@ impl fmt::Display for Refusal {
                 "the handler asks for the path's value of `{name}`, which its route does not name"
             ),
             Self::Unwritten => f.write_str("the handler's answer cannot be written as JSON"),
+            #[cfg(feature = "webhook")]
+            Self::Unverified { .. } => {
+                f.write_str("the request is not a delivery the route's webhook verifies")
+            }
+            #[cfg(feature = "webhook")]
+            Self::Unhooked => f.write_str(
+                "the handler asks for a webhook's delivery, and its route verifies none",
+            ),
         }
     }
 }
@@ -309,6 +357,47 @@ mod tests {
             assert_eq!(refusal.status().as_u16(), status, "{kind}");
             assert_eq!(refusal.to_string(), sentence);
         }
+    }
+
+    #[cfg(feature = "webhook")]
+    #[test]
+    fn a_delivery_not_verified_says_why_in_its_detail_alone() {
+        use lunarlight_webhook::{Refused, SeenError};
+
+        let unverified = |refused| Refusal::Unverified { refused };
+        for (refused, status) in [
+            (Refused::WrongSignature, 403),
+            (Refused::Replayed, 403),
+            (Refused::NoKey, 500),
+            (Refused::UnusableKey, 500),
+            (Refused::Unaddressed, 500),
+            (
+                Refused::Unkept {
+                    reason: SeenError::new("down"),
+                },
+                503,
+            ),
+        ] {
+            let refusal = unverified(refused);
+            assert_eq!(refusal.kind(), "unverified");
+            assert_eq!(refusal.status().as_u16(), status, "{refusal:?}");
+            assert_eq!(
+                refusal.to_string(),
+                "the request is not a delivery the route's webhook verifies"
+            );
+        }
+        let forged = unverified(Refused::WrongSignature);
+        assert_eq!(
+            forged.detailed(),
+            "the request is not a delivery the route's webhook verifies (wrong_signature: no key verifies the delivery)"
+        );
+        assert_eq!(Refusal::Unhooked.kind(), "unhooked");
+        assert_eq!(Refusal::Unhooked.status().as_u16(), 500);
+        assert_eq!(
+            Refusal::Unhooked.to_string(),
+            "the handler asks for a webhook's delivery, and its route verifies none"
+        );
+        assert_eq!(Refusal::Text.detailed(), Refusal::Text.to_string());
     }
 
     #[test]

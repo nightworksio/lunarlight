@@ -95,6 +95,13 @@ impl Incoming {
         &self.parts.extensions
     }
 
+    /// What the host and the pipeline put beside it, to put more: what a
+    /// webhook's check proved.
+    #[cfg(feature = "webhook")]
+    pub(crate) const fn extensions_mut(&mut self) -> &mut Extensions {
+        &mut self.parts.extensions
+    }
+
     /// Its whole body.
     #[must_use]
     pub fn body(&self) -> &[u8] {

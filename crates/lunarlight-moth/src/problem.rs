@@ -91,8 +91,22 @@ impl Explain for Refusal {
                 FAULTED,
                 "Report it to whoever runs the application: a handler answered with a value that cannot be written as JSON.",
             ),
+            // What it says to correct is read by whoever sent the
+            // delivery, so it names nothing that was wrong with it.
+            #[cfg(feature = "webhook")]
+            Self::Unverified { .. } => (
+                "A webhook delivery was refused.",
+                UNDONE,
+                "If the vendor sent it, have whoever runs the application check the webhook's keys and its store of deliveries.",
+            ),
+            #[cfg(feature = "webhook")]
+            Self::Unhooked => (
+                "The application asked for a webhook's delivery on a route that verifies none.",
+                FAULTED,
+                "Report it to whoever runs the application: a handler asks for a verified delivery on a route that is no webhook's.",
+            ),
         };
-        Problem::new(code, what, means, todo).with_detail(&self.to_string())
+        Problem::new(code, what, means, todo).with_detail(&self.detailed())
     }
 }
 
@@ -196,8 +210,29 @@ mod tests {
             assert!(!explained.todo().is_empty());
             // The detail is withheld as every problem's is, which leaves a
             // sentence of the refusal's own as it is.
-            assert_eq!(explained.detail(), Some(refusal.to_string().as_str()), "{what}");
+            assert_eq!(explained.detail(), Some(refusal.detailed().as_str()), "{what}");
         }
+    }
+
+    #[cfg(feature = "webhook")]
+    #[test]
+    fn a_delivery_not_verified_says_why_in_its_detail_and_not_in_its_document() {
+        let forged = Refusal::Unverified {
+            refused: lunarlight_webhook::Refused::WrongSignature,
+        }
+        .explain(REFUSED);
+        assert_eq!(forged.what(), "A webhook delivery was refused.");
+        assert_eq!(forged.means(), UNDONE);
+        assert!(!forged.todo().contains("signature"));
+        assert_eq!(
+            forged.detail(),
+            Some(
+                "the request is not a delivery the route's webhook verifies (wrong_signature: no key verifies the delivery)"
+            )
+        );
+        let unhooked = Refusal::Unhooked.explain(REFUSED);
+        assert!(unhooked.what().starts_with("The application asked for a webhook's"));
+        assert_eq!(unhooked.means(), FAULTED);
     }
 
     #[test]

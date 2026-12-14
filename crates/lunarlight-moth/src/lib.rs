@@ -92,6 +92,11 @@
 //!   a body limit, set with [`Limits`], [`RequestIds`] and a [`Log`].
 //! - [`App::starting`]: the steps an application runs once before it
 //!   serves, and [`StartError`], why it did not start.
+//! - [`App::webhook`]: a route whose request a [`Webhook`] verifies by
+//!   `lunarlight-webhook`'s scheme before its handler runs, which takes
+//!   what was proven as a `lunarlight_webhook::Verified`, with a replay
+//!   refused through `Verified::once` where the hook remembers what it
+//!   verified.
 //! - [`App::extend`]: what a part of the application that the core does
 //!   not know keeps in it, one value of each type, which a feature crate
 //!   adds through an extension trait of its own and a host reads with
@@ -100,7 +105,8 @@
 //! With the `problem` feature, on by default, a [`Refusal`], a
 //! [`RouteError`] and a [`StartError`] each explain themselves as a
 //! `lunarlight_problem::Problem`, and a handler answers with one of the
-//! application's own.
+//! application's own. Inbound webhooks are the `webhook` feature, on by
+//! default, for an application that takes none to leave out.
 //!
 //! # The pipeline
 //!
@@ -173,6 +179,8 @@ mod problem;
 mod refusal;
 mod router;
 mod start;
+#[cfg(feature = "webhook")]
+mod webhook;
 
 pub use answer::{Answer, Answered, Response};
 pub use app::App;
@@ -186,3 +194,5 @@ pub use pipeline::{Limits, Stage};
 pub use refusal::Refusal;
 pub use router::RouteError;
 pub use start::StartError;
+#[cfg(feature = "webhook")]
+pub use webhook::Webhook;

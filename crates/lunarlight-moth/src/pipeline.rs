@@ -239,7 +239,7 @@ impl Pipeline {
                     empty(status)
                 };
                 allow(&mut response, refusal.allowed());
-                let told = format!("refused as {}: {refusal}", refusal.kind());
+                let told = format!("refused as {}: {}", refusal.kind(), refusal.detailed());
                 (response, Some(told))
             }
             #[cfg(feature = "problem")]
