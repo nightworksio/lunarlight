@@ -9,9 +9,9 @@ use super::{Alert, AlertState, AlertTool, Severity, weighed};
 use crate::answer::{at, at_any};
 use crate::api::Forge;
 use crate::error::{Error, Kind};
-use crate::graphql;
+use crate::graphql::{self, Connection, global_number};
 use crate::list::{Graphed, List};
-use crate::repository::{MOST_NUMBER, Repository};
+use crate::repository::Repository;
 use crate::state::Which;
 
 /// The query of one page of a project's vulnerabilities, the newest
@@ -70,23 +70,7 @@ struct Data {
 /// The project a page is of.
 #[derive(Deserialize)]
 struct Project {
-    vulnerabilities: Option<Connection>,
-}
-
-/// One page of vulnerabilities, and where the next begins.
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Connection {
-    nodes: Vec<Node>,
-    page_info: PageInfo,
-}
-
-/// Whether there is a next page, and the cursor it follows.
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct PageInfo {
-    has_next_page: bool,
-    end_cursor: Option<String>,
+    vulnerabilities: Option<Connection<Node>>,
 }
 
 /// A vulnerability's first identifier.
@@ -134,19 +118,6 @@ pub(super) struct Node {
     location: Option<Location>,
 }
 
-/// The number a vulnerability's global id ends in.
-///
-/// # Errors
-///
-/// [`Kind::Malformed`] where it is no vulnerability's global id.
-fn numbered(id: &str) -> Result<u64, Error> {
-    id.strip_prefix(GLOBAL_ID)
-        .filter(|digits| !digits.is_empty() && digits.bytes().all(|byte| byte.is_ascii_digit()))
-        .and_then(|digits| digits.parse::<u64>().ok())
-        .filter(|number| *number <= MOST_NUMBER)
-        .ok_or_else(|| Error::new(Kind::Malformed))
-}
-
 impl Node {
     pub(super) fn read(self) -> Result<Alert, Error> {
         let state = match self.state.as_str() {
@@ -171,7 +142,7 @@ impl Node {
                 .report_type
                 .as_deref()
                 .map_or(AlertTool::Other, AlertTool::reported),
-            number: numbered(&self.id)?,
+            number: global_number(&self.id, GLOBAL_ID)?,
             state,
             said: self.state,
             severity: self.severity.as_deref().and_then(Severity::named),
@@ -199,31 +170,17 @@ impl Node {
 /// # Errors
 ///
 /// Where GitLab refuses the page, answers one that is too long or not a
-/// page of vulnerabilities, or lists errors, which [`Kind::Declined`] says;
-/// and [`Kind::Malformed`] where it says there is a next page but names no
+/// page of vulnerabilities, or lists errors, which [`Kind::Declined`] says,
+/// or [`Kind::RateLimited`] where they are the rate limit's; and
+/// [`Kind::Malformed`] where it says there is a next page but names no
 /// cursor for it.
 fn page(forge: Forge, response: &Response) -> Result<Option<Graphed<Alert>>, Error> {
     let connection = graphql::data::<Data>(forge, response)?
         .and_then(|data| data.project)
         .and_then(|project| project.vulnerabilities);
-    let Some(connection) = connection else {
-        return Ok(None);
-    };
-    let nodes = connection
-        .nodes
-        .into_iter()
-        .map(|node| node.read().map(weighed))
-        .collect::<Result<_, _>>()?;
-    let info = connection.page_info;
-    let after = if info.has_next_page {
-        Some(info.end_cursor.ok_or_else(|| Error::new(Kind::Malformed))?)
-    } else {
-        None
-    };
-    Ok(Some(Graphed {
-        weighed: nodes,
-        after,
-    }))
+    connection
+        .map(|connection| connection.graphed(|node| node.read().map(weighed)))
+        .transpose()
 }
 
 /// The listing of `repository`'s vulnerabilities `tool` raised, or any tool

@@ -77,13 +77,15 @@
 //!   alerts of a repository's security tools, GitHub's code scanning,
 //!   Dependabot and secret scanning alerts and GitLab's vulnerabilities,
 //!   as one [`List`], each an [`Alert`] read into one [`AlertTool`],
-//!   [`AlertState`] and
-//!   [`Severity`], a secret's value never read. An [`Owner`], an
-//!   organization, a GitLab group or a user, lists its [`Package`]s and its
-//!   [`Activity`]. GitHub's merge queue and GitLab's vulnerabilities are
-//!   asked through each forge's GraphQL API, which alone offers them, with
-//!   the same token, and a refusal a GraphQL answer lists is
-//!   [`Kind::Declined`].
+//!   [`AlertState`] and [`Severity`], a secret's value never read. An
+//!   [`Owner`], an organization, a GitLab group or a user, lists its
+//!   [`Package`]s and its [`Activity`]. GitHub's merge queue and GitLab's
+//!   vulnerabilities are asked through each forge's GraphQL API, which
+//!   alone offers them, with the same token, a connection a page at a time
+//!   by the cursor each page ends at. A refusal a GraphQL answer lists is
+//!   [`Kind::Declined`], and one that is the rate limit's, which GitHub
+//!   answers with `200`, is [`Kind::RateLimited`], told by the error's type
+//!   [`GRAPHQL_RATE_LIMITED`] where [`GRAPHQL_RATE_LIMITED_AT`] says.
 //! - Webhook deliveries: [`Delivery`] tells which forge sent one and which
 //!   [`EventKind`] it is from its headers, `X-Forgejo-Event`,
 //!   `X-Gitea-Event`, `X-Gitlab-Event` and `X-GitHub-Event` read in that
@@ -234,6 +236,7 @@ pub use event::{
 pub use file::{
     Change, Committed, Committing, File, MOST_CHANGED, MOST_FILE_PATH, ReadFile, Revision,
 };
+pub use graphql::{GRAPHQL_RATE_LIMITED, GRAPHQL_RATE_LIMITED_AT};
 pub use issue::{Issue, NewIssue};
 pub use keep::{Keeping, Kept, On};
 pub use list::{List, Listed};

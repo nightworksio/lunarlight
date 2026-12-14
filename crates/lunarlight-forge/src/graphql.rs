@@ -1,7 +1,8 @@
 //! What a forge offers through its GraphQL API alone: GitHub's merge
 //! queue, and GitLab's vulnerabilities, whose REST listing GitLab
 //! deprecated. A query is a request and an answer as a REST call is, sent
-//! with the same headers and token.
+//! with the same headers and token, and a connection is read a page at a
+//! time by the cursor each page ends at.
 
 use lunarlight_http::base::graphql_endpoint;
 use lunarlight_http::{Method, Request, Response, media};
@@ -10,9 +11,22 @@ use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
-use crate::answer::{checked, declined, json};
+use crate::answer::{checked, declined, json, limited_in_body, tells_limit};
 use crate::api::{Api, Forge};
-use crate::error::Error;
+use crate::error::{Error, Kind};
+use crate::list::{Graphed, Weighed};
+use crate::repository::MOST_NUMBER;
+
+/// The type of the error GitHub's GraphQL API lists where its rate limit
+/// refused a query, which it answers with `200`.
+pub const GRAPHQL_RATE_LIMITED: &str = "RATE_LIMITED";
+
+/// Where a GraphQL answer's body says [`GRAPHQL_RATE_LIMITED`]: the `type`
+/// of an error among those it lists. It is a path of keys as a hint of
+/// `lunarlight-pace` takes one, so a caller that paces its requests is
+/// told of the refusal by the same words this crate reads it by:
+/// `Hint::rate_limited(GRAPHQL_RATE_LIMITED_AT, GRAPHQL_RATE_LIMITED)`.
+pub const GRAPHQL_RATE_LIMITED_AT: [&str; 2] = ["errors", "type"];
 
 /// The endpoint beside `api`'s REST API, as `lunarlight_http` writes one
 /// where the API's version would be: a GitHub Enterprise Server's
@@ -48,11 +62,12 @@ struct Envelope<T> {
 ///
 /// # Errors
 ///
-/// As [`checked`] says; [`Kind::Malformed`](crate::Kind::Malformed) where
-/// the body is not a GraphQL answer of `T`; and
-/// [`Kind::Declined`](crate::Kind::Declined) where it lists errors, saying
-/// the message of each, as its text, or as its JSON where it is not one,
-/// joined by `; `.
+/// As [`checked`] says; [`Kind::Malformed`] where the body is not a GraphQL
+/// answer of `T`; [`Kind::RateLimited`] where it lists errors that are the
+/// rate limit's, as [`limited`] tells, with how long until it resets where
+/// the forge said; and [`Kind::Declined`] where it lists any other errors.
+/// Each says the message of every error, as its text, or as its JSON where
+/// it is not one, joined by `; `.
 pub(crate) fn data<T: DeserializeOwned>(
     forge: Forge,
     response: &Response,
@@ -70,7 +85,87 @@ pub(crate) fn data<T: DeserializeOwned>(
             other => other.to_string(),
         })
         .collect();
+    if limited(forge, response, &envelope.errors) {
+        return Err(limited_in_body(response, &said.join("; ")));
+    }
     Err(declined(response.status, &said.join("; ")))
+}
+
+/// Whether `errors`, which `response` lists beside a success's status, are
+/// the forge's rate limit refusing the query: one of them is of the type
+/// [`GRAPHQL_RATE_LIMITED`], as GitHub writes its primary limit's, or on
+/// GitHub says in its message that a rate limit was exceeded, as GitHub
+/// writes its secondary limit's; or the answer asks to retry after a
+/// while, or says that no request is left. GitHub answers a query its
+/// limit refused with `200` and these errors, where a REST call is
+/// answered `403` or `429`, which [`checked`] reads alike.
+fn limited(forge: Forge, response: &Response, errors: &[Value]) -> bool {
+    let told = errors.iter().any(|error| {
+        text(error, "type") == Some(GRAPHQL_RATE_LIMITED)
+            || text(error, "message").is_some_and(|message| tells_limit(forge, message))
+    });
+    told || response.retry_after().is_some() || response.rate_limit_remaining() == Some(0)
+}
+
+/// The text an error writes as its `key`, where it writes one.
+fn text<'a>(error: &'a Value, key: &str) -> Option<&'a str> {
+    error.get(key).and_then(Value::as_str)
+}
+
+/// One page of a GraphQL connection, as GitHub and GitLab write one: its
+/// nodes, and where the next page begins.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct Connection<N> {
+    nodes: Vec<N>,
+    page_info: PageInfo,
+}
+
+/// Whether there is a next page, and the cursor it follows.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PageInfo {
+    has_next_page: bool,
+    end_cursor: Option<String>,
+}
+
+impl<N> Connection<N> {
+    /// The page as a listing reads it, each node read by `read`, and the
+    /// cursor the next page begins after, where the connection says there
+    /// is one.
+    ///
+    /// # Errors
+    ///
+    /// As `read` refuses a node, and [`Kind::Malformed`] where the
+    /// connection says there is a next page but names no cursor for it.
+    pub(crate) fn graphed<T>(
+        self,
+        read: impl FnMut(N) -> Result<Weighed<T>, Error>,
+    ) -> Result<Graphed<T>, Error> {
+        let weighed = self.nodes.into_iter().map(read).collect::<Result<_, _>>()?;
+        let info = self.page_info;
+        let after = if info.has_next_page {
+            Some(info.end_cursor.ok_or_else(|| Error::new(Kind::Malformed))?)
+        } else {
+            None
+        };
+        Ok(Graphed { weighed, after })
+    }
+}
+
+/// The number GitLab's global id `id` of a thing of the kind `prefix`
+/// names, such as `gid://gitlab/Project/` for a project.
+///
+/// # Errors
+///
+/// [`Kind::Malformed`] where it is no global id of that kind, or its number
+/// is larger than [`MOST_NUMBER`].
+pub(crate) fn global_number(id: &str, prefix: &str) -> Result<u64, Error> {
+    id.strip_prefix(prefix)
+        .filter(|digits| !digits.is_empty() && digits.bytes().all(|byte| byte.is_ascii_digit()))
+        .and_then(|digits| digits.parse::<u64>().ok())
+        .filter(|number| *number <= MOST_NUMBER)
+        .ok_or_else(|| Error::new(Kind::Malformed))
 }
 
 #[cfg(test)]
@@ -163,5 +258,153 @@ mod tests {
         assert_eq!(read("[]").unwrap_err().reason(), Kind::Malformed);
         let refused = data::<Viewer>(Forge::GitHub, &response(401, &[], "{}")).unwrap_err();
         assert_eq!(refused.reason(), Kind::Unauthorized);
+    }
+
+    #[test]
+    fn errors_that_are_the_rate_limit_s_are_read_as_it() {
+        use std::time::Duration;
+
+        let sent = ("Date", "Sun, 08 Nov 2026 22:00:00 GMT");
+        let read = |forge: Forge, headers: &[(&str, &str)], body: &str| {
+            data::<Viewer>(forge, &response(200, headers, body)).unwrap_err()
+        };
+        let primary = r#"{"errors": [{"type": "RATE_LIMITED", "message": "API rate limit already exceeded for user ID 1."}]}"#;
+        let limited = read(
+            Forge::GitHub,
+            &[
+                sent,
+                ("x-ratelimit-remaining", "0"),
+                ("x-ratelimit-reset", "1794175500"),
+            ],
+            primary,
+        );
+        assert_eq!(limited.reason(), Kind::RateLimited);
+        assert_eq!(limited.status(), Some(200));
+        assert_eq!(limited.wait(), Some(Duration::from_secs(300)));
+        assert_eq!(
+            limited.said().map(ToString::to_string).as_deref(),
+            Some("API rate limit already exceeded for user ID 1.")
+        );
+        // The type alone tells it, with no field to say when it resets.
+        let bare = read(
+            Forge::GitLab,
+            &[],
+            r#"{"errors": [{"type": "RATE_LIMITED"}]}"#,
+        );
+        assert_eq!(
+            (bare.reason(), bare.wait(), bare.said()),
+            (Kind::RateLimited, None, None)
+        );
+        // GitHub's secondary limit says so in its message, in any case.
+        let secondary = read(
+            Forge::GitHub,
+            &[("retry-after", "60")],
+            r#"{"errors": [{"message": "You have exceeded a secondary Rate Limit."}]}"#,
+        );
+        assert_eq!(secondary.reason(), Kind::RateLimited);
+        assert_eq!(secondary.wait(), Some(Duration::from_secs(60)));
+        let worded = r#"{"errors": [{"message": "secondary rate limit"}]}"#;
+        assert_eq!(read(Forge::GitHub, &[], worded).reason(), Kind::RateLimited);
+        assert_eq!(read(Forge::GitLab, &[], worded).reason(), Kind::Declined);
+        // An answer that says no request is left, or to wait, on any forge.
+        let other = r#"{"errors": [{"message": "Field 'x' doesn't exist"}]}"#;
+        for headers in [
+            [("RateLimit-Remaining", "0")],
+            [("X-RateLimit-Remaining", "0")],
+            [("Retry-After", "1")],
+        ] {
+            assert_eq!(
+                read(Forge::GitLab, &headers, other).reason(),
+                Kind::RateLimited
+            );
+        }
+        for headers in [[("RateLimit-Remaining", "3")], [("Retry-After", "soon")]] {
+            assert_eq!(
+                read(Forge::GitHub, &headers, other).reason(),
+                Kind::Declined
+            );
+        }
+        // A type or a message that is not a text tells nothing.
+        let typed = r#"{"errors": [{"type": ["RATE_LIMITED"], "message": {"rate limit": 1}}]}"#;
+        assert_eq!(read(Forge::GitHub, &[], typed).reason(), Kind::Declined);
+        // With no error listed, what the fields say is no refusal.
+        let fine = response(
+            200,
+            &[("x-ratelimit-remaining", "0")],
+            r#"{"data": {"login": "a"}}"#,
+        );
+        assert!(data::<Viewer>(Forge::GitHub, &fine).unwrap().is_some());
+        // A refusal by its status is read as any answer's is.
+        let refused = response(403, &[("x-ratelimit-remaining", "0")], primary);
+        assert_eq!(
+            data::<Viewer>(Forge::GitHub, &refused)
+                .unwrap_err()
+                .reason(),
+            Kind::RateLimited
+        );
+        assert_eq!(GRAPHQL_RATE_LIMITED_AT, ["errors", "type"]);
+    }
+
+    #[test]
+    fn a_connection_s_page_is_read_with_where_the_next_begins() {
+        let read = |value: Value| {
+            let connection: Connection<u64> = serde_json::from_value(value).unwrap();
+            connection.graphed(|node| {
+                if node == 0 {
+                    return Err(Error::new(Kind::Missing));
+                }
+                Ok((
+                    lunarlight_http::Stamped::new(node.to_string(), None),
+                    Some(node),
+                ))
+            })
+        };
+        let next =
+            read(json!({"nodes": [1, 2], "pageInfo": {"hasNextPage": true, "endCursor": "Mg"}}))
+                .unwrap();
+        assert_eq!(next.after.as_deref(), Some("Mg"));
+        assert_eq!(next.weighed.len(), 2);
+        let last = read(json!({"nodes": [], "pageInfo": {"hasNextPage": false, "endCursor": "x"}}))
+            .unwrap();
+        assert_eq!((last.after, last.weighed.len()), (None, 0));
+        let uncursored =
+            read(json!({"nodes": [1], "pageInfo": {"hasNextPage": true, "endCursor": null}}));
+        assert_eq!(
+            uncursored.err().map(|error| error.reason()),
+            Some(Kind::Malformed)
+        );
+        let refused = read(json!({"nodes": [0], "pageInfo": {"hasNextPage": false}}));
+        assert_eq!(
+            refused.err().map(|error| error.reason()),
+            Some(Kind::Missing)
+        );
+    }
+
+    #[test]
+    fn a_global_id_names_its_number_where_it_is_of_its_kind() {
+        let project = "gid://gitlab/Project/";
+        assert_eq!(
+            global_number("gid://gitlab/Project/42", project).unwrap(),
+            42
+        );
+        assert_eq!(
+            global_number("gid://gitlab/Project/9007199254740991", project).unwrap(),
+            MOST_NUMBER
+        );
+        for id in [
+            "gid://gitlab/Project/",
+            "gid://gitlab/Project/+1",
+            "gid://gitlab/Project/1a",
+            "gid://gitlab/Group/1",
+            "42",
+            "gid://gitlab/Project/9007199254740992",
+            "gid://gitlab/Project/99999999999999999999",
+        ] {
+            assert_eq!(
+                global_number(id, project).unwrap_err().reason(),
+                Kind::Malformed,
+                "{id}"
+            );
+        }
     }
 }

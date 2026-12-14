@@ -58,7 +58,9 @@ pub enum Kind {
     Unauthorized,
     /// The token may not do what was asked.
     Forbidden,
-    /// The forge's rate limit was reached.
+    /// The forge's rate limit was reached, whatever status it answered
+    /// with: GitHub's GraphQL API answers `200`, and lists the refusal
+    /// among its errors.
     RateLimited,
     /// What was read at a path is not a file: a directory, a link or a
     /// submodule.

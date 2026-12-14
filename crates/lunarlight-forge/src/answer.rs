@@ -204,6 +204,27 @@ pub(crate) fn declined(status: u16, text: &str) -> Error {
     Error::answered(Kind::Declined, status, kept(text))
 }
 
+/// The rate limit reached, which the forge wrote in a body it answered
+/// beside `response`'s status, a success's, saying `text`:
+/// [`Kind::RateLimited`], what it said kept as a refusal's is, with how
+/// long until the limit resets where the forge said, by its `Retry-After`
+/// or else its reset.
+pub(crate) fn limited_in_body(response: &Response, text: &str) -> Error {
+    Error::answered(Kind::RateLimited, response.status, kept(text))
+        .waiting(response.rate_limit_wait())
+}
+
+/// What GitHub's message says where a rate limit was exceeded, in lower
+/// case.
+const LIMIT_TOLD: &str = "rate limit";
+
+/// Whether `said`, what `forge` said of a refusal, says that a rate limit
+/// was exceeded: on GitHub alone, whose messages of its primary and
+/// secondary limits do, in any case.
+pub(crate) fn tells_limit(forge: Forge, said: &str) -> bool {
+    forge == Forge::GitHub && said.to_ascii_lowercase().contains(LIMIT_TOLD)
+}
+
 /// Whether `response` says the forge's rate limit was reached: a `429` on
 /// every forge, and a `403` asking to retry after a while, saying no
 /// request is left, or on GitHub saying in its message that a rate limit
@@ -211,9 +232,8 @@ pub(crate) fn declined(status: u16, text: &str) -> Error {
 /// primary and secondary limits. A `403` that says none of these is a token
 /// without the permission.
 fn limited(forge: Forge, response: &Response, said: Option<&str>) -> bool {
-    let told = forge == Forge::GitHub
-        && response.status == status::FORBIDDEN
-        && said.is_some_and(|said| said.to_ascii_lowercase().contains("rate limit"));
+    let told =
+        response.status == status::FORBIDDEN && said.is_some_and(|said| tells_limit(forge, said));
     response.rate_limited() || told
 }
 

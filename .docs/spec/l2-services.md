@@ -445,7 +445,17 @@ whose work is another service's requests and answers; the others are in
   at `…/api/graphql` where the base ends in GitHub's `/api/v3` or GitLab's
   `/api/v4`, and at the base's `/graphql` otherwise. Errors it lists in a
   success are `declined`, saying their messages, as is GitLab's older
-  cancel where it says it cancelled nothing.
+  cancel where it says it cancelled nothing; those that are the rate
+  limit's are `RateLimited`, with when it resets where the answer says:
+  an error of the type `RATE_LIMITED`, as GitHub lists its primary
+  limit's with `200`, an error whose message says a rate limit was
+  exceeded on GitHub, as its secondary limit's does, or an answer that
+  asks to retry after a while or says no request is left. The type and
+  where it stands are `GRAPHQL_RATE_LIMITED` and
+  `GRAPHQL_RATE_LIMITED_AT`, in the form `pace`'s `Hint::rate_limited`
+  takes, so a caller that paces its requests reads the same refusal.
+  A connection's page that says there is a next and names no cursor is
+  `Malformed`. `vectors/forge/pages/`, `flow/`.
 - A listing of issues, pull requests, commits, releases, an owner's
   activity or a repository's alerts is read back by a poll with
   `List::read_back`, a `Flow` through `http`'s `ReadBack`, as

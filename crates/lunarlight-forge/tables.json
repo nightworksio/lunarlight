@@ -61,6 +61,11 @@
   "GITHUB_PUSHED": 2048,
   "GITHUB_VERSION": "2022-11-28",
   "GITLAB_API": "https://gitlab.com/api/v4",
+  "GRAPHQL_RATE_LIMITED": "RATE_LIMITED",
+  "GRAPHQL_RATE_LIMITED_AT": [
+    "errors",
+    "type"
+  ],
   "ISSUE_ACTIONS": [
     "opened",
     "edited",
