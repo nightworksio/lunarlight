@@ -289,12 +289,14 @@ mod tests {
                 Ok::<i64, Failure>(0)
             }
         };
-        let failure = done(suspended(desk, async move {
-            both.await?;
-            std::future::pending::<()>().await;
-            Ok(0)
-        }))
-        .unwrap_err();
+        // The engine waits on for ever after the two: the second question
+        // ends the operation, not the wait.
+        let mut both = Box::pin(both);
+        let waiting = std::future::poll_fn(move |context| {
+            let _ = both.as_mut().poll(context);
+            Poll::<Result<i64, Failure>>::Pending
+        });
+        let failure = done(suspended(desk, waiting)).unwrap_err();
         assert_eq!(
             (failure.kind, failure.message.as_str()),
             (
@@ -302,6 +304,24 @@ mod tests {
                 "the engine asked a second question before the first was answered"
             )
         );
+    }
+
+    #[test]
+    fn a_question_polled_again_before_its_answer_is_asked_once() {
+        let desk = Arc::new(Desk::default());
+        let asking = {
+            let desk = Arc::clone(&desk);
+            async move {
+                let question = json!({ "port": "numbers", "call": "first" }).to_string();
+                let mut asking = Box::pin(desk.ask(question));
+                // A join polls each part again whenever another wakes it.
+                let _ = poll_once(asking.as_mut());
+                Ok::<bool, Failure>(matches!(asking.await, Answer::Ok(value) if value == 2))
+            }
+        };
+        let task = asked(suspended(desk, asking));
+        assert_eq!(task.question(), r#"{"call":"first","port":"numbers"}"#);
+        assert_eq!(done(task.answer(r#"{ "ok": 2 }"#)), Ok(true));
     }
 
     #[test]

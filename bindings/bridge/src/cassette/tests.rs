@@ -368,6 +368,19 @@ fn a_recorder_records_how_a_request_went_unanswered() {
 }
 
 #[test]
+fn a_recording_longer_than_a_file_is_read_is_refused_as_its_format() {
+    // Each body is as long as one is kept, and the file of them all is
+    // longer than a reader takes.
+    let recorder = recorder(&json!({}), &[]);
+    let long = json!({ "ok": { "status": 200, "body": { "text": "a".repeat(1 << 20) } } });
+    for _ in 0..17 {
+        let task = asked(recorder.send(&sent("https://api.example/"), &[]));
+        assert!(done(task.answer(&long.to_string())).is_ok());
+    }
+    assert_eq!(recorder.cassette().unwrap_err().kind, "format");
+}
+
+#[test]
 fn a_request_no_client_sends_is_refused_before_the_host_is_asked() {
     let recorder = recorder(&json!({}), &[]);
     let broken = json!({
