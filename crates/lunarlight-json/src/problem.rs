@@ -4,6 +4,7 @@
 use lunarlight_problem::file::{self, Held, REPAIR, SPLIT, UNCHANGED, UNREAD};
 use lunarlight_problem::{Code, Explain, Problem};
 
+use crate::rpc::{Flaw, Invalid};
 use crate::{Kind, PointerError, PointerKind};
 
 /// What it means that a document, or an edit, passes a limit: an edit is
@@ -110,9 +111,43 @@ impl Explain for PointerError {
     }
 }
 
+/// What it means that an envelope is no JSON-RPC one: it is refused
+/// whole, so no call it asks for is made and no answer is taken from it.
+const UNCALLED: &str = "Nothing was called or answered by it.";
+
+/// An envelope refused for its flaw, with what is wrong and where as the
+/// detail, as the error words it: never what the envelope says.
+impl Explain for Invalid<'_> {
+    fn explain(&self, code: Code) -> Problem {
+        let todo = match self.reason() {
+            Flaw::NotAnObject => "Send each request or answer as one JSON object.",
+            Flaw::Repeated => "Give each member of the envelope a key of its own.",
+            Flaw::Version => {
+                "Write the version as \"jsonrpc\": \"2.0\", or leave it out for an envelope of 1.0."
+            }
+            Flaw::Method => "Name the method as a string.",
+            Flaw::Params => {
+                "Give the parameters as an array, or in 2.0 as an object; a request of 1.0 gives them always."
+            }
+            Flaw::Id => "Give the id as a string, a number or null.",
+            Flaw::Outcome => "Answer with a result or an error, and never both.",
+            Flaw::Error => "Give the error as an object with an integer code and a string message.",
+            Flaw::Empty => "Send a batch of one envelope or more.",
+        };
+        Problem::new(
+            code,
+            "The JSON-RPC envelope cannot be read.",
+            UNCALLED,
+            todo,
+        )
+        .with_detail(&self.to_string())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::rpc::Version;
     use crate::{Edits, Error, Integers, Limits, New, Options, Pointer, Step, parse};
 
     lunarlight_problem::codes! {
@@ -356,6 +391,48 @@ mod tests {
             assert_eq!(problem.means(), UNPOINTED, "{text}");
             assert_eq!(problem.todo(), todo, "{text}");
             assert_eq!(problem.detail(), Some(detail), "{text}");
+        }
+    }
+
+    #[test]
+    fn an_envelope_that_is_no_json_rpc_one_says_what_to_write() {
+        for (flaw, todo) in [
+            (
+                Flaw::NotAnObject,
+                "Send each request or answer as one JSON object.",
+            ),
+            (
+                Flaw::Repeated,
+                "Give each member of the envelope a key of its own.",
+            ),
+            (
+                Flaw::Version,
+                "Write the version as \"jsonrpc\": \"2.0\", or leave it out for an envelope of 1.0.",
+            ),
+            (Flaw::Method, "Name the method as a string."),
+            (
+                Flaw::Params,
+                "Give the parameters as an array, or in 2.0 as an object; a request of 1.0 gives them always.",
+            ),
+            (Flaw::Id, "Give the id as a string, a number or null."),
+            (
+                Flaw::Outcome,
+                "Answer with a result or an error, and never both.",
+            ),
+            (
+                Flaw::Error,
+                "Give the error as an object with an integer code and a string message.",
+            ),
+            (Flaw::Empty, "Send a batch of one envelope or more."),
+        ] {
+            let invalid = Invalid::new(flaw, 7, Version::Two, None);
+            let problem = invalid.explain(NO_FILE);
+            assert_eq!(problem.code(), NO_FILE);
+            assert_eq!(problem.what(), "The JSON-RPC envelope cannot be read.");
+            assert_eq!(problem.means(), "Nothing was called or answered by it.");
+            assert_eq!(problem.todo(), todo, "{flaw:?}");
+            let detail = format!("the envelope is no JSON-RPC one: {flaw}, at byte 7");
+            assert_eq!(problem.detail(), Some(detail.as_str()));
         }
     }
 }
