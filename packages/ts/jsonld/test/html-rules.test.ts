@@ -560,6 +560,11 @@ describe('each rule, where it is told apart', () => {
             ['<<p>', 'ta', '>@4', '<<plaintext>', 'tb', '>@16', 'eof'],
         ],
         [
+            'a plaintext stays in a list item',
+            '<li>a<plaintext>b',
+            ['<<li>', 'ta', '<<plaintext>', 'tb', '>@17', '>@17', 'eof'],
+        ],
+        [
             'a list item ends a paragraph',
             '<p>a<li>b',
             ['<<p>', 'ta', '>@4', '<<li>', 'tb', '>@9', 'eof'],
