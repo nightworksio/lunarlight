@@ -31,8 +31,9 @@ fn slack_verified() -> Verified {
     ]);
     let keys = Keys::from(Secret::new(SLACK_SECRET.to_owned()));
     let clock = FakeClock::at("2018-07-12T18:36:58Z".parse::<Timestamp>().unwrap());
+    let crypto = RustCrypto::verifying();
     let checked = verify(
-        &RustCrypto::verifying(),
+        &crypto,
         &vendors::SLACK,
         &headers,
         SLACK_COMMAND.as_bytes(),
@@ -47,8 +48,9 @@ fn matrix_verified(body: &str) -> Verified {
     let headers = Headers::received([("Authorization", "Bearer hs-token")]);
     let keys = Keys::from(Secret::new("hs-token".to_owned()));
     let clock = FakeClock::at("2027-01-15T08:00:00Z".parse::<Timestamp>().unwrap());
+    let crypto = RustCrypto::verifying();
     let checked = verify(
-        &RustCrypto::verifying(),
+        &crypto,
         &vendors::MATRIX_APPSERVICE,
         &headers,
         body.as_bytes(),
@@ -231,8 +233,9 @@ fn a_delivery_vouched_for_by_another_scheme_is_not_read() {
     let headers = Headers::received([("X-Gitlab-Token", "hs-token")]);
     let keys = Keys::from(Secret::new("hs-token".to_owned()));
     let clock = FakeClock::at("2027-01-15T08:00:00Z".parse::<Timestamp>().unwrap());
+    let crypto = RustCrypto::verifying();
     let checked = verify(
-        &RustCrypto::verifying(),
+        &crypto,
         &vendors::GITLAB_TOKEN,
         &headers,
         body.as_bytes(),
@@ -317,7 +320,7 @@ fn slack_s_forms_are_read_as_slack_posts_them() {
         (asked.name(), asked.text()),
         (Some("/deploy"), "staging now")
     );
-    assert!(asked.options().is_empty());
+    assert_eq!(asked.options(), []);
     assert_eq!(asked.option("anything"), None);
     for fields in [
         // A response URL that is not Slack's, or none.

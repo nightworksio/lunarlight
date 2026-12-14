@@ -573,10 +573,10 @@ fn matrix_edit(
             ("msgtype", New::String("m.text")),
             ("body", New::String(fallback)),
         ];
-        let marked = formatted.map(|formatted| format!("{EDIT_FALLBACK}{formatted}"));
-        if let Some(marked) = &marked {
+        let prefixed = formatted.map(|formatted| format!("{EDIT_FALLBACK}{formatted}"));
+        if let Some(prefixed) = &prefixed {
             members.push(("format", New::String(MATRIX_HTML)));
-            members.push(("formatted_body", New::String(marked)));
+            members.push(("formatted_body", New::String(prefixed)));
         }
         members.extend([
             ("m.mentions", New::Object(Vec::new())),

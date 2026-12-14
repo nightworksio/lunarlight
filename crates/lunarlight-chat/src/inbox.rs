@@ -22,7 +22,7 @@ use lunarlight_webhook::{Refused, Scheme, Verified, vendors};
 
 use crate::bot::Cloud;
 use crate::error::{Error, Kind};
-use crate::history::{at, text_at};
+use crate::history::at;
 use crate::vendor::Vendor;
 
 mod discord;

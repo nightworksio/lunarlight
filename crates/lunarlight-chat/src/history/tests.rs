@@ -198,7 +198,7 @@ fn whoami_asks_each_vendor_who_the_token_is() {
         let request = target.whoami().unwrap();
         assert_eq!(request.method, Method::Get);
         assert_eq!(request.url.expose().as_str(), url);
-        assert!(request.body.is_empty());
+        assert_eq!(request.body, b"");
         assert!(header(&request, "authorization").is_some());
         assert!(!format!("{request:?}").contains("hidden"));
     }

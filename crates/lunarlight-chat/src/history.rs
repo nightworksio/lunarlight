@@ -467,7 +467,7 @@ impl Target {
     /// user `account` sent, each with the marker its content carries, and
     /// the thread it is in. An edit, which replaces another, and a
     /// redacted event, whose content is gone, are passed over.
-    fn matrix_page(&self, account: &Account, root: &Node<'_>, room: &str) -> Option<Page> {
+    fn matrix_page(&self, account: &Account, root: &Node<'_>, place: &str) -> Option<Page> {
         let member = format!("{}.marker", self.marking);
         let events: Vec<Node<'_>> = at(root, "chunk")?.children().collect();
         let found = events
@@ -497,7 +497,11 @@ impl Target {
                     .filter(|marker| marker_value(marker))
                     .map(ToOwned::to_owned);
                 Some(Found {
-                    posted: Posted::found(Vendor::Matrix, id.to_owned(), Some(matrix_to(room, id))),
+                    posted: Posted::found(
+                        Vendor::Matrix,
+                        id.to_owned(),
+                        Some(matrix_to(place, id)),
+                    ),
                     marker,
                     pinned: None,
                     replies_to,

@@ -179,7 +179,7 @@ impl Target {
                 // The service an activity named is answered on the bot's own
                 // origin alone, and a base with no origin every reader
                 // agrees on has none.
-                if !origin_of(base).is_some_and(|own| under(service, &own).is_some()) {
+                if origin_of(base).is_none_or(|own| under(service, &own).is_none()) {
                     return Err(Error::of(Kind::BadUrl, vendor));
                 }
                 let url = format!(

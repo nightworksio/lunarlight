@@ -561,12 +561,19 @@ mod runner {
         markdown: Option<String>,
     }
 
+    /// A name the vector gives.
+    fn named(name: Option<&str>) -> &str {
+        name.unwrap()
+    }
+
     fn inbox(taking: &Taking) -> Result<Inbox, Error> {
-        let named = |name: &Option<String>| name.as_deref().unwrap();
         let inbox = match taking.vendor.as_str() {
             "slack" => Inbox::slack(),
-            "discord" => Inbox::discord(named(&taking.application))?,
-            "matrix" => Inbox::matrix(named(&taking.prefix), named(&taking.own))?,
+            "discord" => Inbox::discord(named(taking.application.as_deref()))?,
+            "matrix" => Inbox::matrix(
+                named(taking.prefix.as_deref()),
+                named(taking.own.as_deref()),
+            )?,
             "teams" => {
                 let cloud = taking.cloud.as_deref().map_or(Cloud::Public, |name| {
                     Cloud::ALL
@@ -574,7 +581,7 @@ mod runner {
                         .find(|cloud| cloud.name() == name)
                         .unwrap()
                 });
-                Inbox::teams(named(&taking.app), cloud)?
+                Inbox::teams(named(taking.app.as_deref()), cloud)?
             }
             other => panic!("{other} takes nothing in"),
         };
@@ -600,32 +607,29 @@ mod runner {
         let headers = Headers::received(delivered.headers.clone());
         let body = delivered.body.as_bytes();
         let verifier = RustCrypto::verifying().taking_rsa_from(openid::FEWEST_RSA_BITS);
-        let read = match inbox.scheme() {
-            Some(scheme) => {
-                let keys: Keys = delivered
-                    .keys
-                    .iter()
-                    .map(|key| Key::new(Secret::new(key.clone())))
-                    .collect();
-                let checked = verify(&verifier, &scheme, &headers, body, &keys, &clock);
-                let verified = answered(checked)
-                    .unwrap()
-                    .map_err(|refusal| json!({ "refused": refusal.name() }))?;
-                inbox.read(Vouched::Delivery(&verified), body)
-            }
-            None => {
-                let set = delivered.key_set.as_ref().unwrap().to_string();
-                let keys = inbox
-                    .endorsed(set.as_bytes())
-                    .map_err(|error| refused(&error))?;
-                let checking = inbox
-                    .check_token(&verifier, &headers, &keys, &clock)
-                    .unwrap();
-                let checked = answered(checking)
-                    .unwrap()
-                    .map_err(|refusal| json!({ "refused": refusal.name() }))?;
-                inbox.read(Vouched::Token(&checked), body)
-            }
+        let read = if let Some(scheme) = inbox.scheme() {
+            let keys: Keys = delivered
+                .keys
+                .iter()
+                .map(|key| Key::new(Secret::new(key.clone())))
+                .collect();
+            let checked = verify(&verifier, &scheme, &headers, body, &keys, &clock);
+            let delivery = answered(checked)
+                .unwrap()
+                .map_err(|refusal| json!({ "refused": refusal.kind() }))?;
+            inbox.read(Vouched::Delivery(&delivery), body)
+        } else {
+            let set = delivered.key_set.as_ref().unwrap().to_string();
+            let keys = inbox
+                .endorsed(set.as_bytes())
+                .map_err(|error| refused(&error))?;
+            let checking = inbox
+                .check_token(&verifier, &headers, &keys, &clock)
+                .unwrap();
+            let checked = answered(checking)
+                .unwrap()
+                .map_err(|refusal| json!({ "refused": refusal.kind() }))?;
+            inbox.read(Vouched::Token(&checked), body)
         };
         read.map(|read| (inbox, read))
             .map_err(|error| refused(&error))
