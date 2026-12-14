@@ -46,6 +46,9 @@ const fn matched(error: Error) -> &'static str {
             "Close each class with `]`, or write `\\[` where escapes are read for a bracket that stands for itself."
         }
         Error::Backward => "Write each range of a class from its lower end, as `[a-z]`.",
+        Error::UnknownForm { .. } => {
+            "Write each slot as `{name}`, or as `{name:word}` for the whole run up to white space."
+        }
         _ => "Write it from its root down, its segments parted by `/`, with no `..` and no `\\`.",
     }
 }
@@ -76,6 +79,10 @@ mod tests {
             (
                 Error::Backward,
                 "Write each range of a class from its lower end, as `[a-z]`.",
+            ),
+            (
+                Error::UnknownForm { at: 4 },
+                "Write each slot as `{name}`, or as `{name:word}` for the whole run up to white space.",
             ),
             (Error::Absolute, below),
             (Error::Parent, below),
