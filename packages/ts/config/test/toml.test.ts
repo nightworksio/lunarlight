@@ -98,10 +98,10 @@ describe('a TOML reader refusal', () => {
         expect(missing('x = 1\n', 0, 0, 'missing field `b`')).toEqual(['b']);
         expect(missing('x = 1\n', 0, 1, 'missing field `b`')).toEqual(['x', 'b']);
         expect(missing('[a]\n', 0, 3, 'unknown field `b`')).toEqual(['a']);
-        expect(missing('= 1\n', 0, 0, 'unquoted keys cannot be empty')).toBe(undefined);
-        expect(missingKey('missing field `')).toBe(undefined);
+        expect(missing('= 1\n', 0, 0, 'unquoted keys cannot be empty')).toBeUndefined();
+        expect(missingKey('missing field `')).toBeUndefined();
         expect(missingKey('missing field ``')).toBe('');
-        expect(missingKey('no field `a`')).toBe(undefined);
+        expect(missingKey('no field `a`')).toBeUndefined();
     });
 
     test('is told by the words its message starts with', () => {
