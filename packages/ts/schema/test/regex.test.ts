@@ -262,3 +262,62 @@ test('a class is merged and complemented over every code point', () => {
     expect(Class.escaped('x')).toBeUndefined();
     expect(Class.one(7).holds(7)).toBe(true);
 });
+
+test('a word character is an ASCII letter, digit or underscore, each to its last', () => {
+    for (const one of ['0', '9', 'A', 'Z', 'a', 'z', '_']) {
+        expect(found('^\\b', one), one).toBe(true);
+    }
+    for (const one of ['/', ':', '@', '[', '`', '{']) {
+        expect(found('^\\b', one), one).toBe(false);
+    }
+});
+
+test('a pattern is refused where it uses what the reader does not take, and only then', () => {
+    for (const taken of [
+        '(?<_a>x)',
+        '(?<$a>x)',
+        '[a-a]',
+        '\\u{10FFFF}',
+        '(a)'.repeat(MOST_GROUPS + 1),
+    ]) {
+        expect(Regex.compile(taken, 2_000), taken).toBeInstanceOf(Regex);
+    }
+    for (const untaken of [
+        '^*',
+        '$+',
+        '\\b?',
+        '^{1}',
+        '(?<=a)',
+        '(?<!a)',
+        'a{2,x}',
+        '\\1',
+        '\\k<a>',
+        '\\p{L}',
+        '[\\B]',
+        '[\\1]',
+        '[\\p{L}]',
+        '\\u{110000}',
+    ]) {
+        expect(Regex.compile(untaken, 2_000), untaken).toBe('pattern');
+    }
+});
+
+test('two escapes are one character where they are a pair of surrogates, and only then', () => {
+    expect(found('^\\ud800\\udc00$', '\u{10000}')).toBe(true);
+    expect(found('^\\udbff\\udfff$', '\u{10ffff}')).toBe(true);
+    for (const [pattern, text] of [
+        ['^\\udc00\\udc00$', '\udc00\udc00'],
+        ['^\\ud800\\ue000$', '\ud800'],
+        ['^\\u0041\\udc00$', 'A\udc00'],
+        ['^\\ud800xudc00$', '\ud800xudc00'],
+        ['^\\ud800\\xdc00$', '\ud800Ü00'],
+    ] as const) {
+        expect(found(pattern, text), pattern).toBe(true);
+    }
+});
+
+test('a pattern is held to its instructions and to the repetitions it writes', () => {
+    expect(Regex.compile('(){5}', 5)).toBeInstanceOf(Regex);
+    expect(Regex.compile('(){6}', 5)).toBe('too_large');
+    expect(Regex.compile('(){4}a{0,2}', 5)).toBe('too_large');
+});

@@ -134,3 +134,29 @@ test('a multiple is divided exactly', () => {
     expect(number('0.0001').precision()).toBe(1);
     expect(number('123.456').precision()).toBe(6);
 });
+
+test('what follows a number is not read as an exponent but after an e', () => {
+    expect(number('5x3').compare(number('5'))).toBe(0);
+    expect(number('5e3').compare(number('5000'))).toBe(0);
+    expect(() => Decimal.written('-')).toThrow(new RangeError('"-" writes no number'));
+});
+
+test('a multiple is found whatever the exponents of the two numbers', () => {
+    for (const [value, divisor, multiple] of [
+        ['0', '10', true],
+        ['1', '0.5', true],
+        ['1', '0.3', false],
+        ['100', '8', false],
+        ['1000', '8', true],
+        ['30', '6', true],
+        ['20', '6', false],
+    ] as const) {
+        expect(number(value).isMultipleOf(number(divisor)), `${value} ${divisor}`).toBe(multiple);
+    }
+});
+
+test('numbers with the same lead compare by their digits', () => {
+    expect(number('12').compare(number('13'))).toBe(-1);
+    expect(number('13').compare(number('12'))).toBe(1);
+    expect(number('12').compare(number('12.0'))).toBe(0);
+});

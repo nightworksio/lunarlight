@@ -5,6 +5,7 @@ import { expect, test } from 'vitest';
 
 import {
     type Field,
+    Limits,
     Schema,
     SchemaError,
     type Shape,
@@ -194,4 +195,169 @@ test('a tag is a string constant each branch holds and requires, as const or one
                 ' {"properties": {"kind": {"const": 2}}, "required": ["kind"]}]}',
         ),
     ).toEqual(inline({ kind: 'untagged', options: [kindOf(number('1')), kindOf(number('2'))] }));
+});
+
+/** The names of the types of the one document `name`, which says `schema`. */
+function named(name: string, schema: string): string[] {
+    return Schema.readAll(name, [[name, schema]])
+        .model()
+        .definitions()
+        .map((definition) => definition.name);
+}
+
+/** A branch of a union that holds `value` under `k`, requires it, and says `more` beside. */
+function branch(value: string, more = ''): string {
+    return `{"type": "object", "properties": {"k": {"const": "${value}"}}, "required": ["k"]${more}}`;
+}
+
+test('every keyword that has no place in a type is refused by its name', () => {
+    for (const [keyword, value] of [
+        ['not', '{}'],
+        ['if', '{}'],
+        ['then', '{}'],
+        ['else', '{}'],
+        ['contains', '{}'],
+        ['minContains', '1'],
+        ['maxContains', '1'],
+        ['patternProperties', '{"a": {}}'],
+        ['propertyNames', '{}'],
+        ['dependentSchemas', '{"a": {}}'],
+        ['dependentRequired', '{"a": ["b"]}'],
+    ]) {
+        expect(refused(`{"${keyword}": ${value}}`), keyword).toEqual([
+            'unmodelled',
+            `/${keyword}`,
+            keyword,
+        ]);
+    }
+});
+
+test('a reference beside any keyword that says what a value is says it twice', () => {
+    for (const [keyword, value] of [
+        ['type', '"string"'],
+        ['const', '"a"'],
+        ['enum', '["a"]'],
+        ['properties', '{}'],
+        ['additionalProperties', '{}'],
+        ['items', '{}'],
+        ['prefixItems', '[{}]'],
+        ['allOf', '[{}]'],
+        ['anyOf', '[{}]'],
+        ['oneOf', '[{}]'],
+    ]) {
+        expect(
+            refused(`{"$defs": {"A": {}}, "$ref": "#/$defs/A", "${keyword}": ${value}}`),
+            keyword,
+        ).toEqual(['unmodelled', '/$ref', '$ref']);
+    }
+});
+
+test('a document of definitions and what says nothing of a value is no type of its own', () => {
+    const defs = '"$defs": {"A": {"type": "string"}}';
+    for (const [keyword, value] of [
+        ['$schema', '"https://json-schema.org/draft/2020-12/schema"'],
+        ['$id', '"https://a.example/doc.json"'],
+        ['$anchor', '"a"'],
+        ['$comment', '"c"'],
+        ['title', '"t"'],
+        ['description', '"d"'],
+    ]) {
+        expect(named('doc.json', `{${defs}, "${keyword}": ${value}}`), keyword).toEqual(['A']);
+    }
+    expect(named('doc.json', `{${defs}, "type": "object"}`)).toEqual(['A', 'doc']);
+    expect(named('a/pet.v1.json', '{"type": "string"}')).toEqual(['pet.v1']);
+    expect(named('pet', '{"type": "string"}')).toEqual(['pet']);
+    expect(named('.pet', '{"type": "string"}')).toEqual(['.pet']);
+});
+
+test('a type is documented by its description, or its title where it has none', () => {
+    const model = Schema.read('{"$defs": {"A": {"title": "T", "type": "string"}}}').model();
+    expect(model.definition('A')?.doc).toBe('T');
+});
+
+test('a constant that is no scalar, a list of items alone and a number or integer are read so', () => {
+    expect(refused('{"const": [1]}')).toEqual(['unmodelled', '/const', 'const']);
+    expect(entry('{"items": {"type": "string"}}')).toEqual({ kind: 'list', item: STRING });
+    expect(entry('{"type": ["number", "integer"]}')).toEqual({
+        kind: 'number',
+        format: undefined,
+    });
+    expect(entry('{"properties": {"a": {}}, "additionalProperties": true}')).toEqual(
+        struct([field('a', ANY, false)]),
+    );
+    const tight = new Limits().nesting(1);
+    expect(
+        Schema.readAll('', [['', '{"additionalProperties": true}']], tight)
+            .model()
+            .entry(),
+    ).toEqual({ kind: 'map', value: ANY });
+});
+
+test('a null option says no more than its type, its words aside', () => {
+    expect(
+        entry('{"oneOf": [{"type": "string"}, {"type": "null", "description": "none"}]}'),
+    ).toEqual({ kind: 'nullable', inner: STRING });
+});
+
+test('a branch that reads as more than an object tags nothing', () => {
+    const kindOf = (other: string): string =>
+        (entry(`{"oneOf": [${branch('a')}, ${other}]}`) as { shape: Shape }).shape.kind;
+    expect(kindOf(branch('b'))).toBe('tagged');
+    for (const more of [
+        ', "anyOf": [{}, {"type": "object"}]',
+        ', "oneOf": [{}, {"type": "object"}]',
+        ', "enum": ["x"]',
+        ', "const": "x"',
+    ]) {
+        expect(kindOf(branch('b', more)), more).toBe('untagged');
+    }
+    expect(kindOf(branch('b').replace('"object"', '["object", "null"]'))).toBe('untagged');
+    const bare = '{"properties": {"k": {"const": "a"}}, "required": ["k"]}';
+    expect((entry(`{"oneOf": [${bare}, ${branch('b')}]}`) as { shape: Shape }).shape.kind).toBe(
+        'tagged',
+    );
+    expect(
+        entry(
+            '{"type": "object", "properties": {"k": {"const": "a"}}, "required": ["k"], "oneOf": [{"allOf": [{}]}]}',
+        ),
+    ).toEqual(struct([field('k', words('a'), true)]));
+});
+
+test('an option that holds no keywords keeps its place among the branches', () => {
+    const options = (schema: string): string[] =>
+        (
+            (entry(schema) as { shape: Shape }).shape as Extract<Shape, { kind: 'untagged' }>
+        ).options.map((one) => one.kind);
+    expect(options(`{"oneOf": [true, ${branch('a')}, ${branch('b')}]}`)).toEqual([
+        'any',
+        'inline',
+        'inline',
+    ]);
+    expect(
+        options(
+            `{"$defs": {"T": true}, "oneOf": [{"$ref": "#/$defs/T"}, ${branch('a')}, ${branch('b')}]}`,
+        ),
+    ).toEqual(['named', 'inline', 'inline']);
+});
+
+test('what the schema beside a union requires is a branch’s only where it joins its fields', () => {
+    const loose = (value: string): string =>
+        `{"type": "object", "properties": {"k": {"const": "${value}"}}}`;
+    const kind = (schema: string): string => (entry(schema) as { shape: Shape }).shape.kind;
+    expect(kind(`{"required": ["k"], "oneOf": [${loose('a')}, ${loose('b')}]}`)).toBe('untagged');
+    expect(
+        kind(
+            `{"properties": {"x": {}}, "required": ["k"], "oneOf": [${loose('a')}, ${loose('b')}]}`,
+        ),
+    ).toBe('tagged');
+});
+
+test('a branch is read through references alone, and stops at one that says more', () => {
+    const zz =
+        '{"type": "object", "properties": {"k": {"const": "y"}, "bad": {"not": {}}}, "required": ["k"]}';
+    expect(
+        refused(
+            `{"$defs": {"A": {"oneOf": [{"$ref": "#/$defs/Z"}, ${branch('x')}]}, "Z": {"$ref": "#/$defs/Zz", "type": "object"}, "Zz": ${zz}}}`,
+        ),
+    ).toEqual(['unmodelled', '/$defs/Z/$ref', '$ref']);
 });

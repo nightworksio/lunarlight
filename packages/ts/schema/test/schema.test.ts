@@ -290,3 +290,157 @@ test('a model names its types in the order of their code points, and finds each'
     expect(same({ a: [1] }, { a: [1] })).toBe(true);
     expect(same(null, {})).toBe(false);
 });
+
+test('a value off a keyword is named by that keyword', () => {
+    for (const [schema, value, keyword] of [
+        ['{"type": "string"}', '1', 'type'],
+        ['{"enum": ["a", 1]}', '"b"', 'enum'],
+        ['{"enum": [[1]]}', '"x"', 'enum'],
+        ['{"const": [1]}', '"x"', 'const'],
+        ['{"maxItems": 1}', '[1, 2]', 'maxItems'],
+        ['{"minItems": 2}', '[1]', 'minItems'],
+        ['{"maxProperties": 1}', '{"a": 1, "b": 2}', 'maxProperties'],
+        ['{"minProperties": 2}', '{"a": 1}', 'minProperties'],
+        ['{"exclusiveMinimum": 1}', '1', 'exclusiveMinimum'],
+        ['{"uniqueItems": true}', '[1, 2, 1]', 'uniqueItems'],
+        ['{"multipleOf": 6}', '20', 'multipleOf'],
+    ] as const) {
+        expect(Schema.read(schema).check(value)?.keyword, schema).toBe(keyword);
+    }
+    expect(Schema.read('{"uniqueItems": true}').check('[1, 2, 3]')).toBeUndefined();
+    expect(Schema.read('{"multipleOf": 0.5}').check('1')).toBeUndefined();
+});
+
+test('a length counts the characters of a string, each pair of surrogates one', () => {
+    const length = (text: string): string[] =>
+        [1, 2].flatMap((most) => {
+            const failure = Schema.read(`{"maxLength": ${most}, "minLength": ${most}}`).check(
+                JSON.stringify(text),
+            );
+            return failure === undefined ? [] : [`${failure.keyword} ${most}`];
+        });
+    expect(length('\u{10000}')).toEqual(['minLength 2']);
+    expect(length('\u{10ffff}')).toEqual(['minLength 2']);
+    expect(length('퟿')).toEqual(['maxLength 1']);
+});
+
+test('a value is checked within the work and the nesting the limits take, and to them', () => {
+    const work = (most: number): unknown =>
+        Schema.readAll('', [['', '{"enum": ["a"]}']], new Limits().work(most)).check('"a"');
+    expect(work(2)).toBeUndefined();
+    expect(refusal(() => work(1)).kind).toBe('too_much');
+    const nested = Schema.readAll('', [['', '{"items": {}}']], new Limits().nesting(2));
+    expect(nested.check('[1]')).toBeUndefined();
+    expect(
+        refusal(() =>
+            Schema.readAll('', [['', '{"items": {}}']], new Limits().nesting(1)).check('[1]'),
+        ).kind,
+    ).toBe('too_deep');
+});
+
+test('what this package hands itself is refused as its own fault, in words that say so', () => {
+    expect(() => held(['a'], 1)).toThrow(new RangeError('there is no item 1 of 1'));
+    expect(() => resolved('no/scheme', 'a')).toThrow(
+        new RangeError('"no/scheme" is no URI a reference resolves against'),
+    );
+    const document = parse('{"minimum": 1}');
+    const index = new Index([{ name: '', uri: uriOf(''), document }], new Limits());
+    const [member] = document.root().children;
+    expect(() => index.placedAt(0, member ?? document.root())).toThrow(
+        new RangeError('no schema was placed at byte 12'),
+    );
+});
+
+test('a schema of the wrong shape is refused at the keyword that is', () => {
+    const refused = (schema: string): [string, string | undefined] => {
+        const error = refusal(() => Schema.read(schema));
+        return [error.kind, error.keyword];
+    };
+    expect(refused('{"$id": "https://a.example/b#c"}')).toEqual(['invalid', '$id']);
+    expect(refused('{"$id": 1}')).toEqual(['invalid', '$id']);
+    expect(refused('{"$anchor": "a!"}')).toEqual(['invalid', '$anchor']);
+    expect(refused('{"allOf": {"a": {}}}')).toEqual(['invalid', 'allOf']);
+    expect(refused('{"maximum": "5"}')).toEqual(['invalid', 'maximum']);
+    expect(refused('{"type": {"a": "string"}}')).toEqual(['invalid', 'type']);
+    expect(refused('{"multipleOf": 1234567890.123456789}')).toEqual(['too_large', 'multipleOf']);
+    expect(Schema.read('{"multipleOf": 12345678.9012345678}').check('0')).toBeUndefined();
+    expect(Schema.read('{"$anchor": "a_.-9", "$id": "https://a.example/b"}').check('1')).toBe(
+        undefined,
+    );
+});
+
+test('a schema that reaches itself through any keyword applied in place is a cycle', () => {
+    for (const schema of [
+        '{"allOf": [{}, {"$ref": "#"}]}',
+        '{"anyOf": [{"$ref": "#"}]}',
+        '{"oneOf": [{"$ref": "#"}]}',
+        '{"not": {"$ref": "#"}}',
+        '{"if": {"$ref": "#"}}',
+        '{"dependentSchemas": {"a": {"$ref": "#"}}}',
+    ]) {
+        expect(refusal(() => Schema.read(schema)).kind, schema).toBe('cycle');
+    }
+});
+
+test('a schema reached many ways is walked once for a cycle', () => {
+    const levels = 40;
+    const defs = Object.fromEntries(
+        Array.from({ length: levels }, (_, at) => [
+            `d${at}`,
+            at === levels - 1
+                ? {}
+                : { allOf: [{ $ref: `#/$defs/d${at + 1}` }, { $ref: `#/$defs/d${at + 1}` }] },
+        ]),
+    );
+    const started = performance.now();
+    expect(Schema.read(JSON.stringify({ $defs: defs, $ref: '#/$defs/d0' }))).toBeInstanceOf(Schema);
+    expect(performance.now() - started).toBeLessThan(5_000);
+});
+
+test('two values are the same only where both are objects or lists, part for part', () => {
+    expect(same(1, {})).toBe(false);
+    expect(same({}, 1)).toBe(false);
+    expect(same({}, null)).toBe(false);
+    expect(same('', {})).toBe(false);
+    expect(
+        isStrings({
+            kind: 'enum',
+            values: [
+                { kind: 'string', text: 'a' },
+                { kind: 'number', written: '1' },
+            ],
+        }),
+    ).toBe(false);
+});
+
+test('a change inside a variant, a typed rest, a tuple or a nullable type is found', () => {
+    const changes = (before: string, after: string): unknown[] =>
+        compare(Schema.read(before).model(), Schema.read(after).model()).map((change) => [
+            change.at,
+            change.what,
+        ]);
+    const variant = (tag: string, x: string): string =>
+        `{"$defs": {"S": {"oneOf": [{"type": "object", "properties": {"${tag}": {"const": "a"}, "x": ${x}}, "required": ["${tag}"]}, {"type": "object", "properties": {"${tag}": {"const": "b"}}, "required": ["${tag}"]}]}}}`;
+    const string = '{"type": "string"}';
+    const integer = '{"type": "integer"}';
+    expect(changes(variant('k', string), variant('k', integer))).toEqual([['S(a).x', 'retyped']]);
+    expect(changes(variant('k', string), variant('t', string))).toEqual([['S', 'retyped']]);
+    const rest = (type: string): string =>
+        `{"$defs": {"S": {"type": "object", "properties": {"a": {}}, "additionalProperties": ${type}}}}`;
+    expect(changes(rest(string), rest(integer))).toEqual([['S{}', 'retyped']]);
+    expect(changes(rest('false'), rest(string))).toEqual([['S', 'opened']]);
+    const tuple = (items: string): string => `{"$defs": {"S": {"prefixItems": [${items}]}}}`;
+    expect(changes(tuple(string), tuple(`${string}, ${string}`))).toEqual([['S', 'retyped']]);
+    const alias = (type: string): string => `{"$defs": {"S": ${type}}}`;
+    expect(changes(alias('{"type": ["string", "null"]}'), alias(integer))).toEqual([
+        ['S', 'no_longer_nullable'],
+        ['S', 'retyped'],
+    ]);
+    expect(changes(alias(string), alias('{"type": ["integer", "null"]}'))).toEqual([
+        ['S', 'now_nullable'],
+        ['S', 'retyped'],
+    ]);
+    expect(changes(alias('{"type": "number"}'), alias(string))).toEqual([['S', 'retyped']]);
+    expect(changes(alias(string), alias('{"type": "number"}'))).toEqual([['S', 'retyped']]);
+    expect(changes(alias('{"enum": ["a"]}'), alias(integer))).toEqual([['S', 'retyped']]);
+});
