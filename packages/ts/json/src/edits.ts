@@ -2,7 +2,7 @@
 // are.
 
 import { inspectedAs } from '@nightworksio/lunarlight-secret';
-import { lossy, utf8 } from '@nightworksio/lunarlight-bytes';
+import { joined, lossy, utf8 } from '@nightworksio/lunarlight-bytes';
 
 import { JsonError } from './error.ts';
 
@@ -113,17 +113,6 @@ export class Edits {
 }
 
 inspectedAs(Edits, 'Edits', (edits) => edits.toJSON());
-
-/** `parts`, one after another. */
-export function joined(parts: readonly Uint8Array[]): Uint8Array {
-    const out = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
-    let at = 0;
-    for (const part of parts) {
-        out.set(part, at);
-        at += part.length;
-    }
-    return out;
-}
 
 /** Whether a character of `bytes` starts at `at`, or `at` is their end. */
 function boundary(bytes: Uint8Array, at: number): boolean {

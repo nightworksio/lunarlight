@@ -12,12 +12,12 @@
 // its own positions, as an editor's buffer does, replays them there. Every byte no edit touched is
 // kept as it was, and an edit that undoes one before it leaves no change behind.
 
-import { lossy, same, utf8 } from '@nightworksio/lunarlight-bytes';
+import { joined, lossy, same, utf8 } from '@nightworksio/lunarlight-bytes';
 import { inspectedAs } from '@nightworksio/lunarlight-secret';
 
 import type { Document } from './document.ts';
 import type { Step } from './edit.ts';
-import { Edits, joined } from './edits.ts';
+import { Edits } from './edits.ts';
 import type { NewValue } from './new.ts';
 import { Limits, parse } from './parse.ts';
 import type { Layout } from './style.ts';
