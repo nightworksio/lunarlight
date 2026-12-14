@@ -1,0 +1,11 @@
+{
+  "component": "json",
+  "case": "where/object/an-object-is-read",
+  "input": {
+    "text": "\ufeff {\"a\": [1]}",
+    "object": true
+  },
+  "expect": {
+    "ok": null
+  }
+}

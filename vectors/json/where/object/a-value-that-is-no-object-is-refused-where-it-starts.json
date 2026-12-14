@@ -1,0 +1,15 @@
+{
+  "component": "json",
+  "case": "where/object/a-value-that-is-no-object-is-refused-where-it-starts",
+  "input": {
+    "text": "\n [1]",
+    "object": true
+  },
+  "expect": {
+    "ok": {
+      "error": "not_an_object",
+      "at": 2,
+      "line": 2
+    }
+  }
+}

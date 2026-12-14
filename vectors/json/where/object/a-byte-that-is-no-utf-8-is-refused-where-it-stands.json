@@ -1,0 +1,15 @@
+{
+  "component": "json",
+  "case": "where/object/a-byte-that-is-no-utf-8-is-refused-where-it-stands",
+  "input": {
+    "base64": "ewoiwyI6IDF9",
+    "object": true
+  },
+  "expect": {
+    "ok": {
+      "error": "unexpected",
+      "at": 3,
+      "line": 2
+    }
+  }
+}

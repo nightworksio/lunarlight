@@ -65,6 +65,12 @@
 //!   read as `parse_unique` reads it: refused as `repeated`, at the later
 //!   key of the first key an object has twice, once it is within its
 //!   limits and read as JSON. It is `false` where it is left out.
+//! - `where/…` may have `object`, `true` where the text's bytes are read
+//!   as `parse_object` reads them: past the limits before a byte is read,
+//!   `unexpected` at the first byte that is no part of a UTF-8 character,
+//!   as `unique` then, and `not_an_object` at a value that is none. It is
+//!   `false` where it is left out, and with it `base64` may stand for
+//!   `text`, for bytes that are no UTF-8.
 //! - `duration/…`: `input` is `{ "text", "unit" }`, `unit` being the symbol
 //!   of a unit of time as `units` writes it: `ms`, `s`, `m`, `h`, `d` or
 //!   `w`. `expect` is `{ "ok": "<nanoseconds>" }`, the span of time
@@ -108,8 +114,9 @@ mod runner {
     use lunarlight_json::rpc::{self, Batched, Call, Failure, Id, Invalid, Params, Reply, Version};
     use lunarlight_json::{
         Document, Edits, Error, Indent, Integers, Limits, LineEnd, New, Node, Options, Pointer,
-        Session, Step, Unit, Value, parse, parse_unique,
+        Session, Step, Unit, Value, parse, parse_object, parse_unique,
     };
+    use lunarlight_testkit::vectors::described::unbase64;
     use lunarlight_testkit::vectors::{Bounds, Vector};
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
@@ -140,6 +147,9 @@ mod runner {
         value: Json,
         #[serde(default)]
         unique: bool,
+        #[serde(default)]
+        object: bool,
+        base64: Option<String>,
     }
 
     /// One edit of a session, with the fields its method takes.
@@ -169,6 +179,20 @@ mod runner {
             } else {
                 parse(&self.text, &self.options())
             }
+        }
+
+        /// Where the text is refused, read as the case asks: its bytes as
+        /// one object where it is `object`, from `base64` where it gives
+        /// them so.
+        fn refused(&self) -> Option<Error> {
+            if !self.object {
+                return self.document().err();
+            }
+            let bytes = match &self.base64 {
+                Some(written) => unbase64(written).expect("the base64 is base64"),
+                None => self.text.clone().into_bytes(),
+            };
+            parse_object(&bytes, &self.options()).err()
         }
 
         fn bounds(&self) -> Limits {
@@ -283,7 +307,7 @@ mod runner {
         } else if case.starts_with("pointer/") {
             Ok(pointer(case, input))
         } else if case.starts_with("where/") {
-            Ok(input.document().err().map_or(
+            Ok(input.refused().map_or(
                 Json::Null,
                 |error| json!({ "error": error.kind(), "at": error.at(), "line": error.line() }),
             ))

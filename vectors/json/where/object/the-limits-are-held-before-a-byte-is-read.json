@@ -1,0 +1,19 @@
+{
+  "component": "json",
+  "case": "where/object/the-limits-are-held-before-a-byte-is-read",
+  "input": {
+    "base64": "eyJhIjogIv8iLCAiYiI6IDF9",
+    "object": true,
+    "limits": {
+      "bytes": 16,
+      "depth": 64
+    }
+  },
+  "expect": {
+    "ok": {
+      "error": "too_large",
+      "at": 16,
+      "line": 1
+    }
+  }
+}

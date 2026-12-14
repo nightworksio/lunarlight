@@ -1,0 +1,15 @@
+{
+  "component": "json",
+  "case": "where/object/a-key-twice-is-refused-at-the-later-key",
+  "input": {
+    "text": "{\"a\": 1, \"a\": 2}",
+    "object": true
+  },
+  "expect": {
+    "ok": {
+      "error": "repeated",
+      "at": 9,
+      "line": 1
+    }
+  }
+}
