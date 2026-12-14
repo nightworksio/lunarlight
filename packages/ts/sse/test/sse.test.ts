@@ -175,3 +175,34 @@ test('nothing that walks an event, a frame or a parser shows the data', () => {
         expect(JSON.stringify(held)).not.toContain('sk_live_secret');
     }
 });
+
+test('an empty chunk between a carriage return and its line feed leaves them one line end', () => {
+    const parser = new Parser();
+    const events: Event[] = [];
+    for (const chunk of ['data: a\r', '', '\ndata: b\n\n']) {
+        parser.feed(utf8(chunk), events);
+    }
+    expect(events.map((event) => event.data)).toEqual(['a\nb']);
+});
+
+test('what a line sets is kept when its chunk is filled again', () => {
+    const parser = new Parser();
+    const events: Event[] = [];
+    const chunk = utf8('event: a\nid: b\ndata: c\n');
+    parser.feed(chunk, events);
+    chunk.fill(0x78);
+    parser.feed(utf8('\n'), events);
+    expect(events.map((event) => [event.name, event.id, event.data])).toEqual([['a', 'b', 'c']]);
+});
+
+test('a field of no known name asks for no wait, whatever its value', () => {
+    const parser = new Parser();
+    parser.feed(utf8('wait: 5\n:7\n\n'), []);
+    expect(parser.finish().retry).toBeUndefined();
+});
+
+test('a wait no reader takes says why', () => {
+    expect(() => new Frame().retry(-1)).toThrow(
+        new RangeError('a wait is a whole number of milliseconds, and not negative'),
+    );
+});

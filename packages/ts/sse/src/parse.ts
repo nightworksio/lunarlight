@@ -144,8 +144,11 @@ export class Parser {
     #pending: Uint8Array = NONE;
     /** Whether the stream's first bytes may still be a byte order mark. */
     #opening = true;
-    /** Whether the last byte read was a carriage return, which a line feed after it belongs to. */
-    #afterReturn = false;
+    /**
+     * Whether the last byte read was a carriage return, which a line feed after it belongs to:
+     * nothing before the first line end.
+     */
+    #afterReturn: boolean | undefined;
     /** The data buffer: each `data` value, and `\n` after each. */
     #data: Uint8Array[] = [];
     #dataLength = 0;
@@ -216,7 +219,8 @@ export class Parser {
             return;
         }
         this.#pending = joined([this.#pending, chunk]);
-        if (this.#pending.length < BOM.length && startsWith(BOM, this.#pending)) {
+        // Held while it is the byte order mark or a start of it, which only the next byte settles.
+        if (startsWith(BOM, this.#pending)) {
             return;
         }
         this.#opening = false;
@@ -232,10 +236,8 @@ export class Parser {
             rest = rest[0] === LF ? rest.subarray(1) : rest;
         }
         for (let end = lineEnd(rest); end < rest.length; end = lineEnd(rest)) {
-            const line =
-                this.#pending.length === 0
-                    ? rest.subarray(0, end)
-                    : joined([this.#pending, rest.subarray(0, end)]);
+            // A copy, so what the line sets outlives the chunk, which its caller may fill again.
+            const line = joined([this.#pending, rest.subarray(0, end)]);
             this.#pending = NONE;
             this.#within(line.length);
             this.#take(line, events);
@@ -277,21 +279,19 @@ export class Parser {
             this.#dispatch(events);
             return;
         }
+        // A comment's field is the empty name, which no field has.
         const colon = line.indexOf(COLON);
-        if (colon === 0) {
-            return;
-        }
         const field = lossy(colon === -1 ? line : line.subarray(0, colon));
         let value = colon === -1 ? NONE : line.subarray(colon + 1);
         if (value[0] === SPACE) {
             value = value.subarray(1);
         }
         if (field === 'event') {
-            this.#name = value.slice();
+            this.#name = value;
         } else if (field === 'data') {
             this.#gather(value);
         } else if (field === 'id' && !value.includes(0)) {
-            this.#id = value.slice();
+            this.#id = value;
         } else if (field === 'retry') {
             this.#retry = milliseconds(value) ?? this.#retry;
         }
@@ -302,7 +302,7 @@ export class Parser {
         if (this.#dataLength + value.length > this.#event) {
             throw new SseError('event_too_large', this.#event);
         }
-        this.#data.push(value.slice(), Uint8Array.of(LF));
+        this.#data.push(value, Uint8Array.of(LF));
         this.#dataLength += value.length + 1;
     }
 
@@ -339,9 +339,9 @@ function lineEnd(bytes: Uint8Array): number {
     return end === -1 ? bytes.length : end;
 }
 
-/** Whether `bytes` start with `prefix`. */
+/** Whether `bytes` start with `prefix`: a byte of `prefix` past the end of `bytes` is none of them. */
 function startsWith(bytes: Uint8Array, prefix: Uint8Array): boolean {
-    return prefix.length <= bytes.length && prefix.every((byte, at) => bytes[at] === byte);
+    return prefix.every((byte, at) => bytes[at] === byte);
 }
 
 /**
@@ -351,9 +351,10 @@ function startsWith(bytes: Uint8Array, prefix: Uint8Array): boolean {
 function milliseconds(value: Uint8Array): number | undefined {
     let sum = 0;
     for (const byte of value) {
-        if (byte < 0x30 || byte > 0x39 || sum > MOST_RETRY) {
+        if (byte < 0x30 || byte > 0x39) {
             return undefined;
         }
+        // Once past the most, it stays past it, however many digits follow.
         sum = sum * 10 + (byte - 0x30);
     }
     return value.length === 0 || sum > MOST_RETRY ? undefined : sum;
