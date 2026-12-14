@@ -734,7 +734,11 @@ lunarlight/
   post written for each vendor, the request of every message within the
   vendor's bounds, Discord and Matrix pinging exactly whom the post names,
   one message where the target cuts to one, and a webhook's URL shown by
-  its origin alone, and any answer read), five of
+  its origin alone, and any answer read), `chat_inbox` (any bytes read as
+  a delivery of Slack, Discord, Matrix and Teams, each vouched for by a
+  delivery the target signed and verified, a token presented, or a token
+  the Bot Framework's rules took, and refused as `unvouched` where another
+  service's delivery vouches for it), five of
   `markdown` (`parse` in every combination of its options, front matter
   read and one field written back, `chat` over every kind of profile, a
   text cut into parts that each fit, and HTML read into its three forms),
