@@ -1,0 +1,35 @@
+{
+  "component": "chat",
+  "case": "post/ntfy/title-alone",
+  "input": {
+    "target": {
+      "vendor": "ntfy",
+      "base": "https://ntfy.example",
+      "place": "deploys_42"
+    },
+    "post": {
+      "title": "Disk *full*",
+      "markdown": ""
+    }
+  },
+  "expect": {
+    "ok": {
+      "title": "Disk *full*",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://ntfy.example/",
+          "headers": [
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "body": {
+            "topic": "deploys_42",
+            "title": "Disk *full*",
+            "message": "Disk *full*"
+          },
+          "repeatable": false
+        }
+      ]
+    }
+  }
+}

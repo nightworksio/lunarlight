@@ -1,0 +1,18 @@
+{
+  "component": "chat",
+  "case": "post/ntfy/server-not-a-base",
+  "input": {
+    "target": {
+      "vendor": "ntfy",
+      "base": "ntfy.example",
+      "place": "deploys_42"
+    },
+    "post": {
+      "title": "t",
+      "markdown": "x"
+    }
+  },
+  "expect": {
+    "error": "bad_url"
+  }
+}

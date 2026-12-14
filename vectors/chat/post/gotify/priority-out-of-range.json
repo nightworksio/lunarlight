@@ -1,0 +1,19 @@
+{
+  "component": "chat",
+  "case": "post/gotify/priority-out-of-range",
+  "input": {
+    "target": {
+      "vendor": "gotify",
+      "base": "https://gotify.example",
+      "token": "AbCdEf.123",
+      "priority": 11
+    },
+    "post": {
+      "title": "t",
+      "markdown": "x"
+    }
+  },
+  "expect": {
+    "error": "bad_priority"
+  }
+}

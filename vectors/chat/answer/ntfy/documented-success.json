@@ -1,0 +1,25 @@
+{
+  "component": "chat",
+  "case": "answer/ntfy/documented-success",
+  "input": {
+    "target": {
+      "vendor": "ntfy",
+      "base": "https://ntfy.example",
+      "place": "deploys_42"
+    },
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"id\":\"sPs71M8A2T\",\"time\":1643935928,\"expires\":1643979128,\"event\":\"message\",\"topic\":\"deploys_42\",\"message\":\"Backup done\"}"
+  },
+  "expect": {
+    "ok": {
+      "id": "sPs71M8A2T",
+      "permalink": null
+    }
+  }
+}

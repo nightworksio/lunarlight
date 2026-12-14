@@ -1,0 +1,20 @@
+{
+  "component": "chat",
+  "case": "answer/gotify/id-as-text-not-kept",
+  "input": {
+    "target": {
+      "vendor": "gotify",
+      "base": "https://gotify.example",
+      "token": "AbCdEf.123"
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"id\":\"25\"}"
+  },
+  "expect": {
+    "ok": {
+      "id": null,
+      "permalink": null
+    }
+  }
+}

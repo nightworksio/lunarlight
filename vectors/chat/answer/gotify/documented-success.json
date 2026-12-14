@@ -1,0 +1,25 @@
+{
+  "component": "chat",
+  "case": "answer/gotify/documented-success",
+  "input": {
+    "target": {
+      "vendor": "gotify",
+      "base": "https://gotify.example",
+      "token": "AbCdEf.123"
+    },
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"appid\":5,\"date\":\"2018-02-27T19:36:10.5045044+01:00\",\"extras\":{},\"id\":25,\"message\":\"Backup done\",\"priority\":5,\"title\":\"Backup\"}"
+  },
+  "expect": {
+    "ok": {
+      "id": "25",
+      "permalink": null
+    }
+  }
+}

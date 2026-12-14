@@ -27,3 +27,7 @@ truth, and the vectors and every implementation follow it together.
 | Matrix | sending `m.room.message` under a transaction id, threads, mentions, and an event's 65,536 bytes | [Client-server API](https://spec.matrix.org/latest/client-server-api/) |
 | Mastodon | posting a status, its options, `in_reply_to_id` and `Idempotency-Key` | [statuses](https://docs.joinmastodon.org/methods/statuses/#create) |
 | Mastodon | 500 characters, each web address counted as 23 | [instance](https://docs.joinmastodon.org/methods/instance/#v2), `configuration.statuses` |
+| ntfy | publishing as JSON, the topic in the body, `click`, `priority` and an access token | [Publish as JSON](https://docs.ntfy.sh/publish/#publish-as-json); [Message priority](https://docs.ntfy.sh/publish/#message-priority); [Access tokens](https://docs.ntfy.sh/publish/#access-tokens) |
+| ntfy | 4096 bytes of a message, and the codes of its errors | [Message limits](https://docs.ntfy.sh/config/#message-limits); [Limitations](https://docs.ntfy.sh/publish/#limitations) |
+| Gotify | posting a message with `X-Gotify-Key`, its priority and its answer | [Push messages](https://gotify.net/docs/pushmsg); [API](https://gotify.net/api-docs) |
+| Gotify | the message shown as Markdown, and the link a notice opens | [Message extras](https://gotify.net/docs/msgextras) |

@@ -1,0 +1,19 @@
+{
+  "component": "chat",
+  "case": "answer/ntfy/forbidden",
+  "input": {
+    "target": {
+      "vendor": "ntfy",
+      "base": "https://ntfy.example",
+      "place": "deploys_42"
+    },
+    "status": 403,
+    "headers": [],
+    "body": "{\"code\":40301,\"http\":403,\"error\":\"forbidden\",\"link\":\"https://ntfy.sh/docs/publish/#authentication\"}"
+  },
+  "expect": {
+    "error": "auth_failed",
+    "status": 403,
+    "code": "40301"
+  }
+}

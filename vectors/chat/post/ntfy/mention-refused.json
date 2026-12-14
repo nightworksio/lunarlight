@@ -1,0 +1,23 @@
+{
+  "component": "chat",
+  "case": "post/ntfy/mention-refused",
+  "input": {
+    "target": {
+      "vendor": "ntfy",
+      "base": "https://ntfy.example",
+      "place": "deploys_42"
+    },
+    "post": {
+      "title": "t",
+      "markdown": "x",
+      "mentions": [
+        {
+          "user": "ann"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "error": "bad_mention"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "component": "chat",
+  "case": "post/gotify/no-token",
+  "input": {
+    "target": {
+      "vendor": "gotify",
+      "base": "https://gotify.example",
+      "token": ""
+    },
+    "post": {
+      "title": "t",
+      "markdown": "x"
+    }
+  },
+  "expect": {
+    "error": "bad_token"
+  }
+}

@@ -1,0 +1,60 @@
+{
+  "component": "chat",
+  "case": "post/gotify/cut-into-two-notices",
+  "input": {
+    "target": {
+      "vendor": "gotify",
+      "base": "https://push.example/gotify/",
+      "token": "AbCdEf.123",
+      "limits": {
+        "first": 20
+      }
+    },
+    "post": {
+      "title": "Backup",
+      "markdown": "Nightly backup ran.\n\nIt took 4 minutes."
+    }
+  },
+  "expect": {
+    "ok": {
+      "title": "Backup",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://push.example/gotify/message",
+          "headers": [
+            "X-Gotify-Key: AbCdEf.123",
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "body": {
+            "title": "Backup",
+            "message": "Nightly backup ran\\.",
+            "extras": {
+              "client::display": {
+                "contentType": "text/markdown"
+              }
+            }
+          },
+          "repeatable": false
+        },
+        {
+          "method": "POST",
+          "url": "https://push.example/gotify/message",
+          "headers": [
+            "X-Gotify-Key: AbCdEf.123",
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "body": {
+            "message": "It took 4 minutes\\.",
+            "extras": {
+              "client::display": {
+                "contentType": "text/markdown"
+              }
+            }
+          },
+          "repeatable": false
+        }
+      ]
+    }
+  }
+}

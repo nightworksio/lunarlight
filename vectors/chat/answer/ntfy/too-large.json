@@ -1,0 +1,19 @@
+{
+  "component": "chat",
+  "case": "answer/ntfy/too-large",
+  "input": {
+    "target": {
+      "vendor": "ntfy",
+      "base": "https://ntfy.example",
+      "place": "deploys_42"
+    },
+    "status": 413,
+    "headers": [],
+    "body": "{\"code\":41301,\"http\":413,\"error\":\"invalid request: request entity too large\"}"
+  },
+  "expect": {
+    "error": "too_large",
+    "status": 413,
+    "code": "41301"
+  }
+}

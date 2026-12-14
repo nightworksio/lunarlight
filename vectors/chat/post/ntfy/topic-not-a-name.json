@@ -1,0 +1,18 @@
+{
+  "component": "chat",
+  "case": "post/ntfy/topic-not-a-name",
+  "input": {
+    "target": {
+      "vendor": "ntfy",
+      "base": "https://ntfy.example",
+      "place": "deploys/42"
+    },
+    "post": {
+      "title": "t",
+      "markdown": "x"
+    }
+  },
+  "expect": {
+    "error": "bad_place"
+  }
+}

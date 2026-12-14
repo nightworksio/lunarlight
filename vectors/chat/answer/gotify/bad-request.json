@@ -1,0 +1,18 @@
+{
+  "component": "chat",
+  "case": "answer/gotify/bad-request",
+  "input": {
+    "target": {
+      "vendor": "gotify",
+      "base": "https://gotify.example",
+      "token": "AbCdEf.123"
+    },
+    "status": 400,
+    "headers": [],
+    "body": "{\"error\":\"Bad Request\",\"errorCode\":400,\"errorDescription\":\"Field 'message' is required\"}"
+  },
+  "expect": {
+    "error": "refused",
+    "status": 400
+  }
+}

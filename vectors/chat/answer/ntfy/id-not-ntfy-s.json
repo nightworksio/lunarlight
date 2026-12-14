@@ -1,0 +1,20 @@
+{
+  "component": "chat",
+  "case": "answer/ntfy/id-not-ntfy-s",
+  "input": {
+    "target": {
+      "vendor": "ntfy",
+      "base": "https://ntfy.example",
+      "place": "deploys_42"
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"id\":\"a-b\"}"
+  },
+  "expect": {
+    "ok": {
+      "id": null,
+      "permalink": null
+    }
+  }
+}

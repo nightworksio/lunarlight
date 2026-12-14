@@ -1,0 +1,19 @@
+{
+  "component": "chat",
+  "case": "answer/ntfy/rate-limited",
+  "input": {
+    "target": {
+      "vendor": "ntfy",
+      "base": "https://ntfy.example",
+      "place": "deploys_42"
+    },
+    "status": 429,
+    "headers": [],
+    "body": "{\"code\":42901,\"http\":429,\"error\":\"limit reached: too many requests\",\"link\":\"https://ntfy.sh/docs/publish/#limitations\"}"
+  },
+  "expect": {
+    "error": "rate_limited",
+    "status": 429,
+    "code": "42901"
+  }
+}

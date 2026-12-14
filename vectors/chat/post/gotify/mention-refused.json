@@ -1,0 +1,23 @@
+{
+  "component": "chat",
+  "case": "post/gotify/mention-refused",
+  "input": {
+    "target": {
+      "vendor": "gotify",
+      "base": "https://gotify.example",
+      "token": "AbCdEf.123"
+    },
+    "post": {
+      "title": "t",
+      "markdown": "x",
+      "mentions": [
+        {
+          "role": "ops"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "error": "bad_mention"
+  }
+}
