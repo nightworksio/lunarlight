@@ -4,7 +4,7 @@ import { codes } from '@nightworksio/lunarlight-problem';
 import { expect, test } from 'vitest';
 
 import { source } from '../../tools/files.ts';
-import { byBytes, item, whole } from '../src/chars.ts';
+import { item, whole } from '../src/chars.ts';
 import { LOCALES } from '../src/data.ts';
 import { mistaken } from '../src/mf2.ts';
 import {
@@ -220,15 +220,7 @@ test('each error explains itself as a problem', () => {
     expect(error.explain(CODES.BAD_MESSAGE).what).toBe('Something is wrong with the message.');
 });
 
-test('names are ordered by their bytes, and text is measured as Rust does', () => {
-    expect(['b', '\u{10000}', '', 'a', 'ab'].sort(byBytes)).toEqual([
-        'a',
-        'ab',
-        'b',
-        '',
-        '\u{10000}',
-    ]);
-    expect(byBytes('a', 'a')).toBe(0);
+test('text is measured as Rust does', () => {
     expect(whole('a\udc00')).toBe('a�');
     expect([item('ab', 1, 'z'), item('ab', 2, 'z'), item('ab', -1, 'z')]).toEqual(['b', 'z', 'z']);
 });

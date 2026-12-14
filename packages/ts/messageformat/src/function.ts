@@ -1,7 +1,8 @@
 // The values a message is given, and the application's own functions.
+import { byBytes } from '@nightworksio/lunarlight-bytes';
 import type { Direction, Tag } from '@nightworksio/lunarlight-locale';
 
-import { byBytes, whole } from './chars.ts';
+import { whole } from './chars.ts';
 import { Decimal } from './decimal.ts';
 import { type ErrorKind, isFunctionKind } from './error.ts';
 import { MessageNumber } from './number.ts';

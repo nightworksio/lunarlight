@@ -89,22 +89,6 @@ export function nfc(text: string): string {
     return text.normalize('NFC');
 }
 
-/**
- * -1, 0 or 1, as `one` is before, the same as or after `other` in the order of their bytes of
- * UTF-8, which is the order of their code points, and the order every language sorts names in.
- * The order of UTF-16 code units puts a character past U+FFFF before U+E000.
- */
-export function byBytes(one: string, other: string): number {
-    const [a, b] = [points(one), points(other)];
-    for (let at = 0; at < Math.min(a.length, b.length); at++) {
-        const [x, y] = [item(a, at, 0), item(b, at, 0)];
-        if (x !== y) {
-            return x < y ? -1 : 1;
-        }
-    }
-    return Math.sign(a.length - b.length);
-}
-
 /** `text` with half a character as U+FFFD, which is what a string of Rust holds. */
 export function whole(text: string): string {
     return text.replace(/\p{Cs}/gu, '�');

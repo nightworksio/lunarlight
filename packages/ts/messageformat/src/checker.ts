@@ -1,9 +1,9 @@
 // What is wrong with a message that can be read: as a message of its language, and as a
 // translation. A finding is its kind, the name it is about and its place.
+import { byBytes } from '@nightworksio/lunarlight-bytes';
 import type { Tag } from '@nightworksio/lunarlight-locale';
 import { nearest } from '@nightworksio/lunarlight-named';
 
-import { byBytes } from './chars.ts';
 import { Decimal } from './decimal.ts';
 import { marksOf, unpaired } from './marks.ts';
 import { needs } from './needs.ts';
