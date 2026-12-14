@@ -105,7 +105,8 @@ export type Planned =
 export class Plan {
     readonly items: readonly Item[];
 
-    private constructor(items: readonly Item[]) {
+    /** The types `items` are, each by its place: as a planner makes them, or as a test builds them. */
+    constructor(items: readonly Item[]) {
         this.items = items;
     }
 
