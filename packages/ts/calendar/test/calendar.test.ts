@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { civil, days, daysIn } from '../src/index.ts';
+import { civil, days, daysIn, weekday } from '../src/index.ts';
 
 /** The milliseconds of a day. */
 const DAY = 86_400_000;
@@ -23,7 +23,7 @@ test('the calendar counts days both ways across every century', () => {
     }
 });
 
-test('every day from the year -400 to 400 and from 1800 to 2200 is the date the platform says', () => {
+test('every day from the year -400 to 400 and from 1800 to 2200 is the date and the weekday the platform says', () => {
     const wrong: number[] = [];
     for (const [from, until] of [
         [days(-400, 1, 1), days(401, 1, 1)],
@@ -36,7 +36,8 @@ test('every day from the year -400 to 400 and from 1800 to 2200 is the date the 
                 year !== date.getUTCFullYear() ||
                 month !== date.getUTCMonth() + 1 ||
                 day !== date.getUTCDate() ||
-                days(year, month, day) !== count
+                days(year, month, day) !== count ||
+                weekday(count) !== (date.getUTCDay() + 6) % 7
             ) {
                 wrong.push(count);
             }
@@ -66,4 +67,11 @@ test("a month's days are the Gregorian calendar's, run back past the year it was
     for (const month of [0, 13, -1, 1.5, Number.NaN]) {
         expect(daysIn(2024, month), String(month)).toBe(0);
     }
+});
+
+test('a weekday is Monday as 0, a week each side of 1970, and never a negative zero', () => {
+    expect([0, 1, 2, 3, 4, 5, 6, 7].map(weekday)).toEqual([3, 4, 5, 6, 0, 1, 2, 3]);
+    expect([-1, -2, -3, -4, -7, -10].map(weekday)).toEqual([2, 1, 0, 6, 3, 0]);
+    expect(Object.is(weekday(-10), 0)).toBe(true);
+    expect(weekday(days(2026, 12, 21))).toBe(0);
 });

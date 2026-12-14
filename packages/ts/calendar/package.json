@@ -1,6 +1,6 @@
 {
   "name": "@nightworksio/lunarlight-calendar",
-  "description": "The proleptic Gregorian calendar as numbers: a date as the days from 1970 and back, and the days of a month",
+  "description": "The proleptic Gregorian calendar as numbers: a date as the days from 1970 and back, the days of a month, and the day of the week",
   "version": "0.0.0",
   "private": true,
   "license": "LicenseRef-Hippocratic-3.0",

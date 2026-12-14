@@ -1,16 +1,17 @@
 # @nightworksio/lunarlight-calendar
 
 The proleptic Gregorian calendar as numbers: a date as the days from 1970 and
-back, and the days of a month. It counts the same days as the Rust crate
+back, the days of a month, and the day of the week. It counts the same days as the Rust crate
 `lunarlight-calendar`, and the shared vectors in `vectors/calendar` hold both
 to that. It runs in Node, in a browser and in a Cloudflare Worker.
 
 ```ts
-import { civil, days, daysIn } from '@nightworksio/lunarlight-calendar';
+import { civil, days, daysIn, weekday } from '@nightworksio/lunarlight-calendar';
 
 days(2000, 3, 1); // 11017
 civil(11_017); // [2000, 3, 1]
 daysIn(2100, 2); // 28
+weekday(11_017); // 2, a Wednesday
 ```
 
 A date is checked, compared and stepped through as a count of days, and a
@@ -24,6 +25,9 @@ apart.
 - `daysIn(year, month)` is the days of a month, and 0 for a month there is
   not: February has 29 in a year that is a multiple of 4 and not of 100, or
   of 400, the year 0 among them.
+- `weekday(count)` is the day of the week a count of days is, from 0 for
+  Monday to 6 for Sunday, as ISO 8601 orders a week, before 1970 as after
+  it.
 
 The days are counted in eras of 400 years, each of the same length, from a
 year that starts in March, so a leap day is the last of its year. Each takes

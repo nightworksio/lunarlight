@@ -51,3 +51,12 @@ export function daysIn(year: number, month: number): number {
     const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
     return [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1] ?? 0;
 }
+
+/**
+ * The day of the week of the day `count` days from 1 January 1970, from 0 for Monday to 6 for
+ * Sunday, in the order ISO 8601 counts a week in: 1 January 1970 was a Thursday, 3. A week is seven
+ * days before 1970 as after it, so a count before it is a weekday too.
+ */
+export function weekday(count: number): number {
+    return (((count + 3) % 7) + 7) % 7;
+}
