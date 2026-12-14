@@ -879,7 +879,14 @@ credential is a `Secret`, and nothing prints one.
   `doctor`'s report of the application's config and ports, behind an auth
   guard.
 - **Tracing.** `moth-otel`: a span for each request and job, sent over
-  OTLP where the host lets it, each attribute through `redact`.
+  OTLP where the host lets it, each attribute through `redact`. The core
+  tells each `Watch` an application is given of a request as it is read
+  and as it is answered, and of a job as it is due and as it ends; the
+  tracer is one, beginning a server span named by its route that carries
+  on the trace of the request's W3C `traceparent` and `tracestate`. A span
+  that ends waits in a queue of bounded length, which counts and drops
+  what it cannot hold, and the host sends what is held, as OTLP/HTTP in
+  JSON, through any client of the `Http` port.
 - **Metrics.** Counters and histograms, as Prometheus text natively and
   through Analytics Engine on Workers.
 - **An audit log.** Who did what to what, kept in the store.
