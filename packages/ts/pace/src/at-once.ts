@@ -58,30 +58,31 @@ export class AtOnce {
      * Waits for a place, which is had once this settles, or rejects with the reason of `signal` once
      * it is aborted, having left the queue.
      */
-    #enter(signal: AbortSignal | undefined): Promise<void> {
+    async #enter(signal: AbortSignal | undefined): Promise<void> {
         if (this.#inside < this.#most) {
             this.#inside++;
-            return Promise.resolve();
+            return;
         }
-        return new Promise((resolve, reject) => {
+        // Settles with whether a place was had: a wait given up has none to give back, and throws
+        // the reason of its signal below, as `throwIfAborted` gives it.
+        const placed = await new Promise<boolean>((resolve) => {
             let gaveUp = (): void => undefined;
             const entered = (): void => {
                 signal?.removeEventListener('abort', gaveUp);
-                resolve();
+                resolve(true);
             };
             gaveUp = () => {
                 // Still queued: a place is handed to it by taking it off the queue first, and
                 // `entered` stops this from being called before anything else happens.
                 this.#waiting.splice(this.#waiting.indexOf(entered), 1);
-                try {
-                    signal?.throwIfAborted();
-                } catch (reason) {
-                    reject(reason as Error);
-                }
+                resolve(false);
             };
             this.#waiting.push(entered);
             signal?.addEventListener('abort', gaveUp, { once: true });
         });
+        if (!placed) {
+            signal?.throwIfAborted();
+        }
     }
 
     /** Gives a place back: to the first that waits, where one does. */
