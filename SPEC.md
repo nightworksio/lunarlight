@@ -253,11 +253,14 @@ or a higher one, with ten exceptions:
    vectors.
    No core crate names an adapter but as a dev-dependency, unless its row
    in the table lists it: it takes the port, and whoever calls it hands
-   the adapter over. `testkit`'s row lists `store-spin`, whose `Bucket`
-   its fake bucket is written against, behind its `store-spin` feature.
+   the adapter over. `testkit`'s row lists `store-spin`, whose `Bucket`,
+   `Database` and `Server` its fakes are written against, behind its
+   `store-spin` feature, and `aws-lambda`, whose `Function` and `Serve`
+   its fakes are written against, behind its `aws-lambda` feature.
 2. `http`, `socket`, `locale`, `xml`, `json`, `yaml`, `sse`, `version`,
-   `schedule`, `csv`, `ident`, `gitconfig`, `schema` and `crypto` use
-   `problem`, in their own layer, behind their `problem` feature.
+   `codegen`, `schedule`, `csv`, `ident`, `gitconfig`, `schema` and
+   `crypto` use `problem`, in their own layer, behind their `problem`
+   feature.
 3. `secret`, `clock` and `rand` may use `port`, in their own layer, to
    write their ports, and `clock` and `rand` do: `port` names nothing, so
    no circle can close through it.
