@@ -1,5 +1,7 @@
-//! The suites of every key-value store and of every SQL database, as a
-//! component that serves them, which `component.rs` runs in Spin.
+//! The suites of every key-value store and of every SQL database, with
+//! those of a lease, of limits on requests coming in and of a key-value
+//! store kept in a table, as a component that serves them, which
+//! `component.rs` runs in Spin.
 
 #[cfg(all(target_os = "wasi", target_env = "p2"))]
 #[path = "../../lunarlight-egress-spin/examples/component/answer.rs"]
@@ -14,7 +16,9 @@ mod component {
         Answer, FailedKind, Kv, Sql, Stamped, Statement, StoreError, Value, Versionstamp,
     };
     use lunarlight_store_spin::{Bucket, Spin, SpinKv, SpinSql, SpinSqlite};
-    use lunarlight_testkit::conformance::{kv_conformance, sql_conformance};
+    use lunarlight_testkit::conformance::{
+        kv_conformance, lease_conformance, limit_conformance, sql_conformance, sql_kv_conformance,
+    };
     use wasip2::exports::http::incoming_handler::{Guest, IncomingRequest, ResponseOutparam};
 
     struct Component;
@@ -66,10 +70,16 @@ mod component {
         Ok(won.map_or_else(|| "lost".to_owned(), |stamp| format!("won {}", stamp.0)))
     }
 
-    /// What failed of the suite, of a key whose row something else wrote, and of
-    /// opening a store the manifest does not name.
+    /// What failed of the suites of every key-value store, of a lease and of
+    /// limits on requests coming in, of a key whose row something else wrote,
+    /// and of opening a store the manifest does not name.
     async fn suite(kv: &SpinKv<Spin, SystemRandom>) -> Result<String, StoreError> {
-        if let Err(failures) = kv_conformance().run(kv).await {
+        let suites = [
+            kv_conformance().run(kv).await,
+            lease_conformance().run(kv).await,
+            limit_conformance().run(kv).await,
+        ];
+        if let Some(failures) = suites.into_iter().find_map(Result::err) {
             return Ok(failures.to_string());
         }
         // The host stops where it is asked to count at such a row, so the row is
@@ -134,9 +144,15 @@ mod component {
         }
     }
 
-    /// What failed of the suite, and of a database the manifest does not name.
+    /// What failed of the suites of every SQL database and of a key-value
+    /// store kept in a table of one, and of a database the manifest does not
+    /// name.
     async fn sql_suite(sql: &SpinSql<SpinSqlite>) -> Result<String, StoreError> {
-        if let Err(failures) = sql_conformance().run(sql).await {
+        let suites = [
+            sql_conformance().run(sql).await,
+            sql_kv_conformance().run(sql).await,
+        ];
+        if let Some(failures) = suites.into_iter().find_map(Result::err) {
             return Ok(failures.to_string());
         }
         let not_given = SpinSql::new(SpinSqlite::new("lunarlight-not-given"), BUSY);
