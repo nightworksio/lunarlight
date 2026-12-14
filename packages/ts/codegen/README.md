@@ -2,10 +2,10 @@
 
 What a code generator writes for each language, as the Rust crate
 `lunarlight-codegen` writes it: names cased and kept clear of reserved words,
-string literals that say exactly their text, and indented lines with doc
-comments, for Rust, TypeScript, PHP and Python. It needs
-`@nightworksio/lunarlight-bytes` and `-shown`, and nothing of Node's: it runs
-in a Worker as it does in Node.
+string literals that say exactly their text, indented lines with doc
+comments, and a client's types from a schema's model, for Rust, TypeScript, PHP
+and Python. It needs `@nightworksio/lunarlight-bytes`, `-schema` and `-shown`,
+and nothing of Node's: it runs in a Worker as it does in Node.
 
 ```ts
 import { identifier, literal, Writer } from '@nightworksio/lunarlight-codegen';
@@ -41,6 +41,25 @@ new Writer('php').doc('What it says.').line(`const NOTE = ${literal('php', 'Say 
   writes doc comments and comments in each language's form, which nothing in
   their text can end early: `*/` in a block, `?>` in a PHP comment, a line
   separator, or a coding declaration in Python's first two lines.
+- `Generator` writes the types of a client from a schema's `Model`, a file
+  for each type, in the order of their paths: serde's structs and enums in
+  Rust, interfaces in TypeScript, final readonly classes with phpstan's types
+  in PHP (in the namespace given, `Types` by default) and dataclasses in
+  Python. A field that may be left out is told apart from one that may be
+  null in each. A type written in place is named by where it is
+  (`PetOwner`), the document's by the root given (`Root` by default), and a
+  name taken takes the first number from 2 that frees it. `kept` hands every
+  file to the language's grammar and throws an `Unread` for the first it does
+  not read.
+
+```ts
+import { Schema } from '@nightworksio/lunarlight-schema';
+import { Generator } from '@nightworksio/lunarlight-codegen';
+
+const model = Schema.read('{"type":"object","properties":{"name":{"type":"string"}}}').model();
+new Generator('typescript', { root: 'Pet' }).files(model);
+// [{ path: 'index.ts', … }, { path: 'pet.ts', text: '… export interface Pet {\n  name?: string;\n}\n' }]
+```
 
 A text that holds half of a character, a surrogate without its pair, is
 refused with a `HalfCharacter`, a `TypeError`, since the Rust crate takes text

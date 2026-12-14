@@ -2,11 +2,14 @@
 // shapes are written at the head of `crates/lunarlight-codegen/tests/vectors.rs`. The kind of a
 // case is its first directory, which `cases.ts` hands over as `kind`.
 
+import { Schema } from '@nightworksio/lunarlight-schema';
+
 import { type Fields, fields, list, optional, text } from '../../tools/vectors.ts';
 import {
     CASINGS,
     type Casing,
     cased,
+    Generator,
     identifier,
     isReserved,
     type Language,
@@ -73,9 +76,31 @@ export function answer(input: Fields): unknown {
         }
         case 'writer':
             return { text: written(fields(rest, ['language', 'indent', 'steps'])) };
+        case 'generate':
+            return {
+                files: generated(
+                    fields(rest, ['language', 'documents', 'entry', 'root', 'namespace']),
+                ),
+            };
         default:
             throw new TypeError(`no kind of case ${String(kind)}`);
     }
+}
+
+/** The files a generator writes for the schema `input` names. */
+function generated(input: Fields): unknown[] {
+    const { language: spoken, documents, entry, root, namespace } = input;
+    const given = list(documents).map((pair): readonly [string, string] => {
+        const [name, said] = list(pair);
+        return [text(name), text(said)];
+    });
+    const model = Schema.readAll(optional(entry) ?? given[0]?.[0] ?? '', given).model();
+    const [named, spaced] = [optional(root), optional(namespace)];
+    const generator = new Generator(language(spoken), {
+        ...(named === undefined ? {} : { root: named }),
+        ...(spaced === undefined ? {} : { namespace: spaced }),
+    });
+    return generator.files(model).map((file) => ({ path: file.path, text: file.text }));
 }
 
 function language(value: unknown): Language {

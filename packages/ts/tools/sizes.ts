@@ -51,8 +51,10 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // inserted, renamed or taken out. YAML is `yaml`'s and SHA-256 `bytes`'.
     config: 14_700,
     // The four languages' reserved words, each casing, the literal of each and the writer; the
-    // characters that show as nothing are `shown`'s.
-    codegen: 3_500,
+    // characters that show as nothing are `shown`'s. Raised for the generator of a client's types
+    // from a schema's model: the plan that names every type, and the writer of each language, near
+    // 4,500 of it; the model is `schema`'s.
+    codegen: 8_000,
     // A robots.txt read line by line, its groups gathered for a crawler, a path and a rule
     // percent-encoded alike and matched with one place to go back to, its steps counted; a sitemap
     // read through the XML reader and written with its escapes. UTF-8, the XML reader and a

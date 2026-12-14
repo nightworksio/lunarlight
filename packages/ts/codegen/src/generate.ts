@@ -1,0 +1,100 @@
+// The types of a client, written from a schema's model in each language, as the Rust crate's
+// `Generator` writes them.
+
+import type { Model } from '@nightworksio/lunarlight-schema';
+
+import type { Language } from './escape.ts';
+import type { File } from './generate/file.ts';
+import { phpFiles } from './generate/php.ts';
+import { byBytes, Plan } from './generate/plan.ts';
+import { pythonFiles } from './generate/python.ts';
+import { rustFiles } from './generate/rust.ts';
+import { typescriptFiles } from './generate/typescript.ts';
+import { identifier } from './reserved.ts';
+
+export type { File } from './generate/file.ts';
+
+/** What a generator is asked for beside its language. */
+export interface Options {
+    /** The name of the document's type where the model gives it none, `Root` by default. */
+    readonly root?: string;
+    /**
+     * The PHP namespace the classes are written in, its segments parted by `\` and each cased as a
+     * class's name is; `Types` where none holds a word.
+     */
+    readonly namespace?: string;
+}
+
+/** A file that a language's grammar did not read back, and what it said of it. */
+export class Unread extends Error {
+    readonly path: string;
+    readonly reason: string;
+
+    constructor(path: string, reason: string) {
+        super(`${path} is not read back: ${reason}`);
+        this.name = 'Unread';
+        this.path = path;
+        this.reason = reason;
+    }
+}
+
+/**
+ * Writes the types of a schema's {@link Model} in one language, a file for each type, as a client
+ * reads and writes the JSON the schema checks: serde's structs and enums in Rust, interfaces in
+ * TypeScript, final readonly classes with phpstan's types in PHP, and dataclasses in Python. A
+ * field that may be left out is told apart from one that may be null in each.
+ *
+ * ```ts
+ * const files = new Generator('typescript', { root: 'Pet' }).files(Schema.read(text).model());
+ * ```
+ */
+export class Generator {
+    readonly language: Language;
+    readonly #root: string;
+    readonly #namespace: string;
+
+    constructor(language: Language, options: Options = {}) {
+        this.language = language;
+        this.#root = options.root ?? 'Root';
+        const segments = (options.namespace ?? '')
+            .split('\\')
+            .flatMap((segment) => identifier('php', segment, 'pascal', 'type') ?? []);
+        this.#namespace = segments.length === 0 ? 'Types' : segments.join('\\');
+    }
+
+    /** The files of the types of `model`, in the order of their paths. */
+    files(model: Model): File[] {
+        const plan = Plan.of(model, this.language, this.#root);
+        return this.#written(plan).sort((one, other) => byBytes(one.path, other.path));
+    }
+
+    #written(plan: Plan): File[] {
+        switch (this.language) {
+            case 'rust':
+                return rustFiles(plan);
+            case 'typescript':
+                return typescriptFiles(plan);
+            case 'php':
+                return phpFiles(plan, this.#namespace);
+            case 'python':
+                return pythonFiles(plan);
+        }
+    }
+
+    /**
+     * The files of the types of `model`, each read back by `grammar`, the language's own, before
+     * any is kept: `grammar` answers what it says of a file it does not read, or `undefined`.
+     *
+     * @throws Unread for the first file `grammar` does not read
+     */
+    kept(model: Model, grammar: (file: File) => string | undefined): File[] {
+        const files = this.files(model);
+        for (const file of files) {
+            const reason = grammar(file);
+            if (reason !== undefined) {
+                throw new Unread(file.path, reason);
+            }
+        }
+        return files;
+    }
+}

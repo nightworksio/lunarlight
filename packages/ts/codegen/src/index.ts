@@ -10,10 +10,14 @@
  *   where the language leaves a choice.
  * - {@link Writer}: lines indented by an {@link Indent}, with doc comments and comments in the form
  *   of each language, which nothing in their text can end early.
+ * - {@link Generator}: the types of a client, written from the model of a JSON Schema with the
+ *   pieces above, a {@link File} for each type, a field that may be left out told apart from one
+ *   that may be null in each language, and no file kept that the language's grammar does not read.
  */
 
 export { CASINGS, type Casing, cased, words } from './casing.ts';
 export { HalfCharacter, type Language, LANGUAGES } from './escape.ts';
+export { type File, Generator, type Options, Unread } from './generate.ts';
 export { literal, type Quote, type Style } from './literal.ts';
 export { identifier, isReserved, PLACES, type Place, reserved, unreserved } from './reserved.ts';
 export { type Indent, indentOf, Writer } from './writer.ts';

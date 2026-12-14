@@ -1,0 +1,265 @@
+import { spawnSync } from 'node:child_process';
+
+import { type Model, Schema } from '@nightworksio/lunarlight-schema';
+import ts from 'typescript';
+import { describe, expect, test } from 'vitest';
+
+import {
+    type File,
+    Generator,
+    type Language,
+    LANGUAGES,
+    type Options,
+    Unread,
+} from '../src/index.ts';
+import { answer } from './answer.ts';
+import { cases } from './cases.ts';
+
+/** A schema that holds every shape and type a model has, and names that clash with kept ones. */
+const EVERY = JSON.stringify({
+    $defs: {
+        Pet: {
+            description: 'A pet.\nIt says */ and """ and ?>.',
+            type: 'object',
+            properties: {
+                name: { type: 'string', description: 'What it is called.' },
+                tag: { type: ['string', 'null'] },
+                age: { type: 'integer' },
+                nickname: { type: ['string', 'null'] },
+                kind: { enum: ['cat', 'dog', 'big cat'] },
+                mood: { enum: ['calm', null] },
+                score: { enum: [1, 2.5, 'x', true, null] },
+                type: { type: 'string' },
+                int: { type: 'integer' },
+                'x-y': { type: 'boolean' },
+                owner: {
+                    type: 'object',
+                    properties: { id: { type: 'string' } },
+                    required: ['id'],
+                    additionalProperties: false,
+                },
+                toys: { type: 'array', items: { $ref: '#/$defs/Toy' } },
+                labels: { type: 'object', additionalProperties: { type: 'string' } },
+                place: { type: 'array', prefixItems: [{ type: 'number' }, { type: 'number' }] },
+                friend: { $ref: '#/$defs/Pet' },
+                anything: {},
+            },
+            required: ['name', 'tag', 'kind'],
+            additionalProperties: false,
+        },
+        Toy: {
+            oneOf: [
+                {
+                    type: 'object',
+                    properties: { kind: { const: 'ball' }, size: { type: 'number' } },
+                    required: ['kind'],
+                },
+                {
+                    type: 'object',
+                    description: 'A stick.',
+                    properties: { kind: { const: 'stick' } },
+                    required: ['kind'],
+                    additionalProperties: { type: 'integer' },
+                },
+            ],
+        },
+        Id: { oneOf: [{ type: 'string' }, { type: 'integer' }, { $ref: '#/$defs/Pet' }] },
+        Tree: { type: 'array', items: { $ref: '#/$defs/Tree' } },
+        Mod: { type: 'object', properties: {} },
+        Index: { type: 'string' },
+        List: { type: 'object', properties: { unset: { type: 'integer' } } },
+        Unset: { type: 'integer' },
+    },
+    type: 'object',
+    properties: { pets: { type: 'array', items: { $ref: '#/$defs/Pet' } } },
+});
+
+/** What a process said, or `undefined` where it read `text` and exited with nothing to say. */
+function refusal(command: string, args: readonly string[], text: string): string | undefined {
+    const run = spawnSync(command, args, { input: text, encoding: 'utf8' });
+    if (run.error !== undefined) {
+        throw run.error;
+    }
+    return run.status === 0 ? undefined : `${run.stdout}${run.stderr}`;
+}
+
+/**
+ * Each language's own grammar, as its compiler or interpreter reads a file. Rust's is syn's, in the
+ * crate's tests, which read the same vectors.
+ */
+const GRAMMARS: Readonly<Record<Exclude<Language, 'rust'>, (file: File) => string | undefined>> = {
+    typescript: (file) => {
+        const { diagnostics = [] } = ts.transpileModule(file.text, {
+            fileName: file.path,
+            reportDiagnostics: true,
+            compilerOptions: { target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.ESNext },
+        });
+        const said = diagnostics.map((one) =>
+            ts.flattenDiagnosticMessageText(one.messageText, '\n'),
+        );
+        return said.length === 0 ? undefined : said.join('\n');
+    },
+    php: (file) => refusal('php', ['-l'], file.text),
+    python: (file) =>
+        refusal('python3', ['-I', '-c', 'import ast, sys; ast.parse(sys.stdin.read())'], file.text),
+};
+
+function model(text: string): Model {
+    return Schema.read(text).model();
+}
+
+function files(language: Language, text: string, options: Options = {}): File[] {
+    return new Generator(language, options).files(model(text));
+}
+
+function find(all: readonly File[], path: string): string {
+    const file = all.find((one) => one.path === path);
+    if (file === undefined) {
+        throw new Error(`no file ${path} among ${all.map((one) => one.path).join(', ')}`);
+    }
+    return file.text;
+}
+
+describe.each(['typescript', 'php', 'python'] as const)('every file %s writes', (language) => {
+    test('is read back by its grammar', () => {
+        const kept = new Generator(language, { namespace: 'acme\\pet store' }).kept(
+            model(EVERY),
+            GRAMMARS[language],
+        );
+        expect(kept.length).toBeGreaterThan(5);
+    });
+
+    test('of each vector is read back by its grammar', () => {
+        const generated = cases().filter(
+            (vector) => vector.input.kind === 'generate' && vector.input.language === language,
+        );
+        expect(generated.length).toBeGreaterThanOrEqual(3);
+        for (const vector of generated) {
+            const answered = answer(vector.input) as { files: File[] };
+            for (const file of answered.files) {
+                expect(GRAMMARS[language](file), `${vector.path}: ${file.path}`).toBeUndefined();
+            }
+        }
+    });
+
+});
+
+test.each(LANGUAGES)('the files %s writes are in the order of their paths', (language) => {
+    const paths = files(language, EVERY).map((file) => file.path);
+    expect(paths).toEqual([...paths].sort((one, other) => (one < other ? -1 : 1)));
+});
+
+test('a file its grammar does not read is never kept', () => {
+    const generator = new Generator('python');
+    const refused = (() => {
+        try {
+            generator.kept(model(EVERY), (file) => (file.path === 'pet.py' ? 'no' : undefined));
+        } catch (error) {
+            return error;
+        }
+        return undefined;
+    })();
+    expect(refused).toBeInstanceOf(Unread);
+    expect(refused).toMatchObject({ path: 'pet.py', reason: 'no' });
+    expect(String(refused)).toContain('pet.py is not read back: no');
+});
+
+test('a name the generator keeps for a file is never a type’s', () => {
+    const rust = files('rust', EVERY);
+    expect(find(rust, 'mod.rs')).toContain('mod mod2;\n');
+    expect(find(rust, 'mod2.rs')).toContain('pub struct Mod2 {}');
+    const typescript = files('typescript', EVERY);
+    expect(find(typescript, 'index2.ts')).toContain('export type Index2 = string;');
+    expect(find(typescript, 'index.ts')).toContain('export type { Index2 } from "./index2.js";');
+});
+
+test('a type named as a reserved word is kept clear of it', () => {
+    const php = files('php', EVERY);
+    expect(find(php, 'List_.php')).toContain('final readonly class List_\n');
+    expect(find(php, 'List_.php')).toContain('        public int|_Unset $unset = _Unset::Unset,\n');
+    expect(php.map((file) => file.path)).not.toContain('Unset_.php');
+});
+
+test('a type written in place is named by where it is', () => {
+    const rust = files('rust', EVERY);
+    expect(find(rust, 'pet_owner.rs')).toContain('pub struct PetOwner {');
+    expect(find(rust, 'pet_kind.rs')).toContain('pub enum PetKind {');
+    expect(find(rust, 'toy_ball.rs')).toContain('pub struct ToyBall {');
+    expect(find(rust, 'root.rs')).toContain('pub struct Root {');
+    expect(find(files('rust', EVERY, { root: 'pet list' }), 'pet_list.rs')).toContain(
+        'pub struct PetList {',
+    );
+});
+
+test('rust tells a field left out from one that is null, and boxes what holds itself', () => {
+    const rust = files('rust', EVERY);
+    const pet = find(rust, 'pet.rs');
+    expect(pet).toContain(
+        '    #[serde(deserialize_with = "::serde::Deserialize::deserialize")]\n' +
+            '    pub tag: ::std::option::Option<::std::string::String>,\n',
+    );
+    expect(pet).toContain(
+        '    #[serde(deserialize_with = "super::_some")]\n    pub nickname: ' +
+            '::std::option::Option<::std::option::Option<::std::string::String>>,\n',
+    );
+    expect(pet).toContain('    pub r#type: ::std::option::Option<::std::string::String>,\n');
+    expect(pet).toContain('pub friend: ::std::option::Option<::std::boxed::Box<super::Pet>>,');
+    expect(find(rust, 'tree.rs')).toContain(
+        '#[serde(transparent)]\npub struct Tree(pub ::std::vec::Vec<super::Tree>);',
+    );
+    expect(find(rust, 'id.rs')).toContain(
+        '    String(::std::string::String),\n    Integer(i64),\n    Pet(super::Pet),\n',
+    );
+    expect(find(rust, 'toy.rs')).toContain('    /// A stick.\n    #[serde(rename = "stick")]\n');
+    expect(find(rust, 'mod.rs')).toContain("fn _some<'de, D, T>");
+});
+
+test('typescript writes what is left out and what is null', () => {
+    const typescript = files('typescript', EVERY);
+    const pet = find(typescript, 'pet.ts');
+    expect(pet).toContain('  nickname?: string | null;\n');
+    expect(pet).toContain('  "x-y"?: boolean;\n');
+    expect(pet).toContain('  score?: 1 | 2.5 | "x" | true | null;\n');
+    expect(pet).toContain('  labels?: { [key: string]: string };\n');
+    expect(pet).not.toContain('import type { Pet }');
+    expect(pet).toContain('It says *\\/ and');
+    expect(find(typescript, 'toy-stick.ts')).toContain('  [key: string]: number | "stick";\n');
+});
+
+test('python keeps its names clear of the generator’s and its built-ins', () => {
+    const python = files('python', EVERY);
+    const pet = find(python, 'pet.py');
+    expect(pet).toContain(
+        '    int_2: int | _Unset = _dataclasses.field(default=_UNSET, metadata={"json": "int"})\n',
+    );
+    expect(pet).toContain(
+        '    score: _typing.Literal[1, "x", True] | float | None | _Unset = _UNSET\n',
+    );
+    expect(find(python, 'tree.py')).toContain('type Tree = list[Tree]\n');
+});
+
+test('php writes what its own types cannot say for phpstan', () => {
+    const php = files('php', EVERY);
+    const pet = find(php, 'Pet.php');
+    expect(pet).toContain('        public string|_Unset|null $nickname = _Unset::Unset,\n');
+    expect(pet).toContain('     * @param list<Toy>|_Unset $toys\n');
+    expect(pet).toContain('     * @param 1|float|\'x\'|true|_Unset|null $score\n');
+    expect(pet).toContain('        public mixed $anything = _Unset::Unset,\n');
+    expect(find(php, 'ToyStick.php')).toContain('     * @param array<string, int> $rest\n');
+    const paths = php.map((file) => file.path);
+    expect(paths).not.toContain('Id.php');
+    expect(paths).not.toContain('Tree.php');
+});
+
+test('a document of definitions alone is its named types', () => {
+    const rust = files('rust', JSON.stringify({ $defs: { Note: { type: 'string' } } }));
+    expect(rust.map((file) => file.path)).toEqual(['mod.rs', 'note.rs']);
+    expect(find(files('rust', '{}'), 'root.rs')).toContain('pub type Root = ::serde_json::Value;');
+});
+
+test('a namespace of no words is the default', () => {
+    const php = files('php', JSON.stringify({ type: 'object', properties: {} }), {
+        namespace: '\\-\\',
+    });
+    expect(find(php, 'Root.php')).toContain('namespace Types;\n');
+});

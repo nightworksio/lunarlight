@@ -346,6 +346,9 @@ importers:
       '@nightworksio/lunarlight-bytes':
         specifier: workspace:^
         version: link:../bytes
+      '@nightworksio/lunarlight-schema':
+        specifier: workspace:^
+        version: link:../schema
       '@nightworksio/lunarlight-shown':
         specifier: workspace:^
         version: link:../shown

@@ -1,6 +1,6 @@
 {
   "name": "@nightworksio/lunarlight-codegen",
-  "description": "What a code generator writes for each language, as the Rust crate writes it: names cased and kept clear of reserved words, string literals that say exactly their text, and indented lines with doc comments",
+  "description": "What a code generator writes for each language, as the Rust crate writes it: names cased and kept clear of reserved words, string literals that say exactly their text, indented lines with doc comments, and a client's types from a schema's model",
   "version": "0.0.0",
   "private": true,
   "license": "LicenseRef-Hippocratic-3.0",
@@ -27,6 +27,7 @@
   },
   "dependencies": {
     "@nightworksio/lunarlight-bytes": "workspace:^",
+    "@nightworksio/lunarlight-schema": "workspace:^",
     "@nightworksio/lunarlight-shown": "workspace:^"
   }
 }
