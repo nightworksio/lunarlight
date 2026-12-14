@@ -187,6 +187,19 @@ describe('text', () => {
         expect(realDate(2023, 0, 1)).toBe(false);
         expect(realDate(2023, 1, 0)).toBe(false);
         expect(realDate(2023, 1, 1)).toBe(true);
+        // Only whole numbers the Rust crate can be given are a date: no fraction, nothing negative.
+        expect(realDate(0, 1, 1)).toBe(true);
+        for (const [year, month, day] of [
+            [2024, 1, 1.5],
+            [2024.5, 1, 1],
+            [2024, 1.5, 1],
+            [-1, 1, 1],
+            [2024, -1, 1],
+            [2 ** 32, 1, 1],
+            [Number.NaN, 1, 1],
+        ] as const) {
+            expect(realDate(year, month, day), `${year}-${month}-${day}`).toBe(false);
+        }
     });
 
     test('each month ends on its own last day', () => {

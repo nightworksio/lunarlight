@@ -181,7 +181,13 @@ export function mod97(text: string): number {
  * The personal numbers some countries give a VAT number from begin with a birth date, which is held
  * to it, and a caller that reads a date of its own, as a scanner does of a timestamp, holds that
  * date to the same calendar.
+ *
+ * Each of the three is a whole number from 0 to 2^32 - 1, as the Rust crate takes them: any other
+ * number, a fraction or a year before the common era among them, is no such date.
  */
 export function realDate(year: number, month: number, day: number): boolean {
-    return day >= 1 && day <= daysIn(year, month);
+    const whole = [year, month, day].every(
+        (part) => Number.isInteger(part) && part >= 0 && part <= 0xffff_ffff,
+    );
+    return whole && day >= 1 && day <= daysIn(year, month);
 }
