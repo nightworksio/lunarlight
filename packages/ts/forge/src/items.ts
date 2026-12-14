@@ -317,9 +317,8 @@ export class Commit {
         const message = text(git, 'message');
         const author = hubPerson(maybe(git, 'author'));
         const committer = hubPerson(maybe(git, 'committer'));
-        const matched = maybe(found, 'author');
-        const login =
-            matched === undefined ? undefined : text(members(matched, ['login', 'type']), 'login');
+        // The account GitHub matched is read whole, as an account is, though its login alone is kept.
+        const login = Account.maybe(forge, maybe(found, 'author'))?.login();
         const parents = listed(found, 'parents').map((parent) =>
             text(members(parent, ['sha']), 'sha'),
         );
