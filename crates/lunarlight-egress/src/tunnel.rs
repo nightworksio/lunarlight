@@ -272,8 +272,9 @@ fn target(target: &str) -> Result<Dial, Refused> {
         _ => Refused::Target,
     })?;
     // No port is assumed: RFC 9110 has a client name it, and a server
-    // refuse one that does not, or names an empty or invalid one.
-    let port = port.filter(|port| *port != 0).ok_or(Refused::Port)?;
+    // refuse one that does not, or names an empty or invalid one. A dial
+    // refuses port 0 before it reads the host.
+    let port = port.ok_or(Refused::Port)?;
     Dial::plain(host, port).map_err(|why| match why {
         NotADial::Host(why) => Refused::Host(why),
         _ => Refused::Port,
