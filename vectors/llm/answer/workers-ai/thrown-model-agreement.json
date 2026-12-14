@@ -1,0 +1,11 @@
+{
+  "component": "llm",
+  "case": "answer/workers-ai/thrown-model-agreement",
+  "input": {
+    "provider": "workers-ai",
+    "thrown": "5016: User has not agreed to Llama3.2 model terms"
+  },
+  "expect": {
+    "error": "unauthorized"
+  }
+}

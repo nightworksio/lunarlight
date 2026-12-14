@@ -1,0 +1,11 @@
+{
+  "component": "llm",
+  "case": "answer/spin/thrown-model-not-supported-sdk",
+  "input": {
+    "provider": "spin",
+    "thrown": "ModelNotSupported"
+  },
+  "expect": {
+    "error": "rejected"
+  }
+}

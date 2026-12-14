@@ -1,0 +1,17 @@
+{
+  "component": "llm",
+  "case": "answer/workers-ai/not-an-object",
+  "input": {
+    "provider": "workers-ai",
+    "answered": [
+      {
+        "response": {
+          "answer": "Hi."
+        }
+      }
+    ]
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

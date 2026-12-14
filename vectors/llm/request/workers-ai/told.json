@@ -1,0 +1,69 @@
+{
+  "component": "llm",
+  "case": "request/workers-ai/told",
+  "input": {
+    "provider": "workers-ai",
+    "chat_format": "told",
+    "ask": {
+      "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+      "system": "Triage the issue the user sends.",
+      "messages": [
+        {
+          "role": "user",
+          "text": "The login page shows a blank screen in Safari."
+        }
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "priority": {
+            "type": "string",
+            "enum": [
+              "high",
+              "normal",
+              "low"
+            ],
+            "description": "How soon it is looked at."
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "duplicate_of": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "priority",
+          "labels",
+          "duplicate_of"
+        ],
+        "additionalProperties": false
+      },
+      "max_tokens": 1024
+    }
+  },
+  "expect": {
+    "ok": {
+      "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+      "inputs": {
+        "messages": [
+          {
+            "role": "system",
+            "content": "Triage the issue the user sends.\n\nAnswer with one JSON value, and nothing else, that meets this JSON Schema:\n{\"additionalProperties\":false,\"properties\":{\"duplicate_of\":{\"type\":[\"integer\",\"null\"]},\"labels\":{\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"priority\":{\"description\":\"How soon it is looked at.\",\"enum\":[\"high\",\"normal\",\"low\"],\"type\":\"string\"}},\"required\":[\"priority\",\"labels\",\"duplicate_of\"],\"type\":\"object\"}"
+          },
+          {
+            "role": "user",
+            "content": "The login page shows a blank screen in Safari."
+          }
+        ],
+        "max_tokens": 1024
+      }
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "llm",
+  "case": "answer/workers-ai/thrown-deprecated",
+  "input": {
+    "provider": "workers-ai",
+    "thrown": "5028: @cf/meta/llama-2-7b-chat-int8 was deprecated on 2025-10-01."
+  },
+  "expect": {
+    "error": "rejected"
+  }
+}

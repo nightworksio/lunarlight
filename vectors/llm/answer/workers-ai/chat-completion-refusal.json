@@ -1,0 +1,28 @@
+{
+  "component": "llm",
+  "case": "answer/workers-ai/chat-completion-refusal",
+  "input": {
+    "provider": "workers-ai",
+    "chat_format": "json_schema",
+    "answered": {
+      "id": "chatcmpl-3",
+      "object": "chat.completion",
+      "created": 1765000000,
+      "model": "@cf/qwen/qwen3.8-27b",
+      "choices": [
+        {
+          "index": 0,
+          "message": {
+            "role": "assistant",
+            "content": null,
+            "refusal": "I can't help with that."
+          },
+          "finish_reason": "stop"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "error": "refused"
+  }
+}

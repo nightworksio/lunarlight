@@ -1,0 +1,46 @@
+{
+  "component": "llm",
+  "case": "answer/typesafe/of-another-type",
+  "input": {
+    "provider": "typesafe",
+    "key": "test-key",
+    "questions": {
+      "model": "jev-1.14.0",
+      "state": "I was charged twice for my subscription this month. Please refund the extra charge.",
+      "questions": [
+        {
+          "id": "billing",
+          "type": "noul",
+          "instructions": "Is this message about billing?"
+        }
+      ]
+    },
+    "response": {
+      "status": 200,
+      "body": {
+        "model": "jev-1.14.0",
+        "answers": {
+          "billing": {
+            "type": "choice",
+            "choice": "calm",
+            "confidence": 0.7,
+            "probabilities": {
+              "angry": 0.15,
+              "calm": 0.8,
+              "excited": 0.05
+            }
+          }
+        },
+        "usage": {
+          "input_tokens": 120,
+          "output_tokens": 12
+        }
+      }
+    }
+  },
+  "expect": {
+    "error": "off_schema",
+    "at": "/billing",
+    "keyword": "type"
+  }
+}

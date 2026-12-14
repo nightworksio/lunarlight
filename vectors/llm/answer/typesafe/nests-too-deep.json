@@ -1,0 +1,44 @@
+{
+  "component": "llm",
+  "case": "answer/typesafe/nests-too-deep",
+  "input": {
+    "provider": "typesafe",
+    "key": "test-key",
+    "limits": {
+      "depth": 4
+    },
+    "questions": {
+      "model": "jev-1.14.0",
+      "state": "I was charged twice for my subscription this month. Please refund the extra charge.",
+      "questions": [
+        {
+          "id": "billing",
+          "type": "noul",
+          "instructions": "Is this message about billing?"
+        }
+      ]
+    },
+    "response": {
+      "status": 200,
+      "body": {
+        "model": "jev-1.14.0",
+        "answers": {
+          "billing": {
+            "type": "noul",
+            "noul": 0.5,
+            "x": [
+              [
+                [
+                  "x"
+                ]
+              ]
+            ]
+          }
+        }
+      }
+    }
+  },
+  "expect": {
+    "error": "too_deep"
+  }
+}

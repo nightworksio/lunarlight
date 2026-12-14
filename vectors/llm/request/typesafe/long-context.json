@@ -1,0 +1,42 @@
+{
+  "component": "llm",
+  "case": "request/typesafe/long-context",
+  "input": {
+    "provider": "typesafe",
+    "key": "test-key",
+    "questions": {
+      "model": "jev-1.14.0",
+      "state": "I was charged twice for my subscription this month. Please refund the extra charge.",
+      "questions": [
+        {
+          "id": "billing",
+          "type": "noul",
+          "instructions": "Is this message about billing?"
+        }
+      ],
+      "long_context": true
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://api.typesafe.ai/v1/systemone",
+      "headers": [
+        "Content-Type: application/json",
+        "Accept: application/json",
+        "TypeSafe-Danger-Zone-Long-Context: true",
+        "Authorization: Bearer test-key"
+      ],
+      "body": {
+        "model": "jev-1.14.0",
+        "state": "I was charged twice for my subscription this month. Please refund the extra charge.",
+        "questions": {
+          "billing": {
+            "type": "noul",
+            "instructions": "Is this message about billing?"
+          }
+        }
+      }
+    }
+  }
+}

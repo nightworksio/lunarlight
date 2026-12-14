@@ -1,0 +1,11 @@
+{
+  "component": "llm",
+  "case": "answer/workers-ai/thrown-paid-plan",
+  "input": {
+    "provider": "workers-ai",
+    "thrown": "AiError: 5035: This model requires a Workers Paid plan."
+  },
+  "expect": {
+    "error": "unauthorized"
+  }
+}

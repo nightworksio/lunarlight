@@ -1,0 +1,11 @@
+{
+  "component": "llm",
+  "case": "answer/workers-ai/thrown-unknown",
+  "input": {
+    "provider": "workers-ai",
+    "thrown": "Something went wrong"
+  },
+  "expect": {
+    "error": "server_error"
+  }
+}

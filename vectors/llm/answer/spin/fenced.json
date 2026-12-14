@@ -1,0 +1,18 @@
+{
+  "component": "llm",
+  "case": "answer/spin/fenced",
+  "input": {
+    "provider": "spin",
+    "answered": "```json\n{\"answer\":\"Hi.\"}\n```"
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "answer": "Hi."
+      },
+      "usage": null,
+      "stop": null,
+      "model": null
+    }
+  }
+}

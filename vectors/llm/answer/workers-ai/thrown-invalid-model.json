@@ -1,0 +1,11 @@
+{
+  "component": "llm",
+  "case": "answer/workers-ai/thrown-invalid-model",
+  "input": {
+    "provider": "workers-ai",
+    "thrown": "3042: The model name is invalid"
+  },
+  "expect": {
+    "error": "rejected"
+  }
+}

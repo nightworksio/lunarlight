@@ -1,0 +1,22 @@
+{
+  "component": "llm",
+  "case": "answer/workers-ai/uncounted",
+  "input": {
+    "provider": "workers-ai",
+    "answered": {
+      "response": {
+        "answer": "Hi."
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "answer": "Hi."
+      },
+      "usage": null,
+      "stop": null,
+      "model": null
+    }
+  }
+}

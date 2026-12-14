@@ -1,0 +1,22 @@
+{
+  "component": "llm",
+  "case": "request/refused/questions-model-empty",
+  "input": {
+    "provider": "typesafe",
+    "key": "test-key",
+    "questions": {
+      "model": "",
+      "state": "I was charged twice for my subscription this month. Please refund the extra charge.",
+      "questions": [
+        {
+          "id": "billing",
+          "type": "noul",
+          "instructions": "Is this message about billing?"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "error": "bad_model"
+  }
+}

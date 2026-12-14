@@ -1,0 +1,11 @@
+{
+  "component": "llm",
+  "case": "answer/spin/thrown-invalid-input-sdk",
+  "input": {
+    "provider": "spin",
+    "thrown": "InvalidInput(\"the prompt is empty\")"
+  },
+  "expect": {
+    "error": "rejected"
+  }
+}

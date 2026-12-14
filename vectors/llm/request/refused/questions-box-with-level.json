@@ -1,0 +1,25 @@
+{
+  "component": "llm",
+  "case": "request/refused/questions-box-with-level",
+  "input": {
+    "provider": "typesafe",
+    "key": "test-key",
+    "questions": {
+      "model": "jev-1.14.0",
+      "state": "I was charged twice for my subscription this month. Please refund the extra charge.",
+      "questions": [
+        {
+          "id": "where",
+          "type": "box",
+          "instructions": "Find it.",
+          "levels": [
+            "Low"
+          ]
+        }
+      ]
+    }
+  },
+  "expect": {
+    "error": "bad_questions"
+  }
+}

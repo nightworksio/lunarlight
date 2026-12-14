@@ -1,0 +1,14 @@
+{
+  "component": "llm",
+  "case": "answer/spin/longer-than-read",
+  "input": {
+    "provider": "spin",
+    "limits": {
+      "answer": 16
+    },
+    "answered": "{\"answer\":\"Hello to you too.\"}"
+  },
+  "expect": {
+    "error": "too_long"
+  }
+}

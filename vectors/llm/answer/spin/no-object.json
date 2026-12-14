@@ -1,0 +1,11 @@
+{
+  "component": "llm",
+  "case": "answer/spin/no-object",
+  "input": {
+    "provider": "spin",
+    "answered": "I cannot help with that."
+  },
+  "expect": {
+    "error": "not_json"
+  }
+}

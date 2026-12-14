@@ -1,0 +1,43 @@
+{
+  "component": "llm",
+  "case": "answer/workers-ai/chat-completion",
+  "input": {
+    "provider": "workers-ai",
+    "chat_format": "json_schema",
+    "answered": {
+      "id": "chatcmpl-1",
+      "object": "chat.completion",
+      "created": 1765000000,
+      "model": "@cf/openai/gpt-oss-120b",
+      "choices": [
+        {
+          "index": 0,
+          "message": {
+            "role": "assistant",
+            "content": "{\"answer\":\"Hi.\"}",
+            "refusal": null
+          },
+          "finish_reason": "stop"
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 30,
+        "completion_tokens": 7,
+        "total_tokens": 37
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "answer": "Hi."
+      },
+      "usage": {
+        "input": 30,
+        "output": 7
+      },
+      "stop": "stop",
+      "model": "@cf/openai/gpt-oss-120b"
+    }
+  }
+}

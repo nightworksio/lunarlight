@@ -1,0 +1,11 @@
+{
+  "component": "llm",
+  "case": "answer/spin/thrown-prompt-too-long",
+  "input": {
+    "provider": "spin",
+    "thrown": "invalid-input(\"prompt is too long for the model's context\")"
+  },
+  "expect": {
+    "error": "context_too_long"
+  }
+}

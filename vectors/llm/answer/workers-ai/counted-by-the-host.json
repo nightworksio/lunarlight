@@ -1,0 +1,34 @@
+{
+  "component": "llm",
+  "case": "answer/workers-ai/counted-by-the-host",
+  "input": {
+    "provider": "workers-ai",
+    "answered": {
+      "response": {
+        "answer": "Hi."
+      },
+      "usage": {
+        "prompt_tokens": 42,
+        "completion_tokens": 9,
+        "total_tokens": 51
+      }
+    },
+    "usage": {
+      "input": 50,
+      "output": 10
+    }
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "answer": "Hi."
+      },
+      "usage": {
+        "input": 50,
+        "output": 10
+      },
+      "stop": null,
+      "model": null
+    }
+  }
+}

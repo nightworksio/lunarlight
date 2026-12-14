@@ -1,0 +1,11 @@
+{
+  "component": "llm",
+  "case": "answer/workers-ai/thrown-account-blocked",
+  "input": {
+    "provider": "workers-ai",
+    "thrown": "3023: Service unavailable for account"
+  },
+  "expect": {
+    "error": "unauthorized"
+  }
+}

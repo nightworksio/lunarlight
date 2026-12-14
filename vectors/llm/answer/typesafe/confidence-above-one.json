@@ -1,0 +1,60 @@
+{
+  "component": "llm",
+  "case": "answer/typesafe/confidence-above-one",
+  "input": {
+    "provider": "typesafe",
+    "key": "test-key",
+    "questions": {
+      "model": "jev-1.14.0",
+      "state": "I was charged twice for my subscription this month. Please refund the extra charge.",
+      "questions": [
+        {
+          "id": "tone",
+          "type": "choice",
+          "instructions": "What is the tone of this message?",
+          "options": [
+            [
+              "angry",
+              "An upset or hostile message"
+            ],
+            [
+              "calm",
+              "A neutral or polite message"
+            ],
+            [
+              "excited",
+              "An enthusiastic or eager message"
+            ]
+          ]
+        }
+      ]
+    },
+    "response": {
+      "status": 200,
+      "body": {
+        "model": "jev-1.14.0",
+        "answers": {
+          "tone": {
+            "type": "choice",
+            "choice": "calm",
+            "confidence": 1.01,
+            "probabilities": {
+              "angry": 0.15,
+              "calm": 0.8,
+              "excited": 0.05
+            }
+          }
+        },
+        "usage": {
+          "input_tokens": 120,
+          "output_tokens": 12
+        }
+      }
+    }
+  },
+  "expect": {
+    "error": "off_schema",
+    "at": "/tone",
+    "keyword": "confidence"
+  }
+}

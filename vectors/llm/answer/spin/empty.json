@@ -1,0 +1,11 @@
+{
+  "component": "llm",
+  "case": "answer/spin/empty",
+  "input": {
+    "provider": "spin",
+    "answered": ""
+  },
+  "expect": {
+    "error": "not_json"
+  }
+}

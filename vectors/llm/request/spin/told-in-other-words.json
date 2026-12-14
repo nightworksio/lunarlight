@@ -1,0 +1,59 @@
+{
+  "component": "llm",
+  "case": "request/spin/told-in-other-words",
+  "input": {
+    "provider": "spin",
+    "schema_told": "Write only JSON. It holds to this schema:",
+    "ask": {
+      "model": "codellama-instruct",
+      "system": "Triage the issue the user sends.",
+      "messages": [
+        {
+          "role": "user",
+          "text": "The login page shows a blank screen in Safari."
+        }
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "priority": {
+            "type": "string",
+            "enum": [
+              "high",
+              "normal",
+              "low"
+            ],
+            "description": "How soon it is looked at."
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "duplicate_of": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "priority",
+          "labels",
+          "duplicate_of"
+        ],
+        "additionalProperties": false
+      },
+      "max_tokens": 1024
+    }
+  },
+  "expect": {
+    "ok": {
+      "model": "codellama-instruct",
+      "prompt": "Triage the issue the user sends.\n\nWrite only JSON. It holds to this schema:\n{\"additionalProperties\":false,\"properties\":{\"duplicate_of\":{\"type\":[\"integer\",\"null\"]},\"labels\":{\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"priority\":{\"description\":\"How soon it is looked at.\",\"enum\":[\"high\",\"normal\",\"low\"],\"type\":\"string\"}},\"required\":[\"priority\",\"labels\",\"duplicate_of\"],\"type\":\"object\"}\n\nThe login page shows a blank screen in Safari.",
+      "max_tokens": 1024,
+      "temperature": null
+    }
+  }
+}

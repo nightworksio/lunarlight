@@ -2,26 +2,40 @@
 
 What a request to a language model is written as for each provider, how
 each provider's answer is read, which JSON Schemas every provider holds an
-answer to, and how an answer is checked against one. The requests and the
-answers are written from each provider's documented examples; no key in
-them is real.
+answer to, and how an answer is checked against one; what a model a host
+runs is handed through its binding, and how what it hands back or throws
+is read; and what TypeSafe's decision models are asked and how their
+answers are read. The requests and the answers are written from each
+provider's documented examples; no key in them is real.
 
 A case's kind is told by its first directory:
 
-- `request/…`: `input` holds the API and `ask`. A Gemini model may be
-  named as Gemini lists it, `models/<id>`, and is asked at
+- `request/…`: `input` holds the API and `ask`, or `questions`. A Gemini
+  model may be named as Gemini lists it, `models/<id>`, and is asked at
   `/models/<id>:generateContent` all the same. `expect` is `{ "ok": {
   "method", "url", "headers", "body" } }`: the request, its headers as
   `Name: value` in order with the key in full, and its body as the JSON it
-  holds. Two bodies are the same where they say the same.
-- `answer/…`: `input` holds the API, may hold `ask`, and holds `response`.
+  holds. Two bodies are the same where they say the same. A model a host
+  runs is handed no request: for `workers-ai`, `expect` is `{ "ok": {
+  "model", "inputs" } }`, the model and the JSON its binding is handed;
+  for `spin`, `{ "ok": { "model", "prompt", "max_tokens", "temperature" }
+  }`, the prompt and the parameters its `llm` interface is handed, the
+  temperature `null` where none is set.
+- `answer/…`: `input` holds the API, may hold `ask`, and holds `response`;
+  or, for TypeSafe, holds `questions` and `response`; or, for a model a
+  host runs, holds `answered`, what its binding handed back, and may hold
+  `usage`, `{ "input", "output" }`, the tokens the host counted apart from
+  it, or holds `thrown`, what its binding threw, in place of `answered`.
   `expect` is `{ "ok": { "value", "usage", "stop", "model" } }`: the JSON
   value the model wrote; the tokens counted, `{ "input", "output" }`, or
   `null` where the provider counted none; the provider's word for why the
   model stopped, or `null` where it gave none or gave something that is
   not a word, 1 to 64 ASCII letters, digits, `_`, `-` and `.`; and the
   model the provider says answered, or
-  `null`.
+  `null`. For TypeSafe, `expect` is `{ "ok": { "answers", "usage", "model"
+  } }`: each answer by its question's id, as TypeSafe writes it but its
+  `legend`, every number a probability, a confidence, a score or an edge
+  as a JSON number, and a score's probabilities by the level's place.
 - `schema/…`: `input` holds `schema` and may hold `name`. `expect` is `{
   "ok": true }` where the schema is taken.
 - `check/…`: `input` holds `schema` and `value`. `expect` is `{ "ok": true
@@ -29,16 +43,22 @@ A case's kind is told by its first directory:
 
 ## The API
 
-- `provider`: `anthropic`, `openai`, `chat`, `gemini` or `bedrock`.
-- `base`: where the API is asked. Anthropic, OpenAI and Gemini are at their
-  public base where it is left out; a chat server is at
+- `provider`: `anthropic`, `openai`, `chat`, `gemini`, `bedrock`,
+  `typesafe`, `workers-ai` or `spin`.
+- `base`: where the API is asked. Anthropic, OpenAI, Gemini and TypeSafe
+  are at their public base where it is left out; a chat server is at
   `https://chat.example/v1` and Bedrock at
   `https://bedrock-runtime.us-east-1.amazonaws.com`. A chat server's base
   may be plain `http` to this machine; `http`, `true`, allows plain `http`
-  to any host.
+  to any host. A model a host runs has no base, and is `unsupported` with
+  one.
 - `key`: the key, where the requests carry one; `key_header`: the header it
-  goes in alone, in place of the provider's own way.
-- `chat_format`: `json_schema`, the default, `json_object` or `told`.
+  goes in alone, in place of the provider's own way. A model a host runs
+  is `unsupported` with a key.
+- `chat_format`: how a chat server or Workers AI holds the answer to the
+  schema: `json_schema`, a chat server's default, the schema under its
+  name; `schema_alone`, Workers AI's default, the schema alone in
+  `json_schema`; `json_object`; or `told`.
 - `schema_told`: what a model is told before the schema, in place of the
   default, `Answer with one JSON value, and nothing else, that meets this
   JSON Schema:`. The schema follows it on a line of its own, as RFC 8785
@@ -68,6 +88,36 @@ user's, `Hello`, within 1024 tokens, held to:
 }
 ```
 
+## The questions
+
+`questions` is `{ "model", "state", "questions", "images", "long_context"
+}`, `images` and `long_context` left out where there are none. `state` is
+any JSON. Each question is `{ "id", "type", "instructions", "options",
+"levels" }`: `type` is `noul`, `choice`, `score` or `box`; `instructions`
+any JSON; `options` a list of `[name, meaning]`, the meaning any JSON, a
+yes-or-no question's named `true` and `false`; and `levels` a list of
+meanings, each left out where there are none. Each image is `{
+"reference", "type", "base64" }`. A request with an image or a `box`
+question carries `TypeSafe-Danger-Zone-Images: true`, and one with
+`long_context` `TypeSafe-Danger-Zone-Long-Context: true`; an image is sent
+as `png` or `jpg`.
+
+## A host's model
+
+`answered` is what the binding handed back, written as `body` is: for
+Workers AI the JSON it resolved to, and for Spin the text its model
+generated, a string. Workers AI's models answer `{ "response", "usage" }`,
+`response` the text or the JSON value itself, or a chat completion, read
+as a chat server's. Spin's text is read from its first `{` to its last
+`}`. `thrown` is the words the binding threw: Workers AI's by the number
+it names the error with (`3040` overloaded, `3036` quota, `3006`
+context too long, `3023`, `3041`, `5016`, `5018` and `5035` unauthorized,
+`3003`, `3039`, `3042`, `5004`, `5005`, `5007`, `5019` and `5028`
+rejected), `JSON Mode couldn't be met` not JSON, and anything else a
+failure on its side; Spin's by its case, `model-not-supported` and
+`invalid-input` rejected, and anything else a failure on its side. Either
+says a prompt is too long as a provider's message does.
+
 ## The response
 
 `response` is `{ "status", "headers", "body" }`: `headers` a list of
@@ -87,7 +137,8 @@ An error is its kind:
 | `bad_schema` | the schema is outside the subset, beside `at`, the place in the schema as a JSON Pointer, and `keyword`, the keyword there |
 | `bad_messages` | no message, the first or the last not the user's, two of one role after each other, an empty message, or an image in the model's |
 | `bad_setting` | `max_tokens` of 0, or a temperature outside 0 to 2 |
-| `unsupported` | a temperature asked of Anthropic |
+| `bad_questions` | no question; an id empty or given twice; a choice of no option, more than 255, or two of one name or an empty one; a score of no level or more than 10; a yes-or-no question of an option but `true` and `false`, or either twice; a level of a choice or a yes-or-no question, an option of a score, or either of a box; the state, an instruction or a question's criteria nested deeper than 64; an image empty, or its reference empty, blank, longer than 1,024 bytes, given twice or found in no text, or the references longer than 65,536 bytes together |
+| `unsupported` | a temperature asked of Anthropic; an `ask` of TypeSafe, or `questions` of any other; a base or a key for a model a host runs; more than one message, or an image, for Spin; an image TypeSafe does not read, of `gif` or `webp` |
 | `unauthorized` | the provider refused the key |
 | `rate_limited` | the provider's rate limit, beside `wait_ms` where it asked for a wait |
 | `quota` | the account has spent what it may |
@@ -101,7 +152,7 @@ An error is its kind:
 | `refused` | the model, or the safety layer in front of it, declined |
 | `cut_off` | the answer was cut off at its most tokens |
 | `not_json` | what the model wrote is not one JSON value, or holds a key twice |
-| `off_schema` | what the model wrote does not meet the schema, beside `at`, the place in it as a JSON Pointer, and `keyword`, the keyword it does not meet |
+| `off_schema` | what the model wrote does not meet the schema, beside `at`, the place in it as a JSON Pointer, and `keyword`, the keyword it does not meet; or TypeSafe's answer to a question does not hold, beside `at`, the question's id as a JSON Pointer, and `keyword`: `required` where it has none, `type` where it is of another kind, or the field that is not one of the options offered, or not a number from 0 to 1 (`noul`, `choice`, `confidence`, `probabilities`, `box`), or a level past the last (`score`) |
 | `too_costly` | what the model wrote takes more steps to check against the schema than `limits` take |
 
 A place is never empty, so `at` is left out where it is the root, whose

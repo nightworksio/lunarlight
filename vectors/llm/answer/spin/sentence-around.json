@@ -1,0 +1,18 @@
+{
+  "component": "llm",
+  "case": "answer/spin/sentence-around",
+  "input": {
+    "provider": "spin",
+    "answered": "Sure! Here is the JSON you asked for: {\"answer\":\"Hi.\"} I hope it helps."
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "answer": "Hi."
+      },
+      "usage": null,
+      "stop": null,
+      "model": null
+    }
+  }
+}

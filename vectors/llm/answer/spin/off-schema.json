@@ -1,0 +1,13 @@
+{
+  "component": "llm",
+  "case": "answer/spin/off-schema",
+  "input": {
+    "provider": "spin",
+    "answered": "{\"answer\":1}"
+  },
+  "expect": {
+    "error": "off_schema",
+    "at": "/answer",
+    "keyword": "type"
+  }
+}

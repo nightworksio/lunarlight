@@ -1,0 +1,18 @@
+{
+  "component": "llm",
+  "case": "answer/workers-ai/response-a-list",
+  "input": {
+    "provider": "workers-ai",
+    "answered": {
+      "response": [
+        {
+          "answer": "Hi."
+        }
+      ]
+    }
+  },
+  "expect": {
+    "error": "off_schema",
+    "keyword": "type"
+  }
+}

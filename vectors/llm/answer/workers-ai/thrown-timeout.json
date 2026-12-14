@@ -1,0 +1,11 @@
+{
+  "component": "llm",
+  "case": "answer/workers-ai/thrown-timeout",
+  "input": {
+    "provider": "workers-ai",
+    "thrown": "3007: Request timeout"
+  },
+  "expect": {
+    "error": "server_error"
+  }
+}

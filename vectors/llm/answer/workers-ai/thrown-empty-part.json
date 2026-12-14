@@ -1,0 +1,11 @@
+{
+  "component": "llm",
+  "case": "answer/workers-ai/thrown-empty-part",
+  "input": {
+    "provider": "workers-ai",
+    "thrown": "AiError:: 3040: Capacity temporarily exceeded, please try again."
+  },
+  "expect": {
+    "error": "overloaded"
+  }
+}

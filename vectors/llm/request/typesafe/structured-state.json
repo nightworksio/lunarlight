@@ -1,0 +1,120 @@
+{
+  "component": "llm",
+  "case": "request/typesafe/structured-state",
+  "input": {
+    "provider": "typesafe",
+    "key": "test-key",
+    "questions": {
+      "model": "jev-1.14.0",
+      "state": {
+        "ticket": {
+          "subject": "Duplicate charge",
+          "messages": [
+            {
+              "from": "customer",
+              "text": "I was charged twice for order A-104."
+            }
+          ]
+        },
+        "refund_policy": "Duplicate charges are eligible for a refund."
+      },
+      "questions": [
+        {
+          "id": "refund_requested",
+          "type": "noul",
+          "instructions": "Does `ticket.messages[0].text` request a refund?",
+          "options": [
+            [
+              "true",
+              "The customer asks for money back."
+            ],
+            [
+              "false",
+              "The customer asks for anything else."
+            ]
+          ]
+        },
+        {
+          "id": "request_type",
+          "type": "choice",
+          "instructions": {
+            "task": "What is the main request in `ticket.messages[0].text`?",
+            "context": [
+              "refunds",
+              "flights"
+            ]
+          },
+          "options": [
+            [
+              "refund",
+              "The customer wants money returned."
+            ],
+            [
+              "rebooking",
+              null
+            ],
+            [
+              "information",
+              {
+                "means": "The customer asks for information only."
+              }
+            ]
+          ]
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://api.typesafe.ai/v1/systemone",
+      "headers": [
+        "Content-Type: application/json",
+        "Accept: application/json",
+        "Authorization: Bearer test-key"
+      ],
+      "body": {
+        "model": "jev-1.14.0",
+        "state": {
+          "ticket": {
+            "subject": "Duplicate charge",
+            "messages": [
+              {
+                "from": "customer",
+                "text": "I was charged twice for order A-104."
+              }
+            ]
+          },
+          "refund_policy": "Duplicate charges are eligible for a refund."
+        },
+        "questions": {
+          "refund_requested": {
+            "type": "noul",
+            "instructions": "Does `ticket.messages[0].text` request a refund?",
+            "criteria": {
+              "true": "The customer asks for money back.",
+              "false": "The customer asks for anything else."
+            }
+          },
+          "request_type": {
+            "type": "choice",
+            "instructions": {
+              "task": "What is the main request in `ticket.messages[0].text`?",
+              "context": [
+                "refunds",
+                "flights"
+              ]
+            },
+            "criteria": {
+              "refund": "The customer wants money returned.",
+              "rebooking": null,
+              "information": {
+                "means": "The customer asks for information only."
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

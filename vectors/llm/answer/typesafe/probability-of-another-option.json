@@ -1,0 +1,59 @@
+{
+  "component": "llm",
+  "case": "answer/typesafe/probability-of-another-option",
+  "input": {
+    "provider": "typesafe",
+    "key": "test-key",
+    "questions": {
+      "model": "jev-1.14.0",
+      "state": "I was charged twice for my subscription this month. Please refund the extra charge.",
+      "questions": [
+        {
+          "id": "tone",
+          "type": "choice",
+          "instructions": "What is the tone of this message?",
+          "options": [
+            [
+              "angry",
+              "An upset or hostile message"
+            ],
+            [
+              "calm",
+              "A neutral or polite message"
+            ],
+            [
+              "excited",
+              "An enthusiastic or eager message"
+            ]
+          ]
+        }
+      ]
+    },
+    "response": {
+      "status": 200,
+      "body": {
+        "model": "jev-1.14.0",
+        "answers": {
+          "tone": {
+            "type": "choice",
+            "choice": "calm",
+            "confidence": 0.7,
+            "probabilities": {
+              "calm": 0.9,
+              "sad": 0.1
+            }
+          }
+        },
+        "usage": {
+          "input_tokens": 120,
+          "output_tokens": 12
+        }
+      }
+    }
+  },
+  "expect": {
+    "error": "off_schema",
+    "at": "/tone",
+    "keyword": "probabilities"
+  }
+}

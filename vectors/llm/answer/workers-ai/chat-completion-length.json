@@ -1,0 +1,33 @@
+{
+  "component": "llm",
+  "case": "answer/workers-ai/chat-completion-length",
+  "input": {
+    "provider": "workers-ai",
+    "chat_format": "json_schema",
+    "answered": {
+      "id": "chatcmpl-2",
+      "object": "chat.completion",
+      "created": 1765000000,
+      "model": "@cf/qwen/qwen3.8-27b",
+      "choices": [
+        {
+          "index": 0,
+          "message": {
+            "role": "assistant",
+            "content": "{\"answer\":\"Hel",
+            "refusal": null
+          },
+          "finish_reason": "length"
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 30,
+        "completion_tokens": 1024,
+        "total_tokens": 1054
+      }
+    }
+  },
+  "expect": {
+    "error": "cut_off"
+  }
+}

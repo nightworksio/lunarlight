@@ -1,0 +1,13 @@
+{
+  "component": "llm",
+  "case": "answer/workers-ai/response-a-number",
+  "input": {
+    "provider": "workers-ai",
+    "answered": {
+      "response": 42
+    }
+  },
+  "expect": {
+    "error": "not_json"
+  }
+}

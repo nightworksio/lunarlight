@@ -1,0 +1,119 @@
+{
+  "component": "llm",
+  "case": "request/workers-ai/turns",
+  "input": {
+    "provider": "workers-ai",
+    "ask": {
+      "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+      "system": "Triage the issue the user sends.",
+      "messages": [
+        {
+          "role": "user",
+          "text": "The login page shows a blank screen in Safari."
+        },
+        {
+          "role": "model",
+          "text": "{\"priority\":\"low\",\"labels\":[],\"duplicate_of\":null}"
+        },
+        {
+          "role": "user",
+          "text": "It blocks every customer on Safari."
+        }
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "priority": {
+            "type": "string",
+            "enum": [
+              "high",
+              "normal",
+              "low"
+            ],
+            "description": "How soon it is looked at."
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "duplicate_of": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "priority",
+          "labels",
+          "duplicate_of"
+        ],
+        "additionalProperties": false
+      },
+      "max_tokens": 1024
+    }
+  },
+  "expect": {
+    "ok": {
+      "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+      "inputs": {
+        "messages": [
+          {
+            "role": "system",
+            "content": "Triage the issue the user sends."
+          },
+          {
+            "role": "user",
+            "content": "The login page shows a blank screen in Safari."
+          },
+          {
+            "role": "assistant",
+            "content": "{\"priority\":\"low\",\"labels\":[],\"duplicate_of\":null}"
+          },
+          {
+            "role": "user",
+            "content": "It blocks every customer on Safari."
+          }
+        ],
+        "max_tokens": 1024,
+        "response_format": {
+          "type": "json_schema",
+          "json_schema": {
+            "type": "object",
+            "properties": {
+              "priority": {
+                "type": "string",
+                "enum": [
+                  "high",
+                  "normal",
+                  "low"
+                ],
+                "description": "How soon it is looked at."
+              },
+              "labels": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "duplicate_of": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "priority",
+              "labels",
+              "duplicate_of"
+            ],
+            "additionalProperties": false
+          }
+        }
+      }
+    }
+  }
+}

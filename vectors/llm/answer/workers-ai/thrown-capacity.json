@@ -1,0 +1,11 @@
+{
+  "component": "llm",
+  "case": "answer/workers-ai/thrown-capacity",
+  "input": {
+    "provider": "workers-ai",
+    "thrown": "InferenceUpstreamError: 3040: Capacity temporarily exceeded, please try again."
+  },
+  "expect": {
+    "error": "overloaded"
+  }
+}

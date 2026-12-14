@@ -1,0 +1,41 @@
+{
+  "component": "llm",
+  "case": "request/typesafe/elsewhere",
+  "input": {
+    "provider": "typesafe",
+    "key": "test-key",
+    "base": "https://typesafe.example/v1",
+    "questions": {
+      "model": "jev-1.14.0",
+      "state": "I was charged twice for my subscription this month. Please refund the extra charge.",
+      "questions": [
+        {
+          "id": "billing",
+          "type": "noul",
+          "instructions": "Is this message about billing?"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://typesafe.example/v1/systemone",
+      "headers": [
+        "Content-Type: application/json",
+        "Accept: application/json",
+        "Authorization: Bearer test-key"
+      ],
+      "body": {
+        "model": "jev-1.14.0",
+        "state": "I was charged twice for my subscription this month. Please refund the extra charge.",
+        "questions": {
+          "billing": {
+            "type": "noul",
+            "instructions": "Is this message about billing?"
+          }
+        }
+      }
+    }
+  }
+}

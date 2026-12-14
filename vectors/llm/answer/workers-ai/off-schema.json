@@ -1,0 +1,17 @@
+{
+  "component": "llm",
+  "case": "answer/workers-ai/off-schema",
+  "input": {
+    "provider": "workers-ai",
+    "answered": {
+      "response": {
+        "answer": 1
+      }
+    }
+  },
+  "expect": {
+    "error": "off_schema",
+    "at": "/answer",
+    "keyword": "type"
+  }
+}

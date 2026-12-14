@@ -1,0 +1,41 @@
+{
+  "component": "llm",
+  "case": "request/typesafe/box-alone",
+  "input": {
+    "provider": "typesafe",
+    "key": "test-key",
+    "questions": {
+      "model": "jev-1.14.0",
+      "state": "I was charged twice for my subscription this month. Please refund the extra charge.",
+      "questions": [
+        {
+          "id": "red_rectangle",
+          "type": "box",
+          "instructions": "Locate the red rectangle."
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://api.typesafe.ai/v1/systemone",
+      "headers": [
+        "Content-Type: application/json",
+        "Accept: application/json",
+        "TypeSafe-Danger-Zone-Images: true",
+        "Authorization: Bearer test-key"
+      ],
+      "body": {
+        "model": "jev-1.14.0",
+        "state": "I was charged twice for my subscription this month. Please refund the extra charge.",
+        "questions": {
+          "red_rectangle": {
+            "type": "box",
+            "instructions": "Locate the red rectangle."
+          }
+        }
+      }
+    }
+  }
+}

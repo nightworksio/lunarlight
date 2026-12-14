@@ -1,0 +1,40 @@
+{
+  "component": "llm",
+  "case": "answer/typesafe/noul-as-text",
+  "input": {
+    "provider": "typesafe",
+    "key": "test-key",
+    "questions": {
+      "model": "jev-1.14.0",
+      "state": "I was charged twice for my subscription this month. Please refund the extra charge.",
+      "questions": [
+        {
+          "id": "billing",
+          "type": "noul",
+          "instructions": "Is this message about billing?"
+        }
+      ]
+    },
+    "response": {
+      "status": 200,
+      "body": {
+        "model": "jev-1.14.0",
+        "answers": {
+          "billing": {
+            "type": "noul",
+            "noul": "0.9"
+          }
+        },
+        "usage": {
+          "input_tokens": 120,
+          "output_tokens": 12
+        }
+      }
+    }
+  },
+  "expect": {
+    "error": "off_schema",
+    "at": "/billing",
+    "keyword": "noul"
+  }
+}

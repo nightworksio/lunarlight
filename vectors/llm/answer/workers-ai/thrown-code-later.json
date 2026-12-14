@@ -1,0 +1,11 @@
+{
+  "component": "llm",
+  "case": "answer/workers-ai/thrown-code-later",
+  "input": {
+    "provider": "workers-ai",
+    "thrown": "AiError: model 5007 failed: 3040: Capacity temporarily exceeded"
+  },
+  "expect": {
+    "error": "overloaded"
+  }
+}

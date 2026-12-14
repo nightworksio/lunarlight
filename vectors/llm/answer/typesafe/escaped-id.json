@@ -1,0 +1,35 @@
+{
+  "component": "llm",
+  "case": "answer/typesafe/escaped-id",
+  "input": {
+    "provider": "typesafe",
+    "key": "test-key",
+    "questions": {
+      "model": "jev-1.14.0",
+      "state": "I was charged twice for my subscription this month. Please refund the extra charge.",
+      "questions": [
+        {
+          "id": "a/b~c",
+          "type": "noul",
+          "instructions": "Is it?"
+        }
+      ]
+    },
+    "response": {
+      "status": 200,
+      "body": {
+        "model": "jev-1.14.0",
+        "answers": {},
+        "usage": {
+          "input_tokens": 120,
+          "output_tokens": 12
+        }
+      }
+    }
+  },
+  "expect": {
+    "error": "off_schema",
+    "at": "/a~1b~0c",
+    "keyword": "required"
+  }
+}

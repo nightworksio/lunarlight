@@ -1,0 +1,25 @@
+{
+  "component": "llm",
+  "case": "answer/spin/counted",
+  "input": {
+    "provider": "spin",
+    "answered": "{\"answer\":\"Hi.\"}",
+    "usage": {
+      "input": 81,
+      "output": 7
+    }
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "answer": "Hi."
+      },
+      "usage": {
+        "input": 81,
+        "output": 7
+      },
+      "stop": null,
+      "model": null
+    }
+  }
+}

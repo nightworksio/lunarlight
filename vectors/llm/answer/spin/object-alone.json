@@ -1,0 +1,18 @@
+{
+  "component": "llm",
+  "case": "answer/spin/object-alone",
+  "input": {
+    "provider": "spin",
+    "answered": "{\"answer\":\"Hello to you too.\"}"
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "answer": "Hello to you too."
+      },
+      "usage": null,
+      "stop": null,
+      "model": null
+    }
+  }
+}

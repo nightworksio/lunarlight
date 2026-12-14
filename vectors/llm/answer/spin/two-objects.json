@@ -1,0 +1,11 @@
+{
+  "component": "llm",
+  "case": "answer/spin/two-objects",
+  "input": {
+    "provider": "spin",
+    "answered": "{\"answer\":\"Hi.\"} or {\"answer\":\"Bye.\"}"
+  },
+  "expect": {
+    "error": "not_json"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "llm",
+  "case": "answer/workers-ai/thrown-too-large",
+  "input": {
+    "provider": "workers-ai",
+    "thrown": "3006: Request is too large"
+  },
+  "expect": {
+    "error": "context_too_long"
+  }
+}

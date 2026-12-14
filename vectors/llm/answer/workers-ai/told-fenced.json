@@ -1,0 +1,21 @@
+{
+  "component": "llm",
+  "case": "answer/workers-ai/told-fenced",
+  "input": {
+    "provider": "workers-ai",
+    "chat_format": "told",
+    "answered": {
+      "response": "```json\n{\"answer\":\"Hi.\"}\n```"
+    }
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "answer": "Hi."
+      },
+      "usage": null,
+      "stop": null,
+      "model": null
+    }
+  }
+}

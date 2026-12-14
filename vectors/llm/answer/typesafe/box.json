@@ -1,0 +1,62 @@
+{
+  "component": "llm",
+  "case": "answer/typesafe/box",
+  "input": {
+    "provider": "typesafe",
+    "key": "test-key",
+    "questions": {
+      "model": "jev-1.14.0",
+      "state": "I was charged twice for my subscription this month. Please refund the extra charge.",
+      "questions": [
+        {
+          "id": "red_rectangle",
+          "type": "box",
+          "instructions": "Locate the red rectangle."
+        }
+      ]
+    },
+    "response": {
+      "status": 200,
+      "body": {
+        "model": "jev-1.14.0",
+        "answers": {
+          "red_rectangle": {
+            "type": "box",
+            "box": {
+              "top": 0.2,
+              "bottom": 0.66,
+              "left": 0.19,
+              "right": 0.68
+            },
+            "confidence": null
+          }
+        },
+        "usage": {
+          "input_tokens": 285,
+          "output_tokens": 20
+        }
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "answers": {
+        "red_rectangle": {
+          "type": "box",
+          "box": {
+            "top": 0.2,
+            "bottom": 0.66,
+            "left": 0.19,
+            "right": 0.68
+          },
+          "confidence": null
+        }
+      },
+      "usage": {
+        "input": 285,
+        "output": 20
+      },
+      "model": "jev-1.14.0"
+    }
+  }
+}

@@ -1,0 +1,78 @@
+{
+  "component": "llm",
+  "case": "request/typesafe/images",
+  "input": {
+    "provider": "typesafe",
+    "key": "test-key",
+    "questions": {
+      "model": "jev-1.14.0",
+      "state": {
+        "photo": "a3f1c2e8-found"
+      },
+      "questions": [
+        {
+          "id": "same_dog",
+          "type": "noul",
+          "instructions": "Is the dog in `photo` the same dog as in this picture: 77b0d4a1-poster?"
+        },
+        {
+          "id": "where",
+          "type": "box",
+          "instructions": "Locate the dog in `photo`."
+        }
+      ],
+      "images": [
+        {
+          "reference": "a3f1c2e8-found",
+          "type": "jpeg",
+          "base64": "/9j/4A=="
+        },
+        {
+          "reference": "77b0d4a1-poster",
+          "type": "png",
+          "base64": "iVBORw0KGgo="
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://api.typesafe.ai/v1/systemone",
+      "headers": [
+        "Content-Type: application/json",
+        "Accept: application/json",
+        "TypeSafe-Danger-Zone-Images: true",
+        "Authorization: Bearer test-key"
+      ],
+      "body": {
+        "model": "jev-1.14.0",
+        "state": {
+          "photo": "a3f1c2e8-found"
+        },
+        "questions": {
+          "same_dog": {
+            "type": "noul",
+            "instructions": "Is the dog in `photo` the same dog as in this picture: 77b0d4a1-poster?"
+          },
+          "where": {
+            "type": "box",
+            "instructions": "Locate the dog in `photo`."
+          }
+        },
+        "assets": {
+          "a3f1c2e8-found": {
+            "type": "image",
+            "format": "jpg",
+            "data_base64": "/9j/4A=="
+          },
+          "77b0d4a1-poster": {
+            "type": "image",
+            "format": "png",
+            "data_base64": "iVBORw0KGgo="
+          }
+        }
+      }
+    }
+  }
+}

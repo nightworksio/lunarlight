@@ -1,0 +1,17 @@
+{
+  "component": "llm",
+  "case": "answer/workers-ai/no-response",
+  "input": {
+    "provider": "workers-ai",
+    "answered": {
+      "usage": {
+        "prompt_tokens": 42,
+        "completion_tokens": 9,
+        "total_tokens": 51
+      }
+    }
+  },
+  "expect": {
+    "error": "not_json"
+  }
+}

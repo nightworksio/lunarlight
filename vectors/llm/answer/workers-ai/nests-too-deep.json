@@ -1,0 +1,29 @@
+{
+  "component": "llm",
+  "case": "answer/workers-ai/nests-too-deep",
+  "input": {
+    "provider": "workers-ai",
+    "limits": {
+      "depth": 4
+    },
+    "answered": {
+      "response": {
+        "answer": "Hi."
+      },
+      "x": [
+        [
+          [
+            [
+              [
+                "x"
+              ]
+            ]
+          ]
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "error": "too_deep"
+  }
+}

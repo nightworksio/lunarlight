@@ -1,0 +1,30 @@
+{
+  "component": "llm",
+  "case": "answer/typesafe/max-tokens-exceeded-code",
+  "input": {
+    "provider": "typesafe",
+    "key": "test-key",
+    "questions": {
+      "model": "jev-1.14.0",
+      "state": "I was charged twice for my subscription this month. Please refund the extra charge.",
+      "questions": [
+        {
+          "id": "billing",
+          "type": "noul",
+          "instructions": "Is this message about billing?"
+        }
+      ]
+    },
+    "response": {
+      "status": 400,
+      "body": {
+        "detail": {
+          "code": "max_tokens_exceeded"
+        }
+      }
+    }
+  },
+  "expect": {
+    "error": "context_too_long"
+  }
+}

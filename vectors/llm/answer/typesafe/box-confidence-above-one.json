@@ -1,0 +1,46 @@
+{
+  "component": "llm",
+  "case": "answer/typesafe/box-confidence-above-one",
+  "input": {
+    "provider": "typesafe",
+    "key": "test-key",
+    "questions": {
+      "model": "jev-1.14.0",
+      "state": "I was charged twice for my subscription this month. Please refund the extra charge.",
+      "questions": [
+        {
+          "id": "red_rectangle",
+          "type": "box",
+          "instructions": "Locate the red rectangle."
+        }
+      ]
+    },
+    "response": {
+      "status": 200,
+      "body": {
+        "model": "jev-1.14.0",
+        "answers": {
+          "red_rectangle": {
+            "type": "box",
+            "box": {
+              "top": 0.2,
+              "bottom": 0.66,
+              "left": 0.19,
+              "right": 0.68
+            },
+            "confidence": 2
+          }
+        },
+        "usage": {
+          "input_tokens": 120,
+          "output_tokens": 12
+        }
+      }
+    }
+  },
+  "expect": {
+    "error": "off_schema",
+    "at": "/red_rectangle",
+    "keyword": "confidence"
+  }
+}

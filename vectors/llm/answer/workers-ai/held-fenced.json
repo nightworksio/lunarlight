@@ -1,0 +1,13 @@
+{
+  "component": "llm",
+  "case": "answer/workers-ai/held-fenced",
+  "input": {
+    "provider": "workers-ai",
+    "answered": {
+      "response": "```json\n{\"answer\":\"Hi.\"}\n```"
+    }
+  },
+  "expect": {
+    "error": "not_json"
+  }
+}

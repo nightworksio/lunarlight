@@ -1,0 +1,11 @@
+{
+  "component": "llm",
+  "case": "answer/spin/braces-backwards",
+  "input": {
+    "provider": "spin",
+    "answered": "} no object here {"
+  },
+  "expect": {
+    "error": "not_json"
+  }
+}

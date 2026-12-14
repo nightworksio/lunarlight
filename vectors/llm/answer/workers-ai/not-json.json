@@ -1,0 +1,11 @@
+{
+  "component": "llm",
+  "case": "answer/workers-ai/not-json",
+  "input": {
+    "provider": "workers-ai",
+    "answered": "nope"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

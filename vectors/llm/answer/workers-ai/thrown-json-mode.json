@@ -1,0 +1,11 @@
+{
+  "component": "llm",
+  "case": "answer/workers-ai/thrown-json-mode",
+  "input": {
+    "provider": "workers-ai",
+    "thrown": "AiError: JSON Mode couldn't be met"
+  },
+  "expect": {
+    "error": "not_json"
+  }
+}

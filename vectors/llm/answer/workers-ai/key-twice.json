@@ -1,0 +1,11 @@
+{
+  "component": "llm",
+  "case": "answer/workers-ai/key-twice",
+  "input": {
+    "provider": "workers-ai",
+    "answered": "{\"response\":{\"answer\":\"Hi.\"},\"response\":{\"answer\":\"Bye.\"}}"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

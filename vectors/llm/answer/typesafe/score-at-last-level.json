@@ -1,0 +1,63 @@
+{
+  "component": "llm",
+  "case": "answer/typesafe/score-at-last-level",
+  "input": {
+    "provider": "typesafe",
+    "key": "test-key",
+    "questions": {
+      "model": "jev-1.14.0",
+      "state": "I was charged twice for my subscription this month. Please refund the extra charge.",
+      "questions": [
+        {
+          "id": "urgency",
+          "type": "score",
+          "instructions": "How urgent is this message?",
+          "levels": [
+            "Can wait",
+            "Needs attention this week",
+            "Needs attention today"
+          ]
+        }
+      ]
+    },
+    "response": {
+      "status": 200,
+      "body": {
+        "model": "jev-1.14.0",
+        "answers": {
+          "urgency": {
+            "type": "score",
+            "score": 2,
+            "confidence": 0.9,
+            "probabilities": {
+              "2": 1
+            }
+          }
+        },
+        "usage": {
+          "input_tokens": 120,
+          "output_tokens": 12
+        }
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "answers": {
+        "urgency": {
+          "type": "score",
+          "score": 2.0,
+          "confidence": 0.9,
+          "probabilities": {
+            "2": 1.0
+          }
+        }
+      },
+      "usage": {
+        "input": 120,
+        "output": 12
+      },
+      "model": "jev-1.14.0"
+    }
+  }
+}

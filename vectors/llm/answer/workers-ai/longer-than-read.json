@@ -1,0 +1,18 @@
+{
+  "component": "llm",
+  "case": "answer/workers-ai/longer-than-read",
+  "input": {
+    "provider": "workers-ai",
+    "limits": {
+      "answer": 16
+    },
+    "answered": {
+      "response": {
+        "answer": "Hello to you too."
+      }
+    }
+  },
+  "expect": {
+    "error": "too_long"
+  }
+}

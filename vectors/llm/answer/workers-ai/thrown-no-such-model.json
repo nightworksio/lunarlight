@@ -1,0 +1,11 @@
+{
+  "component": "llm",
+  "case": "answer/workers-ai/thrown-no-such-model",
+  "input": {
+    "provider": "workers-ai",
+    "thrown": "AiError: 5007: No such model @cf/meta/llama-9 or task"
+  },
+  "expect": {
+    "error": "rejected"
+  }
+}

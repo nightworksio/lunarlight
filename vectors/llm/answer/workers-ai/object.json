@@ -1,0 +1,31 @@
+{
+  "component": "llm",
+  "case": "answer/workers-ai/object",
+  "input": {
+    "provider": "workers-ai",
+    "answered": {
+      "response": {
+        "answer": "Hello to you too."
+      },
+      "usage": {
+        "prompt_tokens": 42,
+        "completion_tokens": 9,
+        "total_tokens": 51
+      },
+      "tool_calls": []
+    }
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "answer": "Hello to you too."
+      },
+      "usage": {
+        "input": 42,
+        "output": 9
+      },
+      "stop": null,
+      "model": null
+    }
+  }
+}

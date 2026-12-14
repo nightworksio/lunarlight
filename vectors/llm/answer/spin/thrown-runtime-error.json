@@ -1,0 +1,11 @@
+{
+  "component": "llm",
+  "case": "answer/spin/thrown-runtime-error",
+  "input": {
+    "provider": "spin",
+    "thrown": "RuntimeError(\"Local LLM operations are not supported in this version of Spin\")"
+  },
+  "expect": {
+    "error": "server_error"
+  }
+}

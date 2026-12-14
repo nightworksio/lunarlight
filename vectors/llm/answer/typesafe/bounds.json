@@ -1,0 +1,85 @@
+{
+  "component": "llm",
+  "case": "answer/typesafe/bounds",
+  "input": {
+    "provider": "typesafe",
+    "key": "test-key",
+    "questions": {
+      "model": "jev-1.14.0",
+      "state": "I was charged twice for my subscription this month. Please refund the extra charge.",
+      "questions": [
+        {
+          "id": "billing",
+          "type": "noul",
+          "instructions": "Is this message about billing?"
+        },
+        {
+          "id": "tone",
+          "type": "choice",
+          "instructions": "What is the tone of this message?",
+          "options": [
+            [
+              "angry",
+              "An upset or hostile message"
+            ],
+            [
+              "calm",
+              "A neutral or polite message"
+            ],
+            [
+              "excited",
+              "An enthusiastic or eager message"
+            ]
+          ]
+        }
+      ]
+    },
+    "response": {
+      "status": 200,
+      "body": {
+        "model": "jev-1.14.0",
+        "answers": {
+          "billing": {
+            "type": "noul",
+            "noul": 0
+          },
+          "tone": {
+            "type": "choice",
+            "choice": "angry",
+            "confidence": 1,
+            "probabilities": {
+              "angry": 1
+            }
+          }
+        },
+        "usage": {
+          "input_tokens": 120,
+          "output_tokens": 12
+        }
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "answers": {
+        "billing": {
+          "type": "noul",
+          "noul": 0.0
+        },
+        "tone": {
+          "type": "choice",
+          "choice": "angry",
+          "confidence": 1.0,
+          "probabilities": {
+            "angry": 1.0
+          }
+        }
+      },
+      "usage": {
+        "input": 120,
+        "output": 12
+      },
+      "model": "jev-1.14.0"
+    }
+  }
+}

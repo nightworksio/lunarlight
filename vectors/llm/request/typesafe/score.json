@@ -1,0 +1,50 @@
+{
+  "component": "llm",
+  "case": "request/typesafe/score",
+  "input": {
+    "provider": "typesafe",
+    "key": "test-key",
+    "questions": {
+      "model": "jev-1.14.0",
+      "state": "I was charged twice for my subscription this month. Please refund the extra charge.",
+      "questions": [
+        {
+          "id": "urgency",
+          "type": "score",
+          "instructions": "How urgent is this message?",
+          "levels": [
+            "Can wait",
+            "Needs attention this week",
+            "Needs attention today"
+          ]
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://api.typesafe.ai/v1/systemone",
+      "headers": [
+        "Content-Type: application/json",
+        "Accept: application/json",
+        "Authorization: Bearer test-key"
+      ],
+      "body": {
+        "model": "jev-1.14.0",
+        "state": "I was charged twice for my subscription this month. Please refund the extra charge.",
+        "questions": {
+          "urgency": {
+            "type": "score",
+            "instructions": "How urgent is this message?",
+            "criteria": [
+              "Can wait",
+              "Needs attention this week",
+              "Needs attention today"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

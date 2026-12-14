@@ -1,0 +1,59 @@
+{
+  "component": "llm",
+  "case": "request/refused/spin-image",
+  "input": {
+    "provider": "spin",
+    "ask": {
+      "model": "llama2-chat",
+      "system": "Triage the issue the user sends.",
+      "messages": [
+        {
+          "role": "user",
+          "text": "The login page shows a blank screen in Safari.",
+          "images": [
+            {
+              "type": "png",
+              "base64": "iVBORw0KGgo="
+            }
+          ]
+        }
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "priority": {
+            "type": "string",
+            "enum": [
+              "high",
+              "normal",
+              "low"
+            ],
+            "description": "How soon it is looked at."
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "duplicate_of": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "priority",
+          "labels",
+          "duplicate_of"
+        ],
+        "additionalProperties": false
+      },
+      "max_tokens": 1024
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}
