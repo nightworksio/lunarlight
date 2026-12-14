@@ -65,6 +65,14 @@ impl Tunnels {
     /// longer than this is somebody filling the proxy's memory.
     pub const MOST_HEAD: usize = 8 * 1024;
 
+    /// The most bytes of a head a caller may have read, whatever it asks
+    /// [`within`](Self::within) for. [`read`](Self::read) is handed every
+    /// byte received so far and searches them from the first for where
+    /// the head ends, so a client that sends a byte at a time costs a
+    /// search of all it sent for each: this bounds that work as well as
+    /// the memory.
+    pub const MOST_ALLOWED: usize = 64 * 1024;
+
     /// Tunnels to HTTPS's port, 443, alone: what a service asks for to reach
     /// a host over TLS of its own.
     #[must_use]
@@ -85,10 +93,14 @@ impl Tunnels {
 
     /// The same, with a request's head read to `most` bytes before it is
     /// refused, the empty lines before it and the one that ends it
-    /// included.
+    /// included, and to no more than [`MOST_ALLOWED`](Self::MOST_ALLOWED)
+    /// however many `most` says.
     #[must_use]
     pub fn within(self, most: usize) -> Self {
-        Self { most, ..self }
+        Self {
+            most: most.min(Self::MOST_ALLOWED),
+            ..self
+        }
     }
 
     /// The ports a tunnel may be opened to, in order.

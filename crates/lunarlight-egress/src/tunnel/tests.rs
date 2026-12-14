@@ -94,6 +94,19 @@ fn a_head_longer_than_allowed_is_refused_whether_or_not_it_ended() {
 }
 
 #[test]
+fn a_head_is_read_to_no_more_than_the_most_allowed() {
+    assert_eq!(Tunnels::MOST_ALLOWED, 64 * 1024);
+    for most in [Tunnels::MOST_ALLOWED, Tunnels::MOST_ALLOWED + 1, usize::MAX] {
+        let tunnels = Tunnels::https().within(most);
+        assert_eq!(tunnels.most(), Tunnels::MOST_ALLOWED, "{most}");
+    }
+    let filling = vec![b'a'; Tunnels::MOST_ALLOWED];
+    let tunnels = Tunnels::https().within(usize::MAX);
+    assert_eq!(tunnels.read(&filling), Err(Refused::TooLong));
+    assert_eq!(tunnels.read(&filling[1..]), Ok(None));
+}
+
+#[test]
 fn a_head_that_is_no_http_1_request_is_refused() {
     for head in [
         "CONNECT api.out-there:443 HTTP/1.1 extra\r\n\r\n",
