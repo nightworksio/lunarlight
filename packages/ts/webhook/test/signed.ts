@@ -4,7 +4,7 @@
 // whose vectors hold public keys alone, it is signed with the key of the first example of RFC
 // 8032, and verified with its public half.
 
-import { base64 } from '@nightworksio/lunarlight-bytes';
+import { base64, fromHex } from '@nightworksio/lunarlight-bytes';
 import { Secret } from '@nightworksio/lunarlight-secret';
 
 import {
@@ -16,7 +16,6 @@ import {
     sorted,
     text,
 } from '../../tools/vectors.ts';
-import { unhex } from '../src/bytes.ts';
 import { PrivateKey, type SignedHeaders, Unsigned, sign, vendors } from '../src/index.ts';
 import { answer, body, headers, scheme } from './answer.ts';
 
@@ -29,7 +28,7 @@ const ED25519: readonly string[] = ['discord', 'standard_webhooks_asymmetric'];
 
 /** The bytes `hex` writes, as the package reads a key written in hexadecimal. */
 function bytesOf(hex: string): Uint8Array {
-    return unhex(hex) ?? new Uint8Array();
+    return fromHex(hex) ?? new Uint8Array();
 }
 
 /** RFC 8032's first key, as the PEM of its PKCS#8. */

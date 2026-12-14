@@ -4,6 +4,7 @@ import {
     type Bytes,
     cut,
     fromBase64,
+    fromHex,
     hex,
     joined,
     LATEST_TIMESTAMP_MILLIS,
@@ -15,7 +16,6 @@ import type { Clock } from '@nightworksio/lunarlight-clock';
 import { Authorization, formFields } from '@nightworksio/lunarlight-http';
 import type { Secret } from '@nightworksio/lunarlight-secret';
 
-import { unhex } from './bytes.ts';
 import type { Carried, KeyForm, Row } from './catalogue.ts';
 import { Refused } from './refused.ts';
 import { uniqueTree } from './unique.ts';
@@ -256,7 +256,7 @@ function decoded(encoding: Row['encoding'], written: string): Bytes | undefined 
         case 'text':
             return utf8(written);
         case 'hex':
-            return unhex(written);
+            return fromHex(written);
         case 'base64':
             return fromBase64(written);
     }
@@ -289,7 +289,7 @@ export function keyBytes(form: KeyForm, written: string): Bytes | undefined {
     }
     let key: Bytes | undefined;
     if (form === 'hex') {
-        key = unhex(written);
+        key = fromHex(written);
     } else {
         const unprefixed = written.startsWith(form.prefix)
             ? written.slice(form.prefix.length)
@@ -365,5 +365,5 @@ function fields(body: Uint8Array): Bytes | undefined {
     // do, and the space before every digit puts a name before the names it begins.
     const pairs = formFields(body).map(([name, value]) => `${hex(utf8(name))} ${hex(utf8(value))}`);
     const sorted = Array.from(new Set(pairs)).sort();
-    return unhex(sorted.join('').replaceAll(' ', ''));
+    return fromHex(sorted.join('').replaceAll(' ', ''));
 }
