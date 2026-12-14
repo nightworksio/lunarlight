@@ -19,6 +19,11 @@
 //! lunarlight = { version = "0.0.0", default-features = false, features = ["redact", "webhook"] }
 //! ```
 //!
+//! A component comes whole, with every feature of its own but the three
+//! that reach across the components (below): `http` hands a request and
+//! an answer to and from the `http` crate's, `markdown` writes HTML and
+//! `webhook` signs as well as it verifies.
+//!
 //! A feature per layer turns on that layer's components: `base`, `values`,
 //! `engines`, `edges` and `proof`. The layers below come in only as those
 //! components name them, so `engines` compiles the values an engine reads

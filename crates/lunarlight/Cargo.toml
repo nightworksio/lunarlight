@@ -171,7 +171,9 @@ gateway = ["dep:lunarlight-gateway"]
 gitconfig = ["dep:lunarlight-gitconfig"]
 glob = ["dep:lunarlight-glob"]
 hls = ["dep:lunarlight-hls"]
-http = ["dep:lunarlight-http"]
+# With the conversion of a request and an answer to and from the `http`
+# crate's, for a server built on it.
+http = ["dep:lunarlight-http", "lunarlight-http/http"]
 ident = ["dep:lunarlight-ident"]
 ical = ["dep:lunarlight-ical"]
 ip = ["dep:lunarlight-ip"]
