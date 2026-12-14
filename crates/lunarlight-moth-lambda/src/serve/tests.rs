@@ -12,7 +12,7 @@ use crate::testing::{RUNTIME, clock, runtime, taken};
 
 type Tested = Host<ScriptedHttp, FakeClock, Undrawn>;
 
-fn host() -> Result<Tested, Failure> {
+fn host() -> Tested {
     let vars: BTreeMap<&str, &str> = [
         ("AWS_REGION", "eu-west-1"),
         ("AWS_ACCESS_KEY_ID", "AKIDEXAMPLE"),
@@ -20,7 +20,7 @@ fn host() -> Result<Tested, Failure> {
     ]
     .into();
     let read = |name: &str| vars.get(name).map(|value| (*value).to_owned());
-    Ok(Host::from_vars(read, ScriptedHttp::default(), clock(), Undrawn).unwrap())
+    Host::from_vars(read, ScriptedHttp::default(), clock(), Undrawn).unwrap()
 }
 
 /// The body of the one failure the runtime API was told the function could
@@ -43,7 +43,7 @@ fn a_function_built_and_started_takes_invocations_until_the_runtime_api_is_gone(
     let ended = answered(served(
         &runtime(),
         &api,
-        host(),
+        Ok(host()),
         |host: Tested| async move {
             assert_eq!(host.region(), "eu-west-1");
             Lambda::new(App::new(()))
@@ -75,7 +75,7 @@ fn a_host_that_cannot_be_read_is_told_to_lambda_and_nothing_is_built() {
 #[test]
 fn a_build_that_fails_is_told_to_lambda_with_its_words_withheld() {
     let api = ScriptedHttp::default().answering(Post, format!("{RUNTIME}/init/error"), taken());
-    let ended = answered(served(&runtime(), &api, host(), |_: Tested| async {
+    let ended = answered(served(&runtime(), &api, Ok(host()), |_: Tested| async {
         Err::<Lambda<()>, _>("no table: postgres://app:hunter2@db/app")
     }))
     .unwrap();
@@ -92,7 +92,7 @@ fn a_build_that_fails_is_told_to_lambda_with_its_words_withheld() {
 #[test]
 fn a_start_step_that_fails_is_told_to_lambda_by_its_name() {
     let api = ScriptedHttp::default().answering(Post, format!("{RUNTIME}/init/error"), taken());
-    let ended = answered(served(&runtime(), &api, host(), |_: Tested| async {
+    let ended = answered(served(&runtime(), &api, Ok(host()), |_: Tested| async {
         let app = App::new(()).starting("migrate", async {
             Err::<(), io::Error>(io::Error::other("the database said hunter2"))
         });

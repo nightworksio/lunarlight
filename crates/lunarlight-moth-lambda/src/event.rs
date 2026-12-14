@@ -198,7 +198,7 @@ fn record(node: &Node<'_>) -> Option<Record> {
 /// The scheduled event `root` holds: the name of the rule its first
 /// resource is, after the last `/` of the ARN, as a rule on another bus
 /// than the default names its bus before it; and its `time`, as RFC 3339
-/// writes an instant.
+/// writes an instant, where the system's clock holds it.
 fn scheduled(root: &Node<'_>) -> Option<Scheduled> {
     let arn = root
         .get(Step::Key("resources"))?
@@ -210,7 +210,7 @@ fn scheduled(root: &Node<'_>) -> Option<Scheduled> {
     let due: Timestamp = time.parse().ok()?;
     Some(Scheduled {
         rule: rule.to_owned(),
-        due: SystemTime::from(due),
+        due: SystemTime::try_from(due).ok()?,
     })
 }
 

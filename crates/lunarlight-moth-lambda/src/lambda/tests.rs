@@ -5,6 +5,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use http::HeaderMap;
 use jiff::tz::TimeZone;
 use lunarlight_aws_lambda::{RequestId, Stopped, step};
+use lunarlight_http::Headers;
 use lunarlight_http::Method::{Get, Post};
 use lunarlight_moth::{Fired, Text};
 use lunarlight_moth_queue::{Consumer, Failure as Failed, Queue, Queues, Received};
@@ -41,8 +42,8 @@ async fn echo(target: Uri, headers: HeaderMap, Text(text): Text) -> String {
 }
 
 /// A job that writes down the instant it was due at.
-async fn tidy(fires: Arc<Fires>, fired: Fired) -> Result<(), io::Error> {
-    fires.lock().unwrap().push(fired.due());
+async fn tidy(fires: Arc<Fires>, job: Fired) -> Result<(), io::Error> {
+    fires.lock().unwrap().push(job.due());
     Ok(())
 }
 
@@ -236,7 +237,8 @@ fn a_rule_fires_the_job_of_its_name_for_the_instant_it_fired_at() {
         .unwrap()
         .function();
     assert_eq!(invoked(&function, &fired("notes-tidy")).unwrap(), "{}");
-    let three = UNIX_EPOCH.checked_add(Duration::from_secs(1_797_217_200));
+    // 2026-12-14T03:00:00Z, in whole hours after 1970 began.
+    let three = UNIX_EPOCH.checked_add(Duration::from_hours(499_227));
     assert_eq!(*fires.lock().unwrap(), [three.unwrap()]);
     for rule in ["tidy", "notes-sweep", "other-tidy"] {
         let unknown = invoked(&function, &fired(rule)).unwrap_err();

@@ -16,6 +16,10 @@ use lunarlight_store_dynamodb::{DynamoDb, Table};
 
 use crate::sqs::{SERVICE_ID, Sqs};
 
+/// The store a host makes, over the client, the clock and the source of
+/// random bytes it shares with every other port it makes.
+type Store<H, K, R> = DynamoDb<Arc<H>, Arc<K>, Arc<R>>;
+
 /// `DynamoDB`'s identifier, which the variable naming its own endpoint is
 /// made from: `AWS_ENDPOINT_URL_DYNAMODB`.
 const DYNAMODB_ID: &str = "DynamoDB";
@@ -159,7 +163,7 @@ where
     ///
     /// [`StoreError`] where the region is not the name of one, or the
     /// endpoint named for `DynamoDB` is no base URL of a host.
-    pub fn store(&self, table: &str) -> Result<DynamoDb<Arc<H>, Arc<K>, Arc<R>>, StoreError> {
+    pub fn store(&self, table: &str) -> Result<Store<H, K, R>, StoreError> {
         let table = Table {
             name: table.to_owned(),
             region: self.region.clone(),

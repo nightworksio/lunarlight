@@ -134,7 +134,8 @@ fn a_queue_is_read_from_its_arn_where_neither_part_leads_elsewhere() {
 #[test]
 fn a_rules_scheduled_event_is_read_with_its_rule_and_its_time() {
     let event = r#"{"version":"0","id":"e-1","detail-type":"Scheduled Event","source":"aws.events","account":"123456789012","time":"2026-12-14T03:00:00Z","region":"eu-west-1","resources":["arn:aws:events:eu-west-1:123456789012:rule/app-tidy"],"detail":{}}"#;
-    let three = std::time::Duration::from_secs(1_797_217_200);
+    // 2026-12-14T03:00:00Z, in whole hours after 1970 began.
+    let three = std::time::Duration::from_hours(499_227);
     let three = std::time::UNIX_EPOCH.checked_add(three).unwrap();
     assert_eq!(
         read(event.as_bytes()),

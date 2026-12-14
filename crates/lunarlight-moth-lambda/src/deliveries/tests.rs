@@ -114,7 +114,8 @@ fn a_message_past_its_last_try_is_set_aside_unhandled() {
     let batch = vec![record("m-1", "done", 6, "app-mail")];
     let answer = answered(deliveries(&http).delivered(batch)).unwrap();
     assert_eq!(answer, failures(&[]));
-    let letter = &asked(&http).first().unwrap().1;
+    let sent = asked(&http);
+    let letter = &sent.first().unwrap().1;
     assert!(
         letter.contains(r#"\"attempts\":6,\"aside\":\"lapsed\""#),
         "{letter}"
@@ -231,11 +232,11 @@ fn a_message_tried_again_is_named_as_failed_where_its_wait_was_not_kept() {
 fn a_message_done_before_is_not_done_again_where_marks_are_kept() {
     let handled = Arc::new(AtomicUsize::new(0));
     let counted = Arc::clone(&handled);
-    let handler = move |_: Received<Chore>| {
+    let count = move |_: Received<Chore>| {
         counted.fetch_add(1, Ordering::SeqCst);
         async { Ok::<(), Failure>(()) }
     };
-    let consumer = Consumer::new(Queue::<Chore>::new(mail()), handler, Undrawn);
+    let consumer = Consumer::new(Queue::<Chore>::new(mail()), count, Undrawn);
     let queues = Queues::new().with(consumer).unwrap();
     let http = Arc::new(ScriptedHttp::default());
     let once = Once::new(FakeKv::default(), clock(), vec!["done".to_owned()]);

@@ -112,7 +112,7 @@ fn a_fifo_queue_takes_each_message_under_its_id_and_holds_none_back() {
     let held = vec![outgoing("m-1", "sweep").after(Duration::from_secs(1))];
     let refused = answered(sqs.send(&mail(), held)).unwrap().unwrap_err();
     assert_eq!(refused.reason(), SenderErrorKind::Refused);
-    assert!(http.sent().is_empty());
+    assert_eq!(http.sent(), Vec::<lunarlight_http::Request>::new());
     let now = vec![outgoing("m-1", "sweep")];
     assert_eq!(answered(sqs.send(&mail(), now)).unwrap(), Ok(()));
     assert_eq!(
@@ -384,7 +384,7 @@ fn a_message_is_hidden_for_its_wait_in_whole_seconds_up_to_twelve_hours_less_a_r
     for wait in [
         Duration::from_millis(30_001),
         Duration::from_secs(30),
-        Duration::from_secs(42_300),
+        Duration::from_mins(705),
         MOST_HIDDEN,
         MOST_HIDDEN.saturating_add(Duration::from_secs(1)),
     ] {

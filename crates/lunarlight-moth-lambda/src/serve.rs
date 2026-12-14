@@ -110,13 +110,13 @@ where
     F: Future<Output = Result<Lambda<C>, E>>,
     E: fmt::Display,
 {
-    let built = match host {
+    let made = match host {
         Ok(host) => build(host)
             .await
             .map_err(|error| Failure::new(UNSTARTED, Quoted::new(error).as_str())),
         Err(failure) => Err(failure),
     };
-    let started = match built {
+    let started = match made {
         Ok(lambda) => lambda
             .start()
             .await
