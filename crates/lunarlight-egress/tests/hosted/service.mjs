@@ -34,10 +34,11 @@ const paths = {
     response.on("drain", more);
     more();
   },
-  // Without end as well, but a chunk a millisecond at most, so that no reader, however fast, comes
-  // near the most a policy lets it read within the time the suite gives it.
+  // Without end as well, but a kibibyte a millisecond at most: a megabyte a second, so that no
+  // reader, however fast, comes near the most a policy lets it read (128 MiB) within the time the
+  // suite gives it, even where a busy host fires the reader's own timer seconds late.
   torrent(_, response) {
-    const chunk = "a".repeat(65_536);
+    const chunk = "a".repeat(1024);
     const flow = setInterval(() => response.writableNeedDrain || response.write(chunk), 1);
     response.on("close", () => clearInterval(flow));
   },
