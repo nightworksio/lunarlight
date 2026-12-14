@@ -1,7 +1,7 @@
 // The cases of the Rust crate's own tests of a rate limit, answered the same.
 import { expect, test } from 'vitest';
 
-import { type Headers, rateLimitWait, rateLimited } from '../src/index.ts';
+import { type Headers, rateLimitRemainingOf, rateLimitWait, rateLimited } from '../src/index.ts';
 
 /** When the responses here were sent: 2026-11-08T22:00:00Z. */
 const SENT = ['Date', 'Sun, 08 Nov 2026 22:00:00 GMT'] as const;
@@ -77,6 +77,31 @@ test('the requests left are the first count its fields name', () => {
     for (const unread of ['', ' ', '+0', '-0', '0.0', 'ten']) {
         expect(limited(403, [['X-RateLimit-Remaining', unread]]), unread).toBe(false);
     }
+});
+
+test('the requests left are counted on any answer, the first field that is a count', () => {
+    const left = (headers: Headers): bigint | undefined =>
+        rateLimitRemainingOf({ status: 200, headers, body: '' });
+    expect(left([['X-RateLimit-Remaining', '4999']])).toBe(4999n);
+    expect(left([['RateLimit-Remaining', ' 0\t']])).toBe(0n);
+    expect(
+        left([
+            ['X-RateLimit-Remaining', '7'],
+            ['RateLimit-Remaining', '3'],
+        ]),
+    ).toBe(3n);
+    expect(
+        left([
+            ['RateLimit-Remaining', 'none'],
+            ['X-RateLimit-Remaining', '2'],
+        ]),
+    ).toBe(2n);
+    expect(left([['RateLimit-Remaining', '18446744073709551615']])).toBe(
+        18_446_744_073_709_551_615n,
+    );
+    expect(left([['RateLimit-Remaining', '18446744073709551616']])).toBeUndefined();
+    expect(left([['X-RateLimit-Remaining', '-1']])).toBeUndefined();
+    expect(left([])).toBeUndefined();
 });
 
 test('a rate limit is waited for as Retry-After or else the reset says', () => {

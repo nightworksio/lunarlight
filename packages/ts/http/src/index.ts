@@ -150,6 +150,7 @@ export {
     mediaTypeOf,
     nextPageAsWrittenOf,
     nextPageOf,
+    rateLimitRemainingOf,
     rateLimitWait,
     rateLimited,
     retryAfterOf,

@@ -14,7 +14,7 @@ import {
     linksLenientIn,
 } from './link.ts';
 import { type MediaReading, MediaType } from './media.ts';
-import { count, noneLeft, rateLimitReset } from './ratelimit.ts';
+import { count, noneLeft, rateLimitReset, remaining } from './ratelimit.ts';
 import { resolve } from './reference.ts';
 import { type Headers, header, retryAfter } from './retry.ts';
 
@@ -130,6 +130,16 @@ export function rateLimited(response: HttpResponse): boolean {
         default:
             return false;
     }
+}
+
+/**
+ * How many more requests the service's rate limit lets through before it resets, as the
+ * `RateLimit-Remaining` of `response` or else its `X-RateLimit-Remaining` counts them. None left
+ * on a refusal is what tells a refusal for the rate limit from one for the credential, where a
+ * service answers both with `403`. Nothing where neither is sent or neither is a count.
+ */
+export function rateLimitRemainingOf(response: HttpResponse): bigint | undefined {
+    return remaining(response.headers);
 }
 
 /**

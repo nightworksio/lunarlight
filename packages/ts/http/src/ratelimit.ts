@@ -57,17 +57,23 @@ export function rateLimitReset(headers: Headers): bigint | undefined {
 }
 
 /**
- * Whether the service's rate limit says no request is left, as `RateLimit-Remaining` or else
- * `X-RateLimit-Remaining` counts them: the first of the two that is a count.
+ * How many more requests the service's rate limit lets through before it resets, as
+ * `RateLimit-Remaining` or else `X-RateLimit-Remaining` counts them: the first of the two that is a
+ * count, and nothing where neither is.
  */
-export function noneLeft(headers: Headers): boolean {
+export function remaining(headers: Headers): bigint | undefined {
     for (const name of ['ratelimit-remaining', 'x-ratelimit-remaining']) {
         const left = count(header(headers, name));
         if (left !== undefined) {
-            return left === 0n;
+            return left;
         }
     }
-    return false;
+    return undefined;
+}
+
+/** Whether the service's rate limit says no request is left, as {@link remaining} counts them. */
+export function noneLeft(headers: Headers): boolean {
+    return remaining(headers) === 0n;
 }
 
 /** The reset the header `name` names, as a wait in nanoseconds from when the response was sent. */

@@ -106,6 +106,10 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // 1767222000500000000n
   in nanoseconds: its `Retry-After`, or else how long until the limit resets, as
   `RateLimit-Reset`, `X-RateLimit-Reset-After` or `X-RateLimit-Reset` names
   it, a wait or a moment measured from the response's `Date`.
+  `rateLimitRemainingOf` counts the requests left before it resets, as
+  `RateLimit-Remaining` or else `X-RateLimit-Remaining` says, on any answer:
+  a service that lists its refusal in a success's body says by it that none
+  is left.
 - `dictionary` reads a field as an RFC 9651 dictionary: each member an item
   or an inner list, with its parameters, in the order its key was first
   written. A text that is not wholly a dictionary is refused whole, a
