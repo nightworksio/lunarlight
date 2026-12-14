@@ -9,6 +9,7 @@
 import {
     byBytes,
     hex,
+    jsonMembers,
     LATEST_TIMESTAMP_MILLIS,
     sha256,
     utf8,
@@ -354,8 +355,8 @@ function readToken(
     readonly algorithm: Algorithm;
 } {
     const token = read(given.token.expose(), WHAT);
-    const claims = uniqueValue(token.payload());
-    if (!isObject(claims)) {
+    const claims = jsonMembers(uniqueValue(token.payload()));
+    if (claims === undefined) {
         malformed();
     }
     const algorithm = asked(() => token.algorithm(rules.algorithms), WHAT);
@@ -599,8 +600,4 @@ function same(one: string, other: string): boolean {
 
 function isText(value: unknown): value is string {
     return typeof value === 'string';
-}
-
-function isObject(value: unknown): value is Readonly<Record<string, unknown>> {
-    return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
