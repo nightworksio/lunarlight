@@ -5,11 +5,11 @@
 use std::error::Error;
 use std::fmt;
 use std::future::Future;
-use std::pin::Pin;
 use std::sync::Arc;
 
 use lunarlight_clock::{Clock, Timer};
 use lunarlight_moth::App;
+use lunarlight_port::Boxed;
 use lunarlight_store::{Kv, Sql};
 
 use crate::migration::{Migrations, SetError};
@@ -17,11 +17,6 @@ use crate::migrator::{Entry, Migrated, MigrationError, Migrator, Repair};
 
 /// A fault of a step, its type forgotten.
 type Fault = Box<dyn Error + Send + Sync + 'static>;
-
-/// A future of this module's, its type forgotten. It owns what it runs
-/// over and borrows nothing, so it outlives what made it, and it moves to
-/// another thread as a port's does.
-type Boxed<T> = Pin<Box<dyn Future<Output = T> + Send + 'static>>;
 
 /// What an application gains with this crate: its migrations, run as it
 /// starts, and kept in it for a command.
@@ -190,7 +185,7 @@ impl Migrating {
 /// once, and so does a command.
 pub struct Step {
     name: String,
-    work: Box<dyn Fn() -> Boxed<Result<(), Fault>> + Send + Sync>,
+    work: Box<dyn Fn() -> Boxed<'static, Result<(), Fault>> + Send + Sync>,
 }
 
 /// Its name alone: its work is the application's.
@@ -282,7 +277,8 @@ impl Listed {
         &self,
         out_of_order: bool,
     ) -> impl Future<Output = Result<Migrated, MigrationError>> + Send + 'static {
-        self.runner.running(Arc::clone(&self.migrations), out_of_order)
+        self.runner
+            .running(Arc::clone(&self.migrations), out_of_order)
     }
 
     /// Where each migration of the list stands, as [`Migrator::status`]
@@ -314,10 +310,13 @@ trait Runner: Send + Sync {
         &self,
         migrations: Arc<Migrations>,
         out_of_order: bool,
-    ) -> Boxed<Result<Migrated, MigrationError>>;
+    ) -> Boxed<'static, Result<Migrated, MigrationError>>;
 
     /// Where each migration of `migrations` stands.
-    fn standing(&self, migrations: Arc<Migrations>) -> Boxed<Result<Vec<Entry>, MigrationError>>;
+    fn standing(
+        &self,
+        migrations: Arc<Migrations>,
+    ) -> Boxed<'static, Result<Vec<Entry>, MigrationError>>;
 
     /// Repairs the migration `version` of `migrations` as `repair` says.
     fn repairing(
@@ -325,7 +324,7 @@ trait Runner: Send + Sync {
         migrations: Arc<Migrations>,
         version: i64,
         repair: Repair,
-    ) -> Boxed<Result<bool, MigrationError>>;
+    ) -> Boxed<'static, Result<bool, MigrationError>>;
 }
 
 impl<S, K, C, T> Runner for Migrator<S, K, C, T>
@@ -339,7 +338,7 @@ where
         &self,
         migrations: Arc<Migrations>,
         out_of_order: bool,
-    ) -> Boxed<Result<Migrated, MigrationError>> {
+    ) -> Boxed<'static, Result<Migrated, MigrationError>> {
         let migrator = if out_of_order {
             self.clone().out_of_order(true)
         } else {
@@ -348,7 +347,10 @@ where
         Box::pin(async move { migrator.run(&migrations).await })
     }
 
-    fn standing(&self, migrations: Arc<Migrations>) -> Boxed<Result<Vec<Entry>, MigrationError>> {
+    fn standing(
+        &self,
+        migrations: Arc<Migrations>,
+    ) -> Boxed<'static, Result<Vec<Entry>, MigrationError>> {
         let migrator = self.clone();
         Box::pin(async move { migrator.status(&migrations).await })
     }
@@ -358,7 +360,7 @@ where
         migrations: Arc<Migrations>,
         version: i64,
         repair: Repair,
-    ) -> Boxed<Result<bool, MigrationError>> {
+    ) -> Boxed<'static, Result<bool, MigrationError>> {
         let migrator = self.clone();
         Box::pin(async move { migrator.repair(&migrations, version, repair).await })
     }

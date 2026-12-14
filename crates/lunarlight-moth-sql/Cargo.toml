@@ -27,6 +27,9 @@ lunarlight-clock.workspace = true
 lunarlight-crypto.workspace = true
 # The application whose start runs the migrations.
 lunarlight-moth.workspace = true
+# The future a list's runner answers, its type forgotten, as every port's
+# twin answers one.
+lunarlight-port.workspace = true
 # Each error explained, with the `problem` feature.
 lunarlight-problem = { workspace = true, optional = true }
 # The SQL port every statement runs over, the record's own layout through

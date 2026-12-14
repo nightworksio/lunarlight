@@ -2784,6 +2784,7 @@ dependencies = [
  "lunarlight-clock",
  "lunarlight-crypto",
  "lunarlight-moth",
+ "lunarlight-port",
  "lunarlight-problem",
  "lunarlight-store",
  "lunarlight-store-sqlite",
