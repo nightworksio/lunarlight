@@ -47,6 +47,9 @@ const PAST: char = '\u{7f}';
 
 /// A key-value store kept in the table `lunarlight_kv` of a SQL database,
 /// as the rows of the store it names.
+///
+/// It clones where its database does, and each clone is the one store.
+#[derive(Clone)]
 pub struct SqlKv<S> {
     sql: S,
     store: String,

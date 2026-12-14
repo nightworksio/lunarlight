@@ -310,6 +310,10 @@ impl<K: Kv, C: Clock> Lease<K, C> {
 /// The leases of one kind of work, each at a key of the prefix and the
 /// work's name: what gives each piece of work its [`Lease`], and finds those
 /// whose lease lapsed.
+///
+/// It clones where its store and its clock do: each clone gives the same
+/// leases, as they are kept in the store and read by the clock.
+#[derive(Clone)]
 pub struct Leases<K, C> {
     kv: K,
     clock: C,
