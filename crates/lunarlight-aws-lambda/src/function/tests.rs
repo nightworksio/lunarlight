@@ -117,10 +117,14 @@ fn an_event_that_cannot_be_read_fails_with_why() {
         failed.message(),
         "the event is not written as Lambda writes a request"
     );
-    let unread = answered(Served::new(Echo).otherwise(Counted).invoked(Invocation::new(
-        Context::new(RequestId::new("request-1").unwrap()),
-        "not json",
-    )))
+    let unread = answered(
+        Served::new(Echo)
+            .otherwise(Counted)
+            .invoked(Invocation::new(
+                Context::new(RequestId::new("request-1").unwrap()),
+                "not json",
+            )),
+    )
     .unwrap()
     .unwrap_err();
     assert_eq!(unread.kind(), Failure::UNREADABLE_EVENT);
@@ -141,7 +145,10 @@ fn a_response_lambda_cannot_answer_with_fails() {
     for status in [99, 600] {
         let failed = invoked(&Served::new(Status(status)), &request()).unwrap_err();
         assert_eq!(failed.kind(), Failure::UNWRITABLE_RESPONSE);
-        assert_eq!(failed.message(), "a response's status is not from 100 to 599");
+        assert_eq!(
+            failed.message(),
+            "a response's status is not from 100 to 599"
+        );
     }
     for status in [100, 599] {
         let answer = invoked(&Served::new(Status(status)), &request()).unwrap();

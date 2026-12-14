@@ -121,7 +121,9 @@ impl Runtime {
         let deadline = match header(&response.headers, DEADLINE).map(|text| moment(&text)) {
             None => None,
             Some(Some(deadline)) => Some(deadline),
-            Some(None) => return Next::Unanswerable(id, Failure::unreadable(RuntimeError::Deadline)),
+            Some(None) => {
+                return Next::Unanswerable(id, Failure::unreadable(RuntimeError::Deadline));
+            }
         };
         let context = Context {
             deadline,
@@ -179,7 +181,9 @@ fn failed(url: String, failure: &Failure) -> Request {
 
 /// The value of the header `name`, where `headers` has one.
 fn header(headers: &Headers, name: &str) -> Option<String> {
-    headers.get(name).map(|value| value.expose().as_str().to_owned())
+    headers
+        .get(name)
+        .map(|value| value.expose().as_str().to_owned())
 }
 
 /// The moment `text` names in milliseconds since the epoch, where it names

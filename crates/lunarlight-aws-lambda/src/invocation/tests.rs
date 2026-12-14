@@ -12,10 +12,15 @@ fn an_id_is_held_only_where_a_path_carries_it_as_it_is() {
         "7",
         "...a",
     ] {
-        assert_eq!(RequestId::new(held).map(|id| id.to_string()).as_deref(), Some(held));
+        assert_eq!(
+            RequestId::new(held).map(|id| id.to_string()).as_deref(),
+            Some(held)
+        );
         assert_eq!(id(held).as_str(), held);
     }
-    for refused in ["", ".", "..", "...", "a/b", "a b", "a?b", "a#b", "a%2Fb", "..\u{e9}", "a\nb"] {
+    for refused in [
+        "", ".", "..", "...", "a/b", "a b", "a?b", "a#b", "a%2Fb", "..\u{e9}", "a\nb",
+    ] {
         assert_eq!(RequestId::new(refused), None, "{refused:?}");
     }
 }
@@ -32,8 +37,12 @@ fn a_context_says_what_it_was_given_and_nothing_else() {
     let full = Context {
         id: id("request-2"),
         deadline: None,
-        function_arn: Some("arn:aws:lambda:us-east-2:123456789012:function:custom-runtime".to_owned()),
-        trace_id: Some("Root=1-5bef4de7-ad49b0e87f6ef6c87fc2e700;Parent=9a9197af755a6419;Sampled=1".to_owned()),
+        function_arn: Some(
+            "arn:aws:lambda:us-east-2:123456789012:function:custom-runtime".to_owned(),
+        ),
+        trace_id: Some(
+            "Root=1-5bef4de7-ad49b0e87f6ef6c87fc2e700;Parent=9a9197af755a6419;Sampled=1".to_owned(),
+        ),
     };
     assert_eq!(
         full.function_arn(),

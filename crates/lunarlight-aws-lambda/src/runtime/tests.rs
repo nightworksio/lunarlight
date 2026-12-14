@@ -22,7 +22,11 @@ fn answered(status: u16, headers: &[(&str, &str)], body: &str) -> Result<Respons
 }
 
 fn unanswered(kind: UnansweredKind) -> Result<Response, HttpError> {
-    Err(HttpError::new(kind, &SecretText::plain(NEXT), "the test says so"))
+    Err(HttpError::new(
+        kind,
+        &SecretText::plain(NEXT),
+        "the test says so",
+    ))
 }
 
 fn exposed(request: &Request) -> Vec<(String, String)> {
@@ -49,8 +53,20 @@ fn the_runtime_api_is_where_lambda_says_it_is() {
         "http://[::1]:9001/2018-06-01/runtime/invocation/next"
     );
     assert!(Runtime::new("localhost").is_ok());
-    for refused in ["", "127.0.0.1:9001/x", "a b", "user@host", "host?x", "host#x", "h\u{f6}st"] {
-        assert_eq!(Runtime::new(refused), Err(RuntimeError::NotAnAddress), "{refused:?}");
+    for refused in [
+        "",
+        "127.0.0.1:9001/x",
+        "a b",
+        "user@host",
+        "host?x",
+        "host#x",
+        "h\u{f6}st",
+    ] {
+        assert_eq!(
+            Runtime::new(refused),
+            Err(RuntimeError::NotAnAddress),
+            "{refused:?}"
+        );
     }
 }
 
@@ -68,7 +84,10 @@ fn the_next_invocation_is_asked_for_and_read_within_the_most_an_event_holds() {
 #[test]
 fn an_invocation_is_read_from_the_headers_and_the_body_lambda_answers_with() {
     let headers = [
-        ("Lambda-Runtime-Aws-Request-Id", "8476a536-e9f4-11e8-9739-2dfe598c3fcd"),
+        (
+            "Lambda-Runtime-Aws-Request-Id",
+            "8476a536-e9f4-11e8-9739-2dfe598c3fcd",
+        ),
         ("Lambda-Runtime-Deadline-Ms", "1542409706888"),
         (
             "Lambda-Runtime-Invoked-Function-Arn",
@@ -83,7 +102,10 @@ fn an_invocation_is_read_from_the_headers_and_the_body_lambda_answers_with() {
         panic!("an invocation");
     };
     let context = invocation.context();
-    assert_eq!(context.id().as_str(), "8476a536-e9f4-11e8-9739-2dfe598c3fcd");
+    assert_eq!(
+        context.id().as_str(),
+        "8476a536-e9f4-11e8-9739-2dfe598c3fcd"
+    );
     assert_eq!(
         context.deadline().map(|at| at.to_string()).as_deref(),
         Some("2018-11-16T23:08:26.888Z")
@@ -110,7 +132,10 @@ fn an_invocation_with_its_id_alone_is_read_with_nothing_else_said() {
 
 #[test]
 fn a_wait_that_timed_out_is_asked_again_and_any_other_failure_stops() {
-    assert_eq!(runtime().invoked(unanswered(UnansweredKind::TimedOut)), Next::Again);
+    assert_eq!(
+        runtime().invoked(unanswered(UnansweredKind::TimedOut)),
+        Next::Again
+    );
     for kind in [
         UnansweredKind::Unsendable,
         UnansweredKind::Refused,
@@ -156,19 +181,26 @@ fn an_invocation_that_cannot_be_read_further_is_answered_with_why() {
         ];
         runtime().invoked(answered(200, &headers, "{}"))
     };
-    let unreadable = Next::Unanswerable(
-        id("request-1"),
-        Failure::unreadable(RuntimeError::Deadline),
-    );
-    for refused in ["", "-1", "+1", "1.5", "soon", "99999999999999999999", "9223372036854775807"] {
+    let unreadable =
+        Next::Unanswerable(id("request-1"), Failure::unreadable(RuntimeError::Deadline));
+    for refused in [
+        "",
+        "-1",
+        "+1",
+        "1.5",
+        "soon",
+        "99999999999999999999",
+        "9223372036854775807",
+    ] {
         assert_eq!(deadline(refused), unreadable, "{refused:?}");
     }
     assert!(matches!(deadline("0"), Next::Invoked(_)));
     let headers = [("Lambda-Runtime-Aws-Request-Id", "request-1")];
     let long = "a".repeat(11);
     assert_eq!(
-        runtime().reading(10).invoked(Ok(Response::new(200, Headers::received(headers), long)
-            .within(10))),
+        runtime().reading(10).invoked(Ok(
+            Response::new(200, Headers::received(headers), long).within(10)
+        )),
         Next::Unanswerable(id("request-1"), Failure::unreadable(RuntimeError::TooLarge))
     );
 }

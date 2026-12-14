@@ -34,7 +34,10 @@ fn the_runtime_s_own_failures_say_what_went_wrong() {
     for (kind, written) in [
         (Failure::UNHANDLED_EVENT, "Runtime.UnhandledEvent"),
         (Failure::UNREADABLE_EVENT, "Runtime.UnreadableEvent"),
-        (Failure::UNREADABLE_INVOCATION, "Runtime.UnreadableInvocation"),
+        (
+            Failure::UNREADABLE_INVOCATION,
+            "Runtime.UnreadableInvocation",
+        ),
         (Failure::UNWRITABLE_RESPONSE, "Runtime.UnwritableResponse"),
         (Failure::REFUSED_ANSWER, "Runtime.RefusedAnswer"),
     ] {

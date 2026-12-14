@@ -58,11 +58,23 @@ fn sent(http: &ScriptedHttp) -> Vec<(String, String)> {
 fn each_invocation_is_answered_at_its_own_id_until_the_runtime_api_is_gone() {
     let http = ScriptedHttp::default()
         .answering(Method::Get, next(), invocation("request-1", r#"{"n":1}"#))
-        .answering(Method::Post, format!("{API}/invocation/request-1/response"), accepted())
+        .answering(
+            Method::Post,
+            format!("{API}/invocation/request-1/response"),
+            accepted(),
+        )
         .answering(Method::Get, next(), invocation("request-2", r#""fail""#))
-        .answering(Method::Post, format!("{API}/invocation/request-2/error"), accepted())
+        .answering(
+            Method::Post,
+            format!("{API}/invocation/request-2/error"),
+            accepted(),
+        )
         .answering(Method::Get, next(), invocation("request-3", "[]"))
-        .answering(Method::Post, format!("{API}/invocation/request-3/response"), accepted())
+        .answering(
+            Method::Post,
+            format!("{API}/invocation/request-3/response"),
+            accepted(),
+        )
         .unreached(Method::Get, next());
     let stopped = answered(run(&runtime(), &http, &Echo)).unwrap();
     assert_eq!(stopped.kind(), "unreachable");
@@ -71,7 +83,10 @@ fn each_invocation_is_answered_at_its_own_id_until_the_runtime_api_is_gone() {
         sent(&http),
         [
             ("/invocation/next".to_owned(), String::new()),
-            ("/invocation/request-1/response".to_owned(), r#"{"n":1}"#.to_owned()),
+            (
+                "/invocation/request-1/response".to_owned(),
+                r#"{"n":1}"#.to_owned()
+            ),
             ("/invocation/next".to_owned(), String::new()),
             ("/invocation/request-2/error".to_owned(), failed),
             ("/invocation/next".to_owned(), String::new()),
@@ -88,7 +103,11 @@ fn a_wait_that_timed_out_is_asked_again() {
         .failing(Method::Get, next(), UnansweredKind::TimedOut)
         .failing(Method::Get, next(), UnansweredKind::TimedOut)
         .answering(Method::Get, next(), invocation("request-1", "1"))
-        .answering(Method::Post, format!("{API}/invocation/request-1/response"), accepted())
+        .answering(
+            Method::Post,
+            format!("{API}/invocation/request-1/response"),
+            accepted(),
+        )
         .answering(Method::Get, next(), Response::new(500, Headers::new(), ""));
     let stopped = answered(run(&runtime(), &http, &Echo)).unwrap();
     assert_eq!(stopped, Stopped::Refused(500));
@@ -100,7 +119,11 @@ fn a_wait_that_timed_out_is_asked_again() {
 fn a_step_takes_one_invocation_and_answers_it() {
     let http = ScriptedHttp::default()
         .answering(Method::Get, next(), invocation("request-1", "1"))
-        .answering(Method::Post, format!("{API}/invocation/request-1/response"), accepted());
+        .answering(
+            Method::Post,
+            format!("{API}/invocation/request-1/response"),
+            accepted(),
+        );
     assert_eq!(answered(step(&runtime(), &http, &Echo)).unwrap(), Ok(()));
     http.finish().unwrap();
     let http = ScriptedHttp::default().failing(Method::Get, next(), UnansweredKind::TimedOut);
@@ -117,14 +140,19 @@ fn an_answer_the_runtime_api_refuses_is_followed_by_a_failure_that_says_so() {
             format!("{API}/invocation/request-1/response"),
             Response::new(413, Headers::new(), ""),
         )
-        .answering(Method::Post, format!("{API}/invocation/request-1/error"), accepted());
+        .answering(
+            Method::Post,
+            format!("{API}/invocation/request-1/error"),
+            accepted(),
+        );
     assert_eq!(answered(step(&runtime(), &http, &Echo)).unwrap(), Ok(()));
     let posted = http.sent();
     let refused = Failure::refused(413);
     assert_eq!(posted[2].body, refused.written().into_bytes());
     let kind = posted[2].headers.get("Lambda-Runtime-Function-Error-Type");
     assert_eq!(
-        kind.map(|value| value.expose().as_str().to_owned()).as_deref(),
+        kind.map(|value| value.expose().as_str().to_owned())
+            .as_deref(),
         Some("Runtime.RefusedAnswer")
     );
     http.finish().unwrap();
@@ -175,7 +203,11 @@ fn an_invocation_that_cannot_be_read_is_answered_with_why_and_not_handed_on() {
     ]);
     let http = ScriptedHttp::default()
         .answering(Method::Get, next(), Response::new(200, headers, "1"))
-        .answering(Method::Post, format!("{API}/invocation/request-1/error"), accepted());
+        .answering(
+            Method::Post,
+            format!("{API}/invocation/request-1/error"),
+            accepted(),
+        );
     assert_eq!(answered(step(&runtime(), &http, &Echo)).unwrap(), Ok(()));
     let failure = Failure::unreadable(crate::RuntimeError::Deadline);
     assert_eq!(http.sent()[1].body, failure.written().into_bytes());
@@ -200,8 +232,8 @@ fn an_invocation_without_an_id_stops_the_runtime_unanswered() {
 #[test]
 fn a_function_that_could_not_start_says_so_once() {
     let failure = Failure::new("Runtime.ConfigInvalid", "the configuration is not TOML");
-    let http = ScriptedHttp::default()
-        .answering(Method::Post, format!("{API}/init/error"), accepted());
+    let http =
+        ScriptedHttp::default().answering(Method::Post, format!("{API}/init/error"), accepted());
     assert_eq!(
         answered(unstarted(&runtime(), &http, &failure)).unwrap(),
         Ok(Given::Accepted)
