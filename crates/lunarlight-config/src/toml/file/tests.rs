@@ -66,15 +66,25 @@ fn changed_in(held: &mut Read, path: &[&str], value: Option<Read>) {
     }
 }
 
-/// Sets `path` of `text` to `value` and answers the text it becomes,
+/// Puts `value` at `path` of `text` and answers the text it becomes,
 /// which a TOML reader reads as `text` with that value set and nothing
-/// else changed.
+/// else changed. Where `text` has a value at `path`, setting it there
+/// makes the same text, and otherwise is refused.
 #[track_caller]
-fn set(text: &str, path: &[&str], value: &Value) -> String {
+fn put(text: &str, path: &[&str], value: &Value) -> String {
     let mut file = read(text);
-    file.set(path, value)
+    file.put(path, value)
         .unwrap_or_else(|error| panic!("{text:?} {path:?}: {error:?}"));
     let written = file.text().to_owned();
+    assert_eq!(file.original(), text);
+    let mut set = read(text);
+    match set.set(path, value) {
+        Ok(()) => assert_eq!(set.text(), written, "{text:?} {path:?}"),
+        Err(error) => {
+            assert_eq!(error.kind(), "no_path", "{text:?} {path:?}");
+            assert_eq!(set.text(), text);
+        }
+    }
     assert_eq!(file.get(path).as_ref(), Some(value), "{written:?}");
     let mut expected = oracle(text);
     changed(&mut expected, path, Some(held(value)));
@@ -167,11 +177,11 @@ fn text_of(said: &str) -> Value {
 #[test]
 fn a_value_is_written_over_in_place() {
     assert_eq!(
-        set("a = 1 # one\nb = 2\n", &["a"], &Value::Integer(5)),
+        put("a = 1 # one\nb = 2\n", &["a"], &Value::Integer(5)),
         "a = 1 # one\nb = 2\n".replace("a = 1", "a = 5")
     );
     assert_eq!(
-        set(
+        put(
             "[t]\n  key   =   \"old\"  # why\n",
             &["t", "key"],
             &text("new")
@@ -181,7 +191,7 @@ fn a_value_is_written_over_in_place() {
     // Any value is written over, a table in braces and an array among
     // them, in one line.
     assert_eq!(
-        set(
+        put(
             "a = [\n  1,\n  2,\n] # list\nb = { c = 1 }\n",
             &["a"],
             &text("x")
@@ -189,7 +199,7 @@ fn a_value_is_written_over_in_place() {
         "a = \"x\" # list\nb = { c = 1 }\n"
     );
     assert_eq!(
-        set(
+        put(
             "b = { c = 1 }\n",
             &["b"],
             &Value::List(vec![Value::Bool(true)])
@@ -198,11 +208,11 @@ fn a_value_is_written_over_in_place() {
     );
     // An item of an array, and a value of an array of tables.
     assert_eq!(
-        set("a = [1, 2, 3]\n", &["a", "1"], &text("two")),
+        put("a = [1, 2, 3]\n", &["a", "1"], &text("two")),
         "a = [1, \"two\", 3]\n"
     );
     assert_eq!(
-        set(
+        put(
             "[[p]]\nn = 1\n[[p]]\nn = 2\n",
             &["p", "1", "n"],
             &Value::Integer(9)
@@ -211,7 +221,7 @@ fn a_value_is_written_over_in_place() {
     );
     // A text over one of several lines is written in one.
     assert_eq!(
-        set("a = \"\"\"\nx\ny\"\"\"\n", &["a"], &text("z")),
+        put("a = \"\"\"\nx\ny\"\"\"\n", &["a"], &text("z")),
         "a = \"z\"\n"
     );
 }
@@ -219,16 +229,16 @@ fn a_value_is_written_over_in_place() {
 #[test]
 fn a_text_over_single_quotes_keeps_them_where_they_hold_it() {
     assert_eq!(
-        set("path = 'C:\\old'\n", &["path"], &text("D:\\new")),
+        put("path = 'C:\\old'\n", &["path"], &text("D:\\new")),
         "path = 'D:\\new'\n"
     );
     assert_eq!(
-        set("path = 'C:\\old'\n", &["path"], &text("it's")),
+        put("path = 'C:\\old'\n", &["path"], &text("it's")),
         "path = \"it's\"\n"
     );
     // One of several lines is no literal of one line.
     assert_eq!(
-        set("path = '''old'''\n", &["path"], &text("new")),
+        put("path = '''old'''\n", &["path"], &text("new")),
         "path = \"new\"\n"
     );
 }
@@ -257,23 +267,23 @@ fn a_value_that_says_what_the_new_one_says_is_left_as_it_is() {
 fn a_key_is_added_after_the_last_line_of_its_table() {
     // The file's own table: after its last key, before the first header.
     assert_eq!(
-        set("a = 1\n# about t\n[t]\nx = 1\n", &["b"], &Value::Integer(2)),
+        put("a = 1\n# about t\n[t]\nx = 1\n", &["b"], &Value::Integer(2)),
         "a = 1\nb = 2\n# about t\n[t]\nx = 1\n"
     );
     // A file's own table with no key: at the start of the file.
     assert_eq!(
-        set("# head\n[t]\n", &["b"], &Value::Integer(2)),
+        put("# head\n[t]\n", &["b"], &Value::Integer(2)),
         "b = 2\n# head\n[t]\n"
     );
-    assert_eq!(set("", &["b"], &Value::Integer(2)), "b = 2\n");
+    assert_eq!(put("", &["b"], &Value::Integer(2)), "b = 2\n");
     assert_eq!(
-        set("\u{feff}[t]\n", &["b"], &Value::Integer(2)),
+        put("\u{feff}[t]\n", &["b"], &Value::Integer(2)),
         "\u{feff}b = 2\n[t]\n"
     );
     // A header's table: after its last key, with that key's indentation,
     // before the comments and the blank lines that lead the next header.
     assert_eq!(
-        set(
+        put(
             "[t]\n  x = [\n    1,\n  ]\n\n# u\n[u]\n",
             &["t", "y"],
             &Value::Integer(2)
@@ -282,18 +292,18 @@ fn a_key_is_added_after_the_last_line_of_its_table() {
     );
     // A header with no key: straight after it.
     assert_eq!(
-        set("[t]\n\n[u]\n", &["t", "y"], &Value::Integer(2)),
+        put("[t]\n\n[u]\n", &["t", "y"], &Value::Integer(2)),
         "[t]\ny = 2\n\n[u]\n"
     );
     // A last line with no line end is given one, the file's first line's.
     assert_eq!(
-        set("[t]\r\nx = 1", &["t", "y"], &Value::Integer(2)),
+        put("[t]\r\nx = 1", &["t", "y"], &Value::Integer(2)),
         "[t]\r\nx = 1\r\ny = 2\r\n"
     );
-    assert_eq!(set("[t]", &["t", "y"], &Value::Integer(2)), "[t]\ny = 2\n");
+    assert_eq!(put("[t]", &["t", "y"], &Value::Integer(2)), "[t]\ny = 2\n");
     // An item of an array of tables, which is a table of its own.
     assert_eq!(
-        set(
+        put(
             "[[p]]\nn = 1\n[[p]]\nn = 2\n",
             &["p", "0", "m"],
             &Value::Integer(3)
@@ -302,7 +312,7 @@ fn a_key_is_added_after_the_last_line_of_its_table() {
     );
     // A key that needs quotes is quoted.
     assert_eq!(
-        set("[t]\n", &["t", "a.b c"], &Value::Integer(1)),
+        put("[t]\n", &["t", "a.b c"], &Value::Integer(1)),
         "[t]\n\"a.b c\" = 1\n"
     );
 }
@@ -310,7 +320,7 @@ fn a_key_is_added_after_the_last_line_of_its_table() {
 #[test]
 fn a_key_within_a_dotted_table_is_a_dotted_line_after_its_last() {
     assert_eq!(
-        set(
+        put(
             "[t]\na.b = 1\n  a.c.d = 2\ne = 3\n",
             &["t", "a", "x"],
             &Value::Integer(4)
@@ -318,12 +328,12 @@ fn a_key_within_a_dotted_table_is_a_dotted_line_after_its_last() {
         "[t]\na.b = 1\n  a.c.d = 2\n  a.x = 4\ne = 3\n"
     );
     assert_eq!(
-        set("a.b = 1\n", &["a", "c", "d"], &Value::Integer(4)),
+        put("a.b = 1\n", &["a", "c", "d"], &Value::Integer(4)),
         "a.b = 1\na.c.d = 4\n"
     );
     // A table a header opens within a dotted one is a header's.
     assert_eq!(
-        set(
+        put(
             "[f]\na.b = 1\n[f.a.t]\nx = 1\n",
             &["f", "a", "c"],
             &Value::Integer(2)
@@ -335,20 +345,20 @@ fn a_key_within_a_dotted_table_is_a_dotted_line_after_its_last() {
 #[test]
 fn a_key_within_an_inline_table_is_an_entry_after_its_last() {
     assert_eq!(
-        set("t = { a = 1 } # c\n", &["t", "b"], &Value::Integer(2)),
+        put("t = { a = 1 } # c\n", &["t", "b"], &Value::Integer(2)),
         "t = { a = 1, b = 2 } # c\n"
     );
     assert_eq!(
-        set("t = {}\n", &["t", "b", "c"], &Value::Integer(2)),
+        put("t = {}\n", &["t", "b", "c"], &Value::Integer(2)),
         "t = { b.c = 2 }\n"
     );
     assert_eq!(
-        set("t = {   }\n", &["t", "b"], &Value::Integer(2)),
+        put("t = {   }\n", &["t", "b"], &Value::Integer(2)),
         "t = { b = 2 }\n"
     );
     // Within a dotted table of it, and within an item of an array.
     assert_eq!(
-        set(
+        put(
             "t = { a.b = 1, c = 2 }\n",
             &["t", "a", "d"],
             &Value::Integer(3)
@@ -356,7 +366,7 @@ fn a_key_within_an_inline_table_is_an_entry_after_its_last() {
         "t = { a.b = 1, c = 2, a.d = 3 }\n"
     );
     assert_eq!(
-        set("p = [{ x = 1 }, { x = 2 }]\n", &["p", "1", "y"], &text("z")),
+        put("p = [{ x = 1 }, { x = 2 }]\n", &["p", "1", "y"], &text("z")),
         "p = [{ x = 1 }, { x = 2, y = \"z\" }]\n"
     );
 }
@@ -366,7 +376,7 @@ fn a_table_that_is_missing_is_a_header_of_its_own() {
     // Within the file's own table: at the end of the file, after a blank
     // line.
     assert_eq!(
-        set(
+        put(
             "a = 1\n[t]\nx = 1\n# end\n",
             &["x", "y", "z"],
             &Value::Integer(1)
@@ -374,18 +384,18 @@ fn a_table_that_is_missing_is_a_header_of_its_own() {
         "a = 1\n[t]\nx = 1\n# end\n\n[x.y]\nz = 1\n"
     );
     assert_eq!(
-        set("a = 1", &["x", "y"], &Value::Integer(1)),
+        put("a = 1", &["x", "y"], &Value::Integer(1)),
         "a = 1\n\n[x]\ny = 1\n"
     );
     assert_eq!(
-        set("a = 1\n\n", &["x", "y"], &Value::Integer(1)),
+        put("a = 1\n\n", &["x", "y"], &Value::Integer(1)),
         "a = 1\n\n[x]\ny = 1\n"
     );
-    assert_eq!(set("", &["x", "y"], &Value::Integer(1)), "[x]\ny = 1\n");
+    assert_eq!(put("", &["x", "y"], &Value::Integer(1)), "[x]\ny = 1\n");
     // Within a header's table: after the run of its sections and those
     // of the tables within it.
     assert_eq!(
-        set(
+        put(
             "[a]\nx = 1\n[a.b]\ny = 2\n\n[c]\nz = 3\n",
             &["a", "d", "e"],
             &Value::Integer(4)
@@ -394,7 +404,7 @@ fn a_table_that_is_missing_is_a_header_of_its_own() {
     );
     // Within an item of an array of tables: within the same item.
     assert_eq!(
-        set(
+        put(
             "[[p]]\nn = 1\n[p.s]\nq = 1\n\n[[p]]\nn = 2\n",
             &["p", "0", "t", "u"],
             &Value::Integer(5)
@@ -403,63 +413,311 @@ fn a_table_that_is_missing_is_a_header_of_its_own() {
     );
     // A table only named on the way to a header's is given its own.
     assert_eq!(
-        set("[a.b]\nx = 1\n\n[c]\n", &["a", "y"], &Value::Integer(2)),
+        put("[a.b]\nx = 1\n\n[c]\n", &["a", "y"], &Value::Integer(2)),
         "[a.b]\nx = 1\n\n[a]\ny = 2\n\n[c]\n"
     );
     assert_eq!(
-        set("[a.b.c]\n", &["a", "d", "e"], &text("f")),
+        put("[a.b.c]\n", &["a", "d", "e"], &text("f")),
         "[a.b.c]\n\n[a.d]\ne = \"f\"\n"
     );
     // A header that needs quotes is quoted.
     assert_eq!(
-        set("", &["a b", "c.d", "e"], &Value::Bool(true)),
+        put("", &["a b", "c.d", "e"], &Value::Bool(true)),
         "[\"a b\".\"c.d\"]\ne = true\n"
     );
 }
 
+/// An edit of a file, made or refused.
+type Edit<'a> = &'a dyn Fn(&mut Toml) -> Result<(), Error>;
+
+/// What each edit of `text` at `path` is refused for: its kind, its byte
+/// and its path, the same for every edit, the file left as it was.
+#[track_caller]
+fn refused(text: &str, path: &[&str]) -> (&'static str, Option<usize>, Vec<String>) {
+    let one = Value::Integer(1);
+    let mut said = Vec::new();
+    let edits: [Edit<'_>; 4] = [
+        &|file| file.set(path, &one),
+        &|file| file.put(path, &one),
+        &|file| file.remove(path),
+        &|file| file.rename(path, "renamed"),
+    ];
+    for edit in edits {
+        let mut file = read(text);
+        let error = edit(&mut file).unwrap_err();
+        assert_eq!(file.text(), text);
+        said.push((
+            error.kind(),
+            error.at(),
+            error.path().map(<[String]>::to_vec).unwrap_or_default(),
+        ));
+    }
+    said.dedup();
+    assert_eq!(said.len(), 1, "{text:?} {path:?}: {said:?}");
+    said.remove(0)
+}
+
+/// The steps of `path`, as an error holds them.
+fn steps(path: &[&str]) -> Vec<String> {
+    path.iter().copied().map(String::from).collect()
+}
+
 #[test]
-fn a_path_that_names_no_place_for_a_value_is_refused_where_it_stops() {
-    let refused = |text: &str, path: &[&str]| {
+fn a_path_that_names_no_value_is_refused_where_it_stops() {
+    // The file's own table is no value of a key.
+    assert_eq!(refused("", &[]), ("no_path", Some(0), steps(&[])));
+    assert_eq!(
+        refused("\u{feff}a = 1\n", &[]),
+        ("no_path", Some(3), steps(&[]))
+    );
+    // Past the items of an array, or of an array of tables.
+    assert_eq!(
+        refused("a = [1]\n", &["a", "1"]),
+        ("no_path", Some(0), steps(&["a", "1"]))
+    );
+    assert_eq!(
+        refused("[[p]]\n", &["p", "1", "x"]),
+        ("no_path", Some(2), steps(&["p", "1", "x"]))
+    );
+    // Into a value that is no table, or a key into an array.
+    assert_eq!(
+        refused("x = 1\na = 1\n", &["a", "b"]),
+        ("mismatch", Some(6), steps(&["a", "b"]))
+    );
+    assert_eq!(
+        refused("a = [1]\n", &["a", "b"]),
+        ("mismatch", Some(0), steps(&["a", "b"]))
+    );
+    assert_eq!(
+        refused("a = [1]\n", &["a", "01"]),
+        ("mismatch", Some(0), steps(&["a", "01"]))
+    );
+}
+
+#[test]
+fn a_value_is_set_only_where_the_file_has_one() {
+    let missing = |text: &str, path: &[&str]| {
         let mut file = read(text);
         let error = file.set(path, &Value::Integer(1)).unwrap_err();
         assert_eq!(file.text(), text);
         (
             error.kind(),
             error.at(),
-            error.path().map(<[String]>::to_vec),
+            error.path().map(<[String]>::to_vec).unwrap_or_default(),
         )
     };
-    let path = |steps: &[&str]| Some(steps.iter().map(|step| (*step).to_owned()).collect());
-    assert_eq!(refused("", &[]), ("path", None, None));
-    // A table no value writes, and an array of tables.
-    assert_eq!(refused("[t]\n", &["t"]), ("path", Some(1), path(&["t"])));
     assert_eq!(
-        refused("a.b = 1\n", &["a"]),
-        ("path", Some(0), path(&["a"]))
-    );
-    assert_eq!(refused("[a.b]\n", &["a"]), ("path", Some(1), path(&["a"])));
-    assert_eq!(refused("[[p]]\n", &["p"]), ("path", Some(2), path(&["p"])));
-    assert_eq!(
-        refused("[[p]]\n", &["p", "0"]),
-        ("path", Some(2), path(&["p", "0"]))
-    );
-    // Into a value that is no table, or past the items of an array.
-    assert_eq!(
-        refused("x = 1\na = 1\n", &["a", "b"]),
-        ("path", Some(6), path(&["a", "b"]))
+        missing("a = 1\n", &["b"]),
+        ("no_path", Some(0), steps(&["b"]))
     );
     assert_eq!(
-        refused("a = [1]\n", &["a", "1"]),
-        ("path", Some(0), path(&["a", "1"]))
+        missing("\n[t]\n", &["t", "x", "y"]),
+        ("no_path", Some(2), steps(&["t", "x", "y"]))
     );
     assert_eq!(
-        refused("a = [1]\n", &["a", "b"]),
-        ("path", Some(0), path(&["a", "b"]))
+        missing("t = {}\n", &["t", "x"]),
+        ("no_path", Some(0), steps(&["t", "x"]))
+    );
+}
+
+#[test]
+fn an_item_of_an_array_of_tables_is_set_to_no_value() {
+    let mut file = read("[[p]]\n");
+    for error in [
+        file.set(&["p", "0"], &Value::Integer(1)).unwrap_err(),
+        file.put(&["p", "0"], &Value::Integer(1)).unwrap_err(),
+    ] {
+        assert_eq!(
+            (
+                error.kind(),
+                error.at(),
+                error.path().map(<[String]>::to_vec).unwrap_or_default()
+            ),
+            ("mismatch", Some(2), steps(&["p", "0"]))
+        );
+    }
+    assert_eq!(file.text(), "[[p]]\n");
+}
+
+#[test]
+fn a_table_set_to_a_value_is_taken_out_and_its_key_added() {
+    assert_eq!(put("[t]\nx = 1\n", &["t"], &Value::Integer(1)), "t = 1\n");
+    assert_eq!(
+        put(
+            "a = 0\n\n[t]\nx = 1\n[t.u]\n[v]\n",
+            &["t"],
+            &Value::Integer(1)
+        ),
+        "a = 0\nt = 1\n\n[v]\n"
     );
     assert_eq!(
-        refused("[[p]]\n", &["p", "1", "x"]),
-        ("path", Some(2), path(&["p", "1", "x"]))
+        put("a.b = 1\nc = 2\n", &["a"], &text("x")),
+        "c = 2\na = \"x\"\n"
     );
+    assert_eq!(put("[a.b]\n", &["a"], &Value::Bool(true)), "a = true\n");
+    assert_eq!(
+        put("[[p]]\nn = 1\n[[p]]\n", &["p"], &Value::List(vec![])),
+        "p = []\n"
+    );
+    assert_eq!(
+        put("[s]\n[s.t]\nx = 1\n", &["s", "t"], &Value::Integer(2)),
+        "[s]\nt = 2\n"
+    );
+    // An inline table is a value, and is written over in place.
+    assert_eq!(
+        put("t = { a = 1 } # c\n", &["t"], &Value::Integer(2)),
+        "t = 2 # c\n"
+    );
+}
+
+#[test]
+fn a_key_is_inserted_into_a_table_that_lacks_it() {
+    let inserted = |text: &str, path: &[&str], key: &str| {
+        let mut file = read(text);
+        file.insert(path, key, &Value::Integer(1))
+            .unwrap_or_else(|error| panic!("{text:?} {path:?}: {error:?}"));
+        let mut asked = path.to_vec();
+        asked.push(key);
+        assert_eq!(file.text(), put(text, &asked, &Value::Integer(1)));
+        file.text().to_owned()
+    };
+    assert_eq!(inserted("a = 0\n", &[], "b"), "a = 0\nb = 1\n");
+    assert_eq!(inserted("[t]\n", &["t"], "x y"), "[t]\n\"x y\" = 1\n");
+    assert_eq!(inserted("t = {}\n", &["t"], "a"), "t = { a = 1 }\n");
+    assert_eq!(
+        inserted("[[p]]\n[[p]]\n", &["p", "1"], "a"),
+        "[[p]]\n[[p]]\na = 1\n"
+    );
+    assert_eq!(inserted("[a.b]\n", &["a"], "c"), "[a.b]\n\n[a]\nc = 1\n");
+    let refused = |text: &str, path: &[&str], key: &str| {
+        let mut file = read(text);
+        let error = file.insert(path, key, &Value::Integer(1)).unwrap_err();
+        assert_eq!(file.text(), text);
+        (
+            error.kind(),
+            error.at(),
+            error.path().map(<[String]>::to_vec).unwrap_or_default(),
+        )
+    };
+    assert_eq!(
+        refused("a = 0\n[t]\nx = 1\n", &["t"], "x"),
+        ("key_exists", Some(10), steps(&["t", "x"]))
+    );
+    assert_eq!(
+        refused("a = 0\n[t.x]\n", &[], "t"),
+        ("key_exists", Some(7), steps(&["t"]))
+    );
+    assert_eq!(
+        refused("a = 0\n", &["a"], "x"),
+        ("mismatch", Some(0), steps(&["a", "x"]))
+    );
+    assert_eq!(
+        refused("[[p]]\n", &["p"], "x"),
+        ("mismatch", Some(2), steps(&["p", "x"]))
+    );
+    assert_eq!(
+        refused("a = 0\n", &["b"], "x"),
+        ("no_path", Some(0), steps(&["b"]))
+    );
+}
+
+/// Renames what `path` of `text` names to `key` and answers the text it
+/// becomes, which a TOML reader reads as `text` with the value under its
+/// new key and nothing else changed.
+#[track_caller]
+fn renamed(text: &str, path: &[&str], key: &str) -> String {
+    let mut file = read(text);
+    let mut expected = oracle(text);
+    let mut whole = Read::Table(expected.clone());
+    let mut moved = &whole;
+    for step in path {
+        moved = match moved {
+            Read::Table(table) => &table[*step],
+            Read::Array(items) => &items[step.parse::<usize>().unwrap()],
+            other => panic!("{other:?}"),
+        };
+    }
+    let moved = moved.clone();
+    let (last, parent) = path.split_last().unwrap();
+    changed(&mut expected, path, None);
+    let mut to = parent.to_vec();
+    to.push(key);
+    changed(&mut expected, &to, Some(moved));
+    whole = Read::Table(expected);
+    file.rename(path, key)
+        .unwrap_or_else(|error| panic!("{text:?} {path:?}: {error:?}"));
+    let written = file.text().to_owned();
+    assert_eq!(Read::Table(oracle(&written)), whole, "{written:?} {last}");
+    written
+}
+
+#[test]
+fn a_key_is_renamed_wherever_the_file_writes_it() {
+    assert_eq!(renamed("a = 1 # one\n", &["a"], "b"), "b = 1 # one\n");
+    assert_eq!(renamed("a = 1\n", &["a"], "b c"), "\"b c\" = 1\n");
+    assert_eq!(
+        renamed("[t]\nx = 1\n[t.u]\n[v.t]\n", &["t"], "s"),
+        "[s]\nx = 1\n[s.u]\n[v.t]\n"
+    );
+    assert_eq!(
+        renamed("a.b = 1\nc = 2\na.\"d\" = 3\n[x]\n", &["a"], "e"),
+        "e.b = 1\nc = 2\ne.\"d\" = 3\n[x]\n"
+    );
+    assert_eq!(
+        renamed("[[p]]\nn = 1\n[p.s]\n[[p]]\n", &["p"], "q"),
+        "[[q]]\nn = 1\n[q.s]\n[[q]]\n"
+    );
+    assert_eq!(
+        renamed("[[p]]\n[p.s]\nx = 1\n", &["p", "0", "s"], "t"),
+        "[[p]]\n[p.t]\nx = 1\n"
+    );
+    assert_eq!(
+        renamed("t = { a.b = 1, c = 2 }\n", &["t", "a"], "'x'"),
+        "t = { \"'x'\".b = 1, c = 2 }\n"
+    );
+    // The same key is left as it is written.
+    let mut file = read("'a' = 1\n");
+    file.rename(&["a"], "a").unwrap();
+    assert_eq!(file.text(), "'a' = 1\n");
+    let refused = |text: &str, path: &[&str], key: &str| {
+        let mut file = read(text);
+        let error = file.rename(path, key).unwrap_err();
+        assert_eq!(file.text(), text);
+        (
+            error.kind(),
+            error.at(),
+            error.path().map(<[String]>::to_vec).unwrap_or_default(),
+        )
+    };
+    assert_eq!(
+        refused("a = 1\n[b]\n", &["a"], "b"),
+        ("key_exists", Some(7), steps(&["b"]))
+    );
+    assert_eq!(
+        refused("[t]\na = 1\nb = 2\n", &["t", "b"], "a"),
+        ("key_exists", Some(4), steps(&["t", "a"]))
+    );
+    assert_eq!(
+        refused("a = [1]\n", &["a", "0"], "b"),
+        ("mismatch", Some(5), steps(&["a", "0"]))
+    );
+    assert_eq!(
+        refused("[[p]]\n", &["p", "0"], "b"),
+        ("mismatch", Some(2), steps(&["p", "0"]))
+    );
+}
+
+#[test]
+fn the_file_as_it_was_read_is_kept_through_every_edit() {
+    let mut file = read("a = 1\n");
+    file.put(&["b"], &Value::Integer(2)).unwrap();
+    file.rename(&["a"], "c").unwrap();
+    assert!(file.remove(&["x"]).is_err());
+    assert_eq!(
+        (file.original(), file.text()),
+        ("a = 1\n", "c = 1\nb = 2\n")
+    );
+    assert_eq!(file.clone(), file);
 }
 
 #[test]
@@ -467,11 +725,11 @@ fn a_change_past_the_limits_is_refused_in_the_text_it_would_make() {
     let mut file = Toml::read("a = 1\n", Limits::new().bytes(8)).unwrap();
     let error = file.set(&["a"], &Value::Integer(1234)).unwrap_err();
     assert_eq!((error.kind(), error.at()), ("too_large", Some(8)));
-    let error = file.set(&["b"], &Value::Integer(1)).unwrap_err();
+    let error = file.put(&["b"], &Value::Integer(1)).unwrap_err();
     assert_eq!(error.kind(), "too_large");
     assert_eq!(file.text(), "a = 1\n");
     let mut file = Toml::read("a = 1\n", Limits::new().lines(1)).unwrap();
-    let error = file.set(&["b"], &Value::Integer(1)).unwrap_err();
+    let error = file.put(&["b"], &Value::Integer(1)).unwrap_err();
     assert_eq!((error.kind(), error.line()), ("too_many_lines", Some(2)));
     let error = Toml::read("a = 1\nb = 2\n", Limits::new().lines(1)).unwrap_err();
     assert_eq!(error.kind(), "too_many_lines");
@@ -483,7 +741,7 @@ fn a_change_past_the_limits_is_refused_in_the_text_it_would_make() {
 #[track_caller]
 fn removed(text: &str, path: &[&str]) -> String {
     let mut file = read(text);
-    assert_eq!(file.remove(path), Ok(true), "{text:?} {path:?}");
+    assert_eq!(file.remove(path), Ok(()), "{text:?} {path:?}");
     let written = file.text().to_owned();
     let mut expected = oracle(text);
     changed(&mut expected, path, None);
@@ -569,38 +827,35 @@ fn a_table_is_taken_out_with_its_header_its_section_and_what_it_holds() {
 }
 
 #[test]
-fn what_is_not_there_is_not_taken_out_and_a_path_of_nothing_is_refused() {
+fn what_is_not_there_is_refused_and_not_taken_out() {
     let text = "a = [1]\n[t]\nx = 1\n";
-    let mut file = read(text);
-    for path in [
-        &["b"][..],
-        &["t", "y"],
-        &["a", "1"],
-        &["a", "x"],
-        &["t", "x", "y"],
+    for (path, kind) in [
+        (&["b"][..], "no_path"),
+        (&["t", "y"], "no_path"),
+        (&["a", "1"], "no_path"),
+        (&["a", "x"], "mismatch"),
+        (&["t", "x", "y"], "mismatch"),
+        (&["t", ""], "no_path"),
     ] {
-        assert_eq!(file.remove(path), Ok(false), "{path:?}");
+        let mut file = read(text);
+        let error = file.remove(path).unwrap_err();
+        assert_eq!((error.kind(), file.text()), (kind, text), "{path:?}");
     }
-    assert_eq!(file.text(), text);
-    let empty: &[&str] = &[];
-    let error = file.remove(empty).unwrap_err();
-    assert_eq!((error.kind(), error.path()), ("path", None));
-    assert_eq!(file.remove(&["t", ""]), Ok(false));
 }
 
 #[test]
 fn the_empty_key_is_a_key_like_any_other() {
     let mut file = read("\"\" = 1\n[t]\n");
     assert_eq!(file.get(&[""]), Some(Value::Integer(1)));
-    file.set(&["t", ""], &Value::Bool(true)).unwrap();
-    let error = file.set(&["", ""], &Value::Integer(2)).unwrap_err();
-    assert_eq!((error.kind(), error.at()), ("path", Some(0)));
-    file.set(&["u", "", "v"], &Value::Integer(3)).unwrap();
+    file.insert(&["t"], "", &Value::Bool(true)).unwrap();
+    let error = file.put(&["", ""], &Value::Integer(2)).unwrap_err();
+    assert_eq!((error.kind(), error.at()), ("mismatch", Some(0)));
+    file.put(&["u", "", "v"], &Value::Integer(3)).unwrap();
     assert_eq!(
         file.text(),
         "\"\" = 1\n[t]\n\"\" = true\n\n[u.\"\"]\nv = 3\n"
     );
-    assert_eq!(file.remove(&[""]), Ok(true));
+    assert_eq!(file.remove(&[""]), Ok(()));
     assert_eq!(file.text(), "[t]\n\"\" = true\n\n[u.\"\"]\nv = 3\n");
 }
 
@@ -849,7 +1104,7 @@ fn every_edit_of_every_path_is_read_by_a_toml_reader_as_that_edit_alone() {
         "[f]\napple.color = \"red\"\napple.taste.sweet = true\n[f.apple.texture]\nsmooth = true\n\n[g]\n",
         "[x.y.z]\n[x]\n[x.y]\nk = 1\n",
     ];
-    let mut edits = (0, 0);
+    let mut edits = (0, 0, 0);
     let values = [
         Value::Text("it's \"new\"\n".to_owned()),
         Value::Integer(-7),
@@ -874,7 +1129,7 @@ fn every_edit_of_every_path_is_read_by_a_toml_reader_as_that_edit_alone() {
             let steps: Vec<&str> = path.iter().map(String::as_str).collect();
             for value in &values {
                 let mut file = read(text);
-                if file.set(&steps, value).is_err() {
+                if file.put(&steps, value).is_err() {
                     assert_eq!(file.text(), text);
                     continue;
                 }
@@ -889,18 +1144,27 @@ fn every_edit_of_every_path_is_read_by_a_toml_reader_as_that_edit_alone() {
         for path in &paths {
             let steps: Vec<&str> = path.iter().map(String::as_str).collect();
             let mut file = read(text);
-            assert_eq!(file.remove(&steps), Ok(true), "{text:?} {steps:?}");
+            assert_eq!(file.remove(&steps), Ok(()), "{text:?} {steps:?}");
             let written = file.text().to_owned();
             let mut expected = oracle(text);
             changed(&mut expected, &steps, None);
             emptied(&mut expected, &oracle(&written), &steps);
             assert_eq!(oracle(&written), expected, "{text:?} {steps:?}\n{written}");
             edits.1 += 1;
+            if steps
+                .last()
+                .is_some_and(|step| step.parse::<usize>().is_err())
+            {
+                for key in ["renamed", "a b"] {
+                    renamed(text, &steps, key);
+                    edits.2 += 1;
+                }
+            }
         }
     }
     assert_eq!(
         edits,
-        (420, 49),
-        "every set and every taking out the corpus holds"
+        (474, 49, 74),
+        "every put, every taking out and every renaming the corpus holds"
     );
 }

@@ -223,18 +223,22 @@ fn a_toml_value_is_reached_and_set_by_its_path() {
         set_toml("a = 1\n", "s.t", "x"),
         Ok("a = 1\n\n[s]\nt = \"x\"\n".to_owned())
     );
-    assert_eq!(set_toml("a = 1\n", "a.b", "x"), Err("path"));
+    assert_eq!(set_toml("a = 1\n", "a.b", "x"), Err("mismatch"));
     assert_eq!(set_toml("a = \n", "a", "x"), Err("toml"));
     let refused = get(Format::Toml, "a = 1\na = 2\n", &["a"], &Limits::new()).unwrap_err();
     assert_eq!((refused.kind(), refused.line()), ("duplicate_key", Some(2)));
-    let refused = set(Format::Toml, "[t]\n", &["t"], "x", &Limits::new()).unwrap_err();
+    assert_eq!(
+        set(Format::Toml, "[t]\nx = 1\n", &["t"], "x", &Limits::new()),
+        Ok("t = \"x\"\n".to_owned())
+    );
+    let refused = set(Format::Toml, "[[t]]\n", &["t", "0"], "x", &Limits::new()).unwrap_err();
     assert_eq!(
         (
             refused.kind(),
             refused.at(),
             refused.path().map(<[String]>::len)
         ),
-        ("path", Some(1), Some(1))
+        ("mismatch", Some(2), Some(2))
     );
     let refused = get(Format::Toml, "", &["a", ""], &Limits::new()).unwrap_err();
     assert_eq!(refused.kind(), "path");

@@ -107,6 +107,9 @@ pub(super) struct Node {
     /// For an array or an inline table: each of its members, from an
     /// item's first byte, or an entry's first key's, to its value's end.
     pub(super) members: Vec<Range<usize>>,
+    /// Every key that names it, in a header or a dotted key, in the order
+    /// the file writes them: a key renamed is written again at each.
+    pub(super) names: Vec<Range<usize>>,
 }
 
 /// A TOML file's structure, read.
@@ -136,8 +139,10 @@ pub(super) enum Walk {
     /// A key the table `table` does not hold, the `depth`th step.
     Missing { table: usize, depth: usize },
     /// A value or an array the path steps into by a step that names
-    /// nothing in it.
-    Blocked(usize),
+    /// nothing in it: a step of another kind than it holds, a key into a
+    /// value or an array, where `mismatch`, and otherwise an index past
+    /// its end.
+    Blocked { node: usize, mismatch: bool },
 }
 
 /// The structure of the TOML `text`.
@@ -190,6 +195,7 @@ fn date(word: &str) -> bool {
 struct Step {
     key: String,
     start: usize,
+    end: usize,
 }
 
 /// An array or an inline table a value is read in, the byte its bracket
@@ -268,6 +274,7 @@ impl<'t> Reader<'t> {
             line: None,
             member: None,
             members: Vec::new(),
+            names: Vec::new(),
         });
         // The table the lines are written into: the file's own, until a
         // header opens another.
@@ -381,7 +388,11 @@ impl<'t> Reader<'t> {
                 }
                 _ => break,
             };
-            steps.push(Step { key, start });
+            steps.push(Step {
+                key,
+                start,
+                end: self.i,
+            });
             self.spaces();
             if self.byte() != Some(b'.') {
                 return Ok(steps);
@@ -419,6 +430,7 @@ impl<'t> Reader<'t> {
             line: None,
             member: None,
             members: Vec::new(),
+            names: Vec::new(),
         });
         if let Some(Shape::Table(table)) = self.nodes.get_mut(parent).map(|held| &mut held.shape) {
             table.keys.insert(key.to_owned(), node);
@@ -462,31 +474,45 @@ impl<'t> Reader<'t> {
         };
         let mut at = 0;
         for step in path {
-            at = match self.child(at, &step.key) {
+            let named = match self.child(at, &step.key) {
                 None => self.add(at, &step.key, step.start, Self::table(How::Implicit, 0)),
-                Some(child) => match self.shape(child) {
-                    Some(Shape::Table(table)) if table.how != How::Inline => child,
-                    Some(Shape::Tables(items)) => items.last().copied().unwrap_or(child),
-                    _ => return twice(step.start),
-                },
+                Some(child) => child,
+            };
+            self.named(named, step);
+            at = match self.shape(named) {
+                Some(Shape::Table(table)) if table.how != How::Inline => named,
+                Some(Shape::Tables(items)) => items.last().copied().unwrap_or(named),
+                _ => return twice(step.start),
             };
         }
-        match (self.child(at, &last.key), array) {
-            (None, false) => Ok(self.add(at, &last.key, last.start, Self::table(How::Header, 0))),
+        let (named, opened) = match (self.child(at, &last.key), array) {
+            (None, false) => {
+                let table = self.add(at, &last.key, last.start, Self::table(How::Header, 0));
+                (table, table)
+            }
             (None, true) => {
                 let tables = self.add(at, &last.key, last.start, Shape::Tables(Vec::new()));
-                Ok(self.item(tables, last.start))
+                (tables, self.item(tables, last.start))
             }
             (Some(child), false) if self.how(child) == Some(How::Implicit) => {
                 if let Some(table) = self.table_mut(child) {
                     table.how = How::Header;
                 }
-                Ok(child)
+                (child, child)
             }
             (Some(child), true) if matches!(self.shape(child), Some(Shape::Tables(_))) => {
-                Ok(self.item(child, last.start))
+                (child, self.item(child, last.start))
             }
-            _ => twice(last.start),
+            _ => return twice(last.start),
+        };
+        self.named(named, last);
+        Ok(opened)
+    }
+
+    /// Notes that the key `step` names the node `node`.
+    fn named(&mut self, node: usize, step: &Step) {
+        if let Some(held) = self.nodes.get_mut(node) {
+            held.names.push(step.start..step.end);
         }
     }
 
@@ -554,11 +580,14 @@ impl<'t> Reader<'t> {
                 }
                 _ => return twice(step.start),
             };
+            self.named(at, step);
         }
         if self.child(at, &last.key).is_some() {
             return twice(last.start);
         }
-        Ok(self.add(at, &last.key, last.start, Shape::Scalar(Scalar::Bare)))
+        let leaf = self.add(at, &last.key, last.start, Shape::Scalar(Scalar::Bare));
+        self.named(leaf, last);
+        Ok(leaf)
     }
 
     /// Past the value at the cursor, read into `node`, with the arrays and
@@ -915,21 +944,35 @@ impl Document {
     pub(super) fn walk(&self, path: &[&str]) -> Walk {
         let mut at = 0;
         for (depth, step) in path.iter().enumerate() {
-            let Some(node) = self.node(at) else {
-                return Walk::Blocked(at);
-            };
-            at = match &node.shape {
-                Shape::Table(table) => match table.keys.get(*step) {
+            let shape = self.node(at).map(|held| &held.shape);
+            at = match shape {
+                Some(Shape::Table(table)) => match table.keys.get(*step) {
                     Some(&child) => child,
                     None => return Walk::Missing { table: at, depth },
                 },
-                Shape::Tables(items) | Shape::Array(items) => {
-                    match index(step).and_then(|index| items.get(index)) {
+                Some(Shape::Tables(items) | Shape::Array(items)) => match index(step) {
+                    Some(index) => match items.get(index) {
                         Some(&item) => item,
-                        None => return Walk::Blocked(at),
+                        None => {
+                            return Walk::Blocked {
+                                node: at,
+                                mismatch: false,
+                            };
+                        }
+                    },
+                    None => {
+                        return Walk::Blocked {
+                            node: at,
+                            mismatch: true,
+                        };
                     }
+                },
+                _ => {
+                    return Walk::Blocked {
+                        node: at,
+                        mismatch: true,
+                    };
                 }
-                Shape::Scalar(_) => return Walk::Blocked(at),
             };
         }
         Walk::Found(at)

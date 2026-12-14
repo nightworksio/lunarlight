@@ -20,10 +20,11 @@
 //!   no value or a binary stream kept as written; and it sets a value as Qt
 //!   writes it.
 //! - [`Toml`] reads a TOML file's structure as a TOML reader does, a table
-//!   or a key defined twice refused among it, and sets a value at a key
-//!   path, adds one where the file has none, and takes one out, a
-//!   [`toml::Value`] of the types every language reads alike, with every
-//!   other byte as it was.
+//!   or a key defined twice refused among it, and edits it with the edits
+//!   of `lunarlight-json`'s session: it sets a value the file has, puts one
+//!   with the keys on the way added, inserts a key, takes one out and
+//!   renames one, a [`toml::Value`] of the types every language reads
+//!   alike, with every other byte as it was.
 //! - [`path`] reaches a value by a dotted path, `server.auth.token`, in a
 //!   YAML, an INI, a `.env` or a TOML file alike, through [`Format`]. YAML
 //!   is read and edited by `lunarlight-yaml`.
@@ -82,7 +83,7 @@
 //!
 //! let mut manifest = Toml::read("[package]\nversion = \"1.0.0\" # bumped by CI\n", Limits::new())?;
 //! manifest.set(&["package", "version"], &toml::Value::Text("1.1.0".to_owned()))?;
-//! manifest.set(&["tool", "app", "strict"], &toml::Value::Bool(true))?;
+//! manifest.put(&["tool", "app", "strict"], &toml::Value::Bool(true))?;
 //! assert_eq!(
 //!     manifest.text(),
 //!     "[package]\nversion = \"1.1.0\" # bumped by CI\n\n[tool.app]\nstrict = true\n",

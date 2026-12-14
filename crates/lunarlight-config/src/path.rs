@@ -150,7 +150,7 @@ fn got(
 /// written as text; the keys on the way that a block mapping does not have
 /// are added, as `lunarlight_yaml::edit::put` adds them. In TOML a value
 /// keeps its kind the same way, `value` read as a bare value of TOML is,
-/// and is set as [`Toml::set`] sets it, the keys on the way added.
+/// and is set as [`Toml::put`] sets it, the keys on the way added.
 ///
 /// # Errors
 ///
@@ -216,7 +216,7 @@ fn written(
                 | (Some(TomlValue::Bool(_)), Some(new @ TomlValue::Bool(_))) => new,
                 _ => TomlValue::Text(value.to_owned()),
             };
-            file.set(path, &typed)?;
+            file.put(path, &typed)?;
             Ok(file.text().to_owned())
         }
     }

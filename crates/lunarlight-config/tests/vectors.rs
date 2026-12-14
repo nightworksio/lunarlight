@@ -50,9 +50,16 @@
 //!   decimal text past them.
 //! - `toml/get/…`: `{ "text", "path" }`, and the TOML value at the path,
 //!   or `null`.
-//! - `toml/set/…`: `{ "text", "path", "typed" }`, `typed` a TOML value,
-//!   and the text the file is once it is set.
-//! - `toml/remove/…`: `{ "text", "path" }`, and `{ "text", "removed" }`.
+//! - `toml/set/…` and `toml/put/…`: `{ "text", "path", "typed" }`,
+//!   `typed` a TOML value, and the text the file is once it is set: by
+//!   `set` only where the file has a value at the path, by `put` with the
+//!   keys on the way added.
+//! - `toml/insert/…`: `{ "text", "path", "key", "typed" }`, and the text
+//!   the file is once the table at the path has the key.
+//! - `toml/remove/…`: `{ "text", "path" }`, and the text the file is
+//!   without what the path names.
+//! - `toml/rename/…`: `{ "text", "path", "key" }`, and the text the file
+//!   is once what the path names has the key.
 //! - `toml/refused/…`: `{ "text", "span", "message" }`, what a TOML reader
 //!   refused `text` for: `span` is `{ "start", "end" }`, the bytes it
 //!   names, or `null` where it names none, and `message` its words. It is
@@ -69,7 +76,8 @@
 //! read or, for a change past the bounds, in the text it would make, and
 //! `null` for both where what was asked is the reason or a TOML reader
 //! named no place. The kinds are `too_large`, `too_many_lines`,
-//! `line_break`, `key`, `path`, `marks`, `body`, `unclosed`, `nested`,
+//! `line_break`, `key`, `path`, `no_path`, `mismatch`, `key_exists`,
+//! `marks`, `body`, `unclosed`, `nested`,
 //! those `lunarlight-yaml` names, for a TOML reader's refusal `toml`,
 //! `duplicate_key`, `unknown_field`, `missing_field`, `duplicate_field`,
 //! `invalid_type`, `invalid_value`, `invalid_length` and `unknown_variant`,
@@ -429,7 +437,6 @@ mod runner {
                 })
             }),
             ["ours", how] => ours(how, input),
-            ["toml", how @ ("read" | "get" | "set" | "remove")] => toml(how, input),
             ["toml", "refused"] => {
                 let message = Input::given(input.message.as_ref(), "message");
                 Err(Error::toml(
@@ -442,6 +449,7 @@ mod runner {
                 input.text(),
                 &steps(input.path.as_ref().expect("the case has a path")),
             )),
+            ["toml", how] => toml(how, input),
             _ => panic!("{case} is no kind of case this runner knows"),
         }
     }
@@ -461,14 +469,25 @@ mod runner {
                 Ok(json!({ "settings": settings }))
             }
             "get" => Ok(json!(file.get(&path()).as_ref().map(toml_value))),
-            "set" => {
-                let typed = toml_typed(input.typed.as_ref().expect("the case has a value"));
-                file.set(&path(), &typed)?;
+            "remove" => {
+                file.remove(&path())?;
+                Ok(json!(file.text()))
+            }
+            "rename" => {
+                file.rename(&path(), &Input::given(input.key.as_ref(), "key"))?;
                 Ok(json!(file.text()))
             }
             _ => {
-                let removed = file.remove(&path())?;
-                Ok(json!({ "text": file.text(), "removed": removed }))
+                let typed = toml_typed(input.typed.as_ref().expect("the case has a value"));
+                match how {
+                    "set" => file.set(&path(), &typed)?,
+                    "put" => file.put(&path(), &typed)?,
+                    "insert" => {
+                        file.insert(&path(), &Input::given(input.key.as_ref(), "key"), &typed)?;
+                    }
+                    other => panic!("no kind of TOML case {other}"),
+                }
+                Ok(json!(file.text()))
             }
         }
     }

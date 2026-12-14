@@ -35,6 +35,21 @@ impl Explain for Error {
                 UNCHANGED,
                 "Check the path against the kind of file it is asked of.",
             ),
+            Kind::NoPath => (
+                "The path names no setting the file has.",
+                UNCHANGED,
+                "Check the path against the file, or add the setting where it is missing.",
+            ),
+            Kind::Mismatch => (
+                "The path goes through a setting of another kind than it names.",
+                UNCHANGED,
+                "Check each step of the path against what the file holds there.",
+            ),
+            Kind::KeyExists => (
+                "The file has that setting already.",
+                UNCHANGED,
+                "Set the setting that is there, or add one of another name.",
+            ),
             Kind::Marks => (
                 "The marks of the region or the file could be taken for each other.",
                 UNCHANGED,
@@ -96,7 +111,7 @@ const fn toml(reason: Reason) -> (&'static str, &'static str, &'static str) {
 mod tests {
     use super::*;
     use crate::ini::Value;
-    use crate::{Dotenv, Format, Ini, Limits, Regions, path};
+    use crate::{Dotenv, Format, Ini, Limits, Regions, Toml, path, toml};
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",
@@ -127,6 +142,18 @@ mod tests {
             Ini::read("", Limits::new())
                 .unwrap()
                 .set_value(None, "k", &Value::List(vec![Value::List(vec![])]))
+                .unwrap_err(),
+            Toml::read("", Limits::new())
+                .unwrap()
+                .set(&["a"], &toml::Value::Bool(true))
+                .unwrap_err(),
+            Toml::read("a = 1\n", Limits::new())
+                .unwrap()
+                .put(&["a", "b"], &toml::Value::Bool(true))
+                .unwrap_err(),
+            Toml::read("a = 1\n", Limits::new())
+                .unwrap()
+                .insert(&[] as &[&str], "a", &toml::Value::Bool(true))
                 .unwrap_err(),
         ];
         let said: Vec<(String, String)> = errors
@@ -172,6 +199,12 @@ mod tests {
                     UNCHANGED
                 ),
                 ("A list within a list has no place in the file.", UNCHANGED),
+                ("The path names no setting the file has.", UNCHANGED),
+                (
+                    "The path goes through a setting of another kind than it names.",
+                    UNCHANGED
+                ),
+                ("The file has that setting already.", UNCHANGED),
             ]
         );
     }

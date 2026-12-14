@@ -32,10 +32,21 @@ pub enum Kind {
     Key,
     /// A path that the format cannot name: an empty step, a `\` in a dotted
     /// path that escapes neither `.` nor `\`, or a number of steps the
-    /// format has no place for; and in a TOML file, at the first byte that
-    /// names what is in the way, a path to a table no value writes, or
-    /// into a value that is no table, or to an item an array does not have.
+    /// format has no place for.
     Path,
+    /// In a TOML file, a path that names no value: a key the table does
+    /// not have, an item past the end of the array, or, for an edit that
+    /// needs a key of a table, the file's own table. At the first byte
+    /// that names the table or the array the path stops in.
+    NoPath,
+    /// In a TOML file, a path that steps into a value of another kind: a
+    /// key into what is no table, an index into what is no array, or a
+    /// value that can only be a table, an item of an array of tables. At
+    /// the first byte that names that value.
+    Mismatch,
+    /// In a TOML file, a key added to a table that has it already, at the
+    /// first byte that names it.
+    KeyExists,
     /// The marks of a region or of a file are not each one line that says
     /// something, or the mark that opens a region begins the one that
     /// closes it, or the other way round, so that one could be read as
@@ -72,6 +83,9 @@ impl Kind {
             Self::LineBreak => "line_break",
             Self::Key => "key",
             Self::Path => "path",
+            Self::NoPath => "no_path",
+            Self::Mismatch => "mismatch",
+            Self::KeyExists => "key_exists",
             Self::Marks => "marks",
             Self::Body => "body",
             Self::Unclosed => "unclosed",
@@ -90,6 +104,9 @@ impl fmt::Display for Kind {
             Self::LineBreak => f.write_str("what is written into one line holds a line end"),
             Self::Key => f.write_str("the format cannot write the key or the section"),
             Self::Path => f.write_str("the format cannot name the path"),
+            Self::NoPath => f.write_str("the path names no value"),
+            Self::Mismatch => f.write_str("the path steps into a value of another kind"),
+            Self::KeyExists => f.write_str("the table has that key already"),
             Self::Marks => f.write_str("the marks could be read as each other or as nothing"),
             Self::Body => f.write_str("the region's body holds a line that starts as a mark"),
             Self::Unclosed => f.write_str("a quote nothing closes would take the value written"),
@@ -345,6 +362,17 @@ mod tests {
                 "the format cannot write the key or the section",
             ),
             (Kind::Path, "path", "the format cannot name the path"),
+            (Kind::NoPath, "no_path", "the path names no value"),
+            (
+                Kind::Mismatch,
+                "mismatch",
+                "the path steps into a value of another kind",
+            ),
+            (
+                Kind::KeyExists,
+                "key_exists",
+                "the table has that key already",
+            ),
             (
                 Kind::Marks,
                 "marks",

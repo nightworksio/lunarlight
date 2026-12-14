@@ -281,7 +281,10 @@ fn a_document_knows_where_each_part_is() {
     assert_eq!(document.region_end(found(&["s", "0"])), text.len());
     assert_eq!(
         document.walk(&["t", "x", "y", "2"]),
-        Walk::Blocked(found(&["t", "x", "y"]))
+        Walk::Blocked {
+            node: found(&["t", "x", "y"]),
+            mismatch: false
+        }
     );
     assert_eq!(
         document.walk(&["t", "w", "v"]),
@@ -290,7 +293,13 @@ fn a_document_knows_where_each_part_is() {
             depth: 1
         }
     );
-    assert_eq!(document.walk(&["a", "b"]), Walk::Blocked(found(&["a"])));
+    assert_eq!(
+        document.walk(&["a", "b"]),
+        Walk::Blocked {
+            node: found(&["a"]),
+            mismatch: true
+        }
+    );
     assert_eq!(document.walk(&[]), Walk::Found(0));
 }
 
