@@ -11,7 +11,7 @@ use std::time::SystemTime;
 
 use jiff::Timestamp;
 use lunarlight_aws_lambda::MOST_EVENT_BYTES;
-use lunarlight_json::{Node, Options, Step, Value, parse};
+use lunarlight_json::{Kind, Node, Options, Step, Value, parse_unique};
 
 /// What an event that is no HTTP request is.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -134,12 +134,13 @@ pub(crate) fn read(event: &[u8]) -> Event {
         return Event::Unreadable("the event is not UTF-8");
     };
     let limits = lunarlight_json::Limits::default().bytes(MOST_EVENT_BYTES);
-    let Ok(document) = parse(text, &Options::new().limits(limits)) else {
-        return Event::Unreadable("the event is not JSON");
+    let document = match parse_unique(text, &Options::new().limits(limits)) {
+        Ok(document) => document,
+        Err(error) if matches!(error.reason(), Kind::Repeated) => {
+            return Event::Unreadable("the event names a member twice");
+        }
+        Err(_) => return Event::Unreadable("the event is not JSON"),
     };
-    if document.duplicates().next().is_some() {
-        return Event::Unreadable("the event names a member twice");
-    }
     let root = document.root();
     if let Some(batch) = batch(&root) {
         let records: Option<Vec<Record>> = batch.iter().map(record).collect();
