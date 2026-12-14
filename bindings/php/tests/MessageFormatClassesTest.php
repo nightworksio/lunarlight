@@ -4,14 +4,18 @@ declare(strict_types=1);
 
 namespace Lunarlight\Native\Tests;
 
+use Closure;
 use Exception;
 use Lunarlight\Native\MessageFormat\Formatter;
+use Lunarlight\Native\MessageFormat\FunctionError;
 use Lunarlight\Native\MessageFormat\Message;
+use Lunarlight\Native\MessageFormat\MessageFunction;
 use Lunarlight\Native\MessageFormat\Number;
 use Lunarlight\Native\MessageFormat\PluralForms;
 use Lunarlight\Native\MessageFormat\PluralRules;
 use Lunarlight\Native\MessageFormat\Unevaluable;
 use Lunarlight\Native\MessageFormat\Unreadable;
+use Override;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 use stdClass;
@@ -21,9 +25,9 @@ use ValueError;
 
 /**
  * The extension's messageformat classes beyond what the vectors ask: what a message is given, a
- * locale that is no tag, what an application's function may answer and what it may not, what it
- * throws, plural rules asked of a number in each form PHP holds one, and refusals that cannot be
- * serialised.
+ * locale that is no tag, what an application's function is given, what it may answer and what it
+ * may not, how a selector is asked, what a function throws, plural rules asked of a number in each
+ * form PHP holds one, and refusals that cannot be serialised.
  */
 final class MessageFormatClassesTest extends TestCase
 {
@@ -69,28 +73,100 @@ final class MessageFormatClassesTest extends TestCase
     public function testWhatAFunctionThrowsIsThrownAsItIs(): void
     {
         $thrown = new RuntimeException('the function failed');
-        $formatter = new Formatter('en', false, static fn(): never => throw $thrown);
+        $calls = 0;
+        $formatter = new Formatter('en', false, ['own' => static function () use ($thrown, &$calls): never {
+            $calls++;
+
+            throw $thrown;
+        }]);
         try {
-            $formatter->format(Message::parse('{$x :own}'), ['x' => 1]);
+            $formatter->format(Message::parse('{$x :own} {$x :own}'), ['x' => 1]);
             self::fail('nothing was thrown');
         } catch (RuntimeException $caught) {
             self::assertSame($thrown, $caught);
         }
+        self::assertSame(1, $calls);
     }
 
-    public function testFunctionsThatCannotBeCalledAreRefused(): void
+    public function testAFunctionThatFailsSaysWhy(): void
     {
+        $formatter = new Formatter('en', false, [
+            'own' => static fn(): never => throw new FunctionError('bad_option'),
+        ]);
+        $formatted = $formatter->format(Message::parse('{$x :own} {$x :none}'), ['x' => 1]);
+        self::assertSame('{$x} {$x}', (string) $formatted);
+        self::assertSame(['bad_option', 'unknown_function'], array_column($formatted->errors(), 'kind'));
+        $refused = new FunctionError('bad_operand');
+        self::assertSame('bad_operand', $refused->kind);
+        self::assertSame('bad_operand', $refused->getMessage());
         self::assertThrows(
-            TypeError::class,
-            'the functions are a callable',
-            // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
-            static fn(): Formatter => new Formatter('en', null, 'no function is named so'),
+            ValueError::class,
+            'syntax_error is no kind of error a function gives',
+            static fn(): FunctionError => new FunctionError('syntax_error'),
         );
     }
 
-    public function testASyntaxThereIsNotIsRefused(): void
+    public function testAFunctionIsAMessageFunctionOrACallable(): void
     {
-        self::assertThrows(ValueError::class, null, static fn(): Message => Message::parse('hi', 'mf3'));
+        foreach (['no function is named so', new stdClass(), 1] as $function) {
+            self::assertThrows(
+                TypeError::class,
+                'a function is a MessageFunction or a callable',
+                // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+                static fn(): Formatter => new Formatter('en', null, ['own' => $function]),
+            );
+        }
+    }
+
+    public function testAFunctionIsGivenItsOperandAndOptionsEachAsAValueAndItsOptions(): void
+    {
+        $calls = [];
+        $formatter = new Formatter('en', false, [
+            'own' => static function (array $call) use (&$calls): array {
+                $calls[] = $call;
+
+                return ['value' => 'v', 'text' => 'v', 'options' => ['k' => ['value' => new Number('1.0')]]];
+            },
+            'next' => static function (array $call) use (&$calls): string {
+                $calls[] = $call;
+
+                return 'w';
+            },
+        ]);
+        $message = Message::parse('.local $a = {$x :own k=$y j=|w|} {{{$a :next}}}');
+        self::assertSame('w', (string) $formatter->format($message, ['x' => 1, 'y' => 'z']));
+        [$own, $next] = $calls;
+        self::assertIsArray($own);
+        self::assertSame('en', $own['locale']);
+        $operand = self::input($own['operand'])['value'];
+        self::assertInstanceOf(Number::class, $operand);
+        self::assertSame('1', (string) $operand);
+        self::assertSame(
+            ['j' => ['value' => 'w', 'options' => []], 'k' => ['value' => 'z', 'options' => []]],
+            $own['options'],
+        );
+        self::assertSame(['k'], $own['variable']);
+        self::assertIsArray($next);
+        $resolved = self::input($next['operand']);
+        self::assertSame('v', $resolved['value']);
+        $option = self::input($resolved['options']['k'] ?? null)['value'];
+        self::assertInstanceOf(Number::class, $option);
+        self::assertSame('1.0', (string) $option);
+    }
+
+    /**
+     * `input`, which is a value as a function is given it.
+     *
+     * @return array{value: mixed, options: array<mixed>}
+     */
+    private static function input(mixed $input): array
+    {
+        self::assertIsArray($input);
+        self::assertArrayHasKey('value', $input);
+        $options = $input['options'] ?? null;
+        self::assertIsArray($options);
+
+        return ['value' => $input['value'], 'options' => $options];
     }
 
     public function testWhatAFunctionResolvesToIsWrittenWithItsDirectionAndErrors(): void
@@ -98,12 +174,18 @@ final class MessageFormatClassesTest extends TestCase
         foreach (['ltr', 'rtl', null] as $direction) {
             self::assertSame('one', self::called(['value' => 1, 'text' => 'one', 'direction' => $direction]));
         }
-        self::assertSame('one', self::called(['value' => 1, 'text' => 'one', 'options' => ['style' => 'long']]));
-        $formatter = new Formatter('en', false, static fn(): array => [
+        self::assertSame('one', self::called('one'));
+        self::assertSame('one', self::called([
+            'value' => 1,
+            'text' => 'one',
+            'options' => ['style' => ['value' => 'long', 'options' => ['a' => ['value' => ['b']]]]],
+        ]));
+        self::assertSame('{$x}', self::called(['value' => 1, 'text' => ['error' => 'unsupported_operation']]));
+        $formatter = new Formatter('en', false, ['own' => static fn(): array => [
             'value' => 1,
             'text' => 'one',
             'errors' => ['bad_option'],
-        ]);
+        ]]);
         $formatted = $formatter->format(Message::parse('{$x :own}'), ['x' => 1]);
         self::assertSame('one', (string) $formatted);
         self::assertSame(['bad_option'], array_column($formatted->errors(), 'kind'));
@@ -111,12 +193,23 @@ final class MessageFormatClassesTest extends TestCase
 
     public function testWhatNoFunctionAnswersIsRefused(): void
     {
+        $unwritten = 'a function resolves to a text or the error that stops it';
+        $noOption = 'an option is a value and its options';
         foreach ([
-            [42, TypeError::class, 'a function answers null, an error or what it resolved to'],
-            ['nonsense', ValueError::class, 'nonsense is no kind of error a function gives'],
-            [['value' => 1], TypeError::class, 'a function resolves to a text or a text_error'],
+            [42, TypeError::class, 'a function answers text or what it resolved to'],
+            [null, TypeError::class, 'a function answers text or what it resolved to'],
+            [['value' => 1], TypeError::class, $unwritten],
             [['text' => 'one'], TypeError::class, 'a function resolves to a value'],
-            [['value' => 1, 'text' => 'one', 'options' => ['style' => 1]], TypeError::class, 'an option is text'],
+            [['value' => 1, 'text' => 1], TypeError::class, $unwritten],
+            [['value' => 1, 'text' => ['error' => 'bad_option', 'more' => 1]], TypeError::class, $unwritten],
+            [
+                ['value' => 1, 'text' => ['error' => 'nonsense']],
+                ValueError::class,
+                'nonsense is no kind of error a function gives',
+            ],
+            [['value' => 1, 'text' => 'one', 'options' => 'x'], TypeError::class, 'the options are an array of values'],
+            [['value' => 1, 'text' => 'one', 'options' => ['style' => 'long']], TypeError::class, $noOption],
+            [['value' => 1, 'text' => 'one', 'options' => ['style' => ['options' => []]]], TypeError::class, $noOption],
             [
                 ['value' => 1, 'text' => 'one', 'direction' => 'up'],
                 ValueError::class,
@@ -127,9 +220,105 @@ final class MessageFormatClassesTest extends TestCase
                 ValueError::class,
                 'nonsense is no kind of error a function gives',
             ],
+            [
+                ['value' => 1, 'text' => 'one', 'errors' => 'bad_option'],
+                TypeError::class,
+                'a list of strings was expected',
+            ],
+            [
+                ['value' => true, 'text' => 'one', 'direction' => 'up'],
+                ValueError::class,
+                'up is no direction; it is ltr or rtl',
+            ],
+            [
+                ['value' => true, 'text' => 'one'],
+                TypeError::class,
+                'a value of a message is an int, a float, a string, a Number or a list of strings',
+            ],
         ] as [$answer, $class, $message]) {
             self::assertThrows($class, $message, static fn(): string => self::called($answer));
         }
+    }
+
+    public function testAFunctionThatSelectsIsAskedOfWithTheKeysOfItsVariants(): void
+    {
+        $gender = new class implements MessageFunction {
+            /** @var list<array{array<string, mixed>, list<string>}> each value and the keys it was asked of with */
+            public array $asked = [];
+
+            #[Override]
+            public function format(array $call): array
+            {
+                return ['value' => $call['operand']['value'] ?? '', 'text' => 'x', 'selects' => true];
+            }
+
+            #[Override]
+            public function select(array $value, array $keys): array
+            {
+                $this->asked[] = [$value, $keys];
+
+                return $value['value'] === 'f' ? ['matches' => ['f', 'x'], 'bad' => ['é']] : ['matches' => ['x', 'f']];
+            }
+        };
+        $formatter = new Formatter('en', false, ['shop:gender' => $gender]);
+        $message = Message::parse(
+            ".local \$g = {\$who :shop:gender}\n.match \$g\nf {{f}}\nx {{x}}\né {{é}}\n* {{other}}",
+        );
+        $chosen = $formatter->format($message, ['who' => 'f']);
+        self::assertSame('f', (string) $chosen);
+        self::assertSame(['bad_variant_key'], array_column($chosen->errors(), 'kind'));
+        self::assertSame([[['value' => 'f', 'options' => []], ['f', 'x', 'é']]], $gender->asked);
+        self::assertSame('x', (string) $formatter->format($message, ['who' => 'm']));
+    }
+
+    public function testWhatNoSelectorAnswersIsRefused(): void
+    {
+        $unselected = 'a function selects with the keys it matches and those it finds bad';
+        foreach ([
+            [[], $unselected],
+            [['bad' => []], $unselected],
+            [['matches' => [1]], 'a list of strings was expected'],
+            [['matches' => [], 'bad' => 'x'], 'a list of strings was expected'],
+        ] as [$answer, $message]) {
+            $selector = new readonly class ($answer) implements MessageFunction {
+                public function __construct(private mixed $answer) {}
+
+                #[Override]
+                public function format(array $call): array
+                {
+                    return ['value' => 'x', 'text' => 'x', 'selects' => true];
+                }
+
+                #[Override]
+                public function select(array $value, array $keys): array
+                {
+                    // @phpstan-ignore return.type (answered wrong on purpose, to be refused)
+                    return $this->answer;
+                }
+            };
+            self::assertThrows(TypeError::class, $message, static fn(): string => self::selected($selector));
+        }
+        self::assertThrows(
+            TypeError::class,
+            'a function that selects is a MessageFunction',
+            static fn(): string => self::selected(
+                static fn(): array => ['value' => 'x', 'text' => 'x', 'selects' => true],
+            ),
+        );
+        $failing = new class implements MessageFunction {
+            #[Override]
+            public function format(array $call): array
+            {
+                return ['value' => 'x', 'text' => 'x', 'selects' => true];
+            }
+
+            #[Override]
+            public function select(array $value, array $keys): never
+            {
+                throw new FunctionError('bad_selector');
+            }
+        };
+        self::assertSame('other', self::selected($failing));
     }
 
     public function testAPluralCategoryIsOfANumberInEachFormPhpHoldsOne(): void
@@ -162,9 +351,18 @@ final class MessageFormatClassesTest extends TestCase
     /** What `{$x :own}` is written as, where the function `own` answers `answer`. */
     private static function called(mixed $answer): string
     {
-        $formatter = new Formatter('en', false, static fn(): mixed => $answer);
+        $formatter = new Formatter('en', false, ['own' => static fn(): mixed => $answer]);
 
         return (string) $formatter->format(Message::parse('{$x :own}'), ['x' => 1]);
+    }
+
+    /** What a message chosen by `own`, which is `function`, is written as. */
+    private static function selected(MessageFunction|Closure $function): string
+    {
+        $formatter = new Formatter('en', false, ['own' => $function]);
+        $message = ".local \$x = {x :own}\n.match \$x\nx {{x}}\n* {{other}}";
+
+        return (string) $formatter->format(Message::parse($message));
     }
 
     /**

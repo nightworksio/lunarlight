@@ -158,6 +158,7 @@ fn ours() -> bool {
     feature = "json",
     feature = "jsonld",
     feature = "locale",
+    feature = "messageformat",
     feature = "redact",
     feature = "units",
     feature = "webhook"

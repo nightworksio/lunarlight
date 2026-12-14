@@ -7,18 +7,18 @@
 //! array with the names of the struct's fields. A place is the first byte of the message in
 //! UTF-8, and the one after the last, as in the vectors.
 //!
-//! An application's own functions are one callable, given the name of the
-//! function and what it is called with. It answers `null` where it has no
-//! function of that name, the name of an error where the function refuses,
-//! and else what the function resolved to, as the engine's `Resolved` holds
-//! it. A number is a `Number`, so that `1.0` stays `1.0` on its way through
-//! PHP. The engine asks each call through the bridge's question loop, and
-//! the callable answers it; what the callable throws, or answers that is
-//! none of these, is thrown from `format`, and the callable is asked
-//! nothing more.
+//! An application's own functions are given by their names, each a
+//! `MessageFunction` or a callable (`function`). A number is a `Number`, so
+//! that `1.0` stays `1.0` on its way through PHP. The engine asks each call
+//! through the bridge's question loop, and the function answers it; what a
+//! function throws that is no `FunctionError`, or answers that is none of
+//! what it may answer, is thrown from `format`, and no function is asked
+//! anything more.
 
+mod function;
 mod gettext;
 
+use std::collections::BTreeMap;
 use std::convert::identity;
 
 use ext_php_rs::boxed::ZBox;
@@ -26,7 +26,7 @@ use ext_php_rs::builders::ModuleBuilder;
 use ext_php_rs::convert::IntoZval;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
-use ext_php_rs::types::{ZendCallable, ZendClassObject, ZendHashTable, Zval};
+use ext_php_rs::types::{ZendClassObject, ZendHashTable, Zval};
 use lunarlight_bridge::messageformat as bridge;
 use lunarlight_bridge::{Failure, Step};
 use serde_json::{Map, Value as Json, json};
@@ -34,12 +34,14 @@ use serde_json::{Map, Value as Json, json};
 use crate::failure::{refused, value_error};
 use crate::{bridged, failure};
 
+pub(crate) use function::startup;
 pub(crate) use gettext::UNEVALUABLE;
 
 /// The classes of the component.
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
     module
         .class::<Number>()
+        .class::<function::FunctionError>()
         .class::<Message>()
         .class::<Formatter>()
         .class::<Formatted>()
@@ -53,8 +55,8 @@ const MF2: &str = "mf2";
 /// What a message the bridge does not write is refused with.
 const UNWRITTEN: &str = "the message cannot be written";
 
-/// Why: a function was asked for where none was given.
-const UNASKED: &str = "a function was asked for where none was given";
+/// Why: a function was asked for by a name none was given by.
+const UNASKED: &str = "a function was asked for by a name none was given by";
 
 /// Why: the bridge refused a request the extension wrote.
 const REFUSED: &str = "the bridge refused the request it was handed";
@@ -229,28 +231,29 @@ fn unreadable(failure: &Failure) -> PhpException {
 pub struct Formatter {
     locale: String,
     isolate: Option<bool>,
-    functions: Option<Zval>,
+    functions: BTreeMap<String, Zval>,
 }
 
 #[php_impl]
 impl Formatter {
     /// A formatter for `locale`. With `isolate`, the characters are written
     /// that keep the direction of a value from moving the text around it;
-    /// where it is `null` they are, in MF2 and not in MF1. `functions`
-    /// answers for the application's own functions.
+    /// where it is `null` they are, in MF2 and not in MF1. `functions` are
+    /// the application's own, by their names: each a `MessageFunction`, or
+    /// a callable that only formats.
     ///
     /// # Errors
     ///
     /// A `ValueError` where `locale` is no language tag, and a `TypeError`
-    /// where `functions` cannot be called.
+    /// where a function is neither.
     pub fn __construct(
         locale: &str,
         isolate: Option<bool>,
-        functions: Option<&Zval>,
+        functions: Option<&ZendHashTable>,
     ) -> PhpResult<Self> {
-        let functions = functions.filter(|functions| !functions.is_null());
-        if functions.is_some_and(|functions| !functions.is_callable()) {
-            return Err(failure::type_error("the functions are a callable"));
+        let mut named = BTreeMap::new();
+        for (name, function) in functions.into_iter().flat_map(ZendHashTable::iter) {
+            named.insert(name.to_string(), function::of(function)?);
         }
         // The locale is read here, as every message is written for it: the
         // tag of the plural rules is the tag a message is written for.
@@ -258,7 +261,7 @@ impl Formatter {
         Ok(Self {
             locale: locale.to_owned(),
             isolate,
-            functions: functions.map(Zval::shallow_clone),
+            functions: named,
         })
     }
 
@@ -281,7 +284,7 @@ impl Formatter {
         let mut request = json!({
             "locale": self.locale,
             "arguments": given,
-            "functions": self.functions.is_some(),
+            "functions": self.functions.keys().collect::<Vec<_>>(),
         });
         if let (Some(isolate), Json::Object(fields)) = (self.isolate, &mut request) {
             fields.insert("isolate".to_owned(), json!(isolate));
@@ -309,129 +312,23 @@ impl Formatter {
 
 impl Formatter {
     /// The answer to `question`, a call of one of the application's
-    /// functions, as the callable gives it.
+    /// functions, as the function gives it.
     ///
     /// # Errors
     ///
-    /// Whatever the callable throws, and a `TypeError` or a `ValueError`
-    /// where what it answers is none of what a function answers.
+    /// Whatever the function throws that is no `FunctionError`, and a
+    /// `TypeError` or a `ValueError` where what it answers is none of what a
+    /// function answers.
     fn answer(&self, question: &str) -> PhpResult<String> {
-        // The bridge asks only where the request says there are functions,
-        // so the `Error` is made before it is known to be needed, as a
-        // closure for it would be code no question runs.
-        let unasked = failure::failed(UNWRITTEN, UNASKED);
-        let callable = self.functions.as_ref().ok_or(unasked)?;
         let question = bridged::read(question)?;
         let name = question.get("name").and_then(Json::as_str).unwrap_or("");
-        let mut asked = ZendHashTable::new();
-        for field in ["locale", "operand", "options", "variable"] {
-            let value = question.get(field).unwrap_or(&Json::Null);
-            let value = match (field, value) {
-                ("operand", Json::Object(resolved)) => self::resolved(resolved)?,
-                _ => bridged::php(value)?,
-            };
-            asked.insert(field, value)?;
-        }
-        let answer = ZendCallable::new(callable)
-            .map_err(PhpException::from)?
-            .try_call(vec![&name, &asked])
-            .map_err(|_| failure::thrown())?;
-        if answer.is_null() {
-            return Ok(json!({ "ok": null }).to_string());
-        }
-        if let Some(error) = answer.str() {
-            return Ok(json!({ "error": kind(error)? }).to_string());
-        }
-        let answer = answer.array().ok_or_else(|| {
-            failure::type_error("a function answers null, an error or what it resolved to")
-        })?;
-        Ok(json!({ "ok": read(answer)? }).to_string())
+        // The bridge asks only of the names the request lists, so the
+        // `Error` is made before it is known to be needed, as a closure for
+        // it would be code no question runs.
+        let unasked = failure::failed(UNWRITTEN, UNASKED);
+        let function = self.functions.get(name).ok_or(unasked)?;
+        function::answer(function, &question)
     }
-}
-
-/// `name`, where it is a kind of error a function gives.
-fn kind(name: &str) -> PhpResult<&str> {
-    if bridge::is_function_error(name) {
-        Ok(name)
-    } else {
-        Err(value_error(format!(
-            "{name} is no kind of error a function gives"
-        )))
-    }
-}
-
-/// What a function resolved to, as the bridge hands it to the next, in
-/// PHP: its value is a `Number` where it is a number.
-fn resolved(resolved: &Map<String, Json>) -> PhpResult<Zval> {
-    let mut written = ZendHashTable::new();
-    for (name, value) in resolved {
-        let value = if name == "value" {
-            self::written(value)?
-        } else {
-            bridged::php(value)?
-        };
-        written.insert(name.as_str(), value)?;
-    }
-    written.into_zval(false).map_err(PhpException::from)
-}
-
-/// What a function resolved to, from what it answered, as the bridge reads
-/// it: `value` and `text` at least, and `text_error` in place of `text`
-/// where it cannot be written. It is read in one order, `value`, `options`,
-/// then `text` or `text_error`, so the first thing wrong with it is the one
-/// refused, whichever call it is.
-fn read(answer: &ZendHashTable) -> PhpResult<Json> {
-    let field = |name: &str| answer.get(name).filter(|value| !value.is_null());
-    let value =
-        field("value").ok_or_else(|| failure::type_error("a function resolves to a value"))?;
-    let mut options = Map::new();
-    for (name, option) in field("options")
-        .and_then(Zval::array)
-        .into_iter()
-        .flat_map(ZendHashTable::iter)
-    {
-        let option = option
-            .str()
-            .ok_or_else(|| failure::type_error("an option is text"))?;
-        options.insert(name.to_string(), json!(option));
-    }
-    let mut resolved = Map::new();
-    match (
-        field("text").and_then(Zval::str),
-        field("text_error").and_then(Zval::str),
-    ) {
-        (Some(text), _) => resolved.insert("text".to_owned(), json!(text)),
-        (None, Some(error)) => resolved.insert("text_error".to_owned(), json!(kind(error)?)),
-        (None, None) => {
-            return Err(failure::type_error(
-                "a function resolves to a text or a text_error",
-            ));
-        }
-    };
-    if let Some(keys) = field("chooses").and_then(Zval::array) {
-        resolved.insert("chooses".to_owned(), json!(texts(keys)?));
-    }
-    match field("direction").and_then(Zval::str) {
-        Some(direction @ ("ltr" | "rtl")) => {
-            resolved.insert("direction".to_owned(), json!(direction));
-        }
-        Some(other) => {
-            return Err(value_error(format!(
-                "{other} is no direction; it is ltr or rtl"
-            )));
-        }
-        None => {}
-    }
-    if let Some(kinds) = field("errors").and_then(Zval::array) {
-        let kinds = texts(kinds)?;
-        for name in &kinds {
-            kind(name)?;
-        }
-        resolved.insert("errors".to_owned(), json!(kinds));
-    }
-    resolved.insert("value".to_owned(), given(value)?);
-    resolved.insert("options".to_owned(), Json::Object(options));
-    Ok(Json::Object(resolved))
 }
 
 /// The strings of `list`.

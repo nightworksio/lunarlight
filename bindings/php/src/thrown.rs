@@ -12,12 +12,12 @@
 //! constructor written by hand, added through `#[php(modifier)]`: it reads
 //! its arguments, keeps the fields, and writes the message and the
 //! throwable before it in `Exception`'s scope, as `Exception::__construct`
-//! writes them. The extension makes its own refusals the same way.
+//! writes them. The extension makes its own refusals the same way. A
+//! messageformat `FunctionError` is one an application makes and the
+//! extension reads, so a build of messageformat alone throws none.
 
-use std::convert::identity;
 use std::ptr;
 
-use ext_php_rs::boxed::ZBox;
 #[cfg(any(
     feature = "backoff",
     feature = "cbor",
@@ -45,7 +45,7 @@ use ext_php_rs::exception::{PhpException, PhpResult};
     feature = "units"
 ))]
 use ext_php_rs::flags::MethodFlags;
-use ext_php_rs::types::{ZendClassObject, ZendObject, Zval};
+use ext_php_rs::types::{ZendObject, Zval};
 use ext_php_rs::zend::{ExecuteData, ce};
 
 use crate::property;
@@ -66,14 +66,31 @@ impl<T: RegisteredClass> Made<T> {
             previous: None,
         }
     }
+}
 
+#[cfg(any(
+    feature = "backoff",
+    feature = "cbor",
+    feature = "crawl",
+    feature = "glob",
+    feature = "ip",
+    feature = "json",
+    feature = "jsonld",
+    feature = "locale",
+    feature = "redact",
+    feature = "units",
+    feature = "webhook"
+))]
+impl<T: RegisteredClass> Made<T> {
     /// The exception, as an object of its class.
     ///
     /// # Errors
     ///
     /// None in practice: memory for the message.
-    pub(crate) fn object(self) -> PhpResult<ZBox<ZendClassObject<T>>> {
-        let mut object = ZendClassObject::new(self.fields);
+    pub(crate) fn object(
+        self,
+    ) -> PhpResult<ext_php_rs::boxed::ZBox<ext_php_rs::types::ZendClassObject<T>>> {
+        let mut object = ext_php_rs::types::ZendClassObject::new(self.fields);
         said(object.get_mut_zend_obj(), &self.message, self.previous)?;
         Ok(object)
     }
@@ -83,13 +100,18 @@ impl<T: RegisteredClass> Made<T> {
         let object = self
             .object()
             .and_then(|object| object.into_zval(false).map_err(PhpException::from));
-        object.map_or_else(identity, |object| {
+        object.map_or_else(std::convert::identity, |object| {
             PhpException::new(String::new(), 0, ce::exception()).with_object(object)
         })
     }
 }
 
-#[cfg(any(feature = "locale", feature = "redact", feature = "webhook"))]
+#[cfg(any(
+    feature = "locale",
+    feature = "messageformat",
+    feature = "redact",
+    feature = "webhook"
+))]
 /// Makes the object the constructor `call` was called on into what `made`
 /// holds, or throws why it is not one.
 pub(crate) fn construct<T: RegisteredClass>(call: &mut ExecuteData, made: PhpResult<Made<T>>) {
@@ -104,7 +126,12 @@ pub(crate) fn construct<T: RegisteredClass>(call: &mut ExecuteData, made: PhpRes
     }
 }
 
-#[cfg(any(feature = "locale", feature = "redact", feature = "webhook"))]
+#[cfg(any(
+    feature = "locale",
+    feature = "messageformat",
+    feature = "redact",
+    feature = "webhook"
+))]
 /// That a constructor was called with no object of its class, which PHP
 /// never does: it calls a constructor on an object of its class. It is made
 /// before it is known to be needed, as a closure for it would be code no

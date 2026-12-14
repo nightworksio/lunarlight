@@ -6,7 +6,9 @@ namespace Lunarlight\Native\Tests;
 
 use Closure;
 use Lunarlight\Native\MessageFormat\Formatter;
+use Lunarlight\Native\MessageFormat\FunctionError;
 use Lunarlight\Native\MessageFormat\Message;
+use Lunarlight\Native\MessageFormat\MessageFunction;
 use Lunarlight\Native\MessageFormat\Number;
 use Lunarlight\Native\MessageFormat\PluralForms;
 use Lunarlight\Native\MessageFormat\PluralRules;
@@ -209,7 +211,11 @@ final class MessageFormatVectorsTest extends VectorsTestCase
         $formatter = new Formatter(
             $asked->maybe('locale') ?? 'en',
             \is_bool($isolate) ? $isolate : null,
-            self::tested(...),
+            [
+                'test:function' => self::tested(true, true),
+                'test:format' => self::tested(true, false),
+                'test:select' => self::tested(false, true),
+            ],
         );
         $arguments = [];
         foreach ((array) ($asked->any('arguments') ?? []) as $name => $value) {
@@ -245,68 +251,117 @@ final class MessageFormatVectorsTest extends VectorsTestCase
     }
 
     /**
-     * The functions of the conformance suite, which are in the README: `test:function`
-     * writes and chooses, `test:format` only writes, and `test:select` only chooses.
-     *
-     * @param array{operand: ?array{value: mixed, options: array<string, string>}, options: array<string, string>} $call
-     *
-     * @return array<string, mixed>|string|null
+     * The functions of the conformance suite, which are in the README: `test:function` writes and
+     * selects, `test:format` only writes, and `test:select` only selects.
      */
-    private static function tested(string $name, array $call): array|string|null
+    private static function tested(bool $writes, bool $selects): MessageFunction
     {
-        [$writes, $chooses] = match ($name) {
-            'test:function' => [true, true],
-            'test:format' => [true, false],
-            'test:select' => [false, true],
-            default => [null, null],
-        };
-        if ($writes === null) {
-            return null;
-        }
-        $operand = $call['operand'];
-        if ($operand === null) {
-            return 'bad_operand';
-        }
-        $value = $operand['value'];
-        try {
-            $number = $value instanceof Number ? $value : new Number(\is_string($value) ? $value : '');
-        } catch (ValueError) {
-            return 'bad_operand';
-        }
-        $options = $call['options'] + $operand['options'];
-        $option = static fn(string $name): string => (string) ($options[$name] ?? '');
-        $written = (string) $number;
-        [$whole, $fraction] = str_contains($written, '.') ? explode('.', $written, 2) : [$written, '0'];
-        [$text, $keys] = match ($option('decimalPlaces')) {
-            '', '0' => [$whole, ['1']],
-            '1' => ["{$whole}." . $fraction[0], ['1.0', '1']],
-            default => [null, null],
-        };
-        if ($text === null) {
-            return 'bad_option';
-        }
-        $errors = [];
-        [$writes, $chooses] = match ($option('fails')) {
-            '', 'never' => [$writes, $chooses],
-            'format' => [false, $chooses],
-            'select' => [$writes, false],
-            'always' => [false, false],
-            default => (static function () use (&$errors, $writes, $chooses): array {
-                $errors[] = 'bad_option';
+        return new readonly class ($writes, $selects) implements MessageFunction {
+            public function __construct(private bool $writes, private bool $selects) {}
 
-                return [$writes, $chooses];
-            })(),
-        };
+            /**
+             * @param array{
+             *     operand: ?array{
+             *         value: mixed,
+             *         options: array<string, array{value: mixed, options: array<string, mixed>}>,
+             *     },
+             *     options: array<string, array{value: mixed, options: array<string, mixed>}>,
+             * } $call
+             *
+             * @return array{
+             *     value: Number,
+             *     options: array<string, array{value: mixed, options: array<string, mixed>}>,
+             *     text: string|array{error: string},
+             *     selects: bool,
+             *     errors: list<string>,
+             * }
+             */
+            #[Override]
+            public function format(array $call): array
+            {
+                $operand = $call['operand'] ?? throw new FunctionError('bad_operand');
+                $number = self::number($operand['value']);
+                $options = $call['options'] + $operand['options'];
+                $written = (string) $number;
+                [$whole, $fraction] = str_contains($written, '.') ? explode('.', $written, 2) : [$written, '0'];
+                $text = match (self::option($options, 'decimalPlaces')) {
+                    '', '0' => $whole,
+                    '1' => "{$whole}." . $fraction[0],
+                    default => throw new FunctionError('bad_option'),
+                };
+                $fails = self::option($options, 'fails');
+                $errors = \in_array($fails, ['', 'never', 'select', 'format', 'always'], true) ? [] : ['bad_option'];
+                $writes = $this->writes && !\in_array($fails, ['format', 'always'], true);
 
-        return [
-            'value' => $number,
-            'options' => $options,
-            'text' => $writes ? $text : null,
-            'text_error' => $writes ? null : 'bad_option',
-            'chooses' => $chooses === true ? ($written === '1' ? $keys : []) : null,
-            'direction' => null,
-            'errors' => $errors,
-        ];
+                return [
+                    'value' => $number,
+                    'options' => $options,
+                    'text' => $writes ? $text : ['error' => 'bad_option'],
+                    'selects' => $this->selects,
+                    'errors' => $errors,
+                ];
+            }
+
+            /**
+             * @param array{
+             *     value: mixed,
+             *     options: array<string, array{value: mixed, options: array<string, mixed>}>,
+             * } $value
+             * @param list<string> $keys
+             *
+             * @return array{matches: list<string>, bad: list<string>}
+             */
+            #[Override]
+            public function select(array $value, array $keys): array
+            {
+                if (\in_array(self::option($value['options'], 'fails'), ['select', 'always'], true)) {
+                    throw new FunctionError('bad_selector');
+                }
+                $number = (string) self::number($value['value']);
+                $best = self::option($value['options'], 'decimalPlaces') === '1' ? ['1.0', '1'] : ['1'];
+                $bad = array_filter($keys, static function (string $key): bool {
+                    try {
+                        new Number($key);
+
+                        return false;
+                    } catch (ValueError) {
+                        return true;
+                    }
+                });
+
+                return [
+                    'matches' => $number === '1' ? array_values(array_intersect($best, $keys)) : [],
+                    'bad' => array_values($bad),
+                ];
+            }
+
+            /** The number a value is, where it is one or text that is one. */
+            private static function number(mixed $value): Number
+            {
+                try {
+                    return $value instanceof Number ? $value : new Number(\is_string($value) ? $value : '');
+                } catch (ValueError) {
+                    throw new FunctionError('bad_operand');
+                }
+            }
+
+            /**
+             * The text of an option: empty where it is not there, and `[]` where it is a list, which is
+             * none of the values an option of theirs takes.
+             *
+             * @param array<string, array{value: mixed, options: array<string, mixed>}> $options
+             */
+            private static function option(array $options, string $name): string
+            {
+                $value = $options[$name]['value'] ?? '';
+
+                return match (true) {
+                    \is_array($value) => '[]',
+                    \is_string($value), $value instanceof Number => (string) $value,
+                    default => '',
+                };
+            }
+        };
     }
 
     /** What `answer` gives for each entry of an object, under its name. */

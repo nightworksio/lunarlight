@@ -68,6 +68,7 @@ use Lunarlight\Native\Locale\AcceptLanguage;
 use Lunarlight\Native\Locale\Range;
 use Lunarlight\Native\Locale\Tag;
 use Lunarlight\Native\MessageFormat\Formatter;
+use Lunarlight\Native\MessageFormat\FunctionError;
 use Lunarlight\Native\MessageFormat\Message;
 use Lunarlight\Native\MessageFormat\Number;
 use Lunarlight\Native\MessageFormat\PluralForms;
@@ -362,9 +363,10 @@ final class NothingPrintsTest extends TestCase
             Number::class => [static fn(): object => new Number('1.50'), self::SHOWN],
             Message::class => [static fn(): object => Message::parse('Hello {$name}'), self::SHOWN],
             Formatter::class => [
-                static fn(): object => new Formatter('en', null, static fn(): string => self::SECRET),
+                static fn(): object => new Formatter('en', null, ['own' => static fn(): string => self::SECRET]),
                 self::SHOWN,
             ],
+            FunctionError::class => [static fn(): object => new FunctionError('bad_option'), self::SHOWN],
             'Lunarlight\\Native\\MessageFormat\\Formatted' => [
                 static fn(): object => new Formatter('en')->format(Message::parse('Hello'), ['name' => self::SECRET]),
                 self::SHOWN,

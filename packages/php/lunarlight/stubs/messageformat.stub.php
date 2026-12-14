@@ -41,10 +41,82 @@ namespace Lunarlight\Native\MessageFormat {
         public function compare(Message $source): array {}
     }
 
+    /**
+     * A value as a function is given it: the value, a `Number` where it is a number, and the options
+     * the function that resolved it gives the next with it, each such a value itself.
+     *
+     * @phpstan-type Input array{
+     *     value: string|Number|list<string>,
+     *     options: array<string, array{value: string|Number|list<string>, options: array<string, mixed>}>,
+     * }
+     *
+     * What a function resolves a value to: text alone, which selects nothing, or the value another
+     * function is given, its options, its text or `['error' => …]`, the kind of the error that stops
+     * it, its direction, whether it selects, and the kinds of what is wrong though there is an answer.
+     *
+     * @phpstan-type Resolved string|array{
+     *     value: mixed,
+     *     text: string|array{error: string},
+     *     options?: array<string, array{value: mixed, options?: array<string, mixed>}>,
+     *     direction?: 'ltr'|'rtl'|null,
+     *     selects?: bool,
+     *     errors?: list<string>,
+     * }
+     */
+    interface MessageFunction
+    {
+        /**
+         * The value `$call` resolves to: `$call` is `['locale' => …, 'operand' => ?Input, 'options' =>
+         * array<string, Input>, 'variable' => list<string>]`, `variable` naming the options whose value
+         * is a variable's.
+         *
+         * @param array{locale: string, operand: ?Input, options: array<string, Input>, variable: list<string>} $call
+         *
+         * @return Resolved
+         *
+         * @throws FunctionError
+         */
+        public function format(#[SensitiveParameter] array $call): mixed;
+
+        /**
+         * The keys of `$keys` that `$value`, which this function resolved and said it selects by,
+         * matches, best first, and those it finds bad.
+         *
+         * @param Input $value
+         * @param list<string> $keys
+         *
+         * @return array{matches: list<string>, bad?: list<string>}
+         *
+         * @throws FunctionError
+         */
+        public function select(#[SensitiveParameter] array $value, array $keys): array;
+    }
+
+    /**
+     * What a function of an application's own throws where it cannot answer, by one of MF2's five
+     * kinds: `bad_operand`, `bad_option`, `bad_selector`, `bad_variant_key` and
+     * `unsupported_operation`. The message is written with the error, as it is for a function of the
+     * engine's own.
+     */
+    final class FunctionError extends Exception
+    {
+        public readonly string $kind;
+
+        /** @throws ValueError */
+        public function __construct(string $kind) {}
+    }
+
     final class Formatter
     {
-        /** @throws ValueError|TypeError */
-        public function __construct(string $locale, ?bool $isolate = null, ?callable $functions = null) {}
+        /**
+         * `$functions` are the application's own, by their names: a `MessageFunction`, or a callable
+         * that only formats.
+         *
+         * @param array<string, MessageFunction|callable>|null $functions
+         *
+         * @throws ValueError|TypeError
+         */
+        public function __construct(string $locale, ?bool $isolate = null, ?array $functions = null) {}
 
         /**
          * @param array<array-key, mixed> $arguments

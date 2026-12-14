@@ -85,6 +85,8 @@ fn started(kind: i32, module_number: i32) -> i32 {
         crate::ip::startup,
         #[cfg(feature = "locale")]
         crate::locale::startup,
+        #[cfg(feature = "messageformat")]
+        crate::messageformat::startup,
         #[cfg(feature = "secret")]
         crate::secret::startup,
         #[cfg(feature = "units")]

@@ -22,10 +22,11 @@ use ext_php_rs::zend::ClassEntry;
 static KEPT: Mutex<BTreeMap<String, Kept>> = Mutex::new(BTreeMap::new());
 
 /// An interface as PHP registered it: the class, which a build with
-/// `webhook` reads, and the argument tables, which Rust never reads. That
-/// field is held only so they live, which its leading underscore says.
+/// `messageformat` or `webhook` reads, and the argument tables, which Rust
+/// never reads. That field is held only so they live, which its leading
+/// underscore says.
 struct Kept {
-    #[cfg(feature = "webhook")]
+    #[cfg(any(feature = "messageformat", feature = "webhook"))]
     entry: &'static ClassEntry,
     _tables: ArgInfoTables,
 }
@@ -58,7 +59,7 @@ pub(crate) fn declare(
     interface.registration(keep).register()
 }
 
-#[cfg(feature = "webhook")]
+#[cfg(any(feature = "messageformat", feature = "webhook"))]
 /// The interface `name`, as PHP registered it when the extension declared
 /// it, or nothing where it declared none of that name.
 pub(crate) fn declared(name: &str) -> Option<&'static ClassEntry> {
@@ -74,7 +75,7 @@ fn keep(interface: &'static mut ClassEntry, tables: ArgInfoTables) {
     kept.insert(
         name,
         Kept {
-            #[cfg(feature = "webhook")]
+            #[cfg(any(feature = "messageformat", feature = "webhook"))]
             entry: interface,
             _tables: tables,
         },

@@ -140,7 +140,7 @@ mod failure;
 mod fault;
 #[cfg(feature = "glob")]
 mod glob;
-#[cfg(any(feature = "secret", feature = "webhook"))]
+#[cfg(any(feature = "messageformat", feature = "secret", feature = "webhook"))]
 mod interface;
 #[cfg(feature = "ip")]
 mod ip;
@@ -195,6 +195,7 @@ mod statement;
     feature = "json",
     feature = "jsonld",
     feature = "locale",
+    feature = "messageformat",
     feature = "redact",
     feature = "units",
     feature = "webhook"
