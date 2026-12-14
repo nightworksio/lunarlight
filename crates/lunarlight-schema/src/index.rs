@@ -132,10 +132,16 @@ impl<'d, 't> Index<'d, 't> {
             if !fragment.is_empty() {
                 return Err(invalid());
             }
-            if self.resources.contains_key(uri) {
-                return Err(self.error(Kind::Duplicate, document, &at, Some("$id")));
+            // A document handed over under its own `$id` names one schema
+            // by one URI twice, which is no second name; only a URI
+            // recorded for another schema is.
+            match self.resources.get(uri) {
+                Some(known) if *known == self.places.len() => {}
+                Some(_) => return Err(self.error(Kind::Duplicate, document, &at, Some("$id"))),
+                None => {
+                    self.resources.insert(uri.to_owned(), self.places.len());
+                }
             }
-            self.resources.insert(uri.to_owned(), self.places.len());
             base = uri.to_owned();
         }
         let id = self.place(document, node, pointer.clone(), base.clone())?;

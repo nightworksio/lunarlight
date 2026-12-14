@@ -107,6 +107,27 @@ fn an_id_is_a_base_and_a_name_of_its_own() {
 }
 
 #[test]
+fn a_document_may_be_handed_over_under_its_own_id() {
+    let documents = [
+        ("main.json", r#"{"$ref": "https://example.com/pet.json"}"#),
+        (
+            "https://example.com/pet.json",
+            r#"{"$id": "https://example.com/pet.json", "type": "string"}"#,
+        ),
+    ];
+    assert_eq!(fails_at(&documents, r#""a""#), None);
+    assert_eq!(
+        fails_at(&documents, "1"),
+        Some(("https://example.com/pet.json".to_owned(), "/type".to_owned()))
+    );
+    let named = [("pet.json", r#"{"$id": "pet.json", "type": "null"}"#)];
+    assert_eq!(fails_at(&named, "null"), None);
+    // Another schema's URI is still a second name for it.
+    let error = refused(&[("a.json", "{}"), ("b.json", r#"{"$id": "a.json"}"#)]);
+    assert_eq!(said(&error), ("duplicate", Some("b.json"), "/$id", Some("$id")));
+}
+
+#[test]
 fn a_reference_to_what_was_not_handed_over_is_remote() {
     let error = refused(&[("", r#"{"$ref": "other.json"}"#)]);
     assert_eq!(said(&error), ("remote", Some(""), "/$ref", Some("$ref")));
