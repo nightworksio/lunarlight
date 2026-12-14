@@ -26,7 +26,7 @@ default = [
   "webhook-sign",
 ]
 engines = ["messageformat", "redact", "statement", "webhook"]
-values = ["locale"]
+values = ["locale", "problem"]
 locale = ["dep:lunarlight-locale"]
 # The language tags a message is written for, read with the `locale`
 # component.
@@ -43,6 +43,7 @@ redact = [
   "dep:lunarlight-redact",
   "dep:lunarlight-secret",
 ]
+problem = ["dep:lunarlight-problem"]
 statement = ["dep:lunarlight-statement"]
 webhook = [
   "dep:jiff",
@@ -98,6 +99,7 @@ lunarlight-http = { workspace = true, optional = true }
 lunarlight-locale = { workspace = true, optional = true }
 lunarlight-messageformat = { workspace = true, optional = true }
 lunarlight-port = { workspace = true, optional = true }
+lunarlight-problem = { workspace = true, optional = true }
 lunarlight-rand = { workspace = true, optional = true }
 lunarlight-redact = { workspace = true, optional = true }
 lunarlight-secret = { workspace = true, optional = true }

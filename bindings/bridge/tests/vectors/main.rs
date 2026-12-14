@@ -26,6 +26,8 @@ mod locale;
 #[cfg(test)]
 mod messageformat;
 #[cfg(test)]
+mod problem;
+#[cfg(test)]
 mod redact;
 #[cfg(test)]
 mod statement;

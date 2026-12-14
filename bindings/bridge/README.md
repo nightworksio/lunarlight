@@ -30,6 +30,9 @@ name, so a binding carries the components it chooses:
   `messageformat-dates`, `messageformat-lists` and
   `messageformat-numbers`, how a locale writes each, which a binding may
   leave out;
+- `problem`: a problem's document and exit code, problems said once
+  with how often they came, whether a code's declaration explains it,
+  and how long a retry waits;
 - `redact`: a redactor made from rules, its text, a batch of texts, a
   value and a stream, and the values learned while the process runs,
   the gate, the spellings of a value and the matching by shape beside

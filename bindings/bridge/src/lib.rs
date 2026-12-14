@@ -28,6 +28,9 @@
 //!   `messageformat-dates`, `messageformat-lists` and
 //!   `messageformat-numbers`, how a locale writes each, which a binding may
 //!   leave out;
+//! - `problem`: a problem's document and exit code, problems said once
+//!   with how often they came, whether a code's declaration explains it,
+//!   and how long a retry waits;
 //! - `redact`: a redactor made from rules, its text, a batch of texts, a
 //!   value and a stream, and the values learned while the process runs,
 //!   the gate, the spellings of a value and the matching by shape beside
@@ -123,6 +126,8 @@ mod failure;
 pub mod locale;
 #[cfg(feature = "messageformat")]
 pub mod messageformat;
+#[cfg(feature = "problem")]
+pub mod problem;
 #[cfg(feature = "redact")]
 pub mod redact;
 #[cfg(feature = "statement")]
@@ -157,6 +162,8 @@ const CARRIED: &[&str] = &[
     "messageformat-lists",
     #[cfg(feature = "messageformat-numbers")]
     "messageformat-numbers",
+    #[cfg(feature = "problem")]
+    "problem",
     #[cfg(feature = "redact")]
     "redact",
     #[cfg(feature = "statement")]
@@ -203,6 +210,7 @@ mod tests {
                 "messageformat-dates": version,
                 "messageformat-lists": version,
                 "messageformat-numbers": version,
+                "problem": version,
                 "redact": version,
                 "statement": version,
                 "webhook": version,

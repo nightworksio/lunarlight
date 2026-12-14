@@ -1734,6 +1734,7 @@ dependencies = [
  "lunarlight-locale",
  "lunarlight-messageformat",
  "lunarlight-port",
+ "lunarlight-problem",
  "lunarlight-rand",
  "lunarlight-redact",
  "lunarlight-secret",

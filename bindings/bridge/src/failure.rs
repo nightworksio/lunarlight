@@ -96,6 +96,7 @@ impl std::error::Error for Failure {}
 #[cfg(any(
     feature = "locale",
     feature = "messageformat",
+    feature = "problem",
     feature = "redact",
     feature = "statement",
     feature = "webhook"
@@ -149,6 +150,7 @@ mod tests {
         #[cfg(any(
             feature = "locale",
             feature = "messageformat",
+            feature = "problem",
             feature = "redact",
             feature = "statement",
             feature = "webhook"

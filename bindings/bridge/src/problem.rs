@@ -1,0 +1,487 @@
+//! A problem and its document, its code with what is declared about it,
+//! problems said once with how often they came, and how often to try and
+//! how long to wait in between.
+//!
+//! A problem is written as JSON, its code declared beside it as a
+//! registry declares one:
+//!
+//! ```text
+//! { "declared": { "code": "ACME_E0001", "status": 409, "title": "…", "docs": "…",
+//!                 "index": "https://acme.example/errors", "severity": "error", "exit": 1 },
+//!   "what": "Order 7 shipped.", "means": "…", "todo": "…",
+//!   "detail": "…", "retry_after_ms": 60000, "cause": { … } }
+//! ```
+//!
+//! `severity` (`advisory`, `warning`, `error` or `critical`) and `exit` may
+//! be left out for the code's defaults, `error` and 1, and `detail`,
+//! `retry_after_ms` and `cause`, a problem, where it has none. A code that
+//! does not explain itself, as [`explained`] reads one, is refused, as
+//! `codes!` refuses to compile one.
+//!
+//! A code is declared once in Rust, for as long as the program runs, and so
+//! it is here: each declaration the bridge is handed is kept once for as
+//! long as the process runs, and a problem of the same declaration is of
+//! the same code. A registry is a few hundred codes, which the bridge holds
+//! up to [`MOST_CODES`] of.
+
+use std::sync::{Mutex, PoisonError};
+use std::time::Duration;
+
+use lunarlight_problem::{
+    Code, Declaration, FAILURE, Problem, Retry, Severity, exits_with, explained as explains,
+    folded as said_once,
+};
+use serde::Deserialize;
+use serde_json::{Value, json};
+
+use crate::failure::{Failure, read, written};
+
+/// The most declarations the bridge keeps. Each is kept for as long as the
+/// process runs, as a declared code is, so a host that declares a code for
+/// every problem it makes is refused before it holds the process's memory.
+pub const MOST_CODES: usize = 10_000;
+
+/// Every declaration kept so far.
+static DECLARED: Mutex<Vec<&'static Declaration>> = Mutex::new(Vec::new());
+
+/// A code as a registry declares it. A problem's names its index, and the
+/// check of a declaration reads none.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Declared {
+    code: String,
+    status: u16,
+    title: String,
+    docs: String,
+    index: Option<String>,
+    #[serde(default)]
+    severity: Level,
+    exit: Option<u8>,
+}
+
+/// A severity, as every language spells it.
+#[derive(Deserialize, Default, Clone, Copy)]
+#[serde(rename_all = "lowercase")]
+enum Level {
+    Advisory,
+    Warning,
+    #[default]
+    Error,
+    Critical,
+}
+
+impl From<Level> for Severity {
+    fn from(level: Level) -> Self {
+        match level {
+            Level::Advisory => Self::Advisory,
+            Level::Warning => Self::Warning,
+            Level::Error => Self::Error,
+            Level::Critical => Self::Critical,
+        }
+    }
+}
+
+/// A problem as a host writes one.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Written {
+    declared: Declared,
+    what: String,
+    means: String,
+    todo: String,
+    detail: Option<String>,
+    retry_after_ms: Option<u64>,
+    cause: Option<Box<Written>>,
+}
+
+impl Written {
+    /// The problem it writes, its code and each cause's declared.
+    fn problem(self) -> Result<Problem, Failure> {
+        let mut problem = Problem::new(code(self.declared)?, self.what, self.means, self.todo);
+        if let Some(detail) = self.detail {
+            problem = problem.with_detail(&detail);
+        }
+        if let Some(wait) = self.retry_after_ms {
+            problem = problem.with_retry_after(Duration::from_millis(wait));
+        }
+        if let Some(cause) = self.cause {
+            problem = problem.caused_by(cause.problem()?);
+        }
+        Ok(problem)
+    }
+}
+
+/// The code `declared` declares, kept once for as long as the process
+/// runs.
+///
+/// # Errors
+///
+/// A [`Failure`] of kind `request` where it does not explain itself, or
+/// [`MOST_CODES`] others are kept already.
+fn code(declared: Declared) -> Result<Code, Failure> {
+    let exit = declared.exit.unwrap_or(FAILURE);
+    let severity = Severity::from(declared.severity);
+    if !(explains(
+        &declared.code,
+        declared.status,
+        &declared.title,
+        &declared.docs,
+    ) && exits_with(exit))
+    {
+        return Err(Failure::new(
+            Failure::REQUEST,
+            "the code does not explain itself, or exits with no failure's code",
+        ));
+    }
+    let index = declared.index.ok_or_else(|| {
+        Failure::new(Failure::REQUEST, "a problem's code names the index it is in")
+    })?;
+    // Nothing that holds the lock can panic, so a poisoned lock holds what
+    // it held.
+    let mut kept = DECLARED.lock().unwrap_or_else(PoisonError::into_inner);
+    let found = kept.iter().find(|held| {
+        held.code == declared.code
+            && held.status == declared.status
+            && held.severity == severity
+            && held.exit == exit
+            && held.title == declared.title
+            && held.docs == declared.docs
+            && held.index == index
+    });
+    if let Some(held) = found {
+        return Ok(Code::declared(*held));
+    }
+    if kept.len() >= MOST_CODES {
+        return Err(Failure::new(
+            Failure::REQUEST,
+            format_args!("the bridge keeps {MOST_CODES} codes, and every one is kept already"),
+        ));
+    }
+    let held: &'static Declaration = Box::leak(Box::new(Declaration {
+        code: kept_for_good(declared.code),
+        status: declared.status,
+        severity,
+        exit,
+        title: kept_for_good(declared.title),
+        docs: kept_for_good(declared.docs),
+        index: kept_for_good(index),
+        retired: None,
+    }));
+    kept.push(held);
+    Ok(Code::declared(held))
+}
+
+/// `text`, kept for as long as the process runs, as a declared code's
+/// words are.
+fn kept_for_good(text: String) -> &'static str {
+    Box::leak(text.into_boxed_str())
+}
+
+/// The problem `problem` writes, as its document, and what a process that
+/// ends on it exits with: `{ "document": { … }, "exit": 1 }`.
+///
+/// The document is RFC 9457's, with the members the crate writes: `type`,
+/// `title`, `status`, `detail` (what happened), `code`, `means`, `todo`,
+/// `severity`, and `retry_after` and `cause` where it has them. Its
+/// `detail` here is no member of it: it is for whoever runs the service.
+///
+/// # Errors
+///
+/// A [`Failure`] of kind `request` where `problem` is not JSON of the shape
+/// above, or a code of it is refused.
+pub fn document(problem: &str) -> Result<String, Failure> {
+    let problem = read::<Written>(problem)?.problem()?;
+    Ok(written(
+        &json!({ "document": problem, "exit": problem.exit() }),
+    ))
+}
+
+/// The problems `problems`, a JSON list of them, each said once, in the
+/// order they first came: `[{ "code", "what", "times", "said" }]`, where
+/// `said` is how often it came, in words, or `null` where it came once. Two
+/// are the same where their code and what happened are.
+///
+/// # Errors
+///
+/// As [`document`].
+pub fn folded(problems: &str) -> Result<String, Failure> {
+    let given: Vec<Written> = read(problems)?;
+    let problems = given
+        .into_iter()
+        .map(Written::problem)
+        .collect::<Result<Vec<_>, _>>()?;
+    let said: Vec<Value> = said_once(problems)
+        .iter()
+        .map(|once| {
+            json!({
+                "code": once.problem().code().as_str(),
+                "what": once.problem().what(),
+                "times": once.times(),
+                "said": once.said(),
+            })
+        })
+        .collect();
+    Ok(written(&said))
+}
+
+/// Whether what `declared` declares about a code, `{ "code", "status",
+/// "title", "docs", "severity", "exit" }` without its index, explains it,
+/// and its exit is a failure's: what `codes!` refuses to compile otherwise.
+///
+/// # Errors
+///
+/// A [`Failure`] of kind `request` where `declared` is not JSON of that
+/// shape.
+pub fn explained(declared: &str) -> Result<bool, Failure> {
+    let declared: Declared = read(declared)?;
+    if declared.index.is_some() {
+        return Err(Failure::new(
+            Failure::REQUEST,
+            "a declaration is checked without the index it is in",
+        ));
+    }
+    Ok(explains(
+        &declared.code,
+        declared.status,
+        &declared.title,
+        &declared.docs,
+    ) && exits_with(declared.exit.unwrap_or(FAILURE)))
+}
+
+/// How often to try, and how long to wait in between.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Retried {
+    retry: Tries,
+    attempt: u32,
+    draw: Option<u64>,
+}
+
+/// The tries, and the waits where they are not the default.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Tries {
+    attempts: u32,
+    backoff: Option<Waits>,
+}
+
+/// The waits between tries.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Waits {
+    first_ms: u64,
+    longest_ms: u64,
+    jitter: bool,
+}
+
+/// What a retry comes to after `attempt` attempts, `{ "retry", "attempt",
+/// "draw" }` as JSON: `retry` is `{ "attempts" }`, with `backoff`,
+/// `{ "first_ms", "longest_ms", "jitter" }`, where it is not the default
+/// of 200 ms doubled to 2^53 − 1 ms, unspread, and `draw` the two random
+/// bytes read big-endian that spread a jittered wait, or `null`.
+///
+/// It answers `{ "wait_ms", "said" }`: the wait before trying again, or
+/// `null` where there is none, and how the failure reads after `attempt`
+/// attempts, or `null`.
+///
+/// # Errors
+///
+/// A [`Failure`] of kind `out_of_range` where `draw` is past 16 bits, and
+/// of kind `request` where `retry` is not JSON of the shape above.
+pub fn retry(retry: &str) -> Result<String, Failure> {
+    let given: Retried = read(retry)?;
+    let mut tries = Retry {
+        attempts: given.retry.attempts,
+        ..Retry::DEFAULT
+    };
+    if let Some(waits) = given.retry.backoff {
+        tries.backoff.first = Duration::from_millis(waits.first_ms);
+        tries.backoff.longest = Duration::from_millis(waits.longest_ms);
+        tries.backoff.jitter = waits.jitter;
+    }
+    let draw = given
+        .draw
+        .map(u16::try_from)
+        .transpose()
+        .map_err(|_| Failure::new("out_of_range", "a draw is two bytes, from 0 to 65535"))?;
+    let wait = tries
+        .again(given.attempt, draw)
+        .map(|wait| u64::try_from(wait.as_millis()).unwrap_or(u64::MAX));
+    Ok(written(
+        &json!({ "wait_ms": wait, "said": tries.said(given.attempt) }),
+    ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn declared(code: &str) -> Value {
+        json!({
+            "code": code,
+            "status": 409,
+            "title": "The order has already shipped",
+            "docs": "Return it instead.",
+            "index": "https://acme.example/errors",
+        })
+    }
+
+    fn problem(code: &str, what: &str) -> Value {
+        json!({ "declared": declared(code), "what": what, "means": "m", "todo": "t" })
+    }
+
+    fn answer(text: &str) -> Value {
+        serde_json::from_str(text).unwrap()
+    }
+
+    #[test]
+    fn a_problem_is_its_document_and_the_exit_its_code_declares() {
+        let mut given = problem("ACME_E0001", "Order 7 shipped.");
+        given["declared"]["severity"] = json!("critical");
+        given["declared"]["exit"] = json!(4);
+        given["detail"] = json!("the carrier timed out");
+        given["retry_after_ms"] = json!(1500);
+        given["cause"] = problem("ACME_E0002", "Closed.");
+        let answered = answer(&document(&given.to_string()).unwrap());
+        assert_eq!(answered["exit"], 4);
+        let document = &answered["document"];
+        assert_eq!(document["type"], "https://acme.example/errors#acme_e0001");
+        assert_eq!(document["severity"], "critical");
+        assert_eq!(document["retry_after"], 2);
+        assert_eq!(document["detail"], "Order 7 shipped.");
+        assert_eq!(document["cause"]["code"], "ACME_E0002");
+        assert_eq!(document["cause"]["severity"], "error");
+        assert!(document["cause"].get("cause").is_none());
+        let plain = answer(&document(&problem("ACME_E0003", "x").to_string()).unwrap());
+        assert_eq!(plain["exit"], 1);
+        assert!(plain["document"].get("retry_after").is_none());
+    }
+
+    #[test]
+    fn a_code_that_does_not_explain_itself_is_refused() {
+        for (field, value) in [
+            ("code", json!("A B")),
+            ("status", json!(200)),
+            ("title", json!(" ")),
+            ("docs", json!("")),
+            ("exit", json!(126)),
+            ("exit", json!(0)),
+        ] {
+            let mut given = problem("ACME_E0001", "x");
+            given["declared"][field] = value;
+            let refused = document(&given.to_string()).unwrap_err();
+            assert_eq!(refused.kind, "request", "{field}");
+            assert_eq!(
+                refused.message,
+                "the code does not explain itself, or exits with no failure's code"
+            );
+            let mut cause = problem("ACME_E0004", "y");
+            cause["cause"] = given;
+            assert_eq!(document(&cause.to_string()).unwrap_err().kind, "request");
+        }
+        assert_eq!(document("{}").unwrap_err().kind, "request");
+        let mut unplaced = problem("ACME_E0001", "x");
+        unplaced["declared"]["index"] = Value::Null;
+        let refused = document(&unplaced.to_string()).unwrap_err();
+        assert_eq!(refused.message, "a problem's code names the index it is in");
+    }
+
+    #[test]
+    fn a_declaration_is_kept_once_and_the_same_one_is_the_same_code() {
+        let twice = |given: Value| {
+            let first = read::<Written>(&given.to_string()).unwrap().problem().unwrap();
+            let again = read::<Written>(&given.to_string()).unwrap().problem().unwrap();
+            assert!(std::ptr::eq(
+                first.code().declaration(),
+                again.code().declaration()
+            ));
+            first
+        };
+        let one = twice(problem("ACME_E0100", "x"));
+        for (field, value) in [
+            ("status", json!(410)),
+            ("severity", json!("warning")),
+            ("exit", json!(5)),
+            ("title", json!("Another title")),
+            ("docs", json!("Other docs.")),
+            ("index", json!("https://other.example/errors")),
+            ("code", json!("ACME_E0101")),
+        ] {
+            let mut given = problem("ACME_E0100", "x");
+            given["declared"][field] = value;
+            let other = twice(given);
+            assert_ne!(one.code(), other.code(), "{field}");
+        }
+    }
+
+    #[test]
+    fn problems_are_said_once_each_with_how_often_they_came() {
+        let given = json!([
+            problem("ACME_E0001", "a"),
+            problem("ACME_E0002", "b"),
+            problem("ACME_E0001", "a"),
+        ]);
+        assert_eq!(
+            answer(&folded(&given.to_string()).unwrap()),
+            json!([
+                { "code": "ACME_E0001", "what": "a", "times": 2, "said": "this happened 2 times" },
+                { "code": "ACME_E0002", "what": "b", "times": 1, "said": null },
+            ])
+        );
+        let mut refused = problem("ACME_E0001", "a");
+        refused["declared"]["status"] = json!(200);
+        let refused = json!([problem("ACME_E0001", "a"), refused]);
+        assert_eq!(folded(&refused.to_string()).unwrap_err().kind, "request");
+        assert_eq!(folded("{}").unwrap_err().kind, "request");
+    }
+
+    #[test]
+    fn a_declaration_explains_its_code_or_does_not() {
+        let checked = |given: Value| explained(&given.to_string());
+        let plain = json!({ "code": "A-1_b", "status": 400, "title": "t", "docs": "d" });
+        assert_eq!(checked(plain.clone()), Ok(true));
+        for (field, value, explains) in [
+            ("severity", json!("advisory"), true),
+            ("exit", json!(125), true),
+            ("exit", json!(126), false),
+            ("status", json!(600), false),
+            ("code", json!(""), false),
+        ] {
+            let mut given = plain.clone();
+            given[field] = value;
+            assert_eq!(checked(given), Ok(explains), "{field}");
+        }
+        let mut placed = plain;
+        placed["index"] = json!("https://acme.example/errors");
+        assert_eq!(checked(placed).unwrap_err().kind, "request");
+    }
+
+    #[test]
+    fn a_retry_waits_twice_as_long_each_time_until_its_attempts_are_spent() {
+        let tried = |given: Value| retry(&given.to_string()).map(|text| answer(&text));
+        let default = |attempt| json!({ "retry": { "attempts": 3 }, "attempt": attempt, "draw": null });
+        assert_eq!(
+            tried(default(1)),
+            Ok(json!({ "wait_ms": 200, "said": null }))
+        );
+        assert_eq!(
+            tried(default(2)),
+            Ok(json!({ "wait_ms": 400, "said": null }))
+        );
+        assert_eq!(
+            tried(default(3)),
+            Ok(json!({ "wait_ms": null, "said": "still failing after 3 attempts" }))
+        );
+        let waits = json!({ "first_ms": 1000, "longest_ms": 1500, "jitter": false });
+        let given = json!({ "retry": { "attempts": 4, "backoff": waits }, "attempt": 3, "draw": null });
+        assert_eq!(tried(given), Ok(json!({ "wait_ms": 1500, "said": null })));
+        let jittered = json!({ "first_ms": 1000, "longest_ms": 60000, "jitter": true });
+        let drawn = |draw: u64| {
+            tried(json!({ "retry": { "attempts": 4, "backoff": jittered }, "attempt": 2, "draw": draw }))
+        };
+        assert!(drawn(65535).is_ok());
+        let refused = drawn(65536).unwrap_err();
+        assert_eq!(refused.kind, "out_of_range");
+        assert_eq!(retry("{}").unwrap_err().kind, "request");
+    }
+}
