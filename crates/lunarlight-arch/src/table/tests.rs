@@ -172,6 +172,7 @@ fn the_tooling_and_only_the_tooling_is_outside_the_layers() {
             "moth-lambda",
             "lunarlight-php",
             "lunarlight-bridge",
+            "lunarlight-c",
             "lunarlight-wasm",
             "lunarlight",
             "lunarlight-fuzz",
@@ -207,8 +208,8 @@ fn the_tooling_and_only_the_tooling_is_outside_the_layers() {
         .collect();
     assert_eq!(
         unsafe_allowed,
-        ["lunarlight-php"],
-        "SPEC 2.1 allows `unsafe` in the PHP extension alone"
+        ["lunarlight-php", "lunarlight-c"],
+        "SPEC 2.1 allows `unsafe` in the PHP extension and the C ABI alone"
     );
     assert!(
         COMPONENTS
@@ -342,6 +343,7 @@ fn the_umbrella_and_the_bindings_carry_components_with_a_feature_per_layer() {
             ("lunarlight", true),
             ("lunarlight-php", false),
             ("lunarlight-bridge", false),
+            ("lunarlight-c", false),
             ("lunarlight-wasm", false)
         ]
     );

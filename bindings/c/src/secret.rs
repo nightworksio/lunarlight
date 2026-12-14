@@ -1,0 +1,117 @@
+//! A secret's value, held as a handle.
+//!
+//! The value is the library's, in memory it writes 0 over when the handle
+//! is freed, and a host that holds the handle in place of the bytes holds
+//! nothing a printer of its own can show. It leaves only through
+//! [`lunarlight_secret_expose`], so every place it does is found by that
+//! name. A secret is bytes, as a key that is no text is; its name, which
+//! is shown wherever its value would be, is text.
+
+use std::mem::MaybeUninit;
+
+use lunarlight_secret::Secret;
+
+use crate::abi::{
+    LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, answered_or_none, bytes,
+    called, handed, held, text_or_none, told,
+};
+
+/// A secret's value, with the name its configuration gives it where it has
+/// one.
+pub struct LunarlightSecret(Secret<Vec<u8>>);
+
+/// The secret whose value is the `value_len` bytes at `value`, named by the
+/// text at `name` where `name` is not null: the name is shown wherever the
+/// value would be, so it is never a part of the secret itself.
+///
+/// # Safety
+///
+/// Each pointer is null or valid for what it is, as of every function.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn lunarlight_secret_new(
+    value: *const u8,
+    value_len: usize,
+    name: *const u8,
+    name_len: usize,
+    out: Option<&mut MaybeUninit<Option<Box<LunarlightSecret>>>>,
+    failure: Option<&mut MaybeUninit<LunarlightFailure>>,
+) -> LunarlightStatus {
+    called(failure, || {
+        // SAFETY: the caller lends `value_len` bytes at `value`.
+        let value = unsafe { bytes(value, value_len) }?;
+        // SAFETY: the caller lends `name_len` bytes at `name`, or no name.
+        let name = unsafe { text_or_none(name, name_len) }?;
+        let secret = match name {
+            Some(name) => Secret::named(name, value),
+            None => Secret::new(value),
+        };
+        handed(out, LunarlightSecret(secret))
+    })
+}
+
+/// What the configuration calls the secret, or the buffer that holds
+/// nothing where it has no name.
+#[unsafe(no_mangle)]
+pub extern "C" fn lunarlight_secret_name(
+    secret: Option<&LunarlightSecret>,
+    out: Option<&mut MaybeUninit<LunarlightBuffer>>,
+    failure: Option<&mut MaybeUninit<LunarlightFailure>>,
+) -> LunarlightStatus {
+    called(failure, || {
+        let secret = held(secret, "the secret")?;
+        answered_or_none(out, secret.0.name())
+    })
+}
+
+/// The value, for the code that sends it and nothing else: whatever is done
+/// with what it answers, writing it to a log included, is done by a caller
+/// that wrote `expose`. Freeing the buffer writes 0 over it.
+#[unsafe(no_mangle)]
+pub extern "C" fn lunarlight_secret_expose(
+    secret: Option<&LunarlightSecret>,
+    out: Option<&mut MaybeUninit<LunarlightBuffer>>,
+    failure: Option<&mut MaybeUninit<LunarlightFailure>>,
+) -> LunarlightStatus {
+    called(failure, || {
+        let secret = held(secret, "the secret")?;
+        answered(out, secret.0.expose().as_slice())
+    })
+}
+
+/// How the secret is shown wherever its value would be:
+/// `[REDACTED:NAME]`, or `[REDACTED]` where it has no name.
+#[unsafe(no_mangle)]
+pub extern "C" fn lunarlight_secret_redacted(
+    secret: Option<&LunarlightSecret>,
+    out: Option<&mut MaybeUninit<LunarlightBuffer>>,
+    failure: Option<&mut MaybeUninit<LunarlightFailure>>,
+) -> LunarlightStatus {
+    called(failure, || {
+        let secret = held(secret, "the secret")?;
+        answered(out, secret.0.redacted())
+    })
+}
+
+/// Whether `secret` and `other` have the same name and the same value. The
+/// values are compared in time that does not depend on where they differ,
+/// so the time taken says nothing of either.
+#[unsafe(no_mangle)]
+pub extern "C" fn lunarlight_secret_same(
+    secret: Option<&LunarlightSecret>,
+    other: Option<&LunarlightSecret>,
+    out: Option<&mut MaybeUninit<bool>>,
+    failure: Option<&mut MaybeUninit<LunarlightFailure>>,
+) -> LunarlightStatus {
+    called(failure, || {
+        let secret = held(secret, "the secret")?;
+        let other = held(other, "the other secret")?;
+        told(out, secret.0 == other.0)
+    })
+}
+
+/// Frees `secret`, writing 0 over its value. A null `secret` is nothing to
+/// free.
+#[unsafe(no_mangle)]
+pub extern "C" fn lunarlight_secret_free(secret: Option<Box<LunarlightSecret>>) {
+    drop(secret);
+}

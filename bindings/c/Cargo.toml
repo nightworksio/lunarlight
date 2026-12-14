@@ -1,0 +1,95 @@
+[package]
+name = "lunarlight-c"
+description = "The engines of Lunarlight as a C ABI, for every language that calls a C function"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lib]
+# A library for Rust and for the tests alone: a native library, a static
+# one or a WebAssembly module is built with `cargo rustc --crate-type
+# cdylib` or `staticlib`, as .github/scripts/c.sh builds them, so no build
+# of the workspace writes one it does not ask for.
+name = "lunarlight_c"
+
+# One feature per component, one per layer that turns on the components of
+# that layer it carries (SPEC 2.3, ADR-0011), and one per part of a
+# component that a build may leave out, named `<component>-<part>` after
+# the component's own feature. The default is all of them, so a release
+# carries every component, and the suite, clippy and the coverage floor
+# read every line.
+[features]
+default = [
+  "base",
+  "engines",
+  "values",
+  "messageformat-dates",
+  "messageformat-lists",
+  "messageformat-numbers",
+  "webhook-id-token",
+  "webhook-sign",
+]
+base = ["secret"]
+values = ["locale"]
+engines = ["messageformat", "redact", "statement", "webhook"]
+locale = ["lunarlight-bridge/locale"]
+messageformat = ["lunarlight-bridge/messageformat"]
+messageformat-dates = ["messageformat", "lunarlight-bridge/messageformat-dates"]
+messageformat-lists = ["messageformat", "lunarlight-bridge/messageformat-lists"]
+messageformat-numbers = ["messageformat", "lunarlight-bridge/messageformat-numbers"]
+redact = ["lunarlight-bridge/redact"]
+# A secret held as a handle, over its crate: no other binding carries it
+# through the bridge.
+secret = ["dep:lunarlight-secret"]
+statement = ["lunarlight-bridge/statement"]
+webhook = ["lunarlight-bridge/webhook"]
+webhook-id-token = ["webhook", "lunarlight-bridge/webhook-id-token"]
+webhook-sign = ["webhook", "lunarlight-bridge/webhook-sign"]
+
+[dependencies]
+# The surface every engine is reached through, with the components each
+# feature turns on.
+lunarlight-bridge.workspace = true
+lunarlight-secret = { workspace = true, optional = true }
+# A failure's detail, written as JSON.
+serde_json.workspace = true
+# What writes 0 over a buffer the host gives back.
+zeroize.workspace = true
+
+# The bridge's own vector runners, which tests/vectors runs through this
+# crate's functions, read the vectors with these. They are in the bridge's
+# files, which cargo-machete does not read as this crate's.
+[dev-dependencies]
+base16ct.workspace = true
+base64.workspace = true
+jiff.workspace = true
+lunarlight-testkit = { workspace = true, features = ["described"] }
+serde = { workspace = true, features = ["derive", "std"] }
+
+[package.metadata.cargo-machete]
+ignored = ["base16ct", "base64", "jiff", "lunarlight-testkit", "serde"]
+
+# The workspace's lints, but for `unsafe`: with `bindings/php`, this is the
+# crate that may hold it (SPEC 2.1, principle 6), and every block says why
+# it is sound.
+[lints.rust]
+missing_docs = "deny"
+unsafe_op_in_unsafe_fn = "deny"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+undocumented_unsafe_blocks = "deny"
+multiple_unsafe_ops_per_block = "deny"
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"
+todo = "deny"
+dbg_macro = "deny"
+print_stdout = "deny"
+print_stderr = "deny"
+unimplemented = "deny"

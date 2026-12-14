@@ -469,6 +469,17 @@ pub(super) const ROWS: &[Component] = &[
     // other language is a layer over. Plain Rust, built and tested with the
     // workspace on the host, and its README is its crate doc.
     Row::new(BRIDGE, Layer::Bindings, Role::Host),
+    // The engines as a C ABI, and a secret as a handle beside them: glue to
+    // C through the bridge, a binding of its own layer, built as a native
+    // library and for wasm32 by its own step. The other crate that may hold
+    // `unsafe` (SPEC 2.1, principle 6), where it reads what a C caller
+    // lends and frees what it gives back, each block under its reason. Its
+    // README is its crate doc.
+    Component {
+        siblings: &[BRIDGE],
+        unsafe_allowed: true,
+        ..Row::new("lunarlight-c", Layer::Bindings, Role::Host)
+    },
     // The engines as one WebAssembly module: glue to a JavaScript host,
     // built and run there by its own step rather than as a core crate.
     // Its README is written by hand, as the PHP extension's is. It reaches

@@ -1,0 +1,130 @@
+//! Checking an ID token, or a bearer token, against the rules a caller
+//! states, in a build with `webhook-id-token`, over the bridge's
+//! `webhook` module, whose doc writes the request and every answer.
+
+use std::mem::MaybeUninit;
+
+use lunarlight_bridge::webhook::{self, IdToken};
+
+use super::LunarlightVerified;
+use crate::abi::{
+    LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, answered_or_none, called,
+    handed, held, text, told,
+};
+
+/// An ID token that was checked. What it says is asked for, and never
+/// shown.
+pub struct LunarlightIdToken(IdToken);
+
+/// Whether the text at `name` names an algorithm an ID token is checked
+/// with, as JWS names it.
+///
+/// # Safety
+///
+/// Each pointer is null or valid for what it is, as of every function.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn lunarlight_webhook_is_token_algorithm(
+    name: *const u8,
+    name_len: usize,
+    out: Option<&mut MaybeUninit<bool>>,
+    failure: Option<&mut MaybeUninit<LunarlightFailure>>,
+) -> LunarlightStatus {
+    called(failure, || {
+        // SAFETY: the caller lends `name_len` bytes at `name`.
+        let name = unsafe { text(name, name_len) }?;
+        told(out, webhook::is_token_algorithm(name))
+    })
+}
+
+/// Checks the ID token the JSON at `request` presents against the rules it
+/// states.
+///
+/// # Safety
+///
+/// Each pointer is null or valid for what it is, as of every function.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn lunarlight_webhook_check_id_token(
+    request: *const u8,
+    request_len: usize,
+    out: Option<&mut MaybeUninit<Option<Box<LunarlightIdToken>>>>,
+    failure: Option<&mut MaybeUninit<LunarlightFailure>>,
+) -> LunarlightStatus {
+    called(failure, || {
+        // SAFETY: the caller lends `request_len` bytes at `request`.
+        let request = unsafe { text(request, request_len) }?;
+        handed(out, LunarlightIdToken(webhook::check_id_token(request)?))
+    })
+}
+
+/// The ID token the JSON at `request` presents held to the rules it states
+/// with no key: `{ "issuer", "key_id" }`, as JSON. Nothing is proven.
+///
+/// # Safety
+///
+/// Each pointer is null or valid for what it is, as of every function.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn lunarlight_webhook_screen_id_token(
+    request: *const u8,
+    request_len: usize,
+    out: Option<&mut MaybeUninit<LunarlightBuffer>>,
+    failure: Option<&mut MaybeUninit<LunarlightFailure>>,
+) -> LunarlightStatus {
+    called(failure, || {
+        // SAFETY: the caller lends `request_len` bytes at `request`.
+        let request = unsafe { text(request, request_len) }?;
+        answered(out, webhook::screen_id_token(request)?)
+    })
+}
+
+/// What it says, as JSON: `{ "issuer", "subject", "proven" }`.
+#[unsafe(no_mangle)]
+pub extern "C" fn lunarlight_id_token_said(
+    token: Option<&LunarlightIdToken>,
+    out: Option<&mut MaybeUninit<LunarlightBuffer>>,
+    failure: Option<&mut MaybeUninit<LunarlightFailure>>,
+) -> LunarlightStatus {
+    called(failure, || {
+        answered(out, held(token, "the token")?.0.said())
+    })
+}
+
+/// Its claim named at `name` as text, where it carries one a pattern reads,
+/// or the buffer that holds nothing.
+///
+/// # Safety
+///
+/// Each pointer is null or valid for what it is, as of every function.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn lunarlight_id_token_claim(
+    token: Option<&LunarlightIdToken>,
+    name: *const u8,
+    name_len: usize,
+    out: Option<&mut MaybeUninit<LunarlightBuffer>>,
+    failure: Option<&mut MaybeUninit<LunarlightFailure>>,
+) -> LunarlightStatus {
+    called(failure, || {
+        let token = held(token, "the token")?;
+        // SAFETY: the caller lends `name_len` bytes at `name`.
+        let name = unsafe { text(name, name_len) }?;
+        answered_or_none(out, token.0.claim(name))
+    })
+}
+
+/// What was proven, which `lunarlight_verified_once` accepts once.
+#[unsafe(no_mangle)]
+pub extern "C" fn lunarlight_id_token_verified(
+    token: Option<&LunarlightIdToken>,
+    out: Option<&mut MaybeUninit<Option<Box<LunarlightVerified>>>>,
+    failure: Option<&mut MaybeUninit<LunarlightFailure>>,
+) -> LunarlightStatus {
+    called(failure, || {
+        let verified = held(token, "the token")?.0.verified();
+        handed(out, LunarlightVerified(verified))
+    })
+}
+
+/// Frees `token`. A null `token` is nothing to free.
+#[unsafe(no_mangle)]
+pub extern "C" fn lunarlight_id_token_free(token: Option<Box<LunarlightIdToken>>) {
+    drop(token);
+}

@@ -1,0 +1,1256 @@
+/*
+ * The engines of Lunarlight as a C ABI, written by cbindgen from
+ * bindings/c (lunarlight-c), whose README says how every function is
+ * called. In short: input is lent as a pointer and a length; answers are
+ * written through out-parameters, over what they hold without reading it;
+ * a LunarlightBuffer is freed with lunarlight_buffer_free, a handle with
+ * its own _free, and a LunarlightFailure with lunarlight_failure_free; a
+ * LunarlightStr is the library's, and never freed. Every pointer is null
+ * or valid for what it is. .github/scripts/c.sh header writes this file
+ * again.
+ */
+
+#ifndef LUNARLIGHT_H
+#define LUNARLIGHT_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+// What a call comes to.
+typedef enum LunarlightStatus {
+  // It answered, through its out-parameters.
+  LUNARLIGHT_STATUS_DONE = 0,
+  // It failed, and wrote why into the failure it was handed, where it
+  // was handed one. Its out-parameters are as they were.
+  LUNARLIGHT_STATUS_FAILED = 1,
+  // It asks the host a question, through the task it wrote, and goes on
+  // when the task is answered.
+  LUNARLIGHT_STATUS_ASKS = 2,
+} LunarlightStatus;
+
+// What an `Accept-Language` header asks for.
+typedef struct LunarlightAcceptLanguage LunarlightAcceptLanguage;
+
+// Which values are held to their shape alone.
+typedef struct LunarlightAlike LunarlightAlike;
+
+// What looks for known secrets, however a text writes them.
+typedef struct LunarlightGate LunarlightGate;
+
+// An ID token that was checked. What it says is asked for, and never
+// shown.
+typedef struct LunarlightIdToken LunarlightIdToken;
+
+// Values learned while the process runs, removed by the redactor it hands
+// out.
+typedef struct LunarlightLearned LunarlightLearned;
+
+// A message that was read, and has nothing wrong with it.
+typedef struct LunarlightMessage LunarlightMessage;
+
+// A message being written, which waits for the host to answer a call of
+// one of the application's functions.
+typedef struct LunarlightMessageTask LunarlightMessageTask;
+
+// A delivery being accepted once, which waits for the host's store to say
+// whether it has seen it.
+typedef struct LunarlightOnceTask LunarlightOnceTask;
+
+// What a `Plural-Forms` field says.
+typedef struct LunarlightPluralForms LunarlightPluralForms;
+
+// The plural rules of a locale, cardinal (`1 file`) or ordinal (`1st`).
+typedef struct LunarlightPluralRules LunarlightPluralRules;
+
+// What someone asks for: a language tag, or a pattern of one.
+typedef struct LunarlightRange LunarlightRange;
+
+// A redactor, made once from its rules and used for every text.
+typedef struct LunarlightRedactor LunarlightRedactor;
+
+// A secret's value, with the name its configuration gives it where it has
+// one.
+typedef struct LunarlightSecret LunarlightSecret;
+
+// A chunked scrubber, which answers as the text does wherever its input
+// is cut.
+typedef struct LunarlightStream LunarlightStream;
+
+// A well-formed language tag (RFC 5646), such as `nl-BE`.
+typedef struct LunarlightTag LunarlightTag;
+
+// A clock the host tells the time, since it cannot be called back: it sets
+// the time before it calls in, and every handle of the values learned that
+// was handed it tells the same.
+typedef struct LunarlightTold LunarlightTold;
+
+// A delivery that is its vendor's.
+typedef struct LunarlightVerified LunarlightVerified;
+
+// Bytes the library hands over, which the host gives back with
+// [`lunarlight_buffer_free`]. A buffer whose `ptr` is null holds nothing:
+// an answer that may be absent is absent, and an empty answer is a buffer
+// of length 0 whose `ptr` is not null.
+typedef struct LunarlightBuffer {
+  // The first byte.
+  uint8_t *ptr;
+  // How many bytes there are.
+  size_t len;
+} LunarlightBuffer;
+
+// Text the library keeps, which the host reads and never frees: a name of
+// every language's, such as a failure's kind, which lasts as long as the
+// library, or a task's question, which lasts as long as its task.
+typedef struct LunarlightStr {
+  // The first byte of the UTF-8.
+  const uint8_t *ptr;
+  // How many bytes there are.
+  size_t len;
+} LunarlightStr;
+
+// Why a call failed: its kind, the name every language shares; its
+// message, which names no secret it was given; and its detail, a JSON
+// object of what else it says by name, empty for most. The host frees
+// the message and the detail with [`lunarlight_failure_free`].
+//
+// A failure is written over without being read, as every out-parameter
+// is, so a host frees what one held before it hands it to another call.
+typedef struct LunarlightFailure {
+  // The kind, which the library keeps.
+  struct LunarlightStr kind;
+  // What went wrong, in words.
+  struct LunarlightBuffer message;
+  // What else it says, as a JSON object.
+  struct LunarlightBuffer detail;
+} LunarlightFailure;
+
+#ifdef __cplusplus
+extern "C" {
+#endif // __cplusplus
+
+// The components this build carries, each with its version, as JSON.
+enum LunarlightStatus lunarlight_versions(struct LunarlightBuffer *out,
+                                          struct LunarlightFailure *failure);
+
+// A buffer of `len` bytes, each 0, for a host that cannot reach the
+// library's memory otherwise, as a host of the WebAssembly build cannot:
+// it writes its input there, lends it to a call, and frees it.
+enum LunarlightStatus lunarlight_buffer_new(size_t len,
+                                            struct LunarlightBuffer *out,
+                                            struct LunarlightFailure *failure);
+
+// Frees the buffer of `len` bytes at `ptr` the library handed over,
+// writing 0 over each byte first: an answer may hold a secret, as what
+// `lunarlight_secret_expose` answers does. A null `ptr` is nothing to
+// free.
+//
+// # Safety
+//
+// `ptr` and `len` are a buffer the library handed over, which is not used
+// again, or `ptr` is null.
+void lunarlight_buffer_free(uint8_t *ptr, size_t len);
+
+// Frees the message and the detail of `failure`, and leaves it holding
+// nothing. A null `failure` is nothing to free.
+//
+// # Safety
+//
+// `failure` is one the library wrote, whose buffers are not used again.
+void lunarlight_failure_free(struct LunarlightFailure *failure);
+
+// The tag the bytes at `text` write.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_tag_parse(const uint8_t *text,
+                                           size_t text_len,
+                                           struct LunarlightTag **out,
+                                           struct LunarlightFailure *failure);
+
+// The tag, as it is written.
+enum LunarlightStatus lunarlight_tag_text(const struct LunarlightTag *tag,
+                                          struct LunarlightBuffer *out,
+                                          struct LunarlightFailure *failure);
+
+// Its parts, as JSON.
+enum LunarlightStatus lunarlight_tag_parts(const struct LunarlightTag *tag,
+                                           struct LunarlightBuffer *out,
+                                           struct LunarlightFailure *failure);
+
+// The one form of the tags that mean the same (RFC 5646, 4.5).
+enum LunarlightStatus lunarlight_tag_canonical(const struct LunarlightTag *tag,
+                                               struct LunarlightTag **out,
+                                               struct LunarlightFailure *failure);
+
+// Asks the IANA registry whether each subtag exists: `DONE` where each
+// does.
+enum LunarlightStatus lunarlight_tag_validate(const struct LunarlightTag *tag,
+                                              struct LunarlightFailure *failure);
+
+// The tag with the script and region it leaves out, as CLDR finds them
+// likely.
+enum LunarlightStatus lunarlight_tag_maximize(const struct LunarlightTag *tag,
+                                              struct LunarlightTag **out,
+                                              struct LunarlightFailure *failure);
+
+// The shortest tag that `lunarlight_tag_maximize` gives the same tag for.
+enum LunarlightStatus lunarlight_tag_minimize(const struct LunarlightTag *tag,
+                                              struct LunarlightTag **out,
+                                              struct LunarlightFailure *failure);
+
+// What CLDR calls the language in English, or nothing.
+enum LunarlightStatus lunarlight_tag_english_name(const struct LunarlightTag *tag,
+                                                  struct LunarlightBuffer *out,
+                                                  struct LunarlightFailure *failure);
+
+// What CLDR calls the language in that language, or nothing.
+enum LunarlightStatus lunarlight_tag_own_name(const struct LunarlightTag *tag,
+                                              struct LunarlightBuffer *out,
+                                              struct LunarlightFailure *failure);
+
+// The language the bytes at `name` are the English or the own name of,
+// matched without case or accents, or a null handle where they name none.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_tag_named(const uint8_t *name,
+                                           size_t name_len,
+                                           struct LunarlightTag **out,
+                                           struct LunarlightFailure *failure);
+
+// Which way the language is written: `ltr` or `rtl`.
+enum LunarlightStatus lunarlight_tag_direction(const struct LunarlightTag *tag,
+                                               struct LunarlightStr *out,
+                                               struct LunarlightFailure *failure);
+
+// Frees `tag`. A null `tag` is nothing to free.
+void lunarlight_tag_free(struct LunarlightTag *tag);
+
+// Whether the bytes at `code` are a code of ISO 639-1, in any case.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_locale_is_iso_639_1(const uint8_t *code,
+                                                     size_t code_len,
+                                                     bool *out,
+                                                     struct LunarlightFailure *failure);
+
+// The range the bytes at `text` write.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_range_parse(const uint8_t *text,
+                                             size_t text_len,
+                                             struct LunarlightRange **out,
+                                             struct LunarlightFailure *failure);
+
+// The range that asks for `tag` and what is more specific than it.
+enum LunarlightStatus lunarlight_range_of(const struct LunarlightTag *tag,
+                                          struct LunarlightRange **out,
+                                          struct LunarlightFailure *failure);
+
+// The range, as it is written.
+enum LunarlightStatus lunarlight_range_text(const struct LunarlightRange *range,
+                                            struct LunarlightBuffer *out,
+                                            struct LunarlightFailure *failure);
+
+// Whether `range` matches `tag`, by extended filtering (RFC 4647, 3.3.2).
+enum LunarlightStatus lunarlight_range_matches(const struct LunarlightRange *range,
+                                               const struct LunarlightTag *tag,
+                                               bool *out,
+                                               struct LunarlightFailure *failure);
+
+// Frees `range`. A null `range` is nothing to free.
+void lunarlight_range_free(struct LunarlightRange *range);
+
+// The text at `text`, and what is left of it each time a subtag is dropped
+// from its end, longest first, as a JSON list.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_locale_shortened(const uint8_t *text,
+                                                  size_t text_len,
+                                                  struct LunarlightBuffer *out,
+                                                  struct LunarlightFailure *failure);
+
+// The positions of the available tags of the JSON list at `available`
+// that any range of the JSON list at `ranges` matches, as a JSON list.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_locale_filter(const uint8_t *ranges,
+                                               size_t ranges_len,
+                                               const uint8_t *available,
+                                               size_t available_len,
+                                               struct LunarlightBuffer *out,
+                                               struct LunarlightFailure *failure);
+
+// The position of the one available tag that is best for someone who asks
+// for the ranges, their first choice first (RFC 4647, 3.4), or `null`, as
+// JSON.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_locale_lookup(const uint8_t *ranges,
+                                               size_t ranges_len,
+                                               const uint8_t *available,
+                                               size_t available_len,
+                                               struct LunarlightBuffer *out,
+                                               struct LunarlightFailure *failure);
+
+// The tags to look for, most specific first, for someone who asks for the
+// tags of the JSON list at `tags`, as a JSON list of texts.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_locale_fallbacks(const uint8_t *tags,
+                                                  size_t tags_len,
+                                                  struct LunarlightBuffer *out,
+                                                  struct LunarlightFailure *failure);
+
+// What the `Accept-Language` header whose value is at `header` asks for.
+// It is never refused: an entry that cannot be read is passed over.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_accept_language_read(const uint8_t *header,
+                                                      size_t header_len,
+                                                      struct LunarlightAcceptLanguage **out,
+                                                      struct LunarlightFailure *failure);
+
+// The ranges that are asked for, the most wanted first, as a JSON list.
+enum LunarlightStatus lunarlight_accept_language_ranges(const struct LunarlightAcceptLanguage *accept,
+                                                        struct LunarlightBuffer *out,
+                                                        struct LunarlightFailure *failure);
+
+// The ranges that are not acceptable, as a JSON list.
+enum LunarlightStatus lunarlight_accept_language_refused(const struct LunarlightAcceptLanguage *accept,
+                                                         struct LunarlightBuffer *out,
+                                                         struct LunarlightFailure *failure);
+
+// The position of the one tag of the JSON list at `available` that is
+// best, among those that are not refused, or `null`, as JSON.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_accept_language_lookup(const struct LunarlightAcceptLanguage *accept,
+                                                        const uint8_t *available,
+                                                        size_t available_len,
+                                                        struct LunarlightBuffer *out,
+                                                        struct LunarlightFailure *failure);
+
+// Frees `accept`. A null `accept` is nothing to free.
+void lunarlight_accept_language_free(struct LunarlightAcceptLanguage *accept);
+
+// The language the bytes at `text` spell in the system named at
+// `spelling`: `posix`, `android`, `underscored` or `bcp47`.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_locale_read_spelled(const uint8_t *spelling,
+                                                     size_t spelling_len,
+                                                     const uint8_t *text,
+                                                     size_t text_len,
+                                                     struct LunarlightTag **out,
+                                                     struct LunarlightFailure *failure);
+
+// The language the bytes at `text` spell in whichever system wrote them,
+// written to `out`, and the name of that system, written to `spelling`.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_locale_read_any_spelled(const uint8_t *text,
+                                                         size_t text_len,
+                                                         struct LunarlightTag **out,
+                                                         struct LunarlightStr *spelling,
+                                                         struct LunarlightFailure *failure);
+
+// `tag` as the system named at `spelling` spells it.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_locale_write_spelled(const uint8_t *spelling,
+                                                      size_t spelling_len,
+                                                      const struct LunarlightTag *tag,
+                                                      struct LunarlightBuffer *out,
+                                                      struct LunarlightFailure *failure);
+
+// The refusal of a tag of the kind named at `kind` about what the JSON at
+// `about` describes, `{ "subtag" }`, as the engine tells it, written into
+// `refusal`, for a host that makes one itself.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_locale_refused(const uint8_t *kind,
+                                                size_t kind_len,
+                                                const uint8_t *about,
+                                                size_t about_len,
+                                                struct LunarlightFailure *refusal,
+                                                struct LunarlightFailure *failure);
+
+// The number the text at `number` writes, as MF2 writes one, written as
+// the engine writes it.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_messageformat_number(const uint8_t *number,
+                                                      size_t number_len,
+                                                      struct LunarlightBuffer *out,
+                                                      struct LunarlightFailure *failure);
+
+// Whether the text at `kind` names an error an application's function may
+// answer with.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_messageformat_is_function_error(const uint8_t *kind,
+                                                                 size_t kind_len,
+                                                                 bool *out,
+                                                                 struct LunarlightFailure *failure);
+
+// The message the text at `text` writes, in the syntax named at `syntax`:
+// `mf1` or `mf2`.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_message_parse(const uint8_t *text,
+                                               size_t text_len,
+                                               const uint8_t *syntax,
+                                               size_t syntax_len,
+                                               struct LunarlightMessage **out,
+                                               struct LunarlightFailure *failure);
+
+// Its arguments, by name, as JSON.
+enum LunarlightStatus lunarlight_message_arguments(const struct LunarlightMessage *message,
+                                                   struct LunarlightBuffer *out,
+                                                   struct LunarlightFailure *failure);
+
+// What someone should look at in it, written for the locale at `locale`,
+// as a JSON list of findings.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_message_check(const struct LunarlightMessage *message,
+                                               const uint8_t *locale,
+                                               size_t locale_len,
+                                               struct LunarlightBuffer *out,
+                                               struct LunarlightFailure *failure);
+
+// What someone should look at in it, as a translation of `source`, as a
+// JSON list of findings.
+enum LunarlightStatus lunarlight_message_compare(const struct LunarlightMessage *message,
+                                                 const struct LunarlightMessage *source,
+                                                 struct LunarlightBuffer *out,
+                                                 struct LunarlightFailure *failure);
+
+// The message written as the JSON at `request` asks: `DONE` with
+// `{ "text", "parts", "errors" }` written to `out`, or `ASKS` with the
+// task that waits for the host written to `task`.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_message_format(const struct LunarlightMessage *message,
+                                                const uint8_t *request,
+                                                size_t request_len,
+                                                struct LunarlightBuffer *out,
+                                                struct LunarlightMessageTask **task,
+                                                struct LunarlightFailure *failure);
+
+// What `task` asks, as JSON, which lasts as long as the task.
+enum LunarlightStatus lunarlight_message_task_question(const struct LunarlightMessageTask *task,
+                                                       struct LunarlightStr *out,
+                                                       struct LunarlightFailure *failure);
+
+// Takes `task` on with the answer the JSON at `answer` writes, and answers
+// as `lunarlight_message_format` does. The task is taken whatever the
+// call comes to, and is not freed by the host after.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function,
+// and `task` is not used again.
+enum LunarlightStatus lunarlight_message_task_answer(struct LunarlightMessageTask *task,
+                                                     const uint8_t *answer,
+                                                     size_t answer_len,
+                                                     struct LunarlightBuffer *out,
+                                                     struct LunarlightMessageTask **next,
+                                                     struct LunarlightFailure *failure);
+
+// Frees `task`, which then asks nothing more. A null `task` is nothing to
+// free.
+void lunarlight_message_task_free(struct LunarlightMessageTask *task);
+
+// Frees `message`. A null `message` is nothing to free.
+void lunarlight_message_free(struct LunarlightMessage *message);
+
+// The rules by which the locale at `locale` counts.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_plural_rules_cardinal(const uint8_t *locale,
+                                                       size_t locale_len,
+                                                       struct LunarlightPluralRules **out,
+                                                       struct LunarlightFailure *failure);
+
+// The rules by which the locale at `locale` orders.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_plural_rules_ordinal(const uint8_t *locale,
+                                                      size_t locale_len,
+                                                      struct LunarlightPluralRules **out,
+                                                      struct LunarlightFailure *failure);
+
+// The category of the number the text at `number` writes as MF2 writes
+// one, such as `one` or `other`.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_plural_rules_category(const struct LunarlightPluralRules *rules,
+                                                       const uint8_t *number,
+                                                       size_t number_len,
+                                                       struct LunarlightStr *out,
+                                                       struct LunarlightFailure *failure);
+
+// Its categories, each with the rule that chooses it, by name, as JSON.
+enum LunarlightStatus lunarlight_plural_rules_categories(const struct LunarlightPluralRules *rules,
+                                                         struct LunarlightBuffer *out,
+                                                         struct LunarlightFailure *failure);
+
+// CLDR's samples of the numbers each category is for, by name, as JSON.
+enum LunarlightStatus lunarlight_plural_rules_samples(const struct LunarlightPluralRules *rules,
+                                                      struct LunarlightBuffer *out,
+                                                      struct LunarlightFailure *failure);
+
+// Frees `rules`. A null `rules` is nothing to free.
+void lunarlight_plural_rules_free(struct LunarlightPluralRules *rules);
+
+// The value of a `Plural-Forms` field at `value`, `nplurals=N;
+// plural=EXPR;`.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_plural_forms_parse(const uint8_t *value,
+                                                    size_t value_len,
+                                                    struct LunarlightPluralForms **out,
+                                                    struct LunarlightFailure *failure);
+
+// The `Plural-Forms` of the PO header at `header`, or a null handle where
+// it has none.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_plural_forms_from_header(const uint8_t *header,
+                                                          size_t header_len,
+                                                          struct LunarlightPluralForms **out,
+                                                          struct LunarlightFailure *failure);
+
+// How many forms the language has.
+enum LunarlightStatus lunarlight_plural_forms_nplurals(const struct LunarlightPluralForms *forms,
+                                                       size_t *out,
+                                                       struct LunarlightFailure *failure);
+
+// The value of the expression for the count at `count`, both in decimal.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_plural_forms_evaluate(const struct LunarlightPluralForms *forms,
+                                                       const uint8_t *count,
+                                                       size_t count_len,
+                                                       struct LunarlightBuffer *out,
+                                                       struct LunarlightFailure *failure);
+
+// The form gettext takes for the count at `count`.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_plural_forms_form(const struct LunarlightPluralForms *forms,
+                                                   const uint8_t *count,
+                                                   size_t count_len,
+                                                   size_t *out,
+                                                   struct LunarlightFailure *failure);
+
+// How the forms go with the cardinal categories CLDR gives the locale at
+// `locale`, as JSON.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_plural_forms_categories(const struct LunarlightPluralForms *forms,
+                                                         const uint8_t *locale,
+                                                         size_t locale_len,
+                                                         struct LunarlightBuffer *out,
+                                                         struct LunarlightFailure *failure);
+
+// The field as it is written back: `nplurals=N; plural=EXPR;`.
+enum LunarlightStatus lunarlight_plural_forms_written(const struct LunarlightPluralForms *forms,
+                                                      struct LunarlightBuffer *out,
+                                                      struct LunarlightFailure *failure);
+
+// Frees `forms`. A null `forms` is nothing to free.
+void lunarlight_plural_forms_free(struct LunarlightPluralForms *forms);
+
+// The names of the shapes that ship, in their order, as JSON.
+enum LunarlightStatus lunarlight_redact_standard(struct LunarlightBuffer *out,
+                                                 struct LunarlightFailure *failure);
+
+// Checks the shape written at `shape`, as a redactor made with it checks
+// it: `DONE` where it can be made.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_redact_check_shape(const uint8_t *shape,
+                                                    size_t shape_len,
+                                                    struct LunarlightFailure *failure);
+
+// The redactor the rules written at `rules` describe.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_redactor_new(const uint8_t *rules,
+                                              size_t rules_len,
+                                              struct LunarlightRedactor **out,
+                                              struct LunarlightFailure *failure);
+
+// The text at `text` without what the rules match, and the report:
+// `{ "text", "report" }`.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_redactor_text(const struct LunarlightRedactor *redactor,
+                                               const uint8_t *text,
+                                               size_t text_len,
+                                               struct LunarlightBuffer *out,
+                                               struct LunarlightFailure *failure);
+
+// Each text of the JSON list at `texts`, as `lunarlight_redactor_text`
+// answers it, as a JSON list in the same order: a batch of log lines
+// redacted with one call.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_redactor_texts(const struct LunarlightRedactor *redactor,
+                                                const uint8_t *texts,
+                                                size_t texts_len,
+                                                struct LunarlightBuffer *out,
+                                                struct LunarlightFailure *failure);
+
+// What `lunarlight_redactor_text` takes out of the text at `text`, as a
+// JSON list of texts, in their order.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_redactor_taken(const struct LunarlightRedactor *redactor,
+                                                const uint8_t *text,
+                                                size_t text_len,
+                                                struct LunarlightBuffer *out,
+                                                struct LunarlightFailure *failure);
+
+// The JSON value at `value` without what the rules match, and the report:
+// `{ "value", "report" }`.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_redactor_value(const struct LunarlightRedactor *redactor,
+                                                const uint8_t *value,
+                                                size_t value_len,
+                                                struct LunarlightBuffer *out,
+                                                struct LunarlightFailure *failure);
+
+// A stream of the redactor, which reads lines of up to the number at
+// `longest_line` bytes whole, where that is not null.
+enum LunarlightStatus lunarlight_redactor_stream(const struct LunarlightRedactor *redactor,
+                                                 const size_t *longest_line,
+                                                 struct LunarlightStream **out,
+                                                 struct LunarlightFailure *failure);
+
+// Frees `redactor`. A null `redactor` is nothing to free.
+void lunarlight_redactor_free(struct LunarlightRedactor *redactor);
+
+// The redacted bytes of the piece at `piece` and those before it that no
+// later piece can change.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_stream_push(struct LunarlightStream *stream,
+                                             const uint8_t *piece,
+                                             size_t piece_len,
+                                             struct LunarlightBuffer *out,
+                                             struct LunarlightFailure *failure);
+
+// The rest of the redacted bytes.
+enum LunarlightStatus lunarlight_stream_finish(struct LunarlightStream *stream,
+                                               struct LunarlightBuffer *out,
+                                               struct LunarlightFailure *failure);
+
+// What was removed so far, by rule, as JSON.
+enum LunarlightStatus lunarlight_stream_report(const struct LunarlightStream *stream,
+                                               struct LunarlightBuffer *out,
+                                               struct LunarlightFailure *failure);
+
+// Frees `stream`. A null `stream` is nothing to free.
+void lunarlight_stream_free(struct LunarlightStream *stream);
+
+// Every value held to itself, but a UUID where `uuids`, a text of each
+// number of hexadecimal digits of the `hex_len` at `hex`, and an RFC 3339
+// moment where `moments`, each to its shape.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function,
+// and `hex` is where a number of four bytes may start.
+enum LunarlightStatus lunarlight_alike_new(bool uuids,
+                                           const uint32_t *hex,
+                                           size_t hex_len,
+                                           bool moments,
+                                           struct LunarlightAlike **out,
+                                           struct LunarlightFailure *failure);
+
+// The pointers of the first difference of the JSON at `taken` from the
+// JSON at `held`, as a JSON list, or `null` where they are alike.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_alike_difference(const struct LunarlightAlike *alike,
+                                                  const uint8_t *held,
+                                                  size_t held_len,
+                                                  const uint8_t *taken,
+                                                  size_t taken_len,
+                                                  struct LunarlightBuffer *out,
+                                                  struct LunarlightFailure *failure);
+
+// Frees `alike`. A null `alike` is nothing to free.
+void lunarlight_alike_free(struct LunarlightAlike *alike);
+
+// The text at `value` in the spelling named at `spelling`.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_redact_spelled(const uint8_t *spelling,
+                                                size_t spelling_len,
+                                                const uint8_t *value,
+                                                size_t value_len,
+                                                struct LunarlightBuffer *out,
+                                                struct LunarlightFailure *failure);
+
+// The text at `value` in every spelling, each text once, and each also in
+// lower case and in upper case where `either_case`, as a JSON list.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_redact_spellings(const uint8_t *value,
+                                                  size_t value_len,
+                                                  bool either_case,
+                                                  struct LunarlightBuffer *out,
+                                                  struct LunarlightFailure *failure);
+
+// The refusal of the kind named at `kind` about what the JSON at `about`
+// describes, as the engine tells it, written into `refusal`, for a host
+// that makes one itself.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_redact_refused(const uint8_t *kind,
+                                                size_t kind_len,
+                                                const uint8_t *about,
+                                                size_t about_len,
+                                                struct LunarlightFailure *refusal,
+                                                struct LunarlightFailure *failure);
+
+// A gate for the JSON list of texts at `secrets`.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_gate_new(const uint8_t *secrets,
+                                          size_t secrets_len,
+                                          struct LunarlightGate **out,
+                                          struct LunarlightFailure *failure);
+
+// Whether the bytes at `text` hold a secret, however it is written in them.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_gate_finds(const struct LunarlightGate *gate,
+                                            const uint8_t *text,
+                                            size_t text_len,
+                                            bool *out,
+                                            struct LunarlightFailure *failure);
+
+// The text at `text`, where it holds no secret; a failure of kind `leak`,
+// which names none, where it holds one.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_gate_check(const struct LunarlightGate *gate,
+                                            const uint8_t *text,
+                                            size_t text_len,
+                                            struct LunarlightBuffer *out,
+                                            struct LunarlightFailure *failure);
+
+// The text at `text` redacted by `redactor`, where what is left holds no
+// secret; a failure of kind `leak` where it holds one all the same.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_gate_redacted(const struct LunarlightGate *gate,
+                                               const struct LunarlightRedactor *redactor,
+                                               const uint8_t *text,
+                                               size_t text_len,
+                                               struct LunarlightBuffer *out,
+                                               struct LunarlightFailure *failure);
+
+// Frees `gate`. A null `gate` is nothing to free.
+void lunarlight_gate_free(struct LunarlightGate *gate);
+
+// Values learned for a redactor of the rules at `rules`, none of them yet,
+// each left alone where it is shorter than `shortest` characters.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_learned_new(const uint8_t *rules,
+                                             size_t rules_len,
+                                             uint32_t shortest,
+                                             struct LunarlightLearned **out,
+                                             struct LunarlightFailure *failure);
+
+// The same values, letting go of a value by the time `told` is told.
+enum LunarlightStatus lunarlight_learned_told(const struct LunarlightLearned *learned,
+                                              const struct LunarlightTold *told,
+                                              struct LunarlightLearned **out,
+                                              struct LunarlightFailure *failure);
+
+// The same values, holding a value `seconds` past its expiry.
+enum LunarlightStatus lunarlight_learned_margin(const struct LunarlightLearned *learned,
+                                                double seconds,
+                                                struct LunarlightLearned **out,
+                                                struct LunarlightFailure *failure);
+
+// The same values, holding a value that was only sent for `seconds`.
+enum LunarlightStatus lunarlight_learned_retained(const struct LunarlightLearned *learned,
+                                                  double seconds,
+                                                  struct LunarlightLearned **out,
+                                                  struct LunarlightFailure *failure);
+
+// The same values, taking `many` values for many.
+enum LunarlightStatus lunarlight_learned_crowded_past(const struct LunarlightLearned *learned,
+                                                      uint32_t many,
+                                                      struct LunarlightLearned **out,
+                                                      struct LunarlightFailure *failure);
+
+// The same values, removing each value in every spelling as well.
+enum LunarlightStatus lunarlight_learned_spelled(const struct LunarlightLearned *learned,
+                                                 struct LunarlightLearned **out,
+                                                 struct LunarlightFailure *failure);
+
+// Holds the secret the JSON at `secret` writes, `{ "value", "name" }`, for
+// as long as the process runs.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_learned_keep(const struct LunarlightLearned *learned,
+                                              const uint8_t *secret,
+                                              size_t secret_len,
+                                              struct LunarlightFailure *failure);
+
+// Holds the secret the JSON at `secret` writes until it can no longer be
+// valid: it expires `expires` milliseconds after the Unix epoch.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_learned_keep_until(const struct LunarlightLearned *learned,
+                                                    const uint8_t *secret,
+                                                    size_t secret_len,
+                                                    double expires,
+                                                    struct LunarlightFailure *failure);
+
+// Holds every secret of the text the JSON at `text` writes until it can no
+// longer be valid: a list of `{ "plain": text }` and
+// `{ "secret": { "value", "name" } }`.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_learned_sent(const struct LunarlightLearned *learned,
+                                              const uint8_t *text,
+                                              size_t text_len,
+                                              struct LunarlightFailure *failure);
+
+// Whether more values are held than are many, told once each time it
+// becomes so, written to `crowded`, and how many are held then, written to
+// `count`, which is 0 where it is not so.
+enum LunarlightStatus lunarlight_learned_crowded(const struct LunarlightLearned *learned,
+                                                 bool *crowded,
+                                                 size_t *count,
+                                                 struct LunarlightFailure *failure);
+
+// A redactor of the rules and every value held now.
+enum LunarlightStatus lunarlight_learned_redactor(const struct LunarlightLearned *learned,
+                                                  struct LunarlightRedactor **out,
+                                                  struct LunarlightFailure *failure);
+
+// A gate for every value held now of at least the shortest length.
+enum LunarlightStatus lunarlight_learned_gate(const struct LunarlightLearned *learned,
+                                              struct LunarlightGate **out,
+                                              struct LunarlightFailure *failure);
+
+// Frees `learned`, this handle of the values. A null `learned` is nothing
+// to free.
+void lunarlight_learned_free(struct LunarlightLearned *learned);
+
+// A clock that has not been told the time, which tells the first instant
+// there is, at which no value is let go.
+enum LunarlightStatus lunarlight_told_new(struct LunarlightTold **out,
+                                          struct LunarlightFailure *failure);
+
+// Tells `told` the time, `millis` milliseconds after the Unix epoch.
+enum LunarlightStatus lunarlight_told_set(const struct LunarlightTold *told,
+                                          double millis,
+                                          struct LunarlightFailure *failure);
+
+// The time `told` was told last, in milliseconds after the Unix epoch, or
+// `NaN` where it was told none.
+enum LunarlightStatus lunarlight_told_now(const struct LunarlightTold *told,
+                                          double *out,
+                                          struct LunarlightFailure *failure);
+
+// Frees `told`, this handle of the clock. A null `told` is nothing to free.
+void lunarlight_told_free(struct LunarlightTold *told);
+
+// The secret whose value is the `value_len` bytes at `value`, named by the
+// text at `name` where `name` is not null: the name is shown wherever the
+// value would be, so it is never a part of the secret itself.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_secret_new(const uint8_t *value,
+                                            size_t value_len,
+                                            const uint8_t *name,
+                                            size_t name_len,
+                                            struct LunarlightSecret **out,
+                                            struct LunarlightFailure *failure);
+
+// What the configuration calls the secret, or the buffer that holds
+// nothing where it has no name.
+enum LunarlightStatus lunarlight_secret_name(const struct LunarlightSecret *secret,
+                                             struct LunarlightBuffer *out,
+                                             struct LunarlightFailure *failure);
+
+// The value, for the code that sends it and nothing else: whatever is done
+// with what it answers, writing it to a log included, is done by a caller
+// that wrote `expose`. Freeing the buffer writes 0 over it.
+enum LunarlightStatus lunarlight_secret_expose(const struct LunarlightSecret *secret,
+                                               struct LunarlightBuffer *out,
+                                               struct LunarlightFailure *failure);
+
+// How the secret is shown wherever its value would be:
+// `[REDACTED:NAME]`, or `[REDACTED]` where it has no name.
+enum LunarlightStatus lunarlight_secret_redacted(const struct LunarlightSecret *secret,
+                                                 struct LunarlightBuffer *out,
+                                                 struct LunarlightFailure *failure);
+
+// Whether `secret` and `other` have the same name and the same value. The
+// values are compared in time that does not depend on where they differ,
+// so the time taken says nothing of either.
+enum LunarlightStatus lunarlight_secret_same(const struct LunarlightSecret *secret,
+                                             const struct LunarlightSecret *other,
+                                             bool *out,
+                                             struct LunarlightFailure *failure);
+
+// Frees `secret`, writing 0 over its value. A null `secret` is nothing to
+// free.
+void lunarlight_secret_free(struct LunarlightSecret *secret);
+
+// The format the bytes at `bytes` are in, by its name, without reading the
+// whole file, or the buffer that holds nothing where none reads them.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_statement_detect(const uint8_t *bytes,
+                                                  size_t bytes_len,
+                                                  struct LunarlightBuffer *out,
+                                                  struct LunarlightFailure *failure);
+
+// The name of every format, in the order detecting tries them, as JSON.
+enum LunarlightStatus lunarlight_statement_formats(struct LunarlightBuffer *out,
+                                                   struct LunarlightFailure *failure);
+
+// The format the text at `name` names, by the name it has in every
+// language.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_statement_format(const uint8_t *name,
+                                                  size_t name_len,
+                                                  struct LunarlightBuffer *out,
+                                                  struct LunarlightFailure *failure);
+
+// Checks the options the JSON at `options` writes, as reading checks them,
+// without reading a file: `DONE` where they are taken.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_statement_check_options(const uint8_t *options,
+                                                         size_t options_len,
+                                                         struct LunarlightFailure *failure);
+
+// Every statement of the file at `bytes`, read with the options the JSON
+// at `options` writes, and the self-check of each:
+// `{ "format", "statements", "checks" }`.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_statement_read(const uint8_t *bytes,
+                                                size_t bytes_len,
+                                                const uint8_t *options,
+                                                size_t options_len,
+                                                struct LunarlightBuffer *out,
+                                                struct LunarlightFailure *failure);
+
+// The names of the vendors in the catalogue, as JSON.
+enum LunarlightStatus lunarlight_webhook_vendors(struct LunarlightBuffer *out,
+                                                 struct LunarlightFailure *failure);
+
+// Verifies the delivery the JSON at `request` describes, whose body is the
+// bytes at `body`.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_webhook_verify(const uint8_t *request,
+                                                size_t request_len,
+                                                const uint8_t *body,
+                                                size_t body_len,
+                                                struct LunarlightVerified **out,
+                                                struct LunarlightFailure *failure);
+
+// Verifies the token pushed with the delivery the JSON at `request`
+// describes.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_webhook_verify_token(const uint8_t *request,
+                                                      size_t request_len,
+                                                      struct LunarlightVerified **out,
+                                                      struct LunarlightFailure *failure);
+
+// Checks the issuer's keys at `jwks`, as they are published: `DONE` where
+// a token can be read with them.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_webhook_check_jwks(const uint8_t *jwks,
+                                                    size_t jwks_len,
+                                                    struct LunarlightFailure *failure);
+
+// What was proven, as JSON: `{ "proof", "id", "until" }`.
+enum LunarlightStatus lunarlight_verified_proven(const struct LunarlightVerified *verified,
+                                                 struct LunarlightBuffer *out,
+                                                 struct LunarlightFailure *failure);
+
+// The delivery, unless the host's store was told of it before, which the
+// store is asked as a question: `DONE` with the delivery written to
+// `out`, or `ASKS` with the task that waits for the store written to
+// `task`. It is remembered until the instant in RFC 3339 at `until`. The
+// delivery is lent and not given: `verified` is still the host's after.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_verified_once(const struct LunarlightVerified *verified,
+                                               const uint8_t *until,
+                                               size_t until_len,
+                                               struct LunarlightVerified **out,
+                                               struct LunarlightOnceTask **task,
+                                               struct LunarlightFailure *failure);
+
+// Frees `verified`. A null `verified` is nothing to free.
+void lunarlight_verified_free(struct LunarlightVerified *verified);
+
+// What `task` asks, as JSON, which lasts as long as the task.
+enum LunarlightStatus lunarlight_once_task_question(const struct LunarlightOnceTask *task,
+                                                    struct LunarlightStr *out,
+                                                    struct LunarlightFailure *failure);
+
+// Takes `task` on with the answer the JSON at `answer` writes, and answers
+// as `lunarlight_verified_once` does. The task is taken whatever the call
+// comes to, and is not freed by the host after.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function,
+// and `task` is not used again.
+enum LunarlightStatus lunarlight_once_task_answer(struct LunarlightOnceTask *task,
+                                                  const uint8_t *answer,
+                                                  size_t answer_len,
+                                                  struct LunarlightVerified **out,
+                                                  struct LunarlightOnceTask **next,
+                                                  struct LunarlightFailure *failure);
+
+// Frees `task`, which then asks nothing more. A null `task` is nothing to
+// free.
+void lunarlight_once_task_free(struct LunarlightOnceTask *task);
+
+// The refusal of the kind named at `kind` about what the JSON at `about`
+// describes, `{ "what", "timing" }`, as the engine tells it, written into
+// `refusal`, for a host that makes one itself.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_webhook_refused(const uint8_t *kind,
+                                                 size_t kind_len,
+                                                 const uint8_t *about,
+                                                 size_t about_len,
+                                                 struct LunarlightFailure *refusal,
+                                                 struct LunarlightFailure *failure);
+
+// What a refusal says of the time the text at `name` names, where it is
+// not accepted: `is not valid yet` of `not_yet`.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_webhook_timing(const uint8_t *name,
+                                                size_t name_len,
+                                                struct LunarlightBuffer *out,
+                                                struct LunarlightFailure *failure);
+
+// Whether the text at `name` names an algorithm an ID token is checked
+// with, as JWS names it.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_webhook_is_token_algorithm(const uint8_t *name,
+                                                            size_t name_len,
+                                                            bool *out,
+                                                            struct LunarlightFailure *failure);
+
+// Checks the ID token the JSON at `request` presents against the rules it
+// states.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_webhook_check_id_token(const uint8_t *request,
+                                                        size_t request_len,
+                                                        struct LunarlightIdToken **out,
+                                                        struct LunarlightFailure *failure);
+
+// The ID token the JSON at `request` presents held to the rules it states
+// with no key: `{ "issuer", "key_id" }`, as JSON. Nothing is proven.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_webhook_screen_id_token(const uint8_t *request,
+                                                         size_t request_len,
+                                                         struct LunarlightBuffer *out,
+                                                         struct LunarlightFailure *failure);
+
+// What it says, as JSON: `{ "issuer", "subject", "proven" }`.
+enum LunarlightStatus lunarlight_id_token_said(const struct LunarlightIdToken *token,
+                                               struct LunarlightBuffer *out,
+                                               struct LunarlightFailure *failure);
+
+// Its claim named at `name` as text, where it carries one a pattern reads,
+// or the buffer that holds nothing.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_id_token_claim(const struct LunarlightIdToken *token,
+                                                const uint8_t *name,
+                                                size_t name_len,
+                                                struct LunarlightBuffer *out,
+                                                struct LunarlightFailure *failure);
+
+// What was proven, which `lunarlight_verified_once` accepts once.
+enum LunarlightStatus lunarlight_id_token_verified(const struct LunarlightIdToken *token,
+                                                   struct LunarlightVerified **out,
+                                                   struct LunarlightFailure *failure);
+
+// Frees `token`. A null `token` is nothing to free.
+void lunarlight_id_token_free(struct LunarlightIdToken *token);
+
+// The headers that sign the delivery the JSON at `request` describes,
+// whose body is the bytes at `body`, as a JSON list of `[name, value]`.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_webhook_sign(const uint8_t *request,
+                                              size_t request_len,
+                                              const uint8_t *body,
+                                              size_t body_len,
+                                              struct LunarlightBuffer *out,
+                                              struct LunarlightFailure *failure);
+
+// The refusal to sign of the kind named at `kind`, as the engine tells it,
+// written into `refusal`, for a host that makes one itself.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_webhook_refused_to_sign(const uint8_t *kind,
+                                                         size_t kind_len,
+                                                         struct LunarlightFailure *refusal,
+                                                         struct LunarlightFailure *failure);
+
+#ifdef __cplusplus
+}  // extern "C"
+#endif  // __cplusplus
+
+#endif  /* LUNARLIGHT_H */

@@ -1,0 +1,217 @@
+//! `messageformat`: the question loop through a task handle, and what the
+//! vectors do not ask of a message and of plural rules and forms, answered
+//! as the bridge answers it.
+
+use lunarlight_bridge::messageformat as bridge;
+use lunarlight_c::messageformat::{
+    lunarlight_message_arguments, lunarlight_message_compare, lunarlight_message_format,
+    lunarlight_message_task_answer, lunarlight_message_task_free, lunarlight_message_task_question,
+    lunarlight_messageformat_is_function_error, lunarlight_messageformat_number,
+    lunarlight_plural_forms_nplurals, lunarlight_plural_forms_written,
+    lunarlight_plural_rules_categories, lunarlight_plural_rules_samples,
+};
+use serde_json::{Value, json};
+
+use super::surface::messageformat::{Message, PluralForms, PluralRules};
+use super::surface::{Step, called};
+use super::{NOT_UTF8, NOWHERE, answered, declined, said};
+
+fn priced(message: &Message) -> Step<String> {
+    let request = json!({
+        "locale": "nl",
+        "isolate": false,
+        "arguments": { "n": 2 },
+        "functions": ["shop:price"],
+    });
+    message.format(&request.to_string())
+}
+
+fn bridged_priced(message: &bridge::Message) -> lunarlight_bridge::Step<String> {
+    let request = json!({
+        "locale": "nl",
+        "isolate": false,
+        "arguments": { "n": 2 },
+        "functions": ["shop:price"],
+    });
+    message.format(&request.to_string())
+}
+
+#[test]
+fn an_application_s_function_is_asked_through_a_task_and_answered_as_the_bridge_answers() {
+    let text = "{$n :shop:price currency=EUR} {$n :shop:price}";
+    let message = Message::parse(text, "mf2").unwrap();
+    let bridged = bridge::Message::parse(text, "mf2").unwrap();
+    let (Step::Asks(task), lunarlight_bridge::Step::Asks(bridged_task)) =
+        (priced(&message), bridged_priced(&bridged))
+    else {
+        panic!("a function of the application's is asked");
+    };
+    assert_eq!(task.question(), bridged_task.question());
+    let answer = json!({ "ok": { "value": { "number": "2" }, "text": "€ 2,00" } }).to_string();
+    let (Step::Asks(task), lunarlight_bridge::Step::Asks(bridged_task)) =
+        (task.answer(&answer), bridged_task.answer(&answer))
+    else {
+        panic!("the second call is asked once the first is answered");
+    };
+    assert_eq!(task.question(), bridged_task.question());
+    let last = r#"{ "error": "bad_option" }"#;
+    let (Step::Done(written), lunarlight_bridge::Step::Done(bridged_written)) =
+        (task.answer(last), bridged_task.answer(last))
+    else {
+        panic!("the message is written once every call is answered");
+    };
+    assert_eq!(written, bridged_written);
+    let Step::Asks(unread) = priced(&message) else {
+        panic!("a function of the application's is asked");
+    };
+    let Step::Done(refused) = unread.answer(r#"{ "ok": { "text": "x" } }"#) else {
+        panic!("an answer that cannot be read ends the loop");
+    };
+    assert_eq!(refused.unwrap_err().kind, "request");
+    let Step::Asks(unanswered) = priced(&message) else {
+        panic!("a function of the application's is asked");
+    };
+    drop(unanswered);
+}
+
+#[test]
+fn a_task_that_is_not_there_is_refused_and_one_unanswered_is_freed() {
+    let question = called(|out, failure| lunarlight_message_task_question(None, out, failure));
+    assert_eq!(said(&declined(question)), ("request", "the task is null"));
+    let mut next = super::Out::uninit();
+    let answer = called(|out, failure| {
+        // SAFETY: the answer is lent for the call.
+        unsafe {
+            lunarlight_message_task_answer(None, b"{}".as_ptr(), 2, out, Some(&mut next), failure)
+        }
+    });
+    assert_eq!(said(&declined(answer)), ("request", "the task is null"));
+    let message = Message::parse("{$n :shop:price}", "mf2").unwrap();
+    let request = json!({ "locale": "nl", "arguments": { "n": 2 }, "functions": true }).to_string();
+    let nowhere = called(|out, failure| {
+        // SAFETY: the request is lent for the call.
+        unsafe {
+            lunarlight_message_format(
+                message.0.lent(),
+                request.as_ptr(),
+                request.len(),
+                out,
+                None,
+                failure,
+            )
+        }
+    });
+    assert_eq!(said(&declined(nowhere)), ("request", NOWHERE));
+    let unread = called(|out, failure| {
+        // SAFETY: the request is lent for the call.
+        unsafe {
+            lunarlight_message_format(message.0.lent(), NOT_UTF8.as_ptr(), 2, out, None, failure)
+        }
+    });
+    assert_eq!(
+        said(&declined(unread)),
+        ("request", "the text is not UTF-8")
+    );
+    lunarlight_message_task_free(None);
+}
+
+#[test]
+fn a_message_answers_as_the_bridge_s_does() {
+    let text = "{$count :number} {$who}";
+    let message = Message::parse(text, "mf2").unwrap();
+    let bridged = bridge::Message::parse(text, "mf2").unwrap();
+    assert_eq!(message.arguments(), bridged.arguments());
+    assert_eq!(message.check("nl"), bridged.check("nl"));
+    assert_eq!(message.check("-"), bridged.check("-"));
+    let other = Message::parse("{$count :number}", "mf2").unwrap();
+    let bridged_other = bridge::Message::parse("{$count :number}", "mf2").unwrap();
+    assert_eq!(message.compare(&other), bridged.compare(&bridged_other));
+    let unparsed = Message::parse("{", "mf2").err().unwrap();
+    assert_eq!(unparsed, bridge::Message::parse("{", "mf2").err().unwrap());
+    let unasked =
+        called(|out, failure| lunarlight_message_compare(message.0.lent(), None, out, failure));
+    assert_eq!(said(&declined(unasked)), ("request", "the source is null"));
+    let none = called(|out, failure| lunarlight_message_arguments(None, out, failure));
+    assert_eq!(said(&declined(none)), ("request", "the message is null"));
+}
+
+#[test]
+fn a_number_and_a_function_s_error_are_read_as_the_bridge_reads_them() {
+    for number in ["1e3", "1.0", "01"] {
+        let read = answered(|out, failure| {
+            // SAFETY: the number is lent for the call.
+            unsafe { lunarlight_messageformat_number(number.as_ptr(), number.len(), out, failure) }
+        });
+        assert_eq!(read, bridge::number(number));
+    }
+    for kind in ["bad_operand", "syntax_error", "wrong"] {
+        let is = called(|out, failure| {
+            // SAFETY: the kind is lent for the call.
+            unsafe {
+                lunarlight_messageformat_is_function_error(kind.as_ptr(), kind.len(), out, failure)
+            }
+        });
+        assert_eq!(is, Ok(bridge::is_function_error(kind)));
+    }
+}
+
+#[test]
+fn plural_rules_and_forms_answer_as_the_bridge_s_do() {
+    let rules = PluralRules::cardinal("en").unwrap();
+    let bridged = bridge::PluralRules::cardinal("en").unwrap();
+    let categories =
+        called(|out, failure| lunarlight_plural_rules_categories(rules.0.lent(), out, failure));
+    assert_eq!(
+        super::surface::text(categories.unwrap()),
+        bridged.categories()
+    );
+    let samples =
+        called(|out, failure| lunarlight_plural_rules_samples(rules.0.lent(), out, failure));
+    assert_eq!(super::surface::text(samples.unwrap()), bridged.samples());
+    assert_eq!(rules.category("1"), bridged.category("1"));
+    assert_eq!(rules.category("x"), bridged.category("x"));
+    let ordinal = PluralRules::ordinal("en").unwrap();
+    assert_eq!(
+        ordinal.category("2"),
+        bridge::PluralRules::ordinal("en").unwrap().category("2")
+    );
+    assert_eq!(
+        declined(PluralRules::cardinal("-")),
+        declined(bridge::PluralRules::cardinal("-"))
+    );
+    let value = "nplurals=2; plural=n != 1;";
+    let forms = PluralForms::parse(value).unwrap();
+    let bridged = bridge::PluralForms::parse(value).unwrap();
+    let nplurals =
+        called(|out, failure| lunarlight_plural_forms_nplurals(forms.0.lent(), out, failure));
+    assert_eq!(nplurals, Ok(bridged.nplurals()));
+    let written =
+        called(|out, failure| lunarlight_plural_forms_written(forms.0.lent(), out, failure));
+    assert_eq!(super::surface::text(written.unwrap()), bridged.written());
+    for count in ["1", "2", "x"] {
+        assert_eq!(forms.evaluate(count), bridged.evaluate(count));
+        assert_eq!(forms.form(count), bridged.form(count));
+    }
+    assert_eq!(forms.categories("en"), bridged.categories("en"));
+    let header = "Language: nl\nPlural-Forms: nplurals=2; plural=n != 1;\n";
+    let found = PluralForms::from_header(header).unwrap().unwrap();
+    assert_eq!(found.written(), bridged.written());
+    assert!(
+        PluralForms::from_header("Language: nl\n")
+            .unwrap()
+            .is_none()
+    );
+    let twice = format!("{header}Plural-Forms: nplurals=1; plural=0;\n");
+    assert_eq!(
+        declined(PluralForms::from_header(&twice)),
+        declined(bridge::PluralForms::from_header(&twice))
+    );
+    let unread: Value =
+        serde_json::to_value(declined(PluralForms::parse("nplurals=")).detail).unwrap();
+    assert!(unread["errors"].is_array());
+    let none = called(|out, failure| lunarlight_plural_forms_nplurals(None, out, failure));
+    assert_eq!(
+        said(&declined(none)),
+        ("request", "the forms handle is null")
+    );
+}

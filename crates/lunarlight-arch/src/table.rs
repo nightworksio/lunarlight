@@ -180,6 +180,10 @@ pub const CARRIERS: Carriers<Layer> = Carriers {
             whole: false,
         },
         Carrier {
+            name: "lunarlight-c",
+            whole: false,
+        },
+        Carrier {
             name: "lunarlight-wasm",
             whole: false,
         },

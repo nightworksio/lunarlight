@@ -103,6 +103,10 @@ exclude_re = [
     # `{{` and `$t(` cannot start at the same byte, so the one found first
     # is the one before: `<=` answers as `<`.
     'lunarlight-messageformat/src/placeholder/template\.rs:\d+:\d+: replace < with <= in i18next$',
+    # A handle's `_free` of the C ABI takes the handle and drops it, which a
+    # body of `()` does as well, since the handle is its argument: the two
+    # are the same code.
+    'bindings/c/src/.*\.rs:\d+:\d+: replace lunarlight_\w+_free with \(\)$',
     # A frame's first byte is FIN with an opcode of four bits, and its second
     # the mask bit with a length code below 128: `^` gives the same bytes.
     'lunarlight-socket/src/frame\.rs:\d+:\d+: replace \| with \^ in frame$',

@@ -161,9 +161,10 @@ HTTP fixtures, and `doctor` reports.
    shown. Those words are cut by `Quoted::excerpt` alone, which withholds
    before it cuts and withholds the cut again, so no cut leaves part of a
    credential the withholder would have known whole.
-6. **Code quality.** `unsafe` is forbidden, with one
-   exception: `bindings/php` (ext-php-rs FFI), where `unsafe` is confined to
-   that crate and each block carries a `// SAFETY:` line. No
+6. **Code quality.** `unsafe` is forbidden, with two
+   exceptions: `bindings/php` (ext-php-rs FFI) and `bindings/c` (the C ABI),
+   where `unsafe` is confined to those crates and each block carries a
+   `// SAFETY:` line. No
    `unwrap`/`expect`/`panic`/`todo` in non-test code. No `#[allow]` in `src/`,
    and no `#[expect]`, which is the same suppression. Test code is what
    follows `#[cfg(test)]`, spelled exactly so, on an item. Every core
@@ -218,7 +219,7 @@ moth features moth-sql · moth-queue · moth-workflow · moth-auth · moth-otel
              moth-contract · moth-cli
 moth hosts   moth-tokio · moth-workers · moth-spin · moth-fastly · moth-lambda
 umbrella     lunarlight
-bindings     php (ext-lunarlight) · bridge · wasm (@nightworksio/lunarlight-wasm)
+bindings     php (ext-lunarlight) · bridge · c (lunarlight.h) · wasm (@nightworksio/lunarlight-wasm)
 harnesses    fuzz · redact-probe
 tools        check
 ```
@@ -286,7 +287,7 @@ carries but leaves out of its default or its layer's feature.
 The bindings and the harnesses, which run the components to prove them (the
 fuzz targets, and the probes that answer for Rust in TypeScript tests), stand
 above it: they may use any component and the `lunarlight` crate, and none
-uses them, but that `php` and `wasm` reach every engine through `bridge`,
+uses them, but that `php`, `c` and `wasm` reach every engine through `bridge`,
 the surface of JSON and bytes that a binding to any language is a layer
 over.
 Above the harnesses, the tools: programs a project that builds on
@@ -442,6 +443,27 @@ Each feature of the module has a size budget, gzipped, and
   supported either, and a phone cannot be assumed to load a custom
   extension. [.docs/nativephp.md](.docs/nativephp.md) has the evidence.
 
+#### C: `bindings/c`
+
+- `lunarlight-c` is the engines the bridge carries as a C ABI, for every
+  host that calls a C function, the mobile plugins among them, with
+  `secret` as a handle beside them: a value nothing prints, which leaves
+  only through `lunarlight_secret_expose`. A feature per component and one
+  per layer, every one by default, as the bridge's.
+- Input is lent as a pointer and a length; an answer is written through an
+  out-parameter, as a buffer the host frees with `lunarlight_buffer_free`,
+  which writes 0 over it first, a handle freed with its own `_free`, or a
+  failure with the kind every language shares. A panic is caught at the
+  boundary and answered as a failure of kind `fault`. A port only the host
+  can answer is asked through a task, the bridge's question loop.
+- `bindings/c/lunarlight.h` is what cbindgen writes from the crate, and is
+  committed; CI writes it again and fails where the two differ. CI builds
+  the crate as a native library, and for `wasm32-unknown-unknown`, where it
+  fails a module that imports anything. Miri runs the crate's tests.
+- Its vectors are the bridge's own runners, answered through the C ABI:
+  each request lent as a C caller lends it and each answer read back from
+  what the library handed over.
+
 #### TypeScript / Workers: `bindings/wasm` + `packages/ts`
 
 - `@nightworksio/lunarlight-wasm`: `wasm-bindgen`, with a feature per engine
@@ -526,6 +548,7 @@ lunarlight/
   bindings/
     php/                  ext-lunarlight (ext-php-rs), a workspace of its own
     bridge/               the engines as JSON and bytes, which wasm reads through
+    c/                    the engines as a C ABI, and its header lunarlight.h
     wasm/                 wasm-bindgen crate
   standalone/
     lunarlight-store-fastly-kv/   a workspace of its own (ADR-0006)

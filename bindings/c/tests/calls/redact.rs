@@ -1,0 +1,355 @@
+//! `redact`: what the vectors do not ask of the redactor, the gate, the
+//! values learned and the clock the host tells, answered as the bridge
+//! answers it.
+
+use std::ptr;
+
+use lunarlight_bridge::redact as bridge;
+use lunarlight_c::redact::learned::{
+    lunarlight_gate_check, lunarlight_learned_crowded, lunarlight_learned_keep,
+    lunarlight_learned_new, lunarlight_learned_told, lunarlight_told_now, lunarlight_told_set,
+};
+use lunarlight_c::redact::{
+    lunarlight_alike_new, lunarlight_redact_check_shape, lunarlight_redact_refused,
+    lunarlight_redact_spelled, lunarlight_redact_standard, lunarlight_redactor_new,
+    lunarlight_redactor_stream, lunarlight_redactor_text, lunarlight_redactor_texts,
+    lunarlight_stream_finish, lunarlight_stream_push,
+};
+use serde_json::{Value, json};
+
+use super::surface::redact::{Alike, Gate, Learned, Redactor, Told, spellings};
+use super::surface::{self, called, checked};
+use super::{NOT_UTF8, NOWHERE, answered, declined, nowhere, said};
+
+/// The refusal the engine tells of `kind` about `about`, read and freed.
+fn refusal(
+    kind: &str,
+    about: &str,
+) -> Result<lunarlight_bridge::Failure, lunarlight_bridge::Failure> {
+    called(|out, failure| {
+        // SAFETY: both are lent for the call.
+        unsafe {
+            lunarlight_redact_refused(
+                kind.as_ptr(),
+                kind.len(),
+                about.as_ptr(),
+                about.len(),
+                out,
+                failure,
+            )
+        }
+    })
+    .map(surface::failed)
+}
+
+fn spelled(spelling: &str, value: &str) -> Result<String, lunarlight_bridge::Failure> {
+    answered(|out, failure| {
+        // SAFETY: both are lent for the call.
+        unsafe {
+            lunarlight_redact_spelled(
+                spelling.as_ptr(),
+                spelling.len(),
+                value.as_ptr(),
+                value.len(),
+                out,
+                failure,
+            )
+        }
+    })
+}
+
+fn check_shape(shape: &str) -> Result<(), lunarlight_bridge::Failure> {
+    checked(|failure| {
+        // SAFETY: the shape is lent for the call.
+        unsafe { lunarlight_redact_check_shape(shape.as_ptr(), shape.len(), failure) }
+    })
+}
+
+#[test]
+fn the_shapes_that_ship_and_the_spellings_are_the_bridge_s() {
+    assert_eq!(
+        answered(|out, failure| lunarlight_redact_standard(out, failure)),
+        bridge::standard()
+    );
+    for shape in [
+        r#"{ "name": "a", "pattern": "a", "proof": "a" }"#,
+        r#"{ "name": "a", "pattern": "(?i)a" }"#,
+        r#"{ "standard": 9999 }"#,
+    ] {
+        assert_eq!(check_shape(shape), bridge::check_shape(shape));
+    }
+    for (spelling, value) in [("url", "a b/c"), ("rot13", "hunter2"), ("base64-url", "x")] {
+        assert_eq!(spelled(spelling, value), bridge::spelled(spelling, value));
+    }
+    assert_eq!(spellings("a b", false), bridge::spellings("a b", false));
+    assert_eq!(spellings("é", true), bridge::spellings("é", true));
+}
+
+#[test]
+fn a_refusal_a_host_makes_is_the_engine_s() {
+    for (kind, about) in [
+        ("marker", "{}"),
+        ("leak", "{}"),
+        ("too_many", "{}"),
+        ("known", r#"{ "name": "DB", "reason": "it is blank" }"#),
+        ("tired", "{}"),
+    ] {
+        assert_eq!(refusal(kind, about), bridge::refused(kind, about), "{kind}");
+    }
+    let lost = nowhere(|failure| {
+        // SAFETY: both are lent for the call.
+        unsafe { lunarlight_redact_refused(b"leak".as_ptr(), 4, b"{}".as_ptr(), 2, None, failure) }
+    });
+    assert_eq!(said(&lost), ("request", NOWHERE));
+    let unread = called(|out, failure| {
+        // SAFETY: both are lent for the call.
+        unsafe { lunarlight_redact_refused(NOT_UTF8.as_ptr(), 2, b"{}".as_ptr(), 2, out, failure) }
+    });
+    assert_eq!(
+        said(&declined(unread)),
+        ("request", "the text is not UTF-8")
+    );
+}
+
+/// Texts with and without a secret the standard shapes find.
+const TEXTS: [&str; 4] = [
+    "Authorization: Bearer abcdefghijklmnop",
+    "",
+    "plain",
+    "a@example.com wrote to b@example.com",
+];
+
+#[test]
+fn a_batch_of_texts_is_answered_as_each_text_is() {
+    let rules = r#"{ "marker": "[GONE]" }"#;
+    let redactor = Redactor::new(rules).unwrap();
+    let bridged = bridge::Redactor::new(rules).unwrap();
+    let texts = json!(TEXTS).to_string();
+    let batch = answered(|out, failure| {
+        // SAFETY: the batch is lent for the call.
+        unsafe {
+            lunarlight_redactor_texts(redactor.0.lent(), texts.as_ptr(), texts.len(), out, failure)
+        }
+    });
+    assert_eq!(batch, bridged.texts(&texts));
+    let each: Vec<Value> = TEXTS
+        .iter()
+        .map(|text| serde_json::from_str(&redactor.text(text)).unwrap())
+        .collect();
+    assert_eq!(
+        serde_json::from_str::<Value>(&batch.unwrap()).unwrap(),
+        json!(each)
+    );
+    for refused in ["{", "[1]", r#"{ "texts": [] }"#] {
+        let failed = answered(|out, failure| {
+            // SAFETY: the batch is lent for the call.
+            unsafe {
+                lunarlight_redactor_texts(
+                    redactor.0.lent(),
+                    refused.as_ptr(),
+                    refused.len(),
+                    out,
+                    failure,
+                )
+            }
+        });
+        assert_eq!(failed, bridged.texts(refused));
+    }
+}
+
+#[test]
+fn a_redactor_that_is_not_there_is_refused_by_every_call() {
+    let text = called(|out, failure| {
+        // SAFETY: the text is lent for the call.
+        unsafe { lunarlight_redactor_text(None, b"x".as_ptr(), 1, out, failure) }
+    });
+    assert_eq!(said(&declined(text)), ("request", "the redactor is null"));
+    let texts = called(|out, failure| {
+        // SAFETY: the batch is lent for the call.
+        unsafe { lunarlight_redactor_texts(None, b"[]".as_ptr(), 2, out, failure) }
+    });
+    assert_eq!(said(&declined(texts)), ("request", "the redactor is null"));
+    let stream = called(|out, failure| lunarlight_redactor_stream(None, None, out, failure));
+    assert_eq!(said(&declined(stream)), ("request", "the redactor is null"));
+    let unmade = called(|out, failure| {
+        // SAFETY: the rules are lent for the call.
+        unsafe { lunarlight_redactor_new(NOT_UTF8.as_ptr(), 2, out, failure) }
+    });
+    assert_eq!(
+        said(&declined(unmade)),
+        ("request", "the text is not UTF-8")
+    );
+    let lost = nowhere(|failure| {
+        // SAFETY: the rules are lent for the call.
+        unsafe { lunarlight_redactor_new(b"{}".as_ptr(), 2, None, failure) }
+    });
+    assert_eq!(said(&lost), ("request", NOWHERE));
+    let pushed = called(|out, failure| {
+        // SAFETY: the piece is lent for the call.
+        unsafe { lunarlight_stream_push(None, ptr::null(), 0, out, failure) }
+    });
+    assert_eq!(said(&declined(pushed)), ("request", "the stream is null"));
+    let finished = called(|out, failure| lunarlight_stream_finish(None, out, failure));
+    assert_eq!(said(&declined(finished)), ("request", "the stream is null"));
+}
+
+#[test]
+fn a_stream_answers_as_the_text_does_wherever_it_is_cut() {
+    let redactor = Redactor::new("{}").unwrap();
+    let mut stream = redactor.stream(Some(64));
+    let mut said = stream.push(b"Authorization: Bearer abcdefghij");
+    said.extend(stream.push(b"klmnop\n"));
+    said.extend(stream.finish());
+    let whole: Value =
+        serde_json::from_str(&redactor.text("Authorization: Bearer abcdefghijklmnop\n")).unwrap();
+    assert_eq!(
+        String::from_utf8(said).unwrap(),
+        whole["text"].as_str().unwrap()
+    );
+    assert_eq!(
+        serde_json::from_str::<Value>(&stream.report()).unwrap(),
+        whole["report"]
+    );
+    let bridged = bridge::Redactor::new("{}").unwrap();
+    for text in TEXTS {
+        assert_eq!(redactor.taken(text), bridged.taken(text));
+    }
+}
+
+#[test]
+fn values_held_alike_are_compared_by_their_shape() {
+    let alike = Alike::new(true, &[8], true);
+    let bridged = bridge::Alike::new(true, &[8], true);
+    for (held, taken) in [
+        (r#"["a"]"#, r#"["b"]"#),
+        ("[", "[]"),
+        (r#"{"id":"0123abcd"}"#, r#"{"id":"89abcdef"}"#),
+    ] {
+        assert_eq!(
+            alike.difference(held, taken),
+            bridged.difference(held, taken)
+        );
+    }
+    let askew = [0_u32; 2];
+    let refused = called(|out, failure| {
+        let askew = askew.as_ptr().wrapping_byte_add(1);
+        // SAFETY: a pointer out of line is refused, and never read.
+        unsafe { lunarlight_alike_new(false, askew, 1, false, out, failure) }
+    });
+    assert_eq!(refused.map(drop).unwrap_err().kind, "request");
+}
+
+#[test]
+fn what_is_learned_is_removed_by_the_redactor_and_found_by_the_gate_it_hands_out() {
+    let told = Told::new();
+    told.set(1_000.0);
+    assert_eq!(told.now().to_bits(), 1_000.0_f64.to_bits());
+    let learned = Learned::new(r#"{ "marker": "[GONE]" }"#, 4)
+        .unwrap()
+        .told(&told)
+        .margin(1.0)
+        .unwrap()
+        .retained(60.0)
+        .unwrap();
+    learned
+        .keep(r#"{ "value": "hunter2", "name": "DB" }"#)
+        .unwrap();
+    learned
+        .keep_until(r#"{ "value": "swordfish" }"#, 2.0)
+        .unwrap();
+    learned
+        .sent(r#"[{ "plain": "Bearer " }, { "secret": { "value": "tok_abcdef" } }]"#)
+        .unwrap();
+    let said: Value = serde_json::from_str(
+        &learned
+            .redactor()
+            .unwrap()
+            .text("hunter2 tok_abcdef swordfish"),
+    )
+    .unwrap();
+    assert_eq!(said["text"], "[GONE] [GONE] [GONE]");
+    told.set(10_000.0);
+    let said: Value = serde_json::from_str(&learned.redactor().unwrap().text("swordfish")).unwrap();
+    assert_eq!(
+        said["text"], "swordfish",
+        "a value kept until a time is let go after it"
+    );
+    let gate = learned.gate().unwrap();
+    assert!(gate.finds(b"a tok_abcdef") && !gate.finds(b"abc"));
+    let bridged = bridge::Gate::new(r#"["hunter2"]"#).unwrap();
+    let gate = Gate::new(r#"["hunter2"]"#).unwrap();
+    for text in ["fine", "a hunter2"] {
+        assert_eq!(gate.check(text), bridged.check(text));
+    }
+    let redactor = Redactor::new("{}").unwrap();
+    let bridged_redactor = bridge::Redactor::new("{}").unwrap();
+    assert_eq!(
+        gate.redacted(&redactor, "a hunter2"),
+        bridged.redacted(&bridged_redactor, "a hunter2")
+    );
+    let crowded = Learned::new("{}", 4)
+        .unwrap()
+        .crowded_past(1)
+        .unwrap()
+        .spelled();
+    assert_eq!(crowded.crowded(), None);
+    crowded.keep(r#"{ "value": "hunter2" }"#).unwrap();
+    crowded.keep(r#"{ "value": "swordfish" }"#).unwrap();
+    assert_eq!(crowded.crowded(), Some(2));
+}
+
+#[test]
+fn what_values_learned_are_made_of_is_refused_as_the_bridge_refuses_it() {
+    assert_eq!(
+        said(&Learned::new("{}", 0).err().unwrap()),
+        ("request", "the shortest value is 0")
+    );
+    let learned = Learned::new("{}", 4).unwrap();
+    for refused in [
+        learned.margin(f64::NAN).err(),
+        learned.retained(f64::NAN).err(),
+        learned.crowded_past(0).err(),
+    ] {
+        assert_eq!(refused.unwrap().kind, "request");
+    }
+    assert_eq!(learned.keep("{").unwrap_err().kind, "request");
+    assert_eq!(learned.keep_until("[]", 1.0).unwrap_err().kind, "request");
+    learned
+        .keep_until(r#"{ "value": "hunter2" }"#, f64::NAN)
+        .unwrap();
+    assert_eq!(learned.sent("{").unwrap_err().kind, "request");
+    assert_eq!(Gate::new("{").err().unwrap().kind, "request");
+    let kept = checked(|failure| {
+        // SAFETY: the secret is lent for the call.
+        unsafe { lunarlight_learned_keep(None, b"{}".as_ptr(), 2, failure) }
+    });
+    assert_eq!(
+        said(&declined(kept)),
+        ("request", "the learned handle is null")
+    );
+    let told = called(|out, failure| lunarlight_learned_told(learned.0.lent(), None, out, failure));
+    assert_eq!(said(&declined(told)), ("request", "the clock is null"));
+    let crowded =
+        called(|out, failure| lunarlight_learned_crowded(learned.0.lent(), out, None, failure));
+    assert_eq!(said(&declined(crowded)), ("request", NOWHERE));
+    let unmade = called(|out, failure| {
+        // SAFETY: the rules are lent for the call.
+        unsafe { lunarlight_learned_new(NOT_UTF8.as_ptr(), 2, 4, out, failure) }
+    });
+    assert_eq!(
+        said(&declined(unmade)),
+        ("request", "the text is not UTF-8")
+    );
+    let set = checked(|failure| lunarlight_told_set(None, 1.0, failure));
+    assert_eq!(said(&declined(set)), ("request", "the clock is null"));
+    let now = called(|out, failure| lunarlight_told_now(None, out, failure));
+    assert_eq!(said(&declined(now)), ("request", "the clock is null"));
+    let checked_gate = called(|out, failure| {
+        // SAFETY: the text is lent for the call.
+        unsafe { lunarlight_gate_check(None, b"x".as_ptr(), 1, out, failure) }
+    });
+    assert_eq!(
+        said(&declined(checked_gate)),
+        ("request", "the gate is null")
+    );
+}

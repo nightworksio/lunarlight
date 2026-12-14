@@ -1,0 +1,420 @@
+//! What crosses the boundary, and the few places that read or free what a
+//! pointer says.
+//!
+//! A host lends its input as a pointer and a length, which [`text`] and
+//! [`bytes`] read for the call. The library answers through out-parameters:
+//! a [`LunarlightBuffer`] the host frees with [`lunarlight_buffer_free`], a
+//! handle it frees with the handle's own `_free`, a number, a flag, or a
+//! [`LunarlightStr`] it reads and never frees. Every function answers a
+//! [`LunarlightStatus`], and writes why it failed into a
+//! [`LunarlightFailure`] where it is handed one.
+
+use std::mem::MaybeUninit;
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::ptr;
+
+use lunarlight_bridge::Failure;
+use zeroize::Zeroize;
+
+/// What a call comes to.
+#[repr(C)]
+#[must_use]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LunarlightStatus {
+    /// It answered, through its out-parameters.
+    Done = 0,
+    /// It failed, and wrote why into the failure it was handed, where it
+    /// was handed one. Its out-parameters are as they were.
+    Failed = 1,
+    /// It asks the host a question, through the task it wrote, and goes on
+    /// when the task is answered.
+    Asks = 2,
+}
+
+/// Bytes the library hands over, which the host gives back with
+/// [`lunarlight_buffer_free`]. A buffer whose `ptr` is null holds nothing:
+/// an answer that may be absent is absent, and an empty answer is a buffer
+/// of length 0 whose `ptr` is not null.
+#[repr(C)]
+pub struct LunarlightBuffer {
+    /// The first byte.
+    pub ptr: *mut u8,
+    /// How many bytes there are.
+    pub len: usize,
+}
+
+impl LunarlightBuffer {
+    /// The buffer that holds nothing.
+    pub(crate) const NONE: Self = Self {
+        ptr: ptr::null_mut(),
+        len: 0,
+    };
+
+    /// `bytes`, handed over: the host gives them back to be freed.
+    fn of(bytes: Vec<u8>) -> Self {
+        let held = Box::into_raw(bytes.into_boxed_slice());
+        Self {
+            ptr: held.cast(),
+            len: held.len(),
+        }
+    }
+}
+
+/// Text the library keeps, which the host reads and never frees: a name of
+/// every language's, such as a failure's kind, which lasts as long as the
+/// library, or a task's question, which lasts as long as its task.
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+pub struct LunarlightStr {
+    /// The first byte of the UTF-8.
+    pub ptr: *const u8,
+    /// How many bytes there are.
+    pub len: usize,
+}
+
+impl LunarlightStr {
+    /// `text`, kept by the library for as long as it lives.
+    pub(crate) const fn of(text: &str) -> Self {
+        Self {
+            ptr: text.as_ptr(),
+            len: text.len(),
+        }
+    }
+}
+
+/// Why a call failed: its kind, the name every language shares; its
+/// message, which names no secret it was given; and its detail, a JSON
+/// object of what else it says by name, empty for most. The host frees
+/// the message and the detail with [`lunarlight_failure_free`].
+///
+/// A failure is written over without being read, as every out-parameter
+/// is, so a host frees what one held before it hands it to another call.
+#[repr(C)]
+pub struct LunarlightFailure {
+    /// The kind, which the library keeps.
+    pub kind: LunarlightStr,
+    /// What went wrong, in words.
+    pub message: LunarlightBuffer,
+    /// What else it says, as a JSON object.
+    pub detail: LunarlightBuffer,
+}
+
+impl LunarlightFailure {
+    /// `failure`, handed over.
+    pub(crate) fn of(failure: &Failure) -> Self {
+        let detail = serde_json::Value::Object(failure.detail.clone()).to_string();
+        Self {
+            kind: LunarlightStr::of(failure.kind),
+            message: LunarlightBuffer::of(failure.message.clone().into_bytes()),
+            detail: LunarlightBuffer::of(detail.into_bytes()),
+        }
+    }
+}
+
+/// The kind of a call that broke off where the library panicked, which no
+/// code of it does on purpose. It is a fault of the library, never the
+/// caller's, and a host reports it as one.
+pub const FAULT: &str = "fault";
+
+/// What `work` comes to, as the host is told it: its status, or a failure
+/// written into `failure`, where the host hands one. A panic is caught here,
+/// at the boundary it cannot cross, and told as a [`FAULT`].
+pub(crate) fn called(
+    failure: Option<&mut MaybeUninit<LunarlightFailure>>,
+    work: impl FnOnce() -> Result<LunarlightStatus, Failure>,
+) -> LunarlightStatus {
+    let failed = match catch_unwind(AssertUnwindSafe(work)) {
+        Ok(Ok(status)) => return status,
+        Ok(Err(failed)) => failed,
+        Err(_) => Failure::new(FAULT, "the library broke off where it panicked"),
+    };
+    if let Some(failure) = failure {
+        failure.write(LunarlightFailure::of(&failed));
+    }
+    LunarlightStatus::Failed
+}
+
+/// A request the host wrote wrong: what is named `what` is not there.
+fn missing(what: &str) -> Failure {
+    Failure::new(Failure::REQUEST, format_args!("{what} is null"))
+}
+
+/// The bytes `len` long at `ptr`, which the host lends for the call. Where
+/// `len` is 0 they are none, wherever `ptr` points.
+///
+/// # Errors
+///
+/// A [`Failure`] of kind `request` where `ptr` is null and `len` is not 0.
+///
+/// # Safety
+///
+/// Where `len` is not 0 and `ptr` is not null, `ptr` points to `len` bytes
+/// that are not written while the call reads them.
+#[cfg(any(
+    feature = "locale",
+    feature = "messageformat",
+    feature = "redact",
+    feature = "secret",
+    feature = "statement",
+    feature = "webhook"
+))]
+pub(crate) unsafe fn bytes<'a>(ptr: *const u8, len: usize) -> Result<&'a [u8], Failure> {
+    if len == 0 {
+        return Ok(&[]);
+    }
+    if ptr.is_null() {
+        return Err(missing("a pointer to bytes of a length above 0"));
+    }
+    // SAFETY: `ptr` is not null, and this function's caller vouches that it
+    // points to `len` bytes no one writes while they are read; a byte has
+    // no alignment to keep.
+    Ok(unsafe { std::slice::from_raw_parts(ptr, len) })
+}
+
+/// The text `len` bytes long at `ptr`, which the host lends for the call.
+///
+/// # Errors
+///
+/// As [`bytes`], and a [`Failure`] of kind `request` where the bytes are
+/// not UTF-8. It quotes nothing of them.
+///
+/// # Safety
+///
+/// As [`bytes`].
+#[cfg(any(
+    feature = "locale",
+    feature = "messageformat",
+    feature = "redact",
+    feature = "secret",
+    feature = "statement",
+    feature = "webhook"
+))]
+pub(crate) unsafe fn text<'a>(ptr: *const u8, len: usize) -> Result<&'a str, Failure> {
+    // SAFETY: this function's caller vouches for the bytes as `bytes` asks.
+    let bytes = unsafe { bytes(ptr, len) }?;
+    std::str::from_utf8(bytes).map_err(|_| Failure::new(Failure::REQUEST, "the text is not UTF-8"))
+}
+
+/// The text at `ptr`, or none where `ptr` is null.
+///
+/// # Errors
+///
+/// As [`text`].
+///
+/// # Safety
+///
+/// As [`bytes`].
+#[cfg(feature = "secret")]
+pub(crate) unsafe fn text_or_none<'a>(
+    ptr: *const u8,
+    len: usize,
+) -> Result<Option<&'a str>, Failure> {
+    if ptr.is_null() {
+        return Ok(None);
+    }
+    // SAFETY: this function's caller vouches for the bytes as `bytes` asks.
+    unsafe { text(ptr, len) }.map(Some)
+}
+
+/// The numbers `len` long at `ptr`, which the host lends for the call.
+///
+/// # Errors
+///
+/// A [`Failure`] of kind `request` where `ptr` is null and `len` is not 0,
+/// or where `ptr` is not where a number of four bytes may start.
+///
+/// # Safety
+///
+/// Where `len` is not 0 and `ptr` is not null, `ptr` points to `len`
+/// numbers that are not written while the call reads them.
+#[cfg(feature = "redact")]
+pub(crate) unsafe fn numbers<'a>(ptr: *const u32, len: usize) -> Result<&'a [u32], Failure> {
+    if len == 0 {
+        return Ok(&[]);
+    }
+    if ptr.is_null() {
+        return Err(missing("a pointer to numbers of a length above 0"));
+    }
+    if !ptr.is_aligned() {
+        return Err(Failure::new(
+            Failure::REQUEST,
+            "the numbers do not start where a number of four bytes may",
+        ));
+    }
+    // SAFETY: `ptr` is not null and is aligned, and this function's caller
+    // vouches that it points to `len` numbers no one writes while they are
+    // read.
+    Ok(unsafe { std::slice::from_raw_parts(ptr, len) })
+}
+
+/// The handle `handle`, which the host lends for the call, or hands over
+/// for it to take.
+///
+/// # Errors
+///
+/// A [`Failure`] of kind `request` that names `what`, where it is null.
+#[cfg(any(
+    feature = "locale",
+    feature = "messageformat",
+    feature = "redact",
+    feature = "secret",
+    feature = "webhook"
+))]
+pub(crate) fn held<H>(handle: Option<H>, what: &str) -> Result<H, Failure> {
+    handle.ok_or_else(|| missing(what))
+}
+
+/// Where an answer is written, which is written over without being read.
+///
+/// # Errors
+///
+/// A [`Failure`] of kind `request` where `out` is null.
+pub(crate) fn place<T>(out: Option<&mut MaybeUninit<T>>) -> Result<&mut MaybeUninit<T>, Failure> {
+    out.ok_or_else(|| missing("the pointer the answer is written to"))
+}
+
+/// Writes `value` where `out` points.
+///
+/// # Errors
+///
+/// As [`place`].
+#[cfg(any(
+    feature = "locale",
+    feature = "messageformat",
+    feature = "redact",
+    feature = "secret",
+    feature = "statement",
+    feature = "webhook"
+))]
+pub(crate) fn told<T>(
+    out: Option<&mut MaybeUninit<T>>,
+    value: T,
+) -> Result<LunarlightStatus, Failure> {
+    place(out)?.write(value);
+    Ok(LunarlightStatus::Done)
+}
+
+/// Hands `bytes` over where `out` points.
+///
+/// # Errors
+///
+/// As [`place`].
+pub(crate) fn answered(
+    out: Option<&mut MaybeUninit<LunarlightBuffer>>,
+    bytes: impl Into<Vec<u8>>,
+) -> Result<LunarlightStatus, Failure> {
+    place(out)?.write(LunarlightBuffer::of(bytes.into()));
+    Ok(LunarlightStatus::Done)
+}
+
+/// Hands `bytes` over where `out` points, or the buffer that holds nothing
+/// where there are none.
+///
+/// # Errors
+///
+/// As [`place`].
+#[cfg(any(
+    feature = "locale",
+    feature = "secret",
+    feature = "statement",
+    feature = "webhook-id-token"
+))]
+pub(crate) fn answered_or_none(
+    out: Option<&mut MaybeUninit<LunarlightBuffer>>,
+    bytes: Option<impl Into<Vec<u8>>>,
+) -> Result<LunarlightStatus, Failure> {
+    match bytes {
+        Some(bytes) => answered(out, bytes),
+        None => told(out, LunarlightBuffer::NONE),
+    }
+}
+
+/// Hands `refusal` over where `out` points, as a failure the host frees:
+/// a refusal a host makes itself, as the engine tells it.
+///
+/// # Errors
+///
+/// As [`place`].
+#[cfg(any(feature = "locale", feature = "redact", feature = "webhook"))]
+pub(crate) fn refused(
+    out: Option<&mut MaybeUninit<LunarlightFailure>>,
+    refusal: &Failure,
+) -> Result<LunarlightStatus, Failure> {
+    place(out)?.write(LunarlightFailure::of(refusal));
+    Ok(LunarlightStatus::Done)
+}
+
+/// Hands `handle` over where `out` points, for the host to free.
+///
+/// # Errors
+///
+/// As [`place`].
+#[cfg(any(
+    feature = "locale",
+    feature = "messageformat",
+    feature = "redact",
+    feature = "secret",
+    feature = "webhook"
+))]
+pub(crate) fn handed<H>(
+    out: Option<&mut MaybeUninit<Option<Box<H>>>>,
+    handle: H,
+) -> Result<LunarlightStatus, Failure> {
+    told(out, Some(Box::new(handle)))
+}
+
+/// A buffer of `len` bytes, each 0, for a host that cannot reach the
+/// library's memory otherwise, as a host of the WebAssembly build cannot:
+/// it writes its input there, lends it to a call, and frees it.
+#[unsafe(no_mangle)]
+pub extern "C" fn lunarlight_buffer_new(
+    len: usize,
+    out: Option<&mut MaybeUninit<LunarlightBuffer>>,
+    failure: Option<&mut MaybeUninit<LunarlightFailure>>,
+) -> LunarlightStatus {
+    called(failure, || answered(out, vec![0; len]))
+}
+
+/// Frees the buffer of `len` bytes at `ptr` the library handed over,
+/// writing 0 over each byte first: an answer may hold a secret, as what
+/// `lunarlight_secret_expose` answers does. A null `ptr` is nothing to
+/// free.
+///
+/// # Safety
+///
+/// `ptr` and `len` are a buffer the library handed over, which is not used
+/// again, or `ptr` is null.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn lunarlight_buffer_free(ptr: *mut u8, len: usize) {
+    if ptr.is_null() {
+        return;
+    }
+    // SAFETY: the caller hands back a buffer `LunarlightBuffer::of` made of
+    // a boxed slice of `len` bytes at `ptr`, and uses it no more, so it is
+    // taken back as the box it was.
+    let mut held = unsafe { Box::from_raw(ptr::slice_from_raw_parts_mut(ptr, len)) };
+    held.zeroize();
+}
+
+/// Frees the message and the detail of `failure`, and leaves it holding
+/// nothing. A null `failure` is nothing to free.
+///
+/// # Safety
+///
+/// `failure` is one the library wrote, whose buffers are not used again.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn lunarlight_failure_free(failure: Option<&mut LunarlightFailure>) {
+    let Some(failure) = failure else {
+        return;
+    };
+    for buffer in [&mut failure.message, &mut failure.detail] {
+        let LunarlightBuffer { ptr, len } = std::mem::replace(buffer, LunarlightBuffer::NONE);
+        // SAFETY: the caller hands back a failure the library wrote, whose
+        // buffers it handed over and which are used no more.
+        unsafe { lunarlight_buffer_free(ptr, len) };
+    }
+    failure.kind = LunarlightStr::of("");
+}
+
+#[cfg(test)]
+mod tests;

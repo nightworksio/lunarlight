@@ -1,0 +1,31 @@
+# What cbindgen writes `lunarlight.h` with: .github/scripts/c.sh runs the
+# cbindgen .github/tools.json pins with this, and fails where what it
+# writes differs from the header that is committed.
+
+language = "C"
+header = """/*
+ * The engines of Lunarlight as a C ABI, written by cbindgen from
+ * bindings/c (lunarlight-c), whose README says how every function is
+ * called. In short: input is lent as a pointer and a length; answers are
+ * written through out-parameters, over what they hold without reading it;
+ * a LunarlightBuffer is freed with lunarlight_buffer_free, a handle with
+ * its own _free, and a LunarlightFailure with lunarlight_failure_free; a
+ * LunarlightStr is the library's, and never freed. Every pointer is null
+ * or valid for what it is. .github/scripts/c.sh header writes this file
+ * again.
+ */"""
+include_guard = "LUNARLIGHT_H"
+cpp_compat = true
+documentation = true
+documentation_style = "c99"
+usize_is_size_t = true
+style = "both"
+sys_includes = ["stdbool.h", "stddef.h", "stdint.h"]
+no_includes = true
+
+[parse]
+parse_deps = false
+
+[enum]
+rename_variants = "ScreamingSnakeCase"
+prefix_with_name = true

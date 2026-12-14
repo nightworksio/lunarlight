@@ -1,0 +1,367 @@
+//! The redactor, from rules written as JSON, and the parts of redact beside
+//! it, over the bridge's `redact` module, whose doc writes the rules and
+//! every answer.
+//!
+//! A redactor is made once and asked of every text, of a batch of texts at
+//! once, of a value written as JSON, or of a stream of bytes. The gate, the
+//! values learned while the process runs and the clock they are let go of
+//! by are in [`learned`].
+
+pub mod learned;
+
+use std::mem::MaybeUninit;
+
+use lunarlight_bridge::redact::{self, Alike, Redactor, Stream};
+
+use crate::abi::{
+    LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, bytes, called, handed, held,
+    numbers, refused, text,
+};
+
+/// A redactor, made once from its rules and used for every text.
+pub struct LunarlightRedactor(pub(crate) Redactor);
+
+/// A chunked scrubber, which answers as the text does wherever its input
+/// is cut.
+pub struct LunarlightStream(Stream);
+
+/// Which values are held to their shape alone.
+pub struct LunarlightAlike(Alike);
+
+/// The names of the shapes that ship, in their order, as JSON.
+#[unsafe(no_mangle)]
+pub extern "C" fn lunarlight_redact_standard(
+    out: Option<&mut MaybeUninit<LunarlightBuffer>>,
+    failure: Option<&mut MaybeUninit<LunarlightFailure>>,
+) -> LunarlightStatus {
+    called(failure, || answered(out, redact::standard()?))
+}
+
+/// Checks the shape written at `shape`, as a redactor made with it checks
+/// it: `DONE` where it can be made.
+///
+/// # Safety
+///
+/// Each pointer is null or valid for what it is, as of every function.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn lunarlight_redact_check_shape(
+    shape: *const u8,
+    shape_len: usize,
+    failure: Option<&mut MaybeUninit<LunarlightFailure>>,
+) -> LunarlightStatus {
+    called(failure, || {
+        // SAFETY: the caller lends `shape_len` bytes at `shape`.
+        let shape = unsafe { text(shape, shape_len) }?;
+        redact::check_shape(shape)?;
+        Ok(LunarlightStatus::Done)
+    })
+}
+
+/// The redactor the rules written at `rules` describe.
+///
+/// # Safety
+///
+/// Each pointer is null or valid for what it is, as of every function.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn lunarlight_redactor_new(
+    rules: *const u8,
+    rules_len: usize,
+    out: Option<&mut MaybeUninit<Option<Box<LunarlightRedactor>>>>,
+    failure: Option<&mut MaybeUninit<LunarlightFailure>>,
+) -> LunarlightStatus {
+    called(failure, || {
+        // SAFETY: the caller lends `rules_len` bytes at `rules`.
+        let rules = unsafe { text(rules, rules_len) }?;
+        handed(out, LunarlightRedactor(Redactor::new(rules)?))
+    })
+}
+
+/// The text at `text` without what the rules match, and the report:
+/// `{ "text", "report" }`.
+///
+/// # Safety
+///
+/// Each pointer is null or valid for what it is, as of every function.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn lunarlight_redactor_text(
+    redactor: Option<&LunarlightRedactor>,
+    text: *const u8,
+    text_len: usize,
+    out: Option<&mut MaybeUninit<LunarlightBuffer>>,
+    failure: Option<&mut MaybeUninit<LunarlightFailure>>,
+) -> LunarlightStatus {
+    called(failure, || {
+        let redactor = held(redactor, "the redactor")?;
+        // SAFETY: the caller lends `text_len` bytes at `text`.
+        let text = unsafe { self::text(text, text_len) }?;
+        answered(out, redactor.0.text(text))
+    })
+}
+
+/// Each text of the JSON list at `texts`, as `lunarlight_redactor_text`
+/// answers it, as a JSON list in the same order: a batch of log lines
+/// redacted with one call.
+///
+/// # Safety
+///
+/// Each pointer is null or valid for what it is, as of every function.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn lunarlight_redactor_texts(
+    redactor: Option<&LunarlightRedactor>,
+    texts: *const u8,
+    texts_len: usize,
+    out: Option<&mut MaybeUninit<LunarlightBuffer>>,
+    failure: Option<&mut MaybeUninit<LunarlightFailure>>,
+) -> LunarlightStatus {
+    called(failure, || {
+        let redactor = held(redactor, "the redactor")?;
+        // SAFETY: the caller lends `texts_len` bytes at `texts`.
+        let texts = unsafe { text(texts, texts_len) }?;
+        answered(out, redactor.0.texts(texts)?)
+    })
+}
+
+/// What `lunarlight_redactor_text` takes out of the text at `text`, as a
+/// JSON list of texts, in their order.
+///
+/// # Safety
+///
+/// Each pointer is null or valid for what it is, as of every function.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn lunarlight_redactor_taken(
+    redactor: Option<&LunarlightRedactor>,
+    text: *const u8,
+    text_len: usize,
+    out: Option<&mut MaybeUninit<LunarlightBuffer>>,
+    failure: Option<&mut MaybeUninit<LunarlightFailure>>,
+) -> LunarlightStatus {
+    called(failure, || {
+        let redactor = held(redactor, "the redactor")?;
+        // SAFETY: the caller lends `text_len` bytes at `text`.
+        let text = unsafe { self::text(text, text_len) }?;
+        answered(out, redactor.0.taken(text))
+    })
+}
+
+/// The JSON value at `value` without what the rules match, and the report:
+/// `{ "value", "report" }`.
+///
+/// # Safety
+///
+/// Each pointer is null or valid for what it is, as of every function.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn lunarlight_redactor_value(
+    redactor: Option<&LunarlightRedactor>,
+    value: *const u8,
+    value_len: usize,
+    out: Option<&mut MaybeUninit<LunarlightBuffer>>,
+    failure: Option<&mut MaybeUninit<LunarlightFailure>>,
+) -> LunarlightStatus {
+    called(failure, || {
+        let redactor = held(redactor, "the redactor")?;
+        // SAFETY: the caller lends `value_len` bytes at `value`.
+        let value = unsafe { text(value, value_len) }?;
+        answered(out, redactor.0.value(value)?)
+    })
+}
+
+/// A stream of the redactor, which reads lines of up to the number at
+/// `longest_line` bytes whole, where that is not null.
+#[unsafe(no_mangle)]
+pub extern "C" fn lunarlight_redactor_stream(
+    redactor: Option<&LunarlightRedactor>,
+    longest_line: Option<&usize>,
+    out: Option<&mut MaybeUninit<Option<Box<LunarlightStream>>>>,
+    failure: Option<&mut MaybeUninit<LunarlightFailure>>,
+) -> LunarlightStatus {
+    called(failure, || {
+        let redactor = held(redactor, "the redactor")?;
+        let stream = redactor.0.stream(longest_line.copied());
+        handed(out, LunarlightStream(stream))
+    })
+}
+
+/// Frees `redactor`. A null `redactor` is nothing to free.
+#[unsafe(no_mangle)]
+pub extern "C" fn lunarlight_redactor_free(redactor: Option<Box<LunarlightRedactor>>) {
+    drop(redactor);
+}
+
+/// The redacted bytes of the piece at `piece` and those before it that no
+/// later piece can change.
+///
+/// # Safety
+///
+/// Each pointer is null or valid for what it is, as of every function.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn lunarlight_stream_push(
+    stream: Option<&mut LunarlightStream>,
+    piece: *const u8,
+    piece_len: usize,
+    out: Option<&mut MaybeUninit<LunarlightBuffer>>,
+    failure: Option<&mut MaybeUninit<LunarlightFailure>>,
+) -> LunarlightStatus {
+    called(failure, || {
+        let stream = held(stream, "the stream")?;
+        // SAFETY: the caller lends `piece_len` bytes at `piece`.
+        let piece = unsafe { bytes(piece, piece_len) }?;
+        answered(out, stream.0.push(piece))
+    })
+}
+
+/// The rest of the redacted bytes.
+#[unsafe(no_mangle)]
+pub extern "C" fn lunarlight_stream_finish(
+    stream: Option<&mut LunarlightStream>,
+    out: Option<&mut MaybeUninit<LunarlightBuffer>>,
+    failure: Option<&mut MaybeUninit<LunarlightFailure>>,
+) -> LunarlightStatus {
+    called(failure, || {
+        let stream = held(stream, "the stream")?;
+        answered(out, stream.0.finish())
+    })
+}
+
+/// What was removed so far, by rule, as JSON.
+#[unsafe(no_mangle)]
+pub extern "C" fn lunarlight_stream_report(
+    stream: Option<&LunarlightStream>,
+    out: Option<&mut MaybeUninit<LunarlightBuffer>>,
+    failure: Option<&mut MaybeUninit<LunarlightFailure>>,
+) -> LunarlightStatus {
+    called(failure, || {
+        let stream = held(stream, "the stream")?;
+        answered(out, stream.0.report())
+    })
+}
+
+/// Frees `stream`. A null `stream` is nothing to free.
+#[unsafe(no_mangle)]
+pub extern "C" fn lunarlight_stream_free(stream: Option<Box<LunarlightStream>>) {
+    drop(stream);
+}
+
+/// Every value held to itself, but a UUID where `uuids`, a text of each
+/// number of hexadecimal digits of the `hex_len` at `hex`, and an RFC 3339
+/// moment where `moments`, each to its shape.
+///
+/// # Safety
+///
+/// Each pointer is null or valid for what it is, as of every function,
+/// and `hex` is where a number of four bytes may start.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn lunarlight_alike_new(
+    uuids: bool,
+    hex: *const u32,
+    hex_len: usize,
+    moments: bool,
+    out: Option<&mut MaybeUninit<Option<Box<LunarlightAlike>>>>,
+    failure: Option<&mut MaybeUninit<LunarlightFailure>>,
+) -> LunarlightStatus {
+    called(failure, || {
+        // SAFETY: the caller lends `hex_len` numbers at `hex`.
+        let hex = unsafe { numbers(hex, hex_len) }?;
+        handed(out, LunarlightAlike(Alike::new(uuids, hex, moments)))
+    })
+}
+
+/// The pointers of the first difference of the JSON at `taken` from the
+/// JSON at `held`, as a JSON list, or `null` where they are alike.
+///
+/// # Safety
+///
+/// Each pointer is null or valid for what it is, as of every function.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn lunarlight_alike_difference(
+    alike: Option<&LunarlightAlike>,
+    held: *const u8,
+    held_len: usize,
+    taken: *const u8,
+    taken_len: usize,
+    out: Option<&mut MaybeUninit<LunarlightBuffer>>,
+    failure: Option<&mut MaybeUninit<LunarlightFailure>>,
+) -> LunarlightStatus {
+    called(failure, || {
+        let alike = self::held(alike, "the alike handle")?;
+        // SAFETY: the caller lends `held_len` bytes at `held`.
+        let held = unsafe { text(held, held_len) }?;
+        // SAFETY: the caller lends `taken_len` bytes at `taken`.
+        let taken = unsafe { text(taken, taken_len) }?;
+        answered(out, alike.0.difference(held, taken)?)
+    })
+}
+
+/// Frees `alike`. A null `alike` is nothing to free.
+#[unsafe(no_mangle)]
+pub extern "C" fn lunarlight_alike_free(alike: Option<Box<LunarlightAlike>>) {
+    drop(alike);
+}
+
+/// The text at `value` in the spelling named at `spelling`.
+///
+/// # Safety
+///
+/// Each pointer is null or valid for what it is, as of every function.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn lunarlight_redact_spelled(
+    spelling: *const u8,
+    spelling_len: usize,
+    value: *const u8,
+    value_len: usize,
+    out: Option<&mut MaybeUninit<LunarlightBuffer>>,
+    failure: Option<&mut MaybeUninit<LunarlightFailure>>,
+) -> LunarlightStatus {
+    called(failure, || {
+        // SAFETY: the caller lends `spelling_len` bytes at `spelling`.
+        let spelling = unsafe { text(spelling, spelling_len) }?;
+        // SAFETY: the caller lends `value_len` bytes at `value`.
+        let value = unsafe { text(value, value_len) }?;
+        answered(out, redact::spelled(spelling, value)?)
+    })
+}
+
+/// The text at `value` in every spelling, each text once, and each also in
+/// lower case and in upper case where `either_case`, as a JSON list.
+///
+/// # Safety
+///
+/// Each pointer is null or valid for what it is, as of every function.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn lunarlight_redact_spellings(
+    value: *const u8,
+    value_len: usize,
+    either_case: bool,
+    out: Option<&mut MaybeUninit<LunarlightBuffer>>,
+    failure: Option<&mut MaybeUninit<LunarlightFailure>>,
+) -> LunarlightStatus {
+    called(failure, || {
+        // SAFETY: the caller lends `value_len` bytes at `value`.
+        let value = unsafe { text(value, value_len) }?;
+        answered(out, redact::spellings(value, either_case))
+    })
+}
+
+/// The refusal of the kind named at `kind` about what the JSON at `about`
+/// describes, as the engine tells it, written into `refusal`, for a host
+/// that makes one itself.
+///
+/// # Safety
+///
+/// Each pointer is null or valid for what it is, as of every function.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn lunarlight_redact_refused(
+    kind: *const u8,
+    kind_len: usize,
+    about: *const u8,
+    about_len: usize,
+    refusal: Option<&mut MaybeUninit<LunarlightFailure>>,
+    failure: Option<&mut MaybeUninit<LunarlightFailure>>,
+) -> LunarlightStatus {
+    called(failure, || {
+        // SAFETY: the caller lends `kind_len` bytes at `kind`.
+        let kind = unsafe { text(kind, kind_len) }?;
+        // SAFETY: the caller lends `about_len` bytes at `about`.
+        let about = unsafe { text(about, about_len) }?;
+        refused(refusal, &redact::refused(kind, about)?)
+    })
+}

@@ -1,0 +1,176 @@
+//! Bindings: the engines of Lunarlight as a C ABI, and `secret` as a
+//! handle beside them, for every language that calls a C function.
+//!
+//! Every engine is reached through `lunarlight-bridge`, the surface of JSON
+//! and bytes that every binding is a layer over, and this crate is the glue
+//! between it and C: what crosses is pointers and lengths, and what the
+//! bridge answers. Its header, `lunarlight.h`, is what cbindgen writes from
+//! this crate, and is committed beside it. The same crate is built as a
+//! native library, and for `wasm32-unknown-unknown`, where it imports
+//! nothing, so a runtime with no host functions of its own runs the same
+//! engines.
+//!
+//! Each component is behind a feature of its name, as in the bridge:
+//!
+//! - `secret`: a secret's value held as a handle, which nothing prints and
+//!   which leaves only through `lunarlight_secret_expose`;
+//! - `locale`: language tags, the ranges someone asks for,
+//!   `Accept-Language`, and how systems spell a language;
+//! - `messageformat`: reading, checking and writing translated messages,
+//!   with the application's own functions asked through the question loop,
+//!   the plural rules of a locale, and gettext's `Plural-Forms`; with
+//!   `messageformat-dates`, `messageformat-lists` and
+//!   `messageformat-numbers`, how a locale writes each;
+//! - `redact`: a redactor made from rules, its text, a batch of texts, a
+//!   value and a stream, and the values learned while the process runs,
+//!   the gate, the spellings of a value and the matching by shape beside
+//!   it;
+//! - `statement`: detecting and reading a bank's export, and its
+//!   self-check;
+//! - `webhook`: verifying a delivery or a pushed token, and accepting either
+//!   once; with `webhook-id-token`, checking an ID token against the rules a
+//!   caller states, and with `webhook-sign`, signing a delivery as its vendor
+//!   would.
+//!
+//! # Calls
+//!
+//! Every function is named `lunarlight_<what>_<call>`, and answers a
+//! `LunarlightStatus`: `LUNARLIGHT_STATUS_DONE`, `LUNARLIGHT_STATUS_FAILED`,
+//! or `LUNARLIGHT_STATUS_ASKS` where it asks the host a question, which the
+//! docs of the functions call `DONE`, `FAILED` and `ASKS`. What it is
+//! handed is lent for the call: a text or bytes as a pointer and a length,
+//! where a length of 0 is nothing whatever the pointer, a text is UTF-8,
+//! and JSON is written as the bridge's module of the component says. What
+//! it answers is written through out-parameters, over what they hold
+//! without reading it:
+//!
+//! - a `LunarlightBuffer`, bytes the host frees with
+//!   `lunarlight_buffer_free`, which writes 0 over them first; a buffer
+//!   whose pointer is null is an answer that is absent;
+//! - a handle, such as a `LunarlightRedactor *`, which the host frees with
+//!   its own `_free`, and which a null pointer is the absence of;
+//! - a number or a flag;
+//! - a `LunarlightStr`, text the library keeps, which the host reads and
+//!   never frees: a failure's kind lasts as long as the library, and a
+//!   task's question as long as its task.
+//!
+//! A function that fails writes a `LunarlightFailure`, where it is handed
+//! one: its kind, the name the vectors expect and every language shares;
+//! its message, which names no secret it was given; and its detail, a JSON
+//! object of what else it says. The host frees it with
+//! `lunarlight_failure_free`. The bridge's kinds `request`, of what was
+//! handed in wrong, a null pointer and a text that is not UTF-8 among it,
+//! and `unanswered` are joined by one of this crate's, `fault`, of a call
+//! that broke off where the library panicked, which no code of it does on
+//! purpose: the panic is caught at the boundary, which it cannot cross.
+//! `wasm32-unknown-unknown` cannot unwind, so there a panic traps instead,
+//! and the host reports the trap as it would that fault.
+//!
+//! A handle is used by one call at a time, from any thread. One that a call
+//! changes, a stream, is lent as `LunarlightStream *`; one it only reads as
+//! a `const` pointer.
+//!
+//! # The question loop
+//!
+//! An operation that may ask the host, writing a message with the
+//! application's own functions or accepting a delivery once, answers
+//! `ASKS` with a task where it asks. The host reads the task's question,
+//! JSON that names the port and the call, asks its port, and hands the
+//! answer, `{ "ok": … }` or `{ "error": "<kind>" }`, to the task's
+//! `_answer`, which takes the task, whatever it comes to, and answers as
+//! the operation did: `DONE`, `FAILED`, or `ASKS` with the next task. A
+//! task the host gives up on is freed with its `_free`. The clock of the
+//! values learned is told the time, a `LunarlightTold`, since a C caller
+//! cannot be called back.
+//!
+//! # Versions
+//!
+//! `lunarlight_versions` names the components a build carries, each with
+//! its version, as JSON, so a package refuses a library of another
+//! version.
+//!
+//! # Safety
+//!
+//! A pointer a function is handed is null or valid for what it is: lent
+//! bytes are readable for their length and not written while the call
+//! reads them, an out-parameter is writable, and a handle is one the
+//! library handed over and has not freed. A buffer, a failure and a handle
+//! are freed once, and used no more. A null pointer where an answer is
+//! needed is a failure of kind `request`, and never read.
+//!
+//! # Vectors
+//!
+//! `tests/vectors` answers every vector of each component the bridge
+//! carries through these functions, with the bridge's own runners: each
+//! request written and lent as a C caller lends it, and each answer read
+//! back from the buffers and handles the library handed over. `tests/calls`
+//! calls each function for what the vectors do not ask: what the bridge
+//! answers that no vector names, every null pointer and text that is not
+//! UTF-8, and each buffer, failure and handle freed. Miri runs those tests
+//! and the crate's own in CI, where it finds undefined behaviour in what
+//! the unsafe blocks read and free.
+
+#![deny(clippy::arithmetic_side_effects)]
+
+pub mod abi;
+#[cfg(feature = "locale")]
+pub mod locale;
+#[cfg(feature = "messageformat")]
+pub mod messageformat;
+#[cfg(feature = "redact")]
+pub mod redact;
+#[cfg(feature = "secret")]
+pub mod secret;
+#[cfg(feature = "statement")]
+pub mod statement;
+#[cfg(feature = "webhook")]
+pub mod webhook;
+
+use std::mem::MaybeUninit;
+
+pub use abi::{FAULT, LunarlightBuffer, LunarlightFailure, LunarlightStatus, LunarlightStr};
+
+use abi::{answered, called};
+
+/// The components this build carries, by name, each with its version, as
+/// JSON: `{ "redact": "0.1.0", … }`.
+///
+/// They are named from this crate's own features: a build of the whole
+/// workspace turns on in the bridge whatever any crate of it asks for, and
+/// the library carries no more than its features say.
+#[must_use]
+pub fn versions() -> String {
+    lunarlight_bridge::versions_of(&[
+        #[cfg(feature = "locale")]
+        "locale",
+        #[cfg(feature = "messageformat")]
+        "messageformat",
+        #[cfg(feature = "messageformat-dates")]
+        "messageformat-dates",
+        #[cfg(feature = "messageformat-lists")]
+        "messageformat-lists",
+        #[cfg(feature = "messageformat-numbers")]
+        "messageformat-numbers",
+        #[cfg(feature = "redact")]
+        "redact",
+        #[cfg(feature = "secret")]
+        "secret",
+        #[cfg(feature = "statement")]
+        "statement",
+        #[cfg(feature = "webhook")]
+        "webhook",
+        #[cfg(feature = "webhook-id-token")]
+        "webhook-id-token",
+        #[cfg(feature = "webhook-sign")]
+        "webhook-sign",
+    ])
+}
+
+/// The components this build carries, each with its version, as JSON.
+#[unsafe(no_mangle)]
+pub extern "C" fn lunarlight_versions(
+    out: Option<&mut MaybeUninit<LunarlightBuffer>>,
+    failure: Option<&mut MaybeUninit<LunarlightFailure>>,
+) -> LunarlightStatus {
+    called(failure, || answered(out, versions()))
+}

@@ -1736,6 +1736,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-c"
+version = "0.0.0"
+dependencies = [
+ "base16ct",
+ "base64 0.23.1",
+ "jiff",
+ "lunarlight-bridge",
+ "lunarlight-secret",
+ "lunarlight-testkit",
+ "serde",
+ "serde_json",
+ "zeroize",
+]
+
+[[package]]
 name = "lunarlight-calendar"
 version = "0.0.0"
 dependencies = [
