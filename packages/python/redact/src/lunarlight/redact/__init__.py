@@ -528,9 +528,9 @@ class Alike:
 
 def _millis(moment: datetime) -> float:
     """``moment`` as milliseconds since the Unix epoch, as the engine reads
-    an instant. A moment without a zone is refused: which instant it is
-    cannot be told."""
-    if moment.tzinfo is None:
+    an instant. A moment without an offset from UTC is refused: which
+    instant it is cannot be told."""
+    if moment.utcoffset() is None:
         raise ValueError("a moment without a time zone is no instant")
     return moment.timestamp() * 1000.0
 
