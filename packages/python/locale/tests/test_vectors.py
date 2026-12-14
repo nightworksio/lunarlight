@@ -31,18 +31,23 @@ def tags(given: list[str]) -> list[Tag]:
     return [Tag.parse(text) for text in given]
 
 
+def range_refused(data: bytes) -> str | None:
+    """The kind ``data`` is refused by as a range, or nothing where it is read."""
+    try:
+        Range.parse(data)
+    except TagError as refused:
+        return refused.kind
+    return None
+
+
 def parse(data: bytes) -> Any:
     try:
         tag = Tag.parse(data)
     except TagError as refused:
         # A range is refused for its length and its bytes as a tag is.
-        if refused.kind in ("too_long", "not_utf8"):
-            try:
-                Range.parse(data)
-            except TagError as also:
-                assert also.kind == refused.kind
-            else:
-                raise AssertionError("the range was read") from None
+        kind = refused.kind
+        if kind in ("too_long", "not_utf8") and range_refused(data) != kind:
+            raise AssertionError(f"the range is not refused as {kind}") from refused
         raise
     return tag.parts()
 
