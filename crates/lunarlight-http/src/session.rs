@@ -424,6 +424,7 @@ impl<C: Clock, F: Flow> Signed<'_, C, F> {
 /// Why a session could not be opened, with a name the same in every
 /// language.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum SessionKind {
     /// The sign-in was answered with no success.
     Refused,
