@@ -1,7 +1,7 @@
 use jiff::civil::date;
 use lunarlight_calendar as calendar;
 
-use super::{of_date, of_wall, to_wall, weekday, year_length};
+use super::{of_date, of_wall, to_wall, year_length};
 
 #[test]
 fn a_date_is_its_days_from_1970() {
@@ -10,10 +10,7 @@ fn a_date_is_its_days_from_1970() {
 }
 
 #[test]
-fn a_day_has_its_weekday_and_a_year_its_length() {
-    assert_eq!(weekday(0), 3);
-    assert_eq!(weekday(calendar::days(2026, 12, 21)), 0);
-    assert_eq!(weekday(-1), 2);
+fn a_year_has_its_length() {
     assert_eq!(
         [
             year_length(2000),

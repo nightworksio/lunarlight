@@ -17,12 +17,6 @@ pub(crate) const DAY: i64 = 86_400;
 /// dates and weekdays repeat: the most days a recurrence is walked through.
 pub(crate) const CYCLE: i64 = 146_097;
 
-/// The day of the week of the day `days` from 1970, Monday as 0: 1 January
-/// 1970 was a Thursday.
-pub(crate) fn weekday(days: i64) -> i64 {
-    days.saturating_add(3).rem_euclid(7)
-}
-
 /// The days of `year`.
 pub(crate) fn year_length(year: i64) -> i64 {
     if calendar::days_in(year, 2) == 29 {

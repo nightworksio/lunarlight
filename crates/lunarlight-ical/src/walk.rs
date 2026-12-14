@@ -40,7 +40,7 @@
 use jiff::civil::DateTime;
 use lunarlight_calendar as calendar;
 
-use crate::days::{CYCLE, DAY, of_wall, to_wall, weekday, year_length};
+use crate::days::{CYCLE, DAY, of_wall, to_wall, year_length};
 use crate::rule::{Frequency, Rule};
 
 /// The most times one walk names before it is cut short.
@@ -160,7 +160,7 @@ impl Filter {
                     filter.month_days = vec![start_date];
                 }
                 Frequency::Monthly => filter.month_days = vec![start_date],
-                Frequency::Weekly => filter.days = vec![(weekday(start_day), 0)],
+                Frequency::Weekly => filter.days = vec![(calendar::weekday(start_day), 0)],
                 _ => {}
             }
         }
@@ -213,7 +213,7 @@ impl Filter {
         };
         let nth = day.saturating_sub(first).div_euclid(7).saturating_add(1);
         let nth_from_end = last.saturating_sub(day).div_euclid(7).saturating_add(1);
-        let today = weekday(day);
+        let today = calendar::weekday(day);
         self.days.iter().any(|(weekday, ordinal)| {
             *weekday == today
                 && (*ordinal == 0 || *ordinal == nth || *ordinal == nth_from_end.saturating_neg())
@@ -226,7 +226,7 @@ impl Filter {
     fn week_one(&self, year: i64) -> i64 {
         let fourth = calendar::days(year, 1, 4);
         fourth.saturating_sub(
-            weekday(fourth)
+            calendar::weekday(fourth)
                 .saturating_sub(self.week_start)
                 .rem_euclid(7),
         )
