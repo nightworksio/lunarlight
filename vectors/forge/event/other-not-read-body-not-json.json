@@ -17,7 +17,7 @@
       ],
       [
         "X-GitHub-Event",
-        "issues"
+        "star"
       ],
       [
         "X-GitHub-Hook-ID",
@@ -33,7 +33,7 @@
   "expect": {
     "ok": {
       "forge": "github",
-      "name": "issues",
+      "name": "star",
       "kind": "other",
       "event": null
     }
