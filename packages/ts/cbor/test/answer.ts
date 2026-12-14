@@ -4,16 +4,14 @@
 
 import { hex } from '@nightworksio/lunarlight-bytes';
 
-import { type Fields, fields, text } from '../../tools/vectors.ts';
+import { type Fields, fields, hexBytes, text } from '../../tools/vectors.ts';
 import { CborError, Document, type Item, Limits } from '../src/index.ts';
 
 /** What this package answers for `input`, by its kind. */
 export function answer(input: Fields): unknown {
     const { kind, ...rest } = input;
     const given = fields(rest, ['hex', 'limits']);
-    const bytes = Uint8Array.from(text(given['hex']).match(/../g) ?? [], (pair) =>
-        Number.parseInt(pair, 16),
-    );
+    const bytes = hexBytes(given['hex']);
     let limits = new Limits();
     if (given['limits'] !== undefined) {
         const { bytes: most, depth, items } = fields(given['limits'], ['bytes', 'depth', 'items']);
