@@ -166,7 +166,7 @@ class Wasm implements Engine {
         // The module answers a value and not this, so it is asked for one: what is under the name
         // comes back as the marker, a text, only where a key's rule removed it.
         const { value } = read(this.#made.value(JSON.stringify({ [name]: {} })));
-        return Object.values(value as object).some((under) => typeof under === 'string');
+        return typeof Object.values(value as object)[0] === 'string';
     }
 
     stream(longestLine: number | undefined): Stream {
