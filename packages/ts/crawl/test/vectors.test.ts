@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 
 import { failures } from '../../tools/vectors.ts';
-import { answer } from './answer.ts';
+import { answer, places } from './answer.ts';
 import { cases } from './cases.ts';
 
 test('every vector of robots/, sitemap/read/ and sitemap/write/ is answered', async () => {
@@ -9,7 +9,7 @@ test('every vector of robots/, sitemap/read/ and sitemap/write/ is answered', as
     for (const kind of ['robots', 'sitemap/read', 'sitemap/write']) {
         expect(all.some(({ input }) => input['kind'] === kind)).toBe(true);
     }
-    expect(await failures(all, answer)).toEqual([]);
+    expect(await failures(all, answer, places)).toEqual([]);
 });
 
 test('an input this runner does not know is refused', () => {

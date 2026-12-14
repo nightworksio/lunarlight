@@ -6,7 +6,7 @@
 import { fromBase64, utf8 } from '@nightworksio/lunarlight-bytes';
 
 import { type Fields, fields, list, number, optional, text } from '../../tools/vectors.ts';
-import { Entry, Limits, Robots, Sitemap } from '../src/index.ts';
+import { Entry, Limits, Robots, Sitemap, SitemapError } from '../src/index.ts';
 
 /** What this package answers for `input`, by its kind. */
 export function answer(input: Fields): unknown {
@@ -21,6 +21,14 @@ export function answer(input: Fields): unknown {
         default:
             throw new TypeError(`no kind of case ${String(kind)}`);
     }
+}
+
+/**
+ * The line a refused sitemap names beside its kind, for every kind but `xml`, whose byte each reader
+ * says for itself.
+ */
+export function places(error: unknown): Readonly<Record<string, unknown>> {
+    return error instanceof SitemapError && error.kind !== 'xml' ? { line: error.line } : {};
 }
 
 /** The limits a vector sets, each the default where it is left out. */
