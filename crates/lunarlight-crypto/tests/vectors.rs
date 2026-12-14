@@ -385,9 +385,7 @@ mod runner {
     use lunarlight_crypto::jws::{self, Compact, JwsError, MOST_COMPACT_BYTES};
     use lunarlight_crypto::vapid::{self, Claims, Subject, VapidError, VapidKey};
     use lunarlight_crypto::{
-        AgreementPrivateKey, AgreementPublicKey, Algorithm, AuthSecret, BoxPrivateKey,
-        BoxPublicKey, Cipher, Coding, Curve, Jwk, JwkSet, Limits, PrivateKey, PublicKey, Sealing,
-        SharedKey, SigningKey, Subscription, bucket, rollout,
+        Algorithm, Curve, Jwk, JwkSet, Limits, PrivateKey, PublicKey, SigningKey, bucket, rollout,
     };
     use lunarlight_crypto_rustcrypto::RustCrypto;
     use lunarlight_secret::Secret;
@@ -399,6 +397,7 @@ mod runner {
     mod digest;
     #[cfg(feature = "password")]
     mod password;
+    mod sealing;
     mod x509;
 
     fn text(value: &Value) -> &str {
@@ -603,124 +602,6 @@ mod runner {
             Some(written) => text(written).as_bytes().to_vec(),
             None => bytes(&input["message"]),
         }
-    }
-
-    fn shared(input: &Value) -> SharedKey {
-        SharedKey::new(Secret::new(bytes(&input["under"]))).unwrap()
-    }
-
-    /// The cipher a case names, AES-256-GCM where it names none.
-    fn cipher(input: &Value) -> Cipher {
-        input
-            .get("cipher")
-            .map_or(Cipher::Aes256Gcm, |name| Cipher::named(text(name)).unwrap())
-    }
-
-    fn seal(input: &Value) -> Result<Value, &'static str> {
-        let bound = bytes(&input["bound"]);
-        let sealing = Sealing::new(text(&input["purpose"]), &bound).with_cipher(cipher(input));
-        pure(unhex(&input["nonce"]))
-            .sealed(&shared(input), sealing, &bytes(&input["plain"]))
-            .map(|sealed| json!(STANDARD.encode(sealed)))
-            .map_err(|error| error.kind())
-    }
-
-    fn open(input: &Value) -> Result<Value, &'static str> {
-        let bound = bytes(&input["bound"]);
-        let sealing = Sealing::new(text(&input["purpose"]), &bound).with_cipher(cipher(input));
-        pure(Vec::new())
-            .opened(&shared(input), sealing, &bytes(&input["sealed"]))
-            .map(|plain| json!(STANDARD.encode(plain.expose())))
-            .map_err(|error| error.kind())
-    }
-
-    fn box_seal(input: &Value) -> Result<Value, &'static str> {
-        let to = BoxPublicKey::new(&bytes(&input["to"])).map_err(|error| error.kind())?;
-        pure(unhex(&input["drawn"]))
-            .sealed_box(&to, &bytes(&input["plain"]))
-            .map(|sealed| json!(STANDARD.encode(sealed)))
-            .map_err(|error| error.kind())
-    }
-
-    fn box_key(input: &Value) -> Result<BoxPrivateKey, &'static str> {
-        BoxPrivateKey::new(&Secret::new(bytes(&input["private"]))).map_err(|error| error.kind())
-    }
-
-    fn box_open(input: &Value) -> Result<Value, &'static str> {
-        pure(Vec::new())
-            .opened_box(&box_key(input)?, &bytes(&input["sealed"]))
-            .map(|plain| json!(STANDARD.encode(plain.expose())))
-            .map_err(|error| error.kind())
-    }
-
-    fn box_public(input: &Value) -> Result<Value, &'static str> {
-        let half = RustCrypto::verifying().box_public_half(&box_key(input)?);
-        Ok(json!(STANDARD.encode(half.as_bytes())))
-    }
-
-    fn agreement_key(input: &Value) -> Result<AgreementPrivateKey, &'static str> {
-        AgreementPrivateKey::new(&Secret::new(bytes(&input["private"])))
-            .map_err(|error| error.kind())
-    }
-
-    fn agreement_point(input: &Value) -> Result<AgreementPublicKey, &'static str> {
-        AgreementPublicKey::new(&bytes(&input["public"])).map_err(|error| error.kind())
-    }
-
-    fn auth(input: &Value) -> Result<AuthSecret, &'static str> {
-        AuthSecret::new(&Secret::new(bytes(&input["auth"]))).map_err(|error| error.kind())
-    }
-
-    fn agree(input: &Value) -> Result<Value, &'static str> {
-        let (key, point) = (agreement_key(input)?, agreement_point(input)?);
-        RustCrypto::verifying()
-            .agreed(&key, &point)
-            .map(|secret| json!(STANDARD.encode(secret.expose())))
-            .map_err(|error| error.kind())
-    }
-
-    fn agreement_public(input: &Value) -> Result<Value, &'static str> {
-        RustCrypto::verifying()
-            .agreement_public_half(&agreement_key(input)?)
-            .map(|public| json!(STANDARD.encode(public.as_bytes())))
-            .map_err(|error| error.kind())
-    }
-
-    fn push_seal(input: &Value) -> Result<Value, &'static str> {
-        let to = Subscription::new(agreement_point(input)?, auth(input)?);
-        let padding = usize::try_from(input["padding"].as_u64().unwrap()).unwrap();
-        pure(unhex(&input["drawn"]))
-            .sealed_push(&to, &bytes(&input["plain"]), padding)
-            .map(|sealed| json!(STANDARD.encode(sealed)))
-            .map_err(|error| error.kind())
-    }
-
-    fn push_open(input: &Value) -> Result<Value, &'static str> {
-        let (key, auth) = (agreement_key(input)?, auth(input)?);
-        RustCrypto::verifying()
-            .opened_push(&key, &auth, &bytes(&input["sealed"]))
-            .map(|plain| json!(STANDARD.encode(plain.expose())))
-            .map_err(|error| error.kind())
-    }
-
-    fn coded_seal(input: &Value) -> Result<Value, &'static str> {
-        let record_size = u32::try_from(input["record_size"].as_u64().unwrap()).unwrap();
-        let key_id = bytes(&input["key_id"]);
-        pure(unhex(&input["drawn"]))
-            .sealed_coded(
-                &shared(input),
-                Coding::new(record_size, &key_id),
-                &bytes(&input["plain"]),
-            )
-            .map(|sealed| json!(STANDARD.encode(sealed)))
-            .map_err(|error| error.kind())
-    }
-
-    fn coded_open(input: &Value) -> Result<Value, &'static str> {
-        RustCrypto::verifying()
-            .opened_coded(&shared(input), &bytes(&input["sealed"]))
-            .map(|plain| json!(STANDARD.encode(plain.expose())))
-            .map_err(|error| error.kind())
     }
 
     /// The VAPID key of the pair `written`.
@@ -950,17 +831,17 @@ mod runner {
         }),
         ("sign/", |_, input, expected| sign(input, expected)),
         ("verify/", |_, input, _| verify(input)),
-        ("seal/", |_, input, _| seal(input)),
-        ("open/", |_, input, _| open(input)),
-        ("box-seal/", |_, input, _| box_seal(input)),
-        ("box-open/", |_, input, _| box_open(input)),
-        ("box-public/", |_, input, _| box_public(input)),
-        ("agree/", |_, input, _| agree(input)),
-        ("agreement-public/", |_, input, _| agreement_public(input)),
-        ("push-seal/", |_, input, _| push_seal(input)),
-        ("push-open/", |_, input, _| push_open(input)),
-        ("coded-seal/", |_, input, _| coded_seal(input)),
-        ("coded-open/", |_, input, _| coded_open(input)),
+        ("seal/", |_, input, _| sealing::seal(input)),
+        ("open/", |_, input, _| sealing::open(input)),
+        ("box-seal/", |_, input, _| sealing::box_seal(input)),
+        ("box-open/", |_, input, _| sealing::box_open(input)),
+        ("box-public/", |_, input, _| sealing::box_public(input)),
+        ("agree/", |_, input, _| sealing::agree(input)),
+        ("agreement-public/", |_, input, _| sealing::agreement_public(input)),
+        ("push-seal/", |_, input, _| sealing::push_seal(input)),
+        ("push-open/", |_, input, _| sealing::push_open(input)),
+        ("coded-seal/", |_, input, _| sealing::coded_seal(input)),
+        ("coded-open/", |_, input, _| sealing::coded_open(input)),
         ("jwk-set/", |_, input, _| jwk_set(input)),
         ("jwk-write/", |_, input, _| {
             let keys = input["keys"]
