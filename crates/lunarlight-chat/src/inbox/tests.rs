@@ -278,7 +278,7 @@ fn a_token_checked_under_another_cloud_s_or_bot_s_rules_vouches_for_nothing() {
     );
     assert!(
         teams
-            .read(Vouched::Token(&accepted), body.as_bytes())
+            .read(Vouched::Bot(&accepted), body.as_bytes())
             .is_ok()
     );
     let government = bot_framework_token(
@@ -293,7 +293,7 @@ fn a_token_checked_under_another_cloud_s_or_bot_s_rules_vouches_for_nothing() {
     );
     for token in [&government, &another_bot] {
         let error = teams
-            .read(Vouched::Token(token), body.as_bytes())
+            .read(Vouched::Bot(token), body.as_bytes())
             .unwrap_err();
         assert_eq!(error.reason(), Kind::Unvouched, "{}", token.issuer());
     }

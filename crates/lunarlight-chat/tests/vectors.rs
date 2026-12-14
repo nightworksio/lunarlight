@@ -629,7 +629,7 @@ mod runner {
             let checked = answered(checking)
                 .unwrap()
                 .map_err(|refusal| json!({ "error": refusal.kind() }))?;
-            inbox.read(Vouched::Token(&checked), body)
+            inbox.read(Vouched::Bot(&checked), body)
         };
         read.map(|read| (inbox, read))
             .map_err(|error| refused(&error))

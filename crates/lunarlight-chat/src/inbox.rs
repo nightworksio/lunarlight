@@ -82,8 +82,9 @@ pub enum Seen {
 pub enum Vouched<'a> {
     /// A delivery verified under its service's scheme.
     Delivery(&'a Verified),
-    /// A Teams bot's bearer token, checked under the Bot Framework's rules.
-    Token(&'a IdToken),
+    /// A Teams bot's delivery, vouched for by the bearer token the Bot
+    /// Framework issued, checked under its rules.
+    Bot(&'a IdToken),
 }
 
 /// Where an answer goes: a Slack command's response URL, a Discord
@@ -459,7 +460,7 @@ impl Inbox {
     /// [`metadata`](BotFramework::metadata) document names that
     /// [`endorsed`](Self::endorsed) keeps, as `verifier` checks a
     /// signature, at the time `clock` tells. What it answers is what
-    /// [`read`](Self::read) takes as [`Vouched::Token`].
+    /// [`read`](Self::read) takes as [`Vouched::Bot`].
     ///
     /// Nothing for every other service, which signs its deliveries under
     /// its [`scheme`](Self::scheme).
@@ -552,7 +553,7 @@ impl Inbox {
                 }
                 matrix::read(prefix, own, body).ok_or_else(unread)
             }
-            (Taking::Teams { app, cloud, origin }, Vouched::Token(token)) => {
+            (Taking::Teams { app, cloud, origin }, Vouched::Bot(token)) => {
                 // A token checked under other rules, another cloud's or
                 // another bot's, vouches for no activity of this one.
                 let audience = token.claim("aud");
