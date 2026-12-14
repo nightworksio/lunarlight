@@ -1,0 +1,57 @@
+{
+  "component": "jsonld",
+  "case": "read/a-block-that-is-not-json-is-skipped-and-the-rest-read",
+  "input": {
+    "html": "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>A page</title><script type=\"application/ld+json\">{\"@type\":\"Product\",\"name\":\"Kettle\",}</script><script type=\"application/ld+json\">{\"@type\":\"Recipe\",\"name\":\"Soup\"}</script><script type=\"application/ld+json\">{\"@type\": \"Thing\" \"name\": \"x\"}</script></head><body><h1>A page</h1><p>Its text.</p></body></html>\n"
+  },
+  "expect": {
+    "ok": {
+      "blocks": [
+        {
+          "span": [
+            115,
+            151
+          ],
+          "text": "{\"@type\":\"Product\",\"name\":\"Kettle\",}"
+        },
+        {
+          "span": [
+            195,
+            227
+          ],
+          "text": "{\"@type\":\"Recipe\",\"name\":\"Soup\"}"
+        },
+        {
+          "span": [
+            271,
+            301
+          ],
+          "text": "{\"@type\": \"Thing\" \"name\": \"x\"}"
+        }
+      ],
+      "skipped": [
+        {
+          "block": 0,
+          "error": "unexpected",
+          "at": 35
+        },
+        {
+          "block": 2,
+          "error": "unexpected",
+          "at": 18
+        }
+      ],
+      "stop": null,
+      "nodes": [
+        {
+          "block": 1,
+          "depth": 0,
+          "path": [],
+          "types": [
+            "Recipe"
+          ]
+        }
+      ]
+    }
+  }
+}

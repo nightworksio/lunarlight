@@ -1,0 +1,10 @@
+{
+  "component": "jsonld",
+  "case": "duration/read/refused/no-digit-after-the-point",
+  "input": {
+    "text": "PT1.H"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "jsonld",
+  "case": "duration/read/a-day-is-24-hours",
+  "input": {
+    "text": "P1DT2H"
+  },
+  "expect": {
+    "ok": "93600000000000"
+  }
+}

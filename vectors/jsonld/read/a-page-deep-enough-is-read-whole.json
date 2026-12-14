@@ -1,0 +1,50 @@
+{
+  "component": "jsonld",
+  "case": "read/a-page-deep-enough-is-read-whole",
+  "input": {
+    "html": "<script type=\"application/ld+json\">{\"@type\":\"Recipe\"}</script><div><div><div><script type=\"application/ld+json\">{\"@type\":\"Product\"}</script>",
+    "options": {
+      "html_depth": 4
+    }
+  },
+  "expect": {
+    "ok": {
+      "blocks": [
+        {
+          "span": [
+            35,
+            53
+          ],
+          "text": "{\"@type\":\"Recipe\"}"
+        },
+        {
+          "span": [
+            112,
+            131
+          ],
+          "text": "{\"@type\":\"Product\"}"
+        }
+      ],
+      "skipped": [],
+      "stop": null,
+      "nodes": [
+        {
+          "block": 0,
+          "depth": 0,
+          "path": [],
+          "types": [
+            "Recipe"
+          ]
+        },
+        {
+          "block": 1,
+          "depth": 0,
+          "path": [],
+          "types": [
+            "Product"
+          ]
+        }
+      ]
+    }
+  }
+}

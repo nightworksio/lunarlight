@@ -1,0 +1,32 @@
+{
+  "component": "jsonld",
+  "case": "read/a-byte-order-mark-and-text-of-many-bytes-are-counted-in-bytes",
+  "input": {
+    "html": "\ufeff<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>A page</title><meta name=\"description\" content=\"Erwtensoep met rookworst — één pan\"><script type=\"application/ld+json\">{\"@type\":\"Recipe\",\"name\":\"Erwtensoep — één pan\",\"recipeCuisine\":\"Nederlands 🇳🇱\"}</script></head><body><h1>A page</h1><p>Its text.</p></body></html>\n"
+  },
+  "expect": {
+    "ok": {
+      "blocks": [
+        {
+          "span": [
+            192,
+            282
+          ],
+          "text": "{\"@type\":\"Recipe\",\"name\":\"Erwtensoep — één pan\",\"recipeCuisine\":\"Nederlands 🇳🇱\"}"
+        }
+      ],
+      "skipped": [],
+      "stop": null,
+      "nodes": [
+        {
+          "block": 0,
+          "depth": 0,
+          "path": [],
+          "types": [
+            "Recipe"
+          ]
+        }
+      ]
+    }
+  }
+}

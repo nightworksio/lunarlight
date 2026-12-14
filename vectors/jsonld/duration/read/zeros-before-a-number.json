@@ -1,0 +1,10 @@
+{
+  "component": "jsonld",
+  "case": "duration/read/zeros-before-a-number",
+  "input": {
+    "text": "PT007M"
+  },
+  "expect": {
+    "ok": "420000000000"
+  }
+}

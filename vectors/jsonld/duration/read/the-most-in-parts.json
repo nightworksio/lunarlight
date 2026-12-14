@@ -1,0 +1,10 @@
+{
+  "component": "jsonld",
+  "case": "duration/read/the-most-in-parts",
+  "input": {
+    "text": "P15250284452471W3DT15H30M7S"
+  },
+  "expect": {
+    "ok": "9223372036854775807000000000"
+  }
+}

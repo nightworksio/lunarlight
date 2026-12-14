@@ -1,0 +1,55 @@
+{
+  "component": "jsonld",
+  "case": "read/raw-line-ends-and-tabs-in-strings-are-taken",
+  "input": {
+    "html": "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>A page</title><script type=\"application/ld+json\">{\r\n  \"@type\": \"FAQPage\",\r\n  \"mainEntity\": [{\"@type\": \"Question\", \"name\": \"Why?\",\r\n    \"acceptedAnswer\": {\"@type\": \"Answer\", \"text\": \"Because\r\nit is.\tTruly.\rYes.\"}}]\r\n}\r\n</script></head><body><h1>A page</h1><p>Its text.</p></body></html>\n"
+  },
+  "expect": {
+    "ok": {
+      "blocks": [
+        {
+          "span": [
+            115,
+            284
+          ],
+          "text": "{\n  \"@type\": \"FAQPage\",\n  \"mainEntity\": [{\"@type\": \"Question\", \"name\": \"Why?\",\n    \"acceptedAnswer\": {\"@type\": \"Answer\", \"text\": \"Because\\nit is.\\tTruly.\\nYes.\"}}]\n}\n"
+        }
+      ],
+      "skipped": [],
+      "stop": null,
+      "nodes": [
+        {
+          "block": 0,
+          "depth": 0,
+          "path": [],
+          "types": [
+            "FAQPage"
+          ]
+        },
+        {
+          "block": 0,
+          "depth": 1,
+          "path": [
+            "mainEntity",
+            0
+          ],
+          "types": [
+            "Question"
+          ]
+        },
+        {
+          "block": 0,
+          "depth": 2,
+          "path": [
+            "mainEntity",
+            0,
+            "acceptedAnswer"
+          ],
+          "types": [
+            "Answer"
+          ]
+        }
+      ]
+    }
+  }
+}

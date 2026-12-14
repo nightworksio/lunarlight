@@ -1,0 +1,10 @@
+{
+  "component": "jsonld",
+  "case": "duration/read/refused/no-number",
+  "input": {
+    "text": "PTH"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

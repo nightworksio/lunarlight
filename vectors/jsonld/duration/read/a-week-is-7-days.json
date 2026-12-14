@@ -1,0 +1,10 @@
+{
+  "component": "jsonld",
+  "case": "duration/read/a-week-is-7-days",
+  "input": {
+    "text": "P2W"
+  },
+  "expect": {
+    "ok": "1209600000000000"
+  }
+}

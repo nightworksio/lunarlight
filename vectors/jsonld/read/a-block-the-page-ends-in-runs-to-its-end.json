@@ -1,0 +1,32 @@
+{
+  "component": "jsonld",
+  "case": "read/a-block-the-page-ends-in-runs-to-its-end",
+  "input": {
+    "html": "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>A page</title><script type=\"application/ld+json\">{\"@type\":\"Recipe\"}\n"
+  },
+  "expect": {
+    "ok": {
+      "blocks": [
+        {
+          "span": [
+            115,
+            134
+          ],
+          "text": "{\"@type\":\"Recipe\"}\n"
+        }
+      ],
+      "skipped": [],
+      "stop": null,
+      "nodes": [
+        {
+          "block": 0,
+          "depth": 0,
+          "path": [],
+          "types": [
+            "Recipe"
+          ]
+        }
+      ]
+    }
+  }
+}

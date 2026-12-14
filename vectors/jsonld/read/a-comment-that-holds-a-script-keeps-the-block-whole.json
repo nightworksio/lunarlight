@@ -1,0 +1,32 @@
+{
+  "component": "jsonld",
+  "case": "read/a-comment-that-holds-a-script-keeps-the-block-whole",
+  "input": {
+    "html": "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>A page</title><script type=\"application/ld+json\">{\"@type\":\"Thing\",\"description\":\"<!--<script>\",\"alternateName\":\"</script>\",\"name\":\"-->\"}</script></head><body><h1>A page</h1><p>Its text.</p></body></html>\n"
+  },
+  "expect": {
+    "ok": {
+      "blocks": [
+        {
+          "span": [
+            115,
+            202
+          ],
+          "text": "{\"@type\":\"Thing\",\"description\":\"<!--<script>\",\"alternateName\":\"</script>\",\"name\":\"-->\"}"
+        }
+      ],
+      "skipped": [],
+      "stop": null,
+      "nodes": [
+        {
+          "block": 0,
+          "depth": 0,
+          "path": [],
+          "types": [
+            "Thing"
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,62 @@
+{
+  "component": "jsonld",
+  "case": "read/every-block-is-read-in-order",
+  "input": {
+    "html": "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>A page</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"BreadcrumbList\",\"itemListElement\":[]}</script><script>var page = \"<p>\";</script><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Recipe\",\"name\":\"Soup\"}</script></head><body><h1>A page</h1><p>Its text.</p></body></html>\n<script type=\"application/ld+json\">{\"@type\":\"Organization\",\"name\":\"After the end\"}</script>"
+  },
+  "expect": {
+    "ok": {
+      "blocks": [
+        {
+          "span": [
+            115,
+            194
+          ],
+          "text": "{\"@context\":\"https://schema.org\",\"@type\":\"BreadcrumbList\",\"itemListElement\":[]}"
+        },
+        {
+          "span": [
+            272,
+            336
+          ],
+          "text": "{\"@context\":\"https://schema.org\",\"@type\":\"Recipe\",\"name\":\"Soup\"}"
+        },
+        {
+          "span": [
+            439,
+            486
+          ],
+          "text": "{\"@type\":\"Organization\",\"name\":\"After the end\"}"
+        }
+      ],
+      "skipped": [],
+      "stop": null,
+      "nodes": [
+        {
+          "block": 0,
+          "depth": 0,
+          "path": [],
+          "types": [
+            "BreadcrumbList"
+          ]
+        },
+        {
+          "block": 1,
+          "depth": 0,
+          "path": [],
+          "types": [
+            "Recipe"
+          ]
+        },
+        {
+          "block": 2,
+          "depth": 0,
+          "path": [],
+          "types": [
+            "Organization"
+          ]
+        }
+      ]
+    }
+  }
+}

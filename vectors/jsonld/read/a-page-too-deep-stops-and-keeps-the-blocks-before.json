@@ -1,0 +1,38 @@
+{
+  "component": "jsonld",
+  "case": "read/a-page-too-deep-stops-and-keeps-the-blocks-before",
+  "input": {
+    "html": "<script type=\"application/ld+json\">{\"@type\":\"Recipe\"}</script><div><div><div><script type=\"application/ld+json\">{\"@type\":\"Product\"}</script>",
+    "options": {
+      "html_depth": 2
+    }
+  },
+  "expect": {
+    "ok": {
+      "blocks": [
+        {
+          "span": [
+            35,
+            53
+          ],
+          "text": "{\"@type\":\"Recipe\"}"
+        }
+      ],
+      "skipped": [],
+      "stop": {
+        "error": "too_deep",
+        "at": 72
+      },
+      "nodes": [
+        {
+          "block": 0,
+          "depth": 0,
+          "path": [],
+          "types": [
+            "Recipe"
+          ]
+        }
+      ]
+    }
+  }
+}

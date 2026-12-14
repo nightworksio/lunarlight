@@ -1,0 +1,10 @@
+{
+  "component": "jsonld",
+  "case": "duration/read/a-month-after-t-is-a-minute",
+  "input": {
+    "text": "PT1M"
+  },
+  "expect": {
+    "ok": "60000000000"
+  }
+}

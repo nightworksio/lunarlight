@@ -1,0 +1,10 @@
+{
+  "component": "jsonld",
+  "case": "duration/read/months",
+  "input": {
+    "text": "P2M"
+  },
+  "expect": {
+    "error": "calendar"
+  }
+}

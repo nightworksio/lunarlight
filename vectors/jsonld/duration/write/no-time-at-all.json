@@ -1,0 +1,10 @@
+{
+  "component": "jsonld",
+  "case": "duration/write/no-time-at-all",
+  "input": {
+    "nanoseconds": "0"
+  },
+  "expect": {
+    "ok": "PT0S"
+  }
+}

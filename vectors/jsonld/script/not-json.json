@@ -1,0 +1,10 @@
+{
+  "component": "jsonld",
+  "case": "script/not-json",
+  "input": {
+    "json": "{\"a\":1"
+  },
+  "expect": {
+    "error": "end"
+  }
+}

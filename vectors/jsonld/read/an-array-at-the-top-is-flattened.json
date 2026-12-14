@@ -1,0 +1,55 @@
+{
+  "component": "jsonld",
+  "case": "read/an-array-at-the-top-is-flattened",
+  "input": {
+    "html": "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>A page</title><script type=\"application/ld+json\">[{\"@context\":\"https://schema.org\",\"@type\":\"BreadcrumbList\",\"itemListElement\":[]},{\"@context\":\"https://schema.org\",\"@type\":\"Product\",\"name\":\"Kettle\",\"offers\":{\"@type\":\"Offer\",\"price\":\"39.95\",\"priceCurrency\":\"EUR\",\"availability\":\"https://schema.org/InStock\"}}]</script></head><body><h1>A page</h1><p>Its text.</p></body></html>\n"
+  },
+  "expect": {
+    "ok": {
+      "blocks": [
+        {
+          "span": [
+            115,
+            373
+          ],
+          "text": "[{\"@context\":\"https://schema.org\",\"@type\":\"BreadcrumbList\",\"itemListElement\":[]},{\"@context\":\"https://schema.org\",\"@type\":\"Product\",\"name\":\"Kettle\",\"offers\":{\"@type\":\"Offer\",\"price\":\"39.95\",\"priceCurrency\":\"EUR\",\"availability\":\"https://schema.org/InStock\"}}]"
+        }
+      ],
+      "skipped": [],
+      "stop": null,
+      "nodes": [
+        {
+          "block": 0,
+          "depth": 0,
+          "path": [
+            0
+          ],
+          "types": [
+            "BreadcrumbList"
+          ]
+        },
+        {
+          "block": 0,
+          "depth": 0,
+          "path": [
+            1
+          ],
+          "types": [
+            "Product"
+          ]
+        },
+        {
+          "block": 0,
+          "depth": 1,
+          "path": [
+            1,
+            "offers"
+          ],
+          "types": [
+            "Offer"
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "jsonld",
+  "case": "duration/read/refused/a-digit-of-another-script",
+  "input": {
+    "text": "PT١H"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

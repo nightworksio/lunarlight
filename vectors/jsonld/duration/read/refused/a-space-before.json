@@ -1,0 +1,10 @@
+{
+  "component": "jsonld",
+  "case": "duration/read/refused/a-space-before",
+  "input": {
+    "text": " PT1H"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

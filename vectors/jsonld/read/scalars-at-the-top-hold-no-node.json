@@ -1,0 +1,30 @@
+{
+  "component": "jsonld",
+  "case": "read/scalars-at-the-top-hold-no-node",
+  "input": {
+    "html": "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>A page</title><script type=\"application/ld+json\">\"Recipe\"</script><script type=\"application/ld+json\">[1,\"two\",null]</script></head><body><h1>A page</h1><p>Its text.</p></body></html>\n"
+  },
+  "expect": {
+    "ok": {
+      "blocks": [
+        {
+          "span": [
+            115,
+            123
+          ],
+          "text": "\"Recipe\""
+        },
+        {
+          "span": [
+            167,
+            181
+          ],
+          "text": "[1,\"two\",null]"
+        }
+      ],
+      "skipped": [],
+      "stop": null,
+      "nodes": []
+    }
+  }
+}

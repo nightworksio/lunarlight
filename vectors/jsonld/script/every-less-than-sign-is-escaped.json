@@ -1,0 +1,13 @@
+{
+  "component": "jsonld",
+  "case": "script/every-less-than-sign-is-escaped",
+  "input": {
+    "json": "{\"@type\":\"Review\",\"reviewBody\":\"</script><script>alert(1)</script><!--\"}"
+  },
+  "expect": {
+    "ok": {
+      "text": "{\"@type\":\"Review\",\"reviewBody\":\"\\u003c/script>\\u003cscript>alert(1)\\u003c/script>\\u003c!--\"}",
+      "element": "<script type=\"application/ld+json\">{\"@type\":\"Review\",\"reviewBody\":\"\\u003c/script>\\u003cscript>alert(1)\\u003c/script>\\u003c!--\"}</script>"
+    }
+  }
+}

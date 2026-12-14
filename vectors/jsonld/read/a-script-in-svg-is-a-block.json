@@ -1,0 +1,32 @@
+{
+  "component": "jsonld",
+  "case": "read/a-script-in-svg-is-a-block",
+  "input": {
+    "html": "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>A page</title></head><body><svg viewBox=\"0 0 1 1\"><script type=\"application/ld+json\">{\"@type\":\"ImageObject\",\"name\":\"logo\"}</script><rect width=\"1\"/></svg></body></html>\n"
+  },
+  "expect": {
+    "ok": {
+      "blocks": [
+        {
+          "span": [
+            151,
+            188
+          ],
+          "text": "{\"@type\":\"ImageObject\",\"name\":\"logo\"}"
+        }
+      ],
+      "skipped": [],
+      "stop": null,
+      "nodes": [
+        {
+          "block": 0,
+          "depth": 0,
+          "path": [],
+          "types": [
+            "ImageObject"
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "jsonld",
+  "case": "duration/read/no-years-and-no-months",
+  "input": {
+    "text": "P0Y0M1D"
+  },
+  "expect": {
+    "ok": "86400000000000"
+  }
+}

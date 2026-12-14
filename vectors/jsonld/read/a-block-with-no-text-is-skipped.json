@@ -1,0 +1,41 @@
+{
+  "component": "jsonld",
+  "case": "read/a-block-with-no-text-is-skipped",
+  "input": {
+    "html": "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>A page</title><script type=\"application/ld+json\"></script><script type=\"application/ld+json\"> \n </script></head><body><h1>A page</h1><p>Its text.</p></body></html>\n"
+  },
+  "expect": {
+    "ok": {
+      "blocks": [
+        {
+          "span": [
+            115,
+            115
+          ],
+          "text": ""
+        },
+        {
+          "span": [
+            159,
+            162
+          ],
+          "text": " \n "
+        }
+      ],
+      "skipped": [
+        {
+          "block": 0,
+          "error": "end",
+          "at": 0
+        },
+        {
+          "block": 1,
+          "error": "end",
+          "at": 3
+        }
+      ],
+      "stop": null,
+      "nodes": []
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "jsonld",
+  "case": "duration/read/lower-case-letters",
+  "input": {
+    "text": "pt1h30m"
+  },
+  "expect": {
+    "ok": "5400000000000"
+  }
+}

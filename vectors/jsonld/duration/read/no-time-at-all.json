@@ -1,0 +1,10 @@
+{
+  "component": "jsonld",
+  "case": "duration/read/no-time-at-all",
+  "input": {
+    "text": "PT0S"
+  },
+  "expect": {
+    "ok": "0"
+  }
+}

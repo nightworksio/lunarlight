@@ -1,0 +1,13 @@
+{
+  "component": "jsonld",
+  "case": "script/the-rest-is-kept-as-it-is-written",
+  "input": {
+    "json": "{\n  \"a\": \"x > y & z\",\n  \"b\": [1.50, \"\\u003c\", \"\\/\"]\n}\n"
+  },
+  "expect": {
+    "ok": {
+      "text": "{\n  \"a\": \"x > y & z\",\n  \"b\": [1.50, \"\\u003c\", \"\\/\"]\n}\n",
+      "element": "<script type=\"application/ld+json\">{\n  \"a\": \"x > y & z\",\n  \"b\": [1.50, \"\\u003c\", \"\\/\"]\n}\n</script>"
+    }
+  }
+}

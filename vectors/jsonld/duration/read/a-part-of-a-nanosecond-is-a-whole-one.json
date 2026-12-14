@@ -1,0 +1,10 @@
+{
+  "component": "jsonld",
+  "case": "duration/read/a-part-of-a-nanosecond-is-a-whole-one",
+  "input": {
+    "text": "PT0.0000000001S"
+  },
+  "expect": {
+    "ok": "1"
+  }
+}

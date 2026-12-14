@@ -1,0 +1,64 @@
+{
+  "component": "jsonld",
+  "case": "read/a-recipe-in-the-head",
+  "input": {
+    "html": "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>A page</title><script type=\"application/ld+json\">{\n  \"@context\": \"https://schema.org\",\n  \"@type\": \"Recipe\",\n  \"name\": \"Pea soup\",\n  \"recipeYield\": \"4\",\n  \"prepTime\": \"PT20M\",\n  \"cookTime\": \"PT1H30M\",\n  \"recipeIngredient\": [\"500 g split peas\", \"1 onion\"],\n  \"recipeInstructions\": [\n    {\"@type\": \"HowToStep\", \"text\": \"Soak the peas.\"},\n    {\"@type\": \"HowToStep\", \"text\": \"Simmer for an hour and a half.\"}\n  ],\n  \"aggregateRating\": {\"@type\": \"AggregateRating\", \"ratingValue\": \"4.5\", \"ratingCount\": 12}\n}</script></head><body><h1>A page</h1><p>Its text.</p></body></html>\n"
+  },
+  "expect": {
+    "ok": {
+      "blocks": [
+        {
+          "span": [
+            115,
+            567
+          ],
+          "text": "{\n  \"@context\": \"https://schema.org\",\n  \"@type\": \"Recipe\",\n  \"name\": \"Pea soup\",\n  \"recipeYield\": \"4\",\n  \"prepTime\": \"PT20M\",\n  \"cookTime\": \"PT1H30M\",\n  \"recipeIngredient\": [\"500 g split peas\", \"1 onion\"],\n  \"recipeInstructions\": [\n    {\"@type\": \"HowToStep\", \"text\": \"Soak the peas.\"},\n    {\"@type\": \"HowToStep\", \"text\": \"Simmer for an hour and a half.\"}\n  ],\n  \"aggregateRating\": {\"@type\": \"AggregateRating\", \"ratingValue\": \"4.5\", \"ratingCount\": 12}\n}"
+        }
+      ],
+      "skipped": [],
+      "stop": null,
+      "nodes": [
+        {
+          "block": 0,
+          "depth": 0,
+          "path": [],
+          "types": [
+            "Recipe"
+          ]
+        },
+        {
+          "block": 0,
+          "depth": 1,
+          "path": [
+            "recipeInstructions",
+            0
+          ],
+          "types": [
+            "HowToStep"
+          ]
+        },
+        {
+          "block": 0,
+          "depth": 1,
+          "path": [
+            "recipeInstructions",
+            1
+          ],
+          "types": [
+            "HowToStep"
+          ]
+        },
+        {
+          "block": 0,
+          "depth": 1,
+          "path": [
+            "aggregateRating"
+          ],
+          "types": [
+            "AggregateRating"
+          ]
+        }
+      ]
+    }
+  }
+}

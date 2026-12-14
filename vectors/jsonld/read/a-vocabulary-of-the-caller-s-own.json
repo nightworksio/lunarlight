@@ -1,0 +1,59 @@
+{
+  "component": "jsonld",
+  "case": "read/a-vocabulary-of-the-caller-s-own",
+  "input": {
+    "html": "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>A page</title><script type=\"application/ld+json\">[{\"@type\":\"https://example.com/vocab/Recipe\"},{\"@type\":\"https://schema.org/Recipe\"},{\"@type\":\"https://example.com/vocab/\"}]</script></head><body><h1>A page</h1><p>Its text.</p></body></html>\n",
+    "options": {
+      "vocabularies": [
+        "https://example.com/vocab/"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "blocks": [
+        {
+          "span": [
+            115,
+            238
+          ],
+          "text": "[{\"@type\":\"https://example.com/vocab/Recipe\"},{\"@type\":\"https://schema.org/Recipe\"},{\"@type\":\"https://example.com/vocab/\"}]"
+        }
+      ],
+      "skipped": [],
+      "stop": null,
+      "nodes": [
+        {
+          "block": 0,
+          "depth": 0,
+          "path": [
+            0
+          ],
+          "types": [
+            "Recipe"
+          ]
+        },
+        {
+          "block": 0,
+          "depth": 0,
+          "path": [
+            1
+          ],
+          "types": [
+            "https://schema.org/Recipe"
+          ]
+        },
+        {
+          "block": 0,
+          "depth": 0,
+          "path": [
+            2
+          ],
+          "types": [
+            "https://example.com/vocab/"
+          ]
+        }
+      ]
+    }
+  }
+}

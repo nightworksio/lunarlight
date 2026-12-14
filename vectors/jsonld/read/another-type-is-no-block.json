@@ -1,0 +1,30 @@
+{
+  "component": "jsonld",
+  "case": "read/another-type-is-no-block",
+  "input": {
+    "html": "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>A page</title><script>{\"a\":1}</script><script type=\"application/json\">{\"a\":2}</script><script type=\"application/ld+json; charset=utf-8\">{\"a\":3}</script><script type=\"text/plain\" type=\"application/ld+json\">{\"a\":4}</script><script data-type=\"application/ld+json\">{\"a\":5}</script><scripts type=\"application/ld+json\">{\"a\":6}</scripts><script type=\"application/ld+json\">{\"a\":7}</script></head><body><h1>A page</h1><p>Its text.</p></body></html>\n"
+  },
+  "expect": {
+    "ok": {
+      "blocks": [
+        {
+          "span": [
+            431,
+            438
+          ],
+          "text": "{\"a\":7}"
+        }
+      ],
+      "skipped": [],
+      "stop": null,
+      "nodes": [
+        {
+          "block": 0,
+          "depth": 0,
+          "path": [],
+          "types": []
+        }
+      ]
+    }
+  }
+}

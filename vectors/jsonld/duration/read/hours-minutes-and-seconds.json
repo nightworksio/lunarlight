@@ -1,0 +1,10 @@
+{
+  "component": "jsonld",
+  "case": "duration/read/hours-minutes-and-seconds",
+  "input": {
+    "text": "PT1H2M3S"
+  },
+  "expect": {
+    "ok": "3723000000000"
+  }
+}

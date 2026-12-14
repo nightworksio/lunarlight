@@ -1,0 +1,29 @@
+{
+  "component": "jsonld",
+  "case": "read/another-control-character-in-a-string-is-refused",
+  "input": {
+    "html": "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>A page</title><script type=\"application/ld+json\">{\"name\":\"a\u0001b\"}</script></head><body><h1>A page</h1><p>Its text.</p></body></html>\n"
+  },
+  "expect": {
+    "ok": {
+      "blocks": [
+        {
+          "span": [
+            115,
+            129
+          ],
+          "text": "{\"name\":\"a\u0001b\"}"
+        }
+      ],
+      "skipped": [
+        {
+          "block": 0,
+          "error": "control",
+          "at": 10
+        }
+      ],
+      "stop": null,
+      "nodes": []
+    }
+  }
+}

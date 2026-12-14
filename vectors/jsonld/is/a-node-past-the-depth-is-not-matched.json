@@ -1,0 +1,42 @@
+{
+  "component": "jsonld",
+  "case": "is/a-node-past-the-depth-is-not-matched",
+  "input": {
+    "html": "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>A page</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@graph\":[{\"@type\":\"WebPage\",\"mainEntity\":{\"@type\":\"Recipe\",\"name\":\"a\"}},{\"@type\":[\"Thing\",\"Recipe\"]},{\"@type\":\"https://schema.org/Recipe\"},{\"@type\":\"http://schema.org/Recipe\"},{\"@type\":\"recipe\"},{\"@type\":\"https://example.com/Recipe\"}]}</script><script type=\"application/ld+json\">[{\"@type\":\"Product\"},{\"@type\":\"Recipe\"}]</script></head><body><h1>A page</h1><p>Its text.</p></body></html>\n",
+    "name": "Recipe",
+    "options": {
+      "depth": 0
+    }
+  },
+  "expect": {
+    "ok": [
+      {
+        "block": 0,
+        "path": [
+          "@graph",
+          1
+        ]
+      },
+      {
+        "block": 0,
+        "path": [
+          "@graph",
+          2
+        ]
+      },
+      {
+        "block": 0,
+        "path": [
+          "@graph",
+          3
+        ]
+      },
+      {
+        "block": 1,
+        "path": [
+          1
+        ]
+      }
+    ]
+  }
+}

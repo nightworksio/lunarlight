@@ -1,0 +1,10 @@
+{
+  "component": "jsonld",
+  "case": "duration/read/a-nanosecond",
+  "input": {
+    "text": "PT0.000000001S"
+  },
+  "expect": {
+    "ok": "1"
+  }
+}

@@ -1,0 +1,64 @@
+{
+  "component": "jsonld",
+  "case": "read/a-graph-inside-a-member-is-as-deep-as-the-member",
+  "input": {
+    "html": "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>A page</title><script type=\"application/ld+json\">{\"@type\":\"Dataset\",\"hasPart\":{\"@graph\":[{\"@type\":\"Dataset\",\"name\":\"a\"},{\"@type\":\"Dataset\",\"name\":\"b\"}]}}</script></head><body><h1>A page</h1><p>Its text.</p></body></html>\n"
+  },
+  "expect": {
+    "ok": {
+      "blocks": [
+        {
+          "span": [
+            115,
+            219
+          ],
+          "text": "{\"@type\":\"Dataset\",\"hasPart\":{\"@graph\":[{\"@type\":\"Dataset\",\"name\":\"a\"},{\"@type\":\"Dataset\",\"name\":\"b\"}]}}"
+        }
+      ],
+      "skipped": [],
+      "stop": null,
+      "nodes": [
+        {
+          "block": 0,
+          "depth": 0,
+          "path": [],
+          "types": [
+            "Dataset"
+          ]
+        },
+        {
+          "block": 0,
+          "depth": 1,
+          "path": [
+            "hasPart"
+          ],
+          "types": []
+        },
+        {
+          "block": 0,
+          "depth": 1,
+          "path": [
+            "hasPart",
+            "@graph",
+            0
+          ],
+          "types": [
+            "Dataset"
+          ]
+        },
+        {
+          "block": 0,
+          "depth": 1,
+          "path": [
+            "hasPart",
+            "@graph",
+            1
+          ],
+          "types": [
+            "Dataset"
+          ]
+        }
+      ]
+    }
+  }
+}

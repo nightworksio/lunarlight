@@ -1,0 +1,32 @@
+{
+  "component": "jsonld",
+  "case": "read/references-in-a-block-are-read",
+  "input": {
+    "html": "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>A page</title><script type=\"application/ld+json\">{\"@type\":\"Organization\",\"name\":\"Tom &amp; Jerry&#39;s\",\"url\":\"https://a.example/?b=1&amp;c=2\",\"slogan\":\"&lt;b&gt;Fresh&lt;/b&gt; &hellip;&nbsp;daily\"}</script></head><body><h1>A page</h1><p>Its text.</p></body></html>\n"
+  },
+  "expect": {
+    "ok": {
+      "blocks": [
+        {
+          "span": [
+            115,
+            265
+          ],
+          "text": "{\"@type\":\"Organization\",\"name\":\"Tom & Jerry's\",\"url\":\"https://a.example/?b=1&c=2\",\"slogan\":\"<b>Fresh</b> … daily\"}"
+        }
+      ],
+      "skipped": [],
+      "stop": null,
+      "nodes": [
+        {
+          "block": 0,
+          "depth": 0,
+          "path": [],
+          "types": [
+            "Organization"
+          ]
+        }
+      ]
+    }
+  }
+}

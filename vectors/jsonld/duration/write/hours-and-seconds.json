@@ -1,0 +1,10 @@
+{
+  "component": "jsonld",
+  "case": "duration/write/hours-and-seconds",
+  "input": {
+    "nanoseconds": "3603000000000"
+  },
+  "expect": {
+    "ok": "PT1H3S"
+  }
+}

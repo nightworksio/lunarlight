@@ -1,0 +1,10 @@
+{
+  "component": "jsonld",
+  "case": "duration/read/weeks-and-days",
+  "input": {
+    "text": "P1W1D"
+  },
+  "expect": {
+    "ok": "691200000000000"
+  }
+}

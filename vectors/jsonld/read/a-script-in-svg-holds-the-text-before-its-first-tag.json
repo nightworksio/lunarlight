@@ -1,0 +1,29 @@
+{
+  "component": "jsonld",
+  "case": "read/a-script-in-svg-holds-the-text-before-its-first-tag",
+  "input": {
+    "html": "<svg><script type=\"application/ld+json\">{\"@type\":\"Thing\"<desc/>}</script></svg>"
+  },
+  "expect": {
+    "ok": {
+      "blocks": [
+        {
+          "span": [
+            40,
+            56
+          ],
+          "text": "{\"@type\":\"Thing\""
+        }
+      ],
+      "skipped": [
+        {
+          "block": 0,
+          "error": "end",
+          "at": 16
+        }
+      ],
+      "stop": null,
+      "nodes": []
+    }
+  }
+}

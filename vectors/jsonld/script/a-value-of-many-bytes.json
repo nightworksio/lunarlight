@@ -1,0 +1,13 @@
+{
+  "component": "jsonld",
+  "case": "script/a-value-of-many-bytes",
+  "input": {
+    "json": "{\"name\":\"één <pan> 🍲\"}"
+  },
+  "expect": {
+    "ok": {
+      "text": "{\"name\":\"één \\u003cpan> 🍲\"}",
+      "element": "<script type=\"application/ld+json\">{\"name\":\"één \\u003cpan> 🍲\"}</script>"
+    }
+  }
+}

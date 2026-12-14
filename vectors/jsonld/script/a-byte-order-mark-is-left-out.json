@@ -1,0 +1,13 @@
+{
+  "component": "jsonld",
+  "case": "script/a-byte-order-mark-is-left-out",
+  "input": {
+    "json": "\ufeff[1]"
+  },
+  "expect": {
+    "ok": {
+      "text": "[1]",
+      "element": "<script type=\"application/ld+json\">[1]</script>"
+    }
+  }
+}

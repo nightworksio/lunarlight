@@ -1,0 +1,10 @@
+{
+  "component": "jsonld",
+  "case": "duration/read/past-64-bits",
+  "input": {
+    "text": "PT18446744073709551616S"
+  },
+  "expect": {
+    "error": "too_long"
+  }
+}

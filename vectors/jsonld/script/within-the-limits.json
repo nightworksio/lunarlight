@@ -1,0 +1,17 @@
+{
+  "component": "jsonld",
+  "case": "script/within-the-limits",
+  "input": {
+    "json": "[[1]]",
+    "limits": {
+      "bytes": 5,
+      "depth": 2
+    }
+  },
+  "expect": {
+    "ok": {
+      "text": "[[1]]",
+      "element": "<script type=\"application/ld+json\">[[1]]</script>"
+    }
+  }
+}

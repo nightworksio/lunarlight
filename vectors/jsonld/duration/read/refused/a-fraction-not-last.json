@@ -1,0 +1,10 @@
+{
+  "component": "jsonld",
+  "case": "duration/read/refused/a-fraction-not-last",
+  "input": {
+    "text": "PT1.5H30M"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

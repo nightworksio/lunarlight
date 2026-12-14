@@ -1,0 +1,99 @@
+{
+  "component": "jsonld",
+  "case": "read/a-graph-is-flattened",
+  "input": {
+    "html": "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>A page</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@graph\":[\n{\"@type\":\"WebPage\",\"@id\":\"https://shop.example/#page\",\"url\":\"https://shop.example/\",\"breadcrumb\":{\"@id\":\"https://shop.example/#crumbs\"}},\n{\"@type\":\"BreadcrumbList\",\"@id\":\"https://shop.example/#crumbs\",\"itemListElement\":[{\"@type\":\"ListItem\",\"position\":1,\"name\":\"Home\"}]},\n{\"@type\":[\"Organization\",\"Brand\"],\"@id\":\"https://shop.example/#org\",\"name\":\"Shop\",\"logo\":{\"@type\":\"ImageObject\",\"url\":\"https://shop.example/logo.png\"}}\n]}</script></head><body><h1>A page</h1><p>Its text.</p></body></html>\n"
+  },
+  "expect": {
+    "ok": {
+      "blocks": [
+        {
+          "span": [
+            115,
+            584
+          ],
+          "text": "{\"@context\":\"https://schema.org\",\"@graph\":[\n{\"@type\":\"WebPage\",\"@id\":\"https://shop.example/#page\",\"url\":\"https://shop.example/\",\"breadcrumb\":{\"@id\":\"https://shop.example/#crumbs\"}},\n{\"@type\":\"BreadcrumbList\",\"@id\":\"https://shop.example/#crumbs\",\"itemListElement\":[{\"@type\":\"ListItem\",\"position\":1,\"name\":\"Home\"}]},\n{\"@type\":[\"Organization\",\"Brand\"],\"@id\":\"https://shop.example/#org\",\"name\":\"Shop\",\"logo\":{\"@type\":\"ImageObject\",\"url\":\"https://shop.example/logo.png\"}}\n]}"
+        }
+      ],
+      "skipped": [],
+      "stop": null,
+      "nodes": [
+        {
+          "block": 0,
+          "depth": 0,
+          "path": [],
+          "types": []
+        },
+        {
+          "block": 0,
+          "depth": 0,
+          "path": [
+            "@graph",
+            0
+          ],
+          "types": [
+            "WebPage"
+          ]
+        },
+        {
+          "block": 0,
+          "depth": 1,
+          "path": [
+            "@graph",
+            0,
+            "breadcrumb"
+          ],
+          "types": []
+        },
+        {
+          "block": 0,
+          "depth": 0,
+          "path": [
+            "@graph",
+            1
+          ],
+          "types": [
+            "BreadcrumbList"
+          ]
+        },
+        {
+          "block": 0,
+          "depth": 1,
+          "path": [
+            "@graph",
+            1,
+            "itemListElement",
+            0
+          ],
+          "types": [
+            "ListItem"
+          ]
+        },
+        {
+          "block": 0,
+          "depth": 0,
+          "path": [
+            "@graph",
+            2
+          ],
+          "types": [
+            "Organization",
+            "Brand"
+          ]
+        },
+        {
+          "block": 0,
+          "depth": 1,
+          "path": [
+            "@graph",
+            2,
+            "logo"
+          ],
+          "types": [
+            "ImageObject"
+          ]
+        }
+      ]
+    }
+  }
+}

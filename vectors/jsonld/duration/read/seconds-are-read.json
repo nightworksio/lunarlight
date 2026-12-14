@@ -1,0 +1,10 @@
+{
+  "component": "jsonld",
+  "case": "duration/read/seconds-are-read",
+  "input": {
+    "text": "PT45S"
+  },
+  "expect": {
+    "ok": "45000000000"
+  }
+}

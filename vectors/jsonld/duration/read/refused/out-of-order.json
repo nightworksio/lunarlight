@@ -1,0 +1,10 @@
+{
+  "component": "jsonld",
+  "case": "duration/read/refused/out-of-order",
+  "input": {
+    "text": "PT1M1H"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

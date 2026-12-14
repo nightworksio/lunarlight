@@ -1,0 +1,10 @@
+{
+  "component": "jsonld",
+  "case": "duration/read/a-second-past-the-most",
+  "input": {
+    "text": "P15250284452471W3DT15H30M8S"
+  },
+  "expect": {
+    "error": "too_long"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "jsonld",
+  "case": "script/something-after-the-value",
+  "input": {
+    "json": "{} <"
+  },
+  "expect": {
+    "error": "trailing"
+  }
+}

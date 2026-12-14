@@ -1,0 +1,10 @@
+{
+  "component": "jsonld",
+  "case": "duration/read/refused/a-letter-twice",
+  "input": {
+    "text": "PT1H1H"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

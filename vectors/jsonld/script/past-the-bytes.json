@@ -1,0 +1,14 @@
+{
+  "component": "jsonld",
+  "case": "script/past-the-bytes",
+  "input": {
+    "json": "[1]",
+    "limits": {
+      "bytes": 2,
+      "depth": 128
+    }
+  },
+  "expect": {
+    "error": "too_large"
+  }
+}

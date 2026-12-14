@@ -1,0 +1,11 @@
+{
+  "component": "jsonld",
+  "case": "is/nothing-matches-a-name-no-node-has",
+  "input": {
+    "html": "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>A page</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@graph\":[{\"@type\":\"WebPage\",\"mainEntity\":{\"@type\":\"Recipe\",\"name\":\"a\"}},{\"@type\":[\"Thing\",\"Recipe\"]},{\"@type\":\"https://schema.org/Recipe\"},{\"@type\":\"http://schema.org/Recipe\"},{\"@type\":\"recipe\"},{\"@type\":\"https://example.com/Recipe\"}]}</script><script type=\"application/ld+json\">[{\"@type\":\"Product\"},{\"@type\":\"Recipe\"}]</script></head><body><h1>A page</h1><p>Its text.</p></body></html>\n",
+    "name": "Event"
+  },
+  "expect": {
+    "ok": []
+  }
+}

@@ -1,0 +1,95 @@
+{
+  "component": "jsonld",
+  "case": "read/the-type-is-read-in-any-case-with-space-around-it",
+  "input": {
+    "html": "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>A page</title><SCRIPT TYPE=\"Application/LD+JSON\">{\"a\":1}</SCRIPT><script type=\" application/ld+json\t\n\">{\"a\":2}</Script ><script type=application/ld+json>{\"a\":3}</script><script id=\"x\" type='application/ld+json' nonce=\"n\">{\"a\":4}</script><script type=\"application&#47;ld+json\">{\"a\":5}</script><script type=\"application/ld+json\" type=\"text/plain\">{\"a\":6}</script></head><body><h1>A page</h1><p>Its text.</p></body></html>\n"
+  },
+  "expect": {
+    "ok": {
+      "blocks": [
+        {
+          "span": [
+            115,
+            122
+          ],
+          "text": "{\"a\":1}"
+        },
+        {
+          "span": [
+            169,
+            176
+          ],
+          "text": "{\"a\":2}"
+        },
+        {
+          "span": [
+            219,
+            226
+          ],
+          "text": "{\"a\":3}"
+        },
+        {
+          "span": [
+            287,
+            294
+          ],
+          "text": "{\"a\":4}"
+        },
+        {
+          "span": [
+            342,
+            349
+          ],
+          "text": "{\"a\":5}"
+        },
+        {
+          "span": [
+            411,
+            418
+          ],
+          "text": "{\"a\":6}"
+        }
+      ],
+      "skipped": [],
+      "stop": null,
+      "nodes": [
+        {
+          "block": 0,
+          "depth": 0,
+          "path": [],
+          "types": []
+        },
+        {
+          "block": 1,
+          "depth": 0,
+          "path": [],
+          "types": []
+        },
+        {
+          "block": 2,
+          "depth": 0,
+          "path": [],
+          "types": []
+        },
+        {
+          "block": 3,
+          "depth": 0,
+          "path": [],
+          "types": []
+        },
+        {
+          "block": 4,
+          "depth": 0,
+          "path": [],
+          "types": []
+        },
+        {
+          "block": 5,
+          "depth": 0,
+          "path": [],
+          "types": []
+        }
+      ]
+    }
+  }
+}

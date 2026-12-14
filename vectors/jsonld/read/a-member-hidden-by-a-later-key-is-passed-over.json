@@ -1,0 +1,42 @@
+{
+  "component": "jsonld",
+  "case": "read/a-member-hidden-by-a-later-key-is-passed-over",
+  "input": {
+    "html": "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>A page</title><script type=\"application/ld+json\">{\"@type\":\"Product\",\"offers\":{\"@type\":\"Offer\",\"price\":\"1\"},\"offers\":{\"@type\":\"AggregateOffer\",\"lowPrice\":\"2\"},\"@type\":\"IndividualProduct\"}</script></head><body><h1>A page</h1><p>Its text.</p></body></html>\n"
+  },
+  "expect": {
+    "ok": {
+      "blocks": [
+        {
+          "span": [
+            115,
+            252
+          ],
+          "text": "{\"@type\":\"Product\",\"offers\":{\"@type\":\"Offer\",\"price\":\"1\"},\"offers\":{\"@type\":\"AggregateOffer\",\"lowPrice\":\"2\"},\"@type\":\"IndividualProduct\"}"
+        }
+      ],
+      "skipped": [],
+      "stop": null,
+      "nodes": [
+        {
+          "block": 0,
+          "depth": 0,
+          "path": [],
+          "types": [
+            "IndividualProduct"
+          ]
+        },
+        {
+          "block": 0,
+          "depth": 1,
+          "path": [
+            "offers"
+          ],
+          "types": [
+            "AggregateOffer"
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,78 @@
+{
+  "component": "jsonld",
+  "case": "read/a-member-s-value-is-a-step-deeper",
+  "input": {
+    "html": "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>A page</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"WebPage\",\"name\":\"Soup\",\"mainEntity\":{\"@type\":\"Recipe\",\"name\":\"Soup\",\"author\":{\"@type\":\"Person\",\"name\":\"A. Cook\",\"worksFor\":{\"@type\":\"Organization\",\"name\":\"Kitchen\",\"address\":{\"@type\":\"PostalAddress\",\"addressCountry\":\"NL\"}}}}}</script></head><body><h1>A page</h1><p>Its text.</p></body></html>\n"
+  },
+  "expect": {
+    "ok": {
+      "blocks": [
+        {
+          "span": [
+            115,
+            382
+          ],
+          "text": "{\"@context\":\"https://schema.org\",\"@type\":\"WebPage\",\"name\":\"Soup\",\"mainEntity\":{\"@type\":\"Recipe\",\"name\":\"Soup\",\"author\":{\"@type\":\"Person\",\"name\":\"A. Cook\",\"worksFor\":{\"@type\":\"Organization\",\"name\":\"Kitchen\",\"address\":{\"@type\":\"PostalAddress\",\"addressCountry\":\"NL\"}}}}}"
+        }
+      ],
+      "skipped": [],
+      "stop": null,
+      "nodes": [
+        {
+          "block": 0,
+          "depth": 0,
+          "path": [],
+          "types": [
+            "WebPage"
+          ]
+        },
+        {
+          "block": 0,
+          "depth": 1,
+          "path": [
+            "mainEntity"
+          ],
+          "types": [
+            "Recipe"
+          ]
+        },
+        {
+          "block": 0,
+          "depth": 2,
+          "path": [
+            "mainEntity",
+            "author"
+          ],
+          "types": [
+            "Person"
+          ]
+        },
+        {
+          "block": 0,
+          "depth": 3,
+          "path": [
+            "mainEntity",
+            "author",
+            "worksFor"
+          ],
+          "types": [
+            "Organization"
+          ]
+        },
+        {
+          "block": 0,
+          "depth": 4,
+          "path": [
+            "mainEntity",
+            "author",
+            "worksFor",
+            "address"
+          ],
+          "types": [
+            "PostalAddress"
+          ]
+        }
+      ]
+    }
+  }
+}

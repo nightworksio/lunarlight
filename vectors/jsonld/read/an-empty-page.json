@@ -1,0 +1,15 @@
+{
+  "component": "jsonld",
+  "case": "read/an-empty-page",
+  "input": {
+    "html": ""
+  },
+  "expect": {
+    "ok": {
+      "blocks": [],
+      "skipped": [],
+      "stop": null,
+      "nodes": []
+    }
+  }
+}

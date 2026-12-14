@@ -1,0 +1,10 @@
+{
+  "component": "jsonld",
+  "case": "duration/read/refused/days-after-weeks-before",
+  "input": {
+    "text": "P1D1W"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

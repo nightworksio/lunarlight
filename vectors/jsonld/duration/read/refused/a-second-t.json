@@ -1,0 +1,10 @@
+{
+  "component": "jsonld",
+  "case": "duration/read/refused/a-second-t",
+  "input": {
+    "text": "PT1HT1M"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

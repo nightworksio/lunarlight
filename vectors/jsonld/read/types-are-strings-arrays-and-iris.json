@@ -1,0 +1,126 @@
+{
+  "component": "jsonld",
+  "case": "read/types-are-strings-arrays-and-iris",
+  "input": {
+    "html": "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>A page</title><script type=\"application/ld+json\">[{\"@type\":\"Recipe\"},{\"@type\":[\"Thing\",\"https://schema.org/Recipe\",3,null]},{\"@type\":\"http://schema.org/Recipe\"},{\"@type\":\"https://example.com/vocab/Recipe\"},{\"@type\":\"https://schema.org/\"},{\"@type\":\"schema:Recipe\"},{\"@type\":{\"@id\":\"Recipe\"}},{\"@type\":null},{\"name\":\"none\"},{\"@type\":[]}]</script></head><body><h1>A page</h1><p>Its text.</p></body></html>\n"
+  },
+  "expect": {
+    "ok": {
+      "blocks": [
+        {
+          "span": [
+            115,
+            401
+          ],
+          "text": "[{\"@type\":\"Recipe\"},{\"@type\":[\"Thing\",\"https://schema.org/Recipe\",3,null]},{\"@type\":\"http://schema.org/Recipe\"},{\"@type\":\"https://example.com/vocab/Recipe\"},{\"@type\":\"https://schema.org/\"},{\"@type\":\"schema:Recipe\"},{\"@type\":{\"@id\":\"Recipe\"}},{\"@type\":null},{\"name\":\"none\"},{\"@type\":[]}]"
+        }
+      ],
+      "skipped": [],
+      "stop": null,
+      "nodes": [
+        {
+          "block": 0,
+          "depth": 0,
+          "path": [
+            0
+          ],
+          "types": [
+            "Recipe"
+          ]
+        },
+        {
+          "block": 0,
+          "depth": 0,
+          "path": [
+            1
+          ],
+          "types": [
+            "Thing",
+            "Recipe"
+          ]
+        },
+        {
+          "block": 0,
+          "depth": 0,
+          "path": [
+            2
+          ],
+          "types": [
+            "Recipe"
+          ]
+        },
+        {
+          "block": 0,
+          "depth": 0,
+          "path": [
+            3
+          ],
+          "types": [
+            "https://example.com/vocab/Recipe"
+          ]
+        },
+        {
+          "block": 0,
+          "depth": 0,
+          "path": [
+            4
+          ],
+          "types": [
+            "https://schema.org/"
+          ]
+        },
+        {
+          "block": 0,
+          "depth": 0,
+          "path": [
+            5
+          ],
+          "types": [
+            "schema:Recipe"
+          ]
+        },
+        {
+          "block": 0,
+          "depth": 0,
+          "path": [
+            6
+          ],
+          "types": []
+        },
+        {
+          "block": 0,
+          "depth": 1,
+          "path": [
+            6,
+            "@type"
+          ],
+          "types": []
+        },
+        {
+          "block": 0,
+          "depth": 0,
+          "path": [
+            7
+          ],
+          "types": []
+        },
+        {
+          "block": 0,
+          "depth": 0,
+          "path": [
+            8
+          ],
+          "types": []
+        },
+        {
+          "block": 0,
+          "depth": 0,
+          "path": [
+            9
+          ],
+          "types": []
+        }
+      ]
+    }
+  }
+}
