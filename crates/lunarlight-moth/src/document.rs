@@ -1,7 +1,7 @@
 //! A refusal the application names no code for, written as an RFC 9457
 //! problem document.
 
-use lunarlight_json::quoted;
+use lunarlight_json::New;
 
 use crate::refusal::Refusal;
 
@@ -9,29 +9,21 @@ use crate::refusal::Refusal;
 /// §4.2.1 has it.
 const BLANK: &str = "about:blank";
 
-/// A JSON object of `members`, each a name and its value written as JSON
-/// already, in their order.
-fn object(members: &[(&str, String)]) -> String {
-    let written: Vec<String> = members
-        .iter()
-        .map(|(name, value)| format!("{}:{value}", quoted(name)))
-        .collect();
-    format!("{{{}}}", written.join(","))
-}
-
 /// The document of `refusal` where the application names no code of its
 /// own for it: of the type `about:blank`, whose title is its status's
 /// reason, as RFC 9457 §4.2.1 has it, its own sentence the detail and its
 /// kind beside it, for a client that tells one refusal from another.
 pub(crate) fn blank(refusal: &Refusal) -> String {
     let status = refusal.status();
-    object(&[
-        ("type", quoted(BLANK)),
-        ("title", quoted(status.canonical_reason().unwrap_or_default())),
-        ("status", status.as_u16().to_string()),
-        ("detail", quoted(&refusal.to_string())),
-        ("kind", quoted(refusal.kind())),
+    let (code, detail) = (status.as_u16().to_string(), refusal.to_string());
+    New::Object(vec![
+        ("type", New::String(BLANK)),
+        ("title", New::String(status.canonical_reason().unwrap_or_default())),
+        ("status", New::Number(&code)),
+        ("detail", New::String(&detail)),
+        ("kind", New::String(refusal.kind())),
     ])
+    .compact()
 }
 
 #[cfg(test)]
