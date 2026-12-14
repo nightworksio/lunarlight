@@ -3,6 +3,7 @@ package messageformat_test
 import (
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -465,6 +466,23 @@ func heldSelection(given any) (messageformat.Selection, bool) {
 	return selection, matched
 }
 
+// misanswering is what this package refuses an answer of a function's
+// with where it has no shape an answer has, each of which the bridge
+// refuses as a `request`.
+var misanswering = regexp.MustCompile(`^(a function resolves to a value` +
+	`|.+ is no kind of error a function gives` +
+	`|.+ is no direction; it is ltr or rtl` +
+	`|a message takes a text, a list of texts or a number, not .+)$`)
+
+// misanswered is whether err is this package's refusal of an answer in no
+// shape an answer has. A refusal said otherwise, such as of a number no
+// message is given, which is a Request error here too, is of another kind,
+// and fails the vector.
+func misanswered(err error) bool {
+	var said *lunarlight.Error
+	return errors.As(err, &said) && said.Kind() == lunarlight.Request && misanswering.MatchString(said.Error())
+}
+
 // operandNumber is the number a conformance function is called on, and a
 // bad operand where the value is none.
 func operandNumber(value any) (messageformat.Number, error) {
@@ -558,9 +576,7 @@ func formatted(asked map[string]any, syntax messageformat.Syntax, expected map[s
 	default:
 		written, err := formatter.Format(message, values)
 		switch {
-		case errors.Is(err, lunarlight.ErrRequest):
-			// An answer of a function's in no shape an answer has is
-			// refused by a `request` error, as the bridge refuses it.
+		case misanswered(err):
 			refusal = lunarlight.Request
 		case err != nil:
 			return nil, err
