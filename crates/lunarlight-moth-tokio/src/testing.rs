@@ -1,0 +1,68 @@
+//! What the tests of several modules share.
+
+use std::sync::{Arc, Mutex};
+
+use lunarlight_redact::Redactor;
+
+use crate::notes::{Note, Notes};
+
+/// The notes a test reads back.
+pub(crate) type Kept = Arc<Mutex<Vec<Note>>>;
+
+/// Notes written into a list, through `redactor`.
+pub(crate) fn kept(redactor: Option<Redactor>) -> (Notes, Kept) {
+    let written = Arc::new(Mutex::new(Vec::new()));
+    let into = Arc::clone(&written);
+    let notes = Notes {
+        sink: Arc::new(move |note: &Note| into.lock().unwrap().push(note.clone())),
+        redactor,
+    };
+    (notes, written)
+}
+
+/// Notes written into a list, through every rule that ships.
+pub(crate) fn redacted() -> (Notes, Kept) {
+    kept(Redactor::builder().build().ok())
+}
+
+/// Each note of `kept` as its level and its text are written.
+pub(crate) fn said(kept: &Kept) -> Vec<String> {
+    kept.lock().unwrap().iter().map(Note::to_string).collect()
+}
+
+/// An errand of a number, the message the tests' queues carry, written as
+/// an array of it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Errand(pub(crate) u64);
+
+impl lunarlight_moth_queue::Message for Errand {
+    fn json<R>(&self, write: impl FnOnce(&lunarlight_json::New<'_>) -> R) -> R {
+        let n = self.0.to_string();
+        write(&lunarlight_json::New::Array(vec![lunarlight_json::New::Number(&n)]))
+    }
+
+    fn read(node: lunarlight_json::Node<'_>) -> Result<Self, lunarlight_moth_queue::Unfit> {
+        let n = node.get(lunarlight_json::Step::Index(0));
+        n.and_then(|n| n.raw().parse().ok())
+            .map(Self)
+            .ok_or_else(|| lunarlight_moth_queue::Unfit::new("it is no errand"))
+    }
+}
+
+/// The queue the tests send errands to.
+pub(crate) fn errands() -> lunarlight_moth_queue::QueueName {
+    lunarlight_moth_queue::QueueName::new("errands").unwrap()
+}
+
+/// Sends an errand of each number under its id to `sender`.
+pub(crate) async fn send(sender: &impl lunarlight_moth_queue::Sender, sent: &[(&str, u64)]) {
+    let queue = lunarlight_moth_queue::Queue::new(errands());
+    let outgoing = sent
+        .iter()
+        .map(|(id, n)| {
+            let id = lunarlight_moth_queue::MessageId::new(*id).unwrap();
+            queue.outgoing(id, &Errand(*n))
+        })
+        .collect();
+    sender.send(queue.name(), outgoing).await.unwrap();
+}

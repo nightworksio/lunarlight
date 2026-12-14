@@ -9,5 +9,65 @@ repository.workspace = true
 authors.workspace = true
 publish.workspace = true
 
+[dependencies]
+# The request and the response an application answers, as `hyper` hands
+# them over.
+http.workspace = true
+# The server of a connection, in HTTP/1.1 and HTTP/2, and its bodies.
+hyper = { workspace = true, features = ["http1", "http2", "server"] }
+# The bridge from tokio's connections and timer to `hyper`'s, HTTP/1.1 or
+# HTTP/2 chosen by a connection's first bytes, and a stop that lets each
+# connection finish.
+hyper-util = { workspace = true, features = ["server-auto", "server-graceful", "tokio"] }
+# The time a scheduled job is due at and a queue's message is claimed by,
+# and the wait a job's runs and the queues' polls are paced by.
+lunarlight-clock.workspace = true
+# The policy every request and connection an application makes is held to.
+lunarlight-egress.workspace = true
+# The requests an application sends.
+lunarlight-egress-reqwest.workspace = true
+# The connections an application makes.
+lunarlight-egress-tokio.workspace = true
+# The application served, and its scheduled jobs, which this host fires.
+lunarlight-moth = { workspace = true, features = ["schedule"] }
+# The application's consumers, handed the messages polled from a table of
+# the database.
+lunarlight-moth-queue.workspace = true
+# Two futures raced: a stop against a wait, an accept or the grace.
+lunarlight-port.workspace = true
+# The machine's source of random bytes, which each request's id is drawn
+# from.
+lunarlight-rand = { workspace = true, features = ["system"] }
+# What every note of the host's passes through before it is written.
+lunarlight-redact.workspace = true
+# The instants a scheduled job is fired at.
+lunarlight-schedule.workspace = true
+# A database's address, which may hold a password.
+lunarlight-secret.workspace = true
+# The ports a database is handed to an application through.
+lunarlight-store.workspace = true
+lunarlight-store-postgres.workspace = true
+lunarlight-store-sqlite.workspace = true
+# The listener, the tasks beside it, the signals a process stops on, and
+# the timer.
+tokio = { workspace = true, features = ["net", "rt", "signal", "sync", "time"] }
+
+[dev-dependencies]
+# A client of HTTP/1.1 and one of HTTP/2, which no code of this crate's
+# wrote.
+hyper = { workspace = true, features = ["client", "http1", "http2"] }
+hyper-util = { workspace = true, features = ["tokio"] }
+# The instants and the zone a scheduled job's tests are set at.
+jiff.workspace = true
+# The errands the tests' queues carry.
+lunarlight-json.workspace = true
+# The fakes: a clock and its timer, and a directory of a test's own.
+lunarlight-testkit = { workspace = true, features = ["clock"] }
+tokio = { workspace = true, features = ["io-util", "macros", "rt", "test-util"] }
+
+# A signal raised by a test to the process it runs in.
+[target.'cfg(unix)'.dev-dependencies]
+signal-hook.workspace = true
+
 [lints]
 workspace = true

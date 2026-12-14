@@ -480,9 +480,11 @@ pub(super) const ROWS: &[Component] = &[
     // Its hosts, the one kind of crate of Moth that names a runtime: each
     // turns its own request into an `http` crate `Request` and back, over
     // its host's own library. A native process is served by `hyper` over
-    // `tokio`.
+    // `tokio`, through `hyper-util`'s bridge from tokio's connections and
+    // timer to hyper's, its choice of HTTP/1.1 or HTTP/2 by a connection's
+    // first bytes, and its stop that lets each connection finish.
     Component {
-        outside: Some(&["http", "hyper", "tokio"]),
+        outside: Some(&["http", "hyper", "hyper-util", "tokio"]),
         ..Row::new("lunarlight-moth-tokio", Layer::MothHosts, Role::Host)
     },
     // A Worker, through `worker`.

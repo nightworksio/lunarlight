@@ -1,0 +1,188 @@
+//! The connections a native process accepts, each served by `hyper` in
+//! HTTP/1.1 or HTTP/2, and its stop: no connection accepted after it, and
+//! the work under way given its grace.
+
+use std::convert::Infallible;
+use std::future::Future;
+use std::io;
+use std::pin::pin;
+use std::sync::Arc;
+use std::time::Duration;
+
+use http::Request;
+use hyper::body::Incoming;
+use hyper::service::service_fn;
+use hyper_util::rt::{TokioExecutor, TokioIo};
+use hyper_util::server::conn::auto::Builder;
+use hyper_util::server::graceful::GracefulShutdown;
+use lunarlight_moth::{App, Level};
+use lunarlight_port::{Raced, first};
+use tokio::io::{AsyncRead, AsyncWrite};
+use tokio::net::{TcpListener, TcpStream};
+use tokio::sync::watch;
+use tokio::task::JoinSet;
+
+use crate::body::respond;
+use crate::notes::Notes;
+
+/// How long a listener that failed to accept a connection rests before it
+/// tries again: a process out of file descriptors fails every accept until
+/// a connection closes, and trying again at once would only spin.
+const ACCEPT_PAUSE: Duration = Duration::from_secs(1);
+
+/// What hands over the connections a process accepts.
+pub(crate) trait Listener {
+    /// A connection.
+    type Stream: AsyncRead + AsyncWrite + Unpin + Send + 'static;
+
+    /// The next connection, once one is made.
+    fn accept(&mut self) -> impl Future<Output = io::Result<Self::Stream>>;
+}
+
+impl Listener for TcpListener {
+    type Stream = TcpStream;
+
+    async fn accept(&mut self) -> io::Result<TcpStream> {
+        TcpListener::accept(self).await.map(|(stream, _)| stream)
+    }
+}
+
+/// The work a host runs beside its connections, and how it is told to
+/// stop.
+pub(crate) struct Background {
+    /// The scheduled jobs and the poll of the queues.
+    pub(crate) tasks: JoinSet<()>,
+    /// What tells them to stop.
+    pub(crate) stopping: watch::Sender<bool>,
+}
+
+/// Serves `app` on each connection `listener` accepts until `stop` is
+/// done; then accepts no other, asks each connection and `background` to
+/// stop, and gives them `grace` to finish before they are cut.
+///
+/// A connection that is asked to stop answers the requests under way and
+/// no other: an idle one closes at once, one in HTTP/1.1 closes after its
+/// answer, and one in HTTP/2 says so to its client and finishes its
+/// streams.
+pub(crate) async fn serve<C, L>(
+    app: Arc<App<C>>,
+    mut listener: L,
+    stop: impl Future<Output = ()>,
+    mut background: Background,
+    grace: Duration,
+    notes: &Notes,
+) where
+    C: Send + Sync + 'static,
+    L: Listener,
+{
+    let builder = builder();
+    let graceful = GracefulShutdown::new();
+    let mut connections = JoinSet::new();
+    let mut stop = pin!(stop);
+    loop {
+        let accepted = first(stop.as_mut(), listener.accept()).await;
+        match accepted {
+            Raced::One(()) => break,
+            Raced::Other(Ok(stream)) => {
+                let app = Arc::clone(&app);
+                let service = service_fn(move |request: Request<Incoming>| {
+                    let app = Arc::clone(&app);
+                    async move { Ok::<_, Infallible>(respond(&app, request).await) }
+                });
+                let connection = builder
+                    .serve_connection(TokioIo::new(stream), service)
+                    .into_owned();
+                let connection = graceful.watch(connection);
+                let notes = notes.clone();
+                connections.spawn(async move {
+                    if let Err(error) = connection.await {
+                        notes.write(
+                            Level::Debug,
+                            &format!("a connection ended in an error: {error}"),
+                        );
+                    }
+                });
+            }
+            Raced::Other(Err(error)) => {
+                notes.write(
+                    Level::Warning,
+                    &format!("a connection could not be accepted: {error}"),
+                );
+                let rested = first(stop.as_mut(), tokio::time::sleep(ACCEPT_PAUSE)).await;
+                if let Raced::One(()) = rested {
+                    break;
+                }
+            }
+        }
+        // The connections that closed are let go of as the process runs,
+        // and not kept until it stops.
+        while connections.try_join_next().is_some() {}
+    }
+    drop(listener);
+    background.stopping.send_replace(true);
+    let tasks = &mut background.tasks;
+    let drained = async {
+        graceful.shutdown().await;
+        while connections.join_next().await.is_some() {}
+        while tasks.join_next().await.is_some() {}
+    };
+    let raced = first(drained, tokio::time::sleep(grace)).await;
+    match raced {
+        Raced::One(()) => notes.write(Level::Info, "stopped"),
+        Raced::Other(()) => notes.write(
+            Level::Warning,
+            &format!(
+                "stopped after {} ms of grace, cutting connections: {}, and jobs and polls: {}",
+                grace.as_millis(),
+                connections.len(),
+                background.tasks.len()
+            ),
+        ),
+    }
+}
+
+/// What serves a connection: HTTP/1.1 or HTTP/2, as the connection's first
+/// bytes say, each on tokio's timer, so that a client that never finishes
+/// its request's head is let go of after `hyper`'s thirty seconds.
+fn builder() -> Builder<TokioExecutor> {
+    let mut builder = Builder::new(TokioExecutor::new());
+    builder.http1().timer(hyper_util::rt::TokioTimer::new());
+    builder.http2().timer(hyper_util::rt::TokioTimer::new());
+    builder
+}
+
+/// Done once the process is told to stop: by `SIGTERM`, as a container's
+/// orchestrator tells it, or `SIGINT`, as ctrl-c does.
+///
+/// The signals are listened for from the moment this is called, so a
+/// signal sent before the answer is awaited is not lost, and the process
+/// is not ended by it.
+///
+/// # Errors
+///
+/// Where the operating system will not let the process listen for them.
+#[cfg(unix)]
+pub(crate) fn signalled() -> io::Result<impl Future<Output = ()> + Send> {
+    use tokio::signal::unix::{SignalKind, signal};
+    let mut terminate = signal(SignalKind::terminate())?;
+    let mut interrupt = signal(SignalKind::interrupt())?;
+    Ok(async move {
+        first(terminate.recv(), interrupt.recv()).await;
+    })
+}
+
+/// Done once the process is told to stop by ctrl-c, the one signal every
+/// platform has.
+///
+/// # Errors
+///
+/// None here: ctrl-c is listened for once this is awaited.
+#[cfg(not(unix))]
+pub(crate) fn signalled() -> io::Result<impl Future<Output = ()> + Send> {
+    Ok(async {
+        tokio::signal::ctrl_c().await.ok();
+    })
+}
+
+#[cfg(test)]
+mod tests;

@@ -1,0 +1,170 @@
+//! Why a native process did not open or did not serve.
+
+use std::error::Error;
+use std::fmt;
+use std::io;
+
+use lunarlight_egress_tokio::BuildError;
+use lunarlight_moth::StartError;
+use lunarlight_moth_queue::NoVisibility;
+use lunarlight_store::{MigrateError, StoreError};
+
+/// Why a native process did not open, or stopped serving before it was
+/// told to.
+///
+/// Its words say what failed and nothing of why: the error it holds,
+/// [`Error::source`], may quote what the process reached, and is read by a
+/// caller that chooses to.
+#[non_exhaustive]
+pub enum HostError {
+    /// The database could not be opened.
+    Store(StoreError),
+    /// The egress policy could not be built into a client.
+    Egress(BuildError),
+    /// A message would be claimed for no time, and be due again at once
+    /// for every consumer.
+    Visibility(NoVisibility),
+    /// The process could not listen for the signals it stops on.
+    Signal(io::Error),
+    /// The address could not be listened on.
+    Bind(io::Error),
+    /// The application did not start.
+    Start(StartError),
+    /// The queues' table could not be laid out.
+    Table(MigrateError),
+}
+
+impl HostError {
+    /// The error's kind, in `snake_case`: `store`, `egress`, `visibility`,
+    /// `signal`, `bind`, `start` or `table`.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        match self {
+            Self::Store(_) => "store",
+            Self::Egress(_) => "egress",
+            Self::Visibility(_) => "visibility",
+            Self::Signal(_) => "signal",
+            Self::Bind(_) => "bind",
+            Self::Start(_) => "start",
+            Self::Table(_) => "table",
+        }
+    }
+}
+
+impl fmt::Display for HostError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Store(_) => "the database could not be opened",
+            Self::Egress(_) => "the egress policy could not be built into a client",
+            Self::Visibility(_) => "a message of a queue would be claimed for no time",
+            Self::Signal(_) => "the signals a process stops on could not be listened for",
+            Self::Bind(_) => "the address could not be listened on",
+            Self::Start(_) => "the application did not start",
+            Self::Table(_) => "the queues' table could not be laid out",
+        })
+    }
+}
+
+/// Its kind and its words, and not the error it holds.
+impl fmt::Debug for HostError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("HostError")
+            .field("kind", &self.kind())
+            .field("said", &format_args!("{self}"))
+            .finish_non_exhaustive()
+    }
+}
+
+impl Error for HostError {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        let source: &(dyn Error + 'static) = match self {
+            Self::Store(error) => error,
+            Self::Egress(error) => error,
+            Self::Visibility(error) => error,
+            Self::Signal(error) | Self::Bind(error) => error,
+            Self::Start(error) => error,
+            Self::Table(error) => error,
+        };
+        Some(source)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Why an application that runs a failing step did not start.
+    fn failed_start() -> StartError {
+        let start = lunarlight_moth::App::new(())
+            .starting("migrations", async {
+                Err::<(), _>(io::Error::other("postgres://admin:hunter2@db"))
+            })
+            .start();
+        match lunarlight_testkit::answered(start) {
+            Ok(Err(failed)) => failed,
+            _ => panic!("the step fails at once"),
+        }
+    }
+
+    #[test]
+    fn each_error_names_its_kind_says_what_failed_and_holds_why() {
+        let in_use = io::Error::from(io::ErrorKind::AddrInUse).to_string();
+        let unchecked = BuildError::Unchecked.to_string();
+        let foreign = MigrateError::Foreign.to_string();
+        let errors = [
+            (
+                HostError::Store(StoreError::unavailable("connection refused")),
+                "store",
+                "the database could not be opened",
+                StoreError::unavailable("connection refused").to_string(),
+            ),
+            (
+                HostError::Egress(BuildError::Unchecked),
+                "egress",
+                "the egress policy could not be built into a client",
+                unchecked,
+            ),
+            (
+                HostError::Visibility(NoVisibility),
+                "visibility",
+                "a message of a queue would be claimed for no time",
+                NoVisibility.to_string(),
+            ),
+            (
+                HostError::Signal(io::Error::other("no signals here")),
+                "signal",
+                "the signals a process stops on could not be listened for",
+                "no signals here".to_owned(),
+            ),
+            (
+                HostError::Bind(io::Error::from(io::ErrorKind::AddrInUse)),
+                "bind",
+                "the address could not be listened on",
+                in_use,
+            ),
+            (
+                HostError::Start(failed_start()),
+                "start",
+                "the application did not start",
+                "the start step `migrations` failed".to_owned(),
+            ),
+            (
+                HostError::Table(MigrateError::Foreign),
+                "table",
+                "the queues' table could not be laid out",
+                foreign,
+            ),
+        ];
+        for (error, kind, said, held) in errors {
+            assert_eq!(error.kind(), kind);
+            assert_eq!(error.to_string(), said);
+            assert_eq!(error.source().unwrap().to_string(), held);
+            let shown = format!("{error:?}");
+            assert_eq!(
+                shown,
+                format!("HostError {{ kind: {kind:?}, said: {said}, .. }}")
+            );
+            assert!(!shown.contains("hunter2"));
+        }
+    }
+}

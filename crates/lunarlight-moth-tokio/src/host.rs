@@ -1,0 +1,283 @@
+//! A native process: what it opens, what it hands an application, and how
+//! it serves one.
+
+use std::fmt;
+use std::future::Future;
+use std::sync::Arc;
+
+use lunarlight_clock::SystemClock;
+use lunarlight_egress::Egress;
+use lunarlight_egress_reqwest::ReqwestHttp;
+use lunarlight_egress_tokio::{Native, SystemResolver};
+use lunarlight_moth::{App, Level};
+use lunarlight_moth_queue::{Queues, SqlQueue};
+use lunarlight_rand::SystemRandom;
+use lunarlight_redact::Redactor;
+use lunarlight_schedule::Schedule;
+use lunarlight_store::SqlKv;
+use tokio::net::TcpListener;
+use tokio::sync::watch;
+use tokio::task::JoinSet;
+
+use crate::config::Config;
+use crate::error::HostError;
+use crate::jobs;
+use crate::notes::{Note, Notes};
+use crate::polling;
+use crate::serve::{self, Background};
+use crate::store::Store;
+use crate::task::stopped;
+use crate::timer::TokioTimer;
+
+/// The requests an application sends, through `lunarlight-egress-reqwest`,
+/// each held to the configuration's egress policy.
+pub type HttpEgress = Egress<ReqwestHttp, SystemResolver>;
+
+/// The connections an application makes, a stream or a WebSocket, through
+/// `lunarlight-egress-tokio`, each held to the configuration's egress
+/// policy.
+pub type SocketEgress = Egress<Native, SystemResolver>;
+
+/// The queues of a native process: a table of its database.
+pub type TableQueue = SqlQueue<Store, SystemClock>;
+
+/// A native process, opened: its database, its egress, its clock and its
+/// randomness, and the queues it polls.
+///
+/// An application's context is made of what it hands out, the application
+/// is built over that context, and [`Host::serve`] runs it, its scheduled
+/// jobs and the consumers of its queues among it.
+pub struct Host {
+    config: Config,
+    store: Store,
+    http: HttpEgress,
+    sockets: SocketEgress,
+    queue: Arc<TableQueue>,
+    notes: Notes,
+}
+
+/// What it listens on and its database's dialect: the rest is
+/// configuration that may hold a password.
+impl fmt::Debug for Host {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Host")
+            .field("listen", &self.config.listen)
+            .field("store", &self.store)
+            .finish_non_exhaustive()
+    }
+}
+
+impl Host {
+    /// The process `config` describes: its egress built from the policy,
+    /// and its database opened.
+    ///
+    /// # Errors
+    ///
+    /// [`HostError::Egress`] where the policy cannot be built into a client,
+    /// [`HostError::Store`] where the database cannot be opened, and
+    /// [`HostError::Visibility`] where its queues' messages would be claimed
+    /// for less than a millisecond.
+    pub async fn open(config: Config) -> Result<Self, HostError> {
+        let http = lunarlight_egress_reqwest::client(config.egress.clone())
+            .map_err(HostError::Egress)?;
+        let sockets =
+            lunarlight_egress_tokio::client(config.egress.clone()).map_err(HostError::Egress)?;
+        let store = Store::open(&config.backend)
+            .await
+            .map_err(HostError::Store)?;
+        let polling = config.polling;
+        let queue = SqlQueue::new(store.clone(), SystemClock, polling.visibility)
+            .map_err(HostError::Visibility)?
+            .batch(polling.batch);
+        Ok(Self {
+            config,
+            store,
+            http,
+            sockets,
+            queue: Arc::new(queue),
+            notes: Notes::new(),
+        })
+    }
+
+    /// How it runs.
+    #[must_use]
+    pub const fn config(&self) -> &Config {
+        &self.config
+    }
+
+    /// Its database, behind the store's `Sql` port: what `lunarlight-moth-sql`
+    /// runs an application's statements and migrations over.
+    #[must_use]
+    pub fn store(&self) -> Store {
+        self.store.clone()
+    }
+
+    /// The key-value store `name` of its database, behind the store's `Kv`
+    /// port, kept in the table `lunarlight_kv`.
+    ///
+    /// Nothing is asked of the database until it is used; its `lay_out`
+    /// makes the table, which an application runs as it starts:
+    /// `app.starting("kv", async move { kv.lay_out().await })`.
+    #[must_use]
+    pub fn kv(&self, name: impl Into<String>) -> SqlKv<Store> {
+        SqlKv::new(self.store.clone(), name)
+    }
+
+    /// The requests an application sends, held to the configuration's
+    /// egress policy.
+    #[must_use]
+    pub fn http(&self) -> HttpEgress {
+        self.http.clone()
+    }
+
+    /// The connections an application makes, held to the configuration's
+    /// egress policy.
+    #[must_use]
+    pub fn sockets(&self) -> SocketEgress {
+        self.sockets.clone()
+    }
+
+    /// Its queues, a table of its database: what an application sends a
+    /// message with, as a `lunarlight_moth_queue::Sender`, and what lists,
+    /// takes up again and lets go of the messages set aside. The consumers
+    /// the application added with `lunarlight_moth_queue::AppQueues` are
+    /// handed each message as it serves.
+    #[must_use]
+    pub fn queue(&self) -> Arc<TableQueue> {
+        Arc::clone(&self.queue)
+    }
+
+    /// Its clock: the machine's.
+    #[must_use]
+    pub const fn clock(&self) -> SystemClock {
+        SystemClock
+    }
+
+    /// Its source of random bytes: the operating system's, which every new
+    /// request's id is drawn from.
+    #[must_use]
+    pub const fn random(&self) -> SystemRandom {
+        SystemRandom
+    }
+
+    /// Its timer: tokio's.
+    #[must_use]
+    pub const fn timer(&self) -> TokioTimer {
+        TokioTimer
+    }
+
+    /// The same, writing what it says of itself to `sink` rather than to
+    /// the process's standard error.
+    #[must_use]
+    pub fn notes(mut self, sink: impl Fn(&Note) + Send + Sync + 'static) -> Self {
+        self.notes.sink = Arc::new(sink);
+        self
+    }
+
+    /// The same, passing what it says of itself through `redactor`: the
+    /// one the application's lines pass through, which knows the secrets it
+    /// holds.
+    #[must_use]
+    pub fn redactor(mut self, redactor: Redactor) -> Self {
+        self.notes.redactor = Some(redactor);
+        self
+    }
+
+    /// Serves `app` on the configuration's address until the process is
+    /// told to stop, by `SIGTERM` or ctrl-c, as [`Host::serve_on`] says.
+    ///
+    /// The signals are listened for before the address is, so a process
+    /// that is listening is one a signal stops rather than ends.
+    ///
+    /// # Errors
+    ///
+    /// [`HostError::Signal`] where the signals cannot be listened for,
+    /// [`HostError::Bind`] where the address cannot be, and as
+    /// [`Host::serve_on`] says.
+    pub async fn serve<C: Send + Sync + 'static>(self, app: App<C>) -> Result<(), HostError> {
+        let signalled = serve::signalled().map_err(HostError::Signal)?;
+        let listener = TcpListener::bind(self.config.listen)
+            .await
+            .map_err(HostError::Bind)?;
+        self.serve_on(app, listener, signalled).await
+    }
+
+    /// Serves `app` on the connections `listener` accepts until `stop` is
+    /// done.
+    ///
+    /// First the application is given this process's source of random bytes
+    /// for its requests' ids and started, its start steps run, and the
+    /// queues' table laid out where it consumes a queue. Then each of its
+    /// scheduled jobs is fired at the instants its schedule fires, its
+    /// queues are polled and each message handed to its consumer, and each
+    /// connection is served in HTTP/1.1 or HTTP/2 as its first bytes say,
+    /// in plain text: TLS is the proxy's in front of the process. Each
+    /// request's body is read within the application's limit and the
+    /// request handed to `App::answer`.
+    ///
+    /// Once `stop` is done, no connection is accepted, no job or poll
+    /// begins, and the requests, the jobs and the poll under way are given
+    /// the configuration's grace to finish before they are cut. It answers
+    /// once they are done or cut.
+    ///
+    /// # Errors
+    ///
+    /// [`HostError::Start`] where the application did not start, and
+    /// [`HostError::Table`] where the queues' table could not be laid out;
+    /// nothing is served then.
+    pub async fn serve_on<C: Send + Sync + 'static>(
+        self,
+        app: App<C>,
+        listener: TcpListener,
+        stop: impl Future<Output = ()>,
+    ) -> Result<(), HostError> {
+        let Self {
+            config,
+            queue,
+            notes,
+            ..
+        } = self;
+        let mut app = app
+            .random(SystemRandom)
+            .start()
+            .await
+            .map_err(HostError::Start)?;
+        // The consumers are read once, as the host sets up: the
+        // application answers no request with them.
+        let queues = app.take_extension::<Queues>();
+        if queues.is_some() {
+            queue.lay_out().await.map_err(HostError::Table)?;
+        }
+        let app = Arc::new(app);
+        let (stopping, told) = watch::channel(false);
+        let mut tasks = JoinSet::new();
+        let scheduled: Vec<(String, Schedule)> = app
+            .jobs()
+            .map(|(name, schedule)| (name.to_owned(), schedule.clone()))
+            .collect();
+        for (name, schedule) in scheduled {
+            let (app, told, notes) = (Arc::clone(&app), told.clone(), notes.clone());
+            tasks.spawn(async move {
+                let stop = stopped(told);
+                jobs::run(&app, &name, &schedule, &SystemClock, &TokioTimer, stop, &notes).await;
+            });
+        }
+        if let Some(queues) = queues {
+            let (told, notes) = (told.clone(), notes.clone());
+            let pause = config.polling.pause;
+            tasks.spawn(async move {
+                let queues = Arc::new(queues);
+                polling::poll(queue, queues, &TokioTimer, pause, stopped(told), &notes).await;
+            });
+        }
+        if let Ok(address) = listener.local_addr() {
+            notes.write(Level::Info, &format!("listening on {address}"));
+        }
+        let background = Background { tasks, stopping };
+        serve::serve(app, listener, stop, background, config.grace, &notes).await;
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests;

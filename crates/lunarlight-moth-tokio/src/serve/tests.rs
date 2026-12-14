@@ -1,0 +1,182 @@
+use std::collections::VecDeque;
+use std::sync::Arc;
+
+use lunarlight_moth::App;
+use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _, DuplexStream, duplex};
+use tokio::sync::{mpsc, oneshot};
+
+use super::*;
+use crate::notes::Note;
+
+/// A listener that hands over what a test gave it, in order, and then
+/// waits for ever.
+struct Given(VecDeque<io::Result<DuplexStream>>);
+
+impl Listener for Given {
+    type Stream = DuplexStream;
+
+    async fn accept(&mut self) -> io::Result<DuplexStream> {
+        match self.0.pop_front() {
+            Some(accepted) => accepted,
+            None => std::future::pending().await,
+        }
+    }
+}
+
+/// Notes sent to a test as they are written.
+fn sent() -> (Notes, mpsc::UnboundedReceiver<String>) {
+    let (sender, received) = mpsc::unbounded_channel();
+    let notes = Notes {
+        sink: Arc::new(move |note: &Note| {
+            sender.send(note.to_string()).ok();
+        }),
+        redactor: lunarlight_redact::Redactor::builder().build().ok(),
+    };
+    (notes, received)
+}
+
+/// No work beside the connections.
+fn idle() -> Background {
+    Background {
+        tasks: JoinSet::new(),
+        stopping: watch::channel(false).0,
+    }
+}
+
+/// A connection whose client wrote `request`, and the client's end.
+async fn connected(request: &[u8]) -> (DuplexStream, DuplexStream) {
+    let (mut client, server) = duplex(65_536);
+    client.write_all(request).await.unwrap();
+    (client, server)
+}
+
+/// What the server wrote to `client` until it closed.
+async fn answer(mut client: DuplexStream) -> String {
+    let mut written = Vec::new();
+    client.read_to_end(&mut written).await.unwrap();
+    String::from_utf8(written).unwrap()
+}
+
+/// The grace of the tests whose work ends within it.
+const SECOND: Duration = Duration::from_secs(1);
+
+/// A request for `/slow`, which keeps its connection.
+const SLOW: &[u8] = b"GET /slow HTTP/1.1\r\nHost: notes.example\r\n\r\n";
+
+/// A request for `/hello` after which the connection closes.
+const HELLO: &[u8] = b"GET /hello HTTP/1.1\r\nHost: notes.example\r\nConnection: close\r\n\r\n";
+
+fn hello() -> App<()> {
+    App::new(()).get("/hello", || async { "hello" }).unwrap()
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_listener_that_fails_rests_and_accepts_again() {
+    let (client, server) = connected(HELLO).await;
+    let listener = Given(VecDeque::from([
+        Err(io::Error::other("too many open files")),
+        Ok(server),
+    ]));
+    let (notes, mut said) = sent();
+    let (stop, stopped) = oneshot::channel::<()>();
+    let stop_told = async {
+        stopped.await.ok();
+    };
+    let serving = serve(Arc::new(hello()), listener, stop_told, idle(), SECOND, &notes);
+    let asking = async {
+        let answered = answer(client).await;
+        stop.send(()).ok();
+        answered
+    };
+    let ((), answered) = tokio::join!(serving, asking);
+    assert!(answered.starts_with("HTTP/1.1 200 OK\r\n"), "{answered}");
+    assert!(answered.ends_with("\r\n\r\nhello"), "{answered}");
+    assert_eq!(
+        said.recv().await.unwrap(),
+        "warning a connection could not be accepted: too many open files"
+    );
+    assert_eq!(said.recv().await.unwrap(), "info stopped");
+}
+
+#[tokio::test]
+async fn a_stop_cuts_a_listener_s_rest() {
+    let listener = Given(VecDeque::from([Err(io::Error::other("too many open files"))]));
+    let (notes, mut said) = sent();
+    // A stop that is done the second time it is asked: after the accept
+    // that failed, as the listener rests.
+    let stop = tokio::task::yield_now();
+    serve(Arc::new(hello()), listener, stop, idle(), SECOND, &notes).await;
+    let first = said.recv().await.unwrap();
+    assert!(first.starts_with("warning a connection could not be accepted"));
+    assert_eq!(said.recv().await.unwrap(), "info stopped");
+}
+
+#[tokio::test]
+async fn a_connection_that_ends_in_an_error_is_noted() {
+    let (client, server) = connected(b"GARBAGE\r\n\r\n").await;
+    let listener = Given(VecDeque::from([Ok(server)]));
+    let (notes, mut said) = sent();
+    let (stop, stopped) = oneshot::channel::<()>();
+    let stop_told = async {
+        stopped.await.ok();
+    };
+    let serving = serve(Arc::new(hello()), listener, stop_told, idle(), SECOND, &notes);
+    let asking = async {
+        let answered = answer(client).await;
+        let noted = said.recv().await.unwrap();
+        stop.send(()).ok();
+        (answered, noted)
+    };
+    let ((), (answered, noted)) = tokio::join!(serving, asking);
+    assert!(answered.starts_with("HTTP/1.1 400"), "{answered}");
+    assert!(noted.starts_with("debug a connection ended in an error: "), "{noted}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn work_still_under_way_after_the_grace_is_cut() {
+    let (entered, mut entering) = mpsc::unbounded_channel();
+    let app = App::new(())
+        .get("/slow", move || {
+            entered.send(()).ok();
+            std::future::pending::<&'static str>()
+        })
+        .unwrap();
+    let (client, server) = connected(SLOW).await;
+    let listener = Given(VecDeque::from([Ok(server)]));
+    let (notes, mut said) = sent();
+    let mut background = idle();
+    background.tasks.spawn(std::future::pending());
+    let (stop, stopped) = oneshot::channel::<()>();
+    let stop_told = async {
+        stopped.await.ok();
+    };
+    let grace = Duration::from_millis(100);
+    let serving = serve(Arc::new(app), listener, stop_told, background, grace, &notes);
+    let asking = async {
+        entering.recv().await.unwrap();
+        stop.send(()).ok();
+        answer(client).await
+    };
+    let ((), answered) = tokio::join!(serving, asking);
+    assert_eq!(answered, "", "a request cut answers nothing");
+    assert_eq!(
+        said.recv().await.unwrap(),
+        "warning stopped after 100 ms of grace, cutting connections: 1, and jobs and polls: 1"
+    );
+}
+
+#[tokio::test]
+async fn the_work_beside_the_connections_is_told_to_stop_and_waited_for() {
+    let (notes, mut said) = sent();
+    let mut background = idle();
+    let told = background.stopping.subscribe();
+    let (finished, finishing) = oneshot::channel();
+    background.tasks.spawn(async move {
+        crate::task::stopped(told).await;
+        finished.send(()).ok();
+    });
+    let listener = Given(VecDeque::new());
+    serve(Arc::new(hello()), listener, async {}, background, SECOND, &notes).await;
+    finishing.await.unwrap();
+    assert_eq!(said.recv().await.unwrap(), "info stopped");
+}

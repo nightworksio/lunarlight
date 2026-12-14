@@ -1,0 +1,110 @@
+use std::time::Duration;
+
+use lunarlight_clock::{Clock as _, Timer as _};
+use lunarlight_egress::Policy;
+use lunarlight_rand::Random as _;
+use lunarlight_secret::Secret;
+use lunarlight_store::{Dialect, Kv as _, Sql as _};
+
+use super::*;
+use crate::config::{Backend, DATABASE_URL};
+use crate::testing::{said, send};
+
+/// A process over a database in memory.
+async fn opened() -> Host {
+    Host::open(Config::new(Backend::Memory)).await.unwrap()
+}
+
+#[tokio::test]
+async fn a_process_hands_out_its_database_its_egress_its_clock_and_its_randomness() {
+    let host = opened().await;
+    assert_eq!(host.config().listen.to_string(), "127.0.0.1:8080");
+    assert_eq!(host.store().dialect(), Dialect::Sqlite);
+
+    let kv = host.kv("notes");
+    kv.lay_out().await.unwrap();
+    let key = ["greeting".to_owned()];
+    let stamp = kv.set_if(&key, b"hello".to_vec(), None).await.unwrap();
+    assert!(stamp.is_some());
+    let kept = kv.get(&key).await.unwrap().unwrap();
+    assert_eq!(kept.value, b"hello");
+
+    // Each clone of the egress is held to the one policy.
+    drop((host.http(), host.sockets()));
+
+    let queue = host.queue();
+    queue.lay_out().await.unwrap();
+    send(&*queue, &[("a", 1)]).await;
+    let claimed = queue.claim(&crate::testing::errands()).await.unwrap();
+    assert_eq!(claimed.len(), 1);
+
+    assert!(host.clock().now().as_second() > 1_700_000_000);
+    let mut drawn = [0_u8; 16];
+    host.random().fill(&mut drawn).unwrap();
+    assert_ne!(drawn, [0_u8; 16]);
+    host.timer().sleep(Duration::from_millis(1)).await;
+}
+
+#[tokio::test]
+async fn a_process_shows_where_it_listens_and_its_database_and_no_configuration() {
+    let address = Secret::named(DATABASE_URL, "sqlite::memory:");
+    let host = Host::open(Config::new(Backend::from_address(address).unwrap()))
+        .await
+        .unwrap();
+    assert_eq!(
+        format!("{host:?}"),
+        "Host { listen: 127.0.0.1:8080, store: Store { dialect: Sqlite, .. }, .. }"
+    );
+}
+
+#[tokio::test]
+async fn a_policy_that_cannot_be_built_is_refused_before_the_database_is_opened() {
+    let mut config = Config::new(Backend::Memory);
+    config.egress = Policy::default().names_unchecked();
+    let refused = Host::open(config).await.unwrap_err();
+    assert_eq!(refused.kind(), "egress");
+}
+
+#[tokio::test]
+async fn a_database_that_cannot_be_reached_is_refused_without_its_password() {
+    let address = Secret::named(
+        "DATABASE_URL",
+        "postgres://moth:hunter2@127.0.0.1:1/moth?sslmode=disable",
+    );
+    let refused = Host::open(Config::new(Backend::from_address(address).unwrap()))
+        .await
+        .unwrap_err();
+    assert_eq!(refused.kind(), "store");
+    let source = std::error::Error::source(&refused).unwrap().to_string();
+    assert!(!source.contains("hunter2"), "{source}");
+    assert!(!format!("{refused:?}").contains("hunter2"));
+}
+
+#[tokio::test]
+async fn a_queue_whose_messages_are_claimed_for_no_time_is_refused() {
+    let mut config = Config::new(Backend::Memory);
+    config.polling.visibility = Duration::from_micros(999);
+    let refused = Host::open(config).await.unwrap_err();
+    assert_eq!(refused.kind(), "visibility");
+}
+
+#[tokio::test]
+async fn what_a_process_says_of_itself_goes_where_and_through_what_it_is_told() {
+    let (notes, kept) = crate::testing::kept(None);
+    let sink = Arc::clone(&notes.sink);
+    let redactor = Redactor::builder()
+        .known(vec![Secret::new("swordfish")])
+        .build()
+        .unwrap();
+    let host = opened()
+        .await
+        .notes(move |note: &Note| sink(note))
+        .redactor(redactor);
+    host.notes.write(Level::Info, "the password is swordfish");
+    let said = said(&kept);
+    let [note] = said.as_slice() else {
+        panic!("one note: {said:?}");
+    };
+    assert!(note.starts_with("info the password is "), "{note}");
+    assert!(!note.contains("swordfish"), "{note}");
+}

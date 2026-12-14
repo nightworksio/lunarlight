@@ -198,11 +198,12 @@ aws-lc-rs = { version = "1", default-features = false, features = ["aws-lc-sys"]
 ring = { version = "0.17", default-features = false, features = ["alloc"] }
 # HTTP/1.1 over a connection `lunarlight-egress-reqwest` opened itself,
 # through a proxy's tunnel, and the bridge from tokio's reads and writes to
-# hyper's. Both are already in the tree beneath reqwest.
+# hyper's. Both are already in the tree beneath reqwest. The server of
+# `lunarlight-moth-tokio` is built of them too, in HTTP/1.1 and HTTP/2.
 hyper = { version = "1", default-features = false }
 hyper-util = { version = "0.1", default-features = false }
-# The runtime reqwest is on, for its resolver and its timer, and the threads
-# SQLite may block.
+# The runtime reqwest is on, for its resolver and its timer, the threads
+# SQLite may block, and the process `lunarlight-moth-tokio` serves from.
 tokio = { version = "1", default-features = false }
 # SQLite, for `lunarlight-store-sqlite`, built in: a static binary needs none
 # installed, and every machine has the same one. Without the statement cache,
@@ -222,6 +223,10 @@ tokio-tungstenite = { version = "0.30", default-features = false, features = ["h
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 # A certificate made for one test. A dev-dependency only.
 rcgen = { version = "0.14", default-features = false, features = ["crypto", "aws_lc_rs"] }
+# A signal a test raises to its own process, so that
+# `lunarlight-moth-tokio`'s stop on `SIGTERM` is proved as an orchestrator
+# sends it. A dev-dependency only, on the registry tokio's signals are on.
+signal-hook = { version = "0.3", default-features = false }
 # Reading XML as a stream of events, beneath `lunarlight-xml` (SPEC 6).
 # Without default features it has no encoding tables and no serde: the
 # component refuses a document type's declarations and resolves no entity a

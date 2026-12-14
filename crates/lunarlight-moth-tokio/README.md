@@ -1,18 +1,105 @@
 # lunarlight-moth-tokio
 
-Moth on a native process: requests served by `hyper` over `tokio`,
-egress through `egress-tokio`, the store in `store-postgres` or
-`store-sqlite`, a queue as a table in the SQL store, and a timer for
-scheduled jobs.
+Moth on a native process: requests served by `hyper` over `tokio`, in
+HTTP/1.1 and HTTP/2 on one port, the store in Postgres or a SQLite
+file, the kit's native egress, a timer for scheduled jobs, and the
+queues polled from a table of the database.
 
-A host crate turns its own request into an `http` crate `Request`, and a
-`Response` back into its own, and gives the application what its host
+`Host` is what an application's `main` builds. `Host::open` opens
+the database its `Config` names, through `lunarlight-store-postgres`
+or `lunarlight-store-sqlite`, chosen where the process is deployed and
+not where it is built, and builds the egress from the configuration's
+policy: requests through `lunarlight-egress-reqwest`, connections
+through `lunarlight-egress-tokio`. The application's context is made of
+what the host hands out, the application is built over it, and
+`Host::serve` runs it until the process is told to stop.
+
+```rust
+use lunarlight_moth::{App, Holds, Part};
+use lunarlight_moth_tokio::{Config, Host, Store};
+
+/// The application's context: the database the host opened.
+struct Context {
+    store: Store,
+}
+
+impl Holds<Store> for Context {
+    fn part(&self) -> Store {
+        self.store.clone()
+    }
+}
+
+async fn health(Part(_store): Part<Store>) -> &'static str {
+    "ok"
+}
+
+#[tokio::main(flavor = "current_thread")]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let config = Config::from_environment(|name| std::env::var(name).ok())?;
+    let host = Host::open(config).await?;
+    let context = Context { store: host.store() };
+    let app = App::new(context).get("/health", health)?;
+    host.serve(app).await?;
+    Ok(())
+}
+```
+
+## What the host does
+
+- **It starts the application before it serves.** The application is
+  given the machine's source of random bytes for its requests' ids, and
+  its start steps run, its migrations among them; one that fails ends
+  the process's serving before any request is answered.
+- **It reads each body within the application's limit.** A byte past
+  the limit at most, so that the application refuses the request as too
+  large, and none of a body whose `Content-Length` announces more. A
+  body that cannot be read is answered `400` and reaches no handler.
+- **It speaks HTTP/1.1 and HTTP/2** on one port, as each connection's
+  first bytes say, in plain text: TLS is the proxy's in front of the
+  process. A client that never finishes its request's head is let go of
+  after thirty seconds.
+- **It fires the application's scheduled jobs**, those of
+  `App::schedule`, each at the instants its schedule fires, read on the
+  machine's wall clock once a minute at least, so that a clock set right
+  or a machine that slept moves a job by no more than that. Two runs of
+  one job never overlap, and a run is handed the instant it was due at.
+- **It polls the application's queues**, those it consumes through
+  `lunarlight-moth-queue`'s `AppQueues`, kept in a table of its
+  database, from a timer: at once again where a poll took a whole
+  batch, and after a pause otherwise.
+- **It stops when it is told,** by `SIGTERM` or ctrl-c: no connection is
+  accepted after, no job or poll begins, and the requests, the jobs and
+  the poll under way are given the configuration's grace before they are
+  cut.
+- **It says what it does** as a `Note`, each passed through a
+  redactor, on the process's standard error unless it is told where.
+  A job or a poll that panics ends that run alone, and is noted. The
+  application's own lines are written where it names a sink with
+  `App::log`, as each host leaves them.
+
+## What is here
+
+- `Config`, how a process runs, read from its environment or made in
+  code; `Backend`, its database; `Polling`, how its queues are
+  polled; `ConfigError` and `Unaddressed`, why a configuration
+  cannot be read.
+- `Host`, the process opened, with what it hands an application:
+  `Store`, its database behind the store's `Sql` port, a key-value
+  store over it, `HttpEgress` and `SocketEgress`, its
+  `TableQueue`, the machine's clock and randomness, and `TokioTimer`;
+  and `HostError`, why it did not open or serve.
+- `Note`, what the host says of itself.
+
+## Its place
+
+A host crate turns its own request into an `http` crate `Request`, and
+a `Response` back into its own, and gives the application what its host
 has. It is the one kind of Moth crate that names a runtime: its row in
-the architecture table lists `http`, `hyper` and `tokio`. It names
-`moth`, the feature crates whose ports it gives, and the kit's adapters
-for its host.
-
-The crate is empty: it is TODO's P10.4.
+the architecture table lists `http`, `hyper`, `hyper-util` and `tokio`,
+`hyper-util` for the bridge from tokio's connections to `hyper`'s, the
+choice of HTTP/1.1 or HTTP/2 by a connection's first bytes, and a stop
+that lets each connection finish. It names `moth`, `moth-queue`, whose
+queues it polls, and the kit's native adapters.
 
 ## Moth
 
