@@ -34,8 +34,9 @@ export const PATTERN = 2_000;
 export const NESTING = 256;
 
 /**
- * The most work one check does, counted as the schemas applied, the values compared and, for each
- * pattern searched, its instructions times the characters of the text and one.
+ * The most work one check does, counted as the schemas applied, the values compared, the members
+ * looked up and, for each pattern searched, its instructions, each class counted by its ranges,
+ * times the characters of the text and one.
  */
 export const WORK = 10_000_000;
 

@@ -138,10 +138,14 @@ export class Index {
             if (fragment !== '') {
                 throw this.error('invalid', document, at, '$id');
             }
-            if (this.#resources.has(uri)) {
+            // A document handed over under its own `$id` names one schema by one URI twice, which is
+            // no second name; only a URI recorded for another schema is.
+            const known = this.#resources.get(uri);
+            if (known === undefined) {
+                this.#resources.set(uri, this.places.length);
+            } else if (known !== this.places.length) {
                 throw this.error('duplicate', document, at, '$id');
             }
-            this.#resources.set(uri, this.places.length);
             own = uri;
         }
         const placed = this.#place(document, node, pointer, own);

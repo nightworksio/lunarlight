@@ -15,7 +15,16 @@ export type Said =
     | { readonly kind: 'number'; readonly number: Decimal; readonly written: string }
     | { readonly kind: 'string'; readonly text: string }
     | { readonly kind: 'array'; readonly items: readonly Held[] }
-    | { readonly kind: 'object'; readonly members: readonly Member[] };
+    | {
+          readonly kind: 'object';
+          readonly members: readonly Member[];
+          /**
+           * Each member's value by its key, which a key is looked up in at once: a value of many
+           * members held to a schema of many names is checked in time that does not grow with how
+           * many members it has.
+           */
+          readonly byKey: ReadonlyMap<string, Held>;
+      };
 
 /** A value, and the bytes of its UTF-8 it stands at. */
 export interface Held {
@@ -54,31 +63,30 @@ function saidOf(node: Node): Said {
             return { kind: 'string', text: String(said) };
         case 'array':
             return { kind: 'array', items: node.children.map(heldOf) };
-        case 'object':
-            return {
-                kind: 'object',
-                members: node.children
-                    .filter((member) => !member.shadowed)
-                    .map((member): Member => ({
-                        key: member.name(),
-                        keySpan: member.key?.span ?? [0, 0],
-                        value: heldOf(member),
-                    })),
-            };
+        case 'object': {
+            const members = node.children
+                .filter((member) => !member.shadowed)
+                .map((member): Member => ({
+                    key: member.name(),
+                    keySpan: member.key?.span ?? [0, 0],
+                    value: heldOf(member),
+                }));
+            const byKey = new Map(members.map((member) => [member.key, member.value] as const));
+            return { kind: 'object', members, byKey };
+        }
     }
 }
 
 /** The value of the member of an object with `key`. */
 export function memberOf(value: Held, key: string): Held | undefined {
-    return value.said.kind === 'object'
-        ? value.said.members.find((member) => member.key === key)?.value
-        : undefined;
+    return value.said.kind === 'object' ? value.said.byKey.get(key) : undefined;
 }
 
 /**
  * Whether `one` and `other` are equal as JSON Schema compares values: numbers as numbers, so `1`
  * is `1.0`, objects whatever the order of their members, and arrays item by item. `spend` is asked
- * once for each pair of values compared, and stops the comparison where it throws.
+ * once for each pair of values compared, and stops the comparison where it throws; a member is
+ * found among the other's by its key at once.
  */
 export function equal(one: Held, other: Held, spend: () => void): boolean {
     spend();
@@ -106,8 +114,8 @@ export function equal(one: Held, other: Held, spend: () => void): boolean {
                 right.kind === 'object' &&
                 left.members.length === right.members.length &&
                 left.members.every((member) => {
-                    const theirs = right.members.find((their) => their.key === member.key);
-                    return theirs !== undefined && equal(member.value, theirs.value, spend);
+                    const theirs = right.byKey.get(member.key);
+                    return theirs !== undefined && equal(member.value, theirs, spend);
                 })
             );
     }

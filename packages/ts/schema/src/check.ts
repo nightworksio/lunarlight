@@ -143,11 +143,11 @@ class Run {
     }
 
     /**
-     * Whether `regex` is found in `text`, its cost spent first: its instructions for each
-     * character and one.
+     * Whether `regex` is found in `text`, its cost spent first: its cost for each character and
+     * one.
      */
     #search(regex: Regex, text: string): boolean {
-        this.#spend((characters(text) + 1) * regex.size());
+        this.#spend((characters(text) + 1) * regex.cost());
         return regex.search(text);
     }
 
@@ -327,7 +327,12 @@ class Run {
         if (keywords.minProperties !== undefined && length < keywords.minProperties) {
             return off(id, 'minProperties', value);
         }
-        const has = (name: string): boolean => memberOf(value, name) !== undefined;
+        // Each member looked up is one work spent.
+        const lookUp = (name: string): Held | undefined => {
+            this.#spend(1);
+            return memberOf(value, name);
+        };
+        const has = (name: string): boolean => lookUp(name) !== undefined;
         if (keywords.required.some((name) => !has(name))) {
             return off(id, 'required', value);
         }
@@ -337,7 +342,7 @@ class Run {
             }
         }
         for (const [name, schema] of keywords.properties) {
-            const member = memberOf(value, name);
+            const member = lookUp(name);
             const found = member === undefined ? undefined : this.apply(schema, member, deeper);
             if (found !== undefined) {
                 return found;
@@ -355,7 +360,9 @@ class Run {
         }
         if (keywords.additionalProperties !== undefined) {
             for (const member of members) {
-                if (keywords.properties.some(([name]) => name === member.key)) {
+                // Looked up among the names at once, and spent as a lookup.
+                this.#spend(1);
+                if (keywords.named.has(member.key)) {
                     continue;
                 }
                 const matched = keywords.patternProperties.some(([pattern]) =>

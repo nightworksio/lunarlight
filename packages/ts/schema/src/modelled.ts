@@ -123,6 +123,41 @@ interface Branch {
     readonly properties: readonly (readonly [string, number])[];
     readonly required: readonly string[];
     readonly additional: number | undefined;
+    /**
+     * Whether the schema it stands for reads as an object and nothing else, which only a branch
+     * that may hold a tag is.
+     */
+    readonly object: boolean;
+}
+
+/**
+ * Whether an option of a union is its null option: `"type": "null"` and nothing else that says
+ * what a value is. An option that says more is read as any other, so what it says beside is
+ * refused as it is anywhere else.
+ */
+function isNull(keywords: Keywords): boolean {
+    return (
+        keywords.types === 1 &&
+        keywords.present.every(
+            (key) => key === 'type' || !(SHAPING.includes(key) || UNMODELLED.includes(key)),
+        )
+    );
+}
+
+/**
+ * Whether a schema reads as an object alone: one with no `type` but `object`, and nothing beside
+ * that reads it as another shape.
+ */
+function isObject(keywords: Keywords): boolean {
+    return (
+        keywords.reference === undefined &&
+        keywords.allOf.length === 0 &&
+        keywords.anyOf.length === 0 &&
+        keywords.oneOf.length === 0 &&
+        keywords.enumeration === undefined &&
+        keywords.constant === undefined &&
+        (keywords.types === undefined || keywords.types === 4)
+    );
 }
 
 /** What reads the types of one schema. */
@@ -264,8 +299,14 @@ class Reader {
         return (set & 1) !== 0 ? { kind: 'nullable', inner: one } : one;
     }
 
-    /** The closed set of `values`, which are each null, a boolean, a number or a string. */
+    /**
+     * The closed set of `values`, which are each null, a boolean, a number or a string. An empty
+     * set holds no value, as `false` does, so it has no type.
+     */
     #constants(id: number, keyword: string, values: readonly Held[]): Type {
+        if (values.length === 0) {
+            throw this.#refused(id, keyword);
+        }
         return {
             kind: 'enum',
             values: values.map((value): Constant => {
@@ -355,12 +396,18 @@ class Reader {
     /** The union of `options`, the fields of `keywords` joined to each. */
     #union(id: number, keywords: Keywords, options: readonly number[], keyword: string): Type {
         const joined = keywords.properties.length > 0;
-        const isNull = (option: number): boolean => this.#schema.keywords(option)?.types === 1;
-        const nullable = options.some(isNull);
-        const present = options.filter((option) => !isNull(option));
+        const nullOption = (option: number): boolean => {
+            const own = this.#schema.keywords(option);
+            return own !== undefined && isNull(own);
+        };
+        const nullable = options.some(nullOption);
+        const present = options.filter((option) => !nullOption(option));
         if (present.length === 0) {
             return { kind: 'null' };
         }
+        // Each option is read as it is alone first, so whatever it or a schema it reaches in place
+        // says that has no type is refused the same whether or not the options turn out to tag.
+        const alone = present.map((option) => this.refer(option));
         const branches: (Branch | undefined)[] = [];
         for (const option of present) {
             const own = this.#schema.keywords(option);
@@ -398,20 +445,21 @@ class Reader {
                 additional:
                     reached.additionalProperties ??
                     (joined ? keywords.additionalProperties : undefined),
+                object: isObject(reached),
             });
         }
         const tag = this.#tagOf(branches);
         let shape: Shape;
         if (tag === undefined) {
             const types: Type[] = [];
-            for (const [at, option] of present.entries()) {
+            for (const [at, one] of alone.entries()) {
                 const branch = branches[at];
                 if (branch !== undefined && joined) {
                     const fields = this.#fields(branch.properties, branch.required, []);
                     const rest = this.#rest(branch.additional);
                     types.push({ kind: 'inline', shape: { kind: 'struct', fields, rest } });
                 } else {
-                    types.push(this.refer(option));
+                    types.push(one);
                 }
             }
             let merged = types;
@@ -452,8 +500,9 @@ class Reader {
      * The schema the option `id` of a union stands for: itself, or where it is only a `$ref`, the
      * schema the reference reaches, followed for as long as each is only a `$ref`. A tagged union
      * is often written as a `oneOf` of references to its variants, each of which holds the tag, and
-     * the tag is read in what they reach. A type written beside a `$ref` is refused, as it is
-     * anywhere else, so that a tag read from it never passes over what the reference says.
+     * the tag is read in what they reach. It stops at a schema that says more beside its `$ref`,
+     * which reads as no object and so tags nothing; that schema is refused where it is read, in
+     * place by the option's own reading or, where it has a name, in its turn.
      *
      * A schema that reaches itself through references alone is refused as a cycle when it is read,
      * so every chain ends.
@@ -462,11 +511,11 @@ class Reader {
         let reached = id;
         for (;;) {
             const keywords = this.#schema.keywords(reached);
-            if (keywords?.reference === undefined) {
+            if (
+                keywords?.reference === undefined ||
+                keywords.present.some((key) => key !== '$ref' && SHAPING.includes(key))
+            ) {
                 return reached;
-            }
-            if (keywords.present.some((key) => key !== '$ref' && SHAPING.includes(key))) {
-                throw this.#refused(reached, '$ref');
             }
             reached = keywords.reference;
         }
@@ -490,7 +539,8 @@ class Reader {
     /**
      * The name every branch holds a string constant of its own under and requires, the first of
      * the first branch's names that is: what tells the variants of a tagged union apart, which a
-     * constant two branches hold would not.
+     * constant two branches hold would not. Every branch reads as an object, since a variant is
+     * one.
      */
     #tagOf(branches: readonly (Branch | undefined)[]): string | undefined {
         const [first] = branches;
@@ -500,7 +550,7 @@ class Reader {
         const tags = (name: string): boolean => {
             const values = new Set<string>();
             for (const branch of branches) {
-                if (branch === undefined || !branch.required.includes(name)) {
+                if (branch === undefined || !branch.object || !branch.required.includes(name)) {
                     return false;
                 }
                 const held = branch.properties.find(([known]) => known === name)?.[1];

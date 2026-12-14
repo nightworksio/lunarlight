@@ -15,9 +15,12 @@
 // own, with one exception: a string that comes to name a closed set of strings still delivers a
 // string, so it is narrowed rather than retyped.
 //
-// A value added to a closed set, or a variant added to a union, breaks neither: a client reads a
-// value it does not know as one it was not written with, as a generated client does, rather than
-// failing on it. A value taken out breaks both, since a client may be matching on it or sending it.
+// A value added to a closed set, or a variant added to a tagged union, breaks neither: a client
+// reads a value it does not know as one it was not written with, as a generated client does, rather
+// than failing on it. A value taken out breaks both, since a client may be matching on it or sending
+// it. An untagged union is compared option by option, and one with an option more or fewer is
+// retyped, breaking both: nothing names its options, so an option added can change which one a
+// value it held is read as.
 
 import { quoted } from '@nightworksio/lunarlight-json';
 
@@ -181,7 +184,12 @@ class Comparer {
             const place = `${at}.${field.name}`;
             const now = after.fields.find((one) => one.name === field.name);
             if (now === undefined) {
-                this.push(place, 'removed', true, after.rest.kind === 'closed');
+                // A writer that still sends it has it held to what the other members may be: refused
+                // where they are closed, and held to their type where they are typed.
+                const { rest } = after;
+                const held =
+                    rest.kind === 'closed' || (rest.kind === 'typed' && rest.type.kind !== 'any');
+                this.push(place, 'removed', true, held);
                 continue;
             }
             if (field.required && !now.required) {

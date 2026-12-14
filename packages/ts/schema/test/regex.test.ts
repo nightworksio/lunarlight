@@ -211,6 +211,12 @@ test('a pattern compiles to no more instructions than the limit', () => {
     expect(regex('a{3}').size()).toBe(4);
     expect(regex('a{1,3}').size()).toBe(6);
     expect(regex('^').size()).toBe(2);
+    // A class costs a search one for each of its ranges.
+    expect(regex('a').cost()).toBe(2);
+    expect(regex('[ace]').cost()).toBe(4);
+    expect(regex('[a-c]').cost()).toBe(2);
+    expect(regex('\\w').cost()).toBe(5);
+    expect(regex('[ace]{2}').cost()).toBe(7);
     expect(Regex.compile('a{9}', 10)).toBeInstanceOf(Regex);
     expect(Regex.compile('a{10}', 10)).toBe('too_large');
     expect(Regex.compile('a{1000000000}', 2_000)).toBe('too_large');

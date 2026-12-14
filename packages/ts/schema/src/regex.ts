@@ -4,8 +4,9 @@
 // A pattern is a stranger's as often as a value is, and a backtracking engine given `(a+)+$` and a
 // long text of `a`s ends in a minute or never; `RegExp` is one. So a pattern is read into
 // instructions once and searched for with every possible place in it at once, one character of the
-// text at a time, which no pattern can make slower than its instructions times the characters, and
-// it matches the same texts in every language.
+// text at a time, which no pattern can make slower than its cost times the characters: one for each
+// instruction, and for a class one for each of its ranges, which a character is tested against in
+// turn. It matches the same texts in every language.
 //
 // A character is a Unicode code point, as with ECMA-262's `u` flag, and `\d`, `\w` and `\b` are
 // ASCII's, `\s` ECMA-262's white space and line ends, and `.` any character but a line end.
@@ -92,6 +93,23 @@ export class Regex {
     /** How many instructions it compiled to. */
     size(): number {
         return this.#program.length;
+    }
+
+    /**
+     * The work a search does for each character of a text: one for each instruction, and for a
+     * class one for each of its ranges, which a character is tested against in turn. A class of many
+     * ranges is one instruction, so the instructions alone would not bound the search.
+     */
+    cost(): number {
+        let cost = 0;
+        for (const instruction of this.#program) {
+            const ranges =
+                instruction.kind === 'class'
+                    ? (this.#classes[instruction.class]?.ranges.length ?? 1)
+                    : 1;
+            cost += Math.max(ranges, 1);
+        }
+        return cost;
     }
 
     /** Whether the pattern is found anywhere in `text`. */

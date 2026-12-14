@@ -53,6 +53,8 @@ export interface Keywords {
     required: readonly string[];
     dependentRequired: (readonly [string, readonly string[]])[];
     properties: readonly (readonly [string, number])[];
+    /** The names of `properties`, which a member's key is looked up among at once. */
+    named: ReadonlySet<string>;
     patternProperties: (readonly [Regex, number])[];
     additionalProperties: number | undefined;
     propertyNames: number | undefined;
@@ -109,6 +111,7 @@ function blank(): Keywords {
         required: [],
         dependentRequired: [],
         properties: [],
+        named: new Set(),
         patternProperties: [],
         additionalProperties: undefined,
         propertyNames: undefined,
@@ -537,6 +540,7 @@ class Reader {
                 return;
             case 'properties':
                 keywords.properties = this.#schemas(key, member);
+                keywords.named = new Set(keywords.properties.map(([name]) => name));
                 return;
             case 'patternProperties':
                 for (const [name, id] of this.#schemas(key, member)) {
