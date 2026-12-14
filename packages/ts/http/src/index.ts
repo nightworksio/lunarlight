@@ -10,7 +10,8 @@
 // a UUID's text; how a request went unanswered; a media type read; whether a text is a token of
 // RFC 9110; percent-encoding written and read; a listing read back by a poll to where the poll
 // before stopped; byte ranges read, written and answered; the client a request came from as the
-// proxies a server trusts name it, and the headers a proxy drops; and a conversation with a service held as values, which sends nothing itself.
+// proxies a server trusts name it, and the headers a proxy drops; a request held to where a local
+// API listens; and a conversation with a service held as values, which sends nothing itself.
 
 export { Authorization } from './authorization.ts';
 export {
@@ -104,6 +105,7 @@ export {
     percentForm,
 } from './percent.ts';
 export { type After, Cursor, Polled, ReadBack, Stamped, Validators } from './poll.ts';
+export { Listening, NotHere, type NotHereKind } from './local.ts';
 export {
     type Client,
     type Forwarding,

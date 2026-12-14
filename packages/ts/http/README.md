@@ -7,7 +7,8 @@ credential may be sent below, a reference resolved against a base, the
 links a response points onward with and an RFC 3339 timestamp; a listing
 read back by a poll to where the poll before stopped; byte ranges read,
 written and answered; the client a request came from as the proxies a
-server trusts name it, and the headers a proxy drops; and a conversation
+server trusts name it, and the headers a proxy drops; a request held to
+where a local API listens; and a conversation
 with a service held as values, which sends nothing itself. It
 needs `@nightworksio/lunarlight-bytes`, `@nightworksio/lunarlight-calendar`,
 `@nightworksio/lunarlight-clock`, `@nightworksio/lunarlight-ip`,
@@ -198,6 +199,14 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // 1767222000500000000n
   element is read as RFC 7239 writes one, and its `proto` and `host` come
   with its address. `endToEnd` leaves out the headers of one connection,
   those `HOP_BY_HOP` names and those `Connection` lists.
+- A `Listening` says where an API on this machine listens: its port,
+  whether it is served over TLS (`encrypted`), whether it is offered past
+  this machine (`beyond`) and the names it answers to besides loopback's
+  (`named`). `admits` holds a request's one `Host`, and its `Origin` where
+  it has one, to those names at that port, and throws a `NotHere` of the
+  kind `host` or `origin` otherwise, so a page that rebinds a name to the
+  API is refused: loopback's names and addresses answer, any address
+  answers beyond this machine, and a port left out is the scheme's.
 - A `Flow` is a conversation with a service, held as values: `start` is the
   first `HttpRequest`, and `answer` reads each `HttpResponse` to a `Step`,
   `{ act: 'send', request }` or `{ act: 'done', found }`. It sends nothing,
@@ -292,7 +301,7 @@ The answers are those of `vectors/http/date/`, `retry-after/`,
 `structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/`,
 `link/`, `percent/`, `media/read/`, `cookie/`, `idempotency/`,
 `unanswered/`, `call/`, `authorization/read/`, `target/read/` and
-`proxy/` and `range/`. The rest of the crate, its other fields, its request builders and
+`proxy/`, `range/` and `local/admits/`. The rest of the crate, its other fields, its request builders and
 its port for a client, is Rust's alone.
 
 ## Lunarlight

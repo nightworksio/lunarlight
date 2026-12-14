@@ -1,0 +1,220 @@
+// A guard for an API that listens on this machine, against a page that rebinds a name to it, as the
+// Rust crate's `local` module holds a request to where it listens.
+//
+// An API on loopback is reachable from any page its user happens to visit. Such a page cannot read
+// a response from another origin, but it can send a request the API acts on, and a check of the
+// `Origin` alone is defeated by DNS rebinding: the page's own name is made to resolve to
+// `127.0.0.1`, so its requests reach the API as requests to the page's own origin, carrying that
+// name in their `Host`. What a rebinding needs is a name, as a name is what it rebinds, so a request
+// is held to the names the API answers to: its `Host`, and its `Origin` where it has one, each at
+// the port the API listens on.
+
+import { lower } from '@nightworksio/lunarlight-bytes';
+import { Address } from '@nightworksio/lunarlight-ip';
+
+import { hostAndPort } from './base.ts';
+import { HostName } from './host.ts';
+import type { Headers } from './retry.ts';
+
+/** The port a `Host` or an `Origin` with none names over plain HTTP. */
+const HTTP_PORT = 80;
+
+/** The port a `Host` or an `Origin` with none names over HTTPS. */
+const HTTPS_PORT = 443;
+
+/** The port an `Origin` of each scheme read names where it names none. */
+const SCHEME_PORTS: ReadonlyMap<string, number> = new Map([
+    ['http', HTTP_PORT],
+    ['https', HTTPS_PORT],
+]);
+
+/** What of a request named somewhere other than where a local API listens. */
+export type NotHereKind = 'host' | 'origin';
+
+const SAYS: Readonly<Record<NotHereKind, string>> = {
+    host: "the request's Host names no host this listens as, at its port",
+    origin: "the request's Origin names no origin this listens at",
+};
+
+/**
+ * Why a request was refused by a local API's guard. It holds no header: the name a rebound request
+ * carries is the attacker's, and is no one's to print.
+ */
+export class NotHere extends Error {
+    override readonly name = 'NotHere';
+    /** The kind's name, the same in every language. */
+    readonly kind: NotHereKind;
+
+    /** @internal */
+    constructor(kind: NotHereKind) {
+        super(SAYS[kind]);
+        this.kind = kind;
+    }
+}
+
+/**
+ * Where a local API listens: the port, whether it is served over TLS, whether it is offered past
+ * this machine, and the names it answers to besides loopback's.
+ *
+ * On this machine alone it answers to loopback's names, `localhost` and any name under it (RFC 6761
+ * §6.3), and to any loopback address; offered past this machine, to any address written as one too,
+ * which cannot be made to resolve anywhere. Each name the caller gives besides is answered to on
+ * either. A request with no `Origin` is let through: a script is entitled to say nothing of where it
+ * is, and it is the browser this exists to catch, which always names it.
+ */
+export class Listening {
+    readonly #port: number;
+    readonly #encrypted: boolean;
+    readonly #beyond: boolean;
+    readonly #names: readonly HostName[];
+
+    private constructor(
+        port: number,
+        encrypted: boolean,
+        beyond: boolean,
+        names: readonly HostName[],
+    ) {
+        this.#port = port;
+        this.#encrypted = encrypted;
+        this.#beyond = beyond;
+        this.#names = names;
+    }
+
+    /**
+     * Listening on this machine and nowhere else, at `port`, over plain HTTP.
+     *
+     * @throws {RangeError} where `port` is no port of 16 bits
+     */
+    static here(port: number): Listening {
+        if (!Number.isInteger(port) || port < 0 || port > 0xffff) {
+            throw new RangeError(`${port} is no port`);
+        }
+        return new Listening(port, false, false, []);
+    }
+
+    /** Served over TLS, so that a `Host` naming no port names 443. */
+    encrypted(): Listening {
+        return new Listening(this.#port, true, this.#beyond, this.#names);
+    }
+
+    /** Offered past this machine, so that a host written as an address answers too. */
+    beyond(): Listening {
+        return new Listening(this.#port, this.#encrypted, true, this.#names);
+    }
+
+    /** Answering to `name` too, compared without regard to case or the dot of the root. */
+    named(name: HostName): Listening {
+        return new Listening(this.#port, this.#encrypted, this.#beyond, [...this.#names, name]);
+    }
+
+    /** The port it listens on. */
+    port(): number {
+        return this.#port;
+    }
+
+    /**
+     * Whether a request with `headers` says it came to where this listens, as the Rust crate's
+     * `Listening::admits` holds it: one `Host`, naming a name it answers to at its port, and at
+     * most one `Origin`, `http` or `https` and nothing but the scheme and the authority, naming the
+     * same. A `Host` with no port names the port of the scheme this is served over, and an
+     * `Origin` with none the port of its own scheme. `Origin: null` names nowhere.
+     *
+     * @throws {NotHere} `host` where the `Host` is missing, sent twice or names elsewhere, and
+     *   `origin` where the `Origin` is sent twice, cannot be read or names elsewhere; the `Host` is
+     *   read first
+     */
+    admits(headers: Headers): void {
+        const hosts = every(headers, 'host');
+        const [host] = hosts;
+        const fallback = this.#encrypted ? HTTPS_PORT : HTTP_PORT;
+        if (host === undefined || hosts.length > 1 || !this.#answers(host, fallback)) {
+            throw new NotHere('host');
+        }
+        const origins = every(headers, 'origin');
+        const [origin] = origins;
+        if (origin !== undefined && (origins.length > 1 || !this.#answersOrigin(origin))) {
+            throw new NotHere('origin');
+        }
+    }
+
+    /** Whether `origin` is `http://` or `https://`, in any case, and an authority this answers at. */
+    #answersOrigin(origin: string): boolean {
+        const mark = origin.indexOf('://');
+        if (mark < 0) {
+            return false;
+        }
+        const fallback = SCHEME_PORTS.get(lower(origin.slice(0, mark)));
+        const authority = origin.slice(mark + 3);
+        return (
+            fallback !== undefined &&
+            !/[/?#@]/.test(authority) &&
+            this.#answers(authority, fallback)
+        );
+    }
+
+    /** Whether `authority` names a host this answers to, at its port, a missing one `fallback`. */
+    #answers(authority: string, fallback: number): boolean {
+        let host: string;
+        let port: number | undefined;
+        try {
+            [host, port] = hostAndPort(authority);
+        } catch {
+            return false;
+        }
+        if ((port ?? fallback) !== this.#port) {
+            return false;
+        }
+        const bracketed = host.startsWith('[') && host.endsWith(']');
+        const address = addressOf(bracketed ? host.slice(1, -1) : host);
+        if (bracketed && address?.version() !== 6) {
+            return false;
+        }
+        if (address !== undefined) {
+            return this.#beyond || isLoopback(address);
+        }
+        const name = nameOf(host);
+        return name !== undefined && this.#answersTo(name);
+    }
+
+    /** Whether `name` is loopback's or one this was given. */
+    #answersTo(name: HostName): boolean {
+        const folded = name.folded();
+        return (
+            folded === 'localhost' ||
+            folded.endsWith('.localhost') ||
+            this.#names.some((named) => named.same(name))
+        );
+    }
+}
+
+/** Every value of the header `name`, in lower case, in `headers`, in any case of ASCII. */
+function every(headers: Headers, name: string): string[] {
+    return headers.filter(([named]) => lower(named) === name).map(([, value]) => value);
+}
+
+/** `text` as an address, where it is one as it is written. */
+function addressOf(text: string): Address | undefined {
+    try {
+        return Address.read(text);
+    } catch {
+        return undefined;
+    }
+}
+
+/** `text` as a host name, where it is one. */
+function nameOf(text: string): HostName | undefined {
+    try {
+        return HostName.of(text);
+    } catch {
+        return undefined;
+    }
+}
+
+/** Whether `address` is a loopback one, an IPv4-mapped one as the IPv4 address it maps. */
+function isLoopback(address: Address): boolean {
+    const unmapped = address.unmapped();
+    const bytes = unmapped.bytes();
+    return unmapped.version() === 4
+        ? bytes[0] === 127
+        : bytes.every((byte, at) => byte === (at === 15 ? 1 : 0));
+}

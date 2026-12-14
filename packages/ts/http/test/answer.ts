@@ -1,5 +1,5 @@
 // What this package answers for a vector of `vectors/http/date/`, `mail-date/`, `retry-after/`,
-// `structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/`, `announced/`, `link/`, `percent/`, `media/`, `cookie/`, `idempotency/`, `unanswered/`, `call/`, `authorization/`, `credential/`, `target/`, `poll/read/`, `proxy/`, `range/` and `token/`, here and inside
+// `structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/`, `announced/`, `link/`, `percent/`, `media/`, `cookie/`, `idempotency/`, `unanswered/`, `call/`, `authorization/`, `credential/`, `target/`, `poll/read/`, `proxy/`, `range/`, `local/` and `token/`, here and inside
 // workerd, as the Rust crate's `tests/vectors.rs` describes them.
 
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
@@ -40,6 +40,7 @@ import {
     Jar,
     JarError,
     Link,
+    Listening,
     MediaType,
     type MediaReading,
     type Member,
@@ -241,6 +242,9 @@ export function answer(input: Fields): unknown {
     }
     if (path.startsWith('proxy/')) {
         return proxy(input, path);
+    }
+    if (path.startsWith('local/admits/')) {
+        return admits(input);
     }
     if (path.startsWith('token/check/')) {
         fields(input, ['case', 'text']);
@@ -639,6 +643,24 @@ function shown(link: Link | WrittenLink): unknown {
 /** `value` as a text, or nothing where it is `null`. */
 function nullable(value: unknown): string | undefined {
     return value === null ? undefined : text(value);
+}
+
+/** Whether the request of a case below `local/admits/` is let through where its API listens. */
+function admits(input: Fields): unknown {
+    fields(input, ['case', 'listening', 'headers']);
+    const place = fields(input['listening'], ['port', 'encrypted', 'beyond', 'names']);
+    let listening = Listening.here(number(place['port']));
+    if (place['encrypted'] === true) {
+        listening = listening.encrypted();
+    }
+    if (place['beyond'] === true) {
+        listening = listening.beyond();
+    }
+    for (const name of list(place['names'])) {
+        listening = listening.named(HostName.of(text(name)));
+    }
+    listening.admits(headersOf(input));
+    return true;
 }
 
 /**

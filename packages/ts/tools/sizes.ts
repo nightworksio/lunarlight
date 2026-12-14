@@ -118,8 +118,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // for byte ranges: a `Range` and a `Content-Range` read and written, how a whole answers one,
     // and what came back held to what was asked. Raised for the client a request came from as the
     // proxies a server trusts name it, `Forwarded` read as RFC 7239 writes it, and the headers a
-    // proxy drops; the addresses and ranges are `ip`'s.
-    http: 21_000,
+    // proxy drops; the addresses and ranges are `ip`'s. Raised for a local API's guard, which holds
+    // a request's `Host` and `Origin` to where it listens.
+    http: 22_000,
     // The reader of a calendar's content lines, its events and their times, the writer with its
     // escapes and folds, and what each refusal says; recurrence rules read and walked period by
     // period, the file's own zones, the expansion with its exceptions and overrides, and the
