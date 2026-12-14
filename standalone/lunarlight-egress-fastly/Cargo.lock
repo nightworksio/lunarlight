@@ -485,7 +485,12 @@ dependencies = [
 name = "lunarlight-testkit"
 version = "0.0.0"
 dependencies = [
+ "jiff",
+ "lunarlight-clock",
+ "lunarlight-egress",
+ "lunarlight-http",
  "lunarlight-port",
+ "lunarlight-secret",
 ]
 
 [[package]]

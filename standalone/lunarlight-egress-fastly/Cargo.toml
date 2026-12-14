@@ -59,7 +59,7 @@ fastly = { version = "=0.13.3", default-features = false }
 # and polls what it says once.
 [dev-dependencies]
 lunarlight-secret = { path = "../../crates/lunarlight-secret" }
-lunarlight-testkit = { path = "../../crates/lunarlight-testkit", default-features = false }
+lunarlight-testkit = { path = "../../crates/lunarlight-testkit", default-features = false, features = ["egress", "http"] }
 
 # A status of the host, for the test of what an error of Fastly says.
 [target.'cfg(all(target_arch = "wasm32", target_os = "wasi"))'.dev-dependencies]
