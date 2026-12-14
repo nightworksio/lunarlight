@@ -38,6 +38,7 @@ import {
     utf8,
     validUpTo,
     wellFormed,
+    wholeWithin,
     widthOf,
 } from '../src/index.ts';
 import { answer } from './answer.ts';
@@ -390,6 +391,16 @@ test('a count is a whole number, and not negative, refused in the words of what 
             new RangeError(`the pages is a count, not ${written}`),
         );
     }
+});
+
+test('a whole number within bounds is one from the least to the most, both held', () => {
+    expect([1, 2, 3].map((value) => wholeWithin(value, 1, 3))).toEqual([true, true, true]);
+    expect([0, 4, 1.5, Number.NaN].map((value) => wholeWithin(value, 1, 3))).toEqual([
+        false,
+        false,
+        false,
+        false,
+    ]);
 });
 
 test("the bounds of Rust's 64-bit integers are those of 64 bits", () => {

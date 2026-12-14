@@ -23,6 +23,14 @@ export function counted(value: number, what: string): number {
 }
 
 /**
+ * Whether `value` is a whole number from `least` to `most`, both held: what a parameter, a field
+ * of a date or a count read from a number of JSON is held to.
+ */
+export function wholeWithin(value: number, least: number, most: number): boolean {
+    return Number.isInteger(value) && value >= least && value <= most;
+}
+
+/**
  * `bounds`, where every one of them is a count: a whole number, and not negative; a `RangeError`
  * where one is not. Every reader's `Limits` holds its bounds as Rust's do, as counts, so a bound
  * that is none is refused where it is set, and is never read as a limit that every text passes or

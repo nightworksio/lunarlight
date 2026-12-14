@@ -18,7 +18,7 @@ export {
     fromBase64,
     fromLenientBase64,
 } from './base64.ts';
-export { counted, counts, LEAST_I64, MOST_I64, MOST_U64 } from './bounds.ts';
+export { counted, counts, LEAST_I64, MOST_I64, MOST_U64, wholeWithin } from './bounds.ts';
 export { JSON_DEPTH, jsonMembers, jsonObject, jsonTree } from './json.ts';
 export { Limits } from './limits.ts';
 export {
