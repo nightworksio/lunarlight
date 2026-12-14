@@ -55,10 +55,11 @@ impl Api {
     pub fn organization(&self, login: &str) -> Result<Owner, Error> {
         let url = match self.forge() {
             Forge::GitLab => {
-                let names: Vec<&str> = login.split('/').collect();
+                // The length is held first, so a login of many `/` is never
+                // split into as many names.
                 let held = login.len() <= MOST_PATH
-                    && names.len() < MOST_GITLAB_NAMES
-                    && names.iter().all(|name| is_segment_value(name));
+                    && login.split('/').count() < MOST_GITLAB_NAMES
+                    && login.split('/').all(is_segment_value);
                 if !held {
                     return Err(Error::new(Kind::BadName));
                 }
