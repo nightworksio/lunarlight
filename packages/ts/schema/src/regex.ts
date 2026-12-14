@@ -12,7 +12,8 @@
 // ASCII's, `\s` ECMA-262's white space and line ends, and `.` any character but a line end.
 
 import type { Assertion, Class } from './class.ts';
-import { parse, type Read, Untaken } from './pattern.ts';
+import { held } from './found.ts';
+import { parse, type Read } from './pattern.ts';
 
 /**
  * Why a pattern is not taken: it is no pattern this reader takes, or it compiles to more
@@ -71,21 +72,17 @@ export class Regex {
         let read: Read;
         try {
             read = parse(pattern);
-        } catch (error) {
-            if (error instanceof Untaken) {
-                return 'pattern';
-            }
-            throw error;
+        } catch {
+            // Reading a pattern throws nothing but that it is not one this reader takes.
+            return 'pattern';
         }
         const compiler = new Compiler(most);
         try {
             compiler.compile(read);
             compiler.push({ kind: 'match' });
-        } catch (error) {
-            if (error instanceof TooLarge) {
-                return 'too_large';
-            }
-            throw error;
+        } catch {
+            // Compiling throws nothing but that the program is past the bound.
+            return 'too_large';
         }
         return new Regex(compiler.program, compiler.classes);
     }
@@ -105,7 +102,7 @@ export class Regex {
         for (const instruction of this.#program) {
             const ranges =
                 instruction.kind === 'class'
-                    ? (this.#classes[instruction.class]?.ranges.length ?? 1)
+                    ? held(this.#classes, instruction.class).ranges.length
                     : 1;
             cost += Math.max(ranges, 1);
         }
@@ -114,7 +111,8 @@ export class Regex {
 
     /** Whether the pattern is found anywhere in `text`. */
     search(text: string): boolean {
-        const chars = Array.from(text, (one) => one.codePointAt(0) ?? 0);
+        // A character of a text is never empty, so it has a code point.
+        const chars = Array.from(text, (one) => Number(one.codePointAt(0)));
         const size = this.#program.length;
         let current: number[] = [];
         let next: number[] = [];
@@ -162,8 +160,8 @@ export class Regex {
                 continue;
             }
             seen[now] = 1;
-            const instruction = this.#program[now];
-            switch (instruction?.kind) {
+            const instruction = held(this.#program, now);
+            switch (instruction.kind) {
                 case 'class':
                     list.push(now);
                     break;
@@ -180,8 +178,6 @@ export class Regex {
                     break;
                 case 'match':
                     return true;
-                case undefined:
-                    break;
             }
         }
         return false;

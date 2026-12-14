@@ -61,6 +61,11 @@ const isAsciiLetter = (one: string | undefined): boolean =>
     one !== undefined && /^[A-Za-z]$/.test(one);
 const isAsciiDigit = (one: string | undefined): boolean => one !== undefined && /^[0-9]$/.test(one);
 
+/** The code point of `one`, a character the reader took, which is never empty. */
+function codeOf(one: string): number {
+    return Number(one.codePointAt(0));
+}
+
 /** The value of `one` as a digit of `radix`, ten or sixteen. */
 function digit(one: string | undefined, radix: number): number | undefined {
     if (one === undefined || !/^[0-9A-Fa-f]$/.test(one)) {
@@ -127,7 +132,8 @@ class Reader {
             if (next === '|' || next === ')') {
                 break;
             }
-            terms.push(this.#term());
+            this.#at += 1;
+            terms.push(this.#term(next));
         }
         const [only] = terms;
         if (only === undefined) {
@@ -136,9 +142,8 @@ class Reader {
         return terms.length === 1 ? only : { kind: 'concat', nodes: terms };
     }
 
-    /** An assertion, or an atom and the count it is repeated by. */
-    #term(): Read {
-        const first = this.#next();
+    /** An assertion, or an atom and the count it is repeated by, from `first`, which is read. */
+    #term(first: string): Read {
         let atom: Read;
         switch (first) {
             case '^':
@@ -165,7 +170,6 @@ class Reader {
             case '[':
                 atom = { kind: 'class', class: this.#class() };
                 break;
-            case undefined:
             case '*':
             case '+':
             case '?':
@@ -174,7 +178,7 @@ class Reader {
             case ']':
                 throw new Untaken();
             default:
-                atom = { kind: 'class', class: Class.one(first.codePointAt(0) ?? 0) };
+                atom = { kind: 'class', class: Class.one(codeOf(first)) };
         }
         return this.#repeated(atom);
     }
@@ -319,7 +323,7 @@ class Reader {
                 if (letter === undefined || !isAsciiLetter(letter)) {
                     throw new Untaken();
                 }
-                return (letter.codePointAt(0) ?? 0) % 32;
+                return codeOf(letter) % 32;
             }
             case 'x':
                 return this.#hex(2);
@@ -330,7 +334,7 @@ class Reader {
                     return 0;
                 }
                 if (SYNTAX.includes(escaped)) {
-                    return escaped.codePointAt(0) ?? 0;
+                    return codeOf(escaped);
                 }
                 throw new Untaken();
         }
@@ -403,12 +407,8 @@ class Reader {
             const atom = this.#classAtom(first);
             const second = this.#peekSecond();
             if (this.#peek() === '-' && second !== undefined && second !== ']') {
-                this.#at += 1;
-                const last = this.#next();
-                if (last === undefined) {
-                    throw new Untaken();
-                }
-                const upTo = this.#classAtom(last);
+                this.#at += 2;
+                const upTo = this.#classAtom(second);
                 if (!('one' in atom) || !('one' in upTo) || atom.one > upTo.one) {
                     throw new Untaken();
                 }
@@ -426,7 +426,7 @@ class Reader {
     /** One character of a class, or a set an escape names. */
     #classAtom(first: string): Atom {
         if (first !== '\\') {
-            return { one: first.codePointAt(0) ?? 0 };
+            return { one: codeOf(first) };
         }
         const escaped = this.#next();
         if (escaped === undefined) {
