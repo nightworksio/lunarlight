@@ -2651,6 +2651,7 @@ dependencies = [
  "lunarlight-moth",
  "lunarlight-problem",
  "lunarlight-schema",
+ "lunarlight-testkit",
  "oxc_allocator",
  "oxc_parser",
  "oxc_span",

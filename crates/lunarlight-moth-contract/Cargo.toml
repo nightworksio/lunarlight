@@ -41,6 +41,9 @@ oxc_parser.workspace = true
 oxc_span.workspace = true
 php-rs-parser.workspace = true
 syn.workspace = true
+# The run of a client in Python and in PHP by its own program, which
+# tests/clients.mjs drives.
+lunarlight-testkit.workspace = true
 
 [lints]
 workspace = true

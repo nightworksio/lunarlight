@@ -1,0 +1,102 @@
+<?php
+
+// The notes client in PHP, run over a transport that answers as each call below
+// says: what it sends, and the types it reads back.
+
+declare(strict_types=1);
+
+use Contract\Client;
+use Contract\ClientError;
+use Contract\Transport;
+use Contract\Types\NewNote;
+use Contract\Types\Note;
+use Contract\Types\Owner;
+use Contract\Types\ShapeCircle;
+use Contract\Types\ShapeSquare;
+use Contract\Types\_Unset;
+
+$directory = $argv[1];
+spl_autoload_register(static function (string $class) use ($directory): void {
+    $file = $directory . '/' . str_replace('\\', '/', substr($class, strlen('Contract\\'))) . '.php';
+    if (is_file($file)) {
+        require $file;
+    }
+});
+
+/** A transport that keeps what it is sent and answers in turn. */
+final class Fake implements Transport
+{
+    /** @var list<array{string, string, array<string, string>, ?string}> */
+    public array $sent = [];
+
+    /** @param list<array{int, string}> $answers */
+    public function __construct(private array $answers)
+    {
+    }
+
+    public function send(string $method, string $target, array $headers, ?string $body): array
+    {
+        $this->sent[] = [$method, $target, $headers, $body];
+        return array_shift($this->answers);
+    }
+}
+
+function holds(bool $held, string $what): void
+{
+    if (!$held) {
+        throw new RuntimeException($what);
+    }
+}
+
+$note = [
+    'text' => 'hi',
+    'created-at' => '2026-12-14',
+    'owner' => ['id' => 'o 1', 'pinned' => ['text' => 'p']],
+    'tags' => ['a'],
+    'meta' => ['n' => 2],
+];
+$fake = new Fake([
+    [200, json_encode($note, JSON_THROW_ON_ERROR)],
+    [201, '{"text": "new"}'],
+    [204, ''],
+    [204, ''],
+    [200, '{"kind": "square", "side": 3}'],
+    [404, '{"title": "Not Found", "status": 404}'],
+    [200, '{"text": 3}'],
+]);
+$client = new Client($fake);
+
+$read = $client->showNote('a/b c', '2');
+holds($fake->sent[0][0] === 'GET' && $fake->sent[0][1] === '/notes/a%2Fb%20c?version=2', 'show note sent ' . $fake->sent[0][1]);
+holds($fake->sent[0][3] === null, 'show note sent a body');
+holds($read->text === 'hi' && $read->createdAt === '2026-12-14', 'the note read ' . var_export($read, true));
+holds($read->owner instanceof Owner && $read->owner->id === 'o 1', 'the owner read ' . var_export($read->owner, true));
+holds($read->owner->pinned instanceof Note && $read->owner->pinned->text === 'p', 'the pinned note read');
+holds($read->tags === ['a'] && $read->meta === ['n' => 2], 'the tags and the map read ' . var_export($read, true));
+
+$written = $client->writeNote('yes', new NewNote('new'));
+holds($fake->sent[1][0] === 'POST' && $fake->sent[1][1] === '/notes?draft=yes', 'write note sent ' . $fake->sent[1][1]);
+holds(($fake->sent[1][2]['content-type'] ?? '') === 'application/json', 'write note sent no content type');
+holds(json_decode((string) $fake->sent[1][3], true) === ['text' => 'new'], 'write note sent ' . $fake->sent[1][3]);
+holds($written->text === 'new' && $written->owner === _Unset::Unset, 'the note written read ' . var_export($written, true));
+
+$client->forgetNote('x');
+holds($fake->sent[2][0] === 'DELETE' && $fake->sent[2][1] === '/notes/x', 'forget note sent ' . $fake->sent[2][1]);
+
+$client->draw('c', new ShapeCircle(2.5));
+holds($fake->sent[3][0] === 'PUT' && $fake->sent[3][1] === '/shapes/c:draw', 'draw sent ' . $fake->sent[3][1]);
+holds(json_decode((string) $fake->sent[3][3], true) == ['kind' => 'circle', 'radius' => 2.5], 'draw sent ' . $fake->sent[3][3]);
+
+$shape = $client->showShape('s');
+holds($shape instanceof ShapeSquare && $shape->side === 3.0, 'the shape read ' . var_export($shape, true));
+
+foreach ([404, 200] as $status) {
+    try {
+        $client->showNote('x');
+        throw new RuntimeException("an answer of {$status} was taken");
+    } catch (ClientError $error) {
+        holds($error->status === $status, "the error of {$status} said {$error->status}");
+    }
+}
+
+echo "it conforms\n";

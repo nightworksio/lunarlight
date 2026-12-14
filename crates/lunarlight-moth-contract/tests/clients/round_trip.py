@@ -1,0 +1,78 @@
+"""The notes client in Python, run over a transport that answers as each
+call below says: what it sends, and the types it reads back."""
+
+import json
+import sys
+
+sys.path.insert(0, sys.argv[1])
+
+from contract import Client, ClientError, types  # noqa: E402
+
+
+class Fake:
+    """A transport that keeps what it is sent and answers in turn."""
+
+    def __init__(self, answers):
+        self.answers = list(answers)
+        self.sent = []
+
+    def send(self, method, target, headers, body):
+        self.sent.append((method, target, headers, body))
+        return self.answers.pop(0)
+
+
+NOTE = {
+    "text": "hi",
+    "created-at": "2026-12-14",
+    "owner": {"id": "o 1", "pinned": {"text": "p"}},
+    "tags": ["a"],
+    "meta": {"n": 2},
+}
+fake = Fake(
+    [
+        (200, json.dumps(NOTE).encode()),
+        (201, b'{"text": "new"}'),
+        (204, b""),
+        (204, b""),
+        (200, b'{"kind": "square", "side": 3}'),
+        (404, b'{"title": "Not Found", "status": 404}'),
+        (200, b'{"text": 3}'),
+    ]
+)
+client = Client(fake)
+
+note = client.show_note("a/b c", version="2")
+assert fake.sent[0][:2] == ("GET", "/notes/a%2Fb%20c?version=2"), fake.sent[0]
+assert fake.sent[0][3] is None, fake.sent[0]
+assert isinstance(note, types.Note), note
+assert note.text == "hi" and note.created_at == "2026-12-14", note
+assert isinstance(note.owner, types.Owner) and note.owner.id == "o 1", note
+assert isinstance(note.owner.pinned, types.Note), note
+assert note.owner.pinned.text == "p", note
+assert note.tags == ["a"] and note.meta == {"n": 2}, note
+
+written = client.write_note(draft="yes", body=types.NewNote(text="new"))
+assert fake.sent[1][:2] == ("POST", "/notes?draft=yes"), fake.sent[1]
+assert fake.sent[1][2]["content-type"] == "application/json", fake.sent[1]
+assert json.loads(fake.sent[1][3]) == {"text": "new"}, fake.sent[1]
+assert written.text == "new" and written.owner is types._UNSET, written
+
+assert client.forget_note("x") is None
+assert fake.sent[2][:2] == ("DELETE", "/notes/x"), fake.sent[2]
+
+client.draw("c", body=types.ShapeCircle(radius=2.5))
+assert fake.sent[3][:2] == ("PUT", "/shapes/c:draw"), fake.sent[3]
+assert json.loads(fake.sent[3][3]) == {"kind": "circle", "radius": 2.5}, fake.sent[3]
+
+shape = client.show_shape("s")
+assert isinstance(shape, types.ShapeSquare) and shape.side == 3, shape
+
+for status in (404, 200):
+    try:
+        client.show_note("x")
+    except ClientError as error:
+        assert error.status == status, error
+    else:
+        raise AssertionError(f"an answer of {status} was taken")
+
+print("it conforms")

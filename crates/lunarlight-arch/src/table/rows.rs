@@ -479,8 +479,11 @@ pub(super) const ROWS: &[Component] = &[
         outside: Some(&[]),
         ..core("lunarlight-moth-otel", Layer::MothFeatures)
     },
+    // Its test has node run the clients it writes in Python and in PHP in
+    // each language's own program, the ban it lifts.
     Component {
         outside: Some(&[]),
+        bans: Bans::Lifts(&["std::process::Command"]),
         ..core("lunarlight-moth-contract", Layer::MothFeatures)
     },
     // Its hosts, the one kind of crate of Moth that names a runtime: each
