@@ -31,7 +31,9 @@ What is here:
   `Delivery` and answers a `Verdict`: done, tried again after a
   wait, or set aside, with an `Aside` that says why.
 - `Queues`, each consumer of an application by its queue's name, for
-  a host that is handed a delivery and the name of its queue.
+  a host that is handed a delivery and the name of its queue, and
+  `AppQueues`, through which a Moth application adds a consumer for
+  each of its queues, `app.queue(consumer)`, and keeps them for its host.
 - `Once`, which keeps a mark in a store's `Kv` for each message that
   was done, so that a host that may deliver one twice has it done once.
 - `SqlQueue`, a queue kept in a table of a store's `Sql` database, for
@@ -80,9 +82,10 @@ of their own.
 
 A feature crate is a part an application may leave out, so it names no
 other feature crate, builds for both wasm32 targets, and reaches no
-runtime. This one names the components alone: what an application's
-core and its hosts call is here. Its row in the architecture table
-lists no outside crate.
+runtime. This one names Moth's core, whose application it adds its
+queues to, and the components: what an application's core and its
+hosts call is here. Its row in the architecture table lists no outside
+crate.
 
 A message is the application's, and may hold a person's address or a
 credential. So nothing here prints one: the `Debug` of a delivery, a

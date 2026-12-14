@@ -20,6 +20,9 @@ lunarlight-clock.workspace = true
 lunarlight-http.workspace = true
 # A message written as JSON and read back.
 lunarlight-json.workspace = true
+# The application a consumer is added to, which keeps the queues for its
+# host.
+lunarlight-moth.workspace = true
 # Whether a request that failed would be sent again, which a handler's
 # failure is decided by.
 lunarlight-pace.workspace = true
