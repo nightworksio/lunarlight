@@ -30,7 +30,12 @@ const response = await retrying.send(request);
 ```
 
 Each wraps a `Send`, a function from a request to its answer, and has
-one of its own, so they stack. A request that is sent again is sent
+one of its own, so they stack. A request is given up by the `AbortSignal`
+its `Sending` carries, the second argument of a `Send` as it is of
+`fetch`: each hands it to the sender it wraps, a wait for a turn, a place
+or a sending again ends with the signal's reason, and a request given up
+before it is sent is not counted as sent, a turn no later request waits
+behind being given back. A request that is sent again is sent
 through the rest each time, so `Retrying` goes outside, `Breaking` next,
 then `AtOnce` and `Pace`: each sending is let through or refused by the
 breaker, takes a place, waits its turn and counts against the budget,
@@ -44,7 +49,7 @@ and a request waiting to be sent again holds no place.
   as a `Spent`. A request counts once it is let through, answered or not;
   the bytes are those of the answers' bodies.
 - `AtOnce` holds requests to so many under way at once. A request waits
-  for its place until it has it: a promise cannot be given up.
+  for its place until it has it, or until it is given up.
 - `Retrying` sends a request again as a `Retry` says: `attempts` counts
   every sending, the first included, and a wait doubles from `wait` to
   `longest`. A failure of the server's own other than `501`, no

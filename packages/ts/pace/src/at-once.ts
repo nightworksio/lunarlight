@@ -1,6 +1,6 @@
 // A sender that sends no more than so many requests at once.
 
-import type { HttpRequest, HttpResponse, Send } from '@nightworksio/lunarlight-http';
+import type { HttpRequest, HttpResponse, Send, Sending } from '@nightworksio/lunarlight-http';
 
 /**
  * Any sender, sending at most so many requests at once, the rest waiting their turn in the order
@@ -13,8 +13,9 @@ import type { HttpRequest, HttpResponse, Send } from '@nightworksio/lunarlight-h
  * waits, so a newcomer goes ahead of nobody. Nothing here reads the time, so it needs neither a
  * clock nor a timer.
  *
- * A promise cannot be given up, so a request that waits for a place waits until it has one, where
- * the Rust crate's gives its place in the queue up once it is dropped.
+ * A request whose signal is aborted, before it is sent or while it waits for a place, throws the
+ * signal's reason and gives its place in the queue up, as the Rust crate's does once it is dropped;
+ * one sent with no signal waits until it has a place.
  */
 export class AtOnce {
     readonly #send: Send;
@@ -33,26 +34,53 @@ export class AtOnce {
         this.#most = most;
     }
 
-    /** What `request` came to, sent once it has a place. */
-    readonly send: (request: HttpRequest) => Promise<HttpResponse> = async (
+    /**
+     * What `request` came to, sent with `sending` once it has a place.
+     *
+     * @throws the reason of the signal `sending` carries where it is aborted before the request has
+     *     a place; and whatever the sender throws, as it came
+     */
+    readonly send: (request: HttpRequest, sending?: Sending) => Promise<HttpResponse> = async (
         request: HttpRequest,
+        sending?: Sending,
     ): Promise<HttpResponse> => {
-        await this.#enter();
+        const signal = sending?.signal;
+        signal?.throwIfAborted();
+        await this.#enter(signal);
         try {
-            return await this.#send(request);
+            return await this.#send(request, sending);
         } finally {
             this.#leave();
         }
     };
 
-    /** Waits for a place, which is had once this settles. */
-    #enter(): Promise<void> {
+    /**
+     * Waits for a place, which is had once this settles, or rejects with the reason of `signal` once
+     * it is aborted, having left the queue.
+     */
+    #enter(signal: AbortSignal | undefined): Promise<void> {
         if (this.#inside < this.#most) {
             this.#inside++;
             return Promise.resolve();
         }
-        return new Promise((resolve) => {
-            this.#waiting.push(resolve);
+        return new Promise((resolve, reject) => {
+            let gaveUp = (): void => undefined;
+            const entered = (): void => {
+                signal?.removeEventListener('abort', gaveUp);
+                resolve();
+            };
+            gaveUp = () => {
+                // Still queued: a place is handed to it by taking it off the queue first, and
+                // `entered` stops this from being called before anything else happens.
+                this.#waiting.splice(this.#waiting.indexOf(entered), 1);
+                try {
+                    signal?.throwIfAborted();
+                } catch (reason) {
+                    reject(reason as Error);
+                }
+            };
+            this.#waiting.push(entered);
+            signal?.addEventListener('abort', gaveUp, { once: true });
         });
     }
 

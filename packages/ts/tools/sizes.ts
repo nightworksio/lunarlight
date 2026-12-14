@@ -169,8 +169,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     oauth: 7_500,
     // A pace of a rate and a budget, a cap on requests at once, an allowance in the caller's units,
     // a retry that reads the waits an answer names, its body's through `json`, and a breaker kept
-    // through a store; the bucket, the backoff and the breaker are `backoff`'s.
-    pace: 4_800,
+    // through a store; the bucket, the backoff and the breaker are `backoff`'s. Raised for a request
+    // given up by its signal: a wait that ends with its reason, and a turn or a place given back.
+    pace: 5_200,
     // With `Retry`, whose waits are `backoff`'s; the withholder it re-exports is `secret`'s.
     problem: 2_100,
     // With what it hands the wasm module, how it puts the module's answers back together, its own

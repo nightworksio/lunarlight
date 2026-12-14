@@ -8,12 +8,13 @@ import {
     type HttpRequest,
     type HttpResponse,
     type Send,
+    type Sending,
     repeats,
 } from '@nightworksio/lunarlight-http';
 
 import type { Hint } from './hint.ts';
 import { type Decision, Retry, type Wait } from './retry.ts';
-import { answerOf } from './sent.ts';
+import { answerOf, waited } from './sent.ts';
 
 /** A share to move waits by, and the source that draws each move. */
 interface Jittering {
@@ -57,7 +58,8 @@ interface Parts<C extends Clock | undefined> {
  * {@link Retrying.jittered}, so that clients that failed together do not all ask again together.
  * Where nothing answered the last time, the `HttpError` says how many times the request was sent,
  * through its `attempts`: one that did not answer once may have been busy, and one that did not
- * answer three times is down.
+ * answer three times is down. A request whose signal is aborted, before it is sent or while it
+ * waits to be sent again, throws the signal's reason, and is not sent again.
  *
  * Put it outside a {@link Pace}, an {@link AtOnce} and a {@link Breaking}: then each sending waits its
  * turn, takes a place, is let through or refused by the breaker and counts against the budget, as
@@ -152,20 +154,24 @@ export class Retrying<C extends Clock | undefined = Clock> {
     }
 
     /**
-     * What `request` came to, sent again where it repeats as the decision says.
+     * What `request` came to, sent with `sending`, again where it repeats as the decision says.
      *
      * @throws {HttpError} where the last sending went unanswered, with how many times it was sent;
-     *     and whatever else the sender throws, as it came
+     *     the reason of the signal `sending` carries where it is aborted before a sending; and
+     *     whatever else the sender throws, as it came
      */
-    readonly send: (request: HttpRequest) => Promise<HttpResponse> = async (
+    readonly send: (request: HttpRequest, sending?: Sending) => Promise<HttpResponse> = async (
         request: HttpRequest,
+        sending?: Sending,
     ): Promise<HttpResponse> => {
         const { send, timer, decision, hints, inTime } = this.#parts;
+        const signal = sending?.signal;
+        signal?.throwIfAborted();
         if (timer === undefined || !repeats(request)) {
-            return send(request);
+            return send(request, sending);
         }
         for (let sent = 0; ; sent++) {
-            const answer = await answerOf(send, request);
+            const answer = await answerOf(send, request, sending);
             const decided = decision.decide(sent, answer, hints);
             const wait = decided === undefined ? undefined : this.#moved(decided);
             if (wait === undefined || !inTime(wait)) {
@@ -174,7 +180,7 @@ export class Retrying<C extends Clock | undefined = Clock> {
                 }
                 return answer;
             }
-            await timer.sleep(wait);
+            await waited(timer, wait, signal);
         }
     };
 

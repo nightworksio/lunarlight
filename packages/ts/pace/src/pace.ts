@@ -8,10 +8,12 @@ import {
     type HttpRequest,
     type HttpResponse,
     type Send,
+    type Sending,
     unsendable,
 } from '@nightworksio/lunarlight-http';
 
 import { Budget, type Spent } from './budget.ts';
+import { waited } from './sent.ts';
 
 /**
  * Any sender, sending no faster than a `Rate` and no more than a {@link Budget}. Its
@@ -26,7 +28,9 @@ import { Budget, type Spent } from './budget.ts';
  * as every sender refuses it, before it takes a turn or counts against the budget.
  *
  * Requests take their turns in the order they came: each is given its turn when it is sent, and
- * waits for it. The budget is the pace's own, and it is spent for as long as the pace lives: one
+ * waits for it. One whose signal is aborted, before it is sent or while it waits, throws the
+ * signal's reason and is not counted as sent; its turn is given back where no request has taken one
+ * after it, and otherwise left empty, so the rate is never passed. The budget is the pace's own, and it is spent for as long as the pace lives: one
  * pace is one run. A run that is to be polite to each host apart keeps a pace per host, each around
  * a pace that holds the run's budget and no rate, so the budget is spent across all of them.
  */
@@ -83,35 +87,50 @@ export class Pace {
     }
 
     /**
-     * What `request` came to, sent once its turn comes.
+     * What `request` came to, sent with `sending` once its turn comes.
      *
      * @throws {HttpError} of kind `refused` where the budget is spent; a `HeaderError` where a header
-     *     cannot be written; and whatever the sender throws, as it came
+     *     cannot be written; the reason of the signal `sending` carries where it is aborted before
+     *     the request is sent; and whatever the sender throws, as it came
      */
-    readonly send: (request: HttpRequest) => Promise<HttpResponse> = async (
+    readonly send: (request: HttpRequest, sending?: Sending) => Promise<HttpResponse> = async (
         request: HttpRequest,
+        sending?: Sending,
     ): Promise<HttpResponse> => {
         const fault = unsendable(request);
         if (fault !== undefined) {
             throw fault;
         }
+        const signal = sending?.signal;
+        signal?.throwIfAborted();
         const spent = this.spent();
         if (spent !== undefined) {
             throw new HttpError('refused', request.url, spent.message);
         }
         this.#sent++;
-        const wait = this.#turn(this.#clock.now().getTime());
+        const [wait, due] = this.#turn(this.#clock.now().getTime());
         if (wait > 0) {
-            await this.#timer.sleep(wait);
+            try {
+                await waited(this.#timer, wait, signal);
+            } catch (error) {
+                this.#sent--;
+                if (this.#due === due) {
+                    this.#due = due - this.#rate.every;
+                }
+                throw error;
+            }
         }
-        const response = await this.#send(request);
+        const response = await this.#send(request, sending);
         const { body } = response;
         this.#read += body === null ? 0 : typeof body === 'string' ? byteLength(body) : body.length;
         return response;
     };
 
-    /** Gives a request sent at `now` its turn, and says how long it waits for it, in milliseconds. */
-    #turn(now: number): number {
+    /**
+     * Gives a request sent at `now` its turn, and says how long it waits for it, in milliseconds, and
+     * when the next turn is once it has taken this one.
+     */
+    #turn(now: number): readonly [wait: number, due: number] {
         this.#passed += this.#seen === undefined ? 0 : Math.max(now - this.#seen, 0);
         this.#seen = now;
         // The turn it would have if the bucket held one request: the next free one, or now where the
@@ -121,6 +140,6 @@ export class Pace {
         const { every, burst } = this.#rate;
         this.#due = turn + every;
         // A burst of none is taken as one, as the rate says.
-        return Math.max(turn - every * (Math.max(burst, 1) - 1) - this.#passed, 0);
+        return [Math.max(turn - every * (Math.max(burst, 1) - 1) - this.#passed, 0), this.#due];
     }
 }

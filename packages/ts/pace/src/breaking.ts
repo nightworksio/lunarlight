@@ -15,6 +15,7 @@ import {
     type HttpRequest,
     type HttpResponse,
     type Send,
+    type Sending,
     rateLimitWait,
     rateLimited,
     refusedBeforeSending,
@@ -155,18 +156,21 @@ export class Breaking {
     }
 
     /**
-     * What `request` came to, sent where the breaker lets it go.
+     * What `request` came to, sent with `sending` where the breaker lets it go.
      *
      * @throws {HttpError} of kind `refused` where the breaker refuses it; a `HeaderError` where a
-     *     header cannot be written; and whatever the sender throws, as it came
+     *     header cannot be written; the reason of the signal `sending` carries where it is aborted
+     *     before the breaker is asked; and whatever the sender throws, as it came
      */
-    readonly send: (request: HttpRequest) => Promise<HttpResponse> = async (
+    readonly send: (request: HttpRequest, sending?: Sending) => Promise<HttpResponse> = async (
         request: HttpRequest,
+        sending?: Sending,
     ): Promise<HttpResponse> => {
         const fault = unsendable(request);
         if (fault !== undefined) {
             throw fault;
         }
+        sending?.signal?.throwIfAborted();
         const { send, hints, targeting } = this.#parts;
         const target = targeting?.(request);
         const admission = await this.admit().catch((error: unknown) => {
@@ -176,7 +180,7 @@ export class Breaking {
         });
         let answer: Answer;
         try {
-            answer = await answerOf(send, request);
+            answer = await answerOf(send, request, sending);
         } catch (error) {
             await this.settle(admission, { kind: 'untold' }).catch(() => undefined);
             throw error;
