@@ -140,7 +140,10 @@ HTTP fixtures, and `doctor` reports.
    with `expose`, in every language, so every place they do is found by
    its name. Outside `http`, a header whose name carries a credential's
    word is written from a `Credential`, never from a value built from a
-   raw secret, and the architecture test names one that is.
+   raw secret, and the architecture test names one that is. Across a
+   binding, every credential an engine takes crosses the bridge as a
+   secret handle in the call's list of secrets, which its JSON names by
+   its place there, and never as text in the JSON (§2.3).
 5. **Errors explain themselves.** Each component has its own typed error enum.
    With the `problem` feature on, each converts into a `Problem` through
    `Explain::explain(code)`: the code is the caller's.
@@ -351,6 +354,16 @@ extension alone carries, over its crate. A port only the host can answer
 is asked through the bridge's question loop, or, where the extension
 wraps a crate, called as the crate calls its port.
 
+No credential crosses the bridge as text. A key, a token, a value a
+redactor knows or a gate looks for, a value learned, a header that carries
+one and a URL that does are each a `Secret` handle of the bridge's, in the
+list of secrets a call is lent beside its request, whose JSON names each by
+its place there: `{ "secret": 0 }`, or a text in pieces, `[{ "plain": … },
+{ "secret": 0 }]`. A host that holds the bridge's handles lends them, as C
+does; one that has none of its own, JavaScript's and Python's, hands each
+value in a list beside the request, and the glue holds it as a handle from
+there, so no credential is written into the JSON either way.
+
 | Component | TypeScript | PHP (`ext-lunarlight`) | wasm module | C ABI | Python | Go | Why |
 |-----------|------------|-------------------------|-------------|-------|--------|----|-----|
 | `redact` | package | yes | yes | yes | yes | package | An engine: what it misses is a leaked credential, so one implementation answers wherever it loads. |
@@ -407,17 +420,18 @@ Each feature of the module has a size budget, gzipped, and
 No engine panics on purpose, and a panic does not cross a binding's
 boundary: it is a failure of kind `fault`, the bridge's `Failure::FAULT`,
 in every language. The C ABI catches it and answers it as a failure whose
-message quotes nothing the panic said. The module cannot unwind, so a panic
-there traps, and a TypeScript package throws its `Fault` for the trap. The
-extension throws an `Error` whose message is that one: each handler it
-writes catches a panic itself, the `Error` ext-php-rs throws for a panic
-it catches in a handler of its own is said again in those words as it is
-thrown, and the extension's panic hook writes nothing of a panic of its
-own, where Rust's own writes the payload to standard error. Any other
-panic of the process, on a thread PHP runs no request on or within a
-function another extension registered, it hands to the hook that was
-there before it, so code beside the extension is told of its panics as it
-would be without it.
+message quotes nothing the panic said, and its panic hook writes nothing of
+a panic within a call, handing any other to the hook that was there before
+it. The module cannot unwind, so a panic there traps, and a TypeScript
+package throws its `Fault` for the trap. The extension throws an `Error`
+whose message is that one: each handler it writes catches a panic itself,
+the `Error` ext-php-rs throws for a panic it catches in a handler of its
+own is said again in those words as it is thrown, and the extension's panic
+hook writes nothing of a panic of its own, where Rust's own writes the
+payload to standard error. Any other panic of the process, on a thread PHP
+runs no request on or within a function another extension registered, it
+hands to the hook that was there before it, so code beside the extension is
+told of its panics as it would be without it.
 
 #### PHP: `bindings/php`
 
@@ -500,7 +514,10 @@ would be without it.
   which writes 0 over it first, a handle freed with its own `_free`, or a
   failure with the kind every language shares. A panic is caught at the
   boundary and answered as a failure of kind `fault`. A port only the host
-  can answer is asked through a task, the bridge's question loop.
+  can answer is asked through a task, the bridge's question loop: one
+  `LunarlightTask` whatever the operation asks, whose question is read with
+  `lunarlight_task_question`, which is taken on with `lunarlight_task_answer`,
+  and which a host that gives up frees with `lunarlight_task_free`.
 - `bindings/c/lunarlight.h` is what cbindgen writes from the crate, and is
   committed; CI writes it again and fails where the two differ. CI builds
   the crate as a native library, and for `wasm32-unknown-unknown`, where it
@@ -517,7 +534,9 @@ would be without it.
   per component and one per layer, every one by default, as the bridge's.
   It holds no `unsafe`; failure crosses as the kind every language shares,
   and a port only the host can answer is asked through a task, the
-  bridge's question loop.
+  bridge's question loop. A credential's value is handed in a list beside
+  the request, which names it by its place, and is held as the bridge's
+  secret handle from there.
 - A package per component, `lunarlight-<component>` (`lunarlight.redact`,
   `lunarlight.webhook`, `lunarlight.statement`, `lunarlight.messageformat`,
   `lunarlight.locale`), is the component's Python API over the extension:
@@ -582,7 +601,10 @@ would be without it.
   reads every format in TS, held by the vectors as every other twin is;
   the module reads the same and sooner.
 - A package hands its work only to a module that carries its engine at the
-  package's own version, as the module's `versions()` says. Its vectors run
+  package's own version, as the module's `versions()` says. A credential's
+  value is handed to the module in a list beside the request, which names
+  it by its place, and the glue holds it as the bridge's secret handle from
+  there. Its vectors run
   a second time through the module, inside a count of every call into it:
   a case that does not reach the module fails, and so does a case that
   reaches a module of another version.
