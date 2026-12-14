@@ -50,6 +50,11 @@ test('a value is found however it is written', () => {
             [String.raw`{\"a\":\"it's\\\"}\"}`],
         ],
         [String.raw`{"body":"{\"token\":{\"a\":[1","x":"y"}`, [String.raw`{\"a\":[1`]],
+        [String.raw`{"body":"{\"token\":[\"a\", it's],\"x\":1}"}`, [String.raw`[\"a\", it's]`]],
+        [
+            String.raw`{"m":"{\"body\":\"{\\\"token\\\":[\\\"a\\\", 2\"}"}`,
+            [String.raw`[\\\"a\\\", 2`],
+        ],
         ["token={'a': ['b c']} x", ["{'a': ['b c']}"]],
         ['password: {a: b, c: d} x', ['{a: b, c: d}']],
         // A header, whatever its scheme.
