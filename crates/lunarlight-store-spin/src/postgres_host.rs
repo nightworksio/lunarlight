@@ -173,7 +173,7 @@ fn unserved(error: Error) -> Unserved {
             Unserved::Unconverted(words)
         }
         Error::QueryFailed(QueryError::Text(words)) => Unserved::Unrun(words),
-        Error::QueryFailed(QueryError::DbError(error)) => Unserved::Server(server(error)),
+        Error::QueryFailed(QueryError::DbError(error)) => Unserved::Server(Box::new(server(error))),
         Error::Other(words) => Unserved::Other(words),
     }
 }

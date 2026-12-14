@@ -44,8 +44,7 @@ fn url_mode(address: &str) -> Option<String> {
     query
         .split('&')
         .filter_map(|pair| pair.split_once('='))
-        .filter(|(key, _)| decoded(key).as_deref() == Some("sslmode"))
-        .next_back()
+        .rfind(|(key, _)| decoded(key).as_deref() == Some("sslmode"))
         .and_then(|(_, mode)| decoded(mode))
 }
 

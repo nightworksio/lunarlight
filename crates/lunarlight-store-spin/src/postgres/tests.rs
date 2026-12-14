@@ -186,7 +186,7 @@ fn a_statement_given_too_few_or_too_many_values_is_refused_before_the_host_is_as
                 .starts_with("statement 2: it has 1 parameters")
         );
     }
-    assert!(sql.server.asked().is_empty());
+    assert_eq!(sql.server.asked(), Vec::<String>::new());
 }
 
 /// A `BEGIN` among them would leave the pooled connection inside a
@@ -208,14 +208,14 @@ fn a_statement_that_begins_or_ends_a_transaction_is_refused_before_the_host_is_a
             "{control}"
         );
     }
-    assert!(sql.server.asked().is_empty());
+    assert_eq!(sql.server.asked(), Vec::<String>::new());
 }
 
 #[test]
 fn a_statement_the_server_refused_is_told_by_its_code_and_rolled_back() {
     let sql = SpinPostgresSql::new(Scripted::new(|sql| match sql {
-        "INSERT INTO notes (id) VALUES (1)" => Err(Unserved::Server(duplicate())),
-        "UPDATE notes SET n = n + 1" => Err(Unserved::Server(conflict())),
+        "INSERT INTO notes (id) VALUES (1)" => Err(Unserved::Server(Box::new(duplicate()))),
+        "UPDATE notes SET n = n + 1" => Err(Unserved::Server(Box::new(conflict()))),
         _ => Ok(Returned::default()),
     }));
     let statements = vec![
@@ -259,7 +259,7 @@ fn a_transaction_refused_as_it_ends_is_rolled_back_and_names_no_statement() {
         ..duplicate()
     };
     let sql = SpinPostgresSql::new(Scripted::new(move |sql| match sql {
-        "COMMIT" => Err(Unserved::Server(orphan.clone())),
+        "COMMIT" => Err(Unserved::Server(Box::new(orphan.clone()))),
         _ => Ok(Returned::default()),
     }));
     let statements = vec![Statement::change(
@@ -281,7 +281,7 @@ fn a_transaction_refused_as_it_ends_is_rolled_back_and_names_no_statement() {
 #[test]
 fn a_rollback_that_fails_leaves_the_error_that_came_first() {
     let sql = SpinPostgresSql::new(Scripted::new(|sql| match sql {
-        "SELECT broken" => Err(Unserved::Server(duplicate())),
+        "SELECT broken" => Err(Unserved::Server(Box::new(duplicate()))),
         "ROLLBACK" => Err(Unserved::Unrun("connection closed".to_owned())),
         _ => Ok(Returned::default()),
     }));
@@ -294,7 +294,7 @@ fn a_rollback_that_fails_leaves_the_error_that_came_first() {
 
     let rolled = AtomicUsize::new(0);
     let sql = SpinPostgresSql::new(Scripted::new(move |sql| match sql {
-        "SELECT broken" => Err(Unserved::Server(duplicate())),
+        "SELECT broken" => Err(Unserved::Server(Box::new(duplicate()))),
         "ROLLBACK" => {
             if rolled.fetch_add(1, Ordering::Relaxed) == 0 {
                 Ok(Returned::default())
@@ -502,10 +502,10 @@ fn nothing_shows_a_value() {
         Held::Text("correct horse".to_owned()),
         Held::Raw(b"correct horse".to_vec()),
         Unserved::Unconnected("correct horse".to_owned()),
-        Unserved::Server(ServerError {
+        Unserved::Server(Box::new(ServerError {
             message: "correct horse".to_owned(),
             ..conflict()
-        }),
+        })),
         SpinPostgresSql::new(Scripted::empty()),
     );
     assert!(!shown.contains("correct horse"), "{shown}");

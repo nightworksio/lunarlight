@@ -113,8 +113,9 @@ pub enum Unserved {
     Unconnected(String),
     /// A value could not be bound or read, in the host's words.
     Unconverted(String),
-    /// The server refused the statement, as it said it.
-    Server(ServerError),
+    /// The server refused the statement, as it said it. Boxed, as it is
+    /// far larger than the host's words of any other answer.
+    Server(Box<ServerError>),
     /// The host or its driver could not run the statement, in its words.
     Unrun(String),
     /// Anything else, in the host's words.
