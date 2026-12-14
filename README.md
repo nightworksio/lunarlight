@@ -49,7 +49,11 @@ declares its classes for an analysis and an editor; beside the module is
 an npm package per component, with the same API. Any other language that
 calls C, a mobile plugin's Swift or Kotlin among them, gets `lunarlight-c`:
 the engines as a C ABI with its header, `lunarlight.h`, and a secret as a
-handle beside them.
+handle beside them. Python gets `lunarlight-native`, one extension of the
+engines, and over it a typed package per component, `lunarlight-redact`,
+`lunarlight-webhook`, `lunarlight-statement`, `lunarlight-messageformat`
+and `lunarlight-locale`, with `lunarlight-secret`, a secret of Python's own
+that nothing prints.
 
 In PHP the extension is the one implementation, and a host that cannot
 load it, as shared hosting or NativePHP, is not served. A TypeScript
