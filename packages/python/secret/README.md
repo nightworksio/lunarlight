@@ -53,8 +53,13 @@ written out mid-sentence and a JWT. `Withholder.of(marker)` shows another
 marker, and `withheld_by(line, vouched_for)` lets the names a caller
 vouches for keep their values. `login(url)` answers where a URL carries a
 login: a `Login`, shown as the address with its login withheld, whose
-login leaves only through `expose_login()`. A character is a code point,
-as Rust counts one, and white space is Unicode's.
+login leaves only through `expose_login()`.
+
+A character is a code point, as Rust counts one, and what is a letter, a
+lowercase letter, a number or white space is Unicode 17.0's, the version
+the crate reads. The package holds those tables itself rather than asking
+`str` or `unicodedata`, whose Unicode is another in each Python version,
+so it answers alike in every one.
 
 The package is Python alone, and needs no other package of Lunarlight:
 what it holds is small, and crossing into a binding would cost more than

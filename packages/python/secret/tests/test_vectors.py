@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import itertools
 import re
+from collections.abc import Callable
 from typing import Any
 
 import pytest
@@ -15,6 +16,7 @@ from lunarlight.secret import (
     REDACTED,
     Secret,
     Withholder,
+    _unicode,
     excerpt,
     is_secret,
     login,
@@ -128,3 +130,37 @@ def test_the_jwt_pattern_finds_what_the_withholder_finds() -> None:
             text = "".join(parts)
             found = pattern.sub(lambda match: match.group(0)[: match.start(1) - match.start(0)] + "#", text)
             assert withholder._without_tokens(text) == found, text
+
+
+def held_ranges(holds: Callable[[str], bool]) -> list[str]:
+    """The ranges of the code points ``holds`` takes, each written as the
+    crate writes one: ``FIRST..LAST`` in hexadecimal."""
+    ranges: list[list[int]] = []
+    for point in range(0x110000):
+        if not holds(chr(point)):
+            continue
+        if ranges and ranges[-1][1] + 1 == point:
+            ranges[-1][1] = point
+        else:
+            ranges.append([point, point])
+    return [f"{first:04X}..{last:04X}" for first, last in ranges]
+
+
+@pytest.mark.parametrize(
+    ("table", "holds"),
+    [
+        ("ALPHABETIC", _unicode.is_alphabetic),
+        ("LOWERCASE", _unicode.is_lowercase),
+        ("NUMERIC", _unicode.is_numeric),
+        ("WHITE_SPACE", _unicode.is_white),
+    ],
+)
+def test_every_code_point_is_read_as_the_crate_reads_it(table: str, holds: Callable[[str], bool]) -> None:
+    """Every code point is alphabetic, lowercase, a number and white space
+    exactly where the crate's Rust says, whatever Unicode the Python that
+    runs this knows."""
+    assert held_ranges(holds) == tables("secret")[table]
+
+
+def test_the_tables_are_of_the_crates_unicode() -> None:
+    assert tables("secret")["UNICODE_VERSION"] == _unicode.UNICODE_VERSION
