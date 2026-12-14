@@ -2,15 +2,15 @@
   "component": "yaml",
   "case": "edit/set/single-quoted-stays-single-quoted",
   "input": {
-    "text": "# Where each curator is reached.\nsonarr:\n  main:\n    base_url: http://sonarr:8989 # the address inside the stack\n    api_key: old\n    include:\n      - template: sonarr-quality-definition-series\n\n# Film.\nradarr:\n  main:\n    base_url: 'http://radarr:7878'\n    api_key: \"old\"\n",
+    "text": "# Where each curator is reached.\napp-x:\n  main:\n    base_url: http://app-x:8001 # the address inside the stack\n    api_key: old\n    include:\n      - template: app-x-defaults\n\n# Film.\napp-y:\n  main:\n    base_url: 'http://app-y:8002'\n    api_key: \"old\"\n",
     "path": [
-      "radarr",
+      "app-y",
       "main",
       "base_url"
     ],
     "value": "it's"
   },
   "expect": {
-    "ok": "# Where each curator is reached.\nsonarr:\n  main:\n    base_url: http://sonarr:8989 # the address inside the stack\n    api_key: old\n    include:\n      - template: sonarr-quality-definition-series\n\n# Film.\nradarr:\n  main:\n    base_url: 'it''s'\n    api_key: \"old\"\n"
+    "ok": "# Where each curator is reached.\napp-x:\n  main:\n    base_url: http://app-x:8001 # the address inside the stack\n    api_key: old\n    include:\n      - template: app-x-defaults\n\n# Film.\napp-y:\n  main:\n    base_url: 'it''s'\n    api_key: \"old\"\n"
   }
 }

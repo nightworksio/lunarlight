@@ -2,15 +2,15 @@
   "component": "yaml",
   "case": "edit/put/new-section-at-the-end",
   "input": {
-    "text": "# Where each curator is reached.\nsonarr:\n  main:\n    base_url: http://sonarr:8989 # the address inside the stack\n    api_key: old\n    include:\n      - template: sonarr-quality-definition-series\n\n# Film.\nradarr:\n  main:\n    base_url: 'http://radarr:7878'\n    api_key: \"old\"\n",
+    "text": "# Where each curator is reached.\napp-x:\n  main:\n    base_url: http://app-x:8001 # the address inside the stack\n    api_key: old\n    include:\n      - template: app-x-defaults\n\n# Film.\napp-y:\n  main:\n    base_url: 'http://app-y:8002'\n    api_key: \"old\"\n",
     "path": [
-      "lidarr",
+      "app-z",
       "main",
       "api_key"
     ],
     "value": "k"
   },
   "expect": {
-    "ok": "# Where each curator is reached.\nsonarr:\n  main:\n    base_url: http://sonarr:8989 # the address inside the stack\n    api_key: old\n    include:\n      - template: sonarr-quality-definition-series\n\n# Film.\nradarr:\n  main:\n    base_url: 'http://radarr:7878'\n    api_key: \"old\"\nlidarr:\n  main:\n    api_key: k\n"
+    "ok": "# Where each curator is reached.\napp-x:\n  main:\n    base_url: http://app-x:8001 # the address inside the stack\n    api_key: old\n    include:\n      - template: app-x-defaults\n\n# Film.\napp-y:\n  main:\n    base_url: 'http://app-y:8002'\n    api_key: \"old\"\napp-z:\n  main:\n    api_key: k\n"
   }
 }
