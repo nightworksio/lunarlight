@@ -62,8 +62,15 @@ hyper = { workspace = true, features = ["client", "http1", "http2"] }
 hyper-util = { workspace = true, features = ["tokio"] }
 # The instants and the zone a scheduled job's tests are set at.
 jiff.workspace = true
+# Where the guards' test listens.
+lunarlight-http.workspace = true
 # The errands the tests' queues carry.
 lunarlight-json.workspace = true
+# The guards an application declares, its rate limits among them, which the
+# host hands each client's address.
+lunarlight-moth = { workspace = true, features = ["limit"] }
+# The rate limits' buckets, kept in the database the host opened.
+lunarlight-store = { workspace = true, features = ["limit"] }
 # The fakes: a clock and its timer, a directory of a test's own, and the
 # suite every implementation of the files port passes.
 lunarlight-testkit = { workspace = true, features = ["clock", "files", "schedule"] }

@@ -15,7 +15,8 @@ mod served {
     use hyper::body::{Body as _, Incoming};
     use hyper_util::rt::{TokioExecutor, TokioIo};
     use lunarlight_json::{New, Node, Step};
-    use lunarlight_moth::{App, Body, Limits, Line};
+    use lunarlight_http::{HostName, Listening};
+    use lunarlight_moth::{App, Body, Fails, Limits, Line, Peer, RateLimits};
     use lunarlight_moth_queue::{
         AppQueues as _, Consumer, Failure, Message, MessageId, Queue, QueueName, Received,
         Sender as _, Unfit,
@@ -23,7 +24,7 @@ mod served {
     use lunarlight_moth_tokio::{Backend, Config, DATABASE_URL, Host, HostError};
     use lunarlight_rand::Undrawn;
     use lunarlight_secret::Secret;
-    use lunarlight_store::{Dialect, Sql as _, Statement};
+    use lunarlight_store::{Dialect, Limit, Limiter, Rate, Sql as _, Statement};
     use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
     use tokio::net::{TcpListener, TcpStream};
     use tokio::sync::{mpsc, oneshot, watch};
@@ -288,6 +289,47 @@ mod served {
             .unwrap_err();
         assert_eq!(refused.kind(), "start");
         assert!(TcpStream::connect(address).await.is_err());
+    }
+
+    #[tokio::test]
+    async fn the_guards_hold_each_request_by_where_it_was_sent_and_the_client_that_sent_it() {
+        let (host, _) = opened(Backend::Memory).await;
+        let kv = host.kv("limits");
+        let laid = kv.clone();
+        let limiter = Limiter::new(kv, host.clock(), vec!["limits".to_owned()]);
+        let per_client = Limit::new("per-client", Rate::every(Duration::from_secs(60)).burst(2));
+        let limits = RateLimits::new(limiter).limit(per_client, Fails::Closed, Peer::subject_of);
+        let app = App::new(())
+            .starting("kv", async move { laid.lay_out().await })
+            .listening(Listening::here(80).named(HostName::new("notes.example").unwrap()))
+            .rate_limits(limits)
+            .get("/peer", |peer: Option<Peer>| async move {
+                peer.map_or_else(String::new, Peer::subject)
+            })
+            .unwrap();
+        let (answers, served) = served(host, app, |address| async move {
+            let get = |host: &str| {
+                Request::get("/peer")
+                    .header("host", host)
+                    .body(String::new())
+                    .unwrap()
+            };
+            let rebound = http1(address, get("attacker.example")).await;
+            let first = http1(address, get("notes.example")).await;
+            let second = http2(address, get("notes.example")).await;
+            let third = http1(address, get("notes.example")).await;
+            [rebound, first, second, third]
+        })
+        .await;
+        served.unwrap();
+        let [rebound, first, second, third] = answers;
+        // A name rebound to the process costs its client nothing.
+        assert_eq!(rebound.status, StatusCode::MISDIRECTED_REQUEST);
+        assert_eq!(first.status, StatusCode::OK);
+        assert_eq!(first.body, b"127.0.0.1");
+        assert_eq!(second.status, StatusCode::OK);
+        assert_eq!(third.status, StatusCode::TOO_MANY_REQUESTS);
+        assert_eq!(third.headers["retry-after"], "60");
     }
 
     /// An errand of a number, written as an array of it.

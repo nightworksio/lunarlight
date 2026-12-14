@@ -5,6 +5,7 @@
 use std::convert::Infallible;
 use std::future::Future;
 use std::io;
+use std::net::IpAddr;
 use std::pin::pin;
 use std::sync::Arc;
 use std::time::Duration;
@@ -15,7 +16,7 @@ use hyper::service::service_fn;
 use hyper_util::rt::{TokioExecutor, TokioIo};
 use hyper_util::server::conn::auto::Builder;
 use hyper_util::server::graceful::GracefulShutdown;
-use lunarlight_moth::{App, Level, Then};
+use lunarlight_moth::{App, Level, Peer, Then};
 use lunarlight_port::{Raced, first};
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::net::{TcpListener, TcpStream};
@@ -46,15 +47,18 @@ pub(crate) trait Listener {
     /// A connection.
     type Stream: AsyncRead + AsyncWrite + Unpin + Send + 'static;
 
-    /// The next connection, once one is made.
-    fn accept(&mut self) -> impl Future<Output = io::Result<Self::Stream>>;
+    /// The next connection, once one is made, and the address of the
+    /// client that made it, where the listener knows one.
+    fn accept(&mut self) -> impl Future<Output = io::Result<(Self::Stream, Option<IpAddr>)>>;
 }
 
 impl Listener for TcpListener {
     type Stream = TcpStream;
 
-    async fn accept(&mut self) -> io::Result<TcpStream> {
-        TcpListener::accept(self).await.map(|(stream, _)| stream)
+    async fn accept(&mut self) -> io::Result<(TcpStream, Option<IpAddr>)> {
+        TcpListener::accept(self)
+            .await
+            .map(|(stream, client)| (stream, Some(client.ip())))
     }
 }
 
@@ -68,7 +72,8 @@ pub(crate) struct Background {
 }
 
 /// Serves `app` on each connection `listener` accepts until `stop` is
-/// done; then accepts no other, asks each connection and `background` to
+/// done, each request with the [`Peer`] that connected beside it, for the
+/// application's rate limits and its handlers; then accepts no other, asks each connection and `background` to
 /// stop, and gives them `grace` to finish before they are cut.
 ///
 /// A connection that is asked to stop answers the requests under way and
@@ -105,10 +110,14 @@ pub(crate) async fn serve<C, L>(
         let accepted = first(stop.as_mut(), listener.accept()).await;
         match accepted {
             Raced::One(()) => break,
-            Raced::Other(Ok(stream)) => {
+            Raced::Other(Ok((stream, client))) => {
                 let app = Arc::clone(&app);
-                let service = service_fn(move |request: Request<Incoming>| {
+                let peer = client.map(Peer::new);
+                let service = service_fn(move |mut request: Request<Incoming>| {
                     let app = Arc::clone(&app);
+                    if let Some(peer) = peer {
+                        request.extensions_mut().insert(peer);
+                    }
                     async move { Ok::<_, Infallible>(respond(&app, request).await) }
                 });
                 let connection = builder

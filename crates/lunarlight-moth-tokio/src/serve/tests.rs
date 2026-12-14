@@ -16,9 +16,9 @@ struct Given(VecDeque<io::Result<DuplexStream>>);
 impl Listener for Given {
     type Stream = DuplexStream;
 
-    async fn accept(&mut self) -> io::Result<DuplexStream> {
+    async fn accept(&mut self) -> io::Result<(DuplexStream, Option<IpAddr>)> {
         match self.0.pop_front() {
-            Some(accepted) => accepted,
+            Some(accepted) => accepted.map(|stream| (stream, None)),
             None => std::future::pending().await,
         }
     }
