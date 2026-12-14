@@ -47,7 +47,9 @@ Moth, an `Error` and a `Breaking` each explain themselves as a
 
 Moth is written in Rust alone, so the contract has no twin and no
 vectors: its tests are its own, and each client it writes in Rust,
-TypeScript and PHP is read back by its language's grammar in them.
+TypeScript and PHP is read back by its language's grammar in them. The
+clients in Python and PHP are compiled and run by their own programs in
+tests that are asked for, as `just contract-clients` asks.
 
 ```rust
 use lunarlight_moth::App;
