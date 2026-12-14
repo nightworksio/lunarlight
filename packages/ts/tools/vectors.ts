@@ -57,11 +57,9 @@ const SEAMED: ReadonlySet<unknown> = new Set(['forge', 'oauth', 'redact', 'webho
 
 /** The vector `text` is, without its seams where its component has them. */
 export function vector(path: string, text: string): Vector {
-    const read = JSON.parse(text) as unknown;
-    const seamed =
-        typeof read === 'object' &&
-        read !== null &&
-        SEAMED.has((read as { readonly component?: unknown }).component);
+    // What is no object has no component, and `fields` refuses it.
+    const read = JSON.parse(text) as { readonly component?: unknown } | null;
+    const seamed = SEAMED.has(read?.component);
     const { input, expect } = fields(seamed ? JSON.parse(text.replaceAll('<>', '')) : read, [
         'component',
         'case',
@@ -156,7 +154,7 @@ export function drawing(drawn: string): (bytes: Uint8Array<ArrayBuffer>) => void
 export async function failures(
     vectors: readonly Vector[],
     answer: Answer,
-    places: Places = () => ({}),
+    places?: Places,
 ): Promise<string[]> {
     const failed: string[] = [];
     // One after another: an answer may lean on what an earlier one left behind.
@@ -169,13 +167,17 @@ export async function failures(
     return failed;
 }
 
-async function outcome(answer: Answer, input: Fields, places: Places): Promise<unknown> {
+async function outcome(
+    answer: Answer,
+    input: Fields,
+    places: Places | undefined,
+): Promise<unknown> {
     try {
         return { ok: await answer(input) };
     } catch (error) {
         // An error without a kind is none of the component's, and no vector expects it.
         const { kind } = error as { readonly kind?: unknown };
-        return kind === undefined ? { thrown: String(error) } : { error: kind, ...places(error) };
+        return kind === undefined ? { thrown: String(error) } : { error: kind, ...places?.(error) };
     }
 }
 
@@ -208,13 +210,12 @@ export function received(text: string): Vector[] {
 export function sorted(value: unknown): string {
     return JSON.stringify(value, (_, held: unknown) =>
         typeof held === 'object' && held !== null && !Array.isArray(held)
-            ? Object.fromEntries(Object.entries(held).sort(byKey))
+            ? // By the UTF-16 code units of each key, as a sort with no comparator orders texts.
+              Object.fromEntries(
+                  Object.keys(held)
+                      .sort()
+                      .map((key) => [key, (held as Fields)[key]]),
+              )
             : held,
     );
-}
-
-// By the UTF-16 code units of the key, as the sort with no comparator orders texts. Keys in one
-// object differ, so two are never equal.
-function byKey([one]: [string, unknown], [other]: [string, unknown]): number {
-    return one < other ? -1 : 1;
 }

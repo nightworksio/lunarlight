@@ -14,6 +14,7 @@ import {
     headerPlaces,
     kinded,
     list,
+    number,
     optional,
     placesNamed,
     received,
@@ -43,6 +44,8 @@ test('a vector is read without its seams, of a component whose vectors have them
         expect: { ok: '<>' },
     });
     expect(() => vector('a/case.json', '[]')).toThrow('is no object');
+    expect(() => vector('a/case.json', 'null')).toThrow('null is no object');
+    expect(() => vector('a/case.json', '"forge"')).toThrow('"forge" is no object');
 });
 
 test('a vector with a key that is not known is refused', () => {
@@ -57,6 +60,8 @@ test('what is not of its type is refused', () => {
     }
     expect(() => list({})).toThrow('{} is no list');
     expect(() => text(1)).toThrow('1 is no text');
+    expect(() => number('1')).toThrow('"1" is no number');
+    expect(number(-0.5)).toBe(-0.5);
     expect(() => optional(null)).toThrow('null is no text');
     expect([list(undefined), list([1]), optional(undefined), optional('a')]).toEqual([
         [],
@@ -69,6 +74,7 @@ test('what is not of its type is refused', () => {
 test('an answer is its value or the kind of its error, in any order of fields', async () => {
     const vectors = [
         written({ a: { b: [1], c: 2 } }, { ok: { c: 2, b: [1] } }),
+        written({ a: null }, { ok: null }),
         written({ a: 1 }, { ok: 2 }),
         written({}, { error: 'wrong' }),
         written({ throws: true }, { error: 'wrong' }),
@@ -103,8 +109,9 @@ test('a refusal names each place it sets, and leaves out the ones it does not', 
     const lined = placesNamed('line', 'at');
     expect(lined({ kind: 'syntax', line: 3, at: 7, other: 1 })).toEqual({ line: 3, at: 7 });
     expect(lined({ kind: 'syntax', line: 3 })).toEqual({ line: 3 });
-    expect(lined({ kind: 'too_large', line: undefined })).toEqual({});
-    expect(lined(new Kind())).toEqual({});
+    expect(lined({ kind: 'too_large', line: undefined })).toStrictEqual({});
+    expect(Object.keys(lined({ kind: 'syntax', line: undefined, at: 7 }))).toEqual(['at']);
+    expect(lined(new Kind())).toStrictEqual({});
 });
 
 test("http's refusal of a header names its byte, and any other refusal nothing", () => {
@@ -163,6 +170,11 @@ test('drawn bytes are handed out in order, as many as each buffer holds, and no 
     draw(new Uint8Array(0));
     expect(() => {
         draw(new Uint8Array(1));
+    }).toThrow('no more bytes were drawn');
+    const none = drawing('');
+    none(new Uint8Array(0));
+    expect(() => {
+        none(new Uint8Array(1));
     }).toThrow('no more bytes were drawn');
 });
 
