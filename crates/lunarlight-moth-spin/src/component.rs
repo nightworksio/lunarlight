@@ -91,7 +91,9 @@ pub fn serve<C, E>(
     send(out, &sent);
     // The answer is sent, and the component ends once this returns, so
     // the work no request waits for is done now, all that is held of it.
-    // A send that waits for nothing is cut, as what sends it counts.
+    // Work that waits for what never comes is cut as it is dropped, and
+    // what it was sending is counted by what sends it: a tracer counts the
+    // spans of a send it cut as failed.
     if let Some(work) = after {
         run(work).ok();
     }
@@ -257,22 +259,25 @@ where
     };
     let sql = host.sql();
     let polling = host.config().polling;
-    let ticked = match run(tick(&sql, &SystemClock, &app, polling)) {
-        Ok(ticked) => ticked,
+    let said = match run(tick(&sql, &SystemClock, &app, polling)) {
+        Ok(ticked) => {
+            notes.extend(ticked.lines().into_iter().map(|(failed, line)| {
+                let level = if failed { Level::Error } else { Level::Info };
+                app.host_line(level, &line)
+            }));
+            ticked.said()
+        }
         Err(stalled) => {
             let line = format!("the tick did not end: {stalled}");
             notes.push(app.host_line(Level::Error, &line));
-            return Err("the tick did not end".to_owned());
+            Err("the tick did not end".to_owned())
         }
     };
-    notes.extend(ticked.lines().into_iter().map(|(failed, line)| {
-        let level = if failed { Level::Error } else { Level::Info };
-        app.host_line(level, &line)
-    }));
-    // The component ends once the tick returns, so the work the jobs left
-    // to do is done now, all that is held of it.
+    // The component ends once the tick returns, whether it ended or
+    // stalled, so the work the jobs that ran left to do is done now, all
+    // that is held of it.
     if let Some(work) = app.afterwards(Then::Stops) {
         run(work).ok();
     }
-    ticked.said()
+    said
 }
