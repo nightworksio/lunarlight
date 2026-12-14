@@ -87,6 +87,10 @@ queues to, and the components: what an application's core and its
 hosts call is here. Its row in the architecture table lists no outside
 crate.
 
+With the `problem` feature, on by default as Moth's core has it, each
+error explains itself as a `lunarlight_problem::Problem` under the
+application's code, its own sentence the detail.
+
 A message is the application's, and may hold a person's address or a
 credential. So nothing here prints one: the `Debug` of a delivery, a
 sending and a dead letter shows the length of its message alone, and a

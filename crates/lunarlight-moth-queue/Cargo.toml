@@ -9,6 +9,14 @@ repository.workspace = true
 authors.workspace = true
 publish.workspace = true
 
+[features]
+default = ["problem"]
+# Every error explains itself as a `lunarlight_problem::Problem` under the
+# application's code. On by default, as Moth's core is, since an
+# application answers each error as a problem; the crate of problems stays
+# an optional dependency, for an application that answers otherwise.
+problem = ["dep:lunarlight-problem", "lunarlight-moth/problem"]
+
 [dependencies]
 # The doubling wait between two tries of a message, spread at random.
 lunarlight-backoff.workspace = true
@@ -28,6 +36,8 @@ lunarlight-moth.workspace = true
 lunarlight-pace.workspace = true
 # The boxed future a consumer of any type of message answers.
 lunarlight-port.workspace = true
+# Each error explained, with the `problem` feature.
+lunarlight-problem = { workspace = true, optional = true }
 # The draws that spread a wait, and the bytes of a drawn id.
 lunarlight-rand.workspace = true
 # A reason kept with every credential in it withheld.

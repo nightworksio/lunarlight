@@ -146,7 +146,7 @@ impl Queues {
 
 /// A queue that was given a second consumer.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Doubled(QueueName);
+pub struct Doubled(pub(crate) QueueName);
 
 impl Doubled {
     /// The queue.

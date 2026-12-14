@@ -106,7 +106,7 @@ impl std::error::Error for Unfit {}
 pub struct Unreadable(Quoted);
 
 impl Unreadable {
-    fn new(reason: impl fmt::Display) -> Self {
+    pub(crate) fn new(reason: impl fmt::Display) -> Self {
         Self(Quoted::new(reason))
     }
 
