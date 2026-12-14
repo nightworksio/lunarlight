@@ -46,7 +46,7 @@ export function phpFiles(plan: Plan, namespace: string): File[] {
     let unset = false;
     let json = false;
     for (const item of plan.items) {
-        const written = itemOf(plan, namespace, item);
+        const written = itemOf(namespace, item);
         if (written !== undefined) {
             unset ||= written[1].unset;
             json ||= written[1].json;
@@ -92,7 +92,7 @@ function head(namespace: string): Writer {
     return writer;
 }
 
-function itemOf(plan: Plan, namespace: string, item: Item): [string, Wants] | undefined {
+function itemOf(namespace: string, item: Item): [string, Wants] | undefined {
     const body = item.body;
     if (body.kind === 'untagged' || body.kind === 'alias') {
         return undefined;
@@ -105,11 +105,11 @@ function itemOf(plan: Plan, namespace: string, item: Item): [string, Wants] | un
     switch (body.kind) {
         case 'struct':
             writer.line(`final readonly class ${item.name}`);
-            wants = classOf(writer, plan, undefined, body.fields);
+            wants = classOf(writer, undefined, body.fields);
             break;
         case 'variant':
-            writer.line(`final readonly class ${item.name} implements ${plan.name(body.union)}`);
-            wants = classOf(writer, plan, [body.member, body.value, body.tag], body.fields);
+            writer.line(`final readonly class ${item.name} implements ${body.union.name}`);
+            wants = classOf(writer, [body.member, body.value, body.tag], body.fields);
             break;
         case 'tagged':
             writer.line(`interface ${item.name}`);
@@ -130,7 +130,6 @@ function itemOf(plan: Plan, namespace: string, item: Item): [string, Wants] | un
 
 function classOf(
     writer: Writer,
-    plan: Plan,
     tag: readonly [string, string, string] | undefined,
     fields: Fields,
 ): Wants {
@@ -138,7 +137,7 @@ function classOf(
     // come first.
     const parameters: Parameter[] = fields.fields
         .filter((field) => field.required)
-        .map((field) => parameter(plan, field));
+        .map((field) => parameter(field));
     if (tag !== undefined) {
         const [member, value, json] = tag;
         const said = quoted(value);
@@ -151,13 +150,13 @@ function classOf(
         });
     }
     const optional = fields.fields.filter((field) => !field.required);
-    parameters.push(...optional.map((field) => parameter(plan, field)));
+    parameters.push(...optional.map((field) => parameter(field)));
     if (fields.rest.kind === 'typed') {
         parameters.push({
             doc: undefined,
             json: undefined,
             line: `public array $${fields.rest.name} = [],`,
-            phpstan: `array<string, ${union(phpstan(plan, fields.rest.type, []))}>`,
+            phpstan: `array<string, ${union(phpstan(fields.rest.type, []))}>`,
             name: fields.rest.name,
         });
     }
@@ -189,9 +188,9 @@ function classOf(
     return wants;
 }
 
-function parameter(plan: Plan, field: Member): Parameter {
-    const native = nativeOf(plan, field.type, []);
-    const stan = phpstan(plan, field.type, []);
+function parameter(field: Member): Parameter {
+    const native = nativeOf(field.type, []);
+    const stan = phpstan(field.type, []);
     let fallback = '';
     if (!field.required) {
         native.push(UNSET);
@@ -208,7 +207,7 @@ function parameter(plan: Plan, field: Member): Parameter {
 }
 
 /** The types PHP itself says `planned` is, of a union; `seen` holds the aliases being written. */
-function nativeOf(plan: Plan, planned: Planned, seen: number[]): string[] {
+function nativeOf(planned: Planned, seen: Item[]): string[] {
     switch (planned.kind) {
         case 'any':
             return ['mixed'];
@@ -229,58 +228,53 @@ function nativeOf(plan: Plan, planned: Planned, seen: number[]): string[] {
         case 'map':
             return ['array'];
         case 'nullable':
-            return [...nativeOf(plan, planned.inner, seen), 'null'];
+            return [...nativeOf(planned.inner, seen), 'null'];
         case 'item':
-            return resolved(plan, planned.id, seen, nativeOf);
+            return resolved(planned.item, seen, nativeOf);
     }
 }
 
 /** The types phpstan reads `planned` as, of a union. */
-function phpstan(plan: Plan, planned: Planned, seen: number[]): string[] {
+function phpstan(planned: Planned, seen: Item[]): string[] {
     switch (planned.kind) {
         case 'constants':
             return planned.values.map(constant);
         case 'list':
-            return [`list<${union(phpstan(plan, planned.item, seen))}>`];
+            return [`list<${union(phpstan(planned.item, seen))}>`];
         case 'tuple': {
-            const items = planned.items.map((item) => union(phpstan(plan, item, seen)));
+            const items = planned.items.map((item) => union(phpstan(item, seen)));
             return [`array{${items.join(', ')}}`];
         }
         case 'map':
-            return [`array<string, ${union(phpstan(plan, planned.value, seen))}>`];
+            return [`array<string, ${union(phpstan(planned.value, seen))}>`];
         case 'nullable':
-            return [...phpstan(plan, planned.inner, seen), 'null'];
+            return [...phpstan(planned.inner, seen), 'null'];
         case 'item':
-            return resolved(plan, planned.id, seen, phpstan);
+            return resolved(planned.item, seen, phpstan);
         default:
-            return nativeOf(plan, planned, seen);
+            return nativeOf(planned, seen);
     }
 }
 
 /**
- * The types of the item at `id`, each part as `part` writes it: its name, where it is written as a
- * type of its own, and what it is where it is an alias or an untagged union.
+ * The types of `item`, each part as `part` writes it: its name, where it is written as a type of its
+ * own, and what it is where it is an alias or an untagged union.
  */
 function resolved(
-    plan: Plan,
-    id: number,
-    seen: number[],
-    part: (plan: Plan, planned: Planned, seen: number[]) => string[],
+    item: Item,
+    seen: Item[],
+    part: (planned: Planned, seen: Item[]) => string[],
 ): string[] {
-    const item = plan.items[id];
-    if (item === undefined) {
-        return ['mixed'];
-    }
     const body = item.body;
     if (body.kind !== 'alias' && body.kind !== 'untagged') {
         return [item.name];
     }
     const options = body.kind === 'alias' ? [body.type] : body.options;
-    if (seen.includes(id)) {
+    if (seen.includes(item)) {
         return ['mixed'];
     }
-    seen.push(id);
-    const parts = options.flatMap((option) => part(plan, option, seen));
+    seen.push(item);
+    const parts = options.flatMap((option) => part(option, seen));
     seen.pop();
     return parts;
 }

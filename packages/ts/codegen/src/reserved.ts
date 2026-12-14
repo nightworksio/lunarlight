@@ -397,5 +397,14 @@ export function identifier(
     if (casing === 'kebab' || name === '') {
         return undefined;
     }
+    return spelled(language, name, place);
+}
+
+/**
+ * `name`, a name already cased that holds a word, as a name in `place`: with `_` before it where it
+ * starts with a digit, and kept clear of the words the language reserves there. A generator that
+ * names a text it knows holds a word calls it, as {@link identifier} does once it has the words.
+ */
+export function spelled(language: Language, name: string, place: Place): string {
     return unreserved(language, /^\d/.test(name) ? `_${name}` : name, place);
 }

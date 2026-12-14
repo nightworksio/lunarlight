@@ -23,7 +23,7 @@ import type { Constant, Model, Shape, Struct, Type } from '@nightworksio/lunarli
 
 import { type Casing, cased } from '../casing.ts';
 import type { Language } from '../escape.ts';
-import { identifier, type Place } from '../reserved.ts';
+import { type Place, spelled } from '../reserved.ts';
 
 /** The built-in names a Python dataclass the generator writes refers to. */
 const PYTHON_BUILT_INS = ['bool', 'dict', 'float', 'int', 'list', 'str', 'tuple'];
@@ -41,7 +41,7 @@ export type Body =
     | { readonly kind: 'struct'; readonly fields: Fields }
     | {
           readonly kind: 'variant';
-          readonly union: number;
+          readonly union: Item;
           readonly tag: string;
           readonly member: string;
           readonly value: string;
@@ -56,7 +56,7 @@ export type Body =
 export interface Choice {
     readonly value: string;
     readonly name: string;
-    readonly item: number;
+    readonly item: Item;
 }
 
 /** A string of a closed set, and the name it is written by. */
@@ -86,7 +86,7 @@ export type Remaining =
     | { readonly kind: 'open' }
     | { readonly kind: 'typed'; readonly name: string; readonly type: Planned };
 
-/** A type, with every type that is written by its name a reference to its item. */
+/** A type, with every type that is written by its name the item it is written as. */
 export type Planned =
     | { readonly kind: 'any' }
     | { readonly kind: 'null' }
@@ -99,7 +99,7 @@ export type Planned =
     | { readonly kind: 'tuple'; readonly items: readonly Planned[] }
     | { readonly kind: 'map'; readonly value: Planned }
     | { readonly kind: 'nullable'; readonly inner: Planned }
-    | { readonly kind: 'item'; readonly id: number };
+    | { readonly kind: 'item'; readonly item: Item };
 
 /** Every type to write, each by its place. */
 export class Plan {
@@ -113,45 +113,32 @@ export class Plan {
     /** The types of `model` to write in `language`, the document's type named `root`. */
     static of(model: Model, language: Language, root: string): Plan {
         const planner = new Planner(language);
-        for (const definition of model.definitions()) {
-            const id = planner.take(definition.name, definition.doc);
-            planner.named.set(definition.name, id);
-        }
+        const defined = model
+            .definitions()
+            .map(
+                (definition) =>
+                    [definition, planner.named(definition.name, definition.doc)] as const,
+            );
         // A document of `$defs` alone says nothing of its own value, and is its named types.
         const entry = model.entry();
         const rooted =
-            entry.kind === 'named' || (entry.kind === 'any' && model.definitions().length > 0)
+            entry.kind === 'named' || (entry.kind === 'any' && defined.length > 0)
                 ? undefined
                 : planner.take(root, undefined);
-        model.definitions().forEach((definition, at) => {
-            planner.set(at, planner.shape(definition.shape, at));
-        });
+        for (const [definition, item] of defined) {
+            item.body = planner.shape(definition.shape, item);
+        }
         if (rooted !== undefined) {
             const shape: Shape =
                 entry.kind === 'inline' ? entry.shape : { kind: 'alias', type: entry };
-            planner.set(rooted, planner.shape(shape, rooted));
+            rooted.body = planner.shape(shape, rooted);
         }
-        return new Plan(
-            planner.items.map((item, at) => ({
-                ...item,
-                body: planner.bodies[at] ?? { kind: 'alias', type: { kind: 'any' } },
-            })),
-        );
-    }
-
-    /** The name of the item at `id`. */
-    name(id: number): string {
-        return this.items[id]?.name ?? '';
-    }
-
-    /** The stem of the file of the item at `id`. */
-    stem(id: number): string {
-        return this.items[id]?.stem ?? '';
+        return new Plan(planner.items);
     }
 }
 
 /** Adds every item `body` refers to by name to `into`. */
-export function refers(body: Body, into: number[]): void {
+export function refers(body: Body, into: Item[]): void {
     switch (body.kind) {
         case 'struct':
         case 'variant':
@@ -179,10 +166,10 @@ export function refers(body: Body, into: number[]): void {
 }
 
 /** Adds every item `planned` names to `into`. */
-export function names(planned: Planned, into: number[]): void {
+export function names(planned: Planned, into: Item[]): void {
     switch (planned.kind) {
         case 'item':
-            into.push(planned.id);
+            into.push(planned.item);
             break;
         case 'nullable':
             names(planned.inner, into);
@@ -215,36 +202,52 @@ function reservedStems(language: Language): readonly string[] {
     }
 }
 
+/**
+ * An item as a planner makes it: named first, so that what refers to it can before it is read, and
+ * what it is set once it is read.
+ */
+interface Taken {
+    readonly name: string;
+    readonly stem: string;
+    readonly doc: string | undefined;
+    body: Body;
+}
+
 /** What makes a plan: the items so far, each name and stem taken, and each model name's item. */
 class Planner {
     readonly language: Language;
-    readonly items: { name: string; stem: string; doc: string | undefined }[] = [];
-    readonly bodies: (Body | undefined)[] = [];
+    readonly items: Taken[] = [];
     readonly names: string[] = [];
     readonly stems: string[];
-    readonly named = new Map<string, number>();
+    readonly #named = new Map<string, Taken>();
 
     constructor(language: Language) {
         this.language = language;
         this.stems = [...reservedStems(language)];
     }
 
-    nameOf(id: number): string {
-        return this.items[id]?.name ?? '';
+    /**
+     * The item of the model's type `name`: the one taken for it, or a new one with `doc`. Every
+     * name is taken before anything refers to one, so a reference finds the item of its name.
+     */
+    named(name: string, doc: string | undefined): Taken {
+        const known = this.#named.get(name);
+        if (known !== undefined) {
+            return known;
+        }
+        const item = this.take(name, doc);
+        this.#named.set(name, item);
+        return item;
     }
 
-    set(id: number, body: Body): void {
-        this.bodies[id] = body;
-    }
-
-    /** A new item named after `text`, with `doc`, and its place. */
-    take(text: string, doc: string | undefined): number {
+    /** A new item named after `text`, with `doc`, which is any value until it is read. */
+    take(text: string, doc: string | undefined): Taken {
         const [name, stem] = this.free(text);
         this.names.push(name.toLowerCase());
         this.stems.push(stem.toLowerCase());
-        this.items.push({ name, stem, doc });
-        this.bodies.push(undefined);
-        return this.items.length - 1;
+        const item: Taken = { name, stem, doc, body: { kind: 'alias', type: { kind: 'any' } } };
+        this.items.push(item);
+        return item;
     }
 
     /**
@@ -257,7 +260,7 @@ class Planner {
     free(text: string): [string, string] {
         const lettered = /^[^A-Za-z0-9]*[A-Za-z]/u.test(text) ? text : `type ${text}`;
         const named = (said: string): [string, string] => {
-            const name = identifier(this.language, said, 'pascal', 'type') ?? '';
+            const name = spelled(this.language, cased(said, 'pascal'), 'type');
             return [name, stemOf(this.language, name)];
         };
         const taken = ([name, stem]: [string, string]): boolean =>
@@ -274,31 +277,33 @@ class Planner {
         }
     }
 
-    /** What `shape`, the type of the item at `id`, is. */
-    shape(shape: Shape, id: number): Body {
-        const name = this.nameOf(id);
+    /** What `shape`, the type of `item`, is. */
+    shape(shape: Shape, item: Item): Body {
+        const name = item.name;
         switch (shape.kind) {
             case 'struct':
-                return { kind: 'struct', fields: this.fields(shape, name, undefined)[0] };
+                return { kind: 'struct', fields: this.fields(shape, name, this.members()) };
             case 'tagged': {
                 const called = new Members(this.language, []);
                 const variants: Choice[] = [];
                 for (const variant of shape.variants) {
-                    const item = this.take(`${name} ${variant.value}`, variant.doc);
-                    const base = this.nameOf(item);
-                    const [fields, member] = this.fields(variant.fields, base, shape.tag);
-                    this.set(item, {
+                    const taken = this.take(`${name} ${variant.value}`, variant.doc);
+                    // The field the tag is is named first, so that a field is named alike in
+                    // every language, Rust's enum holding the tag all the same.
+                    const members = this.members();
+                    const member = members.take(shape.tag, 'tag', 'member');
+                    taken.body = {
                         kind: 'variant',
-                        union: id,
+                        union: item,
                         tag: shape.tag,
-                        member: member ?? '',
+                        member,
                         value: variant.value,
-                        fields,
-                    });
+                        fields: this.fields(variant.fields, taken.name, members),
+                    };
                     variants.push({
                         value: variant.value,
                         name: called.takeCased(variant.value, 'variant', 'pascal', 'type'),
-                        item,
+                        item: taken,
                     });
                 }
                 return { kind: 'tagged', tag: shape.tag, variants };
@@ -320,14 +325,13 @@ class Planner {
         }
     }
 
-    /**
-     * The fields of `fields`, the types in place in them named after `base`; where they are a
-     * variant's, the field its tag is is named first, and its name is given too.
-     */
-    fields(fields: Struct, base: string, tag: string | undefined): [Fields, string | undefined] {
-        const reserved = this.language === 'python' ? PYTHON_BUILT_INS : [];
-        const members = new Members(this.language, reserved);
-        const member = tag === undefined ? undefined : members.take(tag, 'tag', 'member');
+    /** The names of one struct's members, in Python kept clear of the built-ins it refers to. */
+    members(): Members {
+        return new Members(this.language, this.language === 'python' ? PYTHON_BUILT_INS : []);
+    }
+
+    /** The fields of `fields`, named among `members`, the types in place in them after `base`. */
+    fields(fields: Struct, base: string, members: Members): Fields {
         const written: Member[] = fields.fields.map((field) => {
             const name = members.take(field.name, 'field', 'member');
             return {
@@ -338,8 +342,7 @@ class Planner {
                 doc: field.doc,
             };
         });
-        const rest = this.remaining(fields, members, base);
-        return [{ fields: written, rest }, member];
+        return { fields: written, rest: this.remaining(fields, members, base) };
     }
 
     /** What members a struct of `fields` may have beside them, its typed ones named among them. */
@@ -402,14 +405,12 @@ class Planner {
                 return { kind: 'map', value: this.planned(type.value, `${base} value`) };
             case 'nullable':
                 return { kind: 'nullable', inner: this.planned(type.inner, base) };
-            case 'named': {
-                const id = this.named.get(type.name);
-                return id === undefined ? { kind: 'any' } : { kind: 'item', id };
-            }
+            case 'named':
+                return { kind: 'item', item: this.named(type.name, undefined) };
             case 'inline': {
-                const id = this.take(base, undefined);
-                this.set(id, this.shape(type.shape, id));
-                return { kind: 'item', id };
+                const item = this.take(base, undefined);
+                item.body = this.shape(type.shape, item);
+                return { kind: 'item', item };
             }
         }
     }
@@ -433,9 +434,9 @@ class Planner {
 
     /** An item of the strings `texts`, named after `base`. */
     wordItem(texts: readonly string[], base: string): Planned {
-        const id = this.take(base, undefined);
-        this.set(id, { kind: 'words', words: this.words(texts) });
-        return { kind: 'item', id };
+        const item = this.take(base, undefined);
+        item.body = { kind: 'words', words: this.words(texts) };
+        return { kind: 'item', item };
     }
 }
 
@@ -466,13 +467,13 @@ export function whole(written: string): boolean {
 function stemOf(language: Language, name: string): string {
     switch (language) {
         case 'rust': {
-            const module = identifier(language, name, 'snake', 'variable') ?? '';
+            const module = spelled(language, cased(name, 'snake'), 'variable');
             return module.startsWith('r#') ? module.slice(2) : module;
         }
         case 'typescript':
             return cased(name, 'kebab');
         case 'python':
-            return identifier(language, name, 'snake', 'variable') ?? '';
+            return spelled(language, cased(name, 'snake'), 'variable');
         case 'php':
             return name;
     }
@@ -502,17 +503,20 @@ export class Members {
     }
 
     /**
-     * The name `text` gives in `casing` in `place`, or `fallback` gives where it holds no word,
-     * free among those taken: as it is, or with the first number from 2 that frees it.
+     * The name `text` gives in `casing` in `place`, or `fallback`, a word, gives where it holds no
+     * word, free among those taken: as it is, or with the first number from 2 that frees it.
      */
-    takeCased(text: string, fallback: string, casing: Casing, place: Place): string {
-        const named = (said: string): string | undefined =>
-            identifier(this.#language, said, casing, place);
-        const first = named(text);
-        const base = first === undefined ? fallback : text;
-        let name = first ?? named(fallback) ?? '';
+    takeCased(
+        text: string,
+        fallback: string,
+        casing: Exclude<Casing, 'kebab'>,
+        place: Place,
+    ): string {
+        const named = (said: string): string => spelled(this.#language, cased(said, casing), place);
+        const base = cased(text, casing) === '' ? fallback : text;
+        let name = named(base);
         for (let number = 2; this.#taken.includes(name); number++) {
-            name = named(`${base} ${String(number)}`) ?? '';
+            name = named(`${base} ${String(number)}`);
         }
         this.#taken.push(name);
         return name;

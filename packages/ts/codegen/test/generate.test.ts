@@ -298,20 +298,18 @@ test('rust writes an example in a description as text that is never run', () => 
 test('typescript writes an alias that names itself bare as unknown', () => {
     // A schema refuses an alias that names itself bare as a cycle before it is a model, so the
     // plan TypeScript would be handed is built here.
-    const item = (name: string, body: Body): Item => ({
+    const item = (name: string): { name: string; stem: string; doc: undefined; body: Body } => ({
         name,
         stem: name.toLowerCase(),
         doc: undefined,
-        body,
+        body: { kind: 'alias', type: { kind: 'any' } },
     });
-    const named = (id: number): Planned => ({ kind: 'item', id });
-    const typescript = typescriptFiles(
-        new Plan([
-            item('A', { kind: 'alias', type: { kind: 'nullable', inner: named(0) } }),
-            item('B', { kind: 'untagged', options: [named(2), { kind: 'string' }] }),
-            item('C', { kind: 'untagged', options: [named(1), { kind: 'integer' }] }),
-        ]),
-    );
+    const named = (one: Item): Planned => ({ kind: 'item', item: one });
+    const [a, b, c] = [item('A'), item('B'), item('C')];
+    a.body = { kind: 'alias', type: { kind: 'nullable', inner: named(a) } };
+    b.body = { kind: 'untagged', options: [named(c), { kind: 'string' }] };
+    c.body = { kind: 'untagged', options: [named(b), { kind: 'integer' }] };
+    const typescript = typescriptFiles(new Plan([a, b, c]));
     expect(find(typescript, 'a.ts').endsWith('export type A = unknown;\n')).toBe(true);
     expect(find(typescript, 'b.ts').endsWith('export type B = unknown;\n')).toBe(true);
     expect(find(typescript, 'b.ts')).not.toContain('import');

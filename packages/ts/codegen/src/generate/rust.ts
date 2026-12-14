@@ -65,11 +65,11 @@ const SOME_FUNCTION = [
 export function rustFiles(plan: Plan): File[] {
     const files: File[] = [];
     let some = false;
-    plan.items.forEach((item, id) => {
-        const [text, wanted] = written(plan, id, item);
+    for (const item of plan.items) {
+        const [text, wanted] = written(item);
         some ||= wanted;
         files.push({ path: `${item.stem}.rs`, text });
-    });
+    }
     files.push({ path: 'mod.rs', text: module(plan, some) });
     return files;
 }
@@ -100,7 +100,7 @@ function module(plan: Plan, some: boolean): string {
     return writer.text;
 }
 
-function written(plan: Plan, id: number, item: Item): [string, boolean] {
+function written(item: Item): [string, boolean] {
     const writer = new Writer('rust');
     writer.comment(HEADER);
     writer.blank();
@@ -112,19 +112,18 @@ function written(plan: Plan, id: number, item: Item): [string, boolean] {
     switch (body.kind) {
         case 'struct':
         case 'variant':
-            some = fields(writer, plan, id, item.name, body.fields);
+            some = fields(writer, item, body.fields);
             break;
         case 'tagged':
             derive(writer, DERIVE);
             writer.line(`#[serde(tag = ${quoted(body.tag)})]`);
             writer.open(`pub enum ${item.name} {`);
             for (const choice of body.variants) {
-                const doc = plan.items[choice.item]?.doc;
-                if (doc !== undefined) {
-                    writer.doc(prose(doc));
+                if (choice.item.doc !== undefined) {
+                    writer.doc(prose(choice.item.doc));
                 }
                 writer.line(`#[serde(rename = ${quoted(choice.value)})]`);
-                writer.line(`${choice.name}(${reference(plan, choice.item, id)}),`);
+                writer.line(`${choice.name}(${reference(choice.item, item)}),`);
             }
             writer.close('}');
             break;
@@ -134,9 +133,9 @@ function written(plan: Plan, id: number, item: Item): [string, boolean] {
             writer.open(`pub enum ${item.name} {`);
             const called = new Members('rust', []);
             for (const option of body.options) {
-                const name = called.takeCased(variant(plan, option), 'value', 'pascal', 'type');
+                const name = called.takeCased(variant(option), 'value', 'pascal', 'type');
                 writer.line(
-                    option.kind === 'null' ? `${name},` : `${name}(${typed(plan, option, id)}),`,
+                    option.kind === 'null' ? `${name},` : `${name}(${typed(option, item)}),`,
                 );
             }
             writer.close('}');
@@ -152,19 +151,21 @@ function written(plan: Plan, id: number, item: Item): [string, boolean] {
             writer.close('}');
             break;
         case 'alias':
-            if (namesItself(plan, id)) {
+            if (namesItself(item, body.type)) {
                 derive(writer, DERIVE);
                 writer.line('#[serde(transparent)]');
-                writer.line(`pub struct ${item.name}(pub ${typed(plan, body.type, id)});`);
+                writer.line(`pub struct ${item.name}(pub ${typed(body.type, item)});`);
             } else {
-                writer.line(`pub type ${item.name} = ${typed(plan, body.type, id)};`);
+                writer.line(`pub type ${item.name} = ${typed(body.type, item)};`);
             }
             break;
     }
     return [writer.text, some];
 }
 
-function fields(writer: Writer, plan: Plan, id: number, name: string, held: Fields): boolean {
+/** Writes the struct `item` of `held`, and answers whether a field is read with `_some`. */
+function fields(writer: Writer, item: Item, held: Fields): boolean {
+    const name = item.name;
     derive(writer, DERIVE);
     if (held.rest.kind === 'closed') {
         writer.line('#[serde(deny_unknown_fields)]');
@@ -185,30 +186,30 @@ function fields(writer: Writer, plan: Plan, id: number, name: string, held: Fiel
         let written: string;
         if (field.type.kind === 'nullable' && field.required) {
             writer.line(PRESENT);
-            written = option(typed(plan, field.type.inner, id));
+            written = option(typed(field.type.inner, item));
         } else if (field.type.kind === 'nullable') {
             some = true;
             writer.line(OPTIONAL);
             writer.line(SOME);
-            written = option(option(typed(plan, field.type.inner, id)));
+            written = option(option(typed(field.type.inner, item)));
         } else if (field.required) {
-            written = typed(plan, field.type, id);
+            written = typed(field.type, item);
         } else {
             writer.line(OPTIONAL);
-            written = option(typed(plan, field.type, id));
+            written = option(typed(field.type, item));
         }
         writer.line(`pub ${field.name}: ${written},`);
     }
     if (held.rest.kind === 'typed') {
         writer.line('#[serde(flatten)]');
-        writer.line(`pub ${held.rest.name}: ${map(typed(plan, held.rest.type, undefined))},`);
+        writer.line(`pub ${held.rest.name}: ${map(typed(held.rest.type, undefined))},`);
     }
     writer.close('}');
     return some;
 }
 
-/** `planned` as a Rust type, in the item at `owner` where it is held by value there. */
-function typed(plan: Plan, planned: Planned, owner: number | undefined): string {
+/** `planned` as a Rust type, in the item `owner` where it is held by value there. */
+function typed(planned: Planned, owner: Item | undefined): string {
     switch (planned.kind) {
         case 'any':
         case 'constants':
@@ -224,42 +225,39 @@ function typed(plan: Plan, planned: Planned, owner: number | undefined): string 
         case 'string':
             return '::std::string::String';
         case 'list':
-            return `::std::vec::Vec<${typed(plan, planned.item, undefined)}>`;
+            return `::std::vec::Vec<${typed(planned.item, undefined)}>`;
         case 'tuple': {
-            const items = planned.items.map((item) => typed(plan, item, owner));
+            const items = planned.items.map((item) => typed(item, owner));
             if (items.length === 0) {
                 return '[::serde_json::Value; 0]';
             }
             return items.length === 1 ? `(${items.join('')},)` : `(${items.join(', ')})`;
         }
         case 'map':
-            return map(typed(plan, planned.value, undefined));
+            return map(typed(planned.value, undefined));
         case 'nullable':
-            return option(typed(plan, planned.inner, owner));
+            return option(typed(planned.inner, owner));
         case 'item':
-            return reference(plan, planned.id, owner);
+            return reference(planned.item, owner);
     }
 }
 
-/**
- * The type of the item at `id`, boxed where the item at `owner` holds it by value and it holds that
- * item.
- */
-function reference(plan: Plan, id: number, owner: number | undefined): string {
-    const name = `super::${plan.name(id)}`;
-    return owner !== undefined && reaches(plan, id, owner) ? `::std::boxed::Box<${name}>` : name;
+/** The type of `item`, boxed where the item `owner` holds it by value and it holds that item. */
+function reference(item: Item, owner: Item | undefined): string {
+    const name = `super::${item.name}`;
+    return owner !== undefined && reaches(item, owner) ? `::std::boxed::Box<${name}>` : name;
 }
 
 /** The words a variant of an untagged union that holds `planned` is named by. */
-function variant(plan: Plan, planned: Planned): string {
+function variant(planned: Planned): string {
     switch (planned.kind) {
         case 'any':
         case 'constants':
             return 'value';
         case 'nullable':
-            return variant(plan, planned.inner);
+            return variant(planned.inner);
         case 'item':
-            return plan.name(planned.id);
+            return planned.item.name;
         default:
             // `null`, `boolean`, `integer`, `number`, `string`, `list`, `tuple` and `map`, each as
             // its kind is named.
@@ -267,9 +265,9 @@ function variant(plan: Plan, planned: Planned): string {
     }
 }
 
-/** Whether the item at `from` holds the item at `to` by value, itself or through others. */
-function reaches(plan: Plan, from: number, to: number): boolean {
-    const seen = new Set<number>();
+/** Whether the item `from` holds the item `to` by value, itself or through others. */
+function reaches(from: Item, to: Item): boolean {
+    const seen = new Set<Item>();
     const next = [from];
     for (let at = next.pop(); at !== undefined; at = next.pop()) {
         if (at === to) {
@@ -279,40 +277,33 @@ function reaches(plan: Plan, from: number, to: number): boolean {
             continue;
         }
         seen.add(at);
-        const item = plan.items[at];
-        if (item !== undefined) {
-            held(item.body, next);
-        }
+        held(at.body, next);
     }
     return false;
 }
 
-/** Whether the alias at `id` names itself through aliases alone. */
-function namesItself(plan: Plan, id: number): boolean {
-    const seen = new Set<number>();
-    const next: number[] = [];
-    const start = plan.items[id]?.body;
-    if (start?.kind === 'alias') {
-        names(start.type, next);
-    }
+/** Whether the alias `item` of `type` names itself through aliases alone. */
+function namesItself(item: Item, type: Planned): boolean {
+    const seen = new Set<Item>();
+    const next: Item[] = [];
+    names(type, next);
     for (let at = next.pop(); at !== undefined; at = next.pop()) {
-        if (at === id) {
+        if (at === item) {
             return true;
         }
         if (seen.has(at)) {
             continue;
         }
         seen.add(at);
-        const body = plan.items[at]?.body;
-        if (body?.kind === 'alias') {
-            names(body.type, next);
+        if (at.body.kind === 'alias') {
+            names(at.body.type, next);
         }
     }
     return false;
 }
 
 /** Adds the items `body` holds by value to `into`. */
-function held(body: Body, into: number[]): void {
+function held(body: Body, into: Item[]): void {
     switch (body.kind) {
         case 'struct':
         case 'variant':
@@ -337,10 +328,10 @@ function held(body: Body, into: number[]): void {
 }
 
 /** Adds the items `planned` holds by value to `into`: not those of a list or a map. */
-function byValue(planned: Planned, into: number[]): void {
+function byValue(planned: Planned, into: Item[]): void {
     switch (planned.kind) {
         case 'item':
-            into.push(planned.id);
+            into.push(planned.item);
             break;
         case 'nullable':
             byValue(planned.inner, into);

@@ -15,9 +15,9 @@ import { type Fields, type Item, type Plan, type Planned, refers } from './plan.
 
 /** The files of `plan`: one for each type, and `index.ts`. */
 export function typescriptFiles(plan: Plan): File[] {
-    const files: File[] = plan.items.map((item, id) => ({
+    const files: File[] = plan.items.map((item) => ({
         path: `${item.stem}.ts`,
-        text: written(plan, id, item),
+        text: written(item),
     }));
     files.push({ path: 'index.ts', text: index(plan) });
     return files;
@@ -36,22 +36,20 @@ function index(plan: Plan): string {
     return writer.text;
 }
 
-function written(plan: Plan, id: number, item: Item): string {
+function written(item: Item): string {
     const writer = new Writer('typescript');
     writer.comment(HEADER);
     writer.blank();
-    const circular = namesItself(plan, id);
-    const named: number[] = [];
+    const circular = namesItself(item);
+    const named: Item[] = [];
     if (!circular) {
         refers(item.body, named);
     }
-    const imported = [...new Set(named.filter((other) => other !== id))].sort((one, other) =>
-        byBytes(plan.stem(one), plan.stem(other)),
+    const imported = [...new Set(named.filter((other) => other !== item))].sort((one, other) =>
+        byBytes(one.stem, other.stem),
     );
     for (const other of imported) {
-        writer.line(
-            `import type { ${plan.name(other)} } from ${quoted(`./${plan.stem(other)}.js`)};`,
-        );
+        writer.line(`import type { ${other.name} } from ${quoted(`./${other.stem}.js`)};`);
     }
     if (imported.length > 0) {
         writer.blank();
@@ -67,23 +65,23 @@ function written(plan: Plan, id: number, item: Item): string {
     }
     switch (body.kind) {
         case 'struct':
-            interfaceOf(writer, plan, name, undefined, body.fields);
+            interfaceOf(writer, name, undefined, body.fields);
             break;
         case 'variant':
-            interfaceOf(writer, plan, name, [body.tag, body.value], body.fields);
+            interfaceOf(writer, name, [body.tag, body.value], body.fields);
             break;
         case 'tagged':
             alias(
                 writer,
                 name,
-                body.variants.map((choice) => plan.name(choice.item)),
+                body.variants.map((choice) => choice.item.name),
             );
             break;
         case 'untagged':
             alias(
                 writer,
                 name,
-                body.options.map((option) => typed(plan, option)),
+                body.options.map((option) => typed(option)),
             );
             break;
         case 'words':
@@ -94,44 +92,44 @@ function written(plan: Plan, id: number, item: Item): string {
             );
             break;
         case 'alias':
-            writer.line(`export type ${name} = ${typed(plan, body.type)};`);
+            writer.line(`export type ${name} = ${typed(body.type)};`);
             break;
     }
     return writer.text;
 }
 
-/** Whether the alias or untagged union at `id` reaches itself through aliases and unions alone. */
-function namesItself(plan: Plan, id: number): boolean {
-    const seen = new Set<number>();
-    const next = bareNames(plan, id);
+/** Whether the alias or untagged union `item` reaches itself through aliases and unions alone. */
+function namesItself(item: Item): boolean {
+    const seen = new Set<Item>();
+    const next = bareNames(item);
     for (let at = next.pop(); at !== undefined; at = next.pop()) {
-        if (at === id) {
+        if (at === item) {
             return true;
         }
         if (!seen.has(at)) {
             seen.add(at);
-            next.push(...bareNames(plan, at));
+            next.push(...bareNames(at));
         }
     }
     return false;
 }
 
 /**
- * The items the alias or untagged union at `id` names bare, as an option of a union written in
+ * The items the alias or untagged union `item` names bare, as an option of a union written in
  * place: none for any other item, which an interface or a union of interfaces holds.
  */
-function bareNames(plan: Plan, id: number): number[] {
-    const body = plan.items[id]?.body;
+function bareNames(item: Item): Item[] {
+    const body = item.body;
     const options =
-        body?.kind === 'alias' ? [body.type] : body?.kind === 'untagged' ? body.options : [];
-    const named: number[] = [];
+        body.kind === 'alias' ? [body.type] : body.kind === 'untagged' ? body.options : [];
+    const named: Item[] = [];
     for (const option of options) {
         let planned = option;
         while (planned.kind === 'nullable') {
             planned = planned.inner;
         }
         if (planned.kind === 'item') {
-            named.push(planned.id);
+            named.push(planned.item);
         }
     }
     return named;
@@ -144,7 +142,6 @@ function alias(writer: Writer, name: string, options: readonly string[]): void {
 
 function interfaceOf(
     writer: Writer,
-    plan: Plan,
     name: string,
     tag: readonly [string, string] | undefined,
     fields: Fields,
@@ -163,7 +160,7 @@ function interfaceOf(
         if (field.doc !== undefined) {
             writer.doc(field.doc);
         }
-        const said = typed(plan, field.type);
+        const said = typed(field.type);
         writer.line(`${key(field.json)}${field.required ? '' : '?'}: ${said};`);
         values.push(said);
         if (!field.required) {
@@ -173,7 +170,7 @@ function interfaceOf(
     if (fields.rest.kind === 'typed') {
         // Every member is one of the index's, the fields among them, so the index's type is each of
         // theirs.
-        const all = [typed(plan, fields.rest.type)];
+        const all = [typed(fields.rest.type)];
         if (tag !== undefined) {
             all.push(quoted(tag[1]));
         }
@@ -185,7 +182,7 @@ function interfaceOf(
 }
 
 /** `planned` as a TypeScript type. */
-function typed(plan: Plan, planned: Planned): string {
+function typed(planned: Planned): string {
     switch (planned.kind) {
         case 'any':
             return 'unknown';
@@ -201,17 +198,17 @@ function typed(plan: Plan, planned: Planned): string {
         case 'constants':
             return planned.values.map(constant).join(' | ');
         case 'list': {
-            const item = typed(plan, planned.item);
+            const item = typed(planned.item);
             return item.includes(' | ') ? `(${item})[]` : `${item}[]`;
         }
         case 'tuple':
-            return `[${planned.items.map((item) => typed(plan, item)).join(', ')}]`;
+            return `[${planned.items.map((item) => typed(item)).join(', ')}]`;
         case 'map':
-            return `{ [key: string]: ${typed(plan, planned.value)} }`;
+            return `{ [key: string]: ${typed(planned.value)} }`;
         case 'nullable':
-            return `${typed(plan, planned.inner)} | null`;
+            return `${typed(planned.inner)} | null`;
         case 'item':
-            return plan.name(planned.id);
+            return planned.item.name;
     }
 }
 

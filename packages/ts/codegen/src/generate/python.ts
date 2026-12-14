@@ -32,8 +32,8 @@ const UNSET = [
 export function pythonFiles(plan: Plan): File[] {
     const files: File[] = [];
     let unset = false;
-    for (const [id, item] of plan.items.entries()) {
-        const [text, wanted] = written(plan, id, item);
+    for (const item of plan.items) {
+        const [text, wanted] = written(item);
         unset ||= wanted;
         files.push({ path: `${item.stem}.py`, text });
     }
@@ -71,7 +71,7 @@ function init(plan: Plan, unset: boolean): string {
     return writer.text;
 }
 
-function written(plan: Plan, id: number, item: Item): [string, boolean] {
+function written(item: Item): [string, boolean] {
     const body = new Writer('python');
     const name = item.name;
     let unset = false;
@@ -80,20 +80,20 @@ function written(plan: Plan, id: number, item: Item): [string, boolean] {
     switch (shape.kind) {
         case 'struct':
             dataclass = true;
-            unset = classOf(body, plan, item, undefined, shape.fields);
+            unset = classOf(body, item, undefined, shape.fields);
             break;
         case 'variant':
             dataclass = true;
-            unset = classOf(body, plan, item, [shape.member, shape.tag, shape.value], shape.fields);
+            unset = classOf(body, item, [shape.member, shape.tag, shape.value], shape.fields);
             break;
         case 'tagged': {
-            const options = shape.variants.map((choice) => plan.name(choice.item));
+            const options = shape.variants.map((choice) => choice.item.name);
             body.line(`type ${name} = ${options.join(' | ')}`);
             documented(body, item);
             break;
         }
         case 'untagged': {
-            const options = shape.options.map((option) => typed(plan, option));
+            const options = shape.options.map((option) => typed(option));
             body.line(`type ${name} = ${options.join(' | ')}`);
             documented(body, item);
             break;
@@ -105,15 +105,15 @@ function written(plan: Plan, id: number, item: Item): [string, boolean] {
             break;
         }
         case 'alias':
-            body.line(`type ${name} = ${typed(plan, shape.type)}`);
+            body.line(`type ${name} = ${typed(shape.type)}`);
             documented(body, item);
             break;
     }
     const text = body.text;
-    const named: number[] = [];
+    const named: Item[] = [];
     refers(item.body, named);
-    const imported = [...new Set(named.filter((other) => other !== id))].sort((one, other) =>
-        byBytes(plan.stem(one), plan.stem(other)),
+    const imported = [...new Set(named.filter((other) => other !== item))].sort((one, other) =>
+        byBytes(one.stem, other.stem),
     );
     const typing = imported.length > 0 || text.includes('_typing.');
     const writer = new Writer('python');
@@ -137,7 +137,7 @@ function written(plan: Plan, id: number, item: Item): [string, boolean] {
         writer.blank();
         writer.open('if _typing.TYPE_CHECKING:');
         for (const other of imported) {
-            writer.line(`from .${plan.stem(other)} import ${plan.name(other)}`);
+            writer.line(`from .${other.stem} import ${other.name}`);
         }
         writer.dedent();
     }
@@ -154,7 +154,6 @@ function documented(writer: Writer, item: Item): void {
 
 function classOf(
     writer: Writer,
-    plan: Plan,
     item: Item,
     tag: readonly [string, string, string] | undefined,
     fields: Fields,
@@ -181,7 +180,7 @@ function classOf(
     }
     let unset = false;
     for (const field of fields.fields) {
-        const said = typed(plan, field.type);
+        const said = typed(field.type);
         const renamed = field.json !== field.name;
         const meta = metadata(field.json);
         let line: string;
@@ -200,7 +199,7 @@ function classOf(
         }
     }
     if (fields.rest.kind === 'typed') {
-        const value = typed(plan, fields.rest.type);
+        const value = typed(fields.rest.type);
         const made = '_dataclasses.field(default_factory=dict, metadata={"rest": True})';
         writer.line(`${fields.rest.name}: dict[str, ${value}] = ${made}`);
     }
@@ -213,7 +212,7 @@ function metadata(json: string): string {
 }
 
 /** `planned` as a Python annotation. */
-function typed(plan: Plan, planned: Planned): string {
+function typed(planned: Planned): string {
     switch (planned.kind) {
         case 'any':
             return '_typing.Any';
@@ -230,17 +229,17 @@ function typed(plan: Plan, planned: Planned): string {
         case 'constants':
             return constants(planned.values);
         case 'list':
-            return `list[${typed(plan, planned.item)}]`;
+            return `list[${typed(planned.item)}]`;
         case 'tuple':
             return planned.items.length === 0
                 ? 'tuple[()]'
-                : `tuple[${planned.items.map((item) => typed(plan, item)).join(', ')}]`;
+                : `tuple[${planned.items.map((item) => typed(item)).join(', ')}]`;
         case 'map':
-            return `dict[str, ${typed(plan, planned.value)}]`;
+            return `dict[str, ${typed(planned.value)}]`;
         case 'nullable':
-            return `${typed(plan, planned.inner)} | None`;
+            return `${typed(planned.inner)} | None`;
         case 'item':
-            return plan.name(planned.id);
+            return planned.item.name;
     }
 }
 
