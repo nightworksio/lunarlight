@@ -1,5 +1,7 @@
-"""The lines ts-mutants.sh hands Stryker from a diff:
-python3 -m unittest discover .github/scripts"""
+"""The lines ts-mutants.sh hands Stryker from a diff, and the shards it
+plans: python3 -m unittest discover .github/scripts"""
+import json
+import os
 import pathlib
 import subprocess
 import unittest
@@ -53,6 +55,35 @@ class Ranges(unittest.TestCase):
     def test_the_configuration_mutates_what_the_ranges_take(self):
         config = (SCRIPT.parents[2] / "packages/ts/stryker.config.js").read_text()
         self.assertIn("mutate: ['*/src/**/*.ts', 'tools/vectors.ts']", config)
+
+
+def sharded(*arguments: str, **env: str) -> subprocess.CompletedProcess:
+    return subprocess.run(["bash", str(SCRIPT), *arguments], capture_output=True, text=True, check=False,
+                          env={**os.environ, **env})
+
+
+class Shards(unittest.TestCase):
+    def test_everything_is_planned_over_every_shard(self):
+        run = sharded("--plan", SHARDS="3")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertEqual(json.loads(run.stdout), [0, 1, 2])
+        run = sharded("--plan", "", SHARDS="3")
+        self.assertEqual(json.loads(run.stdout), [0, 1, 2])
+
+    def test_no_change_is_planned_as_one_shard_which_says_so_and_passes(self):
+        run = sharded("--plan", "HEAD", SHARDS="3")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertEqual(json.loads(run.stdout), [0])
+        run = sharded("HEAD", SHARD="0", SHARDS="3")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertIn("no line Stryker mutates in shard 0 of 3 changed since HEAD", run.stdout)
+
+    def test_a_shard_that_is_none_of_the_count_fails(self):
+        for env in [{"SHARD": "3", "SHARDS": "3"}, {"SHARD": "0", "SHARDS": "0"}, {"SHARD": "x", "SHARDS": "3"}]:
+            with self.subTest(env=env):
+                run = sharded("HEAD", **env)
+                self.assertEqual(run.returncode, 2, run.stdout)
+                self.assertIn("ts-shards: ", run.stderr)
 
 
 if __name__ == "__main__":

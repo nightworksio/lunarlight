@@ -6,12 +6,21 @@
 # (green-base.sh), and runs every mutant nightly. Where no line that can be
 # mutated changed, it says so and passes.
 #
+# Every mutant is more than one job can test, so CI runs it in shards:
+# SHARD of SHARDS, 0 of 1 where they are unset, takes the files ts-shards.py
+# gives that shard, and of a change, the lines on them. A shard with no
+# such line says so and passes.
+#
 #   ts-mutants.sh [<base>]
+#   ts-mutants.sh --plan [<base>]   the shards with a line to mutate, a JSON
+#                                   list, which the kit's matrix runs
 #   ts-mutants.sh --ranges < diff   the files and lines a `git diff -U0` changed,
 #                                   as Stryker's --mutate takes them
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
+shard="${SHARD:-0}"
+shards="${SHARDS:-1}"
 
 # Each changed file of packages/ts/<package>/src, and tools/vectors.ts, with
 # the lines the diff on stdin adds, as `<file>:<first>-<last>` relative to
@@ -24,16 +33,36 @@ if [[ "${1:-}" == --ranges ]]; then
   ranges
   exit
 fi
+plan=""
+if [[ "${1:-}" == --plan ]]; then
+  plan=yes
+  shift
+fi
 
 cd "${here}/../.."
 
 if [[ -z "${1:-}" ]]; then
-  exec pnpm --dir packages/ts run mutants
+  if [[ -n "$plan" ]]; then
+    exec python3 "${here}/ts-shards.py" plan "$shards"
+  fi
+  if [[ "$shards" == 1 ]]; then
+    exec pnpm --dir packages/ts run mutants
+  fi
+  mutate="$(python3 "${here}/ts-shards.py" files "$shard" "$shards")"
+  if [[ -z "$mutate" ]]; then
+    echo "ts-mutants: shard ${shard} of ${shards} has no file to mutate"
+    exit 0
+  fi
+else
+  changed="$(git diff -U0 "$1" HEAD -- packages/ts | ranges)"
+  if [[ -n "$plan" ]]; then
+    exec python3 "${here}/ts-shards.py" plan "$shards" "$changed"
+  fi
+  mutate="$(python3 "${here}/ts-shards.py" ranges "$shard" "$shards" "$changed")"
+  if [[ -z "$mutate" ]]; then
+    echo "ts-mutants: no line Stryker mutates in shard ${shard} of ${shards} changed since $1, so there is no mutant to take"
+    exit 0
+  fi
 fi
-mutate="$(git diff -U0 "$1" HEAD -- packages/ts | ranges)"
-if [[ -z "$mutate" ]]; then
-  echo "ts-mutants: no line Stryker mutates changed since $1, so there is no mutant to take"
-  exit 0
-fi
-echo "ts-mutants: ${mutate}"
+echo "ts-mutants: shard ${shard} of ${shards}: ${mutate}"
 exec pnpm --dir packages/ts exec stryker run --mutate "$mutate"
