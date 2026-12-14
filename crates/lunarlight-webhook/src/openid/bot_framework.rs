@@ -169,8 +169,11 @@ impl BotFramework {
     /// [`rules`](Self::rules) for the bot `app_id` ask, at the time `clock`
     /// tells once the signature holds.
     ///
-    /// The proof is `Presented`, and its id is that of every ID token
-    /// checked here, so that [`IdToken::once`] can refuse it a second time.
+    /// The proof is `Presented`. Its id is written as every ID token's is,
+    /// but it is no delivery's id: the Bot Connector sends one token with
+    /// every activity while it lasts, about an hour, so
+    /// [`IdToken::once`] would refuse every activity after the first. A
+    /// replay is told by the activity's own `id`, which its body names.
     /// Its [`SERVICE_URL`] claim, read with [`IdToken::claim`], is the
     /// service the activity is answered through.
     ///
