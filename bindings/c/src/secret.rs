@@ -60,6 +60,27 @@ pub unsafe extern "C" fn lunarlight_secret_new(
     })
 }
 
+/// The same secret, which expires `expires` milliseconds after the Unix
+/// epoch, handed as a handle of its own: `secret` is still the host's
+/// after. An invalid date's time, `NaN`, is the last instant there is. When
+/// it expires is no secret: values learned hold such a secret until it can
+/// no longer be valid.
+#[unsafe(no_mangle)]
+pub extern "C" fn lunarlight_secret_with_expires(
+    secret: Option<&LunarlightSecret>,
+    expires: f64,
+    out: Option<&mut MaybeUninit<Option<Box<LunarlightSecret>>>>,
+    failure: Option<&mut MaybeUninit<LunarlightFailure>>,
+) -> LunarlightStatus {
+    called(failure, || {
+        let secret = held(secret, "the secret")?;
+        handed(
+            out,
+            LunarlightSecret(secret.0.clone().with_expires(expires)),
+        )
+    })
+}
+
 /// What the configuration calls the secret, or the buffer that holds
 /// nothing where it has no name.
 #[unsafe(no_mangle)]
@@ -103,9 +124,9 @@ pub extern "C" fn lunarlight_secret_redacted(
     })
 }
 
-/// Whether `secret` and `other` have the same name and the same value. The
-/// values are compared in time that does not depend on where they differ,
-/// so the time taken says nothing of either.
+/// Whether `secret` and `other` have the same name, the same value and the
+/// same expiry. The values are compared in time that does not depend on
+/// where they differ, so the time taken says nothing of either.
 #[unsafe(no_mangle)]
 pub extern "C" fn lunarlight_secret_same(
     secret: Option<&LunarlightSecret>,

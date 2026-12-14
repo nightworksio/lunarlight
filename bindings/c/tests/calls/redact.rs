@@ -282,6 +282,18 @@ fn what_is_learned_is_removed_by_the_redactor_and_found_by_the_gate_it_hands_out
         said["text"], "swordfish",
         "a value kept until a time is let go after it"
     );
+    // A secret that carries its expiry, kept or sent, is held a margin past it.
+    let expiring = Secret::new(b"hunter3", None).with_expires(10_000.0);
+    learned.keep(&expiring).unwrap();
+    let minted = Secret::new(b"tok_ghijkl", None).with_expires(10_000.0);
+    learned.sent(r#"[{ "secret": 0 }]"#, &[&minted]).unwrap();
+    let text = |learned: &Learned| -> Value {
+        serde_json::from_str(&learned.redactor().unwrap().text("hunter3 tok_ghijkl")).unwrap()
+    };
+    told.set(11_000.0);
+    assert_eq!(text(&learned)["text"], "[GONE] [GONE]");
+    told.set(11_001.0);
+    assert_eq!(text(&learned)["text"], "hunter3 tok_ghijkl");
     let gate = learned.gate().unwrap();
     assert!(gate.finds(b"a tok_abcdef") && !gate.finds(b"abc"));
     let bridged = bridge::Gate::new(&[&Held::new(b"hunter2", None)]).unwrap();

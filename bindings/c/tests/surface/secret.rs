@@ -5,6 +5,7 @@ use std::ptr;
 
 use lunarlight_c::secret::{
     LunarlightSecret, LunarlightSecrets, lunarlight_secret_free, lunarlight_secret_new,
+    lunarlight_secret_with_expires,
 };
 
 use super::{Owned, called};
@@ -20,6 +21,14 @@ impl Secret {
             unsafe {
                 lunarlight_secret_new(value.as_ptr(), value.len(), name, name_len, out, failure)
             }
+        });
+        Self(Owned::new(made.unwrap(), lunarlight_secret_free))
+    }
+
+    #[must_use]
+    pub fn with_expires(self, expires: f64) -> Self {
+        let made = called(|out, failure| {
+            lunarlight_secret_with_expires(self.0.lent(), expires, out, failure)
         });
         Self(Owned::new(made.unwrap(), lunarlight_secret_free))
     }

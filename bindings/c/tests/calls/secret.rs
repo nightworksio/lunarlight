@@ -5,6 +5,7 @@ use std::ptr;
 use lunarlight_c::secret::{
     LunarlightSecret, lunarlight_secret_expose, lunarlight_secret_free, lunarlight_secret_name,
     lunarlight_secret_new, lunarlight_secret_redacted, lunarlight_secret_same,
+    lunarlight_secret_with_expires,
 };
 
 use super::surface::{self, Owned, called};
@@ -63,6 +64,32 @@ fn two_secrets_are_the_same_where_their_names_and_values_are() {
     assert!(!same(&one, &made(b"hunter3", Some("A"))));
     assert!(!same(&one, &made(b"hunter2", Some("B"))));
     assert!(!same(&one, &made(b"hunter2", None)));
+}
+
+/// `secret`, which expires `expires` milliseconds after the Unix epoch.
+fn expiring(secret: &Owned<LunarlightSecret>, expires: f64) -> Owned<LunarlightSecret> {
+    let made =
+        called(|out, failure| lunarlight_secret_with_expires(secret.lent(), expires, out, failure));
+    Owned::new(made.unwrap(), lunarlight_secret_free)
+}
+
+#[test]
+fn a_secret_that_carries_its_expiry_is_a_handle_of_its_own_and_shown_as_any() {
+    let one = made(b"hunter2", Some("A"));
+    let expiring = expiring(&one, 60_000.0);
+    assert_eq!(exposed(&expiring), b"hunter2");
+    assert_eq!(redacted(&expiring), "[REDACTED:A]");
+    assert!(!same(&one, &expiring), "the expiry is a part of it");
+    assert!(same(&expiring, &self::expiring(&one, 60_000.0)));
+    assert!(!same(&expiring, &self::expiring(&one, 60_001.0)));
+    assert_eq!(
+        exposed(&one),
+        b"hunter2",
+        "the one it was made of is the host's"
+    );
+    let refused =
+        called(|out, failure| lunarlight_secret_with_expires(None, 0.0, out, failure)).map(drop);
+    assert_eq!(said(&declined(refused)), ("request", "the secret is null"));
 }
 
 #[test]

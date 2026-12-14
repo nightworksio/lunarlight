@@ -218,7 +218,8 @@ pub extern "C" fn lunarlight_learned_spelled(
 }
 
 /// Holds the secret `secret`, by its name, for as long as the process
-/// runs. The handle is lent and not given: it is still the host's after.
+/// runs, or until it can no longer be valid where it carries when it
+/// expires. The handle is lent and not given: it is still the host's after.
 #[unsafe(no_mangle)]
 pub extern "C" fn lunarlight_learned_keep(
     learned: Option<&LunarlightLearned>,
@@ -254,7 +255,8 @@ pub extern "C" fn lunarlight_learned_keep_until(
 /// Holds every secret of the text the JSON at `text` writes until it can no
 /// longer be valid: plain, or a list of `{ "plain": text }` and
 /// `{ "secret": place }`, each secret the one at its place among the
-/// handles of `secrets`, by its name.
+/// handles of `secrets`, by its name: one that carries when it expires
+/// until it can no longer be valid, any other for the time retained.
 ///
 /// # Safety
 ///

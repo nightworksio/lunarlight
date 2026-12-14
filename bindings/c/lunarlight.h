@@ -1184,7 +1184,8 @@ enum LunarlightStatus lunarlight_learned_spelled(const struct LunarlightLearned 
                                                  struct LunarlightFailure *failure);
 
 // Holds the secret `secret`, by its name, for as long as the process
-// runs. The handle is lent and not given: it is still the host's after.
+// runs, or until it can no longer be valid where it carries when it
+// expires. The handle is lent and not given: it is still the host's after.
 enum LunarlightStatus lunarlight_learned_keep(const struct LunarlightLearned *learned,
                                               const struct LunarlightSecret *secret,
                                               struct LunarlightFailure *failure);
@@ -1200,7 +1201,8 @@ enum LunarlightStatus lunarlight_learned_keep_until(const struct LunarlightLearn
 // Holds every secret of the text the JSON at `text` writes until it can no
 // longer be valid: plain, or a list of `{ "plain": text }` and
 // `{ "secret": place }`, each secret the one at its place among the
-// handles of `secrets`, by its name.
+// handles of `secrets`, by its name: one that carries when it expires
+// until it can no longer be valid, any other for the time retained.
 //
 // # Safety
 //
@@ -1266,6 +1268,16 @@ enum LunarlightStatus lunarlight_secret_new(const uint8_t *value,
                                             struct LunarlightSecret **out,
                                             struct LunarlightFailure *failure);
 
+// The same secret, which expires `expires` milliseconds after the Unix
+// epoch, handed as a handle of its own: `secret` is still the host's
+// after. An invalid date's time, `NaN`, is the last instant there is. When
+// it expires is no secret: values learned hold such a secret until it can
+// no longer be valid.
+enum LunarlightStatus lunarlight_secret_with_expires(const struct LunarlightSecret *secret,
+                                                     double expires,
+                                                     struct LunarlightSecret **out,
+                                                     struct LunarlightFailure *failure);
+
 // What the configuration calls the secret, or the buffer that holds
 // nothing where it has no name.
 enum LunarlightStatus lunarlight_secret_name(const struct LunarlightSecret *secret,
@@ -1285,9 +1297,9 @@ enum LunarlightStatus lunarlight_secret_redacted(const struct LunarlightSecret *
                                                  struct LunarlightBuffer *out,
                                                  struct LunarlightFailure *failure);
 
-// Whether `secret` and `other` have the same name and the same value. The
-// values are compared in time that does not depend on where they differ,
-// so the time taken says nothing of either.
+// Whether `secret` and `other` have the same name, the same value and the
+// same expiry. The values are compared in time that does not depend on
+// where they differ, so the time taken says nothing of either.
 enum LunarlightStatus lunarlight_secret_same(const struct LunarlightSecret *secret,
                                              const struct LunarlightSecret *other,
                                              bool *out,
