@@ -1,0 +1,76 @@
+{
+  "component": "glob",
+  "case": "captures/slot-followed-by",
+  "input": {
+    "glob": "update {package} to {to}*",
+    "segments": false,
+    "slots": true,
+    "accepts": {
+      "to": {
+        "after": [
+          "",
+          " (major)"
+        ]
+      }
+    },
+    "paths": [
+      "update x to v2.1 (major)",
+      "update x to v2.1",
+      "update a to b to c",
+      "update x to"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "update x to v2.1 (major)": [
+        {
+          "wildcard": "slot",
+          "name": "package",
+          "text": "x"
+        },
+        {
+          "wildcard": "slot",
+          "name": "to",
+          "text": "v2.1"
+        },
+        {
+          "wildcard": "star",
+          "text": " (major)"
+        }
+      ],
+      "update x to v2.1": [
+        {
+          "wildcard": "slot",
+          "name": "package",
+          "text": "x"
+        },
+        {
+          "wildcard": "slot",
+          "name": "to",
+          "text": "v2.1"
+        },
+        {
+          "wildcard": "star",
+          "text": ""
+        }
+      ],
+      "update a to b to c": [
+        {
+          "wildcard": "slot",
+          "name": "package",
+          "text": "a"
+        },
+        {
+          "wildcard": "slot",
+          "name": "to",
+          "text": "b to c"
+        },
+        {
+          "wildcard": "star",
+          "text": ""
+        }
+      ],
+      "update x to": null
+    }
+  }
+}

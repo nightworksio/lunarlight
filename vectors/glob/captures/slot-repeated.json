@@ -5,10 +5,12 @@
     "glob": "{locale}/{locale}.po",
     "slots": true,
     "accepts": {
-      "locale": [
-        "nl",
-        "pt"
-      ]
+      "locale": {
+        "texts": [
+          "nl",
+          "pt"
+        ]
+      }
     },
     "paths": [
       "nl/pt.po",

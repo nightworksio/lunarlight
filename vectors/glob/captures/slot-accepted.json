@@ -5,10 +5,12 @@
     "glob": "lang/{locale}/*.php",
     "slots": true,
     "accepts": {
-      "locale": [
-        "nl",
-        "pt-BR"
-      ]
+      "locale": {
+        "texts": [
+          "nl",
+          "pt-BR"
+        ]
+      }
     },
     "paths": [
       "lang/nl/auth.php",

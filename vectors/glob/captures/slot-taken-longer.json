@@ -5,9 +5,11 @@
     "glob": "{locale}.*",
     "slots": true,
     "accepts": {
-      "locale": [
-        "pt.BR"
-      ]
+      "locale": {
+        "texts": [
+          "pt.BR"
+        ]
+      }
     },
     "paths": [
       "pt.BR.json",

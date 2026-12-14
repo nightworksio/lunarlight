@@ -5,10 +5,12 @@
     "glob": "{locale}.*",
     "slots": true,
     "accepts": {
-      "locale": [
-        "pt",
-        "pt.BR"
-      ]
+      "locale": {
+        "texts": [
+          "pt",
+          "pt.BR"
+        ]
+      }
     },
     "paths": [
       "pt.BR.json"

@@ -5,9 +5,11 @@
     "glob": "{module}/{locale}.php",
     "slots": true,
     "accepts": {
-      "locale": [
-        "nl"
-      ]
+      "locale": {
+        "texts": [
+          "nl"
+        ]
+      }
     },
     "paths": [
       "tax/nl.php",

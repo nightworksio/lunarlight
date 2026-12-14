@@ -5,9 +5,11 @@
     "glob": "a{s}b",
     "slots": true,
     "accepts": {
-      "s": [
-        ""
-      ]
+      "s": {
+        "texts": [
+          ""
+        ]
+      }
     },
     "paths": [
       "ab",

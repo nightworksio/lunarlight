@@ -1,0 +1,54 @@
+{
+  "component": "glob",
+  "case": "captures/slot-texts-and-after",
+  "input": {
+    "glob": "{a}{b}",
+    "slots": true,
+    "accepts": {
+      "a": {
+        "texts": [
+          "x",
+          "xy"
+        ],
+        "after": [
+          "yz",
+          "z"
+        ]
+      }
+    },
+    "paths": [
+      "xyz",
+      "xz",
+      "xy"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "xyz": [
+        {
+          "wildcard": "slot",
+          "name": "a",
+          "text": "x"
+        },
+        {
+          "wildcard": "slot",
+          "name": "b",
+          "text": "yz"
+        }
+      ],
+      "xz": [
+        {
+          "wildcard": "slot",
+          "name": "a",
+          "text": "x"
+        },
+        {
+          "wildcard": "slot",
+          "name": "b",
+          "text": "z"
+        }
+      ],
+      "xy": null
+    }
+  }
+}

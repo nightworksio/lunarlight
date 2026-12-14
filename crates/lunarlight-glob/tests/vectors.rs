@@ -33,9 +33,11 @@
 //! - `below/…`: `input` is `{ "path" }`. `expect` is `{ "ok": null }` where
 //!   the path stays below its root.
 //! - `captures/…`: `input` is `{ "glob", "paths", "accepts" }` and the
-//!   options of `match/`. `accepts` names, for a slot's name, the texts a
-//!   slot of that name may take: a slot whose name it leaves out, or a
-//!   vector without it, takes any text a `*` would. `expect` is
+//!   options of `match/`. `accepts` holds, for a slot's name,
+//!   `{ "texts", "after" }`: the texts a slot of that name may take, and
+//!   what the rest of the path after it may be, each any where it is left
+//!   out. A slot whose name it leaves out, or a vector without it, takes
+//!   any text a `*` would. `expect` is
 //!   `{ "ok": { "<path>": … } }`, for each of `paths`: `null` where the
 //!   glob does not match it, and otherwise what each wildcard took, in the
 //!   order the glob writes them, each `{ "wildcard", "text" }`, with
@@ -75,11 +77,31 @@ mod runner {
         slots: Option<bool>,
         most_bytes: Option<usize>,
         most_slot: Option<usize>,
-        accepts: Option<BTreeMap<String, Vec<String>>>,
+        accepts: Option<BTreeMap<String, Accepted>>,
         most_product: Option<usize>,
         paths: Option<Vec<String>>,
         globs: Option<Vec<String>>,
         path: Option<String>,
+    }
+
+    /// What a slot of one name may take, and what may follow it.
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Accepted {
+        texts: Option<Vec<String>>,
+        after: Option<Vec<String>>,
+    }
+
+    impl Accepted {
+        /// Whether a slot of its name may take `candidate`.
+        fn takes(&self, candidate: Candidate<'_>) -> bool {
+            let among = |texts: &Option<Vec<String>>, text: &str| {
+                texts
+                    .as_ref()
+                    .is_none_or(|texts| texts.iter().any(|held| held == text))
+            };
+            among(&self.texts, candidate.as_str()) && among(&self.after, candidate.after())
+        }
     }
 
     /// The options a vector reads its globs with.
@@ -122,7 +144,7 @@ mod runner {
         let accepts = |candidate: Candidate<'_>| {
             let accepts = input.accepts.as_ref();
             let accepted = accepts.and_then(|accepts| accepts.get(candidate.name()));
-            accepted.is_none_or(|texts| texts.iter().any(|text| text == candidate.as_str()))
+            accepted.is_none_or(|accepted| accepted.takes(candidate))
         };
         let paths = input.paths.iter().flatten();
         let taken = paths.map(|path| {
