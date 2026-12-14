@@ -1,0 +1,19 @@
+{
+  "component": "schema",
+  "case": "check/limits/work-of-an-enum-string",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"enum\": [1, null, \"a\", \"b\", \"c\", \"d\"]}"
+      ]
+    ],
+    "limits": {
+      "work": 2
+    },
+    "value": "\"d\""
+  },
+  "expect": {
+    "ok": null
+  }
+}

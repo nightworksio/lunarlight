@@ -1,0 +1,19 @@
+{
+  "component": "schema",
+  "case": "check/limits/work-of-an-enum-value",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"enum\": [1, null, \"a\", \"b\", \"c\", \"d\"]}"
+      ]
+    ],
+    "limits": {
+      "work": 2
+    },
+    "value": "null"
+  },
+  "expect": {
+    "error": "too_much"
+  }
+}
