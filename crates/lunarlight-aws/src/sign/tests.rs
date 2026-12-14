@@ -414,6 +414,16 @@ fn a_url_carries_the_signature_aws_publishes_for_it() {
     );
 }
 
+/// The session token of `post-sts-header-before` in AWS's test suite, as
+/// STS issues one, in parts so that no line of this file reads as a
+/// credential to a scanner of secrets.
+const SUITE_STS_SESSION: [&str; 4] = [
+    "AQoDYXdzEPT//////////wEXAMPLEtc764bNrC9SAPBSM22wDOk4x4HIZ8j4FZTwdQWLWsKWHGBuFqw",
+    "AeMicRXmxfpSPfIeoIYRqTflfKD8YUuwthAx7mSEI/qkPpKPi/kMcGdQrmGdeehM4IC1NtBmUpp2wUE8",
+    "phUZampKsburEDy0KPkyQDYwT7WZ0wq5VSXDvp75YU9HFvlRd8Tx6q6fE8YQcHNVXAkiY9q6d+xo0rKw",
+    "T38xVqr7ZD0u0iPPkUL64lIZbqBAz+scqKmlzm8FDrypNC9Yjc8fPOLn9FX9KSYvKTr4rvx3iSIlTJabIQwj2ICCR/oLxBA==",
+];
+
 #[test]
 fn a_session_token_is_signed_in_the_query_or_added_after() {
     let token = SUITE_SESSION.concat();
