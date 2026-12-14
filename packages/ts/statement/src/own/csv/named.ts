@@ -138,7 +138,9 @@ class Layout {
                 : {
                       amount: columns.index(amounts.amount),
                       indicator: columns.index(amounts.indicator),
-                      // The words a direction's cell is compared with, lowered as it is.
+                      // The words a direction's cell is compared with, lowered as the cell is:
+                      // as Unicode lowers them, as the Rust crate does, since a bank names a
+                      // direction in its customers' language, `Débit`.
                       out: amounts.out.toLowerCase(),
                       into: amounts.into?.toLowerCase(),
                   };

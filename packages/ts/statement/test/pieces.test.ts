@@ -559,6 +559,22 @@ describe('a CSV export with headers', () => {
         expect(named.recognises({ ...ING_NL, signature: [] }, head)).toBe(false);
     });
 
+    test('lowers a direction as Unicode lowers it, past ASCII too', () => {
+        const profile: named.Named = {
+            ...ING_NL,
+            amounts: { amount: 'Bedrag (EUR)', indicator: 'Af Bij', out: 'DÉBIT', into: 'CRÉDIT' },
+            description: ['Naam / Omschrijving', 'Mededelingen'],
+        };
+        const amount = (cell: string) =>
+            named.read(
+                profile,
+                encode(header('Af Bij', 'Bedrag (EUR)') + row(cell, '"1,00"')),
+                told,
+            )[0]?.entries[0]?.amount;
+        expect(amount('débit')).toEqual(euro(-100));
+        expect(amount('Crédit')).toEqual(euro(100));
+    });
+
     test('of a direction that names only the way out takes anything else as the way in', () => {
         const profile: named.Named = {
             ...ING_NL,
