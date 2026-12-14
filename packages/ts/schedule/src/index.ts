@@ -23,14 +23,7 @@
  *   `@nightworksio/lunarlight-calendar`'s.
  */
 
-export {
-    FIRST_YEAR,
-    LAST_YEAR,
-    type Wall,
-    fromSeconds,
-    seconds,
-    weekday,
-} from './calendar.ts';
+export { FIRST_YEAR, LAST_YEAR, type Wall, fromSeconds, seconds, weekday } from './calendar.ts';
 export { Cron, MOST_BYTES, SHORTCUTS } from './cron.ts';
 export { type Field, type Reason, ScheduleError } from './error.ts';
 export { Quiet, Stretch } from './quiet.ts';
