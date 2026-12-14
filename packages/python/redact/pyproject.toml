@@ -10,7 +10,9 @@ readme = "README.md"
 requires-python = ">=3.11"
 license = "LicenseRef-Hippocratic-3.0"
 authors = [{ name = "NightWorksIO" }]
-classifiers = ["Programming Language :: Python :: 3", "Typing :: Typed"]
+# Nothing is published before 0.1.0 (SPEC 1.5): PyPI refuses a package that
+# says this, and release.yml uploads nothing while one does.
+classifiers = ["Private :: Do Not Upload", "Programming Language :: Python :: 3", "Typing :: Typed"]
 dependencies = ["lunarlight-native==0.0.0", "lunarlight-secret==0.0.0"]
 
 [project.urls]
