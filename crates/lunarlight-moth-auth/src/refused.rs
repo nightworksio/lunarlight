@@ -4,7 +4,20 @@ use std::fmt;
 
 use http::header::WWW_AUTHENTICATE;
 use http::{HeaderValue, StatusCode};
-use lunarlight_moth::{Answer, Answered, Response};
+use lunarlight_moth::{Answer, Answered, FeatureRefusal, Refusal};
+
+/// What it means that a request was refused for whoever sent it: nothing
+/// it asked for was done.
+pub(crate) const UNDONE: &str = "The request was not acted on.";
+
+/// What it means that a sign-in was not taken: the person is not signed
+/// in.
+pub(crate) const SIGNED_OUT: &str = "The person is not signed in.";
+
+/// What it means that a refusal is the application's own fault: nothing
+/// was done, and sending the request again changes nothing until it is
+/// mended.
+pub(crate) const FAULTED: &str = "The request was not acted on: the fault is the application's.";
 
 /// Why a request is not let in, or a sign-in, a session or a passkey is not
 /// taken.
@@ -170,6 +183,95 @@ impl AuthRefusal {
         }
     }
 
+    /// What happened, what it means and what to do, in words a person can
+    /// act on, as it explains itself as a problem: it names no reason of
+    /// the component that refused it.
+    #[must_use]
+    pub const fn explanation(&self) -> [&'static str; 3] {
+        match self {
+            Self::NoBearer => [
+                "The request carries no bearer token.",
+                UNDONE,
+                "Send the request with a bearer token in its Authorization.",
+            ],
+            Self::Bearer { .. } => [
+                "The request's bearer token was refused.",
+                UNDONE,
+                "Send the request with an unexpired token the application issued for it.",
+            ],
+            Self::NoSession => [
+                "The request carries no session.",
+                SIGNED_OUT,
+                "Sign in, and send the request again.",
+            ],
+            Self::SessionIdle => [
+                "The session was left unused for too long.",
+                SIGNED_OUT,
+                "Sign in again, and send the request again.",
+            ],
+            Self::SessionExpired => [
+                "The session is older than it is kept.",
+                SIGNED_OUT,
+                "Sign in again, and send the request again.",
+            ],
+            Self::CrossOrigin => [
+                "The request was sent from another site.",
+                UNDONE,
+                "Send the request from the application's own pages.",
+            ],
+            Self::CsrfToken => [
+                "The request lacks its form's token.",
+                UNDONE,
+                "Load the form again, and send it from there.",
+            ],
+            Self::NoFlow => [
+                "No sign-in was begun in this browser that this answers.",
+                SIGNED_OUT,
+                "Begin the sign-in again, in the browser that finishes it.",
+            ],
+            Self::FlowExpired => [
+                "The sign-in was begun too long ago.",
+                SIGNED_OUT,
+                "Begin the sign-in again, and finish it sooner.",
+            ],
+            Self::State | Self::Callback { .. } => [
+                "The answer the browser came back with cannot be taken.",
+                SIGNED_OUT,
+                "Begin the sign-in again.",
+            ],
+            Self::Denied { .. } => [
+                "The provider did not sign the person in.",
+                SIGNED_OUT,
+                "Begin the sign-in again, and allow it at the provider.",
+            ],
+            Self::Exchange { .. } | Self::Unreachable | Self::NoIdToken => [
+                "The provider gave no answer that signs the person in.",
+                SIGNED_OUT,
+                "Try again later; if it goes on, tell whoever runs the application.",
+            ],
+            Self::IdToken { .. } => [
+                "The provider's answer was refused.",
+                SIGNED_OUT,
+                "Begin the sign-in again; if it goes on, tell whoever runs the application.",
+            ],
+            Self::Passkey { .. } => [
+                "The passkey's answer was refused.",
+                SIGNED_OUT,
+                "Try again with a passkey registered for this application.",
+            ],
+            Self::Store { .. } | Self::Unrandom => [
+                "The application could not reach what it keeps sessions in.",
+                UNDONE,
+                "Try again later.",
+            ],
+            Self::Setting { .. } => [
+                "The application is not set up to answer this.",
+                FAULTED,
+                "Report it to whoever runs the application.",
+            ],
+        }
+    }
+
     /// The reason of the component that refused, by its own name, for the
     /// application's log and never for the person: the token's kind, the
     /// OAuth reason, the ID token's refusal, the passkey's kind, the side
@@ -221,20 +323,42 @@ impl fmt::Display for AuthRefusal {
 
 impl std::error::Error for AuthRefusal {}
 
-/// A refusal answers with its status and its challenge, and no body. An
-/// application that answers each as a problem of its own code, with the
-/// `problem` feature, explains it under that code and answers with the
-/// problem, which keeps the status the code is declared with.
+/// The refusal as the core answers it: its kind, its status, its sentence,
+/// its component's reason for the log, its challenge where it has one, and
+/// its explanation, the refusal itself kept for an application that names
+/// a code for it.
+impl From<AuthRefusal> for FeatureRefusal {
+    fn from(refusal: AuthRefusal) -> Self {
+        let [what, means, todo] = refusal.explanation();
+        let (kind, status, cause) = (refusal.kind(), refusal.status(), refusal.cause());
+        let challenge = refusal.challenge();
+        let refused = Self::new(refusal, kind, status)
+            .because(cause)
+            .explained(what, means, todo);
+        match challenge {
+            Some(challenge) => {
+                refused.header(WWW_AUTHENTICATE, HeaderValue::from_static(challenge))
+            }
+            None => refused,
+        }
+    }
+}
+
+impl From<AuthRefusal> for Refusal {
+    fn from(refusal: AuthRefusal) -> Self {
+        Self::from(FeatureRefusal::from(refusal))
+    }
+}
+
+/// A refusal answers through the application's pipeline, as each of the
+/// core's does: as a problem document of the type `about:blank`, or under
+/// the code the application names for it with `App::codes`, which keeps
+/// the status the code is declared with; with its challenge, where it has
+/// one; and with a line in the log that names its kind, its sentence and
+/// its component's reason.
 impl Answer for AuthRefusal {
     fn answer(self) -> Answered {
-        let mut response = Response::new(Vec::new());
-        *response.status_mut() = self.status();
-        if let Some(challenge) = self.challenge() {
-            response
-                .headers_mut()
-                .insert(WWW_AUTHENTICATE, HeaderValue::from_static(challenge));
-        }
-        response.answer()
+        FeatureRefusal::from(self).answer()
     }
 }
 

@@ -37,10 +37,13 @@ answers it writes.
   `lunarlight-webauthn`, each ceremony kept in the store and answered
   once.
 - `AuthRefusal`: every refusal, its own kind with its own status,
-  answered with that status and, where a bearer token was asked for,
-  its challenge; with the `problem` feature, on by default, each
-  explains itself as a `lunarlight_problem::Problem` under a code of
-  the application's.
+  handed to the core as a `lunarlight_moth::FeatureRefusal` and
+  answered through the application's pipeline as each of the core's
+  is: a problem document, of the type `about:blank` or under the code
+  the application names for it, with its challenge where a bearer token
+  was asked for, and a line in the log; with the `problem` feature, on
+  by default, each explains itself as a `lunarlight_problem::Problem`
+  under a code of the application's.
 
 ## Mounted in an application
 

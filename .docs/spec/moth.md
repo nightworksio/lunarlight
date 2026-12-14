@@ -635,11 +635,12 @@ once, so the table is not first in, first out.
 
 `moth-auth` signs a client or a person in, keeps their session, and
 refuses a request another site sent. Each refusal is its own kind with
-its own status, explained as a problem under a code of the
-application's; its sentence names what was refused and never which check
-of a component's failed, which the component's reason, kept beside it,
-names for the log. Every credential is a `Secret`, and nothing prints
-one.
+its own status, handed to the core as a feature crate's refusal and
+answered through the pipeline: a problem document, of `about:blank` or
+under a code of the application's, with a line in the log; its sentence
+names what was refused and never which check of a component's failed,
+which the component's reason, kept beside it, names for the log. Every
+credential is a `Secret`, and nothing prints one.
 
 - **Bearer tokens.** A client carries a `token` made for one purpose
   under the application's keys in its `Authorization` (RFC 6750). None,

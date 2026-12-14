@@ -1,110 +1,17 @@
 //! A refusal, explained.
 
+use lunarlight_moth::FeatureRefusal;
 use lunarlight_problem::{Code, Explain, Problem};
 
 use crate::refused::AuthRefusal;
 
-/// What it means that a request was refused for whoever sent it: nothing
-/// it asked for was done.
-const UNDONE: &str = "The request was not acted on.";
-
-/// What it means that a sign-in was not taken: the person is not signed
-/// in.
-const SIGNED_OUT: &str = "The person is not signed in.";
-
-/// What it means that a refusal is the application's own fault: nothing
-/// was done, and sending the request again changes nothing until it is
-/// mended.
-const FAULTED: &str = "The request was not acted on: the fault is the application's.";
-
 /// Each refusal says what was refused and what to do, in words a person
-/// can act on; its own sentence is the detail, which names no reason of
-/// the component that refused it.
+/// can act on, as [`AuthRefusal::explanation`] gives them; its sentence is
+/// the detail, with its component's reason beside it, withheld as every
+/// problem's detail is.
 impl Explain for AuthRefusal {
     fn explain(&self, code: Code) -> Problem {
-        let (what, means, todo) = match self {
-            Self::NoBearer => (
-                "The request carries no bearer token.",
-                UNDONE,
-                "Send the request with a bearer token in its Authorization.",
-            ),
-            Self::Bearer { .. } => (
-                "The request's bearer token was refused.",
-                UNDONE,
-                "Send the request with an unexpired token the application issued for it.",
-            ),
-            Self::NoSession => (
-                "The request carries no session.",
-                SIGNED_OUT,
-                "Sign in, and send the request again.",
-            ),
-            Self::SessionIdle => (
-                "The session was left unused for too long.",
-                SIGNED_OUT,
-                "Sign in again, and send the request again.",
-            ),
-            Self::SessionExpired => (
-                "The session is older than it is kept.",
-                SIGNED_OUT,
-                "Sign in again, and send the request again.",
-            ),
-            Self::CrossOrigin => (
-                "The request was sent from another site.",
-                UNDONE,
-                "Send the request from the application's own pages.",
-            ),
-            Self::CsrfToken => (
-                "The request lacks its form's token.",
-                UNDONE,
-                "Load the form again, and send it from there.",
-            ),
-            Self::NoFlow => (
-                "No sign-in was begun in this browser that this answers.",
-                SIGNED_OUT,
-                "Begin the sign-in again, in the browser that finishes it.",
-            ),
-            Self::FlowExpired => (
-                "The sign-in was begun too long ago.",
-                SIGNED_OUT,
-                "Begin the sign-in again, and finish it sooner.",
-            ),
-            Self::State | Self::Callback { .. } => (
-                "The answer the browser came back with cannot be taken.",
-                SIGNED_OUT,
-                "Begin the sign-in again.",
-            ),
-            Self::Denied { .. } => (
-                "The provider did not sign the person in.",
-                SIGNED_OUT,
-                "Begin the sign-in again, and allow it at the provider.",
-            ),
-            Self::Exchange { .. } | Self::Unreachable | Self::NoIdToken => (
-                "The provider gave no answer that signs the person in.",
-                SIGNED_OUT,
-                "Try again later; if it goes on, tell whoever runs the application.",
-            ),
-            Self::IdToken { .. } => (
-                "The provider's answer was refused.",
-                SIGNED_OUT,
-                "Begin the sign-in again; if it goes on, tell whoever runs the application.",
-            ),
-            Self::Passkey { .. } => (
-                "The passkey's answer was refused.",
-                SIGNED_OUT,
-                "Try again with a passkey registered for this application.",
-            ),
-            Self::Store { .. } | Self::Unrandom => (
-                "The application could not reach what it keeps sessions in.",
-                UNDONE,
-                "Try again later.",
-            ),
-            Self::Setting { .. } => (
-                "The application is not set up to answer this.",
-                FAULTED,
-                "Report it to whoever runs the application.",
-            ),
-        };
-        Problem::new(code, what, means, todo).with_detail(&self.to_string())
+        FeatureRefusal::from(self.clone()).explain(code)
     }
 }
 
@@ -113,6 +20,7 @@ mod tests {
     use http::StatusCode;
 
     use super::*;
+    use crate::refused::{FAULTED, SIGNED_OUT, UNDONE};
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",
@@ -126,11 +34,14 @@ mod tests {
             assert_eq!(explained.code(), REFUSED);
             assert!(!explained.what().is_empty());
             assert!(!explained.todo().is_empty());
+            let detail = match refusal.cause() {
+                Some(cause) => format!("{refusal} ({cause})"),
+                None => refusal.to_string(),
+            };
+            assert_eq!(explained.detail(), Some(detail.as_str()), "{}", refusal.kind());
             assert_eq!(
-                explained.detail(),
-                Some(refusal.to_string().as_str()),
-                "{}",
-                refusal.kind()
+                [explained.what(), explained.means(), explained.todo()],
+                refusal.explanation()
             );
             let means = explained.means();
             if refusal.status() == StatusCode::INTERNAL_SERVER_ERROR {

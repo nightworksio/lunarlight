@@ -107,13 +107,20 @@ fn a_refusal_names_the_cause_its_component_gave_for_the_log_alone() {
 }
 
 #[test]
-fn a_refusal_answers_with_its_status_and_a_bearer_challenge_where_a_token_was_asked_for() {
+fn a_refusal_answers_as_a_problem_with_a_bearer_challenge_where_a_token_was_asked_for() {
     for refusal in every() {
         let challenge = refusal.challenge();
         let status = refusal.status();
         let response = crate::testing::answered(refusal.clone());
         assert_eq!(response.status(), status, "{}", refusal.kind());
-        assert!(response.body().is_empty());
+        let document = String::from_utf8(response.body().clone()).unwrap();
+        let kind = format!(r#","kind":"{}"}}"#, refusal.kind());
+        assert!(document.starts_with(r#"{"type":"about:blank","#), "{document}");
+        assert!(document.ends_with(&kind), "{document}");
+        assert_eq!(
+            response.headers().get(http::header::CONTENT_TYPE).unwrap(),
+            "application/problem+json"
+        );
         assert_eq!(
             response
                 .headers()
@@ -133,6 +140,27 @@ fn a_refusal_answers_with_its_status_and_a_bearer_challenge_where_a_token_was_as
         Some("Bearer error=\"invalid_token\"")
     );
     assert_eq!(AuthRefusal::NoSession.challenge(), None);
+}
+
+#[test]
+fn a_refusal_is_handed_to_the_core_whole_and_kept_for_an_application_s_codes() {
+    for refusal in every() {
+        let refused = FeatureRefusal::from(refusal.clone());
+        assert_eq!(refused.kind(), refusal.kind());
+        assert_eq!(refused.status(), refusal.status());
+        assert_eq!(refused.cause(), refusal.cause());
+        assert_eq!(refused.to_string(), refusal.to_string());
+        assert_eq!(refused.explanation(), refusal.explanation());
+        assert_eq!(refused.refused::<AuthRefusal>(), Some(&refusal));
+        let challenge = refused.headers().get(WWW_AUTHENTICATE);
+        assert_eq!(
+            challenge.map(|value| value.to_str().unwrap()),
+            refusal.challenge(),
+            "{}",
+            refusal.kind()
+        );
+        assert_eq!(Refusal::from(refusal.clone()), Refusal::from(refused));
+    }
 }
 
 #[test]
