@@ -300,13 +300,16 @@ impl<T> List<T> {
     /// The page `response` answered, as its reader reads it, and every item
     /// it lists weighed as a poll does, where its reader weighs them; or
     /// nothing where the forge has no such listing, or shows none to the
-    /// token: a first page not there, or a GraphQL answer that names no
-    /// such project or connection.
+    /// token: a first page not there, or a first GraphQL answer that names
+    /// no such project or connection.
     ///
     /// # Errors
     ///
     /// Where the forge refuses the page, or answers one that is too long or
-    /// not a listing, or a GraphQL answer that lists errors.
+    /// not a listing, or a GraphQL answer that lists errors;
+    /// [`Kind::Missing`] where a later GraphQL answer names no such project
+    /// or connection, so that the pages read before it are not taken for
+    /// the whole listing, nor thrown away as if there were none.
     pub(crate) fn read(
         &self,
         response: &Response,
@@ -318,14 +321,18 @@ impl<T> List<T> {
             end: End::Paged,
         };
         Ok(match &self.read {
-            Reader::Graph { read, .. } => read(forge, response)?.map(|graphed| {
-                let page = Page {
-                    items: Vec::new(),
-                    listed: graphed.weighed.len(),
-                    end: graphed.after.map_or(End::Last, End::After),
-                };
-                (page, graphed.weighed)
-            }),
+            Reader::Graph { read, .. } => match read(forge, response)? {
+                Some(graphed) => {
+                    let page = Page {
+                        items: Vec::new(),
+                        listed: graphed.weighed.len(),
+                        end: graphed.after.map_or(End::Last, End::After),
+                    };
+                    Some((page, graphed.weighed))
+                }
+                None if self.on_first() => None,
+                None => return Err(Error::new(Kind::Missing)),
+            },
             _ if self.on_first() && response.status == status::NOT_FOUND => None,
             Reader::Items(read) => {
                 let (items, listed) = read(forge, checked(forge, response)?)?;

@@ -480,7 +480,8 @@ whose work is another service's requests and answers; the others are in
   its sha or its id alone, a commit's dates being its author's to write
   and an activity listed late with a time before what was read; a pull
   request GitHub lists among issues is weighed but not found. A later
-  page refused is an error, and the cursor is the caller's as it was.
+  page refused is an error, and so is a later GraphQL page that names no
+  project (`Missing`), and the cursor is the caller's as it was.
   `Poll::every` reads the same pages and leaves the same cursor, and
   hands back each item the pages listed, as often as they listed it,
   `Judged` fresh or not by the cursor alone, for a caller that sorts them

@@ -1,0 +1,23 @@
+{
+  "component": "forge",
+  "case": "pages/gitlab-alerts-project-gone-on-a-later-page",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "alerts": {}
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "{\"data\": {\"project\": {\"vulnerabilities\": {\"nodes\": [{\"id\": \"gid://gitlab/Vulnerability/31\", \"title\": \"Prototype pollution in lodash\", \"state\": \"DETECTED\", \"severity\": \"HIGH\", \"reportType\": \"DEPENDENCY_SCANNING\", \"detectedAt\": \"2026-01-01T00:00:00Z\", \"resolvedAt\": null, \"dismissedAt\": null, \"updatedAt\": \"2026-01-02T00:00:00Z\", \"webUrl\": \"https://gitlab.com/acme/app/-/security/vulnerabilities/31\", \"primaryIdentifier\": {\"name\": \"CVE-2026-0001\"}, \"location\": {\"file\": \"package-lock.json\", \"dependency\": {\"package\": {\"name\": \"lodash\"}, \"version\": \"4.0.0\"}}}, {\"id\": \"gid://gitlab/Vulnerability/30\", \"title\": \"Prototype pollution in lodash\", \"state\": \"CONFIRMED\", \"severity\": \"Critical\", \"reportType\": \"SARIF\", \"detectedAt\": \"2026-01-01T00:00:00Z\", \"resolvedAt\": null, \"dismissedAt\": null, \"updatedAt\": \"2026-01-02T00:00:00Z\", \"webUrl\": \"https://gitlab.com/acme/app/-/security/vulnerabilities/30\", \"primaryIdentifier\": {\"name\": \"CVE-2026-0001\"}, \"location\": {\"file\": \"package-lock.json\", \"dependency\": {\"package\": {\"name\": \"lodash\"}, \"version\": \"4.0.0\"}}}], \"pageInfo\": {\"hasNextPage\": true, \"endCursor\": \"Mw\"}}}}}"
+      },
+      {
+        "status": 200,
+        "body": "{\"data\": {\"project\": null}}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "missing"
+  }
+}

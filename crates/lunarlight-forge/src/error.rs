@@ -71,7 +71,9 @@ pub enum Kind {
     Conflict,
     /// What a write names is not there: the repository, the branch, the
     /// commit a branch is made from, the run or the job started again, the
-    /// variable, or the pull request handed to a merge queue.
+    /// variable, or the pull request handed to a merge queue; or the
+    /// project or the connection a listing's later GraphQL page names,
+    /// gone while it was read.
     Missing,
     /// A webhook delivery's headers name no forge's event: none of
     /// `X-GitHub-Event`, `X-Gitlab-Event`, `X-Forgejo-Event` and
@@ -158,7 +160,7 @@ impl fmt::Display for Kind {
             Self::RateLimited => "the forge's rate limit was reached",
             Self::NotAFile => "what is at the path is not a file",
             Self::Conflict => "the branch holds other than the write expected",
-            Self::Missing => "what the write names is not there",
+            Self::Missing => "what the write or the listing names is not there",
             Self::NotAnEvent => "the delivery's headers name no forge's event",
             Self::NoToken => "the forge answered with no token a header can carry",
             Self::Unsigned => "the app's JWT could not be signed",
