@@ -206,7 +206,11 @@ mod tests {
         .into_iter();
         let mut flow = Each::<String>::new(urls);
         let ran = driven(&mut flow, &mut answers);
-        let asked: Vec<String> = ran.sent.iter().map(|sent| sent.url.expose().to_string()).collect();
+        let asked: Vec<String> = ran
+            .sent
+            .iter()
+            .map(|sent| sent.url.expose().to_string())
+            .collect();
         assert_eq!(asked, urls);
         assert!(ran.sent.iter().all(|sent| sent.method == Method::Get));
         assert_eq!(ran.came, Some(Ok(vec![200, 201])));
@@ -252,7 +256,10 @@ mod tests {
         assert_eq!(found, [201, 202]);
         let mut none = Each::<String>::new(Vec::<String>::new());
         assert_eq!(none.start().url.expose().as_str(), "");
-        assert_eq!(done(none.answer(response(200, &[], "")).unwrap()), Some(vec![200]));
+        assert_eq!(
+            done(none.answer(response(200, &[], "")).unwrap()),
+            Some(vec![200])
+        );
     }
 
     #[test]

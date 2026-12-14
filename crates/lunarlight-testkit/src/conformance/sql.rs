@@ -337,9 +337,7 @@ async fn a_text_of_two_statements_is_refused<S: Sql>(sql: &S) -> Result<(), Fail
 /// A statement that ends the transaction it is run in keeps what came before
 /// it, however the rest goes, and leaves what follows in no transaction. The
 /// store begins and ends its transactions itself, so it refuses one.
-async fn a_statement_that_ends_the_transaction_is_refused<S: Sql>(
-    sql: &S,
-) -> Result<(), Failure> {
+async fn a_statement_that_ends_the_transaction_is_refused<S: Sql>(sql: &S) -> Result<(), Failure> {
     made(sql, "id BIGINT PRIMARY KEY").await?;
     sql.transaction(vec![change(ROW)]).await?;
     let another = change("INSERT INTO lunarlight_conformance (id) VALUES (2)");
