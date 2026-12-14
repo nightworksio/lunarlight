@@ -1,6 +1,7 @@
 //! Where a service is reached: in its region's partition, or at a URL the
 //! caller or the platform names.
 
+use lunarlight_http::base::origin_of;
 use lunarlight_http::{Base, Plain};
 
 use crate::error::{Error, named};
@@ -65,6 +66,16 @@ pub fn configured(service_id: &str, var: impl Fn(&str) -> Option<String>) -> Opt
     [own.as_str(), ENDPOINT_URL]
         .into_iter()
         .find_map(|name| var(name).filter(|url| !url.is_empty()))
+}
+
+/// What may be shown of `url`, an endpoint a variable or a setting named
+/// that is still to be read: its origin, without the login, path or query
+/// it may carry, so that a URL with a password in it, which
+/// [`Endpoint::given`] refuses, is not shown with it before it is refused;
+/// and `no URL of a host` where it names none.
+#[must_use]
+pub fn shown_endpoint(url: &str) -> String {
+    origin_of(url).unwrap_or_else(|| "no URL of a host".to_owned())
 }
 
 /// Where a service is reached: the base URL its paths are added to.
@@ -252,6 +263,21 @@ mod tests {
         assert_eq!(bare.at("/"), "https://Lambda.Example:443/");
         let six = Endpoint::given("http://[::1]:8000").unwrap();
         assert_eq!(six.at("/"), "http://[::1]:8000/");
+    }
+
+    #[test]
+    fn an_endpoint_is_shown_by_its_origin_without_its_login() {
+        let cases = [
+            (
+                "https://user:pass@minio.local/base?q",
+                "https://minio.local",
+            ),
+            ("http://localhost:4566", "http://localhost:4566"),
+            ("user:pass@minio.local", "no URL of a host"),
+        ];
+        for (url, shown) in cases {
+            assert_eq!(shown_endpoint(url), shown, "{url}");
+        }
     }
 
     #[test]

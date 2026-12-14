@@ -87,6 +87,7 @@ mod sign;
 pub use credentials::{ACCESS_KEY_ID, Credentials, SECRET_ACCESS_KEY, SESSION_TOKEN};
 pub use endpoint::{
     ENDPOINT_URL, Endpoint, IGNORE_CONFIGURED_ENDPOINT_URLS, REGION, configured, dns_suffix,
+    shown_endpoint,
 };
 pub use error::Error;
 pub use sign::{
