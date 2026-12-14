@@ -50,13 +50,18 @@ export interface RpcFailure {
 }
 
 /** The failures the specification names, with its messages. */
-export const RPC_FAILURES = {
+export const RPC_FAILURES: Readonly<
+    Record<
+        'parseError' | 'invalidRequest' | 'methodNotFound' | 'invalidParams' | 'internalError',
+        RpcFailure
+    >
+> = {
     parseError: { code: RPC_PARSE_ERROR, message: 'Parse error' },
     invalidRequest: { code: RPC_INVALID_REQUEST, message: 'Invalid Request' },
     methodNotFound: { code: RPC_METHOD_NOT_FOUND, message: 'Method not found' },
     invalidParams: { code: RPC_INVALID_PARAMS, message: 'Invalid params' },
     internalError: { code: RPC_INTERNAL_ERROR, message: 'Internal error' },
-} as const satisfies Readonly<Record<string, RpcFailure>>;
+};
 
 /** A server's answer to a call: what it gave, or why it failed. */
 export type RpcReply =
