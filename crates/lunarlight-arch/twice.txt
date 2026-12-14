@@ -6,7 +6,6 @@
 
 # Kept apart (Q13.16): the two `Forge` enums are both in L2, so neither can
 # use the other's; `named(other.name())` converts between them.
-crates/lunarlight-codeowners/src/forge.rs:Forge::name
 crates/lunarlight-forge/src/api.rs:Forge::name
 
 # Two vocabularies that happen to share a shape: oauth's codes are the

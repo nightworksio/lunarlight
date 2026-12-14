@@ -17,7 +17,10 @@ owners the forge does not ask. `Codeowners` does, for each `Forge`.
   `Skipped`, with its `Reason`.
 - `Codeowners::owners` gives the rules that decide a path's owners, an
   `Ownership`, and through it each `Owner`, by kind.
-- `Forge::places` says where each forge looks for the file.
+- `places` says where each forge looks for the file.
+
+A `Forge` is `lunarlight_gitconfig`'s, the one value every component
+names a forge by, so a forge read for one is the forge of each.
 
 ## As each forge reads it
 

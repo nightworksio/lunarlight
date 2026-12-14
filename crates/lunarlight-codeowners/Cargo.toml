@@ -15,8 +15,8 @@ publish.workspace = true
 problem = ["dep:lunarlight-problem"]
 
 [dependencies]
-# A forge found by the name it is written as.
-lunarlight-named.workspace = true
+# The forge a file is read for, as every component names a forge.
+lunarlight-gitconfig.workspace = true
 # GitHub's and GitLab's patterns, matched in bounded time: GitLab's with
 # classes and escapes, which `fnmatch` reads and GitHub does not.
 lunarlight-glob.workspace = true

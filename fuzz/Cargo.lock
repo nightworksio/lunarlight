@@ -765,8 +765,8 @@ dependencies = [
 name = "lunarlight-codeowners"
 version = "0.0.0"
 dependencies = [
+ "lunarlight-gitconfig",
  "lunarlight-glob",
- "lunarlight-named",
  "regex",
 ]
 
