@@ -636,7 +636,10 @@ lunarlight/
     lunarlight-codeowners/ -hls/ -ci/ -oci/ -files/ -files-std/ -shown/
     lunarlight-backoff/ -mail/ -gateway/ -forge/ -activitypub/ -codegen/
     lunarlight-schedule/ -config/ -named/ -ip/ -csv/ -units/ -cbor/
-    lunarlight-bytes/ -ident/ -calendar/ -gitconfig/ -crawl/
+    lunarlight-bytes/ -ident/ -calendar/ -gitconfig/ -crawl/ -jsonld/
+    lunarlight-slack/ -socket/ -schema/ -llm/ -token/ -webpush/ -ical/
+    lunarlight-webauthn/ -registry/ -native/ -egress-tokio/
+    lunarlight-egress-workers/ -chat/
     lunarlight-check/     `check`, the quality baseline a project's CI runs
     lunarlight-moth/      Moth's core (2.4), and its feature crates and hosts:
     lunarlight-moth-sql/ -moth-queue/ -moth-workflow/ -moth-auth/
@@ -644,7 +647,11 @@ lunarlight/
     lunarlight-moth-tokio/ -moth-workers/ -moth-spin/ -moth-lambda/
     lunarlight-arch/      architecture tests (2.1, manifests, vectors, versions,
                           READMEs), the table that places every crate, and a
-                          binary that prints the core crates, engines, READMEs
+                          binary that prints the core crates, the engines,
+                          the crates with a `js` feature, Moth's hosts, the
+                          workspaces under standalone/, what a change
+                          reaches, a crate's README and a component's
+                          vector schema
   bindings/
     php/                  ext-lunarlight (ext-php-rs), a workspace of its own
     bridge/               the engines as JSON and bytes, which wasm reads through
@@ -676,13 +683,15 @@ lunarlight/
                           tools' pins (tools.json)
   examples/ci/            the projects the kit is held to, and their twins
   .config/nextest.toml    the suite's profiles
-  fuzz/                   own workspace (nightly): redact, statement, webhook, outward,
-                          markdown, json, yaml, feed, hls, crypto, signature,
-                          messageformat, locale, glob, http, sse, version,
-                          oauth, codeowners, oci, mail, gateway, activitypub,
-                          forge, schedule, config, llm, token, ip, ci,
-                          lines, csv, units, registry, socket, aws, xml,
-                          crawl, jsonld, schema
+  fuzz/                   own workspace (nightly): redact, statement, webhook,
+                          egress (outward, tunnel), markdown, json, yaml,
+                          feed, hls, crypto, signature, messageformat,
+                          locale, glob, http, sse, version, oauth,
+                          codeowners, oci, mail, gateway, activitypub, forge,
+                          schedule, config, llm, token, ip, ci, lines, csv,
+                          units, registry, socket, aws, xml, crawl, jsonld,
+                          schema, backoff, cbor, chat, gitconfig, ical, ident,
+                          webauthn, webpush
   deny.toml clippy.toml rustfmt.toml cliff.toml typos.toml lychee.toml justfile
   LICENSE.md (Hippocratic 3.0) NOTICE.md SECURITY.md CONTRIBUTING.md CODE_OF_CONDUCT.md
 ```
@@ -751,7 +760,10 @@ lunarlight/
   weekly for a newer release.
 - Fuzz targets: `redact::Stream` against `Redactor::text` wherever the
   input is cut, every `statement` reader, `webhook::verify` over every
-  vendor of the catalogue in one target, `egress::outward::literal`,
+  vendor of the catalogue in one target, `webhook_id_token` (a token the
+  target signed held by `openid`'s rules to every rule, the screen with no
+  key taking every token the check takes, and one checked against another
+  key of the same name refused), `egress::outward::literal`,
   `egress_tunnel` (any bytes read as a request for a `CONNECT` tunnel,
   every tunnel read again from its head alone and judged without waiting,
   one to the host's own address refused in any spelling, and every
@@ -779,7 +791,15 @@ lunarlight/
   a delivery of Slack, Discord, Matrix and Teams, each vouched for by a
   delivery the target signed and verified, a token presented, or a token
   the Bot Framework's rules took, and refused as `unvouched` where another
-  service's delivery vouches for it), five of
+  service's delivery vouches for it), `backoff_breaker` (a breaker read from
+  any JSON a store holds and taken through any run of admissions and
+  settlings, written back as JSON that reads as itself, and no trial let
+  through while another's hold has not run out), `cbor_read` (any bytes
+  read as CTAP2's canonical CBOR, a refusal at a byte within them, and
+  what is read written again as the input byte for byte), `units_read`
+  (any text read as a size, a length of time and a rate, each written
+  back and read as itself, and each refusal by the kind its text calls
+  for), five of
   `markdown` (`parse` in every combination of its options, front matter
   read and one field written back, `chat` over every kind of profile, a
   text cut into parts that each fit, and HTML read into its three forms),
@@ -836,7 +856,9 @@ lunarlight/
   close and time in any order against what a session promises, and the
   session driven over sockets that receive them),
   `activitypub_read` (any document another server sends), `forge_read`
-  (any answer to any of a forge's calls), `config_edit` (a `.env`, an
+  (any answer to any of a forge's calls), `forge_event` (any headers and
+  body read as a forge's delivery within its limits, a push listing no
+  more commits than are read), `config_edit` (a `.env`, an
   INI and a TOML file read back as themselves, a value set read back with
   every other setting as it was, a TOML value renamed and taken out, a
   region put and taken out, a marked file the caller's until a byte of it
