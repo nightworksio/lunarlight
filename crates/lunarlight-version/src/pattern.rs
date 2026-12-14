@@ -21,20 +21,20 @@
 //! it, but for a `v` before a digit, as [`Bump::read`] keeps one.
 //!
 //! The match is a [`Glob`] read over a name, whose wildcards take the same
-//! shortest runs, the first first: `*` is its `*`, and each placeholder a
-//! slot held to what it takes, a version to a run that white space or the
-//! end follows. The glob walks the title once, never backtracking, so its
-//! time is the pattern's length times the title's, and the title's again
-//! for each placeholder, however the pattern is written: a pattern of many
-//! `*` against a long title still answers at once. Both are lower-cased as
-//! ASCII, which keeps where each character is, so a placeholder takes its
-//! run of the title as written. A pattern is held to
+//! shortest runs, the first first: `*` is its `*`, the package a `?` and
+//! the `*` after it, and a version a word, `{to:word}`, the whole run up to
+//! white space. None of them is asked of a predicate, so the glob walks
+//! the title once, never backtracking, in time in proportion to the
+//! pattern's length times the title's, however the pattern is written: a
+//! pattern of many `*` against a long title still answers at once. Both
+//! are lower-cased as ASCII, which keeps where each character is, so a
+//! placeholder takes its run of the title as written. A pattern is held to
 //! [`MOST_PATTERN_BYTES`] and a title, as [`Bump::read`] holds it, to
 //! [`MOST_TITLE_BYTES`](crate::MOST_TITLE_BYTES).
 
 use std::fmt;
 
-use lunarlight_glob::{Candidate, Glob, Limits, Options, Wildcard};
+use lunarlight_glob::{Glob, Options};
 
 use crate::Bump;
 use crate::title::{MOST_TITLE_BYTES, bare};
@@ -73,15 +73,9 @@ enum Part {
 }
 
 /// How a pattern's glob is read: over a name, so a `/` in a title is a
-/// character like any other; with slots for the placeholders and escapes
-/// for the characters a glob would read otherwise; and with a slot that
-/// takes the longest title read, as a package or a version may be all of
-/// one.
-const OPTIONS: Options = Options::new()
-    .segments(false)
-    .slots(true)
-    .escapes(true)
-    .limits(Limits::new().slot(MOST_TITLE_BYTES));
+/// character like any other; with slots for the versions, each a word; and
+/// with escapes for the characters a glob would read otherwise.
+const OPTIONS: Options = Options::new().segments(false).slots(true).escapes(true);
 
 /// A pattern a bot's title is read by: `{package}` for the package, `{from}`
 /// for the version it goes from, `{to}` for the version it goes to, `*` for
@@ -91,6 +85,8 @@ const OPTIONS: Options = Options::new()
 pub struct BumpPattern {
     written: String,
     glob: Glob,
+    /// The part each wildcard of the glob is of, in order.
+    wildcards: Vec<Part>,
 }
 
 /// Why a text is not a bump pattern.
@@ -168,12 +164,14 @@ impl BumpPattern {
     /// `to`, and last [`PatternError::NoPackage`].
     pub fn new(text: &str) -> Result<Self, PatternError> {
         let parts = parts(text)?;
+        let (glob, wildcards) = written(&parts);
         // A pattern at its most bytes is a glob of twice as many at most,
         // each character escaped, which is fewer than a glob reads.
-        let glob = Glob::with(&written(&parts), OPTIONS).map_err(|_| TOO_LONG)?;
+        let glob = Glob::with(&glob, OPTIONS).map_err(|_| TOO_LONG)?;
         Ok(Self {
             written: text.to_owned(),
             glob,
+            wildcards,
         })
     }
 
@@ -192,23 +190,29 @@ impl BumpPattern {
             return None;
         }
         let lower = title.to_ascii_lowercase();
-        let captures = self.glob.captures_with(&lower, takes)?;
-        let mut taken = Taken::default();
-        for capture in captures.iter() {
-            let Wildcard::Slot(name) = capture.wildcard() else {
-                continue;
-            };
-            let run = title.get(capture.range()).map(str::to_owned);
-            match name {
-                "package" => taken.package = run,
-                "from" => taken.from = run.as_deref().map(bare).map(str::to_owned),
-                _ => taken.to = run.as_deref().map(bare).map(str::to_owned),
+        let captures = self.glob.captures(&lower)?;
+        // Where the package starts and ends: its `?` and the `*` after it.
+        let mut package: Option<(usize, usize)> = None;
+        let mut from = None;
+        let mut to = None;
+        for (capture, part) in captures.iter().zip(&self.wildcards) {
+            let range = capture.range();
+            let version = title.get(range.clone()).map(bare).map(str::to_owned);
+            match part {
+                Part::Package => {
+                    let start = package.map_or(range.start, |(start, _)| start);
+                    package = Some((start, range.end));
+                }
+                Part::From => from = version,
+                Part::To => to = version,
+                Part::Any | Part::Character(_) => {}
             }
         }
+        let (start, end) = package?;
         Some(Bump {
-            package: taken.package?,
-            from: taken.from,
-            to: taken.to,
+            package: title.get(start..end)?.to_owned(),
+            from,
+            to,
         })
     }
 }
@@ -260,12 +264,15 @@ fn parts(text: &str) -> Result<Vec<Part>, PatternError> {
     Ok(parts)
 }
 
-/// The glob `parts` are matched by: each character lower-cased as ASCII,
-/// `?` and `\` escaped, which the glob reads as a wildcard and an escape,
-/// and each placeholder a slot of its name.
-fn written(parts: &[Part]) -> String {
+/// The glob `parts` are matched by, and the part each of its wildcards is
+/// of: each character lower-cased as ASCII, `?` and `\` escaped, which the
+/// glob reads as a wildcard and an escape; the package a `?`, one
+/// character, and a `*`, as few more as the rest lets it, but where any run
+/// follows it, which takes those; and each version a word of its name.
+fn written(parts: &[Part]) -> (String, Vec<Part>) {
     let mut glob = String::new();
-    for part in parts {
+    let mut wildcards = Vec::new();
+    for (at, part) in parts.iter().enumerate() {
         match part {
             Part::Character(character) => {
                 if matches!(character, '?' | '\\') {
@@ -273,40 +280,29 @@ fn written(parts: &[Part]) -> String {
                 }
                 glob.push(character.to_ascii_lowercase());
             }
-            Part::Any => glob.push('*'),
-            Part::Package => glob.push_str("{package}"),
-            Part::From => glob.push_str("{from}"),
-            Part::To => glob.push_str("{to}"),
+            Part::Any => {
+                glob.push('*');
+                wildcards.push(Part::Any);
+            }
+            Part::Package => {
+                glob.push('?');
+                wildcards.push(Part::Package);
+                if parts.get(at.saturating_add(1)) != Some(&Part::Any) {
+                    glob.push('*');
+                    wildcards.push(Part::Package);
+                }
+            }
+            Part::From => {
+                glob.push_str("{from:word}");
+                wildcards.push(Part::From);
+            }
+            Part::To => {
+                glob.push_str("{to:word}");
+                wildcards.push(Part::To);
+            }
         }
     }
-    glob
-}
-
-/// Whether a placeholder may take `candidate`: the package a run of one
-/// character or more, and a version the whole run of characters up to
-/// white space, never part of one.
-fn takes(candidate: Candidate<'_>) -> bool {
-    let text = candidate.as_str();
-    if text.is_empty() {
-        return false;
-    }
-    // What follows is asked first: one character, where the text may be
-    // as long as the title.
-    candidate.name() == "package"
-        || (candidate
-            .after()
-            .chars()
-            .next()
-            .is_none_or(char::is_whitespace)
-            && !text.contains(char::is_whitespace))
-}
-
-/// What a pattern's placeholders took from a title.
-#[derive(Default)]
-struct Taken {
-    package: Option<String>,
-    from: Option<String>,
-    to: Option<String>,
+    (glob, wildcards)
 }
 
 #[cfg(test)]
