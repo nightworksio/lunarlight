@@ -39,21 +39,33 @@ pub(crate) fn answer(case: &str, input: &Input) -> Json {
             "DELETE" => Method::Delete,
             other => panic!("{other} is no method a vector names"),
         };
-        let length = input.length.expect("the vector names a length");
+        let length = input.length.as_deref().expect("the vector names a length");
+        let length = length
+            .parse()
+            .expect("a whole's length is its decimal digits");
         let answer = range::answer(method, &headers, length);
         let content_range = answer.content_range().map(|range| range.to_string());
         let part = match answer {
             Answer::Part(range) => range.part(),
             Answer::Whole | Answer::Unsatisfiable(_) => None,
         };
-        let part = part.map(|part| json!({ "first": part.first(), "last": part.last(), "length": part.length() }));
+        let part = part.map(|part| {
+            json!({
+                "first": decimal(part.first()),
+                "last": decimal(part.last()),
+                "length": decimal(part.length()),
+            })
+        });
         return json!({ "ok": {
             "status": answer.status(),
             "content_range": content_range,
             "part": part,
         } });
     }
-    assert!(case.starts_with("range/received/"), "{case} is no kind of case this runner knows");
+    assert!(
+        case.starts_with("range/received/"),
+        "{case} is no kind of case this runner knows"
+    );
     let asked = input.asked.as_deref().map(|spec| {
         let ranges = ByteRanges::read(&format!("bytes={spec}")).expect("a range a vector asks for");
         ranges.ranges()[0]
@@ -69,18 +81,29 @@ pub(crate) fn answer(case: &str, input: &Input) -> Json {
 
 /// A range of a `Range`, as a vector holds it.
 fn shown(range: &ByteRange) -> Json {
-    json!({ "first": range.first(), "last": range.last(), "suffix": range.suffix_length() })
+    json!({
+        "first": range.first().map(decimal),
+        "last": range.last().map(decimal),
+        "suffix": range.suffix_length().map(decimal),
+    })
 }
 
 /// A `Content-Range`, as a vector holds it.
 fn content(range: ContentRange) -> Json {
     let part = range.part();
     json!({
-        "first": part.map(|part| part.first()),
-        "last": part.map(|part| part.last()),
-        "complete": range.complete(),
+        "first": part.map(|part| decimal(part.first())),
+        "last": part.map(|part| decimal(part.last())),
+        "complete": range.complete().map(decimal),
         "written": range.to_string(),
     })
+}
+
+/// A byte's position or a length as a vector holds it: its decimal digits,
+/// since one may be past what a reader that holds every number as a double
+/// holds exactly.
+fn decimal(position: u64) -> String {
+    position.to_string()
 }
 
 /// A range that is not read, as a vector holds it.

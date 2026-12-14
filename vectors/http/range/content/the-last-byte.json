@@ -6,9 +6,9 @@
   },
   "expect": {
     "ok": {
-      "first": 99,
-      "last": 99,
-      "complete": 100,
+      "first": "99",
+      "last": "99",
+      "complete": "100",
       "written": "bytes 99-99/100"
     }
   }

@@ -6,8 +6,8 @@
   },
   "expect": {
     "ok": {
-      "first": 0,
-      "last": 99,
+      "first": "0",
+      "last": "99",
       "complete": null,
       "written": "bytes 0-99/*"
     }

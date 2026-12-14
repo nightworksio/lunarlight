@@ -13,8 +13,8 @@
   },
   "expect": {
     "ok": {
-      "first": 100,
-      "last": 149,
+      "first": "100",
+      "last": "149",
       "complete": null,
       "written": "bytes 100-149/*"
     }

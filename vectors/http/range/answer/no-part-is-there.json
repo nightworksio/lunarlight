@@ -9,7 +9,7 @@
         "bytes=1000-"
       ]
     ],
-    "length": 1000
+    "length": "1000"
   },
   "expect": {
     "ok": {

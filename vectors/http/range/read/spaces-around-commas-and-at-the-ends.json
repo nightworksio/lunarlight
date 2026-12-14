@@ -8,13 +8,13 @@
     "ok": {
       "ranges": [
         {
-          "first": 500,
-          "last": 600,
+          "first": "500",
+          "last": "600",
           "suffix": null
         },
         {
-          "first": 601,
-          "last": 999,
+          "first": "601",
+          "last": "999",
           "suffix": null
         }
       ],

@@ -9,16 +9,16 @@
         "bytes=900-"
       ]
     ],
-    "length": 1000
+    "length": "1000"
   },
   "expect": {
     "ok": {
       "status": 206,
       "content_range": "bytes 900-999/1000",
       "part": {
-        "first": 900,
-        "last": 999,
-        "length": 100
+        "first": "900",
+        "last": "999",
+        "length": "100"
       }
     }
   }

@@ -9,7 +9,7 @@
         "bytes=0-"
       ]
     ],
-    "length": 0
+    "length": "0"
   },
   "expect": {
     "ok": {

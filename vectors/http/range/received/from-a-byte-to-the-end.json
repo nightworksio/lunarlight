@@ -13,9 +13,9 @@
   },
   "expect": {
     "ok": {
-      "first": 1024,
-      "last": 2047,
-      "complete": 2048,
+      "first": "1024",
+      "last": "2047",
+      "complete": "2048",
       "written": "bytes 1024-2047/2048"
     }
   }

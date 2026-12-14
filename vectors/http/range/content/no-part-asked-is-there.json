@@ -8,7 +8,7 @@
     "ok": {
       "first": null,
       "last": null,
-      "complete": 1000,
+      "complete": "1000",
       "written": "bytes */1000"
     }
   }

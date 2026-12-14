@@ -8,8 +8,8 @@
     "ok": {
       "ranges": [
         {
-          "first": 1,
-          "last": 2,
+          "first": "1",
+          "last": "2",
           "suffix": null
         }
       ],

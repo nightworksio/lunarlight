@@ -269,7 +269,9 @@
 //! them, and the cursor the next poll reads with, as `cursor` writes one; a
 //! time in `expect` is its nanoseconds since 1970 in decimal, or `null`.
 //!
-//! A case of `range/` is a byte range of RFC 9110 §14.
+//! A case of `range/` is a byte range of RFC 9110 §14. Each byte's
+//! position and each length is written as its decimal digits, in its input
+//! and its answer alike, since one may be past 2⁵³.
 //!
 //! - `range/read/…`: `input` has `field`, a `Range`. `expect` is
 //!   `{ "ok": { "ranges", "written" } }`: each range as `{ "first",
@@ -393,7 +395,7 @@ mod runner {
         pub(crate) whole: Option<bool>,
         pub(crate) pages: Option<Vec<crate::poll::Page>>,
         pub(crate) method: Option<String>,
-        pub(crate) length: Option<u64>,
+        pub(crate) length: Option<String>,
         pub(crate) asked: Option<String>,
     }
 
