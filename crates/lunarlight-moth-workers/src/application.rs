@@ -6,11 +6,12 @@ use std::time::SystemTime;
 use http::{HeaderMap, Request};
 use lunarlight_moth::{App, JobError, Level, Line, Response, Taken};
 use lunarlight_moth_queue::{AppQueues, Queues};
+use lunarlight_moth_workflow::{AppWorkflows, Workflows};
 use lunarlight_port::Boxed;
 
 /// What a Worker asks of its application: a request's body read and the
-/// request answered, the consumers of its queues, its jobs due and fired,
-/// and a line of the host's own through its redactor.
+/// request answered, the consumers of its queues, its workflows, its jobs
+/// due and fired, and a line of the host's own through its redactor.
 ///
 /// An isolate keeps one application for all its events, and the code that
 /// takes an event is no generic of the application's context, as the
@@ -29,6 +30,9 @@ pub(crate) trait Application {
 
     /// The consumers of its queues, where it consumes any.
     fn queues(&self) -> Option<&Queues>;
+
+    /// Its workflows, where it keeps any.
+    fn workflows(&self) -> Option<&Workflows>;
 
     /// Each job due after `after` and no later than `until`, by its name,
     /// with the instant it is due at, in the order they are due.
@@ -53,6 +57,10 @@ impl<C: Send + Sync + 'static> Application for App<C> {
 
     fn queues(&self) -> Option<&Queues> {
         AppQueues::queues(self)
+    }
+
+    fn workflows(&self) -> Option<&Workflows> {
+        AppWorkflows::workflows(self)
     }
 
     fn due(&self, after: SystemTime, until: SystemTime) -> Vec<(String, SystemTime)> {

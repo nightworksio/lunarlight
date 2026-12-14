@@ -1,8 +1,9 @@
 // Builds the example application into a Worker, with this crate's worker.js as
 // its main module, runs it inside workerd, and prints what failed of it, or
 // that it conforms: its requests, its job fired by a cron trigger, its queue's
-// messages done, tried again and set aside, the SQL of its Durable Object, and
-// a room of sockets and streams the object holds.
+// messages done, tried again and set aside, a workflow whose steps Cloudflare's
+// Workflows record, the SQL of its Durable Object, and a room of sockets and
+// streams the object holds.
 //
 // Miniflare is found in the directory LUNARLIGHT_MINIFLARE names, which is where
 // `npm install miniflare` ran. The wasm-bindgen on the PATH must be the version in
@@ -53,6 +54,7 @@ try {
     ],
     d1Databases: ["DB"],
     durableObjects: { HELD: { className: "Held", useSQLite: true } },
+    workflows: { FLOWS: { name: "flows", className: "Flow" } },
     queueProducers: { WORK: { queueName: "work" }, DEAD: { queueName: "dead" } },
     queueConsumers: { work: { maxBatchTimeout: 1, maxRetries: 5 }, dead: { maxBatchTimeout: 1 } },
     compatibilityDate: "2026-07-01",
@@ -107,6 +109,36 @@ try {
       queued = await (await ask("/queued")).text();
     }
     check(`the messages are done, tried again and set aside, not ${JSON.stringify(queued)}`, queued === "again:2,dead:never,done:1");
+
+    // A workflow: an order whose charge is busy at its first try and done at
+    // its second, a second later, and which cools off a second before it is
+    // shipped; one whose charge is refused for good; and the first started
+    // again under its id, once the platform holds it.
+    const order = async (id, word, status) => {
+      answer = await ask(`/flows/${id}`, { method: "POST", body: word });
+      check(`the order ${id} of ${word} is answered ${status}, not ${answer.status}`, answer.status === status);
+      await answer.arrayBuffer();
+    };
+    await order("o-1", "milk", 201);
+    await order("o-2", "never", 201);
+    const settled = async (id) => {
+      let status = "";
+      for (let tries = 0; tries < 60 && status !== "done" && status !== "failed"; tries += 1) {
+        await sleep(500);
+        status = await (await ask(`/flows/${id}`)).text();
+      }
+      return status;
+    };
+    const done = await settled("o-1");
+    check(`the order comes to its end, not ${JSON.stringify(done)}`, done === "done");
+    const refused = await settled("o-2");
+    check(`the order whose charge is refused fails, not ${JSON.stringify(refused)}`, refused === "failed");
+    await order("o-1", "eggs", 200);
+    answer = await ask("/flowed");
+    check("the order was shipped once, its charge done at its second try, of its first word", (await answer.text()) === "milk:2");
+    answer = await ask("/flows/o-3");
+    check("an order never started is not found", answer.status === 404);
+    await answer.arrayBuffer();
 
     // The SQL of a Durable Object, from the Worker.
     answer = await ask("/kept/plum", { method: "POST" });

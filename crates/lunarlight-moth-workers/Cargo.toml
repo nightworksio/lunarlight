@@ -1,6 +1,6 @@
 [package]
 name = "lunarlight-moth-workers"
-description = "Moth on Cloudflare Workers, with the Workers adapters of the kit, cron triggers, Workers Queues and Durable Objects"
+description = "Moth on Cloudflare Workers, with the Workers adapters of the kit, cron triggers, Workers Queues, Workflows and Durable Objects"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -27,6 +27,9 @@ lunarlight-moth = { workspace = true, features = ["schedule"] }
 # The consumers of the application's queues, the marks that have a message
 # done once, and the sender of Workers Queues.
 lunarlight-moth-queue.workspace = true
+# The application's workflows, which Cloudflare's Workflows run, and the
+# instances of them a Workflow binding starts.
+lunarlight-moth-workflow.workspace = true
 # The future of a job's run and of a mark's delivery, boxed.
 lunarlight-port.workspace = true
 # Another system's words, every credential in them withheld, and a secret

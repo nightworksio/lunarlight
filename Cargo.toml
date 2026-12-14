@@ -87,6 +87,7 @@ lunarlight-moth-queue = { path = "crates/lunarlight-moth-queue" }
 # Moth's SQL. Without its default features, as the core is: a crate that
 # names it turns on what it takes.
 lunarlight-moth-sql = { path = "crates/lunarlight-moth-sql", default-features = false }
+lunarlight-moth-workflow = { path = "crates/lunarlight-moth-workflow" }
 lunarlight-named = { path = "crates/lunarlight-named" }
 lunarlight-native = { path = "crates/lunarlight-native" }
 lunarlight-oauth = { path = "crates/lunarlight-oauth" }

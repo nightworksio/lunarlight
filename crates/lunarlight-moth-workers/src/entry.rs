@@ -1,5 +1,6 @@
 //! What the runtime's events are handed to: a request, a cron trigger's
-//! firing, a batch of messages, and the calls of the Durable Object. This
+//! firing, a batch of messages, a run of a workflow's instance, and the
+//! calls of the Durable Object. This
 //! file compiles only for a Worker, and is proved by the example Worker,
 //! which tests/workerd.mjs serves in workerd.
 
@@ -8,6 +9,8 @@ use std::rc::Rc;
 use http::request::Parts;
 use js_sys::{Array, ArrayBuffer, JSON, Object as Dictionary, Promise, Reflect, Uint8Array};
 use lunarlight_moth::Taken;
+use lunarlight_moth_workflow::{InstanceId, WorkflowName};
+use lunarlight_rand::SystemRandom;
 use lunarlight_secret::withheld::Quoted;
 use lunarlight_store_js::{member, message as thrown_message};
 use wasm_bindgen::prelude::*;
@@ -28,11 +31,13 @@ use crate::console::said;
 use crate::env::Env;
 use crate::host::{Build, Host, Worker, erased, started};
 use crate::incoming::{Unread, head, upgrades};
+use crate::instance::bytes;
 use crate::jobs::fire;
 use crate::outgoing::Outgoing;
 use crate::sender::sent;
 use crate::settle::{Consuming, First, Settled, letters};
 use crate::unserved::Unserved;
+use crate::workflows::Platform;
 
 /// What a request is answered with: the application's answer, or the
 /// host's own, or what the runtime threw.
@@ -156,6 +161,54 @@ where
     }
     first.keep(set_aside(&host, &env, &messages, &settled).await);
     first.into_result()
+}
+
+/// The run of `Flow` of [`ENTRY`](crate::ENTRY): the instance that `event`
+/// names, of a workflow of the application that `build` makes, its steps
+/// recorded as the platform's through `step`.
+///
+/// The platform calls it again for each step it waits on, as each sleep
+/// ends, and after a restart; each step recorded answers its value, and
+/// the run goes on at the first that was not.
+///
+/// # Errors
+///
+/// An error saying why the run stopped, which ends the instance as failed:
+/// the application did not start or keeps no workflows, the instance's
+/// input is none this host wrote, or the workflow stopped it.
+pub async fn workflow<C, E, F>(
+    build: F,
+    event: JsValue,
+    step: JsValue,
+    env: JsValue,
+) -> Result<JsValue, JsValue>
+where
+    C: Send + Sync + 'static,
+    F: Fn(&Env) -> Result<Worker<C>, E> + 'static,
+{
+    let env = Env::new(env);
+    let host = started(&env, &*erased(build))
+        .await
+        .ok_or_else(|| thrown(&Unserved::Unstarted))?;
+    let app = host.app.as_ref();
+    let Some(workflows) = app.workflows() else {
+        return Err(thrown(&"the application keeps no workflows"));
+    };
+    let payload = member(&event, "payload");
+    let read = |name: &str| member(&payload, name).as_string();
+    let unread = || thrown(&"the instance's input is none this host wrote");
+    let workflow = read("workflow").ok_or_else(unread)?;
+    let workflow = WorkflowName::new(&workflow).map_err(|misnamed| thrown(&misnamed))?;
+    let id = read("id").ok_or_else(unread)?;
+    let id = InstanceId::new(&id).map_err(|misnamed| thrown(&misnamed))?;
+    let input = read("input").and_then(|input| bytes(&input)).ok_or_else(unread)?;
+    let ran = workflows
+        .run(&workflow, &id, &input, Platform::new(step), SystemRandom)
+        .await;
+    ran.map(|()| JsValue::UNDEFINED).map_err(|stopped| {
+        said(Some(app), format_args!("the workflow `{workflow}` stopped its instance `{id}`: {stopped}"));
+        thrown(&stopped)
+    })
 }
 
 /// The body of a message as text: itself where it is one, nothing where it

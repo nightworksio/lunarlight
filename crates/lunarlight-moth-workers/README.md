@@ -2,11 +2,12 @@
 
 Moth on Cloudflare Workers: each request a Worker receives answered by
 an application, its scheduled jobs fired by a cron trigger, its queues
-consumed from Workers Queues, and connections held in a Durable Object.
+consumed from Workers Queues, its workflows run on Cloudflare's
+Workflows, and connections held in a Durable Object.
 
 A Worker is a module the runtime calls by name: `fetch` for a request,
 `scheduled` for a cron trigger, `queue` for a batch of messages, and a
-class of its own for each Durable Object. An application names none of
+class of its own for each Durable Object and each Workflow. An application names none of
 that. Its crate builds as a `cdylib` for `wasm32-unknown-unknown`, hands
 `serve!` the function that builds it, and this crate's `ENTRY`
 module, `worker.js`, is the Worker's main module, which hands each
@@ -74,6 +75,9 @@ configuration:
 - **Queues**: `Env::queues`, a sender of `lunarlight-moth-queue`'s
   that sends each queue's messages through the producer binding it is
   named with.
+- **Workflows**: `Env::workflows`, the instances of the application's
+  workflows in a Workflow of Cloudflare's, `lunarlight-moth-workflow`'s
+  `Instances`, through the binding it is named with.
 - **Egress**: `http`, a client of `lunarlight-egress-fetch` that sends
   through the runtime's `fetch`, and `sockets`, one of
   `lunarlight-egress-workers` that opens connections through
@@ -151,6 +155,28 @@ The queue's own configuration tries a message at least as often as the
 application's queue does, so that its last try is the application's to
 decide. A message may be delivered twice; `Worker::once` has each
 done once by the marks of `lunarlight-moth-queue`'s `Once`.
+
+## Workflows
+
+An application keeps its workflows with `lunarlight-moth-workflow`'s
+`AppWorkflows::keep_workflows`, and starts an instance through
+`Env::workflows`. The Workflow's class is `Flow` of `ENTRY`, which
+runs every workflow of the application, so a Worker binds one Workflow
+for them all: an instance is known there by its workflow's name and its
+id joined by `_`, and its input, a character for each byte, names its
+workflow.
+
+Each try of a step is a `step.do` of the platform's, which records its
+value as text, and each wait, between two tries or the workflow's own,
+a `step.sleep`. The platform tries no step again itself: its tries and
+the waits between them are the workflow's, as on every host. A run
+that stops, its workflow's own failure or a step that failed for good,
+throws, and the platform ends the instance as errored, with what it
+threw; an instance's status reads it back.
+
+A step's work is done at least once, as on every host: an isolate that
+stops after the work and before the platform recorded it leaves the
+work to the next run.
 
 ## Connections held in a Durable Object
 

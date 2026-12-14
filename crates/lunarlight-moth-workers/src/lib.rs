@@ -1,10 +1,11 @@
 //! Moth on Cloudflare Workers: each request a Worker receives answered by
 //! an application, its scheduled jobs fired by a cron trigger, its queues
-//! consumed from Workers Queues, and connections held in a Durable Object.
+//! consumed from Workers Queues, its workflows run on Cloudflare's
+//! Workflows, and connections held in a Durable Object.
 //!
 //! A Worker is a module the runtime calls by name: `fetch` for a request,
 //! `scheduled` for a cron trigger, `queue` for a batch of messages, and a
-//! class of its own for each Durable Object. An application names none of
+//! class of its own for each Durable Object and each Workflow. An application names none of
 //! that. Its crate builds as a `cdylib` for `wasm32-unknown-unknown`, hands
 //! [`serve!`] the function that builds it, and this crate's [`ENTRY`]
 //! module, `worker.js`, is the Worker's main module, which hands each
@@ -72,6 +73,9 @@
 //! - **Queues**: `Env::queues`, a sender of `lunarlight-moth-queue`'s
 //!   that sends each queue's messages through the producer binding it is
 //!   named with.
+//! - **Workflows**: `Env::workflows`, the instances of the application's
+//!   workflows in a Workflow of Cloudflare's, `lunarlight-moth-workflow`'s
+//!   `Instances`, through the binding it is named with.
 //! - **Egress**: `http`, a client of `lunarlight-egress-fetch` that sends
 //!   through the runtime's `fetch`, and `sockets`, one of
 //!   `lunarlight-egress-workers` that opens connections through
@@ -150,6 +154,28 @@
 //! decide. A message may be delivered twice; `Worker::once` has each
 //! done once by the marks of `lunarlight-moth-queue`'s `Once`.
 //!
+//! # Workflows
+//!
+//! An application keeps its workflows with `lunarlight-moth-workflow`'s
+//! `AppWorkflows::keep_workflows`, and starts an instance through
+//! `Env::workflows`. The Workflow's class is `Flow` of [`ENTRY`], which
+//! runs every workflow of the application, so a Worker binds one Workflow
+//! for them all: an instance is known there by its workflow's name and its
+//! id joined by `_`, and its input, a character for each byte, names its
+//! workflow.
+//!
+//! Each try of a step is a `step.do` of the platform's, which records its
+//! value as text, and each wait, between two tries or the workflow's own,
+//! a `step.sleep`. The platform tries no step again itself: its tries and
+//! the waits between them are the workflow's, as on every host. A run
+//! that stops, its workflow's own failure or a step that failed for good,
+//! throws, and the platform ends the instance as errored, with what it
+//! threw; an instance's status reads it back.
+//!
+//! A step's work is done at least once, as on every host: an isolate that
+//! stops after the work and before the platform recorded it leaves the
+//! work to the next run.
+//!
 //! # Connections held in a Durable Object
 //!
 //! A WebSocket, or a stream a response is written to over time, is held in
@@ -191,6 +217,8 @@ mod host;
 #[cfg(any(test, all(target_family = "wasm", target_os = "unknown")))]
 mod incoming;
 #[cfg(any(test, all(target_family = "wasm", target_os = "unknown")))]
+mod instance;
+#[cfg(any(test, all(target_family = "wasm", target_os = "unknown")))]
 mod jobs;
 #[cfg(any(test, all(target_family = "wasm", target_os = "unknown")))]
 mod outgoing;
@@ -202,6 +230,8 @@ mod sender;
 mod settle;
 #[cfg(any(test, all(target_family = "wasm", target_os = "unknown")))]
 mod unserved;
+#[cfg(all(target_family = "wasm", target_os = "unknown"))]
+mod workflows;
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 pub use crate::connections::{Connections, Handled, Object, Opened, Said, Socket, Stream, Unsent};
@@ -213,6 +243,8 @@ pub use crate::env::{Env, Unbound, http, sockets};
 pub use crate::host::Worker;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 pub use crate::sender::WorkersQueues;
+#[cfg(all(target_family = "wasm", target_os = "unknown"))]
+pub use crate::workflows::WorkersWorkflows;
 pub use lunarlight_clock::SystemClock;
 pub use lunarlight_rand::SystemRandom;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
@@ -220,13 +252,15 @@ pub use lunarlight_store_d1 as d1;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 pub use lunarlight_store_durable_object as durable_object;
 
-/// The Worker's main module: the class of its Durable Object and the
-/// handlers the runtime calls, each handing its event to the application.
+/// The Worker's main module: the class of its Durable Object, the class of
+/// its Workflow and the handlers the runtime calls, each handing its event
+/// to the application.
 ///
 /// It imports the application's glue as `wasm-bindgen --target web
 /// --out-name app` writes it, `./app.js` and `./app_bg.wasm`, so it is
 /// written beside them. The class is a `DurableObject` of
-/// `cloudflare:workers`, so that a Worker can call its `transaction`.
+/// `cloudflare:workers`, so that a Worker can call its `transaction`, and
+/// `Flow` is a `WorkflowEntrypoint` of it, as a Workflow's class must be.
 pub const ENTRY: &str = include_str!("../worker.js");
 
 /// What [`serve!`] writes into the application's crate names, and nothing
@@ -234,7 +268,7 @@ pub const ENTRY: &str = include_str!("../worker.js");
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 #[doc(hidden)]
 pub mod __private {
-    pub use crate::entry::{Held, fetch, queue, scheduled};
+    pub use crate::entry::{Held, fetch, queue, scheduled, workflow};
     pub use worker::{web_sys, worker_sys};
     pub use {js_sys, wasm_bindgen, wasm_bindgen_futures};
 }
@@ -306,6 +340,25 @@ macro_rules! serve {
             env: $crate::__private::wasm_bindgen::JsValue,
         ) -> ::core::result::Result<(), $crate::__private::wasm_bindgen::JsValue> {
             $crate::__private::queue($build, &batch, env).await
+        }
+
+        /// A run of an instance of the application's workflows, which
+        /// `worker.js` calls from its class `Flow`.
+        #[cfg(all(target_family = "wasm", target_os = "unknown"))]
+        #[$crate::__private::wasm_bindgen::prelude::wasm_bindgen(
+                                    js_name = workerWorkflow,
+                                    wasm_bindgen = $crate::__private::wasm_bindgen,
+                                    wasm_bindgen_futures = $crate::__private::wasm_bindgen_futures
+                                )]
+        pub async fn __lunarlight_moth_workers_workflow(
+            event: $crate::__private::wasm_bindgen::JsValue,
+            step: $crate::__private::wasm_bindgen::JsValue,
+            env: $crate::__private::wasm_bindgen::JsValue,
+        ) -> ::core::result::Result<
+            $crate::__private::wasm_bindgen::JsValue,
+            $crate::__private::wasm_bindgen::JsValue,
+        > {
+            $crate::__private::workflow($build, event, step, env).await
         }
 
         /// The Durable Object that holds the application's connections,

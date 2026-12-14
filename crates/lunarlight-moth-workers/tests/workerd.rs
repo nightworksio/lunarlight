@@ -1,5 +1,6 @@
 //! A small application served as a Worker inside workerd: its requests, its
-//! job, its queues and the connections its Durable Object holds.
+//! job, its queues, its workflow and the connections its Durable Object
+//! holds.
 
 #[test]
 #[ignore = "it needs node, wasm-bindgen and Miniflare, which LUNARLIGHT_MINIFLARE is the directory of"]

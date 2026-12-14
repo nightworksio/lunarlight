@@ -2789,6 +2789,7 @@ dependencies = [
  "lunarlight-json",
  "lunarlight-moth",
  "lunarlight-moth-queue",
+ "lunarlight-moth-workflow",
  "lunarlight-port",
  "lunarlight-rand",
  "lunarlight-redact",

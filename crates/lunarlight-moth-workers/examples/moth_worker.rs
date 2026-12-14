@@ -1,8 +1,8 @@
 //! A small application served as a Worker, which `tests/workerd.mjs` runs
 //! inside workerd: its routes over D1 and a Durable Object's database, a
 //! job a cron trigger fires, a queue whose messages are done, tried again
-//! and set aside, and a room of sockets and streams held in a Durable
-//! Object.
+//! and set aside, a workflow whose steps Cloudflare's Workflows record, and
+//! a room of sockets and streams held in a Durable Object.
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod worker {
@@ -23,18 +23,25 @@ mod worker {
     use lunarlight_moth_workers::durable_object::Reached;
     use lunarlight_moth_workers::{
         Connections, Console, Env, Handled, Object, Opened, Said, Socket, Worker, WorkersQueues,
-        serve,
+        WorkersWorkflows, serve,
+    };
+    use lunarlight_moth_workflow::{
+        self as workflow, AppWorkflows, Attempt, Flow, InstanceId, Started, Steps, Stop, Workflow,
+        WorkflowName, Workflows,
     };
     use lunarlight_rand::Undrawn;
     use lunarlight_schedule::{Cron, Schedule};
     use lunarlight_store::{Answer, Sql, Statement, StoreError, Value};
 
-    /// What the handlers use: the D1 database, the queue it sends to, and
-    /// the database of the Durable Object `kept`.
+    /// What the handlers use: the D1 database, the queue it sends to, the
+    /// database of the Durable Object `kept`, and the workflow of orders
+    /// with the Workflow its instances run in.
     struct Notes {
         db: Arc<D1>,
         queues: WorkersQueues,
         kept: Reached,
+        orders: Flow<String>,
+        flows: WorkersWorkflows,
     }
 
     /// A word on a queue.
@@ -71,6 +78,79 @@ mod worker {
         db.transaction(vec![Statement::change(insert, vec![Value::Text(said)])])
             .await
             .map(drop)
+    }
+
+    /// The workflow of an order of `word`: its charge, which is busy at its
+    /// first try and done at its second, or refused for good where the
+    /// word is `never`; a second's cool-off; and its word written down
+    /// with the try its charge took.
+    fn orders(flow: Flow<String>, db: Arc<D1>) -> Result<Workflows, workflow::Doubled> {
+        let body = move |steps: Steps, word: String| {
+            let db = Arc::clone(&db);
+            async move {
+                let refused = word == "never";
+                let charge = move |attempt: Attempt| async move {
+                    match attempt.number() {
+                        _ if refused => Err(workflow::Failure::never("the card was refused")),
+                        1 => Err(workflow::Failure::after("busy", Duration::from_secs(1))),
+                        took => Ok(took.to_string()),
+                    }
+                };
+                let took: String = steps
+                    .run("charge", workflow::Tries::STANDARD, charge)
+                    .await?;
+                steps.sleep("cool off", Duration::from_secs(1)).await?;
+                let ship = move |_: Attempt| {
+                    let (db, said) = (Arc::clone(&db), format!("{word}:{took}"));
+                    async move {
+                        let insert = "INSERT INTO flowed (said) VALUES (?1)";
+                        let statement = Statement::change(insert, vec![Value::Text(said)]);
+                        db.transaction(vec![statement])
+                            .await
+                            .map(|_| String::new())
+                            .map_err(workflow::Failure::again)
+                    }
+                };
+                let _shipped: String = steps
+                    .run("ship", workflow::Tries::STANDARD, ship)
+                    .await?;
+                Ok::<(), Stop>(())
+            }
+        };
+        Workflows::new().with(Workflow::new(flow, body))
+    }
+
+    /// The instance a request's path names, `/flows/{id}`.
+    fn instance(path: &Path) -> Result<InstanceId, StatusCode> {
+        let id: String = path.parse("id").map_err(|_| StatusCode::BAD_REQUEST)?;
+        InstanceId::new(&id).map_err(|_| StatusCode::BAD_REQUEST)
+    }
+
+    /// Starts an order of the body's word, once under its id.
+    async fn order(
+        notes: Arc<Notes>,
+        path: Path,
+        Text(word): Text,
+    ) -> Result<StatusCode, StatusCode> {
+        let id = instance(&path)?;
+        let started = notes.orders.start(&notes.flows, &id, &word).await;
+        match started.map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)? {
+            Started::Created => Ok(StatusCode::CREATED),
+            Started::Already => Ok(StatusCode::OK),
+        }
+    }
+
+    /// Where an order stands, by the name of its status.
+    async fn ordered(notes: Arc<Notes>, path: Path) -> Result<String, StatusCode> {
+        let id = instance(&path)?;
+        let status = notes.orders.status(&notes.flows, &id).await;
+        let status = status.map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        let status = status.ok_or(StatusCode::NOT_FOUND)?;
+        Ok(status.name().to_owned())
+    }
+
+    async fn flowed(notes: Arc<Notes>) -> Result<String, StatusCode> {
+        listed(notes, "SELECT said FROM flowed ORDER BY said").await
     }
 
     async fn hello() -> &'static str {
@@ -227,10 +307,13 @@ mod worker {
         let db = Arc::new(env.d1("DB")?);
         let queue = QueueName::new("work")?;
         let dead = QueueName::new("dead")?;
+        let orders_flow = Flow::new(WorkflowName::new("orders")?);
         let context = Notes {
             db: Arc::clone(&db),
             queues: env.queues(&[(queue.clone(), "WORK")])?,
             kept: env.object_sql("HELD", "kept")?,
+            orders: orders_flow.clone(),
+            flows: env.workflows("FLOWS")?,
         };
         let tables = Arc::clone(&db);
         let made = async move {
@@ -238,6 +321,7 @@ mod worker {
                 "CREATE TABLE IF NOT EXISTS notes (word TEXT NOT NULL)",
                 "CREATE TABLE IF NOT EXISTS queued (said TEXT NOT NULL)",
                 "CREATE TABLE IF NOT EXISTS fired (name TEXT NOT NULL, due INTEGER NOT NULL)",
+                "CREATE TABLE IF NOT EXISTS flowed (said TEXT NOT NULL)",
             ];
             let statements = tables_of
                 .into_iter()
@@ -295,6 +379,10 @@ mod worker {
             .get("/fired", fired)?
             .post("/kept/{word}", keep)?
             .get("/kept", kept)?
+            .post("/flows/{id}", order)?
+            .get("/flows/{id}", ordered)?
+            .get("/flowed", flowed)?
+            .keep_workflows(orders(orders_flow, Arc::clone(&db))?)
             .schedule("tick", every_five, tick)?
             .queue(Consumer::new(
                 Queue::new(queue).tries(tries),

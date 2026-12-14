@@ -16,6 +16,7 @@ use lunarlight_store_js::member;
 use wasm_bindgen::prelude::*;
 
 use crate::sender::WorkersQueues;
+use crate::workflows::WorkersWorkflows;
 
 #[wasm_bindgen(module = "cloudflare:sockets")]
 extern "C" {
@@ -99,6 +100,16 @@ impl Env {
             .map(|(queue, name)| Ok((queue.clone(), self.binding(name)?)))
             .collect::<Result<Vec<_>, Unbound>>()?;
         Ok(WorkersQueues::new(bound))
+    }
+
+    /// The instances of the application's workflows in the Workflow bound
+    /// as `name`, whose class is this crate's `Flow`.
+    ///
+    /// # Errors
+    ///
+    /// [`Unbound`] where the Worker has no binding of the name.
+    pub fn workflows(&self, name: &str) -> Result<WorkersWorkflows, Unbound> {
+        self.binding(name).map(WorkersWorkflows::new)
     }
 
     /// The variable `name`, a text.

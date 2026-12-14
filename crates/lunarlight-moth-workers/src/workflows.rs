@@ -1,0 +1,210 @@
+//! Cloudflare's Workflows, as a Worker's workflows run on them: instances
+//! started and asked after through a Workflow binding, and each step of a
+//! run recorded as a step of the platform's.
+//!
+//! This file compiles only for a Worker, and is proved by the example
+//! Worker, which tests/workerd.mjs serves in workerd.
+
+use std::fmt;
+use std::future::Future;
+use std::time::Duration;
+
+use js_sys::{Array, Function, Object, Promise, Reflect};
+use lunarlight_moth_workflow::{
+    InstanceError, InstanceId, Instances, Journal, Started, Status, Stop, Work, WorkflowName,
+};
+use lunarlight_store_js::{member, message};
+use send_wrapper::SendWrapper;
+use wasm_bindgen::prelude::*;
+use wasm_bindgen_futures::{JsFuture, future_to_promise};
+
+use crate::instance::{bytes, platform_id, status, text};
+
+/// The instances of an application's workflows in one Workflow of
+/// Cloudflare's, through the Worker's binding to it: `lunarlight-moth-workflow`'s
+/// [`Instances`] on this host.
+///
+/// The Workflow's class is `Flow` of this crate's `worker.js`, which runs
+/// every workflow of the application, so one Workflow holds them all: an
+/// instance is known there by its workflow's name and its id, and its
+/// input names its workflow. It is used on the thread it was made on,
+/// which in a Worker is the only one.
+pub struct WorkersWorkflows {
+    binding: SendWrapper<JsValue>,
+}
+
+/// A binding shows nothing.
+impl fmt::Debug for WorkersWorkflows {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("WorkersWorkflows").finish_non_exhaustive()
+    }
+}
+
+impl WorkersWorkflows {
+    /// The instances of the Workflow bound as `binding`.
+    pub(crate) fn new(binding: JsValue) -> Self {
+        Self {
+            binding: SendWrapper::new(binding),
+        }
+    }
+}
+
+impl Instances for WorkersWorkflows {
+    fn create(
+        &self,
+        workflow: &WorkflowName,
+        id: &InstanceId,
+        input: Vec<u8>,
+    ) -> impl Future<Output = Result<Started, InstanceError>> + Send {
+        let binding = self.binding.clone();
+        let (workflow, id) = (workflow.clone(), id.clone());
+        SendWrapper::new(async move {
+            let platform = JsValue::from_str(&platform_id(&workflow, &id));
+            // The platform starts an instance of an id it has once, and
+            // says so, or not, as it chooses: so it is asked first.
+            if called(&binding, "get", &[platform.clone()]).await.is_ok() {
+                return Ok(Started::Already);
+            }
+            let params = Object::new();
+            set(&params, "workflow", &JsValue::from_str(workflow.as_str()))?;
+            set(&params, "id", &JsValue::from_str(id.as_str()))?;
+            set(&params, "input", &JsValue::from_str(&text(&input)))?;
+            let options = Object::new();
+            set(&options, "id", &platform)?;
+            set(&options, "params", &params)?;
+            match called(&binding, "create", &[options.into()]).await {
+                Ok(_) => Ok(Started::Created),
+                // Another request may have started it in between.
+                Err(thrown) => match called(&binding, "get", &[platform]).await {
+                    Ok(_) => Ok(Started::Already),
+                    Err(_) => Err(InstanceError::unreached(message(&thrown))),
+                },
+            }
+        })
+    }
+
+    fn status(
+        &self,
+        workflow: &WorkflowName,
+        id: &InstanceId,
+    ) -> impl Future<Output = Result<Option<Status>, InstanceError>> + Send {
+        let binding = self.binding.clone();
+        let platform = platform_id(workflow, id);
+        SendWrapper::new(async move {
+            let handle = match called(&binding, "get", &[JsValue::from_str(&platform)]).await {
+                Ok(handle) => handle,
+                Err(thrown) => {
+                    let said = message(&thrown);
+                    if said.contains("not_found") {
+                        return Ok(None);
+                    }
+                    return Err(InstanceError::unreached(said));
+                }
+            };
+            let answer = called(&handle, "status", &[])
+                .await
+                .map_err(|thrown| InstanceError::unreached(message(&thrown)))?;
+            let word = member(&answer, "status").as_string().unwrap_or_default();
+            let error = member(&member(&answer, "error"), "message").as_string();
+            status(&word, error).map(Some).ok_or_else(|| {
+                InstanceError::unreached(format!(
+                    "the platform says the instance is `{word}`, which this host does not know"
+                ))
+            })
+        })
+    }
+}
+
+/// The steps of one run, recorded as the platform's: each try of a step a
+/// `step.do` of its own, its value carried as text, and each wait a
+/// `step.sleep`.
+///
+/// The platform tries no step again itself: the tries and the waits
+/// between them are `lunarlight-moth-workflow`'s, decided and recorded as
+/// steps of their own, so that a workflow tries as often, and waits as
+/// long, on every host.
+pub(crate) struct Platform {
+    step: SendWrapper<JsValue>,
+}
+
+impl Platform {
+    /// The steps of the run that was handed `step`.
+    pub(crate) fn new(step: JsValue) -> Self {
+        Self {
+            step: SendWrapper::new(step),
+        }
+    }
+}
+
+impl Journal for Platform {
+    fn record(
+        &self,
+        step: &str,
+        work: Work,
+    ) -> impl Future<Output = Result<Vec<u8>, Stop>> + Send {
+        let target = self.step.clone();
+        let name = JsValue::from_str(step);
+        SendWrapper::new(async move {
+            let callback = Closure::once_into_js(move || {
+                future_to_promise(async move { Ok(JsValue::from_str(&text(&work.done().await))) })
+            });
+            let recorded = called(&target, "do", &[name, untried(), callback])
+                .await
+                .map_err(|thrown| Stop::unreached(message(&thrown)))?;
+            recorded
+                .as_string()
+                .and_then(|recorded| bytes(&recorded))
+                .ok_or_else(|| Stop::unreadable("a step's record is no text this host wrote"))
+        })
+    }
+
+    fn sleep(&self, step: &str, wait: Duration) -> impl Future<Output = Result<(), Stop>> + Send {
+        let target = self.step.clone();
+        let name = JsValue::from_str(step);
+        // A wait in whole milliseconds, as the platform counts it, and no
+        // shorter than asked.
+        let millis = (wait.as_secs_f64() * 1000.0).ceil();
+        SendWrapper::new(async move {
+            called(&target, "sleep", &[name, JsValue::from_f64(millis)])
+                .await
+                .map(drop)
+                .map_err(|thrown| Stop::unreached(message(&thrown)))
+        })
+    }
+}
+
+/// The configuration of a step the platform tries once: `retries` of no
+/// more tries, which the platform asks a delay of all the same.
+fn untried() -> JsValue {
+    let retries = Object::new();
+    let config = Object::new();
+    let members: [(&Object, &str, JsValue); 4] = [
+        (&retries, "limit", JsValue::from(0)),
+        (&retries, "delay", JsValue::from(1000)),
+        (&retries, "backoff", JsValue::from_str("constant")),
+        (&config, "retries", retries.clone().into()),
+    ];
+    for (object, name, value) in members {
+        // An object made here takes each member it is given.
+        drop(Reflect::set(object, &JsValue::from_str(name), &value));
+    }
+    config.into()
+}
+
+/// Sets `name` of `object` to `value`.
+fn set(object: &Object, name: &str, value: &JsValue) -> Result<(), InstanceError> {
+    Reflect::set(object, &JsValue::from_str(name), value)
+        .map(drop)
+        .map_err(|thrown| InstanceError::unreached(message(&thrown)))
+}
+
+/// Calls the method `name` of `target` with `arguments`, and waits for what
+/// it answers where that is a promise.
+async fn called(target: &JsValue, name: &str, arguments: &[JsValue]) -> Result<JsValue, JsValue> {
+    let method: Function = member(target, name).dyn_into().map_err(|_| {
+        JsValue::from(js_sys::Error::new(&format!("the binding has no method `{name}`")))
+    })?;
+    let arguments: Array = arguments.iter().collect();
+    let answered = Reflect::apply(&method, target, &arguments)?;
+    JsFuture::from(Promise::resolve(&answered)).await
+}

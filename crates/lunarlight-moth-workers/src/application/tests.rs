@@ -4,6 +4,7 @@ use jiff::tz::TimeZone;
 use lunarlight_json::{New, Node};
 use lunarlight_moth::{Fired, Limits};
 use lunarlight_moth_queue::{Consumer, Failure, Message, Queue, QueueName, Received, Unfit};
+use lunarlight_moth_workflow::{Flow, Steps, Stop, Workflow, WorkflowName};
 use lunarlight_rand::Undrawn;
 use lunarlight_schedule::{Cron, Schedule};
 use lunarlight_testkit::answered;
@@ -79,6 +80,17 @@ fn it_has_the_consumers_of_its_queues_where_it_consumes_any() {
     let app: Box<dyn Application> = Box::new(app);
     let names: Vec<&QueueName> = app.queues().unwrap().names().collect();
     assert_eq!(names, [&mail]);
+}
+
+#[test]
+fn it_has_its_workflows_where_it_keeps_any() {
+    assert!(kept().workflows().is_none());
+    let flow: Flow<String> = Flow::new(WorkflowName::new("orders").unwrap());
+    let body = |_: Steps, _: String| async { Ok::<(), Stop>(()) };
+    let workflows = Workflows::new().with(Workflow::new(flow, body)).unwrap();
+    let app: Box<dyn Application> = Box::new(App::new(()).keep_workflows(workflows));
+    let names: Vec<&str> = app.workflows().unwrap().names().map(WorkflowName::as_str).collect();
+    assert_eq!(names, ["orders"]);
 }
 
 /// A message of no fields.

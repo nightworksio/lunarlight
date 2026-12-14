@@ -2,7 +2,7 @@
 // application's glue, as `wasm-bindgen --target web --out-name app` writes
 // it, instantiated once for the isolate, and each event the runtime hands
 // the Worker handed on to it.
-import { DurableObject } from "cloudflare:workers";
+import { DurableObject, WorkflowEntrypoint } from "cloudflare:workers";
 import * as app from "./app.js";
 import module from "./app_bg.wasm";
 
@@ -35,6 +35,15 @@ export class Held extends DurableObject {
 
   transaction(asked) {
     return this.held.transaction(asked);
+  }
+}
+
+// The Workflow that runs the application's workflows: each run of an
+// instance, and each run again after a step it waited on, handed to the
+// application, which records its steps through `step`.
+export class Flow extends WorkflowEntrypoint {
+  run(event, step) {
+    return app.workerWorkflow(event, step, this.env);
   }
 }
 
