@@ -3,10 +3,10 @@ use std::time::Duration;
 use lunarlight_rand::Undrawn;
 
 use super::*;
+use crate::Failure;
 use crate::consumer::Received;
 use crate::sender::Queue;
 use crate::testing::{Note, id, mail, note, now};
-use crate::tries::Failure;
 
 fn pages() -> QueueName {
     QueueName::new("pages").unwrap()

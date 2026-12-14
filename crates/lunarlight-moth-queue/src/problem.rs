@@ -12,7 +12,6 @@ use crate::name::Misnamed;
 use crate::queues::{Doubled, Unconsumed};
 use crate::sender::{SenderError, SenderErrorKind};
 use crate::table::NoVisibility;
-use crate::tries::Failure;
 
 /// What it means that a message was not sent.
 const UNSENT: &str = "The message was not sent, and nothing it asks for is done.";
@@ -61,23 +60,6 @@ impl Explain for SenderError {
                 "Try again later; a message sent again under its id is sent once.",
             ],
         };
-        Problem::of(code, said, self)
-    }
-}
-
-/// A handler's work that failed, by whether trying again may do it.
-impl Explain for Failure {
-    fn explain(&self, code: Code) -> Problem {
-        let means = if self.passes() {
-            "The message is tried again after its wait, and set aside after its last try."
-        } else {
-            "The message is set aside at once, as trying again would only fail again."
-        };
-        let said = [
-            "A message's work was not done.",
-            means,
-            "Read why in the detail, and mend what its handler needs.",
-        ];
         Problem::of(code, said, self)
     }
 }
@@ -146,7 +128,6 @@ mod tests {
         let (unfit, unreadable) = (Unfit::new("it has no url"), Unreadable::new("no id"));
         let refused = SenderError::refused("too large");
         let (doubled, unconsumed) = (Doubled(mail()), Unconsumed::of(&mail()));
-        let failed = Failure::again("the service is down");
         let problems = [
             (unfit.explain(FAILED), unfit.to_string()),
             (unreadable.explain(FAILED), unreadable.to_string()),
@@ -155,22 +136,12 @@ mod tests {
             (unconsumed.explain(FAILED), unconsumed.to_string()),
             (NoVisibility.explain(FAILED), NoVisibility.to_string()),
             (misnamed.explain(FAILED), misnamed.to_string()),
-            (failed.explain(FAILED), failed.to_string()),
         ];
         for (problem, detail) in problems {
             assert_eq!(problem.code(), FAILED);
             assert!(!problem.what().is_empty() && !problem.todo().is_empty());
             assert_eq!(problem.detail(), Some(detail.as_str()));
         }
-    }
-
-    #[test]
-    fn a_failure_that_may_pass_is_told_from_one_that_never_will() {
-        let again = Failure::again("down").explain(FAILED);
-        let never = Failure::never("gone").explain(FAILED);
-        let (again, never) = (again.means(), never.means());
-        assert!(again.contains("tried again"), "{again}");
-        assert!(never.contains("set aside at once"), "{never}");
     }
 
     #[test]

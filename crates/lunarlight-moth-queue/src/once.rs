@@ -7,11 +7,12 @@ use std::time::Duration;
 use lunarlight_clock::Clock;
 use lunarlight_store::{Kv, StoreError};
 
+use crate::Failure;
 use crate::consumer::Delivery;
 use crate::name::{MessageId, QueueName};
 use crate::queues::{Queues, Unconsumed};
 use crate::table::millis;
-use crate::tries::{Failure, Verdict};
+use crate::tries::Verdict;
 
 /// The first line of every mark's value, which tells a mark from anything
 /// else kept at its key, and its version from a later one.

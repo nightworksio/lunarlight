@@ -2699,7 +2699,6 @@ dependencies = [
  "lunarlight-json",
  "lunarlight-moth",
  "lunarlight-named",
- "lunarlight-pace",
  "lunarlight-port",
  "lunarlight-problem",
  "lunarlight-rand",

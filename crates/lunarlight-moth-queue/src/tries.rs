@@ -5,8 +5,7 @@ use std::fmt;
 use std::time::Duration;
 
 use lunarlight_backoff::Backoff;
-use lunarlight_http::{HttpError, Response};
-use lunarlight_pace::{Decision, Hint, Retry, Wait};
+use lunarlight_moth::Failure;
 use lunarlight_secret::withheld::Quoted;
 
 /// How many times a message is tried in all, how long it waits before
@@ -72,9 +71,9 @@ impl Tries {
     /// where it was not.
     #[must_use]
     pub fn decide(&self, attempt: u32, failure: &Failure, draw: Option<u16>) -> Verdict {
-        let reason = &failure.reason;
-        if failure.again == Again::Never {
-            return Verdict::Aside(Aside::new(AsideKind::Refused, reason.as_str()));
+        let reason = failure.reason();
+        if !failure.passes() {
+            return Verdict::Aside(Aside::new(AsideKind::Refused, reason));
         }
         if attempt >= self.most() {
             let said = format!(
@@ -83,8 +82,8 @@ impl Tries {
             );
             return Verdict::Aside(Aside::new(AsideKind::Spent, said));
         }
-        match failure.again {
-            Again::After(after) if after > self.longest_named => {
+        match failure.named() {
+            Some(after) if after > self.longest_named => {
                 let said = format!(
                     "it asked to wait {}s, longer than the {}s its queue waits: {reason}",
                     after.as_secs(),
@@ -92,10 +91,10 @@ impl Tries {
                 );
                 Verdict::Aside(Aside::new(AsideKind::TooLong, said))
             }
-            Again::After(after) => Verdict::Again { after },
+            Some(after) => Verdict::Again { after },
             // A try numbered from 1 is the failure numbered from 0 that
             // the backoff counts: the first waits its first wait.
-            Again::Backoff | Again::Never => Verdict::Again {
+            None => Verdict::Again {
                 after: self.backoff.wait(attempt.saturating_sub(1), draw),
             },
         }
@@ -107,143 +106,6 @@ impl Default for Tries {
         Self::STANDARD
     }
 }
-
-/// Whether a failure may pass, and after how long.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-enum Again {
-    /// After the queue's own wait.
-    Backoff,
-    /// After the wait the failure names, unmoved.
-    After(Duration),
-    /// Never: trying again would fail again.
-    Never,
-}
-
-/// Why a handler did not do the work of a message, and whether trying
-/// again may.
-///
-/// Its reason is kept with a message set aside and shown where it is, so
-/// every credential in it is withheld when it is made.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Failure {
-    reason: Quoted,
-    again: Again,
-}
-
-impl Failure {
-    /// A failure that may pass, such as a service that did not answer:
-    /// the message is tried again after its queue's wait.
-    #[must_use]
-    pub fn again(reason: impl fmt::Display) -> Self {
-        Self {
-            reason: Quoted::new(reason),
-            again: Again::Backoff,
-        }
-    }
-
-    /// A failure that names its wait, as a service's `Retry-After` does:
-    /// the message is tried again after `after`, unmoved, where its queue
-    /// waits that long.
-    #[must_use]
-    pub fn after(reason: impl fmt::Display, after: Duration) -> Self {
-        Self {
-            reason: Quoted::new(reason),
-            again: Again::After(after),
-        }
-    }
-
-    /// A failure that will never pass, such as a message about something
-    /// that is gone, or a service that refused it: the message is set
-    /// aside at once, as trying again would only fail again.
-    #[must_use]
-    pub fn never(reason: impl fmt::Display) -> Self {
-        Self {
-            reason: Quoted::new(reason),
-            again: Again::Never,
-        }
-    }
-
-    /// A failure as `lunarlight-pace` would decide it, for a handler whose
-    /// work was a request that `answer` came of: whether the request would
-    /// be sent again, by `retry`'s rules and with a wait its body names
-    /// read through `hints`.
-    ///
-    /// A failure of the server's own, a rate limit and a connection that
-    /// broke off may pass: one that names its wait is tried again after
-    /// it, and one that does not after the queue's own wait. A request the
-    /// service refused, or that timed out where `retry` does not send such
-    /// a one again, will never pass.
-    ///
-    /// Only what the answer says of itself is asked of `retry`: whether
-    /// its tries are spent, and how long a wait may be, are the queue's to
-    /// say, so its attempts and its longest wait are not read.
-    #[must_use]
-    pub fn answered(
-        reason: impl fmt::Display,
-        answer: &Result<Response, HttpError>,
-        retry: &Retry,
-        hints: &[Hint],
-    ) -> Self {
-        // Two attempts, asked of the first, so that the answer alone says
-        // whether a second is sent; and no longest wait, so that a wait the
-        // answer names is handed on whatever it is.
-        let asked = Retry {
-            attempts: 2,
-            longest: Duration::MAX,
-            ..*retry
-        };
-        let again = match asked.decide(0, answer, hints) {
-            Some(Wait::Named(after)) => Again::After(after),
-            Some(Wait::Chosen { .. }) => Again::Backoff,
-            None => Again::Never,
-        };
-        Self {
-            reason: Quoted::new(reason),
-            again,
-        }
-    }
-
-    /// Its kind, in `snake_case`, named as the constructor that makes it:
-    /// `again` where it passes after the queue's wait, `after` where it
-    /// names its own, and `never` where it will never pass.
-    #[must_use]
-    pub const fn kind(&self) -> &'static str {
-        match self.again {
-            Again::Backoff => "again",
-            Again::After(_) => "after",
-            Again::Never => "never",
-        }
-    }
-
-    /// Why the work was not done, with every credential in it withheld.
-    #[must_use]
-    pub fn reason(&self) -> &str {
-        self.reason.as_str()
-    }
-
-    /// Whether trying again may do it.
-    #[must_use]
-    pub fn passes(&self) -> bool {
-        self.again != Again::Never
-    }
-
-    /// The wait it names, where it names one.
-    #[must_use]
-    pub const fn named(&self) -> Option<Duration> {
-        match self.again {
-            Again::After(after) => Some(after),
-            Again::Backoff | Again::Never => None,
-        }
-    }
-}
-
-impl fmt::Display for Failure {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.reason.fmt(f)
-    }
-}
-
-impl std::error::Error for Failure {}
 
 /// What a host does with a message once it was delivered.
 #[derive(Debug, Clone, PartialEq, Eq)]

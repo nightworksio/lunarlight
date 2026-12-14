@@ -1,6 +1,3 @@
-use lunarlight_http::{Headers, UnansweredKind};
-use lunarlight_secret::SecretText;
-
 use super::*;
 
 const SECOND: Duration = Duration::from_secs(1);
@@ -137,57 +134,10 @@ fn no_attempts_and_once_each_try_a_message_once() {
 fn a_reason_is_kept_with_its_credentials_withheld() {
     let said = "connect failed: postgres://app:hunter2@db/app password=hunter2";
     let failure = Failure::again(said);
-    assert!(!failure.reason().contains("hunter2"));
-    assert!(!failure.to_string().contains("hunter2"));
-    assert!(!format!("{failure:?}").contains("hunter2"));
     let verdict = Tries::ONCE.decide(1, &failure, None);
     assert!(!aside(&verdict).1.contains("hunter2"));
     let kept = Aside::new(AsideKind::Refused, said);
     assert!(!kept.to_string().contains("hunter2"));
-}
-
-fn answer(status: u16, headers: &[(&str, &str)]) -> Response {
-    let headers = Headers::received(headers.iter().copied());
-    Response::new(status, headers, "")
-}
-
-fn unanswered(kind: UnansweredKind) -> Result<Response, HttpError> {
-    let url = SecretText::from("https://api.example/mail");
-    Err(HttpError::new(kind, &url, "no answer"))
-}
-
-#[test]
-fn a_request_that_failed_is_decided_as_pace_decides_it() {
-    let retry = Retry::STANDARD;
-    let failure = |answer| Failure::answered("the request failed", &answer, &retry, &[]);
-    let down = failure(Ok(answer(503, &[])));
-    assert!(down.passes());
-    assert_eq!(down.named(), None);
-    assert_eq!(down.reason(), "the request failed");
-    let limited = failure(Ok(answer(429, &[("Retry-After", "120")])));
-    assert_eq!(limited.named(), Some(120 * SECOND));
-    // A wait longer than the request would wait is the queue's to judge.
-    let later = failure(Ok(answer(503, &[("Retry-After", "7200")])));
-    assert_eq!(later.named(), Some(Duration::from_hours(2)));
-    assert!(!failure(Ok(answer(429, &[]))).passes());
-    assert!(!failure(Ok(answer(400, &[]))).passes());
-    assert!(!failure(Ok(answer(501, &[]))).passes());
-    assert!(failure(unanswered(UnansweredKind::Unconnected)).passes());
-    assert!(failure(unanswered(UnansweredKind::Broken)).passes());
-    assert!(!failure(unanswered(UnansweredKind::TimedOut)).passes());
-    assert!(!failure(unanswered(UnansweredKind::Refused)).passes());
-}
-
-#[test]
-fn a_request_whose_own_tries_are_none_is_still_judged_by_its_answer() {
-    let retry = Retry {
-        timed_out: true,
-        ..Retry::NEVER
-    };
-    let timed_out = unanswered(UnansweredKind::TimedOut);
-    let failure = Failure::answered("slow", &timed_out, &retry, &[]);
-    assert!(failure.passes());
-    assert_eq!(failure.named(), None);
 }
 
 #[test]
@@ -207,12 +157,6 @@ fn each_verdict_and_kind_has_its_name() {
     assert_eq!(AsideKind::named("dead"), None);
     assert_eq!(AsideKind::nearest("too-long"), Some(AsideKind::TooLong));
     assert_eq!(AsideKind::nearest("dead"), None);
-    let kinds = [
-        Failure::again("down").kind(),
-        Failure::after("limited", SECOND).kind(),
-        Failure::never("gone").kind(),
-    ];
-    assert_eq!(kinds, ["again", "after", "never"]);
 }
 
 #[test]

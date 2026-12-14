@@ -9,10 +9,11 @@ use std::task::{Context, Poll};
 use lunarlight_port::Boxed;
 use lunarlight_rand::{Random, draw};
 
+use crate::Failure;
 use crate::message::{Message, Unreadable, opened, read};
 use crate::name::MessageId;
 use crate::sender::Queue;
-use crate::tries::{Aside, AsideKind, Failure, Tries, Verdict};
+use crate::tries::{Aside, AsideKind, Tries, Verdict};
 
 /// A message as a host delivers it: its id, its message as JSON, and the
 /// number of this try, the first being 1.

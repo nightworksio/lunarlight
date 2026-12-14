@@ -1,11 +1,12 @@
 use lunarlight_rand::Undrawn;
 
 use super::*;
+use crate::Failure;
 use crate::consumer::{Delivery, Received};
 use crate::name::QueueName;
 use crate::sender::Queue;
 use crate::testing::{Note, id, mail, now};
-use crate::tries::{Failure, Verdict};
+use crate::tries::Verdict;
 
 /// A consumer of the queue `name` that does every note.
 fn consumer(name: &str) -> Consumer<Note, impl Handler<Note> + Send + 'static, Undrawn> {
