@@ -485,6 +485,7 @@ fn every_crate_of_moth_lists_its_outside_crates_and_only_a_host_a_runtime() {
         [
             ("lunarlight-moth", &["http", "serde", "serde_json"][..]),
             ("lunarlight-moth-auth", &["http"][..]),
+            ("lunarlight-moth-otel", &["http", "serde_json"][..]),
             (
                 "lunarlight-moth-tokio",
                 &["http", "hyper", "hyper-util", "tokio"][..]
