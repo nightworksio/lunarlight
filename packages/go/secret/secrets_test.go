@@ -67,10 +67,21 @@ func shownOnly(t *testing.T, name string, shown any) {
 	}
 }
 
+// address is a login of an address, holding the value as its password.
+func address(t *testing.T) secret.Login {
+	t.Helper()
+	found, ok := secret.LoginIn("postgres://app:" + value + "@db/app")
+	if !ok {
+		t.Fatal("an address with a login carries none")
+	}
+	return found
+}
+
 func TestNothingPrintsASecret(t *testing.T) {
 	plain := secret.New(value)
 	named := secret.NewNamed("STRIPE", value)
 	text := secret.TextOf(secret.Plain("https://example.test/?key=")).AndSecret(plain).And("&x=1")
+	login := address(t)
 	every := map[string]any{
 		"a secret":         plain,
 		"a named secret":   named,
@@ -79,6 +90,8 @@ func TestNothingPrintsASecret(t *testing.T) {
 		"a held secret":    secret.Hold(named),
 		"a key":            key{Held: secret.Hold(plain), id: "kid"},
 		"a pointer to one": &plain,
+		"a login":          login,
+		"a login pointer":  &login,
 		"a caller's type": holder{
 			Exported: plain, unexported: named, Text: text, text: text, Pointer: &plain,
 			List: []secret.Secret{plain}, Map: map[string]secret.Secret{"a": plain},
@@ -97,6 +110,9 @@ func TestNothingPrintsASecret(t *testing.T) {
 	if fmt.Sprintf("%12v|", plain) != "  [REDACTED]|" {
 		t.Fatalf("a width is not kept: %q", fmt.Sprintf("%12v|", plain))
 	}
+	if login.String() != "postgres://[REDACTED]@db/app" {
+		t.Fatalf("a login is shown as %q", login)
+	}
 }
 
 func TestNoSecretIsEncodedToBeReadBack(t *testing.T) {
@@ -105,6 +121,7 @@ func TestNoSecretIsEncodedToBeReadBack(t *testing.T) {
 		"a text":    secret.TextOf(secret.Of(secret.New(value))),
 		"a segment": secret.Of(secret.New(value)),
 		"held":      secret.Hold(secret.New(value)),
+		"a login":   address(t),
 	} {
 		var out bytes.Buffer
 		if err := gob.NewEncoder(&out).Encode(held); err == nil || strings.Contains(out.String(), value) {
@@ -137,6 +154,10 @@ func TestTheValueLeavesThroughExposeAlone(t *testing.T) {
 	}
 	if secret.Hold(plain).ExposeSecret().Expose() != value {
 		t.Fatal("what holds a secret does not hand it over")
+	}
+	login := address(t)
+	if login.Scheme() != "postgres" || login.ExposeLogin() != "app:"+value || login.Rest() != "@db/app" {
+		t.Fatalf("a login does not hand over its parts: %q %q", login.Scheme(), login.Rest())
 	}
 }
 

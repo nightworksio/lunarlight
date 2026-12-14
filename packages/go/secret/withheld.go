@@ -1,6 +1,9 @@
 package secret
 
 import (
+	"encoding/json"
+	"fmt"
+	"log/slog"
 	"math"
 	"slices"
 	"strings"
@@ -160,26 +163,54 @@ func jwtIn(text string, start int) (int, int, bool) {
 	return 0, 0, false
 }
 
-// Login is an address that carries a login in front of its host. It is
-// shown with its login withheld.
+// Login is an address that carries a login in front of its host, such as
+// `postgres://app:hunter2@db/app`. It is shown as the address with its
+// login withheld, `postgres://[REDACTED]@db/app`, wherever Go shows a
+// value, as a [Secret] is, and refuses every binary encoder. The login is
+// kept in a Secret, where reflection does not reach it, and leaves only
+// through [Login.ExposeLogin].
 type Login struct {
-	// Scheme is what stands before `://`.
-	Scheme string
-	// Login is the login, up to its closing `@`.
-	Login string
-	// Rest is the rest, from that `@` on.
-	Rest string
+	scheme string
+	login  Secret
+	rest   string
 }
+
+// Scheme is what stands before `://`.
+func (l Login) Scheme() string { return l.scheme }
+
+// Rest is the rest of the address, from the `@` that closes the login on.
+func (l Login) Rest() string { return l.rest }
+
+// ExposeLogin is the login, up to its closing `@`, for the code that uses
+// it and nothing else.
+func (l Login) ExposeLogin() string { return l.login.Expose() }
+
+// Redacted is the address with its login withheld.
+func (l Login) Redacted() string { return l.scheme + "://" + Redacted + l.rest }
 
 // String is the address with its login withheld.
-func (l Login) String() string {
-	return l.Scheme + "://" + Redacted + l.Rest
-}
+func (l Login) String() string { return l.Redacted() }
 
 // GoString is the address with its login withheld.
-func (l Login) GoString() string {
-	return l.String()
-}
+func (l Login) GoString() string { return l.Redacted() }
+
+// Format writes the address with its login withheld, for every verb.
+func (l Login) Format(state fmt.State, _ rune) { shown(state, l.Redacted()) }
+
+// MarshalJSON writes the address with its login withheld, as a JSON string.
+func (l Login) MarshalJSON() ([]byte, error) { return json.Marshal(l.Redacted()) }
+
+// MarshalText writes the address with its login withheld.
+func (l Login) MarshalText() ([]byte, error) { return []byte(l.Redacted()), nil }
+
+// LogValue is the address with its login withheld.
+func (l Login) LogValue() slog.Value { return slog.StringValue(l.Redacted()) }
+
+// MarshalBinary refuses, as a secret's does.
+func (l Login) MarshalBinary() ([]byte, error) { return nil, errEncoded }
+
+// GobEncode refuses, as a secret's does.
+func (l Login) GobEncode() ([]byte, error) { return nil, errEncoded }
 
 // indexOr is where in text the first character wanted takes is, or its
 // length where there is none.
@@ -258,7 +289,7 @@ func LoginIn(value string) (Login, bool) {
 	if !ok {
 		return Login{}, false
 	}
-	return Login{Scheme: scheme, Login: rest[:at], Rest: rest[at:]}, true
+	return Login{scheme: scheme, login: New(rest[:at]), rest: rest[at:]}, true
 }
 
 // readsAsKey answers whether a path segment reads as a key: long, of ASCII

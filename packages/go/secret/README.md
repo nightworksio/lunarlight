@@ -21,12 +21,13 @@ secret.WithoutCredentials("https://user:pw@host/?key=1") // login and query with
 ```
 
 A `Secret`, a `Text` (a text such as a URL that carries secrets among its
-pieces) and a `Held` (what a type made from a secret embeds, such as a
-key) show their redaction wherever Go shows a value: every verb of `fmt`,
-`encoding/json`, `encoding/xml` and every encoder of text, and `log/slog`.
-They refuse `gob` and every binary encoder, and keep their value where
-reflection does not reach it, so a struct of yours that holds one prints
-none of it. The value leaves only through a method whose name starts with
+pieces), a `Held` (what a type made from a secret embeds, such as a key)
+and a `Login` (the login `LoginIn` finds in a URL) show their redaction
+wherever Go shows a value: every verb of `fmt`, `encoding/json`,
+`encoding/xml` and every encoder of text, and `log/slog`. They refuse
+`gob` and every binary encoder, and keep their value where reflection
+does not reach it, so a struct of yours that holds one prints none of
+it. The value leaves only through a method whose name starts with
 `Expose`.
 
 `IsSecret` is the one rule for a setting's name that holds a credential,

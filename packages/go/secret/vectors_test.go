@@ -37,7 +37,7 @@ func fields(given map[string]any, names ...string) ([]any, error) {
 func answered(line string) map[string]any {
 	var login any
 	if found, ok := secret.LoginIn(line); ok {
-		login = []string{found.Scheme, found.Login, found.Rest}
+		login = []string{found.Scheme(), found.ExposeLogin(), found.Rest()}
 	}
 	_, marker := secret.NewWithholder(line)
 	return map[string]any{

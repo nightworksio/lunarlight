@@ -10,7 +10,8 @@
 // holds one in a field of its own, exported or not, prints none of it. The
 // value leaves only through a method whose name starts with Expose, so
 // every place it does is found by that name. A type made from a secret,
-// such as a key read from one, embeds a [Held] and is shown the same way.
+// such as a key read from one, embeds a [Held] and is shown the same way,
+// as is the [Login] that [LoginIn] finds in a URL.
 //
 // [IsSecret] is the one rule for a setting's name that holds a credential,
 // and a [Withholder], with [Withheld] and the functions beside it, takes
