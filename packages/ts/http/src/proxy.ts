@@ -278,7 +278,7 @@ function nodeAddress(text: string, obfuscated: boolean): Address | undefined {
         family = 4;
     }
     const address = addressOf(inner);
-    if (address === undefined || address.version() !== family || !ported(after, obfuscated)) {
+    if (address?.version() !== family || !ported(after, obfuscated)) {
         return undefined;
     }
     return address.unmapped();
