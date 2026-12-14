@@ -5,9 +5,9 @@ import { expect, test } from 'vitest';
 
 import { type Call, Formatter, type Functions, Message, PluralForms } from '../src/index.ts';
 
-const LRI = '⁦';
-const FSI = '⁨';
-const PDI = '⁩';
+const LRI = '\u2066';
+const FSI = '\u2068';
+const PDI = '\u2069';
 
 /** The kinds of the errors of `message`, written by `formatter`. */
 function kinds(formatter: Formatter, message: string, values = {}): string[] {
