@@ -1,7 +1,8 @@
 /**
- * Text as bytes, bytes as text, two texts ordered by their bytes, Base64 with its alphabets,
- * SHA-256, JSON as serde_json reads it, a count, the bounds a reader's limits hold and those of
- * Rust's 64-bit integers, the moments a timestamp holds, an instant to the nanosecond, a
+ * Text as bytes, bytes as text, two texts ordered by their bytes or compared in any ASCII case, an
+ * ASCII digit, Base64 with its alphabets, SHA-256, JSON as serde_json reads it and a list told
+ * from any other value, a count, a whole number within bounds, the bounds a reader's limits hold
+ * and those of Rust's 64-bit integers, the moments a timestamp holds, an instant to the nanosecond, a
  * structure's bytes read big-endian, a UUID as text, a source of random bytes with the draw a
  * wait is spread by, an XML document read an event at a time, and the words of 32 and 64 bits a
  * hash or a cipher written by hand turns.

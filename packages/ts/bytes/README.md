@@ -29,7 +29,9 @@ the Rust crates do:
   platform's digest is waited for, and bytes as lower-case hexadecimal.
 - `lower` and `upper`: a text in the lower or the upper case of ASCII alone,
   which is how every package folds a name: JavaScript's own case makes a
-  Kelvin sign a `k`.
+  Kelvin sign a `k`. `sameAscii` says whether two texts are the same in any
+  case of ASCII, as a header's name, an HTML name and a calendar's name are
+  compared; `isDigit` whether a byte or a code unit is an ASCII digit.
 - `trimmed` and `trimmedEnd`: a text without the run at both ends, or at its
   end, of the characters named, each read a character at a time, where a
   pattern anchored at the end would read a long run again from each of its
@@ -59,6 +61,9 @@ the Rust crates do:
   a whole number and not negative, as Rust's `usize` is; a `RangeError`
   where one is not. `MOST_U64`, `LEAST_I64` and `MOST_I64` are the bounds of
   Rust's 64-bit integers, which a package holds a `bigint` to.
+  `wholeWithin` says whether a number is whole and within two bounds, both
+  held, and `isList` whether a value is a list, which `Array.isArray` does
+  not narrow a union that holds a read-only one to.
 - `turned32`, `turned64` and `halves`: a word of 32 bits, or of 64 held as
   its two halves, turned left, and a whole number as the two halves of a
   64-bit word, for the hashes and ciphers written by hand.
