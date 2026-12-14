@@ -250,3 +250,30 @@ test('a name is compared in lower case without what parts its words', () => {
     expect(plainName('_- ')).toBe('');
     expect(isSecret('TO_KEN') && isSecret('api key')).toBe(true);
 });
+
+test('a login is read out of the authority alone, empty or not', () => {
+    // An `@` that opens the authority closes an empty login, which is withheld as any other.
+    expect(login('https://@host.example/x')).toEqual(['https', '', '@host.example/x']);
+    expect(withoutCredentials('https://@host.example/x')).toBe('https://[REDACTED]@host.example/x');
+    // An address whose path opens at once has an empty authority, and so no login.
+    expect(login('file:///home/ana:pw@host.example')).toBeUndefined();
+    expect(withoutCredentials('file:///home/ana:pw@host.example')).toBe(
+        'file:///home/ana:pw@host.example',
+    );
+});
+
+test('a path segment is a key where it holds letters and digits both, and in the path alone', () => {
+    const letters = 'abcdefghijklmnopqrstuvwxyz';
+    const digits = '0123456789'.repeat(3);
+    for (const kept of [
+        `https://host.example/${letters}`,
+        `https://host.example/${digits}`,
+        // A fragment that is a place on a page is not read for a key.
+        `https://app.example/docs#/${KEY}`,
+    ]) {
+        expect(withoutCredentials(kept)).toBe(kept);
+    }
+    expect(withoutCredentials(`https://host.example/${letters}${digits}`)).toBe(
+        'https://host.example/[REDACTED]',
+    );
+});

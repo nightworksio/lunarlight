@@ -108,8 +108,8 @@ export class Withholder {
         }
         const [name, separator, value] = [line.slice(0, at), line.charAt(at), line.slice(at + 1)];
         // A name with nothing after it opens a block, and a value an earlier pass withheld has
-        // nothing left to take.
-        if (trimmedWhite(value) === '' || this.alreadyWithheld(value)) {
+        // nothing left to take. Both are the front of the marker: nothing is the front of any.
+        if (this.alreadyWithheld(value)) {
             return line;
         }
         const named = trimmedWhite(name);
@@ -145,8 +145,12 @@ export class Withholder {
      * parameter, since `#top` and `#/settings` are a place on a page.
      */
     private withoutFragment(value: string): string {
-        const [address, fragment] = cut(value, '#') ?? [];
-        return address?.includes('://') && fragment?.includes('=')
+        const found = cut(value, '#');
+        if (found === undefined) {
+            return value;
+        }
+        const [address, fragment] = found;
+        return address.includes('://') && fragment.includes('=')
             ? `${address}#${this.marker}`
             : value;
     }
@@ -168,7 +172,8 @@ export class Withholder {
             const [before, after] = found;
             const at = loginEnds(after);
             shown += `${before}://${at === undefined ? '' : this.marker}`;
-            rest = at === undefined ? after : after.slice(at);
+            // Where there is no login, the slice from nowhere in particular is all of it.
+            rest = after.slice(at);
         }
         return shown + rest;
     }
@@ -187,9 +192,8 @@ export class Withholder {
             const named = namesAKey(segment);
             const keyed = (afterAName && !named) || readsAsKey(segment);
             afterAName = named;
-            return keyed && segment !== '' && !this.alreadyWithheld(segment)
-                ? this.marker
-                : segment;
+            // An empty segment is the front of the marker, so it stays empty.
+            return keyed && !this.alreadyWithheld(segment) ? this.marker : segment;
         });
         return `${address.scheme}://${address.authority}/${segments.join('/')}${address.tail}`;
     }
@@ -256,14 +260,14 @@ export class Withholder {
      */
     private joined(token: string): string | undefined {
         const at = [token.indexOf(':'), token.indexOf('=')]
-            .filter((found) => found >= 0)
+            .filter((found) => found !== -1)
             .sort((one, other) => one - other)
             .find((found) => isSecret(token.slice(0, found)));
         if (at === undefined) {
             return undefined;
         }
-        const value = token.slice(at + 1);
-        return value !== '' && !this.alreadyWithheld(value)
+        // A setting with nothing after it is the front of the marker, and is left as it is.
+        return !this.alreadyWithheld(token.slice(at + 1))
             ? `${token.slice(0, at + 1)}${this.marker}`
             : undefined;
     }
@@ -278,8 +282,7 @@ export class Withholder {
 
     /** One token carrying a query of parameters, with the query withheld wholesale. */
     private queried(token: string): string | undefined {
-        const [, query] = cut(token, '?') ?? [];
-        return query?.includes('=') ? this.withoutQuery(token) : undefined;
+        return cut(token, '?')?.[1].includes('=') === true ? this.withoutQuery(token) : undefined;
     }
 }
 

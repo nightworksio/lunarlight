@@ -53,10 +53,11 @@ export function readsAsName(text: string): boolean {
  * and a clause that ends on one keeps its sentence.
  *
  * A letter after the first is one class, of what is a small letter and alphabetic both, so that a
- * long word takes no frame of the stack for each of its letters, which would run out.
+ * long word takes no frame of the stack for each of its letters, which would run out. It is never
+ * asked of an empty word: what it is asked of has read as a name, or as a secret one, first.
  */
 export function namesAField(word: string): boolean {
-    return !/^\p{Alphabetic}[^\P{Lowercase}\P{Alphabetic}]*$/u.test(word) && word !== '';
+    return !/^\p{Alphabetic}[^\P{Lowercase}\P{Alphabetic}]*$/u.test(word);
 }
 
 /**
@@ -86,10 +87,11 @@ function end(text: string, ends: (unit: string) => boolean): number {
  * mistaken for one, and at the last `@` in it, which is the one every client splits on.
  */
 export function login(value: string): [string, string, string] | undefined {
-    const [scheme, rest] = cut(value, '://') ?? [];
-    if (scheme === undefined || rest === undefined) {
+    const address = cut(value, '://');
+    if (address === undefined) {
         return undefined;
     }
+    const [scheme, rest] = address;
     const at = loginEnds(rest);
     return at === undefined ? undefined : [scheme, rest.slice(0, at), rest.slice(at)];
 }
@@ -121,20 +123,24 @@ export function loginEnds(rest: string): number | undefined {
     if (closes >= 0) {
         return closes;
     }
-    const [, password] = cut(authority, ':') ?? [];
+    const password = cut(authority, ':')?.[1];
     if (password === undefined || authority.startsWith('[') || /^\d*$/.test(password)) {
         return undefined;
     }
     // The `@` has to stand in the same word and in front of any other address.
-    const at = rest.indexOf('@', ends);
-    const between = rest.slice(ends, at);
-    if (at < 0 || between.split('').some((unit) => isWhite(unit)) || between.includes('://')) {
+    const after = cut(rest.slice(ends), '@');
+    if (after === undefined) {
         return undefined;
     }
-    // From there the host is read as an authority is, within the word.
-    const host = rest.slice(at + 1);
-    const more = host.slice(0, end(host, endsHost)).lastIndexOf('@');
-    return more < 0 ? at : at + 1 + more;
+    const [between, host] = after;
+    if (between.split('').some((unit) => isWhite(unit)) || between.includes('://')) {
+        return undefined;
+    }
+    // From there the host is read as an authority is, within the word, and the last `@` in front
+    // of it is the one that closes the login: one past the first, or the first itself where there
+    // is no other, which `lastIndexOf` gives as -1.
+    const at = ends + between.length;
+    return at + 1 + host.slice(0, end(host, endsHost)).lastIndexOf('@');
 }
 
 /** An address that has a path, in the pieces a path segment is withheld between. */
@@ -151,15 +157,18 @@ export interface Parts {
 
 /** The pieces of `value`, where it is an address with a path. */
 export function parts(value: string): Parts | undefined {
-    const [scheme, rest] = cut(value, '://') ?? [];
-    if (scheme === undefined || rest === undefined) {
+    const address = cut(value, '://');
+    if (address === undefined) {
         return undefined;
     }
+    const [scheme, rest] = address;
     const ends = end(rest, (unit) => unit === '?' || unit === '#');
-    const [authority, path] = cut(rest.slice(0, ends), '/') ?? [];
-    return authority === undefined || path === undefined
-        ? undefined
-        : { scheme, authority, path, tail: rest.slice(ends) };
+    const located = cut(rest.slice(0, ends), '/');
+    if (located === undefined) {
+        return undefined;
+    }
+    const [authority, path] = located;
+    return { scheme, authority, path, tail: rest.slice(ends) };
 }
 
 /** Whether a path segment reads as a key: long, of letters and digits alone, and holding both. */
