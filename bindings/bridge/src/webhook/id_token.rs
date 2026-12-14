@@ -610,7 +610,7 @@ mod bot_framework {
         assert_eq!(said["subject"], Value::Null);
         assert_eq!(said["proven"]["proof"], "presented");
         assert_eq!(
-            token.claim("serviceUrl").as_deref(),
+            token.claim("serviceurl").as_deref(),
             Some("https://smba.trafficmanager.net/emea/")
         );
         let shown = format!("{token:?}");
