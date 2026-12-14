@@ -478,7 +478,7 @@ fn every_crate_of_moth_lists_its_outside_crates_and_only_a_host_a_runtime() {
             ("lunarlight-moth-workers", &["http", "worker"][..]),
             ("lunarlight-moth-spin", &["http", "spin-sdk"][..]),
             ("lunarlight-moth-fastly", &["fastly", "http"][..]),
-            ("lunarlight-moth-lambda", &["http", "lambda_runtime", "tokio"][..]),
+            ("lunarlight-moth-lambda", &["http", "jiff", "tokio"][..]),
         ]
     );
     assert!(

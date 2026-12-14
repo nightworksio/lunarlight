@@ -1239,7 +1239,7 @@ fn a_crate_of_moth_names_only_the_outside_crates_its_row_lists() {
         ("lunarlight-moth-workers", "worker"),
         ("lunarlight-moth-spin", "spin-sdk"),
         ("lunarlight-moth-fastly", "fastly"),
-        ("lunarlight-moth-lambda", "lambda_runtime"),
+        ("lunarlight-moth-lambda", "jiff"),
         ("lunarlight-moth-lambda", "tokio"),
     ]);
     assert_eq!(violations(&TABLE, &listed), []);
@@ -1251,6 +1251,7 @@ fn a_crate_of_moth_names_only_the_outside_crates_its_row_lists() {
             ("lunarlight-moth-cli", "tokio"),
             ("lunarlight-moth-tokio", "worker"),
             ("lunarlight-moth-workers", "tokio"),
+            ("lunarlight-moth-lambda", "lambda_runtime"),
         ] {
             let workspace = with(from, dependency(to, kind));
             assert_eq!(

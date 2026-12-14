@@ -503,10 +503,11 @@ pub(super) const ROWS: &[Component] = &[
         outside: Some(&["fastly", "http"]),
         ..Row::new("lunarlight-moth-fastly", Layer::MothHosts, Role::Host)
     },
-    // An AWS Lambda function, through `lambda_runtime`, which runs it on
-    // `tokio`.
+    // An AWS Lambda function, through the runtime of `aws-lambda`, driven
+    // on one thread of `tokio`'s, which the requests of its clients of
+    // `egress-reqwest` need; `jiff` reads the instant a rule fired at.
     Component {
-        outside: Some(&["http", "lambda_runtime", "tokio"]),
+        outside: Some(&["http", "jiff", "tokio"]),
         ..Row::new("lunarlight-moth-lambda", Layer::MothHosts, Role::Host)
     },
     // The engines as a PHP extension: glue to PHP through ext-php-rs, built
