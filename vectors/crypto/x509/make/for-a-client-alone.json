@@ -1,0 +1,24 @@
+{
+  "component": "crypto",
+  "case": "x509/make/for-a-client-alone",
+  "input": {
+    "key": {
+      "kty": "EC",
+      "crv": "P-256",
+      "x": "f83OJ3D2xF1Bg8vub9tLe1gHMzV76e8Tus9uPHvRVEU",
+      "y": "x_FEzRu9m36HLN_tue659LNpXW6pCyStikYjKIWI5a0",
+      "d": "jpsQnnGQmL-YBIffH1136cspYG6-0iY7X1fCE9-E9LI"
+    },
+    "names": [
+      {
+        "dns": "client.example"
+      }
+    ],
+    "purposes": [
+      "client"
+    ]
+  },
+  "expect": {
+    "ok": "MIIBpTCCAUugAwIBAgIUSMbPfGyWpBQgE4BhAtz5XZeCpg0wCgYIKoZIzj0EAwIwGTEXMBUGA1UEAwwOY2xpZW50LmV4YW1wbGUwIBcNNzAwMTAxMDAwMDAwWhgPOTk5OTEyMzEyMzU5NTlaMBkxFzAVBgNVBAMMDmNsaWVudC5leGFtcGxlMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEf83OJ3D2xF1Bg8vub9tLe1gHMzV76e8Tus9uPHvRVEXH8UTNG72bfocs3+257rn0s2ldbqkLJK2KRiMohYjlraNvMG0wDAYDVR0TAQH/BAIwADAOBgNVHQ8BAf8EBAMCB4AwEwYDVR0lBAwwCgYIKwYBBQUHAwIwGQYDVR0RBBIwEIIOY2xpZW50LmV4YW1wbGUwHQYDVR0OBBYEFM6NFrHJM463/jl5ma5Fvu4/tYaGMAoGCCqGSM49BAMCA0gAMEUCIGyFb1B6cWHo+R+5mQVmCYufOAr1ll9jID3FX7PwGsSQAiEApSeNPyQDFA48H9QV9D1qG5VL5Z66c9GGEmLBANVr9e8="
+  }
+}

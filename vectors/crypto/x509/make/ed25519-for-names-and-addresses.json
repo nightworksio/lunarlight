@@ -1,0 +1,31 @@
+{
+  "component": "crypto",
+  "case": "x509/make/ed25519-for-names-and-addresses",
+  "input": {
+    "key": {
+      "kty": "OKP",
+      "crv": "Ed25519",
+      "d": "nWGxne_9WmC6hEr0kuwsxERJxWl7MmkZcDusAxyuf2A",
+      "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"
+    },
+    "names": [
+      {
+        "dns": "example.org"
+      },
+      {
+        "dns": "*.example.org"
+      },
+      {
+        "address": "c0000201"
+      },
+      {
+        "address": "20010db8000000000000000000000001"
+      }
+    ],
+    "not_before": 1800000000,
+    "not_after": 1900000000
+  },
+  "expect": {
+    "ok": "MIIBgzCCATWgAwIBAgIUf1hdDeFdwbSJUj1CKN8fQ/7vM0swBQYDK2VwMBYxFDASBgNVBAMMC2V4YW1wbGUub3JnMB4XDTI3MDExNTA4MDAwMFoXDTMwMDMxNzE3NDY0MFowFjEUMBIGA1UEAwwLZXhhbXBsZS5vcmcwKjAFBgMrZXADIQDXWpgBgrEKt9VL/tPJZAc6DuFy89qmIyWvAhpo9wdRGqOBlDCBkTAMBgNVHRMBAf8EAjAAMA4GA1UdDwEB/wQEAwIHgDATBgNVHSUEDDAKBggrBgEFBQcDATA9BgNVHREENjA0ggtleGFtcGxlLm9yZ4INKi5leGFtcGxlLm9yZ4cEwAACAYcQIAENuAAAAAAAAAAAAAAAATAdBgNVHQ4EFgQUWyeqVYkXl3DkdXWxYqHe2XuL/G0wBQYDK2VwA0EAnptVxjinBwd/JrZBgaaLtOsWUr5iqvKrUqC/yAgmuq0h9kG3z0rt+KiPy1BRvOL5U3ROv2LLDeTWIxtnQRUvBA=="
+  }
+}

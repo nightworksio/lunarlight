@@ -1,0 +1,20 @@
+{
+  "component": "crypto",
+  "case": "x509/make/addresses-alone-name-no-subject",
+  "input": {
+    "key": {
+      "kty": "OKP",
+      "crv": "Ed25519",
+      "d": "nWGxne_9WmC6hEr0kuwsxERJxWl7MmkZcDusAxyuf2A",
+      "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"
+    },
+    "names": [
+      {
+        "address": "0a000001"
+      }
+    ]
+  },
+  "expect": {
+    "ok": "MIIBKzCB3qADAgECAhRDx8arwEcPuShJhBPsLsFUnHIYWzAFBgMrZXAwADAgFw03MDAxMDEwMDAwMDBaGA85OTk5MTIzMTIzNTk1OVowADAqMAUGAytlcAMhANdamAGCsQq31Uv+08lkBzoO4XLz2qYjJa8CGmj3B1Eao2gwZjAMBgNVHRMBAf8EAjAAMA4GA1UdDwEB/wQEAwIHgDATBgNVHSUEDDAKBggrBgEFBQcDATASBgNVHREBAf8ECDAGhwQKAAABMB0GA1UdDgQWBBRbJ6pViReXcOR1dbFiod7Ze4v8bTAFBgMrZXADQQCjaqMGn/uBaglmHImXOlyjfdaVQBTs+L8XcbWaMYctrLVubM31OMETVbDCXduTGYjSwCHY0RqJKOJN7jHf/1kG"
+  }
+}

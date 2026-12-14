@@ -217,6 +217,19 @@
 //!   `critical_extension`, `out_of_date`, then, link by link from the key's
 //!   own up, `unlinked`, `not_an_authority`, `path_too_long`,
 //!   `unaccepted_algorithm` and `unsigned`, and last `no_root`.
+//! - `x509/make/…`: `input` is `{ "key", "names" }`: a private key as a
+//!   JWK, and the names the certificate is made out to, in order, each `{
+//!   "dns" }`, a host's name, or `{ "address" }`, an address's four or
+//!   sixteen bytes in hex; and `common_name`, `not_before` and `not_after`,
+//!   seconds since the Unix epoch given together, `purposes`, a list of
+//!   `server` and `client`, and `algorithm`, by its JWS name or its name
+//!   in the crate, each where it is not the default. `expect` is `{ "ok":
+//!   "<the certificate's DER in base64>" }`, signed by the implementation
+//!   of the ports: one whose ECDSA draws its nonce, rather than deriving
+//!   it as RFC 6979 does, holds its certificate to the same signed part and
+//!   to a signature the key's public half checks. The errors are `name`,
+//!   `no_name`, `common_name`, `dates` and `algorithm`, asked in that
+//!   order.
 //! - `x5c/…`: `input` is `{ "token", "algorithm", "roots", "now" }`: a token
 //!   in the compact form that carries its key's certificates in `x5c`, the
 //!   name JWS gives the algorithm it is checked under, and the roots and the
@@ -372,7 +385,11 @@
 //! OpenSSL does not keep: RSA over SHA-1, RSASSA-PSS and an RSA key shorter
 //! than 2048 bits, which sign nothing here; a name constraint, which no one
 //! here holds a certificate to; a key's certificate that is a root alone;
-//! and the algorithms the caller accepts. The tokens of `x5c/` were signed
+//! and the algorithms the caller accepts. The certificates of `x509/make/`
+//! were written byte by byte by Python from the rules above, and signed by
+//! OpenSSL with RFC 7515's A.2 and A.3 keys and RFC 8037's, ECDSA with RFC
+//! 6979's nonces; `openssl verify` takes each as its own root, but where
+//! its dates do not hold. The tokens of `x5c/` were signed
 //! by OpenSSL with ECDSA's nonces of RFC 6979. Every hash of `password/`
 //! was made outside this crate: bcrypt's by PHP's `crypt`, Argon2id's by
 //! OpenSSL's `ARGON2ID` and, where it takes the parameters (one lane and a
@@ -865,6 +882,7 @@ mod runner {
         ("jwt/", |_, input, _| Ok(jwt(input))),
         ("x509/read/", |_, input, _| x509::read(input)),
         ("x509/chain/", |_, input, _| x509::chain(input)),
+        ("x509/make/", |_, input, _| x509::make(input)),
         ("x5c/", |_, input, _| x509::x5c(input)),
         ("vapid/key/", |_, input, _| vapid_key(input)),
         ("vapid/subject/", |_, input, _| {

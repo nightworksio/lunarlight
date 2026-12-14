@@ -1,0 +1,33 @@
+{
+  "component": "crypto",
+  "case": "x509/make/es256-for-a-server-and-a-client",
+  "input": {
+    "key": {
+      "kty": "EC",
+      "crv": "P-256",
+      "x": "f83OJ3D2xF1Bg8vub9tLe1gHMzV76e8Tus9uPHvRVEU",
+      "y": "x_FEzRu9m36HLN_tue659LNpXW6pCyStikYjKIWI5a0",
+      "d": "jpsQnnGQmL-YBIffH1136cspYG6-0iY7X1fCE9-E9LI"
+    },
+    "names": [
+      {
+        "dns": "localhost"
+      },
+      {
+        "address": "7f000001"
+      },
+      {
+        "address": "00000000000000000000000000000001"
+      }
+    ],
+    "purposes": [
+      "server",
+      "client"
+    ],
+    "not_before": 1767225600,
+    "not_after": 1798761599
+  },
+  "expect": {
+    "ok": "MIIBuDCCAV6gAwIBAgIUXLYbhdGPOy1CZi66buwHFsxKEfMwCgYIKoZIzj0EAwIwFDESMBAGA1UEAwwJbG9jYWxob3N0MB4XDTI2MDEwMTAwMDAwMFoXDTI2MTIzMTIzNTk1OVowFDESMBAGA1UEAwwJbG9jYWxob3N0MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEf83OJ3D2xF1Bg8vub9tLe1gHMzV76e8Tus9uPHvRVEXH8UTNG72bfocs3+257rn0s2ldbqkLJK2KRiMohYjlraOBjTCBijAMBgNVHRMBAf8EAjAAMA4GA1UdDwEB/wQEAwIHgDAdBgNVHSUEFjAUBggrBgEFBQcDAQYIKwYBBQUHAwIwLAYDVR0RBCUwI4IJbG9jYWxob3N0hwR/AAABhxAAAAAAAAAAAAAAAAAAAAABMB0GA1UdDgQWBBTOjRaxyTOOt/45eZmuRb7uP7WGhjAKBggqhkjOPQQDAgNIADBFAiEAtnT1N76QmKfFfeRm45bZHMmuZ7b5b0AYiQzihMeD+mYCICBNSf4iMzhuOU3iea0pps9pOePnF+nGI83KfjsL8YgH"
+  }
+}

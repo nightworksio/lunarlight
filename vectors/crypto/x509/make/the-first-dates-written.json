@@ -1,0 +1,22 @@
+{
+  "component": "crypto",
+  "case": "x509/make/the-first-dates-written",
+  "input": {
+    "key": {
+      "kty": "OKP",
+      "crv": "Ed25519",
+      "d": "nWGxne_9WmC6hEr0kuwsxERJxWl7MmkZcDusAxyuf2A",
+      "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"
+    },
+    "names": [
+      {
+        "dns": "example.org"
+      }
+    ],
+    "not_before": -62167219200,
+    "not_after": -631152001
+  },
+  "expect": {
+    "ok": "MIIBXjCCARCgAwIBAgIUQ6ur+Q00F3tbGZ+qsiZXwPRagdswBQYDK2VwMBYxFDASBgNVBAMMC2V4YW1wbGUub3JnMCIYDzAwMDAwMTAxMDAwMDAwWhgPMTk0OTEyMzEyMzU5NTlaMBYxFDASBgNVBAMMC2V4YW1wbGUub3JnMCowBQYDK2VwAyEA11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURqjbDBqMAwGA1UdEwEB/wQCMAAwDgYDVR0PAQH/BAQDAgeAMBMGA1UdJQQMMAoGCCsGAQUFBwMBMBYGA1UdEQQPMA2CC2V4YW1wbGUub3JnMB0GA1UdDgQWBBRbJ6pViReXcOR1dbFiod7Ze4v8bTAFBgMrZXADQQASRV92WA1d5R847TMA9rori3dBcgVQX2qeNZyOvXQQ7svSDO86haBjkmNK8TYYa53HClqSFu7Z9mzFez8hZKgG"
+  }
+}

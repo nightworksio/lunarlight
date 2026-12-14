@@ -1,0 +1,22 @@
+{
+  "component": "crypto",
+  "case": "x509/make/utc-time-from-its-first-to-its-last-second",
+  "input": {
+    "key": {
+      "kty": "OKP",
+      "crv": "Ed25519",
+      "d": "nWGxne_9WmC6hEr0kuwsxERJxWl7MmkZcDusAxyuf2A",
+      "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"
+    },
+    "names": [
+      {
+        "dns": "example.org"
+      }
+    ],
+    "not_before": -631152000,
+    "not_after": 2524607999
+  },
+  "expect": {
+    "ok": "MIIBWjCCAQygAwIBAgIUfUxvYKe1ffKJOy5a4MasMw+39E8wBQYDK2VwMBYxFDASBgNVBAMMC2V4YW1wbGUub3JnMB4XDTUwMDEwMTAwMDAwMFoXDTQ5MTIzMTIzNTk1OVowFjEUMBIGA1UEAwwLZXhhbXBsZS5vcmcwKjAFBgMrZXADIQDXWpgBgrEKt9VL/tPJZAc6DuFy89qmIyWvAhpo9wdRGqNsMGowDAYDVR0TAQH/BAIwADAOBgNVHQ8BAf8EBAMCB4AwEwYDVR0lBAwwCgYIKwYBBQUHAwEwFgYDVR0RBA8wDYILZXhhbXBsZS5vcmcwHQYDVR0OBBYEFFsnqlWJF5dw5HV1sWKh3tl7i/xtMAUGAytlcANBAJaMO4e+t97LN5LvxKsk0hi/BOyFHqif9Rp50XDj57vPHp8GhkHR09qLrhek9MwwuxRGU3Y/z/SSwQi8JZtmUgc="
+  }
+}

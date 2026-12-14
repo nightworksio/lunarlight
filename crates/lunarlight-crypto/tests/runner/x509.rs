@@ -1,15 +1,19 @@
-//! What `x509/read/`, `x509/chain/` and `x5c/` answer, as the head of the
-//! runner writes each.
+//! What `x509/read/`, `x509/chain/`, `x509/make/` and `x5c/` answer, as the
+//! head of the runner writes each.
+
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use lunarlight_crypto::Algorithm;
 use lunarlight_crypto::jws::{Compact, JwsError};
-use lunarlight_crypto::x509::{Certificate, ChainError, Check, Name, Reading, X509Error};
+use lunarlight_crypto::x509::{
+    Certificate, ChainError, Check, MadeError, Name, Named, Purpose, Reading, SelfSigned, X509Error,
+};
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use serde_json::{Value, json};
 
-use super::{algorithm, bytes, hex, text};
+use super::{algorithm, bytes, hex, jwk, seeded, text, unhex};
 
 /// The attributes of `name` as `x509/read/` writes them.
 fn attributes(name: &Name) -> Value {
@@ -118,4 +122,64 @@ pub(super) fn x5c(input: &Value) -> Result<Value, &'static str> {
             .map_err(JwsError::kind),
         std::task::Poll::Pending => panic!("the implementation answers at once"),
     }
+}
+
+/// The name a case of `x509/make/` writes: a host's name, or an address's
+/// bytes in hex.
+fn named(written: &Value) -> Result<Named, MadeError> {
+    if let Some(name) = written.get("dns") {
+        return Named::dns(text(name));
+    }
+    let octets = unhex(&written["address"]);
+    Ok(Named::Address(match octets.len() {
+        4 => IpAddr::V4(Ipv4Addr::from(<[u8; 4]>::try_from(octets).unwrap())),
+        _ => IpAddr::V6(Ipv6Addr::from(<[u8; 16]>::try_from(octets).unwrap())),
+    }))
+}
+
+/// What `x509/make/` asks for, each part asked in the order the head of the
+/// runner names its refusals.
+fn asked(input: &Value) -> Result<SelfSigned, MadeError> {
+    let names = input["names"].as_array().unwrap().iter().map(named);
+    let mut asked = SelfSigned::new(names.collect::<Result<Vec<_>, _>>()?)?;
+    if let Some(name) = input.get("common_name") {
+        asked = asked.with_common_name(text(name))?;
+    }
+    if let Some(from) = input.get("not_before") {
+        let to = input["not_after"].as_i64().unwrap();
+        asked = asked.holding(from.as_i64().unwrap(), to)?;
+    }
+    if let Some(purposes) = input.get("purposes") {
+        let purposes: Vec<Purpose> = purposes
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|purpose| match text(purpose) {
+                "server" => Purpose::Server,
+                "client" => Purpose::Client,
+                other => panic!("{other} is no purpose"),
+            })
+            .collect();
+        asked = asked.for_purposes(&purposes);
+    }
+    if let Some(named) = input.get("algorithm") {
+        asked = asked.signed_under(algorithm(named));
+    }
+    Ok(asked)
+}
+
+/// What `x509/make/` answers.
+pub(super) fn make(input: &Value) -> Result<Value, &'static str> {
+    let asked = asked(input).map_err(|error| error.kind())?;
+    let key = jwk(&input["key"])?.private().unwrap().clone();
+    let signer = seeded();
+    let made = match lunarlight_testkit::poll_once(asked.sign(&signer, &key)) {
+        std::task::Poll::Ready(made) => made.map_err(|error| error.kind())?,
+        std::task::Poll::Pending => panic!("the implementation answers at once"),
+    };
+    // It is made for the key it is signed with, and is the same once it is
+    // read again.
+    assert_eq!(made.key(), &signer.public_half(&key).unwrap());
+    assert_eq!(Certificate::read(made.der()).as_ref(), Ok(&made));
+    Ok(json!(STANDARD.encode(made.der())))
 }
