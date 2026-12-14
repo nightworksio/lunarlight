@@ -85,6 +85,12 @@ def millis(text: str) -> datetime:
     return datetime.fromisoformat(text)
 
 
+def carried(given: dict[str, Any]) -> Secret:
+    """The secret ``given`` names, carrying when it expires where it says."""
+    secret = Secret(given["value"], given.get("name"))
+    return secret.with_expires(millis(given["expires"])) if "expires" in given else secret
+
+
 def gated(given: dict[str, Any]) -> Any:
     gate = Gate(Secret(one) for one in given["gate"])
     if "finds" in given:
@@ -134,14 +140,11 @@ def stepped(learned: Learned, now: list[datetime], step: dict[str, Any]) -> Any:
     step that answers nothing."""
     ((what, one),) = step.items()
     if what == "keep":
-        learned.keep(Secret(one["value"], one.get("name")))
+        learned.keep(carried(one))
     elif what == "keep_until":
         learned.keep_until(Secret(one["value"], one.get("name")), millis(one["expires"]))
     elif what == "sent":
-        segments = [
-            Secret(piece["secret"]["value"], piece["secret"].get("name")) if "secret" in piece else piece["plain"]
-            for piece in one
-        ]
+        segments = [carried(piece["secret"]) if "secret" in piece else piece["plain"] for piece in one]
         learned.sent(SecretText(segments))
     elif what == "at":
         now[0] = millis(one)

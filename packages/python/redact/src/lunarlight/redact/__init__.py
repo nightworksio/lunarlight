@@ -535,6 +535,13 @@ def _millis(moment: datetime) -> float:
     return moment.timestamp() * 1000.0
 
 
+def _expires(secret: Secret) -> float | None:
+    """When ``secret`` expires, as the engine reads an instant, where it
+    carries that."""
+    expires = secret.expires
+    return None if expires is None else _millis(expires)
+
+
 @final
 class Learned:
     """Values learned while the process runs, such as a token minted at run
@@ -610,8 +617,9 @@ class Learned:
         return self._with(self._native.spelled())
 
     def keep(self, secret: Secret) -> None:
-        """``secret``, held for as long as the process runs."""
-        self._call(self._native.keep, *_secret(secret))
+        """``secret``, held for as long as the process runs, or as
+        :meth:`keep_until` holds it where it carries when it expires."""
+        self._call(self._native.keep, *_secret(secret), _expires(secret))
 
     def keep_until(self, secret: Secret, expires: datetime) -> None:
         """``secret``, which expires at ``expires``, held until it can no
@@ -619,13 +627,17 @@ class Learned:
         self._call(self._native.keep_until, *_secret(secret), _millis(expires))
 
     def sent(self, text: SecretText) -> None:
-        """Every secret of ``text``, held until it can no longer be valid."""
+        """Every secret of ``text``, held until it can no longer be valid:
+        one that carries when it expires as :meth:`keep_until` holds it,
+        however often it is sent, and any other for the seconds retained
+        after it was last sent."""
         lent = _Lent([], [])
         pieces = [
             {"secret": lent.place(segment)} if isinstance(segment, Secret) else {"plain": segment}
             for segment in text.segments
         ]
-        self._call(self._native.sent, json.dumps(pieces), lent.values, lent.names)
+        expires = [_expires(segment) for segment in text.segments if isinstance(segment, Secret)]
+        self._call(self._native.sent, json.dumps(pieces), lent.values, lent.names, expires)
 
     def crowded(self) -> int | None:
         """How many values are held, where more are held than are many, told

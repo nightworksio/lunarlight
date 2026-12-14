@@ -226,10 +226,11 @@ impl Learned {
     }
 
     /// The secret `value`, reported under `name` where it is given one,
-    /// held for as long as the process runs.
-    #[pyo3(signature = (value, name = None))]
-    fn keep(&self, value: &str, name: Option<&str>) -> PyResult<()> {
-        let secret = Secret::new(value.as_bytes(), name);
+    /// held for as long as the process runs, or until it can no longer be
+    /// valid where it expires `expires` milliseconds after the Unix epoch.
+    #[pyo3(signature = (value, name = None, expires = None))]
+    fn keep(&self, value: &str, name: Option<&str>, expires: Option<f64>) -> PyResult<()> {
+        let secret = expiring(Secret::new(value.as_bytes(), name), expires);
         guarded(|| self.0.keep(&secret))
     }
 
@@ -244,15 +245,23 @@ impl Learned {
     /// Every secret of the text the JSON `text` writes, a list of
     /// `{ "plain": text }` and `{ "secret": place }`, each secret the one at
     /// its place in `values`, named by the name at the same place in
-    /// `names`, held until it can no longer be valid.
-    #[pyo3(signature = (text, values = Vec::new(), names = None))]
+    /// `names` and expiring at the milliseconds at the same place in
+    /// `expires`, where it is given them, held until it can no longer be
+    /// valid.
+    #[pyo3(signature = (text, values = Vec::new(), names = None, expires = Vec::new()))]
     fn sent(
         &self,
         text: &str,
         values: Vec<String>,
         names: Option<&Bound<'_, PyList>>,
+        expires: Vec<Option<f64>>,
     ) -> PyResult<()> {
         let secrets = named(values, names)?;
+        let mut expires = expires.into_iter();
+        let secrets: Vec<Secret> = secrets
+            .into_iter()
+            .map(|secret| expiring(secret, expires.next().flatten()))
+            .collect();
         guarded(|| self.0.sent(text, &lent(&secrets)))
     }
 
@@ -270,6 +279,15 @@ impl Learned {
     /// A gate for every value held now of at least the shortest length.
     fn gate(&self) -> PyResult<Gate> {
         guarded(|| self.0.gate().map(Gate))
+    }
+}
+
+/// `secret`, expiring `expires` milliseconds after the Unix epoch where it
+/// is given that.
+fn expiring(secret: Secret, expires: Option<f64>) -> Secret {
+    match expires {
+        Some(expires) => secret.with_expires(expires),
+        None => secret,
     }
 }
 
