@@ -24,6 +24,7 @@ lunarlight-backoff = { path = "../../crates/lunarlight-backoff" }
 lunarlight-bridge = { path = "../bridge", default-features = false }
 lunarlight-cbor = { path = "../../crates/lunarlight-cbor" }
 lunarlight-clock = { path = "../../crates/lunarlight-clock" }
+lunarlight-ip = { path = "../../crates/lunarlight-ip" }
 lunarlight-named = { path = "../../crates/lunarlight-named" }
 lunarlight-secret = { path = "../../crates/lunarlight-secret" }
 lunarlight-shown = { path = "../../crates/lunarlight-shown" }
@@ -71,7 +72,7 @@ doctest = false
 # `just ext redact,webhook` or `just ext engines`.
 [features]
 default = ["base", "engines", "values", "webhook-sign"]
-base = ["backoff", "cbor", "clock", "named", "secret", "shown"]
+base = ["backoff", "cbor", "clock", "ip", "named", "secret", "shown"]
 values = ["locale"]
 engines = ["messageformat", "redact", "statement", "webhook"]
 # A breaker and a bucket told the time as PHP's dates, and kept as the JSON
@@ -80,6 +81,9 @@ backoff = ["dep:lunarlight-backoff", "dep:jiff", "dep:serde", "dep:serde_json"]
 cbor = ["dep:lunarlight-cbor"]
 # A clock's instants, read and written as PHP's dates.
 clock = ["dep:lunarlight-clock", "dep:jiff"]
+# IP addresses and ranges, read and written as the crate reads and writes
+# them, with IANA's special-purpose registries it holds.
+ip = ["dep:lunarlight-ip"]
 locale = ["lunarlight-bridge/locale", "dep:serde", "dep:serde_json"]
 # How every locale writes numbers, lists and dates, so that no message the
 # vectors write is passed over: an extension is installed once, and its size
@@ -123,6 +127,7 @@ lunarlight-bridge.workspace = true
 lunarlight-backoff = { workspace = true, optional = true }
 lunarlight-cbor = { workspace = true, optional = true }
 lunarlight-clock = { workspace = true, optional = true }
+lunarlight-ip = { workspace = true, optional = true }
 lunarlight-named = { workspace = true, optional = true }
 lunarlight-secret = { workspace = true, optional = true }
 lunarlight-shown = { workspace = true, optional = true }

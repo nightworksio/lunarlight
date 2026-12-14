@@ -8,7 +8,7 @@
 
 use ext_php_rs::zend::ClassEntry;
 
-#[cfg(any(feature = "redact", feature = "webhook"))]
+#[cfg(any(feature = "ip", feature = "redact", feature = "webhook"))]
 /// SPL's `RuntimeException`, for a refusal of what happened at run time.
 pub(crate) fn runtime_exception() -> &'static ClassEntry {
     // SAFETY: SPL is part of every PHP, and starts before any extension
@@ -79,7 +79,7 @@ pub(crate) unsafe fn registered(entry: *mut ClassEntry) -> &'static ClassEntry {
 // them. A loaded extension's undefined symbols are PHP's, found when it is
 // loaded.
 unsafe extern "C" {
-    #[cfg(any(feature = "redact", feature = "webhook"))]
+    #[cfg(any(feature = "ip", feature = "redact", feature = "webhook"))]
     static spl_ce_RuntimeException: *mut ClassEntry;
     #[cfg(any(feature = "cbor", feature = "locale", feature = "redact"))]
     static spl_ce_InvalidArgumentException: *mut ClassEntry;

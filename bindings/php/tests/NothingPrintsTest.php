@@ -28,6 +28,11 @@ use Lunarlight\Cbor\Item;
 use Lunarlight\Cbor\Limits;
 use Lunarlight\Clock\StoppedClock;
 use Lunarlight\Clock\SystemClock;
+use Lunarlight\Ip\Address;
+use Lunarlight\Ip\Carried;
+use Lunarlight\Ip\IpError;
+use Lunarlight\Ip\Range as IpRange;
+use Lunarlight\Ip\Special;
 use Lunarlight\Locale\Fault;
 use Lunarlight\Locale\TagError;
 use Lunarlight\Named\Budget;
@@ -155,6 +160,18 @@ final class NothingPrintsTest extends TestCase
             SystemClock::class => [static fn(): object => new SystemClock(), self::SHOWN],
             StoppedClock::class => [
                 static fn(): object => new StoppedClock(new DateTimeImmutable('2027-01-15T08:00:00Z')),
+                self::SHOWN,
+            ],
+            // ip
+            Address::class => [static fn(): object => Address::read('192.0.2.1'), self::SHOWN],
+            Carried::class => [
+                static fn(): object => self::present(Address::read('::ffff:192.0.2.1')->carried()),
+                self::SHOWN,
+            ],
+            Special::class => [static fn(): object => Address::read('10.1.2.3')->special()[0], self::SHOWN],
+            IpRange::class => [static fn(): object => IpRange::read('192.0.2.0/24'), self::SHOWN],
+            IpError::class => [
+                static fn(): object => self::thrown(static fn(): mixed => Address::read(self::SECRET)),
                 self::SHOWN,
             ],
             // named
@@ -370,6 +387,10 @@ final class NothingPrintsTest extends TestCase
                 static fn(): mixed => Breaker::fromArray(['failures' => self::SECRET, 'trips' => 0]),
             ],
             'a kept bucket of another member' => [static fn(): mixed => Bucket::fromArray([self::SECRET => 1])],
+            'a text that is no address' => [static fn(): mixed => Address::read(self::SECRET)],
+            'a range whose prefix is no number' => [
+                static fn(): mixed => IpRange::read('192.0.2.0/' . self::SECRET),
+            ],
             'a vendor there is not' => [static fn(): mixed => new Verifier('nobody', self::SECRET)],
             // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
             'a key that is no key' => [static fn(): mixed => new Verifier('stripe', self::SECRET, [self::SECRET])],

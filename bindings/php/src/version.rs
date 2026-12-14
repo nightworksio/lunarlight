@@ -15,6 +15,8 @@ const COMPONENTS: &[&str] = &[
     "CBOR",
     #[cfg(feature = "clock")]
     "CLOCK",
+    #[cfg(feature = "ip")]
+    "IP",
     #[cfg(feature = "named")]
     "NAMED",
     #[cfg(feature = "locale")]

@@ -154,6 +154,7 @@ pub(crate) fn thrown() -> PhpException {
     feature = "backoff",
     feature = "cbor",
     feature = "clock",
+    feature = "ip",
     feature = "locale",
     feature = "messageformat",
     feature = "redact",

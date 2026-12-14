@@ -8,6 +8,8 @@
 //!   bounds;
 //! - `clock`: the interface a component is told the time through, the
 //!   host's clock, and one that stands still for a test;
+//! - `ip`: IP addresses and the ranges they are listed in, each read one
+//!   way and written one way;
 //! - `named`: the known name a misspelt one most likely meant;
 //! - `shown`: text from elsewhere, written so that a terminal or a log
 //!   shows what it is;
@@ -29,8 +31,8 @@
 //! store a delivery is accepted once by, is asked through the bridge's
 //! question loop, and answered by the callable or the object PHP handed
 //! over. A component the extension alone carries, as `secret`, `backoff`,
-//! `cbor`, `clock`, `named` or `shown`, is glue over its crate, which calls
-//! what PHP handed over as it calls its own port.
+//! `cbor`, `clock`, `ip`, `named` or `shown`, is glue over its crate, which
+//! calls what PHP handed over as it calls its own port.
 //!
 //! The classes of those five are under `Lunarlight\Native\<Component>\`,
 //! and every other component's under `Lunarlight\<Component>\`; each takes
@@ -56,7 +58,7 @@
 
 #[cfg(feature = "backoff")]
 mod backoff;
-#[cfg(any(feature = "cbor", feature = "locale", feature = "webhook"))]
+#[cfg(any(feature = "cbor", feature = "ip", feature = "locale", feature = "webhook"))]
 mod cases;
 #[cfg(feature = "cbor")]
 mod cbor;
@@ -65,18 +67,20 @@ mod clock;
 #[cfg(any(
     feature = "backoff",
     feature = "cbor",
+    feature = "ip",
     feature = "locale",
     feature = "redact",
     feature = "secret",
     feature = "webhook"
 ))]
 mod entries;
-#[cfg(feature = "cbor")]
+#[cfg(any(feature = "cbor", feature = "ip"))]
 mod enumeration;
 #[cfg(any(
     feature = "backoff",
     feature = "cbor",
     feature = "clock",
+    feature = "ip",
     feature = "locale",
     feature = "messageformat",
     feature = "named",
@@ -96,6 +100,8 @@ mod interface;
     feature = "webhook"
 ))]
 mod json;
+#[cfg(feature = "ip")]
+mod ip;
 #[cfg(feature = "locale")]
 mod locale;
 #[cfg(feature = "messageformat")]
@@ -123,6 +129,7 @@ mod statement;
 #[cfg(any(
     feature = "backoff",
     feature = "cbor",
+    feature = "ip",
     feature = "locale",
     feature = "redact",
     feature = "webhook"
