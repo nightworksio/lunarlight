@@ -30,6 +30,18 @@ const VERSIONED = new RegExp(`^${VERSION_PREFIX}[0-9]+$`);
 /** A second in decimal, with no sign and no leading zero, of at most eleven digits. */
 const SECOND = /^(?:0|[1-9]\d{0,10})$/;
 
+/** The eight parts a token is written in, between its dots. */
+type Fields = [
+    version: string,
+    keyId: string,
+    purpose: string,
+    issued: string,
+    expires: string,
+    nonce: string,
+    subject: string,
+    signature: string,
+];
+
 /** The parts of a token that was read, before anything it says is believed. */
 export interface Parts {
     /** The id of the key it is signed under. */
@@ -57,21 +69,16 @@ export function read(token: string): Parts {
         throw new TokenError('malformed');
     }
     const parts = token.split('.');
-    const [version = ''] = parts;
+    // A text split holds one part at least.
+    const [version] = parts as [string, ...string[]];
     if (version !== TOKEN_VERSION) {
         throw new TokenError(VERSIONED.test(version) ? 'unknown_version' : 'malformed');
     }
-    const [
-        ,
-        keyId = '',
-        purpose = '',
-        issuedText = '',
-        expiresText = '',
-        nonce = '',
-        subjectText = '',
-        written = '',
-    ] = parts;
-    if (parts.length !== 8 || !name(keyId) || !name(purpose)) {
+    if (!eight(parts)) {
+        throw new TokenError('malformed');
+    }
+    const [, keyId, purpose, issuedText, expiresText, nonce, subjectText, written] = parts;
+    if (!name(keyId) || !name(purpose)) {
         throw new TokenError('malformed');
     }
     const issued = second(issuedText);
@@ -132,12 +139,20 @@ function second(text: string): number | undefined {
     return SECOND.test(text) ? Number(text) : undefined;
 }
 
-/** The subject `text` writes: 1 to `MOST_SUBJECT_BYTES` bytes of UTF-8. */
+/** Whether `parts` are as many as a token is written in. */
+function eight(parts: string[]): parts is Fields {
+    return parts.length === 8;
+}
+
+/**
+ * The subject `text` writes: 1 to `MOST_SUBJECT_BYTES` bytes of UTF-8. The text is not empty, so
+ * what it decodes to is a byte or more.
+ */
 function subjectOf(text: string): string {
     const bytes = fromBase64url(text);
     const read =
         bytes === undefined || bytes.length > MOST_SUBJECT_BYTES ? undefined : textOf(bytes);
-    if (read === undefined || read === '') {
+    if (read === undefined) {
         throw new TokenError('malformed');
     }
     return read;

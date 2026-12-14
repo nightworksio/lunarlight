@@ -65,6 +65,16 @@ describe('a token', () => {
         expect(one).toMatch(/^[A-Za-z0-9_-]{43}$/);
         expect(Token.random().expose()).not.toBe(one);
     });
+
+    test('wipes the bytes it was drawn in once it is written', () => {
+        let given = new Uint8Array();
+        const token = Token.random((into) => {
+            into.fill(9);
+            given = into;
+        });
+        expect(token.expose()).toBe('CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk');
+        expect([...given]).toEqual(new Array<number>(32).fill(0));
+    });
 });
 
 describe('a key', () => {
@@ -168,6 +178,9 @@ test('a kept hash is found among others', async () => {
     const other = Hash.of('another');
     expect(Hash.among([other, kept, Hash.of(token)], token)).toBe(kept);
     expect(Hash.among([other], token)).toBeUndefined();
+    // A kept hash is the whole text, nothing before it.
+    expect(Hash.read(kept.toString()).equals(kept)).toBe(true);
+    expect(await kind(() => Hash.read(`x${kept.toString()}`))).toBe('bad_hash');
     expect(kept.hex()).toBe(kept.toString().slice('sha256:'.length));
     expect(JSON.stringify({ kept })).toBe(`{"kept":"${kept.toString()}"}`);
     expect(kept.holds('another')).toBe(false);
@@ -197,4 +210,78 @@ test('each kind explains itself, and a forged token is not told apart by its par
         'no random bytes could be drawn: none left',
     );
     expect(new TokenError('unrandom').name).toBe('TokenError');
+    expect(new TokenError('malformed').message).toBe('the token is not written as a token is');
+});
+
+test('each kind explains what happened, what it means and what to do, as the crate does', () => {
+    const { TOKEN: code } = codes('https://acme.example/errors', {
+        TOKEN: { code: 'ACME-4', status: 403, title: 'Token', docs: 'Ask for a new link.' },
+    });
+    const refusedHere = 'Whoever presented it is not let in, and nothing it opens was done.';
+    const unmade = 'No token was made or read.';
+    const askAgain = 'Ask for a new link or token, and use it before it expires.';
+    const notMade = [
+        'The token is not one this application made.',
+        refusedHere,
+        'Use the link or the token as it was sent, whole; a link made under a key since retired opens nothing.',
+    ];
+    const keyed = [
+        'A key is not one tokens are signed or read with.',
+        unmade,
+        'Name each key by 1 to 64 letters, digits, `-` and `_`, once, and give a shared key of 32 random bytes or more, or an Ed25519 key.',
+    ];
+    const carried = [
+        'What a token was asked to carry is outside what a token carries.',
+        unmade,
+        'Name the purpose by 1 to 64 letters, digits, `-` and `_`, let it last from a second to 400 days, and keep a subject from 1 to 128 bytes.',
+    ];
+    const explained: Readonly<Record<string, readonly string[]>> = {
+        malformed: notMade,
+        unknown_version: notMade,
+        unknown_key: notMade,
+        bad_signature: notMade,
+        wrong_purpose: [
+            'The token was made for something else.',
+            refusedHere,
+            'Use the link that was sent for this.',
+        ],
+        not_yet_valid: [
+            'The token is not valid yet.',
+            refusedHere,
+            'Check that the clocks of the host that made it and of this one are set.',
+        ],
+        expired: ['The token has expired.', refusedHere, askAgain],
+        already_used: ['The token was used before, and is used once.', refusedHere, askAgain],
+        bad_key_id: keyed,
+        weak_key: keyed,
+        wrong_key: keyed,
+        bad_purpose: carried,
+        bad_lasts: carried,
+        bad_subject: carried,
+        bad_time: [
+            'The clock reads a time no token is written at.',
+            unmade,
+            "Check the host's clock.",
+        ],
+        bad_hash: [
+            'A kept hash of a token is not written as one.',
+            unmade,
+            "Keep it as `sha256:` and the 64 lowercase hex digits of the token's SHA-256.",
+        ],
+        crypto: [
+            'The key could not sign or check a token here.',
+            unmade,
+            'Give a signer and a verifier that take HMAC-SHA-256 and Ed25519, and a key they take.',
+        ],
+        unrandom: [
+            'No random bytes could be drawn.',
+            unmade,
+            'Check that the host has a source of random bytes; no token is made from a weaker one.',
+        ],
+    };
+    expect(Object.keys(explained)).toEqual(KINDS);
+    for (const each of KINDS) {
+        const { what, means, todo } = new TokenError(each).explain(code);
+        expect([what, means, todo], each).toEqual(explained[each]);
+    }
 });
