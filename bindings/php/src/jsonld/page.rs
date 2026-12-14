@@ -62,9 +62,9 @@ impl Block {
     }
 }
 
-/// Where reading a page stopped before its end, and why: elements nested
-/// deeper than the options read, or a tag the page ends in. Only the
-/// extension makes one.
+/// Where reading a page stopped before its end, and why: a page of more
+/// bytes than the limits read, elements nested deeper than they read, or a
+/// tag the page ends in. Only the extension makes one.
 #[php_class]
 #[php(name = "Lunarlight\\JsonLd\\Stop")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
@@ -79,7 +79,8 @@ pub struct Stop {
 #[php_impl]
 impl Stop {
     /// Where it stopped, in bytes of the page: the start of the tag too
-    /// deep, or of the tag the page ends in.
+    /// deep, or of the tag the page ends in, or, for a page too large, the
+    /// first byte past the limit.
     #[php(getter)]
     pub fn get_at(&self) -> i64 {
         whole(self.at)
@@ -91,10 +92,35 @@ impl Stop {
         whole(self.line)
     }
 
-    /// Why, in `snake_case`, the same in every language: `too_deep` or
-    /// `syntax`.
+    /// Why, in `snake_case`, the same in every language: `too_large`,
+    /// `too_deep` or `syntax`.
     pub fn kind(&self) -> &'static str {
         self.kind
+    }
+}
+
+impl Stop {
+    /// The crate's `stop`, its place told in the bytes of the page
+    /// `repaired` reads.
+    fn of(stop: lunarlight_jsonld::Stop, repaired: &Repaired) -> Self {
+        Self {
+            kind: stop.kind(),
+            at: repaired.fetched(stop.at()),
+            line: stop.line(),
+        }
+    }
+
+    /// The stop of `html`, the bytes a page was fetched as, for having more
+    /// than `most` of them: at the first byte past the limit, on the line
+    /// of the bytes before it.
+    fn too_large(html: &[u8], most: usize) -> Self {
+        let kind = lunarlight_jsonld::StopKind::TooLarge { limit: most };
+        let stop = lunarlight_jsonld::Stop::in_bytes(kind, html, most);
+        Self {
+            kind: stop.kind(),
+            at: stop.at(),
+            line: stop.line(),
+        }
     }
 }
 
@@ -238,7 +264,9 @@ impl Read {
 #[php(no_constructor, modifier = made_by_factories)]
 pub struct Page {
     page: lunarlight_jsonld::Page,
+    options: lunarlight_jsonld::Options,
     repaired: Repaired,
+    stop: Option<Stop>,
     read: OnceLock<Read>,
 }
 
@@ -246,18 +274,27 @@ pub struct Page {
 /// holds, which PHP never makes of a final class of an extension.
 impl Default for Page {
     fn default() -> Self {
-        let page = lunarlight_jsonld::read("", &lunarlight_jsonld::Options::new());
-        Self::of(page, Repaired::default())
+        let options = lunarlight_jsonld::Options::new();
+        let page = lunarlight_jsonld::read("", &options);
+        Self::of(page, options, Repaired::default(), None)
     }
 }
 
 impl Page {
     /// The crate's `page`, read from a text `repaired` tells the bytes of,
-    /// its blocks not yet read as JSON.
-    fn of(page: lunarlight_jsonld::Page, repaired: Repaired) -> Self {
+    /// as the caller's `options` asked and stopped at `stop`, its blocks
+    /// not yet read as JSON.
+    fn of(
+        page: lunarlight_jsonld::Page,
+        options: lunarlight_jsonld::Options,
+        repaired: Repaired,
+        stop: Option<Stop>,
+    ) -> Self {
         Self {
             page,
+            options,
             repaired,
+            stop,
             read: OnceLock::new(),
         }
     }
@@ -279,11 +316,28 @@ impl Page {
     /// stop's are told in the bytes `html` holds. A block ends where a
     /// browser ends it, at its first `</script`, so one with `</script` in
     /// a string is skipped; a script in a comment or in an element whose
-    /// text is raw is no block.
+    /// text is raw is no block. A page of more bytes than the limits read
+    /// is not read: it has no blocks, and stops with `too_large` at the
+    /// first byte past them.
     pub fn read(html: BinarySlice<u8>, options: Option<&Options>) -> Self {
-        let (text, repaired) = Repaired::read(html.into());
-        let page = lunarlight_jsonld::read(&text, &Options::or_own(options));
-        Self::of(page, repaired)
+        let html: &[u8] = html.into();
+        let options = Options::or_own(options);
+        let limits = options.read_within();
+        let most = limits.most_page_bytes();
+        // The bound is held on the bytes the page was fetched as, before any
+        // of them is read as text.
+        if html.len() > most {
+            let page = lunarlight_jsonld::read("", &options);
+            let stop = Stop::too_large(html, most);
+            return Self::of(page, options, Repaired::default(), Some(stop));
+        }
+        // The bytes are within the bound, and the text they read as is held
+        // to none: a byte that is no UTF-8 reads as the three of U+FFFD.
+        let within = options.clone().limits(limits.page_bytes(usize::MAX));
+        let (text, repaired) = Repaired::read(html);
+        let page = lunarlight_jsonld::read(&text, &within);
+        let stop = page.stop().map(|stop| Stop::of(stop, &repaired));
+        Self::of(page, options, repaired, stop)
     }
 
     /// Every block found, in order.
@@ -297,16 +351,12 @@ impl Page {
     /// whole page was read. Every block before the stop is kept.
     #[php(getter)]
     pub fn get_stop(&self) -> Option<Stop> {
-        self.page.stop().map(|stop| Stop {
-            kind: stop.kind(),
-            at: self.repaired.fetched(stop.at()),
-            line: stop.line(),
-        })
+        self.stop.clone()
     }
 
     /// The options it was read with, which its data is read with.
     pub fn options(&self) -> Options {
-        Options(self.page.options().clone())
+        Options(self.options.clone())
     }
 
     /// Each block that is not JSON, or is past the options' limits, in

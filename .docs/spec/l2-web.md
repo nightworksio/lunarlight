@@ -158,7 +158,8 @@ and sitemaps, and the data its pages hold; the others are in
   in bytes of the page's UTF-8, a node's JSON is `json`'s, and a
   duration is a `bigint` of nanoseconds. The extension's
   `Lunarlight\JsonLd\…` answers them over the crate, a page taken as the
-  bytes it was fetched as, each piece that is not UTF-8 read as U+FFFD and
+  bytes it was fetched as and held to the limits' bytes in those, each
+  piece that is not UTF-8 read as U+FFFD and
   a block's place and a stop's told in those bytes, a node's JSON, path
   and types told by methods so that a dump of one shows where it is and
   not what it says.

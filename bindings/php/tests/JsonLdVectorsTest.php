@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Lunarlight\Native\Tests;
 
 use Lunarlight\Json\JsonError;
+use Lunarlight\Json\Limits as JsonLimits;
 use Lunarlight\JsonLd\Block;
 use Lunarlight\JsonLd\Duration;
 use Lunarlight\JsonLd\DurationError;
+use Lunarlight\JsonLd\Limits;
 use Lunarlight\JsonLd\Node;
 use Lunarlight\JsonLd\Options;
 use Lunarlight\JsonLd\Page;
@@ -52,16 +54,20 @@ final class JsonLdVectorsTest extends VectorsTestCase
     private static function options(Input $input): Options
     {
         $set = $input->object('options');
-        $options = new Options();
+        $limits = new Limits();
+        if ($set->has('page_bytes')) {
+            $limits = $limits->pageBytes($set->number('page_bytes'));
+        }
         if ($set->has('html_depth')) {
-            $options = $options->htmlDepth($set->number('html_depth'));
+            $limits = $limits->htmlDepth($set->number('html_depth'));
         }
         if ($set->has('depth')) {
-            $options = $options->depth($set->number('depth'));
+            $limits = $limits->depth($set->number('depth'));
         }
         if ($set->has('json')) {
-            $options = self::limits($options, $set->object('json'));
+            $limits = $limits->json(self::json($set->object('json')));
         }
+        $options = new Options()->limits($limits);
         if ($set->has('vocabularies')) {
             $options = $options->vocabularies($set->texts('vocabularies'));
         }
@@ -69,10 +75,10 @@ final class JsonLdVectorsTest extends VectorsTestCase
         return $options;
     }
 
-    /** `options` reading JSON within the bounds `limits` names, both of them. */
-    private static function limits(Options $options, Input $limits): Options
+    /** The JSON limits `limits` names, both of them. */
+    private static function json(Input $limits): JsonLimits
     {
-        return $options->json($limits->number('bytes'), $limits->number('depth'));
+        return new JsonLimits()->bytes($limits->number('bytes'))->depth($limits->number('depth'));
     }
 
     /**
@@ -162,8 +168,8 @@ final class JsonLdVectorsTest extends VectorsTestCase
     private static function script(Input $input): array
     {
         $json = $input->text('json');
-        $options = $input->has('limits') ? self::limits(new Options(), $input->object('limits')) : null;
+        $limits = $input->has('limits') ? self::json($input->object('limits')) : null;
 
-        return ['text' => Script::text($json, $options), 'element' => Script::element($json, $options)];
+        return ['text' => Script::text($json, $limits), 'element' => Script::element($json, $limits)];
     }
 }

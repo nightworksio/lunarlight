@@ -21,7 +21,7 @@ use crate::php::{count, whole};
 #[php_class]
 #[php(name = "Lunarlight\\Json\\Limits")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-pub struct Limits(lunarlight_json::Limits);
+pub struct Limits(pub(crate) lunarlight_json::Limits);
 
 #[php_impl]
 impl Limits {
@@ -70,7 +70,7 @@ impl Limits {
 
 impl Limits {
     /// The limits PHP handed over, or the reader's own where it handed none.
-    pub(super) fn or_own(limits: Option<&Self>) -> lunarlight_json::Limits {
+    pub(crate) fn or_own(limits: Option<&Self>) -> lunarlight_json::Limits {
         limits.map_or_else(lunarlight_json::Limits::new, |limits| limits.0)
     }
 }

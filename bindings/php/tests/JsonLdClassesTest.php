@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace Lunarlight\Native\Tests;
 
 use Lunarlight\Json\JsonError;
+use Lunarlight\Json\Limits as JsonLimits;
 use Lunarlight\Json\Reason;
 use Lunarlight\JsonLd\Duration;
 use Lunarlight\JsonLd\DurationError;
 use Lunarlight\JsonLd\DurationReason;
+use Lunarlight\JsonLd\Limits;
 use Lunarlight\JsonLd\Options;
 use Lunarlight\JsonLd\Page;
 use Lunarlight\JsonLd\Script;
@@ -19,7 +21,7 @@ use TypeError;
 use ValueError;
 
 /**
- * `Page`, `Block`, `Stop`, `Skipped`, `Node`, `Options`, `Duration`, `Script` and `DurationError` of
+ * `Page`, `Block`, `Stop`, `Skipped`, `Node`, `Limits`, `Options`, `Duration`, `Script` and `DurationError` of
  * `Lunarlight\JsonLd\`, for what the vectors do not ask: the crate's bounds and words, what a
  * refusal holds, `json`'s `JsonError` for a text that is not JSON, the defaults a call leaves out, a
  * page that is not UTF-8, and a bound or a length of time that is none.
@@ -32,8 +34,38 @@ final class JsonLdClassesTest extends TestCase
     {
         $tables = Tables::of('jsonld');
         self::assertSame(
-            [Options::HTML_DEPTH, Options::DEPTH, Page::TYPE, new Options()->vocabularyIris()],
-            [$tables['HTML_DEPTH'], $tables['DEPTH'], $tables['TYPE'], $tables['VOCABULARIES']],
+            [
+                Limits::PAGE_BYTES,
+                Limits::HTML_DEPTH,
+                Limits::DEPTH,
+                Page::TYPE,
+                new Options()->vocabularyIris(),
+                (string) Duration::MOST_SECONDS,
+            ],
+            [
+                $tables['PAGE_BYTES'],
+                $tables['HTML_DEPTH'],
+                $tables['DEPTH'],
+                $tables['TYPE'],
+                $tables['VOCABULARIES'],
+                $tables['MOST_SECONDS'],
+            ],
+        );
+        // Each kind of stop is one a page is stopped for.
+        $stopped = [
+            'too_large' => Page::read('<p>', new Options()->limits(new Limits()->pageBytes(1))),
+            'too_deep' => Page::read('<div><div>', new Options()->limits(new Limits()->htmlDepth(1))),
+            'syntax' => Page::read('<p'),
+        ];
+        $stops = $tables['STOP_KINDS'];
+        self::assertIsArray($stops);
+        foreach ($stops as [$kind]) {
+            self::assertIsString($kind);
+            self::assertSame($kind, $stopped[$kind]->stop?->kind());
+        }
+        self::assertSame(
+            array_keys($stopped),
+            array_map(static fn(mixed $stop): mixed => \is_array($stop) ? $stop[0] : null, $stops),
         );
         $refused = ['syntax' => 'PT', 'calendar' => 'P1Y', 'too_long' => 'PT9223372036854775807.9999999991S'];
         $kinds = $tables['DURATION_KINDS'];
@@ -55,36 +87,56 @@ final class JsonLdClassesTest extends TestCase
         }
     }
 
+    public function testTheLimitsAreTheCratesOwnUntilSetAndEachIsSetAlone(): void
+    {
+        $limits = new Limits();
+        self::assertSame(
+            [10_485_760, 512, 6, 1_048_576, 128],
+            [
+                $limits->mostPageBytes(),
+                $limits->mostHtmlDepth(),
+                $limits->mostDepth(),
+                $limits->jsonLimits()->mostBytes(),
+                $limits->jsonLimits()->mostDepth(),
+            ],
+        );
+        $set = $limits->pageBytes(100)->htmlDepth(3)->depth(0)->json(new JsonLimits()->bytes(10)->depth(2));
+        self::assertSame(
+            [100, 3, 0, 10, 2],
+            [
+                $set->mostPageBytes(),
+                $set->mostHtmlDepth(),
+                $set->mostDepth(),
+                $set->jsonLimits()->mostBytes(),
+                $set->jsonLimits()->mostDepth(),
+            ],
+        );
+        self::assertSame([10_485_760, 6], [$limits->mostPageBytes(), $limits->mostDepth()]);
+        foreach ([
+            static fn(): mixed => $limits->pageBytes(-1),
+            static fn(): mixed => $limits->htmlDepth(-1),
+            static fn(): mixed => $limits->depth(-1),
+        ] as $call) {
+            self::assertInstanceOf(ValueError::class, self::refusal($call));
+        }
+    }
+
     public function testTheOptionsAreTheCratesOwnUntilSetAndEachIsSetAlone(): void
     {
         $options = new Options();
         self::assertSame(
-            [512, 6, 1_048_576, 128],
-            [$options->mostHtmlDepth(), $options->mostDepth(), $options->mostJsonBytes(), $options->mostJsonDepth()],
+            [10_485_760, ['https://schema.org/', 'http://schema.org/']],
+            [$options->readWithin()->mostPageBytes(), $options->vocabularyIris()],
         );
-        $set = $options->htmlDepth(3)->depth(0)->json(10, 2)->vocabularies(['https://example.com/vocab#']);
+        $set = $options->limits(new Limits()->depth(0))->vocabularies(['https://example.com/vocab#']);
         self::assertSame(
-            [3, 0, 10, 2, ['https://example.com/vocab#']],
-            [
-                $set->mostHtmlDepth(),
-                $set->mostDepth(),
-                $set->mostJsonBytes(),
-                $set->mostJsonDepth(),
-                $set->vocabularyIris(),
-            ],
+            [0, ['https://example.com/vocab#']],
+            [$set->readWithin()->mostDepth(), $set->vocabularyIris()],
         );
-        self::assertSame(6, $options->mostDepth());
+        self::assertSame(6, $options->readWithin()->mostDepth());
         self::assertSame('Recipe', $options->term('https://schema.org/Recipe'));
         self::assertSame('schema:Recipe', $options->term('schema:Recipe'));
         self::assertSame('https://schema.org/Recipe', $options->vocabularies([])->term('https://schema.org/Recipe'));
-        foreach ([
-            static fn(): mixed => $options->htmlDepth(-1),
-            static fn(): mixed => $options->depth(-1),
-            static fn(): mixed => $options->json(-1, 1),
-            static fn(): mixed => $options->json(1, -1),
-        ] as $call) {
-            self::assertInstanceOf(ValueError::class, self::refusal($call));
-        }
         self::assertInstanceOf(TypeError::class, self::refusal(static fn(): mixed => $options->vocabularies([1])));
     }
 
@@ -97,7 +149,7 @@ final class JsonLdClassesTest extends TestCase
         self::assertCount(2, $page->blocks);
         self::assertSame([47, 116], [$page->blocks[0]->start, $page->blocks[0]->end]);
         self::assertSame(substr($html, 47, 116 - 47), $page->blocks[0]->text());
-        self::assertSame(6, $page->options()->mostDepth());
+        self::assertSame(6, $page->options()->readWithin()->mostDepth());
         $skipped = $page->skipped();
         self::assertCount(1, $skipped);
         self::assertSame([1, Reason::Unexpected, 'unexpected', 7, 1, null], [
@@ -109,7 +161,8 @@ final class JsonLdClassesTest extends TestCase
             $skipped[0]->limit,
         ]);
         self::assertSame(Reason::Unexpected, $skipped[0]->reason());
-        $large = Page::read(self::OPEN . '[1, 2]</script>', new Options()->json(4, 8))->skipped();
+        $json = new Limits()->json(new JsonLimits()->bytes(4)->depth(8));
+        $large = Page::read(self::OPEN . '[1, 2]</script>', new Options()->limits($json))->skipped();
         self::assertSame([Reason::TooLarge, 4], [$large[0]->reason, $large[0]->limit]);
         $nodes = $page->nodes();
         self::assertCount(2, $nodes);
@@ -129,7 +182,7 @@ final class JsonLdClassesTest extends TestCase
             [$part->depth, $part->pointer(), $part->path(), $part->types()],
         );
         self::assertSame('{"@type":["Thing","https://schema.org/HowTo"]}', $part->json());
-        self::assertCount(1, Page::read($html, new Options()->depth(0))->nodes());
+        self::assertCount(1, Page::read($html, new Options()->limits(new Limits()->depth(0)))->nodes());
         $listed = Page::read(self::OPEN . '[{"@graph":[{"x":1}]}]</script>')->nodes();
         self::assertSame([[0], [0, '@graph', 0]], [$listed[0]->path(), $listed[1]->path()]);
     }
@@ -137,7 +190,7 @@ final class JsonLdClassesTest extends TestCase
     public function testAPageCutOrTooDeepStopsAndKeepsWhatCameBefore(): void
     {
         $html = self::OPEN . "[1]</script>\n<div><div><div>" . self::OPEN . '[2]</script>';
-        $page = Page::read($html, new Options()->htmlDepth(2));
+        $page = Page::read($html, new Options()->limits(new Limits()->htmlDepth(2)));
         self::assertCount(1, $page->blocks);
         self::assertNotNull($page->stop);
         self::assertSame(['too_deep', 58, 2], [$page->stop->kind(), $page->stop->at, $page->stop->pageLine]);
@@ -145,6 +198,27 @@ final class JsonLdClassesTest extends TestCase
         self::assertNotNull($cut->stop);
         self::assertSame(['syntax', 49], [$cut->stop->kind(), $cut->stop->at]);
         self::assertSame([[40, 40]], array_map(static fn($block): array => [$block->start, $block->end], $cut->blocks));
+    }
+
+    public function testAPagePastItsBytesIsNotRead(): void
+    {
+        $short = static fn(int $most): Options => new Options()->limits(new Limits()->pageBytes($most));
+        $page = Page::read("a\nb\nc", $short(3));
+        self::assertSame([], $page->blocks);
+        self::assertNotNull($page->stop);
+        self::assertSame(['too_large', 3, 2], [$page->stop->kind(), $page->stop->at, $page->stop->pageLine]);
+        self::assertSame([], $page->skipped());
+        self::assertNull(Page::read("a\nb\nc", $short(5))->stop);
+        // The bound is held on the bytes the page was fetched as, not on its text as it is read, where
+        // each byte that is not UTF-8 is the three of U+FFFD.
+        self::assertNull(Page::read("\xff\xff<p>", $short(5))->stop);
+        $cut = Page::read("\xff\xff<p>", $short(4));
+        self::assertNotNull($cut->stop);
+        self::assertSame(['too_large', 4], [$cut->stop->kind(), $cut->stop->at]);
+        self::assertSame(4, $cut->options()->readWithin()->mostPageBytes());
+        $read = Page::read(self::OPEN . '[1]</script>', $short(60));
+        self::assertSame(60, $read->options()->readWithin()->mostPageBytes());
+        self::assertCount(1, $read->blocks);
     }
 
     public function testAPageThatIsNotUtf8IsReadAsTheCrateReadsAText(): void
@@ -194,7 +268,7 @@ final class JsonLdClassesTest extends TestCase
         self::assertSame([Reason::End, 5, 2, null], [$error->reason, $error->at, $error->textLine, $error->limit]);
         self::assertSame('end', $error->kind());
         self::assertStringNotContainsString('[1', $error->getMessage());
-        $deep = self::refusal(static fn(): mixed => Script::element('[[1]]', new Options()->json(64, 1)));
+        $deep = self::refusal(static fn(): mixed => Script::element('[[1]]', new JsonLimits()->bytes(64)->depth(1)));
         self::assertInstanceOf(JsonError::class, $deep);
         self::assertSame([Reason::TooDeep, 1], [$deep->reason, $deep->limit]);
     }

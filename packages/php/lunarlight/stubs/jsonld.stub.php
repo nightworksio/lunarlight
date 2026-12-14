@@ -40,26 +40,34 @@ namespace Lunarlight\JsonLd {
     }
 
     /**
-     * How a page is read: how deep its elements, how far into each block a node is taken, the limits
-     * each block's JSON is read within, and the vocabularies whose full IRIs name a type by its name.
-     * Each method that sets one answers new options.
+     * How much of a page is read, how deep its elements are read, how far into each block a node is
+     * taken, and the limits each block's JSON is read within. A page past its bytes is not read at
+     * all. Each method that sets one answers new limits.
      */
-    final class Options
+    final class Limits
     {
-        /** How deep the elements of a page are read, unless the options say otherwise. */
+        /** The most bytes of a page that are read, unless the limits say otherwise: 10 MiB. */
+        public const int PAGE_BYTES = 10_485_760;
+
+        /** How deep the elements of a page are read, unless the limits say otherwise. */
         public const int HTML_DEPTH = 512;
 
-        /** How many members below a block's own value a node is taken, unless the options say otherwise. */
+        /** How many members below a block's own value a node is taken, unless the limits say otherwise. */
         public const int DEPTH = 6;
 
-        /**
-         * The crate's own options: each depth its constant, a mebibyte and 128 deep for each block's
-         * JSON, and schema.org's vocabulary at both of its addresses.
-         */
+        /** The crate's own limits: each its constant, and a mebibyte and 128 deep for each block's JSON. */
         public function __construct() {}
 
         /**
-         * The same options, reading the elements of a page at most `depth` deep. A page nested deeper
+         * The same limits, reading no page of more than `bytes` bytes: one is not read, has no blocks,
+         * and stops with `too_large` at the byte past the bound.
+         *
+         * @throws \ValueError where `bytes` is below 0
+         */
+        public function pageBytes(int $bytes): self {}
+
+        /**
+         * The same limits, reading the elements of a page at most `depth` deep. A page nested deeper
          * stops being read at the element past it, and keeps every block before it.
          *
          * @throws \ValueError where `depth` is below 0
@@ -67,20 +75,40 @@ namespace Lunarlight\JsonLd {
         public function htmlDepth(int $depth): self {}
 
         /**
-         * The same options, taking a node at most `depth` members below its block's own value: 0
-         * takes what a block states at its top, its arrays and its `@graph` flattened.
+         * The same limits, taking a node at most `depth` members below its block's own value: 0 takes
+         * what a block states at its top, its arrays and its `@graph` flattened.
          *
          * @throws \ValueError where `depth` is below 0
          */
         public function depth(int $depth): self {}
 
-        /**
-         * The same options, reading each block's JSON, and the JSON a script is written from, within
-         * `bytes` bytes and `depth` arrays and objects open at once. A block past them is skipped.
-         *
-         * @throws \ValueError where either is below 0
-         */
-        public function json(int $bytes, int $depth): self {}
+        /** The same limits, reading each block's JSON within `limits`. A block past them is skipped. */
+        public function json(\Lunarlight\Json\Limits $limits): self {}
+
+        /** The most bytes of a page that are read. */
+        public function mostPageBytes(): int {}
+
+        /** How deep the elements of a page are read. */
+        public function mostHtmlDepth(): int {}
+
+        /** How many members below a block's own value a node is taken. */
+        public function mostDepth(): int {}
+
+        /** The limits each block's JSON is read within. */
+        public function jsonLimits(): \Lunarlight\Json\Limits {}
+    }
+
+    /**
+     * How a page is read: the {@see Limits} it is read within, and the vocabularies whose full IRIs
+     * name a type by its name. Each method that sets one answers new options.
+     */
+    final class Options
+    {
+        /** The crate's own options: its own limits, and schema.org's vocabulary at both of its addresses. */
+        public function __construct() {}
+
+        /** The same options, reading a page within `limits`. */
+        public function limits(Limits $limits): self {}
 
         /**
          * The same options, naming a type written as an IRI that one of `iris` begins, followed by a
@@ -92,17 +120,8 @@ namespace Lunarlight\JsonLd {
          */
         public function vocabularies(array $iris): self {}
 
-        /** How deep the elements of a page are read. */
-        public function mostHtmlDepth(): int {}
-
-        /** How many members below a block's own value a node is taken. */
-        public function mostDepth(): int {}
-
-        /** The most bytes of a block's JSON that are read. */
-        public function mostJsonBytes(): int {}
-
-        /** The most arrays and objects of a block's JSON open at once. */
-        public function mostJsonDepth(): int {}
+        /** The limits a page is read within. */
+        public function readWithin(): Limits {}
 
         /**
          * The vocabularies whose IRIs name a type by its name, in the order they are tried.
@@ -141,12 +160,16 @@ namespace Lunarlight\JsonLd {
     }
 
     /**
-     * Where reading a page stopped before its end, and why: elements nested deeper than the options
-     * read, or a tag the page ends in. Only the extension makes one.
+     * Where reading a page stopped before its end, and why: a page of more bytes than the limits
+     * read, elements nested deeper than they read, or a tag the page ends in. Only the extension
+     * makes one.
      */
     final class Stop
     {
-        /** Where it stopped, in bytes of the page: the start of the tag too deep, or of the tag cut. */
+        /**
+         * Where it stopped, in bytes of the page: the start of the tag too deep, or of the tag cut,
+         * or, for a page too large, the first byte past the limit.
+         */
         public readonly int $at;
 
         /** The line of the page {@see Stop::$at} is on, counted from 1. */
@@ -154,7 +177,7 @@ namespace Lunarlight\JsonLd {
 
         private function __construct() {}
 
-        /** Why, in `snake_case`, the same in every language: `too_deep` or `syntax`. */
+        /** Why, in `snake_case`, the same in every language: `too_large`, `too_deep` or `syntax`. */
         public function kind(): string {}
     }
 
@@ -268,7 +291,9 @@ namespace Lunarlight\JsonLd {
          * them, within `options`, or the crate's own. Bytes that are not UTF-8 are read as U+FFFD, and
          * a block's place and a stop's are told in the bytes `html` holds. A block ends where a
          * browser ends it, at its first `</script`, so one with `</script` in a string is skipped; a
-         * script in a comment or in an element whose text is raw is no block.
+         * script in a comment or in an element whose text is raw is no block. A page of more bytes than
+         * the limits read is not read: it has no blocks, and stops with `too_large` at the first byte
+         * past them.
          */
         public static function read(string $html, ?Options $options = null): self {}
 
@@ -342,11 +367,14 @@ namespace Lunarlight\JsonLd {
         /**
          * `json`, a JSON text, as the text of a script element: each `<` written as `\u003c`, so that
          * no value can end the element or open a comment in it, and a byte order mark before it left
-         * out. It is read first, within the JSON limits of `options`, or the crate's own.
+         * out. It is read first, within `limits`, or the JSON reader's own.
          *
          * @throws \Lunarlight\Json\JsonError where the text is not one JSON value, or is past the limits
          */
-        public static function text(#[SensitiveParameter] string $json, ?Options $options = null): string {}
+        public static function text(
+            #[SensitiveParameter] string $json,
+            ?\Lunarlight\Json\Limits $limits = null,
+        ): string {}
 
         /**
          * `json` as a whole `<script type="application/ld+json">` element, its text written by
@@ -354,6 +382,9 @@ namespace Lunarlight\JsonLd {
          *
          * @throws \Lunarlight\Json\JsonError as {@see Script::text()} throws one
          */
-        public static function element(#[SensitiveParameter] string $json, ?Options $options = null): string {}
+        public static function element(
+            #[SensitiveParameter] string $json,
+            ?\Lunarlight\Json\Limits $limits = null,
+        ): string {}
     }
 }

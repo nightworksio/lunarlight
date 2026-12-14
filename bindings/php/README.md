@@ -53,7 +53,7 @@ a method.
 | `statement` | | `Format`, `Options`, `Reader`, `Statement`, `Unreadable` (`$kind`) |
 | `messageformat` | | `Message`, `Formatter`, `Formatted`, `Number`, `PluralRules`, `PluralForms`, `Unreadable` (`$errors`), `Unevaluable` (`$kind`) |
 | `crawl` | `Robots` (`$availability`, `$sitemaps`, `$cut`, `$skipped`), `Agent` (`$named`, `$crawlDelay`), `Verdict` (`$allowed`, `$by`, `$rule`), `Rule` (`$allows`, `$pattern`, `$line`), `Limits`, `Sitemap` (`$isIndex`, `$entries`, `$skipped`), `Entry` (`$loc`, `$lastmod`, `$changefreq`, `$priority`, `$images`), `SitemapError` (`$reason`, `$at`, `$sitemapLine`, `$limit`), `WriteError` (`$reason`, `$entry`, `$limit`), the enums `Availability`, `Grouping`, `By`, `Reason` and `WriteReason` | |
-| `jsonld` | `Page` (`$blocks`, `$stop`), `Block` (`$start`, `$end`), `Skipped` (`$block`, `$reason`, `$at`, `$textLine`, `$limit`), `Stop` (`$at`, `$pageLine`), `Node` (`$block`, `$depth`, `$start`, `$end`), `Options`, `Duration` (`$seconds`, `$nanoseconds`), `Script`, `DurationError` (`$reason`), the enum `DurationReason`; a text that is not JSON is refused with `json`'s `JsonError` | |
+| `jsonld` | `Page` (`$blocks`, `$stop`), `Block` (`$start`, `$end`), `Skipped` (`$block`, `$reason`, `$at`, `$textLine`, `$limit`), `Stop` (`$at`, `$pageLine`), `Node` (`$block`, `$depth`, `$start`, `$end`), `Limits`, `Options`, `Duration` (`$seconds`, `$nanoseconds`), `Script`, `DurationError` (`$reason`), the enum `DurationReason`; a text that is not JSON is refused with `json`'s `JsonError` | |
 
 An enum's methods are methods of its cases, as `Vendor::Stripe->scheme()`
 and `Spelling::Posix->read('pt_BR')`. A refusal has the same class, message

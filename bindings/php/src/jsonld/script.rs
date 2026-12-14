@@ -4,8 +4,7 @@
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 
-use super::Options;
-use crate::json::JsonError;
+use crate::json::{JsonError, Limits};
 use crate::thrown::made_by_factories;
 
 /// JSON written into a page. Its methods are static, and nothing makes
@@ -23,7 +22,7 @@ impl Script {
     /// written as `\u003c`, which JSON reads back as `<` and which can only
     /// stand in a string, so that no value can end the element or open a
     /// comment in it, and a byte order mark before it left out. It is read
-    /// first, within the JSON limits of `options`, or the crate's own.
+    /// first, within `limits`, or `json`'s own.
     ///
     /// # Errors
     ///
@@ -32,8 +31,8 @@ impl Script {
     /// were. No trace shows `json`, which may say what a page tells no one
     /// else.
     #[php(sensitive(json))]
-    pub fn text(json: &str, options: Option<&Options>) -> PhpResult<String> {
-        let limits = Options::or_own(options).json_limits();
+    pub fn text(json: &str, limits: Option<&Limits>) -> PhpResult<String> {
+        let limits = Limits::or_own(limits);
         lunarlight_jsonld::script_text(json, limits).map_err(JsonError::thrown)
     }
 
@@ -44,8 +43,8 @@ impl Script {
     ///
     /// A `JsonError`, as `text()` throws one. No trace shows `json`.
     #[php(sensitive(json))]
-    pub fn element(json: &str, options: Option<&Options>) -> PhpResult<String> {
-        let limits = Options::or_own(options).json_limits();
+    pub fn element(json: &str, limits: Option<&Limits>) -> PhpResult<String> {
+        let limits = Limits::or_own(limits);
         lunarlight_jsonld::script(json, limits).map_err(JsonError::thrown)
     }
 }
