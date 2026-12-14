@@ -18,11 +18,14 @@
 //! its own, with one exception: a string that comes to name a closed set of
 //! strings still delivers a string, so it is narrowed rather than retyped.
 //!
-//! A value added to a closed set, or a variant added to a union, breaks
-//! neither: a client reads a value it does not know as one it was not
-//! written with, as a generated client does, rather than failing on it. A
-//! value taken out breaks both, since a client may be matching on it or
-//! sending it.
+//! A value added to a closed set, or a variant added to a tagged union,
+//! breaks neither: a client reads a value it does not know as one it was
+//! not written with, as a generated client does, rather than failing on
+//! it. A value taken out breaks both, since a client may be matching on it
+//! or sending it. An untagged union is compared option by option, and one
+//! with an option more or fewer is retyped, breaking both: nothing names
+//! its options, so an option added can change which one a value it held
+//! is read as.
 
 use std::cmp::Ordering;
 
@@ -177,8 +180,15 @@ impl Comparer<'_> {
         for field in &before.fields {
             let place = format!("{at}.{}", field.name);
             let Some(now) = after.fields.iter().find(|one| one.name == field.name) else {
-                let closed = after.rest == Rest::Closed;
-                self.push(&place, What::Removed, true, closed);
+                // A writer that still sends it has it held to what the other
+                // members may be: refused where they are closed, and held to
+                // their type where they are typed.
+                let held = match &after.rest {
+                    Rest::Open => false,
+                    Rest::Typed(rest) => **rest != Type::Any,
+                    Rest::Closed => true,
+                };
+                self.push(&place, What::Removed, true, held);
                 continue;
             };
             if field.required && !now.required {

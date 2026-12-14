@@ -107,6 +107,23 @@ fn a_field_gone_from_a_closed_object_breaks_its_writers_too() {
 }
 
 #[test]
+fn a_field_gone_under_typed_members_breaks_its_writers_unless_they_take_anything() {
+    let with = |properties: &str, rest: &str| {
+        format!(r#"{{"type": "object", "properties": {{{properties}}}, "additionalProperties": {rest}}}"#)
+    };
+    let typed = |properties: &str| with(properties, r#"{"type": "string"}"#);
+    assert_eq!(
+        changes(&typed(r#""a": {}, "b": {}"#), &typed(r#""a": {}"#)),
+        [one("#.b", "removed", true, true)]
+    );
+    let any = |properties: &str| with(properties, "{}");
+    assert_eq!(
+        changes(&any(r#""a": {}, "b": {}"#), &any(r#""a": {}"#)),
+        [one("#.b", "removed", true, false)]
+    );
+}
+
+#[test]
 fn a_field_that_changed_type_is_retyped() {
     let before = report("supported", r#"{"type": "array", "items": {"type": "integer", "format": "uint32"}}"#, true);
     let after = report("supported", r#"{"type": "string"}"#, true);

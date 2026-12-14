@@ -399,8 +399,12 @@ others are in [L1 values](l1.md).
   type and the entry in turn, and says for each change whether it breaks a
   client that reads values of that type, one that writes them, or both: a
   field gone, retyped or now optional breaks a reader; one now required,
-  a value no longer taken or a closed object breaks a writer; a type,
-  field, value or variant added breaks neither.
+  a value no longer taken, a closed object, or a field gone where the
+  members beside the fields are closed or typed narrower than any value
+  breaks a writer; a type, field or value added, or a variant added to a
+  tagged union, breaks neither. An untagged union is compared option by
+  option, and one with an option more or fewer is retyped, since an
+  option added can change which one a value is read as.
 - The official JSON Schema Test Suite's cases for 2020-12 are vectors,
   each case the suite's answers or the refusal of a keyword not taken.
   The TypeScript package answers `vectors/schema/` with its own code,
