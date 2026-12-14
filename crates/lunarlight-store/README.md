@@ -15,6 +15,9 @@ What is here:
   object.
 - `Sql`, a database that runs `Statement`s in one transaction and
   gives an `Answer` to each, with `DynSql`.
+- `SqlKv`, a `Kv` kept in one table of a `Sql` database, so that
+  every host with a database has a key-value store, and what stands on
+  one with it.
 - `Records`, which keeps values of a type of their own in a `Kv`: each
   change is made at the versionstamp it read, and tried again where another
   writer came first.
@@ -73,8 +76,10 @@ is drawn through `lunarlight-rand`.
 The backends are crates of their own, `lunarlight-store-<backend>`, so that
 a runtime stays out of this one, and each passes the suite `lunarlight-testkit`
 has for its port. Those behind a JavaScript binding share what they have in
-common through `lunarlight-store-js`. There are no tables here but the one
-`migrate` keeps its record in: the others belong to the application.
+common through `lunarlight-store-js`. Every SQL backend is a key-value one
+as well, through `SqlKv`. There are no tables here but the one
+`migrate` keeps its record in and the one `SqlKv` keeps its values in:
+the others belong to the application.
 
 ## Lunarlight
 

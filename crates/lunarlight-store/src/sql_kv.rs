@@ -1,0 +1,304 @@
+//! A key-value store kept in one table of a SQL database.
+//!
+//! An application that has a SQL database has a key-value store as well,
+//! so what stands on [`Kv`], records, a lease, limits on requests coming
+//! in, runs on every host that has one. The table is `lunarlight_kv`: the
+//! name of the store a row belongs to, the name of its key, its value, and
+//! its versionstamp in two columns, an epoch and a version. Several stores
+//! share the table, each by its own name, which is bound to each statement
+//! as a value and is never part of one.
+//!
+//! A key is named as `names` names it, each part closed by `~` and written
+//! in letters, digits, `-` and `_` alone, so the names of the keys under a
+//! prefix are the names that start with the prefix's, and lie between the
+//! prefix's name and that name with a character after it that no name
+//! holds. The names are compared byte by byte: SQLite's text is, and the
+//! table's columns are made so in Postgres, whatever the database's own
+//! order of text is.
+//!
+//! The versionstamp is the epoch a key drew when it was made, a `.`, and
+//! how many times its value has been written since. A write is conditional
+//! in its `WHERE`: a key is made where there is none, and its value is
+//! replaced or deleted where it is still at the epoch and the version that
+//! were read, and the count of the rows the statement changed says whether
+//! it was. The database draws the epoch, sixteen random bytes as
+//! hexadecimal digits, so a key deleted and made again never takes an
+//! earlier versionstamp back, and one that is replaced counts up from it.
+
+use std::fmt;
+
+use crate::error::StoreError;
+use crate::kv::{Kv, Pair, Stamped, Versionstamp};
+use crate::migrate::{MigrateError, Migration, migrate};
+use crate::names;
+use crate::sql::{Answer, Dialect, Sql, Statement, Value};
+
+/// The name of the list the table's layout is migrated by, which is the
+/// same for every store in the table.
+const HISTORY: &str = "lunarlight-kv";
+
+/// A character after every one a key's name holds, which closes the range
+/// of the names under a prefix.
+const PAST: char = '\u{7f}';
+
+/// A key-value store kept in the table `lunarlight_kv` of a SQL database,
+/// as the rows of the store it names.
+pub struct SqlKv<S> {
+    sql: S,
+    store: String,
+}
+
+/// The database is not shown, and the name of the store is: it is the
+/// caller's own constant, and no key and no value is in it.
+impl<S> fmt::Debug for SqlKv<S> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("SqlKv")
+            .field("store", &self.store)
+            .finish_non_exhaustive()
+    }
+}
+
+/// The statement that makes the table in `dialect`. Postgres compares
+/// the names byte by byte only where their columns say so.
+const fn table(dialect: Dialect) -> &'static str {
+    match dialect {
+        Dialect::Sqlite => {
+            "CREATE TABLE lunarlight_kv (store TEXT NOT NULL, name TEXT NOT NULL, value BLOB NOT NULL, epoch TEXT NOT NULL, version BIGINT NOT NULL, PRIMARY KEY (store, name))"
+        }
+        Dialect::Postgres => {
+            "CREATE TABLE lunarlight_kv (store TEXT COLLATE \"C\" NOT NULL, name TEXT COLLATE \"C\" NOT NULL, value BYTEA NOT NULL, epoch TEXT NOT NULL, version BIGINT NOT NULL, PRIMARY KEY (store, name))"
+        }
+    }
+}
+
+/// An expression the database answers a new epoch with: sixteen random
+/// bytes as 32 lower-case hexadecimal digits.
+const fn epoch(dialect: Dialect) -> &'static str {
+    match dialect {
+        Dialect::Sqlite => "lower(hex(randomblob(16)))",
+        Dialect::Postgres => "replace(gen_random_uuid()::text, '-', '')",
+    }
+}
+
+/// The versionstamp of the value at `epoch` and `version`.
+fn stamp(epoch: &str, version: i64) -> Versionstamp {
+    Versionstamp(format!("{epoch}.{version}"))
+}
+
+/// The epoch and the version `versionstamp` names, where it is one this
+/// store gives: one that names them otherwise is no value's here.
+fn parsed(versionstamp: &Versionstamp) -> Option<(&str, i64)> {
+    let (epoch, version) = versionstamp.0.rsplit_once('.')?;
+    let version = version.parse().ok()?;
+    (stamp(epoch, version) == *versionstamp).then_some((epoch, version))
+}
+
+/// The rows the first statement of a transaction answered.
+fn rows(answers: Vec<Answer>) -> Vec<Vec<Value>> {
+    answers
+        .into_iter()
+        .next()
+        .map(|answer| answer.rows)
+        .unwrap_or_default()
+}
+
+/// How many rows the first statement of a transaction changed.
+fn changed(answers: &[Answer]) -> u64 {
+    answers.first().map_or(0, |answer| answer.changed)
+}
+
+/// The error of a row that is not what the statement asks for, which
+/// something other than this store wrote.
+fn unlike(what: &str) -> StoreError {
+    StoreError::refused(format!("a row of lunarlight_kv is not {what}"))
+}
+
+/// The error of a key answered in more than one row, which no table this
+/// store made holds.
+fn doubled() -> StoreError {
+    StoreError::refused("lunarlight_kv answered more than one row for a key")
+}
+
+impl<S: Sql> SqlKv<S> {
+    /// The store `store` of the table `lunarlight_kv` in `sql`. Nothing is
+    /// asked of the database until the store is used; [`lay_out`] makes
+    /// the table.
+    ///
+    /// [`lay_out`]: Self::lay_out
+    #[must_use]
+    pub fn new(sql: S, store: impl Into<String>) -> Self {
+        Self {
+            sql,
+            store: store.into(),
+        }
+    }
+
+    /// Makes the table `lunarlight_kv` where it is not made, through
+    /// [`migrate`](crate::migrate()), under the history `lunarlight-kv`, and
+    /// answers how many of its migrations this call ran. Any number of
+    /// programs may call it at once, as any number may migrate.
+    ///
+    /// A program whose login may not make tables leaves this to one whose
+    /// login may.
+    ///
+    /// # Errors
+    ///
+    /// As [`migrate`](crate::migrate()) says.
+    pub async fn lay_out(&self) -> Result<usize, MigrateError> {
+        let layout = Migration::new("a key-value store's table", [table(self.sql.dialect())]);
+        migrate(&self.sql, HISTORY, &[layout]).await
+    }
+
+    /// How the statement names its parameter at `place`.
+    fn at(&self, place: usize) -> String {
+        self.sql.dialect().at(place)
+    }
+
+    /// The store's name and the name of `key`, the first two parameters of
+    /// each statement about one key.
+    fn named(&self, key: &[String]) -> Result<Vec<Value>, StoreError> {
+        Ok(vec![self.store.as_str().into(), names::name(key)?.into()])
+    }
+
+    /// The condition of each statement about one key.
+    fn about(&self) -> String {
+        format!("store = {} AND name = {}", self.at(1), self.at(2))
+    }
+
+    /// Makes `key` with `value` where it holds none, and answers the new
+    /// versionstamp, or `None` where it holds one.
+    async fn made(
+        &self,
+        mut params: Vec<Value>,
+        value: Vec<u8>,
+    ) -> Result<Option<Versionstamp>, StoreError> {
+        let dialect = self.sql.dialect();
+        let made = format!(
+            "INSERT INTO lunarlight_kv (store, name, value, epoch, version) VALUES ({}, {}, {}, {}, 1) ON CONFLICT (store, name) DO NOTHING RETURNING epoch",
+            self.at(1),
+            self.at(2),
+            self.at(3),
+            epoch(dialect)
+        );
+        params.push(value.into());
+        let answers = self
+            .sql
+            .transaction(vec![Statement::query(made, params)])
+            .await?;
+        match rows(answers).as_slice() {
+            [] => Ok(None),
+            [row] => match row.as_slice() {
+                [Value::Text(epoch)] => Ok(Some(stamp(epoch, 1))),
+                _ => Err(unlike("an epoch")),
+            },
+            _ => Err(doubled()),
+        }
+    }
+}
+
+impl<S: Sql> Kv for SqlKv<S> {
+    async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
+        let read = format!(
+            "SELECT value, epoch, version FROM lunarlight_kv WHERE {}",
+            self.about()
+        );
+        let statement = Statement::query(read, self.named(key)?);
+        let answers = self.sql.transaction(vec![statement]).await?;
+        match rows(answers).as_slice() {
+            [] => Ok(None),
+            [row] => match row.as_slice() {
+                [
+                    Value::Bytes(value),
+                    Value::Text(epoch),
+                    Value::Integer(version),
+                ] => Ok(Some(Stamped {
+                    value: value.clone(),
+                    versionstamp: stamp(epoch, *version),
+                })),
+                _ => Err(unlike("a value, an epoch and a version")),
+            },
+            _ => Err(doubled()),
+        }
+    }
+
+    async fn set_if(
+        &self,
+        key: &[String],
+        value: Vec<u8>,
+        expected: Option<Versionstamp>,
+    ) -> Result<Option<Versionstamp>, StoreError> {
+        let mut params = self.named(key)?;
+        let Some(expected) = expected else {
+            return self.made(params, value).await;
+        };
+        let Some((epoch, version)) = parsed(&expected) else {
+            return Ok(None);
+        };
+        let next = version.checked_add(1).ok_or_else(|| {
+            StoreError::refused("a value was replaced as often as its version counts")
+        })?;
+        let replaced = format!(
+            "UPDATE lunarlight_kv SET value = {}, version = {} WHERE {} AND epoch = {} AND version = {}",
+            self.at(3),
+            self.at(4),
+            self.about(),
+            self.at(5),
+            self.at(6)
+        );
+        params.extend([value.into(), next.into(), epoch.into(), version.into()]);
+        let answers = self
+            .sql
+            .transaction(vec![Statement::change(replaced, params)])
+            .await?;
+        Ok((changed(&answers) == 1).then(|| stamp(epoch, next)))
+    }
+
+    async fn delete_if(&self, key: &[String], expected: Versionstamp) -> Result<bool, StoreError> {
+        let mut params = self.named(key)?;
+        let Some((epoch, version)) = parsed(&expected) else {
+            return Ok(false);
+        };
+        let deleted = format!(
+            "DELETE FROM lunarlight_kv WHERE {} AND epoch = {} AND version = {}",
+            self.about(),
+            self.at(3),
+            self.at(4)
+        );
+        params.extend([epoch.into(), version.into()]);
+        let answers = self
+            .sql
+            .transaction(vec![Statement::change(deleted, params)])
+            .await?;
+        Ok(changed(&answers) == 1)
+    }
+
+    async fn list(&self, prefix: &[String]) -> Result<Vec<Pair>, StoreError> {
+        let under = names::prefix(prefix);
+        let past = format!("{under}{PAST}");
+        let listed = format!(
+            "SELECT name, value FROM lunarlight_kv WHERE store = {} AND name > {} AND name < {}",
+            self.at(1),
+            self.at(2),
+            self.at(3)
+        );
+        let params = vec![self.store.as_str().into(), under.into(), past.into()];
+        let answers = self
+            .sql
+            .transaction(vec![Statement::query(listed, params)])
+            .await?;
+        let mut pairs = Vec::new();
+        for row in rows(answers) {
+            let Ok([Value::Text(name), Value::Bytes(value)]) = <[Value; 2]>::try_from(row) else {
+                return Err(unlike("a name and a value"));
+            };
+            // A name another program wrote otherwise is no key's.
+            if let Some(key) = names::read(&name) {
+                pairs.push(Pair { key, value });
+            }
+        }
+        Ok(pairs)
+    }
+}
+
+#[cfg(test)]
+mod tests;
