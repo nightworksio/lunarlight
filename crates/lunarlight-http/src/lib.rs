@@ -93,7 +93,9 @@
 //!   [`host_and_port`](base::host_and_port) reads one way for every
 //!   component that dials or matches a host. Whether a URL carries a
 //!   login, as any reader of it finds one, [`has_login`](base::has_login)
-//!   says, and [`without_login`](base::without_login) leaves it out.
+//!   says, and [`without_login`](base::without_login) leaves it out. The
+//!   GraphQL endpoint beside a REST API is where the API's version would
+//!   be, as [`graphql_endpoint`](base::graphql_endpoint) writes it.
 //! - A listing read back by a [`poll`], a page at a time, to where the
 //!   poll before stopped: a [`Cursor`] keeps the [`Validators`] the
 //!   server last answered with, when the newest item it listed was made
