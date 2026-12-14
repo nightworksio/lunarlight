@@ -607,6 +607,9 @@ its own.
   A runner told that its database keeps such a change records a
   migration as begun before it runs it, reports one that fails as begun,
   and runs none until an operator has repaired it as undone or as done.
+  A write whose answer is lost is read back from the record: a migration
+  done as it is written is done, and one recorded as begun stops the run
+  as begun, since its statements are not known to have run.
 - **From a command or at start.** An application runs its migrations as
   it starts, before it serves, as a start step `app.migrate` adds, and
   `moth-cli` runs them, says where each stands and repairs one from a

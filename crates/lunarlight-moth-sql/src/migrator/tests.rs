@@ -147,6 +147,40 @@ fn a_migration_begun_and_not_finished_is_unfinished_whatever_its_text() {
 }
 
 #[test]
+fn a_failed_write_is_settled_by_what_the_record_holds() {
+    let migrations = list();
+    let notes = migrations.get(1).unwrap();
+    let unfinished = Err(MigrationError::Unfinished {
+        version: 1,
+        name: "notes".to_owned(),
+    });
+    assert_eq!(settled(&row(&migrations, 1, DONE), notes, true), Ok(true));
+    assert_eq!(settled(&row(&migrations, 1, DONE), notes, false), Ok(false));
+    for ours in [true, false] {
+        assert_eq!(settled(&row(&migrations, 1, STARTED), notes, ours), unfinished);
+    }
+    let mut other = row(&migrations, 1, DONE);
+    other.checksum = "another text".to_owned();
+    assert_eq!(
+        settled(&other, notes, true),
+        Err(MigrationError::Changed {
+            version: 1,
+            name: "notes".to_owned()
+        })
+    );
+    let mut renamed = row(&migrations, 1, DONE);
+    renamed.name = "jottings".to_owned();
+    assert!(matches!(
+        settled(&renamed, notes, false),
+        Err(MigrationError::Changed { .. })
+    ));
+    assert_eq!(
+        settled(&row(&migrations, 1, "odd"), notes, true),
+        Err(MigrationError::Foreign)
+    );
+}
+
+#[test]
 fn a_row_in_another_state_records_no_migration() {
     let migrations = list();
     assert_eq!(

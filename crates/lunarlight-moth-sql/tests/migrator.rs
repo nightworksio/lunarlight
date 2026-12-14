@@ -911,24 +911,95 @@ mod migrator {
     }
 
     #[tokio::test]
-    async fn a_migration_another_runner_ran_first_is_not_run_again() {
-        for (ddl, state) in [(Ddl::Transactional, "done"), (Ddl::Kept, "started")] {
+    async fn a_migration_recorded_by_another_runner_first_is_read_from_its_record() {
+        let unfinished = Err(MigrationError::Unfinished {
+            version: 1,
+            name: "notes".to_owned(),
+        });
+        let done = Ok(Migrated {
+            ran: applied(&[(1, "notes"), (2, "tags")]),
+            lapses: 0,
+        });
+        // Done as it is written is done while this run holds the lease, and
+        // the run goes on; begun is not known to have run, and stops it.
+        let cases = [
+            (Ddl::Transactional, vec![(1, "done"), (2, "done")], done, vec!["notes", "tags"]),
+            (Ddl::Kept, vec![(1, "started")], unfinished, Vec::new()),
+        ];
+        for (ddl, states, answer, made) in cases {
             let (sqlite, timer) = (database().await, Passing::default());
             let beaten = Beaten {
                 sqlite: &sqlite,
                 beaten: AtomicBool::new(false),
             };
             let runner = migrator(&beaten, &sqlite, &timer, "web-1").ddl(ddl);
-            assert_eq!(
-                runner.run(&list(&[NOTES])).await,
-                Ok(Migrated {
-                    ran: Vec::new(),
-                    lapses: 0
-                }),
-                "{ddl:?}"
-            );
-            assert_eq!(recorded(&sqlite).await, [(1, state.to_owned())], "{ddl:?}");
+            assert_eq!(runner.run(&list(&[NOTES, TAGS])).await, answer, "{ddl:?}");
+            let states: Vec<(i64, String)> = states
+                .into_iter()
+                .map(|(version, state)| (version, state.to_owned()))
+                .collect();
+            assert_eq!(recorded(&sqlite).await, states, "{ddl:?}");
+            assert_eq!(tables(&sqlite).await, made, "{ddl:?}");
         }
+    }
+
+    /// A database whose transactions that record a migration are kept and
+    /// answered as failed, as where a connection breaks after a commit.
+    struct Unanswered<'a> {
+        sqlite: &'a Sqlite,
+    }
+
+    impl Sql for Unanswered<'_> {
+        fn dialect(&self) -> Dialect {
+            Dialect::Sqlite
+        }
+
+        fn transaction(
+            &self,
+            statements: Vec<Statement>,
+        ) -> impl Future<Output = Result<Vec<Answer>, StoreError>> + Send {
+            let records = statements
+                .first()
+                .is_some_and(|statement| statement.sql.starts_with("INSERT INTO moth_migrations"));
+            async move {
+                let answer = self.sqlite.transaction(statements).await;
+                if records {
+                    return Err(StoreError::unavailable("the connection broke"));
+                }
+                answer
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn a_migration_kept_whose_answer_was_lost_is_read_from_its_record() {
+        // In one transaction, it is done and ran here.
+        let (sqlite, timer) = (database().await, Passing::default());
+        let unanswered = Unanswered { sqlite: &sqlite };
+        let runner = migrator(&unanswered, &sqlite, &timer, "web-1");
+        assert_eq!(
+            runner.run(&list(&[NOTES, TAGS])).await,
+            Ok(Migrated {
+                ran: applied(&[(1, "notes"), (2, "tags")]),
+                lapses: 0
+            })
+        );
+        assert_eq!(tables(&sqlite).await, ["notes", "tags"]);
+        // Where DDL is kept, its statements never ran, and it waits to be
+        // repaired as begun; nothing after it runs.
+        let (sqlite, timer) = (database().await, Passing::default());
+        let unanswered = Unanswered { sqlite: &sqlite };
+        let runner = migrator(&unanswered, &sqlite, &timer, "web-1").ddl(Ddl::Kept);
+        assert_eq!(
+            runner.run(&list(&[NOTES, TAGS])).await,
+            Err(MigrationError::Unfinished {
+                version: 1,
+                name: "notes".to_owned()
+            })
+        );
+        assert_eq!(recorded(&sqlite).await, [(1, "started".to_owned())]);
+        assert_eq!(tables(&sqlite).await, Vec::<String>::new());
+        assert!(free(&sqlite, &timer).await, "the lease was let go");
     }
 
     #[tokio::test]

@@ -420,6 +420,25 @@ fn planned(migrations: &Migrations, recorded: &[Recorded]) -> Result<Vec<Entry>,
     Ok(entries)
 }
 
+/// What comes of `migration` where writing it failed and `row` is what the
+/// record holds of it, read after: `Ok(ours)` where it is done as it is
+/// written, which is whether this runner counts it as its own.
+///
+/// A row begun is a migration whose statements are not known to have run,
+/// whoever began it: another runner whose lease outlived this one's may be
+/// running it, or this runner's own row was kept and its answer lost. The
+/// run stops there, as it would at the next start, until it is repaired. A
+/// row done as other text is a migration changed since it ran.
+fn settled(row: &Recorded, migration: &Migration, ours: bool) -> Result<bool, MigrationError> {
+    let (version, name) = (migration.version(), migration.name().to_owned());
+    match row.state.as_str() {
+        STARTED => Err(MigrationError::Unfinished { version, name }),
+        DONE if row.name == name && row.checksum == migration.checksum() => Ok(ours),
+        DONE => Err(MigrationError::Changed { version, name }),
+        _ => Err(MigrationError::Foreign),
+    }
+}
+
 /// Why no migration runs while `entry` stands as it does, or `None` where
 /// it is done or runs next: one out of order runs next where
 /// `out_of_order` lets it.
@@ -748,7 +767,8 @@ impl<S: Sql, K: Kv, C: Clock, T: Timer> Migrator<S, K, C, T> {
     }
 
     /// Runs `migration` of the list `history`, and answers whether it ran
-    /// here: `false` where another runner ran it first.
+    /// here: `false` where another runner ran it first, as far as the
+    /// record tells.
     async fn applied(&self, history: &str, migration: &Migration) -> Result<bool, MigrationError> {
         let sql = self.database.sql();
         let dialect = sql.dialect();
@@ -785,21 +805,26 @@ impl<S: Sql, K: Kv, C: Clock, T: Timer> Migrator<S, K, C, T> {
                 let Err(error) = sql.transaction(all).await else {
                     return Ok(true);
                 };
-                // Another runner may have run it first, and a connection
-                // may have broken after the database kept it. What is
-                // recorded tells both from a migration that failed.
-                if self.ran(history, migration.version()).await {
-                    return Ok(false);
+                // A connection may have broken after the database kept
+                // it, and another runner whose lease outlived this one's
+                // may have run it first; the two cannot be told apart, and
+                // in each it is done while this run holds the lease. What
+                // is recorded tells both from a migration that failed.
+                match self.record_of(history, migration.version()).await {
+                    Some(row) => settled(&row, migration, true),
+                    None => Err(failed(error, true)),
                 }
-                Err(failed(error, true))
             }
             Ddl::Kept => {
                 if let Err(error) = sql.transaction(vec![row(STARTED)]).await {
-                    // As above: another runner may have begun it first.
-                    if self.ran(history, migration.version()).await {
-                        return Ok(false);
-                    }
-                    return Err(MigrationError::Unreached(error));
+                    // Another runner may have run it first, which is done,
+                    // or begun it, which is not known to be; and this
+                    // runner's own row may have been kept with its answer
+                    // lost, which is begun as well.
+                    return match self.record_of(history, migration.version()).await {
+                        Some(row) => settled(&row, migration, false),
+                        None => Err(MigrationError::Unreached(error)),
+                    };
                 }
                 let finish = own(
                     dialect,
@@ -823,12 +848,12 @@ impl<S: Sql, K: Kv, C: Clock, T: Timer> Migrator<S, K, C, T> {
         }
     }
 
-    /// Whether the record holds the migration `version` of `history`,
-    /// begun or done. A record that cannot be read holds none.
-    async fn ran(&self, history: &str, version: i64) -> bool {
-        self.recorded(history)
-            .await
-            .is_ok_and(|recorded| recorded.iter().any(|row| row.version == version))
+    /// What the record holds of the migration `version` of `history`, or
+    /// `None` where it holds nothing of it. A record that cannot be read
+    /// holds nothing.
+    async fn record_of(&self, history: &str, version: i64) -> Option<Recorded> {
+        let recorded = self.recorded(history).await.ok()?;
+        recorded.into_iter().find(|row| row.version == version)
     }
 
     /// Makes the table `moth_migrations` where it is not made.
