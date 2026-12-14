@@ -397,15 +397,32 @@ def peeked(every: int, burst: int, full_at: int, now: int, cost: int) -> tuple[d
     }, full_at
 
 
-def filled(given) -> dict:
-    """A bucket taken from, peeked at and given back to, step by step."""
+def filling(given) -> tuple[int, int, int]:
+    """The rate a bucket is paced by, as its interval and its burst, and the
+    instant it is full at before its first step: 1970 where none is kept."""
     if not isinstance(given, dict) or not {"rate", "steps"} <= set(given) <= {"rate", "bucket", "steps"}:
         raise Unrunnable("the input is not an object of rate, bucket and steps")
     every, burst = (whole(value) for value in fields(given["rate"], "every_ms", "burst"))
     if burst > MOST_COUNT:
         raise Unrunnable(f"{burst} is no count of 32 bits")
     held = given.get("bucket")
-    full_at = 0 if held is None else kept_bucket(held)["full_at_ms"]
+    return every, burst, 0 if held is None else kept_bucket(held)["full_at_ms"]
+
+
+def taken_at(number: int, step: dict) -> int:
+    """The instant step `number`, a take or a peek, is at. An instant before
+    1970 is 1970 to the bucket."""
+    if step["event"] not in ("take", "peek") or set(step) != {"at_ms", "event", "cost"}:
+        raise Unrunnable(f"step {number} is not a take, a peek or a giving back")
+    at = step["at_ms"]
+    if isinstance(at, bool) or not isinstance(at, int):
+        raise Unrunnable(f"step {number}'s at_ms is no whole number")
+    return max(at, 0)
+
+
+def filled(given) -> dict:
+    """A bucket taken from, peeked at and given back to, step by step."""
+    every, burst, full_at = filling(given)
     answers = []
     for number, step in enumerate(given["steps"]):
         if not isinstance(step, dict) or "event" not in step:
@@ -417,13 +434,7 @@ def filled(given) -> dict:
             full_at = max(full_at - every * cost, 0)
             answers.append({"bucket": {"full_at_ms": full_at}})
             continue
-        if step["event"] not in ("take", "peek") or set(step) != {"at_ms", "event", "cost"}:
-            raise Unrunnable(f"step {number} is not a take, a peek or a giving back")
-        at = step["at_ms"]
-        if isinstance(at, bool) or not isinstance(at, int):
-            raise Unrunnable(f"step {number}'s at_ms is no whole number")
-        # An instant before 1970 is 1970 to the bucket.
-        taken, after = peeked(every, burst, full_at, max(at, 0), cost)
+        taken, after = peeked(every, burst, full_at, taken_at(number, step), cost)
         if step["event"] == "take":
             full_at = after
         answers.append({"taken": taken, "bucket": {"full_at_ms": full_at}})
