@@ -22,6 +22,7 @@ import {
 } from '../src/index.ts';
 import { sent } from '../src/sent.ts';
 import { source } from '../../tools/files.ts';
+import { rejected } from '../../tools/thrown.ts';
 import { answered, answeredWith, asked, askedWith, exposed, headers, sentWith } from './make.ts';
 
 const NOTES = 'https://api.example/notes';
@@ -34,12 +35,7 @@ const stopped = () => new StoppedClock(new Date('2027-01-15T08:00:00.75Z'));
 
 /** What a test expects `promise` to fail with. */
 async function failure(promise: Promise<unknown>): Promise<Error> {
-    try {
-        await promise;
-    } catch (error) {
-        return error as Error;
-    }
-    throw new Error('it answered');
+    return (await rejected(promise)) as Error;
 }
 
 /** The {@link Unanswered} that `promise` fails with. */
