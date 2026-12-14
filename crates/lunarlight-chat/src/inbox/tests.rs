@@ -204,6 +204,17 @@ fn a_slack_command_slack_signed_is_read() {
     assert_eq!(command.reply().vendor(), Vendor::Slack);
     let shown = format!("{command:?}");
     assert!(!shown.contains("96rGlfmibIGlgcZRskXaIFfN"), "{shown}");
+    // An inbox whose response URLs are at a proxy reads a command answered
+    // there, and none answered at Slack's own.
+    let proxied = Inbox::slack().at("https://hooks.proxy.example").unwrap();
+    let there = SLACK_COMMAND.replace("hooks.slack.com", "hooks.proxy.example");
+    let read = proxied.read(Vouched::Delivery(&slack_verified()), there.as_bytes());
+    assert_eq!(read.unwrap().len(), 1);
+    let read = proxied.read(
+        Vouched::Delivery(&slack_verified()),
+        SLACK_COMMAND.as_bytes(),
+    );
+    assert_eq!(read.unwrap_err().reason(), Kind::Unread);
 }
 
 #[test]
@@ -293,6 +304,17 @@ fn a_token_checked_under_another_cloud_s_or_bot_s_rules_vouches_for_nothing() {
             .unwrap_err();
         assert_eq!(error.reason(), Kind::Unvouched, "{}", token.issuer());
     }
+    // An inbox whose services are at a proxy takes no activity that names
+    // the cloud's own, and one at the cloud's own origin takes it.
+    let proxied = Inbox::teams(BOT, Cloud::Public).unwrap();
+    let proxied = proxied.at("https://teams.proxy.example").unwrap();
+    let error = proxied.read(Vouched::Bot(&accepted), body.as_bytes());
+    assert_eq!(error.unwrap_err().reason(), Kind::Unvouched);
+    let own = Inbox::teams(BOT, Cloud::Public)
+        .unwrap()
+        .at(&public())
+        .unwrap();
+    assert!(own.read(Vouched::Bot(&accepted), body.as_bytes()).is_ok());
 }
 
 #[test]
@@ -430,7 +452,8 @@ fn a_discord_interaction_is_read_with_its_subcommands_and_options() {
                 "options": [
                     { "name": "project", "type": 3, "value": "lunar" },
                     { "name": "share", "type": 5, "value": true },
-                    { "name": "count", "type": 4, "value": 3 }
+                    { "name": "count", "type": 4, "value": 3 },
+                    { "name": "none", "type": 3, "value": null }
                 ]
             }]
         }
@@ -440,6 +463,11 @@ fn a_discord_interaction_is_read_with_its_subcommands_and_options() {
     assert_eq!(asked.option("project"), Some("lunar"));
     assert_eq!(asked.option("share"), Some("true"));
     assert_eq!(asked.option("count"), Some("3"));
+    assert_eq!(
+        asked.option("none"),
+        None,
+        "a value that is no scalar is none"
+    );
     assert_eq!(asked.user(), "80351110224678912");
     assert!(!format!("{asked:?}").contains("dG9rZW4"));
     body["data"] = json!({
@@ -475,6 +503,10 @@ fn a_discord_interaction_is_read_with_its_subcommands_and_options() {
         assert!(read(&without).is_none(), "{missing}");
     }
     assert!(discord::read(APPLICATION, b"[]").is_none());
+    assert!(
+        read(&json!({ "type": "1" })).is_none(),
+        "a kind that is no number"
+    );
 }
 
 #[test]
@@ -586,6 +618,14 @@ fn a_press_of_a_teams_card_s_button_is_a_press() {
         teams::read(origin, Some(SERVICE), body.to_string().as_bytes()),
         Ok(Interaction::Other)
     ));
+    body["value"] = json!({ "action": { "type": "Action.Execute" }, "trigger": "manual" });
+    assert!(
+        matches!(
+            teams::read(origin, Some(SERVICE), body.to_string().as_bytes()),
+            Ok(Interaction::Other)
+        ),
+        "an action with no verb is no press"
+    );
 }
 
 #[test]
@@ -784,6 +824,13 @@ fn an_answer_to_discord_edits_the_deferred_word_then_follows_it() {
         .unwrap();
     let later: Json = serde_json::from_slice(&shared[1].body).unwrap();
     assert_eq!(later.get("flags"), None);
+    // A webhook's target answers on Discord's own API.
+    let hooked = Target::discord_webhook(secret("https://discord.com/api/webhooks/1/x")).unwrap();
+    let answered = hooked.answer(asked.reply(), "Ready", Seen::Asker).unwrap();
+    assert_eq!(
+        answered[0].url.expose().as_str(),
+        format!("{hook}/messages/@original")
+    );
     let long = "word ".repeat(MOST_DISCORD_CONTENT_CHARS * MOST_ANSWER_PARTS / 5 + 1);
     assert_eq!(
         target
@@ -855,6 +902,9 @@ fn an_answer_to_teams_carries_the_bot_s_token_to_its_own_origin_alone() {
         sent,
         json!({ "type": "message", "text": "Ready", "textFormat": "markdown", "replyToId": "1700000000001" })
     );
+    let hooked = Target::teams_webhook(secret("https://h.example/x")).unwrap();
+    let error = hooked.answer(asked.reply(), "Ready", Seen::Asker);
+    assert_eq!(error.unwrap_err().reason(), Kind::Unsupported);
     let elsewhere = Target::teams_bot("https://bots.example", secret("hidden"), "19:abc").unwrap();
     assert_eq!(
         elsewhere

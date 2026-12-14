@@ -501,6 +501,16 @@ fn a_mastodon_page_finds_the_account_s_statuses_by_a_link_in_their_content() {
         ]
     );
     assert_eq!(page.next(), None);
+    // A status whose pin is no flag is not said to be pinned or not.
+    let unsure = json!([{ "id": "101", "account": { "id": "14715" }, "pinned": "yes" }]);
+    let page = mastodon()
+        .read_history(
+            &account(Vendor::Mastodon, "14715"),
+            &answer(200, &[], unsure.to_string()),
+        )
+        .unwrap();
+    let pinned: Vec<_> = page.found().iter().map(Found::pinned).collect();
+    assert_eq!(pinned, [None]);
 }
 
 #[test]
@@ -553,4 +563,13 @@ fn a_page_that_is_not_read_is_refused_and_a_refusal_read_as_one() {
             .reason(),
         Kind::Unsupported
     );
+    let unread = ntfy.read_history(&account(Vendor::Ntfy, "x"), &answer(200, &[], "{}"));
+    assert_eq!(unread.unwrap_err().reason(), Kind::Unsupported);
+    let theirs = slack().read_history(&account(Vendor::Discord, "9"), &answer(200, &[], "{}"));
+    assert_eq!(theirs.unwrap_err().reason(), Kind::BadId);
+    let listless = mastodon().read_history(
+        &account(Vendor::Mastodon, "14715"),
+        &answer(200, &[], r#"{"id":"1"}"#),
+    );
+    assert_eq!(listless.unwrap_err().reason(), Kind::Refused);
 }

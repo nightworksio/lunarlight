@@ -289,6 +289,13 @@ fn a_matrix_edit_too_long_keeps_its_fallback_short() {
     assert!(fallback.starts_with("* t"), "{fallback}");
     assert!(fallback.ends_with('\u{2026}'), "{fallback}");
     assert_eq!(edited["m.new_content"], body(&whole)["m.new_content"]);
+    // Without its formatted fallback alone, the edit fits, and its plain
+    // one is kept whole.
+    let roomy = matrix().limits(Limits::new().message(whole.body.len() - formatted));
+    let edit = roomy.edit(&roomy.cut(&post).unwrap(), 0, &message).unwrap();
+    let edited = body(&edit);
+    assert_eq!(edited.get("formatted_body"), None);
+    assert_eq!(edited["body"], body(&whole)["body"]);
     // A message cut to the very bound leaves no room for an edit's
     // wrapper, whatever its fallback.
     let short = Post::new("t", "")
@@ -597,7 +604,7 @@ fn a_matrix_room_s_pins_are_read_changed_and_written_whole() {
     assert!(!pins.holds(&c));
     let pins = pins.with(&c).with(&c).with(&posted(Vendor::Discord, "1"));
     assert_eq!(pins.events(), ["$a:m", "$b:m", "$c:m"]);
-    let pins = pins.without(&a);
+    let pins = pins.without(&a).without(&posted(Vendor::Discord, "1"));
     assert_eq!(pins.events(), ["$b:m", "$c:m"]);
     let write = target.repin(&pins).unwrap();
     assert_eq!(write.method, Method::Put);
