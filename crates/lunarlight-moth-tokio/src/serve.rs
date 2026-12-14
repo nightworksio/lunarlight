@@ -15,7 +15,7 @@ use hyper::service::service_fn;
 use hyper_util::rt::{TokioExecutor, TokioIo};
 use hyper_util::server::conn::auto::Builder;
 use hyper_util::server::graceful::GracefulShutdown;
-use lunarlight_moth::{App, Level};
+use lunarlight_moth::{App, Level, Then};
 use lunarlight_port::{Raced, first};
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::net::{TcpListener, TcpStream};
@@ -24,11 +24,17 @@ use tokio::task::JoinSet;
 
 use crate::body::respond;
 use crate::notes::Notes;
+use crate::task::stopped;
 
 /// How long a listener that failed to accept a connection rests before it
 /// tries again: a process out of file descriptors fails every accept until
 /// a connection closes, and trying again at once would only spin.
 const ACCEPT_PAUSE: Duration = Duration::from_secs(1);
+
+/// How often a process asks its application for the work it does once it
+/// has answered: what is due by then, such as a batch of spans whose oldest
+/// has waited its most, waits no longer than this past it.
+const AFTERWARDS: Duration = Duration::from_secs(1);
 
 /// What hands over the connections a process accepts.
 pub(crate) trait Listener {
@@ -64,6 +70,10 @@ pub(crate) struct Background {
 /// no other: an idle one closes at once, one in HTTP/1.1 closes after its
 /// answer, and one in HTTP/2 says so to its client and finishes its
 /// streams.
+///
+/// The work `app` does once it has answered is done each second, beside
+/// the connections, and once more as the process stops, within the grace,
+/// for all that is held.
 pub(crate) async fn serve<C, L>(
     app: Arc<App<C>>,
     mut listener: L,
@@ -78,6 +88,11 @@ pub(crate) async fn serve<C, L>(
     let builder = builder();
     let graceful = GracefulShutdown::new();
     let mut connections = JoinSet::new();
+    let mut after = JoinSet::new();
+    after.spawn(afterwards(
+        Arc::clone(&app),
+        background.stopping.subscribe(),
+    ));
     let mut stop = pin!(stop);
     loop {
         let accepted = first(stop.as_mut(), listener.accept()).await;
@@ -125,6 +140,11 @@ pub(crate) async fn serve<C, L>(
         graceful.shutdown().await;
         while connections.join_next().await.is_some() {}
         while tasks.join_next().await.is_some() {}
+        while after.join_next().await.is_some() {}
+        // The process ends once this is done, so what is held is done now.
+        if let Some(work) = app.afterwards(Then::Stops) {
+            work.await;
+        }
     };
     let raced = first(drained, tokio::time::sleep(grace)).await;
     match raced {
@@ -138,6 +158,25 @@ pub(crate) async fn serve<C, L>(
                 background.tasks.len()
             ),
         ),
+    }
+}
+
+/// Does the work `app` does once it has answered, as each [`AFTERWARDS`]
+/// passes, until `told` says the process stops: what is due by then, as
+/// the process goes on.
+///
+/// The work is asked for on a timer, not after each answer, so a process
+/// that answers many requests at once sends what they kept together; and
+/// once more as the process stops, by [`serve`], for all that is held.
+async fn afterwards<C: Send + Sync + 'static>(app: Arc<App<C>>, told: watch::Receiver<bool>) {
+    let mut stop = pin!(stopped(told));
+    loop {
+        if let Raced::One(()) = first(stop.as_mut(), tokio::time::sleep(AFTERWARDS)).await {
+            return;
+        }
+        if let Some(work) = app.afterwards(Then::Runs) {
+            work.await;
+        }
     }
 }
 

@@ -1,7 +1,8 @@
 use std::collections::VecDeque;
 use std::sync::Arc;
 
-use lunarlight_moth::App;
+use lunarlight_moth::{After, App};
+use lunarlight_port::Boxed;
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _, DuplexStream, duplex};
 use tokio::sync::{mpsc, oneshot};
 
@@ -213,4 +214,32 @@ async fn the_work_beside_the_connections_is_told_to_stop_and_waited_for() {
     .await;
     finishing.await.unwrap();
     assert_eq!(said.recv().await.unwrap(), "info stopped");
+}
+
+/// What sends a test what each host said it does then, as its work is
+/// done.
+struct Told(mpsc::UnboundedSender<Then>);
+
+impl After for Told {
+    fn after(&self, then: Then) -> Option<Boxed<'static, ()>> {
+        let told = self.0.clone();
+        Some(Box::pin(async move {
+            told.send(then).ok();
+        }))
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_work_after_the_answers_is_done_each_second_and_once_more_as_the_process_stops() {
+    let (told, mut telling) = mpsc::unbounded_channel();
+    let app = hello().after(Told(told));
+    let (notes, _said) = sent();
+    let stop = tokio::time::sleep(Duration::from_millis(2_500));
+    let listener = Given(VecDeque::new());
+    serve(Arc::new(app), listener, stop, idle(), SECOND, &notes).await;
+    let mut thens = Vec::new();
+    while let Ok(then) = telling.try_recv() {
+        thens.push(then);
+    }
+    assert_eq!(thens, [Then::Runs, Then::Runs, Then::Stops]);
 }
