@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "app-attest/configuration/not-json",
+  "input": {
+    "configuration": "{\"app_ids\":"
+  },
+  "expect": {
+    "error": "configuration"
+  }
+}

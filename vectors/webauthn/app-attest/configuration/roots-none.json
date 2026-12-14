@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "app-attest/configuration/roots-none",
+  "input": {
+    "configuration": "{\"app_ids\":[\"1234567890.com.example.myapp\"],\"roots\":[]}"
+  },
+  "expect": {
+    "error": "roots"
+  }
+}

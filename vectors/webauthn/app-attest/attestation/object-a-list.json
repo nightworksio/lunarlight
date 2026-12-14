@@ -1,0 +1,14 @@
+{
+  "component": "webauthn",
+  "case": "app-attest/attestation/object-a-list",
+  "input": {
+    "configuration": "{\"app_ids\":[\"1234567890.com.example.myapp\"]}",
+    "key_id": "zgSY9YSD-7TaDXssY6WlOPVS1K3Lmk-pFhlcSWE-ZV0",
+    "attestation": "gW9hcHBsZS1hcHBhdHRlc3Q",
+    "client_data_hash": "ZXhhbXBsZV9zZXJ2ZXJfY2hhbGxlbmdl",
+    "now": 1776800000
+  },
+  "expect": {
+    "error": "attestation_object"
+  }
+}

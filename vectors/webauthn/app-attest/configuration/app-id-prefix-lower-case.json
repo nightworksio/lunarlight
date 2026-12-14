@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "app-attest/configuration/app-id-prefix-lower-case",
+  "input": {
+    "configuration": "{\"app_ids\":[\"abcde12345.com.example.myapp\"]}"
+  },
+  "expect": {
+    "error": "app_id"
+  }
+}

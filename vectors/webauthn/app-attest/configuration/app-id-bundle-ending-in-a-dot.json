@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "app-attest/configuration/app-id-bundle-ending-in-a-dot",
+  "input": {
+    "configuration": "{\"app_ids\":[\"1234567890.com.example.\"]}"
+  },
+  "expect": {
+    "error": "app_id"
+  }
+}

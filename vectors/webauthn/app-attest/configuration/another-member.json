@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "app-attest/configuration/another-member",
+  "input": {
+    "configuration": "{\"app_ids\":[\"1234567890.com.example.myapp\"],\"team\":\"1234567890\"}"
+  },
+  "expect": {
+    "error": "configuration"
+  }
+}

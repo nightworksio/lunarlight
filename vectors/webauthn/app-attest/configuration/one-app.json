@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "app-attest/configuration/one-app",
+  "input": {
+    "configuration": "{\"app_ids\":[\"1234567890.com.example.myapp\"]}"
+  },
+  "expect": {
+    "ok": true
+  }
+}

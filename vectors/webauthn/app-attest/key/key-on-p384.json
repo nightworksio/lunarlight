@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "app-attest/key/key-on-p384",
+  "input": {
+    "key": "{\"app_id\":\"1234567890.com.example.myapp\",\"counter\":5,\"environment\":\"production\",\"key\":\"BMfOKiYHDrLzFkDDDH7sIOeO45QeDL_cdzk80at2uyEjgqNhOU3BvdiMQ1tMXt_HJ5jEvwPErcOBE-GtKKOSMbb0BQWT-TLirSnpbrjbFU5vj6bshhY70jW7g1zTBI4HQA\",\"key_id\":\"Gv8rcGUVF3hQVCHiRuWSoGvMZr3y6BgfMtOuH5hhNFE\"}"
+  },
+  "expect": {
+    "error": "app_key"
+  }
+}

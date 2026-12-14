@@ -1,0 +1,13 @@
+{
+  "component": "webauthn",
+  "case": "app-attest/assertion/auth-data-short",
+  "input": {
+    "configuration": "{\"app_ids\":[\"1234567890.com.example.myapp\"],\"roots\":[\"MIIBwzCCAWigAwIBAgIUD8YwfMU1qYMcWTZroTHMXRts7d0wCgYIKoZIzj0EAwIwPzEgMB4GA1UEAwwXQXBwIEF0dGVzdCB2ZWN0b3JzIHJvb3QxGzAZBgNVBAoMEkx1bmFybGlnaHQgdmVjdG9yczAeFw0yNjAxMDEwMDAwMDBaFw00NjAxMDEwMDAwMDBaMD8xIDAeBgNVBAMMF0FwcCBBdHRlc3QgdmVjdG9ycyByb290MRswGQYDVQQKDBJMdW5hcmxpZ2h0IHZlY3RvcnMwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAAQXR3Uo3+zpVbd1jRPStXu9QLz4cbLnt65Oi2RfrWGfj6f6XMUqij5iVcivLrq1UYnZ0AwyWFvrybOnB79G8kINo0IwQDAdBgNVHQ4EFgQU76jeNl3mKG8oD0+ullr8toblziMwDwYDVR0TAQH/BAUwAwEB/zAOBgNVHQ8BAf8EBAMCAQYwCgYIKoZIzj0EAwIDSQAwRgIhAO1ht5pNIwOaDgA7xyB/0P1HH7QHE8G1Kr2+djatM3s4AiEAxmSe+BVnJJPEdfR13c5rlhIkrIdu+f40LhQR45lK7z4=\"]}",
+    "key": "{\"app_id\":\"1234567890.com.example.myapp\",\"counter\":0,\"environment\":\"production\",\"key\":\"BDcaE1AJtpCUlaNdIQUmayOQpzbsri_l1nMtR569UcDUA8H1y7CKT1JIijCL2UMz96-Sxdi5JXUFaTqH5wSQPzA\",\"key_id\":\"PfeD87jt2gMZfo3olqbqveswLMu36ZEEvyusHFDVbXo\"}",
+    "assertion": "omlzaWduYXR1cmVYRzBFAiBDqkXUKCEwmT3qYNQ6EREbkfwlincWpxQyJx4USPwTtQIhAOW1FIxzpu0UjcREghY-VYb0KwkNKL8gCCFibS2zm7OJcWF1dGhlbnRpY2F0b3JEYXRhWCT0Rm1o-R62wQYgy35jxygyRGhe4dZGe1QWDnUxcgV_AwAAAAA",
+    "client_data_hash": "pN0UQu2tYaPhVBJsuR7FxPUYOJ8UEM40vlnmorcZguc"
+  },
+  "expect": {
+    "error": "authenticator_data"
+  }
+}

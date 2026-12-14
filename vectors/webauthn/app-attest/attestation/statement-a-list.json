@@ -1,0 +1,14 @@
+{
+  "component": "webauthn",
+  "case": "app-attest/attestation/statement-a-list",
+  "input": {
+    "configuration": "{\"app_ids\":[\"1234567890.com.example.myapp\"]}",
+    "key_id": "zgSY9YSD-7TaDXssY6WlOPVS1K3Lmk-pFhlcSWE-ZV0",
+    "attestation": "o2NmbXRvYXBwbGUtYXBwYXR0ZXN0Z2F0dFN0bXSAaGF1dGhEYXRhWOL0Rm1o-R62wQYgy35jxygyRGhe4dZGe1QWDnUxcgV_A0AAAAAAYXBwYXR0ZXN0AAAAAAAAAAAgzgSY9YSD-7TaDXssY6WlOPVS1K3Lmk-pFhlcSWE-ZV2lAQIDJiABIVggQzJUSs8yPbd0RDyq8zn1bn6VxyT6wsFCWfNl4kRWULIiWCC1-yhbz1Sby2BZRBLnaCokJ-6tqftS3-0LGrF-0J-pvaJ3YXBwbGVfYnVuZGxlX3ZlcnNpb25fMDFhMXgcYXBwbGVfdmFsaWRhdGlvbl9jYXRlZ29yeV8wMUQBAAAA",
+    "client_data_hash": "ZXhhbXBsZV9zZXJ2ZXJfY2hhbGxlbmdl",
+    "now": 1776800000
+  },
+  "expect": {
+    "error": "attestation_object"
+  }
+}

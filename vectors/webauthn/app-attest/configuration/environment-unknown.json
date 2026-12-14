@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "app-attest/configuration/environment-unknown",
+  "input": {
+    "configuration": "{\"app_ids\":[\"1234567890.com.example.myapp\"],\"environments\":[\"staging\"]}"
+  },
+  "expect": {
+    "error": "configuration"
+  }
+}

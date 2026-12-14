@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "app-attest/configuration/app-id-twice",
+  "input": {
+    "configuration": "{\"app_ids\":[\"1234567890.com.example.myapp\",\"1234567890.com.example.myapp\"]}"
+  },
+  "expect": {
+    "error": "app_id"
+  }
+}

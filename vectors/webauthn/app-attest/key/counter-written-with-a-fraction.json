@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "app-attest/key/counter-written-with-a-fraction",
+  "input": {
+    "key": "{\"app_id\":\"1234567890.com.example.myapp\",\"counter\":5.0,\"environment\":\"production\",\"key\":\"BDcaE1AJtpCUlaNdIQUmayOQpzbsri_l1nMtR569UcDUA8H1y7CKT1JIijCL2UMz96-Sxdi5JXUFaTqH5wSQPzA\",\"key_id\":\"PfeD87jt2gMZfo3olqbqveswLMu36ZEEvyusHFDVbXo\"}"
+  },
+  "expect": {
+    "error": "app_key"
+  }
+}

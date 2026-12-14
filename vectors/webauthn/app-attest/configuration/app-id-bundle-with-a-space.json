@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "app-attest/configuration/app-id-bundle-with-a-space",
+  "input": {
+    "configuration": "{\"app_ids\":[\"1234567890.com.example app\"]}"
+  },
+  "expect": {
+    "error": "app_id"
+  }
+}

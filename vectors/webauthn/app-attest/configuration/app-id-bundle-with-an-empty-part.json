@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "app-attest/configuration/app-id-bundle-with-an-empty-part",
+  "input": {
+    "configuration": "{\"app_ids\":[\"1234567890.com..myapp\"]}"
+  },
+  "expect": {
+    "error": "app_id"
+  }
+}

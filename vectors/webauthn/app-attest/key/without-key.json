@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "app-attest/key/without-key",
+  "input": {
+    "key": "{\"app_id\":\"1234567890.com.example.myapp\",\"counter\":5,\"environment\":\"production\",\"key_id\":\"PfeD87jt2gMZfo3olqbqveswLMu36ZEEvyusHFDVbXo\"}"
+  },
+  "expect": {
+    "error": "app_key"
+  }
+}

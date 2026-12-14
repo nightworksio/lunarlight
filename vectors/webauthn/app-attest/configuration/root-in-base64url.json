@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "app-attest/configuration/root-in-base64url",
+  "input": {
+    "configuration": "{\"app_ids\":[\"1234567890.com.example.myapp\"],\"roots\":[\"MIIBwzCCAWigAwIBAgIUD8YwfMU1qYMcWTZroTHMXRts7d0wCgYIKoZIzj0EAwIwPzEgMB4GA1UEAwwXQXBwIEF0dGVzdCB2ZWN0b3JzIHJvb3QxGzAZBgNVBAoMEkx1bmFybGlnaHQgdmVjdG9yczAeFw0yNjAxMDEwMDAwMDBaFw00NjAxMDEwMDAwMDBaMD8xIDAeBgNVBAMMF0FwcCBBdHRlc3QgdmVjdG9ycyByb290MRswGQYDVQQKDBJMdW5hcmxpZ2h0IHZlY3RvcnMwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAAQXR3Uo3-zpVbd1jRPStXu9QLz4cbLnt65Oi2RfrWGfj6f6XMUqij5iVcivLrq1UYnZ0AwyWFvrybOnB79G8kINo0IwQDAdBgNVHQ4EFgQU76jeNl3mKG8oD0-ullr8toblziMwDwYDVR0TAQH_BAUwAwEB_zAOBgNVHQ8BAf8EBAMCAQYwCgYIKoZIzj0EAwIDSQAwRgIhAO1ht5pNIwOaDgA7xyB_0P1HH7QHE8G1Kr2-djatM3s4AiEAxmSe-BVnJJPEdfR13c5rlhIkrIdu-f40LhQR45lK7z4\"]}"
+  },
+  "expect": {
+    "error": "roots"
+  }
+}

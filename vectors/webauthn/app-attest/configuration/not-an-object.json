@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "app-attest/configuration/not-an-object",
+  "input": {
+    "configuration": "[\"1234567890.com.example.myapp\"]"
+  },
+  "expect": {
+    "error": "configuration"
+  }
+}

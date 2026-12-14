@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "app-attest/key/key-compressed",
+  "input": {
+    "key": "{\"app_id\":\"1234567890.com.example.myapp\",\"counter\":5,\"environment\":\"production\",\"key\":\"AjcaE1AJtpCUlaNdIQUmayOQpzbsri_l1nMtR569UcDU\",\"key_id\":\"VnrkmBHoqketbjOk2oIaeEpyPRVSr9awNER4nolRq2U\"}"
+  },
+  "expect": {
+    "error": "app_key"
+  }
+}

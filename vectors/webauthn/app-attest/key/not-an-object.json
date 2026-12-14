@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "app-attest/key/not-an-object",
+  "input": {
+    "key": "[]"
+  },
+  "expect": {
+    "error": "app_key"
+  }
+}

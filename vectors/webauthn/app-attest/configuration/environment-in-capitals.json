@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "app-attest/configuration/environment-in-capitals",
+  "input": {
+    "configuration": "{\"app_ids\":[\"1234567890.com.example.myapp\"],\"environments\":[\"Production\"]}"
+  },
+  "expect": {
+    "error": "configuration"
+  }
+}

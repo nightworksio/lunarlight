@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "app-attest/configuration/environment-twice",
+  "input": {
+    "configuration": "{\"app_ids\":[\"1234567890.com.example.myapp\"],\"environments\":[\"production\",\"production\"]}"
+  },
+  "expect": {
+    "error": "configuration"
+  }
+}

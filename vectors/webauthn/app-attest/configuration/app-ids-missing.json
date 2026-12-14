@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "app-attest/configuration/app-ids-missing",
+  "input": {
+    "configuration": "{\"environments\":[\"production\"]}"
+  },
+  "expect": {
+    "error": "configuration"
+  }
+}
