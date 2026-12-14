@@ -124,3 +124,72 @@ fn the_port_answers_what_the_plain_methods_answer() {
     assert_eq!(opened.expose().as_slice(), b"ghs_minted");
     assert_eq!(KEY_LENGTH, 32);
 }
+
+/// `ghs_minted` sealed with ChaCha20-Poly1305 by libsodium, under the key
+/// HKDF-SHA256 derives from `the App's key` for `token`, bound to `bound`,
+/// its nonce the bytes 0 to 11.
+const SEALED_WITH_CHACHA: &str =
+    "000102030405060708090a0b990537119b7c72ae4ea1e3118a86a97cec3f8508567eafd1a1d3";
+
+#[test]
+fn a_value_is_sealed_with_chacha20_poly1305_as_libsodium_seals_it() {
+    let nonce: Vec<u8> = (0..12).collect();
+    let chosen = RustCrypto::new(FakeRandom::of(nonce));
+    let key = key("the App's key");
+    let token = Sealing::new("token", b"bound").with_cipher(Cipher::ChaCha20Poly1305);
+    let sealed = chosen.sealed(&key, token, b"ghs_minted").unwrap();
+    assert_eq!(hex(&sealed), SEALED_WITH_CHACHA);
+    let opened = chosen.opened(&key, token, &sealed).unwrap();
+    assert_eq!(opened.expose().as_slice(), b"ghs_minted");
+}
+
+#[test]
+fn a_value_opens_only_with_the_cipher_it_was_sealed_with() {
+    let pure = pure();
+    let key = key("the App's key");
+    let aes = Sealing::new("token", b"bound");
+    let chacha = aes.with_cipher(Cipher::ChaCha20Poly1305);
+    let refused = Err(CryptoError::Unsealed {
+        name: Some("APP".to_owned()),
+    });
+    for (with, other) in [(aes, chacha), (chacha, aes)] {
+        let sealed = pure.sealed(&key, with, b"ghs_minted").unwrap();
+        assert_eq!(sealed.len(), NONCE_LENGTH + 10 + TAG_LENGTH);
+        assert_eq!(
+            pure.opened(&key, with, &sealed).unwrap().expose().as_slice(),
+            b"ghs_minted"
+        );
+        assert_eq!(pure.opened(&key, other, &sealed).map(drop), refused);
+        for at in [0, NONCE_LENGTH, sealed.len() - 1] {
+            let mut changed = sealed.clone();
+            changed[at] ^= 1;
+            assert_eq!(pure.opened(&key, with, &changed).map(drop), refused);
+        }
+        assert_eq!(
+            pure.opened(&key, with, &sealed[..NONCE_LENGTH + TAG_LENGTH - 1])
+                .map(drop),
+            refused
+        );
+    }
+}
+
+/// RFC 8439's own example of its AEAD (section 2.8.2), so the cipher a
+/// value is sealed with is the one the RFC defines.
+#[test]
+fn chacha20_poly1305_is_rfc_8439_s() {
+    let key: Vec<u8> = (0x80..=0x9f).collect();
+    let nonce = unhex("070000004041424344454647").unwrap();
+    let bound = unhex("50515253c0c1c2c3c4c5c6c7").unwrap();
+    let plain = b"Ladies and Gentlemen of the class of '99: If I could offer you only one tip for the future, sunscreen would be it.";
+    let mut buffer = plain.to_vec();
+    let cipher = ChaCha20Poly1305::new_from_slice(&key).unwrap();
+    let nonce: &Nonce<ChaCha20Poly1305> = nonce.as_slice().try_into().unwrap();
+    let tag = cipher
+        .encrypt_inout_detached(nonce, &bound, InOutBuf::from(buffer.as_mut_slice()))
+        .unwrap();
+    assert_eq!(
+        hex(&buffer),
+        "d31a8d34648e60db7b86afbc53ef7ec2a4aded51296e08fea9e2b5a736ee62d63dbea45e8ca9671282fafb69da92728b1a71de0a9e060b2905d6a5b67ecd3b3692ddbd7f2d778b8c9803aee328091b58fab324e4fad675945585808b4831d7bc3ff4def08e4b7a9de576d26586cec64b6116"
+    );
+    assert_eq!(hex(&tag), "1ae10b594f09e26a7e902ecbd0600691");
+}

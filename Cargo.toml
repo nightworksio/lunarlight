@@ -264,6 +264,10 @@ ml-dsa = { version = "0.1", default-features = false }
 ed25519-dalek = { version = "3", default-features = false, features = ["pkcs8", "zeroize"] }
 # What a sealed value is: AES-256-GCM under a key HKDF-SHA256 derives.
 aes-gcm = { version = "0.11", default-features = false, features = ["aes", "zeroize"] }
+# ChaCha20-Poly1305 (RFC 8439), the other cipher a value is sealed with, for
+# a host without AES in its instructions. In the same family, on the
+# `aead` and `poly1305` above.
+chacha20poly1305 = { version = "0.11", default-features = false, features = ["zeroize"] }
 hkdf = { version = "0.13", default-features = false }
 # What a libsodium sealed box is written with: X25519 on the curve
 # `ed25519-dalek` already brings, HSalsa20 and XSalsa20, Poly1305, and

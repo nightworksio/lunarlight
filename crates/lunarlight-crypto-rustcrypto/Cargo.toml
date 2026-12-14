@@ -34,8 +34,8 @@ sha1 = ["dep:sha1", "rsa"]
 # Bodies sealed in RFC 8188's aes128gcm content coding, and Web Push's
 # messages in it (RFC 8291), and opened again.
 push = ["dep:aes-gcm", "dep:hkdf", "dep:lunarlight-bytes", "ecdh"]
-# Sealing and opening values.
-seal = ["dep:aes-gcm", "dep:hkdf", "dep:lunarlight-secret", "dep:zeroize"]
+# Sealing and opening values, with AES-256-GCM or ChaCha20-Poly1305.
+seal = ["dep:aes-gcm", "dep:chacha20poly1305", "dep:hkdf", "dep:lunarlight-secret", "dep:zeroize"]
 # Sealing values in libsodium's sealed box, and opening them.
 sealed-box = [
   "dep:blake2",
@@ -53,6 +53,8 @@ sealed-box = [
 aes-gcm = { workspace = true, optional = true }
 # The nonce of a sealed box.
 blake2 = { workspace = true, optional = true }
+# What a value is sealed with on a host without AES in its instructions.
+chacha20poly1305 = { workspace = true, optional = true }
 # A signature over the hash of the other curve, its nonce derived by RFC
 # 6979 with that hash.
 ecdsa = { workspace = true, optional = true }
