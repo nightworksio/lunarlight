@@ -58,6 +58,7 @@
         },
         {
           "status": 200,
+          "headers": [],
           "body": null
         }
       ],

@@ -65,10 +65,12 @@
       "answers": [
         {
           "status": 200,
+          "headers": [],
           "body": "x"
         },
         {
           "status": 200,
+          "headers": [],
           "body": "y"
         }
       ],

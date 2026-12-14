@@ -97,14 +97,17 @@
       "answers": [
         {
           "status": 200,
+          "headers": [],
           "body": "wait"
         },
         {
           "status": 200,
+          "headers": [],
           "body": "done"
         },
         {
           "status": 200,
+          "headers": [],
           "body": "done"
         },
         null

@@ -43,6 +43,7 @@
       "answers": [
         {
           "status": 200,
+          "headers": [],
           "body": "x"
         }
       ],

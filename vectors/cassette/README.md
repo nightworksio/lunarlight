@@ -40,8 +40,12 @@ of the format is misspelt, a kind of failure or a reason a body is left out,
 | `in_order` | There, and `true`, where only the next exchange answers, or with `repeating` also the one that answered last: a request out of turn is one the cassette holds no answer to. |
 | `matching` | There where the test says which requests are the same: `paths` are templates, `query` the keys that are compared, `headers` the headers that are. |
 
-`expect.ok` has the `answers`: a `status` and a `body`, which is `null` where the
-cassette does not hold it, or a `failure`, or `null` where nothing matched.
+`expect.ok` has the `answers`: a `status`, the `headers`, each its name and its
+value as the cassette holds it, a cookie and a header no rule knows among them,
+and a `body`, which is `null` where the cassette does not hold it; or a
+`failure`, or `null` where nothing matched. A vector's headers are in lower
+case, in the order of their names and each once, which is how a `fetch`
+`Response` answers them.
 `unmatched` is how many requests that were, and `unused` has the place of each
 exchange that had to be asked for and was not.
 

@@ -103,15 +103,18 @@
       "answers": [
         {
           "status": 200,
+          "headers": [],
           "body": "wait"
         },
         null,
         {
           "status": 200,
+          "headers": [],
           "body": "other"
         },
         {
           "status": 200,
+          "headers": [],
           "body": "done"
         },
         null

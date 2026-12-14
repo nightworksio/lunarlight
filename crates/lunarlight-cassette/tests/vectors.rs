@@ -159,7 +159,16 @@ mod runner {
                 .finish()
                 .map_or_else(|strayed| strayed.unmatched().len(), |()| 0);
             answers.push(match answer {
-                Ok(response) => json!({ "status": response.status, "body": text(response) }),
+                Ok(response) => {
+                    // Each header as the cassette holds it, whatever the
+                    // `http` rule would show of it.
+                    let headers: Vec<(String, String)> = response
+                        .headers
+                        .iter()
+                        .map(|(name, value)| (name.clone(), value.expose().as_str().to_owned()))
+                        .collect();
+                    json!({ "status": response.status, "headers": headers, "body": text(response) })
+                }
                 Err(_) if unmatched > before => Value::Null,
                 Err(error) => json!({ "failure": error.unanswered().name() }),
             });
