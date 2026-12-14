@@ -44,7 +44,7 @@ function refused(read: unknown): [string, number] {
     if (!(read instanceof RpcInvalid)) {
         throw new Error('it was read');
     }
-    return [read.flaw, read.at];
+    return [read.reason, read.at];
 }
 
 describe('a call', () => {

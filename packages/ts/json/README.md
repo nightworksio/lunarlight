@@ -81,8 +81,8 @@ settings.text(); // "editor" made, then filled, each line indented by four as "t
   received and what a client was answered from a `Document`, one envelope or
   a batch: a request with its method, its parameters as the document's own
   value and its id, an answer with its result or its fault, or an
-  `RpcInvalid` that names its flaw, the byte it is at and the id a reply to
-  it repeats.
+  `RpcInvalid` that names its flaw as its `reason`, the byte it is at and
+  the id a reply to it repeats.
 
 `JSON.parse` keeps the last of two keys without a word, reads a number as a
 double that loses what was written, and says where it stopped in words of its

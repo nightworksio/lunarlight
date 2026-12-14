@@ -330,7 +330,7 @@ function batched<T>(read: RpcBatched<T | RpcInvalid>, shown: (one: T) => unknown
         one instanceof RpcInvalid
             ? {
                   invalid: {
-                      flaw: one.flaw,
+                      flaw: one.reason,
                       at: one.at,
                       version: one.version,
                       id: idShown(one.id),

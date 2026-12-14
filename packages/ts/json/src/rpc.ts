@@ -163,18 +163,18 @@ export type RpcFlaw =
     | 'empty';
 
 /**
- * An envelope that is no JSON-RPC one: its flaw, the byte of the text it is at, the version a reply
- * to it is written in, and its id where one was read before the flaw was found.
+ * An envelope that is no JSON-RPC one: its flaw as its `reason`, the byte of the text it is at, the
+ * version a reply to it is written in, and its id where one was read before the flaw was found.
  */
 export class RpcInvalid {
-    readonly flaw: RpcFlaw;
+    readonly reason: RpcFlaw;
     readonly at: number;
     readonly version: RpcVersion;
     readonly id: RpcId | undefined;
 
     /** @internal */
-    constructor(flaw: RpcFlaw, at: number, version: RpcVersion, id: RpcId | undefined) {
-        this.flaw = flaw;
+    constructor(reason: RpcFlaw, at: number, version: RpcVersion, id: RpcId | undefined) {
+        this.reason = reason;
         this.at = at;
         this.version = version;
         this.id = id;
