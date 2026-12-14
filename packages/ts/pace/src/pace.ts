@@ -15,6 +15,14 @@ import {
 import { Budget, type Spent } from './budget.ts';
 import { waited } from './sent.ts';
 
+/** How many bytes `body` is, a text's counted in UTF-8: none, where there is no body. */
+function bytesOf(body: HttpResponse['body']): number {
+    if (body === null) {
+        return 0;
+    }
+    return typeof body === 'string' ? byteLength(body) : body.length;
+}
+
 /**
  * Any sender, sending no faster than a `Rate` and no more than a {@link Budget}. Its
  * {@link Pace.send} is a sender itself, so whatever takes one takes it, and it takes any, a
@@ -123,8 +131,7 @@ export class Pace {
             }
         }
         const response = await this.#send(request, sending);
-        const { body } = response;
-        this.#read += body === null ? 0 : typeof body === 'string' ? byteLength(body) : body.length;
+        this.#read += bytesOf(response.body);
         return response;
     };
 

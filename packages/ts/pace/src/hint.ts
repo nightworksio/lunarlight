@@ -95,7 +95,10 @@ export class Hint {
 /** The value `response`'s body says, or nothing where it has none or it is not JSON as UTF-8. */
 function rootOf(response: HttpResponse): Node | undefined {
     const { body } = response;
-    const text = typeof body === 'string' ? body : body === null ? undefined : textOf(body);
+    if (body === null) {
+        return undefined;
+    }
+    const text = typeof body === 'string' ? body : textOf(body);
     if (text === undefined) {
         return undefined;
     }
