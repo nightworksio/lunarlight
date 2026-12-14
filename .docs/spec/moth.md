@@ -820,6 +820,31 @@ it an OpenAPI 3.1 document, a diff against the contract last released that
 fails a change that would break a client, and a client in Rust,
 TypeScript, PHP and Python through `codegen`'s emitters (P9.93).
 
+A type a route reads or answers with implements `Typed`: its name, its
+JSON Schema in `schema`'s subset, and the types it names. The core keeps
+no word of a handler's types, so an application describes each route a
+client calls with `describe`, after it adds the route, and an operation
+that names no route of the application is refused. The contract is one
+document of those types, which `schema` reads into its model. A type's
+name is a type's name in all four languages, and a body or an answer is
+an object, so that a client names each type it sends and a body can gain
+a field without breaking one. An operation answers with one success
+status, and a client takes any status from 200 to 299 as one.
+
+The contract is written as an OpenAPI 3.1 document of paths, JSON bodies,
+the one success status, an RFC 9457 problem as every other answer, and
+the types as its components. It reads back the documents it writes, so
+the contract released is kept as that file.
+
+`diff` fails a change that breaks a client: an operation removed, a body
+newly read or of another type, an answer gone or of another type, a query
+newly required, or a change of a type that breaks a client writing it
+in a body or reading it in an answer.
+
+A client in Rust, TypeScript, PHP and Python takes its types from
+`codegen` and sends each operation through a transport its caller hands
+in.
+
 ## Testing
 
 A test host runs the whole application in the test's own process, with
