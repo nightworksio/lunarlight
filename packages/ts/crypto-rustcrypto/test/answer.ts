@@ -2,8 +2,9 @@
 // workerd, as the Rust crate's `tests/vectors.rs` describes it: the signature, or whether it holds,
 // and the refusals of the ports; every case of the agreement, the sealed values, the push messages
 // and the coding;
-// VAPID's tokens, signed here and checked by the key, since ECDSA's signature is random; and the
-// chains of `x509/chain/` and the tokens of `x5c/`, whose signatures are checked here.
+// VAPID's tokens, signed here and checked by the key, since ECDSA's signature is random; the
+// chains of `x509/chain/` and the tokens of `x5c/`, whose signatures are checked here; the
+// certificates of `x509/make/`, signed here; and the bundles of `pkcs12/`, written here.
 
 import { type Bytes, base64, fromBase64, utf8 } from '@nightworksio/lunarlight-bytes';
 import {
@@ -13,6 +14,7 @@ import {
     Claims,
     Compact,
     Jwk,
+    PrivateKey,
     PublicKey,
     SharedKey,
     Subject,
@@ -24,7 +26,10 @@ import {
     fromBase64url,
     ALGORITHMS,
     type Algorithm,
+    curveOf,
+    der,
     fromJws,
+    signatureFromDer,
     vapidAuthorization,
     vapidToken,
     x509,
@@ -33,8 +38,10 @@ import { Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
 
 import { type Fields, drawing, fields, list, text } from '../../tools/vectors.ts';
 import {
+    type Bundling,
     agreed,
     agreementPublic,
+    bundled,
     open,
     openCoded,
     openPush,
@@ -99,6 +106,33 @@ export async function answer(input: Fields): Promise<unknown> {
             check,
         );
         return base64(own.der());
+    }
+    if (path.startsWith('x509/make/')) {
+        return made(
+            fields(input, [
+                'case',
+                'key',
+                'names',
+                'common_name',
+                'not_before',
+                'not_after',
+                'purposes',
+                'algorithm',
+            ]),
+        );
+    }
+    if (path.startsWith('pkcs12/')) {
+        return bundle(
+            fields(input, [
+                'case',
+                'certificate',
+                'key',
+                'password',
+                'name',
+                'iterations',
+                'drawn',
+            ]),
+        );
     }
     if (path.startsWith('vapid/token/')) {
         return vapid(fields(input, ['case', 'key', 'audience', 'subject', 'now', 'lifetime']));
@@ -246,6 +280,73 @@ async function chained(input: Fields): Promise<unknown> {
     }
     await check.verify(verify, certificates(input['chain']));
     return true;
+}
+
+/**
+ * What `x509/make/` answers: the certificate's signed part, and its signature where it is not
+ * ECDSA's, which is drawn here. Its signature holds by its key over its signed part alone.
+ */
+async function made(input: Fields): Promise<unknown> {
+    const key = Jwk.readSecret(Secret.of(JSON.stringify(input['key']))).private() ?? never();
+    let asked = x509.SelfSigned.of(list(input['names']).map(named));
+    if ('common_name' in input) {
+        asked = asked.withCommonName(text(input['common_name']));
+    }
+    if ('not_before' in input) {
+        asked = asked.holding(Number(input['not_before']), Number(input['not_after']));
+    }
+    if ('purposes' in input) {
+        asked = asked.forPurposes(
+            list(input['purposes']).map((purpose) => purposeOf(text(purpose))),
+        );
+    }
+    if ('algorithm' in input) {
+        asked = asked.signedUnder(algorithmOf(text(input['algorithm'])));
+    }
+    const certificate = await asked.sign(sign, publicOf, key);
+    const whole = new der.Reader(der.whole(certificate.der(), der.SEQUENCE));
+    const signed = whole.any()?.encoded ?? never();
+    whole.element(der.SEQUENCE);
+    const written = der.bits(whole.element(der.BIT_STRING)) ?? never();
+    const algorithm = certificate.signedWith(certificate.key()) ?? never();
+    const curve = curveOf(key.kind());
+    const signature = curve === undefined ? written : (signatureFromDer(curve, written) ?? never());
+    const holds = (message: Bytes): Promise<boolean> =>
+        verify(algorithm, certificate.key(), message, signature);
+    if (!(await holds(signed)) || (await holds(utf8('another message')))) {
+        throw new TypeError('a certificate made holds by its key over its signed part alone');
+    }
+    return { signed: base64(signed), signature: curve === undefined ? base64(written) : null };
+}
+
+/** The name a case of `x509/make/` writes: a host's name, or an address's bytes in hex. */
+function named(value: unknown): x509.Named {
+    const written = fields(value, ['dns', 'address']);
+    if ('dns' in written) {
+        return x509.Named.dns(text(written['dns']));
+    }
+    const octets = Uint8Array.from(text(written['address']).match(/../g) ?? [], (pair) =>
+        Number.parseInt(pair, 16),
+    );
+    return x509.Named.address(octets);
+}
+
+/** The purpose a case of `x509/make/` names. */
+function purposeOf(name: string): x509.Purpose {
+    return name === 'server' || name === 'client' ? name : never();
+}
+
+/** What `pkcs12/` answers: the bundle, in base64. */
+async function bundle(input: Fields): Promise<unknown> {
+    const certificate = x509.Certificate.read(bytes(input['certificate']));
+    const key = PrivateKey.fromPkcs8(SecretBytes.of(bytes(input['key'])));
+    const bundling: Bundling = {
+        password: Secret.of(text(input['password'])),
+        ...('name' in input ? { name: text(input['name']) } : {}),
+        ...('iterations' in input ? { iterations: Number(input['iterations']) } : {}),
+    };
+    const written = await bundled(certificate, key, bundling, drawing(text(input['drawn'])));
+    return base64(written.expose());
 }
 
 /** The certificates `value` lists, each in base64. */

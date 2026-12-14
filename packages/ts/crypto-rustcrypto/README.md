@@ -75,6 +75,20 @@ await verify('EcdsaP256Sha256', published, message, signature); // true
   a `SecretBytes`; `open` throws a `CryptoError` of `unsealed` for a value
   sealed otherwise, changed or cut, and `seal` one of `unsealable` where no
   nonce is drawn.
+- `bundled` writes an `x509.Certificate` and its private key in a PKCS#12
+  bundle, as a server built on .NET or the JVM reads the two as one file,
+  answered as a `SecretBytes` named as the key is. It is laid out and
+  encrypted as OpenSSL's `pkcs12` writes one by default: the certificate in
+  an `encryptedData` and the key in a `pkcs8ShroudedKeyBag`, each under
+  PBES2 with PBKDF2-HMAC-SHA256 and AES-256-CBC, both bags carrying the
+  SHA-256 of the certificate as their `localKeyId` and the `name` given as
+  their `friendlyName`, and the whole held to an HMAC-SHA256 under RFC
+  7292's derivation of a key. The password may be empty; its keys take
+  10,000 iterations unless `iterations` names 1 to 100,000. It throws a
+  `BundleError` of `iterations`, `name` (empty, or past Unicode's first
+  plane) or `unpaired`, or a `CryptoError` of `refused` or `unsealable`.
+  Its salts and IVs are drawn from `crypto.getRandomValues` unless a source
+  of bytes is handed in.
 
 ```ts
 import { SharedKey } from '@nightworksio/lunarlight-crypto';
@@ -101,11 +115,13 @@ The crypto package keeps what reads a key and names an algorithm; this one
 is what signs and verifies with a key, as the Rust adapter is beside the
 core crate. Its answers are every case of `vectors/crypto/sign/`,
 `verify/`, `seal/`, `open/`, `agree/`, `agreement-public/`, `push-seal/`, `push-open/`,
-`coded-seal/`, `coded-open/`, `vapid/token/`, `x509/chain/` and `x5c/`,
-here and inside workerd, the chains and tokens checked by the crypto
-package with `verify` from here; an ECDSA signature is random, so it is
-checked by the key and not compared. Its budget is 6,900 bytes, near 2,300 of them ML-DSA's check
-and near 1,100 ChaCha20-Poly1305's.
+`coded-seal/`, `coded-open/`, `vapid/token/`, `x509/chain/`, `x509/make/`,
+`pkcs12/` and `x5c/`, here and inside workerd, the chains and tokens
+checked and the certificates made by the crypto package with `verify`,
+`sign` and `publicOf` from here; an ECDSA signature is random, so it is
+checked by the key and not compared. Its budget is 8,500 bytes, near
+2,300 of them ML-DSA's check, near 1,100 ChaCha20-Poly1305's and near
+1,400 the bundle's.
 
 ## Lunarlight
 

@@ -86,8 +86,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // before WebCrypto is asked, and ML-DSA checked without it, with SHAKE of its own, near 2,300
     // of it; ECDH on P-256, and the records of the aes128gcm coding and of a push message; and a
     // value sealed with AES-256-GCM or with ChaCha20-Poly1305 of its own, which WebCrypto does not
-    // carry, near 1,100 of it; a word's turns and halves are `bytes`'.
-    'crypto-rustcrypto': 7_300,
+    // carry, near 1,100 of it; a certificate and its key written in a PKCS#12 bundle, near 1,400
+    // of it; a word's turns and halves are `bytes`'.
+    'crypto-rustcrypto': 8_500,
     // A file's rows cut and its delimiter found within its limits, the cells of a row among them,
     // and a row written with each cell guarded and quoted; its bytes are read as UTF-8, UTF-16 or
     // Windows-1252 by `lines`' decoders, and a text's UTF-8 is `bytes`'.
