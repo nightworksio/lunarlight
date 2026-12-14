@@ -4,17 +4,63 @@
 //! reads, and those of a VAPID token, so that none signs one another
 //! refuses; the length of an ML-DSA key of each parameter set, and the
 //! largest DER tag number read, so that every reader takes the same keys
-//! and the same tags.
+//! and the same tags; and the lengths, the defaults and the bounds of a
+//! password's hash, so that every implementation makes and reads the same
+//! hashes.
 
 use lunarlight_testkit::tables::Tables;
 use serde_json::json;
 
 use crate::der::MOST_TAG_NUMBER;
+use crate::password::{
+    BCRYPT_MOST_BYTES, FEWEST_HASH_BYTES, FEWEST_SALT_BYTES, Hashing, MOST_HASH_BYTES,
+    MOST_SALT_BYTES, MOST_WRITTEN_BYTES, Reading,
+};
 use crate::vapid::{LIFETIME, MOST_AUDIENCE_BYTES, MOST_LIFETIME, MOST_SUBJECT_BYTES};
 use crate::{
     AUTH_LENGTH, FEWEST_RECORD_BYTES, Limits, ML_DSA_44_LENGTH, ML_DSA_65_LENGTH, ML_DSA_87_LENGTH,
     MOST_PUSH_BYTES, PUSH_RECORD_SIZE, SALT_LENGTH,
 };
+
+/// The defaults and the bounds of a password's hash.
+fn password() -> serde_json::Value {
+    let (
+        Hashing::Argon2id {
+            memory,
+            passes,
+            lanes,
+        },
+        Hashing::Bcrypt { cost },
+        Hashing::QtPbkdf2Sha512 { iterations },
+    ) = (
+        Hashing::ARGON2ID,
+        Hashing::BCRYPT,
+        Hashing::QT_PBKDF2_SHA512,
+    )
+    else {
+        panic!("each default is of its own form");
+    };
+    let reading = Reading::new();
+    json!({
+        "argon2id": { "lanes": lanes, "memory": memory, "passes": passes },
+        "bcrypt_cost": cost,
+        "bcrypt_most_bytes": BCRYPT_MOST_BYTES,
+        "fewest_hash_bytes": FEWEST_HASH_BYTES,
+        "fewest_salt_bytes": FEWEST_SALT_BYTES,
+        "most_hash_bytes": MOST_HASH_BYTES,
+        "most_salt_bytes": MOST_SALT_BYTES,
+        "most_written_bytes": MOST_WRITTEN_BYTES,
+        "qt_iterations": iterations,
+        "reading": {
+            "cost": reading.most_cost(),
+            "lanes": reading.most_lanes(),
+            "memory": reading.most_memory(),
+            "passes": reading.most_passes(),
+            "qt_iterations": reading.qt_iterations(),
+        },
+        "salt_length": crate::password::SALT_LENGTH,
+    })
+}
 
 #[test]
 fn the_tables_are_the_constants() {
@@ -30,6 +76,7 @@ fn the_tables_are_the_constants() {
             },
             "MOST_PUSH_BYTES": MOST_PUSH_BYTES,
             "MOST_TAG_NUMBER": MOST_TAG_NUMBER,
+            "PASSWORD": password(),
             "PUSH_RECORD_SIZE": PUSH_RECORD_SIZE,
             "SALT_LENGTH": SALT_LENGTH,
             "VAPID_LIFETIME_SECONDS": LIFETIME.as_secs(),

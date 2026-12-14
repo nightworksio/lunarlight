@@ -10,15 +10,26 @@ authors.workspace = true
 publish.workspace = true
 
 [features]
-# `KeyError` and `CryptoError` convert into a `lunarlight_problem::Problem`.
-# Off by default, so that taking this crate never brings in the error model.
+# A password's hash made and checked, in the forms `password` reads and
+# writes. Off by default, so that a crate that signs never builds Argon2,
+# bcrypt and PBKDF2.
+password = ["dep:argon2", "dep:blowfish", "dep:lunarlight-rand", "dep:pbkdf2"]
+# `KeyError`, `CryptoError` and the other errors convert into a
+# `lunarlight_problem::Problem`. Off by default, so that taking this crate
+# never brings in the error model.
 problem = ["dep:lunarlight-problem"]
 
 [dependencies]
+# Argon2id, behind `password`, with the memory it fills zeroed when it is
+# freed.
+argon2 = { workspace = true, optional = true }
 # A digest of parts written in lower-case hexadecimal.
 base16ct.workspace = true
-# How a PEM body and a JWK's members are written.
+# How a PEM body and a JWK's members are written, and the salt and the hash
+# of each form of a password's hash.
 base64.workspace = true
+# The cipher bcrypt sets up and encrypts with, behind `password`.
+blowfish = { workspace = true, optional = true }
 # The time a VAPID token is made at, which the caller's clock gives, and
 # the whole second it is in, which the token's expiry counts from.
 jiff.workspace = true
@@ -29,9 +40,13 @@ lunarlight-clock.workspace = true
 lunarlight-named.workspace = true
 lunarlight-port.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
+# Where a password's salt is drawn from, behind `password`.
+lunarlight-rand = { workspace = true, optional = true }
 # A private or shared key is held as a secret: never printed, zeroed when
 # dropped, and read only through `expose`.
 lunarlight-secret.workspace = true
+# PBKDF2 over HMAC-SHA512, behind `password`, for Qt's form.
+pbkdf2 = { workspace = true, optional = true }
 # Reading a JWK and a JWK set, which are JSON. The text is bounded before it
 # is read, and the parser bounds how deep it goes.
 serde_json.workspace = true

@@ -327,13 +327,19 @@ pub const ALLOWS: &[Allows<Layer>] = &[
     Allows {
         layer: Layer::Values,
         outside: &[
+            // A password's hash, which `crypto` makes and checks behind its
+            // `password` feature, as it computes a hash: Argon2id, bcrypt's
+            // Blowfish and PBKDF2.
+            "argon2",
             // The digest of framed parts `crypto` takes, in hexadecimal.
             "base16ct",
             "base64",
+            "blowfish",
             // The `http` crate's request and response, which `http` hands
             // a server built on it through as, behind its `http` feature.
             "http",
             "jiff",
+            "pbkdf2",
             "quick-xml",
             // YAML's syntax as events, beneath `yaml`, which reads what
             // they mean and bounds what they expand to.

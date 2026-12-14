@@ -103,9 +103,15 @@
 //! - [`Hash`](enum@Hash), SHA-1 and the SHA-2 hashes by the names
 //!   FIPS 180-4 gives them, and the digest of bytes by each: a format that
 //!   names the hash of a digest of its own maps its names onto these. The
-//!   hashes are the one primitive this crate computes itself rather than
-//!   through a port: a hash has one answer, which every library gives, and
-//!   a digest that is kept needs that answer and no host's choice.
+//!   hashes are what this crate computes itself rather than through a port:
+//!   a hash has one answer, which every library gives, and a digest that is
+//!   kept needs that answer and no host's choice.
+//! - [`password`], a password's hash as other programs write and read it:
+//!   Argon2id in the PHC string format, bcrypt in its modular crypt form,
+//!   and PBKDF2-SHA512 in Qt's, each read within bounds and written back
+//!   byte for byte, and made and checked behind the `password` feature. A
+//!   password's hash has one answer for its salt and its cost, as a hash
+//!   has, so it is computed here too.
 //!
 //! Every reader is bounded: a key is read from at most [`MOST_KEY_BYTES`]
 //! of DER or [`MOST_TEXT_BYTES`] of text,
@@ -138,6 +144,7 @@ mod hash;
 mod jwk;
 pub mod jws;
 mod parts;
+pub mod password;
 pub mod pem;
 mod port;
 mod private;

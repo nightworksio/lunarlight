@@ -251,6 +251,14 @@ hmac = { version = "0.13", default-features = false }
 rsa = { version = "0.10", default-features = false, features = ["pkcs1v15"] }
 sha1 = { version = "0.11", default-features = false }
 sha2 = { version = "0.11", default-features = false }
+# A password's hash in the forms other programs read, behind
+# `lunarlight-crypto`'s `password` feature: Argon2id, with the memory it
+# fills zeroed, bcrypt's Blowfish and PBKDF2 over HMAC, of the same family
+# as the hashes above. Without default features, which bring a source of
+# random numbers of their own: the salt is drawn through `lunarlight-rand`.
+argon2 = { version = "0.6", default-features = false, features = ["alloc", "zeroize"] }
+blowfish = { version = "0.10", default-features = false, features = ["bcrypt", "zeroize"] }
+pbkdf2 = { version = "0.13", default-features = false, features = ["hmac"] }
 # A second Ed25519, for tests, so that no signature is checked only by the
 # library that made it.
 ed25519-compact = { version = "2.6", default-features = false }

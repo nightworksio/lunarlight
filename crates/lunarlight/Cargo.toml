@@ -146,7 +146,7 @@ codegen = ["dep:lunarlight-codegen"]
 codeowners = ["dep:lunarlight-codeowners"]
 config = ["dep:lunarlight-config"]
 crawl = ["dep:lunarlight-crawl"]
-crypto = ["dep:lunarlight-crypto"]
+crypto = ["dep:lunarlight-crypto", "lunarlight-crypto/password"]
 csv = ["dep:lunarlight-csv"]
 crypto-rustcrypto = [
   "dep:lunarlight-crypto-rustcrypto",

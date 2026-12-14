@@ -12,6 +12,29 @@
   },
   "MOST_PUSH_BYTES": 3993,
   "MOST_TAG_NUMBER": 268435455,
+  "PASSWORD": {
+    "argon2id": {
+      "lanes": 1,
+      "memory": 19456,
+      "passes": 2
+    },
+    "bcrypt_cost": 10,
+    "bcrypt_most_bytes": 72,
+    "fewest_hash_bytes": 16,
+    "fewest_salt_bytes": 8,
+    "most_hash_bytes": 64,
+    "most_salt_bytes": 64,
+    "most_written_bytes": 256,
+    "qt_iterations": 100000,
+    "reading": {
+      "cost": 16,
+      "lanes": 16,
+      "memory": 262144,
+      "passes": 32,
+      "qt_iterations": 100000
+    },
+    "salt_length": 16
+  },
   "PUSH_RECORD_SIZE": 4096,
   "SALT_LENGTH": 16,
   "VAPID_LIFETIME_SECONDS": 43200,

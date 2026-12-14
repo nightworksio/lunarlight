@@ -1,10 +1,11 @@
 //! A key that cannot be read, a signature or a sealed value that cannot be
-//! made, a token that is refused, and a VAPID token that cannot be signed,
-//! explained.
+//! made, a token that is refused, a VAPID token that cannot be signed, and a
+//! password hash that cannot be read or made, explained.
 
 use lunarlight_problem::{Code, Explain, Problem};
 
 use crate::jws::JwsError;
+use crate::password::PasswordError;
 use crate::pem::PemError;
 use crate::vapid::VapidError;
 use crate::x509::{ChainError, X509Error};
@@ -170,6 +171,45 @@ impl Explain for VapidError {
             todo,
         )
         .with_detail(&self.to_string())
+    }
+}
+
+/// A hash that is not read or made holds nothing, so no password was
+/// checked against it or set with it.
+impl Explain for PasswordError {
+    fn explain(&self, code: Code) -> Problem {
+        let (what, todo) = match self {
+            Self::Malformed => (
+                "The text is not a password hash that is read here.",
+                "Give the hash as the program that made it wrote it, whole: Argon2id in its PHC string, bcrypt from `$2b$`, or Qt's `@ByteArray(…)`.",
+            ),
+            Self::Unsupported => (
+                "The hash is of a kind that is not read here.",
+                "Have the program make it with Argon2id, version 19, or with bcrypt.",
+            ),
+            Self::TooCostly => (
+                "The hash costs more to check than is allowed here.",
+                "Make it again at a lower cost, or allow more where it is read.",
+            ),
+            Self::Invalid => (
+                "No hash is made with these parameters.",
+                "Give Argon2id at least 8 KiB a lane, one pass and one lane, bcrypt a cost of 4 to 31, and a salt of the length the form takes.",
+            ),
+            Self::TooLong => (
+                "The password is longer than bcrypt reads.",
+                "Choose a password of at most 72 bytes, or a form that reads all of it, such as Argon2id.",
+            ),
+            Self::NulByte => (
+                "The password holds a character bcrypt stops at.",
+                "Choose a password without a NUL character.",
+            ),
+            Self::Unsalted => (
+                "No salt could be drawn.",
+                "Make the hash on a host that has a source of random bytes.",
+            ),
+        };
+        Problem::new(code, what, "No password was set or checked with it.", todo)
+            .with_detail(&self.to_string())
     }
 }
 
@@ -386,6 +426,25 @@ mod tests {
         for (error, todo) in chains {
             let problem = error.explain(NO_KEY);
             assert_eq!(problem.means(), "Nothing signed by the key was believed.");
+            assert!(problem.todo().contains(todo), "{error:?}");
+            assert_eq!(problem.detail(), Some(error.to_string().as_str()));
+        }
+    }
+
+    #[test]
+    fn a_password_hash_refused_says_what_to_give_instead() {
+        let cases = [
+            (PasswordError::Malformed, "whole"),
+            (PasswordError::Unsupported, "version 19"),
+            (PasswordError::TooCostly, "lower cost"),
+            (PasswordError::Invalid, "a cost of 4 to 31"),
+            (PasswordError::TooLong, "at most 72 bytes"),
+            (PasswordError::NulByte, "without a NUL"),
+            (PasswordError::Unsalted, "source of random bytes"),
+        ];
+        for (error, todo) in cases {
+            let problem = error.explain(NO_KEY);
+            assert_eq!(problem.means(), "No password was set or checked with it.");
             assert!(problem.todo().contains(todo), "{error:?}");
             assert_eq!(problem.detail(), Some(error.to_string().as_str()));
         }
