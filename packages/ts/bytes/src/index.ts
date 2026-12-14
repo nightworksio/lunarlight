@@ -76,6 +76,7 @@ export { halves, turned32, turned64 } from './words.ts';
 export {
     type Attribute as XmlAttribute,
     type Element as XmlElement,
+    ENTITIES as XML_ENTITIES,
     type Event as XmlEvent,
     Reader as XmlReader,
     Refusal as XmlRefusal,

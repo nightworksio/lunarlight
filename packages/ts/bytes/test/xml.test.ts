@@ -2,6 +2,7 @@
 import { expect, test } from 'vitest';
 
 import {
+    ENTITIES,
     type Element,
     type Event,
     Reader,
@@ -85,6 +86,19 @@ test('a document type and an entity it would declare are refused where they stan
     expect(refused('<!DOCTYPE a [<!ENTITY e "x">]><a>&e;</a>')).toEqual(['doctype', 0]);
     expect(refused('<a>x&e;</a>')).toEqual(['entity', 4]);
     expect(refused('<a b="&e;"/>')).toEqual(['entity', 6]);
+    // A name every object inherits is no entity either.
+    expect(refused('<a>&constructor;</a>')).toEqual(['entity', 3]);
+    expect(refused('<a b="&toString;"/>')).toEqual(['entity', 6]);
+});
+
+test('XML names five entities, and no other', () => {
+    expect([...ENTITIES]).toEqual([
+        ['amp', '&'],
+        ['lt', '<'],
+        ['gt', '>'],
+        ['quot', '"'],
+        ['apos', "'"],
+    ]);
 });
 
 test('a document nests no deeper than it is let', () => {

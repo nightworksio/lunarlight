@@ -53,13 +53,18 @@ const SPACE = /[ \t\n\r]/;
 /** A name, read where it starts: the characters of names that a format read here holds. */
 const NAME =
     /[A-Za-z_:\u00c0-\ud7ff\uf900-\ufffd\ud800-\udfff][-A-Za-z0-9_:.\u00b7\u00c0-\ud7ff\uf900-\ufffd\ud800-\udfff]*/y;
-const NAMED: Readonly<Record<string, string>> = {
-    amp: '&',
-    lt: '<',
-    gt: '>',
-    quot: '"',
-    apos: "'",
-};
+/**
+ * What each of the five entities XML names stands for, and HTML names too: the one table of them,
+ * which a reader asks by `get`, so that no name an object inherits, `constructor` or `toString`,
+ * reads as an entity.
+ */
+export const ENTITIES: ReadonlyMap<string, string> = new Map([
+    ['amp', '&'],
+    ['lt', '<'],
+    ['gt', '>'],
+    ['quot', '"'],
+    ['apos', "'"],
+]);
 
 /** The name that starts `at` units into `text`, or nothing where none does. */
 function nameAt(text: string, at: number): string | undefined {
@@ -330,7 +335,7 @@ function referenced(name: string, at: number): string {
         }
         return character;
     }
-    const named = NAMED[name];
+    const named = ENTITIES.get(name);
     if (named !== undefined) {
         return named;
     }
