@@ -1,0 +1,15 @@
+{
+  "component": "crypto",
+  "case": "password/make/bcrypt-with-a-salt-of-15-bytes",
+  "input": {
+    "hashing": {
+      "name": "bcrypt",
+      "cost": 4
+    },
+    "password": "correct horse battery staple",
+    "salt": "000102030405060708090a0b0c0d0e"
+  },
+  "expect": {
+    "error": "invalid"
+  }
+}

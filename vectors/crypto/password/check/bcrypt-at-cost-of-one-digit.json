@@ -1,0 +1,11 @@
+{
+  "component": "crypto",
+  "case": "password/check/bcrypt-at-cost-of-one-digit",
+  "input": {
+    "written": "$2b$4$..CA.uOD/eaGAOmJB.yMBuaOWmnNUFfwORoH..MfuhEhaBiFsYEfG",
+    "password": "correct horse battery staple"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

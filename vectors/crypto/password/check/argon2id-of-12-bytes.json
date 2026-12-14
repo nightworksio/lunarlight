@@ -1,0 +1,11 @@
+{
+  "component": "crypto",
+  "case": "password/check/argon2id-of-12-bytes",
+  "input": {
+    "written": "$argon2id$v=19$m=64,t=1,p=1$AAECAwQFBgcICQoLDA0ODw$YMZUsIcqkFpfoSDo",
+    "password": "correct horse battery staple"
+  },
+  "expect": {
+    "error": "invalid"
+  }
+}

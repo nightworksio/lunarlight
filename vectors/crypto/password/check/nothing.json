@@ -1,0 +1,11 @@
+{
+  "component": "crypto",
+  "case": "password/check/nothing",
+  "input": {
+    "written": "",
+    "password": "correct horse battery staple"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

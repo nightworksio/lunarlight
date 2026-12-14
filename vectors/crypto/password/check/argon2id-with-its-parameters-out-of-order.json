@@ -1,0 +1,11 @@
+{
+  "component": "crypto",
+  "case": "password/check/argon2id-with-its-parameters-out-of-order",
+  "input": {
+    "written": "$argon2id$v=19$t=1,m=64,p=1$AAECAwQFBgcICQoLDA0ODw$ktxdZwGWI4aL3geSdeUi9LfoIT00FO2Fy8KsikERcog",
+    "password": "correct horse battery staple"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

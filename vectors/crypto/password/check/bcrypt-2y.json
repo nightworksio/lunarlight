@@ -1,0 +1,18 @@
+{
+  "component": "crypto",
+  "case": "password/check/bcrypt-2y",
+  "input": {
+    "written": "$2y$04$..CA.uOD/eaGAOmJB.yMBuaOWmnNUFfwORoH..MfuhEhaBiFsYEfG",
+    "password": "correct horse battery staple"
+  },
+  "expect": {
+    "ok": {
+      "hashing": {
+        "name": "bcrypt",
+        "cost": 4
+      },
+      "verifies": true,
+      "written": "$2y$04$..CA.uOD/eaGAOmJB.yMBuaOWmnNUFfwORoH..MfuhEhaBiFsYEfG"
+    }
+  }
+}

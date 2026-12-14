@@ -293,6 +293,22 @@
 //!   "<the bytes in base64>" }` where the text is an even number of hex
 //!   digits in either case and nothing else, and `{ "ok": null }` where it is
 //!   not.
+//! - `password/make/…`: `input` is `{ "hashing", "password", "salt" }`: how
+//!   the password is hashed, `{ "name": "argon2id", "memory", "passes",
+//!   "lanes" }` with the memory in KiB, `{ "name": "bcrypt", "cost" }` or `{
+//!   "name": "qt-pbkdf2-sha512", "iterations" }`; the password as text; and
+//!   the salt in hex. `expect` is `{ "ok": "<the hash in its form>" }`, which
+//!   checks the password and no other and is read back as itself. The errors
+//!   are `invalid`, `too_long` and `nul_byte`. These cases are answered
+//!   where the crate's `password` feature is on.
+//! - `password/check/…`: `input` is `{ "written", "password" }`, and
+//!   `"reading": { "memory", "passes", "lanes", "cost", "qt_iterations" }`
+//!   where the case is read within other bounds than the defaults, each of
+//!   them given or not. `expect` is `{ "ok": { "hashing", "verifies",
+//!   "written" } }`: how the hash was made, as `make/` names it, whether the
+//!   password checks against it, and the hash written back as it was read.
+//!   The errors are `malformed`, `unsupported`, `invalid` and `too_costly`,
+//!   asked in that order.
 //!
 //! No key here is a credential. Each is printed in an RFC to test against:
 //! the keys of RFC 7515's appendices A.1 to A.3, of RFC 8037's appendix A,
@@ -355,7 +371,12 @@
 //! than 2048 bits, which sign nothing here; a name constraint, which no one
 //! here holds a certificate to; a key's certificate that is a root alone;
 //! and the algorithms the caller accepts. The tokens of `x5c/` were signed
-//! by OpenSSL with ECDSA's nonces of RFC 6979.
+//! by OpenSSL with ECDSA's nonces of RFC 6979. Every hash of `password/`
+//! was made outside this crate: bcrypt's by PHP's `crypt`, Argon2id's by
+//! OpenSSL's `ARGON2ID` and, where it takes the parameters (one lane and a
+//! salt of 16 bytes), by libsodium's `crypto_pwhash` as well, the two
+//! agreeing, and Qt's by Python's `hashlib.pbkdf2_hmac`; the cases named
+//! `made-by-php` are PHP's `password_hash`, with a salt of its own.
 
 #[cfg(test)]
 mod runner {
@@ -376,6 +397,8 @@ mod runner {
 
     mod der;
     mod digest;
+    #[cfg(feature = "password")]
+    mod password;
     mod x509;
 
     fn text(value: &Value) -> &str {
@@ -984,6 +1007,10 @@ mod runner {
             let read = lunarlight_crypto::decode_hex(text(&input["text"]));
             Ok(nothing_or(read.map(|bytes| STANDARD.encode(bytes))))
         }),
+        #[cfg(feature = "password")]
+        ("password/make/", |_, input, _| password::make(input)),
+        #[cfg(feature = "password")]
+        ("password/check/", |_, input, _| password::check(input)),
     ];
 
     /// What this crate answers to the vector `case`, as the vector writes

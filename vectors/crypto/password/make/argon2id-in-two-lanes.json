@@ -1,0 +1,17 @@
+{
+  "component": "crypto",
+  "case": "password/make/argon2id-in-two-lanes",
+  "input": {
+    "hashing": {
+      "name": "argon2id",
+      "memory": 64,
+      "passes": 3,
+      "lanes": 2
+    },
+    "password": "correct horse battery staple",
+    "salt": "8f3a0c5be1d27946a0b3c4d5e6f70819"
+  },
+  "expect": {
+    "ok": "$argon2id$v=19$m=64,t=3,p=2$jzoMW+HSeUags8TV5vcIGQ$a6lzgo2Ne5qM+FrGLpXjeiD88yvib/ExxWBy2S7OkcE"
+  }
+}

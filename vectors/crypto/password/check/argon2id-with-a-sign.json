@@ -1,0 +1,11 @@
+{
+  "component": "crypto",
+  "case": "password/check/argon2id-with-a-sign",
+  "input": {
+    "written": "$argon2id$v=19$m=+64,t=1,p=1$AAECAwQFBgcICQoLDA0ODw$ktxdZwGWI4aL3geSdeUi9LfoIT00FO2Fy8KsikERcog",
+    "password": "correct horse battery staple"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

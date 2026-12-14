@@ -1,0 +1,18 @@
+{
+  "component": "crypto",
+  "case": "password/check/qt-pbkdf2-sha512",
+  "input": {
+    "written": "@ByteArray(AAECAwQFBgcICQoLDA0ODw==:hzaYXq3InP7jFNdKFTiXBaKMc6Hki6FR8fwp8lRCNSzgwBQu/67CPfP4HL9ZakyYey/St+3YqPl5YVpad7RbFQ==)",
+    "password": "correct horse battery staple"
+  },
+  "expect": {
+    "ok": {
+      "hashing": {
+        "name": "qt-pbkdf2-sha512",
+        "iterations": 100000
+      },
+      "verifies": true,
+      "written": "@ByteArray(AAECAwQFBgcICQoLDA0ODw==:hzaYXq3InP7jFNdKFTiXBaKMc6Hki6FR8fwp8lRCNSzgwBQu/67CPfP4HL9ZakyYey/St+3YqPl5YVpad7RbFQ==)"
+    }
+  }
+}

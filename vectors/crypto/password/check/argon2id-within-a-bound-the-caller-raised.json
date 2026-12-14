@@ -1,0 +1,23 @@
+{
+  "component": "crypto",
+  "case": "password/check/argon2id-within-a-bound-the-caller-raised",
+  "input": {
+    "written": "$argon2id$v=19$m=64,t=40,p=1$AAECAwQFBgcICQoLDA0ODw$UaH2O8P2u1YjNcZE0R95TBqxkIepz2fnB9U0PnNrv80",
+    "password": "correct horse battery staple",
+    "reading": {
+      "passes": 40
+    }
+  },
+  "expect": {
+    "ok": {
+      "hashing": {
+        "name": "argon2id",
+        "memory": 64,
+        "passes": 40,
+        "lanes": 1
+      },
+      "verifies": true,
+      "written": "$argon2id$v=19$m=64,t=40,p=1$AAECAwQFBgcICQoLDA0ODw$UaH2O8P2u1YjNcZE0R95TBqxkIepz2fnB9U0PnNrv80"
+    }
+  }
+}

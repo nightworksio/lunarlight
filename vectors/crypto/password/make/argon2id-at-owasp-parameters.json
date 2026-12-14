@@ -1,0 +1,17 @@
+{
+  "component": "crypto",
+  "case": "password/make/argon2id-at-owasp-parameters",
+  "input": {
+    "hashing": {
+      "name": "argon2id",
+      "memory": 19456,
+      "passes": 2,
+      "lanes": 1
+    },
+    "password": "correct horse battery staple",
+    "salt": "000102030405060708090a0b0c0d0e0f"
+  },
+  "expect": {
+    "ok": "$argon2id$v=19$m=19456,t=2,p=1$AAECAwQFBgcICQoLDA0ODw$gYJZtjEAJqjg26xdLmknq8/bB7MiWPrE9hsYuA+SkIU"
+  }
+}

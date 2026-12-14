@@ -1,0 +1,11 @@
+{
+  "component": "crypto",
+  "case": "password/check/bcrypt-with-a-bit-past-its-salt",
+  "input": {
+    "written": "$2b$04$..CA.uOD/eaGAOmJB.yMBvaOWmnNUFfwORoH..MfuhEhaBiFsYEfG",
+    "password": "correct horse battery staple"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

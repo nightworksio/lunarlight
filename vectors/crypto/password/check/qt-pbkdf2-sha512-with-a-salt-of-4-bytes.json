@@ -1,0 +1,11 @@
+{
+  "component": "crypto",
+  "case": "password/check/qt-pbkdf2-sha512-with-a-salt-of-4-bytes",
+  "input": {
+    "written": "@ByteArray(AAECAw==:hzaYXq3InP7jFNdKFTiXBaKMc6Hki6FR8fwp8lRCNSzgwBQu/67CPfP4HL9ZakyYey/St+3YqPl5YVpad7RbFQ==)",
+    "password": "correct horse battery staple"
+  },
+  "expect": {
+    "error": "invalid"
+  }
+}

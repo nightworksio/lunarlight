@@ -1,0 +1,17 @@
+{
+  "component": "crypto",
+  "case": "password/make/argon2id-with-less-than-8-kib-a-lane",
+  "input": {
+    "hashing": {
+      "name": "argon2id",
+      "memory": 15,
+      "passes": 1,
+      "lanes": 2
+    },
+    "password": "correct horse battery staple",
+    "salt": "000102030405060708090a0b0c0d0e0f"
+  },
+  "expect": {
+    "error": "invalid"
+  }
+}

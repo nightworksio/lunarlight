@@ -1,0 +1,18 @@
+{
+  "component": "crypto",
+  "case": "password/check/bcrypt-of-80-bytes-checked-on-its-first-72",
+  "input": {
+    "written": "$2b$04$..CA.uOD/eaGAOmJB.yMBu24DYAHplShSVc53t1oiXS/HC99GyeTi",
+    "password": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxyyyyyyyy"
+  },
+  "expect": {
+    "ok": {
+      "hashing": {
+        "name": "bcrypt",
+        "cost": 4
+      },
+      "verifies": true,
+      "written": "$2b$04$..CA.uOD/eaGAOmJB.yMBu24DYAHplShSVc53t1oiXS/HC99GyeTi"
+    }
+  }
+}

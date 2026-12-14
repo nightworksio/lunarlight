@@ -1,0 +1,20 @@
+{
+  "component": "crypto",
+  "case": "password/check/argon2id-made-by-php",
+  "input": {
+    "written": "$argon2id$v=19$m=1024,t=2,p=1$R3ppQjd2RmVkUFJSckdoTg$RvWQw3PLENzl1QC9TZrNij8I9Iy2de231YPhhkrPI4Q",
+    "password": "correct horse battery staple"
+  },
+  "expect": {
+    "ok": {
+      "hashing": {
+        "name": "argon2id",
+        "memory": 1024,
+        "passes": 2,
+        "lanes": 1
+      },
+      "verifies": true,
+      "written": "$argon2id$v=19$m=1024,t=2,p=1$R3ppQjd2RmVkUFJSckdoTg$RvWQw3PLENzl1QC9TZrNij8I9Iy2de231YPhhkrPI4Q"
+    }
+  }
+}

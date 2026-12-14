@@ -1,0 +1,15 @@
+{
+  "component": "crypto",
+  "case": "password/make/bcrypt-at-cost-32",
+  "input": {
+    "hashing": {
+      "name": "bcrypt",
+      "cost": 32
+    },
+    "password": "correct horse battery staple",
+    "salt": "000102030405060708090a0b0c0d0e0f"
+  },
+  "expect": {
+    "error": "invalid"
+  }
+}

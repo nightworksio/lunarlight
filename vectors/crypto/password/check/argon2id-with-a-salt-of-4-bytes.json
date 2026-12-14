@@ -1,0 +1,11 @@
+{
+  "component": "crypto",
+  "case": "password/check/argon2id-with-a-salt-of-4-bytes",
+  "input": {
+    "written": "$argon2id$v=19$m=64,t=1,p=1$AAECAw$ktxdZwGWI4aL3geSdeUi9LfoIT00FO2Fy8KsikERcog",
+    "password": "correct horse battery staple"
+  },
+  "expect": {
+    "error": "invalid"
+  }
+}

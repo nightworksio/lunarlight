@@ -1,0 +1,11 @@
+{
+  "component": "crypto",
+  "case": "password/check/qt-pbkdf2-sha512-of-32-bytes",
+  "input": {
+    "written": "@ByteArray(AAECAwQFBgcICQoLDA0ODw==:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=)",
+    "password": "correct horse battery staple"
+  },
+  "expect": {
+    "error": "invalid"
+  }
+}

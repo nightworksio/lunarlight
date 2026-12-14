@@ -1,0 +1,18 @@
+{
+  "component": "crypto",
+  "case": "password/check/bcrypt-made-by-php",
+  "input": {
+    "written": "$2y$10$z4d4qaOtR6sU1OrSMCG2JeRxdo4BF60yfIyVldC.hbXUfMv/vjuVq",
+    "password": "correct horse battery staple"
+  },
+  "expect": {
+    "ok": {
+      "hashing": {
+        "name": "bcrypt",
+        "cost": 10
+      },
+      "verifies": true,
+      "written": "$2y$10$z4d4qaOtR6sU1OrSMCG2JeRxdo4BF60yfIyVldC.hbXUfMv/vjuVq"
+    }
+  }
+}

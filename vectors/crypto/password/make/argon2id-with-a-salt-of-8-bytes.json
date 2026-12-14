@@ -1,0 +1,17 @@
+{
+  "component": "crypto",
+  "case": "password/make/argon2id-with-a-salt-of-8-bytes",
+  "input": {
+    "hashing": {
+      "name": "argon2id",
+      "memory": 8,
+      "passes": 1,
+      "lanes": 1
+    },
+    "password": "correct horse battery staple",
+    "salt": "0001020304050607"
+  },
+  "expect": {
+    "ok": "$argon2id$v=19$m=8,t=1,p=1$AAECAwQFBgc$ykiVzxeo1CEdoAGuX0Cj3m4gWAOIU/rE84msOQLkA94"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "crypto",
+  "case": "password/check/bcrypt-cut-short",
+  "input": {
+    "written": "$2b$04$..CA.uOD/eaGAOmJB.yMBuaOWmnNUFfwORoH..MfuhEhaBiFsYEf",
+    "password": "correct horse battery staple"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}
