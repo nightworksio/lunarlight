@@ -62,11 +62,14 @@ impl Desk {
     /// What the host answers `question`, read as what its port answers,
     /// which `expected` says: the one way each port asks the host and
     /// reads its answer.
+    ///
+    /// The question is written before the call returns, so what it
+    /// answers borrows neither the desk nor the question.
     pub(crate) fn call<T: DeserializeOwned + Send + 'static>(
         self: &Arc<Self>,
         question: &Value,
         expected: &'static str,
-    ) -> impl Future<Output = Result<T, Declined>> + Send + 'static {
+    ) -> impl Future<Output = Result<T, Declined>> + Send + use<T> {
         let asking = self.ask(written(question));
         let desk = Arc::clone(self);
         async move {

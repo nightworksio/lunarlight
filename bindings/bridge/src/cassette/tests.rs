@@ -175,7 +175,7 @@ fn a_leak_is_refused_by_the_places_it_is_at_and_never_by_the_secret() {
         .unwrap_err();
     assert_eq!(refused.kind, "leak");
     let places = refused.detail["places"].as_array().unwrap();
-    assert!(!places.is_empty());
+    assert_ne!(places, &Vec::<serde_json::Value>::new());
     let shown = refused.json();
     let hexed = "746f6b2d396638653764366335623461";
     assert!(!shown.contains("tok-9f8e"), "{shown}");

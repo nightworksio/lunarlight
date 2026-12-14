@@ -275,7 +275,7 @@ mod tests {
         assert_eq!(handed.len(), 2);
         assert!(handed[0].same(&Secret::new(b"hunter2", Some("TOKEN"))));
         assert!(handed[1].same(&Secret::new(b"second", None)));
-        assert!(held(Vec::new(), &[]).is_empty());
+        assert_eq!(held(Vec::new(), &[]), Vec::<Secret>::new());
         let one = Secret::of_text("hunter2".to_owned(), Some("TOKEN"));
         assert_eq!(format!("{one:?}"), "[REDACTED:TOKEN]");
         assert_eq!(one.expose(), b"hunter2");

@@ -58,7 +58,7 @@ use std::str::from_utf8;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::task::Poll;
 
-use base64::Engine;
+use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use lunarlight_cassette::{Body, Ids, Limits, Matching, Refused, Scrub};
 use lunarlight_http::{

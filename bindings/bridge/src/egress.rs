@@ -136,7 +136,7 @@ impl Egress {
             .hosts
             .map(|listed| {
                 Hosts::new(listed).map_err(|refused| {
-                    Failure::new(refused.kind(), &refused)
+                    Failure::new(refused.kind(), refused)
                         .with("place", refused.place())
                         .with("reason", refused.reason().name())
                         .with("at", refused.at())

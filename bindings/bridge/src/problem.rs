@@ -170,7 +170,7 @@ fn code(declared: Declared) -> Result<Code, Failure> {
             && held.index == index
     });
     if let Some(held) = found {
-        return Ok(Code::declared(*held));
+        return Ok(Code::declared(held));
     }
     if kept.declarations.len() >= MOST_CODES {
         return Err(Failure::new(
@@ -382,14 +382,14 @@ mod tests {
         given["cause"] = problem("ACME_E0002", "Closed.");
         let answered = answer(&document(&given.to_string()).unwrap());
         assert_eq!(answered["exit"], 4);
-        let document = &answered["document"];
-        assert_eq!(document["type"], "https://acme.example/errors#acme_e0001");
-        assert_eq!(document["severity"], "critical");
-        assert_eq!(document["retry_after"], 2);
-        assert_eq!(document["detail"], "Order 7 shipped.");
-        assert_eq!(document["cause"]["code"], "ACME_E0002");
-        assert_eq!(document["cause"]["severity"], "error");
-        assert!(document["cause"].get("cause").is_none());
+        let shown = &answered["document"];
+        assert_eq!(shown["type"], "https://acme.example/errors#acme_e0001");
+        assert_eq!(shown["severity"], "critical");
+        assert_eq!(shown["retry_after"], 2);
+        assert_eq!(shown["detail"], "Order 7 shipped.");
+        assert_eq!(shown["cause"]["code"], "ACME_E0002");
+        assert_eq!(shown["cause"]["severity"], "error");
+        assert!(shown["cause"].get("cause").is_none());
         let plain = answer(&document(&problem("ACME_E0003", "x").to_string()).unwrap());
         assert_eq!(plain["exit"], 1);
         assert!(plain["document"].get("retry_after").is_none());
