@@ -9,8 +9,8 @@ It is glue over `lunarlight-bridge`, the surface of JSON and bytes every
 binding is a layer over: each class turns PHP's values into what the bridge
 reads, and what it answers into PHP's, and names no engine. A component the
 extension alone carries, as `secret`, `clock`, `cbor`, `named`, `shown`,
-`backoff`, `glob`, `ip`, `units`, `crawl` or `jsonld`, is glue over its
-crate instead.
+`backoff`, `glob`, `ip`, `units`, `json`, `crawl` or `jsonld`, is glue over
+its crate instead.
 Where an engine asks something only PHP can answer, an application's
 functions as a message is written or the store a delivery is accepted once
 by, the bridge asks it through its question loop, and the extension puts
@@ -21,13 +21,13 @@ each question to the callable or the object it was handed.
 Each component is a Cargo feature of its own name, every one by default, and
 each layer is one that turns on the components of that layer it carries:
 `base` is `secret`, `clock`, `cbor`, `named`, `shown`, `backoff`, `glob`,
-`ip` and `units`, `values` is `locale`, and `engines` is `redact`,
-`webhook`, `statement`, `messageformat`, `crawl` and `jsonld`. It registers
-each component's version as `LUNARLIGHT_<COMPONENT>_VERSION`.
+`ip` and `units`, `values` is `json` and `locale`, and `engines` is
+`redact`, `webhook`, `statement`, `messageformat`, `crawl` and `jsonld`. It
+registers each component's version as `LUNARLIGHT_<COMPONENT>_VERSION`.
 
 The classes of `secret`, `clock`, `cbor`, `named`, `shown`, `backoff`,
-`glob`, `ip`, `units`, `crawl` and `jsonld`, the enums and exceptions of
-`redact`, `webhook` and `locale`,
+`glob`, `ip`, `units`, `json`, `crawl` and `jsonld`, the enums and
+exceptions of `redact`, `webhook` and `locale`,
 and the interfaces an application implements, are under their final names,
 `Lunarlight\<Component>\`, and are the extension's own: no package is loaded
 beside it. The other classes are under `Lunarlight\Native\<Component>\`. A
@@ -48,6 +48,7 @@ a method.
 | `units` | `Size`, `Places` (`$count`), `Written` (`$unit`, `$places`, `$whole`, `$fraction`), `UnitsError` (`$reason`, `$meant`), `Duration`, `Rate` (`$count`, `$per`), `TimeError` (`$reason`, `$meant`), the enums `System`, `Unit`, `Bare`, `Reason`, `TimeUnit` and `TimeReason` | |
 | `redact` | `TooMany`, `InvalidRule` (`$kind`), `Leak`, `Checked` (`$text`), the enum `Checksum` | `Keys`, `Shape` (`$name`), `Redactor`, `Stream` (`$report`), `Report`, `Gate`, `Alike`, `Spelling` |
 | `webhook` | the enums `Vendor`, `Hash`, `Encoding`, `Proof`, `Timing`, `Reason` and `UnsignedReason`; `Refused` (`$reason`, `$what`, `$timing`), `Unsigned` (`$reason`), the interface `Seen` | `Key` (`$id`), `Sent` (`$method`), `Scheme` (`$name`), `Verifier`, `Verified` (`$proof`, `$id`, `$until`), `OpenId`, `Jwks`, `IdTokenRules`, `Screened` (`$issuer`, `$keyId`), `IdToken` (`$issuer`, `$verified`), `BotFramework` (`$appId`, `$cloud`), and with `webhook-sign`, `PrivateKey` (`$id`) and `Signer` |
+| `json` | `Json`, `Document` (`$duplicates`), `Node` (`$kind`, `$span`, `$shadowed`), `Key` (`$span`), `JsonNumber`, `JsonObject`, `Pointer`, `Limits`, `Layout` (`$indent`, `$lineEnd`), `NewValue`, `Edits`, `Replacement` (`$range`), `Session`, `JsonError` (`$reason`, `$at`, `$textLine`, `$limit`), `PointerError` (`$reason`, `$at`), `RpcCall`, `RpcFailure` (`$code`), `RpcReply`, `Rpc`, `RpcBatched` (`$isBatch`), `RpcRequest` (`$version`, `$method`, `$notification`), `RpcAnswer` (`$version`), `RpcFault`, `RpcInvalid` (`$flaw`, `$at`, `$version`), the enums `Reason`, `PointerKind`, `LineEnd`, `Integers`, `RpcVersion` and `RpcFlaw` | |
 | `locale` | the enums `Fault` and `Spelling`, `TagError` (`$fault`, `$subtag`) | `Tag`, `Range`, `Languages`, `AcceptLanguage` |
 | `statement` | | `Format`, `Options`, `Reader`, `Statement`, `Unreadable` (`$kind`) |
 | `messageformat` | | `Message`, `Formatter`, `Formatted`, `Number`, `PluralRules`, `PluralForms`, `Unreadable` (`$errors`), `Unevaluable` (`$kind`) |

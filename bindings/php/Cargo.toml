@@ -78,7 +78,7 @@ doctest = false
 [features]
 default = ["base", "engines", "values", "webhook-sign"]
 base = ["backoff", "cbor", "clock", "glob", "ip", "named", "secret", "shown", "units"]
-values = ["locale"]
+values = ["json", "locale"]
 engines = ["crawl", "jsonld", "messageformat", "redact", "statement", "webhook"]
 # A breaker and a bucket told the time as PHP's dates, and kept as the JSON
 # the crate writes.
@@ -95,6 +95,11 @@ glob = ["dep:lunarlight-glob"]
 # IP addresses and ranges, read and written as the crate reads and writes
 # them, with IANA's special-purpose registries it holds.
 ip = ["dep:lunarlight-ip"]
+# JSON read into a tree that knows the bytes of every value, edited by
+# path, written compactly, laid out or canonically, and JSON-RPC's
+# envelopes, as the crate does; a number is read as a span of time in
+# `units`' units of time.
+json = ["dep:lunarlight-json", "units"]
 # A page's JSON-LD found as a browser finds it, its durations and its
 # scripts, read and written as the crate reads and writes them; a node's
 # path is told by `json`'s steps.

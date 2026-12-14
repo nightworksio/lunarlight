@@ -1,0 +1,154 @@
+//! `Lunarlight\Json\Rpc…`: a JSON-RPC call and a server's reply written,
+//! and what a server received and what a client was answered read, in 2.0
+//! and in 1.0, over the crate's `rpc`.
+//!
+//! The values an envelope carries are handed over as the document's own
+//! `Node`s, for the caller to read as it reads any JSON: the envelope is
+//! read strictly, and nothing inside what it carries.
+
+mod read;
+mod write;
+
+use ext_php_rs::convert::IntoZval;
+use ext_php_rs::prelude::*;
+use ext_php_rs::types::Zval;
+use lunarlight_json::rpc::{Id, Version};
+
+pub(crate) use read::{Rpc, RpcAnswer, RpcBatched, RpcFault, RpcInvalid, RpcRequest};
+pub(crate) use write::{RpcCall, RpcFailure, RpcReply};
+
+use super::JsonNumber;
+use crate::failure;
+
+/// The version of JSON-RPC an envelope is written in, by how it is
+/// written. An object PHP makes with no constructor holds the first.
+#[php_enum]
+#[php(name = "Lunarlight\\Json\\RpcVersion")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum RpcVersion {
+    /// 1.0: no `jsonrpc` member, an `id` on every call, and a `result` and
+    /// an `error` on every answer.
+    #[default]
+    #[php(value = "1.0")]
+    One,
+    /// 2.0: `"jsonrpc": "2.0"` on every envelope.
+    #[php(value = "2.0")]
+    Two,
+}
+
+impl RpcVersion {
+    /// The crate's version this case is.
+    pub(super) const fn read(self) -> Version {
+        match self {
+            Self::One => Version::One,
+            Self::Two => Version::Two,
+        }
+    }
+
+    /// The case the crate's version is.
+    pub(super) const fn of(version: Version) -> Self {
+        match version {
+            Version::One => Self::One,
+            Version::Two => Self::Two,
+        }
+    }
+}
+
+/// What makes an envelope no JSON-RPC one, by the name each has in every
+/// language. An object PHP makes with no constructor holds the first.
+#[php_enum]
+#[php(name = "Lunarlight\\Json\\RpcFlaw")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum RpcFlaw {
+    /// It is not an object.
+    #[default]
+    #[php(value = "not_an_object")]
+    NotAnObject,
+    /// It has a key twice.
+    #[php(value = "repeated")]
+    Repeated,
+    /// Its `jsonrpc` is not `"2.0"`.
+    #[php(value = "version")]
+    Version,
+    /// A request's `method` is not a string, or it has none.
+    #[php(value = "method")]
+    Method,
+    /// A request's `params` is not an array or, in 2.0, an object, or a
+    /// request of 1.0 has none.
+    #[php(value = "params")]
+    Params,
+    /// Its `id` is not a string, a number or `null`, or one it must have
+    /// is missing.
+    #[php(value = "id")]
+    Id,
+    /// An answer has both a result and an error, or neither.
+    #[php(value = "outcome")]
+    Outcome,
+    /// An answer of 2.0 has an `error` that is not an object with an
+    /// integer `code` and a string `message`, each once.
+    #[php(value = "error")]
+    Error,
+    /// A batch is an empty array.
+    #[php(value = "empty")]
+    Empty,
+}
+
+/// An id as PHP holds it: a number as it is written, a string, or `null`.
+#[derive(Clone)]
+pub(super) enum HeldId {
+    Number(String),
+    String(String),
+    Null,
+}
+
+impl HeldId {
+    /// The id PHP gave: a string, a `JsonNumber`, or `null`.
+    ///
+    /// # Errors
+    ///
+    /// A `TypeError` for any other value.
+    pub(super) fn given(id: &Zval) -> PhpResult<Self> {
+        if id.is_null() {
+            return Ok(Self::Null);
+        }
+        if let Some(text) = id.str() {
+            return Ok(Self::String(text.to_owned()));
+        }
+        id.extract::<ClassRef<JsonNumber>>()
+            .map(|number| Self::Number(number.0.clone()))
+            .ok_or_else(|| failure::type_error("an id is a string, a JsonNumber or null"))
+    }
+
+    /// The crate's `id`, as PHP holds it.
+    pub(super) fn of(id: Id<'_>) -> Self {
+        match id {
+            Id::Number(number) => Self::Number(number.to_owned()),
+            Id::String(text) => Self::String(text.to_owned()),
+            Id::Null => Self::Null,
+        }
+    }
+
+    /// The crate's id, which borrows it.
+    pub(super) fn id(&self) -> Id<'_> {
+        match self {
+            Self::Number(number) => Id::Number(number),
+            Self::String(text) => Id::String(text),
+            Self::Null => Id::Null,
+        }
+    }
+
+    /// The id as PHP's value, or `null` where there is none.
+    pub(super) fn php(id: Option<&Self>) -> PhpResult<Zval> {
+        let mut php = Zval::new();
+        match id {
+            Some(Self::Number(number)) => {
+                return JsonNumber(number.clone())
+                    .into_zval(false)
+                    .map_err(PhpException::from);
+            }
+            Some(Self::String(text)) => php.set_string(text, false)?,
+            Some(Self::Null) | None => php.set_null(),
+        }
+        Ok(php)
+    }
+}

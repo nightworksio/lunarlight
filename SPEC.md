@@ -353,7 +353,8 @@ wraps a crate, called as the crate calls its port.
 | `clock` | package | yes | no | no | no | Values, small in TypeScript: crossing into the module costs more than the work. In PHP the extension is the one implementation, as it is of every component PHP has, and its `Clock` is asked as PSR-20's is, so one class of an application's can be both. |
 | `shown` | package | yes | no | no | no | Values, small in TypeScript: crossing into the module costs more than the work. In PHP the extension is the one implementation, as it is of every component PHP has. |
 | `backoff` | package | yes | no | no | no | Values, small in TypeScript: crossing into the module costs more than the work. In PHP the extension is the one implementation, as it is of every component PHP has, and a breaker and a bucket are told the time by a clock, its `Clock` or PSR-20's. |
-| `codegen`, `schedule`, `crypto` (+ `crypto-rustcrypto`), `http`, `json` | package | no | no | no | no | Values, small in every language: crossing into a binding costs more than the work. |
+| `codegen`, `schedule`, `crypto` (+ `crypto-rustcrypto`), `http` | package | no | no | no | no | Values, small in every language: crossing into a binding costs more than the work. |
+| `json` | package | yes | no | no | no | A document is read, edited or written once for each file or message, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. |
 | `problem` | package | no | no | yes | no | Values, small in every language: in TypeScript crossing into the module costs more than the work. The C ABI carries it so a host that calls C writes a problem's document, its exit code and a retry's wait as every language does. |
 | `activitypub`, `forge`, `gateway`, `mail`, `oauth` | package | no | no | no | no | Requests and answers, sessions and documents: a few kilobytes read or written for each message, which crossing into a binding costs more than. |
 | `cassette`, `doctor` | package | no | no | yes | no | Formats a test or a tool in any language writes and reads, a report rendered once for each run and a cassette read once for each test, which crossing into the module costs more than. The C ABI carries them for a host that calls C: a recorder asks the host's own client to send through the question loop, and every secret a report or a request holds is lent as a handle. |
@@ -414,7 +415,7 @@ would be without it.
 - `ext-lunarlight`, built with `ext-php-rs`. Cargo features pick the
   components compiled in (`secret`, `clock`, `cbor`, `named`, `shown`,
   `backoff`, `glob`, `ip`, `units`, `redact`, `webhook`, `statement`,
-  `locale`, `messageformat`, `crawl`, `jsonld`) and the parts of one
+  `locale`, `messageformat`, `json`, `crawl`, `jsonld`) and the parts of one
   (`webhook-sign`), with
   one per layer (`base`, `values`, `engines`) that turns on the components
   of that layer it carries; the default is all of them. PHP ^8.4.

@@ -15,6 +15,9 @@
 //!   below their root;
 //! - `ip`: IP addresses and the ranges they are listed in, each read one
 //!   way and written one way;
+//! - `json`: JSON read into a tree that knows the bytes of every value,
+//!   edited by path with every other byte kept, written compactly, laid out
+//!   or canonically, and JSON-RPC's envelopes written and read;
 //! - `jsonld`: the JSON-LD a web page holds, found as a browser finds it,
 //!   ISO 8601 durations, and JSON written into a script;
 //! - `named`: the known name a misspelt one most likely meant;
@@ -40,9 +43,9 @@
 //! store a delivery is accepted once by, is asked through the bridge's
 //! question loop, and answered by the callable or the object PHP handed
 //! over. A component the extension alone carries, as `secret`, `backoff`,
-//! `cbor`, `clock`, `crawl`, `glob`, `ip`, `jsonld`, `named`, `shown` or
-//! `units`, is glue over its crate, which calls what PHP handed over as it
-//! calls its own port.
+//! `cbor`, `clock`, `crawl`, `glob`, `ip`, `json`, `jsonld`, `named`,
+//! `shown` or `units`, is glue over its crate, which calls what PHP handed
+//! over as it calls its own port.
 //!
 //! The classes of those five are under `Lunarlight\Native\<Component>\`,
 //! and every other component's under `Lunarlight\<Component>\`; each takes
@@ -101,6 +104,7 @@ mod crawl;
     feature = "crawl",
     feature = "glob",
     feature = "ip",
+    feature = "json",
     feature = "jsonld",
     feature = "locale",
     feature = "redact",
@@ -118,6 +122,7 @@ mod enumeration;
     feature = "crawl",
     feature = "glob",
     feature = "ip",
+    feature = "json",
     feature = "jsonld",
     feature = "locale",
     feature = "messageformat",
@@ -136,6 +141,8 @@ mod glob;
 mod interface;
 #[cfg(feature = "ip")]
 mod ip;
+#[cfg(feature = "json")]
+mod json;
 #[cfg(feature = "jsonld")]
 mod jsonld;
 #[cfg(feature = "locale")]
@@ -151,6 +158,7 @@ mod named;
     feature = "clock",
     feature = "crawl",
     feature = "glob",
+    feature = "json",
     feature = "jsonld",
     feature = "named",
     feature = "redact",
@@ -172,6 +180,7 @@ mod statement;
     feature = "crawl",
     feature = "glob",
     feature = "ip",
+    feature = "json",
     feature = "jsonld",
     feature = "locale",
     feature = "redact",

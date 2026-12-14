@@ -64,7 +64,7 @@ others are in [L1 values](l1.md).
   of their own, and the engines that read XML hold their answers in their
   own vectors, so there is no `vectors/xml/`.
 
-## L1 `lunarlight-json`
+## L1 `lunarlight-json` (Rust + TS, ext)
 
 - JSON as RFC 8259 defines it, read with the bytes of every value: each
   value's span, and each key's and string's spelling and what it says. A
@@ -143,6 +143,10 @@ others are in [L1 values](l1.md).
   is written, fraction and exponent included, a part of a nanosecond
   taken as a whole one, and nothing for a number below nothing or longer
   than a `Duration` holds. `vectors/json/` holds every answer.
+- The extension's `Lunarlight\Json\…` answers every one of them over the
+  crate, the canonical form among them: a text taken as the bytes it was
+  read as, and what a value says told by methods, so that a dump of a
+  document or a node shows where a value is and not what it says.
 
 ## L1 `lunarlight-yaml`
 

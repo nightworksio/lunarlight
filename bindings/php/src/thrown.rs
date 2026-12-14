@@ -24,6 +24,7 @@ use ext_php_rs::boxed::ZBox;
     feature = "crawl",
     feature = "glob",
     feature = "ip",
+    feature = "json",
     feature = "jsonld",
     feature = "redact",
     feature = "units"
@@ -38,6 +39,7 @@ use ext_php_rs::exception::{PhpException, PhpResult};
     feature = "crawl",
     feature = "glob",
     feature = "ip",
+    feature = "json",
     feature = "jsonld",
     feature = "redact",
     feature = "units"
@@ -145,6 +147,7 @@ fn said(exception: &mut ZendObject, message: &str, previous: Option<Zval>) -> Ph
     feature = "crawl",
     feature = "glob",
     feature = "ip",
+    feature = "json",
     feature = "jsonld",
     feature = "redact",
     feature = "units"
@@ -166,6 +169,7 @@ pub(crate) fn made_by_factories(class: ClassBuilder) -> ClassBuilder {
     feature = "crawl",
     feature = "glob",
     feature = "ip",
+    feature = "json",
     feature = "jsonld",
     feature = "redact",
     feature = "units"

@@ -49,6 +49,7 @@ use Lunarlight\Ip\Carried;
 use Lunarlight\Ip\IpError;
 use Lunarlight\Ip\Range as IpRange;
 use Lunarlight\Ip\Special;
+use Lunarlight\Json;
 use Lunarlight\JsonLd\Block;
 use Lunarlight\JsonLd\Duration as JsonLdDuration;
 use Lunarlight\JsonLd\DurationError;
@@ -273,6 +274,82 @@ final class NothingPrintsTest extends TestCase
                 self::SHOWN,
             ],
             Script::class => [null, self::SHOWN],
+            // json: what a document says may be a credential, and is told by methods alone, so that
+            // a dump shows where a value is and not what it says. A refusal names the byte, never
+            // the text.
+            Json\JsonError::class => [
+                static fn(): object => self::thrown(static fn(): mixed => Json\Json::parse('{"' . self::SECRET)),
+                self::SHOWN,
+            ],
+            Json\PointerError::class => [
+                static fn(): object => self::thrown(static fn(): mixed => Json\Pointer::parse(self::SECRET)),
+                self::SHOWN,
+            ],
+            Json\Limits::class => [static fn(): object => new Json\Limits(), self::SHOWN],
+            Json\Layout::class => [static fn(): object => new Json\Layout(), self::SHOWN],
+            Json\Json::class => [null, self::SHOWN],
+            Json\Document::class => [static fn(): object => self::json(), self::SHOWN],
+            Json\Node::class => [static fn(): object => self::json()->values()[1], self::SHOWN],
+            Json\Key::class => [static fn(): object => self::present(self::json()->values()[1]->key()), self::SHOWN],
+            Json\JsonNumber::class => [static fn(): object => new Json\JsonNumber(self::SECRET), self::SHOWN],
+            Json\JsonObject::class => [
+                static function (): object {
+                    $value = self::json()->value();
+                    self::assertInstanceOf(Json\JsonObject::class, $value);
+
+                    return $value;
+                },
+                self::SHOWN,
+            ],
+            Json\Pointer::class => [static fn(): object => Json\Pointer::root()->child(self::SECRET), self::SHOWN],
+            Json\NewValue::class => [static fn(): object => Json\NewValue::string(self::SECRET), self::SHOWN],
+            Json\Edits::class => [static fn(): object => self::edits(), self::SHOWN],
+            Json\Replacement::class => [static fn(): object => self::edits()->replacements()[0], self::SHOWN],
+            Json\Session::class => [
+                static fn(): object => new Json\Session('{"token": "' . self::SECRET . '"}'),
+                self::SHOWN,
+            ],
+            Json\RpcCall::class => [
+                static fn(): object => new Json\RpcCall(Json\RpcVersion::Two, self::SECRET)
+                    ->withPositional([Json\NewValue::string(self::SECRET)])
+                    ->withId(self::SECRET),
+                self::SHOWN,
+            ],
+            Json\RpcFailure::class => [
+                static fn(): object => new Json\RpcFailure(1, self::SECRET)
+                    ->withData(Json\NewValue::string(self::SECRET)),
+                self::SHOWN,
+            ],
+            Json\RpcReply::class => [
+                static fn(): object => Json\RpcReply::result(
+                    Json\RpcVersion::Two,
+                    self::SECRET,
+                    Json\NewValue::string(self::SECRET),
+                ),
+                self::SHOWN,
+            ],
+            Json\RpcRequest::class => [
+                static fn(): object => self::rpc(
+                    Json\Rpc::requests(Json\Json::parse(
+                        '{"jsonrpc": "2.0", "method": "a", "params": ["' . self::SECRET . '"], "id": "'
+                            . self::SECRET . '"}',
+                    )),
+                ),
+                self::SHOWN,
+            ],
+            Json\RpcAnswer::class => [static fn(): object => self::rpc(self::answers()), self::SHOWN],
+            Json\RpcFault::class => [
+                static fn(): object => self::present(self::rpc(self::answers())->fault()),
+                self::SHOWN,
+            ],
+            Json\RpcInvalid::class => [
+                static fn(): object => self::rpc(
+                    Json\Rpc::requests(Json\Json::parse('{"jsonrpc": "2.0", "id": "' . self::SECRET . '"}')),
+                ),
+                self::SHOWN,
+            ],
+            Json\RpcBatched::class => [static fn(): object => self::answers(), self::SHOWN],
+            Json\Rpc::class => [null, self::SHOWN],
             // named
             Budget::class => [static fn(): object => Budget::of(1, 3), self::SHOWN],
             Nearest::class => [null, self::SHOWN],
@@ -567,6 +644,18 @@ final class NothingPrintsTest extends TestCase
             'a text that is no duration' => [static fn(): mixed => JsonLdDuration::read(self::SECRET)],
             'a script that is no JSON' => [static fn(): mixed => Script::text('{"' . self::SECRET)],
             'an element that is no JSON' => [static fn(): mixed => Script::element('{"' . self::SECRET)],
+            'a document that is no JSON' => [static fn(): mixed => Json\Json::parse('{"' . self::SECRET)],
+            'a pointer that is no pointer' => [static fn(): mixed => Json\Pointer::parse(self::SECRET)],
+            'a member added to no object' => [
+                static fn(): mixed => Json\Json::parse('[]')->insert([], self::SECRET, Json\NewValue::string(self::SECRET)),
+            ],
+            'a raw value that is no JSON' => [
+                static fn(): mixed => Json\Json::parse('[1]')->set([0], Json\NewValue::raw(self::SECRET)),
+            ],
+            'changes to a text they do not fit' => [
+                static fn(): mixed => Json\Json::parse('[1]')->set([0], Json\NewValue::string(self::SECRET))
+                    ->apply(''),
+            ],
             'a token that is no token' => [
                 static fn(): mixed => self::rules(['https://issuer.example.test'], ['audience'])->screen(self::SECRET),
             ],
@@ -741,6 +830,33 @@ final class NothingPrintsTest extends TestCase
             $open . '{"@type":"Person","email":"' . self::SECRET . '"}</script>'
                 . $open . '{"' . self::SECRET . '"}</script><p',
         );
+    }
+
+    /** A document whose member holds a credential, as its key and as its value. */
+    private static function json(): Json\Document
+    {
+        return Json\Json::parse('{"' . self::SECRET . '": "' . self::SECRET . '"}');
+    }
+
+    /** Changes that put a credential into a text. */
+    private static function edits(): Json\Edits
+    {
+        return Json\Json::parse('{}')->insert([], self::SECRET, Json\NewValue::string(self::SECRET));
+    }
+
+    /** The answer of an error whose message and data hold a credential. */
+    private static function answers(): Json\RpcBatched
+    {
+        return Json\Rpc::answers(Json\Json::parse(
+            '{"jsonrpc": "2.0", "error": {"code": 1, "message": "' . self::SECRET . '", "data": "'
+                . self::SECRET . '"}, "id": "' . self::SECRET . '"}',
+        ));
+    }
+
+    /** The one envelope `read` holds. */
+    private static function rpc(Json\RpcBatched $read): object
+    {
+        return $read->items()[0];
     }
 
     private static function der(): string

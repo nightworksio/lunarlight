@@ -11,8 +11,6 @@ use ext_php_rs::convert::IntoZval;
     feature = "webhook"
 ))]
 use ext_php_rs::exception::PhpException;
-#[cfg(any(feature = "cbor", feature = "crawl", feature = "glob", feature = "jsonld"))]
-use ext_php_rs::exception::PhpResult;
 #[cfg(any(
     feature = "backoff",
     feature = "clock",
@@ -28,6 +26,7 @@ use ext_php_rs::types::Zval;
     feature = "clock",
     feature = "crawl",
     feature = "glob",
+    feature = "json",
     feature = "jsonld",
     feature = "redact",
     feature = "webhook"
@@ -114,6 +113,7 @@ pub(crate) fn backed(value: &Zval, class: &str) -> Result<String, PhpException> 
     feature = "cbor",
     feature = "crawl",
     feature = "glob",
+    feature = "json",
     feature = "jsonld",
     feature = "named"
 ))]
@@ -124,7 +124,13 @@ pub(crate) fn whole(count: usize) -> i64 {
     i64::try_from(count).unwrap_or(i64::MAX)
 }
 
-#[cfg(any(feature = "cbor", feature = "crawl", feature = "glob", feature = "jsonld"))]
+#[cfg(any(
+    feature = "cbor",
+    feature = "crawl",
+    feature = "glob",
+    feature = "json",
+    feature = "jsonld"
+))]
 /// `given`, a limit PHP set on what is read, as the count it is.
 ///
 /// # Errors
@@ -132,7 +138,7 @@ pub(crate) fn whole(count: usize) -> i64 {
 /// A `ValueError` where it is below zero, which no count is. It is made
 /// before it is known to be needed, as a closure for it would be code no
 /// limit PHP sets well runs.
-pub(crate) fn count(given: i64) -> PhpResult<usize> {
+pub(crate) fn count(given: i64) -> ext_php_rs::exception::PhpResult<usize> {
     let below = failure::value_error(format!("a limit is a count from 0, not {given}"));
     usize::try_from(given).or(Err(below))
 }

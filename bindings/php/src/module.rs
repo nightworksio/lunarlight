@@ -27,6 +27,8 @@ pub fn get_module(module: ModuleBuilder) -> ModuleBuilder {
     let module = crate::glob::register(module);
     #[cfg(feature = "ip")]
     let module = crate::ip::register(module);
+    #[cfg(feature = "json")]
+    let module = crate::json::register(module);
     #[cfg(feature = "jsonld")]
     let module = crate::jsonld::register(module);
     #[cfg(feature = "named")]

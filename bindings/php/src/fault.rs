@@ -193,6 +193,7 @@ fn running_theirs() -> bool {
     feature = "crawl",
     feature = "glob",
     feature = "ip",
+    feature = "json",
     feature = "jsonld",
     feature = "locale",
     feature = "redact",

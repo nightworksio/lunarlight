@@ -1,0 +1,340 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lunarlight\Native\Tests;
+
+use Lunarlight\Json\Integers;
+use Lunarlight\Json\Json;
+use Lunarlight\Json\JsonError;
+use Lunarlight\Json\JsonNumber;
+use Lunarlight\Json\JsonObject;
+use Lunarlight\Json\Layout;
+use Lunarlight\Json\LineEnd;
+use Lunarlight\Json\Limits;
+use Lunarlight\Json\NewValue;
+use Lunarlight\Json\Pointer;
+use Lunarlight\Json\PointerError;
+use Lunarlight\Json\PointerKind;
+use Lunarlight\Json\Reason;
+use Lunarlight\Json\Rpc;
+use Lunarlight\Json\RpcCall;
+use Lunarlight\Json\RpcFailure;
+use Lunarlight\Json\RpcFlaw;
+use Lunarlight\Json\RpcInvalid;
+use Lunarlight\Json\RpcRequest;
+use Lunarlight\Json\RpcVersion;
+use Lunarlight\Json\Session;
+use Lunarlight\Tests\Support\Tables;
+use Lunarlight\Units\TimeUnit;
+use PHPUnit\Framework\TestCase;
+use TypeError;
+use ValueError;
+
+/**
+ * The classes of `Lunarlight\Json\`, for what the vectors do not ask: the crate's bounds, a text that
+ * is not UTF-8, what a value says as PHP's values, a node's key, children and pointer, the layout and
+ * what refuses one, a path or a value that is not one, a refusal's fields, and the JSON-RPC classes'
+ * own methods.
+ */
+final class JsonClassesTest extends TestCase
+{
+    public function testTheBoundsAreTheCrates(): void
+    {
+        $limits = Tables::of('json')['LIMITS'];
+        self::assertIsArray($limits);
+        self::assertSame([$limits['bytes'], $limits['depth']], [Limits::MOST_BYTES, Limits::MOST_DEPTH]);
+        self::assertSame([Limits::MOST_BYTES, Limits::MOST_DEPTH], [new Limits()->mostBytes(), new Limits()->mostDepth()]);
+        self::assertSame([3, 2], [new Limits()->bytes(3)->mostBytes(), new Limits()->depth(2)->mostDepth()]);
+    }
+
+    public function testALimitBelowZeroIsRefused(): void
+    {
+        $this->expectException(ValueError::class);
+        $this->expectExceptionMessage('a limit is a count from 0, not -1');
+        new Limits()->depth(-1);
+    }
+
+    public function testATextThatIsNotUtf8IsRefusedAtItsFirstByteThatIsNoCharacter(): void
+    {
+        try {
+            Json::parse("[\"a\",\n\"\xFF\"]");
+            self::fail('a text that is not UTF-8 was read');
+        } catch (JsonError $refused) {
+            self::assertSame(['unexpected', Reason::Unexpected, 7, 2, null], [
+                $refused->kind(),
+                $refused->reason,
+                $refused->at,
+                $refused->textLine,
+                $refused->limit,
+            ]);
+            self::assertSame(Reason::Unexpected, $refused->reason());
+        }
+        try {
+            Json::parse("\"\xFF\"", new Limits()->bytes(2));
+            self::fail('a text past the limits was read');
+        } catch (JsonError $refused) {
+            self::assertSame(['too_large', 2], [$refused->kind(), $refused->limit]);
+        }
+    }
+
+    public function testATooDeepTextSaysItsLimit(): void
+    {
+        try {
+            Json::parse('[[1]]', new Limits()->depth(1));
+            self::fail('a text past its depth was read');
+        } catch (JsonError $refused) {
+            self::assertSame([Reason::TooDeep, 1, 'line 1: the text nests deeper than 1'], [
+                $refused->reason,
+                $refused->limit,
+                $refused->getMessage(),
+            ]);
+        }
+    }
+
+    public function testAValueIsReadAsPhpsValues(): void
+    {
+        $value = Json::read('{"a": [1, "x"], "b": {"c": 1}, "d": null}');
+        self::assertInstanceOf(JsonObject::class, $value);
+        self::assertTrue($value->has('d'));
+        self::assertNull($value->member('d'));
+        self::assertFalse($value->has('z'));
+        $members = $value->members();
+        self::assertSame(['a', 'b', 'd'], array_column($members, 0));
+        self::assertSame('x', $members[0][1][1]);
+        $inner = $value->member('b');
+        self::assertInstanceOf(JsonObject::class, $inner);
+        $one = $inner->member('c');
+        self::assertInstanceOf(JsonNumber::class, $one);
+        self::assertSame('1', $one->written());
+    }
+
+    public function testAListIsReadAsAListWhateverItsDepth(): void
+    {
+        $value = Json::parse('[1, "x", true, null, [[2.50]]]')->value();
+        self::assertIsArray($value);
+        self::assertCount(5, $value);
+        self::assertSame(['x', true, null], [$value[1], $value[2], $value[3]]);
+        self::assertInstanceOf(JsonNumber::class, $value[0]);
+        $nested = $value[4];
+        self::assertIsArray($nested);
+        self::assertIsArray($nested[0]);
+        self::assertInstanceOf(JsonNumber::class, $nested[0][0]);
+        self::assertSame('2.50', $nested[0][0]->written());
+        $deep = str_repeat('[', 5000) . str_repeat(']', 5000);
+        self::assertIsArray(Json::parse($deep, new Limits()->depth(5000))->value());
+    }
+
+    public function testAKeyTwiceRefusesTheValueButNotTheDocument(): void
+    {
+        $document = Json::parse('{"a": 1, "a": 2}');
+        self::assertSame([[[1, 4], [9, 12]]], $document->duplicates);
+        self::assertTrue($document->values()[1]->shadowed);
+        $kept = Json::parse('{"a": 1, "b": 2, "a": "later"}')->root()->value();
+        self::assertInstanceOf(JsonObject::class, $kept);
+        self::assertSame('later', $kept->member('a'));
+        $members = $kept->members();
+        self::assertSame(['a', 'b'], array_column($members, 0));
+        self::assertSame('later', $members[0][1]);
+        $this->expectException(JsonError::class);
+        $this->expectExceptionMessage('line 1: an object has a key more than once');
+        $document->value();
+    }
+
+    public function testANodeSaysItsKeyItsChildrenItsPathAndItsPointer(): void
+    {
+        $document = Json::parse('{"ab": {"c/d": [7, "w"]}}');
+        $root = $document->root();
+        self::assertSame(['object', [0, 30], false, null, ''], [
+            $root->kind,
+            $root->span,
+            $root->shadowed,
+            $root->key(),
+            $root->name(),
+        ]);
+        [$inner] = $root->children();
+        $key = $inner->key();
+        self::assertNotNull($key);
+        self::assertSame(['ab', [1, 10], 'ab'], [$key->name(), $key->span, $inner->name()]);
+        [$list] = $inner->children();
+        [$seven, $w] = $list->children();
+        self::assertSame(['ab', 'c/d', 1], $w->path());
+        self::assertSame('/ab/c~1d/1', (string) $w->pointer());
+        self::assertSame(['7', 'w'], [$seven->said(), $w->said()]);
+        self::assertSame([], $seven->children());
+        self::assertSame('7000000000', $seven->nanoseconds(TimeUnit::Second));
+        self::assertNull($w->nanoseconds(TimeUnit::Second));
+        self::assertSame($w->span, $document->pointed(Pointer::parse('/ab/c~1d/1'))?->span);
+        self::assertNull($document->pointed(Pointer::root()->child('x')));
+        self::assertSame('{"c/d":[7,"w"]}', $inner->canonical());
+    }
+
+    public function testACanonicalFormTakesIntegersAsAsked(): void
+    {
+        $document = Json::parse('9007199254740993');
+        self::assertSame('9007199254740992', $document->canonical(Integers::Rounded));
+        $this->expectException(JsonError::class);
+        $document->canonical();
+    }
+
+    public function testAPointerIsReadWithinItsLimitsAndWrittenBack(): void
+    {
+        $pointer = Pointer::parse('/a~0b/~1');
+        self::assertSame(['a~b', '/'], $pointer->tokens());
+        self::assertFalse($pointer->isRoot());
+        self::assertTrue(Pointer::root()->isRoot());
+        try {
+            Pointer::parse('a');
+            self::fail('a pointer not rooted was read');
+        } catch (PointerError $refused) {
+            self::assertSame([PointerKind::Rooted, 'rooted', 0], [$refused->reason, $refused->kind(), $refused->at]);
+            self::assertSame(PointerKind::Rooted, $refused->reason());
+        }
+    }
+
+    public function testALayoutIsANumberOfSpacesOrATab(): void
+    {
+        $layout = new Layout();
+        self::assertSame([2, LineEnd::Lf], [$layout->indent, $layout->lineEnd]);
+        $layout = new Layout('tab', LineEnd::CrLf);
+        self::assertSame(['tab', LineEnd::CrLf], [$layout->indent, $layout->lineEnd]);
+        self::assertSame("[\n\t1\n]", NewValue::array([NewValue::number('1')])->indented('tab'));
+        foreach ([-1, 'tabs'] as $wrong) {
+            try {
+                new Layout($wrong);
+                self::fail('an indent that is none was taken');
+            } catch (ValueError) {
+                self::addToAssertionCount(1);
+            }
+        }
+        $this->expectException(TypeError::class);
+        NewValue::null()->indented(1.5);
+    }
+
+    public function testAValueToWriteIsMadeOfValuesToWrite(): void
+    {
+        self::assertSame(
+            '{"a":["x","y"],"a":true,"b":null}',
+            NewValue::object([
+                ['a', NewValue::strings(['x', 'y'])],
+                ['a', NewValue::bool(true)],
+                ['b', NewValue::null()],
+            ])->compact(),
+        );
+        self::assertSame('{"c": 1}', NewValue::raw('{"c": 1}')->compact());
+        foreach ([
+            static fn(): NewValue => NewValue::array(['x']),
+            static fn(): NewValue => NewValue::object([['a']]),
+            static fn(): NewValue => NewValue::object([[1, NewValue::null()]]),
+        ] as $wrong) {
+            try {
+                $wrong();
+                self::fail('a value that is none was taken');
+            } catch (TypeError) {
+                self::addToAssertionCount(1);
+            }
+        }
+    }
+
+    public function testAPathIsKeysAndIndexesFromZero(): void
+    {
+        $document = Json::parse('{"a": [1]}');
+        self::assertSame('{"a": [2]}', $document->set(['a', 0], NewValue::number('2'))->apply('{"a": [1]}'));
+        self::assertFalse($document->set(['a', 0], NewValue::number('2'))->isEmpty());
+        try {
+            $document->set(['a', -1], NewValue::null());
+            self::fail('an index below zero was taken');
+        } catch (ValueError $refused) {
+            self::assertSame('an index is a count from 0, not -1', $refused->getMessage());
+        }
+        try {
+            $document->insertAt([], -1, 'b', NewValue::null());
+            self::fail('an index below zero was taken');
+        } catch (ValueError) {
+            self::addToAssertionCount(1);
+        }
+        $this->expectException(TypeError::class);
+        $document->remove([1.5]);
+    }
+
+    public function testChangesThatDoNotFitTheTextAreRefused(): void
+    {
+        $edits = Json::parse('{"a": 1}')->set(['a'], NewValue::number('2'));
+        $this->expectException(JsonError::class);
+        $edits->apply('');
+    }
+
+    public function testASessionKeepsTheTextItWasGiven(): void
+    {
+        $session = new Session('{}', null, new Layout(4));
+        $session->put(['a', 'b'], NewValue::string('c'));
+        self::assertSame('{}', $session->original());
+        self::assertSame("{\n    \"a\": {\n        \"b\": \"c\"\n    }\n}", $session->text());
+        try {
+            $session->insert([], 'a', NewValue::null());
+            self::fail('a key twice was inserted');
+        } catch (JsonError $refused) {
+            self::assertSame(Reason::KeyExists, $refused->reason);
+        }
+        $session->rename(['a'], 'z');
+        $session->set(['z', 'b'], NewValue::bool(true));
+        self::assertSame("{\n    \"z\": {\n        \"b\": true\n    }\n}", $session->text());
+        $session->insertAt(['z'], 0, 'y', NewValue::bool(false));
+        $session->remove(['z', 'b']);
+        self::assertStringContainsString('"y": false', $session->text());
+        self::assertStringNotContainsString('"b"', $session->text());
+        self::assertSame($session->text(), $session->edits()->apply('{}'));
+        $this->expectException(JsonError::class);
+        new Session('{');
+    }
+
+    public function testJsonRpcsOwnMethods(): void
+    {
+        $call = new RpcCall(RpcVersion::Two, 'sum');
+        self::assertTrue($call->isNotification());
+        self::assertFalse($call->withId(new JsonNumber('1'))->isNotification());
+        self::assertTrue(new RpcCall(RpcVersion::One, 'sum')->withId(null)->isNotification());
+        self::assertSame(
+            '{"jsonrpc":"2.0","method":"sum","params":{"a":1},"id":"x"}',
+            $call->withNamed([['a', NewValue::number('1')]])->withId('x')->compact(),
+        );
+        self::assertSame(
+            [-32_700, -32_600, -32_601, -32_602, -32_603],
+            [
+                RpcFailure::parseError()->code,
+                RpcFailure::invalidRequest()->code,
+                RpcFailure::methodNotFound()->code,
+                RpcFailure::invalidParams()->code,
+                RpcFailure::internalError()->code,
+            ],
+        );
+        self::assertSame(
+            [
+                RpcFailure::PARSE_ERROR,
+                RpcFailure::INVALID_REQUEST,
+                RpcFailure::METHOD_NOT_FOUND,
+                RpcFailure::INVALID_PARAMS,
+                RpcFailure::INTERNAL_ERROR,
+            ],
+            [-32_700, -32_600, -32_601, -32_602, -32_603],
+        );
+        self::assertSame('Method not found', RpcFailure::methodNotFound()->message());
+        self::assertSame('["a","b"]', Rpc::batch(['"a"', '"b"']));
+        self::assertNull(Rpc::batch([]));
+        $read = Rpc::requests(Json::parse('[{"jsonrpc": "2.0", "method": "a", "id": 1}, 7]'));
+        self::assertTrue($read->isBatch);
+        [$request, $invalid] = $read->items();
+        self::assertInstanceOf(RpcRequest::class, $request);
+        self::assertInstanceOf(JsonNumber::class, $request->id());
+        self::assertTrue($request->hasId());
+        self::assertNull($request->params());
+        self::assertInstanceOf(RpcInvalid::class, $invalid);
+        self::assertSame([RpcFlaw::NotAnObject, false], [$invalid->flaw, $invalid->hasId()]);
+        self::assertSame(
+            '{"jsonrpc":"2.0","error":{"code":-32600,"message":"Invalid Request"},"id":null}',
+            $invalid->reply(),
+        );
+        $this->expectException(TypeError::class);
+        $call->withId(1);
+    }
+}
