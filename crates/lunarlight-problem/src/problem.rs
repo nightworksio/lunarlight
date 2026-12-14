@@ -38,9 +38,12 @@ use crate::withheld::Quoted;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Problem {
     code: Code,
-    what: String,
-    means: String,
-    todo: String,
+    // The sentences never grow once written, so each is held in no more
+    // room than it takes, which keeps a problem small enough to be the
+    // error of a `Result` that is handed back as cheaply as its value.
+    what: Box<str>,
+    means: Box<str>,
+    todo: Box<str>,
     detail: Option<Quoted>,
     retry_after: Option<Duration>,
     cause: Option<Box<Problem>>,
@@ -59,9 +62,9 @@ impl Problem {
     ) -> Self {
         Self {
             code,
-            what: what.into(),
-            means: means.into(),
-            todo: todo.into(),
+            what: String::into_boxed_str(what.into()),
+            means: String::into_boxed_str(means.into()),
+            todo: String::into_boxed_str(todo.into()),
             detail: None,
             retry_after: None,
             cause: None,
