@@ -14,6 +14,7 @@ import {
     led,
     originOf,
     split,
+    withoutLogin,
 } from '../src/index.ts';
 
 function fault(text: string, plain: Plain = 'refused'): BaseFault | undefined {
@@ -400,6 +401,13 @@ test('a login is found past the controls and spaces a WHATWG reader drops at eit
     expect(hasLogin('\u0001https:api.example/\u0000')).toBe(false);
     // A long run is read once, not again from each of its characters.
     expect(hasLogin(`${' '.repeat(1 << 20)}x`)).toBe(false);
+});
+
+test('a login is not left out where a WHATWG reader would find another past it', () => {
+    // RFC 3986 ends the authority at the `/`; with its host empty, a WHATWG reader passes every
+    // `/` and finds `b@c`.
+    expect(withoutLogin('http://a@/b@c')).toBeUndefined();
+    expect(withoutLogin('http://a@h/b@c')).toBe('http://h/b@c');
 });
 
 test("GraphQL is asked where the REST API's version would be", () => {

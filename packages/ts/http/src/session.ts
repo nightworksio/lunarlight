@@ -68,7 +68,12 @@ export class SessionError extends Error {
 /** Where a flow wrapped by a session is. */
 type State =
     | { readonly at: 'idle' }
-    | { readonly at: 'signing in'; readonly pending: HttpRequest; readonly again: boolean }
+    | {
+          readonly at: 'signing in';
+          readonly signIn: HttpRequest;
+          readonly pending: HttpRequest;
+          readonly again: boolean;
+      }
     | {
           readonly at: 'sending';
           readonly request: HttpRequest;
@@ -223,7 +228,7 @@ export class Session {
         const begin = (request: HttpRequest, again: boolean): HttpRequest => {
             const signIn = this.#signIn;
             if (signIn !== undefined && !this.#open) {
-                state = { at: 'signing in', pending: request, again };
+                state = { at: 'signing in', signIn, pending: request, again };
                 return this.#carry(signIn);
             }
             return sending(request, again);
@@ -241,12 +246,7 @@ export class Session {
                 state = { at: 'idle' };
                 switch (was.at) {
                     case 'signing in': {
-                        const signIn = this.#signIn;
-                        if (signIn === undefined) {
-                            // Only a session signed in to signs in.
-                            return { act: 'send', request: sending(was.pending, was.again) };
-                        }
-                        const kept = this.#keep(signIn, response);
+                        const kept = this.#keep(was.signIn, response);
                         if (!succeeded(response)) {
                             throw new SessionError('refused', response.status);
                         }

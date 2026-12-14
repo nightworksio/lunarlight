@@ -75,8 +75,10 @@ export function mailDate(text: string): number | undefined {
         return read(date);
     }
     const weekday = lower(date.slice(0, 3));
-    const rest = /^[ \t\n\f\r]*,([^]*)$/.exec(date.slice(3));
-    return MAIL_WEEKDAYS.has(weekday) && rest !== null ? read(rest[1] ?? '') : undefined;
+    const comma = /^[ \t\n\f\r]*,/.exec(date.slice(3));
+    return MAIL_WEEKDAYS.has(weekday) && comma !== null
+        ? read(date.slice(3 + comma[0].length))
+        : undefined;
 }
 
 function read(text: string): number | undefined {

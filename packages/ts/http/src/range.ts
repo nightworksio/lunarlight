@@ -6,7 +6,7 @@
 // `bytes` are read, every position is a byte counted from 0 and held in 64 bits as a bigint, and a
 // part's last byte is in it.
 
-import { MOST_U64, RefusedAt, lower, trimmedEnd } from '@nightworksio/lunarlight-bytes';
+import { MOST_U64, RefusedAt, isDigit, lower, trimmedEnd } from '@nightworksio/lunarlight-bytes';
 
 import { tokenAt } from './field.ts';
 import type { HttpResponse } from './response.ts';
@@ -113,9 +113,10 @@ export class Part {
 export class ByteRange {
     readonly #first: bigint | undefined;
     readonly #last: bigint | undefined;
-    readonly #suffix: bigint | undefined;
+    /** How many of the last bytes it asks for, where it has no first byte; 0 where it has one. */
+    readonly #suffix: bigint;
 
-    private constructor(first?: bigint, last?: bigint, suffix?: bigint) {
+    private constructor(first: bigint | undefined, last: bigint | undefined, suffix: bigint) {
         this.#first = first;
         this.#last = last;
         this.#suffix = suffix;
@@ -126,12 +127,12 @@ export class ByteRange {
      * for with no `Range` at all, and is answered `200`.
      */
     static startingAt(first: bigint): ByteRange {
-        return new ByteRange(position(first));
+        return new ByteRange(position(first), undefined, 0n);
     }
 
     /** The bytes from `first` to `last`, both in it; nothing where `last` comes before `first`. */
     static span(first: bigint, last: bigint): ByteRange | undefined {
-        return position(last) < position(first) ? undefined : new ByteRange(first, last);
+        return position(last) < position(first) ? undefined : new ByteRange(first, last, 0n);
     }
 
     /**
@@ -140,7 +141,7 @@ export class ByteRange {
      */
     static reading(first: bigint, length: bigint): ByteRange | undefined {
         const last = position(first) + position(length) - 1n;
-        return length === 0n || last > MOST_U64 ? undefined : new ByteRange(first, last);
+        return length === 0n || last > MOST_U64 ? undefined : new ByteRange(first, last, 0n);
     }
 
     /** The last `length` bytes of the whole; nothing where `length` is 0, which no whole answers. */
@@ -165,7 +166,7 @@ export class ByteRange {
 
     /** How many of the last bytes it asks for, where it is a suffix. */
     suffixLength(): bigint | undefined {
-        return this.#suffix;
+        return this.#first === undefined ? this.#suffix : undefined;
     }
 
     /**
@@ -179,7 +180,7 @@ export class ByteRange {
         }
         const end = length - 1n;
         if (this.#first === undefined) {
-            const suffix = this.#suffix ?? 0n;
+            const suffix = this.#suffix;
             return Part.of(suffix > length ? 0n : length - suffix, end);
         }
         const last = this.#last ?? end;
@@ -436,14 +437,14 @@ export function rangeReceived(asked: ByteRange | undefined, response: HttpRespon
 /** Whether `part` of a whole of `complete` bytes, where that is said, is the part `asked` asks for. */
 function answers(asked: ByteRange, part: Part, complete: bigint | undefined): boolean {
     const endsTheWhole = complete === undefined || part.last() + 1n === complete;
-    const first = asked.first();
-    if (first === undefined) {
+    const suffix = asked.suffixLength();
+    if (suffix !== undefined) {
         if (complete === undefined) {
             return false;
         }
-        const suffix = asked.suffixLength() ?? 0n;
         return endsTheWhole && part.length() === (suffix < complete ? suffix : complete);
     }
+    const first = asked.first();
     const last = asked.last();
     if (last === undefined) {
         return part.first() === first && endsTheWhole;
@@ -512,9 +513,11 @@ class Reader {
     /** The decimal number next. */
     number(): bigint {
         const start = this.at;
-        const digits = /[0-9]*/y;
-        digits.lastIndex = start;
-        const read = digits.exec(this.#field)?.[0] ?? '';
+        let end = start;
+        while (isDigit(this.#field.charCodeAt(end))) {
+            end += 1;
+        }
+        const read = this.#field.slice(start, end);
         if (read === '') {
             throw new ByteRangeError('malformed', start);
         }
