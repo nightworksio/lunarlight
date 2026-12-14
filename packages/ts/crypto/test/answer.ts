@@ -48,6 +48,7 @@ import {
     fromBase64 as decodeBase64,
     fromHex,
     hex as encodeHex,
+    isLowerHex,
 } from '../src/index.ts';
 
 /** What this package answers for `input`, whose `case` says what it asks. */
@@ -70,6 +71,10 @@ export async function answer(input: Fields): Promise<unknown> {
         fields(input, ['case', 'text']);
         const read = fromHex(text(input['text']));
         return read === undefined ? null : base64(read);
+    }
+    if (path.startsWith('hex/lower/')) {
+        fields(input, ['case', 'text']);
+        return isLowerHex(text(input['text']));
     }
     if (path.startsWith('password/make/')) {
         fields(input, ['case', 'hashing', 'password', 'salt']);

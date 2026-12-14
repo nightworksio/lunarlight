@@ -1,6 +1,6 @@
 // Standard base64 and hexadecimal beside base64url, as the Rust crate's `encode_base64`,
-// `decode_base64`, `encode_hex` and `decode_hex` write and read them: each written in one spelling,
-// and read back as strictly as it is written, hexadecimal in either case.
+// `decode_base64`, `encode_hex`, `decode_hex` and `is_lower_hex` write, read and tell them: each
+// written in one spelling, and read back as strictly as it is written, hexadecimal in either case.
 
 import {
     type Bytes,
@@ -35,4 +35,14 @@ export function hex(bytes: Uint8Array): string {
  */
 export function fromHex(text: string): Bytes | undefined {
     return digits(text);
+}
+
+/**
+ * Whether every character of `text` is a hexadecimal digit in lower case, as {@link hex} writes
+ * them, a digest's and a commit's names are written and W3C Trace Context writes a `traceparent`'s
+ * fields: where a value has one spelling, a digit in upper case is another value's, or none. An
+ * empty text is, as it holds no other; a caller that wants a length asks for it beside.
+ */
+export function isLowerHex(text: string): boolean {
+    return /^[0-9a-f]*$/u.test(text);
 }

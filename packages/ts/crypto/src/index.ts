@@ -96,7 +96,7 @@ export {
     Subscription,
 } from './agreement.ts';
 export { base64url, fromBase64url } from './base64url.ts';
-export { base64, fromBase64, fromHex, hex } from './encoding.ts';
+export { base64, fromBase64, fromHex, hex, isLowerHex } from './encoding.ts';
 export * as der from './reading.ts';
 export * as password from './password.ts';
 export * as pem from './pem.ts';
