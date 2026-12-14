@@ -1,0 +1,31 @@
+{
+  "component": "forge",
+  "case": "pages/github-queue-of-no-repository",
+  "input": {
+    "forge": "github",
+    "call": {
+      "queue": "main"
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [
+          [
+            "X-RateLimit-Remaining",
+            "4999"
+          ]
+        ],
+        "body": "{\"data\": {\"repository\": null}, \"errors\": [{\"type\": \"NOT_FOUND\", \"path\": [\"repository\"], \"locations\": [{\"line\": 1, \"column\": 77}], \"message\": \"Could not resolve to a Repository with the name 'acme/app'.\"}]}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": null,
+      "whole": null,
+      "asked": [
+        "https://api.github.com/graphql"
+      ]
+    }
+  }
+}

@@ -279,18 +279,19 @@ impl LabCar {
 }
 
 /// One page of a GitHub branch's merge queue, and the cursor the next
-/// begins after: nothing where GitHub has no such repository, or the
-/// branch no queue.
+/// begins after: nothing where GitHub has no such repository, or shows
+/// none to the token, which it answers with an error that says so, or the
+/// branch has no queue.
 ///
 /// # Errors
 ///
 /// Where GitHub refuses the page, answers one that is too long or not a
-/// page of entries, or lists errors, which [`Kind::Declined`] says, or
-/// [`Kind::RateLimited`] where they are the rate limit's; and
+/// page of entries, or lists other errors, which [`Kind::Declined`] says,
+/// or [`Kind::RateLimited`] where they are the rate limit's; and
 /// [`Kind::Malformed`] where it says there is a next page but names no
 /// cursor for it.
 fn page(forge: Forge, response: &Response) -> Result<Option<Graphed<QueueEntry>>, Error> {
-    graphql::data::<Data>(forge, response)?
+    graphql::found::<Data>(forge, response)?
         .and_then(|data| data.repository)
         .and_then(|repository| repository.merge_queue)
         .and_then(|queue| queue.entries)

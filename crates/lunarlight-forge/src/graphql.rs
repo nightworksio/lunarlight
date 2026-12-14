@@ -73,9 +73,40 @@ pub(crate) fn data<T: DeserializeOwned>(
     forge: Forge,
     response: &Response,
 ) -> Result<Option<T>, Error> {
+    answered(forge, response, false)
+}
+
+/// The data a query of one thing answered, as [`data`] reads it: none
+/// where the forge says the thing the query asks of is not there, as
+/// GitHub answers a `repository` it has no such one of, or shows none of
+/// to the token, with `null` and an error of the type `NOT_FOUND` at that
+/// field. A listing reads that as it reads a repository answered `null`:
+/// nothing on its first page, and gone on a later one.
+///
+/// # Errors
+///
+/// As [`data`] says, where any error it lists is another, or is at a
+/// field below the query's own.
+pub(crate) fn found<T: DeserializeOwned>(
+    forge: Forge,
+    response: &Response,
+) -> Result<Option<T>, Error> {
+    answered(forge, response, true)
+}
+
+/// The data `forge` answered, as [`data`] reads it; and none where `one`
+/// says the query asks of one thing, and every error says it is not there.
+fn answered<T: DeserializeOwned>(
+    forge: Forge,
+    response: &Response,
+    one: bool,
+) -> Result<Option<T>, Error> {
     let envelope: Envelope<T> = json(checked(forge, response)?)?;
     if envelope.errors.is_empty() {
         return Ok(envelope.data);
+    }
+    if one && envelope.errors.iter().all(not_there) {
+        return Ok(None);
     }
     let said: Vec<String> = envelope
         .errors
@@ -90,6 +121,19 @@ pub(crate) fn data<T: DeserializeOwned>(
         return Err(limited_in_body(response, &said.join("; ")));
     }
     Err(declined(response.status, &said.join("; ")))
+}
+
+/// The type of the error GitHub's GraphQL API lists where what a field
+/// names is not there.
+const NOT_FOUND: &str = "NOT_FOUND";
+
+/// Whether `error` says the field the query asks of is not there: of the
+/// type [`NOT_FOUND`], at a path of that one field. One at a field below
+/// it says a part of the thing is not there, which is no answer of it.
+fn not_there(error: &Value) -> bool {
+    let path = error.get("path").and_then(Value::as_array);
+    text(error, "type") == Some(NOT_FOUND)
+        && matches!(path.map(Vec::as_slice), Some([Value::String(_)]))
 }
 
 /// Whether `errors`, which `response` lists beside a success's status, are
@@ -363,6 +407,33 @@ mod tests {
             Kind::RateLimited
         );
         assert_eq!(GRAPHQL_RATE_LIMITED_AT, ["errors", "type"]);
+    }
+
+    #[test]
+    fn a_query_of_one_thing_finds_nothing_where_it_is_not_there() {
+        let gone = r#"{"data": null, "errors": [{"type": "NOT_FOUND", "path": ["viewer"], "message": "Could not resolve to a User."}]}"#;
+        let answer = response(200, &[("x-ratelimit-remaining", "0")], gone);
+        assert_eq!(found::<Viewer>(Forge::GitHub, &answer).unwrap(), None);
+        // A write's errors say why it was refused, whatever their type.
+        let refused = data::<Viewer>(Forge::GitHub, &answer).unwrap_err();
+        assert_eq!(refused.reason(), Kind::Declined);
+        for errors in [
+            r#"[{"type": "NOT_FOUND", "path": ["viewer", "login"]}]"#,
+            r#"[{"type": "NOT_FOUND", "path": [0]}]"#,
+            r#"[{"type": "NOT_FOUND", "path": "viewer"}]"#,
+            r#"[{"type": "NOT_FOUND"}]"#,
+            r#"[{"type": "FORBIDDEN", "path": ["viewer"]}]"#,
+            r#"[{"type": "NOT_FOUND", "path": ["viewer"]}, {"message": "x"}]"#,
+        ] {
+            let body = format!(r#"{{"errors": {errors}}}"#);
+            let error = found::<Viewer>(Forge::GitHub, &response(200, &[], &body)).unwrap_err();
+            assert_eq!(error.reason(), Kind::Declined, "{errors}");
+        }
+        let read = found::<Viewer>(
+            Forge::GitHub,
+            &response(200, &[], r#"{"data": {"login": "a"}}"#),
+        );
+        assert!(read.unwrap().is_some());
     }
 
     #[test]

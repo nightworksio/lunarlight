@@ -1,0 +1,23 @@
+{
+  "component": "forge",
+  "case": "pages/github-queue-repository-gone-on-a-later-page",
+  "input": {
+    "forge": "github",
+    "call": {
+      "queue": "main"
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "{\"data\": {\"repository\": {\"mergeQueue\": {\"entries\": {\"nodes\": [{\"position\": 1, \"state\": \"AWAITING_CHECKS\", \"enqueuedAt\": \"2026-03-01T10:00:00Z\", \"estimatedTimeToMerge\": 600, \"enqueuer\": {\"login\": \"ana\", \"type\": \"User\"}, \"headCommit\": {\"oid\": \"0123456789abcdef0123456789abcdef01234567\"}, \"pullRequest\": {\"number\": 7, \"url\": \"https://github.com/acme/app/pull/7\"}}], \"pageInfo\": {\"hasNextPage\": true, \"endCursor\": \"MQ\"}}}}}}"
+      },
+      {
+        "status": 200,
+        "body": "{\"data\": {\"repository\": null}, \"errors\": [{\"type\": \"NOT_FOUND\", \"path\": [\"repository\"], \"locations\": [{\"line\": 1, \"column\": 77}], \"message\": \"Could not resolve to a Repository with the name 'acme/app'.\"}]}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "missing"
+  }
+}

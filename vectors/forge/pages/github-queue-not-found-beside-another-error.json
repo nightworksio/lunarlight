@@ -1,0 +1,19 @@
+{
+  "component": "forge",
+  "case": "pages/github-queue-not-found-beside-another-error",
+  "input": {
+    "forge": "github",
+    "call": {
+      "queue": "main"
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "{\"data\": {\"repository\": null}, \"errors\": [{\"type\": \"NOT_FOUND\", \"path\": [\"repository\"], \"message\": \"Could not resolve to a Repository with the name 'acme/app'.\"}, {\"type\": \"FORBIDDEN\", \"path\": [\"repository\"], \"message\": \"Resource not accessible by integration\"}]}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "declined"
+  }
+}

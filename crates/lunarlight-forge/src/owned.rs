@@ -368,10 +368,10 @@ impl JoRepository {
 /// # Errors
 ///
 /// Where the forge refuses the page, answers one that is too long or not a
-/// page of repositories, or lists errors, which [`Kind::Declined`] says, or
-/// [`Kind::RateLimited`] where they are the rate limit's; and
-/// [`Kind::Malformed`] where it says there is a next page but names no
-/// cursor for it.
+/// page of repositories, or lists errors other than that the owner is not
+/// there, which [`Kind::Declined`] says, or [`Kind::RateLimited`] where
+/// they are the rate limit's; and [`Kind::Malformed`] where it says there
+/// is a next page but names no cursor for it.
 fn page(forge: Forge, response: &Response) -> Result<Option<Graphed<OwnedRepository>>, Error> {
     match forge {
         Forge::GitLab => connection::<LabNode>(forge, response)?
@@ -388,7 +388,7 @@ fn connection<N: DeserializeOwned>(
     forge: Forge,
     response: &Response,
 ) -> Result<Option<Connection<N>>, Error> {
-    Ok(graphql::data::<Data<N>>(forge, response)?
+    Ok(graphql::found::<Data<N>>(forge, response)?
         .and_then(|data| data.owner)
         .and_then(|owner| owner.repositories))
 }

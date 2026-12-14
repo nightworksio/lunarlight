@@ -170,12 +170,12 @@ impl Node {
 /// # Errors
 ///
 /// Where GitLab refuses the page, answers one that is too long or not a
-/// page of vulnerabilities, or lists errors, which [`Kind::Declined`] says,
-/// or [`Kind::RateLimited`] where they are the rate limit's; and
-/// [`Kind::Malformed`] where it says there is a next page but names no
-/// cursor for it.
+/// page of vulnerabilities, or lists errors other than that the project
+/// is not there, which [`Kind::Declined`] says, or [`Kind::RateLimited`]
+/// where they are the rate limit's; and [`Kind::Malformed`] where it says
+/// there is a next page but names no cursor for it.
 fn page(forge: Forge, response: &Response) -> Result<Option<Graphed<Alert>>, Error> {
-    let connection = graphql::data::<Data>(forge, response)?
+    let connection = graphql::found::<Data>(forge, response)?
         .and_then(|data| data.project)
         .and_then(|project| project.vulnerabilities);
     connection
