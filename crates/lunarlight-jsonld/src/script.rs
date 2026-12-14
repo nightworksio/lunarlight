@@ -4,13 +4,13 @@
 //! in it changes where that is, whatever the JSON around them says. A
 //! value a stranger gave, a review or a name, could otherwise close the
 //! element and write markup of its own after it. Every `<` is written as
-//! `<`, which JSON reads back as `<`, so the data reads as it was
+//! `\u003c`, which JSON reads back as `<`, so the data reads as it was
 //! given and no markup can start in it.
 
 use lunarlight_json::{Limits, Options, parse};
 
 /// `json`, a JSON text, as the text of a script element: each `<` written
-/// as `<`, which can only stand in a string, and a byte order mark
+/// as `\u003c`, which can only stand in a string, and a byte order mark
 /// before it left out, as `JSON.parse` takes none. Everything else stays
 /// as it is written.
 ///
