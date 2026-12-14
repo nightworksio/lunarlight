@@ -1,3 +1,5 @@
+import { MOST_U64 } from '@nightworksio/lunarlight-bytes';
+
 import { STEP, type System, type Unit, UNITS_OF, bytesOf } from './unit.ts';
 
 /**
@@ -6,9 +8,6 @@ import { STEP, type System, type Unit, UNITS_OF, bytesOf } from './unit.ts';
  * enough the same.
  */
 export const MOST_PLACES = 3;
-
-/** The most a count of bytes is that a size is written from: the most of 64 bits, as Rust's `u64`. */
-const MOST_COUNT = 2n ** 64n - 1n;
 
 /** How many places after the point a size is written with, from 0 to {@link MOST_PLACES}. */
 export class Places {
@@ -133,7 +132,8 @@ function countOf(bytes: bigint | number): bigint {
     } else if (Number.isSafeInteger(bytes)) {
         count = BigInt(bytes);
     }
-    if (count < 0n || count > MOST_COUNT) {
+    // The most a count of bytes is that a size is written from is the most of Rust's `u64`.
+    if (count < 0n || count > MOST_U64) {
         throw new RangeError(`a size is a count of bytes of 64 bits, not ${String(bytes)}`);
     }
     return count;

@@ -1,4 +1,10 @@
-import { longerThan, lower, trimmedAscii, trimmedEnd } from '@nightworksio/lunarlight-bytes';
+import {
+    longerThan,
+    lower,
+    MOST_I64,
+    trimmedAscii,
+    trimmedEnd,
+} from '@nightworksio/lunarlight-bytes';
 import { nearest } from '@nightworksio/lunarlight-named';
 
 import { UnitsError } from './error.ts';
@@ -23,7 +29,7 @@ export const MOST_FRACTION_DIGITS = 18;
  * size is signed 64 bits on every system, and so is PHP's integer, so every language reads the same
  * sizes and none holds one another cannot.
  */
-export const MOST_BYTES: bigint = 2n ** 63n - 1n;
+export const MOST_BYTES: bigint = MOST_I64;
 
 /**
  * What a bare letter, `K`, `M`, `G`, `T`, `P` or `E` in either case, means: `refused`, the default,
