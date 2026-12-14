@@ -269,10 +269,13 @@ impl Covered<'_> {
                 Part::Fields if body_hash(self.sent).is_some() => {}
                 Part::Fields => {
                     let form = whole(self.body);
-                    let fields: BTreeSet<_> = form
-                        .fields()
-                        .map(|(name, value)| (name, value.expose().as_str()))
-                        .collect();
+                    // Each is inserted rather than collected: a set collected
+                    // sorts the fields first, with a sort a module would carry
+                    // for this alone, and the set orders them either way.
+                    let mut fields = BTreeSet::new();
+                    for (name, value) in form.fields() {
+                        fields.insert((name, value.expose().as_str()));
+                    }
                     for (name, value) in fields {
                         content.extend_from_slice(name.as_bytes());
                         content.extend_from_slice(value.as_bytes());
