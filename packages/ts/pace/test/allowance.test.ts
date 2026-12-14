@@ -1,6 +1,7 @@
 import { Code } from '@nightworksio/lunarlight-problem';
 import { expect, test } from 'vitest';
 
+import { thrown } from '../../tools/thrown.ts';
 import { Allowance, Budget, Overdrawn, Spent, Unit } from '../src/index.ts';
 
 const CODE = Code.declared({
@@ -18,13 +19,9 @@ function tally(allowance: Allowance): [number, number, number] {
 
 /** The refusal `work` throws. */
 function overdrawn(work: () => unknown): Overdrawn {
-    try {
-        work();
-    } catch (error) {
-        expect(error).toBeInstanceOf(Overdrawn);
-        return error as Overdrawn;
-    }
-    throw new Error('it was paid for');
+    const error = thrown(work);
+    expect(error).toBeInstanceOf(Overdrawn);
+    return error as Overdrawn;
 }
 
 test('a budget limits what it is given and nothing else', () => {
