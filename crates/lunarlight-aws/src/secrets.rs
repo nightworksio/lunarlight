@@ -316,18 +316,11 @@ fn answered(response: &Response) -> Result<SecretValue, SecretsError> {
     let root = document.root();
     let read = |name: &str| text(&root, name);
     let name = read("Name")?;
-    let secret = |value: String| match name {
-        Some(name) => Secret::named(name, value),
-        None => Secret::new(value),
-    };
-    let string = read("SecretString")?.map(|value| secret(value.to_owned()));
+    let string = read("SecretString")?.map(|value| Secret::named_if(name, value));
     let binary = read("SecretBinary")?
         .map(|written| decoded(written).ok_or_else(malformed))
         .transpose()?
-        .map(|bytes| match name {
-            Some(name) => Secret::named(name, bytes),
-            None => Secret::new(bytes),
-        });
+        .map(|bytes| Secret::named_if(name, bytes));
     if string.is_none() && binary.is_none() {
         return Err(malformed());
     }
