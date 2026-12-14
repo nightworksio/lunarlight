@@ -1,6 +1,6 @@
 //! What a recording keeps, and what it replaces.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use lunarlight_redact::{Builder, Gate, Redactor, RuleError, spellings};
@@ -258,19 +258,31 @@ fn knowing(rules: &Builder, secrets: &[Secret<String>]) -> Result<Redactor, Refu
 /// around the markers in it, of [`SHORTEST_FROM_URL`] characters or more,
 /// each once.
 fn from_urls(redactor: &Redactor, cassette: &Cassette) -> Vec<Secret<String>> {
-    let mut found: Vec<Secret<String>> = Vec::new();
     let urls = cassette
         .exchanges
         .iter()
         .map(|exchange| &exchange.request.url);
     let pieces = urls.flat_map(|url| Marked::new(url).around);
-    for value in pieces.flat_map(|piece| redactor.taken(piece)) {
-        let long = value.expose().chars().count() >= SHORTEST_FROM_URL;
-        if long && !found.iter().any(|held| held.expose() == value.expose()) {
-            found.push(value);
-        }
-    }
-    found
+    let taken: Vec<Secret<String>> = pieces
+        .flat_map(|piece| redactor.taken(piece))
+        .filter(|value| value.expose().chars().count() >= SHORTEST_FROM_URL)
+        .collect();
+    // Each once, where it was first found, told by a set of what the
+    // secrets themselves hold: a cassette of many exchanges, each with a
+    // token of its own, is not compared value by value with every other,
+    // and no copy of a value is made outside its secret.
+    let first: Vec<bool> = {
+        let mut seen = BTreeSet::new();
+        taken
+            .iter()
+            .map(|value| seen.insert(value.expose().as_str()))
+            .collect()
+    };
+    taken
+        .into_iter()
+        .zip(first)
+        .filter_map(|(value, first)| first.then_some(value))
+        .collect()
 }
 
 /// The credentials the headers of `cassette` carry, which may be in a body as
