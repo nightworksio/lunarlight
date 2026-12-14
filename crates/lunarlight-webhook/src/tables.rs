@@ -2,11 +2,17 @@
 //! `tables.json` for their tests to read: the name of every vendor of the
 //! catalogue, every refusal's kind and what it says, in the order the
 //! refusals are declared, with `{what}`, `{reason}` and `{timing}` for what
-//! they name, and every timing's name and the end of a sentence it is.
+//! they name, and every timing's name and the end of a sentence it is; and
+//! the bounds a token is read within, the algorithms an ID token is checked
+//! with by their JWS names, and each cloud of the Bot Framework with its
+//! issuer and its metadata, its leeway and the claim that names its
+//! service. They are written from a build with `id-token`, which holds
+//! them all.
 
 use lunarlight_testkit::tables::Tables;
 use serde_json::json;
 
+use crate::openid::{self, BOT_FRAMEWORK_LEEWAY, BotFramework, SERVICE_URL};
 use crate::{Refused, Scheme, SeenError, Timing, vendors};
 
 /// Every refusal, in the order its variant is declared.
@@ -91,6 +97,20 @@ fn the_tables_are_the_constants() {
                 .map(|timing| [timing.name().to_owned(), timing.to_string()])
                 .collect::<Vec<_>>(),
             "VENDORS": vendors::ALL.iter().map(Scheme::name).collect::<Vec<_>>(),
+            "BOT_FRAMEWORK_CLOUDS": BotFramework::ALL
+                .iter()
+                .map(|cloud| [cloud.name(), cloud.issuer(), cloud.metadata()])
+                .collect::<Vec<_>>(),
+            "BOT_FRAMEWORK_LEEWAY": BOT_FRAMEWORK_LEEWAY.as_secs(),
+            "SERVICE_URL": SERVICE_URL,
+            "FEWEST_RSA_BITS": openid::FEWEST_RSA_BITS,
+            "MOST_TOKEN_BYTES": openid::MOST,
+            "TOKEN_SKEW": openid::SKEW,
+            "TOKEN_ALGORITHMS": openid::ALGORITHMS
+                .iter()
+                .map(|algorithm| algorithm.jws())
+                .collect::<Vec<_>>(),
+            "TOKEN_LEEWAY": openid::id_token::LEEWAY.as_secs(),
         }))
         .unwrap();
 }

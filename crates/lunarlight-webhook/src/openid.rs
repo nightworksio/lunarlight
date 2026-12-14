@@ -63,7 +63,7 @@ use crate::verified::{ProofKind, Verified};
 #[cfg(feature = "id-token")]
 mod bot_framework;
 #[cfg(feature = "id-token")]
-mod id_token;
+pub(crate) mod id_token;
 #[cfg(feature = "id-token")]
 mod pattern;
 
@@ -77,9 +77,9 @@ const HEADER: &str = crate::delivery::AUTHORIZATION;
 /// The one algorithm that is accepted. A list would let the token choose.
 const ALGORITHM: Algorithm = Algorithm::RsaPkcs1Sha256;
 /// The most bytes a token is read from.
-const MOST: usize = 16 * 1024;
+pub(crate) const MOST: usize = 16 * 1024;
 /// How many seconds the issuer's clock and this one may differ.
-const SKEW: i64 = 60;
+pub(crate) const SKEW: i64 = 60;
 /// The most seconds a claim may say either way of 1970: 2^53 - 1, the most
 /// that every language reads exactly.
 const EXACT: u64 = (1 << 53) - 1;

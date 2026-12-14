@@ -58,7 +58,7 @@ const WHAT: &str = "id_token";
 const SCHEME: &str = "openid";
 /// How far the issuer's clock and this one may differ, unless the caller
 /// says otherwise.
-const LEEWAY: Duration = Duration::from_secs(60);
+pub(crate) const LEEWAY: Duration = Duration::from_secs(60);
 
 /// Every algorithm an ID token is checked with: each signature JWS names
 /// that `crypto` checks. RSASSA-PKCS1-v1_5 with SHA-256, the one every

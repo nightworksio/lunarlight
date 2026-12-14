@@ -1,4 +1,19 @@
 {
+  "BOT_FRAMEWORK_CLOUDS": [
+    [
+      "public",
+      "https://api.botframework.com",
+      "https://login.botframework.com/v1/.well-known/openidconfiguration"
+    ],
+    [
+      "us_government",
+      "https://api.botframework.us",
+      "https://login.botframework.azure.us/v1/.well-known/openidconfiguration"
+    ]
+  ],
+  "BOT_FRAMEWORK_LEEWAY": 300,
+  "FEWEST_RSA_BITS": 2041,
+  "MOST_TOKEN_BYTES": 16384,
   "REFUSALS": [
     [
       "missing",
@@ -85,6 +100,7 @@
       "the token carries no accepted value of the claim {what}"
     ]
   ],
+  "SERVICE_URL": "serviceurl",
   "TIMINGS": [
     [
       "expired",
@@ -119,6 +135,19 @@
       "says a time that is not a whole number of seconds from 1970"
     ]
   ],
+  "TOKEN_ALGORITHMS": [
+    "RS256",
+    "RS384",
+    "RS512",
+    "PS256",
+    "PS384",
+    "PS512",
+    "ES256",
+    "ES384",
+    "EdDSA"
+  ],
+  "TOKEN_LEEWAY": 60,
+  "TOKEN_SKEW": 60,
   "VENDORS": [
     "booking_experts",
     "calendly",
