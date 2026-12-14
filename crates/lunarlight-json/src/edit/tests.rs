@@ -1,9 +1,6 @@
 use super::*;
+use crate::testing::keys;
 use crate::{Limits, Options, parse};
-
-fn keys<'p>(path: &[&'p str]) -> Vec<Step<'p>> {
-    path.iter().map(|key| Step::Key(key)).collect()
-}
 
 fn document(text: &str) -> Document<'_> {
     parse(text, &Options::new()).expect("it is JSON")

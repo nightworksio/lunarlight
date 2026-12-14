@@ -126,6 +126,8 @@ pub mod strict;
 mod style;
 #[cfg(test)]
 mod tables;
+#[cfg(test)]
+mod testing;
 
 pub use canonical::{Integers, quote_into, quoted};
 pub use document::{Array, Document, Key, Node, Object, Step, Value};

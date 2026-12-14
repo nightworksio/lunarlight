@@ -1,9 +1,6 @@
 use super::*;
+use crate::testing::keys;
 use crate::{Indent, Kind, Limits};
-
-fn keys<'p>(path: &[&'p str]) -> Vec<Step<'p>> {
-    path.iter().map(|key| Step::Key(key)).collect()
-}
 
 fn session(text: &str) -> Session {
     Session::new(text, &Options::new()).expect("it is JSON")
