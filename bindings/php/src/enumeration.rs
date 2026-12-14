@@ -1,11 +1,13 @@
-//! Enums whose cases are named as PHP's types, as `Lunarlight\Cbor\Shape`'s
-//! `Array`.
+//! Enums whose cases are named as PHP's types or its words, as
+//! `Lunarlight\Cbor\Shape`'s `Array` and `Lunarlight\Json\RpcFlaw`'s
+//! `Empty`.
 //!
 //! `#[php_enum]` refuses a case named as one of PHP's types, `Array`,
-//! `Float`, `Bool` or `Null`, which PHP itself takes as the name of a case:
-//! a case is a constant of its enum, never a type. [`enumeration!`] makes
-//! such an enum what `#[php_enum]` makes of any other, the class and its
-//! cases, by the names given them.
+//! `Float`, `Bool` or `Null`, or as one of its words, `Empty`, which PHP
+//! itself takes as the name of a case: a case is a constant of its enum,
+//! never a type or a word of the language. [`enumeration!`] makes such an
+//! enum what `#[php_enum]` makes of any other, the class and its cases, by
+//! the names given them.
 
 /// Makes `$enum` a PHP enum named `$class`, with each variant the case of
 /// the name given it, and of the value given it where the enum is backed,
@@ -87,7 +89,7 @@ pub(crate) const fn backed(value: &[&'static str]) -> Option<ext_php_rs::enum_::
     }
 }
 
-#[cfg(any(feature = "cbor", feature = "ip", feature = "units"))]
+#[cfg(any(feature = "cbor", feature = "ip", feature = "json", feature = "units"))]
 /// The first of `cases` that `read` makes `reason` of, or none where the
 /// crate refuses for a reason PHP has no case for yet: a crate's reasons
 /// may grow.

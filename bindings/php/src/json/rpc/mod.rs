@@ -12,13 +12,13 @@ mod write;
 use ext_php_rs::convert::IntoZval;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::Zval;
-use lunarlight_json::rpc::{Id, Version};
+use lunarlight_json::rpc::{Flaw, Id, Version};
 
 pub(crate) use read::{Rpc, RpcAnswer, RpcBatched, RpcFault, RpcInvalid, RpcRequest};
 pub(crate) use write::{RpcCall, RpcFailure, RpcReply};
 
 use super::JsonNumber;
-use crate::failure;
+use crate::{enumeration, failure};
 
 /// The version of JSON-RPC an envelope is written in, by how it is
 /// written. An object PHP makes with no constructor holds the first.
@@ -55,43 +55,88 @@ impl RpcVersion {
 }
 
 /// What makes an envelope no JSON-RPC one, by the name each has in every
-/// language. An object PHP makes with no constructor holds the first.
-#[php_enum]
-#[php(name = "Lunarlight\\Json\\RpcFlaw")]
+/// language. An object PHP makes with no constructor holds the first, which
+/// PHP never makes of a final class of an extension. Its case `Empty` is
+/// named as one of PHP's words, which `#[php_enum]` refuses, so it is made
+/// by `enumeration!`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum RpcFlaw {
     /// It is not an object.
     #[default]
-    #[php(value = "not_an_object")]
     NotAnObject,
     /// It has a key twice.
-    #[php(value = "repeated")]
     Repeated,
     /// Its `jsonrpc` is not `"2.0"`.
-    #[php(value = "version")]
     Version,
     /// A request's `method` is not a string, or it has none.
-    #[php(value = "method")]
     Method,
     /// A request's `params` is not an array or, in 2.0, an object, or a
     /// request of 1.0 has none.
-    #[php(value = "params")]
     Params,
     /// Its `id` is not a string, a number or `null`, or one it must have
     /// is missing.
-    #[php(value = "id")]
     Id,
     /// An answer has both a result and an error, or neither.
-    #[php(value = "outcome")]
     Outcome,
     /// An answer of 2.0 has an `error` that is not an object with an
     /// integer `code` and a string `message`, each once.
-    #[php(value = "error")]
     Error,
     /// A batch is an empty array.
-    #[php(value = "empty")]
     Empty,
 }
+
+impl RpcFlaw {
+    /// Every case, in the order they are declared.
+    const ALL: [Self; 9] = [
+        Self::NotAnObject,
+        Self::Repeated,
+        Self::Version,
+        Self::Method,
+        Self::Params,
+        Self::Id,
+        Self::Outcome,
+        Self::Error,
+        Self::Empty,
+    ];
+
+    /// The crate's flaw this case is.
+    const fn read(self) -> Flaw {
+        match self {
+            Self::NotAnObject => Flaw::NotAnObject,
+            Self::Repeated => Flaw::Repeated,
+            Self::Version => Flaw::Version,
+            Self::Method => Flaw::Method,
+            Self::Params => Flaw::Params,
+            Self::Id => Flaw::Id,
+            Self::Outcome => Flaw::Outcome,
+            Self::Error => Flaw::Error,
+            Self::Empty => Flaw::Empty,
+        }
+    }
+
+    /// The case of the crate's flaw, or none where the crate reads a flaw
+    /// PHP has no case for yet: its flaws may grow.
+    pub(super) fn of(flaw: Flaw) -> Option<Self> {
+        enumeration::case_of(&Self::ALL, Self::read, &flaw)
+    }
+
+    /// The flaw's name, in `snake_case`: the same in every language.
+    pub(super) const fn name(self) -> &'static str {
+        self.read().name()
+    }
+}
+
+enumeration::enumeration!(RpcFlaw, "Lunarlight\\Json\\RpcFlaw", [
+    NotAnObject = "NotAnObject": "not_an_object",
+    Repeated = "Repeated": "repeated",
+    Version = "Version": "version",
+    Method = "Method": "method",
+    Params = "Params": "params",
+    Id = "Id": "id",
+    Outcome = "Outcome": "outcome",
+    Error = "Error": "error",
+    Empty = "Empty": "empty",
+]);
 
 /// An id as PHP holds it: a number as it is written, a string, or `null`.
 /// `null` is what an object PHP makes with no constructor holds.
