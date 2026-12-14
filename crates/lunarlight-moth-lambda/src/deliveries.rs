@@ -142,14 +142,17 @@ impl<H: Http + Send + 'static, K: Clock + Send + 'static> Deliveries<H, K> {
     /// Hands `record` to its queue's consumer, and settles it in SQS as
     /// the verdict says; answers whether Lambda may delete it.
     async fn settled(&self, record: &Record) -> bool {
-        let queue = self.sqs.queue_of(&record.source);
-        let Some(queue) = queue.filter(|queue| self.queues.tries(queue).is_some()) else {
+        // A message of a queue with no consumer here is left in it, for
+        // the version of the application that reads the queue: delivered,
+        // it is answered as unconsumed, and it is not set aside unread.
+        let Some(queue) = self.sqs.queue_of(&record.source) else {
             return false;
         };
         let delivery = match Delivery::from_envelope(&record.body, record.attempt) {
             Ok(delivery) => delivery,
             Err(unreadable) => {
-                let Ok(id) = MessageId::new(&record.message_id) else {
+                let consumed = self.queues.tries(&queue).is_some();
+                let Some(id) = MessageId::new(&record.message_id).ok().filter(|_| consumed) else {
                     return false;
                 };
                 let aside = Aside::new(AsideKind::Unreadable, unreadable);

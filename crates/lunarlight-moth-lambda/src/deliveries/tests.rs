@@ -164,6 +164,11 @@ fn a_message_of_no_queue_here_is_left_as_it_is() {
     ];
     let answer = answered(deliveries(&http).delivered(batch)).unwrap();
     assert_eq!(answer, failures(&["sqs-m-1", "sqs-m-2"]));
+    // Nor is one it cannot read set aside where no consumer would read it.
+    let mut unread = record("m-3", "done", 1, "app-post");
+    unread.body = "no envelope".to_owned();
+    let answer = answered(deliveries(&http).delivered(vec![unread])).unwrap();
+    assert_eq!(answer, failures(&["sqs-m-3"]));
     http.finish().unwrap();
 }
 
