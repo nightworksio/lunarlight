@@ -1,10 +1,6 @@
-use lunarlight_http::Headers;
+use lunarlight_testkit::exchange::response;
 
 use super::*;
-
-fn response(code: u16, headers: &[(&str, &str)], body: &str) -> Response {
-    Response::new(code, Headers::received(headers.iter().copied()), body)
-}
 
 fn kind(code: u16, headers: &[(&str, &str)], body: &str) -> Kind {
     refused(&response(code, headers, body), &Limits::default()).reason()
