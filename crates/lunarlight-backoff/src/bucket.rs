@@ -172,28 +172,34 @@ impl Bucket {
                 full_at: self.full_at,
             };
         }
-        // The whole bucket, as how far its full instant may be ahead of now.
-        let whole = every.saturating_mul(u64::from(held));
+        // The whole bucket, as how far its full instant may be ahead of now,
+        // in 128 bits: an interval near the latest instant times a burst of
+        // thousands is past 64 of them, and every language counts it
+        // exactly. A u64 times a u32 is short of 2^96, so nothing saturates.
+        let whole = u128::from(every).saturating_mul(u128::from(held));
         let start = self.full_at.max(now);
         let next = start
             .saturating_add(every.saturating_mul(u64::from(cost)))
             .min(MOST_INSTANT_MS);
         let ahead = next.saturating_sub(now);
-        if cost <= held && ahead <= whole {
+        if cost <= held && u128::from(ahead) <= whole {
             return Taken {
                 admitted: true,
-                remaining: requests(whole.saturating_sub(ahead), every),
+                remaining: requests(whole.saturating_sub(u128::from(ahead)), every),
                 wait: Some(Duration::ZERO),
                 full_in: Duration::from_millis(ahead),
                 full_at: next,
             };
         }
-        let left = whole.saturating_sub(start.saturating_sub(now));
+        let behind = start.saturating_sub(now);
+        let left = whole.saturating_sub(u128::from(behind));
+        // A bucket past 64 bits is never short of how far ahead it would be.
+        let wait = ahead.saturating_sub(u64::try_from(whole).unwrap_or(u64::MAX));
         Taken {
             admitted: false,
             remaining: requests(left, every),
-            wait: (cost <= held).then(|| Duration::from_millis(ahead.saturating_sub(whole))),
-            full_in: Duration::from_millis(start.saturating_sub(now)),
+            wait: (cost <= held).then(|| Duration::from_millis(wait)),
+            full_in: Duration::from_millis(behind),
             full_at: self.full_at,
         }
     }
@@ -208,9 +214,11 @@ impl Bucket {
 }
 
 /// How many whole requests `ms` of a bucket hold, at one each `every`
-/// milliseconds, which is never zero here.
-fn requests(ms: u64, every: u64) -> u32 {
-    u32::try_from(ms.checked_div(every).unwrap_or(0)).unwrap_or(u32::MAX)
+/// milliseconds, which is never zero here: never more than the bucket
+/// holds, so never past 32 bits.
+fn requests(ms: u128, every: u64) -> u32 {
+    let requests = ms.checked_div(u128::from(every)).unwrap_or(0);
+    u32::try_from(requests).unwrap_or(u32::MAX)
 }
 
 /// What taking from a [`Bucket`] came to.

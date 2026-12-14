@@ -1,0 +1,50 @@
+{
+  "component": "backoff",
+  "case": "bucket/a-rate-past-64-bits",
+  "input": {
+    "rate": {
+      "every_ms": 9007199254740991,
+      "burst": 4096
+    },
+    "steps": [
+      {
+        "at_ms": 1800000000000,
+        "event": "take",
+        "cost": 1
+      },
+      {
+        "at_ms": 1800000000000,
+        "event": "take",
+        "cost": 4097
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "steps": [
+        {
+          "taken": {
+            "admitted": true,
+            "remaining": 4095,
+            "wait_ms": 0,
+            "full_in_ms": 9005399254740991
+          },
+          "bucket": {
+            "full_at_ms": 9007199254740991
+          }
+        },
+        {
+          "taken": {
+            "admitted": false,
+            "remaining": 4095,
+            "wait_ms": null,
+            "full_in_ms": 9005399254740991
+          },
+          "bucket": {
+            "full_at_ms": 9007199254740991
+          }
+        }
+      ]
+    }
+  }
+}
