@@ -1,0 +1,94 @@
+{
+  "component": "backoff",
+  "case": "breaker/an-instant-past-the-latest-year-is-told-to-the-millisecond",
+  "input": {
+    "trip": {
+      "failures": 1,
+      "first_ms": 9007199254740991,
+      "longest_ms": 9007199254740991,
+      "jitter": false,
+      "trial_ms": 9007199254740991
+    },
+    "breaker": {
+      "failures": 1,
+      "trips": 1,
+      "open_until_ms": 1800000000000,
+      "trial_until_ms": null,
+      "target": null
+    },
+    "steps": [
+      {
+        "at_ms": 1800000000000,
+        "event": "admit"
+      },
+      {
+        "at_ms": 1800000000001,
+        "event": "admit"
+      },
+      {
+        "at_ms": 1800000000001,
+        "event": "settle",
+        "admission": 0,
+        "outcome": "failed"
+      },
+      {
+        "at_ms": 1800000000002,
+        "event": "admit"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "steps": [
+        {
+          "admission": {
+            "kind": "trial",
+            "until_ms": 9007199254740991
+          },
+          "breaker": {
+            "failures": 1,
+            "trips": 1,
+            "open_until_ms": 1800000000000,
+            "trial_until_ms": 9007199254740991,
+            "target": null
+          }
+        },
+        {
+          "admission": {
+            "kind": "trying",
+            "until_ms": 9007199254740991
+          },
+          "breaker": {
+            "failures": 1,
+            "trips": 1,
+            "open_until_ms": 1800000000000,
+            "trial_until_ms": 9007199254740991,
+            "target": null
+          }
+        },
+        {
+          "breaker": {
+            "failures": 2,
+            "trips": 2,
+            "open_until_ms": 9007199254740991,
+            "trial_until_ms": null,
+            "target": null
+          }
+        },
+        {
+          "admission": {
+            "kind": "open",
+            "until_ms": 9007199254740991
+          },
+          "breaker": {
+            "failures": 2,
+            "trips": 2,
+            "open_until_ms": 9007199254740991,
+            "trial_until_ms": null,
+            "target": null
+          }
+        }
+      ]
+    }
+  }
+}
