@@ -64,8 +64,10 @@ const BUDGETS: Readonly<Record<string, number>> = {
     crypto: 15_400,
     // Every signature of the ports made and checked with WebCrypto, Ed25519 checked strictly
     // before WebCrypto is asked, and ML-DSA checked without it, with SHAKE of its own, near 2,300
-    // of it; ECDH on P-256, and the records of the aes128gcm coding and of a push message.
-    'crypto-rustcrypto': 5_600,
+    // of it; ECDH on P-256, and the records of the aes128gcm coding and of a push message; and a
+    // value sealed with AES-256-GCM or with ChaCha20-Poly1305 of its own, which WebCrypto does not
+    // carry, near 1,100 of it.
+    'crypto-rustcrypto': 6_900,
     // A file's bytes read as UTF-8, UTF-16 or Windows-1252, by the runtime's decoders with a walk
     // where it has none or to place a refused byte, its rows cut and its delimiter found within its
     // limits, the cells of a row among them, and a row written with each cell guarded and quoted;

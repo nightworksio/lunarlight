@@ -1,8 +1,8 @@
 /**
  * The Rust crate `lunarlight-crypto-rustcrypto`'s ports carried out with WebCrypto, for the keys
  * `@nightworksio/lunarlight-crypto` reads: signatures made and checked as that crate makes and
- * checks them, Ed25519 as strictly, and keys agreed and push messages sealed byte for byte as it
- * writes them. It is the one place the packages ask WebCrypto to sign or verify.
+ * checks them, Ed25519 as strictly, and keys agreed, values sealed and push messages sealed byte
+ * for byte as it writes them. It is the one place the packages ask WebCrypto to sign or verify.
  *
  * - {@link sign} and {@link verify} are the `Signer` and `Verifier` ports: every algorithm the
  *   crate names, refused as `wrong_key`, `refused` or `unsupported` as the crate refuses it, with a
@@ -16,10 +16,14 @@
  * - {@link agreed} and {@link agreementPublic} are ECDH on P-256, and {@link sealPush} and
  *   {@link openPush} seal and open a Web Push message as RFC 8291 has it, in RFC 8188's
  *   `aes128gcm` coding, which {@link sealCoded} and {@link openCoded} are alone.
+ * - {@link seal} and {@link open} are the `Sealer` port: a value sealed with AES-256-GCM by
+ *   WebCrypto, or with ChaCha20-Poly1305 of RFC 8439 by code of its own, which WebCrypto does not
+ *   carry, under the key HKDF-SHA256 derives for the purpose, byte for byte as the crate seals it.
  */
 
 export { agreed, agreementPublic } from './agreement.ts';
 export { ed25519Signed, ed25519Verifies, ed25519Weak } from './ed25519.ts';
 export { openCoded, openPush, sealCoded, sealPush } from './push.ts';
 export type { Random } from '@nightworksio/lunarlight-bytes';
+export { open, seal } from './sealing.ts';
 export { type MacHash, mac, macHolds, publicOf, sign, verify } from './signing.ts';

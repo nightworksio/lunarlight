@@ -4,12 +4,14 @@ import { failures } from '../../tools/vectors.ts';
 import { SIGNATURES, answer } from './answer.ts';
 import { cases } from './workerd.ts';
 
-test('every case of sign/, verify/, vapid/token/, x509/chain/ and x5c/ and every case of the agreement, the push messages and the coding is answered', async () => {
+test('every case of sign/, verify/, vapid/token/, x509/chain/ and x5c/ and every case of the agreement, the sealed values, the push messages and the coding is answered', async () => {
     const vectors = cases();
     for (const part of [
         ...SIGNATURES,
         'agree/',
         'agreement-public/',
+        'seal/',
+        'open/',
         'push-seal/',
         'push-open/',
         'coded-seal/',
@@ -21,7 +23,7 @@ test('every case of sign/, verify/, vapid/token/, x509/chain/ and x5c/ and every
 });
 
 test('a case of a kind this package does not answer is refused', async () => {
-    for (const path of ['seal/a-value', 'box-open/a-value', 'key/takes/of-1024-bits']) {
+    for (const path of ['box-seal/a-value', 'box-open/a-value', 'key/takes/of-1024-bits']) {
         await expect(answer({ case: path })).rejects.toThrow(RangeError);
     }
 });

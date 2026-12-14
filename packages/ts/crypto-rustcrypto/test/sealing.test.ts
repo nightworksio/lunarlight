@@ -1,0 +1,207 @@
+import { utf8 } from '@nightworksio/lunarlight-bytes';
+import {
+    type Cipher,
+    CryptoError,
+    type Sealing,
+    SharedKey,
+    fromHex,
+    hex,
+} from '@nightworksio/lunarlight-crypto';
+import { Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
+import { describe, expect, test } from 'vitest';
+
+import {
+    chacha20,
+    chacha20Poly1305Opened,
+    chacha20Poly1305Sealed,
+    poly1305,
+} from '../src/chacha.ts';
+import { open, seal } from '../src/index.ts';
+
+function bytes(text: string): Uint8Array<ArrayBuffer> {
+    const read = fromHex(text);
+    if (read === undefined) {
+        throw new TypeError('the test writes hex');
+    }
+    return read;
+}
+
+/** The key 00 01 … 1f, RFC 8439's own in sections 2.3.2 and 2.4.2. */
+const COUNTING = Uint8Array.from({ length: 32 }, (_, at) => at);
+
+/** RFC 8439's text of sections 2.4.2 and 2.8.2. */
+const SUNSCREEN = utf8(
+    "Ladies and Gentlemen of the class of '99: If I could offer you only one tip for the future, sunscreen would be it.",
+);
+
+async function failure(doing: () => Promise<unknown>): Promise<CryptoError> {
+    try {
+        await doing();
+    } catch (error) {
+        if (error instanceof CryptoError) {
+            return error;
+        }
+        throw error;
+    }
+    throw new Error('it was done');
+}
+
+describe('ChaCha20-Poly1305 of RFC 8439', () => {
+    test('the block of section 2.3.2', () => {
+        const stream = chacha20(COUNTING, 1, bytes('000000090000004a00000000'), new Uint8Array(64));
+        expect(hex(stream)).toBe(
+            '10f1e7e4d13b5915500fdd1fa32071c4c7d1f4c733c068030422aa9ac3d46c4e' +
+                'd2826446079faa0914c2d705d98b02a2b5129cd1de164eb9cbd083e8a2503c4e',
+        );
+    });
+
+    test('the text of section 2.4.2, over two blocks and part of a third', () => {
+        const nonce = bytes('000000000000004a00000000');
+        const sealed = chacha20(COUNTING, 1, nonce, SUNSCREEN);
+        expect(hex(sealed)).toBe(
+            '6e2e359a2568f98041ba0728dd0d6981e97e7aec1d4360c20a27afccfd9fae0b' +
+                'f91b65c5524733ab8f593dabcd62b3571639d624e65152ab8f530c359f0861d8' +
+                '07ca0dbf500d6a6156a38e088a22b65e52bc514d16ccf806818ce91ab7793736' +
+                '5af90bbf74a35be6b40b8eedf2785e42874d',
+        );
+        expect(chacha20(COUNTING, 1, nonce, sealed)).toEqual(SUNSCREEN);
+    });
+
+    test('the tag of section 2.5.2, and tags whose sum passes the prime, as OpenSSL makes them', () => {
+        const cases: readonly (readonly [string, Uint8Array, string])[] = [
+            [
+                '85d6be7857556d337f4452fe42d506a80103808afb0db2fd4abff6af4149f51b',
+                utf8('Cryptographic Forum Research Group'),
+                'a8061dc1305136c6c22b8baf0c0127a9',
+            ],
+            [`02${'00'.repeat(31)}`, bytes('ff'.repeat(16)), `03${'00'.repeat(15)}`],
+            [
+                `02${'00'.repeat(15)}${'ff'.repeat(16)}`,
+                bytes(`02${'00'.repeat(15)}`),
+                `03${'00'.repeat(15)}`,
+            ],
+            [
+                `01${'00'.repeat(31)}`,
+                bytes(`${'ff'.repeat(16)}f0${'ff'.repeat(15)}11${'00'.repeat(15)}`),
+                `05${'00'.repeat(15)}`,
+            ],
+            [
+                `01${'00'.repeat(31)}`,
+                bytes(`fb${'fe'.repeat(15)}${'01'.repeat(16)}`),
+                `fc${'ff'.repeat(15)}`,
+            ],
+            [`05${'00'.repeat(31)}`, bytes('ff'.repeat(16)), `05${'00'.repeat(15)}`],
+            ['ff'.repeat(32), bytes('ff'.repeat(33)), '86fa6a437bf4ec24a274504dc37495bc'],
+        ];
+        for (const [key, message, tag] of cases) {
+            expect(hex(poly1305(bytes(key), message))).toBe(tag);
+        }
+        expect(hex(poly1305(new Uint8Array(32), new Uint8Array()))).toBe('00'.repeat(16));
+    });
+
+    test('the sealed text of section 2.8.2, opened only as it was sealed', () => {
+        const key = Uint8Array.from({ length: 32 }, (_, at) => 0x80 + at);
+        const nonce = bytes('070000004041424344454647');
+        const bound = bytes('50515253c0c1c2c3c4c5c6c7');
+        const sealed = chacha20Poly1305Sealed(key, nonce, bound, SUNSCREEN);
+        expect(hex(sealed)).toBe(
+            'd31a8d34648e60db7b86afbc53ef7ec2a4aded51296e08fea9e2b5a736ee62d6' +
+                '3dbea45e8ca9671282fafb69da92728b1a71de0a9e060b2905d6a5b67ecd3b36' +
+                '92ddbd7f2d778b8c9803aee328091b58fab324e4fad675945585808b4831d7bc' +
+                '3ff4def08e4b7a9de576d26586cec64b6116' +
+                '1ae10b594f09e26a7e902ecbd0600691',
+        );
+        expect(chacha20Poly1305Opened(key, nonce, bound, sealed)).toEqual(SUNSCREEN);
+        for (const at of [0, sealed.length - 17, sealed.length - 16, sealed.length - 1]) {
+            const changed = sealed.slice();
+            changed[at] = (changed[at] ?? 0) ^ 1;
+            expect(chacha20Poly1305Opened(key, nonce, bound, changed)).toBeUndefined();
+        }
+        expect(chacha20Poly1305Opened(key, nonce, utf8('other'), sealed)).toBeUndefined();
+        expect(chacha20Poly1305Opened(key, nonce, bound, sealed.subarray(0, 15))).toBeUndefined();
+        expect(chacha20Poly1305Opened(key.subarray(1), nonce, bound, sealed)).toBeUndefined();
+        expect(() => chacha20Poly1305Sealed(key, nonce.subarray(1), bound, SUNSCREEN)).toThrow(
+            RangeError,
+        );
+    });
+});
+
+/** The key the Rust adapter's tests seal under, and what they seal. */
+const key = (): SharedKey => SharedKey.fromText(Secret.named('APP', "the App's key"));
+const NONCE = (bytes: Uint8Array<ArrayBuffer>): void => {
+    bytes.set(Uint8Array.from({ length: bytes.length }, (_, at) => at));
+};
+
+describe('the Sealer port', () => {
+    test('a value is sealed with either cipher as the Rust adapter, OpenSSL and libsodium seal it', async () => {
+        const sealedBy: readonly (readonly [Cipher | undefined, string])[] = [
+            [
+                undefined,
+                '000102030405060708090a0b47ec349fd84f0dda1c482d086372fa4ec7df8ddeac7f830d93c1',
+            ],
+            [
+                'AES-256-GCM',
+                '000102030405060708090a0b47ec349fd84f0dda1c482d086372fa4ec7df8ddeac7f830d93c1',
+            ],
+            [
+                'ChaCha20-Poly1305',
+                '000102030405060708090a0b990537119b7c72ae4ea1e3118a86a97cec3f8508567eafd1a1d3',
+            ],
+        ];
+        for (const [cipher, expected] of sealedBy) {
+            const token: Sealing = { purpose: 'token', bound: utf8('bound'), cipher };
+            const sealed = await seal(key(), token, utf8('ghs_minted'), NONCE);
+            expect(hex(sealed)).toBe(expected);
+            const opened = await open(key(), token, sealed);
+            expect(opened).toBeInstanceOf(SecretBytes);
+            expect(opened.expose()).toEqual(utf8('ghs_minted'));
+            expect(opened.name).toBeUndefined();
+        }
+    });
+
+    test('a value opens only under its key, purpose, data and cipher, unchanged', async () => {
+        for (const cipher of ['AES-256-GCM', 'ChaCha20-Poly1305'] as const) {
+            const other: Cipher = cipher === 'AES-256-GCM' ? 'ChaCha20-Poly1305' : 'AES-256-GCM';
+            const token: Sealing = { purpose: 'token', bound: utf8('bound'), cipher };
+            const sealed = await seal(key(), token, utf8('ghs_minted'));
+            expect(sealed).toHaveLength(12 + 10 + 16);
+            expect(await seal(key(), token, utf8('ghs_minted'))).not.toEqual(sealed);
+            const refused = async (
+                sealing: Sealing,
+                value: Uint8Array<ArrayBuffer>,
+                under = key(),
+            ): Promise<void> => {
+                const error = await failure(() => open(under, sealing, value));
+                expect([error.kind, error.secretName]).toEqual(['unsealed', under.name()]);
+            };
+            await refused({ ...token, purpose: 'other' }, sealed);
+            await refused({ ...token, bound: utf8('other') }, sealed);
+            await refused({ ...token, cipher: other }, sealed);
+            await refused(token, sealed, SharedKey.fromText(Secret.named('OTHER', 'another key')));
+            for (const at of [0, 12, sealed.length - 1]) {
+                const changed = sealed.slice();
+                changed[at] = (changed[at] ?? 0) ^ 1;
+                await refused(token, changed);
+            }
+            await refused(token, sealed.slice(0, 27));
+            await refused(token, sealed.slice(0, 11));
+            await refused(token, new Uint8Array());
+            const empty = await seal(key(), token, new Uint8Array());
+            expect(empty).toHaveLength(28);
+            expect((await open(key(), token, empty)).expose()).toEqual(new Uint8Array());
+        }
+    });
+
+    test('nothing is sealed without a nonce, and a cipher of no name is refused', async () => {
+        const token: Sealing = { purpose: 'token', bound: new Uint8Array() };
+        const error = await failure(() =>
+            seal(key(), token, utf8('x'), () => {
+                throw new RangeError('no bytes');
+            }),
+        );
+        expect([error.kind, error.secretName]).toEqual(['unsealable', 'APP']);
+        const unnamed = { ...token, cipher: 'chacha20-poly1305' } as unknown as Sealing;
+        await expect(seal(key(), unnamed, utf8('x'))).rejects.toThrow(TypeError);
+        await expect(open(key(), unnamed, new Uint8Array(40))).rejects.toThrow(TypeError);
+    });
+});

@@ -55,7 +55,12 @@ function scalar(random: Random): Bytes | undefined {
 }
 
 /** `length` bytes HKDF-SHA256 derives from `keying` under `salt` with `info`. */
-async function hkdf(keying: Bytes, salt: Bytes, info: Bytes, length: number): Promise<Bytes> {
+export async function hkdf(
+    keying: Bytes,
+    salt: Bytes,
+    info: Bytes,
+    length: number,
+): Promise<Bytes> {
     const key = await crypto.subtle.importKey('raw', keying, 'HKDF', false, ['deriveBits']);
     return new Uint8Array(
         await crypto.subtle.deriveBits(

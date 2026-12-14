@@ -3,7 +3,8 @@
 The ports of the Rust crate `lunarlight-crypto-rustcrypto` carried out with
 WebCrypto, for the keys `@nightworksio/lunarlight-crypto` reads: signatures
 made and checked as that crate makes and checks them, Ed25519 as strictly,
-and keys agreed and push messages sealed byte for byte as it writes them.
+and keys agreed, values sealed and push messages sealed byte for byte as it
+writes them.
 It is the one place the TypeScript packages ask WebCrypto to sign or
 verify. It depends on that package and on
 `@nightworksio/lunarlight-bytes`, and on nothing of Node's, so it runs in a
@@ -61,6 +62,29 @@ await verify('EcdsaP256Sha256', published, message, signature); // true
   from `crypto.getRandomValues` unless a source of bytes is handed in, as a
   test does.
 
+- `seal` and `open` are the `Sealer` port: a value sealed under a
+  `SharedKey` for a purpose, bound to data, as the crate writes it, the
+  12 bytes of a nonce, the ciphertext and the 16 bytes of the tag, under
+  the key HKDF-SHA256 derives from the shared key for the purpose. The
+  `Sealing` names the cipher: AES-256-GCM, by WebCrypto, where it names
+  none, or ChaCha20-Poly1305 of RFC 8439, by code of its own, since
+  WebCrypto does not carry it, for a host without AES in its
+  instructions. A value opens with the cipher it was sealed with alone, as
+  a `SecretBytes`; `open` throws a `CryptoError` of `unsealed` for a value
+  sealed otherwise, changed or cut, and `seal` one of `unsealable` where no
+  nonce is drawn.
+
+```ts
+import { SharedKey } from '@nightworksio/lunarlight-crypto';
+import { open, seal } from '@nightworksio/lunarlight-crypto-rustcrypto';
+import { Secret } from '@nightworksio/lunarlight-secret';
+
+const key = SharedKey.fromText(Secret.named('APP_KEY', appKey));
+const sealing = { purpose: 'token', bound: recordId, cipher: 'ChaCha20-Poly1305' } as const;
+const kept = await seal(key, sealing, token);
+(await open(key, sealing, kept)).expose(); // token
+```
+
 ```ts
 import { Subscription } from '@nightworksio/lunarlight-crypto';
 import { sealPush } from '@nightworksio/lunarlight-crypto-rustcrypto';
@@ -74,11 +98,12 @@ const body = await sealPush(to, new TextEncoder().encode('{"wake":true}'), 32);
 The crypto package keeps what reads a key and names an algorithm; this one
 is what signs and verifies with a key, as the Rust adapter is beside the
 core crate. Its answers are every case of `vectors/crypto/sign/`,
-`verify/`, `agree/`, `agreement-public/`, `push-seal/`, `push-open/`,
+`verify/`, `seal/`, `open/`, `agree/`, `agreement-public/`, `push-seal/`, `push-open/`,
 `coded-seal/`, `coded-open/`, `vapid/token/`, `x509/chain/` and `x5c/`,
 here and inside workerd, the chains and tokens checked by the crypto
 package with `verify` from here; an ECDSA signature is random, so it is
-checked by the key and not compared. Its budget is 5,600 bytes, near 2,300 of them ML-DSA's check.
+checked by the key and not compared. Its budget is 6,900 bytes, near 2,300 of them ML-DSA's check
+and near 1,100 ChaCha20-Poly1305's.
 
 ## Lunarlight
 

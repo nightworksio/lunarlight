@@ -1,6 +1,7 @@
 // What this package answers for a case of `vectors/crypto/sign/` and `verify/`, here and inside
 // workerd, as the Rust crate's `tests/vectors.rs` describes it: the signature, or whether it holds,
-// and the refusals of the ports; every case of the agreement, the push messages and the coding;
+// and the refusals of the ports; every case of the agreement, the sealed values, the push messages
+// and the coding;
 // VAPID's tokens, signed here and checked by the key, since ECDSA's signature is random; and the
 // chains of `x509/chain/` and the tokens of `x5c/`, whose signatures are checked here.
 
@@ -17,6 +18,8 @@ import {
     Subject,
     Subscription,
     VAPID_LIFETIME,
+    type Sealing,
+    cipherNamed,
     VapidKey,
     fromBase64url,
     ALGORITHMS,
@@ -32,19 +35,26 @@ import { type Fields, drawing, fields, list, text } from '../../tools/vectors.ts
 import {
     agreed,
     agreementPublic,
+    open,
     openCoded,
     openPush,
     publicOf,
+    seal,
     sealCoded,
     sealPush,
     sign,
     verify,
 } from '../src/index.ts';
 
-/** What each kind of case of the agreement, the push messages and the coding reads of its input. */
+/**
+ * What each kind of case of the agreement, the sealed values, the push messages and the coding
+ * reads of its input.
+ */
 const READS: Readonly<Record<string, readonly string[]>> = {
     agree: ['private', 'public'],
     'agreement-public': ['private'],
+    seal: ['under', 'purpose', 'bound', 'plain', 'nonce', 'cipher'],
+    open: ['under', 'purpose', 'bound', 'sealed', 'cipher'],
     'push-seal': ['public', 'auth', 'plain', 'padding', 'drawn'],
     'push-open': ['private', 'auth', 'sealed'],
     'coded-seal': ['under', 'record_size', 'key_id', 'plain', 'drawn'],
@@ -96,7 +106,10 @@ export async function answer(input: Fields): Promise<unknown> {
     throw new RangeError(`no case of ${path} is answered here`);
 }
 
-/** What this package answers for a case of the agreement, the push messages or the coding. */
+/**
+ * What this package answers for a case of the agreement, the sealed values, the push messages or
+ * the coding.
+ */
 async function pushed(kind: string, input: Fields): Promise<Bytes> {
     const number = (name: string): number => Number(input[name]);
     const privateKey = (): AgreementPrivateKey =>
@@ -104,7 +117,21 @@ async function pushed(kind: string, input: Fields): Promise<Bytes> {
     const publicKey = (): AgreementPublicKey => AgreementPublicKey.of(bytes(input['public']));
     const auth = (): AuthSecret => AuthSecret.of(SecretBytes.of(bytes(input['auth'])));
     const shared = (): SharedKey => SharedKey.of(SecretBytes.of(bytes(input['under'])));
+    const sealing = (): Sealing => ({
+        purpose: text(input['purpose']),
+        bound: bytes(input['bound']),
+        cipher: 'cipher' in input ? (cipherNamed(text(input['cipher'])) ?? never()) : undefined,
+    });
     switch (kind) {
+        case 'seal':
+            return seal(
+                shared(),
+                sealing(),
+                bytes(input['plain']),
+                drawing(text(input['nonce'])),
+            );
+        case 'open':
+            return (await open(shared(), sealing(), bytes(input['sealed']))).expose();
         case 'agree':
             return (await agreed(privateKey(), publicKey())).exposeBytes();
         case 'agreement-public':
