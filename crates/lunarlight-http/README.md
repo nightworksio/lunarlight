@@ -127,10 +127,10 @@ What is here:
   values, which `run` sends through any client and a caller may
   drive by hand.
 - A `Session` with a service, kept and carried on each request of a
-  flow it `signed`: the cookies a sign-in sets, a token it answers with,
-  or a session id the service hands in a header of a `409`, opened again
-  where a request is refused for it and the request sent once more
-  (`session`).
+  flow it `signed`: the cookies a sign-in sets, a
+  token it answers with, or a session id the service hands in a header
+  of a `409`, opened again where a request is refused for it and the
+  request sent once more (`session`).
 - `Http`, the port a request is sent through, with `DynHttp` for the
   caller that needs it as a trait object, and `HttpError` for why
   nothing answered.
