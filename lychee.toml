@@ -3,7 +3,10 @@
 # Hidden files are read, so the decision records under `.docs` are checked.
 hidden = true
 # The licence is another body's legal text, and its links are theirs to keep.
-exclude_path = [".git", "target", "LICENSE.md"]
+# The statement vectors whose XML is broken on purpose hold no links, and
+# lychee's XML reader stops the whole run on them, so the files after them
+# would go unchecked.
+exclude_path = [".git", "target", "LICENSE.md", 'vectors/statement/camt/xml-[^/]*\.xml$']
 
 exclude_loopback = true
 max_retries = 3
