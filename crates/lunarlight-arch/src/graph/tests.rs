@@ -1232,6 +1232,8 @@ fn moth_s_core_and_features_reach_no_runtime_and_its_hosts_may() {
 fn a_crate_of_moth_names_only_the_outside_crates_its_row_lists() {
     let listed = with_each(&[
         ("lunarlight-moth", "http"),
+        ("lunarlight-moth", "serde"),
+        ("lunarlight-moth", "serde_json"),
         ("lunarlight-moth-cli", "clap"),
         ("lunarlight-moth-tokio", "http"),
         ("lunarlight-moth-tokio", "hyper"),
@@ -1246,7 +1248,7 @@ fn a_crate_of_moth_names_only_the_outside_crates_its_row_lists() {
     assert_eq!(violations(&TABLE, &listed), []);
     for kind in [Kind::Normal, Kind::Build] {
         for (from, to) in [
-            ("lunarlight-moth", "serde"),
+            ("lunarlight-moth", "regex"),
             ("lunarlight-moth", "tokio"),
             ("lunarlight-moth-sql", "http"),
             ("lunarlight-moth-cli", "tokio"),
