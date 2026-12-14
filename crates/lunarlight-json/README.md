@@ -47,6 +47,11 @@ an edit is a list of byte ranges to replace.
   a document a writer serves, hashes or signs is then the same bytes in
   every build and every language. `New::indented` lays the same value
   out over lines, as a file kept beside code is written.
+- `rpc` writes a JSON-RPC call and reads its answer, and reads a
+  server's requests and writes its replies, in 2.0 and in 1.0, one at a
+  time or as a batch, with notifications and the standard errors: the
+  envelope read strictly, and what it carries handed over as the
+  document's own values.
 
 Only JSON is read: no comments, no comma after the last member, no
 quotes but `"`. `Limits` bound the size and the depth of what is read,
