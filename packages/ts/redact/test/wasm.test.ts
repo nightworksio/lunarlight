@@ -111,13 +111,15 @@ test('a stream reports what its module has removed so far', async () => {
 
 test('only the rules the package reads are handed over', async () => {
     let given = '';
+    let lent: unknown[] = [];
     const module = fake();
     const watched = {
         ...module,
         Redactor: class extends module.Redactor {
-            constructor(rules: string) {
-                super(rules);
+            constructor(rules: string, values: string[], names: (string | undefined)[]) {
+                super(rules, values, names);
                 given = rules;
+                lent = [values, names];
             }
         },
     };
@@ -134,10 +136,13 @@ test('only the rules the package reads are handed over', async () => {
         marker: '[X]',
         keys: { sets: ['settings'], named: ['a'], holding: ['b'], ending: ['c'] },
         shapes: [{ name: 'd', pattern: 'e', proof: 'f', checksum: 'iban' }],
-        known: [{ value: 'g', name: 'h' }],
+        known: [0],
     });
+    // A value the rules know is handed beside them, which name it by its place.
+    expect(lent).toEqual([['g'], ['h']]);
     new Redactor();
     expect(given).toBe('{}');
+    expect(lent).toEqual([[], []]);
 });
 
 test('what a module refuses is refused as the package refuses it', async () => {

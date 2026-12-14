@@ -22,8 +22,16 @@ function answered(key: 'text' | 'value', result: unknown, report: Report): strin
 class Redactor {
     readonly #own: Own;
 
-    constructor(rules: string) {
-        const options = JSON.parse(rules) as Options;
+    /** The rules, each value they know at the place they name in `values`, named as `names` say. */
+    constructor(rules: string, values: string[] = [], names: (string | undefined)[] = []) {
+        const written = JSON.parse(rules) as Omit<Options, 'known'> & { known?: number[] };
+        const options: Options = {
+            ...written,
+            known: written.known?.map((place) => ({
+                value: values[place] ?? '',
+                name: names[place],
+            })),
+        };
         if (options.marker !== undefined && typeof options.marker !== 'string') {
             throw failed('request', 'the request cannot be read, at line 1 column 12');
         }
@@ -63,12 +71,11 @@ class Redactor {
     }
 }
 
-/** A gate, which reads the secrets as a JSON list and a text as its bytes. */
+/** A gate, which is handed the secrets as a list and reads a text as its bytes. */
 class Gate {
     readonly #own: Layers;
 
-    constructor(secrets: string) {
-        const values = JSON.parse(secrets) as string[];
+    constructor(values: string[]) {
         this.#own = new Layers(values.filter((value) => !isBlank(value)));
     }
 

@@ -15,15 +15,22 @@ import { type Report, inOrder } from './report.ts';
  */
 export const VERSION = '0.0.0';
 
-/** What this package asks of the module. */
+/**
+ * What this package asks of the module. A value the rules know, and one a gate looks for, is handed
+ * beside the rules, which name it by its place there, with its name at the same place in `names`:
+ * the module holds it as a secret from there, and no secret is written into JSON.
+ */
 interface Module {
     readonly versions: () => string;
-    readonly Redactor: new (rules: string) => Made;
-    readonly Gate: new (secrets: string) => Finds;
+    readonly Redactor: new (rules: string, values: string[], names: Named) => Made;
+    readonly Gate: new (values: string[]) => Finds;
     readonly Alike: new (uuids: boolean, hex: Uint32Array, moments: boolean) => Compares;
     readonly spelled: (spelling: string, value: string) => string;
     readonly spellings: (value: string, eitherCase: boolean) => string;
 }
+
+/** The name of each value handed beside the rules, at its place, where it has one. */
+type Named = (string | undefined)[];
 
 /** What the module compares two values with, which are JSON and answer JSON. */
 export interface Compares {
@@ -91,7 +98,7 @@ export function gateOf(values: readonly string[]): Finds | undefined {
     const module = taken.module();
     return module === undefined
         ? undefined
-        : through(() => new module.Gate(JSON.stringify(values)));
+        : through(() => new module.Gate([...values]));
 }
 
 /**
@@ -133,8 +140,10 @@ class Wasm implements Engine {
 
     constructor(module: Module, options: Options) {
         this.marker = options.marker ?? REDACTED;
-        const rules = JSON.stringify(written(options));
-        this.#made = through(() => new module.Redactor(rules));
+        const values: string[] = [];
+        const names: Named = [];
+        const rules = JSON.stringify(written(options, values, names));
+        this.#made = through(() => new module.Redactor(rules, values, names));
     }
 
     text(given: string, report: Report): string {
@@ -200,9 +209,10 @@ class Streamed implements Stream {
 
 /**
  * The rules as the module reads them: the fields this package reads and no others, so that what else
- * a caller's object holds is passed over here as it is by the package's own code.
+ * a caller's object holds is passed over here as it is by the package's own code. Each value they
+ * know is added to `values`, with its name at the same place in `names`, and named by its place.
  */
-function written({ marker, keys, shapes, known }: Options): object {
+function written({ marker, keys, shapes, known }: Options, values: string[], names: Named): object {
     return {
         marker,
         keys: keys && {
@@ -217,7 +227,10 @@ function written({ marker, keys, shapes, known }: Options): object {
             proof,
             checksum,
         })),
-        known: known?.map(({ value, name }) => ({ value, name })),
+        known: known?.map(({ value, name }) => {
+            names.push(name);
+            return values.push(value) - 1;
+        }),
     };
 }
 
