@@ -471,20 +471,30 @@ class Reader {
     }
 
     /**
-     * The name every branch holds a string constant under and requires, the first of the first
-     * branch's names that is: what tells the variants of a tagged union apart.
+     * The name every branch holds a string constant of its own under and requires, the first of
+     * the first branch's names that is: what tells the variants of a tagged union apart, which a
+     * constant two branches hold would not.
      */
     #tagOf(branches: readonly (Branch | undefined)[]): string | undefined {
         const [first] = branches;
         if (first === undefined) {
             return undefined;
         }
-        const tags = (branch: Branch | undefined, name: string): boolean =>
-            branch !== undefined &&
-            branch.required.includes(name) &&
-            this.#constant(branch.properties.find(([known]) => known === name)?.[1]) !== undefined;
-        return first.properties.map(([name]) => name).find((name) =>
-            branches.every((branch) => tags(branch, name)),
-        );
+        const tags = (name: string): boolean => {
+            const values = new Set<string>();
+            for (const branch of branches) {
+                if (branch === undefined || !branch.required.includes(name)) {
+                    return false;
+                }
+                const held = branch.properties.find(([known]) => known === name)?.[1];
+                const value = this.#constant(held);
+                if (value === undefined || values.has(value)) {
+                    return false;
+                }
+                values.add(value);
+            }
+            return true;
+        };
+        return first.properties.map(([name]) => name).find(tags);
     }
 }
