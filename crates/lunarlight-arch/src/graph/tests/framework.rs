@@ -102,10 +102,7 @@ fn a_row_s_own_list_holds_its_crate_whatever_its_role() {
         ]);
         assert_eq!(
             violations(&FRAMED, &left_out),
-            [
-                unlisted("frame", "tokio"),
-                unlisted("frame-host", "hyper")
-            ],
+            [unlisted("frame", "tokio"), unlisted("frame-host", "hyper")],
             "{kind}"
         );
     }

@@ -484,7 +484,10 @@ fn every_version_written_by_hand_is_held_to_the_root_manifest_s() {
             ("packages/go/version.go".to_owned(), 4),
             ("packages/python/a/pyproject.toml".to_owned(), 3),
             ("packages/python/a/pyproject.toml".to_owned(), 4),
-            ("packages/python/a/src/lunarlight/a/__init__.py".to_owned(), 1),
+            (
+                "packages/python/a/src/lunarlight/a/__init__.py".to_owned(),
+                1
+            ),
             ("packages/ts/a/package.json".to_owned(), 2),
             ("packages/ts/a/src/wasm.ts".to_owned(), 1),
         ]

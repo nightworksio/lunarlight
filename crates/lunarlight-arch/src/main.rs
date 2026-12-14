@@ -48,7 +48,12 @@ fn readme(directory: &str) -> Result<String, String> {
         .ok_or_else(|| format!("{directory}/Cargo.toml names no package"))?;
     let depth = Path::new(directory).components().count();
     let framework = table::TABLE.in_framework(name);
-    Ok(readmes::from_doc(name, &read("src/lib.rs")?, depth, framework))
+    Ok(readmes::from_doc(
+        name,
+        &read("src/lib.rs")?,
+        depth,
+        framework,
+    ))
 }
 
 /// The schema of `component`'s vectors, as its row in the README gives it,

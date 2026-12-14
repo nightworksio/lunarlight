@@ -867,8 +867,7 @@ fn a_test_an_adapter_a_binding_and_the_tooling_may_name_any_outside_crate() {
 fn every_core_crate_is_held_to_a_list() {
     for name in table::core_crates() {
         let workspace = with(name, dependency("no-such-crate", Kind::Normal));
-        let own = table::component(name)
-            .is_some_and(|row| row.outside.is_some());
+        let own = table::component(name).is_some_and(|row| row.outside.is_some());
         let expected = if own {
             unlisted_by_row(name, "no-such-crate")
         } else {

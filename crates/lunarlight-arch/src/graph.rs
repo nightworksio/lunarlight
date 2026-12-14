@@ -344,9 +344,8 @@ fn named(table: &Facts, from: &Fact, dependency: &Dependency) -> Vec<Violation> 
     let mut found = Vec::new();
     let shipped = dependency.kind != Kind::Dev;
     let outside = shipped && table.row(&dependency.name).is_none();
-    let leaves_out = |listed: &'static [&'static str]| {
-        outside && !listed.contains(&dependency.name.as_str())
-    };
+    let leaves_out =
+        |listed: &'static [&'static str]| outside && !listed.contains(&dependency.name.as_str());
     let (own, layer) = match from.listed {
         Some(listed) => (leaves_out(listed), false),
         None => (

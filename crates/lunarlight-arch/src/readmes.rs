@@ -230,10 +230,7 @@ fn target(after: &str) -> Option<&str> {
 /// # Errors
 ///
 /// When a README or a root source cannot be read.
-pub fn findings<L: Ord>(
-    table: &Table<L>,
-    workspace: &Workspace,
-) -> Result<Vec<String>, ReadError> {
+pub fn findings<L: Ord>(table: &Table<L>, workspace: &Workspace) -> Result<Vec<String>, ReadError> {
     findings_by(&table.ranked(), workspace)
 }
 

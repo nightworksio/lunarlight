@@ -407,9 +407,8 @@ fn moth_s_core_and_features_are_core_crates_and_its_hosts_are_hosts() {
         FRAMEWORK,
         [Layer::Moth, Layer::MothFeatures, Layer::MothHosts]
     );
-    let placed: Vec<(&str, Layer, Role)> = moth()
-        .map(|row| (row.name, row.layer, row.role))
-        .collect();
+    let placed: Vec<(&str, Layer, Role)> =
+        moth().map(|row| (row.name, row.layer, row.role)).collect();
     assert_eq!(
         placed,
         [
@@ -475,7 +474,10 @@ fn every_crate_of_moth_lists_its_outside_crates_and_only_a_host_a_runtime() {
         [
             ("lunarlight-moth", &["http", "serde", "serde_json"][..]),
             ("lunarlight-moth-auth", &["http"][..]),
-            ("lunarlight-moth-tokio", &["http", "hyper", "hyper-util", "tokio"][..]),
+            (
+                "lunarlight-moth-tokio",
+                &["http", "hyper", "hyper-util", "tokio"][..]
+            ),
             (
                 "lunarlight-moth-workers",
                 &[
@@ -487,7 +489,10 @@ fn every_crate_of_moth_lists_its_outside_crates_and_only_a_host_a_runtime() {
                     "worker",
                 ][..],
             ),
-            ("lunarlight-moth-spin", &["http", "wasip2", "wit-bindgen"][..]),
+            (
+                "lunarlight-moth-spin",
+                &["http", "wasip2", "wit-bindgen"][..]
+            ),
             ("lunarlight-moth-fastly", &["fastly", "http"][..]),
             ("lunarlight-moth-lambda", &["http", "jiff", "tokio"][..]),
             ("lunarlight-moth-cli", &["clap"][..]),

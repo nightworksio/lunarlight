@@ -78,10 +78,7 @@ fn moth_names_the_components_and_nothing_above_them() {
         "lunarlight-fuzz",
         "lunarlight-check",
     ] {
-        let workspace = with_each(&[
-            ("lunarlight-moth", above),
-            ("lunarlight-moth-tokio", above),
-        ]);
+        let workspace = with_each(&[("lunarlight-moth", above), ("lunarlight-moth-tokio", above)]);
         assert_eq!(
             violations(&TABLE, &workspace),
             [
@@ -112,18 +109,12 @@ fn moth_names_the_components_and_nothing_above_them() {
 #[test]
 fn moth_s_core_and_features_name_an_adapter_only_for_their_tests() {
     for from in ["lunarlight-moth", "lunarlight-moth-sql"] {
-        let workspace = with(
-            from,
-            dependency("lunarlight-store-postgres", Kind::Normal),
-        );
+        let workspace = with(from, dependency("lunarlight-store-postgres", Kind::Normal));
         assert_eq!(
             violations(&TABLE, &workspace),
             [adapter(from, "lunarlight-store-postgres", Kind::Normal)]
         );
-        let tested = with(
-            from,
-            dependency("lunarlight-store-postgres", Kind::Dev),
-        );
+        let tested = with(from, dependency("lunarlight-store-postgres", Kind::Dev));
         assert_eq!(violations(&TABLE, &tested), []);
     }
 }
