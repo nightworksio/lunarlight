@@ -13,8 +13,11 @@
 //!
 //! - [`Secret`], one value, and [`SecretText`], a text with secrets in it,
 //!   such as a URL or a header value. [`REDACTED`] is what either shows in
-//!   place of a value, and [`without_secrets`] takes known secrets out of
-//!   a text that was never held in pieces.
+//!   place of a value, [`redaction`] what a secret of a name shows, and
+//!   [`REDACTED_PREFIX`] what each opens with, so a redactor elsewhere
+//!   writes and finds them without spelling the marker out.
+//!   [`without_secrets`] takes known secrets out of a text that was never
+//!   held in pieces.
 //! - [`Secrets`], the port a component asks for a secret by name, with
 //!   [`DynSecrets`] for the caller that needs it as a trait object, and
 //!   [`SecretError`] for why a secret could not be read.
@@ -47,5 +50,5 @@ pub use environment::EnvSecrets;
 pub use error::SecretError;
 pub use lunarlight_port::Boxed;
 pub use port::{DynSecrets, Secrets};
-pub use secret::{REDACTED, Secret};
+pub use secret::{REDACTED, REDACTED_PREFIX, Secret, redaction};
 pub use text::{SecretText, Segment, without_secrets};

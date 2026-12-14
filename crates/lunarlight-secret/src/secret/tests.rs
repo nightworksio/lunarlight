@@ -69,9 +69,18 @@ fn a_secret_with_no_name_shows_the_marker_alone() {
 
 #[test]
 fn a_search_for_the_marker_s_opening_finds_a_named_secret_too() {
-    let opening = REDACTED.strip_suffix(']').unwrap();
-    assert_eq!(NAMED, format!("{opening}:"));
-    assert!(token().redacted().starts_with(opening));
+    assert_eq!(REDACTED, format!("{REDACTED_PREFIX}]"));
+    assert_eq!(NAMED, format!("{REDACTED_PREFIX}:"));
+    assert!(token().redacted().starts_with(REDACTED_PREFIX));
+    assert!(REDACTED.starts_with(REDACTED_PREFIX));
+}
+
+#[test]
+fn a_redaction_by_a_name_is_what_a_secret_of_that_name_shows() {
+    assert_eq!(redaction(Some("DISCORD_TOKEN")), token().redacted());
+    assert_eq!(redaction(None), REDACTED);
+    assert_eq!(redaction(Some("")), "[REDACTED:]");
+    assert_eq!(redaction(Some("a]b")), "[REDACTED:a]b]");
 }
 
 #[test]

@@ -12,10 +12,41 @@ use zeroize::{Zeroize, Zeroizing};
 /// every place a value was taken out.
 pub const REDACTED: &str = "[REDACTED]";
 
-/// What a named secret is shown opening with, its name and a `]` following.
-/// It is [`REDACTED`] without its closing bracket, so a search for
-/// `[REDACTED` finds both.
+/// What every redaction opens with, named or not: [`REDACTED`] without its
+/// closing bracket.
+///
+/// It is what a scan for a place a value was taken out looks for, and what
+/// a text already redacted is told by, so a redactor outside this crate
+/// recognises one without writing the marker out itself.
+pub const REDACTED_PREFIX: &str = "[REDACTED";
+
+/// What a named secret is shown opening with, its name and a `]` following:
+/// [`REDACTED_PREFIX`] and a `:`.
 pub(crate) const NAMED: &str = "[REDACTED:";
+
+/// How a secret named `name` is shown wherever its value would be:
+/// `[REDACTED:NAME]`, or [`REDACTED`] where it has no name.
+///
+/// It is what [`Secret::redacted`] answers, for a caller that writes a
+/// redaction by a name it holds no secret of, such as a redactor that
+/// withholds a whole text it could not read under a name of its own. The
+/// name is written as it is.
+#[must_use]
+pub fn redaction(name: Option<&str>) -> String {
+    Redaction(name).to_string()
+}
+
+/// The redaction of a secret by its name, written where it is shown.
+struct Redaction<'a>(Option<&'a str>);
+
+impl fmt::Display for Redaction<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self.0 {
+            Some(name) => write!(f, "{NAMED}{name}]"),
+            None => f.write_str(REDACTED),
+        }
+    }
+}
 
 /// A secret's value, with the name its configuration gives it where it has
 /// one.
@@ -117,10 +148,7 @@ fn same(held: &[u8], presented: &[u8]) -> bool {
 /// message through `{}` is as safe as one that reaches it through `{:?}`.
 impl<T: Zeroize> fmt::Display for Secret<T> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match &self.name {
-            Some(name) => write!(f, "{NAMED}{name}]"),
-            None => f.write_str(REDACTED),
-        }
+        fmt::Display::fmt(&Redaction(self.name()), f)
     }
 }
 
