@@ -111,7 +111,7 @@ def plural_categories(asked: dict[str, Any]) -> Any:
     return each(asked, lambda locale, values: under_texts(values, lambda value: mapped(locale, value)))
 
 
-def tested(call: Call) -> Resolved | None:
+def conformance(call: Call) -> Resolved | None:
     """The functions of the conformance suite, as an application's callable
     answers a call of one."""
     kinds = {"test:function": (True, True), "test:format": (True, False), "test:select": (False, True)}
@@ -176,7 +176,7 @@ def written(asked: dict[str, Any], syntax: str, expected: dict[str, Any]) -> Any
         name: Number(value["number"]) if isinstance(value, dict) else value
         for name, value in (asked.get("arguments") or {}).items()
     }
-    formatter = Formatter(asked.get("locale", "en"), asked.get("isolate"), tested)
+    formatter = Formatter(asked.get("locale", "en"), asked.get("isolate"), conformance)
     try:
         formatted = formatter.format(Message.parse(asked["message"], syntax), arguments)
         answer = {"text": formatted.text, "parts": formatted.parts, "errors": formatted.errors}
