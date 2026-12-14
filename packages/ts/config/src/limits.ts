@@ -10,7 +10,7 @@ export const BYTES: number = 1024 * 1024;
 export const LINES = 100_000;
 
 /**
- * How much of a `.env` or an INI file is read, and what a YAML file is read within.
+ * How much of a `.env`, an INI or a TOML file is read, and what a YAML file is read within.
  *
  * A file another program owns is a stranger's text, and a reader keeps a record for each of its
  * lines, so both its bytes of UTF-8 and its lines are bounded, and each bound is checked before the
