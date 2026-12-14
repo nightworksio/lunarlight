@@ -169,6 +169,7 @@ fn a_message_sqs_did_not_take_fails_the_sending_as_its_fault_says() {
         let error = answered(sqs(&http).send(&mail(), vec![outgoing("m-1", "sweep")]))
             .unwrap()
             .unwrap_err();
+        http.finish().unwrap();
         assert_eq!(error.reason(), kind);
         assert_eq!(
             error.said(),
@@ -181,6 +182,7 @@ fn a_message_sqs_did_not_take_fails_the_sending_as_its_fault_says() {
     let error = answered(sqs(&http).send(&mail(), vec![outgoing("m-1", "sweep")]))
         .unwrap()
         .unwrap_err();
+    http.finish().unwrap();
     assert_eq!(error.reason(), SenderErrorKind::Unavailable);
     assert_eq!(error.said(), "SQS did not take a message: it gave no code");
 }
@@ -196,6 +198,7 @@ fn an_answer_that_names_no_url_or_is_no_json_is_unavailable() {
         let error = answered(sqs(&http).send(&mail(), vec![outgoing("m-1", "sweep")]))
             .unwrap()
             .unwrap_err();
+        http.finish().unwrap();
         assert_eq!(
             (error.reason(), error.said()),
             (SenderErrorKind::Unavailable, said)
@@ -207,6 +210,7 @@ fn an_answer_that_names_no_url_or_is_no_json_is_unavailable() {
     let error = answered(sqs(&http).send(&mail(), vec![outgoing("m-1", "sweep")]))
         .unwrap()
         .unwrap_err();
+    http.finish().unwrap();
     assert_eq!(error.said(), "SQS's answer is not JSON");
     let http = ScriptedHttp::default().answering(
         Method::Post,
@@ -216,6 +220,7 @@ fn an_answer_that_names_no_url_or_is_no_json_is_unavailable() {
     let error = answered(sqs(&http).send(&mail(), vec![outgoing("m-1", "sweep")]))
         .unwrap()
         .unwrap_err();
+    http.finish().unwrap();
     assert_eq!(error.said(), "SQS's answer is not text");
 }
 
@@ -278,6 +283,7 @@ fn an_error_of_sqs_is_told_by_its_name_alone() {
         let error = answered(sqs(&http).send(&mail(), vec![outgoing("m-1", "sweep")]))
             .unwrap()
             .unwrap_err();
+        http.finish().unwrap();
         assert_eq!((error.reason(), error.said()), (kind, said), "{body}");
     }
     let long = format!(r#"{{"__type":"{}"}}"#, "A".repeat(129));
@@ -289,6 +295,7 @@ fn an_error_of_sqs_is_told_by_its_name_alone() {
     let error = answered(sqs(&http).send(&mail(), vec![outgoing("m-1", "sweep")]))
         .unwrap()
         .unwrap_err();
+    http.finish().unwrap();
     assert_eq!(error.said(), "SQS answered 400");
     let named = format!(r#"{{"__type":"{}"}}"#, "A".repeat(128));
     let http = ScriptedHttp::default().answering(
@@ -299,6 +306,7 @@ fn an_error_of_sqs_is_told_by_its_name_alone() {
     let error = answered(sqs(&http).send(&mail(), vec![outgoing("m-1", "sweep")]))
         .unwrap()
         .unwrap_err();
+    http.finish().unwrap();
     assert_eq!(
         error.said(),
         format!("SQS answered 400 {}", "A".repeat(128))
@@ -311,11 +319,13 @@ fn sqs_that_cannot_be_reached_is_unavailable_and_a_request_refused_unsent_refuse
     let error = answered(sqs(&http).send(&mail(), vec![outgoing("m-1", "sweep")]))
         .unwrap()
         .unwrap_err();
+    http.finish().unwrap();
     assert_eq!(error.reason(), SenderErrorKind::Unavailable);
     let http = ScriptedHttp::default().failing(Method::Post, SQS, UnansweredKind::Refused);
     let error = answered(sqs(&http).send(&mail(), vec![outgoing("m-1", "sweep")]))
         .unwrap()
         .unwrap_err();
+    http.finish().unwrap();
     assert_eq!(error.reason(), SenderErrorKind::Refused);
 }
 
@@ -342,6 +352,7 @@ fn a_prefix_and_a_suffix_hold_only_what_sqs_takes_in_a_name() {
         dead,
         "https://sqs.eu-west-1.amazonaws.com/123456789012/mail_dlq"
     );
+    http.finish().unwrap();
 }
 
 #[test]
@@ -370,6 +381,7 @@ fn a_queue_of_sqs_is_a_moth_queue_after_the_prefix() {
         sqs.dead_url_of(&fifo),
         "https://sqs.eu-west-1.amazonaws.com/123456789012/app-mail-dead-letters.fifo"
     );
+    http.finish().unwrap();
 }
 
 #[test]
@@ -427,6 +439,7 @@ fn a_message_is_deleted_by_its_receipt() {
             format!(r#"{{"QueueUrl":"{URL}","ReceiptHandle":"handle-1"}}"#)
         )]
     );
+    http.finish().unwrap();
     let http = ScriptedHttp::default().answering(
         Method::Post,
         SQS,
@@ -439,6 +452,7 @@ fn a_message_is_deleted_by_its_receipt() {
     let error = answered(sqs(&http).delete(URL, "handle-1"))
         .unwrap()
         .unwrap_err();
+    http.finish().unwrap();
     assert_eq!(error.said(), "SQS answered 400 ReceiptHandleIsInvalid");
 }
 
@@ -493,4 +507,5 @@ fn sqs_shows_where_it_is_and_never_what_it_signs_with() {
     assert!(shown.contains("-dead-letters"), "{shown}");
     assert!(!shown.contains("AKIDEXAMPLE"), "{shown}");
     assert!(!shown.contains("EXAMPLEKEY"), "{shown}");
+    http.finish().unwrap();
 }

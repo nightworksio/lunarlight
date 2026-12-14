@@ -261,4 +261,5 @@ fn deliveries_are_handed_over_whatever_their_types() {
     let batch = vec![record("m-1", "done", 1, "app-mail")];
     assert_eq!(answered(boxed.delivered(batch)).unwrap(), failures(&[]));
     assert!(format!("{:?}", deliveries(&http)).contains("once: false"));
+    http.finish().unwrap();
 }

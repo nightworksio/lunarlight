@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use lunarlight_aws_lambda::RuntimeError;
 use lunarlight_http::Method::{Get, Post};
@@ -10,9 +11,12 @@ use lunarlight_testkit::{FakeClock, ScriptedHttp, answered};
 use super::*;
 use crate::testing::{RUNTIME, clock, runtime, taken};
 
-type Tested = Host<ScriptedHttp, FakeClock, Undrawn>;
+type Tested = Host<Arc<ScriptedHttp>, FakeClock, Undrawn>;
 
-fn host() -> Tested {
+/// The host the application is built for, over `http`, which the test
+/// keeps and ends: the application's client, which no test here sends
+/// through.
+fn host(http: &Arc<ScriptedHttp>) -> Tested {
     let vars: BTreeMap<&str, &str> = [
         ("AWS_REGION", "eu-west-1"),
         ("AWS_ACCESS_KEY_ID", "AKIDEXAMPLE"),
@@ -20,7 +24,7 @@ fn host() -> Tested {
     ]
     .into();
     let read = |name: &str| vars.get(name).map(|value| (*value).to_owned());
-    Host::from_vars(read, ScriptedHttp::default(), clock(), Undrawn).unwrap()
+    Host::from_vars(read, Arc::clone(http), clock(), Undrawn).unwrap()
 }
 
 /// The body of the one failure the runtime API was told the function could
@@ -38,12 +42,13 @@ fn told(api: &ScriptedHttp) -> String {
 
 #[test]
 fn a_function_built_and_started_takes_invocations_until_the_runtime_api_is_gone() {
+    let http = Arc::new(ScriptedHttp::default());
     let gone = Response::new(503, Headers::new(), "");
     let api = ScriptedHttp::default().answering(Get, format!("{RUNTIME}/invocation/next"), gone);
     let ended = answered(served(
         &runtime(),
         &api,
-        Ok(host()),
+        Ok(host(&http)),
         |host: Tested| async move {
             assert_eq!(host.region(), "eu-west-1");
             Lambda::new(App::new(()))
@@ -53,6 +58,7 @@ fn a_function_built_and_started_takes_invocations_until_the_runtime_api_is_gone(
     assert_eq!(ended.kind(), "stopped");
     assert!(matches!(ended, Ended::Stopped(Stopped::Refused(503))));
     api.finish().unwrap();
+    http.finish().unwrap();
 }
 
 #[test]
@@ -74,10 +80,14 @@ fn a_host_that_cannot_be_read_is_told_to_lambda_and_nothing_is_built() {
 
 #[test]
 fn a_build_that_fails_is_told_to_lambda_with_its_words_withheld() {
+    let http = Arc::new(ScriptedHttp::default());
     let api = ScriptedHttp::default().answering(Post, format!("{RUNTIME}/init/error"), taken());
-    let ended = answered(served(&runtime(), &api, Ok(host()), |_: Tested| async {
-        Err::<Lambda<()>, _>("no table: postgres://app:hunter2@db/app")
-    }))
+    let ended = answered(served(
+        &runtime(),
+        &api,
+        Ok(host(&http)),
+        |_: Tested| async { Err::<Lambda<()>, _>("no table: postgres://app:hunter2@db/app") },
+    ))
     .unwrap();
     let Ended::Unstarted(failure) = ended else {
         panic!("a build that fails is no start");
@@ -87,17 +97,24 @@ fn a_build_that_fails_is_told_to_lambda_with_its_words_withheld() {
     assert!(!failure.message().contains("hunter2"), "{failure}");
     assert_eq!(told(&api), failure.written());
     api.finish().unwrap();
+    http.finish().unwrap();
 }
 
 #[test]
 fn a_start_step_that_fails_is_told_to_lambda_by_its_name() {
+    let http = Arc::new(ScriptedHttp::default());
     let api = ScriptedHttp::default().answering(Post, format!("{RUNTIME}/init/error"), taken());
-    let ended = answered(served(&runtime(), &api, Ok(host()), |_: Tested| async {
-        let app = App::new(()).starting("migrate", async {
-            Err::<(), io::Error>(io::Error::other("the database said hunter2"))
-        });
-        Lambda::new(app)
-    }))
+    let ended = answered(served(
+        &runtime(),
+        &api,
+        Ok(host(&http)),
+        |_: Tested| async {
+            let app = App::new(()).starting("migrate", async {
+                Err::<(), io::Error>(io::Error::other("the database said hunter2"))
+            });
+            Lambda::new(app)
+        },
+    ))
     .unwrap();
     let Ended::Unstarted(failure) = ended else {
         panic!("a step that fails is no start");
@@ -105,6 +122,7 @@ fn a_start_step_that_fails_is_told_to_lambda_by_its_name() {
     assert!(failure.message().contains("migrate"), "{failure}");
     assert!(!failure.message().contains("hunter2"), "{failure}");
     api.finish().unwrap();
+    http.finish().unwrap();
 }
 
 #[test]

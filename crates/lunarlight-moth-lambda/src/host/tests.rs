@@ -25,18 +25,24 @@ fn vars(more: &[(&str, &str)]) -> BTreeMap<String, String> {
         .collect()
 }
 
-fn host(vars: &BTreeMap<String, String>) -> Result<Host<ScriptedHttp, FakeClock, Undrawn>, Unset> {
-    let http = ScriptedHttp::default().answering(
-        Method::Post,
-        "https://dynamodb.eu-west-1.amazonaws.com/",
-        answer("{}"),
-    );
-    Host::from_vars(|name| vars.get(name).cloned(), http, clock(), Undrawn)
+/// The host `vars` describe, over `http`, which the test keeps and ends.
+fn hosted(
+    vars: &BTreeMap<String, String>,
+    http: &Arc<ScriptedHttp>,
+) -> Result<Host<Arc<ScriptedHttp>, FakeClock, Undrawn>, Unset> {
+    let vars = |name: &str| vars.get(name).cloned();
+    Host::from_vars(vars, Arc::clone(http), clock(), Undrawn)
+}
+
+/// A client that is sent nothing.
+fn unsent() -> Arc<ScriptedHttp> {
+    Arc::new(ScriptedHttp::default())
 }
 
 #[test]
 fn the_host_reads_what_lambda_sets_and_shows_none_of_its_secrets() {
-    let host = host(&vars(&[])).unwrap();
+    let http = unsent();
+    let host = hosted(&vars(&[]), &http).unwrap();
     assert_eq!(host.region(), "eu-west-1");
     let shown = format!("{host:?}");
     assert!(shown.contains("eu-west-1"), "{shown}");
@@ -51,33 +57,35 @@ fn the_host_reads_what_lambda_sets_and_shows_none_of_its_secrets() {
         Some("a-session-token")
     );
     let unexpiring = vars(&[("AWS_SESSION_TOKEN", "")]);
-    let host = Host::from_vars(
-        |name| unexpiring.get(name).cloned(),
-        ScriptedHttp::default(),
-        clock(),
-        Undrawn,
-    )
-    .unwrap();
+    let host = hosted(&unexpiring, &http).unwrap();
     assert!(host.credentials.session_token.is_none());
+    http.finish().unwrap();
 }
 
 #[test]
 fn a_variable_lambda_sets_that_is_missing_is_named() {
+    let http = unsent();
     for name in ["AWS_REGION", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY"] {
         let mut set = vars(&[]);
         set.remove(name);
-        assert_eq!(host(&set).unwrap_err(), Unset(name), "{name}");
+        assert_eq!(hosted(&set, &http).unwrap_err(), Unset(name), "{name}");
         set.insert(name.to_owned(), String::new());
-        let unset = host(&set).unwrap_err();
+        let unset = hosted(&set, &http).unwrap_err();
         assert_eq!(unset.variable(), name);
         assert_eq!(unset.kind(), "unset");
         assert_eq!(unset.to_string(), format!("the variable {name} is not set"));
     }
+    http.finish().unwrap();
 }
 
 #[test]
 fn the_store_is_a_dynamodb_table_in_the_functions_region() {
-    let host = host(&vars(&[])).unwrap();
+    let http = Arc::new(ScriptedHttp::default().answering(
+        Method::Post,
+        "https://dynamodb.eu-west-1.amazonaws.com/",
+        answer("{}"),
+    ));
+    let host = hosted(&vars(&[]), &http).unwrap();
     let store = host.store("notes").unwrap();
     let found = answered(store.get(&["a".to_owned()])).unwrap().unwrap();
     assert!(found.is_none());
@@ -95,40 +103,27 @@ fn each_service_is_reached_where_a_variable_names_it() {
         ("AWS_ENDPOINT_URL_DYNAMODB", "http://localhost:8000"),
         ("AWS_ENDPOINT_URL", "http://localhost:4566"),
     ]);
-    let host = Host::from_vars(
-        |name| named.get(name).cloned(),
-        ScriptedHttp::default(),
-        clock(),
-        Undrawn,
-    )
-    .unwrap();
+    let http = unsent();
+    let host = hosted(&named, &http).unwrap();
     assert_eq!(host.dynamodb.as_deref(), Some("http://localhost:8000"));
     assert_eq!(host.sqs.as_deref(), Some("http://localhost:4566"));
     let shown = format!("{:?}", host.sqs().unwrap());
     assert!(shown.contains("http://localhost:4566"), "{shown}");
     assert!(host.store("notes").is_ok());
-    let host = host_in("not a region");
-    assert!(host.store("notes").is_err());
-    assert!(host.sqs().is_err());
-}
-
-fn host_in(region: &str) -> Host<ScriptedHttp, FakeClock, Undrawn> {
-    let set = vars(&[("AWS_REGION", region)]);
-    Host::from_vars(
-        |name| set.get(name).cloned(),
-        ScriptedHttp::default(),
-        clock(),
-        Undrawn,
-    )
-    .unwrap()
+    let elsewhere = hosted(&vars(&[("AWS_REGION", "not a region")]), &http).unwrap();
+    assert!(elsewhere.store("notes").is_err());
+    assert!(elsewhere.sqs().is_err());
+    http.finish().unwrap();
 }
 
 #[test]
 fn the_ports_share_one_client_one_clock_and_one_source() {
-    let host = host(&vars(&[])).unwrap();
+    let http = unsent();
+    let host = hosted(&vars(&[]), &http).unwrap();
     assert!(Arc::ptr_eq(&host.http(), &host.http()));
     assert!(Arc::ptr_eq(&host.clock(), &host.clock()));
     assert!(Arc::ptr_eq(&host.random(), &host.random()));
     let mail = lunarlight_moth_queue::QueueName::new("mail").unwrap();
     assert_eq!(host.sqs().unwrap().name(&mail), "mail");
+    http.finish().unwrap();
 }
