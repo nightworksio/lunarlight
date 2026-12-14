@@ -23,13 +23,12 @@ export function typescriptFiles(plan: Plan): File[] {
     return files;
 }
 
+/** `index.ts`, of every type of `plan`, which has one at least. */
 function index(plan: Plan): string {
     const writer = new Writer('typescript');
     writer.comment(HEADER);
     const items = [...plan.items].sort((one, other) => byBytes(one.stem, other.stem));
-    if (items.length > 0) {
-        writer.blank();
-    }
+    writer.blank();
     for (const item of items) {
         writer.line(`export type { ${item.name} } from ${quoted(`./${item.stem}.js`)};`);
     }

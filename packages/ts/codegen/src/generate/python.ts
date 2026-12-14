@@ -54,13 +54,12 @@ export function pythonFiles(plan: Plan): File[] {
     return files;
 }
 
+/** `__init__.py`, of every type of `plan`, which has one at least. */
 function init(plan: Plan, unset: boolean): string {
     const writer = new Writer('python');
     writer.comment(HEADER);
     const items = [...plan.items].sort((one, other) => byBytes(one.stem, other.stem));
-    if (unset || items.length > 0) {
-        writer.blank();
-    }
+    writer.blank();
     if (unset) {
         writer.line('from ._unset import _UNSET as _UNSET');
         writer.line('from ._unset import _Unset as _Unset');
@@ -231,9 +230,8 @@ function typed(planned: Planned): string {
         case 'list':
             return `list[${typed(planned.item)}]`;
         case 'tuple':
-            return planned.items.length === 0
-                ? 'tuple[()]'
-                : `tuple[${planned.items.map((item) => typed(item)).join(', ')}]`;
+            // A schema's tuple has an element at least, which `prefixItems` says.
+            return `tuple[${planned.items.map((item) => typed(item)).join(', ')}]`;
         case 'map':
             return `dict[str, ${typed(planned.value)}]`;
         case 'nullable':

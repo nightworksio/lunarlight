@@ -74,19 +74,16 @@ export function rustFiles(plan: Plan): File[] {
     return files;
 }
 
+/** `mod.rs`, of every type of `plan`, which has one at least. */
 function module(plan: Plan, some: boolean): string {
     const writer = new Writer('rust');
     writer.comment(HEADER);
     const items = [...plan.items].sort((one, other) => byBytes(one.stem, other.stem));
-    if (items.length > 0) {
-        writer.blank();
-    }
+    writer.blank();
     for (const item of items) {
         writer.line(`mod ${moduleName(item.stem)};`);
     }
-    if (items.length > 0) {
-        writer.blank();
-    }
+    writer.blank();
     for (const item of items) {
         writer.line(`pub use self::${moduleName(item.stem)}::${item.name};`);
     }
@@ -227,10 +224,8 @@ function typed(planned: Planned, owner: Item | undefined): string {
         case 'list':
             return `::std::vec::Vec<${typed(planned.item, undefined)}>`;
         case 'tuple': {
+            // A schema's tuple has an element at least, which `prefixItems` says.
             const items = planned.items.map((item) => typed(item, owner));
-            if (items.length === 0) {
-                return '[::serde_json::Value; 0]';
-            }
             return items.length === 1 ? `(${items.join('')},)` : `(${items.join(', ')})`;
         }
         case 'map':
