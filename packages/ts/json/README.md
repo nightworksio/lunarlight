@@ -32,7 +32,9 @@ settings.text(); // "editor" made, then filled, each line indented by four as "t
 
 - `parse` reads a text into a `Document`: each value a `Node`, with its kind,
   its span in the bytes of its UTF-8, its path and the key it is the value of,
-  and each key an object has twice, as the spans of the two.
+  and each key an object has twice, as the spans of the two. `parseUnique`
+  reads the same and refuses a text with a key twice, `repeated`, at the
+  later key of the first such pair, as the crate's `parse_unique` does.
 - `Document.value` and `read` give what the text says: `null`, a bool, a
   string, a `JsonNumber` as it is written, a list, or a `JsonObject`. They
   refuse a text with a key written twice, `repeated`: some readers take the

@@ -20,6 +20,7 @@ import {
     Pointer,
     PointerError,
     parse,
+    parseUnique,
     pointed,
     quoted,
     type RpcAnswer,
@@ -46,8 +47,8 @@ const ON = ['text', 'limits', 'indent', 'line_end'];
 /** What this package answers for `input`. */
 export function answer(input: Fields): unknown {
     if (input['kind'] === 'where') {
-        fields(input, ['kind', 'text', 'limits']);
-        return refusedAt(text(input['text']), limitsOf(input));
+        fields(input, ['kind', 'text', 'limits', 'unique']);
+        return refusedAt(text(input['text']), limitsOf(input), uniqueOf(input));
     }
     if (input['kind'] === 'requests' || input['kind'] === 'answers') {
         fields(input, ['kind', 'text']);
@@ -114,7 +115,7 @@ export function answer(input: Fields): unknown {
         const unit = readTimeUnit(text(input['unit']));
         return parse(text(input['text'])).root().nanoseconds(unit)?.toString() ?? null;
     }
-    fields(input, ['text', 'limits', 'pointer']);
+    fields(input, ['text', 'limits', 'pointer', 'unique']);
     const limits = limitsOf(input);
     if ('pointer' in input && !('text' in input)) {
         try {
@@ -127,7 +128,7 @@ export function answer(input: Fields): unknown {
             throw refused;
         }
     }
-    const document = parse(text(input['text']), limits);
+    const document = (uniqueOf(input) ? parseUnique : parse)(text(input['text']), limits);
     if ('pointer' in input) {
         return pointed(document, Pointer.parse(text(input['pointer'])))?.span ?? null;
     }
@@ -217,10 +218,25 @@ function limitsOf(input: Fields): Limits {
     return new Limits().bytes(number(bytes)).depth(number(depth));
 }
 
-/** Where `written` is refused, as its kind, its byte and its line, or `null` where it is read. */
-function refusedAt(written: string, limits: Limits): unknown {
+/**
+ * Whether `input` asks for each key once, as `unique`: `false` where it is left out, and a vector
+ * that gives it as anything but `true` or `false` is refused.
+ */
+function uniqueOf(input: Fields): boolean {
+    const asked = input['unique'] ?? false;
+    if (typeof asked !== 'boolean') {
+        throw new TypeError(`${JSON.stringify(asked)} is no flag`);
+    }
+    return asked;
+}
+
+/**
+ * Where `written` is refused, as its kind, its byte and its line, or `null` where it is read: read
+ * with each key once where `once` is `true`.
+ */
+function refusedAt(written: string, limits: Limits, once: boolean): unknown {
     try {
-        parse(written, limits);
+        (once ? parseUnique : parse)(written, limits);
         return null;
     } catch (refused) {
         if (refused instanceof JsonError) {

@@ -316,11 +316,7 @@ export class Document {
      * the first and others the last, so the text says two things.
      */
     value(): Json {
-        const [first] = this.duplicates;
-        if (first !== undefined) {
-            throw new JsonError('repeated', this.source.bytes, first[1][0]);
-        }
-        return valueOf(this.root());
+        return valueOf(unique(this).root());
     }
 
     /** How long the text is and how many values it has, and not what they say. */
@@ -345,4 +341,16 @@ export function valueOf(node: Node): Json {
         default:
             return node.said ?? null;
     }
+}
+
+/**
+ * `document`, where no object in it has a key twice, and otherwise refused as `repeated` at the
+ * later key of the first such pair, in the order they are written.
+ */
+export function unique(document: Document): Document {
+    const [first] = document.duplicates;
+    if (first !== undefined) {
+        throw new JsonError('repeated', document.source.bytes, first[1][0]);
+    }
+    return document;
 }

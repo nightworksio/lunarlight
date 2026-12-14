@@ -8,6 +8,8 @@
  *
  * - {@link parse} reads a text into a {@link Document}: each value a {@link Node}, with its span
  *   in bytes of UTF-8, its path and its key, and each key an object has twice.
+ *   {@link parseUnique} reads the same and refuses a text with a key twice as `repeated`, for a
+ *   reader of a stranger's JSON, which two readers could read as saying two things.
  * - {@link read} and {@link Document.value} give what a text says, as a {@link Json}, and refuse
  *   one with a key twice as `repeated`.
  * - {@link JsonError} names its reason by the word every language uses, with the byte and the
@@ -49,7 +51,7 @@ export type { Step } from './edit.ts';
 export { Edits, Replacement } from './edits.ts';
 export { JsonError, type Reason } from './error.ts';
 export { type Indent, type LineEnd, NewValue } from './new.ts';
-export { BYTES, DEPTH, Limits, parse, read } from './parse.ts';
+export { BYTES, DEPTH, Limits, parse, parseUnique, read } from './parse.ts';
 export { Pointer, PointerError, type PointerKind, pointed, pointerOf } from './pointer.ts';
 export {
     isNotification,

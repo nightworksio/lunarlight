@@ -10,6 +10,7 @@ import {
     JsonObject,
     Limits,
     parse,
+    parseUnique,
     quoted,
     read,
 } from '../src/index.ts';
@@ -80,6 +81,31 @@ describe('a text', () => {
             'JsonError',
         ]);
         expect(failed.message).toBe('line 1: an object has a key more than once');
+    });
+
+    test('is refused with a key twice where each key is asked for once', () => {
+        const refused = (text: string, limits?: Limits): unknown[] => {
+            try {
+                parseUnique(text, limits);
+            } catch (thrown) {
+                if (thrown instanceof JsonError) {
+                    return [thrown.kind, thrown.at, thrown.line];
+                }
+                throw thrown;
+            }
+            throw new Error(`${text} was read`);
+        };
+        // The later key of the first pair, by where it is written, deep or not.
+        expect(refused('{"a": {"x": 1,\n "x": 2}, "a": 3}')).toEqual(['repeated', 16, 2]);
+        expect(refused('{"a": 1, "b": 2, "a": 3}')).toEqual(['repeated', 17, 1]);
+        expect(refused('[{"\\u00e9": 1, "é": 2}]')).toEqual(['repeated', 15, 1]);
+        // The limits and the grammar are held first.
+        const narrow = new Limits().bytes(20).depth(2);
+        expect(refused('{"a": 1, "a": 2, "b": 3}', narrow)).toEqual(['too_large', 20, 1]);
+        expect(refused('{"a":[[1]],"a":1}', narrow)).toEqual(['too_deep', 6, 1]);
+        const read = parseUnique('[{"a": 1}, {"a": 2}]', narrow, { indent: 'tab' });
+        expect(read.duplicates).toEqual([]);
+        expect(read.root().children).toHaveLength(2);
     });
 
     test('is counted in bytes of UTF-8', () => {

@@ -2,7 +2,15 @@
 
 import { Limits as BytesLimits, lossy, utf8 } from '@nightworksio/lunarlight-bytes';
 
-import { Document, type Json, type Key, type Kind, ReadKey, ReadNode } from './document.ts';
+import {
+    Document,
+    type Json,
+    type Key,
+    type Kind,
+    ReadKey,
+    ReadNode,
+    unique,
+} from './document.ts';
 import type { Step } from './edit.ts';
 import { JsonError, type Reason } from './error.ts';
 import { Marks } from './marks.ts';
@@ -91,6 +99,21 @@ export function parse(text: string, limits: Limits = new Limits(), layout: Layou
         throw new JsonError('too_large', bytes, most, most);
     }
     return new Reader(bytes, limits, layout).document();
+}
+
+/**
+ * `text` read as {@link parse} reads it, and refused as `repeated` where an object in it has a key
+ * twice, at the later key of the first such pair, in the order they are written. Of two members
+ * with one key, some readers take the first and others the last, so a stranger's text that has
+ * one says two things, and whoever reads it next may be told the other. It is the Rust crate's
+ * `parse_unique`.
+ */
+export function parseUnique(
+    text: string,
+    limits: Limits = new Limits(),
+    layout: Layout = {},
+): Document {
+    return unique(parse(text, limits, layout));
 }
 
 /**

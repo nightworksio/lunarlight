@@ -8,7 +8,7 @@ test('every vector of parse/, edit/, session/, quoted/, pointer/, compact/, inde
     const vectors = cases();
     expect(vectors.length).toBeGreaterThanOrEqual(252);
     expect(vectors.filter(({ path }) => path.startsWith('rpc/'))).toHaveLength(71);
-    expect(vectors.filter(({ path }) => path.startsWith('where/'))).toHaveLength(6);
+    expect(vectors.filter(({ path }) => path.startsWith('where/'))).toHaveLength(12);
     expect(vectors.filter(({ path }) => path.startsWith('edit/'))).toHaveLength(95);
     expect(vectors.filter(({ path }) => path.startsWith('session/'))).toHaveLength(20);
     expect(await failures(vectors, answer)).toEqual([]);
