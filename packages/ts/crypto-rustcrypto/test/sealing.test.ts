@@ -34,18 +34,6 @@ const SUNSCREEN = utf8(
     "Ladies and Gentlemen of the class of '99: If I could offer you only one tip for the future, sunscreen would be it.",
 );
 
-async function failure(doing: () => Promise<unknown>): Promise<CryptoError> {
-    try {
-        await doing();
-    } catch (error) {
-        if (error instanceof CryptoError) {
-            return error;
-        }
-        throw error;
-    }
-    throw new Error('it was done');
-}
-
 describe('ChaCha20-Poly1305 of RFC 8439', () => {
     test('the block of section 2.3.2', () => {
         const stream = chacha20(COUNTING, 1, bytes('000000090000004a00000000'), new Uint8Array(64));
@@ -171,8 +159,12 @@ describe('the Sealer port', () => {
                 value: Uint8Array<ArrayBuffer>,
                 under = key(),
             ): Promise<void> => {
-                const error = await failure(() => open(under, sealing, value));
-                expect([error.kind, error.secretName]).toEqual(['unsealed', under.name()]);
+                const refusal = open(under, sealing, value);
+                await expect(refusal).rejects.toBeInstanceOf(CryptoError);
+                await expect(refusal).rejects.toMatchObject({
+                    kind: 'unsealed',
+                    secretName: under.name(),
+                });
             };
             await refused({ ...token, purpose: 'other' }, sealed);
             await refused({ ...token, bound: utf8('other') }, sealed);
@@ -194,12 +186,11 @@ describe('the Sealer port', () => {
 
     test('nothing is sealed without a nonce, and a cipher of no name is refused', async () => {
         const token: Sealing = { purpose: 'token', bound: new Uint8Array() };
-        const error = await failure(() =>
-            seal(key(), token, utf8('x'), () => {
-                throw new RangeError('no bytes');
-            }),
-        );
-        expect([error.kind, error.secretName]).toEqual(['unsealable', 'APP']);
+        const refusal = seal(key(), token, utf8('x'), () => {
+            throw new RangeError('no bytes');
+        });
+        await expect(refusal).rejects.toBeInstanceOf(CryptoError);
+        await expect(refusal).rejects.toMatchObject({ kind: 'unsealable', secretName: 'APP' });
         const unnamed = { ...token, cipher: 'chacha20-poly1305' } as unknown as Sealing;
         await expect(seal(key(), unnamed, utf8('x'))).rejects.toThrow(TypeError);
         await expect(open(key(), unnamed, new Uint8Array(40))).rejects.toThrow(TypeError);
