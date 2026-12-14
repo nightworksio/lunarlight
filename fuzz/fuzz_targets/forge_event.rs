@@ -5,7 +5,9 @@
 //! all the fuzzer's. A delivery named is of a forge whose header was sent
 //! with a value; a body longer than is read is refused before it is read,
 //! unless its event is of no kind read; and a push lists no more commits
-//! than are read, each path once, and is cut short where it left any out.
+//! than are read, each path once, and is cut short where it left any out;
+//! an issue's is read from an issue's delivery alone, its number within
+//! what every language reads.
 
 #![no_main]
 
@@ -13,7 +15,7 @@ use std::collections::BTreeSet;
 
 use libfuzzer_sys::arbitrary::{self, Arbitrary};
 use libfuzzer_sys::fuzz_target;
-use lunarlight_forge::{Delivery, Event, EventKind, EventLimits, Forge, Kind};
+use lunarlight_forge::{Delivery, Event, EventKind, EventLimits, Forge, Kind, MOST_NUMBER};
 use lunarlight_http::Headers;
 
 /// More headers than a delivery of any forge carries.
@@ -108,6 +110,10 @@ fuzz_target!(|sent: Sent| {
                 {
                     assert!(push.cut_short());
                 }
+            }
+            if let Event::Issue(issue) = &event {
+                assert_eq!(delivery.kind(), EventKind::Issue);
+                assert!(issue.issue().number() <= MOST_NUMBER);
             }
             let _ = format!("{event:?}");
         }

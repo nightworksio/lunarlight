@@ -4,8 +4,12 @@
 //! the call: one issue, pull request, commit, release, file or branch, a
 //! listing of any of the first four or a tree, a comment, a pull request or
 //! a branch made, a change of one file or several written, a commit's
-//! checks, a branch's required checks, a comment kept, or a GitHub App's
-//! installation looked up, its token asked for or revoked. The second
+//! checks, a branch's required checks, a comment kept, a GitHub App's
+//! installation looked up, its token asked for or revoked, a tag or a
+//! milestone or a listing of them, deployments and a deployment's
+//! statuses, variables, one read or one made, a job started again, a pull
+//! request queued or taken out of its queue, security alerts, and an
+//! organization's packages, a package's versions or its activity. The second
 //! picks the status from a few a forge answers with. With a `Link`, the
 //! text up to the first newline is its value and the rest is the body;
 //! without, all of it is the body.
@@ -96,7 +100,10 @@ single!(
     lunarlight_forge::Required,
     lunarlight_forge::Kept,
     lunarlight_forge::Installation,
-    lunarlight_forge::InstallationToken
+    lunarlight_forge::InstallationToken,
+    lunarlight_forge::Tag,
+    lunarlight_forge::Milestone,
+    lunarlight_forge::Variable
 );
 
 /// A token revoked finds nothing.
@@ -144,7 +151,11 @@ fuzz_target!(|data: &[u8]| {
     let narrowing = lunarlight_forge::Narrowing::new()
         .repository("app")
         .permission("contents", "read");
-    match (first >> 2) % 22 {
+    // GitLab's vulnerabilities are asked of its GraphQL API, beside its REST
+    // one, and a GitHub merge queue's of GitHub's, below its base.
+    let graphql = base.strip_suffix("/v4").unwrap_or(&base).to_owned();
+    let owner = repository.api().organization("acme").unwrap();
+    match (first >> 2) % 39 {
         0 => answered(repository.issue(7).unwrap(), response, &base, None),
         1 => answered(repository.pull(7).unwrap(), response, &base, None),
         2 => answered(repository.commit("abc").unwrap(), response, &base, None),
@@ -190,6 +201,60 @@ fuzz_target!(|data: &[u8]| {
             None,
         ),
         20 => answered(app.installation_token(9, &narrowing).unwrap(), response, &github, None),
-        _ => answered(app.revoke_installation_token().unwrap(), response, &github, None),
+        21 => answered(app.revoke_installation_token().unwrap(), response, &github, None),
+        22 => answered(repository.tag("release/v1").unwrap(), response, &base, None),
+        23 => answered(repository.tags(), response, &base, Some(MOST)),
+        24 => answered(repository.milestone(3).unwrap(), response, &base, None),
+        25 => answered(repository.milestones(Which::Open), response, &base, Some(MOST)),
+        26 => {
+            if let Ok(flow) = repository.deployments(Some("production")) {
+                answered(flow, response, &base, Some(MOST));
+            }
+        }
+        27 => {
+            if let Ok(flow) = repository.deployment_statuses(41) {
+                answered(flow, response, &base, Some(MOST));
+            }
+        }
+        28 => answered(repository.variables(), response, &base, Some(MOST)),
+        29 => answered(repository.variable("REGION").unwrap(), response, &base, None),
+        30 => answered(repository.create_variable("REGION", "eu").unwrap(), response, &base, None),
+        31 => answered(repository.rerun_job(9).unwrap(), response, &base, None),
+        32 => {
+            if let Ok(flow) = repository.enqueue(7, SHA) {
+                answered(flow, response, &graphql, None);
+            }
+        }
+        33 => {
+            if let Ok(flow) = repository.dequeue(7) {
+                answered(flow, response, &graphql, None);
+            }
+        }
+        34 => {
+            let tool = Some(lunarlight_forge::AlertTool::CodeScanning);
+            if let Ok(flow) = repository.alerts(tool, Which::Open) {
+                answered(flow, response, &graphql, Some(MOST));
+            }
+        }
+        35 => {
+            if let Ok(flow) = owner.packages(Some("npm")) {
+                answered(flow, response, &base, Some(MOST));
+            }
+        }
+        36 => {
+            if let Ok(flow) = owner.package_versions("npm", "app") {
+                answered(flow, response, &base, Some(MOST));
+            }
+        }
+        37 => {
+            if let Ok(flow) = owner.activity() {
+                answered(flow, response, &base, Some(MOST));
+            }
+        }
+        _ => {
+            if let Ok(flow) = repository.packages(None) {
+                answered(flow, response, &base, Some(MOST));
+            }
+        }
     }
 });
