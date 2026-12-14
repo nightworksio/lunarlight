@@ -91,7 +91,12 @@ mod locale;
 #[cfg(feature = "messageformat")]
 mod messageformat;
 mod module;
-#[cfg(any(feature = "clock", feature = "redact", feature = "webhook"))]
+#[cfg(any(
+    feature = "cbor",
+    feature = "clock",
+    feature = "redact",
+    feature = "webhook"
+))]
 mod php;
 #[cfg(feature = "redact")]
 mod redact;

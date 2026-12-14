@@ -11,6 +11,7 @@ use ext_php_rs::zend::ce;
 use lunarlight_cbor::{Document, Value};
 
 use super::Shape;
+use crate::php::whole;
 
 /// The items of a document, the outermost first, each with what it holds
 /// and where it is written in the bytes the document was read from.
@@ -238,7 +239,7 @@ impl Entries {
 
     /// How many keys the map has.
     pub fn count(&self) -> i64 {
-        i64::try_from(self.pairs.len()).unwrap_or(i64::MAX)
+        whole(self.pairs.len())
     }
 
     /// The value of the key that is the integer `key`, where the map has

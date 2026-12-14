@@ -4,9 +4,12 @@
 use ext_php_rs::binary::Binary;
 #[cfg(feature = "redact")]
 use ext_php_rs::convert::IntoZval;
+#[cfg(any(feature = "clock", feature = "redact", feature = "webhook"))]
 use ext_php_rs::exception::PhpException;
+#[cfg(any(feature = "clock", feature = "redact", feature = "webhook"))]
 use ext_php_rs::types::Zval;
 
+#[cfg(any(feature = "clock", feature = "redact", feature = "webhook"))]
 use crate::failure;
 
 #[cfg(any(feature = "clock", feature = "redact", feature = "webhook"))]
@@ -72,4 +75,12 @@ pub(crate) fn backed(value: &Zval, class: &str) -> Result<String, PhpException> 
                 .map(str::to_owned)
         })
         .ok_or_else(|| failure::type_error(format!("a case of {class} or its value was expected")))
+}
+
+#[cfg(feature = "cbor")]
+/// `count` as PHP's integer. A count of what PHP holds, a string's bytes or
+/// a bound PHP set, is never past what one holds; past it, it is the most
+/// one holds.
+pub(crate) fn whole(count: usize) -> i64 {
+    i64::try_from(count).unwrap_or(i64::MAX)
 }

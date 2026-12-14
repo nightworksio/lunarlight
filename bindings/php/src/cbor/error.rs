@@ -3,6 +3,7 @@
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 
+use crate::php::whole;
 use crate::thrown::{Made, made_by_factories};
 use crate::{entries, enumeration};
 
@@ -189,9 +190,7 @@ impl CborError {
     /// The crate's refusal, to be thrown.
     pub(crate) fn thrown(error: lunarlight_cbor::Error) -> PhpException {
         let reason = Reason::of(error.reason());
-        let at = error
-            .position()
-            .map(|at| i64::try_from(at).unwrap_or(i64::MAX));
+        let at = error.position().map(whole);
         Made::new(Self { reason, at }, error.to_string()).thrown()
     }
 }
