@@ -23,7 +23,9 @@ What is here:
   `ScriptedHttp` and
   `ScriptedSql` stand in for what cannot be done there: each is told what it
   will be asked and what to answer, and its `finish` says where the two
-  differed. `ScriptedHttp` and `FakeResolver` can also answer late, on a
+  differed. `ScriptedDatabase` and `ScriptedServer` answer each
+  statement as a test's script says, and keep each call they were
+  asked. `ScriptedHttp` and `FakeResolver` can also answer late, on a
   `FakeTimer`, or never, and `ScriptedHttp` can be a host that is never
   reached: what a caller's deadline is tested against. `ScriptedHttp`
   refuses a request that no client sends, as every adapter refuses it.
@@ -94,7 +96,7 @@ each that has none.
 
 ## Lunarlight
 
-One of [Lunarlight](../../../../../README.md)'s independent components: take it alone,
+One of [Lunarlight](../../README.md)'s independent components: take it alone,
 and it brings only the components below it. It is source-available under the
-[Hippocratic License 3.0](../../../../../LICENSE.md), which is not an open-source
-licence; [NOTICE.md](../../../../../NOTICE.md) says why.
+[Hippocratic License 3.0](../../LICENSE.md), which is not an open-source
+licence; [NOTICE.md](../../NOTICE.md) says why.

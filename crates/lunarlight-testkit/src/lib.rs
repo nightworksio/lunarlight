@@ -21,7 +21,9 @@
 //!   [`ScriptedHttp`] and
 //!   [`ScriptedSql`] stand in for what cannot be done there: each is told what it
 //!   will be asked and what to answer, and its `finish` says where the two
-//!   differed. [`ScriptedHttp`] and [`FakeResolver`] can also answer late, on a
+//!   differed. [`ScriptedDatabase`] and [`ScriptedServer`] answer each
+//!   statement as a test's script says, and keep each call they were
+//!   asked. [`ScriptedHttp`] and [`FakeResolver`] can also answer late, on a
 //!   [`FakeTimer`], or never, and [`ScriptedHttp`] can be a host that is never
 //!   reached: what a caller's deadline is tested against. [`ScriptedHttp`]
 //!   refuses a request that no client sends, as every adapter refuses it.
@@ -160,6 +162,8 @@ mod secrets;
 #[cfg(feature = "webhook")]
 mod seen;
 mod sendable;
+#[cfg(feature = "store-spin")]
+mod spin_sql;
 #[cfg(feature = "store")]
 mod sql;
 #[cfg(feature = "tables")]
@@ -210,6 +214,8 @@ pub use secrets::{FakeSecrets, escaping_secret, exposed, kept_secrets, long_secr
 #[cfg(feature = "webhook")]
 pub use seen::FakeSeen;
 pub use sendable::sendable;
+#[cfg(feature = "store-spin")]
+pub use spin_sql::{ScriptedDatabase, ScriptedServer};
 #[cfg(feature = "store")]
 pub use sql::ScriptedSql;
 #[cfg(feature = "clock")]
