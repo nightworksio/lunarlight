@@ -174,17 +174,9 @@ impl Reader<'_> {
                 if !ends {
                     return refused(at);
                 }
-                // The white space and the line ends after it, a `\r` only where a `\n`
-                // follows it: a lone one is refused where the string reads on.
-                let mut from = None;
-                while from != Some(self.i) {
-                    from = Some(self.i);
-                    match self.byte() {
-                        Some(b' ' | b'\t' | b'\n') => self.advance(1),
-                        Some(b'\r') if self.byte_at(1) == Some(b'\n') => self.advance(2),
-                        _ => {}
-                    }
-                }
+                // The white space and the line ends after it are the string's to
+                // pass, as it may hold them: a lone `\r` among them is refused
+                // where the string reads on.
                 return Ok(());
             }
             _ => return refused(at),
