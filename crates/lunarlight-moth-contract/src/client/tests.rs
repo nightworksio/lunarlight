@@ -283,21 +283,6 @@ fn a_parameter_named_as_a_method_s_receiver_is_kept_clear_of_it() {
 }
 
 #[test]
-fn a_template_is_cut_into_its_text_and_its_parameters() {
-    assert_eq!(
-        pieces("/v1/{name}:cancel/{id}"),
-        [
-            Piece::Text("/v1/"),
-            Piece::Parameter("name"),
-            Piece::Text(":cancel/"),
-            Piece::Parameter("id"),
-        ]
-    );
-    assert_eq!(pieces("/"), [Piece::Text("/")]);
-    assert_eq!(pieces("/{a}"), [Piece::Text("/"), Piece::Parameter("a")]);
-}
-
-#[test]
 fn a_name_of_no_word_is_kept_as_it_is() {
     assert_eq!(
         named(Language::Rust, "--", Casing::Snake, Place::Variable),

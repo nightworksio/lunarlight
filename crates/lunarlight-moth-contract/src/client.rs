@@ -5,7 +5,7 @@ use lunarlight_codegen::{Casing, Generator, Language, Place, Quote, Style};
 
 use crate::contract::Contract;
 use crate::error::{Error, Kind};
-use crate::operation::Operation;
+use crate::operation::{Operation, Piece, pieces};
 
 mod php;
 mod python;
@@ -153,13 +153,6 @@ impl Client {
     }
 }
 
-/// A piece of a path template: text, or a parameter by its name.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Piece<'t> {
-    Text(&'t str),
-    Parameter(&'t str),
-}
-
 /// One operation, as a client's function calls it: its template in
 /// pieces, and its parameters in the order a function takes them, the
 /// path's, the query's that are required, the body, and the query's that
@@ -177,7 +170,7 @@ struct Call<'c> {
 
 impl<'c> Call<'c> {
     fn new(operation: &'c Operation) -> Self {
-        let pieces = pieces(&operation.template);
+        let pieces = operation.path.as_ref().map_or_else(Vec::new, pieces);
         let path = pieces
             .iter()
             .filter_map(|piece| match piece {
@@ -212,25 +205,6 @@ impl<'c> Call<'c> {
     fn queries(&self) -> impl Iterator<Item = &'c str> {
         self.operation.query.iter().map(|query| query.name.as_str())
     }
-}
-
-/// `template` in pieces: the text between its parameters, and each
-/// parameter, in their order; no piece of text is empty.
-fn pieces(template: &str) -> Vec<Piece<'_>> {
-    let mut pieces = Vec::new();
-    let mut rest = template;
-    while let Some((text, opened)) = rest.split_once('{') {
-        if !text.is_empty() {
-            pieces.push(Piece::Text(text));
-        }
-        let (name, after) = opened.split_once('}').unwrap_or((opened, ""));
-        pieces.push(Piece::Parameter(name));
-        rest = after;
-    }
-    if !rest.is_empty() {
-        pieces.push(Piece::Text(rest));
-    }
-    pieces
 }
 
 /// `name` as `language` names it in `casing` at `place`. A name of the

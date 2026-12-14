@@ -1,3 +1,5 @@
+use lunarlight_http::PathTemplate;
+
 use super::*;
 use crate::testing::{NewNote, Note};
 
@@ -93,16 +95,53 @@ fn answering_nothing_takes_the_answer_back() {
     assert_eq!(operation.status(), 202);
 }
 
-#[test]
-fn a_template_s_shape_leaves_its_parameters_names_out() {
-    assert_eq!(shape("/notes/{id}/pages/{page}"), "/notes/{}/pages/{}");
-    assert_eq!(shape("/v1/{name}:cancel"), "/v1/{}:cancel");
-    assert_eq!(shape("/notes"), "/notes");
+/// The shape of the template `text`, as `lunarlight-http` reads it.
+fn shaped(text: &str) -> String {
+    shape(&PathTemplate::new(text).unwrap())
 }
 
 #[test]
-fn a_template_s_parameters_are_named_in_their_order() {
-    assert_eq!(parameters("/notes/{id}/pages/{page}"), ["id", "page"]);
-    assert_eq!(parameters("/v1/{name}:cancel"), ["name"]);
-    assert_eq!(parameters("/notes"), Vec::<&str>::new());
+fn a_template_s_shape_leaves_its_parameters_names_out() {
+    assert_eq!(shaped("/notes/{id}/pages/{page}"), "/notes/{}/pages/{}");
+    assert_eq!(shaped("/v1/{name}:cancel"), "/v1/{}:cancel");
+    assert_eq!(shaped("/notes"), "/notes");
+    // The text of a template is never read as a parameter.
+    assert_ne!(shaped("/notes/{id}"), shaped("/notes/x"));
+}
+
+#[test]
+fn an_operation_s_route_is_its_template_s_shape_once_a_contract_reads_it() {
+    let operation = Operation::get("show", "/notes/{id}");
+    assert_eq!(operation.route(), "/notes/{id}");
+    let contract = crate::Contract::new().with(operation).unwrap();
+    assert_eq!(contract.operations()[0].route(), "/notes/{}");
+}
+
+#[test]
+fn a_template_is_cut_into_its_text_and_its_parameters() {
+    let cut = |text: &str, expected: &[Piece<'_>]| {
+        let template = PathTemplate::new(text).unwrap();
+        assert_eq!(pieces(&template), expected, "{text}");
+    };
+    cut(
+        "/v1/{name}:cancel/{id}",
+        &[
+            Piece::Text("/v1/"),
+            Piece::Parameter("name"),
+            Piece::Text(":cancel/"),
+            Piece::Parameter("id"),
+        ],
+    );
+    cut("/", &[Piece::Text("/")]);
+    cut("/{a}", &[Piece::Text("/"), Piece::Parameter("a")]);
+    cut(
+        "/{a}/{b}x",
+        &[
+            Piece::Text("/"),
+            Piece::Parameter("a"),
+            Piece::Text("/"),
+            Piece::Parameter("b"),
+            Piece::Text("x"),
+        ],
+    );
 }

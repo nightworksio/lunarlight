@@ -25,11 +25,12 @@
 use std::collections::BTreeMap;
 
 use lunarlight_codegen::Casing;
+use lunarlight_http::PathTemplate;
 use lunarlight_json::{Document, Indent, LineEnd, New, Node, Options, Value, parse, parse_unique};
 
 use crate::contract::{Contract, DEFS};
 use crate::error::{Error, Kind};
-use crate::operation::{Method, Operation, Query, parameters};
+use crate::operation::{Method, Operation, Query};
 use crate::typed::Types;
 
 /// The version of `OpenAPI` the document is written in.
@@ -209,8 +210,10 @@ fn written<'a>(operation: &'a Operation, id: &'a str, refs: &'a Refs) -> New<'a>
     if let Some(doc) = &operation.doc {
         members.push(("description", New::String(doc)));
     }
-    let mut parameters: Vec<New<'a>> = parameters(&operation.template)
-        .into_iter()
+    let mut parameters: Vec<New<'a>> = operation
+        .path
+        .iter()
+        .flat_map(PathTemplate::parameters)
         .map(|name| parameter(name, "path", true))
         .collect();
     parameters.extend(

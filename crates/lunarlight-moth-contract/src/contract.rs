@@ -66,7 +66,7 @@ impl Contract {
     /// `205`.
     pub fn with(self, operation: Operation) -> Result<Self, Error> {
         let mut contract = self.taking(&operation.types)?;
-        contract.check(&operation)?;
+        let path = contract.check(&operation)?;
         for name in operation.body.iter().chain(&operation.answer) {
             let object = contract
                 .model
@@ -81,6 +81,7 @@ impl Contract {
         }
         contract.operations.push(Operation {
             types: Types::default(),
+            path: Some(path),
             ..operation
         });
         Ok(contract)
@@ -132,8 +133,9 @@ impl Contract {
     }
 
     /// Refuses `operation` where its names, its template or its status are
-    /// not ones the contract takes beside the operations it holds.
-    fn check(&self, operation: &Operation) -> Result<(), Error> {
+    /// not ones the contract takes beside the operations it holds, and
+    /// answers its template as `lunarlight-http` reads it.
+    fn check(&self, operation: &Operation) -> Result<PathTemplate, Error> {
         let name = &operation.name;
         let called = folded(name);
         if called.is_empty() || called == CONSTRUCTOR {
@@ -148,11 +150,11 @@ impl Contract {
         }
         let template = PathTemplate::new(&operation.template)
             .map_err(|_| Error::new(Kind::Template, &operation.template))?;
-        let routed = shape(&operation.template);
+        let routed = shape(&template);
         if self
             .operations
             .iter()
-            .any(|other| other.method == operation.method && shape(&other.template) == routed)
+            .any(|other| other.method == operation.method && other.route() == routed)
         {
             let at = format!("{} {}", operation.method.as_str(), operation.template);
             return Err(Error::new(Kind::Repeated, &at));
@@ -162,7 +164,7 @@ impl Contract {
         if self
             .operations
             .iter()
-            .any(|other| shape(&other.template) == routed && other.template != operation.template)
+            .any(|other| other.route() == routed && other.template != operation.template)
         {
             return Err(Error::new(Kind::Parameter, &operation.template));
         }
@@ -188,7 +190,7 @@ impl Contract {
             }
             seen.push(called);
         }
-        Ok(())
+        Ok(template)
     }
 }
 

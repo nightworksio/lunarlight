@@ -30,7 +30,7 @@ use std::fmt;
 use lunarlight_schema::{Model, Rest, Shape, Struct, Type, What, compare};
 
 use crate::contract::Contract;
-use crate::operation::{Operation, folded, shape};
+use crate::operation::{Operation, folded};
 
 /// What changed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -232,7 +232,7 @@ pub fn diff(before: &Contract, after: &Contract) -> Diff {
 /// Whether `was` and `now` are one operation: one method and one template,
 /// whatever its parameters are named.
 fn same(was: &Operation, now: &Operation) -> bool {
-    was.method == now.method && shape(&was.template) == shape(&now.template)
+    was.method == now.method && was.route() == now.route()
 }
 
 /// Each change from `was` to `now`, one operation, at `at`.

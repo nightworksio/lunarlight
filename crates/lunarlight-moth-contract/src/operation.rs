@@ -2,6 +2,7 @@
 //! the type of its body and of its answer.
 
 use lunarlight_codegen::words;
+use lunarlight_http::PathTemplate;
 
 use crate::typed::{Typed, Types};
 
@@ -133,6 +134,9 @@ pub struct Operation {
     pub(crate) status: u16,
     pub(crate) answer: Option<String>,
     pub(crate) types: Types,
+    /// Its template as `lunarlight-http` reads it, which a contract reads
+    /// as it takes the operation.
+    pub(crate) path: Option<PathTemplate>,
 }
 
 impl Operation {
@@ -152,6 +156,7 @@ impl Operation {
             status: 204,
             answer: None,
             types: Types::default(),
+            path: None,
         }
     }
 
@@ -282,6 +287,14 @@ impl Operation {
     pub fn answer(&self) -> Option<&str> {
         self.answer.as_deref()
     }
+
+    /// Its route, whatever its parameters are named: its template's
+    /// [`shape`], once a contract has read it, and its text before.
+    pub(crate) fn route(&self) -> String {
+        self.path
+            .as_ref()
+            .map_or_else(|| self.template.clone(), shape)
+    }
 }
 
 /// `name` as its words, each in lower case, joined with nothing: what
@@ -296,35 +309,43 @@ pub(crate) fn folded(name: &str) -> String {
         .collect()
 }
 
-/// `template` with each parameter's name left out, `/notes/{}`: two
-/// templates that are one route whatever their parameters are named.
-pub(crate) fn shape(template: &str) -> String {
-    let mut shape = String::with_capacity(template.len());
-    let mut inside = false;
-    for character in template.chars() {
-        match character {
-            '{' => {
-                inside = true;
-                shape.push('{');
-            }
-            '}' => {
-                inside = false;
-                shape.push('}');
-            }
-            _ if inside => {}
-            other => shape.push(other),
-        }
-    }
-    shape
+/// A piece of a path template: text, or a parameter by its name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Piece<'t> {
+    Text(&'t str),
+    Parameter(&'t str),
 }
 
-/// The names of the parameters of `template`, a path template, in their
-/// order: the text within each pair of braces.
-pub(crate) fn parameters(template: &str) -> Vec<&str> {
-    template
-        .split('{')
-        .skip(1)
-        .filter_map(|opened| opened.split_once('}').map(|(name, _)| name))
+/// `template` in pieces: the text between its parameters, and each
+/// parameter, in their order. A template holds no brace outside its
+/// parameters, so each parameter is where `{name}` is written next, and
+/// it starts with `/` and parts two parameters with text, so no piece of
+/// text but the last can be empty.
+pub(crate) fn pieces(template: &PathTemplate) -> Vec<Piece<'_>> {
+    let mut pieces = Vec::new();
+    let mut rest = template.as_str();
+    for name in template.parameters() {
+        let written = format!("{{{name}}}");
+        let (text, after) = rest.split_once(written.as_str()).unwrap_or_default();
+        pieces.push(Piece::Text(text));
+        pieces.push(Piece::Parameter(name));
+        rest = after;
+    }
+    if !rest.is_empty() {
+        pieces.push(Piece::Text(rest));
+    }
+    pieces
+}
+
+/// `template` with each parameter's name left out, `/notes/{}`: two
+/// templates that are one route whatever their parameters are named.
+pub(crate) fn shape(template: &PathTemplate) -> String {
+    pieces(template)
+        .into_iter()
+        .map(|piece| match piece {
+            Piece::Text(text) => text,
+            Piece::Parameter(_) => "{}",
+        })
         .collect()
 }
 
