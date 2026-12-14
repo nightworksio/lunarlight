@@ -11,7 +11,7 @@ mod answered {
     use serde_json::json;
 
     use lunarlight_testkit::vectors::{
-        Bounds, SEAM, Vector, answer_vectors, answer_vectors_with, without_seams,
+        Bounds, SEAM, Vector, answer_vectors, answer_vectors_with, error_on_line, without_seams,
     };
 
     /// A directory of `files` for the test `case`, written afresh each run.
@@ -192,5 +192,17 @@ mod answered {
         let given: Bounds = serde_json::from_value(json!({ "bytes": 64, "depth": 2 })).unwrap();
         assert_eq!(set(Some(given)), Limits(64, 2));
         assert_eq!(set(None), Limits(1024, 16));
+    }
+
+    #[test]
+    fn a_refusal_names_its_line_only_where_it_is_on_one() {
+        assert_eq!(
+            error_on_line("syntax", Some(3)),
+            json!({ "error": "syntax", "line": 3 })
+        );
+        assert_eq!(
+            error_on_line("too_large", None),
+            json!({ "error": "too_large" })
+        );
     }
 }

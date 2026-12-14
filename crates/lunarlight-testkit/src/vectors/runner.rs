@@ -81,6 +81,29 @@ impl Bounds {
     }
 }
 
+/// A refusal as the vectors of a reader of lines expect it: `{"error":
+/// <kind>}`, with `"line"` where the refusal is on one.
+///
+/// A refusal of the whole text, one too long to read, is on no line, and a
+/// vector leaves the key out rather than writing it as `null`, so a twin
+/// whose error has no line expects the same.
+///
+/// ```
+/// use lunarlight_testkit::vectors::error_on_line;
+/// use serde_json::json;
+///
+/// assert_eq!(error_on_line("syntax", Some(3)), json!({ "error": "syntax", "line": 3 }));
+/// assert_eq!(error_on_line("too_large", None), json!({ "error": "too_large" }));
+/// ```
+#[must_use]
+pub fn error_on_line(kind: &str, line: Option<usize>) -> Json {
+    let mut refused = serde_json::Map::from_iter([("error".to_owned(), Json::from(kind))]);
+    if let Some(line) = line {
+        refused.insert("line".to_owned(), Json::from(line));
+    }
+    Json::Object(refused)
+}
+
 /// Answers every vector under `directory`, the vectors of `component`, as
 /// [`answer_every`](super::answer_every) answers its cases: `answer` is
 /// handed each as a [`Vector`] and gives what it expects and what was

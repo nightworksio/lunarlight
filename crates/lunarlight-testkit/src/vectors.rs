@@ -16,7 +16,9 @@
 //! `answer_vectors_with`, which first hands it each vector's text: to take
 //! out its seams with [`without_seams`], or to pass over a case the build
 //! does not answer; a vector's bounds of bytes and depth it reads as one
-//! `Bounds`. The architecture rules check that every runner does. A runner whose vectors describe a value rather
+//! `Bounds`. The architecture rules check that every runner does. A
+//! runner of a reader of lines writes a refusal and the line it is on with
+//! `error_on_line`. A runner whose vectors describe a value rather
 //! than write it out reads its answers back with [`described`], behind the
 //! feature of that name. A runner of a crate that writes requests answers
 //! a case it refuses as a `Refused`, behind the features `http` and
@@ -53,7 +55,7 @@ pub use poll::{PollCursor, conditional_headers};
 #[cfg(all(feature = "http", feature = "vectors"))]
 pub use refused::Refused;
 #[cfg(feature = "vectors")]
-pub use runner::{Bounds, Vector, answer_vectors, answer_vectors_with};
+pub use runner::{Bounds, Vector, answer_vectors, answer_vectors_with, error_on_line};
 
 use crate::golden::{read as read_file, walk};
 use crate::round_trip::guarded;
