@@ -53,10 +53,23 @@ export interface Table {
 }
 
 /** A table, an array of tables, or a value, and where it is written. */
-export interface Node {
-    readonly parent: number | undefined;
+export type Node = Held & (Root | Member);
+
+/** The file's own table, which is in none and has no key. */
+interface Root {
+    readonly parent: undefined;
+    readonly key?: undefined;
+}
+
+/** A node in another. */
+interface Member {
+    readonly parent: number;
     /** Its key in its parent, or its index as an item. */
     readonly key: string;
+}
+
+/** What every node holds. */
+interface Held {
     /** A table, an array of tables, an array, or what a scalar is written as. */
     shape: 'table' | 'tables' | 'array' | Scalar;
     /** What it holds where it is a table. */
@@ -136,7 +149,7 @@ const refused = (at: number): Refusal => new Refusal('toml', at);
 const twice = (at: number): Refusal => new Refusal('duplicate_key', at);
 
 /** Whether `character` may be in a bare value: a boolean's, a number's or a date's. */
-const bareValue = (character: string): boolean => /^[\w+.:-]$/u.test(character);
+const bareValue = (character: string): boolean => /[\w+.:-]/u.test(character);
 
 /**
  * The node at `index` of `nodes`. Every index a node is named by is one the reader handed out as
@@ -191,7 +204,8 @@ class Reader {
     /** How many characters from the cursor on `holds` holds for. */
     run(holds: (character: string) => boolean): number {
         let count = 0;
-        while (this.i + count < this.text.length && holds(this.text.charAt(this.i + count))) {
+        // Past the end is no character, which a test of what a character is not would take.
+        while (this.char(count) !== '' && holds(this.char(count))) {
             count += 1;
         }
         return count;
@@ -213,7 +227,6 @@ class Reader {
         const start = this.i;
         this.nodes.push({
             parent: undefined,
-            key: '',
             shape: 'table',
             table: table('root', 0, start),
             items: [],
@@ -547,10 +560,9 @@ class Reader {
             } else if (character === ',' && frame.after) {
                 this.advance(1);
                 frame.after = false;
-            } else if (character !== '' && !frame.after) {
+            } else if (!frame.after) {
+                // A member at the end of the text is refused where it would start.
                 return this.member(frame.node, array);
-            } else {
-                break;
             }
         }
         throw refused(this.i);
@@ -566,7 +578,8 @@ class Reader {
             if (character === '#') {
                 this.comment();
             } else if (character === '\n' || (character === '\r' && this.char(1) === '\n')) {
-                this.advance(character === '\n' ? 1 : 2);
+                // The `\n` after a `\r` is passed in the next round.
+                this.advance(1);
             }
         }
     }
@@ -751,25 +764,17 @@ class Reader {
     escape(multi: boolean): void {
         const at = this.i;
         const letter = this.char(1);
-        if (multi && /^[ \t\r\n]$/u.test(letter)) {
+        if (multi && /[ \t\r\n]/u.test(letter)) {
             this.advance(1);
             this.spaces();
             if (this.char() !== '\n' && (this.char() !== '\r' || this.char(1) !== '\n')) {
                 throw refused(at);
             }
-            let from: number | undefined;
-            while (from !== this.i) {
-                from = this.i;
-                const character = this.char();
-                if (character === '\r' && this.char(1) === '\n') {
-                    this.advance(2);
-                } else if (/^[ \t\n]$/u.test(character)) {
-                    this.advance(1);
-                }
-            }
+            // The white space and the line ends after it are the string's to pass, as it may hold
+            // them.
             return;
         }
-        if (/^[btnfre"\\]$/u.test(letter)) {
+        if (/[btnfre"\\]/u.test(letter)) {
             this.advance(2);
             return;
         }
@@ -777,8 +782,8 @@ class Reader {
         const digits = CODES[letter] ?? 0;
         const code = this.text.slice(at + 2, at + 2 + digits);
         const value = Number.parseInt(code, 16);
+        // Nothing is no code, as a letter with none has.
         if (
-            digits === 0 ||
             !/^[\dA-Fa-f]+$/u.test(code) ||
             code.length !== digits ||
             value > 0x10ffff ||

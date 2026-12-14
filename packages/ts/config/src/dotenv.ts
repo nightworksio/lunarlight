@@ -1,7 +1,7 @@
 // An environment file, read and written as Docker Compose reads it, without disturbing it, as the
 // Rust crate's `Dotenv` does.
 
-import { trimmed, trimmedEnd, utf8 } from '@nightworksio/lunarlight-bytes';
+import { cut, trimmed, trimmedEnd, utf8 } from '@nightworksio/lunarlight-bytes';
 
 import { ConfigError, placed } from './error.ts';
 import { Limits } from './limits.ts';
@@ -169,16 +169,12 @@ export class Dotenv {
     }
 
     /**
-     * Every setting but the last of `key`, the one {@link Dotenv.set} writes, in order, as one text to
-     * compare: one of `key` before it is another setting, which stays as it is.
+     * How many settings there are but the last of `key`, the one {@link Dotenv.set} writes. A quote
+     * that closes where it did not takes the lines up to it into its setting, and every setting on
+     * them with them: where the value reads back, they are other settings, and there are fewer.
      */
-    #others(key: string): string {
-        const last = this.#entries.findLastIndex((entry) => entry.key === key);
-        return JSON.stringify(
-            this.#entries
-                .filter((_, at) => at !== last)
-                .map((entry) => [entry.key, entry.value.text, entry.value.refers]),
-        );
+    #others(key: string): number {
+        return this.#entries.length - Number(this.#last(key) !== undefined);
     }
 
     /**
@@ -273,21 +269,19 @@ function entry(
     const body = text.slice(line.start, line.content);
     // A blank line has no `=`, and a comment's key starts with `#`, which no key does, so neither
     // is a setting.
-    const equals = body.indexOf('=');
-    if (equals < 0) {
+    const parts = cut(body, '=');
+    if (parts === undefined) {
         return undefined;
     }
-    const before = body.slice(0, equals);
-    let key = trimmed(before, ' \t');
-    if (/^export[ \t]/u.test(key)) {
-        key = trimmed(key.slice(6), ' \t');
-    }
+    const [before] = parts;
+    const written = trimmed(before, ' \t');
+    const key = /^export[ \t]+(.*)/su.exec(written)?.[1] ?? written;
     if (!isKey(key)) {
         return undefined;
     }
     // The key is the last word before the `=`.
     const name = line.start + trimmedEnd(before, ' \t').length - key.length;
-    const raw = line.start + equals + 1;
+    const raw = line.start + before.length + 1;
     const after = text.slice(raw, line.content);
     const valueAt = raw + after.length - after.replace(/^[ \t]+/u, '').length;
     const quoted = closed(text, valueAt);

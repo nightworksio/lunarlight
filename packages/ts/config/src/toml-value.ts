@@ -107,7 +107,7 @@ export class TomlValue {
 
 /** Whether `character` is a control character no TOML string or comment holds as it is. */
 export function control(character: string): boolean {
-    return /^[\0-\b\n-\u001F\u007F]$/u.test(character);
+    return /[\0-\b\n-\u001F\u007F]/u.test(character);
 }
 
 /** The short escapes TOML 1.0 has for the characters a basic string escapes. */
@@ -137,7 +137,7 @@ export function quoted(text: string): string {
 
 /** Whether `character` may be in a bare key: an ASCII letter or digit, `_` or `-`. */
 export function bareKey(character: string): boolean {
-    return /^[\w-]$/u.test(character);
+    return /[\w-]/u.test(character);
 }
 
 /** The key `step` as TOML writes it: bare where every character of it may be, and quoted otherwise. */

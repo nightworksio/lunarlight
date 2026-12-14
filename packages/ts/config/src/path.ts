@@ -26,15 +26,15 @@ export type Format = 'yaml' | 'ini' | 'dotenv' | 'toml';
 export function dotted(path: string): string[] {
     const steps: string[] = [];
     let step = '';
-    for (let at = 0; at < path.length; at++) {
-        const character = path.charAt(at);
+    // Each character, or a `\` with the one after it, which a `\` at the end has none of.
+    for (const [character, escaped] of path.matchAll(/\\(.?)|./gsu)) {
         if (character === '.') {
             steps.push(step);
             step = '';
-        } else if (character !== '\\') {
+        } else if (escaped === undefined) {
             step += character;
-        } else if (path[at + 1] === '.' || path[at + 1] === '\\') {
-            step += path.charAt(++at);
+        } else if (escaped === '.' || escaped === '\\') {
+            step += escaped;
         } else {
             throw new ConfigError('path');
         }
@@ -158,7 +158,8 @@ const ABOUT_A_PATH: ReadonlySet<string> = new Set([
 function about(error: unknown, path: readonly string[]): unknown {
     if (
         error instanceof ConfigError &&
-        (error.reason === 'path' || (error.reason === 'yaml' && ABOUT_A_PATH.has(error.kind)))
+        // Only the YAML's refusals are of these kinds.
+        (error.reason === 'path' || ABOUT_A_PATH.has(error.kind))
     ) {
         return error.about(path);
     }
@@ -209,17 +210,20 @@ function kept(
     value: string,
     limits: Limits,
 ): bigint | boolean | string {
-    let old: unknown;
-    let fresh: unknown;
+    // YAML that does not read is refused as the edit refuses it.
+    const old: unknown = at(read(text, limits.yamlOptions()).root(), path)?.value();
+    const fresh = plainly(value);
+    return typeof old === typeof fresh ? fresh : value;
+}
+
+/** `value` read plainly as YAML, where it is an integer or a boolean, and as text otherwise. */
+function plainly(value: string): bigint | boolean | string {
     try {
-        old = at(read(text, limits.yamlOptions()).root(), path)?.value();
-        fresh = read(value).root().value();
+        const held: unknown = read(value).root().value();
+        return typeof held === 'bigint' || typeof held === 'boolean' ? held : value;
     } catch {
         return value;
     }
-    const same =
-        (typeof old === 'bigint' || typeof old === 'boolean') && typeof old === typeof fresh;
-    return same ? (fresh as bigint | boolean) : value;
 }
 
 /** The value at `path` from `node`: a key of a mapping, or an index of a sequence without a leading zero. */

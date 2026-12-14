@@ -50,7 +50,8 @@ export class Document {
 
     /** The members of the table `index`, in the order the file names them. */
     members(index: number): number[] {
-        return [...this.tableAt(index).keys.values()].sort((a, b) => a - b);
+        // A member is made where the file first names it, after every member named before it.
+        return [...this.tableAt(index).keys.values()];
     }
 
     /**
@@ -208,7 +209,7 @@ export class Document {
         for (const [container, taken] of members) {
             ranges.push(...this.takenMembers(container, taken));
         }
-        return merged(ranges);
+        return ranges.sort((one, other) => one[0] - other[0]);
     }
 
     /**
@@ -241,25 +242,10 @@ export class Document {
     }
 }
 
-/** `ranges` in order, those that overlap or touch made one. */
-function merged(ranges: readonly [number, number][]): [number, number][] {
-    const out: [number, number][] = [];
-    for (const [start, end] of [...ranges].sort((a, b) => a[0] - b[0])) {
-        const last = out.at(-1);
-        if (last !== undefined && start <= last[1]) {
-            last[1] = Math.max(last[1], end);
-        } else {
-            out.push([start, end]);
-        }
-    }
-    return out;
-}
-
 /** The value a string or a bare value `written` holds, as `kind` writes it. */
 function scalar(kind: Scalar, written: string): TomlValue | undefined {
-    const quotes = kind === 'basic' || kind === 'literal' ? 1 : 3;
     // A string of several lines leaves out a line end straight after its opening quotes.
-    const between = written.slice(quotes, written.length - quotes).replace(/^\r?\n/u, '');
+    const between = written.slice(3, -3).replace(/^\r?\n/u, '');
     switch (kind) {
         case 'basic':
             return TomlValue.text(unescaped(written.slice(1, -1)));
@@ -289,7 +275,7 @@ export function bare(word: string): TomlValue | undefined {
  * line's end.
  */
 function joined(body: string): string {
-    return body.replace(/\\(?:[ \t\r\n]+|[\s\S]?)/gu, (escape) =>
-        /^\\[ \t\r\n]/u.test(escape) ? '' : escape,
+    return body.replace(/\\(?:([ \t\r\n]+)|.)/gsu, (escape: string, blank?: string) =>
+        blank === undefined ? escape : '',
     );
 }

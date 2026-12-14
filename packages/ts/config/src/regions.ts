@@ -173,15 +173,16 @@ export class Regions {
         // region starts on, or nothing for any other mark.
         const marks: (readonly [string, number] | undefined)[] = [];
         for (const line of lines(text)) {
-            const [mark, named = ''] = this.#mark(line) ?? [];
+            const mark = this.#mark(line);
             const top = marks.at(-1);
-            if (mark === 'closes' && top?.[0] === named) {
+            if (mark?.[0] === 'closes' && top?.[0] === mark[1]) {
                 marks.pop();
                 kept.length = top[1];
                 continue;
             }
             if (mark !== undefined) {
-                const opened = mark === 'opens' && owns(named);
+                const [kind, named] = mark;
+                const opened = kind === 'opens' && owns(named);
                 marks.push(opened ? [named, setApartIn(kept)] : undefined);
             }
             kept.push(line);
@@ -201,12 +202,12 @@ export class Regions {
         let at = 0;
         for (const line of lines(text)) {
             const next = at + line.length;
-            const [mark, named = ''] = this.#mark(line) ?? [];
-            if (mark === 'opens') {
-                open = [named, setApart(text, at), next];
-            } else if (mark === 'closes') {
-                if (open?.[0] === named) {
-                    found.push([named, open[1], next, text.slice(open[2], at)]);
+            const mark = this.#mark(line);
+            if (mark?.[0] === 'opens') {
+                open = [mark[1], setApart(text, at), next];
+            } else if (mark !== undefined) {
+                if (open?.[0] === mark[1]) {
+                    found.push([mark[1], open[1], next, text.slice(open[2], at)]);
                 }
                 open = undefined;
             }
@@ -217,7 +218,8 @@ export class Regions {
 
     /** The mark `line` is, its line end left out, and the owner it names. */
     #mark(line: string): Mark | undefined {
-        const bare = line.replace(/\r?\n$/u, '');
+        // A line holds one `\n`, at its end.
+        const bare = line.replace(/\r?\n/u, '');
         const owner = between(bare, this.opens, this.note);
         if (owner !== undefined) {
             return ['opens', owner];
@@ -228,9 +230,9 @@ export class Regions {
     }
 }
 
-/** The lines of `text`, each with its line end. */
+/** The lines of `text`, each with its line end. An empty text is one empty line, which is no mark. */
 function lines(text: string): string[] {
-    return text.split(/(?<=\n)/u).filter((line) => line !== '');
+    return text.split(/(?<=\n)/u);
 }
 
 /**
@@ -248,9 +250,6 @@ function between(line: string, before: string, after: string): string | undefine
         return undefined;
     }
     const rest = line.slice(before.length);
-    if (after === '') {
-        return rest;
-    }
     return rest.endsWith(after) ? rest.slice(0, rest.length - after.length) : undefined;
 }
 
@@ -261,7 +260,7 @@ function between(line: string, before: string, after: string): string | undefine
  */
 function setApart(text: string, at: number): number {
     const before = text.slice(Math.max(0, at - 3), at);
-    if (before.endsWith('\n\r\n')) {
+    if (before === '\n\r\n') {
         return at - 2;
     }
     return before.endsWith('\n\n') ? at - 1 : at;

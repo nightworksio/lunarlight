@@ -9,7 +9,7 @@
 // Either may go on over several lines, up to its closing quote. An unquoted value ends at ` #` and
 // loses the white space before it, and `$$` stands for one `$` there too.
 
-import { trimmedEnd } from '@nightworksio/lunarlight-bytes';
+import { cut, trimmedEnd } from '@nightworksio/lunarlight-bytes';
 
 import { DotenvValue } from './value.ts';
 
@@ -71,10 +71,12 @@ export function closed(text: string, at: number): readonly [DotenvValue, number]
     }
     let inside = '';
     let escaping = false;
-    for (let index = at + 1; index < text.length; index++) {
-        const character = text.charAt(index);
+    for (const [offset, character] of text
+        .slice(at + 1)
+        .split('')
+        .entries()) {
         if (character === quote && !escaping) {
-            return [quotedValue(quote, inside), index];
+            return [quotedValue(quote, inside), at + 1 + offset];
         }
         if (escaping) {
             escaping = false;
@@ -118,14 +120,14 @@ export function unquoted(raw: string): DotenvValue {
  * end gone. What follows is a comment, or white space before one, which is not the value's.
  */
 export function bare(text: string): string {
-    const cut = text.indexOf(' #');
-    return trimmedEnd(cut < 0 ? text : text.slice(0, cut), ' \t\r\v\f');
+    const [value] = cut(text, ' #') ?? [text];
+    return trimmedEnd(value, ' \t\r\v\f');
 }
 
 /** The escapes a double-quoted value takes, with `\$` kept as the `$$` that stands for one `$`. */
 function escapes(inside: string): string {
     return inside.replace(
-        /\\([\s\S])/gu,
+        /\\(.)/gsu,
         (escape: string, character: string) => ESCAPES[character] ?? escape,
     );
 }
@@ -137,15 +139,10 @@ function escapes(inside: string): string {
  * the stack for each and runs out on a run of some millions.
  */
 function refers(value: string): boolean {
-    for (let run = value.indexOf('$'); run >= 0;) {
-        let end = run;
-        while (value[end] === '$') {
-            end += 1;
-        }
-        if ((end - run) % 2 === 1 && /[{_A-Za-z]/.test(value.charAt(end))) {
+    for (const { 0: run, index } of value.matchAll(/\$+/gu)) {
+        if (run.length % 2 === 1 && /[{_A-Za-z]/u.test(value.charAt(index + run.length))) {
             return true;
         }
-        run = value.indexOf('$', end);
     }
     return false;
 }

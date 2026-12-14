@@ -1,7 +1,7 @@
 // A file that is wholly the caller's, marked so on its first line with the digest of the rest, as
 // the Rust crate's `Marker` marks one.
 
-import { hex, sha256, trimmedWhite, utf8 } from '@nightworksio/lunarlight-bytes';
+import { cut, hex, sha256, trimmedWhite, utf8 } from '@nightworksio/lunarlight-bytes';
 
 import { ConfigError } from './error.ts';
 import { breaks, lineEnd } from './lines.ts';
@@ -55,14 +55,13 @@ export class Marker {
 
     /** Whose `text` is. */
     check(text: string): Standing {
-        const found = text.indexOf('\n');
-        const line = found < 0 ? text : text.slice(0, found);
+        const [line, rest] = cut(text, '\n') ?? [text, undefined];
         const first = line.endsWith('\r') ? line.slice(0, -1) : line;
         if (!first.startsWith(this.prefix)) {
             return new Standing('unmarked');
         }
-        const rest = found < 0 ? '' : text.slice(found + 1);
-        const ours = found >= 0 && first.slice(this.prefix.length) === digest(rest);
+        // A marked line is ended: one with nothing after it is no mark.
+        const ours = rest !== undefined && first.slice(this.prefix.length) === digest(rest);
         return ours ? new Standing('ours', rest) : new Standing('changed');
     }
 }

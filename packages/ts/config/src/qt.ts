@@ -120,27 +120,13 @@ function held(numbers: number[]): number[] {
 
 /** @internal The key or the section name `written`, as Qt reads it. */
 export function unescapedKey(written: string): string {
-    let out = '';
-    for (let at = 0; at < written.length;) {
-        const unit = written.charAt(at++);
-        if (unit === '\\') {
-            out += '/';
-            continue;
-        }
-        if (unit !== '%' || at === written.length) {
-            out += unit;
-            continue;
-        }
-        const wide = written[at] === 'U';
-        const first = wide ? at + 1 : at;
-        const digits = written.slice(first, first + (wide ? 4 : 2));
-        if (/^[0-9a-fA-F]+$/u.test(digits) && digits.length === (wide ? 4 : 2)) {
-            out += String.fromCharCode(Number.parseInt(digits, 16));
-            at = first + digits.length;
-        } else {
-            out += '%';
-        }
-    }
+    // A `\` is a `/`, and a `%` the unit of the four hex digits after a `U`, or else of the two
+    // after it; a `%` before anything else is itself.
+    const out = written.replace(/\\|%U[0-9a-fA-F]{4}|%[0-9a-fA-F]{2}/gu, (escape) =>
+        escape === '\\'
+            ? '/'
+            : String.fromCharCode(Number.parseInt(escape.slice(escape.length === 6 ? 2 : 1), 16)),
+    );
     return wellFormed(out);
 }
 
@@ -152,7 +138,7 @@ export function escapedKey(key: string): string {
         const character = key.charAt(at);
         if (character === '/') {
             out += '\\';
-        } else if (/^[A-Za-z0-9_.-]$/u.test(character)) {
+        } else if (/[A-Za-z0-9_.-]/u.test(character)) {
             out += character;
         } else if (unit <= 0xff) {
             out += `%${hex(unit, 2)}`;
@@ -190,13 +176,10 @@ function itemsOf(raw: string): [string[] | undefined, string] {
     let at = skipSpaces(raw, 0);
     let keep = 0;
     while (at < raw.length) {
-        const unit = raw.charAt(at++);
+        // Within the value's length, so there is a unit.
+        const unit = String(raw[at++]);
         if (unit === '\\') {
-            if (at >= raw.length) {
-                // A `\` that ends the value ends it with no spaces chopped.
-                keep = item.length;
-                break;
-            }
+            // A `\` that ends the value ends it with no spaces chopped, as one before nothing escapes.
             const [pushed, next] = escape(raw, at + 1, raw.charAt(at));
             item += pushed;
             at = next;
@@ -258,21 +241,24 @@ function escape(raw: string, at: number, next: string): [string, number] {
     const radix = octal ? 8 : 16;
     let value = octal ? Number(next) : 0;
     let digits = octal ? 1 : 0;
-    let digit = digitOf(raw[at], radix);
+    let digit = digitOf(raw.charAt(at), radix);
     while (digit !== undefined) {
         value = (value * radix + digit) & 0xffff;
         at += 1;
         digits += 1;
-        digit = digitOf(raw[at], radix);
+        digit = digitOf(raw.charAt(at), radix);
     }
     // `\x` with no digit after it gives nothing.
     return [digits > 0 ? String.fromCharCode(value) : '', at];
 }
 
-/** The value of the digit `character` in `radix`, or `undefined` where it is none. */
-function digitOf(character: string | undefined, radix: number): number | undefined {
-    const value = '0123456789abcdef'.indexOf(lower(character ?? ''));
-    return character?.length === 1 && value >= 0 && value < radix ? value : undefined;
+/**
+ * The value of the digit `character` in `radix`, or `undefined` where it is none, as past the end,
+ * where there is no character.
+ */
+function digitOf(character: string, radix: number): number | undefined {
+    const value = '0123456789abcdef'.indexOf(lower(character));
+    return character.length === 1 && value >= 0 && value < radix ? value : undefined;
 }
 
 function skipSpaces(raw: string, at: number): number {
@@ -289,7 +275,8 @@ function chop(item: string, keep: number): string {
 
 /** The value the item `text` is, as `stringToVariant` reads it. */
 function typed(text: string): IniValue {
-    if (text.startsWith('@') && text.endsWith(')')) {
+    // Each value Qt writes after an `@` ends with a `)`.
+    if (text.endsWith(')')) {
         const inside = (prefix: string): string | undefined =>
             text.startsWith(prefix) ? text.slice(prefix.length, -1) : undefined;
         const bytes = inside('@ByteArray(');
@@ -367,8 +354,7 @@ function number(item: string): number {
     if (!/^[+-]?\d+$/u.test(said)) {
         return 0;
     }
-    // `-0` is 0, as an integer has no sign of its own for nothing.
-    const value = Number(said) + 0;
+    const value = Number(said);
     return value >= -2_147_483_648 && value <= 2_147_483_647 ? value : 0;
 }
 
@@ -393,7 +379,8 @@ function spelled(value: IniValue): string {
     if (bytes !== undefined) {
         return `@ByteArray(${latin1(bytes)})`;
     }
-    const said = value.said() ?? '';
+    // A text and a kept value, which alone are spelled as what they say, say something.
+    const said = String(value.said());
     const numbers = value.numbers().join(' ');
     switch (value.kind) {
         case 'text':
@@ -435,10 +422,9 @@ function escapedString(text: string): string {
     );
     let out = '';
     let digitEscaped = false;
-    for (let at = 0; at < text.length; at++) {
-        const unit = text.charCodeAt(at);
-        const character = text.charAt(at);
-        if (digitEscaped && /^[0-9a-fA-F]$/u.test(character)) {
+    for (const character of text.split('')) {
+        const unit = character.charCodeAt(0);
+        if (digitEscaped && /[0-9a-fA-F]/u.test(character)) {
             out += String.raw`\x` + unit.toString(16);
             continue;
         }
@@ -460,16 +446,9 @@ function escapedString(text: string): string {
     return quotes ? `"${out}"` : out;
 }
 
-/**
- * The text whose characters are `bytes`, each the character of its code, as Qt takes a byte array's
- * bytes. It is made a slice at a time, as a call takes only so many arguments.
- */
+/** The text whose characters are `bytes`, each the character of its code, as Qt takes a byte array's bytes. */
 function latin1(bytes: Uint8Array): string {
-    let text = '';
-    for (let at = 0; at < bytes.length; at += 8192) {
-        text += String.fromCharCode(...bytes.subarray(at, at + 8192));
-    }
-    return text;
+    return bytes.reduce((text, byte) => text + String.fromCharCode(byte), '');
 }
 
 /** `text` with each unpaired surrogate read as U+FFFD. */

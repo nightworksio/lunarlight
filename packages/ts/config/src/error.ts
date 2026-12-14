@@ -40,8 +40,13 @@ export type Reason =
     | 'yaml'
     | 'toml';
 
-/** What each reason means, with the limit it went past where it has one. */
-const SAYS: Readonly<Record<Reason, (limit: number | undefined) => string>> = {
+/**
+ * What each reason means, with the limit it went past where it has one. A refusal of the YAML or of
+ * a TOML reader says what its own reason means.
+ */
+const SAYS: Readonly<
+    Record<Exclude<Reason, 'yaml' | 'toml'>, (limit: number | undefined) => string>
+> = {
     too_large: (limit) => `the file is longer than ${limit} bytes`,
     too_many_lines: (limit) => `the file has more than ${limit} lines`,
     line_break: () => 'what is written into one line holds a line end',
@@ -54,8 +59,6 @@ const SAYS: Readonly<Record<Reason, (limit: number | undefined) => string>> = {
     body: () => "the region's body holds a line that starts as a mark",
     nested: () => 'a list within a list has no place in an INI file',
     unclosed: () => 'a quote nothing closes would take the value written',
-    yaml: () => 'the YAML is refused',
-    toml: () => TOML_SAYS.toml,
 };
 
 /**
@@ -108,10 +111,10 @@ export class ConfigError extends Error {
      */
     readonly fix: string | undefined;
 
-    /** @internal */
-    constructor(reason: Reason, place?: Place, path?: readonly string[]) {
-        const says = SAYS[reason](place?.limit);
-        super(place === undefined ? says : `line ${place.line}, column ${place.column}: ${says}`);
+    /** @internal `says` is what a refusal of the YAML or of a TOML reader means, which the others hold. */
+    constructor(reason: Reason, place?: Place, path?: readonly string[], says?: string) {
+        const said = says ?? SAYS[reason as Exclude<Reason, 'yaml' | 'toml'>](place?.limit);
+        super(place === undefined ? said : `line ${place.line}, column ${place.column}: ${said}`);
         this.reason = reason;
         this.kind = reason;
         this.at = place?.at;
@@ -128,16 +131,10 @@ export class ConfigError extends Error {
      * the setting at `path` where the path is what it is about.
      */
     static yaml(error: YamlError, text: string, path?: readonly string[]): ConfigError {
-        const refused = new ConfigError('yaml', undefined, path);
         const column = columnOf(utf8(text), error.at, true);
-        Object.defineProperties(refused, {
-            kind: { value: error.kind },
-            at: { value: error.at },
-            line: { value: error.line },
-            column: { value: column },
-            message: { value: `line ${error.line}, column ${column}: ${yamlSays(error)}` },
-            cause: { value: error },
-        });
+        const place = { at: error.at, line: error.line, column };
+        const refused = new ConfigError('yaml', place, path, yamlSays(error));
+        Object.defineProperties(refused, { kind: { value: error.kind }, cause: { value: error } });
         return refused;
     }
 
@@ -236,22 +233,19 @@ export class ConfigError extends Error {
  * at `steps` where they name one, carrying the reason's fix.
  */
 function told(kind: TomlReason, place: Place | undefined, steps: readonly string[]): ConfigError {
-    const refused = new ConfigError('toml', place, steps.length === 0 ? undefined : steps);
-    const says = TOML_SAYS[kind];
-    Object.defineProperties(refused, {
-        kind: { value: kind },
-        fix: { value: TOML_FIXES[kind] },
-        message: {
-            value:
-                place === undefined ? says : `line ${place.line}, column ${place.column}: ${says}`,
-        },
-    });
+    const refused = new ConfigError(
+        'toml',
+        place,
+        steps.length === 0 ? undefined : steps,
+        TOML_SAYS[kind],
+    );
+    Object.defineProperties(refused, { kind: { value: kind }, fix: { value: TOML_FIXES[kind] } });
     return refused;
 }
 
-/** What a refusal of the YAML says, without the place the yaml package's message starts with. */
+/** What a refusal of the YAML says, without the line the yaml package's message starts with. */
 function yamlSays(error: YamlError): string {
-    return error.message.replace(/^line \d+: /u, '');
+    return error.message.slice(`line ${error.line}: `.length);
 }
 
 /** @internal Where in a file an error is: its byte of UTF-8, its line and column, and the bound passed. */

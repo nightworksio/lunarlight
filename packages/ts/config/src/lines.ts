@@ -1,7 +1,7 @@
 // The lines of a file, as the Rust crate reads them: a line ends at `\n`, a `\r` before which is
 // part of its end, and a lone `\r` is a character of its line.
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { first, longerThan, utf8 } from '@nightworksio/lunarlight-bytes';
 
 import { ConfigError, placed } from './error.ts';
 import type { Limits } from './limits.ts';
@@ -22,15 +22,12 @@ export interface Line {
 export function linesOf(text: string, limits: Limits): Line[] {
     const bytes = limits.mostBytes();
     const most = limits.mostLines();
-    // Each UTF-16 code unit is at least one byte, so a text of more units than the bound is refused
-    // before it is encoded; only what reaches the bound is, for the line the error names.
-    if (text.length > bytes) {
-        throw new ConfigError('too_large', placed(utf8(text.slice(0, bytes)), bytes, bytes));
+    // A text past the bound is not encoded whole: each character is at least one byte, so the byte
+    // at the bound is within one character more than the bound counts bytes.
+    if (longerThan(text, bytes)) {
+        throw new ConfigError('too_large', placed(utf8(first(text, bytes + 1)), bytes, bytes));
     }
     const encoded = utf8(text);
-    if (encoded.length > bytes) {
-        throw new ConfigError('too_large', placed(encoded, bytes, bytes));
-    }
     const lines: Line[] = [];
     for (let start = 0; start < text.length;) {
         if (lines.length === most) {
@@ -38,12 +35,11 @@ export function linesOf(text: string, limits: Limits): Line[] {
             throw new ConfigError('too_many_lines', placed(encoded, at, most));
         }
         const found = text.indexOf('\n', start);
-        const end = found < 0 ? text.length : found + 1;
-        // A line's content ends before its `\r\n`, or at its `\n`, or with the text.
-        let content = found < 0 ? text.length : found;
-        if (found > start && text[found - 1] === '\r') {
-            content -= 1;
-        }
+        const feed = found < 0 ? text.length : found;
+        const end = Math.min(feed + 1, text.length);
+        // A line's content ends before its `\r\n`, or at its `\n`, or with the text. What is before a
+        // `\n` that starts a line is the last one's end, and before no `\n` is nothing.
+        const content = text[found - 1] === '\r' ? found - 1 : feed;
         lines.push({ start, content, end });
         start = end;
     }
@@ -52,8 +48,8 @@ export function linesOf(text: string, limits: Limits): Line[] {
 
 /** The line end of the text's first line, `\r\n` or `\n`, or `\n` for a text of one line. */
 export function lineEnd(text: string): string {
-    const found = text.indexOf('\n');
-    return found > 0 && text[found - 1] === '\r' ? '\r\n' : '\n';
+    // Before no `\n`, and before one that starts the text, is no character.
+    return text[text.indexOf('\n') - 1] === '\r' ? '\r\n' : '\n';
 }
 
 /** Where the line that `at` is on starts: past the last `\n` or `\r` before it. */
@@ -80,7 +76,8 @@ export function breaks(text: string): boolean {
 }
 
 /**
- * `text` with the characters of each of `ranges`, in order and apart from one another, taken out.
+ * `text` with the characters of each of `ranges`, in the order they start, taken out, where one may
+ * overlap another.
  * Where the last ends a text with no line end after its last line, the line end before it goes too,
  * so that no empty line is left at the end; that line end is the one before what is left of the
  * text, however many lines taken out come between.
@@ -90,7 +87,7 @@ export function taken(text: string, ranges: readonly (readonly [number, number])
     let kept = 0;
     for (const [start, end] of ranges) {
         left += text.slice(kept, start);
-        kept = end;
+        kept = Math.max(kept, end);
     }
     if (kept === text.length && !text.endsWith('\n')) {
         left = left.replace(/\r?\n$/u, '');
