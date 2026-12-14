@@ -1,6 +1,6 @@
 [package]
 name = "lunarlight-store-spin"
-description = "The key-value port over the key-value store Spin gives a component, and the SQL port over its SQLite"
+description = "The key-value port over the key-value store Spin gives a component, and the SQL port over its SQLite and over a Postgres server it reaches"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

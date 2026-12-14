@@ -1,7 +1,8 @@
 # lunarlight-store-spin
 
 Layer 3, edges, runtime adapter: the key-value port over the key-value store
-Spin gives a component, and the SQL port over its SQLite.
+Spin gives a component, and the SQL port over its SQLite and over a Postgres
+server it reaches.
 
 ## The key-value port
 
@@ -80,7 +81,7 @@ it. `wit/` describes the calls that are made.
 - **What reads the store without this crate** finds the cells and the rows of the
   values. A row under a name that is no key's is left alone.
 
-## The SQL port
+## The SQL port over SQLite
 
 `SpinSql` is a `Sql` over anything that has a
 `Database`. `SpinSqlite`, which exists only on `wasm32-wasip2`, is a
@@ -123,6 +124,56 @@ several requests at once change one row.
 - **A database in memory is one for each connection**, so the runtime
   configuration gives this crate one in a file.
 - **Text a column holds is UTF-8**, as Spin 4.3.0 stops where it is not.
+
+## The SQL port over Postgres
+
+`SpinPostgresSql` is a `Sql` over anything
+that has a `Server`. `SpinPostgres`, which exists only on
+`wasm32-wasip2`, is a server the host reaches, at an address that a
+component's manifest names under `allowed_outbound_hosts`:
+
+```rust
+let address = Secret::named("DATABASE_URL", "postgres://app@db.example/app");
+let sql = SpinPostgresSql::new(SpinPostgres::new(&address));
+```
+
+It asks the host through `spin:postgres@4.1.0`, one of the versions of
+the interface that Spin 4.3.0 has, and `wit/` describes the calls that
+are made. `tests/` runs the suites of every SQL database and of a
+key-value store kept in a table of one in Spin 4.3.0, over a Postgres
+server, and lets several requests at once change one row.
+
+- **A transaction is a connection of its own.** The host keeps its
+  connections in a pool, and one that is opened is one of the server's
+  until it is dropped, so the transaction is begun and committed by
+  statements on it. It begins with a `ROLLBACK`: a connection may come
+  back to the pool from a component that stopped inside a transaction,
+  and what that one left is not committed with the next.
+- **Each statement is held to as many values as it has parameters**
+  before any is run, counted in its text as Postgres numbers them. The
+  host's driver answers too few or too many in words that say neither
+  that the statement was refused nor which one it was.
+- **An error is told by its SQLSTATE**, as `lunarlight-store-postgres`
+  tells one: of a class about the moment, unavailable, and otherwise
+  refused, in words that name the code and the constraint alone. All
+  that the server said is kept in the error's `said`. So are the host's
+  own words, which may quote the address or a value, and are told only
+  where they quote neither.
+- **Values are read as `lunarlight-store-postgres` reads them**: `int2`,
+  `int4` and `int8` as integers, `text`, `varchar`, `bpchar` and `name`
+  as text, and `bytea` as bytes. A column of any other type is refused
+  as a row of it is read.
+- **An integer is bound as an `int8`, and text as `text`.** The host has
+  no value whose type the server decides, so a statement casts a
+  parameter that Postgres would read as another type, as
+  `CAST($1 AS bigint)` of an integer and `CAST($1 AS text)` of text, and
+  then to the type it needs. One that does not is refused.
+- **The connection is TLS**, to a server whose certificate the host
+  checks, unless the address says `sslmode=disable`: an address that says
+  Postgres's own default, `prefer`, or no mode, which speaks plain text
+  to anyone who answers that they know no TLS, is given `require`. A
+  server whose certificate its own company signed is trusted with
+  `SpinPostgres::trusting`.
 
 ## Lunarlight
 

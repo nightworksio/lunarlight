@@ -5,7 +5,9 @@
 // Of the key-value store, several requests at once make a key that never was, replace
 // its value, delete or replace it, and make it again, and each race has one winner.
 // Of the SQL database, with `sql` after the directory, several requests at once each
-// count one more in a row, and none of the counts is lost.
+// count one more in a row, and none of the counts is lost. With `postgres` in its
+// place, the same is asked of the Postgres server at the address
+// `LUNARLIGHT_TEST_POSTGRES` holds, which the component is given in its manifest.
 import { execFileSync, spawn } from "node:child_process";
 import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
@@ -15,8 +17,22 @@ import { join } from "node:path";
 const ROUNDS = 40;
 const RACERS = 8;
 
-// Which suite is run: the key-value store's, or with `sql` the SQL database's.
-const SQL = process.argv[3] === "sql";
+// Which suite is run: the key-value store's, or with `sql` or `postgres` that SQL
+// database's.
+const MODE = process.argv[3] ?? "";
+const SQL = MODE === "sql" || MODE === "postgres";
+
+// What the manifest gives the component of the Postgres server: the address, and
+// leave to reach it at its host and port, 5432 unless the address says another.
+let server = "";
+if (MODE === "postgres") {
+  const address = process.env.LUNARLIGHT_TEST_POSTGRES;
+  if (!address) throw new Error("LUNARLIGHT_TEST_POSTGRES is not set");
+  const { hostname, port } = new URL(address);
+  server = `allowed_outbound_hosts = [${JSON.stringify(`postgres://${hostname}:${port || 5432}`)}]
+environment = { LUNARLIGHT_TEST_POSTGRES = ${JSON.stringify(address)} }
+`;
+}
 
 const built = execFileSync(
   "cargo",
@@ -45,7 +61,7 @@ component = "suite"
 source = "suite.wasm"
 key_value_stores = ["default"]
 sqlite_databases = ["default"]
-`,
+${server}`,
 );
 
 // A port that is free, which Spin is then told to listen on.
@@ -71,7 +87,7 @@ try {
   const listening = async () => {
     for (let tried = 0; tried < 300; tried++) {
       try {
-        return await ask(SQL ? "sql" : "");
+        return await ask(MODE);
       } catch {
         await new Promise((waited) => setTimeout(waited, 200));
       }
@@ -84,12 +100,12 @@ try {
   if (SQL) {
     // Every request counts one more in a transaction of its own, and the count is
     // then how many there were.
-    const made = await ask("sql=made");
+    const made = await ask(`${MODE}=made`);
     if (made !== "made") failures.push(`the row that counts was not made: ${made}`);
     const requests = ROUNDS * RACERS;
-    const counted = await Promise.all(Array.from({ length: requests }, () => ask("sql=counted")));
+    const counted = await Promise.all(Array.from({ length: requests }, () => ask(`${MODE}=counted`)));
     failures.push(...new Set(counted.filter((answer) => answer !== "counted")));
-    const count = await ask("sql=read");
+    const count = await ask(`${MODE}=read`);
     if (count !== String(requests)) failures.push(`the count is ${count} after ${requests} requests that each counted one`);
   } else {
     // The versionstamp of the one of the writers sent at once that won, where one did

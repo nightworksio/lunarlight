@@ -1,0 +1,184 @@
+/// The part of Spin's Postgres interface that this crate calls. A host that has
+/// the whole of it has this part, so what is not called is not written down. Its
+/// types are written down whole, as a host checks each against its own.
+package spin:postgres@4.1.0;
+
+interface postgres {
+  /// Why the host did not do what it was asked.
+  variant error {
+    /// No connection was made, in the host's words.
+    connection-failed(string),
+    /// A value could not be bound, in the host's words.
+    bad-parameter(string),
+    /// The statement failed, as the server or the driver said it.
+    query-failed(query-error),
+    /// A value could not be read, in the host's words.
+    value-conversion-failed(string),
+    /// Anything else, in the host's words.
+    other(string)
+  }
+
+  /// How a statement failed.
+  variant query-error {
+    /// In the words of the host or of its driver.
+    text(string),
+    /// As the server said it.
+    db-error(db-error),
+  }
+
+  /// What the server said of an error.
+  record db-error {
+    /// All of it, as the host's driver writes it.
+    as-text: string,
+    severity: string,
+    /// The SQLSTATE.
+    code: string,
+    message: string,
+    detail: option<string>,
+    /// The rest, each by its name: `hint` and `constraint` among them.
+    extras: list<tuple<string, string>>,
+  }
+
+  /// The type of a column.
+  variant db-data-type {
+    boolean,
+    int8,
+    int16,
+    int32,
+    int64,
+    floating32,
+    floating64,
+    str,
+    binary,
+    date,
+    time,
+    datetime,
+    timestamp,
+    uuid,
+    jsonb,
+    decimal,
+    range-int32,
+    range-int64,
+    range-decimal,
+    array-int32,
+    array-int64,
+    array-decimal,
+    array-str,
+    interval,
+    /// Any other, by the name Postgres gives it.
+    other(string),
+  }
+
+  /// A value a statement answered.
+  variant db-value {
+    boolean(bool),
+    int8(s8),
+    int16(s16),
+    int32(s32),
+    int64(s64),
+    floating32(f32),
+    floating64(f64),
+    str(string),
+    binary(list<u8>),
+    date(tuple<s32, u8, u8>),
+    time(tuple<u8, u8, u8, u32>),
+    datetime(tuple<s32, u8, u8, u8, u8, u8, u32>),
+    timestamp(s64),
+    uuid(string),
+    jsonb(list<u8>),
+    decimal(string),
+    range-int32(tuple<option<tuple<s32, range-bound-kind>>, option<tuple<s32, range-bound-kind>>>),
+    range-int64(tuple<option<tuple<s64, range-bound-kind>>, option<tuple<s64, range-bound-kind>>>),
+    range-decimal(tuple<option<tuple<string, range-bound-kind>>, option<tuple<string, range-bound-kind>>>),
+    array-int32(list<option<s32>>),
+    array-int64(list<option<s64>>),
+    array-decimal(list<option<string>>),
+    array-str(list<option<string>>),
+    interval(interval),
+    db-null,
+    /// A value of any other type, as the server sends it.
+    unsupported(list<u8>),
+  }
+
+  /// A value bound to a parameter.
+  variant parameter-value {
+    boolean(bool),
+    int8(s8),
+    int16(s16),
+    int32(s32),
+    int64(s64),
+    floating32(f32),
+    floating64(f64),
+    str(string),
+    binary(list<u8>),
+    date(tuple<s32, u8, u8>),
+    time(tuple<u8, u8, u8, u32>),
+    datetime(tuple<s32, u8, u8, u8, u8, u8, u32>),
+    timestamp(s64),
+    uuid(string),
+    jsonb(list<u8>),
+    decimal(string),
+    range-int32(tuple<option<tuple<s32, range-bound-kind>>, option<tuple<s32, range-bound-kind>>>),
+    range-int64(tuple<option<tuple<s64, range-bound-kind>>, option<tuple<s64, range-bound-kind>>>),
+    range-decimal(tuple<option<tuple<string, range-bound-kind>>, option<tuple<string, range-bound-kind>>>),
+    array-int32(list<option<s32>>),
+    array-int64(list<option<s64>>),
+    array-decimal(list<option<string>>),
+    array-str(list<option<string>>),
+    interval(interval),
+    db-null,
+  }
+
+  record interval {
+    micros: s64,
+    days: s32,
+    months: s32,
+  }
+
+  /// A column of an answer: its name and its type.
+  record column {
+    name: string,
+    data-type: db-data-type,
+  }
+
+  /// The values of one row, a value for each column.
+  type row = list<db-value>;
+
+  /// What a statement answered.
+  record row-set {
+    columns: list<column>,
+    rows: list<row>,
+  }
+
+  /// Whether a bound of a range is in it.
+  enum range-bound-kind {
+    inclusive,
+    exclusive,
+  }
+
+  /// A connection that is made with more than an address.
+  resource connection-builder {
+    /// One to the server at `address`.
+    constructor(address: string);
+    /// Trusts `certificate`, in PEM, to sign the server's, beside the host's
+    /// own roots.
+    set-ca-root: func(certificate: string) -> result<_, error>;
+    /// The connection.
+    build: func() -> result<connection, error>;
+  }
+
+  /// A connection to a server, which is one of the server's for as long as it
+  /// is open.
+  resource connection {
+    /// A connection to the server at `address`.
+    open: static func(address: string) -> result<connection, error>;
+
+    /// Runs one statement with `params` bound to it, and answers its columns
+    /// and its rows.
+    query: func(statement: string, params: list<parameter-value>) -> result<row-set, error>;
+
+    /// Runs one statement with `params` bound to it, and answers how many rows
+    /// it changed.
+    execute: func(statement: string, params: list<parameter-value>) -> result<u64, error>;
+  }
+}

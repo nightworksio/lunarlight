@@ -10,3 +10,8 @@ world bucket {
 world database {
   import spin:sqlite/sqlite@3.1.0;
 }
+
+/// What the SQL port over Postgres asks of the host of a component.
+world server {
+  import spin:postgres/postgres@4.1.0;
+}
