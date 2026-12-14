@@ -122,7 +122,10 @@ impl Host {
     ///
     /// Nothing is asked of the database until it is used; its `lay_out`
     /// makes the table, which an application runs as it starts:
-    /// `app.starting("kv", async move { kv.lay_out().await })`.
+    /// `app.starting("kv", async move { kv.lay_out().await })`. The store
+    /// a migration's leases are kept in is laid out with `moth-sql`'s
+    /// `before_migrations` instead, so the `migrate` commands lay it out
+    /// too.
     #[must_use]
     pub fn kv(&self, name: impl Into<String>) -> SqlKv<Store> {
         SqlKv::new(self.store.clone(), name)
