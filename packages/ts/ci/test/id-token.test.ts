@@ -82,6 +82,9 @@ test('the flow asks once and is done with the token', () => {
     });
     expect(step.act).toBe('done');
     expect(step.act === 'done' ? step.found.expose() : undefined).toBe(token);
+    expect(step.act === 'done' ? step.found.toString() : undefined).toBe(
+        "[REDACTED:the run's ID token]",
+    );
     const bytes = asking.read({
         status: 200,
         headers: [],
@@ -90,6 +93,32 @@ test('the flow asks once and is done with the token', () => {
     expect(bytes.expose()).toBe(token);
     expect(() => asking.read({ status: 200, headers: [], body: new Uint8Array([0xff]) })).toThrow(
         IdTokenError,
+    );
+});
+
+test('an answer whose token is empty or no text holds no token', () => {
+    for (const body of ['{"value":""}', '{"value":1}', '{}']) {
+        let thrown: unknown;
+        try {
+            asked().read({ status: 200, headers: [], body });
+        } catch (error) {
+            thrown = error;
+        }
+        expect((thrown as IdTokenError).kind, body).toBe('unanswered');
+    }
+});
+
+test('a refusal that said nothing is said without a colon', () => {
+    let thrown: unknown;
+    try {
+        asked().read({ status: 403, headers: [], body: '' });
+    } catch (error) {
+        thrown = error;
+    }
+    expect(thrown).toBeInstanceOf(IdTokenError);
+    expect((thrown as IdTokenError).said).toBe('');
+    expect((thrown as IdTokenError).message).toBe(
+        'GitHub Actions refused the request for an ID token with 403',
     );
 });
 
