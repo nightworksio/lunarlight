@@ -82,7 +82,14 @@ async fn a_listener_that_fails_rests_and_accepts_again() {
     let stop_told = async {
         stopped.await.ok();
     };
-    let serving = serve(Arc::new(hello()), listener, stop_told, idle(), SECOND, &notes);
+    let serving = serve(
+        Arc::new(hello()),
+        listener,
+        stop_told,
+        idle(),
+        SECOND,
+        &notes,
+    );
     let asking = async {
         let answered = answer(client).await;
         stop.send(()).ok();
@@ -100,7 +107,9 @@ async fn a_listener_that_fails_rests_and_accepts_again() {
 
 #[tokio::test]
 async fn a_stop_cuts_a_listener_s_rest() {
-    let listener = Given(VecDeque::from([Err(io::Error::other("too many open files"))]));
+    let listener = Given(VecDeque::from([Err(io::Error::other(
+        "too many open files",
+    ))]));
     let (notes, mut said) = sent();
     // A stop that is done the second time it is asked: after the accept
     // that failed, as the listener rests.
@@ -120,7 +129,14 @@ async fn a_connection_that_ends_in_an_error_is_noted() {
     let stop_told = async {
         stopped.await.ok();
     };
-    let serving = serve(Arc::new(hello()), listener, stop_told, idle(), SECOND, &notes);
+    let serving = serve(
+        Arc::new(hello()),
+        listener,
+        stop_told,
+        idle(),
+        SECOND,
+        &notes,
+    );
     let asking = async {
         let answered = answer(client).await;
         let noted = said.recv().await.unwrap();
@@ -129,7 +145,10 @@ async fn a_connection_that_ends_in_an_error_is_noted() {
     };
     let ((), (answered, noted)) = tokio::join!(serving, asking);
     assert!(answered.starts_with("HTTP/1.1 400"), "{answered}");
-    assert!(noted.starts_with("debug a connection ended in an error: "), "{noted}");
+    assert!(
+        noted.starts_with("debug a connection ended in an error: "),
+        "{noted}"
+    );
 }
 
 #[tokio::test(start_paused = true)]
@@ -151,7 +170,14 @@ async fn work_still_under_way_after_the_grace_is_cut() {
         stopped.await.ok();
     };
     let grace = Duration::from_millis(100);
-    let serving = serve(Arc::new(app), listener, stop_told, background, grace, &notes);
+    let serving = serve(
+        Arc::new(app),
+        listener,
+        stop_told,
+        background,
+        grace,
+        &notes,
+    );
     let asking = async {
         entering.recv().await.unwrap();
         stop.send(()).ok();
@@ -176,7 +202,15 @@ async fn the_work_beside_the_connections_is_told_to_stop_and_waited_for() {
         finished.send(()).ok();
     });
     let listener = Given(VecDeque::new());
-    serve(Arc::new(hello()), listener, async {}, background, SECOND, &notes).await;
+    serve(
+        Arc::new(hello()),
+        listener,
+        async {},
+        background,
+        SECOND,
+        &notes,
+    )
+    .await;
     finishing.await.unwrap();
     assert_eq!(said.recv().await.unwrap(), "info stopped");
 }

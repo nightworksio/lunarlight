@@ -86,7 +86,15 @@ impl Scheduled {
         notes: &Notes,
     ) {
         timer
-            .run(run(&self.app, name, &self.schedule, clock, timer, stop, notes))
+            .run(run(
+                &self.app,
+                name,
+                &self.schedule,
+                clock,
+                timer,
+                stop,
+                notes,
+            ))
             .await;
     }
 
@@ -140,7 +148,8 @@ async fn a_wait_is_cut_into_minutes_and_the_clock_read_after_each() {
     let (stop, told) = watch::channel(false);
     let job = scheduled("daily", "@daily", &clock, stop, 1, done);
     let (notes, _) = redacted();
-    job.run("daily", &clock, &timer, stopped(told), &notes).await;
+    job.run("daily", &clock, &timer, stopped(told), &notes)
+        .await;
     assert_eq!(job.ran_at(), [at("2026-01-02T00:00:00Z")]);
     let waits = timer.waits();
     assert_eq!(waits.len(), 1440);
@@ -190,7 +199,8 @@ async fn a_run_that_fails_or_panics_is_said_and_the_next_runs_at_its_instant() {
     let (stop, told) = watch::channel(false);
     let job = scheduled("export", "* * * * *", &clock, stop, 3, failing);
     let (notes, kept) = redacted();
-    job.run("export", &clock, &timer, stopped(told), &notes).await;
+    job.run("export", &clock, &timer, stopped(told), &notes)
+        .await;
     assert_eq!(
         job.ran_at(),
         [
@@ -231,7 +241,11 @@ async fn a_stop_cuts_a_wait_and_no_run_begins_after_it() {
     let waits = timer.waits().len();
     job.run("tick", &clock, &timer, stopped(told), &notes).await;
     assert!(job.ran_at().is_empty());
-    assert_eq!(timer.waits().len(), waits, "a host that stopped waits for nothing");
+    assert_eq!(
+        timer.waits().len(),
+        waits,
+        "a host that stopped waits for nothing"
+    );
     assert!(said(&kept).is_empty());
 }
 

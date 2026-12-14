@@ -39,7 +39,9 @@ pub(crate) struct Errand(pub(crate) u64);
 impl lunarlight_moth_queue::Message for Errand {
     fn json<R>(&self, write: impl FnOnce(&lunarlight_json::New<'_>) -> R) -> R {
         let n = self.0.to_string();
-        write(&lunarlight_json::New::Array(vec![lunarlight_json::New::Number(&n)]))
+        write(&lunarlight_json::New::Array(vec![
+            lunarlight_json::New::Number(&n),
+        ]))
     }
 
     fn read(node: lunarlight_json::Node<'_>) -> Result<Self, lunarlight_moth_queue::Unfit> {

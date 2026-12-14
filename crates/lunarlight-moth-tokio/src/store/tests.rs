@@ -18,7 +18,10 @@ async fn selected(store: &Store, select: &str) -> Vec<Vec<Value>> {
 async fn a_database_in_memory_answers_as_sqlite_and_is_gone_with_its_store() {
     let store = Store::open(&Backend::Memory).await.unwrap();
     assert_eq!(store.dialect(), Dialect::Sqlite);
-    assert_eq!(selected(&store, "SELECT 1 + 1").await, [[Value::Integer(2)]]);
+    assert_eq!(
+        selected(&store, "SELECT 1 + 1").await,
+        [[Value::Integer(2)]]
+    );
     assert_eq!(format!("{store:?}"), "Store { dialect: Sqlite, .. }");
 }
 

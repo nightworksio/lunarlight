@@ -91,7 +91,11 @@ mod tests {
             tokio::task::yield_now().await;
         }
         assert!(!finished.load(Ordering::SeqCst));
-        assert_eq!(Arc::strong_count(&finished), 1, "the task is gone, and what it held");
+        assert_eq!(
+            Arc::strong_count(&finished),
+            1,
+            "the task is gone, and what it held"
+        );
     }
 
     #[tokio::test]

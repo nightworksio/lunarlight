@@ -72,7 +72,11 @@ fn a_postgres_address_is_kept_as_a_secret() {
         "postgres://moth:hunter2@db/moth",
         "postgresql://moth:hunter2@db/moth",
     ] {
-        let Ok(Backend::Postgres { address: kept, options }) = backend(address) else {
+        let Ok(Backend::Postgres {
+            address: kept,
+            options,
+        }) = backend(address)
+        else {
             panic!("{address} names a Postgres server");
         };
         assert_eq!(kept.expose(), address);
@@ -108,7 +112,10 @@ fn an_address_of_no_database_this_host_opens_is_refused_by_the_secret_s_name() {
         ("postgres:db", Unaddressed::Unknown),
         ("sqlite:", Unaddressed::NoPath),
         ("sqlite://", Unaddressed::NoPath),
-        ("sqlite:app.db?mode=ro&password=hunter2", Unaddressed::Options),
+        (
+            "sqlite:app.db?mode=ro&password=hunter2",
+            Unaddressed::Options,
+        ),
     ] {
         let refused = backend(address).unwrap_err();
         assert_eq!(
@@ -119,7 +126,10 @@ fn an_address_of_no_database_this_host_opens_is_refused_by_the_secret_s_name() {
             }
         );
         assert_eq!(refused.kind(), "unaddressed");
-        assert_eq!(refused.to_string(), format!("[REDACTED:DATABASE_URL] {why}"));
+        assert_eq!(
+            refused.to_string(),
+            format!("[REDACTED:DATABASE_URL] {why}")
+        );
         assert!(!refused.to_string().contains("hunter2"));
         assert!(!format!("{refused:?}").contains("hunter2"));
     }

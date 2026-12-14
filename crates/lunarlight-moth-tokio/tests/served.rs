@@ -202,7 +202,13 @@ async fn a_request_is_answered_in_http_1_1_and_in_http_2() {
     assert_eq!(id.len(), 32, "{id}");
     assert!(id.bytes().all(|byte| byte.is_ascii_hexdigit()), "{id}");
     let notes = notes(&mut said);
-    assert!(notes.first().unwrap().starts_with("info listening on 127.0.0.1:"), "{notes:?}");
+    assert!(
+        notes
+            .first()
+            .unwrap()
+            .starts_with("info listening on 127.0.0.1:"),
+        "{notes:?}"
+    );
     assert_eq!(notes.last().unwrap(), "info stopped", "{notes:?}");
 }
 

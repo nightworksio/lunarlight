@@ -94,7 +94,9 @@ async fn until<C: Clock, T: Timer>(due: i64, clock: &C, timer: &T) {
         if left == 0 {
             return;
         }
-        timer.sleep(Duration::from_millis(left).min(LONGEST_WAIT)).await;
+        timer
+            .sleep(Duration::from_millis(left).min(LONGEST_WAIT))
+            .await;
     }
 }
 

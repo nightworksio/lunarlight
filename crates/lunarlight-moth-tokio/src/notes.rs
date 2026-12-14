@@ -68,7 +68,10 @@ mod tests {
         let (notes, written) = kept(None);
         notes.write(Level::Info, "listening on 127.0.0.1:8080");
         let written = written.lock().unwrap();
-        assert_eq!(*written, [host_line(None, Level::Info, "listening on 127.0.0.1:8080")]);
+        assert_eq!(
+            *written,
+            [host_line(None, Level::Info, "listening on 127.0.0.1:8080")]
+        );
         let [line] = written.as_slice() else {
             panic!("one line is written");
         };

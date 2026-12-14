@@ -30,7 +30,10 @@ async fn sigterm_stops_a_process_that_serves() {
         // The signals are listened for before the address is, so once the
         // process listens a signal stops it rather than ends it.
         let listening = said.recv().await.unwrap();
-        assert!(listening.starts_with("listening on 127.0.0.1:"), "{listening}");
+        assert!(
+            listening.starts_with("listening on 127.0.0.1:"),
+            "{listening}"
+        );
         signal_hook::low_level::raise(signal_hook::consts::SIGTERM).unwrap();
     };
     let (served, ()) = tokio::join!(serving, signalling);

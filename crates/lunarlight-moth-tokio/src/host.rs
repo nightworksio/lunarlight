@@ -82,8 +82,8 @@ impl Host {
     /// [`HostError::Visibility`] where its queues' messages would be claimed
     /// for less than a millisecond.
     pub async fn open(config: Config) -> Result<Self, HostError> {
-        let http = lunarlight_egress_reqwest::client(config.egress.clone())
-            .map_err(HostError::Egress)?;
+        let http =
+            lunarlight_egress_reqwest::client(config.egress.clone()).map_err(HostError::Egress)?;
         let sockets =
             lunarlight_egress_tokio::client(config.egress.clone()).map_err(HostError::Egress)?;
         let store = Store::open(&config.backend)
@@ -267,7 +267,16 @@ impl Host {
             let (app, told, notes) = (Arc::clone(&app), told.clone(), notes.clone());
             tasks.spawn(async move {
                 let stop = stopped(told);
-                jobs::run(&app, &name, &schedule, &SystemClock, &TokioTimer, stop, &notes).await;
+                jobs::run(
+                    &app,
+                    &name,
+                    &schedule,
+                    &SystemClock,
+                    &TokioTimer,
+                    stop,
+                    &notes,
+                )
+                .await;
             });
         }
         if let Some(queues) = queues {
