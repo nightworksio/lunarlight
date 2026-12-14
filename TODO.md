@@ -339,6 +339,8 @@ so `grep -rn 'Q4.6' TODO.md .docs/todo` finds any box:
 - [Q15 to Q18, the reviews of 2026-12-11 and 12](.docs/todo/review.md): what a
   hostile input reaches, answers that differ between languages, copies,
   and docs.
+- [Q19 and after, the reviews from 2026-12-13](.docs/todo/review-q19.md):
+  each pushed batch's review, and what the re-plan found.
 
 ---
 
