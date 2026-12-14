@@ -167,6 +167,22 @@ keyOf(fromHttp('rsa-pss-sha512') ?? 'RsaPssSha512'); // 'rsa'
   bound to, and the `Cipher` it is sealed with: `'AES-256-GCM'`, where it
   names none, or `'ChaCha20-Poly1305'` (`CIPHERS`, `cipherNamed`). The
   adapter package seals and opens the value.
+- `password.PasswordHash` is a password's hash as other programs write and
+  read it: Argon2id in the PHC string format, bcrypt in its modular crypt
+  form (`$2b$`, and `$2a$` and `$2y$` read and written back as they were),
+  and PBKDF2-SHA512 in a Qt program's `@ByteArray(salt:hash)`. `read` holds
+  a hash to `password.READING`'s bounds, each moved where its `Reading`
+  names it, with a Qt hash read at its `qtIterations`; `make` hashes a
+  `Secret` with a salt drawn from the host, `salted` with the one given,
+  and `verifies` checks a password, comparing in constant time; `written`
+  is the hash in its form, a `Secret`. `password.ARGON2ID` (OWASP's 19 MiB,
+  two passes, one lane), `password.BCRYPT` (cost 10) and
+  `password.QT_PBKDF2_SHA512` (100,000 iterations) are the defaults. bcrypt
+  makes no hash of a password past 72 bytes or holding a NUL. A
+  `password.PasswordError` names each refusal: `malformed`, `unsupported`,
+  `too_costly`, `invalid`, `too_long`, `nul_byte` or `unsalted`. PBKDF2 is
+  Web Crypto's; Argon2id and bcrypt, which no platform carries, are worked
+  out here, Blowfish's tables from π when bcrypt is first asked for.
 - `KeyError` says why a key is refused, by the kind every language names it
   with: `armour`, `encoding`, `json`, `unsupported`, `invalid` or
   `too_large`. It names the secret, never the key. `CryptoError` says why
@@ -183,7 +199,8 @@ most ten.
 
 The answers are those of `vectors/crypto/algorithm/`, `key/`, `ecdsa/`,
 `jwk-set/`, `jws/`, `x509/read/`, `vapid/key/`, `vapid/subject/`, `parts/`,
-`digest/`, `bucket/`, `rollout/`, `base64/`, `hex/` and `jwk-write/`;
+`digest/`, `bucket/`, `rollout/`, `base64/`, `hex/`, `jwk-write/` and
+`password/`;
 those of `sign/`, `verify/`, `seal/`, `open/`, `x509/chain/`, `x5c/` and
 `vapid/token/` are the adapter's. The sealed box is a port of the crate
 whose implementations are Rust's.

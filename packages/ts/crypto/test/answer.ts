@@ -1,6 +1,6 @@
 // What this package answers for a vector of `vectors/crypto/algorithm/`, `der/`, `der-tag/`, `der-write/`, `pem/`, `cose-key/`, `key/`,
 // `ecdsa/`, `jwk-set/`, `jws/`, `claims/`, `jwt/`, `x509/read/`, `vapid/key/`, `vapid/subject/`, `parts/`,
-// `digest/`, `hash/`, `bucket/`, `rollout/`, `base64/`, `hex/` and `jwk-write/`, here
+// `digest/`, `hash/`, `bucket/`, `rollout/`, `base64/`, `hex/`, `jwk-write/` and `password/`, here
 // and inside workerd, as the Rust crate's `tests/vectors.rs` describes them. Where a private key is read, its public half is worked out by WebCrypto, as the
 // Rust runner has the implementation of the ports work it out.
 
@@ -35,6 +35,7 @@ import {
     fromHttp,
     fromJws,
     httpNameOf,
+    password,
     jwsNameOf,
     jwtHeader,
     keyOf,
@@ -69,6 +70,14 @@ export async function answer(input: Fields): Promise<unknown> {
         fields(input, ['case', 'text']);
         const read = fromHex(text(input['text']));
         return read === undefined ? null : base64(read);
+    }
+    if (path.startsWith('password/make/')) {
+        fields(input, ['case', 'hashing', 'password', 'salt']);
+        return passwordMade(input);
+    }
+    if (path.startsWith('password/check/')) {
+        fields(input, ['case', 'written', 'password', 'reading']);
+        return passwordChecked(input);
     }
     if (path.startsWith('parts/')) {
         fields(input, ['case', 'framing', 'tag', 'parts']);
@@ -519,6 +528,54 @@ function unhex(written: string): Bytes {
     return Uint8Array.from({ length: written.length / 2 }, (_, at) =>
         Number.parseInt(written.slice(2 * at, 2 * at + 2), 16),
     );
+}
+
+/**
+ * What `password/make/` answers: the hash made, which checks the password it was made of and no
+ * other, and is read back as itself.
+ */
+async function passwordMade(input: Fields): Promise<string> {
+    const hashing = fields(input['hashing']) as unknown as password.Hashing;
+    const secret = Secret.of(text(input['password']));
+    const made = await password.PasswordHash.salted(hashing, secret, unhex(text(input['salt'])));
+    const other = Secret.of(`${secret.expose()}.`);
+    if (!(await made.verifies(secret)) || (await made.verifies(other))) {
+        throw new TypeError('the hash made does not check the password it was made of alone');
+    }
+    const written = made.written().expose();
+    const iterations =
+        hashing.name === 'qt-pbkdf2-sha512' ? { qtIterations: hashing.iterations } : {};
+    if (!password.PasswordHash.read(written, iterations).sameAs(made)) {
+        throw new TypeError('the hash made is not read back as itself');
+    }
+    return written;
+}
+
+/** The names `password/check/` gives the bounds a hash is read within, and their names here. */
+const BOUNDS = {
+    memory: 'memory',
+    passes: 'passes',
+    lanes: 'lanes',
+    cost: 'cost',
+    qt_iterations: 'qtIterations',
+} as const;
+
+/**
+ * What `password/check/` answers: how the hash was made, whether the password checks against it,
+ * and the hash written back.
+ */
+async function passwordChecked(input: Fields): Promise<unknown> {
+    const given = fields(input['reading'] ?? {}, Object.keys(BOUNDS));
+    const reading: Record<string, number> = {};
+    for (const [name, value] of Object.entries(given)) {
+        reading[BOUNDS[name as keyof typeof BOUNDS]] = Number(value);
+    }
+    const read = password.PasswordHash.read(text(input['written']), reading);
+    return {
+        hashing: read.hashing(),
+        verifies: await read.verifies(Secret.of(text(input['password']))),
+        written: read.written().expose(),
+    };
 }
 
 /** What a vector does not hold, which no answer is made of. */

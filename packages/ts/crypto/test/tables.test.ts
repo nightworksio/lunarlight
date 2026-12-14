@@ -3,7 +3,14 @@
 import { expect, test } from 'vitest';
 
 import { tables } from '../../tools/files.ts';
-import { Limits, ML_DSA_44_LENGTH, ML_DSA_65_LENGTH, ML_DSA_87_LENGTH, der } from '../src/index.ts';
+import {
+    Limits,
+    ML_DSA_44_LENGTH,
+    ML_DSA_65_LENGTH,
+    ML_DSA_87_LENGTH,
+    der,
+    password,
+} from '../src/index.ts';
 
 test('the default limits are the Rust crate’s', () => {
     const limits = new Limits();
@@ -20,4 +27,27 @@ test('an ML-DSA key is as long, and a tag number as large, as the Rust crate rea
         ml_dsa_87: ML_DSA_87_LENGTH,
     });
     expect(tables('crypto')['MOST_TAG_NUMBER']).toBe(der.MOST_TAG_NUMBER);
+});
+
+test('a password’s hash is made and read within the bounds the Rust crate holds it to', () => {
+    const { ARGON2ID, BCRYPT, QT_PBKDF2_SHA512, READING } = password;
+    expect(tables('crypto')['PASSWORD']).toEqual({
+        argon2id: { lanes: ARGON2ID.lanes, memory: ARGON2ID.memory, passes: ARGON2ID.passes },
+        bcrypt_cost: BCRYPT.cost,
+        bcrypt_most_bytes: password.BCRYPT_MOST_BYTES,
+        fewest_hash_bytes: password.FEWEST_HASH_BYTES,
+        fewest_salt_bytes: password.FEWEST_SALT_BYTES,
+        most_hash_bytes: password.MOST_HASH_BYTES,
+        most_salt_bytes: password.MOST_SALT_BYTES,
+        most_written_bytes: password.MOST_WRITTEN_BYTES,
+        qt_iterations: QT_PBKDF2_SHA512.iterations,
+        reading: {
+            cost: READING.cost,
+            lanes: READING.lanes,
+            memory: READING.memory,
+            passes: READING.passes,
+            qt_iterations: READING.qtIterations,
+        },
+        salt_length: password.SALT_LENGTH,
+    });
 });
