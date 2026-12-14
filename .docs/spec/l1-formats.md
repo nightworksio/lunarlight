@@ -329,7 +329,8 @@ others are in [L1 values](l1.md).
   depth (128), the documents (256) and schemas (10,000), each pattern's
   instructions (2,000), how deep a check applies schemas within each other
   (256), and the work of one check (10,000,000: each schema applied, each
-  pair of values compared, and each pattern's instructions for every
+  pair of values compared, a string looked up among an `enum`'s strings
+  at once counted as one, and each pattern's instructions for every
   character searched).
 - `model` reads the schema into types: every `$defs` member is a named
   type, and so is every named document that says more than its `$defs`,
