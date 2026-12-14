@@ -10,13 +10,13 @@ whose one argument is the failure as JSON, ``{"kind", "message", "detail"}``.
 from __future__ import annotations
 
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import Any, Final, NamedTuple
 
 from lunarlight_native import _native
 from lunarlight_native._native import Failure
 
-__all__ = ["VERSION", "Failure", "Failed", "asked", "carried", "failed", "require"]
+__all__ = ["VERSION", "Failed", "Failure", "Fault", "asked", "carried", "error", "failed", "require"]
 
 VERSION: Final = "0.0.0"
 """The version of this build. A package refuses a build of another version."""
@@ -36,6 +36,26 @@ def failed(failure: Failure) -> Failed:
     """What ``failure`` says, read from the JSON it carries."""
     said = json.loads(failure.args[0])
     return Failed(said["kind"], said["message"], said["detail"])
+
+
+class Fault(RuntimeError):
+    """The library broke off where it panicked: a fault of its own, which no
+    input should cause, and which is reported rather than taken down with
+    the process."""
+
+
+def error(failure: Failure, kinds: Mapping[str, Callable[[Failed], Exception]]) -> Exception:
+    """The exception a package raises for ``failure``: the one ``kinds``
+    makes of its kind, a :class:`Fault` where the library panicked, and a
+    ``ValueError`` where the request itself could not be read, which a
+    package's own types keep from happening."""
+    said = failed(failure)
+    made = kinds.get(said.kind)
+    if made is not None:
+        return made(said)
+    if said.kind == "fault":
+        return Fault(said.message)
+    return ValueError(said.message)
 
 
 def carried() -> dict[str, str]:
