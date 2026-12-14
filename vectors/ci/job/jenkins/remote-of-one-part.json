@@ -25,7 +25,7 @@
         "pipeline": "app",
         "pull_request": null,
         "ref": "refs/heads/main",
-        "repository": "app",
+        "repository": null,
         "summary_file": null,
         "tag": null,
         "url": "https://jenkins.example/job/app/5/"
