@@ -1,0 +1,21 @@
+{
+  "component": "http",
+  "case": "local/admits/refused/a-port-past-16-bits",
+  "input": {
+    "listening": {
+      "port": 8080,
+      "encrypted": false,
+      "beyond": false,
+      "names": []
+    },
+    "headers": [
+      [
+        "Host",
+        "localhost:99999"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "host"
+  }
+}

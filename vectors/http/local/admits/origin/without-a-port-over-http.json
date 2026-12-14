@@ -1,0 +1,25 @@
+{
+  "component": "http",
+  "case": "local/admits/origin/without-a-port-over-http",
+  "input": {
+    "listening": {
+      "port": 80,
+      "encrypted": false,
+      "beyond": false,
+      "names": []
+    },
+    "headers": [
+      [
+        "Host",
+        "localhost"
+      ],
+      [
+        "Origin",
+        "http://localhost"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": true
+  }
+}

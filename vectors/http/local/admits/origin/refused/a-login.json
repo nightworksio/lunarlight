@@ -1,0 +1,25 @@
+{
+  "component": "http",
+  "case": "local/admits/origin/refused/a-login",
+  "input": {
+    "listening": {
+      "port": 8080,
+      "encrypted": false,
+      "beyond": false,
+      "names": []
+    },
+    "headers": [
+      [
+        "Host",
+        "localhost:8080"
+      ],
+      [
+        "Origin",
+        "http://user@localhost:8080"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "origin"
+  }
+}

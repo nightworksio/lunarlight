@@ -1,0 +1,21 @@
+{
+  "component": "http",
+  "case": "local/admits/refused/an-address-on-the-network",
+  "input": {
+    "listening": {
+      "port": 8080,
+      "encrypted": false,
+      "beyond": false,
+      "names": []
+    },
+    "headers": [
+      [
+        "Host",
+        "192.168.1.20:8080"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "host"
+  }
+}

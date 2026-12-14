@@ -1,0 +1,21 @@
+{
+  "component": "http",
+  "case": "local/admits/here/localhost-in-capitals",
+  "input": {
+    "listening": {
+      "port": 8080,
+      "encrypted": false,
+      "beyond": false,
+      "names": []
+    },
+    "headers": [
+      [
+        "Host",
+        "LOCALHOST:8080"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": true
+  }
+}

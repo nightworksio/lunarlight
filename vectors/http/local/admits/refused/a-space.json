@@ -1,0 +1,21 @@
+{
+  "component": "http",
+  "case": "local/admits/refused/a-space",
+  "input": {
+    "listening": {
+      "port": 8080,
+      "encrypted": false,
+      "beyond": false,
+      "names": []
+    },
+    "headers": [
+      [
+        "Host",
+        "local host:8080"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "host"
+  }
+}

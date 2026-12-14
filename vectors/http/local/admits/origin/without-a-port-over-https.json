@@ -1,0 +1,25 @@
+{
+  "component": "http",
+  "case": "local/admits/origin/without-a-port-over-https",
+  "input": {
+    "listening": {
+      "port": 443,
+      "encrypted": false,
+      "beyond": false,
+      "names": []
+    },
+    "headers": [
+      [
+        "Host",
+        "localhost:443"
+      ],
+      [
+        "Origin",
+        "https://localhost"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": true
+  }
+}

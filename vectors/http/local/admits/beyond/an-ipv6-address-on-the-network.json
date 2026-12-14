@@ -1,0 +1,21 @@
+{
+  "component": "http",
+  "case": "local/admits/beyond/an-ipv6-address-on-the-network",
+  "input": {
+    "listening": {
+      "port": 8443,
+      "encrypted": true,
+      "beyond": true,
+      "names": []
+    },
+    "headers": [
+      [
+        "Host",
+        "[2001:db8::1]:8443"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": true
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "component": "http",
+  "case": "local/admits/here/another-ipv4-loopback-address",
+  "input": {
+    "listening": {
+      "port": 8080,
+      "encrypted": false,
+      "beyond": false,
+      "names": []
+    },
+    "headers": [
+      [
+        "Host",
+        "127.8.9.1:8080"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": true
+  }
+}

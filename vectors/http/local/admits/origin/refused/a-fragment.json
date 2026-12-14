@@ -1,0 +1,25 @@
+{
+  "component": "http",
+  "case": "local/admits/origin/refused/a-fragment",
+  "input": {
+    "listening": {
+      "port": 8080,
+      "encrypted": false,
+      "beyond": false,
+      "names": []
+    },
+    "headers": [
+      [
+        "Host",
+        "localhost:8080"
+      ],
+      [
+        "Origin",
+        "http://localhost:8080#x"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "origin"
+  }
+}

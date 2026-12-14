@@ -1,0 +1,21 @@
+{
+  "component": "http",
+  "case": "local/admits/beyond/localhost",
+  "input": {
+    "listening": {
+      "port": 8443,
+      "encrypted": true,
+      "beyond": true,
+      "names": []
+    },
+    "headers": [
+      [
+        "Host",
+        "localhost:8443"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": true
+  }
+}

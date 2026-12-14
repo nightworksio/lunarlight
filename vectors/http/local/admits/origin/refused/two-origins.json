@@ -1,0 +1,29 @@
+{
+  "component": "http",
+  "case": "local/admits/origin/refused/two-origins",
+  "input": {
+    "listening": {
+      "port": 8080,
+      "encrypted": false,
+      "beyond": false,
+      "names": []
+    },
+    "headers": [
+      [
+        "Host",
+        "localhost:8080"
+      ],
+      [
+        "Origin",
+        "http://localhost:8080"
+      ],
+      [
+        "origin",
+        "http://localhost:8080"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "origin"
+  }
+}

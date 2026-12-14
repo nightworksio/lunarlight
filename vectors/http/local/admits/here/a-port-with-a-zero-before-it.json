@@ -1,0 +1,21 @@
+{
+  "component": "http",
+  "case": "local/admits/here/a-port-with-a-zero-before-it",
+  "input": {
+    "listening": {
+      "port": 8080,
+      "encrypted": false,
+      "beyond": false,
+      "names": []
+    },
+    "headers": [
+      [
+        "Host",
+        "localhost:08080"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": true
+  }
+}

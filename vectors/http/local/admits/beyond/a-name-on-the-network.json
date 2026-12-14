@@ -1,0 +1,21 @@
+{
+  "component": "http",
+  "case": "local/admits/beyond/a-name-on-the-network",
+  "input": {
+    "listening": {
+      "port": 8443,
+      "encrypted": true,
+      "beyond": true,
+      "names": []
+    },
+    "headers": [
+      [
+        "Host",
+        "box.lan:8443"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "host"
+  }
+}

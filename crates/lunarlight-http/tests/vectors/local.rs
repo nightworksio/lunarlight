@@ -1,0 +1,39 @@
+//! The `local/` cases: a request held to where a local API listens, as the
+//! head of `vectors.rs` describes them.
+
+use lunarlight_http::local::Listening;
+use lunarlight_http::{Headers, HostName};
+use serde::Deserialize;
+use serde_json::{Value as Json, json};
+
+use crate::runner::Input;
+
+/// Where the API of a case listens.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Place {
+    pub(crate) port: u16,
+    pub(crate) encrypted: bool,
+    pub(crate) beyond: bool,
+    pub(crate) names: Vec<String>,
+}
+
+/// The answer to a vector below `local/`.
+pub(crate) fn answer(input: &Input) -> Json {
+    let place = input.listening.as_ref().expect("the vector names where it listens");
+    let mut listening = Listening::here(place.port);
+    if place.encrypted {
+        listening = listening.encrypted();
+    }
+    if place.beyond {
+        listening = listening.beyond();
+    }
+    for name in &place.names {
+        listening = listening.named(HostName::new(name).expect("a name it answers to is one"));
+    }
+    let headers = Headers::received(input.headers.clone().expect("the vector names headers"));
+    match listening.admits(&headers) {
+        Ok(()) => json!({ "ok": true }),
+        Err(refused) => json!({ "error": refused.kind() }),
+    }
+}

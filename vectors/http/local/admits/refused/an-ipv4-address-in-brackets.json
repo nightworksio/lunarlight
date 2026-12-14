@@ -1,0 +1,21 @@
+{
+  "component": "http",
+  "case": "local/admits/refused/an-ipv4-address-in-brackets",
+  "input": {
+    "listening": {
+      "port": 8080,
+      "encrypted": false,
+      "beyond": false,
+      "names": []
+    },
+    "headers": [
+      [
+        "Host",
+        "[127.0.0.1]:8080"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "host"
+  }
+}

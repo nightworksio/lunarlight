@@ -1,0 +1,21 @@
+{
+  "component": "http",
+  "case": "local/admits/refused/a-name-that-ends-in-localhost",
+  "input": {
+    "listening": {
+      "port": 8080,
+      "encrypted": false,
+      "beyond": false,
+      "names": []
+    },
+    "headers": [
+      [
+        "Host",
+        "notlocalhost:8080"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "host"
+  }
+}

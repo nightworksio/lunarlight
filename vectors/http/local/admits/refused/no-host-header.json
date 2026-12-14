@@ -1,0 +1,16 @@
+{
+  "component": "http",
+  "case": "local/admits/refused/no-host-header",
+  "input": {
+    "listening": {
+      "port": 8080,
+      "encrypted": false,
+      "beyond": false,
+      "names": []
+    },
+    "headers": []
+  },
+  "expect": {
+    "error": "host"
+  }
+}

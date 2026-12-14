@@ -1,0 +1,21 @@
+{
+  "component": "http",
+  "case": "local/admits/here/a-name-under-localhost-in-another-case",
+  "input": {
+    "listening": {
+      "port": 8080,
+      "encrypted": false,
+      "beyond": false,
+      "names": []
+    },
+    "headers": [
+      [
+        "Host",
+        "a.b.Localhost:8080"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": true
+  }
+}

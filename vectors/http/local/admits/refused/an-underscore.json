@@ -1,0 +1,21 @@
+{
+  "component": "http",
+  "case": "local/admits/refused/an-underscore",
+  "input": {
+    "listening": {
+      "port": 8080,
+      "encrypted": false,
+      "beyond": false,
+      "names": []
+    },
+    "headers": [
+      [
+        "Host",
+        "a_b.localhost:8080"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "host"
+  }
+}

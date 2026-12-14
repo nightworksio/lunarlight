@@ -1,0 +1,21 @@
+{
+  "component": "http",
+  "case": "local/admits/refused/a-short-ipv4-address",
+  "input": {
+    "listening": {
+      "port": 8080,
+      "encrypted": false,
+      "beyond": false,
+      "names": []
+    },
+    "headers": [
+      [
+        "Host",
+        "127.1:8080"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "host"
+  }
+}

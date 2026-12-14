@@ -1,0 +1,21 @@
+{
+  "component": "http",
+  "case": "local/admits/port/a-host-without-a-port-is-not-443-over-http",
+  "input": {
+    "listening": {
+      "port": 443,
+      "encrypted": false,
+      "beyond": false,
+      "names": []
+    },
+    "headers": [
+      [
+        "Host",
+        "localhost"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "host"
+  }
+}

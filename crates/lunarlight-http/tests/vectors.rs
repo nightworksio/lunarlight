@@ -299,6 +299,14 @@
 //!   `range/content/` holds it, or `{ "error" }`: `partial`, `whole`,
 //!   `unsatisfiable`, `status`, `content_range` or `other_part`.
 //!
+//! A case of `local/admits/` is a request held to where a local API
+//! listens: `input` has `listening`, `{ "port", "encrypted", "beyond",
+//! "names" }`, its port, whether it is served over TLS, whether it is
+//! offered past this machine and the names it answers to besides
+//! loopback's, and `headers`, the request's. `expect` is `{ "ok": true }`
+//! where it is let through, and `{ "error" }`, `host` or `origin`, where
+//! it is refused.
+//!
 //! A case of `proxy/` is what a proxy in front of a server says.
 //!
 //! - `proxy/client/…`: `input` has `peer`, the address that connected,
@@ -325,6 +333,10 @@ mod poll;
 #[cfg(test)]
 #[path = "vectors/cookie.rs"]
 mod cookie;
+
+#[cfg(test)]
+#[path = "vectors/local.rs"]
+mod local;
 
 #[cfg(test)]
 #[path = "vectors/proxy.rs"]
@@ -415,6 +427,7 @@ mod runner {
         pub(crate) asked: Option<String>,
         pub(crate) peer: Option<String>,
         pub(crate) trusted: Option<Vec<String>>,
+        pub(crate) listening: Option<crate::local::Place>,
     }
 
     /// The answer to a vector of `case`, as a vector holds it.
@@ -689,6 +702,7 @@ mod runner {
             "media" => media(input),
             "percent" => percent(case, input),
             "poll" => crate::poll::answer(input),
+            "local" => crate::local::answer(input),
             "proxy" => crate::proxy::answer(case, input),
             "range" => crate::range::answer(case, input),
             "token" => {

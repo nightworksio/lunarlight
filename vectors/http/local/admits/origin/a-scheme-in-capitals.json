@@ -1,0 +1,25 @@
+{
+  "component": "http",
+  "case": "local/admits/origin/a-scheme-in-capitals",
+  "input": {
+    "listening": {
+      "port": 8080,
+      "encrypted": false,
+      "beyond": false,
+      "names": []
+    },
+    "headers": [
+      [
+        "Host",
+        "localhost:8080"
+      ],
+      [
+        "Origin",
+        "HTTP://127.0.0.1:8080"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": true
+  }
+}

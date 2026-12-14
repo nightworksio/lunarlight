@@ -1,0 +1,25 @@
+{
+  "component": "http",
+  "case": "local/admits/origin/refused/without-a-port-names-its-own-scheme",
+  "input": {
+    "listening": {
+      "port": 443,
+      "encrypted": false,
+      "beyond": false,
+      "names": []
+    },
+    "headers": [
+      [
+        "Host",
+        "localhost:443"
+      ],
+      [
+        "Origin",
+        "http://localhost"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "origin"
+  }
+}

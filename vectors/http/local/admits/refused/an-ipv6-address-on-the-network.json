@@ -1,0 +1,21 @@
+{
+  "component": "http",
+  "case": "local/admits/refused/an-ipv6-address-on-the-network",
+  "input": {
+    "listening": {
+      "port": 8080,
+      "encrypted": false,
+      "beyond": false,
+      "names": []
+    },
+    "headers": [
+      [
+        "Host",
+        "[2001:db8::1]:8080"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "host"
+  }
+}
