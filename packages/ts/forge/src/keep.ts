@@ -11,7 +11,7 @@ import {
     run,
 } from '@nightworksio/lunarlight-http';
 
-import type { Repository } from './api.ts';
+import type { Repository } from './repository.ts';
 import { checked } from './answer.ts';
 import { bodyOf } from './body.ts';
 import { Comment } from './items.ts';

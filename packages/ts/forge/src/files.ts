@@ -16,7 +16,7 @@ import {
 } from '@nightworksio/lunarlight-http';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
-import type { Repository } from './api.ts';
+import type { Repository } from './repository.ts';
 import { checked, checkedBody, written } from './answer.ts';
 import { type Sent, bodyOf } from './body.ts';
 import { ForgeError } from './error.ts';

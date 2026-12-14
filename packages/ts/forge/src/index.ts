@@ -63,15 +63,8 @@
  * what the forge said is kept with anything that reads as a credential withheld.
  */
 
-export {
-    MOST_GITLAB_NAMES,
-    MOST_PATH,
-    Api,
-    NewIssue,
-    NewPull,
-    NewRelease,
-    Repository,
-} from './api.ts';
+export { MOST_GITLAB_NAMES, MOST_PATH, Api, NewIssue, NewPull, NewRelease } from './api.ts';
+export { Repository } from './repository.ts';
 export { MOST_SAID } from './answer.ts';
 export {
     APP_JWT_BACKDATED,
