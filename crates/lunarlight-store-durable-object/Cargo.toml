@@ -25,9 +25,11 @@ wasm-bindgen.workspace = true
 # What a Worker waits on as the object answers its call.
 wasm-bindgen-futures.workspace = true
 
-# The suite, inside workerd, and the test that runs it there.
+# The suites, inside workerd, and the test that runs them there: those of
+# every SQL database and of a key-value store kept in a table, which holds
+# it to those of a lease and of limits on requests coming in.
 [dev-dependencies]
-lunarlight-testkit.workspace = true
+lunarlight-testkit = { workspace = true, features = ["lease", "limit"] }
 
 # Not where the worker is built, which has no C compiler.
 [target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
