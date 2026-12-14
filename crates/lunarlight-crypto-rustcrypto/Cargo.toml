@@ -15,7 +15,7 @@ publish.workspace = true
 # big numbers each cost a module that must stay small more than it can
 # spare. HMAC is always there. An algorithm whose feature is off is
 # answered as one that is not carried out here.
-default = ["ecdh", "ecdsa", "ed25519", "ml-dsa", "push", "rsa", "seal", "sealed-box"]
+default = ["ecdh", "ecdsa", "ed25519", "ml-dsa", "pkcs12", "push", "rsa", "seal", "sealed-box"]
 # Elliptic curve Diffie-Hellman on P-256, with the arithmetic its ECDSA is
 # made with.
 ecdh = ["dep:lunarlight-secret", "dep:p256", "dep:zeroize"]
@@ -25,6 +25,10 @@ ecdsa = ["dep:ecdsa", "dep:p256", "dep:p384"]
 ed25519 = ["dep:ed25519-dalek"]
 # ML-DSA-44, ML-DSA-65 and ML-DSA-87 (FIPS 204), checked and never made.
 ml-dsa = ["dep:ml-dsa"]
+# A certificate and its key written in a PKCS#12 bundle, encrypted with
+# AES-256-CBC under a key PBKDF2 derives. The key's public half is worked
+# out by the family of algorithms it is of, which the build turns on beside.
+pkcs12 = ["dep:aes-gcm", "dep:lunarlight-secret", "dep:pbkdf2", "dep:zeroize"]
 # RSA, with PKCS#1 v1.5 and PSS padding.
 rsa = ["dep:rsa"]
 # RSA PKCS#1 v1.5 over SHA-1, checked and never made, and off unless a
@@ -49,7 +53,8 @@ sealed-box = [
 ]
 
 [dependencies]
-# What a sealed value and a coded body are written with.
+# What a sealed value and a coded body are written with, and the AES it is
+# built on, which a PKCS#12 bundle is encrypted with in CBC.
 aes-gcm = { workspace = true, optional = true }
 # The nonce of a sealed box.
 blake2 = { workspace = true, optional = true }
@@ -75,6 +80,8 @@ lunarlight-rand.workspace = true
 lunarlight-secret = { workspace = true, optional = true }
 p256 = { workspace = true, optional = true }
 p384 = { workspace = true, optional = true }
+# The key a PKCS#12 bundle is encrypted under, derived from its password.
+pbkdf2 = { workspace = true, optional = true }
 # The tag of a sealed box.
 poly1305 = { workspace = true, optional = true }
 # With the reader of a PKCS#8 key.
@@ -95,9 +102,10 @@ zeroize = { workspace = true, optional = true }
 # Reading the published examples the tests are held to.
 base64.workspace = true
 lunarlight-secret.workspace = true
-# A source of random bytes a test chose, futures polled with no runtime, and
-# the suites every implementation of the ports passes.
-lunarlight-testkit = { workspace = true, features = ["crypto", "described", "rand"] }
+# A source of random bytes a test chose, futures polled with no runtime, the
+# suites every implementation of the ports passes, and the tables the twin
+# reads, written.
+lunarlight-testkit = { workspace = true, features = ["crypto", "described", "rand", "tables"] }
 serde_json.workspace = true
 
 [lints]

@@ -20,6 +20,13 @@
 //! [`RustCrypto::sealed_push`], [`RustCrypto::opened_push`],
 //! [`RustCrypto::sealed_coded`] and [`RustCrypto::opened_coded`].
 //!
+//! Beside the ports it writes a certificate and its private key in a
+//! PKCS#12 bundle ([`RustCrypto::bundled`]), as a server that takes the two
+//! as one file reads it: encrypted as OpenSSL writes one by default, with
+//! AES-256-CBC under keys PBKDF2 derives from a password that may be empty,
+//! and held to an HMAC-SHA256, its salts and IVs drawn from the same
+//! [`Random`](lunarlight_rand::Random).
+//!
 //! # What it takes, and what it refuses
 //!
 //! - RSA keys from [`FEWEST_RSA_BITS`] to [`MOST_RSA_BITS`] bits, with an odd
@@ -61,10 +68,11 @@
 //!
 //! Each family of algorithms is a feature, all on by default but one:
 //! `rsa`, `ecdsa`, `ed25519`, `ml-dsa`, `seal` for sealing, `sealed-box`
-//! for libsodium's sealed box, `ecdh` for the key agreement and `push` for
-//! the content coding and Web Push, each of the last three a build without
-//! it does not carry out at all. A build that turns one off leaves its
-//! arithmetic out, and answers its algorithms as
+//! for libsodium's sealed box, `ecdh` for the key agreement, `push` for
+//! the content coding and Web Push, and `pkcs12` for the bundle, each of
+//! the last four a build without it does not carry out at all. A build
+//! that turns one off leaves its arithmetic out, and answers its algorithms
+//! as
 //! [`CryptoError::Unsupported`](lunarlight_crypto::CryptoError::Unsupported).
 //! HMAC is always there. `sha1`, which checks RSA over SHA-1, is off unless
 //! a build opts in: SHA-1's collisions are within reach, and what still
@@ -82,6 +90,8 @@ mod ed25519;
 mod keys;
 #[cfg(feature = "ml-dsa")]
 mod ml_dsa;
+#[cfg(feature = "pkcs12")]
+mod pkcs12;
 #[cfg(feature = "push")]
 mod push;
 #[cfg(feature = "rsa")]
@@ -92,12 +102,18 @@ mod sealed_box;
 #[cfg(feature = "seal")]
 mod sealing;
 mod signing;
+#[cfg(test)]
+mod tables;
 mod verifying;
 
 use std::fmt;
 
 #[cfg(feature = "rsa")]
 pub use keys::{FEWEST_RSA_BITS, KEPT, MOST_RSA_BITS};
+#[cfg(feature = "pkcs12")]
+pub use pkcs12::{
+    BundleError, Bundling, MOST_PKCS12_ITERATIONS, PKCS12_ITERATIONS, PKCS12_SALT_LENGTH,
+};
 
 /// Signs, verifies and seals in pure Rust.
 ///

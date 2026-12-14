@@ -2124,6 +2124,7 @@ dependencies = [
  "ml-dsa",
  "p256",
  "p384",
+ "pbkdf2",
  "poly1305",
  "rsa",
  "salsa20",

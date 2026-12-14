@@ -1,0 +1,7 @@
+{
+  "PKCS12": {
+    "iterations": 10000,
+    "most_iterations": 100000,
+    "salt_length": 16
+  }
+}
