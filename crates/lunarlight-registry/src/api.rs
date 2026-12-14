@@ -320,11 +320,7 @@ impl Api {
             Some(Access::Exchanged { token, .. }) => token.name(),
             Some(Access::Sent(_)) | None => None,
         };
-        let token = match named {
-            Some(name) => Secret::named(name, token),
-            None => Secret::new(token),
-        };
-        Credential::new(token).map_err(|_| Error::new(Kind::NoToken))
+        Credential::new(Secret::named_if(named, token)).map_err(|_| Error::new(Kind::NoToken))
     }
 }
 
