@@ -187,6 +187,9 @@ fn kept_for_good(text: String) -> &'static str {
 /// `title`, `status`, `detail` (what happened), `code`, `means`, `todo`,
 /// `severity`, and `retry_after` and `cause` where it has them. Its
 /// `detail` here is no member of it: it is for whoever runs the service.
+/// It is the crate's own text, its escapes and the order of its members
+/// as every language writes them: a value of JSON made of it would write
+/// its members in the order of their keys.
 ///
 /// # Errors
 ///
@@ -194,8 +197,10 @@ fn kept_for_good(text: String) -> &'static str {
 /// above, or a code of it is refused.
 pub fn document(problem: &str) -> Result<String, Failure> {
     let problem = read::<Written>(problem)?.problem()?;
-    Ok(written(
-        &json!({ "document": problem, "exit": problem.exit() }),
+    Ok(format!(
+        "{{\"document\":{},\"exit\":{}}}",
+        problem.document(),
+        problem.exit()
     ))
 }
 
@@ -358,6 +363,16 @@ mod tests {
         let plain = answer(&document(&problem("ACME_E0003", "x").to_string()).unwrap());
         assert_eq!(plain["exit"], 1);
         assert!(plain["document"].get("retry_after").is_none());
+        // The crate's own text, its members in its order, and not in the
+        // order of their keys.
+        let text = document(&problem("ACME_E0003", "x").to_string()).unwrap();
+        assert!(
+            text.starts_with(
+                r#"{"document":{"type":"https://acme.example/errors#acme_e0003","title""#
+            ),
+            "{text}"
+        );
+        assert!(text.ends_with(r#""severity":"error"},"exit":1}"#), "{text}");
     }
 
     #[test]
