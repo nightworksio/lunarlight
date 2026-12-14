@@ -837,7 +837,9 @@ describe('a TOML value reached by a dotted path', () => {
         for (const nothing of [['server', 'ratio'], ['server', 'list'], ['server'], ['missing']]) {
             expect(get('toml', text, nothing)).toBeUndefined();
         }
-        expect(thrown(() => get('toml', '', ['a', ''])).kind).toBe('path');
+        // TOML's empty key is a step like any other.
+        expect(get('toml', '"" = 1\n[t]\n"" = \'a\'\n', ['t', ''])).toBe('a');
+        expect(set('toml', '"" = 1\n', [''], '2')).toBe('"" = 2\n');
         const duplicate = thrown(() => get('toml', 'a = 1\na = 2\n', ['a']));
         expect([duplicate.kind, duplicate.line]).toEqual(['duplicate_key', 2]);
     });

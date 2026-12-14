@@ -56,10 +56,11 @@ export function dotted(path: string): string[] {
  * joined by `/` as Qt names a group within a group; a path of one step is a key in no section,
  * which Qt writes under `[General]`. In a `.env` file the one step is the key. In TOML each step is
  * a key of a table, or the index of an item of an array or of an array of tables, as {@link Toml}
- * follows one.
+ * follows one, and TOML's empty key `""` is a step like any other, so that the path of an error
+ * about a setting is one `get` reaches it by.
  *
- * @throws {ConfigError} `path` for a path with an empty step or a number of steps the format has no
- * place for; whatever the format's reader refuses the file for
+ * @throws {ConfigError} `path` for a path with an empty step, but in TOML, or a number of steps the
+ * format has no place for; whatever the format's reader refuses the file for
  */
 export function get(
     format: Format,
@@ -81,7 +82,7 @@ function got(
     path: readonly string[],
     limits: Limits,
 ): string | undefined {
-    checked(path);
+    checked(format, path);
     if (format === 'dotenv') {
         return Dotenv.read(text, limits).get(only(path))?.text;
     }
@@ -172,7 +173,7 @@ function written(
     value: string,
     limits: Limits,
 ): string {
-    checked(path);
+    checked(format, path);
     if (format === 'dotenv') {
         const file = Dotenv.read(text, limits);
         file.put(only(path), value);
@@ -237,8 +238,9 @@ function at(node: Node, path: readonly string[]): Node | undefined {
     return reached;
 }
 
-function checked(path: readonly string[]): void {
-    if (path.includes('')) {
+/** Refuses a path with an empty step, but in TOML, which reads the empty key `""` as any other. */
+function checked(format: Format, path: readonly string[]): void {
+    if (format !== 'toml' && path.includes('')) {
         throw new ConfigError('path');
     }
 }
