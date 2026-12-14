@@ -8,13 +8,17 @@ use Closure;
 use Lunarlight\Json\JsonError;
 use Lunarlight\Json\Limits as JsonLimits;
 use Lunarlight\Json\Reason;
+use Lunarlight\JsonLd\Block;
 use Lunarlight\JsonLd\Duration;
 use Lunarlight\JsonLd\DurationError;
 use Lunarlight\JsonLd\DurationReason;
 use Lunarlight\JsonLd\Limits;
+use Lunarlight\JsonLd\Node;
 use Lunarlight\JsonLd\Options;
 use Lunarlight\JsonLd\Page;
 use Lunarlight\JsonLd\Script;
+use Lunarlight\JsonLd\Skipped;
+use Lunarlight\JsonLd\Stop;
 use Lunarlight\Tests\Support\Tables;
 use PHPUnit\Framework\TestCase;
 use Throwable;
@@ -166,6 +170,8 @@ final class JsonLdClassesTest extends TestCase
             $skipped[0]->limit,
         ]);
         self::assertSame(Reason::Unexpected, $skipped[0]->reason());
+        $later = Page::read(self::OPEN . "{\n\"a\":1,}</script>")->skipped();
+        self::assertSame([8, 2], [$later[0]->at, $later[0]->textLine], 'a line is counted from 1');
         $json = new Limits()->json(new JsonLimits()->bytes(4)->depth(8));
         $large = Page::read(self::OPEN . '[1, 2]</script>', new Options()->limits($json))->skipped();
         self::assertSame([Reason::TooLarge, 4], [$large[0]->reason, $large[0]->limit]);
@@ -183,8 +189,8 @@ final class JsonLdClassesTest extends TestCase
         self::assertSame(['Recipe'], $recipe->types());
         self::assertTrue($recipe->is('Recipe') && $recipe->is('http://schema.org/Recipe') && !$recipe->is('recipe'));
         self::assertSame(
-            [1, '/a', ['a'], ['Thing', 'HowTo']],
-            [$part->depth, $part->pointer(), $part->path(), $part->types()],
+            [1, 22, 68, '/a', ['a'], ['Thing', 'HowTo']],
+            [$part->depth, $part->start, $part->end, $part->pointer(), $part->path(), $part->types()],
         );
         self::assertSame('{"@type":["Thing","https://schema.org/HowTo"]}', $part->json());
         self::assertCount(1, Page::read($html, new Options()->limits(new Limits()->depth(0)))->nodes());
@@ -277,6 +283,23 @@ final class JsonLdClassesTest extends TestCase
         self::assertSame([Reason::TooDeep, 1], [$deep->reason, $deep->limit]);
     }
 
+    public function testWhatOnlyTheExtensionMakesIsNotMadeElsewhere(): void
+    {
+        $classes = [
+            Page::class,
+            Block::class,
+            Stop::class,
+            Skipped::class,
+            Node::class,
+            Script::class,
+            DurationError::class,
+        ];
+        foreach ($classes as $class) {
+            $scope = self::class;
+            self::assertSame("Call to private {$class}::__construct() from scope {$scope}", self::made($class));
+        }
+    }
+
     /** What `call` throws, or a failure where it throws nothing. */
     private static function refusal(Closure $call): Throwable
     {
@@ -286,5 +309,13 @@ final class JsonLdClassesTest extends TestCase
             return $thrown;
         }
         self::fail('nothing was thrown');
+    }
+
+    /** What making an object of `class` from outside the extension throws, by its message. */
+    private static function made(string $class): string
+    {
+        return self::refusal(static function () use ($class): void {
+            new $class();
+        })->getMessage();
     }
 }
