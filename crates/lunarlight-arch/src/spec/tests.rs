@@ -410,6 +410,7 @@ const TABLE: Table<u8> = Table {
     prefix: "pre-",
     runtimes: &[],
     allows: &[],
+    framework: &[],
     refused: &[],
     dev_only: &[],
     runs_fakes: &[],

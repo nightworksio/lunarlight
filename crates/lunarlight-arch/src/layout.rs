@@ -89,13 +89,22 @@ pub struct Row<L> {
     /// Whether its README is written by hand. Any other crate's is its
     /// crate doc as Markdown, which [`crate::readmes`] holds it to.
     pub readme_by_hand: bool,
+    /// The outside crates it may name as a normal or a build dependency,
+    /// when the row keeps a list of its own, which holds it whatever its
+    /// role. A crate of a framework keeps one, because each takes what its
+    /// own part needs and a host takes its runtime, which a list for the
+    /// layer would hand to every crate beside it. `None` leaves a core
+    /// crate to its layer's list in [`Table::allows`], and any other crate
+    /// to none.
+    pub outside: Option<&'static [&'static str]>,
 }
 
 impl<L> Row<L> {
     /// A row with nothing allowed beyond its place: no sibling, no adapter
     /// but for its tests, no `unsafe`, no way to stop the process, every ban
-    /// of the workspace, and a README that is its crate doc. Anything more
-    /// is written over it with `..`, so a row says only how it differs.
+    /// of the workspace, a README that is its crate doc, and no list of
+    /// outside crates of its own. Anything more is written over it with
+    /// `..`, so a row says only how it differs.
     #[must_use]
     pub const fn new(name: &'static str, layer: L, role: Role) -> Self {
         Self {
@@ -108,6 +117,7 @@ impl<L> Row<L> {
             bans: Bans::Workspace,
             stops_allowed: false,
             readme_by_hand: false,
+            outside: None,
         }
     }
 }
@@ -162,6 +172,12 @@ pub struct Table<L: 'static> {
     /// What the core crates of each layer may name from outside the table.
     /// A layer that is not listed is held to no list.
     pub allows: &'static [Allows<L>],
+    /// The layers of a framework built over the components. Its crates name
+    /// the crates of lower layers as any crate does, and no crate of
+    /// another layer names one of them, however it names it and whatever
+    /// its rank: the components, and what carries and proves them, are
+    /// whole without the framework.
+    pub framework: &'static [L],
     /// What no crate may name, except as a dev-dependency.
     pub refused: &'static [Reach],
     /// The crates that are only ever a dev-dependency.
@@ -227,6 +243,16 @@ impl<L> Table<L> {
     }
 }
 
+impl<L: PartialEq> Table<L> {
+    /// Whether `name` is a crate of the framework: one the table places in
+    /// a layer of [`Table::framework`].
+    #[must_use]
+    pub fn in_framework(&self, name: &str) -> bool {
+        self.row(name)
+            .is_some_and(|row| self.framework.contains(&row.layer))
+    }
+}
+
 /// The outside crates a row's layer may name, or `None` for a layer that is
 /// held to no list.
 type Outside = Option<&'static [&'static str]>;
@@ -249,6 +275,11 @@ pub(crate) struct Fact {
     /// The outside crates its layer may name, when [`Table::allows`] lists
     /// the layer. Only [`Table::ranked`] fills it.
     pub outside: Outside,
+    /// The outside crates its row lists for it alone, [`Row::outside`].
+    pub listed: Outside,
+    /// Whether it is a crate of the framework, [`Table::framework`]. Only
+    /// [`Table::ranked`] fills it.
+    pub framework: bool,
     /// Whether it may hold `unsafe`.
     pub unsafe_allowed: bool,
     /// Which of the workspace's bans it is under.
@@ -314,27 +345,34 @@ impl Facts {
 
 impl<L> Table<L> {
     /// The table as the rules that do not compare layers read it: every
-    /// rank is 0, and no row has a list of outside crates.
+    /// rank is 0, no row has its layer's list of outside crates, and none
+    /// is of the framework.
     pub(crate) fn facts(&self) -> Facts {
-        self.facts_ranked(&|_| (0, None))
+        self.facts_ranked(&|_| Placed {
+            rank: 0,
+            outside: None,
+            framework: false,
+        })
     }
 
-    /// The table with each row's rank and its layer's outside crates given
-    /// by `placed`. It takes `&dyn Fn` and not a generic, so that this
-    /// function has no copy per closure.
-    fn facts_ranked(&self, placed: &dyn Fn(&Row<L>) -> (usize, Outside)) -> Facts {
+    /// The table with each row's rank, its layer's outside crates and
+    /// whether it is of the framework given by `placed`. It takes `&dyn Fn`
+    /// and not a generic, so that this function has no copy per closure.
+    fn facts_ranked(&self, placed: &dyn Fn(&Row<L>) -> Placed) -> Facts {
         Facts {
             rows: self
                 .rows
                 .iter()
                 .map(|row| (row, placed(row)))
-                .map(|(row, (rank, outside))| Fact {
+                .map(|(row, placed)| Fact {
                     name: row.name,
-                    rank,
+                    rank: placed.rank,
                     role: row.role,
                     siblings: row.siblings,
                     adapters: row.adapters,
-                    outside,
+                    outside: placed.outside,
+                    listed: row.outside,
+                    framework: placed.framework,
                     unsafe_allowed: row.unsafe_allowed,
                     bans: row.bans,
                     stops_allowed: row.stops_allowed,
@@ -354,24 +392,34 @@ impl<L> Table<L> {
     }
 }
 
+/// What a row's layer tells of it.
+struct Placed {
+    /// [`Fact::rank`].
+    rank: usize,
+    /// [`Fact::outside`].
+    outside: Outside,
+    /// [`Fact::framework`].
+    framework: bool,
+}
+
 impl<L: Ord> Table<L> {
     /// The table with each row ranked by its layer: the number of rows in a
     /// lower layer, which keeps the order of the layers and their equality.
     /// Each row carries the outside crates [`Table::allows`] lists for its
-    /// layer.
+    /// layer, and whether its layer is of [`Table::framework`].
     pub(crate) fn ranked(&self) -> Facts {
-        self.facts_ranked(&|row| {
-            let rank = self
+        self.facts_ranked(&|row| Placed {
+            rank: self
                 .rows
                 .iter()
                 .filter(|other| other.layer < row.layer)
-                .count();
-            let outside = self
+                .count(),
+            outside: self
                 .allows
                 .iter()
                 .find(|allows| allows.layer == row.layer)
-                .map(|allows| allows.outside);
-            (rank, outside)
+                .map(|allows| allows.outside),
+            framework: self.framework.contains(&row.layer),
         })
     }
 }
@@ -393,6 +441,10 @@ mod tests {
             adapters: &["b"],
             ..Row::new("c", 1, Role::Core)
         },
+        Row {
+            outside: Some(&["http"]),
+            ..Row::new("f", 2, Role::Host)
+        },
     ];
 
     const TABLE: Table<u8> = Table {
@@ -408,6 +460,7 @@ mod tests {
             layer: 1,
             outside: &["serde"],
         }],
+        framework: &[2],
         refused: &[Reach {
             name: "x",
             what: "a client",
@@ -434,6 +487,7 @@ mod tests {
         assert_eq!(row.bans, Bans::Workspace);
         assert!(!row.stops_allowed);
         assert!(!row.readme_by_hand);
+        assert_eq!(row.outside, None);
     }
 
     #[test]
@@ -455,22 +509,48 @@ mod tests {
             .iter()
             .map(|row| (row.name, row.rank))
             .collect();
-        assert_eq!(ranks, [("a", 0), ("b", 1), ("c", 1)]);
+        assert_eq!(ranks, [("a", 0), ("b", 1), ("c", 1), ("f", 3)]);
         assert!(TABLE.facts().rows.iter().all(|row| row.rank == 0));
     }
 
     #[test]
     fn a_row_carries_the_outside_crates_of_its_layer_when_the_layer_is_listed() {
         let outside: Vec<Outside> = TABLE.ranked().rows.iter().map(|row| row.outside).collect();
-        assert_eq!(outside, [None, Some(&["serde"][..]), Some(&["serde"][..])]);
+        assert_eq!(
+            outside,
+            [None, Some(&["serde"][..]), Some(&["serde"][..]), None]
+        );
         assert!(TABLE.facts().rows.iter().all(|row| row.outside.is_none()));
+    }
+
+    #[test]
+    fn a_row_s_own_list_is_carried_however_the_table_is_read() {
+        for facts in [TABLE.ranked(), TABLE.facts()] {
+            let listed: Vec<Outside> = facts.rows.iter().map(|row| row.listed).collect();
+            assert_eq!(listed, [None, None, None, Some(&["http"][..])]);
+        }
+    }
+
+    #[test]
+    fn a_crate_is_of_the_framework_by_its_layer() {
+        let framework: Vec<bool> = TABLE
+            .ranked()
+            .rows
+            .iter()
+            .map(|row| row.framework)
+            .collect();
+        assert_eq!(framework, [false, false, false, true]);
+        assert!(TABLE.facts().rows.iter().all(|row| !row.framework));
+        assert!(TABLE.in_framework("f"));
+        assert!(!TABLE.in_framework("a"));
+        assert!(!TABLE.in_framework("z"));
     }
 
     #[test]
     fn the_facts_carry_every_row_and_every_setting() {
         let facts = TABLE.facts();
         let names: Vec<&str> = facts.rows.iter().map(|row| row.name).collect();
-        assert_eq!(names, ["a", "b", "c"]);
+        assert_eq!(names, ["a", "b", "c", "f"]);
         let b = facts.row("b").copied();
         assert_eq!(
             b,
@@ -481,6 +561,8 @@ mod tests {
                 siblings: &[],
                 adapters: &[],
                 outside: None,
+                listed: None,
+                framework: false,
                 unsafe_allowed: true,
                 bans: Bans::Own,
                 stops_allowed: false,

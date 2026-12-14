@@ -36,7 +36,9 @@ const FENCE: &str = "```";
 /// directory is `depth` directories below the repository's root.
 ///
 /// It is `# name`, the crate doc as Markdown, and a closing section whose
-/// links climb to the root. The crate doc becomes Markdown so:
+/// links climb to the root: a component's says it is taken alone, and a
+/// crate of the `framework` says whose it is and that no component names
+/// it. The crate doc becomes Markdown so:
 ///
 /// 1. it is the leading `//!` lines of `lib`, without `//!` and one space;
 /// 2. a heading gains one `#`, since the title is the README's only
@@ -47,17 +49,23 @@ const FENCE: &str = "```";
 /// 4. outside a fence, a link whose target is no `http` or `https` address
 ///    is a link into the documentation, and keeps its text alone.
 #[must_use]
-pub fn from_doc(name: &str, lib: &str, depth: usize) -> String {
+pub fn from_doc(name: &str, lib: &str, depth: usize, framework: bool) -> String {
     let doc: Vec<&str> = lib
         .lines()
         .map_while(|line| line.strip_prefix("//!"))
         .map(|line| line.strip_prefix(' ').unwrap_or(line))
         .collect();
     let up = "../".repeat(depth);
-    format!(
-        "# {name}\n\n{}\n## Lunarlight\n\nOne of [Lunarlight]({up}README.md)'s independent components: take it alone,\nand it brings only the components below it. It is source-available under the\n[Hippocratic License 3.0]({up}LICENSE.md), which is not an open-source\nlicence; [NOTICE.md]({up}NOTICE.md) says why.\n",
-        markdown(&doc)
-    )
+    let closing = if framework {
+        format!(
+            "## Moth\n\nA crate of [Moth]({up}.docs/spec/moth.md), the framework built over\n[Lunarlight]({up}README.md)'s components, none of which names it. It is\nsource-available under the [Hippocratic License 3.0]({up}LICENSE.md), which\nis not an open-source licence; [NOTICE.md]({up}NOTICE.md) says why.\n"
+        )
+    } else {
+        format!(
+            "## Lunarlight\n\nOne of [Lunarlight]({up}README.md)'s independent components: take it alone,\nand it brings only the components below it. It is source-available under the\n[Hippocratic License 3.0]({up}LICENSE.md), which is not an open-source\nlicence; [NOTICE.md]({up}NOTICE.md) says why.\n"
+        )
+    };
+    format!("# {name}\n\n{}\n{closing}", markdown(&doc))
 }
 
 /// The lines of a crate doc as the Markdown of a README, ending in one line
@@ -222,8 +230,11 @@ fn target(after: &str) -> Option<&str> {
 /// # Errors
 ///
 /// When a README or a root source cannot be read.
-pub fn findings<L>(table: &Table<L>, workspace: &Workspace) -> Result<Vec<String>, ReadError> {
-    findings_by(&table.facts(), workspace)
+pub fn findings<L: Ord>(
+    table: &Table<L>,
+    workspace: &Workspace,
+) -> Result<Vec<String>, ReadError> {
+    findings_by(&table.ranked(), workspace)
 }
 
 /// [`findings`], over the table's facts.
@@ -241,14 +252,13 @@ fn findings_by(table: &Facts, workspace: &Workspace) -> Result<Vec<String>, Read
             ));
             continue;
         }
-        if table
-            .row(&package.name)
-            .is_some_and(|row| row.readme_by_hand)
-        {
+        let row = table.row(&package.name);
+        if row.is_some_and(|row| row.readme_by_hand) {
             continue;
         }
         let depth = Path::new(&directory).components().count();
-        if read(&readme)? != from_doc(&package.name, &read(library)?, depth) {
+        let framework = row.is_some_and(|row| row.framework);
+        if read(&readme)? != from_doc(&package.name, &read(library)?, depth, framework) {
             found.push(format!(
                 "{directory}/README.md is not what the crate doc of {} says; write it again with `cargo run -p lunarlight-arch -- readme {directory}`",
                 workspace.label(library)

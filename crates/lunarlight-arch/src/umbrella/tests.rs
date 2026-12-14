@@ -27,6 +27,7 @@ const TABLE: Table<u8> = Table {
     prefix: "x-",
     runtimes: &[] as &[Reach],
     allows: &[],
+    framework: &[],
     refused: &[],
     dev_only: &["x-fake"],
     runs_fakes: &[],
@@ -567,5 +568,57 @@ fn the_default_is_every_feature_it_reaches_through_features() {
     assert_eq!(
         default_features(&member("x", "/root", &[])),
         BTreeSet::from(["default"])
+    );
+}
+
+/// [`ROWS`] with a framework's core crate in a layer of its own between the
+/// components and the umbrella, as Moth's crates stand.
+const FRAMED_ROWS: &[Row<u8>] = &[
+    Row::new("x-a", 0, Role::Core),
+    Row::new("x-b", 2, Role::Core),
+    Row::new("x-b-host", 2, Role::Adapter { of: "x-b" }),
+    Row::new("x-fake", 2, Role::Core),
+    Row::new("x-far", 2, Role::Core),
+    Row::new("x-frame", 3, Role::Core),
+    Row::new("x", 4, Role::Host),
+    Row::new("x-peer", 4, Role::Core),
+    Row::new("x-bind", 6, Role::Host),
+    Row::new("x-over", 6, Role::Host),
+    Row::new("x-tool", 8, Role::Tooling),
+];
+
+#[test]
+fn a_crate_of_the_framework_is_no_component_a_carrier_carries() {
+    let scratch = Scratch::new("framed");
+    let library = scratch.library(LIBRARY);
+    let carriers = Carriers {
+        layers: &[(0, "base"), (2, "values")],
+        ..CARRIERS
+    };
+    let mut workspace = workspace(umbrella(Some(library)), binding());
+    workspace.packages.push(member("x-frame", "/root", &[]));
+    let framed = Table {
+        rows: FRAMED_ROWS,
+        framework: &[3],
+        ..TABLE
+    };
+    assert_eq!(
+        findings(&framed, &workspace, &carriers).expect("the library is read"),
+        [] as [String; 0]
+    );
+    let unframed = Table {
+        framework: &[],
+        ..framed
+    };
+    assert_eq!(
+        findings(&unframed, &workspace, &carriers).expect("the library is read"),
+        [
+            "x has no feature `frame` that turns x-frame on; add `frame = [\"dep:x-frame\"]`",
+            "x does not turn `frame` on by default; everything it carries is in its default",
+            "x-frame is in a layer with no feature of its own; name one in table.rs",
+            "x does not re-export x-frame; add `pub use x_frame as frame;` to x/src/lib.rs",
+        ]
+        .map(|sentence| sentence.replace("x/src/lib.rs", &scratch_label(&scratch))),
+        "without the framework, the umbrella would be asked to carry it"
     );
 }

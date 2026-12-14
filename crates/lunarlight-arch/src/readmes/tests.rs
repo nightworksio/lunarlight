@@ -7,7 +7,7 @@ const CLOSING: &str = "## Lunarlight\n\nOne of [Lunarlight](../../README.md)'s i
 /// The README of a crate two directories down whose crate doc is `doc`,
 /// between its title and its closing section.
 fn body(doc: &str) -> String {
-    let readme = from_doc("lunarlight-a", doc, 2);
+    let readme = from_doc("lunarlight-a", doc, 2, false);
     let rest = readme
         .strip_prefix("# lunarlight-a\n\n")
         .expect("the title is the package's name");
@@ -21,13 +21,23 @@ fn a_readme_is_the_title_the_crate_doc_and_the_closing_section() {
     let lib =
         "//! What it is.\n//!\n//! More.\n\n//! Not the crate doc.\n#![forbid(unsafe_code)]\n";
     assert_eq!(
-        from_doc("lunarlight-a", lib, 2),
+        from_doc("lunarlight-a", lib, 2, false),
         format!("# lunarlight-a\n\nWhat it is.\n\nMore.\n\n{CLOSING}")
     );
-    let up = from_doc("a", "//! A.\n", 1);
+    let up = from_doc("a", "//! A.\n", 1, false);
     assert!(up.contains("[Lunarlight](../README.md)"));
     assert!(up.contains("(../LICENSE.md)") && up.contains("(../NOTICE.md)"));
-    assert!(from_doc("a", "//! A.\n", 0).contains("[Lunarlight](README.md)"));
+    assert!(from_doc("a", "//! A.\n", 0, false).contains("[Lunarlight](README.md)"));
+}
+
+#[test]
+fn a_crate_of_the_framework_closes_with_whose_it_is() {
+    let readme = from_doc("moth-a", "//! What it is.\n", 2, true);
+    assert_eq!(
+        readme,
+        "# moth-a\n\nWhat it is.\n\n## Moth\n\nA crate of [Moth](../../.docs/spec/moth.md), the framework built over\n[Lunarlight](../../README.md)'s components, none of which names it. It is\nsource-available under the [Hippocratic License 3.0](../../LICENSE.md), which\nis not an open-source licence; [NOTICE.md](../../NOTICE.md) says why.\n"
+    );
+    assert!(!readme.contains("independent components"));
 }
 
 #[test]
@@ -216,7 +226,7 @@ impl Scratch {
 #[test]
 fn a_crate_s_readme_is_what_its_crate_doc_says() {
     let scratch = Scratch::new("crates");
-    let written = from_doc("lunarlight-http", "//! What it is.\n", 2);
+    let written = from_doc("lunarlight-http", "//! What it is.\n", 2, false);
     let kept = scratch.member("http", "lunarlight-http", Some(&written));
     assert_eq!(scratch.findings(vec![kept]), [] as [String; 0]);
 

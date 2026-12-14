@@ -1,11 +1,13 @@
 //! The rules over the dependency graph.
 //!
 //! [`violations`] names every edge the layers of a [`Table`] refuse, every
-//! adapter a core crate names for more than its tests, every runtime a core
-//! crate reaches, every outside crate a core crate names that its layer does
-//! not list, every refused crate a crate names, every dev-only crate that is
-//! shipped, every optional-only crate that is required, and every crate
-//! cargo would publish where none may be. It
+//! crate of a framework that a crate outside it names, every adapter a core
+//! crate names for more than its tests, every runtime a core crate reaches,
+//! every outside crate a core crate names that its layer does not list,
+//! every outside crate a crate names that its own row does not list, every
+//! refused crate a crate names, every dev-only crate that is shipped, every
+//! optional-only crate that is required, and every crate cargo would
+//! publish where none may be. It
 //! reads only a table and a [`Workspace`], so each rule is tested against a
 //! graph built by hand as well as against the real one.
 
@@ -56,6 +58,14 @@ pub enum Violation {
         /// The file the table is written in.
         table: &'static str,
     },
+    /// A crate outside the framework naming a crate of it, which no kind of
+    /// dependency may.
+    Framework {
+        /// The naming crate.
+        from: String,
+        /// The crate of the framework.
+        to: String,
+    },
     /// An edge to or from the tooling, which stands outside the layers.
     Tooling {
         /// The naming crate.
@@ -78,6 +88,17 @@ pub enum Violation {
     /// dev-dependency.
     Outside {
         /// The core crate.
+        from: String,
+        /// The outside crate.
+        to: String,
+        /// The file the table is written in.
+        table: &'static str,
+    },
+    /// A crate whose row keeps a list of its own naming a crate from
+    /// outside the table that the list leaves out, as anything but a
+    /// dev-dependency.
+    Unlisted {
+        /// The crate.
         from: String,
         /// The outside crate.
         to: String,
@@ -147,6 +168,10 @@ impl fmt::Display for Violation {
                 f,
                 "{from} is a core crate and names {to}, an adapter, as {kind}; take the port and let the caller hand over the adapter, or list it in the row of {from} in {table}"
             ),
+            Self::Framework { from, to } => write!(
+                f,
+                "{from} depends on {to}, a crate of the framework above it; nothing outside the framework names one of its crates, so that what is below is whole without it"
+            ),
             Self::Tooling { from, to } => write!(
                 f,
                 "{from} depends on {to}, and the tooling neither names nor is named by a component"
@@ -159,6 +184,10 @@ impl fmt::Display for Violation {
             Self::Outside { from, to, table } => write!(
                 f,
                 "{from} names {to}, an outside crate its layer does not list; do without it, or list it for the layer in {table}"
+            ),
+            Self::Unlisted { from, to, table } => write!(
+                f,
+                "{from} names {to}, an outside crate its row does not list; do without it, or list it in the row of {from} in {table}"
             ),
             Self::Refused { from, to, what } => write!(
                 f,
@@ -237,6 +266,13 @@ fn edge(table: &Facts, from: &Fact, to: &Fact, dependency: &Dependency) -> Optio
     if from.name == to.name {
         return None;
     }
+    // A framework is built over what is below it, and is taken by whoever
+    // wants it: a crate below that named one of its crates, even for its
+    // tests, would make the framework part of everything below.
+    if to.framework && !from.framework {
+        let (from, to) = named();
+        return Some(Violation::Framework { from, to });
+    }
     // What tests are written with may be named from below as a
     // dev-dependency: a fake of a port is how the crate that declares the
     // port tests itself, and a recording is how a flow is held to a real
@@ -300,20 +336,33 @@ fn listed(from: &Fact, to: &Fact) -> bool {
 }
 
 /// What is wrong with one dependency by the name it names, whatever its
-/// layer: an outside crate the layer of a core crate does not list, a
-/// refused crate, a dev-only crate that is shipped but by a crate that runs
-/// fakes as a normal dependency, and an optional-only crate that is
-/// required.
+/// layer: an outside crate the row of a crate does not list where it keeps
+/// a list of its own, or else the layer of a core crate does not, a refused
+/// crate, a dev-only crate that is shipped but by a crate that runs fakes
+/// as a normal dependency, and an optional-only crate that is required.
 fn named(table: &Facts, from: &Fact, dependency: &Dependency) -> Vec<Violation> {
     let mut found = Vec::new();
-    let unlisted = from.role == Role::Core
-        && table.row(&dependency.name).is_none()
-        && from
-            .outside
-            .is_some_and(|listed| !listed.contains(&dependency.name.as_str()));
-    let (from, to) = (from.name.to_owned(), dependency.name.clone());
     let shipped = dependency.kind != Kind::Dev;
-    if unlisted && shipped {
+    let outside = shipped && table.row(&dependency.name).is_none();
+    let leaves_out = |listed: &'static [&'static str]| {
+        outside && !listed.contains(&dependency.name.as_str())
+    };
+    let (own, layer) = match from.listed {
+        Some(listed) => (leaves_out(listed), false),
+        None => (
+            false,
+            from.role == Role::Core && from.outside.is_some_and(leaves_out),
+        ),
+    };
+    let (from, to) = (from.name.to_owned(), dependency.name.clone());
+    if own {
+        found.push(Violation::Unlisted {
+            from: from.clone(),
+            to: to.clone(),
+            table: table.file,
+        });
+    }
+    if layer {
         found.push(Violation::Outside {
             from: from.clone(),
             to: to.clone(),

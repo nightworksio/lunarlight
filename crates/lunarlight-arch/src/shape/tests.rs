@@ -81,6 +81,7 @@ pub(super) const TABLE: Table<u8> = Table {
     prefix: "",
     runtimes: &[],
     allows: &[],
+    framework: &[],
     refused: &[],
     dev_only: &[],
     runs_fakes: &[],

@@ -186,11 +186,14 @@ impl Judged<'_> {
     }
 
     /// The components a carrier may carry: every core crate and adapter of
-    /// a lower layer that is ever shipped.
+    /// a lower layer that is ever shipped. A crate of the framework is none:
+    /// the framework is built over the components, and nothing below it
+    /// carries it.
     fn components(&self, below: usize) -> impl Iterator<Item = &Fact> {
         self.table.rows.iter().filter(move |row| {
             matches!(row.role, Role::Core | Role::Adapter { .. })
                 && row.rank < below
+                && !row.framework
                 && !self.table.dev_only.contains(&row.name)
         })
     }

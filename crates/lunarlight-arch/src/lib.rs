@@ -6,8 +6,9 @@
 //! workspace breaks it, and a test that fails while any place is named:
 //!
 //! - [`graph`] reads what `cargo metadata` describes: the layering, the
-//!   runtimes a core crate may not reach, the outside crates a layer may
-//!   name, and the crates that are only ever an optional or a development
+//!   framework above it that nothing below names, the runtimes a core
+//!   crate may not reach, the outside crates a layer or a row may name,
+//!   and the crates that are only ever an optional or a development
 //!   dependency.
 //! - [`manifests`] reads every crate's `Cargo.toml`, and what lies beside
 //!   it: a dependency declared outside `[workspace.dependencies]`, and a

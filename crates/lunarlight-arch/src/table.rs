@@ -379,6 +379,7 @@ pub const TABLE: Table<Layer> = Table {
     prefix: PREFIX,
     runtimes: RUNTIMES,
     allows: ALLOWS,
+    framework: &[],
     refused: &[],
     dev_only: &[TESTKIT],
     // A fuzz target is a test run as a program, so the fuzz workspace takes
