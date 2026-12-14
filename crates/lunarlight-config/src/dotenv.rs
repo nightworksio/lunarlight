@@ -233,12 +233,14 @@ impl Dotenv {
             // Where none is found, the start of the file is the place, and
             // no setting is named.
             let open = self.entries.iter().find(|entry| entry.open);
-            let at = open.map_or(0, |entry| entry.start);
-            let refused = Error::new(Kind::Unclosed, &self.text, at);
-            return Err(match open {
-                Some(entry) => refused.about(&[&entry.key]),
-                None => refused,
-            });
+            let refused = Error::new(
+                Kind::Unclosed,
+                &self.text,
+                open.map_or(0, |entry| entry.start),
+            );
+            return Err(open
+                .into_iter()
+                .fold(refused, |refused, entry| refused.about(&[&entry.key])));
         }
         *self = read;
         Ok(())
