@@ -42,10 +42,10 @@ lunarlight-secret.workspace = true
 lunarlight-store = { workspace = true, features = ["lease"] }
 
 [dev-dependencies]
-# The fakes: a key-value store in memory, a clock the tests move, a
-# schedule on UTC's wall clock, and the check that a future answers at
-# once.
-lunarlight-testkit = { workspace = true, features = ["clock", "schedule", "store"] }
+# The fakes: a key-value store in memory, a clock the tests move, draws
+# the tests know, a schedule on UTC's wall clock, and the check that a
+# future answers at once.
+lunarlight-testkit = { workspace = true, features = ["clock", "rand", "schedule", "store"] }
 
 [lints]
 workspace = true

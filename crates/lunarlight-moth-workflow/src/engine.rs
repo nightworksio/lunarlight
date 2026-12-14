@@ -212,7 +212,11 @@ impl Ran {
 /// A runner that stops while it holds the lease leaves it to lapse, and
 /// the next takes it over; one that lapsed [`MOST_LAPSES`] times in a row
 /// fails the instance, as `lunarlight-store`'s lease says such work is
-/// set aside.
+/// set aside. Each run takes the lease under a name of its own, the
+/// engine's holder and a draw, so that two runs of one engine never both
+/// hold it, and a runner that stopped and started again under its holder
+/// waits for the lease of its last run to lapse, and has the lapse
+/// counted.
 pub struct Engine<K, C, R> {
     kv: Arc<K>,
     clock: Arc<C>,
@@ -254,9 +258,10 @@ where
     R: Random + Send + 'static,
 {
     /// The engine that keeps its instances in `kv`, reads the time from
-    /// `clock`, spreads each wait by a draw from `random`, and runs as
-    /// `holder`, a name no other runner has, under leases of `lifetime`,
-    /// [`LIFETIME`] where nothing else is chosen.
+    /// `clock`, names each run and spreads each wait by a draw from
+    /// `random`, and runs as `holder`, a name no other runner has, under
+    /// leases of `lifetime`, [`LIFETIME`] where nothing else is chosen.
+    /// Each run holds its lease as `holder`, `/` and a draw of its own.
     ///
     /// # Errors
     ///
@@ -293,6 +298,24 @@ where
     /// The instant the clock reads, in milliseconds since the Unix epoch.
     fn now(&self) -> i64 {
         self.clock.now().as_millisecond()
+    }
+
+    /// The name one run holds its lease under: the engine's holder and a
+    /// draw of its own. A lease taken again by the name that holds it is
+    /// renewed with no lapse counted, so a name shared by two runs, of one
+    /// engine at once or of a runner that stopped and started again, would
+    /// have both run the instance, and never count the lapse of the one
+    /// that stopped.
+    fn runner(&self) -> Result<String, Stop> {
+        let mut drawn = [0; 8];
+        self.random
+            .fill(&mut drawn)
+            .map_err(|refused| Stop::unreached(format!("a run could not be named: {refused}")))?;
+        Ok(format!(
+            "{}/{:016x}",
+            self.holder,
+            u64::from_be_bytes(drawn)
+        ))
     }
 
     /// Runs each instance of `workflows` that is due, as
@@ -340,8 +363,8 @@ where
     /// # Errors
     ///
     /// [`Stop`] of [`StopKind::Unreached`] where the store did not answer,
-    /// or the instance's lease is no lease; a later run goes on from the
-    /// last step recorded.
+    /// the instance's lease is no lease, or `random` drew nothing to name
+    /// the run by; a later run goes on from the last step recorded.
     pub async fn run(
         &self,
         workflows: &Workflows,
@@ -357,7 +380,8 @@ where
         };
         let work = format!("{workflow}/{id}");
         let lease = self.leases.lease(&work);
-        let held = match lease.take(&self.holder).await.map_err(Stop::unreached)? {
+        let holder = self.runner()?;
+        let held = match lease.take(&holder).await.map_err(Stop::unreached)? {
             Taken::Held(held) => held,
             Taken::Busy { .. } | Taken::Lost => return Ok(Came::Elsewhere),
             Taken::Foreign => {

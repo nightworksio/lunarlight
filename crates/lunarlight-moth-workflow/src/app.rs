@@ -29,9 +29,8 @@ pub const JOB: &str = "workflows";
 ///     AppWorkflows, Attempt, Engine, Failure, Flow, LIFETIME, Steps, Stop, Tries, Workflow,
 ///     WorkflowName, Workflows,
 /// };
-/// use lunarlight_rand::Undrawn;
 /// use lunarlight_testkit::schedule::utc;
-/// use lunarlight_testkit::{FakeClock, FakeKv};
+/// use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom};
 ///
 /// /// An order: charged, and its receipt sent a minute later.
 /// let orders: Flow<String> = Flow::new(WorkflowName::new("orders")?);
@@ -50,7 +49,8 @@ pub const JOB: &str = "workflows";
 ///     Ok::<(), Stop>(())
 /// };
 /// let workflows = Workflows::new().with(Workflow::new(orders, body))?;
-/// let engine = Engine::new(FakeKv::default(), FakeClock::default(), Undrawn, "one", LIFETIME)?;
+/// let (kv, clock, random) = (FakeKv::default(), FakeClock::default(), FakeRandom::seeded(1));
+/// let engine = Engine::new(kv, clock, random, "one", LIFETIME)?;
 /// let app = App::new(()).run_workflows(workflows, engine, utc("* * * * *")?)?;
 /// assert_eq!(app.jobs().map(|(name, _)| name).collect::<Vec<_>>(), ["workflows"]);
 /// assert!(app.workflows().is_some());

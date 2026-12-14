@@ -10,7 +10,7 @@ use std::time::Duration;
 use lunarlight_backoff::Backoff;
 use lunarlight_rand::Undrawn;
 use lunarlight_store::{Stamped, StoreError};
-use lunarlight_testkit::{FakeClock, FakeKv, answered, sendable};
+use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom, answered, sendable};
 
 use super::*;
 use crate::Failure;
@@ -48,11 +48,11 @@ impl Shared {
     }
 
     /// The runner `holder`, over the shared store and clock.
-    fn engine(&self, holder: &str) -> Engine<Arc<FakeKv>, FakeClock, Undrawn> {
+    fn engine(&self, holder: &str) -> Engine<Arc<FakeKv>, FakeClock, FakeRandom> {
         Engine::new(
             Arc::clone(&self.kv),
             self.clock.clone(),
-            Undrawn,
+            FakeRandom::seeded(1),
             holder,
             LEASE,
         )
@@ -121,13 +121,13 @@ fn workflows(log: &Log, nap: Duration, first: Option<fn() -> Failure>) -> Workfl
 }
 
 /// Starts the instance `of` with an input of no matter.
-fn started(engine: &Engine<Arc<FakeKv>, FakeClock, Undrawn>, of: &str) -> Started {
+fn started(engine: &Engine<Arc<FakeKv>, FakeClock, FakeRandom>, of: &str) -> Started {
     answered(engine.create(&name(), &id(of), b"input".to_vec()))
         .unwrap()
         .unwrap()
 }
 
-fn status(engine: &Engine<Arc<FakeKv>, FakeClock, Undrawn>, of: &str) -> Option<Status> {
+fn status(engine: &Engine<Arc<FakeKv>, FakeClock, FakeRandom>, of: &str) -> Option<Status> {
     answered(engine.status(&name(), &id(of))).unwrap().unwrap()
 }
 
@@ -359,7 +359,8 @@ fn a_runner_that_finds_the_instance_changed_once_it_holds_the_lease_leaves_it() 
         kv: Arc::clone(&shared.kv),
         raced: std::sync::atomic::AtomicBool::new(false),
     };
-    let engine = Engine::new(racing, shared.clock.clone(), Undrawn, "a", LEASE).unwrap();
+    let random = FakeRandom::seeded(1);
+    let engine = Engine::new(racing, shared.clock.clone(), random, "a", LEASE).unwrap();
     let workflows = workflows(&log, Duration::ZERO, None);
     let came = answered(engine.run(&workflows, &name(), &id("o-1"))).unwrap();
     assert_eq!(came, Ok(Came::Elsewhere));
@@ -473,6 +474,84 @@ fn an_instance_whose_runners_kept_stopping_fails() {
         reason.as_str().contains("stopped 2 times in a row"),
         "{reason}"
     );
+    assert!(log.lock().unwrap().is_empty());
+}
+
+/// Polls `run` once, and answers what it came to where it came to an end:
+/// a run left under way, as by a runner still at work, or dropped, as by
+/// one that stopped half way.
+fn polled<T>(run: &mut std::pin::Pin<Box<impl Future<Output = T>>>) -> Option<T> {
+    let mut context = std::task::Context::from_waker(std::task::Waker::noop());
+    match run.as_mut().poll(&mut context) {
+        std::task::Poll::Ready(came) => Some(came),
+        std::task::Poll::Pending => None,
+    }
+}
+
+/// The tests' workflow whose charge, logged, never ends.
+fn stuck(log: &Log) -> Workflows {
+    let log = Arc::clone(log);
+    let body = move |steps: Steps, _: String| {
+        let log = Arc::clone(&log);
+        async move {
+            let charge = move |_: Attempt| {
+                log.lock().unwrap().push(String::from("charge"));
+                std::future::pending::<Result<String, Failure>>()
+            };
+            steps.run("charge", TRIES, charge).await?;
+            Ok(())
+        }
+    };
+    Workflows::new()
+        .with(Workflow::new(Flow::new(name()), body))
+        .unwrap()
+}
+
+#[test]
+fn two_runs_of_one_engine_never_both_hold_an_instance() {
+    let (shared, log) = (Shared::new(), Log::default());
+    let engine = shared.engine("a");
+    started(&engine, "o-1");
+    let (stuck, name, o_1) = (stuck(&log), name(), id("o-1"));
+    let mut first = Box::pin(engine.run(&stuck, &name, &o_1));
+    assert!(polled(&mut first).is_none());
+    let second = answered(engine.run(&stuck, &name, &o_1)).unwrap();
+    assert_eq!(second, Ok(Came::Elsewhere));
+    assert_eq!(*log.lock().unwrap(), ["charge"]);
+}
+
+#[test]
+fn a_runner_that_stopped_and_started_again_under_its_name_counts_the_lapse() {
+    let (shared, log) = (Shared::new(), Log::default());
+    let engine = shared.engine("a").most_lapses(2);
+    started(&engine, "o-1");
+    let (stuck, name, o_1) = (stuck(&log), name(), id("o-1"));
+    for _ in 0..2 {
+        // The runner stops half way through the charge.
+        let mut stopped = Box::pin(engine.run(&stuck, &name, &o_1));
+        assert!(polled(&mut stopped).is_none());
+        drop(stopped);
+        // Started again at once, it finds the lease of the run that
+        // stopped another's, and waits for it to lapse.
+        let again = answered(engine.run(&stuck, &name, &o_1)).unwrap();
+        assert_eq!(again, Ok(Came::Elsewhere));
+        shared.clock.advance(LEASE);
+    }
+    let workflows = workflows(&log, Duration::ZERO, None);
+    let came = answered(engine.run(&workflows, &name, &o_1)).unwrap();
+    assert_eq!(came, Ok(Came::Failed));
+    assert_eq!(*log.lock().unwrap(), ["charge", "charge"]);
+}
+
+#[test]
+fn a_run_that_cannot_be_named_runs_nothing() {
+    let (shared, log) = (Shared::new(), Log::default());
+    started(&shared.engine("a"), "o-1");
+    let kv = Arc::clone(&shared.kv);
+    let engine = Engine::new(kv, shared.clock.clone(), Undrawn, "a", LEASE).unwrap();
+    let workflows = workflows(&log, Duration::ZERO, None);
+    let stopped = answered(engine.run(&workflows, &name(), &id("o-1"))).unwrap();
+    assert_eq!(stopped.unwrap_err().reason(), StopKind::Unreached);
     assert!(log.lock().unwrap().is_empty());
 }
 

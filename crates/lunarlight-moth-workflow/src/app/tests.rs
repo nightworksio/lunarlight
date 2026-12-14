@@ -4,9 +4,8 @@
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
-use lunarlight_rand::Undrawn;
 use lunarlight_testkit::schedule::utc;
-use lunarlight_testkit::{FakeClock, FakeKv, answered};
+use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom, answered};
 
 use super::*;
 use crate::Failure;
@@ -51,7 +50,7 @@ fn the_job_runs_each_instance_that_is_due_over_the_engine() {
     let engine = Engine::new(
         Arc::clone(&kv),
         FakeClock::default(),
-        Undrawn,
+        FakeRandom::seeded(1),
         "a",
         LIFETIME,
     )
@@ -80,7 +79,7 @@ fn a_firing_whose_store_does_not_answer_fails_and_a_second_job_is_refused() {
     let engine = Engine::new(
         Arc::clone(&kv),
         FakeClock::default(),
-        Undrawn,
+        FakeRandom::seeded(1),
         "a",
         LIFETIME,
     )
