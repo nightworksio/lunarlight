@@ -161,10 +161,10 @@ fn answered(
     }
     Ok(match statement.answers {
         Answers::Rows => Answer::rows(rows),
-        // SQLite keeps the count of the last statement that had one, so it is
-        // this one's only where the total moved.
-        Answers::Changes if transaction.total_changes() == before => Answer::changed(0),
-        Answers::Changes => Answer::changed(transaction.changes()),
+        Answers::Changes => {
+            let moved = transaction.total_changes() != before;
+            Answer::changed(sqlite::own_changes(moved, transaction.changes()))
+        }
     })
 }
 
