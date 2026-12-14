@@ -51,9 +51,32 @@ fn skipped(deny: &str) -> Option<(Vec<&str>, Vec<&str>)> {
     Some((rest, skip))
 }
 
+/// `lines` without the advisories they accept, and those advisories. An
+/// advisory names a crate one lockfile holds and another need not, so each
+/// workspace accepts its own; a list with nothing in it is written on its
+/// one line.
+fn accepted(lines: Vec<&str>) -> (Vec<&str>, Vec<&str>) {
+    let mut rest = Vec::new();
+    let mut ignored = Vec::new();
+    let mut within = false;
+    for line in lines {
+        if line == "ignore = [" {
+            within = true;
+        } else if within && line == "]" {
+            within = false;
+        } else if within {
+            ignored.push(line);
+        } else if line != "ignore = []" {
+            rest.push(line);
+        }
+    }
+    (rest, ignored)
+}
+
 /// Asserts that `ours`, a workspace's `deny.toml`, allows what the main
 /// workspace's allows, beside the second versions it skips, each named by
-/// its version and its reason; and that every workspace's is the same.
+/// its version and its reason, and the advisories it accepts, each named by
+/// its id and its reason; and that every workspace's is the same.
 pub fn dependencies(ours: &str) {
     let (rest, skip) = skipped(ours).unwrap_or_default();
     let (root, _) = skipped(ROOT_DENY).unwrap_or_default();
@@ -61,7 +84,15 @@ pub fn dependencies(ours: &str) {
         !skip.is_empty() && !root.is_empty(),
         "each deny.toml skips a list"
     );
+    let (rest, ignored) = accepted(rest);
+    let (root, _) = accepted(root);
     assert_eq!(rest, root);
+    for line in ignored {
+        assert!(
+            line.contains("RUSTSEC-") && line.contains("reason = "),
+            "{line}"
+        );
+    }
     let named = skip
         .get(1..skip.len().saturating_sub(1))
         .unwrap_or_default();
