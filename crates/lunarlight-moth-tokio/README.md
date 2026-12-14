@@ -71,6 +71,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
   accepted after, no job or poll begins, and the requests, the jobs and
   the poll under way are given the configuration's grace before they are
   cut.
+- **It keeps files below a directory**, through `lunarlight-files-std`,
+  which follows no link on the way and lands each write whole. Each call
+  is done on tokio's threads for blocking work, so a disk's wait holds no
+  thread that answers requests.
 - **It says what it does** as a `lunarlight_moth::Line`, each passed
   through a redactor by the core's `host_line`, on the process's
   standard error unless it is told where.
@@ -87,7 +91,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 - `Host`, the process opened, with what it hands an application:
   `Store`, its database behind the store's `Sql` port, a key-value
   store over it, `HttpEgress` and `SocketEgress`, its
-  `TableQueue`, the machine's clock and randomness, and `TokioTimer`;
+  `TableQueue`, `TokioFiles`, the files below a directory of the
+  machine, the machine's clock and randomness, and `TokioTimer`;
   and `HostError`, why it did not open or serve.
 
 ## Its place
@@ -99,7 +104,7 @@ the architecture table lists `http`, `hyper`, `hyper-util` and `tokio`,
 `hyper-util` for the bridge from tokio's connections to `hyper`'s, the
 choice of HTTP/1.1 or HTTP/2 by a connection's first bytes, and a stop
 that lets each connection finish. It names `moth`, `moth-queue`, whose
-queues it polls, and the kit's native adapters.
+queues it polls, and the kit's native adapters, `files-std` among them.
 
 ## Moth
 

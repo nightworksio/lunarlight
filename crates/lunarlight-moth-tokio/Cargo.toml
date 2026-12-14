@@ -28,6 +28,9 @@ lunarlight-egress.workspace = true
 lunarlight-egress-reqwest.workspace = true
 # The connections an application makes.
 lunarlight-egress-tokio.workspace = true
+# The files port, over a directory of the machine.
+lunarlight-files.workspace = true
+lunarlight-files-std.workspace = true
 # The application served, and its scheduled jobs, which this host fires.
 lunarlight-moth = { workspace = true, features = ["schedule"] }
 # The application's consumers, handed the messages polled from a table of
@@ -61,8 +64,9 @@ hyper-util = { workspace = true, features = ["tokio"] }
 jiff.workspace = true
 # The errands the tests' queues carry.
 lunarlight-json.workspace = true
-# The fakes: a clock and its timer, and a directory of a test's own.
-lunarlight-testkit = { workspace = true, features = ["clock", "schedule"] }
+# The fakes: a clock and its timer, a directory of a test's own, and the
+# suite every implementation of the files port passes.
+lunarlight-testkit = { workspace = true, features = ["clock", "files", "schedule"] }
 tokio = { workspace = true, features = ["io-util", "macros", "rt", "test-util"] }
 
 # A signal raised by a test to the process it runs in.

@@ -3,6 +3,7 @@
 
 use std::fmt;
 use std::future::Future;
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -10,6 +11,7 @@ use lunarlight_clock::SystemClock;
 use lunarlight_egress::Egress;
 use lunarlight_egress_reqwest::ReqwestHttp;
 use lunarlight_egress_tokio::{Native, SystemResolver};
+use lunarlight_files_std::Directory;
 use lunarlight_moth::{App, Level, Line};
 use lunarlight_moth_queue::{Queues, SqlQueue};
 use lunarlight_rand::SystemRandom;
@@ -22,6 +24,7 @@ use tokio::task::JoinSet;
 
 use crate::config::Config;
 use crate::error::HostError;
+use crate::files::TokioFiles;
 use crate::jobs;
 use crate::notes::Notes;
 use crate::polling;
@@ -155,6 +158,19 @@ impl Host {
     pub fn queue(&self) -> Arc<TableQueue> {
         self.queued.store(true, Ordering::Relaxed);
         Arc::clone(&self.queue)
+    }
+
+    /// The files below `root`, a directory of the machine, behind the
+    /// kit's files port: `lunarlight-files-std`'s, which follows no link on
+    /// the way and lands each write whole, each call done on tokio's
+    /// threads for blocking work.
+    ///
+    /// The directory is reached as it is named, and nothing is asked of it
+    /// until a file is: a write makes the directories on the way where its
+    /// `Kept` says so.
+    #[must_use]
+    pub fn files(&self, root: impl Into<PathBuf>) -> TokioFiles {
+        TokioFiles::new(Directory::new(root))
     }
 
     /// Its clock: the machine's.

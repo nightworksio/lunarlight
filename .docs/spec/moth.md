@@ -122,9 +122,10 @@ over `hyper` on `tokio`.
   every address of the machine; `127.0.0.1:8080` without either.
 - **What it gives.** The database behind `store`'s `Sql` port and a `Kv`
   over it, `egress-reqwest`'s client for requests and `egress-tokio`'s
-  for connections, both held to one egress policy, the system's clock
-  and its random bytes, which each request's id is drawn from, and a
-  timer on `tokio`'s.
+  for connections, both held to one egress policy, the files below a
+  directory through `files-std`, each call done on `tokio`'s threads for
+  blocking work, the system's clock and its random bytes, which each
+  request's id is drawn from, and a timer on `tokio`'s.
 - **Its connections.** Each is served in HTTP/1.1 or HTTP/2, as its first
   bytes say, in plain text; TLS is a proxy's in front of the process. A
   client that has not sent a request's head in thirty seconds is let go

@@ -2804,6 +2804,8 @@ dependencies = [
  "lunarlight-egress",
  "lunarlight-egress-reqwest",
  "lunarlight-egress-tokio",
+ "lunarlight-files",
+ "lunarlight-files-std",
  "lunarlight-json",
  "lunarlight-moth",
  "lunarlight-moth-queue",
