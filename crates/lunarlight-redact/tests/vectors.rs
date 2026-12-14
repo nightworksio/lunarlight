@@ -62,6 +62,15 @@ mod runner {
         Secret::named_if(given["name"].as_str(), value)
     }
 
+    /// The secret `given` names, carrying when it expires where it says.
+    fn carried(given: &Value) -> Secret<String> {
+        let secret = known(given);
+        match given.get("expires") {
+            Some(expires) => secret.with_expires(instant(expires)),
+            None => secret,
+        }
+    }
+
     fn redactor(rules: &Value) -> Result<Redactor, RuleError> {
         builder(rules)?.build()
     }
@@ -178,7 +187,7 @@ mod runner {
             let (what, given) = step.as_object().unwrap().iter().next().unwrap();
             answers.push(match what.as_str() {
                 "keep" => {
-                    learned.keep(&known(given));
+                    learned.keep(&carried(given));
                     Value::Null
                 }
                 "keep_until" => {
@@ -190,7 +199,7 @@ mod runner {
                         SecretText::default(),
                         |text, piece| match piece.get("plain") {
                             Some(plain) => text.and(plain.as_str().unwrap()),
-                            None => text.and_secret(known(&piece["secret"])),
+                            None => text.and_secret(carried(&piece["secret"])),
                         },
                     );
                     learned.sent(&text);

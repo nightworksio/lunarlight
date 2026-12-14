@@ -155,6 +155,15 @@ impl Held {
         }
     }
 
+    /// How long a value that expires at `expires` is held: the margin past
+    /// it, or for as long as the process runs where there is no clock.
+    fn expiring(&self, expires: Timestamp) -> Until {
+        match self.now() {
+            Some(_) => Self::after(expires, self.margin),
+            None => Until::Ever,
+        }
+    }
+
     /// The time `by` after `from`, or for as long as the process runs where
     /// that is past the last time there is.
     fn after(from: Timestamp, by: SignedDuration) -> Until {
@@ -268,25 +277,28 @@ impl Learned {
 
     /// `secret` held for as long as the process runs, and each line of a
     /// value that spans lines on its own as well: a key's lines are written
-    /// one at a time as often as whole.
+    /// one at a time as often as whole. A secret that carries when it
+    /// expires is held as [`Learned::keep_until`] holds it, until it can no
+    /// longer be valid.
     pub fn keep(&self, secret: &Secret<String>) {
         let mut held = self.held();
         held.prune();
+        let until = secret
+            .expires()
+            .map_or(Until::Ever, |expires| held.expiring(expires));
         for part in parts(secret) {
-            held.hold(&part, Until::Ever);
+            held.hold(&part, until);
         }
     }
 
     /// `secret`, which expires at `expires`, held until it can no longer be
     /// valid, and each of its lines as well. Without a clock it is held for
-    /// as long as the process runs.
+    /// as long as the process runs. `expires` is what is held to, whatever
+    /// the secret carries.
     pub fn keep_until(&self, secret: &Secret<String>, expires: Timestamp) {
         let mut held = self.held();
         held.prune();
-        let until = match held.now() {
-            Some(_) => Held::after(expires, held.margin),
-            None => Until::Ever,
-        };
+        let until = held.expiring(expires);
         for part in parts(secret) {
             held.hold(&part, until);
         }
@@ -294,17 +306,27 @@ impl Learned {
 
     /// Every secret `text` carries held until it can no longer be valid: a
     /// URL or a header as it was sent, which may carry a value that was
-    /// minted for it. Without a clock each is held for as long as the
-    /// process runs.
+    /// minted for it. A secret that carries when it expires is held as
+    /// [`Learned::keep_until`] holds it, the margin past its expiry however
+    /// often it is sent; any other for the time retained after it was last
+    /// sent. Without a clock each is held for as long as the process runs.
     pub fn sent(&self, text: &SecretText) {
         let mut held = self.held();
         held.prune();
-        let until = match held.now() {
+        let retained = match held.now() {
             Some(now) => Held::after(now, held.retained),
             None => Until::Ever,
         };
         for secret in text.secrets() {
-            held.hold(secret, until);
+            match secret.expires() {
+                Some(expires) => {
+                    let until = held.expiring(expires);
+                    for part in parts(secret) {
+                        held.hold(&part, until);
+                    }
+                }
+                None => held.hold(secret, retained),
+            }
         }
     }
 
@@ -363,8 +385,9 @@ fn parts(secret: &Secret<String>) -> Vec<Secret<String>> {
         .collect()
 }
 
-/// `secrets`, each secret read through them held by `learned` for as long
-/// as the process runs.
+/// `secrets`, each secret read through them held by `learned` as
+/// [`Learned::keep`] holds it: for as long as the process runs, or until it
+/// can no longer be valid where it carries when it expires.
 ///
 /// Its `Debug` shows what is learned, and nothing of the port, which may
 /// hold secrets of its own.

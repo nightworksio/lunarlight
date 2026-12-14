@@ -224,6 +224,61 @@ fn an_expiring_value_is_held_until_its_expiry_and_a_margin_and_let_go_as_text_is
 }
 
 #[test]
+fn a_secret_that_carries_its_expiry_is_kept_a_margin_past_it_and_no_longer() {
+    let clock = FakeClock::default();
+    let learned = learned(8).timed(clock.clone());
+    let expires = Timestamp::UNIX_EPOCH + SignedDuration::from_hours(1);
+    let value = token("Ce1");
+    let lines = format!("{}\n{}", token("Cl1"), token("Cl2"));
+    learned.keep(&Secret::named("app", value.as_str()).with_expires(expires));
+    learned.keep(&Secret::named("key", lines.as_str()).with_expires(expires));
+    clock.advance(minutes(70));
+    assert_eq!(
+        text(&learned, &value),
+        "[REDACTED]",
+        "held through its time"
+    );
+    assert_eq!(text(&learned, &token("Cl2")), "[REDACTED]", "and its lines");
+    clock.advance(Duration::from_secs(1));
+    assert_eq!(text(&learned, &value), value);
+    assert_eq!(text(&learned, &token("Cl1")), token("Cl1"));
+}
+
+#[test]
+fn a_sent_secret_that_carries_its_expiry_is_held_a_margin_past_it_however_often_it_is_sent() {
+    let clock = FakeClock::default();
+    let learned = learned(8).timed(clock.clone());
+    let expires = Timestamp::UNIX_EPOCH + SignedDuration::from_hours(1);
+    let value = token("Se1");
+    let minted = Secret::named("minted", value.as_str()).with_expires(expires);
+    let sent = || SecretText::plain("Bearer ").and_secret(minted.clone());
+    learned.sent(&sent());
+    clock.advance(minutes(50));
+    learned.sent(&sent());
+    clock.advance(minutes(20));
+    assert_eq!(
+        text(&learned, &value),
+        "[REDACTED]",
+        "held through its time"
+    );
+    clock.advance(Duration::from_secs(1));
+    assert_eq!(text(&learned, &value), value, "not a day after it was sent");
+}
+
+#[test]
+fn a_secret_without_its_clock_is_kept_and_sent_for_good_whatever_it_carries() {
+    let learned = learned(8);
+    let kept = token("Nc1");
+    let sent = token("Nc2");
+    learned.keep(&Secret::new(kept.as_str()).with_expires(Timestamp::UNIX_EPOCH));
+    learned.sent(&SecretText::secret(
+        Secret::new(sent.as_str()).with_expires(Timestamp::UNIX_EPOCH),
+    ));
+    assert_eq!(text(&learned, &kept), "[REDACTED]");
+    assert_eq!(text(&learned, &sent), "[REDACTED]");
+}
+
+#[test]
 fn an_expiry_past_the_last_time_there_is_holds_a_value_for_as_long_as_the_process_runs() {
     let clock = FakeClock::at(Timestamp::MAX);
     let learned = learned(8).timed(clock.clone());
