@@ -41,6 +41,7 @@ fn the_engines_are_the_crates_of_layer_two() {
             "lunarlight-facts",
             "lunarlight-markdown",
             "lunarlight-aws",
+            "lunarlight-aws-lambda",
             "lunarlight-feed",
             "lunarlight-signature",
             "lunarlight-oauth",

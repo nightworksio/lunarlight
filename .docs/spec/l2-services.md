@@ -5,7 +5,7 @@ and says what a component of each may use. These are the engines
 whose work is another service's requests and answers; the others are in
 [L2 engines](l2.md).
 
-## L2 `lunarlight-aws` (Rust only)
+## L2 `lunarlight-aws` (+ `lunarlight-aws-lambda`) (Rust only)
 
 - AWS Signature Version 4 over any `lunarlight_http::Request`, so a crate
   that reaches an AWS service through any `Http` needs no SDK. A `Signer`
@@ -61,6 +61,38 @@ whose work is another service's requests and answers; the others are in
 - Vectors: the test suite AWS publishes for the signature, the requests
   and answers Secrets Manager's and Lambda's documentation give, and cases
   written here for the rest. `store-dynamodb` signs with it.
+- `aws-lambda`, an adapter of `aws`: a function run under Lambda's runtime
+  API (`2018-06-01`), the conversation a custom runtime has with Lambda
+  over HTTP on its own machine. Every request of it, and how each answer is
+  read, is a value that does no I/O, sent through any `Http` the program
+  hands over, so the loop is the same on any client and runs on no runtime
+  of its own. `Runtime::from_vars` reads where the API is from
+  `AWS_LAMBDA_RUNTIME_API`, refusing anything but a host and a port;
+  `Runtime::invoked` reads the answer to the request for the next
+  invocation into what comes `Next`: an `Invocation`, its event read
+  within 6 MiB and its `Context` (the request's id, which a path carries
+  only where it is made of unreserved characters and is no dot segment,
+  its deadline, the function's ARN and the trace header); a failure to
+  answer it with, where its deadline or its event cannot be read; a wait
+  that timed out, asked again, as Lambda asks a runtime to set no timeout
+  on it; or a reason to stop, where the API cannot be reached, answers
+  with anything but a success, or hands over an invocation with no id.
+  `Given::of` reads what the API said to an answer: taken, refused (`4xx`,
+  after which the invocation is failed with `Runtime.RefusedAnswer`), lost,
+  or a `5xx`, on which Lambda asks a runtime to exit. A `Failure` is
+  written as `{"errorMessage", "errorType"}`, its type in
+  `Lambda-Runtime-Function-Error-Type` too where a header can carry it,
+  and an answer that holds a secret is sent sealed. `run` loops `step` until
+  the runtime stops, and `unstarted` reports a function that could not
+  start. `Function` is the port a function implements; `Served` serves each
+  HTTP request of payload 2.0 with a `Serve`r, reading it with
+  `aws::lambda` and writing its response back, and hands every other event
+  to a function of its own, which by default fails it as
+  `Runtime.UnhandledEvent`. Nothing streams a response, and the extensions
+  API is not here.
+- Vectors (`vectors/aws-lambda/`): where the API is, each answer to the
+  request for an invocation, the requests that answer and fail one, what
+  the API says to them, and what `Served` answers an event with.
 
 ## L2 `lunarlight-oauth` (Rust + TS)
 

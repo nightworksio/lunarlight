@@ -1,0 +1,32 @@
+[package]
+name = "lunarlight-aws-lambda"
+description = "A function run under AWS Lambda's runtime API over any HTTP client, each HTTP request it is handed read as Lambda's payload 2.0"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+# The instant an invocation's deadline is, read from its milliseconds.
+jiff.workspace = true
+# Lambda's HTTP payloads, which `Served` reads each request and writes each
+# response as.
+lunarlight-aws.workspace = true
+lunarlight-http.workspace = true
+# A failure written as the JSON object the runtime API takes.
+lunarlight-json.workspace = true
+# `Function` and `Serve` are ports, each with its trait-object twin.
+lunarlight-port.workspace = true
+lunarlight-secret.workspace = true
+
+[dev-dependencies]
+base64.workspace = true
+lunarlight-testkit = { workspace = true, features = ["http", "secret", "vectors"] }
+serde = { workspace = true, features = ["derive", "std"] }
+serde_json.workspace = true
+
+[lints]
+workspace = true

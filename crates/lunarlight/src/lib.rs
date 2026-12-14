@@ -257,6 +257,9 @@ pub use lunarlight_crypto_rustcrypto as crypto_rustcrypto;
 #[cfg(all(feature = "crypto-native", not(target_family = "wasm")))]
 pub use lunarlight_crypto_native as crypto_native;
 
+#[cfg(feature = "aws-lambda")]
+pub use lunarlight_aws_lambda as aws_lambda;
+
 #[cfg(all(feature = "egress-reqwest", not(target_family = "wasm")))]
 pub use lunarlight_egress_reqwest as egress_reqwest;
 

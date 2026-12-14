@@ -220,6 +220,14 @@ pub(super) const ROWS: &[Component] = &[
     core("lunarlight-markdown", Layer::Engines),
     // AWS's signatures and endpoints, over `http`'s request.
     core("lunarlight-aws", Layer::Engines),
+    // A function run under Lambda's runtime API over any `Http`, each HTTP
+    // request read as `aws`'s payload. It reaches nothing the workspace
+    // bans, so the bans hold it as they hold a core crate.
+    Component {
+        bans: Bans::Workspace,
+        outside: Some(&["jiff"]),
+        ..adapter("lunarlight-aws-lambda", Layer::Engines, "lunarlight-aws")
+    },
     core("lunarlight-feed", Layer::Engines),
     // Signatures that travel with a message, over `http`'s structured
     // fields and `json`'s canonical form.

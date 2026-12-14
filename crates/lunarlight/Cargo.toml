@@ -22,6 +22,7 @@ default = [
   "proof",
   "crypto-rustcrypto",
   "crypto-native",
+  "aws-lambda",
   "egress-reqwest",
   "egress-tokio",
   "egress-fetch",
@@ -132,6 +133,7 @@ system = [
 # and `system`.
 activitypub = ["dep:lunarlight-activitypub"]
 aws = ["dep:lunarlight-aws"]
+aws-lambda = ["dep:lunarlight-aws-lambda"]
 backoff = ["dep:lunarlight-backoff"]
 bytes = ["dep:lunarlight-bytes"]
 calendar = ["dep:lunarlight-calendar"]
@@ -313,6 +315,7 @@ yaml = ["dep:lunarlight-yaml"]
 [dependencies]
 lunarlight-activitypub = { workspace = true, optional = true }
 lunarlight-aws = { workspace = true, optional = true }
+lunarlight-aws-lambda = { workspace = true, optional = true }
 lunarlight-backoff = { workspace = true, optional = true }
 lunarlight-bytes = { workspace = true, optional = true }
 lunarlight-calendar = { workspace = true, optional = true }

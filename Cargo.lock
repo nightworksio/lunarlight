@@ -1577,6 +1577,7 @@ version = "0.0.0"
 dependencies = [
  "lunarlight-activitypub",
  "lunarlight-aws",
+ "lunarlight-aws-lambda",
  "lunarlight-backoff",
  "lunarlight-bytes",
  "lunarlight-calendar",
@@ -1709,6 +1710,22 @@ dependencies = [
  "sha2",
  "url",
  "zeroize",
+]
+
+[[package]]
+name = "lunarlight-aws-lambda"
+version = "0.0.0"
+dependencies = [
+ "base64 0.23.1",
+ "jiff",
+ "lunarlight-aws",
+ "lunarlight-http",
+ "lunarlight-json",
+ "lunarlight-port",
+ "lunarlight-secret",
+ "lunarlight-testkit",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

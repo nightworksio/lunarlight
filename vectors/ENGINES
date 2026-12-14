@@ -5,6 +5,7 @@ lunarlight-messageformat
 lunarlight-facts
 lunarlight-markdown
 lunarlight-aws
+lunarlight-aws-lambda
 lunarlight-feed
 lunarlight-signature
 lunarlight-oauth

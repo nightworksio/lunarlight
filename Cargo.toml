@@ -30,6 +30,7 @@ publish = false
 [workspace.dependencies]
 lunarlight-activitypub = { path = "crates/lunarlight-activitypub" }
 lunarlight-aws = { path = "crates/lunarlight-aws" }
+lunarlight-aws-lambda = { path = "crates/lunarlight-aws-lambda" }
 lunarlight-backoff = { path = "crates/lunarlight-backoff" }
 # The surface the bindings to other languages are layers over. Without its
 # default features: a binding turns on the components it carries.
