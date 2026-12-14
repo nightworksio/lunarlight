@@ -1,6 +1,7 @@
 //! A lease over the key-value store in memory, on a clock the test moves:
 //! one runner holds it at a time, it is renewed and released by its holder
-//! alone, and once past its time it is taken over.
+//! alone, once past its time it is taken over with the lapse counted, and
+//! the leases of one kind of work that lapsed are found.
 
 #[cfg(test)]
 mod lease {
@@ -10,7 +11,8 @@ mod lease {
 
     use jiff::Timestamp;
     use lunarlight_store::{
-        FailedKind, Kv, Lease, NoLifetime, Pair, Stamped, StoreError, Taken, Versionstamp,
+        FailedKind, Kv, Lapsed, Lease, Leases, NoLifetime, Pair, Stamped, StoreError, Taken,
+        Versionstamp,
     };
     use lunarlight_testkit::{FakeClock, FakeKv, answered};
 
@@ -46,6 +48,7 @@ mod lease {
         let first = held(done(lease.take("runner-1")).unwrap());
         assert_eq!(first.holder(), "runner-1");
         assert_eq!(first.until(), start() + MINUTE * 10);
+        assert_eq!(first.lapses(), 0);
         assert_eq!(lease.lifetime(), 10 * MINUTE);
         clock.advance(9 * MINUTE);
         assert_eq!(
@@ -68,6 +71,7 @@ mod lease {
         let taken = held(done(lease.take("runner-2")).unwrap());
         assert_eq!(taken.holder(), "runner-2");
         assert_eq!(taken.until(), start() + MINUTE * 20);
+        assert_eq!(taken.lapses(), 1);
         assert_eq!(done(lease.renew(&stale)).unwrap(), None);
         assert!(!done(lease.release(stale)).unwrap());
         assert_eq!(
@@ -111,6 +115,137 @@ mod lease {
         clock.advance(30 * MINUTE);
         let renewed = done(lease.renew(&first)).unwrap().unwrap();
         assert_eq!(renewed.until(), start() + MINUTE * 40);
+        assert_eq!(renewed.lapses(), 0, "nobody took it up");
+    }
+
+    #[test]
+    fn each_lapse_is_counted_until_the_lease_is_released() {
+        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let lease = lease(&kv, &clock);
+        held(done(lease.take("runner-1")).unwrap());
+        clock.advance(10 * MINUTE);
+        let second = held(done(lease.take("runner-2")).unwrap());
+        assert_eq!(second.lapses(), 1);
+        clock.advance(5 * MINUTE);
+        let renewed = done(lease.renew(&second)).unwrap().unwrap();
+        assert_eq!(renewed.lapses(), 1, "a renewal keeps the count");
+        let again = held(done(lease.take("runner-2")).unwrap());
+        assert_eq!(again.lapses(), 1, "its holder asking again keeps the count");
+        clock.advance(10 * MINUTE);
+        let own = held(done(lease.take("runner-2")).unwrap());
+        assert_eq!(own.lapses(), 2, "a holder that let it lapse counts too");
+        assert_eq!(own.until(), start() + MINUTE * 35);
+        clock.advance(10 * MINUTE);
+        let third = held(done(lease.take("runner-3")).unwrap());
+        assert_eq!(third.lapses(), 3);
+        assert!(done(lease.release(third)).unwrap());
+        let fresh = held(done(lease.take("runner-4")).unwrap());
+        assert_eq!(fresh.lapses(), 0, "a release ends the count");
+    }
+
+    #[test]
+    fn a_count_of_lapses_stays_at_the_most_it_can_count() {
+        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let most = format!("lunarlight-lease 1\n{}\n{}\nrunner-1", start(), u32::MAX);
+        done(kv.set_if(&key(), most.into_bytes(), None))
+            .unwrap()
+            .unwrap();
+        let lease = lease(&kv, &clock);
+        assert_eq!(
+            held(done(lease.take("runner-2")).unwrap()).lapses(),
+            u32::MAX
+        );
+    }
+
+    fn work(name: &str) -> Vec<String> {
+        vec!["jobs".to_owned(), name.to_owned()]
+    }
+
+    fn leases<'a>(kv: &'a FakeKv, clock: &'a FakeClock) -> Leases<&'a FakeKv, &'a FakeClock> {
+        Leases::new(kv, clock, vec!["jobs".to_owned()], 10 * MINUTE).unwrap()
+    }
+
+    fn sorted(mut lapsed: Vec<Lapsed>) -> Vec<(String, String, Timestamp, u32)> {
+        let mut seen: Vec<_> = lapsed
+            .drain(..)
+            .map(|lapsed| {
+                let (work, holder) = (lapsed.work().to_owned(), lapsed.holder().to_owned());
+                (work, holder, lapsed.until(), lapsed.lapses())
+            })
+            .collect();
+        seen.sort();
+        seen
+    }
+
+    #[test]
+    fn the_leases_of_a_kind_of_work_are_kept_under_its_prefix() {
+        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let leases = leases(&kv, &clock);
+        let lease = leases.lease("invoice-41");
+        assert_eq!(lease.lifetime(), 10 * MINUTE);
+        held(done(lease.take("runner-1")).unwrap());
+        let stored = done(kv.get(&work("invoice-41"))).unwrap().unwrap();
+        assert!(stored.value.starts_with(b"lunarlight-lease 1\n"));
+        assert!(matches!(
+            done(leases.lease("invoice-41").take("runner-2")).unwrap(),
+            Taken::Busy { .. }
+        ));
+        let shown = format!("{leases:?}");
+        assert!(!shown.contains("jobs"), "{shown}");
+        assert_eq!(
+            Leases::new(&kv, &clock, work("a"), Duration::ZERO).unwrap_err(),
+            NoLifetime
+        );
+        assert_eq!(
+            Leases::new(&kv, &clock, work("a"), Duration::MAX).unwrap_err(),
+            NoLifetime
+        );
+    }
+
+    #[test]
+    fn the_work_whose_lease_lapsed_is_found_and_taken_up() {
+        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let leases = leases(&kv, &clock);
+        assert_eq!(done(leases.lapsed()).unwrap(), [] as [Lapsed; 0]);
+        held(done(leases.lease("a").take("runner-1")).unwrap());
+        clock.advance(5 * MINUTE);
+        let renewed = held(done(leases.lease("b").take("runner-2")).unwrap());
+        let released = held(done(leases.lease("c").take("runner-3")).unwrap());
+        assert!(done(leases.lease("c").release(released)).unwrap());
+        for (key, value) in [
+            (work("not-a-lease"), b"a record of its own".to_vec()),
+            (
+                vec!["jobs".to_owned(), "d".to_owned(), "deeper".to_owned()],
+                b"lunarlight-lease 1\n1970-01-01T00:00:00Z\n0\nrunner-9".to_vec(),
+            ),
+            (
+                vec!["other".to_owned(), "e".to_owned()],
+                b"lunarlight-lease 1\n1970-01-01T00:00:00Z\n0\nrunner-9".to_vec(),
+            ),
+        ] {
+            done(kv.set_if(&key, value, None)).unwrap().unwrap();
+        }
+        clock.advance(5 * MINUTE);
+        let a = (
+            "a".to_owned(),
+            "runner-1".to_owned(),
+            start() + MINUTE * 10,
+            1,
+        );
+        assert_eq!(
+            sorted(done(leases.lapsed()).unwrap()),
+            std::slice::from_ref(&a)
+        );
+        clock.advance(5 * MINUTE);
+        let b = ("b".to_owned(), "runner-2".to_owned(), renewed.until(), 1);
+        assert_eq!(sorted(done(leases.lapsed()).unwrap()), [a, b]);
+        let taken = held(done(leases.lease("a").take("runner-4")).unwrap());
+        assert_eq!(taken.lapses(), 1);
+        clock.advance(10 * MINUTE);
+        let found = sorted(done(leases.lapsed()).unwrap());
+        assert_eq!(found[0].3, 2, "taken up and lapsed again: {found:?}");
+        kv.fail_next(StoreError::unavailable("gone"));
+        assert!(done(leases.lapsed()).is_err());
     }
 
     #[test]
@@ -162,7 +297,7 @@ mod lease {
             let first = std::mem::replace(&mut *self.raced.lock().unwrap(), true);
             if !first {
                 let current = self.kv.get(key).await?.map(|stamped| stamped.versionstamp);
-                let other = b"lunarlight-lease 1\n2100-01-01T00:00:00Z\nother".to_vec();
+                let other = b"lunarlight-lease 1\n2100-01-01T00:00:00Z\n0\nother".to_vec();
                 self.kv.set_if(key, other, current).await?;
             }
             self.kv.set_if(key, value, expected).await

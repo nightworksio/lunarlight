@@ -49,9 +49,13 @@ another whose values are sealed through `lunarlight-crypto` before they
 reach it, each bound to the key it is kept under.
 
 With the `lease` feature, off by default too, `Lease` is a lock held for
-a while at one key of a `Kv`: one runner holds it at a time, renews it
-while its work goes on, and releases it, and a lease its holder left past
-its time is taken over. Its time is read through `lunarlight-clock`.
+a while at one key of a `Kv`, for work that outlives a process: one
+runner holds it at a time, renews it while its work goes on, and releases
+it, and a lease its holder left past its time is taken over, with the
+lapse counted, so the runner that takes up the work knows a runner
+stopped in it, and how many did. `Leases` keeps the leases of one kind
+of work under a prefix and finds those that lapsed. Its time is read
+through `lunarlight-clock`.
 
 With the `limit` feature, off by default too, `Limiter` holds requests
 coming in to chained `Limit`s, each a token bucket of
