@@ -18,7 +18,7 @@ from decimal import Decimal
 from typing import Any, Final, NamedTuple, TypedDict, final
 
 import lunarlight_native
-from lunarlight_native import Failed, Failure
+from lunarlight_native import Failed, Failure, Fault
 from lunarlight_native import _native as native
 
 __all__ = [
@@ -129,22 +129,22 @@ def _errors(written: Sequence[Mapping[str, Any]]) -> list[Error]:
     return [Error(one["kind"], one["start"], one["end"]) for one in written]
 
 
-def _unreadable(said: Failed) -> Exception:
+def _unreadable(said: Failed) -> Unreadable:
     return Unreadable(said.kind, said.message, _errors(said.detail.get("errors", [])))
 
 
-def _unevaluable(said: Failed) -> Exception:
+def _unevaluable(said: Failed) -> Unevaluable:
     return Unevaluable(said.kind, said.message)
 
 
-_KINDS: Final[Mapping[str, Callable[[Failed], Exception]]] = {
+_KINDS: Final[Mapping[str, Callable[[Failed], Unevaluable]]] = {
     "division_by_zero": _unevaluable,
     "too_deep": _unevaluable,
 }
 
 
-def _raised(failure: Failure, kinds: Mapping[str, Callable[[Failed], Exception]] = _KINDS) -> Exception:
-    return lunarlight_native.error(failure, kinds)
+def _raised(failure: Failure) -> Unevaluable | Fault | ValueError:
+    return lunarlight_native.error(failure, _KINDS)
 
 
 def is_function_error(kind: str) -> bool:
