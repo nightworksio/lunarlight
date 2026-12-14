@@ -46,7 +46,7 @@ impl Options {
     ///
     /// A `ValueError` where `depth` is below 0.
     pub fn html_depth(&self, depth: i64) -> PhpResult<Self> {
-        Ok(Self(self.0.clone().html_depth(count(depth)?)))
+        Ok(Self(self.0.clone().html_depth(count(depth, "a limit")?)))
     }
 
     /// The same options, taking a node at most `depth` members below its
@@ -57,7 +57,7 @@ impl Options {
     ///
     /// A `ValueError` where `depth` is below 0.
     pub fn depth(&self, depth: i64) -> PhpResult<Self> {
-        Ok(Self(self.0.clone().depth(count(depth)?)))
+        Ok(Self(self.0.clone().depth(count(depth, "a limit")?)))
     }
 
     /// The same options, reading each block's JSON, and the JSON a script
@@ -69,8 +69,8 @@ impl Options {
     /// A `ValueError` where either is below 0.
     pub fn json(&self, bytes: i64, depth: i64) -> PhpResult<Self> {
         let limits = lunarlight_jsonld::Limits::new()
-            .bytes(count(bytes)?)
-            .depth(count(depth)?);
+            .bytes(count(bytes, "a limit")?)
+            .depth(count(depth, "a limit")?);
         Ok(Self(self.0.clone().json(limits)))
     }
 

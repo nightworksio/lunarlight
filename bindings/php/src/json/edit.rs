@@ -13,6 +13,7 @@ use super::options::{indented, options};
 use super::tree::span;
 use super::{JsonError, Layout, LineEnd, Limits};
 use crate::failure;
+use crate::php::count;
 use crate::thrown::made_by_factories;
 
 /// A value a caller writes, as PHP holds it until it is written.
@@ -225,8 +226,7 @@ pub(super) fn path(given: &ZendHashTable) -> PhpResult<Vec<Given>> {
 ///
 /// A `ValueError` where it is below 0.
 pub(super) fn index_of(given: i64) -> PhpResult<usize> {
-    let below = failure::value_error(format!("an index is a count from 0, not {given}"));
-    usize::try_from(given).or(Err(below))
+    count(given, "an index")
 }
 
 /// `path` as the crate's steps, which borrow it.

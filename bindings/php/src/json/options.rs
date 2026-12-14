@@ -44,7 +44,7 @@ impl Limits {
     ///
     /// A `ValueError` where `bytes` is below 0.
     pub fn bytes(&self, bytes: i64) -> PhpResult<Self> {
-        Ok(Self(self.0.bytes(count(bytes)?)))
+        Ok(Self(self.0.bytes(count(bytes, "a limit")?)))
     }
 
     /// The same limits, reading arrays and objects at most `depth` within
@@ -54,7 +54,7 @@ impl Limits {
     ///
     /// A `ValueError` where `depth` is below 0.
     pub fn depth(&self, depth: i64) -> PhpResult<Self> {
-        Ok(Self(self.0.depth(count(depth)?)))
+        Ok(Self(self.0.depth(count(depth, "a limit")?)))
     }
 
     /// The most bytes of a text that are read.
@@ -190,9 +190,7 @@ pub(super) fn indented(given: Option<&Zval>) -> PhpResult<Indent> {
         return Ok(Indent::default());
     };
     if let Some(spaces) = given.long() {
-        let below =
-            failure::value_error(format!("an indent is a count of spaces from 0, not {spaces}"));
-        return usize::try_from(spaces).map(Indent::Spaces).or(Err(below));
+        return count(spaces, "an indent in spaces").map(Indent::Spaces);
     }
     match given.str() {
         Some(TAB) => Ok(Indent::Tab),

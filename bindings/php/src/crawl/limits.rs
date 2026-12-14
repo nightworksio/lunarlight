@@ -64,7 +64,7 @@ impl Limits {
     ///
     /// A `ValueError` where `bytes` is below 0.
     pub fn bytes(&self, bytes: i64) -> PhpResult<Self> {
-        Ok(Self(self.0.bytes(count(bytes)?)))
+        Ok(Self(self.0.bytes(count(bytes, "a limit")?)))
     }
 
     /// The same limits, reading at most `rules` rules of a robots.txt.
@@ -73,7 +73,7 @@ impl Limits {
     ///
     /// A `ValueError` where `rules` is below 0.
     pub fn rules(&self, rules: i64) -> PhpResult<Self> {
-        Ok(Self(self.0.rules(count(rules)?)))
+        Ok(Self(self.0.rules(count(rules, "a limit")?)))
     }
 
     /// The same limits, reading a rule only where its pattern is at most
@@ -83,7 +83,7 @@ impl Limits {
     ///
     /// A `ValueError` where `bytes` is below 0.
     pub fn rule_bytes(&self, bytes: i64) -> PhpResult<Self> {
-        Ok(Self(self.0.rule_bytes(count(bytes)?)))
+        Ok(Self(self.0.rule_bytes(count(bytes, "a limit")?)))
     }
 
     /// The same limits, reading a rule only where it has at most
@@ -93,7 +93,7 @@ impl Limits {
     ///
     /// A `ValueError` where `wildcards` is below 0.
     pub fn wildcards(&self, wildcards: i64) -> PhpResult<Self> {
-        Ok(Self(self.0.wildcards(count(wildcards)?)))
+        Ok(Self(self.0.wildcards(count(wildcards, "a limit")?)))
     }
 
     /// The same limits, disallowing a path longer than `bytes` once it is
@@ -103,7 +103,7 @@ impl Limits {
     ///
     /// A `ValueError` where `bytes` is below 0.
     pub fn path_bytes(&self, bytes: i64) -> PhpResult<Self> {
-        Ok(Self(self.0.path_bytes(count(bytes)?)))
+        Ok(Self(self.0.path_bytes(count(bytes, "a limit")?)))
     }
 
     /// The same limits, a question taking at most `steps` steps of the
@@ -113,7 +113,7 @@ impl Limits {
     ///
     /// A `ValueError` where `steps` is below 0.
     pub fn steps(&self, steps: i64) -> PhpResult<Self> {
-        Ok(Self(self.0.steps(count(steps)?)))
+        Ok(Self(self.0.steps(count(steps, "a limit")?)))
     }
 
     /// The same limits, refusing a sitemap of more than `bytes` bytes.
@@ -122,7 +122,7 @@ impl Limits {
     ///
     /// A `ValueError` where `bytes` is below 0.
     pub fn sitemap_bytes(&self, bytes: i64) -> PhpResult<Self> {
-        Ok(Self(self.0.sitemap_bytes(count(bytes)?)))
+        Ok(Self(self.0.sitemap_bytes(count(bytes, "a limit")?)))
     }
 
     /// The same limits, refusing a sitemap of more than `entries` entries,
@@ -132,7 +132,7 @@ impl Limits {
     ///
     /// A `ValueError` where `entries` is below 0.
     pub fn entries(&self, entries: i64) -> PhpResult<Self> {
-        Ok(Self(self.0.entries(count(entries)?)))
+        Ok(Self(self.0.entries(count(entries, "a limit")?)))
     }
 
     /// The most bytes of a robots.txt that are read.

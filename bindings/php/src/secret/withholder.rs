@@ -11,7 +11,7 @@ use lunarlight_secret::REDACTED;
 use lunarlight_secret::withheld::{self, JWT};
 
 use crate::asked::Asked;
-use crate::failure;
+use crate::php::count;
 
 /// Keeping a credential out of anything an operator is shown.
 ///
@@ -118,8 +118,7 @@ impl Withholder {
     /// A `ValueError` where `most` is below zero, which no count is.
     #[php(sensitive(said))]
     pub fn excerpt(&self, said: BinarySlice<u8>, most: i64) -> PhpResult<String> {
-        let most = usize::try_from(most)
-            .map_err(|_| failure::value_error("the most characters kept is a count"))?;
+        let most = count(most, "the most characters kept")?;
         Ok(self.rules().excerpt(&text(said), most))
     }
 

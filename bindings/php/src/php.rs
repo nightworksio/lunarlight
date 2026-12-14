@@ -28,7 +28,10 @@ use ext_php_rs::types::Zval;
     feature = "glob",
     feature = "json",
     feature = "jsonld",
+    feature = "named",
     feature = "redact",
+    feature = "secret",
+    feature = "units",
     feature = "webhook"
 ))]
 use crate::failure;
@@ -129,16 +132,23 @@ pub(crate) fn whole(count: usize) -> i64 {
     feature = "crawl",
     feature = "glob",
     feature = "json",
-    feature = "jsonld"
+    feature = "jsonld",
+    feature = "named",
+    feature = "secret",
+    feature = "units"
 ))]
-/// `given`, a limit PHP set on what is read, as the count it is.
+/// `given`, a count of `what` PHP set, such as a limit on what is read, as
+/// the count it is.
 ///
 /// # Errors
 ///
-/// A `ValueError` where it is below zero, which no count is. It is made
-/// before it is known to be needed, as a closure for it would be code no
-/// limit PHP sets well runs.
-pub(crate) fn count(given: i64) -> ext_php_rs::exception::PhpResult<usize> {
-    let below = failure::value_error(format!("a limit is a count from 0, not {given}"));
-    usize::try_from(given).or(Err(below))
+/// A `ValueError` that names `what` where it is below zero, which no count
+/// is. It is made before it is known to be needed, as a closure for it
+/// would be code no count PHP sets well runs.
+pub(crate) fn count<T: TryFrom<i64>>(
+    given: i64,
+    what: &str,
+) -> ext_php_rs::exception::PhpResult<T> {
+    let below = failure::value_error(format!("{what} is a count from 0, not {given}"));
+    T::try_from(given).or(Err(below))
 }

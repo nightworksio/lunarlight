@@ -7,7 +7,7 @@ use ext_php_rs::prelude::*;
 use lunarlight_units as units;
 
 use super::{UnitsError, whole};
-use crate::failure;
+use crate::php::count;
 use crate::thrown::made_by_factories;
 
 /// A system of units, by the name it has in every language: steps of 1000
@@ -205,7 +205,7 @@ impl Size {
     /// A `ValueError` where `bytes` is below zero.
     pub fn write(bytes: i64, system: System, places: Option<&Places>) -> PhpResult<String> {
         let places = places.map_or(units::Places::ONE, |places| places.0);
-        Ok(units::write(count(bytes)?, system.read(), places))
+        Ok(units::write(count(bytes, BYTES)?, system.read(), places))
     }
 
     /// The count of bytes `text` writes, to the nearest byte: a number and
@@ -225,16 +225,9 @@ impl Size {
     }
 }
 
-/// `bytes`, where it is a count of bytes.
-///
-/// # Errors
-///
-/// A `ValueError` where it is below zero.
-fn count(bytes: i64) -> PhpResult<u64> {
-    u64::try_from(bytes).map_err(|_| {
-        failure::value_error(format!("a size is a count of bytes from 0, not {bytes}"))
-    })
-}
+/// What a size PHP hands over counts, as a refusal of one below zero names
+/// it.
+const BYTES: &str = "a size in bytes";
 
 /// How many places after the point a size is written with, from 0 to
 /// `MOST`. Only the extension makes one.
@@ -316,7 +309,7 @@ impl Written {
     /// A `ValueError` where `bytes` is below zero.
     pub fn of(bytes: i64, system: System, places: Option<&Places>) -> PhpResult<Self> {
         let places = places.map_or(units::Places::ONE, |places| places.0);
-        let written = units::Written::of(count(bytes)?, system.read(), places);
+        let written = units::Written::of(count(bytes, BYTES)?, system.read(), places);
         Ok(Self {
             written,
             whole: whole(written.whole())?,

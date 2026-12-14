@@ -238,9 +238,9 @@ final class UnitsClassesTest extends TestCase
     public function testACountBelowZeroIsRefusedBeforeTheCrateIsAsked(): void
     {
         $refusals = [
-            'a size is a count of bytes from 0, not -1' => static fn(): string => Size::write(-1, System::Decimal),
-            'a size is a count of bytes from 0, not -2' => static fn(): Written => Written::of(-2, System::Binary),
-            'a length of time is a count of milliseconds from 0, not -3' => static fn(): string => Duration::write(-3),
+            'a size in bytes is a count from 0, not -1' => static fn(): string => Size::write(-1, System::Decimal),
+            'a size in bytes is a count from 0, not -2' => static fn(): Written => Written::of(-2, System::Binary),
+            'a length of time in milliseconds is a count from 0, not -3' => static fn(): string => Duration::write(-3),
         ];
         foreach ($refusals as $message => $refused) {
             $error = self::thrown($refused);

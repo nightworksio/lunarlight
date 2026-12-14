@@ -15,7 +15,7 @@ use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::Iterable;
 
-use crate::php::whole;
+use crate::php::{count, whole};
 use crate::{failure, php};
 
 /// The classes of the component.
@@ -55,12 +55,9 @@ impl Budget {
     ///
     /// A `ValueError` where either is below zero.
     pub fn of(fewest: i64, letters: i64) -> PhpResult<Self> {
-        let count = |bound: i64| {
-            usize::try_from(bound).map_err(|_| failure::value_error("a budget is a count"))
-        };
         Ok(Self(lunarlight_named::Budget::new(
-            count(fewest)?,
-            count(letters)?,
+            count(fewest, "a budget")?,
+            count(letters, "a budget")?,
         )))
     }
 

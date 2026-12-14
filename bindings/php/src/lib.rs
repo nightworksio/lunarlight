@@ -165,6 +165,8 @@ mod named;
     feature = "jsonld",
     feature = "named",
     feature = "redact",
+    feature = "secret",
+    feature = "units",
     feature = "webhook"
 ))]
 mod php;

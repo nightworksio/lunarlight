@@ -92,15 +92,15 @@ impl Limits {
     ) -> PhpResult<Self> {
         let limits = lunarlight_cbor::Limits::new();
         let limits = match bytes {
-            Some(bytes) => limits.bytes(count(bytes)?),
+            Some(bytes) => limits.bytes(count(bytes, "a limit")?),
             None => limits,
         };
         let limits = match depth {
-            Some(depth) => limits.depth(count(depth)?),
+            Some(depth) => limits.depth(count(depth, "a limit")?),
             None => limits,
         };
         let limits = match items {
-            Some(items) => limits.items(count(items)?),
+            Some(items) => limits.items(count(items, "a limit")?),
             None => limits,
         };
         Ok(Self(limits))
@@ -112,7 +112,7 @@ impl Limits {
     ///
     /// A `ValueError` where it is below zero.
     pub fn bytes(&self, bytes: i64) -> PhpResult<Self> {
-        Ok(Self(self.0.bytes(count(bytes)?)))
+        Ok(Self(self.0.bytes(count(bytes, "a limit")?)))
     }
 
     /// The same limits, reading maps and arrays at most `depth` levels
@@ -123,7 +123,7 @@ impl Limits {
     ///
     /// A `ValueError` where it is below zero.
     pub fn depth(&self, depth: i64) -> PhpResult<Self> {
-        Ok(Self(self.0.depth(count(depth)?)))
+        Ok(Self(self.0.depth(count(depth, "a limit")?)))
     }
 
     /// The same limits, reading at most `items` items, the outermost among
@@ -133,7 +133,7 @@ impl Limits {
     ///
     /// A `ValueError` where it is below zero.
     pub fn items(&self, items: i64) -> PhpResult<Self> {
-        Ok(Self(self.0.items(count(items)?)))
+        Ok(Self(self.0.items(count(items, "a limit")?)))
     }
 
     /// The most bytes read.

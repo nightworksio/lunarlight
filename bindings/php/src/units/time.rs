@@ -9,7 +9,7 @@ use ext_php_rs::prelude::*;
 use lunarlight_units::time;
 
 use super::{TimeError, whole};
-use crate::failure;
+use crate::php::count;
 use crate::thrown::made_by_factories;
 
 /// A unit of time, with one length and one symbol, its value. A month and
@@ -119,11 +119,7 @@ impl Duration {
     ///
     /// A `ValueError` where it is below zero.
     pub fn write(milliseconds: i64) -> PhpResult<String> {
-        let length = u64::try_from(milliseconds).map_err(|_| {
-            failure::value_error(format!(
-                "a length of time is a count of milliseconds from 0, not {milliseconds}"
-            ))
-        })?;
+        let length = count(milliseconds, "a length of time in milliseconds")?;
         Ok(time::write(core::time::Duration::from_millis(length)))
     }
 
