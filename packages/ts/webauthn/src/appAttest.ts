@@ -60,7 +60,7 @@ const CATEGORY = 'apple_validation_category_01';
 const APP_VERSION = 'apple_bundle_version_01';
 
 /** The members of a configuration's JSON, in the order they are read in. */
-const MEMBERS: readonly string[] = ['app_ids', 'environments', 'roots'];
+const MEMBERS: ReadonlySet<string> = new Set(['app_ids', 'environments', 'roots']);
 
 /** The AAGUID the authenticator data names each environment by. */
 const AAGUIDS: Readonly<Record<Environment, Uint8Array<ArrayBuffer>>> = {
@@ -184,7 +184,7 @@ export class AppAttest {
             MOST_CONFIGURATION_BYTES,
             'configuration',
         );
-        if (members.names().some((name) => !MEMBERS.includes(name))) {
+        if (members.names().some((name) => !MEMBERS.has(name))) {
             return members.refuse();
         }
         const appIds = texts(members.list('app_ids'));

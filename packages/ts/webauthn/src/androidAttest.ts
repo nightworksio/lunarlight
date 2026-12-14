@@ -114,19 +114,19 @@ export interface AndroidAttested {
 }
 
 /** The members of a configuration's JSON, in the order they are read in. */
-const MEMBERS: readonly string[] = [
+const MEMBERS: ReadonlySet<string> = new Set([
     'apps',
     'security_level',
     'trust_unlocked_or_unverified_devices',
     'roots',
     'status_list',
-];
+]);
 
 /** The member of a configuration's JSON that trusts a phone unlocked or not booted verified. */
 const TRUSTING = 'trust_unlocked_or_unverified_devices';
 
 /** The members of an app in a configuration's JSON. */
-const APP_MEMBERS: readonly string[] = ['package', 'signatures'];
+const APP_MEMBERS: ReadonlySet<string> = new Set(['package', 'signatures']);
 
 /** An app as the check holds it, each signature as bytes of its own. */
 interface App {
@@ -217,7 +217,7 @@ export class AndroidAttest {
             MOST_CONFIGURATION_BYTES,
             'configuration',
         );
-        if (members.names().some((name) => !MEMBERS.includes(name))) {
+        if (members.names().some((name) => !MEMBERS.has(name))) {
             return members.refuse();
         }
         const apps = members
@@ -387,7 +387,7 @@ function app(value: unknown): App {
 
 /** The app a configuration's object `members` describes: a `package` and its `signatures`. */
 function appOf(members: JsonObject): AndroidApp {
-    if (members.names().some((name) => !APP_MEMBERS.includes(name))) {
+    if (members.names().some((name) => !APP_MEMBERS.has(name))) {
         return members.refuse();
     }
     const named = members.text('package');
@@ -409,7 +409,7 @@ function holds(app: App): boolean {
     const parts = app.package.split('.');
     return (
         parts.length >= 2 &&
-        parts.every((part) => /^[A-Za-z][A-Za-z0-9_]*$/u.test(part)) &&
+        parts.every((part) => /^[A-Za-z]\w*$/u.test(part)) &&
         signatures.length > 0 &&
         signatures.every((signature) => signature.length === 32) &&
         signatures.every(
