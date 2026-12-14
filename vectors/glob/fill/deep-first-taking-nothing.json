@@ -1,0 +1,11 @@
+{
+  "component": "glob",
+  "case": "fill/deep-first-taking-nothing",
+  "input": {
+    "glob": "**/*.md",
+    "path": "a.md"
+  },
+  "expect": {
+    "ok": "a.md"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "glob",
+  "case": "fill/unfilled-class",
+  "input": {
+    "glob": "[ab]",
+    "from": "x",
+    "classes": true,
+    "path": "x"
+  },
+  "expect": {
+    "error": "unfilled"
+  }
+}

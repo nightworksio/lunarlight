@@ -1,0 +1,16 @@
+{
+  "component": "glob",
+  "case": "fill/confined-leaves",
+  "input": {
+    "glob": "{dir}/x",
+    "slots": true,
+    "confined": true,
+    "path": "a/x",
+    "values": {
+      "dir": ".."
+    }
+  },
+  "expect": {
+    "error": "parent"
+  }
+}

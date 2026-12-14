@@ -1,0 +1,16 @@
+{
+  "component": "glob",
+  "case": "fill/slash-over-a-name",
+  "input": {
+    "glob": "{branch}",
+    "slots": true,
+    "segments": false,
+    "path": "main",
+    "values": {
+      "branch": "review/1"
+    }
+  },
+  "expect": {
+    "ok": "review/1"
+  }
+}

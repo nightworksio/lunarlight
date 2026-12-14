@@ -1,0 +1,14 @@
+{
+  "component": "glob",
+  "case": "fill/escape-and-class",
+  "input": {
+    "glob": "a\\*[b-c]{s}",
+    "classes": true,
+    "escapes": true,
+    "slots": true,
+    "path": "a*bxy"
+  },
+  "expect": {
+    "ok": "a*bxy"
+  }
+}

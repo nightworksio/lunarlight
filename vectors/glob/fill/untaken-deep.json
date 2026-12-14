@@ -1,0 +1,12 @@
+{
+  "component": "glob",
+  "case": "fill/untaken-deep",
+  "input": {
+    "glob": "**/x",
+    "from": "*",
+    "path": "ab"
+  },
+  "expect": {
+    "error": "untaken"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "glob",
+  "case": "fill/slot-too-long",
+  "input": {
+    "glob": "{s}",
+    "slots": true,
+    "most_slot": 3,
+    "path": "abc",
+    "values": {
+      "s": "abcé"
+    }
+  },
+  "expect": {
+    "error": "slot_too_long"
+  }
+}

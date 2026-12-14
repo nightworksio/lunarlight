@@ -1,0 +1,12 @@
+{
+  "component": "glob",
+  "case": "fill/untaken-question",
+  "input": {
+    "glob": "?",
+    "from": "*",
+    "path": "ab"
+  },
+  "expect": {
+    "error": "untaken"
+  }
+}

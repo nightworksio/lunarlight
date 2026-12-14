@@ -1,0 +1,12 @@
+{
+  "component": "glob",
+  "case": "fill/unfilled-question",
+  "input": {
+    "glob": "?",
+    "from": "x",
+    "path": "x"
+  },
+  "expect": {
+    "error": "unfilled"
+  }
+}

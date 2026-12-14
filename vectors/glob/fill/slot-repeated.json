@@ -1,0 +1,15 @@
+{
+  "component": "glob",
+  "case": "fill/slot-repeated",
+  "input": {
+    "glob": "lang/{locale}/{locale}.po",
+    "slots": true,
+    "path": "lang/en/en.po",
+    "values": {
+      "locale": "pt-BR"
+    }
+  },
+  "expect": {
+    "ok": "lang/pt-BR/pt-BR.po"
+  }
+}

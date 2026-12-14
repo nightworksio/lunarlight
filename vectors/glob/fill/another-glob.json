@@ -1,0 +1,16 @@
+{
+  "component": "glob",
+  "case": "fill/another-glob",
+  "input": {
+    "glob": "resources/lang/{locale}/*.php",
+    "from": "lang/{locale}/*.php",
+    "slots": true,
+    "path": "lang/en/auth.php",
+    "values": {
+      "locale": "nl"
+    }
+  },
+  "expect": {
+    "ok": "resources/lang/nl/auth.php"
+  }
+}

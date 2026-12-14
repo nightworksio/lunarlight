@@ -47,9 +47,21 @@
 //!   took, and `slot`. Each wildcard, the first first, takes as little as
 //!   the rest of the glob lets it.
 //!
+//! - `fill/…`: `input` is `{ "glob", "path", "from", "values" }` and the
+//!   options of `match/`, which read both globs. The path is captured by
+//!   `from`, the glob itself where it is left out, and the glob is filled
+//!   from what it took, each slot named in `values` given its value.
+//!   `expect` is `{ "ok": <the path written> }`, `{ "ok": null }` where
+//!   `from` does not match the path, or the error the glob is refused with
+//!   or the filling is.
+//!
 //! An error is its kind: `too_long`, `absolute`, `parent` or `backslash`,
 //! and, read strictly, `unclosed` for a class that never closes and
-//! `backward` for a range whose end is below its start.
+//! `backward` for a range whose end is below its start; and of a filling,
+//! `unfilled` for a `?` or a class no capture gives a text, `slash` for a
+//! text with a `/` given a wildcard within a segment, `slot_too_long` for
+//! one longer than a slot takes and `untaken` for any other text a
+//! wildcard does not take.
 
 #[cfg(test)]
 mod runner {
@@ -82,6 +94,8 @@ mod runner {
         paths: Option<Vec<String>>,
         globs: Option<Vec<String>>,
         path: Option<String>,
+        from: Option<String>,
+        values: Option<BTreeMap<String, String>>,
     }
 
     /// What a slot of one name may take, and what may follow it.
@@ -181,6 +195,31 @@ mod runner {
         Json::Array(each.collect())
     }
 
+    /// The path a glob writes back from what it, or the glob `from`, took
+    /// of the vector's path.
+    fn fill(input: &Input) -> Result<Json, Error> {
+        let text = input.glob.as_deref().expect("the vector names a glob");
+        let glob = Glob::with(text, options(input))?;
+        let from = input
+            .from
+            .as_deref()
+            .map_or(Ok(glob.clone()), |from| Glob::with(from, options(input)))?;
+        let path = input.path.as_deref().expect("the vector names a path");
+        let Some(captures) = from.captures(path) else {
+            return Ok(Json::Null);
+        };
+        let values: Vec<(&str, &str)> = input
+            .values
+            .iter()
+            .flatten()
+            .map(|(name, value)| (name.as_str(), value.as_str()))
+            .collect();
+        let written = glob.fill(&captures, &values)?;
+        // What is written is a path the glob matches.
+        assert!(glob.matches(&written), "{written}");
+        Ok(json!(written))
+    }
+
     /// The answer to a vector of `case`, as a vector holds it.
     fn answer(case: &str, input: &Input) -> Json {
         let answered = if case.starts_with("match/") {
@@ -202,6 +241,8 @@ mod runner {
             overlap(input)
         } else if case.starts_with("captures/") {
             captures(input)
+        } else if case.starts_with("fill/") {
+            fill(input)
         } else if case.starts_with("below/") {
             let path = input.path.as_deref().expect("the vector names a path");
             stays_below(path).map(|()| Json::Null)

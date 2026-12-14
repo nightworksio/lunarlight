@@ -1,0 +1,13 @@
+{
+  "component": "glob",
+  "case": "fill/fewer-captures-runs-take-nothing",
+  "input": {
+    "glob": "a/*/*/**",
+    "from": "lang/{locale}/*.php",
+    "slots": true,
+    "path": "lang/en/auth.php"
+  },
+  "expect": {
+    "ok": "a/en/auth/"
+  }
+}

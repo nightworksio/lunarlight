@@ -1,0 +1,11 @@
+{
+  "component": "glob",
+  "case": "fill/written-back",
+  "input": {
+    "glob": "src/**/*.rs",
+    "path": "src/a/b/c.rs"
+  },
+  "expect": {
+    "ok": "src/a/b/c.rs"
+  }
+}

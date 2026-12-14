@@ -1,0 +1,12 @@
+{
+  "component": "glob",
+  "case": "fill/too-long",
+  "input": {
+    "glob": "aaaa",
+    "most_bytes": 3,
+    "path": "aaaa"
+  },
+  "expect": {
+    "error": "too_long"
+  }
+}

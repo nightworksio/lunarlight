@@ -1,0 +1,15 @@
+{
+  "component": "glob",
+  "case": "fill/value-of-no-slot",
+  "input": {
+    "glob": "docs/{locale}/*.md",
+    "slots": true,
+    "path": "docs/en/a.md",
+    "values": {
+      "module": "x"
+    }
+  },
+  "expect": {
+    "ok": "docs/en/a.md"
+  }
+}

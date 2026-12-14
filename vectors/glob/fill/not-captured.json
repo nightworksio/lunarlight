@@ -1,0 +1,15 @@
+{
+  "component": "glob",
+  "case": "fill/not-captured",
+  "input": {
+    "glob": "docs/{locale}/**",
+    "slots": true,
+    "path": "src/a.md",
+    "values": {
+      "locale": "nl"
+    }
+  },
+  "expect": {
+    "ok": null
+  }
+}

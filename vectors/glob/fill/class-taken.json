@@ -1,0 +1,13 @@
+{
+  "component": "glob",
+  "case": "fill/class-taken",
+  "input": {
+    "glob": "x[a-c]",
+    "from": "x*",
+    "classes": true,
+    "path": "xb"
+  },
+  "expect": {
+    "ok": "xb"
+  }
+}

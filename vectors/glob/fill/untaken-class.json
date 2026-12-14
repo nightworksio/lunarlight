@@ -1,0 +1,13 @@
+{
+  "component": "glob",
+  "case": "fill/untaken-class",
+  "input": {
+    "glob": "[a-c]",
+    "from": "*",
+    "classes": true,
+    "path": "d"
+  },
+  "expect": {
+    "error": "untaken"
+  }
+}

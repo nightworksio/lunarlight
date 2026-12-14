@@ -1,0 +1,15 @@
+{
+  "component": "glob",
+  "case": "fill/slot-given-a-value",
+  "input": {
+    "glob": "docs/{locale}/**",
+    "slots": true,
+    "path": "docs/en/a/b.md",
+    "values": {
+      "locale": "nl"
+    }
+  },
+  "expect": {
+    "ok": "docs/nl/a/b.md"
+  }
+}

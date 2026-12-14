@@ -1,0 +1,15 @@
+{
+  "component": "glob",
+  "case": "fill/unicode",
+  "input": {
+    "glob": "é/{s}.?",
+    "slots": true,
+    "path": "é/ça.ü",
+    "values": {
+      "s": "😀"
+    }
+  },
+  "expect": {
+    "ok": "é/😀.ü"
+  }
+}

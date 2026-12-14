@@ -1,0 +1,16 @@
+{
+  "component": "glob",
+  "case": "fill/slot-at-its-bound",
+  "input": {
+    "glob": "{s}",
+    "slots": true,
+    "most_slot": 3,
+    "path": "ab",
+    "values": {
+      "s": "aé"
+    }
+  },
+  "expect": {
+    "ok": "aé"
+  }
+}
