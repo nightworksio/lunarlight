@@ -91,7 +91,7 @@ const FORMAT: &str = "apple-appattest";
 const CATEGORY: &str = "apple_validation_category_01";
 
 /// The extension naming the app's version.
-const VERSION: &str = "apple_bundle_version_01";
+const APP_VERSION: &str = "apple_bundle_version_01";
 
 /// The members of a configuration, in the order they are read in.
 const MEMBERS: [&str; 3] = ["app_ids", "environments", "roots"];
@@ -564,7 +564,7 @@ impl Launched {
                         .map_err(|_| Error::new(Kind::AuthenticatorData))?;
                     launched.category = Some(u32::from_le_bytes(bytes));
                 }
-                Some(VERSION) => {
+                Some(APP_VERSION) => {
                     let version = value.text().ok_or(Kind::AuthenticatorData)?;
                     launched.version = Some(version.to_owned());
                 }
