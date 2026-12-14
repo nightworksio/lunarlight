@@ -262,6 +262,7 @@ impl Verdict {
 
 /// Why a message was set aside.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum AsideKind {
     /// Its handler said it will never pass.
     Refused,

@@ -137,6 +137,7 @@ fn refused(
 
 /// Why a queue's name or a message's id was refused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum MisnamedKind {
     /// It is empty.
     Empty,
