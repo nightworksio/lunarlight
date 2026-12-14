@@ -1,0 +1,36 @@
+{
+  "component": "chat",
+  "case": "history/mastodon/page",
+  "input": {
+    "target": {
+      "vendor": "mastodon",
+      "base": "https://mastodon.example",
+      "token": "test-token"
+    },
+    "account": "14715",
+    "status": 200,
+    "headers": [],
+    "body": "[{\"id\":\"109372843235\",\"account\":{\"id\":\"14715\"},\"in_reply_to_id\":\"109372843234\",\"pinned\":false,\"url\":\"https://mastodon.example/@bot/109372843235\",\"content\":\"<p>more besides</p>\"},{\"id\":\"109372843234\",\"account\":{\"id\":\"14715\"},\"in_reply_to_id\":null,\"pinned\":true,\"url\":\"https://mastodon.example/@bot/109372843234\",\"content\":\"<p>Release 2</p><p><a href=\\\"https://example.org/r/2#lunarlight-release-2\\\" target=\\\"_blank\\\" rel=\\\"nofollow noopener noreferrer\\\">example.org/r/2</a></p>\"}]"
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": "109372843235",
+          "permalink": "https://mastodon.example/@bot/109372843235",
+          "marker": null,
+          "pinned": false,
+          "replies_to": "109372843234"
+        },
+        {
+          "id": "109372843234",
+          "permalink": "https://mastodon.example/@bot/109372843234",
+          "marker": "release-2",
+          "pinned": true,
+          "replies_to": null
+        }
+      ],
+      "next": null
+    }
+  }
+}

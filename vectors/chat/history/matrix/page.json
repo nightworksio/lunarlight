@@ -1,0 +1,37 @@
+{
+  "component": "chat",
+  "case": "history/matrix/page",
+  "input": {
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example"
+    },
+    "account": "@bot:matrix.example",
+    "status": 200,
+    "headers": [],
+    "body": "{\"chunk\":[{\"type\":\"m.room.message\",\"event_id\":\"$edit:matrix.example\",\"sender\":\"@bot:matrix.example\",\"content\":{\"msgtype\":\"m.text\",\"body\":\"* Release 2\",\"m.relates_to\":{\"rel_type\":\"m.replace\",\"event_id\":\"$root:matrix.example\"}}},{\"type\":\"m.room.message\",\"event_id\":\"$reply:matrix.example\",\"sender\":\"@bot:matrix.example\",\"content\":{\"msgtype\":\"m.text\",\"body\":\"two\",\"m.relates_to\":{\"rel_type\":\"m.thread\",\"event_id\":\"$root:matrix.example\",\"is_falling_back\":true}}},{\"type\":\"m.room.message\",\"event_id\":\"$gone:matrix.example\",\"sender\":\"@bot:matrix.example\",\"content\":{}},{\"type\":\"m.room.message\",\"event_id\":\"$root:matrix.example\",\"sender\":\"@bot:matrix.example\",\"content\":{\"msgtype\":\"m.text\",\"body\":\"Release 2\",\"lunarlight.marker\":\"release-2\"}}],\"start\":\"t47429-4392820_219380_26003_2265\",\"end\":\"t47409-4357353_219380_26003_2265\"}"
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": "$reply:matrix.example",
+          "permalink": "https://matrix.to/#/%21abcdefg%3Amatrix.example/%24reply%3Amatrix.example",
+          "marker": null,
+          "pinned": null,
+          "replies_to": "$root:matrix.example"
+        },
+        {
+          "id": "$root:matrix.example",
+          "permalink": "https://matrix.to/#/%21abcdefg%3Amatrix.example/%24root%3Amatrix.example",
+          "marker": "release-2",
+          "pinned": null,
+          "replies_to": null
+        }
+      ],
+      "next": "t47409-4357353_219380_26003_2265"
+    }
+  }
+}

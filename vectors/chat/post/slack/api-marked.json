@@ -1,0 +1,62 @@
+{
+  "component": "chat",
+  "case": "post/slack/api-marked",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123456789",
+      "marking": "org.example"
+    },
+    "post": {
+      "title": "Release 2",
+      "markdown": "Now ready",
+      "marker": "release-2"
+    }
+  },
+  "expect": {
+    "ok": {
+      "title": "Release 2",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://slack.com/api/chat.postMessage",
+          "headers": [
+            "Authorization: Bearer xoxb-test-token",
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "body": {
+            "channel": "C0123456789",
+            "text": "Release 2\n\nNow ready",
+            "blocks": [
+              {
+                "type": "header",
+                "text": {
+                  "type": "plain_text",
+                  "text": "Release 2",
+                  "emoji": true
+                }
+              },
+              {
+                "type": "section",
+                "text": {
+                  "type": "mrkdwn",
+                  "text": "Now ready"
+                }
+              }
+            ],
+            "metadata": {
+              "event_type": "org_example",
+              "event_payload": {
+                "marker": "release-2"
+              }
+            },
+            "unfurl_links": false,
+            "unfurl_media": false
+          },
+          "repeatable": false
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "component": "chat",
+  "case": "post/mastodon/marked-link",
+  "input": {
+    "target": {
+      "vendor": "mastodon",
+      "base": "https://mastodon.example",
+      "token": "test-token"
+    },
+    "post": {
+      "title": "Release 2",
+      "markdown": "Now ready",
+      "marker": "release-2",
+      "link": "https://example.org/r/2"
+    }
+  },
+  "expect": {
+    "ok": {
+      "title": "Release 2",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://mastodon.example/api/v1/statuses",
+          "headers": [
+            "Authorization: Bearer test-token",
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "body": {
+            "status": "Release 2\n\nNow ready\n\nhttps://example.org/r/2#lunarlight-release-2",
+            "visibility": "public"
+          },
+          "repeatable": false
+        }
+      ]
+    }
+  }
+}

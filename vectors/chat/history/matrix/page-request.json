@@ -1,0 +1,25 @@
+{
+  "component": "chat",
+  "case": "history/matrix/page-request",
+  "input": {
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example"
+    },
+    "account": "@bot:matrix.example",
+    "cursor": "t47409-4357353_219380_26003_2265"
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://matrix.example/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.example/messages?dir=b&limit=100&from=t47409-4357353_219380_26003_2265",
+      "headers": [
+        "Authorization: Bearer syt_test_token"
+      ],
+      "body": null,
+      "repeatable": false
+    }
+  }
+}

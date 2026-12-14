@@ -10,7 +10,10 @@ messages, each with the ids the vendor answered the messages before it
 with; `answer/<vendor>/…` reads one answer. `act/<vendor>/…` writes the
 request that edits, deletes, pins or unpins a message posted, and
 `done/<vendor>/…` reads its answer, where a message already as asked is
-done; `pins/<vendor>/…` reads and writes a Matrix room's pinned events. A case named `documented-…` is
+done; `pins/<vendor>/…` reads and writes a Matrix room's pinned events.
+`whoami/<vendor>/…` asks who a target posts as, and `history/<vendor>/…`
+asks for a page of the channel's history and reads the account's own
+messages on it, each with the marker a post carried. A case named `documented-…` is
 the example the vendor's own page gives. The others are the answers the
 vendors were seen to give, and posts that hold each limit, written so that
 a small text crosses it where the case lowers the vendor's own bound.
@@ -33,6 +36,10 @@ truth, and the vectors and every implementation follow it together.
 | Microsoft Teams | a bot's activity updated and deleted | [Update and delete messages](https://learn.microsoft.com/en-us/microsoftteams/platform/bots/how-to/update-and-delete-bot-messages) |
 | Matrix | an edit as `m.replace` with its fallback, a redaction, and `m.room.pinned_events` | [Event replacements](https://spec.matrix.org/latest/client-server-api/#event-replacements); [Redactions](https://spec.matrix.org/latest/client-server-api/#redactions); [m.room.pinned_events](https://spec.matrix.org/latest/client-server-api/#mroompinned_events) |
 | Mastodon | a status edited, deleted, pinned and unpinned | [statuses](https://docs.joinmastodon.org/methods/statuses/#edit) |
+| Slack | a marker in a message's metadata, `auth.test`'s `bot_id`, and `conversations.history` with its metadata, its pins and its cursor | [Message metadata](https://docs.slack.dev/messaging/message-metadata/); [auth.test](https://docs.slack.dev/reference/methods/auth.test/); [conversations.history](https://docs.slack.dev/reference/methods/conversations.history/) |
+| Discord | the bot's own user, and a channel's messages before one | [Get Current User](https://discord.com/developers/docs/resources/user#get-current-user); [Get Channel Messages](https://discord.com/developers/docs/resources/message#get-channel-messages) |
+| Matrix | `whoami`, and a room's messages read backwards from a token | [whoami](https://spec.matrix.org/latest/client-server-api/#get_matrixclientv3accountwhoami); [Room messages](https://spec.matrix.org/latest/client-server-api/#get_matrixclientv3roomsroomidmessages) |
+| Mastodon | the account a token is, and its own statuses, none of them a boost | [verify_credentials](https://docs.joinmastodon.org/methods/accounts/#verify_credentials); [statuses](https://docs.joinmastodon.org/methods/accounts/#statuses) |
 | Matrix | sending `m.room.message` under a transaction id, threads, mentions, and an event's 65,536 bytes | [Client-server API](https://spec.matrix.org/latest/client-server-api/) |
 | Mastodon | posting a status, its options, `in_reply_to_id` and `Idempotency-Key` | [statuses](https://docs.joinmastodon.org/methods/statuses/#create) |
 | Mastodon | 500 characters, each web address counted as 23 | [instance](https://docs.joinmastodon.org/methods/instance/#v2), `configuration.statuses` |

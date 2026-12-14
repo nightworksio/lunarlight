@@ -1,0 +1,30 @@
+{
+  "component": "chat",
+  "case": "history/discord/page",
+  "input": {
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177531",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)"
+    },
+    "account": "80351110224678912",
+    "status": 200,
+    "headers": [],
+    "body": "[{\"id\":\"1566200000000000021\",\"channel_id\":\"1566184281406177531\",\"author\":{\"id\":\"80351110224678912\",\"bot\":true},\"pinned\":true,\"embeds\":[{\"title\":\"Release 2\",\"url\":\"https://example.org/r/2#lunarlight-release-2\"}]},{\"id\":\"1566200000000000020\",\"channel_id\":\"1566184281406177531\",\"author\":{\"id\":\"1\"},\"pinned\":false,\"content\":\"hi\"}]"
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": "1566200000000000021",
+          "permalink": null,
+          "marker": "release-2",
+          "pinned": true,
+          "replies_to": null
+        }
+      ],
+      "next": null
+    }
+  }
+}

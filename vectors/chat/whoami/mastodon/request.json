@@ -1,0 +1,22 @@
+{
+  "component": "chat",
+  "case": "whoami/mastodon/request",
+  "input": {
+    "target": {
+      "vendor": "mastodon",
+      "base": "https://mastodon.example",
+      "token": "test-token"
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://mastodon.example/api/v1/accounts/verify_credentials",
+      "headers": [
+        "Authorization: Bearer test-token"
+      ],
+      "body": null,
+      "repeatable": false
+    }
+  }
+}

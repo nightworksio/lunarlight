@@ -1,0 +1,22 @@
+{
+  "component": "chat",
+  "case": "whoami/slack/request",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123456789"
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://slack.com/api/auth.test",
+      "headers": [
+        "Authorization: Bearer xoxb-test-token"
+      ],
+      "body": null,
+      "repeatable": false
+    }
+  }
+}

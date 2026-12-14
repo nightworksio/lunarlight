@@ -1,0 +1,19 @@
+{
+  "component": "chat",
+  "case": "whoami/slack/documented-bot",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123456789"
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"ok\":true,\"url\":\"https://example.slack.com/\",\"team\":\"Example\",\"user\":\"release-bot\",\"team_id\":\"T12345678\",\"user_id\":\"U0123ABCD\",\"bot_id\":\"B0123ABCD\",\"is_enterprise_install\":false}"
+  },
+  "expect": {
+    "ok": {
+      "account": "B0123ABCD"
+    }
+  }
+}

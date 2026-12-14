@@ -1,0 +1,20 @@
+{
+  "component": "chat",
+  "case": "post/slack/marking-not-written-as-one",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123456789",
+      "marking": "Org-Example"
+    },
+    "post": {
+      "title": "Release 2",
+      "markdown": "Now ready",
+      "marker": "release-2"
+    }
+  },
+  "expect": {
+    "error": "bad_marker"
+  }
+}

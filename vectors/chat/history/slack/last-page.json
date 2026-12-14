@@ -1,0 +1,21 @@
+{
+  "component": "chat",
+  "case": "history/slack/last-page",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123456789"
+    },
+    "account": "B0123ABCD",
+    "status": 200,
+    "headers": [],
+    "body": "{\"ok\":true,\"messages\":[],\"has_more\":false,\"response_metadata\":{\"next_cursor\":\"\"}}"
+  },
+  "expect": {
+    "ok": {
+      "found": [],
+      "next": null
+    }
+  }
+}

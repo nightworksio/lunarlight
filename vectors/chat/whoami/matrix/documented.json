@@ -1,0 +1,20 @@
+{
+  "component": "chat",
+  "case": "whoami/matrix/documented",
+  "input": {
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example"
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"device_id\":\"ABCDEFGH\",\"is_guest\":false,\"user_id\":\"@joe:example.org\"}"
+  },
+  "expect": {
+    "ok": {
+      "account": "@joe:example.org"
+    }
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "component": "chat",
+  "case": "post/discord/bot-unmarked-link-with-a-fragment",
+  "input": {
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177531",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)"
+    },
+    "post": {
+      "title": "Release 2",
+      "markdown": "Now ready",
+      "marker": "release-2",
+      "link": "https://example.org/r/2#notes"
+    }
+  },
+  "expect": {
+    "ok": {
+      "title": "Release 2",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://discord.com/api/v10/channels/1566184281406177531/messages",
+          "headers": [
+            "Authorization: Bot bot-test-token",
+            "Content-Type: application/json; charset=utf-8",
+            "User-Agent: DiscordBot (https://example.org/bot, 1.0)"
+          ],
+          "body": {
+            "embeds": [
+              {
+                "title": "Release 2",
+                "description": "Now ready",
+                "url": "https://example.org/r/2#notes"
+              }
+            ],
+            "allowed_mentions": {
+              "parse": []
+            }
+          },
+          "repeatable": false
+        }
+      ]
+    }
+  }
+}

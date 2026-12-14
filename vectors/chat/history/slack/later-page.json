@@ -1,0 +1,24 @@
+{
+  "component": "chat",
+  "case": "history/slack/later-page",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123456789"
+    },
+    "account": "B0123ABCD",
+    "cursor": "bmV4dF90czoxNTEyMDg1ODYxMDAwNTQz"
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://slack.com/api/conversations.history?channel=C0123456789&limit=100&include_all_metadata=true&cursor=bmV4dF90czoxNTEyMDg1ODYxMDAwNTQz",
+      "headers": [
+        "Authorization: Bearer xoxb-test-token"
+      ],
+      "body": null,
+      "repeatable": false
+    }
+  }
+}

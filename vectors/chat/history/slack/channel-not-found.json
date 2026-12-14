@@ -1,0 +1,20 @@
+{
+  "component": "chat",
+  "case": "history/slack/channel-not-found",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123456789"
+    },
+    "account": "B0123ABCD",
+    "status": 200,
+    "headers": [],
+    "body": "{\"ok\":false,\"error\":\"channel_not_found\"}"
+  },
+  "expect": {
+    "error": "gone",
+    "status": 200,
+    "code": "channel_not_found"
+  }
+}

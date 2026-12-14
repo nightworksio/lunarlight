@@ -1,0 +1,18 @@
+{
+  "component": "chat",
+  "case": "whoami/slack/no-bot",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123456789"
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"ok\":true,\"url\":\"https://example.slack.com/\",\"team\":\"Example\",\"user\":\"grace\",\"team_id\":\"T12345678\",\"user_id\":\"W12345678\"}"
+  },
+  "expect": {
+    "error": "bad_id",
+    "status": 200
+  }
+}

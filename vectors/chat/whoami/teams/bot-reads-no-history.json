@@ -1,0 +1,15 @@
+{
+  "component": "chat",
+  "case": "whoami/teams/bot-reads-no-history",
+  "input": {
+    "target": {
+      "vendor": "teams",
+      "base": "https://smba.trafficmanager.net/teams/",
+      "token": "test-token",
+      "place": "19:abc@thread.tacv2"
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

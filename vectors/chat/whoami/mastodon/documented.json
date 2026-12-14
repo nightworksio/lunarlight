@@ -1,0 +1,19 @@
+{
+  "component": "chat",
+  "case": "whoami/mastodon/documented",
+  "input": {
+    "target": {
+      "vendor": "mastodon",
+      "base": "https://mastodon.example",
+      "token": "test-token"
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"id\":\"14715\",\"username\":\"trwnh\",\"acct\":\"trwnh\",\"display_name\":\"infinite love ⴳ\"}"
+  },
+  "expect": {
+    "ok": {
+      "account": "14715"
+    }
+  }
+}

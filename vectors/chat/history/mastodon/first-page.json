@@ -1,0 +1,23 @@
+{
+  "component": "chat",
+  "case": "history/mastodon/first-page",
+  "input": {
+    "target": {
+      "vendor": "mastodon",
+      "base": "https://mastodon.example",
+      "token": "test-token"
+    },
+    "account": "14715"
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://mastodon.example/api/v1/accounts/14715/statuses?limit=40&exclude_reblogs=true",
+      "headers": [
+        "Authorization: Bearer test-token"
+      ],
+      "body": null,
+      "repeatable": false
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "component": "chat",
+  "case": "whoami/slack/invalid-auth",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123456789"
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"ok\":false,\"error\":\"invalid_auth\"}"
+  },
+  "expect": {
+    "error": "auth_failed",
+    "status": 200,
+    "code": "invalid_auth"
+  }
+}

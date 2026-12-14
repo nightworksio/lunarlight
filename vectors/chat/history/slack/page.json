@@ -1,0 +1,36 @@
+{
+  "component": "chat",
+  "case": "history/slack/page",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123456789"
+    },
+    "account": "B0123ABCD",
+    "status": 200,
+    "headers": [],
+    "body": "{\"ok\":true,\"messages\":[{\"type\":\"message\",\"user\":\"U0123ABCD\",\"bot_id\":\"B0123ABCD\",\"text\":\"Now ready\",\"ts\":\"1512104434.000490\",\"thread_ts\":\"1512085950.000216\"},{\"type\":\"message\",\"user\":\"U061F7AUR\",\"text\":\"an answer\",\"ts\":\"1512104000.000100\"},{\"type\":\"message\",\"user\":\"U0123ABCD\",\"bot_id\":\"B0123ABCD\",\"text\":\"Release 2\",\"ts\":\"1512085950.000216\",\"pinned_to\":[\"C0123456789\"],\"metadata\":{\"event_type\":\"lunarlight\",\"event_payload\":{\"marker\":\"release-2\"}}}],\"has_more\":true,\"pin_count\":1,\"response_metadata\":{\"next_cursor\":\"bmV4dF90czoxNTEyMDg1ODYxMDAwNTQz\"}}"
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": "1512104434.000490",
+          "permalink": null,
+          "marker": null,
+          "pinned": false,
+          "replies_to": "1512085950.000216"
+        },
+        {
+          "id": "1512085950.000216",
+          "permalink": null,
+          "marker": "release-2",
+          "pinned": true,
+          "replies_to": null
+        }
+      ],
+      "next": "bmV4dF90czoxNTEyMDg1ODYxMDAwNTQz"
+    }
+  }
+}
