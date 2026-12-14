@@ -91,8 +91,15 @@ export class ConfigError extends Error {
      * set or reached. A key in a section of an INI file is its section and then its groups; a key
      * in no section is one step, which may hold `/`. A TOML file's holds the index of an item of an
      * array, from `0`, as a step.
+     *
+     * It is held in a private field behind this getter, so that printing the error, inspecting it
+     * or writing it as JSON shows no key the file holds, as the Rust crate's `Debug` shows only how
+     * many steps it has.
      */
-    readonly path: readonly string[] | undefined;
+    get path(): readonly string[] | undefined {
+        return this.#path;
+    }
+    #path: readonly string[] | undefined;
     /** The bound the file passed, for `too_large` and `too_many_lines`. */
     readonly limit: number | undefined;
     /**
@@ -110,7 +117,7 @@ export class ConfigError extends Error {
         this.at = place?.at;
         this.line = place?.line;
         this.column = place?.column;
-        this.path = path === undefined ? undefined : [...path];
+        this.#path = path === undefined ? undefined : [...path];
         this.limit = place?.limit;
         this.fix = undefined;
     }
@@ -219,7 +226,7 @@ export class ConfigError extends Error {
      * setting at its place, which names itself, is no such refusal.
      */
     about(path: readonly string[]): this {
-        Object.defineProperty(this, 'path', { value: [...path] });
+        this.#path = [...path];
         return this;
     }
 }

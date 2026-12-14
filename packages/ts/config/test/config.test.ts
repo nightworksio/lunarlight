@@ -133,6 +133,10 @@ describe('an error', () => {
         // The message and what inspection shows keep it unwritten.
         expect(asked.message).toBe('the format cannot name the path');
         expect(open.message).not.toContain('setting');
+        for (const shown of [inspect(asked), JSON.stringify(asked), Object.keys(asked).join()]) {
+            expect(shown).not.toMatch(/["']a\.b["']/u);
+        }
+        expect(Object.keys(open)).not.toContain('path');
     });
 
     test('says every reason in its own words', () => {
