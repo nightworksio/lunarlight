@@ -102,13 +102,16 @@ test('a key leaves its secret in one place, and what is no secret is no key', ()
     }
 });
 
-test('a module is handed the keys as text, and the empty text for what is no secret', async () => {
+test('a module is handed the keys beside the request, and the empty text for what is no secret', async () => {
     const asked: unknown[] = [];
     const module = {
         versions: () => JSON.stringify({ webhook: VERSION }),
-        verify: (request: string) => {
-            asked.push((JSON.parse(request) as { keys: unknown }).keys);
-            return { proven: () => JSON.stringify({ proof: 'signed', id: null, until: null }) };
+        verify: (request: string, _body: Uint8Array, secrets: string[]) => {
+            asked.push((JSON.parse(request) as { keys: unknown }).keys, secrets);
+            return {
+                proven: () =>
+                    JSON.stringify({ scheme: 'github', proof: 'signed', id: null, until: null }),
+            };
         },
         verifyToken: () => undefined,
         once: () => undefined,
@@ -116,5 +119,9 @@ test('a module is handed the keys as text, and the empty text for what is no sec
     expect(await useWasm(module)).toBe(true);
     const keys = [...delivery.keys, { secret: VALUE }] as unknown as Delivery['keys'];
     await verify('github', { ...delivery, keys });
-    expect(asked).toEqual([[{ secret: VALUE }, { secret: VALUE, id: 'k1' }, { secret: '' }]]);
+    // No key is written into the request: each is named by its place among the secrets.
+    expect(asked).toEqual([
+        [{ secret: 0 }, { secret: 1, id: 'k1' }, { secret: 2 }],
+        [VALUE, VALUE, ''],
+    ]);
 });

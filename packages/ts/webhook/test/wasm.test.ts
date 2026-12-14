@@ -37,6 +37,7 @@ afterEach(async () => {
 
 interface Asked {
     readonly request?: unknown;
+    readonly secrets?: readonly string[];
     readonly body?: Uint8Array;
     readonly until?: string;
 }
@@ -63,16 +64,16 @@ function fake(
                 'webhook-id-token': VERSION,
                 'webhook-sign': VERSION,
             }),
-        verify: (request: string, body: Uint8Array) => {
-            asked.push({ request: JSON.parse(request), body });
+        verify: (request: string, body: Uint8Array, secrets: string[]) => {
+            asked.push({ request: JSON.parse(request), secrets, body });
             return answer();
         },
-        verifyToken: (request: string) => {
-            asked.push({ request: JSON.parse(request) });
+        verifyToken: (request: string, secrets: string[]) => {
+            asked.push({ request: JSON.parse(request), secrets });
             return answer();
         },
-        checkIdToken: (request: string) => {
-            asked.push({ request: JSON.parse(request) });
+        checkIdToken: (request: string, secrets: string[]) => {
+            asked.push({ request: JSON.parse(request), secrets });
             const verified = answer();
             return {
                 said: () => JSON.stringify({ issuer: 'i', subject, proven }),
@@ -80,13 +81,13 @@ function fake(
                 verified: () => verified,
             };
         },
-        screenIdToken: (request: string) => {
-            asked.push({ request: JSON.parse(request) });
+        screenIdToken: (request: string, secrets: string[]) => {
+            asked.push({ request: JSON.parse(request), secrets });
             answer();
             return JSON.stringify({ issuer: 'i', key_id: keyId });
         },
-        checkBotFramework: (request: string) => {
-            asked.push({ request: JSON.parse(request) });
+        checkBotFramework: (request: string, secrets: string[]) => {
+            asked.push({ request: JSON.parse(request), secrets });
             const verified = answer();
             return {
                 said: () => JSON.stringify({ issuer: 'i', subject: null, proven }),
@@ -106,8 +107,8 @@ function fake(
                 return handle;
             });
         },
-        sign: (request: string, body: Uint8Array) => {
-            asked.push({ request: JSON.parse(request), body });
+        sign: (request: string, body: Uint8Array, secrets: string[]) => {
+            asked.push({ request: JSON.parse(request), secrets, body });
             if (failure !== undefined) {
                 throw failure as Error;
             }
@@ -173,7 +174,7 @@ test('a delivery is handed over as the module reads it', async () => {
         {
             vendor: 'stripe',
             headers: [['x-sig', 'z']],
-            keys: [{ secret: 's', id: 'k' }],
+            keys: [{ secret: 0, id: 'k' }],
             now: '2026-01-01T00:00:00.000Z',
             method: 'POST',
             url: 'https://a.example/',
@@ -181,28 +182,30 @@ test('a delivery is handed over as the module reads it', async () => {
         {
             scheme: { kind: 'body', header: 'h', prefix: 'p', hash: 'sha1', encoding: 'hex' },
             headers: [['x', 'y']],
-            keys: [{ secret: 's', id: 'k' }],
+            keys: [{ secret: 0, id: 'k' }],
             now: '2026-01-01T00:00:00.000Z',
         },
         {
             scheme: { kind: 'stamped', header: 'h' },
             headers: [['x', 'y']],
-            keys: [{ secret: 's', id: 'k' }],
+            keys: [{ secret: 0, id: 'k' }],
             now: '-009999-01-02T01:59:59.000Z',
         },
         {
             scheme: { kind: 'token', header: 'h' },
             headers: [['x', 'y']],
-            keys: [{ secret: 's', id: 'k' }],
+            keys: [{ secret: 0, id: 'k' }],
             now: '-009999-01-02T01:59:59.000Z',
         },
         {
             vendor: 'github',
             headers: [['x', 'y']],
-            keys: [{ secret: 's', id: 'k' }],
+            keys: [{ secret: 0, id: 'k' }],
             now: '-009999-01-02T01:59:59.000Z',
         },
     ]);
+    // Each key is handed beside the request, which names it by its place.
+    expect(asked.map(({ secrets }) => secrets)).toEqual(Array.from({ length: 5 }, () => ['s']));
     expect(asked[0]?.body).toEqual(body);
     for (const edge of ['-009999-01-02T01:59:59.000Z', '9999-12-30T22:00:00.999Z']) {
         await verify('github', { ...delivery, clock: new StoppedClock(new Date(edge)) });
@@ -238,7 +241,7 @@ test('a token is handed over with its keys and its issuers', async () => {
     await verifyToken({ ...token, jwks: undefined });
     expect(asked.map(({ request }) => request)).toEqual([
         {
-            headers: [['authorization', 'Bearer t']],
+            headers: [['authorization', [{ secret: 0 }]]],
             jwks: { keys: [] },
             audience: 'a',
             email: 'e',
@@ -246,13 +249,15 @@ test('a token is handed over with its keys and its issuers', async () => {
             now: '2026-01-01T00:00:00.000Z',
         },
         {
-            headers: [['authorization', 'Bearer t']],
+            headers: [['authorization', [{ secret: 0 }]]],
             jwks: null,
             audience: 'a',
             email: 'e',
             now: '2026-01-01T00:00:00.000Z',
         },
     ]);
+    // The token is a credential, handed beside the request.
+    expect(asked.map(({ secrets }) => secrets)).toEqual([['Bearer t'], ['Bearer t']]);
 });
 
 test('an ID token is handed over with its keys and its rules, and read back', async () => {
@@ -296,15 +301,15 @@ test('an ID token is handed over with its keys and its rules, and read back', as
     });
     expect(asked.map(({ request }) => request)).toEqual([
         {
-            token: 't',
+            token: 0,
             jwks: { keys: [] },
             issuers: ['i', 'j'],
             audiences: ['a', 'b'],
             profile: 'jwt',
             party: 'p',
-            nonce: 'n',
-            access_token: 'an access token',
-            code: 'a code',
+            nonce: 1,
+            access_token: 2,
+            code: 3,
             require_hashes: true,
             algorithms: ['EdDSA'],
             leeway: 0,
@@ -315,7 +320,7 @@ test('an ID token is handed over with its keys and its rules, and read back', as
             now: '2026-01-01T00:00:00.000Z',
         },
         {
-            token: 't',
+            token: 0,
             jwks: null,
             issuers: ['i'],
             audiences: ['a'],
@@ -337,6 +342,11 @@ test('an ID token is handed over with its keys and its rules, and read back', as
             claims: {},
             now: '-009999-01-02T01:59:59.000Z',
         },
+    ]);
+    // The token and each value issued with it are handed beside the request, by their places.
+    expect(asked.map(({ secrets }) => secrets)).toEqual([
+        ['t', 'n', 'an access token', 'a code'],
+        ['t'],
     ]);
     // The module's own delivery, which `once` hands back to it.
     const seen = { insert: () => Promise.resolve(true) };
@@ -390,7 +400,7 @@ test('an ID token is screened by the module with its rules and no keys', async (
     });
     expect(asked.map(({ request }) => request)).toEqual([
         {
-            token: 't',
+            token: 0,
             issuers: ['i'],
             audiences: ['a'],
             profile: 'id_token',
@@ -412,6 +422,7 @@ test('an ID token is screened by the module with its rules and no keys', async (
             now: '2026-01-01T00:00:00.000Z',
         },
     ]);
+    expect(asked.map(({ secrets }) => secrets)).toEqual([['t']]);
     // A token that names no key is read back with none.
     await useWasm(fake(undefined, undefined, 's', null).module);
     expect(screenIdToken(screen)).toEqual({ issuer: 'i', keyId: undefined });
@@ -672,7 +683,7 @@ test('a Bot Framework delivery is handed over with its keys, its cloud and its b
     // The module reads the whole set, and keeps the keys endorsed for the channel itself.
     expect(asked.map(({ request }) => request)).toEqual([
         {
-            headers: [['Authorization', 'Bearer t']],
+            headers: [['Authorization', [{ secret: 0 }]]],
             jwks: { keys: [{ kid: 'k', endorsements: ['webchat'] }] },
             cloud: 'public',
             app_id: 'b07f',
@@ -680,7 +691,7 @@ test('a Bot Framework delivery is handed over with its keys, its cloud and its b
             now: '2026-01-01T00:00:00.000Z',
         },
         {
-            headers: [['Authorization', 'Bearer t']],
+            headers: [['Authorization', [{ secret: 0 }]]],
             jwks: null,
             cloud: 'us_government',
             app_id: 'b07f',
@@ -688,6 +699,7 @@ test('a Bot Framework delivery is handed over with its keys, its cloud and its b
             now: '2026-01-01T00:00:00.000Z',
         },
     ]);
+    expect(asked.map(({ secrets }) => secrets)).toEqual([['Bearer t'], ['Bearer t']]);
     // A cloud that is none is refused before the module is asked.
     const cloud = 'moon' as 'public';
     await expect(verifyBotFramework({ ...delivery, cloud })).rejects.toThrow(TypeError);
@@ -709,20 +721,23 @@ test('a delivery to sign is handed over as the module reads it, and its headers 
         {
             request: {
                 vendor: 'twilio',
-                key: { secret: 'k', id: 'k1' },
+                key: { secret: 0, id: 'k1' },
                 at: '2026-01-01T00:00:00.000Z',
                 id: 'msg_1',
                 method: 'POST',
                 url: 'https://hooks.example/a?b=1',
             },
+            // The key is handed beside the request, which names it by its place.
+            secrets: ['k'],
             body,
         },
         {
             request: {
                 scheme: { kind: 'stamped', header: 'x-sig', label: 'sha256' },
-                key: { pem: PRIVATE_PEM },
+                key: { pem: 0 },
                 at: '-009999-01-02T01:59:59.000Z',
             },
+            secrets: [PRIVATE_PEM],
             body,
         },
     ]);

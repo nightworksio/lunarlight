@@ -13,7 +13,7 @@ import {
 import { type BotFrameworkDelivery, botFrameworkCheck, cloudOf } from './bot-framework.ts';
 import { type Scheme, type Vendor, row } from './catalogue.ts';
 import { instant, nearest } from './clock.ts';
-import { type Delivery, exposed } from './delivery.ts';
+import { type Delivery, type Received, exposed } from './delivery.ts';
 import {
     IdToken,
     type IdTokenCheck,
@@ -45,11 +45,16 @@ import { verify as ownVerify } from './verify.ts';
  */
 export const VERSION = '0.0.0';
 
-/** What this package asks of the module. Each request is JSON. */
+/**
+ * What this package asks of the module. Each request is JSON, and every credential it carries, a
+ * key, a token or a header that carries one, is handed beside it in `secrets`, the request naming
+ * each by its place there: the module holds it as a secret from there, and no credential is written
+ * into JSON.
+ */
 interface Module {
     readonly versions: () => string;
-    readonly verify: (request: string, body: Uint8Array) => Handle;
-    readonly verifyToken: (request: string) => Handle;
+    readonly verify: (request: string, body: Uint8Array, secrets: string[]) => Handle;
+    readonly verifyToken: (request: string, secrets: string[]) => Handle;
     readonly once: (verified: Handle, seen: Seen, until: string) => Promise<unknown>;
 }
 
@@ -59,9 +64,9 @@ interface Module {
  * verifies vendors' deliveries carries no rules and no claim patterns.
  */
 interface IdTokens {
-    readonly checkIdToken: (request: string) => Checked;
-    readonly screenIdToken: (request: string) => string;
-    readonly checkBotFramework: (request: string) => Checked;
+    readonly checkIdToken: (request: string, secrets: string[]) => Checked;
+    readonly screenIdToken: (request: string, secrets: string[]) => string;
+    readonly checkBotFramework: (request: string, secrets: string[]) => Checked;
 }
 
 /**
@@ -69,7 +74,7 @@ interface IdTokens {
  * out, `webhook-sign`, so that a Worker that only verifies carries no signer.
  */
 interface Signing {
-    readonly sign: (request: string, body: Uint8Array) => string;
+    readonly sign: (request: string, body: Uint8Array, secrets: string[]) => string;
 }
 
 /** A delivery the module verified, which it alone can accept once. */
@@ -159,16 +164,17 @@ export async function verify(scheme: Vendor | Scheme, delivery: Delivery): Promi
     // A name that is no vendor is refused as the package's own code refuses it.
     const [under] = row(scheme);
     const body = bytes(delivery.body);
+    const secrets: string[] = [];
     const request = {
         ...(typeof scheme === 'string' ? { vendor: scheme } : { scheme: described(scheme) }),
-        headers: Array.from(delivery.headers, ([name, value]) => [name, value]),
-        // The one request that carries the keys, which goes to the module and nowhere else.
-        keys: delivery.keys.map((key) => ({ secret: exposed(key), id: key.id })),
+        headers: carried(delivery.headers, secrets),
+        // The keys, each handed to the module beside the request and to nothing else.
+        keys: delivery.keys.map((key) => ({ secret: lent(exposed(key), secrets), id: key.id })),
         now: told(delivery.clock),
         method: delivery.sent?.method,
         url: delivery.sent?.url,
     };
-    return kept(under, through(() => asked.verify(JSON.stringify(request), body)));
+    return kept(under, through(() => asked.verify(JSON.stringify(request), body, secrets)));
 }
 
 /**
@@ -196,20 +202,20 @@ export async function sign(
     // A name that is no vendor is refused as the package's own code refuses it.
     row(scheme);
     const body = bodyOf(outgoing.body);
+    const secrets: string[] = [];
     const request = {
         ...(typeof scheme === 'string' ? { vendor: scheme } : { scheme: described(scheme) }),
-        // The one request that carries a key to sign with, which goes to the module and nowhere
-        // else.
+        // The key to sign with, handed to the module beside the request and to nothing else.
         key:
             key instanceof PrivateKey
-                ? { pem: exposed({ secret: key.pem }), id: key.id }
-                : { secret: exposed(key), id: key.id },
+                ? { pem: lent(exposed({ secret: key.pem }), secrets), id: key.id }
+                : { secret: lent(exposed(key), secrets), id: key.id },
         at: named(outgoing.at),
         id: outgoing.id,
         method: outgoing.sent?.method,
         url: outgoing.sent?.url,
     };
-    const written = handed(() => asked.sign(JSON.stringify(request), body), unsigned);
+    const written = handed(() => asked.sign(JSON.stringify(request), body, secrets), unsigned);
     return JSON.parse(written) as SignedHeaders;
 }
 
@@ -233,8 +239,9 @@ export async function verifyToken(delivery: TokenDelivery): Promise<Verified> {
     if (asked === undefined) {
         return ownToken(delivery);
     }
+    const secrets: string[] = [];
     const request = {
-        headers: Array.from(delivery.headers, ([name, value]) => [name, value]),
+        headers: carried(delivery.headers, secrets),
         // Keys that are not there are none, which is what JSON says with `null`.
         jwks: delivery.jwks ?? null,
         audience: delivery.audience,
@@ -242,7 +249,7 @@ export async function verifyToken(delivery: TokenDelivery): Promise<Verified> {
         issuers: delivery.issuers,
         now: told(delivery.clock),
     };
-    return kept(SCHEME, through(() => asked.verifyToken(JSON.stringify(request))));
+    return kept(SCHEME, through(() => asked.verifyToken(JSON.stringify(request), secrets)));
 }
 
 /**
@@ -260,12 +267,13 @@ export async function checkIdToken(check: IdTokenCheck): Promise<IdToken> {
     if (asked === undefined) {
         return ownCheck(check);
     }
+    const secrets: string[] = [];
     const request = {
-        ...stated(check),
+        ...stated(check, secrets),
         // Keys that are not there are none, which is what JSON says with `null`.
         jwks: check.jwks ?? null,
     };
-    return tokenOf(through(() => asked.checkIdToken(JSON.stringify(request))));
+    return tokenOf(through(() => asked.checkIdToken(JSON.stringify(request), secrets)));
 }
 
 /**
@@ -289,8 +297,9 @@ export async function verifyBotFramework(delivery: BotFrameworkDelivery): Promis
     if (asked === undefined) {
         return ownCheck(botFrameworkCheck(delivery));
     }
+    const secrets: string[] = [];
     const request = {
-        headers: Array.from(delivery.headers, ([name, value]) => [name, value]),
+        headers: carried(delivery.headers, secrets),
         // Keys that are not there are none, which is what JSON says with `null`.
         jwks: delivery.jwks ?? null,
         cloud: cloudOf(delivery.cloud),
@@ -298,7 +307,7 @@ export async function verifyBotFramework(delivery: BotFrameworkDelivery): Promis
         channel: delivery.channel,
         now: told(delivery.clock),
     };
-    return tokenOf(through(() => asked.checkBotFramework(JSON.stringify(request))));
+    return tokenOf(through(() => asked.checkBotFramework(JSON.stringify(request), secrets)));
 }
 
 /** The token the module checked, as the package's own {@link IdToken}. */
@@ -332,7 +341,9 @@ export function screenIdToken(screen: IdTokenScreen): ScreenedIdToken {
     if (asked === undefined) {
         return ownScreen(screen);
     }
-    const written = through(() => asked.screenIdToken(JSON.stringify(stated(screen))));
+    const secrets: string[] = [];
+    const request = stated(screen, secrets);
+    const written = through(() => asked.screenIdToken(JSON.stringify(request), secrets));
     const screened = JSON.parse(written) as {
         readonly issuer: string;
         readonly key_id: string | null;
@@ -342,22 +353,23 @@ export function screenIdToken(screen: IdTokenScreen): ScreenedIdToken {
 }
 
 /**
- * What a check or a screen of `given` hands the module, but the keys. Rules that cannot be read are
- * refused as the package's own code refuses them.
+ * What a check or a screen of `given` hands the module, but the keys: the token, and what it is
+ * held to that was issued with it, each added to `secrets` and named by its place. Rules that
+ * cannot be read are refused as the package's own code refuses them.
  */
-function stated(given: IdTokenScreen): object {
+function stated(given: IdTokenScreen, secrets: string[]): object {
     const rules = rulesOf(given);
+    const maybe = (value: string | undefined): number | undefined =>
+        value === undefined ? undefined : lent(value, secrets);
     return {
-        token: given.token.expose(),
+        token: lent(given.token.expose(), secrets),
         issuers: rules.issuers,
         audiences: rules.audiences,
         profile: rules.profile,
         party: rules.party,
-        nonce: rules.nonce,
-        // The one request that carries what was issued with the token, which goes to the module
-        // and nowhere else.
-        access_token: rules.accessToken?.expose(),
-        code: rules.code?.expose(),
+        nonce: maybe(rules.nonce),
+        access_token: maybe(rules.accessToken?.expose()),
+        code: maybe(rules.code?.expose()),
         require_hashes: rules.requireHashes,
         algorithms: rules.algorithms.map(nameOf),
         leeway: rules.leeway,
@@ -416,6 +428,24 @@ export async function once(verified: Verified, seen: Seen, until: Date): Promise
         throw failed ?? translated(error, refusal);
     }
     return verified;
+}
+
+/** The place of `value` in `secrets`, to which it is added: how a request names a credential. */
+function lent(value: string, secrets: string[]): number {
+    secrets.push(value);
+    return secrets.length - 1;
+}
+
+/**
+ * `headers` as the module reads them, each `[name, value]`, but an `Authorization` header, whose
+ * value is a credential: it is added to `secrets`, and written as the piece that names its place.
+ */
+function carried(headers: Received, secrets: string[]): unknown[] {
+    return Array.from(headers, ([name, value]) =>
+        name.toLowerCase() === 'authorization'
+            ? [name, [{ secret: lent(value, secrets) }]]
+            : [name, value],
+    );
 }
 
 /** The body, which a framework may have made something else of than its types say. */
