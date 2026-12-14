@@ -129,7 +129,7 @@ mod expand;
 #[cfg(test)]
 mod runner {
     use lunarlight_ical::{Error, escaped, fold, unescaped};
-    use lunarlight_testkit::vectors::Vector;
+    use lunarlight_testkit::vectors::{Vector, error_on_line};
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
 
@@ -158,10 +158,7 @@ mod runner {
     /// A refusal as a vector expects it: its kind, and its line where it
     /// is on one.
     pub(crate) fn refused(error: Error) -> Json {
-        match error.line() {
-            Some(line) => json!({ "error": error.kind(), "line": line }),
-            None => json!({ "error": error.kind() }),
-        }
+        error_on_line(error.kind(), error.line())
     }
 
     fn answer(case: &str, input: Json) -> Json {
