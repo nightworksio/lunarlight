@@ -95,9 +95,12 @@ func request(asked map[string]any) cassette.Request {
 }
 
 // replayed is what a replay of held answers the requests of given, as the
-// vectors write it.
+// vectors write it, or the error of a path template it cannot read.
 func replayed(given map[string]any, held *cassette.Cassette) (any, error) {
 	replay, err := cassette.NewReplay(held, rules(given))
+	if found, ok := kind(err); ok {
+		return map[string]any{"error": found}, nil
+	}
 	if err != nil {
 		return nil, err
 	}
