@@ -19,8 +19,10 @@ default:
 # which needs cbindgen and Miri (`c`), the Python extension and packages,
 # which need uv and a Python (`python`), the Go module, which needs Go and
 # staticcheck (`go`), each crate built by itself (`alone`), Moth's hosts,
-# which need the target of each (`moth-hosts`), and what runs nightly: the
-# benchmarks (`bench`) and the fuzz targets (`fuzz-each`).
+# which need the target of each (`moth-hosts`), the clients moth-contract
+# writes, which need node, a Python and PHP (`contract-clients`), and what
+# runs nightly: the benchmarks (`bench`) and the fuzz targets
+# (`fuzz-each`).
 
 # `ci` starts with `smoke`, the checks that need no build.
 
@@ -328,6 +330,13 @@ spin ADDRESS='postgres://postgres:lunarlight@localhost/postgres?sslmode=disable'
 deno-kv *ARGS:
     .github/scripts/wasm-bindgen.sh {{ARGS}}
     cargo nextest run --locked -p lunarlight-store-deno-kv --run-ignored only
+
+# It needs node, a Python of 3.12 or later and PHP 8.4 or later.
+
+# The clients moth-contract writes in Python and in PHP, each compiled and
+# run by its language's own program.
+contract-clients:
+    cargo nextest run --locked -p lunarlight-moth-contract --run-ignored only
 
 # Not part of `ci`, and part of CI: each is a workspace of its own, whose
 # tests run in the Viceroy install-tool.sh pins, on wasm32-wasip1, and

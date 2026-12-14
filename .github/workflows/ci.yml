@@ -433,6 +433,29 @@ jobs:
       - run: .github/scripts/wasm-bindgen.sh --install
       - run: cargo nextest run --locked -p lunarlight-store-deno-kv --run-ignored only
 
+  # The clients lunarlight-moth-contract writes in Python and in PHP, each
+  # compiled and run over its round trip by its language's own program,
+  # which node drives (its tests/clients.mjs): the runner's Python and the
+  # PHP of the php action. `just contract-clients` runs the same.
+  contract-clients:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - uses: ./.github/actions/php # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+      - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+        with:
+          kind: test
+      - run: .github/scripts/install-tool.sh cargo-nextest
+      - run: cargo nextest run --locked -p lunarlight-moth-contract --run-ignored only
+
   # The TypeScript packages through the kit (kit-ts.yml), called as any
   # project calls it. The test tier runs the types, what each package would
   # publish, whether each loads as built, lint, format, the tests of the
@@ -877,7 +900,7 @@ jobs:
   # Every job's result, as a table in the run's summary and as ci-report.json,
   # kept for a month (report.py). It fails where a job failed.
   report:
-    needs: [bases, clippy, reach, commits, rust, postgres, workerd, dynamodb, wasmtime, spin, deno-kv, ts, temporal, standalone, standalone-mutants, docs, bench, msrv, wasm, moth-hosts, c, miri, go, alone, unused, links, markdown, lines, signed-off, scripts]
+    needs: [bases, clippy, reach, commits, rust, postgres, workerd, dynamodb, wasmtime, spin, deno-kv, contract-clients, ts, temporal, standalone, standalone-mutants, docs, bench, msrv, wasm, moth-hosts, c, miri, go, alone, unused, links, markdown, lines, signed-off, scripts]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
