@@ -189,6 +189,33 @@ function refusal(asked: () => unknown): string {
 }
 
 /**
+ * What this package refuses an answer of a function's with where it has no shape an answer has,
+ * each of which the bridge refuses as a `request`. A refusal said otherwise, such as of a number
+ * no message is given, is of another kind, and fails the vector.
+ */
+const MISANSWERED = [
+    /^a function answers text or what it resolved to$/,
+    /^a function resolves to a value$/,
+    /^a function resolves to a text or the error that stops it$/,
+    /^the options are an object of values$/,
+    /^an option is a value and its options$/,
+    /^a direction is ltr or rtl$/,
+    /^whether a value selects is true or false$/,
+    /^a list of strings was expected$/,
+    /^a function selects with the keys it matches and those it finds bad$/,
+    /^a value of a message is a number, a bigint, a string, a MessageNumber or a list of strings$/,
+    /^.+ is no field of (what a function resolved to|an option|a selection)$/,
+    /^.+ is no kind of error a function gives$/,
+    /^.+ is no direction; it is ltr or rtl$/,
+];
+
+/** Whether `error` is this package's refusal of an answer in no shape an answer has. */
+function misanswered(error: unknown): boolean {
+    const thrown = error instanceof TypeError || error instanceof RangeError;
+    return thrown && MISANSWERED.some((said) => said.test(error.message));
+}
+
+/**
  * What is asked of a message that is written: all that its answer has, which its case puts in
  * `expected`. Where the answer needs the data of how a locale writes something, this package
  * answers what is expected, as the vectors' README says.
@@ -214,9 +241,7 @@ function formatted(asked: Fields, syntax: Syntax): unknown {
         parts = result.parts();
         found = result.errors();
     } catch (error) {
-        // An answer of a function's in no shape an answer has is refused as the bridge refuses
-        // it, by a `request` error, which is a TypeError or a RangeError here.
-        if (error instanceof TypeError || error instanceof RangeError) {
+        if (misanswered(error)) {
             refused = 'request';
         } else {
             found = unreadable(error).errors;
