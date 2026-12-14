@@ -10,8 +10,11 @@ test('the standard waits a second to a minute, jittered', () => {
         60_000,
         true,
     ]);
-    const plain = new Backoff(1000, 60_000, false);
+    const plain = new Backoff(1000, 60_000);
     expect([plain.wait(0), plain.wait(3), plain.wait(9)]).toEqual([1000, 8000, 60_000]);
+    // Made with no jitter named, it is not jittered: a draw does not move its wait.
+    expect(plain.jitter).toBe(false);
+    expect(plain.wait(1, 0)).toBe(2000);
     expect(Backoff.STANDARD.wait(1, 32_768)).toBe(1500);
     expect(Backoff.STANDARD.wait(2, 32_768)).toBe(3000);
     expect(Backoff.STANDARD.wait(2)).toBe(4000);
@@ -25,10 +28,10 @@ test('the longest waits are worked out exactly', () => {
     expect(longest.wait(31, 0xffff)).toBe(
         Math.floor(most / 2) + share(Math.floor(most / 2), 0xffff),
     );
-    expect(new Backoff(2, most, false).wait(MOST_FAILURES)).toBe(most);
-    expect(new Backoff(1, most, false).wait(31)).toBe(2 ** 31);
-    expect(new Backoff(1, most, false).wait(32)).toBe(most);
-    expect(new Backoff(Math.floor(most / 2), most, false).wait(1)).toBe(most - 1);
+    expect(new Backoff(2, most).wait(MOST_FAILURES)).toBe(most);
+    expect(new Backoff(1, most).wait(31)).toBe(2 ** 31);
+    expect(new Backoff(1, most).wait(32)).toBe(most);
+    expect(new Backoff(Math.floor(most / 2), most).wait(1)).toBe(most - 1);
     expect(new Backoff(0, 0, true).wait(5, 1)).toBe(0);
     expect(Jitter.percent(100)?.spread(most, 0xffff)).toBe(most);
     expect(Jitter.percent(100)?.spread(most, 0)).toBe(0);
@@ -46,15 +49,15 @@ test('a jitter is a whole share from none to all', () => {
 
 test("what Rust's types hold is refused", () => {
     const refused: [() => unknown, string][] = [
-        [() => new Backoff(-1, 1, false), 'the first wait is a count of milliseconds'],
-        [() => new Backoff(1, most + 1, false), 'the longest wait is a count'],
-        [() => new Backoff(0.5, 1, false), 'not 0.5'],
+        [() => new Backoff(-1, 1), 'the first wait is a count of milliseconds'],
+        [() => new Backoff(1, most + 1), 'the longest wait is a count'],
+        [() => new Backoff(0.5, 1), 'not 0.5'],
         [() => Backoff.STANDARD.wait(-1), 'the failures in a row are a count'],
         [() => Backoff.STANDARD.wait(MOST_FAILURES + 1), 'not 4294967296'],
         [() => Backoff.STANDARD.wait(0.5), 'not 0.5'],
         [() => Backoff.STANDARD.wait(0, 0x1_0000), 'a draw is a number from 0 to 65535'],
         [() => Backoff.STANDARD.wait(0, 0.5), 'not 0.5'],
-        [() => new Backoff(1, 2, false).wait(0, 0x1_0000), 'a draw is a number from 0 to 65535'],
+        [() => new Backoff(1, 2).wait(0, 0x1_0000), 'a draw is a number from 0 to 65535'],
         [() => share(1, -1), 'not -1'],
         [() => share(-1, 0), 'the whole is a count'],
         [() => Jitter.TENTH.spread(-1, 0), 'the wait is a count'],

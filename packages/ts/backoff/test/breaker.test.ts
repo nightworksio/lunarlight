@@ -14,7 +14,7 @@ import {
 } from '../src/index.ts';
 
 /** Two failures, a pause of 10 s doubling to 40 s, not jittered, and a trial held for 5 s. */
-const trip = new Trip(2, new Backoff(10_000, 40_000, false), 5_000);
+const trip = new Trip(2, new Backoff(10_000, 40_000), 5_000);
 
 /** `breaker` after a request let through at `now` came to `outcome` at once. */
 function asked(breaker: Breaker, now: number, outcome: Outcome, held: Trip = trip): Breaker {
@@ -124,7 +124,7 @@ test('a rate limit opens it at once, and a late one extends the pause', () => {
 });
 
 test('every instant is held to the latest a breaker holds', () => {
-    const longest = new Trip(1, new Backoff(MOST_INSTANT, MOST_INSTANT, false), MOST_INSTANT);
+    const longest = new Trip(1, new Backoff(MOST_INSTANT, MOST_INSTANT), MOST_INSTANT);
     const breaker = asked(Breaker.CLOSED, MOST_INSTANT + 2, { kind: 'failed' }, longest);
     expect(breaker.openUntil).toBe(MOST_INSTANT);
     expect(breaker.admit(longest, MOST_INSTANT).until).toBe(MOST_INSTANT);
@@ -278,7 +278,7 @@ test('a half-open breaker never holds two trials at once', () => {
 });
 
 test('a closed breaker kept with a trial holds none once it opens', () => {
-    const once = new Trip(1, new Backoff(10_000, 40_000, false), 5_000);
+    const once = new Trip(1, new Backoff(10_000, 40_000), 5_000);
     const kept = Breaker.from({ failures: 0, trips: 0, trial_until_ms: 50_000 });
     expect(kept.trialUntil).toBe(50_000);
     const breaker = asked(kept, 0, failedAbout('a'), once);

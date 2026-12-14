@@ -59,8 +59,14 @@ export class Backoff {
     /** Whether each wait falls between half of it and all of it. */
     readonly jitter: boolean;
 
-    /** A `RangeError` where `first` or `longest` is not a whole number from 0 to {@link MOST_WAIT}. */
-    constructor(first: number, longest: number, jitter: boolean) {
+    /**
+     * Waits from `first` to `longest`, jittered only where `jitter` asks for it: a wait that is
+     * moved is one the caller chose to move, so one that names no jitter is taken as it was worked
+     * out, in every language alike.
+     *
+     * A `RangeError` where `first` or `longest` is not a whole number from 0 to {@link MOST_WAIT}.
+     */
+    constructor(first: number, longest: number, jitter = false) {
         this.first = checked(first, 'the first wait');
         this.longest = checked(longest, 'the longest wait');
         this.jitter = jitter;
