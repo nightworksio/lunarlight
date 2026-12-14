@@ -72,7 +72,10 @@ fn an_issue_event_s_action_is_read_as_each_forge_names_it() {
     ] {
         assert_eq!(IssueAction::named(forge, said), action, "{forge:?} {said}");
     }
-    let names: Vec<&str> = IssueAction::ALL.iter().map(|action| action.name()).collect();
+    let names: Vec<&str> = IssueAction::ALL
+        .iter()
+        .map(|action| action.name())
+        .collect();
     assert_eq!(
         names,
         ["opened", "edited", "closed", "reopened", "deleted", "other"]
@@ -84,7 +87,10 @@ fn a_github_or_forgejo_issue_event_names_its_issue_as_the_api_does() {
     for forge in [Forge::GitHub, Forge::Forgejo] {
         let event = read_as(forge, "issues", &hub_issue("opened")).unwrap();
         assert_eq!(event.repository(), "a/b");
-        assert_eq!((event.action(), event.said()), (IssueAction::Opened, "opened"));
+        assert_eq!(
+            (event.action(), event.said()),
+            (IssueAction::Opened, "opened")
+        );
         let issue = event.issue();
         assert_eq!((issue.number(), issue.title()), (5, "It breaks"));
         assert_eq!((issue.body(), issue.state()), (Some("Steps"), State::Open));
@@ -108,13 +114,24 @@ fn a_github_or_forgejo_issue_event_names_its_issue_as_the_api_does() {
 
 #[test]
 fn a_gitlab_issue_hook_is_read_into_the_same_issue() {
-    let event = read_as(Forge::GitLab, "Issue Hook", &lab_issue(Some("close"), "closed")).unwrap();
+    let event = read_as(
+        Forge::GitLab,
+        "Issue Hook",
+        &lab_issue(Some("close"), "closed"),
+    )
+    .unwrap();
     assert_eq!(event.repository(), "g/p");
-    assert_eq!((event.action(), event.said()), (IssueAction::Closed, "close"));
+    assert_eq!(
+        (event.action(), event.said()),
+        (IssueAction::Closed, "close")
+    );
     let issue = event.issue();
     assert_eq!((issue.number(), issue.state()), (5, State::Closed));
     assert_eq!((issue.title(), issue.body()), ("It breaks", Some("Steps")));
-    assert_eq!((issue.author(), issue.labels()), (None, &["bug".to_owned()][..]));
+    assert_eq!(
+        (issue.author(), issue.labels()),
+        (None, &["bug".to_owned()][..])
+    );
     assert_eq!(issue.url(), "https://gitlab.com/g/p/-/issues/5");
     assert_eq!(issue.created().to_string(), "2026-01-01T00:00:00Z");
     assert_eq!(

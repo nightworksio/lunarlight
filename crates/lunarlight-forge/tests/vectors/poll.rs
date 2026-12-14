@@ -88,8 +88,8 @@ pub(crate) fn answer(
         Flowing::Releases(list) => read_back(list, reading, answers, |r: &Release| json!(r.tag())),
         Flowing::Activity(list) => read_back(list, reading, answers, activity),
         Flowing::Alerts(list) => read_back(list, reading, answers, alert),
-        _ => panic!(
-            "a poll reads back issues, pull requests, commits, releases, activity or alerts"
-        ),
+        _ => {
+            panic!("a poll reads back issues, pull requests, commits, releases, activity or alerts")
+        }
     }
 }

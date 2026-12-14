@@ -173,7 +173,9 @@ impl Severity {
         if said == "moderate" {
             return Some(Self::Medium);
         }
-        Self::ALL.into_iter().find(|severity| severity.name() == said)
+        Self::ALL
+            .into_iter()
+            .find(|severity| severity.name() == said)
     }
 }
 
@@ -434,7 +436,10 @@ impl HubAlert {
 /// changed, or else when it was raised.
 fn weighed(alert: Alert) -> Weighed<Alert> {
     let at = alert.updated.unwrap_or(alert.created);
-    (Stamped::new(alert.number.to_string(), Some(at)), Some(alert))
+    (
+        Stamped::new(alert.number.to_string(), Some(at)),
+        Some(alert),
+    )
 }
 
 /// The alerts one page of GitHub's lists, each raised by `tool` and

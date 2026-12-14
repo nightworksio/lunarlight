@@ -120,7 +120,10 @@ mod tests {
             (Kind::BadToken, "A credential could not be carried"),
             (Kind::Conflict, "The branch holds other"),
             (Kind::NotAFile, "What is at the path"),
-            (Kind::Missing, "What the write or the listing names is not there"),
+            (
+                Kind::Missing,
+                "What the write or the listing names is not there",
+            ),
             (Kind::Declined, "The forge declined"),
             (Kind::NotAnEvent, "The delivery's headers name no event"),
             (Kind::Unsigned, "The app's JWT could not be signed"),

@@ -133,7 +133,10 @@ mod tests {
         assert_eq!(answered(github.rerun(5).unwrap(), 201, "").unwrap(), ());
         assert_eq!(answered(github.rerun(5).unwrap(), 204, "").unwrap(), ());
         let missing = answered(github.rerun(5).unwrap(), 404, "{}").unwrap_err();
-        assert_eq!((missing.reason(), missing.status()), (Kind::Missing, Some(404)));
+        assert_eq!(
+            (missing.reason(), missing.status()),
+            (Kind::Missing, Some(404))
+        );
         let refused = answered(github.rerun(5).unwrap(), 403, "{}").unwrap_err();
         assert_eq!(refused.reason(), Kind::Forbidden);
         let running = answered(github.rerun(5).unwrap(), 409, "{}").unwrap_err();

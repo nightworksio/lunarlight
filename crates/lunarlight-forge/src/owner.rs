@@ -196,7 +196,10 @@ mod tests {
         assert_eq!(OwnerKind::User.name(), "user");
         let deepest = vec!["g"; MOST_GITLAB_NAMES - 1].join("/");
         assert!(Api::gitlab().organization(&deepest).is_ok());
-        assert_eq!(Api::codeberg().organization("acme").unwrap().page_size(), 50);
+        assert_eq!(
+            Api::codeberg().organization("acme").unwrap().page_size(),
+            50
+        );
     }
 
     #[test]

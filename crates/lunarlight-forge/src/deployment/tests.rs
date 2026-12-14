@@ -33,11 +33,20 @@ fn a_deployment_is_read_as_each_forge_describes_it() {
     let deployment = &read[0];
     assert_eq!((deployment.id(), deployment.environment()), (41, "staging"));
     assert!(!deployment.production());
-    assert_eq!((deployment.reference(), deployment.sha()), (Some("main"), Some("c0ffee")));
-    assert_eq!((deployment.task(), deployment.description()), (Some("deploy"), None));
+    assert_eq!(
+        (deployment.reference(), deployment.sha()),
+        (Some("main"), Some("c0ffee"))
+    );
+    assert_eq!(
+        (deployment.task(), deployment.description()),
+        (Some("deploy"), None)
+    );
     assert_eq!(deployment.creator().map(Account::login), Some("octocat"));
     assert_eq!((deployment.state(), deployment.said()), (None, None));
-    assert_eq!((deployment.environment_url(), deployment.log_url()), (None, None));
+    assert_eq!(
+        (deployment.environment_url(), deployment.log_url()),
+        (None, None)
+    );
     assert_eq!(
         deployment.created().map(|at| at.to_string()).as_deref(),
         Some("2026-01-01T00:00:00Z")
@@ -56,13 +65,19 @@ fn a_deployment_is_read_as_each_forge_describes_it() {
     assert!(!listed(Forge::GitHub, &named)[0].production());
     let read = listed(Forge::GitLab, GITLAB_DEPLOYMENT);
     let deployment = &read[0];
-    assert_eq!((deployment.id(), deployment.environment()), (42, "production"));
+    assert_eq!(
+        (deployment.id(), deployment.environment()),
+        (42, "production")
+    );
     assert!(deployment.production());
     assert_eq!(deployment.state(), Some(DeploymentState::Success));
     assert_eq!(deployment.said(), Some("success"));
     assert_eq!(deployment.creator().map(Account::login), Some("root"));
     assert_eq!(deployment.environment_url(), Some("https://app.example"));
-    assert_eq!(deployment.log_url(), Some("https://gitlab.com/g/p/-/jobs/7"));
+    assert_eq!(
+        deployment.log_url(),
+        Some("https://gitlab.com/g/p/-/jobs/7")
+    );
     assert_eq!((deployment.task(), deployment.description()), (None, None));
     let staged = GITLAB_DEPLOYMENT
         .replace(r#""tier": "production""#, r#""tier": "staging""#)
@@ -96,14 +111,30 @@ fn each_forge_s_states_are_read_into_one() {
         (Forge::GitHub, "canceled", DeploymentState::Other),
         (Forge::GitHub, "created", DeploymentState::Other),
     ] {
-        assert_eq!(DeploymentState::named(forge, said), state, "{forge:?} {said}");
+        assert_eq!(
+            DeploymentState::named(forge, said),
+            state,
+            "{forge:?} {said}"
+        );
     }
-    let names: Vec<&str> = DeploymentState::ALL.iter().map(|state| state.name()).collect();
+    let names: Vec<&str> = DeploymentState::ALL
+        .iter()
+        .map(|state| state.name())
+        .collect();
     assert_eq!(
         names,
         [
-            "queued", "pending", "waiting", "in_progress", "success", "failure", "error",
-            "inactive", "cancelled", "skipped", "other"
+            "queued",
+            "pending",
+            "waiting",
+            "in_progress",
+            "success",
+            "failure",
+            "error",
+            "inactive",
+            "cancelled",
+            "skipped",
+            "other"
         ]
     );
 }
@@ -113,8 +144,14 @@ fn a_github_deployment_s_statuses_are_read() {
     let (read, listed) = statuses(Forge::GitHub, format!("[{GITHUB_STATUS}]").as_bytes()).unwrap();
     assert_eq!(listed, 1);
     let status = &read[0];
-    assert_eq!((status.id(), status.state()), (1, DeploymentState::InProgress));
-    assert_eq!((status.said(), status.description()), ("in_progress", Some("Rolling out")));
+    assert_eq!(
+        (status.id(), status.state()),
+        (1, DeploymentState::InProgress)
+    );
+    assert_eq!(
+        (status.said(), status.description()),
+        ("in_progress", Some("Rolling out"))
+    );
     assert_eq!(status.environment_url(), Some("https://staging.example"));
     assert_eq!(status.log_url(), Some("https://ci.example/1"));
     assert_eq!(status.creator().map(Account::login), Some("octocat"));
@@ -127,7 +164,10 @@ fn a_github_deployment_s_statuses_are_read() {
     assert_eq!(read[0].log_url(), Some("https://log.example"));
     let bare = r#"[{"id": 2, "state": "success"}]"#;
     let (read, _) = statuses(Forge::GitHub, bare.as_bytes()).unwrap();
-    assert_eq!((read[0].log_url(), read[0].creator(), read[0].created()), (None, None, None));
+    assert_eq!(
+        (read[0].log_url(), read[0].creator(), read[0].created()),
+        (None, None, None)
+    );
     let late = GITHUB_STATUS.replace("2026-01-01T00:00:30Z", "then");
     let refused = statuses(Forge::GitHub, format!("[{late}]").as_bytes()).unwrap_err();
     assert_eq!(refused.reason(), Kind::Malformed);
@@ -136,12 +176,30 @@ fn a_github_deployment_s_statuses_are_read() {
 #[test]
 fn a_deployment_that_is_not_as_described_is_refused() {
     for (forge, body) in [
-        (Forge::GitHub, GITHUB_DEPLOYMENT.replace("2026-01-01T00:00:00Z", "then")),
-        (Forge::GitHub, GITHUB_DEPLOYMENT.replace("2026-01-01T00:01:00Z", "then")),
-        (Forge::GitHub, GITHUB_DEPLOYMENT.replace(r#""environment": "staging","#, "")),
-        (Forge::GitLab, GITLAB_DEPLOYMENT.replace("2026-01-01T00:00:00.000Z", "then")),
-        (Forge::GitLab, GITLAB_DEPLOYMENT.replace("2026-01-01T00:01:00.000Z", "then")),
-        (Forge::GitLab, GITLAB_DEPLOYMENT.replace(r#""status": "success","#, "")),
+        (
+            Forge::GitHub,
+            GITHUB_DEPLOYMENT.replace("2026-01-01T00:00:00Z", "then"),
+        ),
+        (
+            Forge::GitHub,
+            GITHUB_DEPLOYMENT.replace("2026-01-01T00:01:00Z", "then"),
+        ),
+        (
+            Forge::GitHub,
+            GITHUB_DEPLOYMENT.replace(r#""environment": "staging","#, ""),
+        ),
+        (
+            Forge::GitLab,
+            GITLAB_DEPLOYMENT.replace("2026-01-01T00:00:00.000Z", "then"),
+        ),
+        (
+            Forge::GitLab,
+            GITLAB_DEPLOYMENT.replace("2026-01-01T00:01:00.000Z", "then"),
+        ),
+        (
+            Forge::GitLab,
+            GITLAB_DEPLOYMENT.replace(r#""status": "success","#, ""),
+        ),
     ] {
         let refused = page(forge, format!("[{body}]").as_bytes()).unwrap_err();
         assert_eq!(refused.reason(), Kind::Malformed, "{body}");
@@ -170,11 +228,29 @@ fn each_forge_lists_its_deployments_where_it_has_them() {
         shown(&first(github.deployment_statuses(41).unwrap())).0,
         "https://api.github.com/repos/a/b/deployments/41/statuses?per_page=100"
     );
-    assert_eq!(forgejo.deployments(None).unwrap_err().reason(), Kind::Unsupported);
-    assert_eq!(gitlab.deployment_statuses(41).unwrap_err().reason(), Kind::Unsupported);
-    assert_eq!(forgejo.deployment_statuses(41).unwrap_err().reason(), Kind::Unsupported);
-    assert_eq!(github.deployments(Some("")).unwrap_err().reason(), Kind::BadName);
+    assert_eq!(
+        forgejo.deployments(None).unwrap_err().reason(),
+        Kind::Unsupported
+    );
+    assert_eq!(
+        gitlab.deployment_statuses(41).unwrap_err().reason(),
+        Kind::Unsupported
+    );
+    assert_eq!(
+        forgejo.deployment_statuses(41).unwrap_err().reason(),
+        Kind::Unsupported
+    );
+    assert_eq!(
+        github.deployments(Some("")).unwrap_err().reason(),
+        Kind::BadName
+    );
     let past = crate::MOST_NUMBER + 1;
-    assert_eq!(github.deployment_statuses(past).unwrap_err().reason(), Kind::BadName);
-    assert_eq!(gitlab.deployment_statuses(past).unwrap_err().reason(), Kind::BadName);
+    assert_eq!(
+        github.deployment_statuses(past).unwrap_err().reason(),
+        Kind::BadName
+    );
+    assert_eq!(
+        gitlab.deployment_statuses(past).unwrap_err().reason(),
+        Kind::BadName
+    );
 }

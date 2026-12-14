@@ -193,10 +193,7 @@ enum Stage {
     /// A tag object is read, the `followed`th, the tag's message and date
     /// kept from the first, and on Forgejo the commit it points at, which
     /// its listing names.
-    Object {
-        followed: usize,
-        kept: Option<Tag>,
-    },
+    Object { followed: usize, kept: Option<Tag> },
 }
 
 /// The flow that reads one tag: it, or nothing where there is none.

@@ -175,7 +175,9 @@ impl Node {
             state,
             said: self.state,
             severity: self.severity.as_deref().and_then(Severity::named),
-            rule: self.primary_identifier.and_then(|identifier| identifier.name),
+            rule: self
+                .primary_identifier
+                .and_then(|identifier| identifier.name),
             summary: self.title,
             package,
             ecosystem: None,

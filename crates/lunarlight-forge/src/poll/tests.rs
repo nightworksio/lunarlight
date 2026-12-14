@@ -653,7 +653,10 @@ fn an_owner_s_activity_is_read_back_by_its_id_and_one_listed_late_is_found() {
     let before = Cursor::new(Validators::given(Some("\"1\""), None), None, seen);
     let mut poll = owner.activity().unwrap().read_back(before, 4);
     let first = poll.start();
-    assert_eq!(url(&first), "https://api.github.com/orgs/acme/events?per_page=100");
+    assert_eq!(
+        url(&first),
+        "https://api.github.com/orgs/acme/events?per_page=100"
+    );
     let etag = first.headers.get("If-None-Match").unwrap();
     assert_eq!(etag.expose().as_str(), "\"1\"");
     // GitHub listed event 11 late: it was made before the events read
@@ -735,7 +738,10 @@ fn vulnerabilities(nodes: &[serde_json::Value], next: Option<&str>) -> Response 
 fn gitlab_s_vulnerabilities_are_read_back_whole_by_their_cursors_with_no_validators() {
     let gitlab = Api::gitlab().repository("g/p").unwrap();
     let before = read_to("2026-01-03T00:00:00Z", &["3"]);
-    let mut poll = gitlab.alerts(None, Which::All).unwrap().read_back(before, 4);
+    let mut poll = gitlab
+        .alerts(None, Which::All)
+        .unwrap()
+        .read_back(before, 4);
     let first = poll.start();
     assert_eq!(first.method.as_str(), "POST");
     assert_eq!(first.headers.get("If-None-Match"), None);

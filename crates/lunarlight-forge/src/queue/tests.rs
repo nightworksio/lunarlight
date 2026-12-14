@@ -25,7 +25,10 @@ const DEQUEUED: &str = r#"{"data": {"dequeuePullRequest": {"mergeQueueEntry": {"
 
 #[test]
 fn github_reads_the_pull_request_s_id_then_asks_its_graphql_api() {
-    let (urls, found) = asked(github().enqueue(5, HEAD).unwrap(), &[(200, NODE), (200, QUEUED)]);
+    let (urls, found) = asked(
+        github().enqueue(5, HEAD).unwrap(),
+        &[(200, NODE), (200, QUEUED)],
+    );
     assert_eq!(
         urls,
         [
@@ -36,25 +39,22 @@ fn github_reads_the_pull_request_s_id_then_asks_its_graphql_api() {
     found.unwrap();
     let mut flow = github().enqueue(5, HEAD).unwrap();
     flow.start();
-    let Step::Send(mutation) = flow
-        .answer(response(200, &[], NODE))
-        .unwrap()
-    else {
+    let Step::Send(mutation) = flow.answer(response(200, &[], NODE)).unwrap() else {
         panic!("the mutation is not sent");
     };
     assert_eq!(
         shown(&mutation).1,
         json!({ "query": ENQUEUE, "variables": { "id": "PR_kw", "head": HEAD } })
     );
-    let (urls, found) = asked(github().dequeue(5).unwrap(), &[(200, NODE), (200, DEQUEUED)]);
+    let (urls, found) = asked(
+        github().dequeue(5).unwrap(),
+        &[(200, NODE), (200, DEQUEUED)],
+    );
     assert_eq!(urls.len(), 2);
     found.unwrap();
     let mut flow = github().dequeue(5).unwrap();
     flow.start();
-    let Step::Send(mutation) = flow
-        .answer(response(200, &[], NODE))
-        .unwrap()
-    else {
+    let Step::Send(mutation) = flow.answer(response(200, &[], NODE)).unwrap() else {
         panic!("the mutation is not sent");
     };
     assert_eq!(
@@ -66,7 +66,10 @@ fn github_reads_the_pull_request_s_id_then_asks_its_graphql_api() {
 #[test]
 fn github_s_refusal_in_its_graphql_answer_is_said() {
     let errors = r#"{"data": {"enqueuePullRequest": null}, "errors": [{"message": "Pull request is not mergeable"}]}"#;
-    let (_, found) = asked(github().enqueue(5, HEAD).unwrap(), &[(200, NODE), (200, errors)]);
+    let (_, found) = asked(
+        github().enqueue(5, HEAD).unwrap(),
+        &[(200, NODE), (200, errors)],
+    );
     let declined = found.unwrap_err();
     assert_eq!(declined.reason(), Kind::Declined);
     assert_eq!(declined.status(), Some(200));
@@ -80,14 +83,20 @@ fn github_s_refusal_in_its_graphql_answer_is_said() {
         r#"{"data": null}"#,
         r#"{"data": {}}"#,
     ] {
-        let (_, found) = asked(github().enqueue(5, HEAD).unwrap(), &[(200, NODE), (200, unsaid)]);
+        let (_, found) = asked(
+            github().enqueue(5, HEAD).unwrap(),
+            &[(200, NODE), (200, unsaid)],
+        );
         assert_eq!(found.unwrap_err().reason(), Kind::Malformed, "{unsaid}");
     }
     let (_, found) = asked(github().enqueue(5, HEAD).unwrap(), &[(200, "{}")]);
     assert_eq!(found.unwrap_err().reason(), Kind::Malformed);
     let (_, found) = asked(github().enqueue(5, HEAD).unwrap(), &[(404, "{}")]);
     let missing = found.unwrap_err();
-    assert_eq!((missing.reason(), missing.status()), (Kind::Missing, Some(404)));
+    assert_eq!(
+        (missing.reason(), missing.status()),
+        (Kind::Missing, Some(404))
+    );
     let (_, found) = asked(github().enqueue(5, HEAD).unwrap(), &[(403, "{}")]);
     assert_eq!(found.unwrap_err().reason(), Kind::Forbidden);
     let (_, found) = asked(github().dequeue(5).unwrap(), &[(200, NODE), (401, "{}")]);
@@ -130,7 +139,10 @@ fn gitlab_cancels_the_automatic_merge_the_older_way_where_the_newer_is_not_route
             (r#"{"status": "success"}"#, true),
             (r#"{"iid": 5, "title": "Change"}"#, true),
         ] {
-            let (urls, found) = asked(gitlab().dequeue(5).unwrap(), &[(unrouted, "{}"), (201, body)]);
+            let (urls, found) = asked(
+                gitlab().dequeue(5).unwrap(),
+                &[(unrouted, "{}"), (201, body)],
+            );
             assert_eq!(urls, [cancel, older]);
             assert_eq!(found.is_ok(), done);
         }
@@ -146,7 +158,10 @@ fn gitlab_cancels_the_automatic_merge_the_older_way_where_the_newer_is_not_route
     let listed = r#"{"status": "failed", "message": ["not", "now"]}"#;
     let (_, found) = asked(gitlab().dequeue(5).unwrap(), &[(404, "{}"), (201, listed)]);
     let declined = found.unwrap_err();
-    assert_eq!(declined.said().map(Quoted::as_str), Some(r#"["not","now"]"#));
+    assert_eq!(
+        declined.said().map(Quoted::as_str),
+        Some(r#"["not","now"]"#)
+    );
     let silent = r#"{"status": "failed"}"#;
     let (_, found) = asked(gitlab().dequeue(5).unwrap(), &[(404, "{}"), (201, silent)]);
     let declined = found.unwrap_err();
@@ -165,26 +180,33 @@ fn gitlab_cancels_the_automatic_merge_the_older_way_where_the_newer_is_not_route
 fn a_flow_started_again_asks_from_the_start() {
     let mut flow = gitlab().dequeue(5).unwrap();
     flow.start();
-    flow.answer(response(404, &[], "{}"))
-        .unwrap();
+    flow.answer(response(404, &[], "{}")).unwrap();
     assert!(shown(&flow.start()).0.ends_with("/cancel_auto_merge"));
     let mut flow = github().enqueue(5, HEAD).unwrap();
     flow.start();
-    flow.answer(response(200, &[], NODE))
-        .unwrap();
+    flow.answer(response(200, &[], NODE)).unwrap();
     assert!(shown(&flow.start()).0.ends_with("/pulls/5"));
 }
 
 #[test]
 fn a_queue_the_forge_has_not_or_a_name_it_cannot_take_is_refused() {
     let forgejo = Api::codeberg().repository("a/b").unwrap();
-    assert_eq!(forgejo.enqueue(5, HEAD).unwrap_err().reason(), Kind::Unsupported);
+    assert_eq!(
+        forgejo.enqueue(5, HEAD).unwrap_err().reason(),
+        Kind::Unsupported
+    );
     assert_eq!(forgejo.dequeue(5).unwrap_err().reason(), Kind::Unsupported);
     for head in ["main", &HEAD[1..], &HEAD.to_uppercase()] {
-        assert_eq!(github().enqueue(5, head).unwrap_err().reason(), Kind::BadName);
+        assert_eq!(
+            github().enqueue(5, head).unwrap_err().reason(),
+            Kind::BadName
+        );
     }
     assert!(github().enqueue(5, &"a".repeat(64)).is_ok());
     let past = MOST_NUMBER + 1;
-    assert_eq!(github().enqueue(past, HEAD).unwrap_err().reason(), Kind::BadName);
+    assert_eq!(
+        github().enqueue(past, HEAD).unwrap_err().reason(),
+        Kind::BadName
+    );
     assert_eq!(gitlab().dequeue(past).unwrap_err().reason(), Kind::BadName);
 }

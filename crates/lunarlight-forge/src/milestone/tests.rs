@@ -36,10 +36,19 @@ fn read(forge: Forge, body: &str) -> Milestone {
 fn a_milestone_is_read_as_each_forge_describes_it() {
     let milestone = read(Forge::GitHub, GITHUB_MILESTONE);
     assert_eq!(milestone.number(), 3);
-    assert_eq!((milestone.title(), milestone.description()), ("1.0", Some("The first")));
+    assert_eq!(
+        (milestone.title(), milestone.description()),
+        ("1.0", Some("The first"))
+    );
     assert_eq!(milestone.state(), State::Open);
-    assert_eq!(milestone.due().map(|due| due.to_string()).as_deref(), Some("2026-03-31"));
-    assert_eq!((milestone.open_issues(), milestone.closed_issues()), (Some(4), Some(8)));
+    assert_eq!(
+        milestone.due().map(|due| due.to_string()).as_deref(),
+        Some("2026-03-31")
+    );
+    assert_eq!(
+        (milestone.open_issues(), milestone.closed_issues()),
+        (Some(4), Some(8))
+    );
     assert_eq!(milestone.url(), Some("https://github.com/a/b/milestone/3"));
     assert_eq!(
         milestone.created().map(|at| at.to_string()).as_deref(),
@@ -52,10 +61,16 @@ fn a_milestone_is_read_as_each_forge_describes_it() {
     assert_eq!(milestone.closed(), None);
     let late = GITHUB_MILESTONE.replace("2026-03-31T07:00:00Z", "2026-03-31T23:30:00-02:00");
     let milestone = read(Forge::GitHub, &late);
-    assert_eq!(milestone.due().map(|due| due.to_string()).as_deref(), Some("2026-04-01"));
+    assert_eq!(
+        milestone.due().map(|due| due.to_string()).as_deref(),
+        Some("2026-04-01")
+    );
     let milestone = read(Forge::Forgejo, FORGEJO_MILESTONE);
     assert_eq!((milestone.number(), milestone.state()), (7, State::Closed));
-    assert_eq!((milestone.due(), milestone.url(), milestone.updated()), (None, None, None));
+    assert_eq!(
+        (milestone.due(), milestone.url(), milestone.updated()),
+        (None, None, None)
+    );
     assert_eq!(milestone.description(), Some(""));
     assert_eq!(
         milestone.closed().map(|at| at.to_string()).as_deref(),
@@ -63,10 +78,19 @@ fn a_milestone_is_read_as_each_forge_describes_it() {
     );
     let milestone = read(Forge::GitLab, GITLAB_MILESTONE);
     assert_eq!((milestone.number(), milestone.state()), (3, State::Open));
-    assert_eq!(milestone.due().map(|due| due.to_string()).as_deref(), Some("2026-03-31"));
-    assert_eq!((milestone.open_issues(), milestone.closed_issues()), (None, None));
+    assert_eq!(
+        milestone.due().map(|due| due.to_string()).as_deref(),
+        Some("2026-03-31")
+    );
+    assert_eq!(
+        (milestone.open_issues(), milestone.closed_issues()),
+        (None, None)
+    );
     assert_eq!((milestone.description(), milestone.closed()), (None, None));
-    assert_eq!(milestone.url(), Some("https://gitlab.com/g/p/-/milestones/3"));
+    assert_eq!(
+        milestone.url(),
+        Some("https://gitlab.com/g/p/-/milestones/3")
+    );
     let closed = read(Forge::GitLab, &GITLAB_MILESTONE.replace("active", "closed"));
     assert_eq!(closed.state(), State::Closed);
     let undue = GITLAB_MILESTONE.replace(r#""2026-03-31""#, "null");
@@ -76,25 +100,67 @@ fn a_milestone_is_read_as_each_forge_describes_it() {
 #[test]
 fn a_milestone_that_is_not_as_described_is_refused() {
     for (forge, body) in [
-        (Forge::GitHub, GITHUB_MILESTONE.replace(r#""number": 3,"#, "")),
-        (Forge::GitHub, GITHUB_MILESTONE.replace("\"open\"", "\"active\"")),
-        (Forge::GitHub, GITHUB_MILESTONE.replace("2026-03-31T07:00:00Z", "2026-03-31")),
-        (Forge::GitHub, GITHUB_MILESTONE.replace("2026-01-01T00:00:00Z", "then")),
-        (Forge::GitHub, GITHUB_MILESTONE.replace("\"open_issues\": 4", "\"open_issues\": -4")),
+        (
+            Forge::GitHub,
+            GITHUB_MILESTONE.replace(r#""number": 3,"#, ""),
+        ),
+        (
+            Forge::GitHub,
+            GITHUB_MILESTONE.replace("\"open\"", "\"active\""),
+        ),
+        (
+            Forge::GitHub,
+            GITHUB_MILESTONE.replace("2026-03-31T07:00:00Z", "2026-03-31"),
+        ),
+        (
+            Forge::GitHub,
+            GITHUB_MILESTONE.replace("2026-01-01T00:00:00Z", "then"),
+        ),
+        (
+            Forge::GitHub,
+            GITHUB_MILESTONE.replace("\"open_issues\": 4", "\"open_issues\": -4"),
+        ),
         (Forge::Forgejo, FORGEJO_MILESTONE.replace(r#""id": 7,"#, "")),
-        (Forge::Forgejo, FORGEJO_MILESTONE.replace("2026-02-01T00:00:00Z", "then")),
-        (Forge::GitLab, GITLAB_MILESTONE.replace("\"active\"", "\"open\"")),
-        (Forge::GitLab, GITLAB_MILESTONE.replace("\"2026-03-31\"", "\"2026-3-31\"")),
-        (Forge::GitLab, GITLAB_MILESTONE.replace("\"2026-03-31\"", "\"2026-02-30\"")),
-        (Forge::GitLab, GITLAB_MILESTONE.replace("\"2026-03-31\"", "\"2026/03/31\"")),
-        (Forge::GitLab, GITLAB_MILESTONE.replace("\"2026-03-31\"", "\"20260-3-31\"")),
-        (Forge::GitLab, GITLAB_MILESTONE.replace("\"2026-03-31\"", "\"2026-03-31T00:00:00Z\"")),
-        (Forge::GitLab, GITLAB_MILESTONE.replace("2026-01-02T00:00:00.000Z", "then")),
+        (
+            Forge::Forgejo,
+            FORGEJO_MILESTONE.replace("2026-02-01T00:00:00Z", "then"),
+        ),
+        (
+            Forge::GitLab,
+            GITLAB_MILESTONE.replace("\"active\"", "\"open\""),
+        ),
+        (
+            Forge::GitLab,
+            GITLAB_MILESTONE.replace("\"2026-03-31\"", "\"2026-3-31\""),
+        ),
+        (
+            Forge::GitLab,
+            GITLAB_MILESTONE.replace("\"2026-03-31\"", "\"2026-02-30\""),
+        ),
+        (
+            Forge::GitLab,
+            GITLAB_MILESTONE.replace("\"2026-03-31\"", "\"2026/03/31\""),
+        ),
+        (
+            Forge::GitLab,
+            GITLAB_MILESTONE.replace("\"2026-03-31\"", "\"20260-3-31\""),
+        ),
+        (
+            Forge::GitLab,
+            GITLAB_MILESTONE.replace("\"2026-03-31\"", "\"2026-03-31T00:00:00Z\""),
+        ),
+        (
+            Forge::GitLab,
+            GITLAB_MILESTONE.replace("2026-01-02T00:00:00.000Z", "then"),
+        ),
     ] {
         let refused = page(forge, format!("[{body}]").as_bytes()).unwrap_err();
         assert_eq!(refused.reason(), Kind::Malformed, "{body}");
     }
-    assert_eq!(page(Forge::GitLab, b"{}").unwrap_err().reason(), Kind::Malformed);
+    assert_eq!(
+        page(Forge::GitLab, b"{}").unwrap_err().reason(),
+        Kind::Malformed
+    );
     let (read, listed) = page(Forge::GitLab, format!("[{GITLAB_MILESTONE}]").as_bytes()).unwrap();
     assert_eq!((read.len(), listed), (1, 1));
     let (read, listed) = page(Forge::GitHub, format!("[{GITHUB_MILESTONE}]").as_bytes()).unwrap();
@@ -135,12 +201,25 @@ fn each_forge_lists_and_reads_its_milestones_as_it_asks_for_them() {
         shown(&first(gitlab.milestone(3).unwrap())).0,
         "https://gitlab.com/api/v4/projects/g%2Fp/milestones?iids%5B%5D=3"
     );
-    let found = answered(gitlab.milestone(3).unwrap(), 200, &format!("[{GITLAB_MILESTONE}]"));
+    let found = answered(
+        gitlab.milestone(3).unwrap(),
+        200,
+        &format!("[{GITLAB_MILESTONE}]"),
+    );
     assert_eq!(found.unwrap().map(|milestone| milestone.number()), Some(3));
-    assert_eq!(answered(gitlab.milestone(3).unwrap(), 200, "[]").unwrap(), None);
-    assert_eq!(answered(github.milestone(3).unwrap(), 404, "{}").unwrap(), None);
+    assert_eq!(
+        answered(gitlab.milestone(3).unwrap(), 200, "[]").unwrap(),
+        None
+    );
+    assert_eq!(
+        answered(github.milestone(3).unwrap(), 404, "{}").unwrap(),
+        None
+    );
     let found = answered(forgejo.milestone(7).unwrap(), 200, FORGEJO_MILESTONE);
-    assert_eq!(found.unwrap().map(|milestone| milestone.state()), Some(State::Closed));
+    assert_eq!(
+        found.unwrap().map(|milestone| milestone.state()),
+        Some(State::Closed)
+    );
     let past = crate::MOST_NUMBER + 1;
     assert_eq!(github.milestone(past).unwrap_err().reason(), Kind::BadName);
 }

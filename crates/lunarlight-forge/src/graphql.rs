@@ -117,7 +117,11 @@ mod tests {
             let api = Api::at(forge, rest).unwrap();
             assert_eq!(endpoint(&api), graphql, "{rest}");
         }
-        let asked = request(&Api::github(), "query { viewer { login } }", &json!({"a": 1}));
+        let asked = request(
+            &Api::github(),
+            "query { viewer { login } }",
+            &json!({"a": 1}),
+        );
         assert_eq!(asked.method, Method::Post);
         let body: Value = serde_json::from_slice(&asked.body).unwrap();
         assert_eq!(

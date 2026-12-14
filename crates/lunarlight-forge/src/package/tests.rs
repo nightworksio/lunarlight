@@ -29,13 +29,19 @@ const FORGEJO_PACKAGE: &str = r#"{
 }"#;
 
 fn listed(forge: Forge, body: &str) -> Package {
-    page(forge, format!("[{body}]").as_bytes()).unwrap().0.remove(0)
+    page(forge, format!("[{body}]").as_bytes())
+        .unwrap()
+        .0
+        .remove(0)
 }
 
 #[test]
 fn a_package_is_read_as_each_forge_lists_it() {
     let package = listed(Forge::GitHub, GITHUB_PACKAGE);
-    assert_eq!((package.id(), package.name(), package.kind()), (197, "app", "container"));
+    assert_eq!(
+        (package.id(), package.name(), package.kind()),
+        (197, "app", "container")
+    );
     assert_eq!((package.version(), package.tags()), (None, &[][..]));
     assert_eq!(package.repository(), Some("acme/app"));
     assert_eq!(
@@ -51,23 +57,47 @@ fn a_package_is_read_as_each_forge_lists_it() {
         Some("2026-01-02T00:00:00Z")
     );
     let package = listed(Forge::GitLab, GITLAB_PACKAGE);
-    assert_eq!((package.name(), package.kind(), package.version()), ("@acme/app", "npm", Some("1.0.0")));
+    assert_eq!(
+        (package.name(), package.kind(), package.version()),
+        ("@acme/app", "npm", Some("1.0.0"))
+    );
     assert_eq!(package.repository(), Some("acme/app"));
     assert_eq!(package.url(), Some("/acme/app/-/packages/3"));
     assert_eq!(package.updated(), None);
     let bare = r#"{"id": 3, "name": "a", "package_type": "npm"}"#;
     let package = listed(Forge::GitLab, bare);
-    assert_eq!((package.version(), package.url(), package.created()), (None, None, None));
+    assert_eq!(
+        (package.version(), package.url(), package.created()),
+        (None, None, None)
+    );
     let package = listed(Forge::Forgejo, FORGEJO_PACKAGE);
-    assert_eq!((package.id(), package.kind(), package.version()), (8, "cargo", Some("0.1.0")));
+    assert_eq!(
+        (package.id(), package.kind(), package.version()),
+        (8, "cargo", Some("0.1.0"))
+    );
     assert_eq!(package.repository(), Some("acme/app"));
     assert_eq!(package.updated(), None);
     for (forge, body) in [
-        (Forge::GitHub, GITHUB_PACKAGE.replace("2026-01-02T00:00:00Z", "then")),
-        (Forge::GitHub, GITHUB_PACKAGE.replace(r#""package_type": "container","#, "")),
-        (Forge::GitLab, GITLAB_PACKAGE.replace("2026-01-01T00:00:00.000Z", "then")),
-        (Forge::Forgejo, FORGEJO_PACKAGE.replace("2026-01-01T00:00:00Z", "then")),
-        (Forge::Forgejo, FORGEJO_PACKAGE.replace(r#""type": "cargo","#, "")),
+        (
+            Forge::GitHub,
+            GITHUB_PACKAGE.replace("2026-01-02T00:00:00Z", "then"),
+        ),
+        (
+            Forge::GitHub,
+            GITHUB_PACKAGE.replace(r#""package_type": "container","#, ""),
+        ),
+        (
+            Forge::GitLab,
+            GITLAB_PACKAGE.replace("2026-01-01T00:00:00.000Z", "then"),
+        ),
+        (
+            Forge::Forgejo,
+            FORGEJO_PACKAGE.replace("2026-01-01T00:00:00Z", "then"),
+        ),
+        (
+            Forge::Forgejo,
+            FORGEJO_PACKAGE.replace(r#""type": "cargo","#, ""),
+        ),
     ] {
         let refused = page(forge, format!("[{body}]").as_bytes()).unwrap_err();
         assert_eq!(refused.reason(), Kind::Malformed, "{body}");
@@ -76,10 +106,18 @@ fn a_package_is_read_as_each_forge_lists_it() {
 
 #[test]
 fn a_github_package_s_versions_are_read_with_their_tags() {
-    let read = versions(Forge::GitHub, "container/app", format!("[{GITHUB_VERSION}]").as_bytes()).unwrap();
+    let read = versions(
+        Forge::GitHub,
+        "container/app",
+        format!("[{GITHUB_VERSION}]").as_bytes(),
+    )
+    .unwrap();
     assert_eq!((read.listed, read.end), (1, End::Paged));
     let version = &read.items[0];
-    assert_eq!((version.id(), version.name(), version.kind()), (45, "app", "container"));
+    assert_eq!(
+        (version.id(), version.name(), version.kind()),
+        (45, "app", "container")
+    );
     assert_eq!(version.version(), Some("sha256:abc"));
     assert_eq!(version.tags(), ["latest", "1.0"]);
     assert_eq!(version.repository(), None);
@@ -101,8 +139,15 @@ fn a_github_package_s_versions_are_read_with_their_tags() {
         GITHUB_VERSION.replace("2026-01-01T00:00:00Z", "then"),
         GITHUB_VERSION.replace("2026-01-02T00:00:00Z", "then"),
     ] {
-        let read = versions(Forge::GitHub, "container/app", format!("[{refused}]").as_bytes());
-        assert_eq!(read.err().map(|error| error.reason()), Some(Kind::Malformed));
+        let read = versions(
+            Forge::GitHub,
+            "container/app",
+            format!("[{refused}]").as_bytes(),
+        );
+        assert_eq!(
+            read.err().map(|error| error.reason()),
+            Some(Kind::Malformed)
+        );
     }
 }
 
@@ -115,7 +160,11 @@ fn each_forge_lists_an_owner_s_packages_where_it_keeps_them() {
         "https://api.github.com/orgs/acme/packages?per_page=100&package_type=container"
     );
     assert_eq!(
-        url(Api::github().user("octo").unwrap().packages(Some("npm")).unwrap()),
+        url(Api::github()
+            .user("octo")
+            .unwrap()
+            .packages(Some("npm"))
+            .unwrap()),
         "https://api.github.com/users/octo/packages?per_page=100&package_type=npm"
     );
     assert_eq!(
@@ -131,33 +180,65 @@ fn each_forge_lists_an_owner_s_packages_where_it_keeps_them() {
         "https://codeberg.org/api/v1/packages/acme?limit=50"
     );
     assert_eq!(
-        url(Api::codeberg().user("octo").unwrap().packages(Some("cargo")).unwrap()),
+        url(Api::codeberg()
+            .user("octo")
+            .unwrap()
+            .packages(Some("cargo"))
+            .unwrap()),
         "https://codeberg.org/api/v1/packages/octo?limit=50&type=cargo"
     );
     assert_eq!(
-        url(acme(Api::github()).package_versions("npm", "@acme/app").unwrap()),
+        url(acme(Api::github())
+            .package_versions("npm", "@acme/app")
+            .unwrap()),
         "https://api.github.com/orgs/acme/packages/npm/%40acme%2Fapp/versions?per_page=100"
     );
     let (_, found) = asked(
-        acme(Api::github()).package_versions("container", "app").unwrap(),
+        acme(Api::github())
+            .package_versions("container", "app")
+            .unwrap(),
         &[(200, &format!("[{GITHUB_VERSION}]"))],
     );
     let found = found.unwrap().unwrap();
     assert_eq!(found.items()[0].name(), "app");
     let refused = |result: Result<List<Package>, Error>| result.unwrap_err().reason();
-    assert_eq!(refused(acme(Api::github()).packages(None)), Kind::Unsupported);
+    assert_eq!(
+        refused(acme(Api::github()).packages(None)),
+        Kind::Unsupported
+    );
     let root = Api::gitlab().user("root").unwrap();
     assert_eq!(refused(root.packages(Some("npm"))), Kind::Unsupported);
-    assert_eq!(refused(acme(Api::gitlab()).package_versions("npm", "a")), Kind::Unsupported);
-    assert_eq!(refused(acme(Api::codeberg()).package_versions("npm", "a")), Kind::Unsupported);
-    assert_eq!(refused(acme(Api::github()).packages(Some(""))), Kind::BadName);
-    assert_eq!(refused(acme(Api::github()).package_versions("a/b", "c")), Kind::BadName);
-    assert_eq!(refused(acme(Api::github()).package_versions("..", "c")), Kind::BadName);
-    assert_eq!(refused(acme(Api::github()).package_versions("npm", "")), Kind::BadName);
+    assert_eq!(
+        refused(acme(Api::gitlab()).package_versions("npm", "a")),
+        Kind::Unsupported
+    );
+    assert_eq!(
+        refused(acme(Api::codeberg()).package_versions("npm", "a")),
+        Kind::Unsupported
+    );
+    assert_eq!(
+        refused(acme(Api::github()).packages(Some(""))),
+        Kind::BadName
+    );
+    assert_eq!(
+        refused(acme(Api::github()).package_versions("a/b", "c")),
+        Kind::BadName
+    );
+    assert_eq!(
+        refused(acme(Api::github()).package_versions("..", "c")),
+        Kind::BadName
+    );
+    assert_eq!(
+        refused(acme(Api::github()).package_versions("npm", "")),
+        Kind::BadName
+    );
     let long = "a".repeat(crate::MOST_NAME + 1);
     let lengthy = Api::codeberg().user("a").unwrap();
     assert!(lengthy.packages(None).is_ok());
-    assert_eq!(refused(Api::codeberg().user("a").unwrap().packages(Some(&long))), Kind::BadName);
+    assert_eq!(
+        refused(Api::codeberg().user("a").unwrap().packages(Some(&long))),
+        Kind::BadName
+    );
 }
 
 #[test]
@@ -169,7 +250,13 @@ fn a_gitlab_project_lists_its_own_packages() {
     );
     for elsewhere in [Api::github(), Api::codeberg()] {
         let repository = elsewhere.repository("a/b").unwrap();
-        assert_eq!(repository.packages(None).unwrap_err().reason(), Kind::Unsupported);
+        assert_eq!(
+            repository.packages(None).unwrap_err().reason(),
+            Kind::Unsupported
+        );
     }
-    assert_eq!(gitlab.packages(Some("")).unwrap_err().reason(), Kind::BadName);
+    assert_eq!(
+        gitlab.packages(Some("")).unwrap_err().reason(),
+        Kind::BadName
+    );
 }

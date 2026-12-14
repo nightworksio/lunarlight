@@ -23,7 +23,9 @@ const GITLAB_EVENT: &str = r#"{
 }"#;
 
 fn listed(forge: Forge, body: &str) -> Activity {
-    split(page(forge, format!("[{body}]").as_bytes()).unwrap()).0.remove(0)
+    split(page(forge, format!("[{body}]").as_bytes()).unwrap())
+        .0
+        .remove(0)
 }
 
 #[test]
@@ -33,8 +35,7 @@ fn an_activity_is_weighed_by_its_id_alone() {
         (Forge::Forgejo, FORGEJO_ACTIVITY, "12"),
         (Forge::GitLab, GITLAB_EVENT, "7"),
     ] {
-        let (found, listed, stamps) =
-            split(page(forge, format!("[{body}]").as_bytes()).unwrap());
+        let (found, listed, stamps) = split(page(forge, format!("[{body}]").as_bytes()).unwrap());
         assert_eq!((found.len(), listed), (1, 1));
         assert_eq!(stamps, [(id.to_owned(), None)], "{forge}");
     }
@@ -46,8 +47,14 @@ fn what_happened_is_read_as_each_forge_lists_it() {
     assert_eq!((event.id(), event.said()), (22_249_084_947, "CreateEvent"));
     assert_eq!(event.action(), None);
     assert_eq!(event.actor().map(Account::login), Some("octocat"));
-    assert_eq!((event.repository(), event.repository_id()), (Some("acme/app"), Some(3)));
-    assert_eq!((event.reference(), event.reference_kind()), (Some("v1.0"), Some("tag")));
+    assert_eq!(
+        (event.repository(), event.repository_id()),
+        (Some("acme/app"), Some(3))
+    );
+    assert_eq!(
+        (event.reference(), event.reference_kind()),
+        (Some("v1.0"), Some("tag"))
+    );
     assert_eq!(
         event.created().map(|at| at.to_string()).as_deref(),
         Some("2026-01-01T00:00:00Z")
@@ -55,38 +62,80 @@ fn what_happened_is_read_as_each_forge_lists_it() {
     let released = r#"{"id": "1", "type": "ReleaseEvent", "payload": {"action": "published"}}"#;
     let event = listed(Forge::GitHub, released);
     assert_eq!(event.action(), Some("published"));
-    assert_eq!((event.repository(), event.actor(), event.created()), (None, None, None));
+    assert_eq!(
+        (event.repository(), event.actor(), event.created()),
+        (None, None, None)
+    );
     let bare = r#"{"id": "1", "type": "WatchEvent"}"#;
     assert_eq!(listed(Forge::GitHub, bare).reference(), None);
     let event = listed(Forge::Forgejo, FORGEJO_ACTIVITY);
     assert_eq!((event.id(), event.said()), (12, "commit_repo"));
     assert_eq!(event.actor().map(Account::login), Some("octo"));
-    assert_eq!((event.repository(), event.repository_id()), (Some("acme/app"), Some(3)));
-    assert_eq!((event.reference(), event.reference_kind()), (Some("refs/heads/main"), None));
+    assert_eq!(
+        (event.repository(), event.repository_id()),
+        (Some("acme/app"), Some(3))
+    );
+    assert_eq!(
+        (event.reference(), event.reference_kind()),
+        (Some("refs/heads/main"), None)
+    );
     let unreferenced = FORGEJO_ACTIVITY.replace("refs/heads/main", "");
     assert_eq!(listed(Forge::Forgejo, &unreferenced).reference(), None);
     let event = listed(Forge::GitLab, GITLAB_EVENT);
-    assert_eq!((event.id(), event.said(), event.action()), (7, "pushed to", Some("pushed")));
+    assert_eq!(
+        (event.id(), event.said(), event.action()),
+        (7, "pushed to", Some("pushed"))
+    );
     assert_eq!(event.actor().map(Account::login), Some("root"));
-    assert_eq!((event.repository(), event.repository_id()), (None, Some(15)));
-    assert_eq!((event.reference(), event.reference_kind()), (Some("main"), Some("branch")));
+    assert_eq!(
+        (event.repository(), event.repository_id()),
+        (None, Some(15))
+    );
+    assert_eq!(
+        (event.reference(), event.reference_kind()),
+        (Some("main"), Some("branch"))
+    );
     let opened = r#"{"id": 8, "action_name": "opened", "project_id": null}"#;
     let event = listed(Forge::GitLab, opened);
-    assert_eq!((event.action(), event.repository_id(), event.reference()), (None, None, None));
+    assert_eq!(
+        (event.action(), event.repository_id(), event.reference()),
+        (None, None, None)
+    );
 }
 
 #[test]
 fn what_is_not_as_described_is_refused() {
     for (forge, body) in [
-        (Forge::GitHub, GITHUB_EVENT.replace("\"22249084947\"", "22249084947")),
+        (
+            Forge::GitHub,
+            GITHUB_EVENT.replace("\"22249084947\"", "22249084947"),
+        ),
         (Forge::GitHub, GITHUB_EVENT.replace("22249084947", "")),
         (Forge::GitHub, GITHUB_EVENT.replace("22249084947", "+1")),
-        (Forge::GitHub, GITHUB_EVENT.replace("22249084947", "9007199254740992")),
-        (Forge::GitHub, GITHUB_EVENT.replace("22249084947", "99999999999999999999")),
-        (Forge::GitHub, GITHUB_EVENT.replace("2026-01-01T00:00:00Z", "then")),
-        (Forge::Forgejo, FORGEJO_ACTIVITY.replace("2026-01-01T00:00:00Z", "then")),
-        (Forge::Forgejo, FORGEJO_ACTIVITY.replace("\"repo_id\": 3", "\"repo_id\": -3")),
-        (Forge::GitLab, GITLAB_EVENT.replace("2026-01-01T00:00:00.000Z", "then")),
+        (
+            Forge::GitHub,
+            GITHUB_EVENT.replace("22249084947", "9007199254740992"),
+        ),
+        (
+            Forge::GitHub,
+            GITHUB_EVENT.replace("22249084947", "99999999999999999999"),
+        ),
+        (
+            Forge::GitHub,
+            GITHUB_EVENT.replace("2026-01-01T00:00:00Z", "then"),
+        ),
+        (
+            Forge::Forgejo,
+            FORGEJO_ACTIVITY.replace("2026-01-01T00:00:00Z", "then"),
+        ),
+        (
+            Forge::Forgejo,
+            FORGEJO_ACTIVITY.replace("\"repo_id\": 3", "\"repo_id\": -3"),
+        ),
+        (
+            Forge::GitLab,
+            GITLAB_EVENT.replace("2026-01-01T00:00:00.000Z", "then"),
+        ),
         (Forge::GitLab, GITLAB_EVENT.replace("\"id\": 7,", "")),
     ] {
         let refused = page(forge, format!("[{body}]").as_bytes()).unwrap_err();

@@ -49,20 +49,35 @@ fn a_variable_is_read_as_each_forge_describes_it() {
     let one_of = |forge, body: &str| one(forge, body.as_bytes()).unwrap().unwrap();
     let hub = r#"{"name": "REGION", "value": "eu"}"#;
     assert_eq!(one_of(Forge::GitHub, hub).value(), Some("eu"));
-    assert_eq!(one_of(Forge::GitLab, r#"{"key": "REGION", "value": "eu"}"#).name(), "REGION");
-    assert_eq!(one_of(Forge::Forgejo, r#"{"name": "REGION", "data": "eu"}"#).value(), Some("eu"));
+    assert_eq!(
+        one_of(Forge::GitLab, r#"{"key": "REGION", "value": "eu"}"#).name(),
+        "REGION"
+    );
+    assert_eq!(
+        one_of(Forge::Forgejo, r#"{"name": "REGION", "data": "eu"}"#).value(),
+        Some("eu")
+    );
 }
 
 #[test]
 fn a_variable_that_is_not_as_described_is_refused() {
     for (forge, body) in [
         (Forge::GitHub, r#"[{"name": "A", "value": "b"}]"#),
-        (Forge::GitHub, r#"{"variables": [{"name": "A", "created_at": "then"}]}"#),
-        (Forge::GitHub, r#"{"variables": [{"name": "A", "updated_at": "then"}]}"#),
+        (
+            Forge::GitHub,
+            r#"{"variables": [{"name": "A", "created_at": "then"}]}"#,
+        ),
+        (
+            Forge::GitHub,
+            r#"{"variables": [{"name": "A", "updated_at": "then"}]}"#,
+        ),
         (Forge::GitLab, r#"[{"name": "A", "value": "b"}]"#),
         (Forge::Forgejo, r#"[{"key": "A", "data": "b"}]"#),
     ] {
-        assert_eq!(page(forge, body.as_bytes()).unwrap_err().reason(), Kind::Malformed);
+        assert_eq!(
+            page(forge, body.as_bytes()).unwrap_err().reason(),
+            Kind::Malformed
+        );
     }
     let unread = one(Forge::GitHub, br#"{"name": "A", "created_at": "then"}"#);
     assert_eq!(unread.unwrap_err().reason(), Kind::Malformed);
@@ -99,16 +114,41 @@ fn each_forge_lists_and_reads_its_variables_where_it_keeps_them() {
         shown(&first(gitlab().variable("REGION").unwrap())).0,
         "https://gitlab.com/api/v4/projects/g%2Fp/variables/REGION"
     );
-    let found = answered(github().variable("REGION").unwrap(), 200, r#"{"name": "REGION", "value": "eu"}"#);
+    let found = answered(
+        github().variable("REGION").unwrap(),
+        200,
+        r#"{"name": "REGION", "value": "eu"}"#,
+    );
     assert_eq!(found.unwrap().unwrap().value(), Some("eu"));
-    assert_eq!(answered(github().variable("REGION").unwrap(), 404, "{}").unwrap(), None);
+    assert_eq!(
+        answered(github().variable("REGION").unwrap(), 404, "{}").unwrap(),
+        None
+    );
     for named in ["", "..", &"a".repeat(MOST_NAME + 1)] {
-        assert_eq!(github().variable(named).unwrap_err().reason(), Kind::BadName);
-        assert_eq!(gitlab().create_variable(named, "v").unwrap_err().reason(), Kind::BadName);
-        assert_eq!(github().create_variable(named, "v").unwrap_err().reason(), Kind::BadName);
-        assert_eq!(forgejo().create_variable(named, "v").unwrap_err().reason(), Kind::BadName);
-        assert_eq!(forgejo().update_variable(named, "v").unwrap_err().reason(), Kind::BadName);
-        assert_eq!(gitlab().delete_variable(named).unwrap_err().reason(), Kind::BadName);
+        assert_eq!(
+            github().variable(named).unwrap_err().reason(),
+            Kind::BadName
+        );
+        assert_eq!(
+            gitlab().create_variable(named, "v").unwrap_err().reason(),
+            Kind::BadName
+        );
+        assert_eq!(
+            github().create_variable(named, "v").unwrap_err().reason(),
+            Kind::BadName
+        );
+        assert_eq!(
+            forgejo().create_variable(named, "v").unwrap_err().reason(),
+            Kind::BadName
+        );
+        assert_eq!(
+            forgejo().update_variable(named, "v").unwrap_err().reason(),
+            Kind::BadName
+        );
+        assert_eq!(
+            gitlab().delete_variable(named).unwrap_err().reason(),
+            Kind::BadName
+        );
     }
 }
 
@@ -127,11 +167,19 @@ fn each_forge_writes_its_variables_its_own_way() {
     let writes = [
         (
             github().create_variable("REGION", "eu"),
-            ("POST", hub.to_owned(), json!({ "name": "REGION", "value": "eu" })),
+            (
+                "POST",
+                hub.to_owned(),
+                json!({ "name": "REGION", "value": "eu" }),
+            ),
         ),
         (
             gitlab().create_variable("REGION", "eu"),
-            ("POST", lab.to_owned(), json!({ "key": "REGION", "value": "eu" })),
+            (
+                "POST",
+                lab.to_owned(),
+                json!({ "key": "REGION", "value": "eu" }),
+            ),
         ),
         (
             forgejo().create_variable("REGION", "eu"),

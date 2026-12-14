@@ -356,7 +356,9 @@ impl LabDeployment {
                 self.status,
             )),
             environment_url: given(environment.external_url),
-            log_url: self.deployable.and_then(|deployable| given(deployable.web_url)),
+            log_url: self
+                .deployable
+                .and_then(|deployable| given(deployable.web_url)),
             created: at_any(self.created_at.as_deref())?,
             updated: at_any(self.updated_at.as_deref())?,
         })

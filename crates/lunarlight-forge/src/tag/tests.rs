@@ -26,7 +26,9 @@ fn listed(forge: Forge, body: &str) -> Vec<Tag> {
 
 #[test]
 fn each_forge_lists_its_tags() {
-    let hub = format!(r#"[{{"name": "v1.0.0", "commit": {{"sha": "{COMMIT_SHA}", "url": "u"}}, "zipball_url": "z"}}]"#);
+    let hub = format!(
+        r#"[{{"name": "v1.0.0", "commit": {{"sha": "{COMMIT_SHA}", "url": "u"}}, "zipball_url": "z"}}]"#
+    );
     let read = listed(Forge::GitHub, &hub);
     assert_eq!(read[0].name(), "v1.0.0");
     assert_eq!(read[0].commit(), COMMIT_SHA);
@@ -48,15 +50,27 @@ fn each_forge_lists_its_tags() {
             {{"name": "v1", "message": "the commit's own", "id": "{COMMIT_SHA}", "commit": {{"sha": "{COMMIT_SHA}"}}}}]"#
     );
     let read = listed(Forge::Forgejo, &jo);
-    assert_eq!((read[0].message(), read[0].commit()), (Some("Second"), COMMIT_SHA));
+    assert_eq!(
+        (read[0].message(), read[0].commit()),
+        (Some("Second"), COMMIT_SHA)
+    );
     assert_eq!((read[1].message(), read[1].created()), (None, None));
     for (forge, body) in [
         (Forge::GitHub, r#"{"name": "v1"}"#),
         (Forge::GitHub, r#"[{"name": "v1"}]"#),
-        (Forge::GitLab, r#"[{"name": "v1", "commit": {"id": "c"}, "created_at": "then"}]"#),
-        (Forge::Forgejo, r#"[{"name": "v1", "commit": {"sha": "c"}}]"#),
+        (
+            Forge::GitLab,
+            r#"[{"name": "v1", "commit": {"id": "c"}, "created_at": "then"}]"#,
+        ),
+        (
+            Forge::Forgejo,
+            r#"[{"name": "v1", "commit": {"sha": "c"}}]"#,
+        ),
     ] {
-        assert_eq!(page(forge, body.as_bytes()).unwrap_err().reason(), Kind::Malformed);
+        assert_eq!(
+            page(forge, body.as_bytes()).unwrap_err().reason(),
+            Kind::Malformed
+        );
     }
 }
 
@@ -92,7 +106,10 @@ fn github_follows_a_tag_s_reference_to_its_commit() {
         github().tag("v1").unwrap(),
         &[(200, &reference("commit", COMMIT_SHA))],
     );
-    assert_eq!(urls, ["GET https://api.github.com/repos/a/b/git/ref/tags/v1"]);
+    assert_eq!(
+        urls,
+        ["GET https://api.github.com/repos/a/b/git/ref/tags/v1"]
+    );
     let tag = found.unwrap().unwrap();
     assert_eq!((tag.name(), tag.commit()), ("v1", COMMIT_SHA));
     assert_eq!((tag.message(), tag.created()), (None, None));
@@ -116,7 +133,11 @@ fn github_follows_a_tag_s_reference_to_its_commit() {
     let inner = object("Inner", "2026-03-01T00:00:00Z", "commit", COMMIT_SHA);
     let (urls, found) = asked(
         github().tag("v1").unwrap(),
-        &[(200, &reference("tag", OUTER_SHA)), (200, &outer), (200, &inner)],
+        &[
+            (200, &reference("tag", OUTER_SHA)),
+            (200, &outer),
+            (200, &inner),
+        ],
     );
     assert_eq!(urls.len(), 3);
     let tag = found.unwrap().unwrap();
@@ -131,7 +152,8 @@ fn github_follows_a_tag_s_reference_to_its_commit() {
         &[(200, &reference("tag", TAG_SHA)), (200, &blank)],
     );
     assert_eq!(found.unwrap().unwrap().message(), None);
-    let untagged = format!(r#"{{"message": "m", "object": {{"type": "commit", "sha": "{COMMIT_SHA}"}}}}"#);
+    let untagged =
+        format!(r#"{{"message": "m", "object": {{"type": "commit", "sha": "{COMMIT_SHA}"}}}}"#);
     let (_, found) = asked(
         github().tag("v1").unwrap(),
         &[(200, &reference("tag", TAG_SHA)), (200, &untagged)],
@@ -148,7 +170,11 @@ fn a_chain_of_tags_is_followed_as_far_as_a_listing_s_pages() {
     let outer = object("Outer", "2026-03-02T00:00:00Z", "tag", TAG_SHA);
     let (urls, found) = asked(
         chained.tag("v1").unwrap(),
-        &[(200, &reference("tag", OUTER_SHA)), (200, &outer), (200, &outer)],
+        &[
+            (200, &reference("tag", OUTER_SHA)),
+            (200, &outer),
+            (200, &outer),
+        ],
     );
     assert_eq!(urls.len(), 3);
     assert_eq!(found.unwrap_err().reason(), Kind::Malformed);
@@ -183,16 +209,23 @@ fn gitlab_and_forgejo_read_a_tag_as_they_list_it() {
         ["GET https://gitlab.com/api/v4/projects/g%2Fp/repository/tags/release%2Fv1"]
     );
     assert_eq!(found.unwrap().unwrap().message(), Some("One"));
-    let light = format!(r#"{{"name": "v1", "message": "c", "id": "{COMMIT_SHA}", "commit": {{"sha": "{COMMIT_SHA}"}}}}"#);
+    let light = format!(
+        r#"{{"name": "v1", "message": "c", "id": "{COMMIT_SHA}", "commit": {{"sha": "{COMMIT_SHA}"}}}}"#
+    );
     let (urls, found) = asked(forgejo().tag("release/v1").unwrap(), &[(200, &light)]);
     assert_eq!(
         urls,
         ["GET https://codeberg.org/api/v1/repos/a/b/tags/release/v1"]
     );
     assert_eq!(found.unwrap().unwrap().message(), None);
-    let annotated = format!(r#"{{"name": "v1", "message": "One", "id": "{TAG_SHA}", "commit": {{"sha": "{COMMIT_SHA}"}}}}"#);
+    let annotated = format!(
+        r#"{{"name": "v1", "message": "One", "id": "{TAG_SHA}", "commit": {{"sha": "{COMMIT_SHA}"}}}}"#
+    );
     let tagged = object("One", "2026-03-01T00:00:00Z", "commit", COMMIT_SHA);
-    let (urls, found) = asked(forgejo().tag("v1").unwrap(), &[(200, &annotated), (200, &tagged)]);
+    let (urls, found) = asked(
+        forgejo().tag("v1").unwrap(),
+        &[(200, &annotated), (200, &tagged)],
+    );
     assert_eq!(
         urls[1],
         format!("GET https://codeberg.org/api/v1/repos/a/b/git/tags/{TAG_SHA}")
@@ -203,7 +236,9 @@ fn gitlab_and_forgejo_read_a_tag_as_they_list_it() {
         tag.created().map(|at| at.to_string()).as_deref(),
         Some("2026-03-01T00:00:00Z")
     );
-    let named = format!(r#"{{"name": "v1", "message": "One", "id": "a/../b", "commit": {{"sha": "{COMMIT_SHA}"}}}}"#);
+    let named = format!(
+        r#"{{"name": "v1", "message": "One", "id": "a/../b", "commit": {{"sha": "{COMMIT_SHA}"}}}}"#
+    );
     let (_, found) = asked(forgejo().tag("v1").unwrap(), &[(200, &named)]);
     assert_eq!(found.unwrap_err().reason(), Kind::Malformed);
     let unread = r#"{"name": "v1", "commit": {"id": "c"}, "created_at": "then"}"#;
@@ -245,11 +280,23 @@ fn a_tag_started_again_is_read_from_its_name() {
 fn a_tag_s_name_that_names_nothing_is_refused() {
     let long = "a".repeat(crate::MOST_NAME + 1);
     for name in ["", "a//b", "a/..", "./a", &long] {
-        assert_eq!(github().tag(name).unwrap_err().reason(), Kind::BadName, "{name}");
-        assert_eq!(forgejo().tag(name).unwrap_err().reason(), Kind::BadName, "{name}");
+        assert_eq!(
+            github().tag(name).unwrap_err().reason(),
+            Kind::BadName,
+            "{name}"
+        );
+        assert_eq!(
+            forgejo().tag(name).unwrap_err().reason(),
+            Kind::BadName,
+            "{name}"
+        );
     }
     for name in ["", "..", &long] {
-        assert_eq!(gitlab().tag(name).unwrap_err().reason(), Kind::BadName, "{name}");
+        assert_eq!(
+            gitlab().tag(name).unwrap_err().reason(),
+            Kind::BadName,
+            "{name}"
+        );
     }
     assert_eq!(
         shown(&first(github().tag("a b/c").unwrap())).0,

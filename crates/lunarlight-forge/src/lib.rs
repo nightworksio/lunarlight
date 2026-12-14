@@ -201,9 +201,9 @@ mod single;
 mod state;
 #[cfg(test)]
 mod tables;
+mod tag;
 #[cfg(test)]
 mod testing;
-mod tag;
 mod tree;
 mod variable;
 
