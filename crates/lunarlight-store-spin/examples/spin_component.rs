@@ -5,10 +5,6 @@
 //! Spin.
 
 #[cfg(all(target_os = "wasi", target_env = "p2"))]
-#[path = "../../lunarlight-egress-spin/examples/component/answer.rs"]
-mod answer;
-
-#[cfg(all(target_os = "wasi", target_env = "p2"))]
 mod component {
     use std::time::Duration;
 
@@ -35,7 +31,7 @@ mod component {
             let path = request.path_with_query().unwrap_or_default();
             let (_, asked) = path.split_once('?').unwrap_or_default();
             let answered = async { said(asked).await.unwrap_or_else(|error| error.to_string()) };
-            crate::answer::serve(out, answered);
+            hosted::serve(out, answered);
         }
     }
 
