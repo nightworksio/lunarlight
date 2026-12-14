@@ -440,13 +440,6 @@ fn a_signing_or_verifying_key_knows_its_kind_and_its_name_and_fits_its_algorithm
 }
 
 #[test]
-fn a_secret_is_named_only_where_it_has_a_name() {
-    assert_eq!(secret(Some("A"), vec![1]).name(), Some("A"));
-    assert_eq!(secret(None, vec![1]).name(), None);
-    assert_eq!(*secret(None, vec![1, 2]).expose(), [1, 2]);
-}
-
-#[test]
 fn the_largest_key_read_as_der_is_read_again_from_its_pem() {
     let modulus = vec![0xff; MOST_RSA_BYTES];
     let large = vec![0x7f; MOST_KEY_BYTES - MOST_RSA_BYTES - 100];

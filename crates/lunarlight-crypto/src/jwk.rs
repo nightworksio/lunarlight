@@ -7,9 +7,7 @@ use zeroize::Zeroizing;
 use crate::algorithm::{Algorithm, Curve, KeyKind};
 use crate::base64url::decode_base64url;
 use crate::error::{KeyError, Reason};
-use crate::private::{
-    ED25519_SEED_LENGTH, PrivateKey, SharedKey, SigningKey, VerifyingKey, secret,
-};
+use crate::private::{ED25519_SEED_LENGTH, PrivateKey, SharedKey, SigningKey, VerifyingKey};
 use crate::public::{ED25519_LENGTH, MOST_TEXT_BYTES, PublicKey};
 
 /// How much of a JWK set is read.
@@ -135,7 +133,7 @@ impl Jwk {
             "OKP" => okp(&mut object, name)?,
             "oct" => {
                 let bytes = required(&mut object, "k")?;
-                Held::Shared(SharedKey::new(secret(name, moved(bytes)))?)
+                Held::Shared(SharedKey::new(Secret::named_if(name, moved(bytes)))?)
             }
             _ => return Err(Reason::Unsupported.into()),
         };

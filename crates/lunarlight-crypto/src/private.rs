@@ -4,7 +4,7 @@
 use std::fmt;
 
 use lunarlight_secret::Secret;
-use zeroize::{Zeroize, Zeroizing};
+use zeroize::Zeroizing;
 
 use crate::algorithm::{Algorithm, Curve, KeyKind};
 use crate::der::{
@@ -111,7 +111,7 @@ impl PrivateKey {
         let kind = kind_of(&der)?;
         Ok(Self {
             kind,
-            der: secret(name, std::mem::take(&mut *der)),
+            der: Secret::named_if(name, std::mem::take(&mut *der)),
         })
     }
 
@@ -268,7 +268,7 @@ impl SharedKey {
     ///
     /// Where the text is empty.
     pub fn from_text(secret: &Secret<String>) -> Result<Self, KeyError> {
-        Self::new(self::secret(
+        Self::new(Secret::named_if(
             secret.name(),
             secret.expose().as_bytes().to_vec(),
         ))
@@ -418,15 +418,6 @@ impl<'a> From<&'a PublicKey> for VerifyingKey<'a> {
     }
 }
 
-/// `value` as a secret named `name`, where there is one, moved and not
-/// copied: a key read from a named secret keeps its name, so whatever shows
-/// it names the secret it came from.
-pub(crate) fn secret<T: Zeroize>(name: Option<&str>, value: T) -> Secret<T> {
-    match name {
-        Some(name) => Secret::named(name, value),
-        None => Secret::new(value),
-    }
-}
 
 /// The `AlgorithmIdentifier` of an RSA key.
 fn rsa_algorithm() -> Zeroizing<Vec<u8>> {
