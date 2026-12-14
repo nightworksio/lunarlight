@@ -151,6 +151,12 @@ keyOf(fromHttp('rsa-pss-sha512') ?? 'RsaPssSha512'); // 'rsa'
 - `digestBy` is the digest of bytes by a `DigestHash`, `'SHA-1'`,
   `'SHA-256'`, `'SHA-384'` or `'SHA-512'` (`DIGEST_HASHES`), the hash a
   format names a digest of its own by, mapped onto these.
+- `base64` and `fromBase64` write and read standard base64 with its
+  padding, and `hex` and `fromHex` hexadecimal, written in lower case and
+  read in either, beside `base64url` and `fromBase64url`. Each reader
+  refuses what an encoder would not have written, a missing pad, a space,
+  another alphabet, a bit set past the last byte or an odd digit, and
+  answers `undefined`, so a value has one spelling.
 - `KeyError` says why a key is refused, by the kind every language names it
   with: `armour`, `encoding`, `json`, `unsupported`, `invalid` or
   `too_large`. It names the secret, never the key. `CryptoError` says why
@@ -167,7 +173,7 @@ most ten.
 
 The answers are those of `vectors/crypto/algorithm/`, `key/`, `ecdsa/`,
 `jwk-set/`, `jws/`, `x509/read/`, `vapid/key/`, `vapid/subject/`, `parts/`,
-`digest/`, `bucket/` and `rollout/`; those of `sign/`, `verify/`,
+`digest/`, `bucket/`, `rollout/`, `base64/` and `hex/`; those of `sign/`, `verify/`,
 `x509/chain/`, `x5c/` and `vapid/token/` are the adapter's.
 Sealing and the sealed box are the ports of the crate, whose
 implementations are Rust's.

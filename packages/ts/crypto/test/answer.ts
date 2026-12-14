@@ -1,6 +1,6 @@
 // What this package answers for a vector of `vectors/crypto/algorithm/`, `der/`, `der-tag/`, `der-write/`, `pem/`, `cose-key/`, `key/`,
 // `ecdsa/`, `jwk-set/`, `jws/`, `claims/`, `jwt/`, `x509/read/`, `vapid/key/`, `vapid/subject/`, `parts/`,
-// `digest/`, `hash/`, `bucket/` and `rollout/`, here
+// `digest/`, `hash/`, `bucket/`, `rollout/`, `base64/` and `hex/`, here
 // and inside workerd, as the Rust crate's `tests/vectors.rs` describes them. Where a private key is read, its public half is worked out by WebCrypto, as the
 // Rust runner has the implementation of the ports work it out.
 
@@ -43,11 +43,33 @@ import {
     signatureFromDer,
     signatureToDer,
     x509,
+    base64 as encodeBase64,
+    fromBase64 as decodeBase64,
+    fromHex,
+    hex as encodeHex,
 } from '../src/index.ts';
 
 /** What this package answers for `input`, whose `case` says what it asks. */
 export async function answer(input: Fields): Promise<unknown> {
     const path = text(input['case']);
+    if (path.startsWith('base64/encode/')) {
+        fields(input, ['case', 'hex']);
+        return encodeBase64(unhex(text(input['hex'])));
+    }
+    if (path.startsWith('base64/decode/')) {
+        fields(input, ['case', 'text']);
+        const read = decodeBase64(text(input['text']));
+        return read === undefined ? null : hex(read);
+    }
+    if (path.startsWith('hex/encode/')) {
+        fields(input, ['case', 'base64']);
+        return encodeHex(bytes(input['base64']));
+    }
+    if (path.startsWith('hex/decode/')) {
+        fields(input, ['case', 'text']);
+        const read = fromHex(text(input['text']));
+        return read === undefined ? null : base64(read);
+    }
     if (path.startsWith('parts/')) {
         fields(input, ['case', 'framing', 'tag', 'parts']);
         const tag = input['tag'] === null ? null : text(input['tag']);

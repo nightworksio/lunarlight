@@ -31,7 +31,8 @@
  *   that names the hash of a digest of its own maps its names onto these.
  * - The {@link Algorithm} table, with its JWS, HTTP and COSE names, ECDSA over the other curve's
  *   hash and ML-DSA among them, and RSA over SHA-1 and ML-DSA checked and never made
- *   ({@link signs}); the ECDSA signature in its two forms; base64url in its one spelling; and
+ *   ({@link signs}); the ECDSA signature in its two forms; base64url, standard base64 and hex, each
+ *   in its one spelling, hex read in either case; and
  *   `der`, the DER reader, with tag numbers of more than one byte, and its writers; and `pem`, the
  *   armour around DER, written and read for anything public, a private key's refused there and
  *   written from a secret into another by `armourPrivate`. Every signature is made and checked by `@nightworksio/lunarlight-crypto-rustcrypto`,
@@ -80,6 +81,7 @@ export {
     Subscription,
 } from './agreement.ts';
 export { base64url, fromBase64url } from './base64url.ts';
+export { base64, fromBase64, fromHex, hex } from './encoding.ts';
 export * as der from './reading.ts';
 export * as pem from './pem.ts';
 export * as x509 from './x509.ts';

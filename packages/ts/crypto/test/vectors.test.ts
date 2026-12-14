@@ -4,9 +4,9 @@ import { failures } from '../../tools/vectors.ts';
 import { answer } from './answer.ts';
 import { cases } from './workerd.ts';
 
-test('every vector of algorithm/, der/, der-tag/, der-write/, pem/, cose-key/, key/, ecdsa/, jwk-set/, jws/, claims/, jwt/, x509/read/, vapid/key/, vapid/subject/, parts/, digest/, hash/, bucket/ and rollout/ is answered', async () => {
+test('every vector of algorithm/, der/, der-tag/, der-write/, pem/, cose-key/, key/, ecdsa/, jwk-set/, jws/, claims/, jwt/, x509/read/, vapid/key/, vapid/subject/, parts/, digest/, hash/, bucket/, rollout/, base64/ and hex/ is answered', async () => {
     const vectors = cases();
-    expect(vectors.length).toBeGreaterThanOrEqual(235);
+    expect(vectors.length).toBeGreaterThanOrEqual(295);
     for (const part of [
         'algorithm/cose/',
         'der/',
@@ -31,6 +31,10 @@ test('every vector of algorithm/, der/, der-tag/, der-write/, pem/, cose-key/, k
         'hash/',
         'bucket/',
         'rollout/',
+        'base64/encode/',
+        'base64/decode/',
+        'hex/encode/',
+        'hex/decode/',
     ]) {
         expect(vectors.some(({ path }) => path.startsWith(part))).toBe(true);
     }
