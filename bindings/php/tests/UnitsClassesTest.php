@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Native\Tests;
 
+use ArgumentCountError;
 use Closure;
 use Lunarlight\Tests\Support\Tables;
 use Lunarlight\Units\Bare;
@@ -21,6 +22,7 @@ use Lunarlight\Units\UnitsError;
 use Lunarlight\Units\Written;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use ReflectionMethod;
 use RuntimeException;
 use Throwable;
 use ValueError;
@@ -74,6 +76,27 @@ final class UnitsClassesTest extends TestCase
         self::assertSame(1024, System::Binary->step());
         self::assertSame(['B', 'kB', 'MB', 'GB', 'TB', 'PB', 'EB'], self::symbols(System::Decimal->units()));
         self::assertSame(['B', 'KiB', 'MiB', 'GiB', 'TiB', 'PiB', 'EiB'], self::symbols(System::Binary->units()));
+    }
+
+    public function testAMethodOfACaseTakesNoArgument(): void
+    {
+        $calls = [
+            [System::Decimal, 'step'],
+            [System::Decimal, 'units'],
+            [Unit::cases()[0], 'bytes'],
+            [TimeUnit::Second, 'milliseconds'],
+            [Reason::Empty, 'says'],
+        ];
+        foreach ($calls as [$case, $name]) {
+            $method = $case::class . "::{$name}()";
+            try {
+                // Called as reflection calls it, which hands the argument on as any call does.
+                new ReflectionMethod($case, $name)->invoke($case, 1);
+                self::fail("{$method} took an argument");
+            } catch (ArgumentCountError $refused) {
+                self::assertSame("{$method} expects exactly 0 arguments, 1 given", $refused->getMessage());
+            }
+        }
     }
 
     public function testASizeIsWrittenInTheLargestUnitItFills(): void

@@ -241,11 +241,11 @@ const BYTES: &str = "a size in bytes";
 #[php(no_constructor, modifier = made_by_factories)]
 pub struct Places(units::Places);
 
-/// One place: what an object PHP makes with no constructor holds, which
-/// PHP never makes of a final class of an extension.
+/// One place: what `one()` answers, and what the object holds that PHP
+/// makes before it refuses `new`.
 impl Default for Places {
     fn default() -> Self {
-        Self(units::Places::ONE)
+        Self::one()
     }
 }
 
