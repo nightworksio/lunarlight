@@ -97,7 +97,7 @@ def split(ranges: str) -> list[tuple[str, str]]:
     found = []
     for entry in filter(None, ranges.split(",")):
         name, _, lines = entry.rpartition(":")
-        if not name or not re.fullmatch(r"[0-9]+-[0-9]+", lines):
+        if not name or not re.fullmatch(r"\d+-\d+", lines, re.ASCII):
             raise ValueError(f"{entry!r} is no `<file>:<first>-<last>`")
         found.append((name, entry))
     return found
