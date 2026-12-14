@@ -274,8 +274,8 @@ impl Breaker {
 }
 
 /// `now` in whole milliseconds since 1970, held to the instants a breaker
-/// and a bucket hold: one before 1970 is 1970. The latest timestamp, at the end of the
-/// year 9999, is long before the latest instant.
+/// and a bucket hold: one before 1970 is 1970. The latest timestamp, at the
+/// end of the year 9999, is long before the latest instant.
 pub(crate) fn instant(now: Timestamp) -> u64 {
     u64::try_from(now.as_millisecond()).unwrap_or(0)
 }
