@@ -697,20 +697,23 @@ impl<K: Kv + Send + 'static, C: Clock + Send + 'static> Ledger<K, C> {
     }
 
     /// Writes `record` at `key`, once, and only once the lease was renewed
-    /// as the run left it.
-    async fn written(&self, key: &[String], record: Vec<u8>) -> Result<(), Stop> {
+    /// as the run left it, and answers the record kept there: `record`, or
+    /// the one another runner wrote first, which the run goes on with, as
+    /// a run after it would read it.
+    async fn written(&self, key: &[String], record: Vec<u8>) -> Result<Vec<u8>, Stop> {
         self.renewed().await?;
         let written = self
             .kv
-            .set_if(key, record, None)
+            .set_if(key, record.clone(), None)
             .await
             .map_err(Stop::unreached)?;
-        if written.is_none() {
-            // Another runner recorded the step first: the instance is its.
-            self.keep(None);
-            return Err(Stop::lost());
+        if written.is_some() {
+            return Ok(record);
         }
-        Ok(())
+        let kept = self.kv.get(key).await.map_err(Stop::unreached)?;
+        // A record is deleted only once its instance came to its end, by a
+        // runner that held the lease: then the instance is that one's.
+        kept.map(|kept| kept.value).ok_or_else(Stop::lost)
     }
 }
 
@@ -722,26 +725,23 @@ impl<K: Kv + Send + 'static, C: Clock + Send + 'static> Journal for Ledger<K, C>
         }
         self.renewed().await?;
         let record = work.done().await;
-        self.written(&key, record.clone()).await?;
-        Ok(record)
+        self.written(&key, record).await
     }
 
     async fn sleep(&self, step: &str, wait: Duration) -> Result<(), Stop> {
         let key = self.key(step);
         let now = self.clock.now().as_millisecond();
-        let until = if let Some(found) = self.kv.get(&key).await.map_err(Stop::unreached)? {
-            std::str::from_utf8(&found.value)
-                .ok()
-                .and_then(|text| text.parse::<i64>().ok())
-                .ok_or_else(|| {
-                    Stop::unreadable("a sleep's record is not one this version writes")
-                })?
+        let record = if let Some(found) = self.kv.get(&key).await.map_err(Stop::unreached)? {
+            found.value
         } else {
             let wait = i64::try_from(wait.as_millis()).unwrap_or(i64::MAX);
-            let until = now.saturating_add(wait);
-            self.written(&key, millis_text(until)).await?;
-            until
+            self.written(&key, millis_text(now.saturating_add(wait)))
+                .await?
         };
+        let until = std::str::from_utf8(&record)
+            .ok()
+            .and_then(|text| text.parse::<i64>().ok())
+            .ok_or_else(|| Stop::unreadable("a sleep's record is not one this version writes"))?;
         if now >= until {
             Ok(())
         } else {

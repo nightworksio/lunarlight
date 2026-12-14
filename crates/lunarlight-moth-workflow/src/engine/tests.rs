@@ -554,7 +554,7 @@ fn steps_that_run_at_once_renew_the_lease_in_turn_and_keep_it() {
 }
 
 #[test]
-fn a_runner_that_finds_a_step_recorded_by_another_stops_as_lost() {
+fn a_runner_that_finds_a_step_recorded_by_another_goes_on_with_that_record() {
     let (shared, log) = (Shared::new(), Log::default());
     let engine = shared.engine("a");
     started(&engine, "o-1");
@@ -564,16 +564,20 @@ fn a_runner_that_finds_a_step_recorded_by_another_stops_as_lost() {
         let body = move |steps: Steps, _: String| {
             let (log, kv) = (Arc::clone(&log), Arc::clone(&kv));
             async move {
-                let charge = move |_: Attempt| {
-                    log.lock().unwrap().push(String::from("charge"));
-                    let key = key("orders", "steps", "o-1");
-                    let at = [key, vec![String::from("charge-1/1")]].concat();
-                    answered(kv.set_if(&at, b"dtheirs".to_vec(), None))
-                        .unwrap()
-                        .unwrap();
-                    std::future::ready(Ok::<String, Failure>(String::from("ours")))
+                let charge = {
+                    let log = Arc::clone(&log);
+                    move |_: Attempt| {
+                        log.lock().unwrap().push(String::from("charge"));
+                        let key = key("orders", "steps", "o-1");
+                        let at = [key, vec![String::from("charge-1/1")]].concat();
+                        answered(kv.set_if(&at, b"dtheirs".to_vec(), None))
+                            .unwrap()
+                            .unwrap();
+                        std::future::ready(Ok::<String, Failure>(String::from("ours")))
+                    }
                 };
-                steps.run("charge", TRIES, charge).await?;
+                let charged: String = steps.run("charge", TRIES, charge).await?;
+                log.lock().unwrap().push(format!("charged {charged}"));
                 Ok(())
             }
         };
@@ -582,8 +586,8 @@ fn a_runner_that_finds_a_step_recorded_by_another_stops_as_lost() {
             .unwrap()
     };
     let came = answered(engine.run(&raced, &name(), &id("o-1"))).unwrap();
-    assert_eq!(came, Ok(Came::Elsewhere));
-    assert_eq!(status(&engine, "o-1"), Some(Status::Running));
+    assert_eq!(came, Ok(Came::Done));
+    assert_eq!(*log.lock().unwrap(), ["charge", "charged theirs"]);
 }
 
 #[test]
