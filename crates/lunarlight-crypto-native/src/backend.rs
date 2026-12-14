@@ -37,14 +37,27 @@ const ED25519_SIGNATURE: usize = 64;
 /// The bytes of a point, the first half of an Ed25519 signature.
 const ED25519_POINT: usize = 32;
 
+/// Each HMAC, by the algorithm that names it.
+static HMACS: [(Algorithm, &hmac::Algorithm); 3] = [
+    (Algorithm::HmacSha256, &hmac::HMAC_SHA256),
+    (Algorithm::HmacSha384, &hmac::HMAC_SHA384),
+    (Algorithm::HmacSha512, &hmac::HMAC_SHA512),
+];
+
 /// The HMAC `algorithm` is, where it is one.
 fn hmac_of(algorithm: Algorithm) -> Option<hmac::Algorithm> {
-    match algorithm {
-        Algorithm::HmacSha256 => Some(hmac::HMAC_SHA256),
-        Algorithm::HmacSha384 => Some(hmac::HMAC_SHA384),
-        Algorithm::HmacSha512 => Some(hmac::HMAC_SHA512),
-        _ => None,
-    }
+    named(&HMACS, &algorithm).copied()
+}
+
+/// What `table` holds for `name`, where it holds it. The library's choices
+/// are tables rather than matches: the crate's algorithms and curves are
+/// open to more, and a match would need an arm for one no table names,
+/// which nothing reaches.
+fn named<N: PartialEq, T: ?Sized>(table: &[(N, &'static T)], name: &N) -> Option<&'static T> {
+    table
+        .iter()
+        .find(|(held, _)| held == name)
+        .map(|(_, value)| *value)
 }
 
 /// How `algorithm` pads an RSA signature it makes, where it is RSA's.
@@ -63,27 +76,59 @@ fn rsa_padding(algorithm: Algorithm) -> Option<&'static dyn signature::RsaEncodi
 /// How an RSA signature of `algorithm` is checked, where it is RSA's: of
 /// a key of 2048 to 8192 bits, as [`PublicKey::takes`] has it.
 fn rsa_check(algorithm: Algorithm) -> Option<&'static signature::RsaParameters> {
-    match algorithm {
-        Algorithm::RsaPkcs1Sha256 => Some(&signature::RSA_PKCS1_2048_8192_SHA256),
-        Algorithm::RsaPkcs1Sha384 => Some(&signature::RSA_PKCS1_2048_8192_SHA384),
-        Algorithm::RsaPkcs1Sha512 => Some(&signature::RSA_PKCS1_2048_8192_SHA512),
-        Algorithm::RsaPssSha256 => Some(&signature::RSA_PSS_2048_8192_SHA256),
-        Algorithm::RsaPssSha384 => Some(&signature::RSA_PSS_2048_8192_SHA384),
-        Algorithm::RsaPssSha512 => Some(&signature::RSA_PSS_2048_8192_SHA512),
-        #[cfg(feature = "sha1")]
-        Algorithm::RsaPkcs1Sha1 => Some(&signature::RSA_PKCS1_2048_8192_SHA1_FOR_LEGACY_USE_ONLY),
-        _ => None,
-    }
+    named(&RSA_CHECKS, &algorithm).or_else(|| named(&LEGACY_RSA_CHECKS, &algorithm))
 }
+
+/// How each RSA signature over SHA-2 is checked.
+static RSA_CHECKS: [(Algorithm, &signature::RsaParameters); 6] = [
+    (
+        Algorithm::RsaPkcs1Sha256,
+        &signature::RSA_PKCS1_2048_8192_SHA256,
+    ),
+    (
+        Algorithm::RsaPkcs1Sha384,
+        &signature::RSA_PKCS1_2048_8192_SHA384,
+    ),
+    (
+        Algorithm::RsaPkcs1Sha512,
+        &signature::RSA_PKCS1_2048_8192_SHA512,
+    ),
+    (
+        Algorithm::RsaPssSha256,
+        &signature::RSA_PSS_2048_8192_SHA256,
+    ),
+    (
+        Algorithm::RsaPssSha384,
+        &signature::RSA_PSS_2048_8192_SHA384,
+    ),
+    (
+        Algorithm::RsaPssSha512,
+        &signature::RSA_PSS_2048_8192_SHA512,
+    ),
+];
+
+/// How an RSA signature over SHA-1 is checked, in a build that turns on
+/// `sha1`.
+#[cfg(feature = "sha1")]
+static LEGACY_RSA_CHECKS: [(Algorithm, &signature::RsaParameters); 1] = [(
+    Algorithm::RsaPkcs1Sha1,
+    &signature::RSA_PKCS1_2048_8192_SHA1_FOR_LEGACY_USE_ONLY,
+)];
+
+/// None, in a build that leaves `sha1` off.
+#[cfg(not(feature = "sha1"))]
+static LEGACY_RSA_CHECKS: [(Algorithm, &signature::RsaParameters); 0] = [];
 
 /// The ECDSA that signs on `curve` over its own hash.
 fn ecdsa_on(curve: Curve) -> Option<&'static signature::EcdsaSigningAlgorithm> {
-    match curve {
-        Curve::P256 => Some(&signature::ECDSA_P256_SHA256_FIXED_SIGNING),
-        Curve::P384 => Some(&signature::ECDSA_P384_SHA384_FIXED_SIGNING),
-        _ => None,
-    }
+    named(&ECDSA_SIGNING, &curve)
 }
+
+/// The ECDSA that signs on each curve over its own hash.
+static ECDSA_SIGNING: [(Curve, &signature::EcdsaSigningAlgorithm); 2] = [
+    (Curve::P256, &signature::ECDSA_P256_SHA256_FIXED_SIGNING),
+    (Curve::P384, &signature::ECDSA_P384_SHA384_FIXED_SIGNING),
+];
 
 /// The ECDSA `algorithm` makes signatures with, where the library makes
 /// them: on each curve over its own hash.
@@ -109,12 +154,20 @@ fn ecdsa_fixed(algorithm: Algorithm) -> Option<&'static dyn signature::Verificat
 /// the library checks only that form: over the other curve's hash, which a
 /// signature at the fixed length is turned into DER for.
 fn ecdsa_der(algorithm: Algorithm) -> Option<&'static dyn signature::VerificationAlgorithm> {
-    match algorithm {
-        Algorithm::EcdsaP256Sha384 => Some(&signature::ECDSA_P256_SHA384_ASN1),
-        Algorithm::EcdsaP384Sha256 => Some(&signature::ECDSA_P384_SHA256_ASN1),
-        _ => None,
-    }
+    named(&ECDSA_DER, &algorithm).map(|check| check as &dyn signature::VerificationAlgorithm)
 }
+
+/// How each ECDSA signature over the other curve's hash is checked.
+static ECDSA_DER: [(Algorithm, &signature::EcdsaVerificationAlgorithm); 2] = [
+    (
+        Algorithm::EcdsaP256Sha384,
+        &signature::ECDSA_P256_SHA384_ASN1,
+    ),
+    (
+        Algorithm::EcdsaP384Sha256,
+        &signature::ECDSA_P384_SHA256_ASN1,
+    ),
+];
 
 /// Whether `signature` is `key`'s signature of `message` under `algorithm`.
 fn holds(
@@ -347,10 +400,11 @@ impl<R: Random> Native<R> {
             KeyKind::Ec(curve) => ecdsa_on(curve)
                 .and_then(|ecdsa| ecdsa_pair(ecdsa, der))
                 .and_then(|pair| PublicKey::ec(curve, pair.public_key().as_ref()).ok()),
-            KeyKind::Ed25519 => signature::Ed25519KeyPair::from_pkcs8_maybe_unchecked(der)
+            // Ed25519, the one kind left that a private key is: the crate
+            // reads no other, and the library reads no other as Ed25519.
+            _ => signature::Ed25519KeyPair::from_pkcs8_maybe_unchecked(der)
                 .ok()
                 .and_then(|pair| PublicKey::ed25519(pair.public_key().as_ref()).ok()),
-            _ => None,
         };
         half.ok_or_else(|| CryptoError::Refused {
             name: key.name().map(str::to_owned),
