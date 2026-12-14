@@ -1,0 +1,46 @@
+{
+  "component": "webhook",
+  "case": "bot-framework/valid-past-five-minutes-from-now",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "bot_framework": {
+      "app_id": "b07f0000-1111-2222-3333-444455556666",
+      "channel": "msteams",
+      "jwks": {
+        "keys": [
+          {
+            "kty": "RSA",
+            "use": "sig",
+            "kid": "bf-teams",
+            "n": "ofgWCuLjybRlzo0tZWJjNiuSfb4p4fAkd_wWJcyQoTbji9k0l8W26mPddxHmfHQp-Vaw-4qPCJrcS2mJPMEzP1Pt0Bm4d4QlL-yRT-SFd2lZS-pCgNMsD1W_YpRPEwOWvG6b32690r2jZ47soMZo9wGzjb_7OMg0LOL-bSf63kpaSHSXndS5z5rexMdbBYUsLA9e-KXBdQOS-UTo7WTBEMa2R2CapHg665xsmtdVMTBQY4uDZlxvb3qCo5ZwKh9kG4LT6_I5IhlJH7aGhyxXFvUK-DWNmoudF8NAco9_h9iaGNj8q2ethFkMLs91kzk2PAcDTW9gb54h4FRWyuXpoQ",
+            "e": "AQAB",
+            "endorsements": [
+              "msteams",
+              "skype"
+            ]
+          },
+          {
+            "kty": "RSA",
+            "use": "sig",
+            "kid": "bf-web",
+            "n": "ofgWCuLjybRlzo0tZWJjNiuSfb4p4fAkd_wWJcyQoTbji9k0l8W26mPddxHmfHQp-Vaw-4qPCJrcS2mJPMEzP1Pt0Bm4d4QlL-yRT-SFd2lZS-pCgNMsD1W_YpRPEwOWvG6b32690r2jZ47soMZo9wGzjb_7OMg0LOL-bSf63kpaSHSXndS5z5rexMdbBYUsLA9e-KXBdQOS-UTo7WTBEMa2R2CapHg665xsmtdVMTBQY4uDZlxvb3qCo5ZwKh9kG4LT6_I5IhlJH7aGhyxXFvUK-DWNmoudF8NAco9_h9iaGNj8q2ethFkMLs91kzk2PAcDTW9gb54h4FRWyuXpoQ",
+            "e": "AQAB",
+            "endorsements": [
+              "webchat"
+            ]
+          }
+        ]
+      }
+    },
+    "headers": [
+      [
+        "Authorization",
+        "Bearer ey<>JhbGciOiJSUzI1NiIsImtpZCI6ImJmLXRlYW1zIiwidHlwIjoiSldUIn0.ey<>JzZXJ2aWNlVXJsIjoiaHR0cHM6Ly9zbWJhLnRyYWZmaWNtYW5hZ2VyLm5ldC9lbWVhLyIsIm5iZiI6MTgwMDAwMDMwMSwiZXhwIjoxODAwMDAzNjAwLCJpc3MiOiJodHRwczovL2FwaS5ib3RmcmFtZXdvcmsuY29tIiwiYXVkIjoiYjA3ZjAwMDAtMTExMS0yMjIyLTMzMzMtNDQ0NDU1NTU2NjY2In0.iM8sLyZns0JgUA6iv1vMKGqvaF9YsdskIEOz7J28JS8qHcEy4w4szAcCWnZMqiSz6WgSjs-udB_lv3nFC3J_rmmvWAjoknAAtEL-QZYCuiU_gq7sxM1SnC5BIslRmQIaecWnzInwjy7kD_xqkKK-v6MrNlOl9pRqsxtj0T80vKfVl7emP1T-dBIAgd7ZWmuFVq59cFsObBLj6bonbjl1Jc3KRPnZD7DdJtErvcHE20gewgsYPefLR0MRGqpuizBAqXblerdPKRpI5jPcuJllvXF2SD-aEVWVnNgoTJM-bTeBRg9_3VRueTqoEahK-RRzho7SnqY-jAF2dh5InuBhpw"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "outside_tolerance",
+    "timing": "not_yet"
+  }
+}

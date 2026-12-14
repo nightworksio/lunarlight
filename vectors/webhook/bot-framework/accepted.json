@@ -1,0 +1,48 @@
+{
+  "component": "webhook",
+  "case": "bot-framework/accepted",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "bot_framework": {
+      "app_id": "b07f0000-1111-2222-3333-444455556666",
+      "channel": "msteams",
+      "jwks": {
+        "keys": [
+          {
+            "kty": "RSA",
+            "use": "sig",
+            "kid": "bf-teams",
+            "n": "ofgWCuLjybRlzo0tZWJjNiuSfb4p4fAkd_wWJcyQoTbji9k0l8W26mPddxHmfHQp-Vaw-4qPCJrcS2mJPMEzP1Pt0Bm4d4QlL-yRT-SFd2lZS-pCgNMsD1W_YpRPEwOWvG6b32690r2jZ47soMZo9wGzjb_7OMg0LOL-bSf63kpaSHSXndS5z5rexMdbBYUsLA9e-KXBdQOS-UTo7WTBEMa2R2CapHg665xsmtdVMTBQY4uDZlxvb3qCo5ZwKh9kG4LT6_I5IhlJH7aGhyxXFvUK-DWNmoudF8NAco9_h9iaGNj8q2ethFkMLs91kzk2PAcDTW9gb54h4FRWyuXpoQ",
+            "e": "AQAB",
+            "endorsements": [
+              "msteams",
+              "skype"
+            ]
+          },
+          {
+            "kty": "RSA",
+            "use": "sig",
+            "kid": "bf-web",
+            "n": "ofgWCuLjybRlzo0tZWJjNiuSfb4p4fAkd_wWJcyQoTbji9k0l8W26mPddxHmfHQp-Vaw-4qPCJrcS2mJPMEzP1Pt0Bm4d4QlL-yRT-SFd2lZS-pCgNMsD1W_YpRPEwOWvG6b32690r2jZ47soMZo9wGzjb_7OMg0LOL-bSf63kpaSHSXndS5z5rexMdbBYUsLA9e-KXBdQOS-UTo7WTBEMa2R2CapHg665xsmtdVMTBQY4uDZlxvb3qCo5ZwKh9kG4LT6_I5IhlJH7aGhyxXFvUK-DWNmoudF8NAco9_h9iaGNj8q2ethFkMLs91kzk2PAcDTW9gb54h4FRWyuXpoQ",
+            "e": "AQAB",
+            "endorsements": [
+              "webchat"
+            ]
+          }
+        ]
+      }
+    },
+    "headers": [
+      [
+        "Authorization",
+        "Bearer ey<>JhbGciOiJSUzI1NiIsImtpZCI6ImJmLXRlYW1zIiwidHlwIjoiSldUIn0.ey<>JzZXJ2aWNlVXJsIjoiaHR0cHM6Ly9zbWJhLnRyYWZmaWNtYW5hZ2VyLm5ldC9lbWVhLyIsIm5iZiI6MTc5OTk5OTcwMCwiZXhwIjoxODAwMDAzNjAwLCJpc3MiOiJodHRwczovL2FwaS5ib3RmcmFtZXdvcmsuY29tIiwiYXVkIjoiYjA3ZjAwMDAtMTExMS0yMjIyLTMzMzMtNDQ0NDU1NTU2NjY2In0.SRZylgJKrivdlM1-e1k6SO60bdeBmXWed5bXBHP37A5QyFvMVfcrknX4Bw-AK7BDWv1yEQ3Oa--3F0rMU_1JfN35XLek4myk6PMr412BDLFyRf5igqkIfCY_q6PSwC_WPPjrRjgauKfVj3MriWwNmAm9SFFjsW07YfAwYviXIYTNzRM7XG5iflvrcsNGk3WltubR9_Uq0aUyygknoKdUGowEDzR9hb_6AqJZK1FMC5lzWCikIsdGvaLrOGfoxW4RePLeVP4-zfG46O0brO-rQyEW5hGTsIexxC04G9etUzJICAnNX8N0wL8e3XapRI4sr41-2kOaW_kN63-ZUpHZYQ"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "proof": "presented",
+      "id": "openid:fc536fad57a293ad06e7519632da6fca63948f9d63ea2e6a1ae4f5de10060b66"
+    }
+  }
+}

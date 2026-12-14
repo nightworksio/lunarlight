@@ -1,0 +1,45 @@
+{
+  "component": "webhook",
+  "case": "bot-framework/the-app-among-others",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "bot_framework": {
+      "app_id": "b07f0000-1111-2222-3333-444455556666",
+      "channel": "msteams",
+      "jwks": {
+        "keys": [
+          {
+            "kty": "RSA",
+            "use": "sig",
+            "kid": "bf-teams",
+            "n": "ofgWCuLjybRlzo0tZWJjNiuSfb4p4fAkd_wWJcyQoTbji9k0l8W26mPddxHmfHQp-Vaw-4qPCJrcS2mJPMEzP1Pt0Bm4d4QlL-yRT-SFd2lZS-pCgNMsD1W_YpRPEwOWvG6b32690r2jZ47soMZo9wGzjb_7OMg0LOL-bSf63kpaSHSXndS5z5rexMdbBYUsLA9e-KXBdQOS-UTo7WTBEMa2R2CapHg665xsmtdVMTBQY4uDZlxvb3qCo5ZwKh9kG4LT6_I5IhlJH7aGhyxXFvUK-DWNmoudF8NAco9_h9iaGNj8q2ethFkMLs91kzk2PAcDTW9gb54h4FRWyuXpoQ",
+            "e": "AQAB",
+            "endorsements": [
+              "msteams",
+              "skype"
+            ]
+          },
+          {
+            "kty": "RSA",
+            "use": "sig",
+            "kid": "bf-web",
+            "n": "ofgWCuLjybRlzo0tZWJjNiuSfb4p4fAkd_wWJcyQoTbji9k0l8W26mPddxHmfHQp-Vaw-4qPCJrcS2mJPMEzP1Pt0Bm4d4QlL-yRT-SFd2lZS-pCgNMsD1W_YpRPEwOWvG6b32690r2jZ47soMZo9wGzjb_7OMg0LOL-bSf63kpaSHSXndS5z5rexMdbBYUsLA9e-KXBdQOS-UTo7WTBEMa2R2CapHg665xsmtdVMTBQY4uDZlxvb3qCo5ZwKh9kG4LT6_I5IhlJH7aGhyxXFvUK-DWNmoudF8NAco9_h9iaGNj8q2ethFkMLs91kzk2PAcDTW9gb54h4FRWyuXpoQ",
+            "e": "AQAB",
+            "endorsements": [
+              "webchat"
+            ]
+          }
+        ]
+      }
+    },
+    "headers": [
+      [
+        "Authorization",
+        "Bearer ey<>JhbGciOiJSUzI1NiIsImtpZCI6ImJmLXRlYW1zIiwidHlwIjoiSldUIn0.ey<>JzZXJ2aWNlVXJsIjoiaHR0cHM6Ly9zbWJhLnRyYWZmaWNtYW5hZ2VyLm5ldC9lbWVhLyIsIm5iZiI6MTc5OTk5OTcwMCwiZXhwIjoxODAwMDAzNjAwLCJpc3MiOiJodHRwczovL2FwaS5ib3RmcmFtZXdvcmsuY29tIiwiYXVkIjpbImIwN2YwMDAwLTExMTEtMjIyMi0zMzMzLTQ0NDQ1NTU1NjY2NiIsImIwN2YwMDAwLTk5OTktMjIyMi0zMzMzLTQ0NDQ1NTU1NjY2NiJdfQ.gY1CGMIuMGADHhzRQ3FZRAprJSKK1qtui6FWk6Isu8MAd1km5SHrzM-ytSimgO9oXbDTqAtSudEiHbBhAY8-peG4m3EIEKt0zYok7MYIFryEffw160KHRHB4GtlnF7-qcJXtyJ46jcekJGTEaLeThvWh0P9Ei4GxGTY_Vj6LduwPyGT6-4TChymzIM9FFcAb9poHGrDU81KIgP8bMop2tQtWlFAWE6yAZ0GrF8C-S-tyodJ6b_GtD_5mRRI3vyW7ORAOxKH2KJiT9cLrEKxaqBtvKt_kCfZf4-Ilp1NbEhkJqmMFGVqSJ7fmARebpxNsulM2bvU9svprfgmHhb-3Kw"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "wrong_audience"
+  }
+}

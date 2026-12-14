@@ -238,7 +238,7 @@ validator, and is written from the row.
 | `units` | the head of `crates/lunarlight-units/tests/vectors.rs` | the directories: `write/`, `read/`, `duration/read/`, `duration/write/`, `duration/decimal/`, `rate/read/` or `rate/exceeds/` |
 | `version` | the head of `crates/lunarlight-version/tests/vectors.rs` | the directory: `read/`, `compare/`, `mixed/`, `bump/`, `message/` or `pattern/` |
 | `webauthn` | the head of `crates/lunarlight-webauthn/tests/vectors.rs` | the directories: `configuration/`, `registration-options/`, `authentication-options/`, `registration/`, `authentication/`, `record/`, `ceremony/`, `app-attest/configuration/`, `app-attest/attestation/`, `app-attest/assertion/`, `app-attest/key/`, `android-attest/configuration/` or `android-attest/attestation/` |
-| `webhook` | [`webhook/README.md`](webhook/README.md) | the key of `input`: `vendor`, `scheme`, `openid`, `id_token` or `sign` |
+| `webhook` | [`webhook/README.md`](webhook/README.md) | the key of `input`: `vendor`, `scheme`, `openid`, `id_token`, `bot_framework` or `sign` |
 | `webpush` | the head of `crates/lunarlight-webpush/tests/vectors.rs` | the directory: `endpoint/`, `topic/`, `subscription/`, `request/` or `answer/` |
 | `yaml` | [`yaml/README.md`](yaml/README.md) | the directories: `read/`, `stream/`, `suite/`, `where/`, `node/`, `edit/set/` or `edit/put/` |
 

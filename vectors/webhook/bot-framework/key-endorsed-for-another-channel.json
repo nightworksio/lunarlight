@@ -1,0 +1,45 @@
+{
+  "component": "webhook",
+  "case": "bot-framework/key-endorsed-for-another-channel",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "bot_framework": {
+      "app_id": "b07f0000-1111-2222-3333-444455556666",
+      "channel": "msteams",
+      "jwks": {
+        "keys": [
+          {
+            "kty": "RSA",
+            "use": "sig",
+            "kid": "bf-teams",
+            "n": "ofgWCuLjybRlzo0tZWJjNiuSfb4p4fAkd_wWJcyQoTbji9k0l8W26mPddxHmfHQp-Vaw-4qPCJrcS2mJPMEzP1Pt0Bm4d4QlL-yRT-SFd2lZS-pCgNMsD1W_YpRPEwOWvG6b32690r2jZ47soMZo9wGzjb_7OMg0LOL-bSf63kpaSHSXndS5z5rexMdbBYUsLA9e-KXBdQOS-UTo7WTBEMa2R2CapHg665xsmtdVMTBQY4uDZlxvb3qCo5ZwKh9kG4LT6_I5IhlJH7aGhyxXFvUK-DWNmoudF8NAco9_h9iaGNj8q2ethFkMLs91kzk2PAcDTW9gb54h4FRWyuXpoQ",
+            "e": "AQAB",
+            "endorsements": [
+              "msteams",
+              "skype"
+            ]
+          },
+          {
+            "kty": "RSA",
+            "use": "sig",
+            "kid": "bf-web",
+            "n": "ofgWCuLjybRlzo0tZWJjNiuSfb4p4fAkd_wWJcyQoTbji9k0l8W26mPddxHmfHQp-Vaw-4qPCJrcS2mJPMEzP1Pt0Bm4d4QlL-yRT-SFd2lZS-pCgNMsD1W_YpRPEwOWvG6b32690r2jZ47soMZo9wGzjb_7OMg0LOL-bSf63kpaSHSXndS5z5rexMdbBYUsLA9e-KXBdQOS-UTo7WTBEMa2R2CapHg665xsmtdVMTBQY4uDZlxvb3qCo5ZwKh9kG4LT6_I5IhlJH7aGhyxXFvUK-DWNmoudF8NAco9_h9iaGNj8q2ethFkMLs91kzk2PAcDTW9gb54h4FRWyuXpoQ",
+            "e": "AQAB",
+            "endorsements": [
+              "webchat"
+            ]
+          }
+        ]
+      }
+    },
+    "headers": [
+      [
+        "Authorization",
+        "Bearer ey<>JhbGciOiJSUzI1NiIsImtpZCI6ImJmLXdlYiIsInR5cCI6IkpXVCJ9.ey<>JzZXJ2aWNlVXJsIjoiaHR0cHM6Ly93ZWJjaGF0LmJvdGZyYW1ld29yay5jb20vIiwibmJmIjoxNzk5OTk5NzAwLCJleHAiOjE4MDAwMDM2MDAsImlzcyI6Imh0dHBzOi8vYXBpLmJvdGZyYW1ld29yay5jb20iLCJhdWQiOiJiMDdmMDAwMC0xMTExLTIyMjItMzMzMy00NDQ0NTU1NTY2NjYifQ.hn9Ui3HsDdsiKOOFV080igclXMPByJXeqcf5FYOoZm05HeQ4NkGU3MawVj939-3zVcs7lpmHIp01b35MvvC30OMosC030Q_3uQdHY_VV3E1htnvl-TECTXoH8SYWjTBFKp_l3ig-wQbTO1UPjOVa3klHvd9Q1bc8xyoEgtAxfNKF7yHNIXFD6LoL9gbwNZYDyJdh1xwFOFArGZVdgQTHnkocfHP0NFvLnSF-gHEN2-45tZ1V4f1gtRM9hEYd83qpwnU1hVJP1qlbct8S5bDEy3MBNlCkSp5_szsSOk2-AtCsKIFVaAWCQlFGDw6J_ONVjbqkF2stfJ86rhJN8VxgXA"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "unknown_key"
+  }
+}
