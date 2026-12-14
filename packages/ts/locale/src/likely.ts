@@ -32,6 +32,9 @@ export interface Id {
     readonly rest: string | undefined;
 }
 
+/** An id with its likely subtags: a language among them, `und` where CLDR finds none likely. */
+type Maximal = Id & { readonly language: string };
+
 /** @throws {@link TagError} as {@link Tag.maximize}. */
 export function maximize(tag: Tag): Tag {
     return written(maximized(canonical(tag)));
@@ -46,7 +49,7 @@ export function minimize(tag: Tag): Tag {
         [max.script, undefined],
     ];
     for (const [script, region] of trials) {
-        const trial: Id = { ...max, script, region };
+        const trial: Maximal = { ...max, script, region };
         // A part of a canonical tag is canonical, so the trial is only looked up.
         if (same(found(trial), max)) {
             return written(trial);
@@ -82,11 +85,11 @@ export function canonical(tag: Tag): Id {
  *
  * @throws {@link TagError} of kind `no_likely_subtags` where CLDR has none of them.
  */
-export function maximized(id: Id): Id {
+export function maximized(id: Id): Maximal {
     const script = id.script === 'Zzzz' ? undefined : id.script;
     const region = id.region === 'ZZ' ? undefined : id.region;
     if (id.language !== undefined && script !== undefined && region !== undefined) {
-        return { ...id, script, region };
+        return { ...id, language: id.language, script, region };
     }
     const language = id.language ?? 'und';
     const lookups = [[script, region], [script, undefined], [undefined, region], []];
@@ -152,12 +155,12 @@ function partsOf(tag: Tag): Id {
 }
 
 /**
- * The tag `id` is, with `und` for no language.
+ * The tag `id` is.
  *
  * @throws {@link TagError} of kind `too_long` where it is longer than the longest tag.
  */
-function written(id: Id): Tag {
-    const subtags = [id.language ?? 'und', id.script, id.region, ...id.variants, id.rest];
+function written(id: Maximal): Tag {
+    const subtags = [id.language, id.script, id.region, ...id.variants, id.rest];
     return Tag.parse(subtags.filter((subtag) => subtag !== undefined).join('-'));
 }
 
