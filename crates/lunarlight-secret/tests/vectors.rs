@@ -36,14 +36,25 @@
 //!   `expect` is `{ "ok": <text> }`, what `without_secrets` makes of it:
 //!   the longest value, counted in UTF-8 bytes, taken out first, of two as
 //!   long the first in the list, and an empty one passed over.
+//! - `redaction/…`: `input` is `{ "redaction" }`, a secret's name, or
+//!   `null` for none. `expect` is `{ "ok": <text> }`, what `redaction`
+//!   writes for it: `[REDACTED:NAME]` with the name as it is, or
+//!   `[REDACTED]`.
+//! - `expired/…`: `input` is `{ "expires", "at" }`: when a secret expires,
+//!   an RFC 3339 instant to the millisecond at the finest, or `null` for a
+//!   secret issued for no time, and the instant it is asked at. `expect` is
+//!   `{ "ok": { "expired": <bool> } }`, what `Secret::expired_at` answers:
+//!   whether `at` is its expiry or later, and never for a secret issued for
+//!   no time.
 
 #[cfg(test)]
 mod runner {
+    use jiff::Timestamp;
     use lunarlight_secret::withheld::{
         Quoted, Withholder, is_secret, login, withheld, withheld_by, withheld_text,
         without_credentials, without_query,
     };
-    use lunarlight_secret::{REDACTED, Secret, without_secrets};
+    use lunarlight_secret::{REDACTED, Secret, redaction, without_secrets};
     use lunarlight_testkit::vectors::Vector;
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
@@ -134,12 +145,43 @@ mod runner {
         json!({ "ok": taken })
     }
 
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Named {
+        redaction: Option<String>,
+    }
+
+    fn redacted(input: Json) -> Json {
+        let input: Named = serde_json::from_value(input).unwrap();
+        json!({ "ok": redaction(input.redaction.as_deref()) })
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Asked {
+        expires: Option<String>,
+        at: String,
+    }
+
+    fn expired(input: Json) -> Json {
+        let input: Asked = serde_json::from_value(input).unwrap();
+        let secret = Secret::<String>::named("TOKEN", "hunter2");
+        let secret = match input.expires {
+            Some(expires) => secret.with_expires(expires.parse::<Timestamp>().unwrap()),
+            None => secret,
+        };
+        let at: Timestamp = input.at.parse().unwrap();
+        json!({ "ok": { "expired": secret.expired_at(at) } })
+    }
+
     fn answer_case(case: &str, input: Json) -> Json {
         match case.split('/').next() {
             Some("setting") => setting(input),
             Some("withheld") => lines(input),
             Some("excerpt") => excerpt(input),
             Some("without-secrets") => taken_out(input),
+            Some("redaction") => redacted(input),
+            Some("expired") => expired(input),
             _ => panic!("{case}: no such kind of case"),
         }
     }
