@@ -313,7 +313,7 @@ describe('a Discord session', () => {
     });
 
     test('waits as its backoff says', () => {
-        const settings = new discord.Settings().backoff(new Backoff(10, 20, false)).helloWithin(5);
+        const settings = new discord.Settings().backoff(new Backoff(10, 20)).helloWithin(5);
         const session = held(none, settings);
         session.closed(at(100), undefined);
         expect(session.deadline()).toEqual(at(110));
@@ -821,7 +821,7 @@ describe('a Slack session at each bound', () => {
     });
 
     test('waits as its backoff says', () => {
-        const settings = new slack.Settings().backoff(new Backoff(10, 20, false));
+        const settings = new slack.Settings().backoff(new Backoff(10, 20));
         expect(answered(500, '', [], settings).deadline).toBe(10);
     });
 
