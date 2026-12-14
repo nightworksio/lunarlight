@@ -287,8 +287,8 @@ export class Tagging implements Flow<Tag | undefined> {
      */
     #followed(object: TagObject, followed: number, kept: Tag | undefined): Step<Tag | undefined> {
         const tag = kept ?? new Tag(this.#name, '', worded(object.message), undefined);
-        const created =
-            object.date !== undefined && followed === 1 ? atAny(object.date) : tag.created();
+        // The first tag object dates the tag: what is kept before it is dated by nothing.
+        const created = followed === 1 ? atAny(object.date) : tag.created();
         const dated = new Tag(tag.name(), tag.commit(), tag.message(), created);
         if (dated.commit() !== '') {
             return { act: 'done', found: dated };

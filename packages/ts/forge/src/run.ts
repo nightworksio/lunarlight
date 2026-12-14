@@ -81,7 +81,9 @@ export class WorkflowRun {
                 title: undefined,
             });
         }
-        if (forge === 'forgejo' && name !== WORKFLOW_RUN) {
+        // Forgejo names its own run's event by the run's status; GitHub's and Gitea's are named
+        // `workflow_run`, and written as GitHub writes one.
+        if (name !== WORKFLOW_RUN) {
             const run = members(needed(members(node), 'run'));
             const fields = {
                 id: number(run, 'id'),

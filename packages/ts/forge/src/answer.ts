@@ -121,19 +121,18 @@ function saidIn(response: HttpResponse): string | undefined {
     if (response.body === null) {
         return undefined;
     }
-    let written: string | undefined;
+    // What says nothing is the empty text, which is kept as nothing.
+    let words: string;
     try {
         const found = members(root(bodyText(response.body)));
         const [message, error] = [maybe(found, 'message'), maybe(found, 'error')];
         const value = message ?? error;
-        if (value !== undefined) {
-            written = value.kind === 'string' ? textIn(value) : compact(value);
-        }
+        words = value === undefined ? '' : value.kind === 'string' ? textIn(value) : compact(value);
     } catch {
         // Whatever is not read as what the forge said is no words of its.
         return undefined;
     }
-    return written === undefined ? undefined : kept(written);
+    return kept(words);
 }
 
 /**

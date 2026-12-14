@@ -131,8 +131,12 @@ export function maybeText(found: Members, name: string): string | undefined {
  */
 export function number(found: Members, name: string): number {
     const member = needed(found, name);
-    const written = member.kind === 'number' && typeof member.said === 'string' ? member.said : '';
-    if (!/^(?:0|[1-9]\d*)$/.test(written) || Number(written) > Number.MAX_SAFE_INTEGER) {
+    const written = member.kind === 'number' ? member.said : undefined;
+    if (
+        typeof written !== 'string' ||
+        !/^(?:0|[1-9]\d*)$/.test(written) ||
+        Number(written) > Number.MAX_SAFE_INTEGER
+    ) {
         throw malformed();
     }
     return Number(written);
@@ -164,7 +168,8 @@ export function given(written: string | undefined): string | undefined {
 
 /** The bool `node` is. */
 function flagIn(node: Node): boolean {
-    if (node.kind !== 'bool' || typeof node.said !== 'boolean') {
+    // A bool alone says a boolean.
+    if (typeof node.said !== 'boolean') {
         throw malformed();
     }
     return node.said;
@@ -217,23 +222,19 @@ export function atAny(written: string | undefined): Moment | undefined {
     return written === undefined ? undefined : at(written);
 }
 
-/** What GitLab writes after the time of day in a webhook's times, which are in UTC. */
-const GITLAB_UTC = ' UTC';
+/**
+ * A time as GitLab writes most of the times in its webhooks, in UTC: a date and a time of day
+ * parted by a space and followed by ` UTC`, `2026-10-28 21:42:40 UTC`. Neither holds a space
+ * where it is a moment, and one that does is read as written, which is no moment either.
+ */
+const GITLAB_TIME = /^(\S+) (\S+) UTC$/u;
 
 /**
  * The moment `written` writes, as RFC 3339 does, with any offset, or as GitLab writes most of the
- * times in its webhooks, a date and a time of day in UTC parted by a space and followed by ` UTC`:
- * `2026-10-28 21:42:40 UTC`.
+ * times in its webhooks: `2026-10-28 21:42:40 UTC`.
  */
 export function hookAt(written: string): Moment {
-    if (written.endsWith(GITLAB_UTC)) {
-        const civil = written.slice(0, -GITLAB_UTC.length);
-        const space = civil.indexOf(' ');
-        if (space >= 0) {
-            return at(`${civil.slice(0, space)}T${civil.slice(space + 1)}Z`);
-        }
-    }
-    return at(written);
+    return at(written.replace(GITLAB_TIME, '$1T$2Z'));
 }
 
 /** The moment `written` writes as {@link hookAt} reads one, where it writes one. */

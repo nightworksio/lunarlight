@@ -15,7 +15,6 @@ import {
     ReadFile,
     checkedPath,
     pathSegments,
-    whole,
 } from './files.ts';
 import { Entry } from './tree.ts';
 import { ForgeError } from './error.ts';
@@ -395,7 +394,7 @@ export class Repository {
                 throw new ForgeError('bad_name');
             }
         }
-        return new Committing(this, branch, change, whole(this, branch, change));
+        return new Committing(this, branch, change);
     }
 
     /**

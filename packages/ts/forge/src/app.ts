@@ -286,7 +286,8 @@ function installation(body: string): Installation {
 export class Finding implements Flow<Installation | undefined> {
     readonly #first: HttpRequest;
     readonly #then: HttpRequest | undefined;
-    #second = false;
+    // Whether the second request was sent, which `start` sets as every run begins.
+    #second!: boolean;
 
     /** @internal */
     constructor(first: HttpRequest, then: HttpRequest | undefined) {

@@ -6,11 +6,12 @@ import { type Node, quoted } from '@nightworksio/lunarlight-json';
 import { malformed, textIn } from './read.ts';
 
 /**
- * The most characters a whole number that is kept can have: the digits of u64's most, which i64's
- * least with its sign has as many of. One longer is past the bounds before it is read, so a
- * stranger's thousand digits are never read as a `bigint`.
+ * The digits of u64's most, and of i64's least without its sign: the whole numbers the Rust crate
+ * keeps as written lie between them. A whole number's digits are compared with them as texts, so a
+ * stranger's thousand digits are never read as a number at all.
  */
-const LONGEST_WHOLE = String(MOST_U64).length;
+const MOST_WHOLE = String(MOST_U64);
+const LEAST_WHOLE = String(LEAST_I64).slice(1);
 
 /**
  * `node` written back as JSON: no space between its parts, an object's members in the order of
@@ -50,13 +51,16 @@ function object(node: Node): string {
 }
 
 function numberWritten(written: string): string {
-    // A whole number is kept as written from i64's least to u64's most, as the Rust crate keeps it.
-    if (written.length <= LONGEST_WHOLE && /^-?\d+$/.test(written)) {
-        const value = BigInt(written);
-        // A negative zero is no integer to the Rust crate: it is the double -0.0.
-        if (value >= LEAST_I64 && value <= MOST_U64 && written !== '-0') {
-            return written;
-        }
+    const negative = written.startsWith('-');
+    const digits = negative ? written.slice(1) : written;
+    const bound = negative ? LEAST_WHOLE : MOST_WHOLE;
+    // A whole number is kept as written from i64's least to u64's most, as the Rust crate keeps
+    // it. Digits as many as the bound's compare as their numbers do, as JSON writes no number with
+    // a leading zero. A negative zero is no integer to the Rust crate: it is the double -0.0.
+    const within =
+        digits.length < bound.length || (digits.length === bound.length && digits <= bound);
+    if (/^\d+$/.test(digits) && within && written !== '-0') {
+        return written;
     }
     return double(Number(written));
 }
@@ -70,13 +74,12 @@ function double(value: number): string {
         throw malformed();
     }
     const sign = value < 0 || Object.is(value, -0) ? '-' : '';
-    const magnitude = Math.abs(value);
-    if (magnitude === 0) {
-        return `${sign}0.0`;
-    }
-    // With no digits named, the fewest that read back as it.
-    const [mantissa = '', power = '0'] = magnitude.toExponential().split('e');
-    const digits = mantissa.replace('.', '');
+    // With no digits named, the fewest that read back as it, and the power of ten with its sign,
+    // `+` too, as the Rust crate writes it: zero is `0e+0`.
+    const exponential = Math.abs(value).toExponential();
+    const e = exponential.indexOf('e');
+    const digits = exponential.slice(0, e).replace('.', '');
+    const power = exponential.slice(e + 1);
     const length = digits.length;
     // The value is 0.digits × 10^point.
     const point = Number(power) + 1;
@@ -88,14 +91,9 @@ function double(value: number): string {
     } else if (point > -5 && point <= 0) {
         shown = `0.${'0'.repeat(-point)}${digits}`;
     } else if (length === 1) {
-        shown = `${digits}${exponent(point - 1)}`;
+        shown = `${digits}e${power}`;
     } else {
-        shown = `${digits.slice(0, 1)}.${digits.slice(1)}${exponent(point - 1)}`;
+        shown = `${digits.slice(0, 1)}.${digits.slice(1)}e${power}`;
     }
     return sign + shown;
-}
-
-/** The exponent `power`, as the Rust crate writes it: with its sign, `+` too. */
-function exponent(power: number): string {
-    return power < 0 ? `e${power}` : `e+${power}`;
 }

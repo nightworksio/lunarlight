@@ -412,20 +412,20 @@ export class Committing implements Flow<Committed> {
     readonly #repository: Repository;
     readonly #branch: string;
     readonly #change: Change;
-    readonly #first: HttpRequest;
     #stage: Stage = 'whole';
     #at = 0;
-    #head = '';
-    #tree = '';
-    #commit = '';
-    #blobs: (string | null)[] = [];
+    // The branch's head, its tree and the commit made, each read from an answer before a later
+    // request sends it; and the blob made of each file, which `start` sets as every run begins.
+    #head!: string;
+    #tree!: string;
+    #commit!: string;
+    #blobs!: (string | null)[];
 
     /** @internal */
-    constructor(repository: Repository, branch: string, change: Change, first: HttpRequest) {
+    constructor(repository: Repository, branch: string, change: Change) {
         this.#repository = repository;
         this.#branch = branch;
         this.#change = change;
-        this.#first = first;
     }
 
     start(): HttpRequest {
@@ -502,7 +502,7 @@ export class Committing implements Flow<Committed> {
         const files = this.#change.files();
         switch (this.#stage) {
             case 'whole':
-                return this.#first;
+                return whole(this.#repository, this.#branch, this.#change);
             case 'branch':
                 return this.#get(`/branches/${percentEncode(this.#branch)}`);
             case 'compared':
@@ -610,12 +610,11 @@ function committed(forge: Forge, body: string): Committed {
 }
 
 /**
- * The one request that writes `change` on `branch`, where the forge takes it whole; on GitHub,
- * of its first file alone, which is all it writes where it is the one file the change writes.
- *
- * @internal
+ * The one request that writes `change` on `branch`, where the forge takes it whole: GitLab's, a
+ * change of several files Forgejo's, and one of a single file GitHub's and Forgejo's. GitHub writes
+ * several through its Git data API, and is never asked this of them.
  */
-export function whole(repository: Repository, branch: string, change: Change): HttpRequest {
+function whole(repository: Repository, branch: string, change: Change): HttpRequest {
     const message = change.message();
     const files = change.files();
     const forge = repository.forge();
@@ -634,7 +633,7 @@ export function whole(repository: Repository, branch: string, change: Change): H
         const body = { branch, commit_message: message, actions };
         return sealed(repository, 'POST', '/repository/commits', body);
     }
-    if (forge === 'forgejo' && files.length > 1) {
+    if (files.length > 1) {
         const changed = files.map(({ word, path, content, revision }) => {
             const written: Record<string, Sent> = { operation: word, path };
             if (content !== undefined) {

@@ -235,9 +235,10 @@ export function statusState(forge: Forge, said: string, allowed: boolean): Check
 export class Checking implements Flow<Listed<Check> | undefined> {
     readonly #runs: Listing<Check> | undefined;
     readonly #statuses: Listing<Check>;
-    #onRuns = false;
-    #found: Check[] = [];
-    #whole = true;
+    // Where the run stands, which `start` sets as every run begins.
+    #onRuns!: boolean;
+    #found!: Check[];
+    #whole!: boolean;
 
     /** @internal */
     constructor(runs: Listing<Check> | undefined, statuses: Listing<Check>) {
@@ -332,9 +333,12 @@ export class Requiring implements Flow<Required | undefined> {
     readonly #branch: HttpRequest;
     readonly #rules: Listing<string>;
     #stage: Asking = 'branch';
-    #checks: string[] = [];
-    /** The names in `#checks`, so that a name is looked up in time that does not grow with how many a forge lists. */
-    #seen = new Set<string>();
+    /**
+     * The names of the checks required, in the order they were first named, each once: a set, so
+     * that a name is looked up in time that does not grow with how many a forge lists. `start`
+     * sets it as every run begins.
+     */
+    #checks!: Set<string>;
 
     /** @internal */
     constructor(repository: Repository, branch: HttpRequest, rules: Listing<string>) {
@@ -372,8 +376,7 @@ export class Requiring implements Flow<Required | undefined> {
 
     start(): HttpRequest {
         this.#stage = 'branch';
-        this.#checks = [];
-        this.#seen = new Set();
+        this.#checks = new Set();
         return this.#branch;
     }
 
@@ -445,18 +448,12 @@ export class Requiring implements Flow<Required | undefined> {
     /** `names` added to what is required, each that is not there yet, in the order the forge named them. */
     #add(names: readonly string[]): void {
         for (const name of names) {
-            if (!this.#seen.has(name)) {
-                this.#seen.add(name);
-                this.#checks.push(name);
-            }
+            this.#checks.add(name);
         }
     }
 
     /** What was found, every pipeline required to succeed where `pipeline`. */
     #done(pipeline: boolean): Step<Required | undefined> {
-        const checks = this.#checks;
-        this.#checks = [];
-        this.#seen = new Set();
-        return { act: 'done', found: new Required(checks, pipeline) };
+        return { act: 'done', found: new Required([...this.#checks], pipeline) };
     }
 }
