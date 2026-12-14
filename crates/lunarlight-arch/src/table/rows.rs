@@ -253,6 +253,10 @@ pub(super) const ROWS: &[Component] = &[
     // A site's robots.txt read as RFC 9309 reads it, within a bound of
     // work, and its sitemaps read through `xml` and written.
     core("lunarlight-crawl", Layer::Engines),
+    // The JSON-LD in a web page, found through `xml`'s HTML reader as a
+    // browser finds it, each block read by `json`'s reader and each
+    // duration's parts by `units`' decimal lengths of time.
+    core("lunarlight-jsonld", Layer::Engines),
     core("lunarlight-egress", Layer::Edges),
     // Its TLS and its resolver are `native`'s, which every native adapter
     // shares.

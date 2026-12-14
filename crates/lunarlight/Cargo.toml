@@ -85,6 +85,7 @@ engines = [
   "gateway",
   "hls",
   "ical",
+  "jsonld",
   "llm",
   "mail",
   "markdown",
@@ -174,6 +175,7 @@ ident = ["dep:lunarlight-ident"]
 ical = ["dep:lunarlight-ical"]
 ip = ["dep:lunarlight-ip"]
 json = ["dep:lunarlight-json"]
+jsonld = ["dep:lunarlight-jsonld"]
 lines = ["dep:lunarlight-lines"]
 llm = ["dep:lunarlight-llm"]
 locale = ["dep:lunarlight-locale"]
@@ -236,6 +238,7 @@ problem = [
   "lunarlight-ident?/problem",
   "lunarlight-ical?/problem",
   "lunarlight-json?/problem",
+  "lunarlight-jsonld?/problem",
   "lunarlight-llm?/problem",
   "lunarlight-locale?/problem",
   "lunarlight-mail?/problem",
@@ -337,6 +340,7 @@ lunarlight-ident = { workspace = true, optional = true }
 lunarlight-ical = { workspace = true, optional = true }
 lunarlight-ip = { workspace = true, optional = true }
 lunarlight-json = { workspace = true, optional = true }
+lunarlight-jsonld = { workspace = true, optional = true }
 lunarlight-lines = { workspace = true, optional = true }
 lunarlight-llm = { workspace = true, optional = true }
 lunarlight-locale = { workspace = true, optional = true }

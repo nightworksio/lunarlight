@@ -1,0 +1,23 @@
+{
+  "DEPTH": 6,
+  "DURATION_KINDS": [
+    [
+      "syntax",
+      "the text is not written as ISO 8601 writes a duration"
+    ],
+    [
+      "calendar",
+      "the duration counts years or months, which have no one length"
+    ],
+    [
+      "too_long",
+      "the duration is longer than is read"
+    ]
+  ],
+  "HTML_DEPTH": 512,
+  "TYPE": "application/ld+json",
+  "VOCABULARIES": [
+    "https://schema.org/",
+    "http://schema.org/"
+  ]
+}

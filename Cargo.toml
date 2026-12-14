@@ -69,6 +69,7 @@ lunarlight-ical = { path = "crates/lunarlight-ical" }
 lunarlight-ident = { path = "crates/lunarlight-ident" }
 lunarlight-ip = { path = "crates/lunarlight-ip" }
 lunarlight-json = { path = "crates/lunarlight-json" }
+lunarlight-jsonld = { path = "crates/lunarlight-jsonld" }
 lunarlight-lines = { path = "crates/lunarlight-lines" }
 lunarlight-llm = { path = "crates/lunarlight-llm" }
 lunarlight-locale = { path = "crates/lunarlight-locale" }

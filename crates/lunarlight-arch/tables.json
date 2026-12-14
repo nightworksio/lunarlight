@@ -50,6 +50,7 @@
     "ident": "Values",
     "ip": "Base",
     "json": "Values",
+    "jsonld": "Engines",
     "lines": "Base",
     "llm": "Engines",
     "locale": "Values",

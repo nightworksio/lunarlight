@@ -173,6 +173,9 @@ pub use lunarlight_hls as hls;
 #[cfg(feature = "ical")]
 pub use lunarlight_ical as ical;
 
+#[cfg(feature = "jsonld")]
+pub use lunarlight_jsonld as jsonld;
+
 #[cfg(feature = "llm")]
 pub use lunarlight_llm as llm;
 

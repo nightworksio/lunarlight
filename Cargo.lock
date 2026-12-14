@@ -1613,6 +1613,7 @@ dependencies = [
  "lunarlight-ident",
  "lunarlight-ip",
  "lunarlight-json",
+ "lunarlight-jsonld",
  "lunarlight-lines",
  "lunarlight-llm",
  "lunarlight-locale",
@@ -2296,6 +2297,18 @@ dependencies = [
  "serde",
  "serde_json",
  "zeroize",
+]
+
+[[package]]
+name = "lunarlight-jsonld"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-json",
+ "lunarlight-problem",
+ "lunarlight-testkit",
+ "lunarlight-units",
+ "lunarlight-xml",
+ "serde_json",
 ]
 
 [[package]]
