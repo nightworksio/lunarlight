@@ -1,0 +1,44 @@
+{
+  "component": "http",
+  "case": "proxy/end-to-end/what-connection-lists",
+  "input": {
+    "headers": [
+      [
+        "Connection",
+        "X-Hop , , Not A Token"
+      ],
+      [
+        "connection",
+        "close"
+      ],
+      [
+        "x-hop",
+        "1"
+      ],
+      [
+        "Close",
+        "named"
+      ],
+      [
+        "Not",
+        "kept"
+      ],
+      [
+        "X-Kept",
+        "2"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": [
+      [
+        "Not",
+        "kept"
+      ],
+      [
+        "X-Kept",
+        "2"
+      ]
+    ]
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "component": "http",
+  "case": "proxy/end-to-end/names-in-any-case",
+  "input": {
+    "headers": [
+      [
+        "CONNECTION",
+        "x-HOP"
+      ],
+      [
+        "X-Hop",
+        "1"
+      ],
+      [
+        "transfer-ENCODING",
+        "chunked"
+      ],
+      [
+        "Accept",
+        "*/*"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": [
+      [
+        "Accept",
+        "*/*"
+      ]
+    ]
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "component": "http",
+  "case": "proxy/client/forwarded-a-comma-in-a-quoted-string",
+  "input": {
+    "peer": "10.0.0.1",
+    "headers": [
+      [
+        "Forwarded",
+        "for=\"a,b\", for=192.0.2.7"
+      ]
+    ],
+    "field": "Forwarded",
+    "trusted": [
+      "10.0.0.0/8"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "address": "192.0.2.7",
+      "proto": null,
+      "host": null
+    }
+  }
+}

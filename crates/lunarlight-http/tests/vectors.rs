@@ -299,6 +299,18 @@
 //!   `range/content/` holds it, or `{ "error" }`: `partial`, `whole`,
 //!   `unsatisfiable`, `status`, `content_range` or `other_part`.
 //!
+//! A case of `proxy/` is what a proxy in front of a server says.
+//!
+//! - `proxy/client/…`: `input` has `peer`, the address that connected,
+//!   `headers`, the request's, `field`, the header its proxies name each
+//!   client in, `Forwarded` or `X-Forwarded-For`, and `trusted`, the
+//!   ranges of the proxies the caller trusts. `expect` is `{ "ok": {
+//!   "address", "proto", "host" } }`: the client's address as it is
+//!   written, and the scheme and the host a `Forwarded` element names
+//!   with it, each `null` where none does.
+//! - `proxy/end-to-end/…`: `input` has `headers`. `expect` is `{ "ok":
+//!   [[name, value], …] }`, the headers a proxy passes on, in order.
+//!
 //! An error is its kind. A template is refused as `too_long`, `relative`,
 //! `character`, `empty_segment`, `dot_segment`, `unclosed`, `unopened`,
 //! `nested`, `name`, `repeated` or `adjacent`; it is not filled as
@@ -313,6 +325,10 @@ mod poll;
 #[cfg(test)]
 #[path = "vectors/cookie.rs"]
 mod cookie;
+
+#[cfg(test)]
+#[path = "vectors/proxy.rs"]
+mod proxy;
 
 #[cfg(test)]
 #[path = "vectors/range.rs"]
@@ -397,6 +413,8 @@ mod runner {
         pub(crate) method: Option<String>,
         pub(crate) length: Option<String>,
         pub(crate) asked: Option<String>,
+        pub(crate) peer: Option<String>,
+        pub(crate) trusted: Option<Vec<String>>,
     }
 
     /// The answer to a vector of `case`, as a vector holds it.
@@ -671,6 +689,7 @@ mod runner {
             "media" => media(input),
             "percent" => percent(case, input),
             "poll" => crate::poll::answer(input),
+            "proxy" => crate::proxy::answer(case, input),
             "range" => crate::range::answer(case, input),
             "token" => {
                 let text = input.text.as_deref().expect("the vector names a text");

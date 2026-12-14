@@ -1,0 +1,24 @@
+{
+  "component": "http",
+  "case": "proxy/client/an-ipv6-address",
+  "input": {
+    "peer": "10.0.0.1",
+    "headers": [
+      [
+        "X-Forwarded-For",
+        "2001:DB8::7"
+      ]
+    ],
+    "field": "X-Forwarded-For",
+    "trusted": [
+      "10.0.0.0/8"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "address": "2001:db8::7",
+      "proto": null,
+      "host": null
+    }
+  }
+}

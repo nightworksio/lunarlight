@@ -1,0 +1,24 @@
+{
+  "component": "http",
+  "case": "proxy/client/a-mapped-untrusted-peer-is-its-ipv4-one",
+  "input": {
+    "peer": "::ffff:192.168.1.9",
+    "headers": [
+      [
+        "X-Forwarded-For",
+        "1.2.3.4"
+      ]
+    ],
+    "field": "X-Forwarded-For",
+    "trusted": [
+      "10.0.0.0/8"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "address": "192.168.1.9",
+      "proto": null,
+      "host": null
+    }
+  }
+}

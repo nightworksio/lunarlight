@@ -1,0 +1,24 @@
+{
+  "component": "http",
+  "case": "proxy/client/forwarded-another-parameter-is-passed-over",
+  "input": {
+    "peer": "10.0.0.1",
+    "headers": [
+      [
+        "Forwarded",
+        "for=192.0.2.43;secret=\"a;b,c\""
+      ]
+    ],
+    "field": "Forwarded",
+    "trusted": [
+      "10.0.0.0/8"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "address": "192.0.2.43",
+      "proto": null,
+      "host": null
+    }
+  }
+}

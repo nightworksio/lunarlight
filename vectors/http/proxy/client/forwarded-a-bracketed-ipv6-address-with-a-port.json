@@ -1,0 +1,24 @@
+{
+  "component": "http",
+  "case": "proxy/client/forwarded-a-bracketed-ipv6-address-with-a-port",
+  "input": {
+    "peer": "10.0.0.1",
+    "headers": [
+      [
+        "Forwarded",
+        "for=\"[2001:db8:cafe::17]:4711\";host=\"[::1]\""
+      ]
+    ],
+    "field": "Forwarded",
+    "trusted": [
+      "10.0.0.0/8"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "address": "2001:db8:cafe::17",
+      "proto": null,
+      "host": "[::1]"
+    }
+  }
+}

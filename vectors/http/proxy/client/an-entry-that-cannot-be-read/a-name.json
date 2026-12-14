@@ -1,0 +1,24 @@
+{
+  "component": "http",
+  "case": "proxy/client/an-entry-that-cannot-be-read/a-name",
+  "input": {
+    "peer": "10.0.0.1",
+    "headers": [
+      [
+        "X-Forwarded-For",
+        "192.0.2.9, client.example"
+      ]
+    ],
+    "field": "X-Forwarded-For",
+    "trusted": [
+      "10.0.0.0/8"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "address": "10.0.0.1",
+      "proto": null,
+      "host": null
+    }
+  }
+}

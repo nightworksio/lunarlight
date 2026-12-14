@@ -1,0 +1,36 @@
+{
+  "component": "http",
+  "case": "proxy/end-to-end/nothing-to-drop",
+  "input": {
+    "headers": [
+      [
+        "Accept",
+        "*/*"
+      ],
+      [
+        "Accept",
+        "text/html"
+      ],
+      [
+        "Authorization",
+        "Bearer t"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": [
+      [
+        "Accept",
+        "*/*"
+      ],
+      [
+        "Accept",
+        "text/html"
+      ],
+      [
+        "Authorization",
+        "Bearer t"
+      ]
+    ]
+  }
+}

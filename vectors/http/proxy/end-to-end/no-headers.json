@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "proxy/end-to-end/no-headers",
+  "input": {
+    "headers": []
+  },
+  "expect": {
+    "ok": []
+  }
+}

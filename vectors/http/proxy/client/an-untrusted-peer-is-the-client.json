@@ -1,0 +1,24 @@
+{
+  "component": "http",
+  "case": "proxy/client/an-untrusted-peer-is-the-client",
+  "input": {
+    "peer": "192.168.1.20",
+    "headers": [
+      [
+        "X-Forwarded-For",
+        "1.2.3.4"
+      ]
+    ],
+    "field": "X-Forwarded-For",
+    "trusted": [
+      "10.0.0.0/8"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "address": "192.168.1.20",
+      "proto": null,
+      "host": null
+    }
+  }
+}

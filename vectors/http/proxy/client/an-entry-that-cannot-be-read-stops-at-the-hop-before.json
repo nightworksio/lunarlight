@@ -1,0 +1,24 @@
+{
+  "component": "http",
+  "case": "proxy/client/an-entry-that-cannot-be-read-stops-at-the-hop-before",
+  "input": {
+    "peer": "10.0.0.1",
+    "headers": [
+      [
+        "X-Forwarded-For",
+        "6.6.6.6, junk, 10.0.0.2"
+      ]
+    ],
+    "field": "X-Forwarded-For",
+    "trusted": [
+      "10.0.0.0/8"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "address": "10.0.0.2",
+      "proto": null,
+      "host": null
+    }
+  }
+}

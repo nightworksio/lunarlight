@@ -1,0 +1,24 @@
+{
+  "component": "http",
+  "case": "proxy/client/forwarded-names-in-any-case",
+  "input": {
+    "peer": "10.0.0.1",
+    "headers": [
+      [
+        "Forwarded",
+        "For=192.0.2.60;PROTO=http;Host=api.example"
+      ]
+    ],
+    "field": "Forwarded",
+    "trusted": [
+      "10.0.0.0/8"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "address": "192.0.2.60",
+      "proto": "http",
+      "host": "api.example"
+    }
+  }
+}

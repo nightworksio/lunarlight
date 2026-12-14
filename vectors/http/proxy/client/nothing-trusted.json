@@ -1,0 +1,22 @@
+{
+  "component": "http",
+  "case": "proxy/client/nothing-trusted",
+  "input": {
+    "peer": "10.0.0.1",
+    "headers": [
+      [
+        "X-Forwarded-For",
+        "1.2.3.4"
+      ]
+    ],
+    "field": "X-Forwarded-For",
+    "trusted": []
+  },
+  "expect": {
+    "ok": {
+      "address": "10.0.0.1",
+      "proto": null,
+      "host": null
+    }
+  }
+}

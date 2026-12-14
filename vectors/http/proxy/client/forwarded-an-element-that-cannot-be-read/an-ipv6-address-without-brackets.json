@@ -1,0 +1,24 @@
+{
+  "component": "http",
+  "case": "proxy/client/forwarded-an-element-that-cannot-be-read/an-ipv6-address-without-brackets",
+  "input": {
+    "peer": "10.0.0.1",
+    "headers": [
+      [
+        "Forwarded",
+        "for=192.0.2.9, for=\"2001:db8::1\""
+      ]
+    ],
+    "field": "Forwarded",
+    "trusted": [
+      "10.0.0.0/8"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "address": "10.0.0.1",
+      "proto": null,
+      "host": null
+    }
+  }
+}

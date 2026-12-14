@@ -1,0 +1,64 @@
+{
+  "component": "http",
+  "case": "proxy/end-to-end/every-hop-by-hop-header",
+  "input": {
+    "headers": [
+      [
+        "Host",
+        "a.example"
+      ],
+      [
+        "Connection",
+        "keep-alive"
+      ],
+      [
+        "Keep-Alive",
+        "timeout=5"
+      ],
+      [
+        "Proxy-Connection",
+        "keep-alive"
+      ],
+      [
+        "TE",
+        "trailers"
+      ],
+      [
+        "Upgrade",
+        "websocket"
+      ],
+      [
+        "Transfer-Encoding",
+        "chunked"
+      ],
+      [
+        "Proxy-Authorization",
+        "Basic c2VjcmV0"
+      ],
+      [
+        "Proxy-Authenticate",
+        "Basic"
+      ],
+      [
+        "Trailer",
+        "Expires"
+      ],
+      [
+        "Accept",
+        "*/*"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": [
+      [
+        "Host",
+        "a.example"
+      ],
+      [
+        "Accept",
+        "*/*"
+      ]
+    ]
+  }
+}
