@@ -671,11 +671,12 @@ lunarlight/
   close and time in any order against what a session promises, and the
   session driven over sockets that receive them),
   `activitypub_read` (any document another server sends), `forge_read`
-  (any answer to any of a forge's calls), `config_edit` (a `.env` and an
-  INI file read back as themselves, a value set read back with every other
-  setting as it was, a region put and taken out, a marked file the
-  caller's until a byte of it changes, and any byte of any text read as
-  where a TOML reader refused it), two of `llm` (`llm_read`, any
+  (any answer to any of a forge's calls), `config_edit` (a `.env`, an
+  INI and a TOML file read back as themselves, a value set read back with
+  every other setting as it was, a TOML value renamed and taken out, a
+  region put and taken out, a marked file the caller's until a byte of it
+  changes, and any byte of any text read as where a TOML reader refused
+  it), two of `llm` (`llm_read`, any
   answer of each provider with any status, an answer that meets its schema
   or a refusal of what came back, and `llm_schema`, any JSON as a schema,
   written again as itself, and any answer checked against one it took),
