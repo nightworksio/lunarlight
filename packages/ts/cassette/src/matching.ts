@@ -1,4 +1,4 @@
-import { cut, same, sameAscii, textOf } from '@nightworksio/lunarlight-bytes';
+import { cut, jsonMembers, same, sameAscii, textOf } from '@nightworksio/lunarlight-bytes';
 import { formFields } from '@nightworksio/lunarlight-http';
 
 import { type Body, bytesOf } from './body.ts';
@@ -202,10 +202,6 @@ function sameBody(recorded: Body, sent: Uint8Array): boolean {
     return one !== undefined && other !== undefined && says(one.value, other.value);
 }
 
-function isObject(value: unknown): value is Readonly<Record<string, unknown>> {
-    return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 /** Whether `asked` says what `recorded` does. A marker that is a whole string also stands for what is no string. */
 function says(recorded: unknown, asked: unknown): boolean {
     if (typeof recorded === 'string') {
@@ -218,12 +214,14 @@ function says(recorded: unknown, asked: unknown): boolean {
             recorded.every((one: unknown, at) => says(one, asked[at]))
         );
     }
-    if (isObject(recorded)) {
-        const names = Object.keys(recorded);
+    const fields = jsonMembers(recorded);
+    if (fields !== undefined) {
+        const names = Object.keys(fields);
+        const other = jsonMembers(asked);
         return (
-            isObject(asked) &&
-            names.length === Object.keys(asked).length &&
-            names.every((name) => Object.hasOwn(asked, name) && says(recorded[name], asked[name]))
+            other !== undefined &&
+            names.length === Object.keys(other).length &&
+            names.every((name) => Object.hasOwn(other, name) && says(fields[name], other[name]))
         );
     }
     return recorded === asked;

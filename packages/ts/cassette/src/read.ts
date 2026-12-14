@@ -1,4 +1,11 @@
-import { counts, fromBase64, longerThan, lower, utf8 } from '@nightworksio/lunarlight-bytes';
+import {
+    counts,
+    fromBase64,
+    jsonMembers,
+    longerThan,
+    lower,
+    utf8,
+} from '@nightworksio/lunarlight-bytes';
 import { hasLogin, malformed } from '@nightworksio/lunarlight-http';
 import { nearest } from '@nightworksio/lunarlight-named';
 
@@ -133,11 +140,6 @@ export class ReadError extends Error {
     }
 }
 
-/** Whether `value` is a JSON object. */
-function isObject(value: unknown): value is Readonly<Record<string, unknown>> {
-    return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 /** A value in the file, and where it is. */
 class At {
     readonly value: unknown;
@@ -153,7 +155,7 @@ class At {
     }
 
     fields(): Readonly<Record<string, unknown>> {
-        return isObject(this.value) ? this.value : this.wrong('an object');
+        return jsonMembers(this.value) ?? this.wrong('an object');
     }
 
     /** The field `name`, where there is one. */
@@ -224,7 +226,7 @@ export function read(json: string, limits: Limits = new Limits()): Recording {
         throw ReadError.notJson();
     }
     const { value } = document;
-    const version = isObject(value) ? value['version'] : undefined;
+    const version = jsonMembers(value)?.['version'];
     if (version !== VERSION) {
         const whole = typeof version === 'number' && Number.isSafeInteger(version) && version >= 0;
         throw ReadError.version(whole ? version : undefined);
