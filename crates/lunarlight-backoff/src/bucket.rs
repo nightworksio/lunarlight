@@ -124,10 +124,21 @@ impl Bucket {
     /// A bucket that has let nothing through: full.
     pub const FULL: Self = Self { full_at: 0 };
 
-    /// When it is full again, where it is not full before `now`.
+    /// When it is full again, where it is not full before `now`. An
+    /// instant past the latest a timestamp holds, at the end of the year
+    /// 9999, is that latest one; [`full_at_ms`](Self::full_at_ms) says it
+    /// exactly.
     #[must_use]
     pub fn full_at(&self) -> Timestamp {
         crate::breaker::timestamp(self.full_at)
+    }
+
+    /// When it is full again, in milliseconds since 1970, as it is kept:
+    /// exact up to [`MOST_INSTANT_MS`], past the
+    /// latest year a timestamp holds, as every language reads it.
+    #[must_use]
+    pub const fn full_at_ms(&self) -> u64 {
+        self.full_at
     }
 
     /// Takes `cost` requests from it at `now`, as `rate` says, where it

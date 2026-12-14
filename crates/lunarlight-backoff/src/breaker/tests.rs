@@ -348,6 +348,12 @@ fn every_instant_is_held_to_the_latest_a_breaker_holds() {
     );
     assert_eq!(breaker.open_until, Some(most));
     assert_eq!(breaker.open_until(), Some(Timestamp::MAX));
+    assert_eq!(breaker.open_until_ms(), Some(most));
+    assert_eq!(breaker.trial_until_ms(), None);
+    let refused = breaker.admit(&longest, Timestamp::MAX);
+    assert_eq!(refused.kind(), AdmissionKind::Open);
+    assert_eq!(refused.until(), Some(Timestamp::MAX));
+    assert_eq!(refused.until_ms(), Some(most));
     let kept = Breaker {
         open_until: Some(0),
         ..breaker
@@ -356,6 +362,9 @@ fn every_instant_is_held_to_the_latest_a_breaker_holds() {
     let trial = kept.admit(&longest, Timestamp::MAX);
     assert_eq!(kept.trial_until, Some(most));
     assert_eq!(trial.until(), Some(Timestamp::MAX));
+    assert_eq!(trial.until_ms(), Some(most));
+    assert_eq!(kept.trial_until(), Some(Timestamp::MAX));
+    assert_eq!(kept.trial_until_ms(), Some(most));
     // A time before 1970 is 1970.
     assert_eq!(instant(at(-5)), 0);
     assert!(instant(Timestamp::MAX) < MOST_INSTANT_MS);
@@ -519,4 +528,23 @@ fn the_standard_trip_is_five_failures_half_a_minute_to_half_an_hour_and_a_minute
             trial: Duration::from_mins(1),
         }
     );
+}
+
+#[test]
+fn each_instant_is_told_in_milliseconds_as_it_is_kept() {
+    let mut breaker = Breaker::CLOSED;
+    let closed = breaker.admit(&TRIP, at(0));
+    assert_eq!(closed.until_ms(), None);
+    assert_eq!(breaker.open_until_ms(), None);
+    assert_eq!(breaker.trial_until_ms(), None);
+    let mut breaker = opened();
+    assert_eq!(breaker.open_until_ms(), Some(10_000));
+    let refused = breaker.admit(&TRIP, at(5_000));
+    assert_eq!(refused.until_ms(), Some(10_000));
+    let trial = breaker.admit(&TRIP, at(10_000));
+    assert_eq!(trial.until_ms(), Some(15_000));
+    assert_eq!(breaker.trial_until_ms(), Some(15_000));
+    let trying = breaker.admit(&TRIP, at(11_000));
+    assert_eq!(trying.kind(), AdmissionKind::Trying);
+    assert_eq!(trying.until_ms(), Some(15_000));
 }

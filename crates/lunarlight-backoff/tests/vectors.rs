@@ -213,10 +213,12 @@ mod runner {
             if step.event == "admit" {
                 let admission = breaker.admit(&trip, now);
                 admissions.push(Some(admission));
-                let until = (admission.kind() != AdmissionKind::Closed)
-                    .then(|| admission.until().unwrap().as_millisecond());
+                assert_eq!(
+                    admission.until_ms().is_none(),
+                    admission.kind() == AdmissionKind::Closed
+                );
                 answers.push(json!({
-                    "admission": { "kind": admission.kind().name(), "until_ms": until },
+                    "admission": { "kind": admission.kind().name(), "until_ms": admission.until_ms() },
                     "breaker": breaker,
                 }));
                 continue;

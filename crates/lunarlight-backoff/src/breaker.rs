@@ -203,17 +203,36 @@ impl Breaker {
     }
 
     /// When its pause ends, where it opened: nothing where it is closed.
-    /// Past it, it is half-open.
+    /// Past it, it is half-open. An instant past the latest a timestamp
+    /// holds, at the end of the year 9999, is that latest one;
+    /// [`open_until_ms`](Self::open_until_ms) says it exactly.
     #[must_use]
     pub fn open_until(&self) -> Option<Timestamp> {
         self.open_until.map(timestamp)
     }
 
+    /// When its pause ends, in milliseconds since 1970, as it is kept:
+    /// exact up to [`MOST_INSTANT_MS`], past the latest year a timestamp
+    /// holds, as every language reads it.
+    #[must_use]
+    pub const fn open_until_ms(&self) -> Option<u64> {
+        self.open_until
+    }
+
     /// When the trial that holds it stops holding it, where one was let
-    /// through.
+    /// through, held to the latest instant a timestamp holds, as
+    /// [`open_until`](Self::open_until) is.
     #[must_use]
     pub fn trial_until(&self) -> Option<Timestamp> {
         self.trial_until.map(timestamp)
+    }
+
+    /// When the trial that holds it stops holding it, in milliseconds since
+    /// 1970, as it is kept, exact as
+    /// [`open_until_ms`](Self::open_until_ms) is.
+    #[must_use]
+    pub const fn trial_until_ms(&self) -> Option<u64> {
+        self.trial_until
     }
 
     /// What the last counted failure was about, where it was about anything.
@@ -298,12 +317,23 @@ impl Admission {
 
     /// When a trial stops holding the breaker, where it let one through,
     /// and where it refused, when to ask again: when the pause or the
-    /// trial's hold ends. Nothing where the breaker is closed.
+    /// trial's hold ends. Nothing where the breaker is closed. An instant
+    /// past the latest a timestamp holds, at the end of the year 9999, is
+    /// that latest one; [`until_ms`](Self::until_ms) says it exactly.
     #[must_use]
     pub fn until(self) -> Option<Timestamp> {
+        self.until_ms().map(timestamp)
+    }
+
+    /// The same instant in milliseconds since 1970, exact up to
+    /// [`MOST_INSTANT_MS`], as the breaker keeps it and every language
+    /// reads it: a pause held to the latest instant ends long after the
+    /// latest year a timestamp holds.
+    #[must_use]
+    pub const fn until_ms(self) -> Option<u64> {
         match self.kind {
             AdmissionKind::Closed => None,
-            _ => Some(timestamp(self.until)),
+            _ => Some(self.until),
         }
     }
 }

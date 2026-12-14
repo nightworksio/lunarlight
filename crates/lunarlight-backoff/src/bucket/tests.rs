@@ -202,12 +202,15 @@ fn an_instant_before_1970_is_1970_and_none_passes_the_latest() {
     assert!(taken.admitted());
     assert_eq!(kept(bucket), r#"{"full_at_ms":9007199254740991}"#);
     assert_eq!(bucket.full_at(), Timestamp::MAX);
+    assert_eq!(bucket.full_at_ms(), MOST_INSTANT_MS);
 }
 
 #[test]
 fn a_bucket_is_kept_as_the_instant_it_is_full_and_read_back_from_an_object_alone() {
     let bucket: Bucket = serde_json::from_str(r#"{"full_at_ms":42}"#).unwrap();
     assert_eq!(bucket.full_at(), at(42));
+    assert_eq!(bucket.full_at_ms(), 42);
+    assert_eq!(Bucket::FULL.full_at_ms(), 0);
     assert_eq!(kept(Bucket::FULL), r#"{"full_at_ms":0}"#);
     let latest = format!(r#"{{"full_at_ms":{MOST_INSTANT_MS}}}"#);
     assert!(serde_json::from_str::<Bucket>(&latest).is_ok());
