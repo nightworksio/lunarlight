@@ -18,7 +18,7 @@ export const MOST_BYTES = 64;
  * spaces a word processor and a web page put between them so that a number is not cut at the end
  * of a line.
  */
-export const SPACES: readonly string[] = [' ', '\t', '\n', '\r', ' ', ' ', ' '];
+export const SPACES: readonly string[] = [' ', '\t', '\n', '\r', '\u00a0', '\u2009', '\u202f'];
 
 /** The marks people write between an identifier's groups, as spaces are, and passed over too. */
 export const SEPARATORS: readonly string[] = ['-', '.'];
