@@ -51,7 +51,10 @@ fn years_and_months_have_no_one_length() {
     assert_eq!(read("P1M"), Err("calendar"));
     assert_eq!(read("P0Y2M"), Err("calendar"));
     assert_eq!(read("P0.5Y"), Err("calendar"));
-    assert_eq!(read("P99999999999999999999999999999999999999999Y"), Err("calendar"));
+    assert_eq!(
+        read("P99999999999999999999999999999999999999999Y"),
+        Err("calendar")
+    );
     // None of them is no length at all.
     assert_eq!(read("P0Y0M1D"), Ok(Duration::from_secs(86_400)));
     assert_eq!(read("P0.0Y"), Ok(Duration::ZERO));
@@ -62,9 +65,35 @@ fn years_and_months_have_no_one_length() {
 #[test]
 fn what_is_not_written_as_a_duration_is_refused() {
     for text in [
-        "", "P", "PT", "T1H", "1H", "P1", "PT1", "P1DT", "PT1H1H", "PT1M1H", "P1D1W", "P1H",
-        "PT1D", "PTH", "PT.5H", "PT1.H", "PT1..5H", "PT1.5.5H", "-PT1H", "+PT1H", " PT1H",
-        "PT1H ", "PT1 H", "PT1HT1M", "PT1X", "PT-1H", "PT1e3S", "PT١H", "P1DTT1H",
+        "",
+        "P",
+        "PT",
+        "T1H",
+        "1H",
+        "P1",
+        "PT1",
+        "P1DT",
+        "PT1H1H",
+        "PT1M1H",
+        "P1D1W",
+        "P1H",
+        "PT1D",
+        "PTH",
+        "PT.5H",
+        "PT1.H",
+        "PT1..5H",
+        "PT1.5.5H",
+        "-PT1H",
+        "+PT1H",
+        " PT1H",
+        "PT1H ",
+        "PT1 H",
+        "PT1HT1M",
+        "PT1X",
+        "PT-1H",
+        "PT1e3S",
+        "PT١H",
+        "P1DTT1H",
         "PT1H\u{0}",
     ] {
         assert_eq!(read(text), Err("syntax"), "{text:?}");
@@ -78,7 +107,10 @@ fn a_duration_past_the_most_is_refused() {
     assert_eq!(read("PT9223372036854775808S"), Err("too_long"));
     assert_eq!(read("PT18446744073709551616S"), Err("too_long"));
     assert_eq!(read("PT9223372036854775807.9999999991S"), Err("too_long"));
-    assert_eq!(read("P99999999999999999999999999999999999999999W"), Err("too_long"));
+    assert_eq!(
+        read("P99999999999999999999999999999999999999999W"),
+        Err("too_long")
+    );
     // Each part within what a `Duration` holds, and their sum past it.
     assert_eq!(read("PT1H18446744073709551615S"), Err("too_long"));
     // Each part and their sum within, and the sum past the most.
@@ -126,7 +158,10 @@ fn a_duration_is_written_in_hours_minutes_and_seconds() {
         (Duration::from_nanos(1), "PT0.000000001S"),
         (Duration::from_millis(3_600_500), "PT1H0.5S"),
         (Duration::from_millis(62_250), "PT1M2.25S"),
-        (Duration::new(MOST_SECONDS, 999_999_999), "PT2562047788015215H30M7.999999999S"),
+        (
+            Duration::new(MOST_SECONDS, 999_999_999),
+            "PT2562047788015215H30M7.999999999S",
+        ),
     ] {
         assert_eq!(write_duration(duration), written, "{duration:?}");
         assert_eq!(read(written), Ok(duration), "{written}");

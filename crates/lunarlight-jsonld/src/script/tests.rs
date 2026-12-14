@@ -41,6 +41,9 @@ fn an_element_holds_the_text_and_reads_back_as_it() {
     let data = page.data();
     let nodes = data.nodes();
     assert_eq!(nodes.len(), 1);
-    let name = nodes[0].json().get(lunarlight_json::Step::Key("name")).unwrap();
+    let name = nodes[0]
+        .json()
+        .get(lunarlight_json::Step::Key("name"))
+        .unwrap();
     assert_eq!(name.as_str(), Some("<b>Soup</b>"));
 }

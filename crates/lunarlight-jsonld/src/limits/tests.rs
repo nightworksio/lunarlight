@@ -13,7 +13,11 @@ fn the_limits_are_the_crate_s_own_until_set() {
 #[test]
 fn each_bound_is_set_alone() {
     let json = lunarlight_json::Limits::new().bytes(10).depth(2);
-    let limits = Limits::new().page_bytes(100).html_depth(3).depth(0).json(json);
+    let limits = Limits::new()
+        .page_bytes(100)
+        .html_depth(3)
+        .depth(0)
+        .json(json);
     assert_eq!(limits.most_page_bytes(), 100);
     assert_eq!(limits.most_html_depth(), 3);
     assert_eq!(limits.most_depth(), 0);

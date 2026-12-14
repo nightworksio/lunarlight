@@ -149,9 +149,9 @@ mod runner {
             .collect();
         let skipped: Vec<Json> = data
             .skipped()
-            .map(|(block, error)| {
-                json!({ "block": block, "error": error.kind(), "at": error.at() })
-            })
+            .map(
+                |(block, error)| json!({ "block": block, "error": error.kind(), "at": error.at() }),
+            )
             .collect();
         let nodes: Vec<Json> = data
             .nodes()

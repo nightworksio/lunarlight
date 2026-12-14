@@ -78,8 +78,16 @@ mod tests {
     #[test]
     fn each_stop_says_what_it_means_and_what_to_do() {
         let cases = [
-            (StopKind::TooLarge { limit: 1 }, "None of the page", "raise the limit of its bytes"),
-            (StopKind::TooDeep { limit: 1 }, CUT, "raise the limit of its depth"),
+            (
+                StopKind::TooLarge { limit: 1 },
+                "None of the page",
+                "raise the limit of its bytes",
+            ),
+            (
+                StopKind::TooDeep { limit: 1 },
+                CUT,
+                "raise the limit of its depth",
+            ),
             (StopKind::Syntax, CUT, "Fetch the page again"),
         ];
         for (kind, means, todo) in cases {

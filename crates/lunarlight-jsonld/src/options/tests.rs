@@ -33,13 +33,22 @@ fn a_type_in_a_vocabulary_is_named_by_its_name() {
     assert_eq!(options.term("Recipe"), "Recipe");
     // An IRI of another vocabulary, the vocabulary alone, and a name that
     // only looks like one are as they are written.
-    assert_eq!(options.term("https://example.com/Recipe"), "https://example.com/Recipe");
+    assert_eq!(
+        options.term("https://example.com/Recipe"),
+        "https://example.com/Recipe"
+    );
     assert_eq!(options.term("https://schema.org/"), "https://schema.org/");
     assert_eq!(options.term("schema:Recipe"), "schema:Recipe");
-    assert_eq!(options.term("HTTPS://SCHEMA.ORG/Recipe"), "HTTPS://SCHEMA.ORG/Recipe");
+    assert_eq!(
+        options.term("HTTPS://SCHEMA.ORG/Recipe"),
+        "HTTPS://SCHEMA.ORG/Recipe"
+    );
     // The first vocabulary that begins it is taken.
     let nested = Options::new().vocabularies(["https://a.example/", "https://a.example/b/"]);
     assert_eq!(nested.term("https://a.example/b/C"), "b/C");
     let none = Options::new().vocabularies(Vec::<String>::new());
-    assert_eq!(none.term("https://schema.org/Recipe"), "https://schema.org/Recipe");
+    assert_eq!(
+        none.term("https://schema.org/Recipe"),
+        "https://schema.org/Recipe"
+    );
 }

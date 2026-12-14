@@ -124,8 +124,13 @@ pub fn read_duration(text: &str) -> Result<Duration, DurationError> {
 /// and what it counts; `None` where it is not written as a duration.
 fn parts(text: &str) -> Option<Vec<(String, Counts)>> {
     let bytes = text.as_bytes();
-    let rest = bytes.strip_prefix(b"P").or_else(|| bytes.strip_prefix(b"p"))?;
-    let (date, time) = match rest.iter().position(|byte| byte.eq_ignore_ascii_case(&b'T')) {
+    let rest = bytes
+        .strip_prefix(b"P")
+        .or_else(|| bytes.strip_prefix(b"p"))?;
+    let (date, time) = match rest
+        .iter()
+        .position(|byte| byte.eq_ignore_ascii_case(&b'T'))
+    {
         Some(at) => (rest.get(..at)?, Some(rest.get(at.checked_add(1)?..)?)),
         None => (rest, None),
     };

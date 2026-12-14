@@ -2,7 +2,10 @@ use super::*;
 
 #[test]
 fn each_kind_has_its_name_and_says_what_it_is() {
-    assert_eq!(StopKind::ALL.map(StopKind::name), ["too_large", "too_deep", "syntax"]);
+    assert_eq!(
+        StopKind::ALL.map(StopKind::name),
+        ["too_large", "too_deep", "syntax"]
+    );
     for kind in StopKind::ALL {
         assert_eq!(Reason::name(kind), kind.name());
     }
@@ -29,7 +32,10 @@ fn the_html_reader_s_refusal_is_where_the_page_stopped() {
     let stop = from_html(error, html);
     assert_eq!(stop.reason(), StopKind::TooDeep { limit: 1 });
     assert_eq!((stop.kind(), stop.at(), stop.line()), ("too_deep", 6, 2));
-    assert_eq!(stop.to_string(), "line 2: the page nests its elements deeper than 1");
+    assert_eq!(
+        stop.to_string(),
+        "line 2: the page nests its elements deeper than 1"
+    );
     let html = "<p>\n<a";
     let mut reader = lunarlight_xml::Reader::new(html, lunarlight_xml::Options::new(8).html());
     let error = loop {

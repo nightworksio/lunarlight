@@ -55,7 +55,12 @@ fn arrays_and_graphs_are_flattened_and_members_are_a_step_deeper() {
             of(0, 0, "", &[]),
             of(0, 0, "/@graph/0", &["WebPage"]),
             of(0, 1, "/@graph/0/mainEntity", &["Recipe"]),
-            of(0, 2, "/@graph/0/mainEntity/aggregateRating", &["AggregateRating"]),
+            of(
+                0,
+                2,
+                "/@graph/0/mainEntity/aggregateRating",
+                &["AggregateRating"]
+            ),
             of(0, 0, "/@graph/1/0", &["Organization"]),
         ]
     );
@@ -63,9 +68,8 @@ fn arrays_and_graphs_are_flattened_and_members_are_a_step_deeper() {
 
 #[test]
 fn a_block_s_top_array_holds_nodes_at_the_top() {
-    let html = page(
-        r#"[{"@type":"Product","offers":[{"@type":"Offer"}]},{"@type":"BreadcrumbList"}]"#,
-    );
+    let html =
+        page(r#"[{"@type":"Product","offers":[{"@type":"Offer"}]},{"@type":"BreadcrumbList"}]"#);
     assert_eq!(
         nodes(&html, &Options::new()),
         [
@@ -78,9 +82,8 @@ fn a_block_s_top_array_holds_nodes_at_the_top() {
 
 #[test]
 fn a_node_past_the_depth_is_not_taken() {
-    let html = page(
-        r#"{"@type":"A","b":{"@type":"B","@graph":[{"@type":"C","d":{"@type":"D"}}]}}"#,
-    );
+    let html =
+        page(r#"{"@type":"A","b":{"@type":"B","@graph":[{"@type":"C","d":{"@type":"D"}}]}}"#);
     let at = |depth| {
         nodes(&html, &Options::new().limits(Limits::new().depth(depth)))
             .into_iter()
@@ -121,7 +124,13 @@ fn a_type_is_a_string_an_array_or_an_iri() {
         .nodes()
         .iter()
         .filter(|node| node.depth() == 0)
-        .map(|node| (node.types(), node.is("Recipe"), node.is("https://schema.org/Recipe")))
+        .map(|node| {
+            (
+                node.types(),
+                node.is("Recipe"),
+                node.is("https://schema.org/Recipe"),
+            )
+        })
         .collect();
     assert_eq!(
         found,
@@ -140,7 +149,10 @@ fn a_type_is_a_string_an_array_or_an_iri() {
     assert!(!data.nodes()[0].is("recipe"));
     // With a vocabulary of its own, an IRI of it names the type, and
     // schema.org's names none.
-    let own = read(&html, &Options::new().vocabularies(["https://example.com/"]));
+    let own = read(
+        &html,
+        &Options::new().vocabularies(["https://example.com/"]),
+    );
     let own = own.data();
     let named: Vec<bool> = own
         .nodes()
@@ -189,7 +201,11 @@ fn a_block_past_the_json_limits_is_skipped() {
     assert_eq!(kinds, ["too_deep"]);
     assert!(deep.nodes().is_empty());
     let large = read(&html, &within(lunarlight_json::Limits::new().bytes(4)));
-    let kinds: Vec<&str> = large.data().skipped().map(|(_, error)| error.kind()).collect();
+    let kinds: Vec<&str> = large
+        .data()
+        .skipped()
+        .map(|(_, error)| error.kind())
+        .collect();
     assert_eq!(kinds, ["too_large"]);
 }
 
