@@ -454,6 +454,8 @@ mod problems {
         let app = app().post("/keep", full).unwrap();
         let response = answered(&app, request(Method::POST, "/keep", b""));
         assert_eq!(response.status(), StatusCode::INSUFFICIENT_STORAGE);
+        let written = Problem::new(FULL, "The store is full.", "Nothing was kept.", "Delete some.");
+        assert_eq!(response.body(), written.document().as_bytes());
         let document = String::from_utf8(response.body().clone()).unwrap();
         assert!(document.contains(r#""code":"ACME-507""#));
     }

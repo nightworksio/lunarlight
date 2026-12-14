@@ -247,7 +247,7 @@ impl Pipeline {
                 let status = StatusCode::from_u16(problem.status())
                     .unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
                 let mut response = if self.is_on(Stage::Problems) {
-                    problem_json(status, document::explained(&problem))
+                    problem_json(status, problem.document())
                 } else {
                     empty(status)
                 };
