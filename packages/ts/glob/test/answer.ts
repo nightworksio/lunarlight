@@ -30,6 +30,26 @@ const READ = [
     'most_product',
 ];
 
+/** The path a glob writes back from what it, or the glob `from`, took of the vector's path. */
+function fill(input: Fields): string | null {
+    const read = glob(input);
+    const from =
+        input['from'] === undefined ? read : Glob.with(text(input['from']), options(input));
+    const captures = from.captures(text(input['path']));
+    if (captures === undefined) {
+        return null;
+    }
+    const values = Object.fromEntries(
+        Object.entries(fields(input['values'] ?? {})).map(([name, value]) => [name, text(value)]),
+    );
+    const written = read.fill(captures, values);
+    // What is written is a path the glob matches.
+    if (!read.matches(written)) {
+        throw new Error(`${written} is written and not matched`);
+    }
+    return written;
+}
+
 /** `value` as a yes or a no, `otherwise` where it was left out. */
 function flag(value: unknown, otherwise: boolean): boolean {
     if (value === undefined) {
@@ -158,6 +178,8 @@ export function answer(input: Fields): unknown {
             return null;
         case 'captures':
             return captures(fields(rest, [...READ, 'paths', 'accepts']));
+        case 'fill':
+            return fill(fields(rest, [...READ, 'path', 'from', 'values']));
         default:
             throw new TypeError(`no kind of case ${String(kind)}`);
     }

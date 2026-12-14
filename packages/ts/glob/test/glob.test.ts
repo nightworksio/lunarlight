@@ -42,8 +42,12 @@ function refused(run: () => unknown): Kind | undefined {
 test("the bounds and each kind's words are the Rust crate's", () => {
     const { KINDS: kinds, ...bounds } = tables('glob');
     expect(bounds).toEqual({ MOST_BYTES, MOST_PRODUCT, MOST_SLOT });
-    const made = (kind: Kind) =>
-        kind === 'too_long' ? new GlobError(kind, 5000, 4096) : new GlobError(kind);
+    const made = (kind: Kind) => {
+        if (kind === 'too_long') {
+            return new GlobError(kind, 5000, 4096);
+        }
+        return kind === 'slot_too_long' ? new GlobError(kind, 300, 255) : new GlobError(kind);
+    };
     expect((kinds as [Kind, string][]).map(([kind]) => [kind, made(kind).message])).toEqual(kinds);
     const long = new GlobError('too_long', 5000, 4096);
     expect([long.name, long.kind, long.length, long.most]).toEqual([

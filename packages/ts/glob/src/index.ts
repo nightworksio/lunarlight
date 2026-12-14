@@ -23,6 +23,8 @@
  * - {@link Glob.captures} says what each wildcard took of a path it matches, each taking as little
  *   as the rest of the glob lets it, the first first, and {@link Glob.capturesWith} holds each named
  *   slot, such as the `{locale}` of `lang/{locale}/*.php`, to a predicate the caller gives.
+ * - {@link Glob.fill} writes a path back from what the wildcards took, each slot named in its
+ *   values given a new one, and refuses a text a wildcard would not take.
  * - {@link staysBelow} says whether a path read from a directory stays in it.
  *
  * A refusal is a {@link GlobError}, which says why by its `kind` and holds a number at most.

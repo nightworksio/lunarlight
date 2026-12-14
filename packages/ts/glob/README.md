@@ -47,6 +47,11 @@ path's.
   what of the path follows it.
   A `Capture`'s `start` and `end` are in UTF-16 code units, as
   `path.slice(start, end)` reads them.
+- `fill` writes a path back from what the wildcards took, each slot
+  named in its values given a new one: `docs/{locale}/**` over
+  `docs/en/a/b.md`, with `{ locale: 'nl' }`, writes `docs/nl/a/b.md`. It
+  refuses a text a wildcard would not take, so the path written is one
+  the glob matches.
 - `staysBelow` says whether a path read from a directory stays in it.
 
 A refusal is a `GlobError`, which says why by its `kind` and holds a

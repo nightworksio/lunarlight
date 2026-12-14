@@ -5,6 +5,7 @@ import { byteLength, longerThan, wellFormed } from '@nightworksio/lunarlight-byt
 import { type Accepts, type Captures, captured } from './captures.ts';
 import { ESCAPE, SLASH, readClass } from './class.ts';
 import { GlobError } from './error.ts';
+import { filled } from './fill.ts';
 import { Options, type Settings } from './options.ts';
 import { meets } from './overlap.ts';
 import { type Read, type Token, isRun, token } from './tokens.ts';
@@ -405,6 +406,33 @@ export class Glob {
             return undefined;
         }
         return captured(this.#read, wellFormed(path), accepts);
+    }
+
+    /**
+     * The path this glob matches whose wildcards take what `captures` took, each slot named in
+     * `values` taking the value given for its name instead: `docs/{locale}/**`, filled from its
+     * captures of `docs/en/a/b.md` with `{ locale: 'nl' }`, is `docs/nl/a/b.md`.
+     *
+     * The wildcard at each place takes the text of the capture at the same place, whatever
+     * wildcard took it, so captures of another glob with its wildcards in the same order write a
+     * path for this one. Where there are fewer captures than wildcards, a `*`, a deep segment or a
+     * slot left without one takes nothing; a `?` or a class cannot. Each text is held to what its
+     * wildcard takes, so the path written is one the glob matches, and a confined glob writes none
+     * that leaves its root. A predicate the captures were held to is not asked again.
+     *
+     * @throws {GlobError} at the first wildcard that cannot be written: `unfilled` for a `?` or a
+     * class no capture gives a text, `slash` for a text with a `/` given a wildcard within a
+     * segment, `slot_too_long` for one longer than a slot takes, and `untaken` for any other text
+     * its wildcard does not take; where the glob is confined, the reason the path written leaves
+     * its root
+     */
+    fill(captures: Captures, values: Readonly<Record<string, string>> = {}): string {
+        // A half of a character in a value is written as U+FFFD, as a path is read.
+        const written = wellFormed(filled(this.#read, captures, values));
+        if (this.#read.confined) {
+            staysBelow(written);
+        }
+        return written;
     }
 }
 
