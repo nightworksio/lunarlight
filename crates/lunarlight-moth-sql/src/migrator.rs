@@ -117,7 +117,8 @@ pub enum State {
     /// It ran, and the program does not list it: a newer program ran it.
     Unlisted,
     /// It has not run, and one after it has: it was added below the last
-    /// that ran.
+    /// that ran. It stands so until it runs, which it does only where its
+    /// runner is told to run such a one ([`Migrator::out_of_order`]).
     OutOfOrder,
 }
 
@@ -309,7 +310,7 @@ impl fmt::Display for MigrationError {
             ),
             Self::OutOfOrder { version, name } => write!(
                 f,
-                "migration {version}, \"{name}\", has not run, and one after it has; give it a version after the last that ran"
+                "migration {version}, \"{name}\", has not run, and one after it has; give it a version after the last that ran, or tell the runner to run migrations out of order"
             ),
             Self::Unfinished { version, name } => write!(
                 f,
@@ -420,11 +421,13 @@ fn planned(migrations: &Migrations, recorded: &[Recorded]) -> Result<Vec<Entry>,
 }
 
 /// Why no migration runs while `entry` stands as it does, or `None` where
-/// it is done or runs next.
-fn refusal(entry: &Entry) -> Option<MigrationError> {
+/// it is done or runs next: one out of order runs next where
+/// `out_of_order` lets it.
+fn refusal(entry: &Entry, out_of_order: bool) -> Option<MigrationError> {
     let (version, name) = (entry.version, entry.name.clone());
     match entry.state {
         State::Done | State::Pending => None,
+        State::OutOfOrder if out_of_order => None,
         State::Unfinished => Some(MigrationError::Unfinished { version, name }),
         State::Changed => Some(MigrationError::Changed { version, name }),
         State::Unlisted => Some(MigrationError::Unlisted { version, name }),
@@ -455,6 +458,7 @@ pub struct Migrator<S, K, C, T> {
     patience: Duration,
     poll: Duration,
     ddl: Ddl,
+    out_of_order: bool,
 }
 
 /// Neither the database, the store nor the timer is shown.
@@ -466,6 +470,7 @@ impl<S, K, C, T> fmt::Debug for Migrator<S, K, C, T> {
             .field("patience", &self.patience)
             .field("poll", &self.poll)
             .field("ddl", &self.ddl)
+            .field("out_of_order", &self.out_of_order)
             .finish_non_exhaustive()
     }
 }
@@ -473,8 +478,8 @@ impl<S, K, C, T> fmt::Debug for Migrator<S, K, C, T> {
 impl<S: Sql, K: Kv, C: Clock, T: Timer> Migrator<S, K, C, T> {
     /// The runner `holder`, which migrates `sql` under the leases of
     /// `leases`, and waits through `timer`. It waits ten minutes for the
-    /// lease at most, asking every two seconds, and takes the database's
-    /// DDL to be [`Ddl::Transactional`].
+    /// lease at most, asking every two seconds, takes the database's DDL to
+    /// be [`Ddl::Transactional`], and runs no migration out of order.
     ///
     /// `holder` names this runner to the others, so it is one name for
     /// each copy of the program: a host's name, or the instance's.
@@ -488,6 +493,7 @@ impl<S: Sql, K: Kv, C: Clock, T: Timer> Migrator<S, K, C, T> {
             patience: PATIENCE,
             poll: POLL,
             ddl: Ddl::Transactional,
+            out_of_order: false,
         }
     }
 
@@ -511,6 +517,23 @@ impl<S: Sql, K: Kv, C: Clock, T: Timer> Migrator<S, K, C, T> {
     #[must_use]
     pub fn ddl(mut self, ddl: Ddl) -> Self {
         self.ddl = ddl;
+        self
+    }
+
+    /// The runner, which runs a migration that has not run below one that
+    /// has where `run` is `true`, in the order of the versions with the
+    /// others that have not run, and refuses to run any while one stands
+    /// so where it is `false`, as it does unless it is told.
+    ///
+    /// A migration below the last that ran was most often written beside
+    /// it, on a branch that was merged after: run as it is, it changes a
+    /// layout that later migrations have changed already, so whether it
+    /// may is the application's to say, as one that checked it does. Where
+    /// it is told, [`status`](Self::status) still names such a migration
+    /// [`State::OutOfOrder`] until it runs.
+    #[must_use]
+    pub fn out_of_order(mut self, run: bool) -> Self {
+        self.out_of_order = run;
         self
     }
 
@@ -541,8 +564,9 @@ impl<S: Sql, K: Kv, C: Clock, T: Timer> Migrator<S, K, C, T> {
     ///
     /// Nothing runs where a migration that ran was changed, where one ran
     /// that the program does not list, where one that has not run is below
-    /// one that has, where one was begun and did not finish, or where one
-    /// begins or ends a transaction of its own. Each runs in a transaction
+    /// one that has, unless the runner is told to run it
+    /// ([`out_of_order`](Self::out_of_order)), where one was begun and did
+    /// not finish, or where one begins or ends a transaction of its own. Each runs in a transaction
     /// of its own, with its row: one that fails stops the run, and those
     /// before it are kept.
     ///
@@ -697,7 +721,11 @@ impl<S: Sql, K: Kv, C: Clock, T: Timer> Migrator<S, K, C, T> {
         self.laid_out().await?;
         let recorded = self.recorded(migrations.history()).await?;
         let entries = planned(migrations, &recorded)?;
-        if let Some(refused) = entries.iter().find_map(refusal) {
+        let out_of_order = self.out_of_order;
+        if let Some(refused) = entries
+            .iter()
+            .find_map(|entry| refusal(entry, out_of_order))
+        {
             return Err(refused);
         }
         let dialect = self.database.dialect();

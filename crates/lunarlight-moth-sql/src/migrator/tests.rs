@@ -50,7 +50,7 @@ fn a_migration_that_ran_as_it_is_is_done_and_the_rest_pending() {
         })
     );
     assert_eq!(entries.get(1).and_then(|entry| entry.ran_at.clone()), None);
-    assert!(entries.iter().all(|entry| refusal(entry).is_none()));
+    assert!(entries.iter().all(|entry| refusal(entry, false).is_none()));
     let none = planned(&migrations, &[]).unwrap();
     assert_eq!(
         states(&none),
@@ -73,7 +73,7 @@ fn a_migration_changed_after_it_ran_is_told_by_its_text_or_its_name() {
     // It is named as the program names it.
     assert_eq!(entries.get(1).map(|entry| entry.name.as_str()), Some("tags"));
     assert_eq!(
-        entries.first().and_then(refusal),
+        entries.first().and_then(|entry| refusal(entry, true)),
         Some(MigrationError::Changed {
             version: 1,
             name: "notes".to_owned()
@@ -102,14 +102,24 @@ fn a_migration_that_ran_and_is_not_listed_is_named_as_it_was_recorded() {
         ]
     );
     assert_eq!(
-        entries.iter().find_map(refusal),
+        entries.iter().find_map(|entry| refusal(entry, false)),
         Some(MigrationError::OutOfOrder {
             version: 2,
             name: "tags".to_owned()
         })
     );
+    // Told to run one out of order, a runner is still refused one that
+    // ran and is not listed.
+    assert_eq!(entries.get(1).and_then(|entry| refusal(entry, true)), None);
     assert_eq!(
-        entries.get(2).and_then(refusal),
+        entries.iter().find_map(|entry| refusal(entry, true)),
+        Some(MigrationError::Unlisted {
+            version: 3,
+            name: "gone".to_owned()
+        })
+    );
+    assert_eq!(
+        entries.get(2).and_then(|entry| refusal(entry, false)),
         Some(MigrationError::Unlisted {
             version: 3,
             name: "gone".to_owned()
@@ -128,7 +138,7 @@ fn a_migration_begun_and_not_finished_is_unfinished_whatever_its_text() {
         [(1, State::Unfinished), (2, State::Pending), (4, State::Pending)]
     );
     assert_eq!(
-        entries.first().and_then(refusal),
+        entries.first().and_then(|entry| refusal(entry, true)),
         Some(MigrationError::Unfinished {
             version: 1,
             name: "notes".to_owned()
@@ -246,7 +256,7 @@ fn each_error_has_its_kind_and_says_what_went_wrong() {
                 name: name.clone(),
             },
             "out_of_order",
-            "migration 3, \"notes\", has not run, and one after it has; give it a version after the last that ran".to_owned(),
+            "migration 3, \"notes\", has not run, and one after it has; give it a version after the last that ran, or tell the runner to run migrations out of order".to_owned(),
         ),
         (
             MigrationError::Unfinished {

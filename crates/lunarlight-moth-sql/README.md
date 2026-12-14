@@ -53,10 +53,12 @@ own keep their lists side by side in one database.
 A run takes the list's lease, reads the record, and runs each migration
 that has not run, in the order of their versions, each in a
 transaction of its own that records it. It refuses to run any where
-one that ran was changed, which its checksum tells and its name says;
-where one ran that the program does not list; where one that has not
-run is below one that has; and where one begins or ends a transaction
-of its own, which would end the one it runs in. A migration that fails
+one that ran was changed, which its checksum, a SHA-256, tells and
+its name says; where one ran that the program does not list; where one
+that has not run is below one that has, unless the runner is told to
+run such a one, by `Migrator::out_of_order`, with the others in the
+order of their versions; and where one begins or ends a transaction of
+its own, which would end the one it runs in. A migration that fails
 is rolled back with its record where the database rolls back a change
 of its layout, as Postgres and SQLite do. A runner told that its
 database keeps such a change, by `Ddl::Kept`, records a migration as

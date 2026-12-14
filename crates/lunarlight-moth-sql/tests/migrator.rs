@@ -43,6 +43,8 @@ mod migrator {
 
     const LINKS: (i64, &str, &str) = (3, "links", "CREATE TABLE links (note INTEGER, tag INTEGER);");
 
+    const FLAGS: (i64, &str, &str) = (4, "flags", "CREATE TABLE flags (id INTEGER);");
+
     /// Migration 2, which makes its table and then fails.
     const BROKEN: (i64, &str, &str) = (
         2,
@@ -383,6 +385,75 @@ mod migrator {
             })
         );
         assert_eq!(tables(&sqlite).await, ["links", "notes"]);
+        assert_eq!(
+            states(&runner.status(&list(&[NOTES, TAGS, LINKS])).await.unwrap()),
+            [(1, "done"), (2, "out_of_order"), (3, "done")]
+        );
+    }
+
+    #[tokio::test]
+    async fn a_migration_below_one_that_ran_runs_where_the_runner_is_told() {
+        let (sqlite, timer) = (database().await, Passing::default());
+        let runner = migrator(&sqlite, &sqlite, &timer, "web-1");
+        runner.run(&list(&[NOTES, LINKS])).await.unwrap();
+        let told = migrator(&sqlite, &sqlite, &timer, "web-1").out_of_order(true);
+        let all = list(&[NOTES, TAGS, LINKS]);
+        // It stands out of order until it runs.
+        assert_eq!(
+            states(&told.status(&all).await.unwrap()),
+            [(1, "done"), (2, "out_of_order"), (3, "done")]
+        );
+        assert_eq!(told.run(&all).await.unwrap().ran, applied(&[(2, "tags")]));
+        assert_eq!(tables(&sqlite).await, ["links", "notes", "tags"]);
+        assert_eq!(
+            states(&told.status(&all).await.unwrap()),
+            [(1, "done"), (2, "done"), (3, "done")]
+        );
+        assert_eq!(told.run(&all).await.unwrap().ran, Vec::<Applied>::new());
+        // A runner not told is refused no more, as none stands so.
+        assert_eq!(runner.run(&all).await.unwrap().ran, Vec::<Applied>::new());
+        assert!(free(&sqlite, &timer).await, "the lease was let go");
+    }
+
+    #[tokio::test]
+    async fn migrations_out_of_order_run_with_the_rest_in_the_order_of_their_versions() {
+        let (sqlite, timer) = (database().await, Passing::default());
+        let runner = migrator(&sqlite, &sqlite, &timer, "web-1").out_of_order(true);
+        runner.run(&list(&[LINKS])).await.unwrap();
+        let all = list(&[NOTES, TAGS, LINKS, FLAGS]);
+        assert_eq!(
+            states(&runner.status(&all).await.unwrap()),
+            [
+                (1, "out_of_order"),
+                (2, "out_of_order"),
+                (3, "done"),
+                (4, "pending")
+            ]
+        );
+        assert_eq!(
+            runner.run(&all).await.unwrap().ran,
+            applied(&[(1, "notes"), (2, "tags"), (4, "flags")])
+        );
+        assert_eq!(
+            recorded(&sqlite).await,
+            [
+                (1, "done".to_owned()),
+                (2, "done".to_owned()),
+                (3, "done".to_owned()),
+                (4, "done".to_owned())
+            ]
+        );
+        // Told so, it is refused all the same a migration that ran and was
+        // changed, or that the program does not list.
+        let changed = (1, "notes", "CREATE TABLE notes (id INTEGER);");
+        assert_eq!(
+            runner.run(&list(&[changed, TAGS, LINKS, FLAGS])).await.map_err(|error| error.kind()),
+            Err("changed")
+        );
+        assert_eq!(
+            runner.run(&list(&[NOTES, TAGS, LINKS])).await.map_err(|error| error.kind()),
+            Err("unlisted")
+        );
     }
 
     #[tokio::test]
@@ -883,6 +954,7 @@ mod migrator {
             "patience: 600s",
             "poll: 2s",
             "ddl: Transactional",
+            "out_of_order: false",
         ] {
             assert!(shown.contains(setting), "{shown}");
         }
@@ -891,6 +963,11 @@ mod migrator {
             migrator(&sqlite, &sqlite, &timer, "web-1").ddl(Ddl::Kept)
         );
         assert!(kept.contains("ddl: Kept"), "{kept}");
+        let told = format!(
+            "{:?}",
+            migrator(&sqlite, &sqlite, &timer, "web-1").out_of_order(true)
+        );
+        assert!(told.contains("out_of_order: true"), "{told}");
         assert_eq!(Ddl::default(), Ddl::Transactional);
     }
 }
