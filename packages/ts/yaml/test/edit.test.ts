@@ -24,11 +24,16 @@ const steps = (path: string): string[] => (path === '' ? [] : path.split('.'));
 
 /** The kind `text` is refused with where `path` is set, or put. */
 function refusal(text: string, path: string, adds = false): string {
+    return refused(text, path, adds).kind;
+}
+
+/** The refusal of the edit of `path` in `text`, by `put` where it `adds`. */
+function refused(text: string, path: string, adds = false): YamlError {
     try {
         (adds ? put : set)(text, steps(path), 1n);
     } catch (error) {
         if (error instanceof YamlError) {
-            return error.kind;
+            return error;
         }
         throw error;
     }
@@ -141,6 +146,20 @@ describe('a value set', () => {
         expect(refusal('a:\n', 'a.b', true)).toBe('mismatch');
         expect(refusal(' \n', '', true)).toBe('empty');
         expect(refusal('[', 'a', true)).toBe('syntax');
+    });
+
+    test('says what each refusal of a path means', () => {
+        const said = (text: string, path: string, adds = false): string =>
+            refused(text, path, adds).message;
+        expect(said('a: 1\n', 'b')).toBe('line 1: the path names no value');
+        expect(said('a: 1\n', 'a.b')).toBe('line 1: the path steps into a value of another kind');
+        expect(said('a: {b: 1}\n', 'a')).toBe('line 1: the path names a sequence or a mapping');
+        expect(said('a: &x 1\nb: *x\n', 'b')).toBe(
+            'line 2: the path reaches its value through an alias or an anchor',
+        );
+        expect(said('a: {b: 1}\n', 'a.c', true)).toBe(
+            'line 1: a key would be added to a flow mapping',
+        );
     });
 
     test('names where the path stops, in bytes', () => {

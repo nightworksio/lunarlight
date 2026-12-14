@@ -8,6 +8,7 @@ import {
     Key,
     Limits,
     Mapping,
+    type Node,
     Options,
     read,
     readAll,
@@ -106,9 +107,9 @@ describe('a document', () => {
     });
 
     test('finds each key of a large mapping without reading the keys before it', () => {
-        // The fastest of a few rounds of asking a mapping of `size` keys for each of them, once
-        // the first key asked has built its index.
-        const lookups = (size: number): number => {
+        // A mapping of `size` keys, its index built by the first key asked, and as many keys of it
+        // to ask as the largest has, each of its own in turn.
+        const mapping = (size: number): readonly [Node, readonly string[]] => {
             const names = Array.from({ length: size }, (_, n) => `k${n}`);
             const root = read(
                 names.map((name, n) => `${name}: ${n}\n`).join(''),
@@ -117,17 +118,24 @@ describe('a document', () => {
                 }),
             ).root();
             root.get('k0');
-            return Math.min(
-                ...Array.from({ length: 5 }, () => {
-                    const started = performance.now();
-                    names.forEach((name) => root.get(name));
-                    return performance.now() - started;
-                }),
-            );
+            return [root, Array.from({ length: 32_000 }, (_, n) => `k${n % size}`)];
         };
-        // Eight times the keys take eight times as long through an index, and sixty-four times
-        // as long reading the keys in order; a ratio says so on a runner of any speed.
-        expect(lookups(16_000) / lookups(2_000)).toBeLessThan(24);
+        const timed = ([root, asked]: readonly [Node, readonly string[]]): number => {
+            const started = performance.now();
+            asked.forEach((name) => root.get(name));
+            return performance.now() - started;
+        };
+        // The fastest of many rounds, the two mappings asked in turn in each, so that a busy
+        // machine slows both alike.
+        const [small, large] = [mapping(1_000), mapping(32_000)];
+        let [fastestSmall, fastestLarge] = [Infinity, Infinity];
+        for (let round = 0; round < 20; round++) {
+            fastestSmall = Math.min(fastestSmall, timed(small));
+            fastestLarge = Math.min(fastestLarge, timed(large));
+        }
+        // As many lookups take as long in a mapping of 32 times the keys through an index, and 32
+        // times as long reading the keys in order; a ratio says so on a runner of any speed.
+        expect(fastestLarge / fastestSmall).toBeLessThan(8);
     });
 
     test('shows nothing of what it says', () => {
@@ -235,6 +243,15 @@ describe('the options', () => {
         expect([long.kind, long.at, long.line, long.limit]).toEqual(['too_large', 10, 3, 10]);
         const huge = refusal('x'.repeat(1 << 26));
         expect([huge.kind, huge.at, huge.line]).toEqual(['too_large', BYTES, 1]);
+    });
+
+    test('encode no more of a text than one unit past the bound', () => {
+        // Encoded whole each time, the text would take seconds over these reads.
+        const huge = 'x'.repeat(1 << 26);
+        const tiny = new Options({ limits: new Limits().bytes(1) });
+        for (let read = 0; read < 200; read++) {
+            expect(refusal(huge, tiny).at).toBe(1);
+        }
     });
 
     test('refuse a limit that is not whole, or is negative', () => {
