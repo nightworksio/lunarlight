@@ -1,17 +1,27 @@
 use super::*;
 
 #[test]
-fn the_checksum_is_fnv_1a_over_64_bits() {
-    // The published values of FNV-1a over 64 bits.
-    assert_eq!(checksum(""), 0xcbf2_9ce4_8422_2325);
-    assert_eq!(checksum("a"), 0xaf63_dc4c_8601_ec8c);
-    assert_eq!(checksum("foobar"), 0x8594_4171_f739_67e8);
+fn the_checksum_is_sha_256_in_lower_case_hexadecimal() {
+    // The values FIPS 180-4's examples and every SHA-256 give.
+    assert_eq!(
+        checksum(""),
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    );
+    assert_eq!(
+        checksum("abc"),
+        "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    );
+    assert_eq!(
+        checksum("a"),
+        "ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb"
+    );
     assert_ne!(checksum("CREATE TABLE a"), checksum("CREATE TABLE b"));
 }
 
 #[test]
 fn a_line_end_is_one_however_it_is_written() {
     assert_eq!(checksum("a;\r\nb;\r\n"), checksum("a;\nb;\n"));
+    assert_eq!(checksum("\r\n"), checksum("\n"));
     // A carriage return alone is a character of the text.
     assert_ne!(checksum("a;\rb;"), checksum("a;b;"));
     assert_ne!(checksum("a\r"), checksum("a"));
@@ -42,7 +52,7 @@ fn a_migration_shows_no_text() {
     assert_eq!(
         shown,
         format!(
-            "Migration {{ version: 1, name: \"seed\", checksum: {:016x}, .. }}",
+            "Migration {{ version: 1, name: \"seed\", checksum: {:?}, .. }}",
             migration.checksum()
         )
     );

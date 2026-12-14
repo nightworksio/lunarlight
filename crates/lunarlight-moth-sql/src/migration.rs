@@ -3,33 +3,23 @@
 
 use std::fmt;
 
+use lunarlight_crypto::Digest;
 use lunarlight_store::{Dialect, EXACT_INTEGER, scan};
 
-/// Where FNV-1a starts, its offset basis for 64 bits.
-const OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
-
-/// What FNV-1a multiplies by, its prime for 64 bits.
-const PRIME: u64 = 0x0000_0100_0000_01b3;
-
-/// The checksum of a migration's `text`: the 64-bit FNV-1a hash of its
-/// UTF-8, with each `\r\n` read as `\n`.
+/// The checksum of a migration's `text`: the SHA-256 of its UTF-8, with
+/// each `\r\n` read as `\n`, written as 64 lower-case hexadecimal digits.
 ///
 /// It tells a migration that was changed after it ran from the one that
-/// ran, which an accident does and nobody does on purpose, so a hash that
-/// is quick and the same in every build is enough, and no key is needed.
+/// ran, and is kept in the record beside it for as long as the database
+/// lives. A changed text that came to the same checksum would pass as the
+/// one that ran and never run, so the hash is one no change of a text can
+/// be made to come to, the same in every build and in every language that
+/// reads the record. No key is needed: nothing here is secret.
 /// A checkout that writes its line ends as `\r\n` has changed nothing, so
 /// those are read as the `\n` another checkout writes.
 #[must_use]
-pub fn checksum(text: &str) -> u64 {
-    let mut hash = OFFSET;
-    let mut bytes = text.bytes().peekable();
-    while let Some(byte) = bytes.next() {
-        if byte == b'\r' && bytes.peek() == Some(&b'\n') {
-            continue;
-        }
-        hash = (hash ^ u64::from(byte)).wrapping_mul(PRIME);
-    }
-    hash
+pub fn checksum(text: &str) -> String {
+    Digest::of(text.replace("\r\n", "\n")).hex()
 }
 
 /// One step from a layout of the database to the next.
@@ -41,7 +31,7 @@ pub struct Migration {
     version: i64,
     name: String,
     text: String,
-    checksum: u64,
+    checksum: String,
 }
 
 impl fmt::Debug for Migration {
@@ -49,7 +39,7 @@ impl fmt::Debug for Migration {
         f.debug_struct("Migration")
             .field("version", &self.version)
             .field("name", &self.name)
-            .field("checksum", &format_args!("{:016x}", self.checksum))
+            .field("checksum", &self.checksum)
             .finish_non_exhaustive()
     }
 }
@@ -122,8 +112,8 @@ impl Migration {
 
     /// The [`checksum`] of its text.
     #[must_use]
-    pub const fn checksum(&self) -> u64 {
-        self.checksum
+    pub fn checksum(&self) -> &str {
+        &self.checksum
     }
 
     /// Its statements, as a database that speaks `dialect` reads the text.

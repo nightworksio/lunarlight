@@ -13,6 +13,9 @@ publish.workspace = true
 # The timer a runner waits through while another holds the lease, and the
 # clock the lease is read by.
 lunarlight-clock.workspace = true
+# The SHA-256 each migration's text is known by, which the crate computes
+# itself: a hash has one answer, so no backend is chosen for it.
+lunarlight-crypto.workspace = true
 # The SQL port every statement runs over, the record's own layout through
 # its migrations, and the lease the migrations run under.
 lunarlight-store = { workspace = true, features = ["lease"] }

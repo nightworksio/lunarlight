@@ -31,8 +31,10 @@ use crate::migration::{Migration, Migrations};
 
 /// Makes the table the migrations that ran are recorded in. Its name is
 /// fixed and the list a row belongs to is a value, so no name a caller
-/// gives is ever part of a statement. Both dialects read it alike, and
-/// the time a migration ran is the text the database writes its clock as.
+/// gives is ever part of a statement. Both dialects read it alike, the
+/// checksum is text of any length, which holds a SHA-256's 64 digits in
+/// both, and the time a migration ran is the text the database writes its
+/// clock as.
 const LAYOUT: &str = "CREATE TABLE IF NOT EXISTS moth_migrations (history TEXT NOT NULL, version BIGINT NOT NULL, name TEXT NOT NULL, checksum TEXT NOT NULL, state TEXT NOT NULL, ran_at TEXT NOT NULL, PRIMARY KEY (history, version))";
 
 /// The history the layout of `moth_migrations` is kept under, in the
@@ -360,12 +362,6 @@ struct Recorded {
     ran_at: String,
 }
 
-/// The checksum of `migration` as the table records it: 16 hexadecimal
-/// digits.
-fn recorded_checksum(migration: &Migration) -> String {
-    format!("{:016x}", migration.checksum())
-}
-
 /// The statement `sql`, one of this module's own, which changes rows, with
 /// its parameters named as `dialect` names them. Its text is fixed and
 /// names as many parameters as it is given, so it is not checked as an
@@ -386,7 +382,7 @@ fn planned(migrations: &Migrations, recorded: &[Recorded]) -> Result<Vec<Entry>,
             (STARTED, Some(_)) => State::Unfinished,
             (_, Some(migration))
                 if migration.name() != row.name
-                    || recorded_checksum(migration) != row.checksum =>
+                    || migration.checksum() != row.checksum =>
             {
                 State::Changed
             }
@@ -605,7 +601,7 @@ impl<S: Sql, K: Kv, C: Clock, T: Timer> Migrator<S, K, C, T> {
                         vec![
                             DONE.into(),
                             migration.name().into(),
-                            recorded_checksum(migration).into(),
+                            migration.checksum().into(),
                             history.into(),
                             version.into(),
                             STARTED.into(),
@@ -741,7 +737,7 @@ impl<S: Sql, K: Kv, C: Clock, T: Timer> Migrator<S, K, C, T> {
                     history.into(),
                     migration.version().into(),
                     migration.name().into(),
-                    recorded_checksum(migration).into(),
+                    migration.checksum().into(),
                     state.into(),
                 ],
             )
@@ -783,7 +779,7 @@ impl<S: Sql, K: Kv, C: Clock, T: Timer> Migrator<S, K, C, T> {
                     vec![
                         DONE.into(),
                         migration.name().into(),
-                        recorded_checksum(migration).into(),
+                        migration.checksum().into(),
                         history.into(),
                         migration.version().into(),
                         STARTED.into(),

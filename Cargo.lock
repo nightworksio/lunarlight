@@ -2508,6 +2508,7 @@ name = "lunarlight-moth-sql"
 version = "0.0.0"
 dependencies = [
  "lunarlight-clock",
+ "lunarlight-crypto",
  "lunarlight-store",
  "lunarlight-store-sqlite",
  "lunarlight-testkit",

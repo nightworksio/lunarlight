@@ -19,7 +19,7 @@ fn row(migrations: &Migrations, version: i64, state: &str) -> Recorded {
     Recorded {
         version,
         name: migration.name().to_owned(),
-        checksum: recorded_checksum(migration),
+        checksum: migration.checksum().to_owned(),
         state: state.to_owned(),
         ran_at: "2026-12-14 09:30:00".to_owned(),
     }
@@ -62,7 +62,7 @@ fn a_migration_that_ran_as_it_is_is_done_and_the_rest_pending() {
 fn a_migration_changed_after_it_ran_is_told_by_its_text_or_its_name() {
     let migrations = list();
     let mut text = row(&migrations, 1, DONE);
-    text.checksum = "0000000000000000".to_owned();
+    text.checksum = "0".repeat(64);
     let mut named = row(&migrations, 2, DONE);
     named.name = "labels".to_owned();
     let entries = planned(&migrations, &[text, named]).unwrap();
@@ -160,11 +160,21 @@ fn each_state_has_its_name() {
 }
 
 #[test]
-fn the_checksum_is_recorded_as_sixteen_digits() {
+fn the_checksum_is_recorded_as_sixty_four_digits() {
     let migration = Migration::new(1, "a", "").unwrap();
-    assert_eq!(recorded_checksum(&migration), "cbf29ce484222325");
-    let migration = Migration::new(1, "a", "a").unwrap();
-    assert_eq!(recorded_checksum(&migration), "af63dc4c8601ec8c");
+    assert_eq!(
+        migration.checksum(),
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    );
+    // A record of the same text with its digits in upper case is another
+    // text, and changed.
+    let migrations = Migrations::new("app", [migration]).unwrap();
+    let mut upper = row(&migrations, 1, DONE);
+    upper.checksum = upper.checksum.to_uppercase();
+    assert_eq!(
+        states(&planned(&migrations, &[upper]).unwrap()),
+        [(1, State::Changed)]
+    );
 }
 
 #[test]
