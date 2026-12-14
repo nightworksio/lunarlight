@@ -29,7 +29,9 @@
 //!   is held to RFC 9110 alone where it is read back, as
 //!   [`Headers::malformed`] says, and one a client received as bytes is
 //!   read a character for each byte, as Fetch reads one
-//!   ([`Headers::received_bytes`]), so every client reads it alike.
+//!   ([`Headers::received_bytes`]), so every client reads it alike;
+//!   [`isomorphic`] reads any bytes so, for a host that hands them to a
+//!   runtime that holds text.
 //! - An [`IdempotencyKey`], the name of one attempt at a change, which
 //!   [`Request::idempotent`] carries so that a service carries out a
 //!   request it receives twice once, and which a service reads.
@@ -212,7 +214,7 @@ pub use error::{HttpError, UnansweredKind};
 pub use field::is_token;
 pub use flow::{Flow, Step, run};
 pub use form::{Form, FormError, FormKind};
-pub use headers::{HeaderError, HeaderKind, Headers};
+pub use headers::{HeaderError, HeaderKind, Headers, isomorphic};
 pub use host::{HostName, HostNameError};
 pub use idempotency::{IdempotencyKey, IdempotencyKeyError, IdempotencyKeyKind};
 pub use jar::{Jar, JarError, JarKind, Scope};

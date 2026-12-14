@@ -376,7 +376,16 @@ impl std::error::Error for HeaderError {}
 /// `bytes` as text, each the character of its own number: what WHATWG's
 /// Fetch standard calls an isomorphic decode, which is how a header's value
 /// is read here, so it is written back as the bytes it was read as.
-pub(crate) fn isomorphic(bytes: &[u8]) -> String {
+///
+/// A host whose runtime holds a header's value, or any bytes it keeps, as
+/// text writes them so, and reads each character back as the byte of its
+/// number.
+///
+/// ```
+/// assert_eq!(lunarlight_http::isomorphic(b"caf\xe9"), "caf\u{e9}");
+/// ```
+#[must_use]
+pub fn isomorphic(bytes: &[u8]) -> String {
     bytes.iter().copied().map(char::from).collect()
 }
 
