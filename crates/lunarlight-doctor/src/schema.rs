@@ -74,8 +74,8 @@ fn refused(document: &Value) -> Option<(&'static str, String)> {
 }
 
 /// The keyword `keyword` at `at`, as [`refused`] answers.
-fn off(keyword: &'static str, at: &str) -> Option<(&'static str, String)> {
-    Some((keyword, at.to_owned()))
+fn off(keyword: &'static str, at: &str) -> (&'static str, String) {
+    (keyword, at.to_owned())
 }
 
 /// A report that is valid, to break one key at a time.
@@ -165,10 +165,10 @@ fn every_report_this_crate_writes_is_valid() {
 
 #[test]
 fn a_report_of_another_version_is_refused() {
-    let constant = off("const", "/properties/version/const");
+    let constant = Some(off("const", "/properties/version/const"));
     assert_eq!(refused(&with("/version", json!(2))), constant);
     assert_eq!(refused(&with("/version", json!(-1))), constant);
-    let typed = off("type", "/properties/version/type");
+    let typed = Some(off("type", "/properties/version/type"));
     assert_eq!(refused(&with("/version", json!(1.5))), typed);
     assert_eq!(refused(&with("/version", json!("1"))), typed);
 }
@@ -176,26 +176,29 @@ fn a_report_of_another_version_is_refused() {
 #[test]
 fn a_report_without_one_of_its_keys_is_refused() {
     for key in ["version", "name", "status", "checks"] {
-        assert_eq!(refused(&without("", key)), off("required", "/required"));
+        assert_eq!(
+            refused(&without("", key)),
+            Some(off("required", "/required"))
+        );
     }
     for key in [
         "id", "title", "status", "what", "means", "todo", "location", "evidence",
     ] {
         assert_eq!(
             refused(&without("/checks/0", key)),
-            off("required", "/$defs/Checked/required")
+            Some(off("required", "/$defs/Checked/required"))
         );
     }
     for key in ["file", "line", "column"] {
         assert_eq!(
             refused(&without("/checks/0/location", key)),
-            off("anyOf", "/$defs/Checked/properties/location/anyOf")
+            Some(off("anyOf", "/$defs/Checked/properties/location/anyOf"))
         );
     }
     for key in ["name", "value"] {
         assert_eq!(
             refused(&without("/checks/0/evidence/1", key)),
-            off("required", "/$defs/Evidence/required")
+            Some(off("required", "/$defs/Evidence/required"))
         );
     }
 }
@@ -209,7 +212,7 @@ fn a_status_that_is_not_one_of_the_four_is_refused() {
             None
         );
     }
-    let none = off("oneOf", "/$defs/Status/oneOf");
+    let none = Some(off("oneOf", "/$defs/Status/oneOf"));
     assert_eq!(refused(&with("/status", json!("error"))), none);
     assert_eq!(refused(&with("/checks/0/status", json!("OK"))), none);
     assert_eq!(refused(&with("/checks/0/status", Value::Null)), none);
@@ -246,7 +249,7 @@ fn a_value_of_the_wrong_type_is_refused() {
             evidence("name"),
         ),
     ] {
-        assert_eq!(refused(&document), off("type", &at), "{document}");
+        assert_eq!(refused(&document), Some(off("type", &at)), "{document}");
     }
     assert_eq!(refused(&with("/checks/0/location", Value::Null)), None);
     for location in [
@@ -259,7 +262,7 @@ fn a_value_of_the_wrong_type_is_refused() {
     ] {
         assert_eq!(
             refused(&with("/checks/0/location", location)),
-            off("anyOf", "/$defs/Checked/properties/location/anyOf")
+            Some(off("anyOf", "/$defs/Checked/properties/location/anyOf"))
         );
     }
 }
