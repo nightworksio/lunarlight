@@ -2,7 +2,7 @@
 // purpose its key is derived for, the data it is bound to, and the cipher. The value is sealed by
 // `@nightworksio/lunarlight-crypto-rustcrypto`, as the Rust adapter seals it beside the crate.
 
-import type { Bytes } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, joined, utf8 } from '@nightworksio/lunarlight-bytes';
 
 /**
  * The cipher a value is sealed with, by the name its standard gives it: AES-256-GCM, the default
@@ -37,4 +37,16 @@ export interface Sealing {
     readonly bound: Bytes;
     /** The cipher it is sealed with. */
     readonly cipher?: Cipher | undefined;
+}
+
+/**
+ * The info HKDF-SHA256 derives the key of a value sealed for `purpose` with `cipher`, as the Rust
+ * crate's `Sealing::info` writes it: the purpose, and for ChaCha20-Poly1305 a zero byte and the
+ * cipher's name. One shared key and purpose so never key two algorithms, as one key is held to one
+ * algorithm (NIST SP 800-57, section 5.2). AES-256-GCM's info is the purpose alone, and the zero
+ * byte keeps a purpose that ends in the cipher's name from running into it.
+ */
+export function sealingInfo(purpose: string, cipher: Cipher): Bytes {
+    const named = utf8(purpose);
+    return cipher === 'AES-256-GCM' ? named : joined([named, Uint8Array.of(0), utf8(cipher)]);
 }

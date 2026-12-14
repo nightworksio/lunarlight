@@ -22,6 +22,7 @@ import {
     write,
 } from '../src/der.ts';
 import { naming } from '../src/error.ts';
+import { sealingInfo } from '../src/sealing.ts';
 import {
     ALGORITHMS,
     FEWEST_RSA_BITS,
@@ -898,4 +899,11 @@ describe('an Ed25519 key', () => {
         const pkcs8 = new Uint8Array(await crypto.subtle.exportKey('pkcs8', ec.privateKey));
         expect(PrivateKey.fromPkcs8(SecretBytes.of(pkcs8)).exposeEd25519Seed()).toBeUndefined();
     });
+});
+
+test('each cipher a value is sealed with derives a key of its own', () => {
+    const text = (bytes: Bytes) => new TextDecoder().decode(bytes);
+    expect(text(sealingInfo('token', 'AES-256-GCM'))).toBe('token');
+    expect(text(sealingInfo('token', 'ChaCha20-Poly1305'))).toBe('token\0ChaCha20-Poly1305');
+    expect(sealingInfo('', 'AES-256-GCM')).toEqual(new Uint8Array());
 });

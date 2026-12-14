@@ -165,8 +165,11 @@ keyOf(fromHttp('rsa-pss-sha512') ?? 'RsaPssSha512'); // 'rsa'
   answers `undefined`, so a value has one spelling.
 - `Sealing` is what a value is sealed for, its purpose and the data it is
   bound to, and the `Cipher` it is sealed with: `'AES-256-GCM'`, where it
-  names none, or `'ChaCha20-Poly1305'` (`CIPHERS`, `cipherNamed`). The
-  adapter package seals and opens the value.
+  names none, or `'ChaCha20-Poly1305'` (`CIPHERS`, `cipherNamed`).
+  `sealingInfo` is the info HKDF-SHA256 derives the key with: the purpose,
+  and for ChaCha20-Poly1305 a zero byte and the cipher's name, so one key
+  never seals under two algorithms. The adapter package seals and opens
+  the value.
 - `password.PasswordHash` is a password's hash as other programs write and
   read it: Argon2id in the PHC string format, bcrypt in its modular crypt
   form (`$2b$`, and `$2a$` and `$2y$` read and written back as they were),
