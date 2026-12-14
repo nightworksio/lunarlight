@@ -19,7 +19,9 @@
 //! "now" }`, with the issuer's keys as it publishes them, and `issuers` the
 //! names the issuer calls itself by, Google's where it is left out. An ID
 //! token is checked by [`check_id_token`], and screened with no key by
-//! [`screen_id_token`], in a build with `webhook-id-token`.
+//! [`screen_id_token`], and the token Microsoft's Bot Framework sends with
+//! an activity by [`check_bot_framework`], in a build with
+//! `webhook-id-token`.
 //!
 //! A [`Verified`] delivery is accepted once by [`Verified::once`], which
 //! asks the host's store whether it has seen the delivery, through the
@@ -57,7 +59,9 @@ mod id_token;
 mod sign;
 
 #[cfg(feature = "webhook-id-token")]
-pub use id_token::{IdToken, check_id_token, is_token_algorithm, screen_id_token};
+pub use id_token::{
+    IdToken, check_bot_framework, check_id_token, is_token_algorithm, screen_id_token,
+};
 #[cfg(feature = "webhook-sign")]
 pub use sign::{refused_to_sign, sign};
 

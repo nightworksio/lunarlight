@@ -23,15 +23,30 @@
 //! [`screen_id_token`] holds a token to its rules with no key, for a host
 //! that fetches the issuer's keys for each token: the same request, with no
 //! `jwks`.
+//!
+//! [`check_bot_framework`] checks the token Microsoft's Bot Framework sends
+//! with an activity a channel posts to a bot, under the framework's rules:
+//!
+//! ```text
+//! { "headers": [["Authorization", "Bearer eyJ…"]], "jwks": { "keys": […] },
+//!   "cloud": "public", "app_id": "b07f…", "channel": "msteams",
+//!   "now": "2026-01-01T00:00:00Z" }
+//! ```
+//!
+//! `cloud` is `public` or `us_government`, and `public` where it is left
+//! out. The keys are the framework's set as it publishes it, and the token
+//! is checked with those endorsed for `channel` alone; keys left out, or
+//! `null`, are none.
 
 use std::collections::BTreeMap;
 use std::time::Duration;
 
 use jiff::Timestamp;
 use lunarlight_crypto::{Algorithm, JwkSet};
+use lunarlight_http::Headers;
 use lunarlight_secret::Secret;
 use lunarlight_webhook::Refused;
-use lunarlight_webhook::openid::{ALGORITHMS, Rules};
+use lunarlight_webhook::openid::{ALGORITHMS, BotFramework, Rules};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -225,6 +240,48 @@ pub fn screen_id_token(request: &str) -> Result<String, Failure> {
     Ok(written(
         &json!({ "issuer": screened.issuer(), "key_id": screened.key_id() }),
     ))
+}
+
+/// A delivery the Bot Framework sent, as JSON describes it.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Framed {
+    #[serde(default)]
+    headers: Vec<(String, String)>,
+    jwks: Option<Value>,
+    cloud: Option<String>,
+    app_id: String,
+    channel: String,
+    now: Timestamp,
+}
+
+/// Checks the token the Bot Framework sent with the delivery `request`
+/// describes, under the rules of its cloud for its bot, with the keys of
+/// its set endorsed for its channel.
+///
+/// # Errors
+///
+/// A [`Failure`] of the kind of the refusal, or of kind `request` where
+/// `request` cannot be read or names a cloud there is none of.
+pub fn check_bot_framework(request: &str) -> Result<IdToken, Failure> {
+    let framed: Framed = read(request)?;
+    let cloud = match framed.cloud.as_deref() {
+        None => BotFramework::Public,
+        Some(name) => BotFramework::named(name).ok_or_else(|| {
+            Failure::new(
+                Failure::REQUEST,
+                format_args!("no cloud of the Bot Framework is named {name:?}"),
+            )
+        })?,
+    };
+    let set = framed.jwks.unwrap_or_default().to_string();
+    let keys = BotFramework::endorsed(set.as_bytes(), &framed.channel)
+        .map_err(|refused| refusal(&refused))?;
+    let headers = Headers::received(framed.headers);
+    let verifier = verifier();
+    let clock = At(framed.now);
+    let checked = cloud.verify(&verifier, &headers, &framed.app_id, &keys, &clock);
+    at_once(checked, |refused| refusal(&refused)).map(IdToken)
 }
 
 /// An ID token that was checked. What it says is asked for, and never
@@ -500,5 +557,80 @@ mod profiles {
         let failure = check_id_token(&held.to_string()).unwrap_err();
         assert_eq!(failure.kind, "outside_tolerance");
         assert_eq!(failure.detail["timing"], "no_issue");
+    }
+}
+
+#[cfg(test)]
+mod bot_framework {
+    use serde_json::{Value, json};
+
+    use super::check_bot_framework;
+
+    /// The delivery of the vector `name` of `bot-framework/`, as the bridge
+    /// reads one.
+    fn request(text: &str) -> Value {
+        let vector: Value = serde_json::from_str(&text.replace("<>", "")).unwrap();
+        let input = &vector["input"];
+        let mut request = input["bot_framework"].clone();
+        request["headers"] = input["headers"].clone();
+        request["now"] = input["now"].clone();
+        request
+    }
+
+    fn accepted() -> Value {
+        request(include_str!("../../../../vectors/webhook/bot-framework/accepted.json"))
+    }
+
+    #[test]
+    fn a_token_is_checked_and_what_it_says_is_written() {
+        let token = check_bot_framework(&accepted().to_string()).unwrap();
+        let said: Value = serde_json::from_str(&token.said()).unwrap();
+        assert_eq!(said["issuer"], "https://api.botframework.com");
+        assert_eq!(said["subject"], Value::Null);
+        assert_eq!(said["proven"]["proof"], "presented");
+        assert_eq!(
+            token.claim("serviceUrl").as_deref(),
+            Some("https://smba.trafficmanager.net/emea/")
+        );
+        let shown = format!("{token:?}");
+        assert!(!shown.contains("smba"), "{shown}");
+    }
+
+    #[test]
+    fn its_cloud_its_bot_and_its_channel_are_handed_on() {
+        let kind = |changes: Value| {
+            let mut request = accepted();
+            for (name, value) in changes.as_object().unwrap() {
+                request[name] = value.clone();
+            }
+            check_bot_framework(&request.to_string())
+                .map(|_| ())
+                .map_err(|failure| failure.kind)
+        };
+        assert_eq!(kind(json!({ "cloud": "public" })), Ok(()));
+        assert_eq!(kind(json!({ "cloud": "us_government" })), Err("wrong_issuer"));
+        assert_eq!(kind(json!({ "app_id": "another-bot" })), Err("wrong_audience"));
+        assert_eq!(kind(json!({ "channel": "webchat" })), Err("unknown_key"));
+        assert_eq!(kind(json!({ "jwks": null })), Err("unusable_key"));
+        assert_eq!(kind(json!({ "jwks": [] })), Err("unusable_key"));
+        assert_eq!(kind(json!({ "headers": [] })), Err("missing"));
+        let late = json!({ "now": "2027-01-15T09:05:00Z" });
+        assert_eq!(kind(late), Err("outside_tolerance"));
+        assert_eq!(kind(json!({ "now": "2027-01-15T09:04:59Z" })), Ok(()));
+        for request in [
+            json!({ "cloud": "moon" }),
+            json!({ "cloud": "Public" }),
+            json!({ "more": 1 }),
+            json!({ "channel": 1 }),
+        ] {
+            assert_eq!(kind(request.clone()), Err("request"), "{request}");
+        }
+        // Keys left out are none.
+        let mut bare = accepted();
+        bare.as_object_mut().unwrap().remove("jwks");
+        let failure = check_bot_framework(&bare.to_string()).unwrap_err();
+        assert_eq!(failure.kind, "unusable_key");
+        let failure = check_bot_framework(&json!({ "cloud": "moon" }).to_string()).unwrap_err();
+        assert_eq!(failure.kind, "request");
     }
 }
