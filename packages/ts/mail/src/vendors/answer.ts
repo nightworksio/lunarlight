@@ -3,7 +3,7 @@
 // code for the refusal, and the rest only as an excerpt with every credential withheld: a
 // provider's message may repeat an address, a header or a key it was sent.
 
-import { textOf, utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-bytes';
 import {
     type CallError,
     type HttpResponse,
@@ -12,7 +12,13 @@ import {
     retryAfterOf,
     succeeded,
 } from '@nightworksio/lunarlight-http';
-import { type Json, JsonNumber, JsonObject, Limits, parse } from '@nightworksio/lunarlight-json';
+import {
+    type Json,
+    JsonNumber,
+    JsonObject,
+    Limits,
+    parseObject,
+} from '@nightworksio/lunarlight-json';
 
 import { type Provider, VendorError, type VendorKind } from './error.ts';
 
@@ -89,13 +95,10 @@ export function read(provider: Provider, response: HttpResponse): Sent {
  * named twice is read as the first by some readers and the last by others.
  */
 function objectOf(body: Uint8Array): JsonObject | undefined {
-    const text = textOf(body);
-    if (text === undefined) {
-        return undefined;
-    }
     try {
-        const value = parse(text, new Limits().bytes(MOST_ANSWER_BYTES).depth(MOST_DEPTH)).value();
-        return value instanceof JsonObject ? value : undefined;
+        const limits = new Limits().bytes(MOST_ANSWER_BYTES).depth(MOST_DEPTH);
+        // An object, which `parseObject` reads alone, is read as a `JsonObject`.
+        return parseObject(body, limits).value() as JsonObject;
     } catch {
         return undefined;
     }
