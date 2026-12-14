@@ -6,6 +6,7 @@ import {
     type Bytes,
     base64 as padded,
     fromBase64 as strict,
+    fromHex as digits,
     hex as lower,
 } from '@nightworksio/lunarlight-bytes';
 
@@ -33,12 +34,5 @@ export function hex(bytes: Uint8Array): string {
  * holds anything else: an odd digit, `0x`, a space or a separator.
  */
 export function fromHex(text: string): Bytes | undefined {
-    if (text.length % 2 !== 0 || !/^[0-9A-Fa-f]*$/u.test(text)) {
-        return undefined;
-    }
-    const bytes = new Uint8Array(text.length / 2);
-    bytes.forEach((_, at) => {
-        bytes[at] = Number.parseInt(text.slice(2 * at, 2 * at + 2), 16);
-    });
-    return bytes;
+    return digits(text);
 }
