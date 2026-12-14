@@ -45,16 +45,36 @@ header() {
   rm -f "$fresh"
 }
 
+# The flags every library is built with, as cargo reads them: a warning
+# fails the build, and a path a panic names is said from a neutral root, so
+# a library names neither the machine nor whoever built it: the crates
+# cargo fetched, the toolchain's own sources, and this checkout. The
+# module Go embeds is one of them, and is released.
+remapped() {
+  local cargo_home sysroot flags
+  cargo_home="${CARGO_HOME:-${HOME}/.cargo}"
+  sysroot="$(rustc --print sysroot)"
+  flags="$(printf '%s\x1f' \
+    "-Dwarnings" \
+    "--remap-path-prefix=${cargo_home}=/cargo" \
+    "--remap-path-prefix=${sysroot}=/rust" \
+    "--remap-path-prefix=$(pwd)=/lunarlight")"
+  CARGO_ENCODED_RUSTFLAGS="${flags%$'\x1f'}"
+  export CARGO_ENCODED_RUSTFLAGS
+}
+
 # The crate is an rlib for the workspace, so that no build of the workspace
 # links a library it does not use; each library is asked for here.
 native() {
-  RUSTFLAGS="-D warnings" cargo rustc --locked -p lunarlight-c --release --crate-type cdylib
-  RUSTFLAGS="-D warnings" cargo rustc --locked -p lunarlight-c --release --crate-type staticlib
+  remapped
+  cargo rustc --locked -p lunarlight-c --release --crate-type cdylib
+  cargo rustc --locked -p lunarlight-c --release --crate-type staticlib
 }
 
 wasm() {
   local module=target/wasm32-unknown-unknown/release/lunarlight_c.wasm
-  RUSTFLAGS="-D warnings" cargo rustc --locked -p lunarlight-c --release \
+  remapped
+  cargo rustc --locked -p lunarlight-c --release \
     --target wasm32-unknown-unknown --crate-type cdylib
   # The import section is section 2 of a module, and holds a count before
   # its imports; a module with none has no such section or a count of 0.
