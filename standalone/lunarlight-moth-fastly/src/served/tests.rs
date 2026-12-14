@@ -108,7 +108,7 @@ fn a_request_is_routed_by_the_path_of_its_url() {
     assert_eq!(answer(&Method::DELETE, "/started", NONE).status(), 405);
     let response = answer(&Method::HEAD, "/started", NONE);
     assert_eq!(response.status(), 200);
-    assert!(response.body().is_empty());
+    assert_eq!(response.body(), b"");
 }
 
 #[test]

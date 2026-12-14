@@ -35,7 +35,7 @@ fn each_is_answered_with_its_status_and_no_body() {
         assert_eq!(unserved.common().status(), status, "{unserved}");
         let response = unserved.response();
         assert_eq!(response.status(), status, "{unserved}");
-        assert!(response.body().is_empty());
+        assert_eq!(response.body(), b"");
         assert!(response.headers().is_empty());
     }
 }

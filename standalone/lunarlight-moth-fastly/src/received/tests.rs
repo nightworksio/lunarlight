@@ -61,7 +61,7 @@ fn a_url_that_is_no_uri_is_refused() {
     for url in [
         "",
         "https://notes.example/a b",
-        "https://notes.example/\u{e9}",
+        "https://notes.example/\u{7f}",
     ] {
         let received = Received {
             method: &Method::GET,
@@ -75,6 +75,20 @@ fn a_url_that_is_no_uri_is_refused() {
             "{url:?}"
         );
     }
+}
+
+#[test]
+fn a_url_past_ascii_is_read_as_it_is() {
+    // The `http` crate reads a character past ASCII in a path as the
+    // clients that send one unencoded write it, as `httparse` does.
+    let received = received(
+        &Method::GET,
+        "https://notes.example/caf\u{e9}",
+        &[],
+        &b""[..],
+    );
+    let request = received.request(None).ok().unwrap();
+    assert_eq!(request.uri().path(), "/caf\u{e9}");
 }
 
 #[test]
