@@ -684,7 +684,9 @@ lunarlight/
   `markdown` (`parse` in every combination of its options, front matter
   read and one field written back, `chat` over every kind of profile, a
   text cut into parts that each fit, and HTML read into its three forms),
-  two of `json` (`parse` against `serde_json`, and every edit read again),
+  three of `json` (`parse` against `serde_json`, every edit read again,
+  and any text read as JSON-RPC requests and answers, each refusal
+  answered to its id and each request written again reading as itself),
   two of `xml` (`xml_parse`, any text read with each of its options as XML
   and as HTML, every part where it says, a text and a value written again
   through `Escape` reading as they said, and any text escaped reading back

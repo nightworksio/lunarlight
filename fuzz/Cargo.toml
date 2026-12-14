@@ -201,6 +201,15 @@ test = false
 doc = false
 bench = false
 
+# Any text read as JSON-RPC requests and answers, each refusal within the
+# text and answered, and each request written again reading as itself.
+[[bin]]
+name = "json_rpc"
+path = "fuzz_targets/json_rpc.rs"
+test = false
+doc = false
+bench = false
+
 # `redact::Stream`, fed the text in arbitrary pieces, against `Redactor::text`
 # over the whole of it.
 [[bin]]
