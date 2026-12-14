@@ -34,6 +34,12 @@
 //!   rows a statement changed itself, of SQLite's counts; and the refusal
 //!   of a column that holds a fraction, for every backend over SQLite to
 //!   read alike.
+//! - [`postgres`], which of Postgres's failures may work the next time, by
+//!   the class of its SQLSTATE; the words an error is told by in place of
+//!   what may quote a value, with what the server said kept beside them;
+//!   how many parameters a statement has, counted in its text; and the
+//!   refusal of a column of a type no value holds, for every backend over
+//!   Postgres to read alike.
 //! - [`names`], the name of the item at a key, for every backend whose
 //!   store names an item by one text, so that each reads and writes its
 //!   names alike, and a name another program wrote otherwise is no key.
@@ -94,6 +100,7 @@ mod migrate;
 pub mod names;
 #[cfg(feature = "pieces")]
 mod pieced;
+pub mod postgres;
 #[cfg(feature = "problem")]
 mod problem;
 mod records;

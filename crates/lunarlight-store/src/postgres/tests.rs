@@ -1,0 +1,131 @@
+use super::*;
+use crate::{FailedKind, Value};
+
+#[test]
+fn an_error_of_a_class_about_the_moment_may_work_later() {
+    for sqlstate in [
+        "08006", "08001", "40001", "40P01", "53300", "55P03", "57014", "57P01", "58030",
+    ] {
+        assert!(may_work_later(sqlstate), "{sqlstate}");
+        assert_eq!(told(sqlstate, "why").failed(), FailedKind::Unavailable);
+    }
+    for sqlstate in ["23505", "22P02", "42601", "42P01", "25P02", "0A000", "", "4"] {
+        assert!(!may_work_later(sqlstate), "{sqlstate}");
+        assert_eq!(told(sqlstate, "why").failed(), FailedKind::Refused);
+    }
+    assert_eq!(told("23505", "error 23505").reason(), "error 23505");
+}
+
+#[test]
+fn an_error_is_named_by_its_code_and_its_constraint() {
+    assert_eq!(named("22P02", None), "error 22P02");
+    assert_eq!(
+        named("23505", Some("notes_pkey")),
+        "error 23505 of the constraint notes_pkey"
+    );
+}
+
+/// What a server says of a key that is there already.
+fn duplicate() -> ServerError {
+    ServerError {
+        severity: "ERROR".to_owned(),
+        sqlstate: "23505".to_owned(),
+        message: "duplicate key value violates unique constraint \"notes_pkey\"".to_owned(),
+        detail: Some("Key (email)=(ada@example.com) already exists.".to_owned()),
+        hint: Some("ada@example.com is taken".to_owned()),
+        constraint: Some("notes_pkey".to_owned()),
+    }
+}
+
+#[test]
+fn what_the_server_said_is_kept_and_its_code_told() {
+    let server = duplicate();
+    assert_eq!(server.named(), "error 23505 of the constraint notes_pkey");
+    let error = server.told(server.named());
+    assert_eq!(error.failed(), FailedKind::Refused);
+    assert_eq!(error.reason(), "error 23505 of the constraint notes_pkey");
+    let said = error.said().unwrap();
+    assert_eq!(said.message().expose(), &server.message);
+    assert_eq!(said.severity(), Some("ERROR"));
+    assert_eq!(said.sqlstate(), Some("23505"));
+    assert_eq!(
+        said.detail().map(|detail| detail.expose().as_str()),
+        server.detail.as_deref()
+    );
+    assert_eq!(
+        said.hint().map(|hint| hint.expose().as_str()),
+        server.hint.as_deref()
+    );
+    assert_eq!(said.constraint(), Some("notes_pkey"));
+
+    let bare = ServerError {
+        severity: "FATAL".to_owned(),
+        sqlstate: "57P01".to_owned(),
+        message: "terminating connection due to administrator command".to_owned(),
+        detail: None,
+        hint: None,
+        constraint: None,
+    };
+    let error = bare.told(bare.named());
+    assert_eq!(error.failed(), FailedKind::Unavailable);
+    let said = error.said().unwrap();
+    assert_eq!(
+        (said.detail(), said.hint(), said.constraint()),
+        (None, None, None)
+    );
+}
+
+#[test]
+fn what_may_quote_a_value_is_not_shown() {
+    let server = duplicate();
+    let shown = format!("{server:?} {:?}", server.told(server.named()));
+    assert!(!shown.contains("ada@example.com"), "{shown}");
+    assert!(!shown.contains("duplicate key"), "{shown}");
+    assert!(shown.contains("23505"), "{shown}");
+    assert!(shown.contains("notes_pkey"), "{shown}");
+}
+
+#[test]
+fn a_statement_is_given_as_many_values_as_it_has_parameters() {
+    let insert = "INSERT INTO notes (id, body) VALUES ($1, $2)";
+    let two = || vec![Value::Integer(1), Value::Text("$3".to_owned())];
+    let fine = [
+        Statement::change("SELECT '$1'", vec![]),
+        Statement::change(insert, two()),
+    ];
+    assert_eq!(checked(&fine), Ok(()));
+    let short = [
+        Statement::change(insert, two()),
+        Statement::change(insert, vec![Value::Null]),
+    ];
+    let error = checked(&short).unwrap_err();
+    assert_eq!(error.failed(), FailedKind::Refused);
+    assert_eq!(
+        error.reason(),
+        "statement 2: it has 2 parameters and was given 1 values"
+    );
+    let long = [Statement::query("SELECT 1", vec![Value::Null])];
+    let error = checked(&long).unwrap_err();
+    assert_eq!(
+        error.reason(),
+        "statement 1: it has 0 parameters and was given 1 values"
+    );
+    assert_eq!(bound(3, 3), Ok(()));
+    assert_eq!(
+        bound(1, 0).map_err(|error| error.reason().to_owned()),
+        Err("it has 1 parameters and was given 0 values".to_owned())
+    );
+}
+
+#[test]
+fn a_column_of_a_type_no_value_holds_is_refused_and_named() {
+    let error = typed(1, "price", "numeric");
+    assert_eq!(error.failed(), FailedKind::Refused);
+    assert_eq!(
+        error.reason(),
+        "a column is of the type numeric; cast it to text in the statement"
+    );
+    let column = error.said().and_then(Said::column).unwrap();
+    assert_eq!((column.index, column.name.as_str()), (1, "price"));
+    assert_eq!(column.held, Unreadable::Type("numeric".to_owned()));
+}
