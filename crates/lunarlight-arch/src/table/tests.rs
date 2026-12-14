@@ -436,7 +436,10 @@ fn moth_s_core_and_features_are_core_crates_and_its_hosts_are_hosts() {
     }
     for row in moth() {
         assert!(TABLE.in_framework(row.name), "{}", row.name);
-        assert_eq!(row.bans, Bans::Workspace, "{}", row.name);
+        // A host whose test starts the runtime it serves in lifts the one
+        // ban that keeps a process from being started.
+        let started = row.role == Role::Host && row.bans == Bans::Lifts(&["std::process::Command"]);
+        assert!(row.bans == Bans::Workspace || started, "{}", row.name);
         assert!(!row.unsafe_allowed, "{}", row.name);
         assert!(!row.stops_allowed, "{}", row.name);
         assert_eq!(row.readme, Readme::CrateDoc, "{}", row.name);
@@ -447,8 +450,9 @@ fn moth_s_core_and_features_are_core_crates_and_its_hosts_are_hosts() {
 
 /// ADR-0012, decision 4: every crate of Moth keeps its own list of the
 /// outside crates it may name, in order and naming no crate of the table,
-/// and only a host's names a runtime. No crate of the kit keeps one: a
-/// core crate of the kit is held to its layer's.
+/// and only a host's names a runtime. No core crate of the kit keeps one:
+/// it is held to its layer's. An adapter of the kit may, which holds it to
+/// that list where it would be held to none.
 #[test]
 fn every_crate_of_moth_lists_its_outside_crates_and_only_a_host_a_runtime() {
     for row in moth() {
@@ -504,10 +508,16 @@ fn every_crate_of_moth_lists_its_outside_crates_and_only_a_host_a_runtime() {
     assert!(
         COMPONENTS
             .iter()
-            .filter(|row| !FRAMEWORK.contains(&row.layer))
+            .filter(|row| !FRAMEWORK.contains(&row.layer) && row.role == Role::Core)
             .all(|row| row.outside.is_none()),
-        "a crate of the kit is held to its layer's list, or to none"
+        "a core crate of the kit is held to its layer's list"
     );
+    let kept: Vec<&str> = COMPONENTS
+        .iter()
+        .filter(|row| !FRAMEWORK.contains(&row.layer) && row.outside.is_some())
+        .map(|row| row.name)
+        .collect();
+    assert_eq!(kept, ["lunarlight-aws-lambda", "lunarlight-egress-fastly"]);
 }
 
 /// A host of Moth is built in CI for the target it runs on, which the table
