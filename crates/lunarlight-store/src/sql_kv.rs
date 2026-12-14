@@ -6,7 +6,9 @@
 //! name of the store a row belongs to, the name of its key, its value, and
 //! its versionstamp in two columns, an epoch and a version. Several stores
 //! share the table, each by its own name, which is bound to each statement
-//! as a value and is never part of one.
+//! as a value and is never part of one. A value is bytes, a `BLOB` in
+//! SQLite and a `BYTEA` in Postgres, so a connection made to read no bytes
+//! refuses every value it is asked for.
 //!
 //! A key is named as `names` names it, each part closed by `~` and written
 //! in letters, digits, `-` and `_` alone, so the names of the keys under a
