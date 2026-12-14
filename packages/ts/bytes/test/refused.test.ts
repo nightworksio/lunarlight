@@ -37,6 +37,14 @@ test('a line counted without a lone return ends at `\n` alone, `\r\n` once', () 
     expect(lineAt(utf8('a\rb'), 2)).toBe(2);
 });
 
+test('a refusal on a line counts it by the line ends of its format', () => {
+    const on = (text: string, at: number): number =>
+        new RefusedOnLine('wrong', 'no', utf8(text), at, 'newline').line;
+    // A lone return is a character of its line, and a return and a line feed end one, once.
+    expect([on('a\rb', 2), on('a\r\nb', 3), on('\r\r\n\n', 4)]).toEqual([1, 2, 3]);
+    expect(new RefusedOnLine('wrong', 'no', utf8('a\rb'), 2, 'all').line).toBe(2);
+});
+
 test('a refusal on a line says its kind, the byte and the line, and never the text', () => {
     const refused = new RefusedOnLine('secret', 'the text holds a secret', utf8('a\nkey'), 3);
     expect([refused.kind, refused.at, refused.line, refused.message]).toEqual([

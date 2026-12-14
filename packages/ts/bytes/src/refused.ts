@@ -22,10 +22,11 @@ export class RefusedAt<K extends string> extends Error {
  * A reader's refusal of a text at a byte of it and on the line that byte is on, the shape of the
  * Rust crate `lunarlight-lines`' `Refusal`, which each reader of a format with lines names its
  * error: the kind, by the name it has in every language, the byte, counted from 0 in the text's
- * UTF-8, and its line, counted from 1, a line ending at `\n`, `\r\n` or `\r`. Its message is
- * `line 3: ` and the sentence that says why, and never quotes the text, which may hold anything its
- * author wrote, a credential included. Each reader's error extends it, with the name of its own
- * class and the kinds it names.
+ * UTF-8, and its line, counted from 1 by the line ends of the reader's format, as `lines`' `Ends`
+ * names them: `all`, `\n`, `\r\n` and a lone `\r`, or `newline`, `\n` and `\r\n` alone. Its
+ * message is `line 3: ` and the sentence that says why, and never quotes the text, which may hold
+ * anything its author wrote, a credential included. Each reader's error extends it, with the name
+ * of its own class, the kinds it names and the line ends of its format.
  */
 export class RefusedOnLine<K extends string> extends Error {
     /** The kind's name, the same in every language. */
@@ -35,9 +36,18 @@ export class RefusedOnLine<K extends string> extends Error {
     /** The line the byte is on, from 1. */
     readonly line: number;
 
-    /** The refusal of the kind `kind`, said by `says`, at the byte `at` of `bytes`. */
-    constructor(kind: K, says: string, bytes: Uint8Array, at: number) {
-        const line = lineAt(bytes, at);
+    /**
+     * The refusal of the kind `kind`, said by `says`, at the byte `at` of `bytes`, on the line
+     * `ends` counts it on.
+     */
+    constructor(
+        kind: K,
+        says: string,
+        bytes: Uint8Array,
+        at: number,
+        ends: 'all' | 'newline' = 'all',
+    ) {
+        const line = lineAt(bytes, at, ends === 'all');
         super(`line ${line}: ${says}`);
         this.kind = kind;
         this.at = at;

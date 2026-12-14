@@ -65,8 +65,9 @@ the Rust crates do:
 - `RefusedAt` and `RefusedOnLine`: what a reader's error extends, a
   refusal of a text at a byte of it, and at a byte and the line it is on,
   as the Rust crate `lunarlight-lines`' `Refusal` says it: its kind, the
-  byte, the line, and a sentence that never quotes the text. `lineAt` is
-  that count of a line from bytes, which `lines` answers too.
+  byte, the line, counted by the line ends of the reader's format, and a
+  sentence that never quotes the text. `lineAt` is that count of a line
+  from bytes, which `lines` answers too.
 - `debugQuoted`: a text quoted as Rust's `{:?}` writes a string, which is how
   a message of every language quotes what it refuses, such as a name there is
   not. A value written for a log or a terminal is `shown` of
