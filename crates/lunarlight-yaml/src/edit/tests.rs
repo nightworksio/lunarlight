@@ -18,17 +18,17 @@ fn put_in(text: &str, path: &str, value: Scalar<'_>) -> Result<String, &'static 
 /// A configuration a person keeps, with a comment for every setting.
 const KEPT: &str = "\
 # Where each curator is reached.
-sonarr:
+app-x:
   main:
-    base_url: http://sonarr:8989 # the address inside the stack
+    base_url: http://app-x:8001 # the address inside the stack
     api_key: old
     include:
-      - template: sonarr-quality-definition-series
+      - template: app-x-defaults
 
 # Film.
-radarr:
+app-y:
   main:
-    base_url: 'http://radarr:7878'
+    base_url: 'http://app-y:8002'
     api_key: \"old\"
 ";
 
@@ -36,29 +36,29 @@ radarr:
 fn a_value_set_changes_its_own_bytes_and_no_others() {
     let written = set_in(
         KEPT,
-        "sonarr.main.base_url",
-        Scalar::Text("http://other:8989"),
+        "app-x.main.base_url",
+        Scalar::Text("http://other:8001"),
     )
     .unwrap();
     assert_eq!(
         written,
-        KEPT.replace("http://sonarr:8989 #", "http://other:8989 #"),
+        KEPT.replace("http://app-x:8001 #", "http://other:8001 #"),
         "the comment after the value stays on its line"
     );
-    let written = set_in(KEPT, "sonarr.main.api_key", Scalar::Text("new")).unwrap();
+    let written = set_in(KEPT, "app-x.main.api_key", Scalar::Text("new")).unwrap();
     assert_eq!(written, KEPT.replacen("api_key: old", "api_key: new", 1));
 }
 
 #[test]
 fn a_quoted_value_stays_in_its_quotes() {
-    let written = set_in(KEPT, "radarr.main.base_url", Scalar::Text("http://it's:1")).unwrap();
+    let written = set_in(KEPT, "app-y.main.base_url", Scalar::Text("http://it's:1")).unwrap();
     assert!(
         written.contains("base_url: 'http://it''s:1'\n"),
         "{written}"
     );
-    let written = set_in(KEPT, "radarr.main.api_key", Scalar::Text("a\"b")).unwrap();
+    let written = set_in(KEPT, "app-y.main.api_key", Scalar::Text("a\"b")).unwrap();
     assert!(written.contains("api_key: \"a\\\"b\"\n"), "{written}");
-    let written = set_in(KEPT, "radarr.main.base_url", Scalar::Text("two\nlines")).unwrap();
+    let written = set_in(KEPT, "app-y.main.base_url", Scalar::Text("two\nlines")).unwrap();
     assert!(written.contains("base_url: \"two\\nlines\"\n"), "{written}");
 }
 
@@ -275,16 +275,16 @@ fn the_path_is_looked_for_past_values_beside_it() {
 
 #[test]
 fn a_key_put_is_added_after_the_last_member_of_its_mapping() {
-    let written = put_in(KEPT, "sonarr.main.quality", Scalar::Text("web")).unwrap();
+    let written = put_in(KEPT, "app-x.main.quality", Scalar::Text("web")).unwrap();
     assert_eq!(
         written,
         KEPT.replace(
-            "      - template: sonarr-quality-definition-series\n",
-            "      - template: sonarr-quality-definition-series\n    quality: web\n"
+            "      - template: app-x-defaults\n",
+            "      - template: app-x-defaults\n    quality: web\n"
         )
     );
-    let written = put_in(KEPT, "lidarr.main.api_key", Scalar::Text("k")).unwrap();
-    assert_eq!(written, format!("{KEPT}lidarr:\n  main:\n    api_key: k\n"));
+    let written = put_in(KEPT, "app-z.main.api_key", Scalar::Text("k")).unwrap();
+    assert_eq!(written, format!("{KEPT}app-z:\n  main:\n    api_key: k\n"));
 }
 
 #[test]
