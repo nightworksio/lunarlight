@@ -205,6 +205,12 @@ fn each_verdict_and_kind_has_its_name() {
         assert_eq!(AsideKind::named(kind.name()), Some(kind));
     }
     assert_eq!(AsideKind::named("dead"), None);
+    let kinds = [
+        Failure::again("down").kind(),
+        Failure::after("limited", SECOND).kind(),
+        Failure::never("gone").kind(),
+    ];
+    assert_eq!(kinds, ["again", "after", "never"]);
 }
 
 #[test]

@@ -203,6 +203,18 @@ impl Failure {
         }
     }
 
+    /// Its kind, in `snake_case`, named as the constructor that makes it:
+    /// `again` where it passes after the queue's wait, `after` where it
+    /// names its own, and `never` where it will never pass.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        match self.again {
+            Again::Backoff => "again",
+            Again::After(_) => "after",
+            Again::Never => "never",
+        }
+    }
+
     /// Why the work was not done, with every credential in it withheld.
     #[must_use]
     pub fn reason(&self) -> &str {
