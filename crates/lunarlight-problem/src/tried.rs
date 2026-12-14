@@ -55,11 +55,7 @@ impl Retry {
     /// it twice as long, unspread and held to [`LONGEST`](Self::LONGEST).
     pub const DEFAULT: Self = Self {
         attempts: 3,
-        backoff: Backoff {
-            first: Self::FIRST,
-            longest: Self::LONGEST,
-            jitter: false,
-        },
+        backoff: Backoff::new(Self::FIRST, Self::LONGEST),
     };
 
     /// How long to wait before trying again, where `attempt` is how many
