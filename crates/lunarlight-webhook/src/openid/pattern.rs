@@ -32,7 +32,7 @@ mod tests {
     fn a_star_stays_within_its_part_and_case_counts() {
         for (claim, matched) in [
             ("org/x", true),
-            ("org/plugin-sonarr", true),
+            ("org/plugin-x", true),
             ("org/", true),
             ("org/a/b", false),
             ("org-evil/x", false),
