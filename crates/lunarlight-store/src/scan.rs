@@ -19,6 +19,13 @@
 //! but a name in brackets, which ends at its first `]`. A quote or a
 //! comment that is not closed runs to the end of the text.
 //!
+//! SQLite reads a parameter begun by `$`, `@`, `:` or `#` as a name of
+//! Tcl's: the characters of a name, with `::` among them, and after those a
+//! `(` that runs to the first `)`, whatever it holds but space. So in
+//! `$a(') ; SELECT 2`, the quote and the end are the parameter's, and
+//! nothing opens a string there; a scanner that read them otherwise would
+//! hold that text to be one statement where SQLite runs two.
+//!
 //! The scanner reads what it is given and never fails: a text that is no
 //! SQL is read as tokens all the same, and what it says of one is what the
 //! database would find where it read that text so.
@@ -44,7 +51,8 @@ pub enum Kind<'a> {
     /// digits write. It is how Postgres numbers its parameters; SQLite
     /// reads it as a parameter named so, and numbers it by its place among
     /// the names, so a statement that counts on its number is handed
-    /// [`numbered`] text.
+    /// [`numbered`] text. In SQLite's, nothing of a name follows the
+    /// digits: `$1a` and `$1(x)` are names of their own, and [`Kind::Other`].
     Dollar(usize),
     /// `?` and digits, SQLite's numbered parameter, with that number. In
     /// Postgres a `?` is an operator, and a `?` with no digits is a
@@ -120,7 +128,8 @@ impl<'a> Tokens<'a> {
             '\'' | '"' => (Kind::Other, quoted(self.rest, first, false)),
             '`' if !postgres => (Kind::Other, quoted(self.rest, '`', false)),
             '[' if !postgres => (Kind::Other, quoted(self.rest, ']', false)),
-            '$' => dollar(self.rest, postgres),
+            '$' if postgres => dollar(self.rest),
+            '$' | '@' | ':' | '#' if !postgres => variable(self.rest),
             '?' if !postgres => question(self.rest),
             _ if starts_a_word(first) || first.is_ascii_digit() => {
                 let (word, after) = split_where(self.rest, |char| !goes_on_a_word(char));
@@ -242,11 +251,11 @@ fn quoted(text: &str, close: char, escapes: bool) -> &str {
     }
 }
 
-/// The token that `text`, which begins with `$`, begins, and what follows
-/// it: `$` and digits is a parameter in both dialects; in Postgres's, `$$`
-/// or `$tag$` opens a body that the same closes, and is text to its end.
-/// Any other `$` is a character of its own.
-fn dollar(text: &str, postgres: bool) -> (Kind<'_>, &str) {
+/// The token that `text`, which begins with `$`, begins in Postgres, and
+/// what follows it: `$` and digits is a parameter, and `$$` or `$tag$`
+/// opens a body that the same closes, and is text to its end. Any other
+/// `$` is a character of its own.
+fn dollar(text: &str) -> (Kind<'_>, &str) {
     let after = after_first(text);
     let (digits, rest) = split_where(after, |char| !char.is_ascii_digit());
     if !digits.is_empty() {
@@ -254,13 +263,61 @@ fn dollar(text: &str, postgres: bool) -> (Kind<'_>, &str) {
     }
     let (tag, rest) = split_where(after, |char| char == '$' || !goes_on_a_word(char));
     match rest.strip_prefix('$') {
-        Some(body) if postgres => {
+        Some(body) => {
             let closing = format!("${tag}$");
             let end = body.split_once(closing.as_str()).map_or("", |(_, end)| end);
             (Kind::Other, end)
         }
-        _ => (Kind::Other, after),
+        None => (Kind::Other, after),
     }
+}
+
+/// The token that `text`, which begins with `$`, `@`, `:` or `#`, begins
+/// in SQLite, and what follows it: a parameter, named by the characters of
+/// a name after it, with `::` among them, and, where one of those came
+/// first, by a `(` after them that runs to the first `)`. The `(` part may
+/// hold anything but space, a quote and an end among it. Where space comes
+/// before a `)`, or the text ends, SQLite refuses what was read up to there
+/// as no token, and reads no further, so the parameter ends there too.
+///
+/// It is [`Kind::Dollar`] where it is `$` and digits alone, and
+/// [`Kind::Other`] otherwise: SQLite reads `$1(x)` or `$1a` as one name,
+/// which [`numbered`] leaves as it is.
+fn variable(text: &str) -> (Kind<'_>, &str) {
+    let after = after_first(text);
+    let mut rest = after;
+    let mut named = false;
+    loop {
+        if rest.starts_with(goes_on_a_word) {
+            named = true;
+            rest = after_first(rest);
+        } else if let Some(more) = rest.strip_prefix("::") {
+            rest = more;
+        } else {
+            if named && rest.starts_with('(') {
+                // SQLite reads a text no further than a NUL either.
+                let ends = |char: char| char == ')' || char == '\0' || is_space(char);
+                let (_, end) = split_where(after_first(rest), ends);
+                rest = end.strip_prefix(')').unwrap_or(end);
+            }
+            break;
+        }
+    }
+    let name = after
+        .get(..after.len().saturating_sub(rest.len()))
+        .unwrap_or_default();
+    let digits = !name.is_empty() && name.bytes().all(|byte| byte.is_ascii_digit());
+    if text.starts_with('$') && digits {
+        return (Kind::Dollar(number(name)), rest);
+    }
+    (Kind::Other, rest)
+}
+
+/// Whether `char` is space to both dialects: Postgres's `[ \t\n\r\f\v]`,
+/// and what SQLite reads as space. Neither reads any character past ASCII
+/// as space, but as a character of a name.
+const fn is_space(char: char) -> bool {
+    matches!(char, ' ' | '\t' | '\n' | '\r' | '\x0b' | '\x0c')
 }
 
 /// The token that `text`, which begins with `?`, begins in SQLite, and

@@ -211,13 +211,101 @@ fn a_number_past_the_largest_names_the_largest() {
 
 #[test]
 fn a_parameter_past_ascii_is_read_whole() {
+    assert_eq!(
+        numbered("SELECT \u{e9}$1, $1\u{e9}", Dialect::Postgres).1,
+        BTreeSet::from([1])
+    );
+    // SQLite reads `$1é` as a name of its own, which no number names.
+    assert_eq!(
+        numbered("SELECT \u{e9}$1, $1\u{e9}", Dialect::Sqlite).1,
+        BTreeSet::new()
+    );
     for dialect in BOTH {
-        assert_eq!(
-            numbered("SELECT \u{e9}$1, $1\u{e9}", dialect).1,
-            BTreeSet::from([1])
-        );
         assert_eq!(highest("SELECT 1 \u{2713} $2", dialect), 2);
     }
+}
+
+#[test]
+fn a_parameter_of_sqlite_s_is_read_as_a_name_of_tcl_s() {
+    fn spans(sql: &str) -> Vec<(&str, Kind<'_>)> {
+        Tokens::new(sql, Dialect::Sqlite)
+            .map(|token| (&sql[token.start..token.end], token.kind))
+            .collect()
+    }
+    assert_eq!(
+        spans("$a(') ; x"),
+        [("$a(')", Kind::Other), (";", Kind::End), ("x", Kind::Word("x"))],
+    );
+    assert_eq!(
+        spans(":b(;) @c::d(x;y) #e $f::"),
+        [
+            (":b(;)", Kind::Other),
+            ("@c::d(x;y)", Kind::Other),
+            ("#e", Kind::Other),
+            ("$f::", Kind::Other),
+        ],
+    );
+    // `$` and digits alone is numbered, and with more of a name it is not.
+    assert_eq!(
+        spans("$12 $1a $1(x) $1::"),
+        [
+            ("$12", Kind::Dollar(12)),
+            ("$1a", Kind::Other),
+            ("$1(x)", Kind::Other),
+            ("$1::", Kind::Other),
+        ],
+    );
+    // The `(` part ends at space, a NUL or the end, short of a `)`.
+    assert_eq!(
+        spans("$a(x y)"),
+        [("$a(x", Kind::Other), ("y", Kind::Word("y")), (")", Kind::Other)],
+    );
+    assert_eq!(
+        spans("$a(x\ty"),
+        [("$a(x", Kind::Other), ("y", Kind::Word("y"))],
+    );
+    assert_eq!(
+        spans("$a(x\0;"),
+        [("$a(x", Kind::Other), ("\0", Kind::Other), (";", Kind::End)],
+    );
+    assert_eq!(spans("$a(x;"), [("$a(x;", Kind::Other)]);
+    // With no name before it, a `(` is no part of the parameter.
+    assert_eq!(
+        spans("@('x')"),
+        [
+            ("@", Kind::Other),
+            ("(", Kind::Other),
+            ("'x'", Kind::Other),
+            (")", Kind::Other),
+        ],
+    );
+    assert_eq!(
+        spans("$::(x)"),
+        [
+            ("$::", Kind::Other),
+            ("(", Kind::Other),
+            ("x", Kind::Word("x")),
+            (")", Kind::Other),
+        ],
+    );
+    // A name past ASCII is one, as SQLite reads every byte past it.
+    assert_eq!(spans(":\u{e9}(\u{2713})"), [(":\u{e9}(\u{2713})", Kind::Other)]);
+    // In Postgres each is an operator of its own.
+    let kinds: Vec<Kind<'_>> = Tokens::new(":b(;)", Dialect::Postgres)
+        .map(|token| token.kind)
+        .collect();
+    assert_eq!(
+        kinds,
+        [Kind::Other, Kind::Word("b"), Kind::Other, Kind::End, Kind::Other]
+    );
+    // SQLite is handed a name it reads as one, and no number in it.
+    assert_eq!(
+        numbered("SELECT $1(x), $2::a, $3", Dialect::Sqlite),
+        (
+            "SELECT $1(x), $2::a, ?3".to_owned(),
+            BTreeSet::from([3])
+        ),
+    );
 }
 
 #[test]

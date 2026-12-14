@@ -210,6 +210,24 @@
       ]
     },
     {
+      "why": "A parameter of SQLite's begun by $, @, : or # takes the characters of a name, :: among them, and after them a ( that runs to the first ), a quote or an end inside it included.",
+      "dialects": ["sqlite"],
+      "cases": [
+        { "text": "SELECT $a(') ; SELECT 2; --'", "statements": ["SELECT $a(')", "SELECT 2"] },
+        { "text": "SELECT :b(;) , @c(x;y), #d(';')", "statements": ["SELECT :b(;) , @c(x;y), #d(';')"] },
+        { "text": "SELECT $d::e(;)", "statements": ["SELECT $d::e(;)"] },
+        { "text": "SELECT $1(;), $2", "statements": ["SELECT $1(;), $2"] }
+      ]
+    },
+    {
+      "why": "A parameter's ( part ends at space, and one with no name before it is no part of it: SQLite refuses what it read up to there.",
+      "dialects": ["sqlite"],
+      "cases": [
+        { "text": "SELECT $a(x y); SELECT 2", "statements": ["SELECT $a(x y)", "SELECT 2"], "sqlite_refuses": true },
+        { "text": "SELECT @(';'); SELECT 2", "statements": ["SELECT @(';')", "SELECT 2"], "sqlite_refuses": true }
+      ]
+    },
+    {
       "why": "Text past ASCII is read whole.",
       "dialects": ["sqlite", "postgres"],
       "cases": [
