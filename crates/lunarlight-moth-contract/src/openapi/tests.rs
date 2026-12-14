@@ -130,6 +130,28 @@ fn a_reference_to_a_type_names_its_component() {
     assert!(!document.contains("#/$defs/"));
 }
 
+/// A note whose example holds what reads as a reference, and is data.
+struct Exemplified;
+
+impl crate::Typed for Exemplified {
+    const NAME: &'static str = "Exemplified";
+    const SCHEMA: &'static str = r##"{"type": "object", "examples": [{"$ref": "#/$defs/Note"}], "properties": {"a": {"default": {"$ref": "#/components/schemas/Note"}}}}"##;
+}
+
+#[test]
+fn a_reference_held_as_data_is_written_and_read_as_it_is() {
+    let contract = Contract::new()
+        .with(Operation::get("show", "/a").answers::<Exemplified>(200))
+        .unwrap();
+    let document = contract.openapi("A", "1");
+    assert!(
+        document.contains(r##""$ref": "#/$defs/Note""##),
+        "{document}"
+    );
+    let read = Contract::read(&document).unwrap();
+    assert_eq!(read.openapi("A", "1"), document);
+}
+
 #[test]
 fn the_operations_of_one_path_are_written_under_it_in_their_order() {
     let document = notes().openapi("Notes", "1.0.0");

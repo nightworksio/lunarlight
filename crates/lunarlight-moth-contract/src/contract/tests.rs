@@ -52,6 +52,11 @@ typed!(
 typed!(OtherNote, "Note", r#"{"type": "object"}"#);
 typed!(Text, "Text", r#"{"type": "string"}"#);
 typed!(
+    Exemplified,
+    "Exemplified",
+    r##"{"type": "object", "default": {"$ref": "other.json"}, "examples": [{"$id": "x"}], "properties": {"a": {"type": "object", "default": {"$ref": "#"}}}}"##
+);
+typed!(
     Quoted,
     "Quoted",
     r#"{"type": "object", "properties": {"$ref": {"type": "string"}}}"#
@@ -280,6 +285,12 @@ fn a_reference_to_anything_but_a_type_of_the_contract_is_refused() {
 fn a_property_named_as_a_keyword_is_no_reference() {
     let contract = notes().with(Operation::get("list", "/list").answers::<Quoted>(200));
     assert!(contract.is_ok());
+}
+
+#[test]
+fn a_reference_held_as_data_is_none() {
+    let contract = notes().with(Operation::get("list", "/list").answers::<Exemplified>(200));
+    assert_eq!(contract.err(), None);
 }
 
 #[test]

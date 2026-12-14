@@ -92,6 +92,7 @@ mod client;
 mod contract;
 mod diff;
 mod error;
+mod keyword;
 mod openapi;
 mod operation;
 #[cfg(feature = "problem")]

@@ -30,6 +30,7 @@ use lunarlight_json::{Document, Indent, LineEnd, New, Node, Options, Value, pars
 
 use crate::contract::{Contract, DEFS};
 use crate::error::{Error, Kind};
+use crate::keyword::identifiers;
 use crate::operation::{Method, Operation, Query};
 use crate::typed::Types;
 
@@ -305,18 +306,17 @@ fn moving(document: &Document<'_>, from: &str, to: &str) -> BTreeMap<usize, Stri
     moving_from(document.root(), from, to)
 }
 
-/// Each `$ref` within `node` that starts with `from`, by where it starts,
-/// starting with `to` instead.
+/// Each `$ref` of the schema `node` that starts with `from`, by where it
+/// starts, starting with `to` instead. A value the schema holds as data,
+/// an example or a default, is left as it is written.
 fn moving_from(node: Node<'_>, from: &str, to: &str) -> BTreeMap<usize, String> {
     let mut moved = BTreeMap::new();
-    let mut open = vec![node];
-    while let Some(node) = open.pop() {
+    for node in identifiers(node) {
         if node.name() == "$ref"
             && let Some(rest) = node.as_str().and_then(|place| place.strip_prefix(from))
         {
             moved.insert(node.span().start, format!("{to}{rest}"));
         }
-        open.extend(node.children());
     }
     moved
 }

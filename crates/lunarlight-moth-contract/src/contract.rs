@@ -7,6 +7,7 @@ use lunarlight_json::{New, Options, parse};
 use lunarlight_schema::{Model, Schema, Shape};
 
 use crate::error::{Error, Kind};
+use crate::keyword::identifiers;
 use crate::operation::{Method, Operation, folded, shape};
 use crate::typed::Types;
 
@@ -211,11 +212,12 @@ fn taken(name: &str, schema: &str) -> Result<(), Error> {
     // from, and an `$id` would make a base of its own, so each names a type
     // of the contract by its place in `$defs`, which `OpenAPI` names by its
     // place in its components.
-    let elsewhere = document.nodes().any(|node| match node.name() {
-        "$ref" => node.as_str().is_some_and(|to| !to.starts_with(DEFS)),
-        "$id" => node.as_str().is_some(),
-        _ => false,
-    });
+    let elsewhere = identifiers(document.root())
+        .iter()
+        .any(|node| match node.name() {
+            "$ref" => node.as_str().is_some_and(|to| !to.starts_with(DEFS)),
+            _ => node.as_str().is_some(),
+        });
     if elsewhere {
         return Err(Error::new(Kind::Reference, name));
     }
