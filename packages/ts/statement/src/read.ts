@@ -184,5 +184,5 @@ function held(given: Limits | undefined): Held {
 
 /** Whether `value` is a whole number, which a limit and a year are. */
 function whole(value: unknown): value is number {
-    return typeof value === 'number' && Number.isInteger(value);
+    return Number.isInteger(value);
 }

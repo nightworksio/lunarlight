@@ -75,8 +75,9 @@ class Rest {
     }
 }
 
-const digit = (glyph: string) => /^\d$/.test(glyph);
-const capital = (glyph: string) => /^[A-Z]$/.test(glyph);
+// A glyph is one character, so neither pattern needs to be anchored.
+const digit = (glyph: string) => /\d/.test(glyph);
+const capital = (glyph: string) => /[A-Z]/.test(glyph);
 
 /** The status of the line and whether it is a debit: a reversal of a credit is one. */
 function status(rest: Rest): [string, boolean] | undefined {

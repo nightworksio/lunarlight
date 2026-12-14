@@ -112,11 +112,11 @@ function account(
 /** The counterparty's account and its currency, in the layout of the payment it came from. */
 function otherAccount(zone: string): [string | undefined, string | undefined] {
     const glyphs = Array.from(zone);
-    const blank = glyphs.indexOf(' ');
-    const number = glyphs.slice(0, blank < 0 ? glyphs.length : blank);
+    // The number runs to the first blank; a split has a first part, the whole where there is none.
+    const number = String(zone.split(' ')[0]);
     const cut = (from: number) => stated(glyphs.slice(from, from + 3).join(''));
-    const domestic = number.length === 12 ? cut(13) : undefined;
-    return [stated(number.join('')), cut(34) ?? domestic];
+    const domestic = Array.from(number).length === 12 ? cut(13) : undefined;
+    return [stated(number), cut(34) ?? domestic];
 }
 
 interface Opened {

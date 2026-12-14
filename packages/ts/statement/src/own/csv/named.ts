@@ -198,8 +198,8 @@ class Layout {
             throw noDate(line);
         }
         const { currency: denomination } = this.profile;
-        const currency =
-            'fixed' in denomination ? denomination.fixed : named(told(this.currency) ?? '');
+        const code = 'fixed' in denomination ? denomination.fixed : told(this.currency);
+        const currency = code === undefined ? undefined : named(code);
         if (currency === undefined) {
             throw badCurrency(line);
         }

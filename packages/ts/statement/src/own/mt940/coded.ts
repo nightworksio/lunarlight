@@ -16,7 +16,7 @@
 // Beside such a field the customer's reference of field 61 is no end-to-end reference, so an entry
 // with code words has one only from `EREF`.
 
-import { lower as asciiLower } from '@nightworksio/lunarlight-bytes';
+import { lower as asciiLower, cut as cutAt } from '@nightworksio/lunarlight-bytes';
 
 import type { Narrative } from './narrative.ts';
 import { lines, stated, trim, trimStart } from '../text.ts';
@@ -76,10 +76,13 @@ function word(words: Words, name: string): string | undefined {
     return words.find(([known]) => known === name)?.[1];
 }
 
-/** The code word `text` opens with, at `from` in the order or later, and what follows it. */
-function opening(text: string, from: number): [number, string] | undefined {
-    for (let index = from; index < ORDERED.length; index++) {
-        const marker = `/${String(ORDERED[index])}/`;
+/**
+ * The code word `text` opens with, by its place in the order, and what follows it. Each code word is
+ * four letters, so no two open the same text.
+ */
+function opening(text: string): [number, string] | undefined {
+    for (const [index, name] of ORDERED.entries()) {
+        const marker = `/${name}/`;
         if (text.startsWith(marker)) {
             return [index, text.slice(marker.length)];
         }
@@ -90,19 +93,19 @@ function opening(text: string, from: number): [number, string] | undefined {
 /** The code words of `text`, where it is written with code words closed by a slash. */
 function closed(text: string): Words | undefined {
     const found: Words = [];
-    for (let next = opening(text, 0); next !== undefined;) {
+    for (let next = opening(text); next !== undefined;) {
         const [index, body] = next;
         const cuts = ORDERED.slice(index + 1)
             .map((later) => body.indexOf(`//${later}/`))
             .filter((at) => at >= 0);
         const cut = cuts.length === 0 ? undefined : Math.min(...cuts);
-        // The first of the two slashes closes this code word.
-        const [value, rest] =
-            cut === undefined
-                ? [body.endsWith('/') ? body.slice(0, -1) : body, '']
-                : [body.slice(0, cut), body.slice(cut + 1)];
+        const end = cut ?? body.length;
+        // The first of the two slashes closes this code word, and a slash at the end the last.
+        const value =
+            cut === undefined && body.endsWith('/') ? body.slice(0, -1) : body.slice(0, end);
         found.push([String(ORDERED[index]), value]);
-        next = opening(rest, index + 1);
+        // What follows the cut opens with the later code word, and nothing follows the end.
+        next = opening(body.slice(end + 1));
     }
     return found.length === 0 ? undefined : found;
 }
@@ -114,8 +117,9 @@ function ofClosed(words: Words): Narrative {
         return written === undefined ? undefined : stated(written);
     };
     const [account, bic, name] = [subfield(0), subfield(1), subfield(2)];
-    const remittance = (word(words, 'REMI') ?? '').split('/');
-    const description = remittance.length < 3 ? undefined : stated(remittance.slice(2).join('/'));
+    // The remittance information follows a code and an issuer; where it has neither, it is none.
+    const remitted = word(words, 'REMI')?.split('/').slice(2).join('/');
+    const description = remitted === undefined ? undefined : stated(remitted);
     return {
         code: undefined,
         name,
@@ -132,7 +136,8 @@ function running(text: string): Words {
     // it has in the text itself.
     const lower = asciiLower(text);
     const marks: [number, number, string][] = [];
-    for (let at = lower.indexOf('/'); at >= 0; at = lower.indexOf('/', at + 1)) {
+    // Every code word opens with a slash, so the text is looked at from its start and each slash.
+    for (let at = 0; at >= 0; at = lower.indexOf('/', at + 1)) {
         const last = marks.at(-1);
         const free = last === undefined || at >= last[1];
         const marker = RUNNING.find(([written]) => lower.startsWith(written, at));
@@ -163,8 +168,7 @@ function ofRunning(content: string): Narrative | undefined {
     // The line above the code words names the counterparty, and the code words say it again where
     // the bank knows more.
     const first = at === 0 ? '' : trim(String(written[0]));
-    const space = first.indexOf(' ');
-    const [number, holder] = space < 0 ? ['', ''] : [first.slice(0, space), first.slice(space + 1)];
+    const [number, holder] = cutAt(first, ' ') ?? ['', ''];
     const told = (name: string) => {
         const value = word(keywords, name);
         return value === undefined ? undefined : stated(value);

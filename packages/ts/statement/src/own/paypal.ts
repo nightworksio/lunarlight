@@ -97,9 +97,9 @@ class Columns {
         this.headers = headers;
     }
 
+    /** The cell under `header`, where it holds anything: a header the file lacks is at -1, which no row has a cell at. */
     told(row: Row, header: string): string | undefined {
-        const at = this.headers.indexOf(header);
-        return at < 0 ? undefined : stated(row.cell(at));
+        return stated(row.cell(this.headers.indexOf(header)));
     }
 
     /** The figure under `header`, nothing where the cell is blank, and `null` where it is no figure. */
@@ -108,7 +108,8 @@ class Columns {
         if (written === undefined) {
             return undefined;
         }
-        const currency = named(this.told(row, this.language.currency) ?? '');
+        const code = this.told(row, this.language.currency);
+        const currency = code === undefined ? undefined : named(code);
         return currency === undefined ? null : (ok(amount.grouped(written, currency)) ?? null);
     }
 
@@ -190,10 +191,9 @@ class Rollup {
     static wallet(native: string, legs: readonly Money[]): string | undefined {
         const restated = legs.some((leg) => leg.currency === native);
         const others = legs.map((leg) => leg.currency).filter((other) => other !== native);
+        // Where there is no other leg, `first` is nothing, and so is the wallet.
         const [first] = others;
-        return restated && first !== undefined && others.every((other) => other === first)
-            ? first
-            : undefined;
+        return restated && others.every((other) => other === first) ? first : undefined;
     }
 
     /** The wallet's currency, where every payment of the file that shows one shows the same. */

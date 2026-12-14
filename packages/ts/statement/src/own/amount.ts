@@ -56,15 +56,15 @@ function signed(raw: string): [boolean, string] {
  * digits, then at least one group of exactly three.
  */
 function ungrouped(whole: string, mark: string): string | undefined {
-    const [first = '', ...groups] = whole.split(mark);
-    if (first.length < 1 || first.length > 3 || groups.length === 0) {
+    const groups = whole.split(mark);
+    // A text split has a first part, which a figure without a mark is alone.
+    const first = String(groups.shift());
+    // Each caller reads the figure as written where this is nothing, and refuses whatever is not
+    // digits either way.
+    if (first.length < 1 || first.length > 3 || groups.some((group) => group.length !== 3)) {
         return undefined;
     }
-    if (groups.some((group) => group.length !== 3)) {
-        return undefined;
-    }
-    const joined = first + groups.join('');
-    return digits(joined) ? joined : undefined;
+    return first + groups.join('');
 }
 
 /**
@@ -136,7 +136,8 @@ export function thousandths(raw: string, currency: string): Money | Flaw {
  */
 export function loose(cell: string, decimal: string, currency: string): Money | Flaw {
     const trimmed = trim(cell);
-    const bracketed = trimmed.length >= 2 && trimmed.startsWith('(') && trimmed.endsWith(')');
+    // One character cannot both open and close: a bracketed figure is at least the two.
+    const bracketed = trimmed.startsWith('(') && trimmed.endsWith(')');
     const inner = bracketed ? trimmed.slice(1, -1) : trimmed;
     let plain = '';
     for (const glyph of inner) {

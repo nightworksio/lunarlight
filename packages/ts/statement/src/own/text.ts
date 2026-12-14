@@ -2,23 +2,26 @@
 // is what the Rust crate counts: Unicode's, which has U+0085 and not the byte order mark that
 // JavaScript's `trim` takes off as well.
 
-import { trimmedWhite, upper } from '@nightworksio/lunarlight-bytes';
+import { byteLength, trimmedWhite, upper } from '@nightworksio/lunarlight-bytes';
 import { CsvError, Limits, Reading } from '@nightworksio/lunarlight-csv';
 
 import { notText } from './refused.ts';
 
 /**
- * The runs of Unicode's white space, which part words. Unicode's `White_Space` property is the set
- * Rust's `char::is_whitespace` takes: JavaScript's `\s` but for the byte order mark, which Unicode
- * does not count, and with U+0085, which `\s` leaves out.
+ * Unicode's white space, which parts words. Unicode's `White_Space` property is the set Rust's
+ * `char::is_whitespace` takes: JavaScript's `\s` but for the byte order mark, which Unicode does not
+ * count, and with U+0085, which `\s` leaves out.
  */
-const RUNS = /\p{White_Space}+/u;
+const WHITE = /\p{White_Space}/u;
 
 /** The byte order mark some exports open with. It is not part of the first field. */
 const BOM = '\ufeff';
 
-// The white space at a text's edges is taken off by `bytes`, a character at a time.
+// The white space at a text's edges is taken off by `bytes`, a character at a time, and a text's
+// bytes of UTF-8, which every limit counts, are counted there: a text here is read from bytes, so it
+// holds no half of a character.
 export {
+    byteLength as bytesOf,
     trimmedWhite as trim,
     trimmedWhiteEnd as trimEnd,
     trimmedWhiteStart as trimStart,
@@ -26,7 +29,7 @@ export {
 
 /** The words of `text`, between its runs of white space. */
 export function words(text: string): string[] {
-    return text.split(RUNS).filter((word) => word !== '');
+    return text.split(WHITE).filter((word) => word !== '');
 }
 
 /** `text` without the byte order mark it may open with. */
@@ -75,27 +78,10 @@ export function splitAtBytes(text: string, count: number): [string, string] | un
     let at = 0;
     while (bytes < count && at < text.length) {
         const glyph = String.fromCodePoint(Number(text.codePointAt(at)));
-        bytes += bytesOf(glyph);
+        bytes += byteLength(glyph);
         at += glyph.length;
     }
     return bytes === count ? [text.slice(0, at), text.slice(at)] : undefined;
-}
-
-/** How many bytes `text` is in UTF-8, which is what every limit counts. */
-export function bytesOf(text: string): number {
-    let count = 0;
-    for (let at = 0; at < text.length; at++) {
-        count += unitBytes(text.charCodeAt(at));
-    }
-    return count;
-}
-
-/** How many bytes of UTF-8 the unit of UTF-16 `unit` stands for: a pair of surrogates is four, two for each half. */
-function unitBytes(unit: number): number {
-    if (unit < 0x80) {
-        return 1;
-    }
-    return unit < 0x800 || (unit >= 0xd800 && unit < 0xe000) ? 2 : 3;
 }
 
 /**

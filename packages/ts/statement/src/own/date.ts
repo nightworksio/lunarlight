@@ -2,6 +2,7 @@
 // refused: parsers that roll an impossible component forward book 31 February on 3 March without a
 // word, and a year written in two digits where four were asked for lands in the first century.
 
+import { isDigit } from '@nightworksio/lunarlight-bytes';
 import { daysIn } from '@nightworksio/lunarlight-calendar';
 
 import { Flaw } from './refused.ts';
@@ -65,7 +66,7 @@ export function two(text: string): number | Flaw {
 export function swift(text: string, around: number): Day | Flaw {
     const year = number(text.slice(0, 2));
     const [month, date] = [two(text.slice(2, 4)), two(text.slice(4))];
-    if (text.length < 4 || year === undefined || month instanceof Flaw || date instanceof Flaw) {
+    if (year === undefined || month instanceof Flaw || date instanceof Flaw) {
         return Flaw.DATE;
     }
     return day(century(year, around), month, date);
@@ -74,7 +75,7 @@ export function swift(text: string, around: number): Day | Flaw {
 /** The `DDMMYY` of CODA, its century the one around `around`. */
 export function coda(text: string, around: number): Day | Flaw {
     const [date, month, year] = [two(text.slice(0, 2)), two(text.slice(2, 4)), two(text.slice(4))];
-    if (text.length < 4 || date instanceof Flaw || month instanceof Flaw || year instanceof Flaw) {
+    if (date instanceof Flaw || month instanceof Flaw || year instanceof Flaw) {
         return Flaw.DATE;
     }
     return day(century(year, around), month, date);
@@ -83,8 +84,8 @@ export function coda(text: string, around: number): Day | Flaw {
 /** An ISO 8601 day, `YYYY-MM-DD`, or the day of a time written after it with a `T`. */
 export function iso(text: string): Day | Flaw {
     const trimmed = trim(text);
-    const [date, time] =
-        trimmed.length >= 10 ? [trimmed.slice(0, 10), trimmed.slice(10)] : [trimmed, ''];
+    // A text shorter than a day is all date and no time.
+    const [date, time] = [trimmed.slice(0, 10), trimmed.slice(10)];
     if (time !== '' && !time.startsWith('T')) {
         return Flaw.DATE;
     }
@@ -105,7 +106,8 @@ export function patterned(pattern: string, text: string): Day | Flaw {
     for (const [at, wanted] of expected.entries()) {
         // As many characters were found as the pattern has.
         const glyph = String(found[at]);
-        const digit = /^\d$/.test(glyph);
+        // A character of more than one unit is no ASCII digit, by its first.
+        const digit = isDigit(glyph.charCodeAt(0));
         if (wanted === 'Y' || wanted === 'M' || wanted === 'D') {
             if (!digit) {
                 return Flaw.DATE;
@@ -125,7 +127,7 @@ export function slashed(text: string): Day | Flaw {
     if (parts.length !== 3) {
         return iso(trimmed);
     }
-    const [month = '', date = '', year = ''] = parts;
+    const [month, date, year] = parts as [string, string, string];
     if (month.length > 2 || date.length > 2 || year.length !== 4) {
         return Flaw.DATE;
     }

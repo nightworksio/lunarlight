@@ -98,11 +98,12 @@ export function detect(bytes: Uint8Array): Format | null {
     if (all.some((line) => trimStart(line).startsWith(':20:'))) {
         return 'mt940';
     }
-    if (coda.heads(all[0] ?? '')) {
+    const [first] = all;
+    if (first !== undefined && coda.heads(first)) {
         return 'coda';
     }
-    const first = rowsOf(head)?.find((row) => !row.isBlank());
-    return first === undefined ? null : csvOf(first);
+    const row = rowsOf(head)?.find((each) => !each.isBlank());
+    return row === undefined ? null : csvOf(row);
 }
 
 /** Reads `bytes` as `format`. The three CAMT messages are read by one reader, which takes whichever of them the document is. */

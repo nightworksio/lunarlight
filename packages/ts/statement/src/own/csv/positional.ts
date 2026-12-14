@@ -36,22 +36,24 @@ export interface Positional {
     readonly wrapper: string | undefined;
 }
 
+/** `written` without the wrapper on both its sides, where it has one on each. */
 function unwrapped(profile: Positional, written: string): string {
     const trimmed = trim(written);
     const { wrapper } = profile;
-    return wrapper !== undefined &&
-        trimmed.length >= 2 * wrapper.length &&
-        trimmed.startsWith(wrapper) &&
-        trimmed.endsWith(wrapper)
-        ? trimmed.slice(wrapper.length, -wrapper.length)
-        : trimmed;
+    if (wrapper === undefined || !trimmed.startsWith(wrapper)) {
+        return trimmed;
+    }
+    const rest = trimmed.slice(wrapper.length);
+    return rest.endsWith(wrapper) ? rest.slice(0, rest.length - wrapper.length) : trimmed;
 }
 
+/**
+ * Whether `row` opens with the header some exports of `profile` have. A row too short for it has
+ * no cell where a name is, and a name is never blank.
+ */
 function headed(profile: Positional, row: Row): boolean {
     return (
-        profile.header.length > 0 &&
-        row.cells().length >= profile.header.length &&
-        profile.header.every((name, at) => trim(row.cell(at)) === name)
+        profile.header.length > 0 && profile.header.every((name, at) => trim(row.cell(at)) === name)
     );
 }
 

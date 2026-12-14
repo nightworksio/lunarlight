@@ -15,7 +15,7 @@ import * as amount from '../amount.ts';
 import { type Held, type Told, admit, admitEntries } from '../limit.ts';
 import * as date from '../date.ts';
 import { type Building, type Open, entry, note, party, statement } from '../model.ts';
-import { negated } from '../money.ts';
+import { currency, negated } from '../money.ts';
 import { Flaw, malformed, noAccount, noCurrency, notThisFormat, ok } from '../refused.ts';
 import { decode, reference, stated, trim } from '../text.ts';
 import { type Field, fields } from './lexer.ts';
@@ -28,10 +28,11 @@ function balance(content: string, around: number): Balance | undefined {
     const sign = written.slice(0, 1);
     const day = written.slice(1, 7);
     const code = written.slice(7, 10);
-    if (written.length < 10 || (sign !== 'C' && sign !== 'D') || !/^[A-Z]{3}$/.test(code)) {
+    // Three capitals name a currency as they are written, and no other three characters do: a
+    // field too short for them has fewer.
+    if ((sign !== 'C' && sign !== 'D') || currency(code) !== code) {
         return undefined;
     }
-    // Three capitals name a currency as they are written.
     const read = ok(amount.swift(written.slice(10), code));
     const on = ok(date.swift(day, around));
     if (read === undefined || on === undefined) {

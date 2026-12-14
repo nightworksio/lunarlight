@@ -67,6 +67,19 @@ describe('an MT940 line', () => {
         expect(read !== 'shape' && !(read instanceof Flaw) && read.kind).toBe('N1 X');
     });
 
+    test('has a type only where all four of its characters are there', () => {
+        const read = (content: string) => {
+            const parsed = line(content, 'EUR', 2026);
+            return parsed === 'shape' || parsed instanceof Flaw
+                ? parsed
+                : [parsed.amount, parsed.kind, parsed.customer, parsed.supplementary];
+        };
+        expect(read('260115C1,00NTR')).toEqual([euro(100), undefined, 'NTR', undefined]);
+        expect(read('260115C1,00 ABCref')).toEqual([euro(100), undefined, 'ABCref', undefined]);
+        expect(read('260115CR1,00NTRFref//bank\nmore')).toEqual([euro(100), 'NTRF', 'ref', 'more']);
+        expect(read('260115C1,00NTRFref//bank\nmore\nyet more')).toBe('shape');
+    });
+
     test('has an amount with or without its comma, and an entry date that is a day', () => {
         const read = line('260115C10NTRFref', 'EUR', 2026);
         expect(read !== 'shape' && !(read instanceof Flaw) && read.amount).toEqual(euro(1000));
@@ -161,6 +174,42 @@ describe('an MT940 file', () => {
     });
 });
 
+describe('an MT940 statement', () => {
+    const opened = ':20:A\n:25:NL1\n:60F:C260101EUR0,00\n';
+    const entry = ':61:2601020102D1,00NTRFNONREF\n';
+
+    test('is opened by its reference alone, and by one after a statement closed', () => {
+        expect(statements('mt940', ':20:A\n').map((one) => [one.id, one.remarks])).toEqual([
+            ['A', []],
+        ]);
+        const read = statements('mt940', `${opened}:62F:C260101EUR0,00\n:20:B\n`);
+        expect(read.map((one) => one.id)).toEqual(['A', 'B']);
+        expect(refusal('mt940', ':25:NL1\n')).toBe('not_this_format');
+    });
+
+    test('is closed by its final balance, and not by one of a page', () => {
+        expect(statements('mt940', `${opened}:62F:C260101EUR0,00\n:25:NL1\n`)).toHaveLength(2);
+        const paged = first('mt940', `${opened}:62M:C260101EUR1,00\n:60M:C260102EUR2,00\n`);
+        expect(paged.closing).toEqual({ amount: euro(100), date: '2026-01-01' });
+        expect(paged.remarks).toEqual([]);
+    });
+
+    test('reads its currency from a page it opens on, and from no first page it cannot read', () => {
+        const page = first('mt940', `:20:A\n:25:NL1\n:60M:C260101EUR1,00\n${entry}`);
+        expect([page.opening?.amount, page.entries[0]?.amount]).toEqual([euro(100), euro(-100)]);
+        expect(refusal('mt940', `${opened}:60F:X\n${entry}`)).toBe('no_currency');
+    });
+
+    test('has a balance of a sign, a day, three capitals and an amount', () => {
+        for (const balance of ['X260101EUR1,00', 'C260101Eur1,00', 'C260101EU', 'C2601']) {
+            const read = first('mt940', `:20:A\n:25:NL1\n:62F:${balance}\n`);
+            expect([read.closing, read.remarks], balance).toEqual([null, ['closing_unreadable']]);
+        }
+        const read = first('mt940', ':20:A\n:25:NL1\n:62F:D260101EUR1,00\n');
+        expect(read.closing).toEqual({ amount: euro(-100), date: '2026-01-01' });
+    });
+});
+
 describe('a camt.053 statement', () => {
     const camt = vector('camt/statement.xml');
     const bal = '<Amt Ccy="EUR">1000.00</Amt>\n        <CdtDbtInd>CRDT</CdtDbtInd>';
@@ -226,6 +275,30 @@ describe('a camt.053 statement', () => {
         const unstated = edited(camt, [`${last}\n        <Sts>BOOK</Sts>`, last]);
         expect(first('camt053', unstated).entries.at(-1)?.raw).not.toHaveProperty('status');
     });
+
+    test("keeps the references of an entry's one transaction, and the bank's where the entry has none", () => {
+        const text = edited(
+            camt,
+            [
+                '<Amt Ccy="EUR">34.95</Amt>',
+                '<Amt xml:lang="nl" Ccy="EUR">34.95</Amt>\n        <RvslInd>true</RvslInd>',
+            ],
+            [
+                '<TxDtls>\n            <RltdPties>\n              <Cdtr>',
+                '<TxDtls>\n            <Refs><AcctSvcrRef>BANK-3</AcctSvcrRef><InstrId>INSTR-3</InstrId><TxId>TX-3</TxId><PmtInfId>PMT-3</PmtInfId></Refs>\n            <RltdPties>\n              <Cdtr>',
+            ],
+        );
+        const entry = first('camt053', text).entries.find(
+            (one) => one.raw['entry_reference'] === '3',
+        );
+        expect([entry?.amount, entry?.bank_reference]).toEqual([euro(-3495), 'BANK-3']);
+        expect(entry?.raw).toMatchObject({
+            instruction_id: 'INSTR-3',
+            transaction_id: 'TX-3',
+            payment_information_id: 'PMT-3',
+            reversal: 'true',
+        });
+    });
 });
 
 describe('a CODA file', () => {
@@ -247,6 +320,7 @@ describe('a CODA file', () => {
     test('keeps a structured communication shorter than its type', () => {
         const read = first('coda', coda([[11, 63, `11${' '.repeat(51)}`]]));
         expect(read.entries.at(-1)?.raw).toMatchObject({ structured_type: '11' });
+        expect(read.entries.at(-1)?.raw).not.toHaveProperty('structured_communication');
     });
 
     test('of no number on either side has no sequence, and has no reference where it is blank', () => {
@@ -304,6 +378,142 @@ describe('a CODA file', () => {
     test('refuses a trailer of no statement', () => {
         expect(refusal('coda', coda([], [1, 14]))).toBe('no_account');
     });
+
+    test('is headed by a record of 128 characters that starts with 0 and ends in its release', () => {
+        const header = String(records[0]);
+        for (const wrong of [`${header}2`, `1${header.slice(1)}`, `${header.slice(0, -1)}1`]) {
+            expect(refusal('coda', `${wrong}\r\n`), wrong).toBe('not_this_format');
+        }
+        expect(refusal('coda', coda([], [1]))).toBe('malformed');
+    });
+
+    test('refuses a header within a statement, or of another release after one', () => {
+        const all = records.map((_, at) => at + 1);
+        expect(refusal('coda', coda([], [1, 2, 1, ...all.slice(2)]))).toBe('malformed');
+        const again = coda([]) + coda([[1, 128, '1']]);
+        expect(refusal('coda', again)).toBe('malformed');
+        expect(statements('coda', coda([]) + coda([]))).toHaveLength(2);
+    });
+
+    test('reads an account of the third structure in all its 34 characters', () => {
+        const number = 'A'.repeat(34);
+        const read = first(
+            'coda',
+            coda([
+                [2, 2, '3'],
+                [2, 6, number],
+                [12, 5, number],
+            ]),
+        );
+        expect(read.account).toEqual({ number, currency: 'EUR' });
+    });
+
+    test('books a debit of nothing as a debit', () => {
+        const read = first(
+            'coda',
+            coda([
+                [11, 32, '1'.padEnd(16, '0')],
+                [14, 38, '000000002150000'],
+            ]),
+        );
+        expect([read.entries[3]?.amount, read.entries[3]?.direction]).toEqual([euro(0), 'debit']);
+    });
+
+    test("names a counterparty's currency after a Belgian number of twelve digits alone", () => {
+        const counterparty = (...edits: (readonly [number, number, string])[]) => {
+            const [entry] = first('coda', coda([[5, 45, '   '], ...edits])).entries;
+            return [entry?.counterparty?.account, entry?.raw['counterparty_currency']];
+        };
+        expect(counterparty()).toEqual(['BE38999000000272', undefined]);
+        expect(counterparty([5, 11, '999000000373 GBP   '])).toEqual(['999000000373', 'GBP']);
+        expect(counterparty([5, 11, ' 999000000373 GBP'])).toEqual([null, undefined]);
+        expect(first('coda', coda([[5, 11, '999000000373 GBP   ']])).entries[0]?.raw).toMatchObject(
+            {
+                counterparty_currency: 'EUR',
+            },
+        );
+    });
+
+    test("keeps the purpose of a movement's second part, and the information of each article", () => {
+        const read = first(
+            'coda',
+            coda([
+                [4, 113, '1SEPAOTHRSALA'],
+                [6, 2, '2'],
+                [6, 11, `${'a'.repeat(90)}b`],
+                [6, 115, 'c'],
+            ]),
+        );
+        expect(read.entries[0]?.raw).toMatchObject({
+            r_transaction: '1',
+            reason: 'SEPA',
+            category_purpose: 'OTHR',
+            purpose: 'SALA',
+            information: `${'a'.repeat(90)}b${' '.repeat(13)}c`.replace(/ +/g, ' '),
+        });
+        const third = first(
+            'coda',
+            coda([
+                [6, 2, '3'],
+                [6, 11, `${'a'.repeat(90)}b`],
+            ]),
+        );
+        expect(third.entries[0]?.raw).toMatchObject({ information: 'a'.repeat(90) });
+    });
+
+    test('reads a payment reference of twelve digits, and a creditor reference after its type', () => {
+        const remittance = (at: number, ...edits: (readonly [number, number, string])[]) =>
+            first('coda', coda(edits)).entries[at]?.remittance;
+        const reference = '+++123/4567/89002+++';
+        expect(remittance(1)).toBe(reference);
+        expect(remittance(1, [7, 63, '102'])).toBe(reference);
+        expect(remittance(1, [7, 78, 'X'])).toBe(reference);
+        expect(remittance(1, [7, 71, ' '.repeat(7)])).toBeNull();
+        expect(remittance(3)).toBe('RF18539007547034');
+        expect(remittance(3, [11, 63, '999'])).toBeNull();
+        expect(remittance(3, [11, 66, 'XX'])).toBeNull();
+    });
+
+    test('books a total of nothing with nothing after it', () => {
+        const read = first(
+            'coda',
+            coda([
+                [3, 54, '1'],
+                [3, 33, '0'.repeat(15)],
+                [14, 23, '000000000034950'],
+            ]),
+        );
+        expect(read.entries.map((entry) => entry.amount.minor)).toEqual([0, 215_000, -3495, 3000]);
+    });
+
+    test('books the parts of a total where a 9 details only the 7 before it', () => {
+        const costs = vector('coda/costs-broken-down.cod')
+            .split(/\r?\n/)
+            .filter((record) => record !== '');
+        const booked = (...kinds: string[]) => {
+            const written = [...costs];
+            const edits: [number, number, string][] = [
+                [3, 54, '2'],
+                [4, 33, '000000000021500'],
+                [4, 54, String(kinds[0])],
+                [5, 54, String(kinds[1])],
+            ];
+            for (const [record, column, text] of edits) {
+                const was = String(written[record - 1]);
+                written[record - 1] =
+                    was.slice(0, column - 1) + text + was.slice(column - 1 + text.length);
+            }
+            const read = first('coda', written.map((record) => `${record}\r\n`).join(''));
+            return read.entries.map((entry) => [entry.raw['detail'], entry.raw['details']]);
+        };
+        expect(booked('7', '9')).toEqual([['0001', '1']]);
+        expect(booked('7', '8')).toEqual([['0000', '2']]);
+        expect(booked('6', '9')).toEqual([['0000', '2']]);
+    });
+
+    test('refuses a trailer whose count is not digits alone', () => {
+        expect(refusal('coda', coda([[14, 17, ' 00011']]))).toBe('malformed');
+    });
 });
 
 describe('a PayPal export', () => {
@@ -343,6 +553,45 @@ describe('a PayPal export', () => {
 
     test('that is empty is not one', () => {
         expect(refusal('paypal-csv', '')).toBe('not_this_format');
+    });
+
+    test('reads every payment it knows, and counts a reserve as not booked', () => {
+        const events = [
+            'Kosten',
+            'Algemene kaartstorting',
+            'Bankstorting',
+            'Bankstorting naar PP-rekening',
+            'General Withdrawal',
+            'Transfer to bank',
+        ];
+        const text = header + events.map((event) => row(`${event},EUR,"1,00",,`)).join('');
+        const read = first('paypal-csv', `${text}${row('Reserve,EUR,"1,00",,')}`);
+        expect(read.entries.map((entry) => entry.kind)).toEqual(events);
+        expect(read.remarks).toEqual([{ not_booked: { count: 1 } }]);
+    });
+
+    test('lists the lines it cannot read in the order of the file', () => {
+        const text =
+            header +
+            row('Express Checkout-betaling,USD,"-4,00",T1,') +
+            row('Express Checkout-betaling,USD,x,T2,') +
+            row('Algemene valutaomrekening,EUR,x,,T1');
+        expect(first('paypal-csv', text).remarks).toEqual([{ unreadable: { lines: [3, 4] } }]);
+    });
+
+    test('does not settle a payment whose conversion is of a third currency', () => {
+        const text =
+            header +
+            row('Express Checkout-betaling,USD,"-4,00",T1,') +
+            row('Algemene valutaomrekening,USD,"4,00",,T1') +
+            row('Algemene valutaomrekening,EUR,"-3,00",,T1') +
+            row('Express Checkout-betaling,USD,"-5,00",T2,') +
+            row('Algemene valutaomrekening,EUR,"-4,00",,T2') +
+            row('Algemene valutaomrekening,USD,"5,00",,T2') +
+            row('Algemene valutaomrekening,GBP,"-1,00",,T2');
+        const read = first('paypal-csv', text);
+        expect(read.entries.map((entry) => entry.settled)).toEqual([euro(-300), null]);
+        expect(read.remarks).toEqual([{ unsettled: { lines: [5] } }]);
     });
 });
 

@@ -51,7 +51,7 @@ const MESSAGES: ReadonlySet<string> = new Set([
 const STATEMENTS: ReadonlySet<string> = new Set(['Stmt', 'Rpt', 'Ntfctn']);
 
 /** The codes of a balance that opens a statement: the opening booked balance, and the closing balance of the statement before. */
-const OPENING: ReadonlySet<string> = new Set(['OPBD', 'PRCD']);
+const OPENING: ReadonlySet<string | undefined> = new Set(['OPBD', 'PRCD']);
 
 /** The code of the closing booked balance. */
 const CLOSING = 'CLBD';
@@ -223,7 +223,7 @@ class Reading {
                 break;
             case 'Bal': {
                 const [code, balance] = this.balance(node);
-                if (OPENING.has(code ?? '')) {
+                if (OPENING.has(code)) {
                     open.opening ??= balance;
                 }
                 if (code === CLOSING) {
@@ -250,8 +250,9 @@ class Reading {
     /** Reads the statement whose element just opened, to where it closes. */
     statement(): void {
         const being: Being = { open: statement(), notBooked: 0 };
-        // The document cannot end inside the statement, so an end is the statement closing.
-        for (let event = this.next(); !('end' in event || 'eof' in event); event = this.next()) {
+        // The reader refuses a document that ends inside an element, so the statement ends where
+        // its element closes.
+        for (let event = this.next(); !('end' in event); event = this.next()) {
             if ('start' in event) {
                 this.state(being, this.tree(event.start));
             }
@@ -310,8 +311,10 @@ export function read(bytes: Uint8Array, { limits }: Told): Open[] {
     let depth = 0;
     let found = false;
     for (let event = reading.next(); !('eof' in event); event = reading.next()) {
+        // Every element within a message is read whole, so an end closes the message or the
+        // document, each of which opened a depth.
         if ('end' in event) {
-            depth = Math.max(depth - 1, 0);
+            depth -= 1;
         } else if ('start' in event) {
             depth = opened(reading, event.start, depth);
             // Only the message element opens a depth of two.

@@ -3,14 +3,11 @@
 import type { Named } from './named.ts';
 import type { Positional } from './positional.ts';
 
-/** A plain export, which the profiles below are written from. */
-const PLAIN: Named = {
+/** A plain export, which the profiles below are written from: each names its own columns. */
+const PLAIN: Omit<Named, 'signature' | 'date' | 'amounts'> = {
     delimiter: ',',
-    signature: [],
-    date: 'Date',
     datePattern: 'YYYY-MM-DD',
     valueDate: undefined,
-    amounts: { signed: 'Amount' },
     decimal: '.',
     currency: { fixed: 'EUR' },
     fee: undefined,

@@ -27,6 +27,12 @@ const KEYWORDS = [
 /** What stands before a BIC in a purpose. */
 const BIC = 'BIC ';
 
+/** A keyword and the `+` after it, wherever it stands. */
+const KEYWORD = new RegExp(`(${KEYWORDS.join('|')})\\+`);
+
+/** Where a keyword's value ends: at a `BIC `, or at a keyword between two `+`. */
+const BOUNDARY = new RegExp(`${BIC}|\\+${KEYWORD.source}`);
+
 /** What a narrative says. */
 export interface Narrative {
     readonly code: string | undefined;
@@ -61,8 +67,9 @@ function subfields(body: string): Map<number, string> {
         .replace(/[\r\n]/g, '')
         .split('?')
         .slice(1)) {
+        // A part of one digit names a subfield below ten, which no narrative reads.
         const code = number(part.slice(0, 2));
-        if (part.length < 2 || code === undefined) {
+        if (code === undefined) {
             continue;
         }
         found.set(code, (found.get(code) ?? '') + part.slice(2));
@@ -74,32 +81,19 @@ function joined(subfields: Map<number, string>, codes: readonly number[]): strin
     return codes.map((code) => subfields.get(code) ?? '').join('');
 }
 
-/** Whether a keyword's value ends at `at`: where a `BIC ` or another keyword begins. */
-function boundary(purpose: string, at: number): boolean {
-    const rest = purpose.slice(at);
-    const keyword = /^\+([^+]*)\+/.exec(rest);
-    return rest.startsWith(BIC) || (keyword !== null && KEYWORDS.includes(String(keyword[1])));
-}
-
-/** Where a keyword's value that starts at `from` ends. */
+/** Where a keyword's value that starts at `from` ends: at the next boundary, or the purpose's end. */
 function valueEnd(purpose: string, from: number): number {
-    for (let at = Math.max(from, 0); at < purpose.length; at++) {
-        if (boundary(purpose, at)) {
-            return at;
-        }
-    }
-    return purpose.length;
+    const found = purpose.slice(from).search(BOUNDARY);
+    return found < 0 ? purpose.length : from + found;
 }
 
-/** The first keyword followed by `+` at or after `at`, and where it starts. */
+/**
+ * The first keyword followed by `+` at or after `at`, and where it starts. Where two start at one
+ * place, the first of the list is taken.
+ */
 function nextKeyword(purpose: string, at: number): [number, string] | undefined {
-    for (let offset = at; offset < purpose.length; offset++) {
-        const found = KEYWORDS.find((keyword) => purpose.startsWith(`${keyword}+`, offset));
-        if (found !== undefined) {
-            return [offset, found];
-        }
-    }
-    return undefined;
+    const found = KEYWORD.exec(purpose.slice(at));
+    return found === null ? undefined : [at + found.index, String(found[1])];
 }
 
 /** The keywords of a purpose and their values, the last of a keyword written twice kept. */
@@ -171,11 +165,13 @@ export function parse(content: string): Narrative {
         return read;
     }
     const trimmed = trim(content);
-    const [code, body] = [trimmed.slice(0, 3), trimmed.slice(3)];
-    if (code.length !== 3 || !digits(code) || !body.includes('?')) {
+    // The code is digits, so every subfield is after it, and a text too short for a code holds no
+    // subfield.
+    const code = trimmed.slice(0, 3);
+    if (!digits(code) || !trimmed.includes('?')) {
         return { ...NONE, description: stated(trimmed) };
     }
-    const found = subfields(body);
+    const found = subfields(trimmed);
     const purpose = joined(found, [20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 60, 61, 62, 63, 64, 65]);
     const narrative: Narrative = {
         code,
