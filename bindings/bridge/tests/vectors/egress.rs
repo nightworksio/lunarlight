@@ -1,0 +1,104 @@
+//! `vectors/egress/`, through the surface's `egress` module: the dials and
+//! the WebSocket handshakes a policy judges, with every name it looks up
+//! answered from the vector's `names`. A tunnel's vectors read a proxy's
+//! request head, which the bridge does not carry.
+
+#![cfg(feature = "egress")]
+
+use crate::surface::Step;
+use crate::surface::egress::Egress;
+use crate::surface::secret::Secret;
+use lunarlight_testkit::vectors::{Vector, answer_vectors_with};
+use serde_json::{Value, json};
+
+/// The directory of the vectors, read whole when the test runs.
+const VECTORS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/egress");
+
+/// The answer of the resolver the vector's `names` describe to
+/// `question`: the addresses a name stands for, nothing for a name it does
+/// not hold, and a failure for one it fails.
+fn resolved(question: &str, names: &Value) -> String {
+    let question: Value = serde_json::from_str(question).unwrap();
+    assert_eq!(question["port"], "resolver");
+    assert_eq!(question["call"], "addresses");
+    let host = question["host"].as_str().unwrap();
+    match names.get(host) {
+        None => json!({ "ok": [] }),
+        Some(Value::String(_)) => json!({ "error": "unresolved" }),
+        Some(addresses) => json!({ "ok": addresses }),
+    }
+    .to_string()
+}
+
+/// What the step `$step` comes to, with every question answered from
+/// `$names`: the answer as the bridge writes it, or its failure.
+macro_rules! looked_up {
+    ($step:expr, $names:expr) => {{
+        let mut step = $step;
+        loop {
+            match step {
+                Step::Done(done) => break done.map(String::from),
+                Step::Asks(task) => {
+                    let answer = resolved(task.question(), $names);
+                    step = task.answer(&answer);
+                }
+            }
+        }
+    }};
+}
+
+/// The answer the bridge gives `input` of the kind `kind`, in the shape of
+/// its `expect`.
+fn answer(kind: &str, input: &Value) -> Value {
+    let egress = Egress::new(&input["policy"].to_string()).unwrap();
+    let names = &input["names"];
+    let held = input["held"].clone();
+    let judged = match kind {
+        "dial" => {
+            let dial = json!({
+                "host": input["host"],
+                "port": input["port"],
+                "tls": input["tls"],
+                "held": held,
+            });
+            looked_up!(egress.dialing(&dial.to_string()), names)
+        }
+        "handshake" => {
+            let token = Secret::new(b"tok-4f9a", None);
+            let signed = input["signed"] == true;
+            let headers = if signed {
+                json!([["authorization", [{ "secret": 0 }]]])
+            } else {
+                json!([])
+            };
+            let handshake = json!({
+                "url": input["url"],
+                "headers": headers,
+                "cleartext": input["cleartext"],
+                "held": held,
+            });
+            looked_up!(egress.opening(&handshake.to_string(), &[&token]), names)
+        }
+        _ => panic!("{kind} is no kind of case the bridge answers"),
+    };
+    match judged {
+        Ok(text) => json!({ "ok": serde_json::from_str::<Value>(&text).unwrap() }),
+        Err(failure) => json!({ "error": failure.kind }),
+    }
+}
+
+#[test]
+fn every_dial_and_handshake_vector_is_answered_through_the_bridge() {
+    let ran = answer_vectors_with(
+        VECTORS,
+        "egress",
+        |case, text| (!case.starts_with("tunnel/")).then_some(text),
+        |vector: Vector| {
+            let (kind, _) = vector.case.split_once('/').unwrap();
+            let answer = answer(kind, &vector.input);
+            (vector.expect, answer)
+        },
+    )
+    .unwrap();
+    assert!(ran > 0, "vectors/egress holds no dial or handshake");
+}

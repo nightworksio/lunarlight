@@ -22,6 +22,8 @@
 //!
 //! - `doctor`: a doctor's report, from what its checks found, and its six
 //!   renderings;
+//! - `egress`: the address check, where a connection may be made by a
+//!   policy, with the host's resolver asked through the question loop;
 //! - `locale`: language tags, the ranges someone asks for,
 //!   `Accept-Language`, and how systems spell a language;
 //! - `messageformat`: reading, checking and writing translated messages,
@@ -81,9 +83,10 @@
 //! # The question loop
 //!
 //! An engine may take a port that only the host can answer: a store asked
-//! whether a delivery was seen before, or an application's own functions
-//! asked to write a value. A host that cannot be called back, as a C
-//! caller or a module with no imports cannot, answers it in a loop instead.
+//! whether a delivery was seen before, an application's own functions
+//! asked to write a value, or a resolver asked what a name stands for. A
+//! host that cannot be called back, as a C caller or a module with no
+//! imports cannot, answers it in a loop instead.
 //! An operation that may ask answers a [`Step`]: [`Step::Done`] with its
 //! answer or its failure, or [`Step::Asks`] with a [`Task`]. The task's [`Task::question`] is JSON that names the port, the
 //! call of it, and what the call is given:
@@ -128,6 +131,8 @@
 
 #[cfg(feature = "doctor")]
 pub mod doctor;
+#[cfg(feature = "egress")]
+pub mod egress;
 mod failure;
 #[cfg(feature = "locale")]
 pub mod locale;
@@ -141,7 +146,7 @@ pub mod redact;
 pub mod secret;
 #[cfg(feature = "statement")]
 pub mod statement;
-#[cfg(any(feature = "messageformat", feature = "webhook"))]
+#[cfg(any(feature = "egress", feature = "messageformat", feature = "webhook"))]
 mod task;
 #[cfg(feature = "webhook")]
 pub mod webhook;
@@ -150,7 +155,7 @@ pub mod webhook;
 mod testing;
 
 pub use failure::Failure;
-#[cfg(any(feature = "messageformat", feature = "webhook"))]
+#[cfg(any(feature = "egress", feature = "messageformat", feature = "webhook"))]
 pub use task::{Step, Task};
 
 /// The version of every component the bridge carries. The components are
@@ -163,6 +168,8 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 const CARRIED: &[&str] = &[
     #[cfg(feature = "doctor")]
     "doctor",
+    #[cfg(feature = "egress")]
+    "egress",
     #[cfg(feature = "locale")]
     "locale",
     #[cfg(feature = "messageformat")]
@@ -219,6 +226,7 @@ mod tests {
             versions,
             serde_json::json!({
                 "doctor": version,
+                "egress": version,
                 "locale": version,
                 "messageformat": version,
                 "messageformat-dates": version,

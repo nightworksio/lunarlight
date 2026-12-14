@@ -24,6 +24,8 @@ name, so a binding carries the components it chooses:
 
 - `doctor`: a doctor's report, from what its checks found, and its six
   renderings;
+- `egress`: the address check, where a connection may be made by a
+  policy, with the host's resolver asked through the question loop;
 - `locale`: language tags, the ranges someone asks for,
   `Accept-Language`, and how systems spell a language;
 - `messageformat`: reading, checking and writing translated messages,
@@ -83,9 +85,10 @@ its own code where the build leaves it out.
 ## The question loop
 
 An engine may take a port that only the host can answer: a store asked
-whether a delivery was seen before, or an application's own functions
-asked to write a value. A host that cannot be called back, as a C
-caller or a module with no imports cannot, answers it in a loop instead.
+whether a delivery was seen before, an application's own functions
+asked to write a value, or a resolver asked what a name stands for. A
+host that cannot be called back, as a C caller or a module with no
+imports cannot, answers it in a loop instead.
 An operation that may ask answers a `Step`: `Step::Done` with its
 answer or its failure, or `Step::Asks` with a `Task`. The task's `Task::question` is JSON that names the port, the
 call of it, and what the call is given:

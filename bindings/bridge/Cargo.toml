@@ -18,6 +18,7 @@ publish.workspace = true
 [features]
 default = [
   "base",
+  "edges",
   "engines",
   "proof",
   "values",
@@ -28,10 +29,17 @@ default = [
   "webhook-sign",
 ]
 base = ["secret"]
+edges = ["egress"]
 engines = ["messageformat", "redact", "statement", "webhook"]
 proof = ["doctor"]
 values = ["locale", "problem"]
 doctor = ["secret", "dep:lunarlight-doctor"]
+egress = [
+  "secret",
+  "dep:lunarlight-egress",
+  # The dial and the WebSocket's handshake a policy judges.
+  "dep:lunarlight-socket",
+]
 locale = ["dep:lunarlight-locale"]
 # The language tags a message is written for, read with the `locale`
 # component.
@@ -102,6 +110,7 @@ lunarlight-crypto = { workspace = true, optional = true }
 # arithmetic of both. The check of a token adds ECDSA.
 lunarlight-crypto-rustcrypto = { workspace = true, optional = true, features = ["ed25519", "rsa"] }
 lunarlight-doctor = { workspace = true, optional = true }
+lunarlight-egress = { workspace = true, optional = true }
 lunarlight-http = { workspace = true, optional = true }
 lunarlight-locale = { workspace = true, optional = true }
 lunarlight-messageformat = { workspace = true, optional = true }
@@ -110,6 +119,7 @@ lunarlight-problem = { workspace = true, optional = true }
 lunarlight-rand = { workspace = true, optional = true }
 lunarlight-redact = { workspace = true, optional = true }
 lunarlight-secret = { workspace = true, optional = true }
+lunarlight-socket = { workspace = true, optional = true }
 lunarlight-statement = { workspace = true, optional = true }
 lunarlight-webhook = { workspace = true, optional = true }
 serde = { workspace = true, features = ["derive", "std"] }
