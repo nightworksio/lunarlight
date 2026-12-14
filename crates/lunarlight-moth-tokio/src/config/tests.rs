@@ -103,20 +103,12 @@ fn a_sqlite_address_names_its_file() {
 
 #[test]
 fn an_address_of_no_database_this_host_opens_is_refused_by_the_secret_s_name() {
-    for (address, why, said) in [
-        (
-            "mysql://root:hunter2@db/app",
-            Unaddressed::Unknown,
-            "names no database this host opens: it begins postgres://, postgresql:// or sqlite:",
-        ),
-        ("postgres:db", Unaddressed::Unknown, "names no database"),
-        ("sqlite:", Unaddressed::NoFile, "names no SQLite file"),
-        ("sqlite://", Unaddressed::NoFile, "names no SQLite file"),
-        (
-            "sqlite:app.db?mode=ro&password=hunter2",
-            Unaddressed::Options,
-            "names a SQLite file with options after a `?`, which are not read",
-        ),
+    for (address, why) in [
+        ("mysql://root:hunter2@db/app", Unaddressed::Unknown),
+        ("postgres:db", Unaddressed::Unknown),
+        ("sqlite:", Unaddressed::NoPath),
+        ("sqlite://", Unaddressed::NoPath),
+        ("sqlite:app.db?mode=ro&password=hunter2", Unaddressed::Options),
     ] {
         let refused = backend(address).unwrap_err();
         assert_eq!(
@@ -127,13 +119,8 @@ fn an_address_of_no_database_this_host_opens_is_refused_by_the_secret_s_name() {
             }
         );
         assert_eq!(refused.kind(), "unaddressed");
-        let shown = refused.to_string();
-        assert!(shown.starts_with("[REDACTED:DATABASE_URL] "), "{shown}");
-        assert!(shown.contains(said), "{shown}");
-        assert!(!shown.contains("hunter2"));
+        assert_eq!(refused.to_string(), format!("[REDACTED:DATABASE_URL] {why}"));
+        assert!(!refused.to_string().contains("hunter2"));
         assert!(!format!("{refused:?}").contains("hunter2"));
     }
-    assert_eq!(Unaddressed::Unknown.name(), "unknown");
-    assert_eq!(Unaddressed::NoFile.name(), "no_file");
-    assert_eq!(Unaddressed::Options.name(), "options");
 }

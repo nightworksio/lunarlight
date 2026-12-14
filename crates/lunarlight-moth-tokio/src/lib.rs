@@ -69,8 +69,9 @@
 //!   accepted after, no job or poll begins, and the requests, the jobs and
 //!   the poll under way are given the configuration's grace before they are
 //!   cut.
-//! - **It says what it does** as a [`Note`], each passed through a
-//!   redactor, on the process's standard error unless it is told where.
+//! - **It says what it does** as a `lunarlight_moth::Line`, each passed
+//!   through a redactor by the core's `host_line`, on the process's
+//!   standard error unless it is told where.
 //!   A job or a poll that panics ends that run alone, and is noted. The
 //!   application's own lines are written where it names a sink with
 //!   `App::log`, as each host leaves them.
@@ -86,7 +87,6 @@
 //!   store over it, [`HttpEgress`] and [`SocketEgress`], its
 //!   [`TableQueue`], the machine's clock and randomness, and [`TokioTimer`];
 //!   and [`HostError`], why it did not open or serve.
-//! - [`Note`], what the host says of itself.
 //!
 //! # Its place
 //!
@@ -121,6 +121,5 @@ mod timer;
 pub use config::{Backend, Config, ConfigError, DATABASE_URL, LISTEN, PORT, Polling, Unaddressed};
 pub use error::HostError;
 pub use host::{Host, HttpEgress, SocketEgress, TableQueue};
-pub use notes::Note;
 pub use store::Store;
 pub use timer::TokioTimer;

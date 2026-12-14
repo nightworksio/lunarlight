@@ -6,23 +6,22 @@ use std::future::poll_fn;
 use std::pin::{Pin, pin};
 use std::task::{Context, Poll};
 
-use http::header::CONTENT_LENGTH;
-use http::{HeaderMap, Request, Response, StatusCode};
+use http::{Request, Response};
 use hyper::body::{Body, Bytes, Frame, SizeHint};
-use lunarlight_moth::App;
+use lunarlight_moth::{App, Taken, Unserved};
 
 /// The answer to `request`, as `app` answers it once its body is read.
 ///
-/// The body is read as the application's limit says
-/// (`App::most_body`): a byte past the limit at most, so that the
-/// application refuses it as too large, and none of a body whose
-/// `Content-Length` announces more than the limit, which the application
-/// refuses by that header. A client that asked to be told to go on before
-/// it sends its body is then never told so, and sends none. Where the
-/// application takes its limit out, the body is read whole.
+/// The body is read as the application reads one (`App::taken`): a byte
+/// past the limit at most, so that the application refuses it as too
+/// large, and none of a body whose `Content-Length` announces more than
+/// the limit, which the application refuses by that header. A client that
+/// asked to be told to go on before it sends its body is then never told
+/// so, and sends none. Where the application takes its limit out, the body
+/// is read whole.
 ///
 /// A body that cannot be read, cut short or written wrongly, is answered
-/// `400` with no body, and the application never sees the request: a
+/// as [`Unserved::Unread`], and the application never sees the request: a
 /// handler handed half a body would act on what was never sent.
 pub(crate) async fn respond<C, B>(app: &App<C>, request: Request<B>) -> Response<Whole>
 where
@@ -30,59 +29,30 @@ where
     B: Body<Data = Bytes>,
 {
     let (parts, body) = request.into_parts();
-    let most = app.most_body();
-    let read = if announces_more(&parts.headers, most) {
-        Ok(Vec::new())
-    } else {
-        read(body, most).await
-    };
-    let response = match read {
+    let taken = app.taken(&parts.headers);
+    let response = match read(body, taken).await {
         Ok(bytes) => app.answer(Request::from_parts(parts, bytes)).await,
-        Err(_) => unread(),
+        Err(_) => Unserved::Unread.response(),
     };
     response.map(Whole::new)
 }
 
-/// Whether `headers` announce a body longer than `most` bytes.
-fn announces_more(headers: &HeaderMap, most: Option<usize>) -> bool {
-    let Some(most) = most else {
-        return false;
-    };
-    let announced = headers
-        .get(CONTENT_LENGTH)
-        .and_then(|value| value.to_str().ok())
-        .and_then(|text| text.parse::<u64>().ok());
-    let bound = u64::try_from(most).unwrap_or(u64::MAX);
-    announced.is_some_and(|announced| announced > bound)
-}
-
-/// The bytes of `body`, a byte more than `most` at most where there is a
-/// limit, and every byte where there is none.
+/// The bytes of `body`, read into `taken` as far as it wants them.
 ///
 /// # Errors
 ///
 /// The body's own, where it cannot be read.
-async fn read<B: Body<Data = Bytes>>(body: B, most: Option<usize>) -> Result<Vec<u8>, B::Error> {
-    let bound = most.map_or(usize::MAX, |most| most.saturating_add(1));
+async fn read<B: Body<Data = Bytes>>(body: B, mut taken: Taken) -> Result<Vec<u8>, B::Error> {
     let mut body = pin!(body);
-    let mut bytes = Vec::new();
-    while bytes.len() < bound {
+    while taken.wanted().is_some() {
         let Some(frame) = poll_fn(|context| body.as_mut().poll_frame(context)).await else {
             break;
         };
         if let Ok(data) = frame?.into_data() {
-            let room = bound.saturating_sub(bytes.len());
-            bytes.extend_from_slice(data.get(..room).unwrap_or(data.as_ref()));
+            taken.took(&data);
         }
     }
-    Ok(bytes)
-}
-
-/// The answer to a request whose body could not be read.
-fn unread() -> Response<Vec<u8>> {
-    let mut response = Response::new(Vec::new());
-    *response.status_mut() = StatusCode::BAD_REQUEST;
-    response
+    Ok(taken.into_body())
 }
 
 /// A response's body, handed to `hyper` in one frame.

@@ -9,7 +9,7 @@ use lunarlight_clock::SystemClock;
 use lunarlight_egress::Egress;
 use lunarlight_egress_reqwest::ReqwestHttp;
 use lunarlight_egress_tokio::{Native, SystemResolver};
-use lunarlight_moth::{App, Level};
+use lunarlight_moth::{App, Level, Line};
 use lunarlight_moth_queue::{Queues, SqlQueue};
 use lunarlight_rand::SystemRandom;
 use lunarlight_redact::Redactor;
@@ -22,7 +22,7 @@ use tokio::task::JoinSet;
 use crate::config::Config;
 use crate::error::HostError;
 use crate::jobs;
-use crate::notes::{Note, Notes};
+use crate::notes::Notes;
 use crate::polling;
 use crate::serve::{self, Background};
 use crate::store::Store;
@@ -167,9 +167,10 @@ impl Host {
     }
 
     /// The same, writing what it says of itself to `sink` rather than to
-    /// the process's standard error.
+    /// the process's standard error, each a line as `lunarlight_moth`'s
+    /// `host_line` writes one.
     #[must_use]
-    pub fn notes(mut self, sink: impl Fn(&Note) + Send + Sync + 'static) -> Self {
+    pub fn notes(mut self, sink: impl Fn(&Line) + Send + Sync + 'static) -> Self {
         self.notes.sink = Arc::new(sink);
         self
     }

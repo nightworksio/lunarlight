@@ -4,8 +4,8 @@
 
 #![cfg(unix)]
 
-use lunarlight_moth::App;
-use lunarlight_moth_tokio::{Backend, Config, Host, Note};
+use lunarlight_moth::{App, Line};
+use lunarlight_moth_tokio::{Backend, Config, Host};
 use tokio::net::TcpListener;
 use tokio::sync::mpsc;
 
@@ -15,8 +15,8 @@ async fn opened(listen: &str) -> (Host, mpsc::UnboundedReceiver<String>) {
     let mut config = Config::new(Backend::Memory);
     config.listen = listen.parse().unwrap();
     let (sender, said) = mpsc::unbounded_channel();
-    let host = Host::open(config).await.unwrap().notes(move |note: &Note| {
-        sender.send(note.text().to_owned()).ok();
+    let host = Host::open(config).await.unwrap().notes(move |line: &Line| {
+        sender.send(line.text().to_owned()).ok();
     });
     (host, said)
 }

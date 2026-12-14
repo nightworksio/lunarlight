@@ -6,7 +6,7 @@ use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _, DuplexStream, duplex};
 use tokio::sync::{mpsc, oneshot};
 
 use super::*;
-use crate::notes::Note;
+use lunarlight_moth::Line;
 
 /// A listener that hands over what a test gave it, in order, and then
 /// waits for ever.
@@ -27,8 +27,8 @@ impl Listener for Given {
 fn sent() -> (Notes, mpsc::UnboundedReceiver<String>) {
     let (sender, received) = mpsc::unbounded_channel();
     let notes = Notes {
-        sink: Arc::new(move |note: &Note| {
-            sender.send(note.to_string()).ok();
+        sink: Arc::new(move |line: &Line| {
+            sender.send(line.to_string()).ok();
         }),
         redactor: lunarlight_redact::Redactor::builder().build().ok(),
     };

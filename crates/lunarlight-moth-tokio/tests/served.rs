@@ -13,12 +13,12 @@ use http::{HeaderMap, Request, StatusCode, Version};
 use hyper::body::{Body as _, Incoming};
 use hyper_util::rt::{TokioExecutor, TokioIo};
 use lunarlight_json::{New, Node, Step};
-use lunarlight_moth::{App, Body, Limits};
+use lunarlight_moth::{App, Body, Limits, Line};
 use lunarlight_moth_queue::{
     AppQueues as _, Consumer, Failure, Message, MessageId, Queue, QueueName, Received, Sender as _,
     Unfit,
 };
-use lunarlight_moth_tokio::{Backend, Config, DATABASE_URL, Host, HostError, Note};
+use lunarlight_moth_tokio::{Backend, Config, DATABASE_URL, Host, HostError};
 use lunarlight_rand::Undrawn;
 use lunarlight_secret::Secret;
 use lunarlight_store::{Dialect, Sql as _, Statement};
@@ -37,8 +37,8 @@ async fn opened(backend: Backend) -> (Host, mpsc::UnboundedReceiver<String>) {
     let mut config = Config::new(backend);
     config.grace = Duration::from_secs(5);
     let (sender, said) = mpsc::unbounded_channel();
-    let host = Host::open(config).await.unwrap().notes(move |note: &Note| {
-        sender.send(note.to_string()).ok();
+    let host = Host::open(config).await.unwrap().notes(move |line: &Line| {
+        sender.send(line.to_string()).ok();
     });
     (host, said)
 }

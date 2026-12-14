@@ -9,11 +9,9 @@ use std::time::Duration;
 
 use lunarlight_egress::Policy;
 use lunarlight_secret::Secret;
+use lunarlight_store::address::Address;
+pub use lunarlight_store::address::{DATABASE_URL, Unaddressed};
 use lunarlight_store_postgres::Options;
-
-/// The variable [`Config::from_environment`] reads a database's address
-/// from, as most hosts of a process name it.
-pub const DATABASE_URL: &str = "DATABASE_URL";
 
 /// The variable [`Config::from_environment`] reads the whole address to
 /// listen on from, such as `[::]:8080`.
@@ -30,16 +28,6 @@ const LOCAL: SocketAddr = SocketAddr::new(std::net::IpAddr::V4(Ipv4Addr::LOCALHO
 /// How long a SQLite file is waited for while another process writes to
 /// it, unless the configuration says otherwise.
 const BUSY: Duration = Duration::from_secs(5);
-
-/// The beginnings of a Postgres server's address.
-const POSTGRES: [&str; 2] = ["postgres://", "postgresql://"];
-
-/// The beginning of a SQLite file's address, and the address of a database
-/// in memory.
-const SQLITE: &str = "sqlite:";
-
-/// The address of a SQLite database in memory.
-const MEMORY: &str = "sqlite::memory:";
 
 /// How a native process is run.
 ///
@@ -141,7 +129,8 @@ pub enum Backend {
 }
 
 impl Backend {
-    /// The database `address` names:
+    /// The database `address` names, as `lunarlight_store`'s `Address`
+    /// reads it:
     ///
     /// - `postgres://…` or `postgresql://…`, a Postgres server, reached with
     ///   `lunarlight_store_postgres`'s default options;
@@ -157,34 +146,27 @@ impl Backend {
     /// opened otherwise than it says would be a surprise found later. The
     /// error names the secret, and never quotes it.
     pub fn from_address(address: Secret<String>) -> Result<Self, ConfigError> {
-        let text = address.expose();
-        if POSTGRES.iter().any(|scheme| text.starts_with(scheme)) {
-            return Ok(Self::Postgres {
-                address,
-                options: Options::default(),
-            });
-        }
-        if text == MEMORY {
-            return Ok(Self::Memory);
-        }
         let unaddressed = |why| ConfigError::Unaddressed {
             address: address.redacted(),
             why,
         };
-        let Some(path) = text.strip_prefix(SQLITE) else {
-            return Err(unaddressed(Unaddressed::Unknown));
+        let opened = match Address::read(&address) {
+            Ok(Address::Postgres) => None,
+            Ok(Address::Memory) => Some(Self::Memory),
+            Ok(Address::Sqlite(path)) => Some(Self::Sqlite {
+                path: PathBuf::from(path),
+                busy: BUSY,
+            }),
+            Ok(_) => return Err(unaddressed(Unaddressed::Unknown)),
+            Err(why) => return Err(unaddressed(why)),
         };
-        let path = path.strip_prefix("//").unwrap_or(path);
-        if path.is_empty() {
-            return Err(unaddressed(Unaddressed::NoFile));
+        match opened {
+            Some(backend) => Ok(backend),
+            None => Ok(Self::Postgres {
+                address,
+                options: Options::default(),
+            }),
         }
-        if path.contains('?') {
-            return Err(unaddressed(Unaddressed::Options));
-        }
-        Ok(Self::Sqlite {
-            path: PathBuf::from(path),
-            busy: BUSY,
-        })
     }
 }
 
@@ -224,43 +206,6 @@ impl Default for Polling {
     }
 }
 
-/// Why an address names no database a native process opens.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[non_exhaustive]
-pub enum Unaddressed {
-    /// It begins as no address this host opens.
-    Unknown,
-    /// It is `sqlite:` and no path.
-    NoFile,
-    /// It names a SQLite file with options after a `?`, which are not read.
-    Options,
-}
-
-impl Unaddressed {
-    /// Why, in `snake_case`.
-    #[must_use]
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::Unknown => "unknown",
-            Self::NoFile => "no_file",
-            Self::Options => "options",
-        }
-    }
-
-    /// Why, as a sentence's end.
-    const fn said(self) -> &'static str {
-        match self {
-            Self::Unknown => {
-                "names no database this host opens: it begins postgres://, postgresql:// or sqlite:"
-            }
-            Self::NoFile => "names no SQLite file",
-            Self::Options => {
-                "names a SQLite file with options after a `?`, which are not read"
-            }
-        }
-    }
-}
-
 /// Why a configuration could not be read.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
@@ -297,7 +242,7 @@ impl fmt::Display for ConfigError {
         match self {
             Self::Missing(name) => write!(f, "{name} is not set"),
             Self::Unreadable(name) => write!(f, "{name} cannot be read"),
-            Self::Unaddressed { address, why } => write!(f, "{address} {}", why.said()),
+            Self::Unaddressed { address, why } => write!(f, "{address} {why}"),
         }
     }
 }

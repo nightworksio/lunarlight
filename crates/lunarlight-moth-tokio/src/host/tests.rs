@@ -98,7 +98,7 @@ async fn what_a_process_says_of_itself_goes_where_and_through_what_it_is_told() 
         .unwrap();
     let host = opened()
         .await
-        .notes(move |note: &Note| sink(note))
+        .notes(move |line: &Line| sink(line))
         .redactor(redactor);
     host.notes.write(Level::Info, "the password is swordfish");
     let said = said(&kept);

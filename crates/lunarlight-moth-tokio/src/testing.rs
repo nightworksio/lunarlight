@@ -2,19 +2,20 @@
 
 use std::sync::{Arc, Mutex};
 
+use lunarlight_moth::Line;
 use lunarlight_redact::Redactor;
 
-use crate::notes::{Note, Notes};
+use crate::notes::Notes;
 
-/// The notes a test reads back.
-pub(crate) type Kept = Arc<Mutex<Vec<Note>>>;
+/// The lines a test reads back.
+pub(crate) type Kept = Arc<Mutex<Vec<Line>>>;
 
 /// Notes written into a list, through `redactor`.
 pub(crate) fn kept(redactor: Option<Redactor>) -> (Notes, Kept) {
     let written = Arc::new(Mutex::new(Vec::new()));
     let into = Arc::clone(&written);
     let notes = Notes {
-        sink: Arc::new(move |note: &Note| into.lock().unwrap().push(note.clone())),
+        sink: Arc::new(move |line: &Line| into.lock().unwrap().push(line.clone())),
         redactor,
     };
     (notes, written)
@@ -25,9 +26,9 @@ pub(crate) fn redacted() -> (Notes, Kept) {
     kept(Redactor::builder().build().ok())
 }
 
-/// Each note of `kept` as its level and its text are written.
+/// Each line of `kept` as its level and its text are written.
 pub(crate) fn said(kept: &Kept) -> Vec<String> {
-    kept.lock().unwrap().iter().map(Note::to_string).collect()
+    kept.lock().unwrap().iter().map(Line::to_string).collect()
 }
 
 /// An errand of a number, the message the tests' queues carry, written as

@@ -3,7 +3,7 @@ use std::fmt;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use http::HeaderValue;
+use http::{HeaderMap, HeaderValue, StatusCode};
 use lunarlight_moth::{Limits, Stage};
 use lunarlight_port::poll_once;
 
@@ -62,6 +62,11 @@ impl Body for Frames {
     }
 }
 
+/// Nothing read yet of a body held to `most`, with no length announced.
+fn limited(most: Option<usize>) -> Taken {
+    Taken::new(most, &HeaderMap::new())
+}
+
 /// What `future`, which waits for nothing, answers.
 fn now<F: std::future::Future>(future: F) -> F::Output {
     let Poll::Ready(answer) = poll_once(future) else {
@@ -73,20 +78,20 @@ fn now<F: std::future::Future>(future: F) -> F::Output {
 #[test]
 fn a_body_is_read_whole_where_there_is_no_limit() {
     let (body, asked) = Frames::of(&["hello, ", "", "world"]);
-    assert_eq!(now(read(body, None)).unwrap(), b"hello, world");
+    assert_eq!(now(read(body, limited(None))).unwrap(), b"hello, world");
     assert_eq!(asked.load(Ordering::SeqCst), 4, "three frames and the end");
 }
 
 #[test]
 fn a_body_is_read_a_byte_past_its_limit_and_no_further() {
     let (body, asked) = Frames::of(&["abc", "defgh", "ijk"]);
-    assert_eq!(now(read(body, Some(5))).unwrap(), b"abcdef");
+    assert_eq!(now(read(body, limited(Some(5)))).unwrap(), b"abcdef");
     assert_eq!(asked.load(Ordering::SeqCst), 2);
     let (body, asked) = Frames::of(&["abcdef", "g"]);
-    assert_eq!(now(read(body, Some(5))).unwrap(), b"abcdef");
+    assert_eq!(now(read(body, limited(Some(5)))).unwrap(), b"abcdef");
     assert_eq!(asked.load(Ordering::SeqCst), 1);
     let (body, _) = Frames::of(&["abcde"]);
-    assert_eq!(now(read(body, Some(5))).unwrap(), b"abcde");
+    assert_eq!(now(read(body, limited(Some(5)))).unwrap(), b"abcde");
 }
 
 #[test]
@@ -98,31 +103,15 @@ fn trailers_are_no_part_of_a_body() {
         Ok(Frame::trailers(trailers)),
     ]);
     let (body, _) = Frames::framed(frames);
-    assert_eq!(now(read(body, None)).unwrap(), b"body");
+    assert_eq!(now(read(body, limited(None))).unwrap(), b"body");
 }
 
 #[test]
 fn a_body_that_cannot_be_read_is_its_own_error() {
     let frames = VecDeque::from([Ok(Frame::data(Bytes::from_static(b"half"))), Err(Cut)]);
     let (body, _) = Frames::framed(frames);
-    let refused = now(read(body, None)).unwrap_err();
+    let refused = now(read(body, limited(None))).unwrap_err();
     assert_eq!(refused.to_string(), "the client went away");
-}
-
-/// Whether a header of `length` announces more than `most`.
-fn announced(length: &str, most: Option<usize>) -> bool {
-    let mut headers = HeaderMap::new();
-    headers.insert(CONTENT_LENGTH, HeaderValue::from_str(length).unwrap());
-    announces_more(&headers, most)
-}
-
-#[test]
-fn a_length_announced_past_the_limit_is_told_before_the_body_is_read() {
-    assert!(announced("6", Some(5)));
-    assert!(!announced("5", Some(5)));
-    assert!(!announced("6", None));
-    assert!(!announced("many", Some(5)));
-    assert!(!announces_more(&HeaderMap::new(), Some(0)));
 }
 
 /// An application that echoes what it is sent, reading at most `most`

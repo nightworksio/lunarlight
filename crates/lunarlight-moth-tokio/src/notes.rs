@@ -1,53 +1,17 @@
 //! What the host says of itself: that it listens, that a job failed, that
 //! it stops. Each line passes through a redactor before it is written,
-//! as each line an application logs does.
+//! as each line an application logs does, by the core's `host_line`.
 
-use std::fmt;
 use std::io::{self, Write as _};
 use std::sync::Arc;
 
-use lunarlight_moth::Level;
+use lunarlight_moth::{Level, Line, host_line};
 use lunarlight_redact::Redactor;
 
-/// What is written in place of a note where no redactor could be built: a
-/// note that did not pass through one is not written at all.
-const WITHHELD: &str = "a note was withheld, as no redactor could be built to write it through";
+/// Where the host's lines are written.
+pub(crate) type Sink = Arc<dyn Fn(&Line) + Send + Sync>;
 
-/// One thing the host says of itself, its text passed through the
-/// redactor.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Note {
-    level: Level,
-    text: String,
-}
-
-impl Note {
-    /// How much it matters: a fault of the host's or of a job's is an
-    /// error, what an operator may need to look into a warning, and what it
-    /// did as it should, information.
-    #[must_use]
-    pub const fn level(&self) -> Level {
-        self.level
-    }
-
-    /// What it says.
-    #[must_use]
-    pub fn text(&self) -> &str {
-        &self.text
-    }
-}
-
-/// Its level and its text, as an application's line is written.
-impl fmt::Display for Note {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{} {}", self.level, self.text)
-    }
-}
-
-/// Where the host's notes are written.
-pub(crate) type Sink = Arc<dyn Fn(&Note) + Send + Sync>;
-
-/// Where the host's notes go, and what they pass through first.
+/// Where the host's lines go, and what they pass through first.
 #[derive(Clone)]
 pub(crate) struct Notes {
     /// Where they are written.
@@ -57,7 +21,7 @@ pub(crate) struct Notes {
 }
 
 impl Notes {
-    /// Notes on the process's standard error, through a redactor of every
+    /// Lines on the process's standard error, through a redactor of every
     /// rule that ships.
     pub(crate) fn new() -> Self {
         Self {
@@ -67,27 +31,17 @@ impl Notes {
     }
 
     /// Writes `text` at `level`, through the redactor first; where there is
-    /// none, a note that says so in its place.
+    /// none, a line that says so in its place.
     pub(crate) fn write(&self, level: Level, text: &str) {
-        let note = match &self.redactor {
-            Some(redactor) => Note {
-                level,
-                text: redactor.text(text).into_owned(),
-            },
-            None => Note {
-                level: Level::Error,
-                text: WITHHELD.to_owned(),
-            },
-        };
-        (self.sink)(&note);
+        (self.sink)(&host_line(self.redactor.as_ref(), level, text));
     }
 }
 
-/// Writes `note` as a line of the process's standard error, which a
+/// Writes `line` as a line of the process's standard error, which a
 /// container's runtime collects. A line that cannot be written is lost, as
 /// there is nowhere else to say so.
-fn standard_error(note: &Note) {
-    writeln!(io::stderr().lock(), "{note}").ok();
+fn standard_error(line: &Line) {
+    writeln!(io::stderr().lock(), "{line}").ok();
 }
 
 #[cfg(test)]
@@ -96,41 +50,37 @@ mod tests {
     use crate::testing::kept;
 
     #[test]
-    fn a_note_passes_through_the_redactor_before_it_is_written() {
+    fn a_line_passes_through_the_redactor_before_it_is_written() {
         let (notes, written) = kept(Redactor::builder().build().ok());
         notes.write(Level::Warning, "the job failed: password=hunter2");
         let written = written.lock().unwrap();
-        let [note] = written.as_slice() else {
-            panic!("one note is written");
+        let [line] = written.as_slice() else {
+            panic!("one line is written");
         };
-        assert_eq!(note.level(), Level::Warning);
-        assert!(note.text().starts_with("the job failed: password="));
-        assert!(!note.text().contains("hunter2"));
-        assert_eq!(note.to_string(), format!("warning {}", note.text()));
+        assert_eq!(line.level(), Level::Warning);
+        assert!(line.text().starts_with("the job failed: password="));
+        assert!(!line.text().contains("hunter2"));
+        assert_eq!(line.to_string(), format!("warning {}", line.text()));
     }
 
     #[test]
-    fn a_note_with_no_redactor_is_withheld_as_an_error() {
+    fn a_line_with_no_redactor_is_withheld_as_an_error() {
         let (notes, written) = kept(None);
         notes.write(Level::Info, "listening on 127.0.0.1:8080");
         let written = written.lock().unwrap();
-        assert_eq!(
-            *written,
-            [Note {
-                level: Level::Error,
-                text: WITHHELD.to_owned(),
-            }]
-        );
+        assert_eq!(*written, [host_line(None, Level::Info, "listening on 127.0.0.1:8080")]);
+        let [line] = written.as_slice() else {
+            panic!("one line is written");
+        };
+        assert_eq!(line.level(), Level::Error);
+        assert!(!line.text().contains("127.0.0.1"));
     }
 
     #[test]
     fn the_host_writes_on_standard_error_through_every_rule_that_ships() {
         let notes = Notes::new();
         assert!(notes.redactor.is_some());
-        notes.write(Level::Debug, "a note of the host's own tests");
-        standard_error(&Note {
-            level: Level::Info,
-            text: "written as it is".to_owned(),
-        });
+        notes.write(Level::Debug, "a line of the host's own tests");
+        standard_error(&host_line(None, Level::Info, "written as it is"));
     }
 }
