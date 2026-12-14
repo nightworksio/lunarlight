@@ -167,8 +167,11 @@ its null. What every implementation makes of an answer is the same:
   or is there with another type than its own, is refused: `options` an
   object, `direction` text, `selects` true or false, and `errors`,
   `matches` and `bad` lists of text.
-- A value is read last, so that of an answer with two faults the other is
-  the one refused.
+- A value is read last, and in an option its own options before its
+  value, so that of an answer with two faults every implementation refuses
+  the same one. A value of `{"number": "x"}` is a number the bridge
+  refuses as `not_a_number`, and no value at all to a host; beside a kind
+  of error that is none, the kind is what is refused.
 
 A runner whose functions answer in types of their own passes over an
 answer its types cannot hold: the crate's, whose functions answer in

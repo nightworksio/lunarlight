@@ -125,6 +125,12 @@
         "message": "{|x| :test:answer}",
         "locale": "en",
         "isolate": false,
+        "answer": {"value": {"number": "x"}, "text": "a", "errors": ["nope"]}
+      },
+      {
+        "message": "{|x| :test:answer}",
+        "locale": "en",
+        "isolate": false,
         "answer": {"value": "a", "text": "a", "colour": "red"}
       },
       {
@@ -191,6 +197,7 @@
       {"refused": "request"},
       {"refused": "request"},
       {"errors": [], "text": "a"},
+      {"refused": "request"},
       {"refused": "request"},
       {"refused": "request"},
       {"refused": "request"},
