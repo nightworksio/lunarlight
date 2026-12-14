@@ -31,6 +31,27 @@ test('a number is what JavaScript gives', () => {
     ]).toEqual(['one', 'two', 'few', 'other']);
 });
 
+test('a number is asked by its operands whole, however long it is, and without its sign', () => {
+    const russian = PluralRules.cardinal('ru');
+    expect([
+        russian.category(`1${'0'.repeat(19)}1`),
+        russian.category('1000000001'),
+        PluralRules.cardinal('en').category('-1'),
+        PluralRules.cardinal('fr').category('1000000'),
+    ]).toEqual(['one', 'one', 'one', 'many']);
+    // The digits after the point, without the zeros at their end, are 1 of 0.10.
+    const icelandic = PluralRules.cardinal('is');
+    expect([icelandic.category('0.10'), icelandic.category('0.11')]).toEqual(['one', 'other']);
+});
+
+test('a locale is found with its region, and one with no language has the rules of none', () => {
+    expect([
+        PluralRules.cardinal('pt-PT').category(0),
+        PluralRules.cardinal('pt').category(0),
+        PluralRules.cardinal('x-ours').category(1),
+    ]).toEqual(['other', 'one', 'other']);
+});
+
 test('the categories have their first numbers', () => {
     expect(PluralRules.cardinal('en').categories()).toEqual([
         ['one', '1'],

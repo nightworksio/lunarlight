@@ -18,13 +18,11 @@ export function isCategory(name: string): name is Category {
     return (CATEGORIES as readonly string[]).includes(name);
 }
 
-/** The digits of a number that is too long to be held, as the rules ask of it: its end, with a 1 before it. */
-const LONG = 1_000_000_000;
-
 /** Every line, by its kind: the first field after the kind, and the rest of the line. */
 const LINES = new Map<string, [string, string][]>();
-for (const line of LOCALES.split('\n')) {
-    const [kind = '', first = '', ...rest] = line.split(';');
+for (const [line] of LOCALES.matchAll(/[^\n]+/g)) {
+    // Every line has a kind and a field after it.
+    const [kind, first, ...rest] = line.split(';') as [string, string, ...string[]];
     const lines = LINES.get(kind) ?? [];
     lines.push([first, rest.join(';')]);
     LINES.set(kind, lines);
@@ -38,10 +36,13 @@ function has(words: string, word: string): boolean {
     return words.split(' ').includes(word);
 }
 
-/** What to look for a locale as: with its region, and without. */
+/**
+ * What to look for a locale as: with its region, and without. A part the tag does not have is
+ * written `undefined`, which is no language and no region.
+ */
 function candidates(locale: Tag): [string, string] {
-    const language = locale.language ?? '';
-    return [lower(`${language}-${locale.region ?? ''}`), language];
+    const language = String(locale.language);
+    return [lower(`${language}-${String(locale.region)}`), language];
 }
 
 /** What the first line of this `kind` that is about the locale says of it. One about its region goes before one about its language. */
@@ -65,21 +66,24 @@ export function undetermined(kind: string): string {
     return rules;
 }
 
+/** The operands of CLDR a number is asked by, each whole however long the number is. */
 interface Operands {
-    readonly i: number;
-    readonly v: number;
-    readonly f: number;
-    readonly t: number;
+    readonly i: bigint;
+    readonly v: bigint;
+    readonly f: bigint;
+    readonly t: bigint;
 }
 
+/** A category, CLDR's samples of it, and its condition, which `other` has none of. */
+type Rule = readonly [Category, string, string?];
+
 export class Plural {
-    readonly #rules: readonly (readonly [Category, string, string])[];
+    readonly #rules: readonly Rule[];
 
     private constructor(rules: string) {
-        this.#rules = rules.split(';').map((rule) => {
-            const [name, samples = '', ...condition] = rule.split(' ');
-            return [name as Category, samples, condition.join(' ')];
-        });
+        this.#rules = rules
+            .split(';')
+            .map((rule) => rule.split(' ') as [Category, string, string?]);
     }
 
     /** The rules for how many there are: 1 file, 2 files. */
@@ -99,22 +103,19 @@ export class Plural {
 
     /** The form that goes with `number`. How it is written matters: some languages have another one for 1.0 than for 1. */
     category(number: Decimal): Category {
-        const written = number.toString().replace(/^-+/, '');
-        const dot = written.indexOf('.');
-        const whole = dot < 0 ? written : written.slice(0, dot);
-        const fraction = dot < 0 ? '' : written.slice(dot + 1);
+        const written = number.toString().slice(number.sign.length);
+        const [whole, fraction = ''] = written.split('.') as [string, string?];
         const operands = {
-            i: digits(whole),
-            v: fraction.length,
-            f: digits(fraction),
-            t: digits(trimmedEnd(fraction, '0')),
+            i: BigInt(whole),
+            v: BigInt(fraction.length),
+            f: BigInt(fraction),
+            t: BigInt(trimmedEnd(fraction, '0')),
         };
-        for (const [category, , rule] of this.#rules) {
-            if (fits(operands, rule)) {
-                return category;
-            }
-        }
-        return 'other';
+        // The last rule, `other`, has no condition, and so one rule fits every number.
+        const [[category]] = this.#rules.filter(
+            ([, , condition]) => condition === undefined || fits(operands, condition),
+        ) as [Rule, ...Rule[]];
+        return category;
     }
 
     /**
@@ -123,7 +124,7 @@ export class Plural {
      */
     categories(): [Category, string][] {
         return this.#rules.map(([category, samples]) => {
-            const [integers = '', decimals = ''] = samples.split('/');
+            const [integers, decimals] = samples.split('/') as [string, string];
             const first = integers === '' ? decimals : integers;
             return [category, String(first.split(/[,~\u2026]/)[0])];
         });
@@ -135,7 +136,8 @@ export class Plural {
      */
     samples(): [Category, Samples][] {
         return this.#rules.map(([category, field]) => {
-            const [integers = '', decimals = ''] = field.split('/');
+            // CLDR writes whole numbers, a `/`, and numbers with a fraction.
+            const [integers, decimals] = field.split('/') as [string, string];
             const [whole, moreIntegers] = listed(integers);
             const [fractions, moreDecimals] = listed(decimals);
             return [category, { integers: whole, moreIntegers, decimals: fractions, moreDecimals }];
@@ -184,14 +186,11 @@ function listed(field: string): [Sample[], boolean] {
 }
 
 /**
- * Whether the number fits a rule: one of the alternatives between `|`, of which all that is
- * between `&` must be so. `other` has no rule, and fits none.
+ * Whether the number fits a condition: one of the alternatives between `|`, of which all that is
+ * between `&` must be so.
  */
-function fits(operands: Operands, rule: string): boolean {
-    return (
-        rule !== '' &&
-        rule.split('|').some((all) => all.split('&').every((one) => holds(operands, one)))
-    );
+function fits(operands: Operands, condition: string): boolean {
+    return condition.split('|').some((all) => all.split('&').every((one) => holds(operands, one)));
 }
 
 /** Whether a comparison such as `n%10=2..4,9` is so. */
@@ -200,34 +199,22 @@ function holds(operands: Operands, comparison: string): boolean {
     const left = comparison.slice(0, equals);
     const right = comparison.slice(equals + 1);
     const differs = left.endsWith('!');
-    const [operand = '', modulus = '0'] = trimmedEnd(left, '!').split('%');
-    let value = 0;
+    const [operand, modulus] = trimmedEnd(left, '!').split('%') as [string, string?];
+    let value = 0n;
     if (operand === 'n' || operand === 'i') {
         value = operands.i;
     } else if (operand === 'v' || operand === 'f' || operand === 't') {
         value = operands[operand];
     }
     // Any other is how many zeros a short form such as "2M" leaves out: none.
-    if (Number(modulus) !== 0) {
-        value %= Number(modulus);
+    if (modulus !== undefined) {
+        value %= BigInt(modulus);
     }
     const among = right.split(',').some((range) => {
-        const [first = '', last = first] = range.split('..');
-        return Number(first) <= value && value <= Number(last);
+        const [first, last = first] = range.split('..') as [string, string?];
+        return BigInt(first) <= value && value <= BigInt(last);
     });
     // A fraction is none of the whole numbers.
-    const whole = operand !== 'n' || operands.t === 0;
+    const whole = operand !== 'n' || operands.t === 0n;
     return (among && whole) !== differs;
-}
-
-/** The digits as a number, or the end of those of one that is too long, with a 1 before it. */
-function digits(text: string): number {
-    let number = 0;
-    for (const digit of text) {
-        number = number * 10 + Number(digit);
-        if (number >= LONG) {
-            number = (number % LONG) + LONG;
-        }
-    }
-    return number;
 }
