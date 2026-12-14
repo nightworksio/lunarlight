@@ -155,6 +155,22 @@ fn a_message_held_back_longer_than_sqs_holds_one_is_refused_unsent() {
 }
 
 #[test]
+fn an_answer_that_lists_no_failure_has_sent_each_message() {
+    let successful = r#"{"Successful":[{"Id":"0","MessageId":"s-1","MD5OfMessageBody":"0"}]"#;
+    for written in [
+        format!("{successful}}}"),
+        format!(r#"{successful},"Failed":{{}}}}"#),
+    ] {
+        let http = ScriptedHttp::default()
+            .answering(Method::Post, SQS, located(URL))
+            .answering(Method::Post, SQS, answer(&written));
+        let sent = answered(sqs(&http).send(&mail(), vec![outgoing("m-1", "sweep")]));
+        assert_eq!(sent.unwrap(), Ok(()), "{written}");
+        http.finish().unwrap();
+    }
+}
+
+#[test]
 fn a_message_sqs_did_not_take_fails_the_sending_as_its_fault_says() {
     for (fault, kind) in [
         ("true", SenderErrorKind::Refused),
