@@ -10,10 +10,14 @@
 //!   kept apart so that a runner's pass does not list it again and again,
 //!   and so that it is not started again under its id until it is
 //!   forgotten.
-//! - `steps`, the id and a step's key: what each try and each sleep of the
-//!   instance recorded, once.
-//! - `done` and the id: that the instance came to its end, so that it is
-//!   not started again under its id. It is never listed.
+//! - `steps`, the id, the start and a step's key: what each try and each
+//!   sleep of the instance recorded, once. A start is a draw each `create`
+//!   makes and its record keeps, so that the steps of one start are never
+//!   another's: an instance forgotten and started again under its id has
+//!   steps of its own, and a runner that lets go of one start's steps
+//!   lets go of none of the next one's.
+//! - `done` and the id: that the instance came to its end, and its start,
+//!   so that it is not started again under its id. It is never listed.
 //!
 //! An instance's record is at `instances` or `failed`, never both but for
 //! the moment a failure moves it, and a mark at `failed` or `done` is
@@ -31,7 +35,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use lunarlight_clock::Clock;
 use lunarlight_pace::Gate;
-use lunarlight_rand::Random;
+use lunarlight_rand::{Random, RandomError};
 use lunarlight_secret::withheld::Quoted;
 use lunarlight_store::{Held, Kv, Leases, NoLifetime, StoreError, Taken, Versionstamp};
 
@@ -65,9 +69,17 @@ const LEASES: &str = "_leases";
 const MARK: &str = "lunarlight-workflow 1";
 
 /// The key of `what` of the instance `id` of `workflow`: `instances`,
-/// `done` or `steps`.
+/// `failed` or `done`.
 fn key(workflow: &str, what: &str, id: &str) -> Vec<String> {
     [ROOT, workflow, what, id].map(str::to_owned).to_vec()
+}
+
+/// The prefix the steps of the start `start` of the instance `id` of
+/// `workflow` are kept under.
+fn steps(workflow: &str, id: &str, start: &str) -> Vec<String> {
+    [ROOT, workflow, "steps", id, start]
+        .map(str::to_owned)
+        .to_vec()
 }
 
 /// The instant `at` as milliseconds since the Unix epoch, 0 before it.
@@ -92,29 +104,33 @@ struct Kept {
     failed: Option<String>,
     /// The instant it is due at, in milliseconds since the Unix epoch.
     wake: i64,
+    /// The start that wrote it, which its steps are kept under.
+    start: String,
     /// Its input, as its type wrote it.
     input: Vec<u8>,
 }
 
 impl Kept {
-    /// The record: the mark, `open` or `failed`, the instant it is due at
-    /// and why it failed, each on a line of its own, its reason's line
-    /// ends written as spaces; and then its input, last, so that an input
-    /// that holds a line feed is read back whole.
+    /// The record: the mark, `open` or `failed`, the instant it is due
+    /// at, its start and why it failed, each on a line of its own, its
+    /// reason's line ends written as spaces; and then its input, last, so
+    /// that an input that holds a line feed is read back whole.
     fn written(&self) -> Vec<u8> {
         let (state, reason) = match &self.failed {
             Some(reason) => ("failed", reason.replace(['\n', '\r'], " ")),
             None => ("open", String::new()),
         };
-        let head = format!("{MARK}\n{state}\n{}\n{reason}\n", self.wake);
+        let (wake, start) = (self.wake, &self.start);
+        let head = format!("{MARK}\n{state}\n{wake}\n{start}\n{reason}\n");
         [head.into_bytes(), self.input.clone()].concat()
     }
 
     /// What `record` keeps, or `None` where it is no instance's.
     fn read(record: &[u8]) -> Option<Self> {
-        let mut lines = record.splitn(5, |&byte| byte == b'\n');
+        let mut lines = record.splitn(6, |&byte| byte == b'\n');
         let mut line = || lines.next().and_then(|line| std::str::from_utf8(line).ok());
-        let (mark, state, wake, reason) = (line()?, line()?, line()?, line()?);
+        let (mark, state, wake) = (line()?, line()?, line()?);
+        let (start, reason) = (line()?, line()?);
         let input = lines.next()?.to_vec();
         let failed = match state {
             "open" => None,
@@ -127,6 +143,7 @@ impl Kept {
         Some(Self {
             failed,
             wake: wake.parse().ok()?,
+            start: start.to_owned(),
             input,
         })
     }
@@ -324,15 +341,18 @@ where
     /// have both run the instance, and never count the lapse of the one
     /// that stopped.
     fn runner(&self) -> Result<String, Stop> {
-        let mut drawn = [0; 8];
-        self.random
-            .fill(&mut drawn)
+        let drawn = self
+            .drawn()
             .map_err(|refused| Stop::unreached(format!("a run could not be named: {refused}")))?;
-        Ok(format!(
-            "{}/{:016x}",
-            self.holder,
-            u64::from_be_bytes(drawn)
-        ))
+        Ok(format!("{}/{drawn}", self.holder))
+    }
+
+    /// A draw of eight bytes, as sixteen hexadecimal digits: what names a
+    /// run, and a start.
+    fn drawn(&self) -> Result<String, RandomError> {
+        let mut drawn = [0; 8];
+        self.random.fill(&mut drawn)?;
+        Ok(format!("{:016x}", u64::from_be_bytes(drawn)))
     }
 
     /// Runs each instance of `workflows` that is due, as
@@ -443,7 +463,7 @@ where
                 clock: Arc::clone(&self.clock),
                 leases: Arc::clone(&self.leases),
                 work: work.clone(),
-                steps: key(workflow.as_str(), "steps", id.as_str()),
+                steps: steps(workflow.as_str(), id.as_str(), &kept.start),
                 held: Mutex::new(Some(held)),
                 turn: Gate::new(NonZeroUsize::MIN),
             });
@@ -460,7 +480,10 @@ where
                 Err(stop) => return Err(stop),
             };
             let came = match ran {
-                Ok(()) => self.finished(workflow, id, &at, found.versionstamp).await,
+                Ok(()) => {
+                    self.finished(workflow, id, &kept.start, found.versionstamp)
+                        .await
+                }
                 Err(stopped) => {
                     self.ended(workflow, id, found.versionstamp, kept, &stopped)
                         .await
@@ -474,31 +497,32 @@ where
         came
     }
 
-    /// Lets the instance at `at` go once it came to its end: marks it done,
-    /// so that it is not started again under its id, deletes its record,
-    /// and then its steps, which nothing reads once the record is gone.
+    /// Lets the start `start` of the instance `id` of `workflow` go once
+    /// it came to its end: marks it done, with its start, so that it is not
+    /// started again under its id, deletes its record, read at
+    /// `versionstamp`, and then its steps, which nothing reads once the
+    /// record is gone.
     async fn finished(
         &self,
         workflow: &WorkflowName,
         id: &InstanceId,
-        at: &[String],
+        start: &str,
         versionstamp: Versionstamp,
     ) -> Result<Came, Stop> {
-        let done = key(workflow.as_str(), "done", id.as_str());
-        let mark = millis_text(self.now());
+        let (name, id) = (workflow.as_str(), id.as_str());
         self.kv
-            .set_if(&done, mark, None)
+            .set_if(&key(name, "done", id), start.as_bytes().to_vec(), None)
             .await
             .map_err(Stop::unreached)?;
         if !self
             .kv
-            .delete_if(at, versionstamp)
+            .delete_if(&key(name, "instances", id), versionstamp)
             .await
             .map_err(Stop::unreached)?
         {
             return Ok(Came::Elsewhere);
         }
-        self.removed(&key(workflow.as_str(), "steps", id.as_str()))
+        self.removed(&steps(name, id, start))
             .await
             .map_err(Stop::unreached)?;
         Ok(Came::Done)
@@ -576,13 +600,15 @@ where
 
     /// Lets go of everything kept of the instance `id` of `workflow`, where
     /// it came to its end or failed: its failed record or its mark, and
-    /// its steps, so that it may be started again under its id. One that
-    /// has not, or is under way again, is left as it is, and `false`
-    /// answered.
+    /// the steps of the start each names, so that it may be started again
+    /// under its id. One that has not, or is under way again, is left as
+    /// it is, and `false` answered.
     ///
-    /// Each is deleted at the versionstamp it was first read at, and only
-    /// where that read found it: a start that comes in between, once
-    /// another forgot the instance, is not let go of with it.
+    /// The record or the mark is deleted first, at the versionstamp it was
+    /// first read at, and only where that read found it, and then the
+    /// steps of the start it named and no other: a forgetting that comes
+    /// second deletes nothing, and a start that comes in between, once the
+    /// mark is gone, is a start of its own, with steps of its own.
     ///
     /// # Errors
     ///
@@ -596,10 +622,16 @@ where
         let unreached = InstanceError::unreached;
         let failed = key(name, "failed", id);
         let found = self.kv.get(&failed).await.map_err(unreached)?;
-        let found = found
-            .filter(|found| Kept::read(&found.value).is_some_and(|kept| kept.failed.is_some()));
+        let found = found.and_then(|found| {
+            let kept = Kept::read(&found.value).filter(|kept| kept.failed.is_some())?;
+            Some((found.versionstamp, kept.start))
+        });
         let done = key(name, "done", id);
         let marked = self.kv.get(&done).await.map_err(unreached)?;
+        let marked = marked.and_then(|marked| {
+            let start = String::from_utf8(marked.value).ok()?;
+            Some((marked.versionstamp, start))
+        });
         if found.is_none() && marked.is_none() {
             return Ok(false);
         }
@@ -607,15 +639,21 @@ where
         if self.kv.get(&open).await.map_err(unreached)?.is_some() {
             return Ok(false);
         }
-        // The steps go first, while the mark still keeps a start out.
-        self.removed(&key(name, "steps", id))
-            .await
-            .map_err(unreached)?;
         let mut forgot = false;
         for (at, found) in [(failed, found), (done, marked)] {
-            if let Some(found) = found {
-                let deleted = self.kv.delete_if(&at, found.versionstamp).await;
-                forgot |= deleted.map_err(unreached)?;
+            let Some((versionstamp, start)) = found else {
+                continue;
+            };
+            if self
+                .kv
+                .delete_if(&at, versionstamp)
+                .await
+                .map_err(unreached)?
+            {
+                forgot = true;
+                self.removed(&steps(name, id, &start))
+                    .await
+                    .map_err(unreached)?;
             }
         }
         Ok(forgot)
@@ -640,13 +678,19 @@ where
         input: Vec<u8>,
     ) -> Result<Started, InstanceError> {
         let (name, id) = (workflow.as_str(), id.as_str());
+        let unreached = InstanceError::unreached;
+        let start = self.drawn().map_err(|refused| {
+            InstanceError::unreached(format!(
+                "the instance's start could not be named: {refused}"
+            ))
+        })?;
         let kept = Kept {
             failed: None,
             wake: self.now(),
+            start,
             input,
         };
         let at = key(name, "instances", id);
-        let unreached = InstanceError::unreached;
         let written = self
             .kv
             .set_if(&at, kept.written(), None)

@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use lunarlight_rand::Undrawn;
-use lunarlight_testkit::{FakeClock, FakeKv, answered};
+use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom, answered};
 
 use super::*;
 use crate::Failure;
@@ -125,7 +125,7 @@ fn an_instance_is_started_through_its_flow_once_under_its_id() {
     let engine = Engine::new(
         FakeKv::default(),
         FakeClock::default(),
-        Undrawn,
+        FakeRandom::seeded(1),
         "a",
         LIFETIME,
     )
@@ -158,7 +158,7 @@ fn an_input_that_cannot_be_written_starts_nothing() {
     let engine = Engine::new(
         FakeKv::default(),
         FakeClock::default(),
-        Undrawn,
+        FakeRandom::seeded(1),
         "a",
         LIFETIME,
     )

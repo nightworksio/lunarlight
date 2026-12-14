@@ -47,12 +47,14 @@ impl Shared {
         }
     }
 
-    /// The runner `holder`, over the shared store and clock.
+    /// The runner `holder`, over the shared store and clock, its draws
+    /// seeded by its name, so that two runners draw apart.
     fn engine(&self, holder: &str) -> Engine<Arc<FakeKv>, FakeClock, FakeRandom> {
+        let seed = holder.bytes().map(u64::from).sum();
         Engine::new(
             Arc::clone(&self.kv),
             self.clock.clone(),
-            FakeRandom::seeded(1),
+            FakeRandom::seeded(seed),
             holder,
             LEASE,
         )
@@ -208,6 +210,7 @@ fn a_record_written_once_its_instance_came_to_its_end_is_let_go_of_and_not_run()
     let kept = Kept {
         failed: None,
         wake: 0,
+        start: String::from("s"),
         input: b"input".to_vec(),
     };
     let at = key("orders", "instances", "o-1");
@@ -334,13 +337,15 @@ fn a_step_that_fails_for_good_fails_its_instance_which_keeps_why() {
     );
     // It is kept apart from the instances a pass lists, and its id is
     // taken until it is forgotten.
-    assert_eq!(
-        shared.keys(),
-        [
-            "moth-workflow|orders|failed|o-1",
-            "moth-workflow|orders|steps|o-1|charge-1/1"
-        ]
+    let keys = shared.keys();
+    assert_eq!(keys.len(), 2, "{keys:?}");
+    assert_eq!(keys.first().unwrap(), "moth-workflow|orders|failed|o-1");
+    let step = keys.last().unwrap();
+    assert!(
+        step.starts_with("moth-workflow|orders|steps|o-1|"),
+        "{step}"
     );
+    assert!(step.ends_with("|charge-1/1"), "{step}");
     assert_eq!(started(&engine, "o-1"), Started::Already);
     assert_eq!(
         answered(engine.run_due(&workflows)).unwrap().unwrap(),
@@ -663,8 +668,13 @@ fn a_runner_that_finds_a_step_recorded_by_another_goes_on_with_that_record() {
                     let log = Arc::clone(&log);
                     move |_: Attempt| {
                         log.lock().unwrap().push(String::from("charge"));
-                        let key = key("orders", "steps", "o-1");
-                        let at = [key, vec![String::from("charge-1/1")]].concat();
+                        let record = kept_at(&kv, &key("orders", "instances", "o-1"));
+                        let start = Kept::read(&record.unwrap().value).unwrap().start;
+                        let at = [
+                            super::steps("orders", "o-1", &start),
+                            vec![String::from("charge-1/1")],
+                        ]
+                        .concat();
                         answered(kv.set_if(&at, b"dtheirs".to_vec(), None))
                             .unwrap()
                             .unwrap();
@@ -895,6 +905,7 @@ fn forgetting_an_instance_does_not_let_go_of_one_started_meanwhile() {
         let kept = Kept {
             failed: None,
             wake: 0,
+            start: String::from("again"),
             input: b"again".to_vec(),
         };
         let at = key("orders", "instances", "o-1");
@@ -943,20 +954,91 @@ fn a_failed_instance_is_forgotten_at_the_versionstamp_it_was_read_at() {
     assert_eq!(shared.keys(), Vec::<String>::new());
 }
 
+/// The tests' instance `o-1`, started by the runner `a` and failed at its
+/// charge, which it recorded.
+fn failed_once(shared: &Shared, log: &Log) {
+    let engine = shared.engine("a");
+    started(&engine, "o-1");
+    let refused: fn() -> Failure = || Failure::never("refused");
+    let workflows = workflows(log, Duration::ZERO, Some(refused));
+    let ran = answered(engine.run_due(&workflows)).unwrap().unwrap();
+    assert_eq!(ran.failed, 1);
+}
+
+#[test]
+fn a_forgetting_that_comes_second_lets_go_of_no_step_of_the_start_after_it() {
+    let (shared, log) = (Shared::new(), Log::default());
+    failed_once(&shared, &log);
+    // Once this forgetting read that `o-1` is open no more, another forgets
+    // it, it is started again, and the new start records its charge and
+    // sleeps.
+    let (other, napping) = (
+        shared.engine("b"),
+        workflows(&log, Duration::from_hours(1), None),
+    );
+    let again = move |_: &FakeKv| {
+        assert!(
+            answered(other.forget(&name(), &id("o-1")))
+                .unwrap()
+                .unwrap()
+        );
+        let created = answered(other.create(&name(), &id("o-1"), b"again".to_vec())).unwrap();
+        assert_eq!(created, Ok(Started::Created));
+        let came = answered(other.run(&napping, &name(), &id("o-1"))).unwrap();
+        assert_eq!(came, Ok(Came::Asleep));
+    };
+    let second = Meddling::new(&shared.kv, "instances", again).engine(&shared.clock);
+    let forgot = answered(second.forget(&name(), &id("o-1"))).unwrap();
+    assert_eq!(forgot, Ok(false));
+    // The new start goes on from its own records.
+    shared.clock.advance(Duration::from_hours(1));
+    let napping = workflows(&log, Duration::from_hours(1), None);
+    let came = answered(shared.engine("c").run(&napping, &name(), &id("o-1"))).unwrap();
+    assert_eq!(came, Ok(Came::Done));
+    assert_eq!(*log.lock().unwrap(), ["charge 1", "charge 1", "ship 1"]);
+}
+
+#[test]
+fn a_start_while_its_instance_is_forgotten_is_a_start_of_its_own() {
+    let (shared, log) = (Shared::new(), Log::default());
+    failed_once(&shared, &log);
+    // While the forgetting lets go of the failed start's steps, the id is
+    // started again.
+    let (other, created) = (shared.engine("b"), Arc::new(Mutex::new(None)));
+    let again = {
+        let created = Arc::clone(&created);
+        move |_: &FakeKv| {
+            let started = answered(other.create(&name(), &id("o-1"), b"again".to_vec()));
+            *created.lock().unwrap() = Some(started.unwrap());
+        }
+    };
+    let forgetting = Meddling::new(&shared.kv, "steps", again).engine(&shared.clock);
+    let forgot = answered(forgetting.forget(&name(), &id("o-1"))).unwrap();
+    assert_eq!(forgot, Ok(true));
+    assert_eq!(*created.lock().unwrap(), Some(Ok(Started::Created)));
+    assert_eq!(status(&shared.engine("c"), "o-1"), Some(Status::Running));
+    let workflows = workflows(&log, Duration::ZERO, None);
+    let came = answered(shared.engine("c").run(&workflows, &name(), &id("o-1"))).unwrap();
+    assert_eq!(came, Ok(Came::Done));
+    assert_eq!(*log.lock().unwrap(), ["charge 1", "charge 1", "ship 1"]);
+}
+
 #[test]
 fn a_record_keeps_its_input_whole_and_its_reason_on_one_line() {
     let kept = Kept {
         failed: Some(String::from("first\nsecond")),
         wake: -5,
+        start: String::from("0123456789abcdef"),
         input: b"line\nfeed".to_vec(),
     };
     let read = Kept::read(&kept.written()).unwrap();
     assert_eq!(read.failed.as_deref(), Some("first second"));
     assert_eq!((read.wake, read.input.as_slice()), (-5, &b"line\nfeed"[..]));
+    assert_eq!(read.start, kept.start);
     for record in [
-        &b"lunarlight-workflow 2\nopen\n0\n\n"[..],
-        b"lunarlight-workflow 1\nshut\n0\n\n",
-        b"lunarlight-workflow 1\nopen\n0\n",
+        &b"lunarlight-workflow 2\nopen\n0\ns\n\n"[..],
+        b"lunarlight-workflow 1\nshut\n0\ns\n\n",
+        b"lunarlight-workflow 1\nopen\n0\ns\n",
     ] {
         assert_eq!(Kept::read(record), None);
     }
