@@ -10,7 +10,6 @@ use std::str;
 use lunarlight_testkit::tables::Tables;
 use serde_json::json;
 
-use crate::{Learned, MOST_LAYERS};
 use crate::block::{BODY, BODY_START, FULL, HEADER, LONGEST_EDGE, NAME, PATTERN, RUN, WITHIN};
 use crate::checksum::Checksum;
 use crate::fields::flags::{BETWEEN, DATABASES, LOGINS};
@@ -27,6 +26,7 @@ use crate::scan::LOOK;
 use crate::shape::{ESCAPED, RANDOM, SEGMENT, SHAPES, SLASH};
 use crate::stream::LONGEST;
 use crate::testing::PARTS;
+use crate::{Learned, MOST_LAYERS};
 
 #[test]
 fn the_tables_are_the_constants() {
