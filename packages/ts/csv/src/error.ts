@@ -1,6 +1,8 @@
 // Why a file is not read, by the name each reason has in every language, and the words the Rust
 // crate says it in.
 
+import type { DecodeError } from '@nightworksio/lunarlight-lines';
+
 /** Why a file is not read. */
 export type Reason =
     | 'too_large'
@@ -82,4 +84,16 @@ export class CsvError extends Error {
         this.at = at;
         this.most = most;
     }
+}
+
+/**
+ * The refusal of bytes `lines` did not read as text, `most` the bytes a file may have: too many of
+ * them where the fault has no place, and otherwise a byte that is not text, at the byte and on the
+ * line the decoding says. @internal
+ */
+export function decodeRefused(error: DecodeError, most: number): CsvError {
+    const { place } = error;
+    return place === undefined
+        ? new CsvError('too_large', { most })
+        : new CsvError('not_text', { line: place.line, at: place.offset });
 }

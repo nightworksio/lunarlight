@@ -6,6 +6,9 @@
 
 export { CsvError, KINDS, type Place, type Reason, says } from './error.ts';
 export { SIGNS, guarded, unguarded } from './guard.ts';
+// The encoding a file was read in, by the name WHATWG's encoding standard gives it: `lines`' own,
+// which reads the bytes.
+export { type Encoding } from '@nightworksio/lunarlight-lines';
 export {
     Limits,
     MOST_BYTES,
@@ -15,5 +18,5 @@ export {
     MOST_ROW_BYTES,
     MOST_ROWS,
 } from './limits.ts';
-export { DELIMITERS, type Encoding, Reading, Row, Table } from './read.ts';
+export { DELIMITERS, Reading, Row, Table } from './read.ts';
 export { type Delimiter, MARK, Writer } from './write.ts';

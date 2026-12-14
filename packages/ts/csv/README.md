@@ -22,9 +22,10 @@ new Writer().row(['name', '=1+1', 'a;b']); // "name,'=1+1,\"a;b\"\r\n"
 unguarded("'=1+1"); // '=1+1'
 ```
 
-- `Reading.read` takes bytes: UTF-8 without its byte order mark, UTF-16 in
-  the byte order its mark says, and with `windows1252()` bytes that are not
-  UTF-8 as Windows-1252, as WHATWG's encoding standard reads it.
+- `Reading.read` takes bytes, read through `lines`' `Decoding`: UTF-8
+  without its byte order mark, UTF-16 in the byte order its mark says,
+  and with `windows1252()` bytes that are not UTF-8 as Windows-1252, as
+  WHATWG's encoding standard reads it.
   `Reading.text` takes text read already, its mark left out too; half of a
   surrogate pair in it is refused as `not_text`. `Reading.decode` gives the
   text of bytes alone, before it is cut.

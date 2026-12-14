@@ -400,6 +400,9 @@ importers:
       '@nightworksio/lunarlight-bytes':
         specifier: workspace:^
         version: link:../bytes
+      '@nightworksio/lunarlight-lines':
+        specifier: workspace:^
+        version: link:../lines
 
   doctor:
     dependencies:

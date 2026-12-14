@@ -78,10 +78,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // value sealed with AES-256-GCM or with ChaCha20-Poly1305 of its own, which WebCrypto does not
     // carry, near 1,100 of it.
     'crypto-rustcrypto': 6_900,
-    // A file's bytes read as UTF-8, UTF-16 or Windows-1252, by the runtime's decoders with a walk
-    // where it has none or to place a refused byte, its rows cut and its delimiter found within its
-    // limits, the cells of a row among them, and a row written with each cell guarded and quoted;
-    // where UTF-8 stops and the decoders are `bytes`'.
+    // A file's rows cut and its delimiter found within its limits, the cells of a row among them,
+    // and a row written with each cell guarded and quoted; its bytes are read as UTF-8, UTF-16 or
+    // Windows-1252 by `lines`' decoders, and a text's UTF-8 is `bytes`'.
     csv: 3_000,
     doctor: 6_000,
     // Each forge's requests and answers read as the Rust crate reads them, the files on a branch,

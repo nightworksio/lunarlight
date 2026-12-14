@@ -3,9 +3,7 @@ import { inspect } from 'node:util';
 import { expect, test, vi } from 'vitest';
 
 import { tables } from '../../tools/files.ts';
-import { decoderOf } from '@nightworksio/lunarlight-bytes';
 
-import { oldText } from '../src/read.ts';
 import {
     CsvError,
     type Delimiter,
@@ -158,11 +156,6 @@ test('a text is held to its size before it is read', () => {
     expect(refused(() => new Reading().text('a\n\ud800'))).toEqual(['not_text', 2, 2, undefined]);
 });
 
-test('every decoder of the runtime reads as the walk does', () => {
-    const every = Uint8Array.from({ length: 256 }, (_, at) => at);
-    expect(decoderOf('windows-1252')?.decode(every)).toBe(oldText(every));
-});
-
 test('each refusal says what, where and how much, without the file', () => {
     const cases: [string, () => unknown][] = [
         [
@@ -272,7 +265,7 @@ test('utf-16 is read in either byte order', () => {
     expect(new Reading().read(Uint8Array.of(0xff, 0xfe)).rows()).toEqual([]);
 });
 
-test('where the runtime has no decoder of an encoding, it is read a unit at a time', async () => {
+test('a runtime that decodes UTF-8 alone reads every encoding', async () => {
     const low = Uint8Array.of(0xff, 0xfe, 0x61, 0, 0x3d, 0xd8, 0x69, 0xdc, 0x0a, 0);
     const high = Uint8Array.of(0xfe, 0xff, 0, 0x61, 0xd8, 0x3d, 0xdc, 0x69, 0, 0x0a);
     const old = Uint8Array.of(0x80, 0x61, 0xe9);

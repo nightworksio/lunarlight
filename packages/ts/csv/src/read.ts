@@ -1,17 +1,9 @@
 // Cutting a file into rows of cells.
 
-import {
-    decoderOf,
-    longerThan,
-    lossy,
-    textOf,
-    trimmedWhiteEnd,
-    utf8,
-    validUpTo,
-    widthOf,
-} from '@nightworksio/lunarlight-bytes';
+import { longerThan, trimmedWhiteEnd, utf8, widthOf } from '@nightworksio/lunarlight-bytes';
+import { DecodeError, type Decoded, Decoding, type Encoding } from '@nightworksio/lunarlight-lines';
 
-import { CsvError } from './error.ts';
+import { CsvError, decodeRefused } from './error.ts';
 import { Limits } from './limits.ts';
 import type { Delimiter } from './write.ts';
 
@@ -22,18 +14,8 @@ import type { Delimiter } from './write.ts';
  */
 export const DELIMITERS: readonly Delimiter[] = [',', ';', '\t', '|'];
 
-/** The encoding a file was read in, by the name WHATWG's encoding standard gives it. */
-export type Encoding = 'utf-8' | 'utf-16le' | 'utf-16be' | 'windows-1252';
-
 /** The byte order mark, as text. */
 const MARK = '\ufeff';
-
-/**
- * What the bytes `0x80` to `0x9F` are in Windows-1252, where Latin-1 has control characters.
- * WHATWG's encoding standard leaves no byte undefined: the five Microsoft's table leaves out keep
- * the control character of their number, as every browser reads them.
- */
-const WINDOWS_1252 = '€\u0081‚ƒ„…†‡ˆ‰Š‹Œ\u008dŽ\u008f\u0090‘’“”•–—˜™š›œ\u009džŸ';
 
 /** Half of a surrogate pair without its other half, which is no character. */
 const LONE = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/;
@@ -159,13 +141,9 @@ export class Reading {
      *     {@link Reading.text} refuses
      */
     read(bytes: Uint8Array): Table {
-        const [text, encoding, marked] = decoded(
-            bytes,
-            this.#limits.mostBytes(),
-            this.#windows1252,
-        );
-        const [rows, delimiter] = this.#cut(text);
-        return new Table(rows, delimiter, encoding, marked);
+        const decoded = this.#decoded(bytes);
+        const [rows, delimiter] = this.#cut(decoded.text());
+        return new Table(rows, delimiter, decoded.encoding(), decoded.marked());
     }
 
     /**
@@ -176,7 +154,22 @@ export class Reading {
      * @throws {CsvError} for more bytes than are read, or bytes that are not text
      */
     decode(bytes: Uint8Array): string {
-        return decoded(bytes, this.#limits.mostBytes(), this.#windows1252)[0];
+        return this.#decoded(bytes).text();
+    }
+
+    /**
+     * `bytes` read as text through `lines`: UTF-16 in the byte order its mark says, UTF-8 without
+     * its mark, and where the reading says so, bytes that are not UTF-8 as Windows-1252. Nothing is
+     * replaced, and a refusal counts its line at `\n`, as every other refusal of a file does.
+     */
+    #decoded(bytes: Uint8Array): Decoded {
+        const most = this.#limits.mostBytes();
+        const decoding = new Decoding(most).utf16().ends('newline');
+        try {
+            return (this.#windows1252 ? decoding.windows1252() : decoding).decode(bytes);
+        } catch (error) {
+            throw error instanceof DecodeError ? decodeRefused(error, most) : error;
+        }
     }
 
     /**
@@ -232,101 +225,6 @@ export class Reading {
         }
         return best;
     }
-}
-
-/**
- * The text of `bytes`, the encoding it was read in, and whether a byte order mark was left out:
- * UTF-16 in the byte order its mark says, UTF-8 without its mark, and where `windows1252` says so,
- * bytes that are not UTF-8 as Windows-1252. Nothing is replaced. Each is read by the runtime's own
- * decoder where it has one, which holds no copy of the text a character at a time; the bytes are
- * walked one by one only to say where a refused one is, or where a runtime has no such decoder.
- */
-function decoded(
-    bytes: Uint8Array,
-    most: number,
-    windows1252: boolean,
-): [string, Encoding, boolean] {
-    if (bytes.length > most) {
-        throw new CsvError('too_large', { most });
-    }
-    if (bytes[0] === 0xff && bytes[1] === 0xfe) {
-        return [utf16(bytes, 'utf-16le'), 'utf-16le', true];
-    }
-    if (bytes[0] === 0xfe && bytes[1] === 0xff) {
-        return [utf16(bytes, 'utf-16be'), 'utf-16be', true];
-    }
-    const mark = bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf ? 3 : 0;
-    const body = bytes.subarray(mark);
-    const text = textOf(body);
-    if (text !== undefined) {
-        return [text, 'utf-8', mark > 0];
-    }
-    if (windows1252) {
-        return [decoderOf('windows-1252')?.decode(bytes) ?? oldText(bytes), 'windows-1252', false];
-    }
-    const read = validUpTo(body);
-    throw notText(lossy(body.subarray(0, read)), mark + read);
-}
-
-/** `bytes` read as Windows-1252 a byte at a time. @internal */
-export function oldText(bytes: Uint8Array): string {
-    let text = '';
-    for (const byte of bytes) {
-        text +=
-            byte >= 0x80 && byte < 0xa0
-                ? WINDOWS_1252.charAt(byte - 0x80)
-                : String.fromCodePoint(byte);
-    }
-    return text;
-}
-
-/**
- * `bytes` after their mark of two, read as UTF-16 in `encoding`'s byte order: by the runtime's
- * decoder, and where it refuses them or has none, walked a unit at a time to say where.
- */
-function utf16(bytes: Uint8Array, encoding: 'utf-16le' | 'utf-16be'): string {
-    try {
-        const read = decoderOf(encoding)?.decode(bytes.subarray(2));
-        if (read !== undefined) {
-            return read;
-        }
-    } catch {
-        // Half of a pair or of a unit: the walk says where.
-    }
-    return walked(bytes, encoding === 'utf-16le');
-}
-
-/**
- * `bytes` after their mark of two, read as UTF-16 with the low byte first where `low` says so, a
- * unit at a time, refusing half of a pair or of a unit where it is.
- */
-function walked(bytes: Uint8Array, low: boolean): string {
-    const unit = (at: number): number =>
-        low
-            ? Number(bytes[at]) | (Number(bytes[at + 1]) << 8)
-            : (Number(bytes[at]) << 8) | Number(bytes[at + 1]);
-    const parts: string[] = [];
-    for (let at = 2; at + 1 < bytes.length; at += 2) {
-        const first = unit(at);
-        const second = at + 3 < bytes.length ? unit(at + 2) : 0;
-        if (first >= 0xd800 && first < 0xdc00 && second >= 0xdc00 && second < 0xe000) {
-            parts.push(String.fromCodePoint(0x10000 + ((first & 0x3ff) << 10) + (second & 0x3ff)));
-            at += 2;
-        } else if (first >= 0xd800 && first < 0xe000) {
-            throw notText(parts.join(''), at);
-        } else {
-            parts.push(String.fromCodePoint(first));
-        }
-    }
-    if (bytes.length % 2 === 1) {
-        throw notText(parts.join(''), bytes.length - 1);
-    }
-    return parts.join('');
-}
-
-/** The refusal of a byte that is not text, at `at`, after `before` was read. */
-function notText(before: string, at: number): CsvError {
-    return new CsvError('not_text', { line: before.split('\n').length, at });
 }
 
 /**
