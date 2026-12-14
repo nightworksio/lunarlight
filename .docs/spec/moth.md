@@ -151,28 +151,59 @@ An application is built with `App::new(context)` and its builders:
   status beside an answer, a `Refusal`, or a `Result` of them.
 - Each refusal is its own kind with its own status: `not_found` (404),
   `method_not_allowed` (405), `parameter`, `query`, `missing`,
-  `unreadable` and `text` (400), and `unnamed` (500), a handler that asks
-  for a parameter its route does not name. Each names a parameter and
+  `unreadable` and `text` (400), `too_large` (413), and `unnamed` (500), a
+  handler that asks for a parameter its route does not name. Each names a parameter and
   never a value the request wrote, and explains itself as a problem.
 
 ## The pipeline
 
 Each part is on by default, and an application takes out any it does not
-want:
+want by its name (`problems`, `request_ids`, `logs`, `body_limit`, and so
+on for each part below):
 
 - **Problems.** Every error answers as an RFC 9457 problem through
-  `problem`, its code the application's.
-- **Request ids and logs.** Every request carries an id, and every line it
-  logs passes through `redact` first.
+  `problem`. A handler's own problem answers under its code, with the
+  status its code declares and a `Retry-After` where it gives a wait. A
+  refusal answers under the code the application names for it, or else
+  as `about:blank`, the status's reason its title, the refusal's sentence
+  its detail and its kind beside it. Without the part, each answers by
+  its status alone. A document is written through `json`'s quoting and
+  holds the members a problem's own serialisation holds, in its order.
+- **Request ids and logs.** Every request carries an id, answered in a
+  header (`x-request-id` unless the application names another). The id a
+  request arrives with is kept where it is the one such header and a token
+  of at most 128 bytes, and an application that trusts no proxy keeps
+  none; any other request's id is 16 bytes drawn from the host's `rand`,
+  in hexadecimal, or counted out where the host gives no source. Each
+  request and its answer is a line, as is each refusal and problem (an
+  error where the status is a 5xx), and so is each line a handler writes
+  through its logger, each with the request's id. Every line passes
+  through `redact` first, and where no redactor could be built a line
+  saying so is written in its place.
+- **A body limit.** A body longer than the limit, 1 MiB unless the
+  application sets its own, or a `Content-Length` that announces one, is
+  refused `too_large` before the request is routed, and the limit is what
+  a host reads of a body before it hands the request over.
 - **Auth.** Bearer tokens checked by `token`; sign-in by OAuth and OpenID
   Connect through `oauth` and `webhook`'s ID tokens; passkeys through
   `webauthn`; sessions in a cookie of `http`'s, with a CSRF check on every
   request that changes something.
 - **Guards.** CORS; an Origin and DNS-rebinding guard; an inbound rate
-  limit over the store (P9.96); a limit on each body.
+  limit over the store (P9.96).
 - **Streams and connections.** A response streamed as server-sent events
   through `sse`, and a connection upgraded to a WebSocket through
   `socket`, on a host that holds a connection.
+
+### Starting
+
+- An application names the steps it runs as it starts: each any future
+  of a `Result` whose error can be sent, as a run of its migrations is.
+  The host awaits the application's start once, before it serves; the
+  steps run once, in the order they were named, and the first that fails
+  stops the rest and fails the start with its error kept as the source.
+  The start's own error names the step and not the error's words, which
+  may quote what the step connected to; explained as a problem, they are
+  its detail, withheld as every problem's detail is.
 
 ## Data
 
