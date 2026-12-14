@@ -510,7 +510,11 @@ final class NothingPrintsTest extends TestCase
                 static fn(): object => $token['rules']->screen($token['token'], $token['clock']),
                 $token['subject'],
             ],
-            BotFramework::class => [static fn(): object => new BotFramework(self::SECRET), self::SHOWN],
+            // A bot's app id is the audience each of its tokens names, which a dump shows as a key's id.
+            BotFramework::class => [
+                static fn(): object => new BotFramework('00000000-0000-0000-0000-000000000001'),
+                self::SHOWN,
+            ],
             'Lunarlight\\Native\\Webhook\\IdToken' => [
                 static fn(): object => $token['rules']
                     ->check($token['token'], Jwks::read($token['jwks']), $token['clock']),
