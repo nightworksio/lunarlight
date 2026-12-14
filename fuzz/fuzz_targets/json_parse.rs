@@ -68,8 +68,10 @@ fuzz_target!(|data: &[u8]| {
                 pending.extend(array.items().zip(items));
             }
             (Value::Object(object), Json::Object(members)) => {
-                let kept: Vec<Node<'_>> =
-                    object.members().filter(|member| !member.is_shadowed()).collect();
+                let kept: Vec<Node<'_>> = object
+                    .members()
+                    .filter(|member| !member.is_shadowed())
+                    .collect();
                 assert_eq!(kept.len(), members.len());
                 for member in kept {
                     let name = member.key().expect("a member has a key").name();

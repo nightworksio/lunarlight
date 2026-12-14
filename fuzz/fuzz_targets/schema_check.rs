@@ -42,8 +42,16 @@ fuzz_target!(|data: &[u8]| {
         Err(error) => {
             assert!(
                 [
-                    "json", "untaken", "dialect", "invalid", "pattern", "remote",
-                    "unresolved", "duplicate", "cycle", "too_large",
+                    "json",
+                    "untaken",
+                    "dialect",
+                    "invalid",
+                    "pattern",
+                    "remote",
+                    "unresolved",
+                    "duplicate",
+                    "cycle",
+                    "too_large",
                 ]
                 .contains(&error.kind()),
                 "{error}"
@@ -63,7 +71,10 @@ fuzz_target!(|data: &[u8]| {
         Ok(None) => {}
         Ok(Some(failure)) => {
             let span = failure.span();
-            assert!(span.start <= span.end && span.end <= value.len(), "{failure}");
+            assert!(
+                span.start <= span.end && span.end <= value.len(),
+                "{failure}"
+            );
             assert_eq!(failure.document(), "");
             assert!(
                 failure.keyword() == "false" || KEYWORDS.contains(&failure.keyword()),
@@ -72,7 +83,10 @@ fuzz_target!(|data: &[u8]| {
             assert!(within(schema, failure.at()), "{failure}");
         }
         Err(error) => {
-            assert!(["json", "too_deep", "too_much"].contains(&error.kind()), "{error}");
+            assert!(
+                ["json", "too_deep", "too_much"].contains(&error.kind()),
+                "{error}"
+            );
             assert_eq!(error.document(), None, "{error}");
         }
     }
@@ -83,7 +97,10 @@ fuzz_target!(|data: &[u8]| {
             assert!(compare(&model, &model).is_empty());
         }
         Err(error) => {
-            assert!(["unmodelled", "duplicate", "too_deep"].contains(&error.kind()), "{error}");
+            assert!(
+                ["unmodelled", "duplicate", "too_deep"].contains(&error.kind()),
+                "{error}"
+            );
             assert!(within(schema, error.at()), "{error}");
         }
     }

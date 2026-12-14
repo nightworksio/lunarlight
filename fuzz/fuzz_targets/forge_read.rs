@@ -37,13 +37,20 @@ const MOST: usize = 3;
 fn named(error: &Error) {
     let kind = error.kind();
     assert!(!kind.is_empty());
-    assert!(kind.bytes().all(|byte| byte.is_ascii_lowercase() || byte == b'_'));
+    assert!(
+        kind.bytes()
+            .all(|byte| byte.is_ascii_lowercase() || byte == b'_')
+    );
     let _ = (error.to_string(), format!("{error:?}"));
 }
 
 /// What `flow` makes of `response`, its next page held below `base`.
-fn answered<F: Flow<Error = Error>>(mut flow: F, response: Response, base: &str, most: Option<usize>)
-where
+fn answered<F: Flow<Error = Error>>(
+    mut flow: F,
+    response: Response,
+    base: &str,
+    most: Option<usize>,
+) where
     F::Output: Found,
 {
     flow.start();
@@ -119,7 +126,11 @@ fn repository(pick: u8) -> Repository {
         1 => Api::gitlab(),
         _ => Api::codeberg(),
     };
-    let path = if pick % 3 == 1 { "group/sub/app" } else { "acme/app" };
+    let path = if pick % 3 == 1 {
+        "group/sub/app"
+    } else {
+        "acme/app"
+    };
     api.limits(Limits::default().items(MOST).page(2))
         .repository(path)
         .unwrap()
@@ -133,10 +144,16 @@ fuzz_target!(|data: &[u8]| {
     let status = STATUSES[usize::from(*second) % STATUSES.len()];
     // A response's headers are held as they arrived, as a client holds them.
     let (headers, body) = if first & 0x80 != 0 {
-        let split = rest.iter().position(|byte| *byte == b'\n').unwrap_or(rest.len());
+        let split = rest
+            .iter()
+            .position(|byte| *byte == b'\n')
+            .unwrap_or(rest.len());
         let (link, body) = rest.split_at(split);
         let link = String::from_utf8_lossy(link).into_owned();
-        (Headers::received([("Link", link)]), body.get(1..).unwrap_or_default())
+        (
+            Headers::received([("Link", link)]),
+            body.get(1..).unwrap_or_default(),
+        )
     } else {
         (Headers::new(), rest)
     };
@@ -162,7 +179,12 @@ fuzz_target!(|data: &[u8]| {
         3 => answered(repository.release("v1").unwrap(), response, &base, None),
         4 => answered(repository.issues(Which::All), response, &base, Some(MOST)),
         5 => answered(repository.pulls(Which::Open), response, &base, Some(MOST)),
-        6 => answered(repository.commits(None).unwrap(), response, &base, Some(MOST)),
+        6 => answered(
+            repository.commits(None).unwrap(),
+            response,
+            &base,
+            Some(MOST),
+        ),
         7 => answered(repository.releases(), response, &base, Some(MOST)),
         8 => answered(
             repository.comment_on_pull(7, "x").unwrap(),
@@ -178,14 +200,49 @@ fuzz_target!(|data: &[u8]| {
             &base,
             None,
         ),
-        10 => answered(repository.file("main", "a/b").unwrap(), response, &base, None),
+        10 => answered(
+            repository.file("main", "a/b").unwrap(),
+            response,
+            &base,
+            None,
+        ),
         11 => answered(repository.branch("main").unwrap(), response, &base, None),
-        12 => answered(repository.create_branch("b", SHA).unwrap(), response, &base, None),
-        13 => answered(repository.tree("main", Some("a")).unwrap(), response, &base, Some(MOST)),
-        14 => answered(repository.commit_files("main", &one).unwrap(), response, &base, None),
-        15 => answered(repository.commit_files("main", &several).unwrap(), response, &base, None),
-        16 => answered(repository.checks("abc").unwrap(), response, &base, Some(MOST)),
-        17 => answered(repository.required_checks("main").unwrap(), response, &base, None),
+        12 => answered(
+            repository.create_branch("b", SHA).unwrap(),
+            response,
+            &base,
+            None,
+        ),
+        13 => answered(
+            repository.tree("main", Some("a")).unwrap(),
+            response,
+            &base,
+            Some(MOST),
+        ),
+        14 => answered(
+            repository.commit_files("main", &one).unwrap(),
+            response,
+            &base,
+            None,
+        ),
+        15 => answered(
+            repository.commit_files("main", &several).unwrap(),
+            response,
+            &base,
+            None,
+        ),
+        16 => answered(
+            repository.checks("abc").unwrap(),
+            response,
+            &base,
+            Some(MOST),
+        ),
+        17 => answered(
+            repository.required_checks("main").unwrap(),
+            response,
+            &base,
+            None,
+        ),
         18 => answered(
             repository
                 .keep_comment(lunarlight_forge::On::Pull(7), "bot", "report", "x")
@@ -195,17 +252,33 @@ fuzz_target!(|data: &[u8]| {
             None,
         ),
         19 => answered(
-            app.installation(lunarlight_forge::Installed::Owner("acme")).unwrap(),
+            app.installation(lunarlight_forge::Installed::Owner("acme"))
+                .unwrap(),
             response,
             &github,
             None,
         ),
-        20 => answered(app.installation_token(9, &narrowing).unwrap(), response, &github, None),
-        21 => answered(app.revoke_installation_token().unwrap(), response, &github, None),
+        20 => answered(
+            app.installation_token(9, &narrowing).unwrap(),
+            response,
+            &github,
+            None,
+        ),
+        21 => answered(
+            app.revoke_installation_token().unwrap(),
+            response,
+            &github,
+            None,
+        ),
         22 => answered(repository.tag("release/v1").unwrap(), response, &base, None),
         23 => answered(repository.tags(), response, &base, Some(MOST)),
         24 => answered(repository.milestone(3).unwrap(), response, &base, None),
-        25 => answered(repository.milestones(Which::Open), response, &base, Some(MOST)),
+        25 => answered(
+            repository.milestones(Which::Open),
+            response,
+            &base,
+            Some(MOST),
+        ),
         26 => {
             if let Ok(flow) = repository.deployments(Some("production")) {
                 answered(flow, response, &base, Some(MOST));
@@ -217,8 +290,18 @@ fuzz_target!(|data: &[u8]| {
             }
         }
         28 => answered(repository.variables(), response, &base, Some(MOST)),
-        29 => answered(repository.variable("REGION").unwrap(), response, &base, None),
-        30 => answered(repository.create_variable("REGION", "eu").unwrap(), response, &base, None),
+        29 => answered(
+            repository.variable("REGION").unwrap(),
+            response,
+            &base,
+            None,
+        ),
+        30 => answered(
+            repository.create_variable("REGION", "eu").unwrap(),
+            response,
+            &base,
+            None,
+        ),
         31 => answered(repository.rerun_job(9).unwrap(), response, &base, None),
         32 => {
             if let Ok(flow) = repository.enqueue(7, SHA) {

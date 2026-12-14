@@ -60,7 +60,9 @@ fn refused(text: &str, invalid: Invalid<'_>) {
     let answer = one_answer(&document);
     assert_eq!(answer.version(), invalid.version());
     assert_eq!(answer.id(), Some(invalid.id().unwrap_or(Id::Null)));
-    let fault = answer.outcome().expect_err("an invalid envelope is answered with an error");
+    let fault = answer
+        .outcome()
+        .expect_err("an invalid envelope is answered with an error");
     assert_eq!(fault.code(), Some(INVALID_REQUEST));
 }
 
@@ -93,7 +95,10 @@ fn written_again(request: Request<'_>) {
     let written = Reply::result(request.version(), id, result).compact();
     let document = parse(&written, &Options::new()).expect("a reply is JSON");
     let answer = one_answer(&document);
-    assert_eq!((answer.version(), answer.id()), (request.version(), Some(id)));
+    assert_eq!(
+        (answer.version(), answer.id()),
+        (request.version(), Some(id))
+    );
     assert!(answer.outcome().is_ok(), "a result is read as one");
 }
 

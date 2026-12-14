@@ -55,8 +55,14 @@ fuzz_target!(|input: Input| {
             assert_eq!(Phone::read(phone.as_str()).as_ref(), Ok(&phone));
             assert_eq!(Phone::read_in(phone.as_str(), &plan).as_ref(), Ok(&phone));
             let dialled = phone.dialled_from(&plan);
-            assert!(dialled.bytes().all(|byte| byte.is_ascii_digit()), "{dialled}");
-            assert!(dialled.len() <= MOST_PREFIX_DIGITS + Phone::MOST_DIGITS, "{dialled}");
+            assert!(
+                dialled.bytes().all(|byte| byte.is_ascii_digit()),
+                "{dialled}"
+            );
+            assert!(
+                dialled.len() <= MOST_PREFIX_DIGITS + Phone::MOST_DIGITS,
+                "{dialled}"
+            );
         }
         Err(refused) => {
             assert_eq!(refused.scheme(), Scheme::Phone);

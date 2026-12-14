@@ -87,7 +87,10 @@ fn written(json: &str, limits: JsonLimits) {
         return;
     };
     assert!(!text.contains('<'));
-    assert!(parse(&text, &Json::new().limits(JsonLimits::new())).is_ok(), "{text}");
+    assert!(
+        parse(&text, &Json::new().limits(JsonLimits::new())).is_ok(),
+        "{text}"
+    );
     let open = format!("<script type=\"{TYPE}\">");
     assert_eq!(element, format!("{open}{text}</script>"));
     let page = read(&element, &Options::new());

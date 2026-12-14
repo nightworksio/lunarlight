@@ -76,7 +76,12 @@ fn unmasked(framed: &[u8]) -> Vec<u8> {
     let mut read = framed.get(..at).unwrap().to_vec();
     *read.get_mut(1).unwrap() &= 0x7F;
     let payload = framed.get(at + 4..).unwrap();
-    read.extend(payload.iter().zip(key.iter().cycle()).map(|(byte, mask)| byte ^ mask));
+    read.extend(
+        payload
+            .iter()
+            .zip(key.iter().cycle())
+            .map(|(byte, mask)| byte ^ mask),
+    );
     read
 }
 
@@ -91,7 +96,11 @@ fuzz_target!(|input: Input| {
         rest = after;
     }
     chunks.push(rest);
-    assert_eq!(whole, fed(most, &chunks), "cut elsewhere, it read otherwise");
+    assert_eq!(
+        whole,
+        fed(most, &chunks),
+        "cut elsewhere, it read otherwise"
+    );
 
     for written in input.written {
         let (framed, expected) = match written {
@@ -99,10 +108,9 @@ fuzz_target!(|input: Input| {
                 frame(Opcode::Text, text.as_bytes(), key),
                 Arrived::Text(text),
             ),
-            Written::Binary(bytes, key) => (
-                frame(Opcode::Binary, &bytes, key),
-                Arrived::Binary(bytes),
-            ),
+            Written::Binary(bytes, key) => {
+                (frame(Opcode::Binary, &bytes, key), Arrived::Binary(bytes))
+            }
             Written::Ping(bytes, key) => (
                 frame(Opcode::Ping, &bytes, key),
                 Arrived::Ping(bytes.into()),

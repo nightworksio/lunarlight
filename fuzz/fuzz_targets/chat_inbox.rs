@@ -31,7 +31,9 @@ use lunarlight_http::Headers;
 use lunarlight_secret::Secret;
 use lunarlight_testkit::{FakeClock, FakeRandom, answered};
 use lunarlight_webhook::openid::{BotFramework, FEWEST_RSA_BITS, IdToken};
-use lunarlight_webhook::{Key, Keys, Outgoing, Scheme, SendingKey, Verified, sign, vendors, verify};
+use lunarlight_webhook::{
+    Key, Keys, Outgoing, Scheme, SendingKey, Verified, sign, vendors, verify,
+};
 use serde_json::Value;
 
 /// The Discord application the inbox takes interactions of.
@@ -77,8 +79,15 @@ fn signed(scheme: &Scheme<'_>, key: SendingKey<'_>, verifying: &Key, now: Timest
     let headers = Headers::received(headers.headers().iter().cloned());
     let keys: Keys = [verifying.clone()].into_iter().collect();
     let verifier = RustCrypto::verifying();
-    at_once(verify(&verifier, scheme, &headers, body, &keys, &FakeClock::at(now)))
-        .expect("a delivery the target signed is verified")
+    at_once(verify(
+        &verifier,
+        scheme,
+        &headers,
+        body,
+        &keys,
+        &FakeClock::at(now),
+    ))
+    .expect("a delivery the target signed is verified")
 }
 
 fn vouchers() -> &'static Vouchers {
@@ -100,8 +109,8 @@ fn vouchers() -> &'static Vouchers {
             &FakeClock::at(now),
         ))
         .expect("the homeserver's token is presented");
-        let vector: Value = serde_json::from_str(&BOT_FRAMEWORK.replace("<>", ""))
-            .expect("the vector is JSON");
+        let vector: Value =
+            serde_json::from_str(&BOT_FRAMEWORK.replace("<>", "")).expect("the vector is JSON");
         let input = &vector["input"];
         let given = &input["bot_framework"];
         let headers = Headers::received(input["headers"].as_array().into_iter().flatten().map(
@@ -112,7 +121,11 @@ fn vouchers() -> &'static Vouchers {
         ));
         let set = BotFramework::endorsed(given["jwks"].to_string().as_bytes(), TEAMS_CHANNEL)
             .expect("the vector's keys are a set");
-        let at: Timestamp = input["now"].as_str().unwrap_or_default().parse().expect("its time");
+        let at: Timestamp = input["now"]
+            .as_str()
+            .unwrap_or_default()
+            .parse()
+            .expect("its time");
         let verifier = RustCrypto::verifying().taking_rsa_from(FEWEST_RSA_BITS);
         let app = given["app_id"].as_str().unwrap_or_default();
         let teams = at_once(BotFramework::Public.verify(
@@ -170,7 +183,10 @@ fuzz_target!(|body: &[u8]| {
             Err(error) => drop(error.to_string()),
         }
         let other = vouched[(at + 1) % vouched.len()];
-        let refused = inbox.read(other, body).map(|_| ()).map_err(|error| error.reason());
+        let refused = inbox
+            .read(other, body)
+            .map(|_| ())
+            .map_err(|error| error.reason());
         assert_eq!(refused, Err(Kind::Unvouched), "{inbox:?}");
     }
 });

@@ -49,7 +49,10 @@ fn answered(refused: &Refused) {
     let length = format!("Content-Length: {}\r\n", said.len());
     assert!(answer.contains(&length), "{answer:?}");
     assert!(answer.ends_with(&format!("\r\n\r\n{said}")), "{answer:?}");
-    assert_eq!(answer.contains("Allow: CONNECT\r\n"), refused.status() == 405);
+    assert_eq!(
+        answer.contains("Allow: CONNECT\r\n"),
+        refused.status() == 405
+    );
 }
 
 fuzz_target!(|data: &[u8]| {
@@ -58,7 +61,9 @@ fuzz_target!(|data: &[u8]| {
         match tunnels.read(data) {
             Ok(None) => assert!(data.len() < tunnels.most(), "a head past the most waits"),
             Ok(Some(tunnel)) => {
-                let head = data.get(..tunnel.head()).expect("the head is within the bytes");
+                let head = data
+                    .get(..tunnel.head())
+                    .expect("the head is within the bytes");
                 assert!(head.ends_with(b"\r\n\r\n"), "{head:?}");
                 assert!(tunnel.head() <= tunnels.most());
                 assert!(tunnels.ports().any(|port| port == tunnel.dial().port()));

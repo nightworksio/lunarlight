@@ -53,7 +53,10 @@ fuzz_target!(|data: &[u8]| {
                 other
             };
             let span = &mismatch.span;
-            assert!(span.start < span.end && span.end <= within.len(), "{span:?}");
+            assert!(
+                span.start < span.end && span.end <= within.len(),
+                "{span:?}"
+            );
             assert!(!mismatch.kind.name().is_empty());
         }
     }
@@ -61,10 +64,7 @@ fuzz_target!(|data: &[u8]| {
 
 /// The placeholders that were read, after a refusal, if any, was found to
 /// be in its place and to say its reason.
-fn read(
-    text: &str,
-    read: Result<Vec<Placeholder>, PlaceholderError>,
-) -> Option<Vec<Placeholder>> {
+fn read(text: &str, read: Result<Vec<Placeholder>, PlaceholderError>) -> Option<Vec<Placeholder>> {
     read.map_err(|error| {
         let span = error.span();
         assert!(span.start <= span.end && span.end <= text.len(), "{span:?}");
@@ -82,7 +82,10 @@ fn held(style: Style, text: &str, found: &[Placeholder]) {
         let span = placeholder.span.clone();
         assert!(span.start < span.end && span.end <= text.len(), "{span:?}");
         assert!(text.is_char_boundary(span.start) && text.is_char_boundary(span.end));
-        assert!(span.start >= start, "{span:?} is before the one ahead of it");
+        assert!(
+            span.start >= start,
+            "{span:?} is before the one ahead of it"
+        );
         start = span.start;
         ends.retain(|end| *end > span.start);
         assert!(ends.iter().all(|end| span.end <= *end), "{span:?} overlaps");

@@ -24,9 +24,9 @@
 
 #![no_main]
 
-use libfuzzer_sys::fuzz_target;
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
+use libfuzzer_sys::fuzz_target;
 use lunarlight_ical::{
     Calendar, Error, Event, FreeBusy, Kind, Limits, MOST_FIRINGS, MOST_LINE_OCTETS,
     MOST_OCCURRENCES, Rule, Window,
@@ -50,7 +50,11 @@ fuzz_target!(|data: &[u8]| {
     if let Ok(text) = std::str::from_utf8(bytes)
         && let Ok(rule) = Rule::parse(text)
     {
-        assert_eq!(Rule::parse(&rule.to_string()), Ok(rule), "a rule reads back as itself");
+        assert_eq!(
+            Rule::parse(&rule.to_string()),
+            Ok(rule),
+            "a rule reads back as itself"
+        );
     }
     match Calendar::read_all(bytes, limits) {
         Ok(calendars) => {
@@ -66,18 +70,26 @@ fuzz_target!(|data: &[u8]| {
 fn read(calendar: &Calendar) {
     let written = calendar.write().expect("a calendar read writes");
     for line in written.split("\r\n") {
-        assert!(line.len() <= MOST_LINE_OCTETS, "a line is folded at 75 octets");
+        assert!(
+            line.len() <= MOST_LINE_OCTETS,
+            "a line is folded at 75 octets"
+        );
         assert!(!line.contains(['\r', '\n']), "a value never ends its line");
     }
     let again = Calendar::read(written.as_bytes(), Limits::new()).expect("it reads back");
-    assert_eq!(again.write().as_deref(), Ok(written.as_str()), "it reads back as itself");
+    assert_eq!(
+        again.write().as_deref(),
+        Ok(written.as_str()),
+        "it reads back as itself"
+    );
     if let Ok(answers) = calendar.free_busy() {
         for answer in &answers {
             let component = answer.to_component().expect("an answer read writes");
             let back = FreeBusy::read(&component).expect("an answer written reads back");
             assert_eq!(back.periods(), answer.periods(), "its stretches read back");
             assert_eq!(
-                back.to_component().map(|component| written_alone(&component)),
+                back.to_component()
+                    .map(|component| written_alone(&component)),
                 Ok(written_alone(&component)),
                 "an answer reads back as itself"
             );
@@ -89,12 +101,17 @@ fn read(calendar: &Calendar) {
     expanded(calendar);
     for event in &events {
         for rule in event.rules() {
-            assert_eq!(Rule::parse(&rule.to_string()).as_ref(), Ok(rule), "a rule reads back");
+            assert_eq!(
+                Rule::parse(&rule.to_string()).as_ref(),
+                Ok(rule),
+                "a rule reads back"
+            );
         }
         let component = event.to_component().expect("an event read writes");
         let back = Event::read(&component).expect("an event written reads back");
         assert_eq!(
-            back.to_component().map(|component| written_alone(&component)),
+            back.to_component()
+                .map(|component| written_alone(&component)),
             Ok(written_alone(&component)),
             "an event reads back as itself"
         );
@@ -115,7 +132,10 @@ fn expanded(calendar: &Calendar) {
             "alarms come in the order they fire"
         );
         for firing in fired {
-            assert!(from <= firing.at() && firing.at() < until, "an alarm fires in the window");
+            assert!(
+                from <= firing.at() && firing.at() < until,
+                "an alarm fires in the window"
+            );
             assert!(
                 firing.event().alarms().get(firing.index()) == Some(firing.alarm()),
                 "a firing is of one of its event's alarms"
@@ -125,13 +145,18 @@ fn expanded(calendar: &Calendar) {
     if let Ok(busy) = calendar.busy(&window, lookup) {
         let periods = busy.periods();
         for period in periods {
-            assert!(from <= period.from() && period.until() <= until, "busy in the window");
+            assert!(
+                from <= period.from() && period.until() <= until,
+                "busy in the window"
+            );
             assert!(period.from() < period.until(), "a busy time takes time");
         }
         for (at, period) in periods.iter().enumerate() {
             assert!(
-                periods[at + 1..].iter().all(|later| later.from() >= period.from()
-                    && (later.kind() != period.kind() || later.from() > period.until())),
+                periods[at + 1..]
+                    .iter()
+                    .all(|later| later.from() >= period.from()
+                        && (later.kind() != period.kind() || later.from() > period.until())),
                 "busy times come in order, of one type apart"
             );
         }
@@ -141,12 +166,20 @@ fn expanded(calendar: &Calendar) {
             let found = expansion.occurrences();
             assert!(found.len() <= MOST_OCCURRENCES, "an expansion is bounded");
             assert!(
-                found.windows(2).all(|pair| pair[0].starts() <= pair[1].starts()),
+                found
+                    .windows(2)
+                    .all(|pair| pair[0].starts() <= pair[1].starts()),
                 "occurrences come in the order they start"
             );
             for occurrence in found {
-                assert!(occurrence.starts() < until, "an occurrence starts before the end");
-                assert!(occurrence.ends() >= occurrence.starts(), "it takes no less than nothing");
+                assert!(
+                    occurrence.starts() < until,
+                    "an occurrence starts before the end"
+                );
+                assert!(
+                    occurrence.ends() >= occurrence.starts(),
+                    "it takes no less than nothing"
+                );
                 assert!(
                     occurrence.ends() > from || occurrence.starts() >= from,
                     "an occurrence is in the window"
@@ -154,7 +187,10 @@ fn expanded(calendar: &Calendar) {
             }
         }
         Err(error) => assert!(
-            matches!(error.reason(), Kind::Value | Kind::Zone | Kind::EndAndDuration),
+            matches!(
+                error.reason(),
+                Kind::Value | Kind::Zone | Kind::EndAndDuration
+            ),
             "an expansion is refused for a time or a zone"
         ),
     }
@@ -179,7 +215,10 @@ fn refused(bytes: &[u8], limits: &Limits, error: &Error) {
         .count()
         + 1;
     if let Some(line) = error.line() {
-        assert!((1..=lines).contains(&line), "the refusal is on a line the bytes have");
+        assert!(
+            (1..=lines).contains(&line),
+            "the refusal is on a line the bytes have"
+        );
     }
     match error.reason() {
         Kind::TooLarge { most } => assert!(bytes.len() > most && most == limits.most_bytes()),
@@ -189,6 +228,9 @@ fn refused(bytes: &[u8], limits: &Limits, error: &Error) {
         Kind::TooManyParams { most } => assert_eq!(most, limits.most_params()),
         Kind::TooDeep { most } => assert_eq!(most, limits.most_depth()),
         Kind::Empty => assert!(error.line().is_none()),
-        _ => assert!(error.line().is_some(), "a refusal of what a line says names it"),
+        _ => assert!(
+            error.line().is_some(),
+            "a refusal of what a line says names it"
+        ),
     }
 }

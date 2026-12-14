@@ -67,7 +67,9 @@ fuzz_target!(|input: Input| {
         if step.event % 2 == 0 || out.is_empty() {
             let admission = breaker.admit(&trip, at);
             if admission.kind() == AdmissionKind::Trial {
-                let held = trials.iter().find(|trial| trial.until().expect("a trial's hold") > at);
+                let held = trials
+                    .iter()
+                    .find(|trial| trial.until().expect("a trial's hold") > at);
                 assert_eq!(held, None, "two trials at {now}: {breaker:?}");
                 trials.push(admission);
             }

@@ -13,9 +13,7 @@
 use libfuzzer_sys::fuzz_target;
 use lunarlight_activitypub::nodeinfo::{Located, NodeInfo};
 use lunarlight_activitypub::webfinger::{Jrd, Resource};
-use lunarlight_activitypub::{
-    Activity, Actor, Context, Found, Limits, Rules, document_of, key,
-};
+use lunarlight_activitypub::{Activity, Actor, Context, Found, Limits, Rules, document_of, key};
 
 fuzz_target!(|data: &[u8]| {
     let (named, body) = match data.iter().position(|&byte| byte == 0) {

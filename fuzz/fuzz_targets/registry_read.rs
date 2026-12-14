@@ -56,7 +56,12 @@ fn named(registry: Registry) -> (&'static str, &'static str) {
 fn said(error: &Error) {
     let kind = error.reason().name();
     assert_eq!(error.kind(), kind);
-    assert!(!kind.is_empty() && kind.bytes().all(|byte| byte.is_ascii_lowercase() || byte == b'_'));
+    assert!(
+        !kind.is_empty()
+            && kind
+                .bytes()
+                .all(|byte| byte.is_ascii_lowercase() || byte == b'_')
+    );
     let shown = error.to_string();
     if let Some(status) = error.status() {
         assert!(shown.contains(&format!("({status})")), "{shown}");
@@ -68,14 +73,19 @@ fn said(error: &Error) {
 fn below(request: &Request, base: &str) {
     let url = request.url.expose();
     assert!(
-        url.starts_with(&format!("{base}/")) || url.starts_with(&format!("{PACKAGIST_LISTING_API}/")),
+        url.starts_with(&format!("{base}/"))
+            || url.starts_with(&format!("{PACKAGIST_LISTING_API}/")),
         "{}",
         url.as_str()
     );
 }
 
 /// What `flow` makes of `response`, handed to each request it asks for.
-fn answered<F: Flow<Error = Error>>(mut flow: F, response: &Response, base: &str) -> Option<F::Output> {
+fn answered<F: Flow<Error = Error>>(
+    mut flow: F,
+    response: &Response,
+    base: &str,
+) -> Option<F::Output> {
     below(&flow.start(), base);
     for _ in 0..MOST_ANSWERS {
         match flow.answer(response.clone()) {
@@ -95,9 +105,13 @@ fuzz_target!(|data: &[u8]| {
         return;
     };
     let registry = Registry::ALL[usize::from(*first) % Registry::ALL.len()];
-    let api = Api::public(registry)
-        .identified("fuzz")
-        .limits(Limits::new().versions(MOST).listed(MOST).pages(MOST).page(2));
+    let api = Api::public(registry).identified("fuzz").limits(
+        Limits::new()
+            .versions(MOST)
+            .listed(MOST)
+            .pages(MOST)
+            .page(2),
+    );
     let base = api.base().to_owned();
     let mut headers = Headers::new();
     let media = MEDIA[usize::from(*third) % MEDIA.len()];

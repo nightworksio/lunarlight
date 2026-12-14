@@ -54,8 +54,12 @@ fn targets() -> [Target; TARGETS as usize] {
             Statuses::new().warning("cw"),
         )
         .expect("a base"),
-        Target::teams_bot("https://smba.example/teams", secret("t"), "19:c@thread.tacv2")
-            .expect("a service"),
+        Target::teams_bot(
+            "https://smba.example/teams",
+            secret("t"),
+            "19:c@thread.tacv2",
+        )
+        .expect("a service"),
         Target::ntfy("https://ntfy.example", secret("alerts"), None).expect("a topic"),
         Target::gotify("https://gotify.example", secret("t")).expect("a server"),
     ]
@@ -192,7 +196,9 @@ fuzz_target!(|data: &[u8]| {
                     {
                         // A Teams bot's message is bounded as UTF-16.
                         let size = if bot {
-                            String::from_utf8_lossy(&request.body).encode_utf16().count()
+                            String::from_utf8_lossy(&request.body)
+                                .encode_utf16()
+                                .count()
                         } else {
                             request.body.len()
                         };

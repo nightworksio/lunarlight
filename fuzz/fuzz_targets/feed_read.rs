@@ -39,11 +39,14 @@ fuzz_target!(|data: &[u8]| {
         assert!(matches!(url.scheme(), "http" | "https"), "{link}");
         assert_eq!(url.as_str(), link);
     }
-    let texts = feed.title().into_iter().chain(feed.entries().iter().flat_map(|entry| {
-        [entry.title(), entry.summary(), entry.content()]
-            .into_iter()
-            .flatten()
-    }));
+    let texts = feed
+        .title()
+        .into_iter()
+        .chain(feed.entries().iter().flat_map(|entry| {
+            [entry.title(), entry.summary(), entry.content()]
+                .into_iter()
+                .flatten()
+        }));
     for text in texts {
         held(text);
     }
@@ -52,7 +55,10 @@ fuzz_target!(|data: &[u8]| {
             assert!(!id.is_empty() && id.trim_ascii() == id, "{id:?}");
         }
         if let Some(written) = entry.written_link() {
-            assert!(!written.is_empty() && written.trim() == written, "{written:?}");
+            assert!(
+                !written.is_empty() && written.trim() == written,
+                "{written:?}"
+            );
         }
         assert!(entry.link().is_none() || entry.written_link().is_some());
     }

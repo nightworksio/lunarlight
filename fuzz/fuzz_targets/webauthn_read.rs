@@ -33,8 +33,8 @@ use libfuzzer_sys::fuzz_target;
 use lunarlight_crypto::{Algorithm, CryptoError, Verifier, VerifyingKey};
 use lunarlight_testkit::answered;
 use lunarlight_webauthn::{
-    AndroidAttest, AppAttest, AppKey, Attestation, AuthenticationResponse, AuthenticatorData, Ceremony,
-    CredentialRecord, MOST_ID_BYTES, RegistrationResponse, RelyingParty,
+    AndroidAttest, AppAttest, AppKey, Attestation, AuthenticationResponse, AuthenticatorData,
+    Ceremony, CredentialRecord, MOST_ID_BYTES, RegistrationResponse, RelyingParty,
 };
 
 /// Why a ceremony that has not answered at once is a finding: nothing here
@@ -231,7 +231,12 @@ fuzz_target!(|case: Case| {
     let attested = answered(check.attest(&Yes, &chain, &case.json, now)).expect(WAITED);
     if let Ok(attested) = attested {
         assert_eq!(attested.package(), "com.example.app");
-        assert!(check.apps().iter().any(|app| app.package() == attested.package()));
+        assert!(
+            check
+                .apps()
+                .iter()
+                .any(|app| app.package() == attested.package())
+        );
         assert!(attested.security_level() >= check.security_level());
     }
 });

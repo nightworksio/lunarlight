@@ -16,8 +16,8 @@
 
 #![no_main]
 
-use libfuzzer_sys::fuzz_target;
 use core::time::Duration;
+use libfuzzer_sys::fuzz_target;
 
 use lunarlight_units::time::{self, MOST_MILLISECONDS, Rate};
 use lunarlight_units::{Bare, Error, MOST_BYTES, MOST_TEXT_BYTES, Places, System, read, write};
@@ -33,7 +33,10 @@ fuzz_target!(|data: &[u8]| {
             Ok(bytes) => {
                 assert!(bytes <= MOST_BYTES);
                 if refused.is_ok() {
-                    assert_eq!(answer, refused, "{text:?} is read by what a bare letter means");
+                    assert_eq!(
+                        answer, refused,
+                        "{text:?} is read by what a bare letter means"
+                    );
                 }
                 written(bytes);
             }
@@ -64,9 +67,9 @@ fn time_refused_for(text: &str, refused: time::Error) {
         time::Error::TooLong => assert!(text.len() > MOST_TEXT_BYTES),
         time::Error::Empty => assert!(text.trim_ascii().is_empty()),
         time::Error::Rate => assert!(!text.contains('/')),
-        time::Error::Unit {
-            meant: Some(meant),
-        } => assert!(time::Unit::named(meant).is_some(), "{meant}"),
+        time::Error::Unit { meant: Some(meant) } => {
+            assert!(time::Unit::named(meant).is_some(), "{meant}")
+        }
         _ => assert!(text.len() <= MOST_TEXT_BYTES && !text.trim_ascii().is_empty()),
     }
 }
@@ -101,9 +104,9 @@ fn refused_for(text: &str, refused: Error) {
     match refused {
         Error::TooLong => assert!(text.len() > MOST_TEXT_BYTES),
         Error::Empty => assert!(text.trim_ascii().is_empty()),
-        Error::Unit {
-            meant: Some(meant),
-        } => assert!(lunarlight_units::Unit::named(meant).is_some(), "{meant}"),
+        Error::Unit { meant: Some(meant) } => {
+            assert!(lunarlight_units::Unit::named(meant).is_some(), "{meant}")
+        }
         _ => assert!(text.len() <= MOST_TEXT_BYTES && !text.trim_ascii().is_empty()),
     }
 }

@@ -188,7 +188,10 @@ fn captured(glob: &Glob, path: &str, matched: bool) {
         assert!(matched, "{glob:?} {path:?}");
         for capture in held.iter() {
             if let (false, Wildcard::Slot(_)) = (words, capture.wildcard()) {
-                assert!(capture.as_str().len().is_multiple_of(2), "{glob:?} {path:?}");
+                assert!(
+                    capture.as_str().len().is_multiple_of(2),
+                    "{glob:?} {path:?}"
+                );
             }
         }
     }

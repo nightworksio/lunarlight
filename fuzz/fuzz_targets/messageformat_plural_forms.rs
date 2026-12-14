@@ -26,7 +26,23 @@ const LOCALES: &[&str] = &[
 ];
 
 /// Counts that the rules of those languages tell apart, and the largest.
-const COUNTS: &[u64] = &[0, 1, 2, 3, 5, 7, 11, 12, 21, 22, 100, 101, 111, 1_000_000, u64::MAX];
+const COUNTS: &[u64] = &[
+    0,
+    1,
+    2,
+    3,
+    5,
+    7,
+    11,
+    12,
+    21,
+    22,
+    100,
+    101,
+    111,
+    1_000_000,
+    u64::MAX,
+];
 
 fuzz_target!(|data: &[u8]| {
     let Some((first, rest)) = data.split_first() else {
@@ -68,7 +84,11 @@ fn held(forms: &PluralForms, locale: &Tag) {
     let nplurals = forms.nplurals();
     assert!((1..=PluralForms::MOST_FORMS).contains(&nplurals));
     let written = forms.to_string();
-    assert_eq!(PluralForms::parse(&written).as_ref(), Ok(forms), "{written}");
+    assert_eq!(
+        PluralForms::parse(&written).as_ref(),
+        Ok(forms),
+        "{written}"
+    );
 
     for &count in COUNTS {
         let form = forms.form(count);
@@ -83,7 +103,10 @@ fn held(forms: &PluralForms, locale: &Tag) {
     assert_eq!(mapping.forms().len(), nplurals);
     for (category, first) in PluralRules::cardinal(locale).categories() {
         if first.parse::<u64>().is_ok() {
-            assert!(mapping.forms().iter().any(|form| form.contains(&category)), "{category:?}");
+            assert!(
+                mapping.forms().iter().any(|form| form.contains(&category)),
+                "{category:?}"
+            );
         }
     }
     let mut named = Vec::new();

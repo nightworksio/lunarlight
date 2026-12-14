@@ -120,20 +120,28 @@ fuzz_target!(|input: Input| {
         frame = frame.data(data);
     }
     let wire = frame.write();
-    let (events, refused, reconnect) = fed(Limits::default(), &Reconnect::new(), &[wire.as_bytes()]);
+    let (events, refused, reconnect) =
+        fed(Limits::default(), &Reconnect::new(), &[wire.as_bytes()]);
     assert_eq!(refused, None);
     match &written.data {
         Some(data) => {
             assert_eq!(events.len(), 1);
             let name = written.name.as_deref().filter(|name| !name.is_empty());
             assert_eq!(events[0].name(), name.unwrap_or("message"));
-            assert_eq!(events[0].data(), data.replace("\r\n", "\n").replace('\r', "\n"));
+            assert_eq!(
+                events[0].data(),
+                data.replace("\r\n", "\n").replace('\r', "\n")
+            );
         }
         None => assert!(events.is_empty()),
     }
     // An id a `Last-Event-ID` header cannot carry is not kept for the next
     // connection, and an event keeps it all the same.
-    if let Some(id) = written.id.as_deref().filter(|id| Reconnect::resuming(id).is_ok()) {
+    if let Some(id) = written
+        .id
+        .as_deref()
+        .filter(|id| Reconnect::resuming(id).is_ok())
+    {
         assert_eq!(reconnect.last_event_id().unwrap_or(""), id);
     }
     if let (Some(id), Some(event)) = (&written.id, events.first()) {
