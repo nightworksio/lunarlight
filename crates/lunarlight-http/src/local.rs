@@ -1,0 +1,266 @@
+//! A guard for an API that listens on this machine, against a page that
+//! rebinds a name to it.
+//!
+//! An API on loopback is reachable from any page its user happens to visit.
+//! Such a page cannot read a response from another origin, but it can send
+//! a request the API acts on, and a check of the `Origin` alone is
+//! defeated by DNS rebinding: the page's own name is made to resolve to
+//! `127.0.0.1`, so its requests reach the API as requests to the page's
+//! own origin, carrying that name in their `Host`. What a rebinding needs
+//! is a name, as a name is what it rebinds, so a request is held to the
+//! names the API answers to: its `Host`, and its `Origin` where it has
+//! one, each at the port the API listens on.
+//!
+//! [`Listening`] says where the API listens. On this machine alone it
+//! answers to loopback's names, `localhost` and any name under it (RFC 6761
+//! §6.3, which a browser resolves to loopback whatever a resolver says),
+//! and to any loopback address; offered past this machine, to any address
+//! written as one too, which cannot be made to resolve anywhere. Each name
+//! the caller gives besides is answered to on either, such as the one name
+//! a paired device reaches it by: a name somebody else's page is served
+//! under is the one a rebound request carries, so a caller names only its
+//! own. A request with no `Origin` is let through, as a script and a
+//! command-line client are entitled to say nothing of where they are; it
+//! is the browser this exists to catch, and a browser always names it.
+//!
+//! This is one of two things a local API stands behind: a secret the
+//! caller carries, which a page cannot read and so cannot send, is the
+//! other, and is the caller's own.
+//!
+//! ```
+//! use lunarlight_http::local::Listening;
+//! use lunarlight_http::{Headers, HostName};
+//!
+//! let listening = Listening::here(8080).named(HostName::new("box.home.example").unwrap());
+//! let local = Headers::received([("Host", "localhost:8080"), ("Origin", "http://localhost:8080")]);
+//! assert!(listening.admits(&local).is_ok());
+//! let rebound = Headers::received([("Host", "attacker.example:8080")]);
+//! assert_eq!(listening.admits(&rebound).unwrap_err().kind(), "host");
+//! ```
+
+use core::fmt;
+use core::net::IpAddr;
+
+use crate::Headers;
+use crate::base::host_and_port;
+use crate::host::{HostName, unrooted};
+
+/// The port a `Host` or an `Origin` with none names over plain HTTP.
+const HTTP_PORT: u16 = 80;
+
+/// The port a `Host` or an `Origin` with none names over HTTPS.
+const HTTPS_PORT: u16 = 443;
+
+/// The name every loopback address answers to, and every name under it.
+const LOCALHOST: &str = "localhost";
+
+/// Where a local API listens: the port, whether it is served over TLS,
+/// whether it is offered past this machine, and the names it answers to
+/// besides loopback's.
+///
+/// The port rather than an address, as an API offered to a network takes
+/// an address on each family it can, and a request names whichever one the
+/// device it is on reached: the port is what every one of them shares.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Listening {
+    port: u16,
+    encrypted: bool,
+    beyond: bool,
+    names: Vec<HostName>,
+}
+
+impl Listening {
+    /// Listening on this machine and nowhere else, at `port`, over plain
+    /// HTTP.
+    #[must_use]
+    pub const fn here(port: u16) -> Self {
+        Self {
+            port,
+            encrypted: false,
+            beyond: false,
+            names: Vec::new(),
+        }
+    }
+
+    /// Served over TLS, so that a `Host` naming no port names 443.
+    #[must_use]
+    pub fn encrypted(mut self) -> Self {
+        self.encrypted = true;
+        self
+    }
+
+    /// Offered past this machine, so that a host written as an address
+    /// answers too: the addresses a machine answers on change with its
+    /// network, and none can be rebound, as an address is no name.
+    #[must_use]
+    pub fn beyond(mut self) -> Self {
+        self.beyond = true;
+        self
+    }
+
+    /// Answering to `name` too, compared without regard to case or the
+    /// dot of the root.
+    #[must_use]
+    pub fn named(mut self, name: HostName) -> Self {
+        self.names.push(name);
+        self
+    }
+
+    /// The port it listens on.
+    #[must_use]
+    pub const fn port(&self) -> u16 {
+        self.port
+    }
+
+    /// Whether a request with `headers` says it came to where this
+    /// listens: one `Host`, naming a name it answers to at its port, and at
+    /// most one `Origin`, `http` or `https` and nothing but the scheme and
+    /// the authority, naming the same. A `Host` with no port names the
+    /// port of the scheme this is served over, and an `Origin` with none
+    /// the port of its own scheme. `Origin: null`, which a sandboxed page
+    /// or a redirect sends, names nowhere and is refused.
+    ///
+    /// # Errors
+    ///
+    /// [`NotHere`] of the kind `host` where the `Host` is missing, sent
+    /// twice or names elsewhere, and `origin` where the `Origin` is sent
+    /// twice, cannot be read or names elsewhere. The `Host` is read first.
+    pub fn admits(&self, headers: &Headers) -> Result<(), NotHere> {
+        let mut hosts = headers.all("host");
+        let host = hosts.next().ok_or(NotHere(NotHereKind::Host))?;
+        let default = if self.encrypted { HTTPS_PORT } else { HTTP_PORT };
+        if hosts.next().is_some() || !self.answers(&host.expose(), default) {
+            return Err(NotHere(NotHereKind::Host));
+        }
+        let mut origins = headers.all("origin");
+        let Some(origin) = origins.next() else {
+            return Ok(());
+        };
+        if origins.next().is_some() || !self.answers_origin(&origin.expose()) {
+            return Err(NotHere(NotHereKind::Origin));
+        }
+        Ok(())
+    }
+
+    /// Whether `origin` is an origin this answers at: `http://` or
+    /// `https://`, in any case, and an authority with nothing after it.
+    fn answers_origin(&self, origin: &str) -> bool {
+        let Some((scheme, authority)) = origin.split_once("://") else {
+            return false;
+        };
+        let default = if scheme.eq_ignore_ascii_case("https") {
+            HTTPS_PORT
+        } else if scheme.eq_ignore_ascii_case("http") {
+            HTTP_PORT
+        } else {
+            return false;
+        };
+        !authority.contains(['/', '?', '#', '@']) && self.answers(authority, default)
+    }
+
+    /// Whether `authority` names a host this answers to, at its port, a
+    /// missing port being `default`.
+    fn answers(&self, authority: &str, default: u16) -> bool {
+        let Ok((host, port)) = host_and_port(authority) else {
+            return false;
+        };
+        if port.unwrap_or(default) != self.port {
+            return false;
+        }
+        let bracketed = host
+            .strip_prefix('[')
+            .and_then(|inside| inside.strip_suffix(']'));
+        let address = match bracketed {
+            Some(inside) => match lunarlight_ip::read(inside) {
+                Ok(address) if address.is_ipv6() => Some(address),
+                _ => return false,
+            },
+            None => lunarlight_ip::read(host).ok(),
+        };
+        if let Some(address) = address {
+            return self.beyond || is_loopback(address);
+        }
+        HostName::new(host).is_ok_and(|name| self.answers_to(&name))
+    }
+
+    /// Whether `name` is loopback's or one this was given.
+    fn answers_to(&self, name: &HostName) -> bool {
+        let written = unrooted(name.as_str());
+        let under = written
+            .len()
+            .checked_sub(LOCALHOST.len())
+            .and_then(|at| written.get(at..).zip(written.get(..at)))
+            .is_some_and(|(last, before)| {
+                last.eq_ignore_ascii_case(LOCALHOST) && (before.is_empty() || before.ends_with('.'))
+            });
+        under || self.names.iter().any(|named| named == name)
+    }
+}
+
+/// Whether `address` is a loopback one, an IPv4-mapped one as the IPv4
+/// address it maps.
+fn is_loopback(address: IpAddr) -> bool {
+    address.to_canonical().is_loopback()
+}
+
+/// What of a request named somewhere other than where a local API
+/// listens, by its name in every language.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum NotHereKind {
+    /// The `Host` is missing, sent twice or names elsewhere.
+    Host,
+    /// The `Origin` is sent twice, cannot be read or names elsewhere.
+    Origin,
+}
+
+impl NotHereKind {
+    /// The kind's name, the same in every language.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Host => "host",
+            Self::Origin => "origin",
+        }
+    }
+}
+
+impl fmt::Display for NotHereKind {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Host => "the request's Host names no host this listens as, at its port",
+            Self::Origin => "the request's Origin names no origin this listens at",
+        })
+    }
+}
+
+/// Why a request was refused by a local API's guard. It holds no header:
+/// the name a rebound request carries is the attacker's, and is no one's to
+/// print.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct NotHere(NotHereKind);
+
+impl NotHere {
+    /// What named elsewhere.
+    #[must_use]
+    pub const fn reason(&self) -> NotHereKind {
+        self.0
+    }
+
+    /// The kind's name, the same in every language.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        self.0.name()
+    }
+}
+
+impl fmt::Display for NotHere {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(&self.0, f)
+    }
+}
+
+impl std::error::Error for NotHere {}
+
+#[cfg(test)]
+mod tests;

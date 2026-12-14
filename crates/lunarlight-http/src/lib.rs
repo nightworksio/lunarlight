@@ -110,6 +110,9 @@
 //!   name it in `Forwarded` or `X-Forwarded-For`, read from the right and
 //!   believed no further than they are trusted, and a message's headers
 //!   without those of one connection, which a proxy drops.
+//! - A guard for an API that listens on this machine: a request's `Host`
+//!   and `Origin` held to the names it answers to at its port, so a page
+//!   that rebinds a name to it is refused ([`local`]).
 //! - A [`Flow`], a conversation with a service of several requests held as
 //!   values, which [`run`] sends through any client and a caller may
 //!   drive by hand.
@@ -157,6 +160,7 @@ pub mod host;
 pub mod idempotency;
 pub mod jar;
 pub mod link;
+pub mod local;
 pub mod media;
 mod method;
 pub mod percent;
@@ -196,6 +200,7 @@ pub use host::{HostName, HostNameError};
 pub use idempotency::{IdempotencyKey, IdempotencyKeyError, IdempotencyKeyKind};
 pub use jar::{Jar, JarError, JarKind, Scope};
 pub use link::{Link, LinkError, NextPage, NextPageError, Untaken, WrittenLink};
+pub use local::{Listening, NotHere, NotHereKind};
 pub use media::{MediaReading, MediaType};
 pub use method::Method;
 pub use percent::{Kept, PercentError, PercentKind};

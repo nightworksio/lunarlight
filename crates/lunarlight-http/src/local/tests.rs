@@ -1,0 +1,164 @@
+use super::{Listening, NotHere, NotHereKind};
+use crate::{Headers, HostName};
+
+/// What `listening` answers for a request with `headers`: nothing where it
+/// is let through, and the kind it is refused for otherwise.
+fn refused(listening: &Listening, headers: &[(&str, &str)]) -> Option<&'static str> {
+    let headers = Headers::received(headers.iter().copied());
+    listening.admits(&headers).err().map(|refused| refused.kind())
+}
+
+fn host(listening: &Listening, value: &str) -> Option<&'static str> {
+    refused(listening, &[("Host", value)])
+}
+
+fn origin(listening: &Listening, value: &str) -> Option<&'static str> {
+    refused(listening, &[("Host", "localhost:8080"), ("Origin", value)])
+}
+
+#[test]
+fn loopback_names_and_addresses_are_here_at_the_port() {
+    let here = Listening::here(8080);
+    for value in [
+        "localhost:8080",
+        "LOCALHOST:8080",
+        "localhost.:8080",
+        "app.localhost:8080",
+        "a.b.Localhost:8080",
+        "127.0.0.1:8080",
+        "127.8.9.1:8080",
+        "[::1]:8080",
+        "[::ffff:127.0.0.1]:8080",
+        "localhost:08080",
+    ] {
+        assert_eq!(host(&here, value), None, "{value}");
+    }
+    assert_eq!(here.port(), 8080);
+}
+
+#[test]
+fn a_rebound_name_an_other_port_or_an_address_elsewhere_is_refused() {
+    let here = Listening::here(8080);
+    for value in [
+        "attacker.example:8080",
+        "localhost.attacker.example:8080",
+        "notlocalhost:8080",
+        "localhost:8081",
+        "localhost",
+        "192.168.1.20:8080",
+        "[2001:db8::1]:8080",
+        "[127.0.0.1]:8080",
+        "localhost:",
+        "localhost:99999",
+        ":8080",
+        "local host:8080",
+        "a_b.localhost:8080",
+        "127.1:8080",
+        "",
+    ] {
+        assert_eq!(host(&here, value), Some("host"), "{value:?}");
+    }
+}
+
+#[test]
+fn a_host_without_a_port_names_the_port_of_the_scheme_served() {
+    assert_eq!(host(&Listening::here(80), "localhost"), None);
+    assert_eq!(host(&Listening::here(443), "localhost"), Some("host"));
+    assert_eq!(host(&Listening::here(443).encrypted(), "localhost"), None);
+    assert_eq!(host(&Listening::here(80).encrypted(), "localhost"), Some("host"));
+}
+
+#[test]
+fn offered_beyond_this_machine_an_address_is_here_and_a_name_is_not() {
+    let beyond = Listening::here(8443).encrypted().beyond();
+    assert_eq!(host(&beyond, "192.168.1.20:8443"), None);
+    assert_eq!(host(&beyond, "[2001:db8::1]:8443"), None);
+    assert_eq!(host(&beyond, "localhost:8443"), None);
+    assert_eq!(host(&beyond, "box.lan:8443"), Some("host"));
+    assert_eq!(host(&beyond, "192.168.1.20:8080"), Some("host"));
+}
+
+#[test]
+fn a_name_given_is_here_on_this_machine_or_beyond_it() {
+    let name = HostName::new("Box.Home.example").unwrap();
+    let named = Listening::here(8443).named(name.clone());
+    assert_eq!(host(&named, "box.home.example:8443"), None);
+    assert_eq!(host(&named, "box.home.example.:8443"), None);
+    assert_eq!(host(&named, "other.home.example:8443"), Some("host"));
+    let beyond = Listening::here(8443).beyond().named(name);
+    assert_eq!(host(&beyond, "box.home.example:8443"), None);
+}
+
+#[test]
+fn a_request_names_one_host() {
+    let here = Listening::here(8080);
+    assert_eq!(refused(&here, &[]), Some("host"));
+    assert_eq!(
+        refused(&here, &[("Host", "localhost:8080"), ("host", "localhost:8080")]),
+        Some("host")
+    );
+    assert_eq!(
+        refused(&here, &[("Host", "attacker.example:8080"), ("Origin", "nonsense")]),
+        Some("host")
+    );
+}
+
+#[test]
+fn an_origin_names_where_this_listens_or_is_left_out() {
+    let here = Listening::here(8080);
+    assert_eq!(refused(&here, &[("Host", "localhost:8080")]), None);
+    for value in [
+        "http://localhost:8080",
+        "https://localhost:8080",
+        "HTTP://127.0.0.1:8080",
+        "http://[::1]:8080",
+    ] {
+        assert_eq!(origin(&here, value), None, "{value}");
+    }
+    for value in [
+        "null",
+        "localhost:8080",
+        "http://attacker.example:8080",
+        "http://localhost:8081",
+        "http://localhost",
+        "ftp://localhost:8080",
+        "http://localhost:8080/",
+        "http://localhost:8080?x",
+        "http://localhost:8080#x",
+        "http://user@localhost:8080",
+        "",
+    ] {
+        assert_eq!(origin(&here, value), Some("origin"), "{value:?}");
+    }
+    // An origin with no port names its own scheme's.
+    let plain = [("Host", "localhost"), ("Origin", "http://localhost")];
+    assert_eq!(refused(&Listening::here(80), &plain), None);
+    let secure = [("Host", "localhost:443"), ("Origin", "https://localhost")];
+    assert_eq!(refused(&Listening::here(443), &secure), None);
+    let crossed = [("Host", "localhost:443"), ("Origin", "http://localhost")];
+    assert_eq!(refused(&Listening::here(443), &crossed), Some("origin"));
+    assert_eq!(
+        refused(
+            &here,
+            &[
+                ("Host", "localhost:8080"),
+                ("Origin", "http://localhost:8080"),
+                ("origin", "http://localhost:8080"),
+            ]
+        ),
+        Some("origin")
+    );
+}
+
+#[test]
+fn each_refusal_is_named_and_says_what_named_elsewhere() {
+    for (kind, name, said) in [
+        (NotHereKind::Host, "host", "Host"),
+        (NotHereKind::Origin, "origin", "Origin"),
+    ] {
+        let error = NotHere(kind);
+        assert_eq!((error.reason(), error.kind()), (kind, name));
+        assert_eq!(error.to_string(), kind.to_string());
+        assert!(error.to_string().contains(said));
+    }
+}
