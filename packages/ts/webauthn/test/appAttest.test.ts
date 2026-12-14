@@ -89,6 +89,8 @@ test('Apple’s sample is refused by the first check it fails', async () => {
     expect(await rejected(sample(check, id.subarray(0, 31)))).toBe('key_id');
     const other = AppAttest.of({ appIds: ['ABCDE12345.org.example.other'] });
     expect(await rejected(sample(other))).toBe('rp_id_hash');
+    // The key is the one its id names before its app is asked.
+    expect(await rejected(sample(other, id.subarray(0, 31)))).toBe('key_id');
     const developing = AppAttest.of({ appIds: [APP], environments: ['development'] });
     expect(await rejected(sample(developing))).toBe('environment');
     const either = AppAttest.of({

@@ -554,9 +554,11 @@ describe('an Android key', () => {
         // The hash of the boot a later version adds is passed over.
         expect(booted('', 'bf85400e300c040200000101ff0a01000400')).toBe(true);
         // Written twice, or otherwise than it is read, it refuses the list: a flag or a state of
-        // two bytes, no state, a set, a flag that is a number, and a field after the sequence.
+        // two bytes, no state, a set, a flag that is a number, a field after the sequence, and no
+        // key.
         expect(booted('', `${locked}${locked}`)).toBeUndefined();
         for (const refused of [
+            'bf85400830060101ff0a0100',
             'bf85400d300b040200000102ffff0a0100',
             'bf85400d300b040200000101ff0a020000',
             'bf8540093007040200000101ff',

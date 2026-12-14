@@ -217,15 +217,12 @@ export async function checked(
     if (format !== 'compound') {
         return single(verify, format, root, signed, trustOf(settings, format, now));
     }
-    let vouched: Attestation = 'none';
+    const attested: Attestation[] = [];
     for (const [named, item] of compound(root, settings)) {
-        const attested = await single(verify, named, item, signed, trustOf(settings, named, now));
-        // Each strength is one attestation's, so the stronger of the two is the answer.
-        if (STRENGTH.indexOf(attested) > STRENGTH.indexOf(vouched)) {
-            vouched = attested;
-        }
+        attested.push(await single(verify, named, item, signed, trustOf(settings, named, now)));
     }
-    return vouched;
+    // Each strength is one attestation's, so the strongest of them is the answer.
+    return STRENGTH.reduce((strongest, one) => (attested.includes(one) ? one : strongest));
 }
 
 /**

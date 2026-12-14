@@ -259,7 +259,7 @@ export function readAuthorizations(
     const [fields, applications] = read;
     const [purposed, all, originated, rooted] = ONCE.map((number) => fields.get(number));
     const purpose = purposed === undefined ? undefined : integers(purposed);
-    const origin = originated === undefined ? undefined : der.whole(originated, der.INTEGER);
+    const origin = der.whole(originated, der.INTEGER);
     const rootOfTrust = rooted === undefined ? undefined : readRootOfTrust(rooted);
     if (
         (purposed !== undefined && purpose === undefined) ||
@@ -282,20 +282,17 @@ export function readAuthorizations(
 export function readRootOfTrust(content: Uint8Array<ArrayBuffer>): RootOfTrust | undefined {
     const fields = new der.Reader(der.whole(content, der.SEQUENCE));
     const key = fields.element(der.OCTET_STRING);
-    const locked = fields.element(der.BOOLEAN);
-    const state = fields.element(der.ENUMERATED);
-    const [flag] = locked ?? [];
-    const [value] = state ?? [];
-    if (
-        key === undefined ||
-        locked?.length !== 1 ||
-        flag === undefined ||
-        state?.length !== 1 ||
-        value === undefined
-    ) {
+    const flag = sole(fields.element(der.BOOLEAN));
+    const state = sole(fields.element(der.ENUMERATED));
+    if (key === undefined || flag === undefined || state === undefined) {
         return undefined;
     }
-    return { locked: flag !== 0, state: value };
+    return { locked: flag !== 0, state };
+}
+
+/** The one byte `content` is, where it is one byte. */
+function sole(content: Uint8Array | undefined): number | undefined {
+    return content?.length === 1 ? content[0] : undefined;
 }
 
 /**

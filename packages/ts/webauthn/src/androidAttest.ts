@@ -436,8 +436,9 @@ export interface Application {
 export function readApplication(field: Uint8Array<ArrayBuffer>): Application | undefined {
     const fields = new der.Reader(der.whole(der.whole(field, der.OCTET_STRING), der.SEQUENCE));
     const infos = fields.element(der.SET);
+    // Where the packages are not a set, the reader is left before them, and the digests are none.
     const signed = fields.element(der.SET);
-    if (infos === undefined || signed === undefined || !fields.empty()) {
+    if (signed === undefined || !fields.empty()) {
         return undefined;
     }
     const packages: (readonly [Uint8Array<ArrayBuffer>, bigint])[] = [];

@@ -2,7 +2,7 @@
 // refused where it could not hold, an app's package name read as Android writes one, and the app a
 // key's description names read whole.
 import { fromBase64, utf8 } from '@nightworksio/lunarlight-bytes';
-import { fromBase64url, x509 } from '@nightworksio/lunarlight-crypto';
+import { base64url, fromBase64url, x509 } from '@nightworksio/lunarlight-crypto';
 import { expect, test } from 'vitest';
 
 import { readApplication, versionCode } from '../src/androidAttest.ts';
@@ -12,6 +12,7 @@ import {
     AndroidAttest,
     SECURITY_LEVELS,
     StatusList,
+    WebAuthnError,
 } from '../src/index.ts';
 import { fromHex, input } from './make.ts';
 import { thrown } from './thrown.ts';
@@ -53,6 +54,23 @@ test('a made key is taken and answered', async () => {
     const chain = expected['chain'] as unknown[];
     const own = x509.Certificate.read(bytes(chain[0]));
     expect(taken.key.toSpki()).toEqual(own.key().toSpki());
+});
+
+test('a chain of more certificates than a chain holds is refused before it is read', async () => {
+    const check = AndroidAttest.of({ apps: [APP], roots: [madeRoot()] });
+    const vector = input('android-attest/attestation/made/taken');
+    const [own] = (vector['chain'] as unknown[]).map(bytes);
+    const chained = async (length: number) => {
+        const chain = Array.from({ length }, () => own ?? new Uint8Array());
+        try {
+            await check.attest(chain, new Uint8Array(), new Date(0));
+            return 'taken';
+        } catch (error) {
+            return error instanceof WebAuthnError ? (error.chain?.kind ?? error.kind) : 'thrown';
+        }
+    };
+    expect(await chained(x509.MOST_CHAIN + 1)).toBe('too_long');
+    expect(await chained(x509.MOST_CHAIN)).toBe('key_description');
 });
 
 test('an unlocked or unverified phone is taken only where the check says so', async () => {
@@ -126,6 +144,20 @@ test('a check that could not hold is refused', () => {
     expect(built({ apps: [{ package: 'com.example', signatures: [new Uint8Array(31)] }] })).toBe(
         'android_apps',
     );
+    // Every app and every signature holds, not one of them alone.
+    const short = { package: 'com.example', signatures: [new Uint8Array(32), new Uint8Array(31)] };
+    expect(built({ apps: [short] })).toBe('android_apps');
+    const unnamed = { package: 'android', signatures: [new Uint8Array(32)] };
+    expect(built({ apps: [APP, unnamed] })).toBe('android_apps');
+    // A signature of JSON is read as the app is, before the members after the apps.
+    const json = (...signatures: string[]) =>
+        thrown(() =>
+            AndroidAttest.fromJson(
+                `{"apps":[{"package":"com.example.app","signatures":${JSON.stringify(signatures)}}],"security_level":"tee"}`,
+            ),
+        );
+    expect(json(SIGNER, base64url(new Uint8Array(31)))).toBe('android_apps');
+    expect(json(SIGNER)).toBe('configuration');
     expect(built({ apps: [APP], roots: [] })).toBe('roots');
     expect(built({ apps: [APP], roots: [madeRoot(), madeRoot()] })).toBe('roots');
     expect(built({ apps: APP })).toBe('configuration');
@@ -184,8 +216,9 @@ test('an app named by a key is read whole', () => {
     expect(named?.digests).toEqual([Uint8Array.of(1)]);
     for (const refused of [
         // Not in an OCTET STRING, a SET in place of the SEQUENCE, a field after the sets, a
-        // package with a field after its version, and a digest that is a number.
+        // package with a field after its version, a digest that is a number, and no digests.
         '3011310a30080403612e620201033103040101',
+        '040e300c310a30080403612e62020103',
         '04133111310a30080403612e620201033103040101',
         '04163014310a30080403612e620201033103040101020100',
         '04163014310d300b0403612e620201030201003103040101',
