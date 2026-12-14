@@ -46,3 +46,14 @@ fn markers_side_by_side_are_two_places() {
     places.read(&[mark(0..2, true), mark(2..4, true)], 4, 5);
     assert_eq!(taken(&places), [(0, 2), (2, 4)]);
 }
+
+#[test]
+fn a_reading_that_starts_at_a_marker_takes_what_it_stood_for() {
+    // `ab secret cd` read as `ab [X] cd`, then `ab [X] cd` read with the
+    // marker and what follows it taken: `ab [X]`, which stands for all of
+    // `secret cd`.
+    let mut places = Places::new(12);
+    places.read(&[mark(3..9, true)], 12, 3);
+    places.read(&[mark(3..9, true)], 9, 3);
+    assert_eq!(taken(&places), [(3, 12)]);
+}
