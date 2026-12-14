@@ -114,7 +114,7 @@ mod skipped;
 pub use error::Error;
 pub use file::{Codeowners, Ownership, Rule, Section};
 pub use forge::places;
-pub use lunarlight_gitconfig::Forge;
 pub use limits::Limits;
+pub use lunarlight_gitconfig::Forge;
 pub use owner::Owner;
 pub use skipped::{Reason, Skipped};
