@@ -14,8 +14,9 @@ crate::suite! {
     /// What every [`Sql`] does: it binds each kind of value and reads it back,
     /// names the column it would not read, answers each statement as it was
     /// asked, keeps all of a transaction or none of it, lets one of several
-    /// writers win, quotes no value in an error, and is migrated once by
-    /// programs that start together.
+    /// writers win, lets no statement end its transaction early, quotes no
+    /// value in an error, and is migrated once by programs that start
+    /// together.
     ///
     /// The suite makes the table `lunarlight_conformance`, drops it before each
     /// case, and leaves the last one behind. Run it over a [`Spread`] as well where
@@ -32,6 +33,7 @@ crate::suite! {
         a_transaction_that_is_refused_keeps_nothing,
         a_transaction_that_is_refused_as_it_ends_keeps_nothing,
         a_text_of_two_statements_is_refused,
+        a_statement_that_ends_the_transaction_is_refused,
         a_statement_with_too_few_or_too_many_values_is_refused,
         an_error_quotes_no_value,
         of_writers_replacing_one_version_one_wins,
@@ -329,6 +331,19 @@ async fn a_text_of_two_statements_is_refused<S: Sql>(sql: &S) -> Result<(), Fail
     sql.transaction(vec![change(ROW)]).await?;
     let two = "DELETE FROM lunarlight_conformance; DELETE FROM lunarlight_conformance";
     refused(sql, vec![change(two)]).await?;
+    untouched(sql).await
+}
+
+/// A statement that ends the transaction it is run in keeps what came before
+/// it, however the rest goes, and leaves what follows in no transaction. The
+/// store begins and ends its transactions itself, so it refuses one.
+async fn a_statement_that_ends_the_transaction_is_refused<S: Sql>(
+    sql: &S,
+) -> Result<(), Failure> {
+    made(sql, "id BIGINT PRIMARY KEY").await?;
+    sql.transaction(vec![change(ROW)]).await?;
+    let another = change("INSERT INTO lunarlight_conformance (id) VALUES (2)");
+    refused(sql, vec![another, change("COMMIT"), change(ROW)]).await?;
     untouched(sql).await
 }
 

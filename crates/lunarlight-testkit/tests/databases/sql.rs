@@ -37,6 +37,8 @@ enum Flaw {
     KeepsNoForeignKey,
     /// It runs every statement of a text.
     RunsScripts,
+    /// It lets a `COMMIT` end its transaction, and runs the rest in another.
+    EndsEarly,
     /// It makes do with the values it is given.
     MakesDo,
     /// It says which value it could not read.
@@ -143,6 +145,9 @@ impl Sql for Flawed {
             .collect();
         let transactions = if self.is(Flaw::KeepsHalf) {
             bent.into_iter().map(|statement| vec![statement]).collect()
+        } else if self.is(Flaw::EndsEarly) {
+            let ends = |statement: &Statement| statement.sql == "COMMIT";
+            bent.split(ends).map(<[Statement]>::to_vec).collect()
         } else {
             vec![bent]
         };
@@ -258,6 +263,10 @@ async fn each_flaw_fails_the_case_that_is_about_it() {
             &["a row a foreign key deleted is not counted"],
         ),
         (Flaw::RunsScripts, &["a text of two statements is refused"]),
+        (
+            Flaw::EndsEarly,
+            &["a statement that ends the transaction is refused"],
+        ),
         (
             Flaw::MakesDo,
             &["a statement with too few or too many values is refused"],
