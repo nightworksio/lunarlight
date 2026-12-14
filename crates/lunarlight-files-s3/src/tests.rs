@@ -162,3 +162,18 @@ fn a_bucket_is_configured_as_the_sdks_read_one() {
     let unset = Bucket::configured("notes", vars(&[("AWS_REGION", "")])).unwrap_err();
     assert_eq!(unset.detail(), "AWS_REGION is not set");
 }
+
+#[test]
+fn a_bucket_shows_its_endpoint_without_the_login_in_it() {
+    let bucket = Bucket {
+        endpoint: Some("https://user:pass@minio.local/base".to_owned()),
+        ..bucket()
+    };
+    let shown = format!("{bucket:?}");
+    assert!(!shown.contains("pass"), "{shown}");
+    assert!(shown.contains("\"https://minio.local\""), "{shown}");
+    assert!(
+        shown.contains("eu-west-1") && shown.contains("notes"),
+        "{shown}"
+    );
+}

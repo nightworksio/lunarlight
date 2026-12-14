@@ -53,7 +53,7 @@
 use std::fmt;
 
 use lunarlight_aws::s3::{self, S3Error, S3Kind};
-use lunarlight_aws::{Endpoint, REGION, Rules, Signer, configured};
+use lunarlight_aws::{Endpoint, REGION, Rules, Signer, configured, shown_endpoint};
 use lunarlight_clock::Clock;
 use lunarlight_files::{ObjectFiles, Objects, ObjectsError};
 use lunarlight_http::{Http, Request, Response};
@@ -64,7 +64,7 @@ pub use lunarlight_aws::Credentials;
 pub type S3Files<H, C> = ObjectFiles<S3Objects<H, C>>;
 
 /// Where a bucket is.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct Bucket {
     /// Its name.
     pub name: String,
@@ -75,6 +75,19 @@ pub struct Bucket {
     /// R2's, a local one, or one of a private network. A bucket is a path
     /// below it.
     pub endpoint: Option<String>,
+}
+
+/// Its name and region, and its endpoint by its origin alone: an endpoint
+/// with a login in it is refused as the bucket is reached, and is not
+/// shown with its password before.
+impl fmt::Debug for Bucket {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Bucket")
+            .field("name", &self.name)
+            .field("region", &self.region)
+            .field("endpoint", &self.endpoint.as_deref().map(shown_endpoint))
+            .finish()
+    }
 }
 
 impl Bucket {
