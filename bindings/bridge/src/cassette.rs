@@ -51,8 +51,8 @@
 //! refused, as `leak`, while a secret it sent or was told of is still in
 //! it, in any of redact's spellings.
 
-use std::str::from_utf8;
 use std::fmt;
+use std::str::from_utf8;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::task::Poll;
 
