@@ -14,8 +14,8 @@ use crate::{
     GITHUB_PUSHED, GITHUB_VERSION, GITLAB_API, GRAPHQL_RATE_LIMITED, GRAPHQL_RATE_LIMITED_AT,
     IssueAction, MOST_ANSWER_BYTES, MOST_APP_JWT, MOST_CHANGED, MOST_EVENT_BYTES, MOST_FILE_PATH,
     MOST_GITLAB_NAMES, MOST_ITEMS, MOST_NAME, MOST_NUMBER, MOST_PAGE, MOST_PAGES, MOST_PATH,
-    MOST_PUSHED, MOST_SAID, MOST_TOKEN_REPOSITORIES, OwnerKind, PullAction, ReleaseAction,
-    Severity, Visibility,
+    MOST_PUSHED, MOST_SAID, MOST_TOKEN_REPOSITORIES, OwnerKind, PullAction, QueueState,
+    ReleaseAction, Severity, Visibility,
 };
 
 /// The names of `all`, in its order.
@@ -65,6 +65,7 @@ fn the_tables_are_the_constants() {
             "MOST_TOKEN_REPOSITORIES": MOST_TOKEN_REPOSITORIES,
             "OWNER_KINDS": names(&OwnerKind::ALL, OwnerKind::name),
             "PULL_ACTIONS": names(&PullAction::ALL, PullAction::name),
+            "QUEUE_STATES": names(&QueueState::ALL, QueueState::name),
             "RELEASE_ACTIONS": names(&ReleaseAction::ALL, ReleaseAction::name),
             "SEVERITIES": names(&Severity::ALL, Severity::name),
             "VISIBILITIES": names(&Visibility::ALL, Visibility::name),

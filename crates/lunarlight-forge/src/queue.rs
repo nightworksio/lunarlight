@@ -1,6 +1,10 @@
-//! A pull request handed to its forge's merge queue, or taken out of it:
-//! GitHub's merge queue, which its GraphQL API alone takes, and GitLab's
-//! merge trains. Forgejo has no queue.
+//! A branch's merge queue: a pull request handed to it or taken out of it,
+//! and what waits in it listed. GitHub's merge queue, which its GraphQL API
+//! alone takes, and GitLab's merge trains. Forgejo has no queue.
+
+mod entries;
+
+pub use entries::{QueueEntry, QueueState};
 
 use lunarlight_http::{Flow, Method, Request, Response, Step, status};
 use serde::Deserialize;

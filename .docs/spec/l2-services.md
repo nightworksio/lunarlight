@@ -426,6 +426,14 @@ whose work is another service's requests and answers; the others are in
   automatic merge, which a GitLab before 19.5 answers at
   `cancel_merge_when_pipeline_succeeds`, asked where `cancel_auto_merge`
   is answered `404` or `405`. Forgejo has no queue. `vectors/forge/flow/`.
+- `queue` lists what waits in a branch's merge queue, its first ahead,
+  each a `QueueEntry` read into one `QueueState` with the forge's word
+  kept: GitHub's entries through its GraphQL API, page by page by the
+  cursor each ends at, an entry of a pull request the token may not see
+  passed over, and nothing where the branch has no queue; GitLab's merge
+  requests on the branch's active merge train, through its REST API, as
+  its GraphQL field of merge trains is experimental. Forgejo has none.
+  `vectors/forge/request/`, `pages/`.
 - `alerts` lists a repository's security alerts as one `List`: GitHub's
   code scanning, Dependabot or secret scanning alerts, one tool at a time,
   and GitLab's vulnerabilities through its GraphQL API, page by page by

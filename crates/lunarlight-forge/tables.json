@@ -101,6 +101,15 @@
     "merged",
     "other"
   ],
+  "QUEUE_STATES": [
+    "queued",
+    "checking",
+    "mergeable",
+    "unmergeable",
+    "merging",
+    "merged",
+    "other"
+  ],
   "RELEASE_ACTIONS": [
     "published",
     "edited",

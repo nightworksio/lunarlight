@@ -73,21 +73,22 @@
 //!   [`DeploymentState`]; CI [`Variable`]s, listed, read and written, a
 //!   value shown by its length alone; a run or a job started again, as an
 //!   [`Acting`] that reads only whether the forge did it; a pull request
-//!   handed to its merge queue or taken out of it by [`Queueing`]; and the
-//!   alerts of a repository's security tools, GitHub's code scanning,
-//!   Dependabot and secret scanning alerts and GitLab's vulnerabilities,
-//!   as one [`List`], each an [`Alert`] read into one [`AlertTool`],
-//!   [`AlertState`] and [`Severity`], a secret's value never read. An
-//!   [`Owner`], an organization, a GitLab group or a user, lists its
-//!   [`OwnedRepository`]s, each of one [`Visibility`], its [`Package`]s and
-//!   its [`Activity`]. GitHub's merge queue, GitHub's and GitLab's listings
-//!   of an owner's repositories and GitLab's vulnerabilities are asked
-//!   through each forge's GraphQL API, with the same token, a connection a
-//!   page at a time by the cursor each page ends at. A refusal a GraphQL
-//!   answer lists is [`Kind::Declined`], and one that is the rate limit's,
-//!   which GitHub answers with `200`, is [`Kind::RateLimited`], told by the
-//!   error's type [`GRAPHQL_RATE_LIMITED`] where [`GRAPHQL_RATE_LIMITED_AT`]
-//!   says.
+//!   handed to its merge queue or taken out of it by [`Queueing`], and the
+//!   [`QueueEntry`]s that wait in a branch's queue, each read into one
+//!   [`QueueState`]; and the alerts of a repository's security tools,
+//!   GitHub's code scanning, Dependabot and secret scanning alerts and
+//!   GitLab's vulnerabilities, as one [`List`], each an [`Alert`] read into
+//!   one [`AlertTool`], [`AlertState`] and [`Severity`], a secret's value
+//!   never read. An [`Owner`], an organization, a GitLab group or a user,
+//!   lists its [`OwnedRepository`]s, each of one [`Visibility`], its
+//!   [`Package`]s and its [`Activity`]. GitHub's merge queue, GitHub's and
+//!   GitLab's listings of an owner's repositories and GitLab's
+//!   vulnerabilities are asked through each forge's GraphQL API, with the
+//!   same token, a connection a page at a time by the cursor each page ends
+//!   at. A refusal a GraphQL answer lists is [`Kind::Declined`], and one
+//!   that is the rate limit's, which GitHub answers with `200`, is
+//!   [`Kind::RateLimited`], told by the error's type
+//!   [`GRAPHQL_RATE_LIMITED`] where [`GRAPHQL_RATE_LIMITED_AT`] says.
 //! - Webhook deliveries: [`Delivery`] tells which forge sent one and which
 //!   [`EventKind`] it is from its headers, `X-Forgejo-Event`,
 //!   `X-Gitea-Event`, `X-Gitlab-Event` and `X-GitHub-Event` read in that
@@ -250,7 +251,7 @@ pub use owner::{Owner, OwnerKind};
 pub use package::Package;
 pub use poll::{Every, Judged, Poll, Pollable};
 pub use pull::{NewPull, PullRequest};
-pub use queue::Queueing;
+pub use queue::{QueueEntry, QueueState, Queueing};
 pub use release::{NewRelease, Release};
 pub use repository::{MOST_GITLAB_NAMES, MOST_NAME, MOST_NUMBER, MOST_PATH, Repository};
 pub use single::{Acting, Create, Get};
