@@ -104,7 +104,10 @@ fn the_jobs_due_in_a_stretch_are_in_the_order_of_their_instants_and_of_the_jobs(
             ("sweep", at(15))
         ]
     );
-    assert!(app.due(at(0), at(4)).is_empty());
+    assert_eq!(
+        app.due(at(0), at(4)),
+        Vec::<(&str, std::time::SystemTime)>::new()
+    );
     assert_eq!(app.next_due(at(0)), Some(("sweep", at(5))));
     assert_eq!(app.next_due(at(5)), Some(("sweep", at(10))));
     assert_eq!(App::new(()).next_due(at(0)), None);

@@ -109,36 +109,33 @@ impl Webhook {
     pub(crate) async fn check(&self, incoming: &Incoming) -> Result<Verified, Refused> {
         let headers = Headers::from(incoming.headers());
         let body = incoming.body();
-        let verified = match &self.origin {
-            Some(origin) => {
-                let target = incoming
-                    .uri()
-                    .path_and_query()
-                    .map_or_else(|| incoming.uri().path(), |target| target.as_str());
-                let url = format!("{}{target}", origin.trim_end_matches('/'));
-                let sent = Sent::new(incoming.method().as_str(), &url);
-                let checked = lunarlight_webhook::verify_sent(
-                    &self.verifier,
-                    &self.scheme,
-                    sent,
-                    &headers,
-                    body,
-                    &self.keys,
-                    &self.clock,
-                );
-                checked.await?
-            }
-            None => {
-                let checked = lunarlight_webhook::verify(
-                    &self.verifier,
-                    &self.scheme,
-                    &headers,
-                    body,
-                    &self.keys,
-                    &self.clock,
-                );
-                checked.await?
-            }
+        let verified = if let Some(origin) = &self.origin {
+            let target = incoming
+                .uri()
+                .path_and_query()
+                .map_or_else(|| incoming.uri().path(), |target| target.as_str());
+            let url = format!("{}{target}", origin.trim_end_matches('/'));
+            let sent = Sent::new(incoming.method().as_str(), &url);
+            let checked = lunarlight_webhook::verify_sent(
+                &self.verifier,
+                &self.scheme,
+                sent,
+                &headers,
+                body,
+                &self.keys,
+                &self.clock,
+            );
+            checked.await?
+        } else {
+            let checked = lunarlight_webhook::verify(
+                &self.verifier,
+                &self.scheme,
+                &headers,
+                body,
+                &self.keys,
+                &self.clock,
+            );
+            checked.await?
         };
         match &self.once {
             Some(remembered) => {

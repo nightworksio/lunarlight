@@ -64,7 +64,13 @@ const TODO: &str = "Send the request as the application reads it.";
 /// ));
 /// ```
 #[derive(Clone)]
-pub struct FeatureRefusal {
+pub struct FeatureRefusal(Box<Said>);
+
+/// What a [`FeatureRefusal`] holds, boxed so that the refusal is small: a
+/// handler's `Result` with one as its error is handed back as cheaply as
+/// its value.
+#[derive(Clone)]
+struct Said {
     kind: &'static str,
     status: StatusCode,
     sentence: String,
@@ -83,7 +89,7 @@ impl FeatureRefusal {
     where
         R: fmt::Display + Send + Sync + 'static,
     {
-        Self {
+        Self(Box::new(Said {
             kind,
             status,
             sentence: refused.to_string(),
@@ -91,7 +97,7 @@ impl FeatureRefusal {
             headers: HeaderMap::new(),
             explained: [WHAT, MEANS, TODO],
             refused: Arc::new(refused),
-        }
+        }))
     }
 
     /// The same, its log line naming `cause` beside its sentence: the
@@ -99,7 +105,7 @@ impl FeatureRefusal {
     /// name, which its answer never says.
     #[must_use]
     pub fn because(mut self, cause: Option<&'static str>) -> Self {
-        self.cause = cause;
+        self.0.cause = cause;
         self
     }
 
@@ -107,7 +113,7 @@ impl FeatureRefusal {
     /// the others, such as the challenge a `401` names.
     #[must_use]
     pub fn header(mut self, name: HeaderName, value: HeaderValue) -> Self {
-        self.headers.append(name, value);
+        self.0.headers.append(name, value);
         self
     }
 
@@ -120,7 +126,7 @@ impl FeatureRefusal {
         means: &'static str,
         todo: &'static str,
     ) -> Self {
-        self.explained = [what, means, todo];
+        self.0.explained = [what, means, todo];
         self
     }
 
@@ -128,49 +134,49 @@ impl FeatureRefusal {
     /// message is worded as.
     #[must_use]
     pub const fn kind(&self) -> &'static str {
-        self.kind
+        self.0.kind
     }
 
     /// The status the request is answered with.
     #[must_use]
     pub const fn status(&self) -> StatusCode {
-        self.status
+        self.0.status
     }
 
     /// The reason of the component that refused it, for the log, where
     /// its crate names one.
     #[must_use]
     pub const fn cause(&self) -> Option<&'static str> {
-        self.cause
+        self.0.cause
     }
 
     /// The headers its answer carries beside the pipeline's own.
     #[must_use]
     pub const fn headers(&self) -> &HeaderMap {
-        &self.headers
+        &self.0.headers
     }
 
     /// What happened, what it means and what to do, as it explains itself
     /// as a problem.
     #[must_use]
     pub const fn explanation(&self) -> [&'static str; 3] {
-        self.explained
+        self.0.explained
     }
 
     /// The value it was made of, where that is a `T`: what an application
     /// names a code by.
     #[must_use]
     pub fn refused<T: Any>(&self) -> Option<&T> {
-        (*self.refused).downcast_ref::<T>()
+        (*self.0.refused).downcast_ref::<T>()
     }
 
     /// Its sentence, and beside it the component's reason where its crate
     /// names one: what the application's log holds of it, and a problem's
     /// detail.
     pub(crate) fn detailed(&self) -> String {
-        match self.cause {
-            Some(cause) => format!("{} ({cause})", self.sentence),
-            None => self.sentence.clone(),
+        match self.0.cause {
+            Some(cause) => format!("{} ({cause})", self.0.sentence),
+            None => self.0.sentence.clone(),
         }
     }
 }
@@ -178,12 +184,12 @@ impl FeatureRefusal {
 /// Two are alike where they say the same, whatever value each was made of.
 impl PartialEq for FeatureRefusal {
     fn eq(&self, other: &Self) -> bool {
-        self.kind == other.kind
-            && self.status == other.status
-            && self.sentence == other.sentence
-            && self.cause == other.cause
-            && self.headers == other.headers
-            && self.explained == other.explained
+        self.0.kind == other.0.kind
+            && self.0.status == other.0.status
+            && self.0.sentence == other.0.sentence
+            && self.0.cause == other.0.cause
+            && self.0.headers == other.0.headers
+            && self.0.explained == other.0.explained
     }
 }
 
@@ -194,9 +200,9 @@ impl Eq for FeatureRefusal {}
 impl fmt::Debug for FeatureRefusal {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("FeatureRefusal")
-            .field("kind", &self.kind)
-            .field("status", &self.status)
-            .field("cause", &self.cause)
+            .field("kind", &self.0.kind)
+            .field("status", &self.0.status)
+            .field("cause", &self.0.cause)
             .finish_non_exhaustive()
     }
 }
@@ -204,7 +210,7 @@ impl fmt::Debug for FeatureRefusal {
 /// Its sentence.
 impl fmt::Display for FeatureRefusal {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.sentence)
+        f.write_str(&self.0.sentence)
     }
 }
 
@@ -290,6 +296,6 @@ mod tests {
         assert_eq!(refusal.kind(), "no_pass");
         assert_eq!(refusal.status(), StatusCode::UNAUTHORIZED);
         assert_eq!(refusal.detailed(), "the request carries no pass (expired)");
-        assert!(refusal.allowed().is_empty());
+        assert_eq!(refusal.allowed(), Vec::<http::Method>::new());
     }
 }

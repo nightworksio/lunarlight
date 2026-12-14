@@ -156,11 +156,11 @@ fn a_name_given_twice_is_refused_where_one_value_is_asked() {
     let repeated = Err(Refusal::Repeated {
         name: "page".to_owned(),
     });
-    assert_eq!(query.get("page"), repeated.clone().map(|_: ()| None));
-    assert_eq!(query.parse::<u32>("page"), repeated.clone().map(|_: ()| 0));
+    assert_eq!(query.get("page"), repeated.clone().map(|(): ()| None));
+    assert_eq!(query.parse::<u32>("page"), repeated.clone().map(|(): ()| 0));
     assert_eq!(
         query.parse_optional::<u32>("page"),
-        repeated.map(|_: ()| None)
+        repeated.map(|(): ()| None)
     );
     assert_eq!(query.parse::<u32>("size"), Ok(2));
     assert_eq!(query.repeated(), Some("page"));

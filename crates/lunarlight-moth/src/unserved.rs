@@ -114,7 +114,7 @@ mod tests {
             assert_eq!(unserved.to_string(), said);
             let response = unserved.response();
             assert_eq!(response.status().as_u16(), status, "{kind}");
-            assert!(response.body().is_empty());
+            assert_eq!(response.body(), b"");
             assert!(response.headers().is_empty());
         }
     }

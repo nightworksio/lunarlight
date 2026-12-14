@@ -43,11 +43,11 @@ fn bytes_answer_200_as_an_octet_stream() {
 fn a_status_answers_with_no_body_and_nothing_answers_204() {
     let accepted = written_as(StatusCode::ACCEPTED);
     assert_eq!(accepted.status(), StatusCode::ACCEPTED);
-    assert!(accepted.body().is_empty());
+    assert_eq!(accepted.body(), b"");
     assert!(accepted.headers().is_empty());
     let nothing = written_as(());
     assert_eq!(nothing.status(), StatusCode::NO_CONTENT);
-    assert!(nothing.body().is_empty());
+    assert_eq!(nothing.body(), b"");
 }
 
 #[test]

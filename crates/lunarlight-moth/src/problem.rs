@@ -277,7 +277,7 @@ mod tests {
             assert_eq!(explained.code(), REFUSED);
             assert!(explained.what().starts_with(what), "{}", explained.what());
             assert_eq!(explained.means(), means);
-            assert!(!explained.todo().is_empty());
+            assert_ne!(explained.todo(), "");
             // The detail is withheld as every problem's is, which leaves a
             // sentence of the refusal's own as it is.
             assert_eq!(

@@ -165,7 +165,7 @@ fn a_head_is_answered_as_its_get_with_no_body() {
     let app = app().get("/greet/{name}", greet).unwrap();
     let response = answered(&app, request(Method::HEAD, "/greet/a", b""));
     assert_eq!(response.status(), StatusCode::OK);
-    assert!(response.body().is_empty());
+    assert_eq!(response.body(), b"");
     assert_eq!(
         response.headers().get(http::header::CONTENT_TYPE).unwrap(),
         "text/plain; charset=utf-8"
@@ -449,7 +449,7 @@ fn a_refusal_is_answered_as_a_problem_document_until_problems_are_taken_out() {
     let bare = app.without(Stage::Problems);
     let unpaged = answered(&bare, request(Method::GET, "/page", b""));
     assert_eq!(unpaged.status(), StatusCode::BAD_REQUEST);
-    assert!(unpaged.body().is_empty());
+    assert_eq!(unpaged.body(), b"");
 }
 
 #[test]

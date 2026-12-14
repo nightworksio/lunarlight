@@ -175,7 +175,7 @@ fn a_feature_crate_s_refusal_is_answered_and_logged_as_the_core_s() {
     );
     pipeline.take_out(Stage::Problems);
     let bare = finished(&pipeline, unpassed(), &Method::GET, None);
-    assert!(bare.body().is_empty());
+    assert_eq!(bare.body(), b"");
     assert_eq!(bare.headers().get(WWW_AUTHENTICATE).unwrap(), "Pass");
 }
 
@@ -202,7 +202,7 @@ fn with_problems_out_a_refusal_is_its_status_alone() {
     };
     let response = finished(&pipeline, refusal, &Method::PUT, None);
     assert_eq!(response.status(), StatusCode::METHOD_NOT_ALLOWED);
-    assert!(response.body().is_empty());
+    assert_eq!(response.body(), b"");
     assert!(response.headers().get(CONTENT_TYPE).is_none());
     assert_eq!(response.headers().get(ALLOW).unwrap(), "GET");
 }
@@ -222,9 +222,9 @@ fn the_answer_to_a_head_has_no_body() {
     let pipeline = Pipeline::new();
     let response = finished(&pipeline, "made", &Method::HEAD, None);
     assert_eq!(response.status(), StatusCode::OK);
-    assert!(response.body().is_empty());
+    assert_eq!(response.body(), b"");
     let refused = finished(&pipeline, Refusal::NotFound, &Method::HEAD, None);
-    assert!(refused.body().is_empty());
+    assert_eq!(refused.body(), b"");
 }
 
 #[test]
@@ -306,7 +306,7 @@ mod problems {
         pipeline.take_out(Stage::Problems);
         let response = finished(&pipeline, closed(), &Method::POST, None);
         assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
-        assert!(response.body().is_empty());
+        assert_eq!(response.body(), b"");
         assert_eq!(response.headers().get(RETRY_AFTER).unwrap(), "90");
     }
 

@@ -275,10 +275,19 @@ impl std::error::Error for Refusal {}
 mod tests {
     use super::*;
 
+    /// Each of `cases` is a refusal, its kind, its status and its sentence.
+    fn each_says(cases: impl IntoIterator<Item = (Refusal, &'static str, u16, &'static str)>) {
+        for (refusal, kind, status, sentence) in cases {
+            assert_eq!(refusal.kind(), kind);
+            assert_eq!(refusal.status().as_u16(), status, "{kind}");
+            assert_eq!(refusal.to_string(), sentence);
+        }
+    }
+
     #[test]
-    fn each_refusal_has_its_own_kind_status_and_sentence() {
+    fn each_refusal_of_the_route_or_the_query_has_its_own_kind_status_and_sentence() {
         let name = || "id".to_owned();
-        let cases = [
+        each_says([
             (
                 Refusal::NotFound,
                 "not_found",
@@ -323,6 +332,13 @@ mod tests {
                 400,
                 "the value of `id` is not one the handler reads",
             ),
+        ]);
+    }
+
+    #[test]
+    fn each_refusal_of_the_body_or_the_handler_has_its_own_kind_status_and_sentence() {
+        let name = || "id".to_owned();
+        each_says([
             (Refusal::Text, "text", 400, "the body is not UTF-8 text"),
             (
                 Refusal::Media {
@@ -380,12 +396,7 @@ mod tests {
                 500,
                 "the handler's answer cannot be written as JSON",
             ),
-        ];
-        for (refusal, kind, status, sentence) in cases {
-            assert_eq!(refusal.kind(), kind);
-            assert_eq!(refusal.status().as_u16(), status, "{kind}");
-            assert_eq!(refusal.to_string(), sentence);
-        }
+        ]);
     }
 
     #[cfg(feature = "webhook")]
@@ -439,6 +450,6 @@ mod tests {
             .allowed(),
             allowed.as_slice()
         );
-        assert!(Refusal::NotFound.allowed().is_empty());
+        assert_eq!(Refusal::NotFound.allowed(), Vec::<Method>::new());
     }
 }

@@ -178,14 +178,15 @@ fn a_verified_delivery_put_beside_a_request_by_another_is_not_taken() {
     // a `Verified` beside a request has it ignored.
     let headers = lunarlight_http::Headers::received([("x-hub-signature-256", SIGNATURE)]);
     let keys = Keys::from(Secret::new(SECRET));
-    let verifier = RustCrypto::verifying();
+    let crypto = RustCrypto::verifying();
+    let clock = clock();
     let checked = lunarlight_webhook::verify(
-        &verifier,
+        &crypto,
         &vendors::GITHUB,
         &headers,
         BODY.as_bytes(),
         &keys,
-        &clock(),
+        &clock,
     );
     let Poll::Ready(Ok(verified)) = poll_once(checked) else {
         panic!("a delivery its vendor signed is verified at once");

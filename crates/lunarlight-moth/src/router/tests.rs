@@ -1,3 +1,5 @@
+use std::fmt::Write as _;
+
 use http::Method;
 
 use super::*;
@@ -5,11 +7,11 @@ use super::*;
 /// A table of `routes`, each a method, a template and the name it answers
 /// with.
 fn table(routes: &[(Method, &str, &'static str)]) -> Router<&'static str> {
-    let mut router = Router::new();
+    let mut built = Router::new();
     for (method, written, name) in routes {
-        router.add(method.clone(), written, *name).unwrap();
+        built.add(method.clone(), written, *name).unwrap();
     }
-    router
+    built
 }
 
 /// The name of the route `method` and `path` find, or what they find
@@ -319,7 +321,7 @@ fn forked(depth: usize) -> Router<&'static str> {
     let mut named = String::new();
     for level in 0..depth {
         fixed.push_str("/a");
-        named.push_str(&format!("/{{p{level}}}"));
+        write!(named, "/{{p{level}}}").unwrap();
         router
             .add(Method::GET, &format!("{fixed}{named}/end"), "end")
             .unwrap();

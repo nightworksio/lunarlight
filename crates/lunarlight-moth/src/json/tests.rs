@@ -35,7 +35,7 @@ fn read(said: &str, body: &[u8]) -> Result<Json<Note>, Refusal> {
 }
 
 /// The kind of `lunarlight-json`'s fault a refusal holds, where it holds one.
-fn fault(refused: Result<Json<Note>, Refusal>) -> Option<&'static str> {
+fn fault(refused: &Result<Json<Note>, Refusal>) -> Option<&'static str> {
     match refused {
         Err(Refusal::Json { fault }) => Some(fault.kind()),
         _ => None,
@@ -82,9 +82,9 @@ fn a_body_not_said_to_be_json_in_one_content_type_is_not_read() {
 #[test]
 fn a_body_that_is_not_json_the_application_reads_is_refused_by_its_kind() {
     assert_eq!(read("application/json", &[0xFF]), Err(Refusal::Text));
-    assert_eq!(fault(read("application/json", b"{")), Some("end"));
+    assert_eq!(fault(&read("application/json", b"{")), Some("end"));
     let twice = br#"{"text":"hi","count":1,"count":2}"#;
-    assert_eq!(fault(read("application/json", twice)), Some("repeated"));
+    assert_eq!(fault(&read("application/json", twice)), Some("repeated"));
     let deep = Limits::new().json(lunarlight_json::Limits::new().depth(1));
     let nested = incoming(
         &["application/json"],
@@ -92,7 +92,7 @@ fn a_body_that_is_not_json_the_application_reads_is_refused_by_its_kind() {
         deep,
     );
     let refused = Json::<Note>::extract(&nested, &Arc::new(()));
-    assert_eq!(fault(refused), Some("too_deep"));
+    assert_eq!(fault(&refused), Some("too_deep"));
     let short = Limits::new().json(lunarlight_json::Limits::new().bytes(8));
     let long = incoming(&["application/json"], br#"{"text":"hi","count":1}"#, short);
     let refused = Json::<Note>::extract(&long, &Arc::new(())).unwrap_err();
