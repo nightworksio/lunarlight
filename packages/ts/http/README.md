@@ -8,8 +8,9 @@ links a response points onward with and an RFC 3339 timestamp; a listing
 read back by a poll to where the poll before stopped; byte ranges read,
 written and answered; the client a request came from as the proxies a
 server trusts name it, and the headers a proxy drops; a request held to
-where a local API listens; and a conversation
-with a service held as values, which sends nothing itself. It
+where a local API listens; a conversation with a service held as
+values, which sends nothing itself; and a session with a service, carried
+on each request of one and opened again where it is refused. It
 needs `@nightworksio/lunarlight-bytes`, `@nightworksio/lunarlight-calendar`,
 `@nightworksio/lunarlight-clock`, `@nightworksio/lunarlight-ip`,
 `@nightworksio/lunarlight-secret` and `@nightworksio/lunarlight-units`, and
@@ -227,6 +228,20 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // 1767222000500000000n
   names the byte of its fault and neither the name nor the value;
   `unsendable` says why a request written as a value cannot be sent, and
   `run` sends none it answers for.
+- A `Session` keeps a session with one service, and its `signed` wraps a
+  `Flow` so each request carries it. `Session.signingIn` sends the
+  caller's sign-in request before the first request, keeps the cookies
+  its answer sets in a `Jar`, or the token it answers with in a header
+  (`carriedIn`, or `readBy` with a `Reader` for a token in its body), and
+  signs in once more where a request is refused with `SIGNED_OUT` (`401`);
+  `Session.handed` keeps the id a `HANDED` (`409`) answer names in a
+  header, and carries it from then on. `refusedWith` names another
+  status. A refused request is sent once more, and a second refusal is
+  the flow's to read; another flow's refusal that opened the session
+  again is carried, not opened once more. A sign-in refused, or an answer
+  that opens no session, throws a `SessionError` of the kind `refused` or
+  `unopened`, with its status. The cookies and the token are held
+  privately and as secrets, so a printed session shows neither.
 - `split` parts a text as RFC 3986 does, and `resolve` resolves a reference
   against a base strictly as its section 5.2 says, decoding nothing.
 - `Target.read` takes a request's target only in the one normal form every

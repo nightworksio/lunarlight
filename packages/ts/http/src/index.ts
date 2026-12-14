@@ -11,7 +11,8 @@
 // RFC 9110; percent-encoding written and read; a listing read back by a poll to where the poll
 // before stopped; byte ranges read, written and answered; the client a request came from as the
 // proxies a server trusts name it, and the headers a proxy drops; a request held to where a local
-// API listens; and a conversation with a service held as values, which sends nothing itself.
+// API listens; a conversation with a service held as values, which sends nothing itself; and a
+// session with a service, carried on each request of one and opened again where it is refused.
 
 export { Authorization } from './authorization.ts';
 export {
@@ -107,6 +108,14 @@ export {
 } from './percent.ts';
 export { type After, Cursor, Polled, ReadBack, Stamped, Validators } from './poll.ts';
 export { Listening, NotHere, type NotHereKind } from './local.ts';
+export {
+    HANDED,
+    type Reader,
+    SIGNED_OUT,
+    Session,
+    SessionError,
+    type SessionKind,
+} from './session.ts';
 export {
     type Client,
     type Forwarding,

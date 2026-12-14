@@ -1,5 +1,5 @@
 // What this package answers for a vector of `vectors/http/date/`, `mail-date/`, `retry-after/`,
-// `structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/`, `announced/`, `link/`, `percent/`, `media/`, `cookie/`, `idempotency/`, `unanswered/`, `call/`, `authorization/`, `credential/`, `target/`, `poll/read/`, `proxy/`, `range/`, `local/` and `token/`, here and inside
+// `structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/`, `announced/`, `link/`, `percent/`, `media/`, `cookie/`, `idempotency/`, `unanswered/`, `call/`, `authorization/`, `credential/`, `target/`, `poll/read/`, `proxy/`, `range/`, `local/`, `session/` and `token/`, here and inside
 // workerd, as the Rust crate's `tests/vectors.rs` describes them.
 
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
@@ -96,6 +96,11 @@ import {
     retryAfter,
     customary,
     specialUse,
+    type Flow,
+    Session,
+    SessionError,
+    type Step,
+    headerIn,
 } from '../src/index.ts';
 
 /**
@@ -245,6 +250,9 @@ export function answer(input: Fields): unknown {
     }
     if (path.startsWith('local/admits/')) {
         return admits(input);
+    }
+    if (path.startsWith('session/signed/')) {
+        return signed(input);
     }
     if (path.startsWith('token/check/')) {
         fields(input, ['case', 'text']);
@@ -661,6 +669,96 @@ function admits(input: Fields): unknown {
     }
     listening.admits(headersOf(input));
     return true;
+}
+
+/** Asks for each of `urls` in turn with `GET`, and finds the status each was answered with. */
+function eachOf(urls: readonly string[]): Flow<number[]> {
+    let found: number[] = [];
+    const get = (url: string) => httpRequest({ method: 'GET', url: SecretText.of(url) });
+    return {
+        start: () => {
+            found = [];
+            return get(text(urls[0]));
+        },
+        answer: (response): Step<number[]> => {
+            found.push(response.status);
+            const next = urls[found.length];
+            return next === undefined
+                ? { act: 'done', found }
+                : { act: 'send', request: get(next) };
+        },
+    };
+}
+
+/**
+ * What the flows of a case below `session/signed/` came to, sent one after another through one
+ * session: each request sent, with its `Cookie` and the header the session rides in, and what each
+ * flow found, or why it failed.
+ */
+function signed(input: Fields): unknown {
+    fields(input, ['case', 'session', 'runs', 'answers']);
+    const setup = fields(input['session'], ['opening', 'sign_in', 'header', 'refused_with']);
+    const jar = new Jar(new StoppedClock(new Date(0)));
+    const header = nullable(setup['header']);
+    let session: Session;
+    if (setup['opening'] === 'sign_in') {
+        const url = SecretText.of(text(setup['sign_in']));
+        session = Session.signingIn(jar, httpRequest({ method: 'POST', url }));
+        if (header !== undefined) {
+            session = session.carriedIn(header);
+        }
+    } else if (setup['opening'] === 'handed') {
+        session = Session.handed(jar, text(setup['header']));
+    } else {
+        throw new TypeError(`${String(setup['opening'])} is no way a session is opened`);
+    }
+    if (setup['refused_with'] !== null) {
+        session = session.refusedWith(number(setup['refused_with']));
+    }
+    const answers = list(input['answers']).map((held) => {
+        const answered = fields(held, ['status', 'headers']);
+        return { status: number(answered['status']), headers: headersOf(answered), body: '' };
+    });
+    const shown = (request: HttpRequest, name: string | undefined) =>
+        name === undefined ? null : (headerIn(request, name)?.expose() ?? null);
+    const sent: unknown[] = [];
+    const runs: unknown[] = [];
+    let at = 0;
+    for (const urls of list(input['runs'])) {
+        const flow = session.signed(eachOf(list(urls).map(text)));
+        let request = flow.start();
+        for (;;) {
+            sent.push({
+                request: `${request.method} ${request.url.expose()}`,
+                cookie: shown(request, 'Cookie'),
+                header: shown(request, header),
+            });
+            const response = answers[at];
+            if (response === undefined) {
+                throw new TypeError('the vector answers each request sent');
+            }
+            at += 1;
+            let step: Step<number[]>;
+            try {
+                step = flow.answer(response);
+            } catch (error) {
+                if (!(error instanceof SessionError)) {
+                    throw error;
+                }
+                runs.push({ error: error.kind, status: error.status });
+                break;
+            }
+            if (step.act === 'done') {
+                runs.push({ found: step.found });
+                break;
+            }
+            request = step.request;
+        }
+    }
+    if (at !== answers.length) {
+        throw new TypeError('the vector answers more than was sent');
+    }
+    return { sent, runs };
 }
 
 /**

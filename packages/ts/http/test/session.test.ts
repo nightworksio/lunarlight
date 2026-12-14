@@ -1,0 +1,364 @@
+// A session a service opens, kept and carried on each request, and opened again once refused.
+import { inspect } from 'node:util';
+
+import { StoppedClock } from '@nightworksio/lunarlight-clock';
+import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
+import { expect, test } from 'vitest';
+
+import {
+    type Flow,
+    HANDED,
+    type HttpRequest,
+    type HttpResponse,
+    Jar,
+    SIGNED_OUT,
+    Session,
+    SessionError,
+    type Step,
+    headerIn,
+    httpRequest,
+    replacing,
+} from '../src/index.ts';
+
+/** Asks for each URL in turn, and finds the status each was answered with. */
+function each(...urls: string[]): Flow<number[]> {
+    let found: number[] = [];
+    return {
+        start: () => {
+            found = [];
+            return get(urls[0] ?? '');
+        },
+        answer: (response): Step<number[]> => {
+            found.push(response.status);
+            const next = urls[found.length];
+            return next === undefined
+                ? { act: 'done', found }
+                : { act: 'send', request: get(next) };
+        },
+    };
+}
+
+function get(url: string): HttpRequest {
+    return httpRequest({ method: 'GET', url: SecretText.of(url) });
+}
+
+function signIn(): HttpRequest {
+    return httpRequest({
+        method: 'POST',
+        url: SecretText.of('https://api.example/login'),
+        body: Secret.of('user=ada&password=hunter2'),
+    });
+}
+
+function answer(status: number, ...headers: (readonly [string, string])[]): HttpResponse {
+    return { status, headers, body: '' };
+}
+
+function jar(): Jar {
+    return new Jar(new StoppedClock(new Date(0)));
+}
+
+type Seen = readonly [string, string | null, string | null];
+
+/** What a request carries of a session: its method and URL, its cookies, and its `header`. */
+function seen(request: HttpRequest, header: string): Seen {
+    const shown = (name: string) => headerIn(request, name)?.expose() ?? null;
+    return [`${request.method} ${request.url.expose()}`, shown('Cookie'), shown(header)];
+}
+
+function line(what: string, cookie: string | null = null, header: string | null = null): Seen {
+    return [what, cookie, header];
+}
+
+/** `flow` run against `answers` in turn: each request sent, as `seen` reads it, and its outcome. */
+function ran<T>(
+    flow: Flow<T>,
+    header: string,
+    answers: readonly HttpResponse[],
+): { sent: Seen[]; found?: T; failed?: SessionError } {
+    const sent = [seen(flow.start(), header)];
+    for (const response of answers) {
+        let step: Step<T>;
+        try {
+            step = flow.answer(response);
+        } catch (error) {
+            return { sent, failed: error as SessionError };
+        }
+        if (step.act === 'done') {
+            return { sent, found: step.found };
+        }
+        sent.push(seen(step.request, header));
+    }
+    throw new Error(`the flow asked for more than was answered: ${JSON.stringify(sent)}`);
+}
+
+const LOGIN = 'POST https://api.example/login';
+
+test('a session is signed in to once and its cookie carried on each request', () => {
+    const session = Session.signingIn(jar(), signIn());
+    expect(session.isOpen()).toBe(false);
+    expect(
+        ran(session.signed(each('https://api.example/a', 'https://api.example/b')), 'X-Token', [
+            answer(204, ['Set-Cookie', 'SESSION=s1; Path=/']),
+            answer(200),
+            answer(200),
+        ]),
+    ).toEqual({
+        sent: [
+            line(LOGIN),
+            line('GET https://api.example/a', 'SESSION=s1'),
+            line('GET https://api.example/b', 'SESSION=s1'),
+        ],
+        found: [200, 200],
+    });
+    expect(session.isOpen()).toBe(true);
+    expect(ran(session.signed(each('https://api.example/c')), 'X-Token', [answer(200)])).toEqual({
+        sent: [line('GET https://api.example/c', 'SESSION=s1')],
+        found: [200],
+    });
+});
+
+test('a request refused for its session is sent again once signed in again', () => {
+    const session = Session.signingIn(jar(), signIn());
+    expect(
+        ran(session.signed(each('https://api.example/a', 'https://api.example/b')), 'X-Token', [
+            answer(204, ['Set-Cookie', 'SESSION=s1']),
+            answer(200),
+            answer(401),
+            answer(204, ['Set-Cookie', 'SESSION=s2']),
+            answer(200),
+        ]),
+    ).toEqual({
+        sent: [
+            line(LOGIN),
+            line('GET https://api.example/a', 'SESSION=s1'),
+            line('GET https://api.example/b', 'SESSION=s1'),
+            line(LOGIN, 'SESSION=s1'),
+            line('GET https://api.example/b', 'SESSION=s2'),
+        ],
+        found: [200, 200],
+    });
+});
+
+test('a request refused once more after signing in again is the flow’s to read', () => {
+    const session = Session.signingIn(jar(), signIn());
+    const { sent, found } = ran(session.signed(each('https://api.example/a')), 'X-Token', [
+        answer(204, ['Set-Cookie', 'SESSION=s1']),
+        answer(401),
+        answer(204, ['Set-Cookie', 'SESSION=s2']),
+        answer(401),
+    ]);
+    expect([sent.length, found]).toEqual([4, [401]]);
+});
+
+test('a refused sign-in fails the flow with its status', () => {
+    for (const status of [401, 403, 500, 302]) {
+        const session = Session.signingIn(jar(), signIn());
+        const { sent, failed } = ran(session.signed(each('https://api.example/a')), 'X-Token', [
+            answer(status, ['Set-Cookie', 'SESSION=s1']),
+        ]);
+        expect(failed).toBeInstanceOf(SessionError);
+        expect([failed?.kind, failed?.status, sent.length]).toEqual(['refused', status, 1]);
+        expect(session.isOpen()).toBe(false);
+    }
+});
+
+test('a sign-in that opens no session fails the flow', () => {
+    for (const [headers, carried] of [
+        [[], undefined],
+        [[['Set-Cookie', 'SESSION=s1; Domain=elsewhere.example']], undefined],
+        [[['Set-Cookie', 'SESSION=s1']], 'X-Token'],
+    ] as const) {
+        let session = Session.signingIn(jar(), signIn());
+        if (carried !== undefined) {
+            session = session.carriedIn(carried);
+        }
+        const { failed } = ran(session.signed(each('https://api.example/a')), 'X-Token', [
+            answer(200, ...headers),
+        ]);
+        expect([failed?.kind, failed?.status]).toEqual(['unopened', 200]);
+        expect(session.isOpen()).toBe(false);
+    }
+});
+
+test('a session carried in a header is read from the sign-in’s answer', () => {
+    const session = Session.signingIn(jar(), signIn()).carriedIn('X-Auth-Token');
+    expect(
+        ran(session.signed(each('https://api.example/a')), 'X-Auth-Token', [
+            answer(200, ['X-Auth-Token', 't1'], ['Set-Cookie', 'lang=nl']),
+            answer(401),
+            answer(200, ['X-Auth-Token', 't2']),
+            answer(200),
+        ]),
+    ).toEqual({
+        sent: [
+            line(LOGIN),
+            line('GET https://api.example/a', 'lang=nl', 't1'),
+            line(LOGIN, 'lang=nl'),
+            line('GET https://api.example/a', 'lang=nl', 't2'),
+        ],
+        found: [200],
+    });
+});
+
+test('a session read from a body is written as its reader writes it', () => {
+    const bearer = (response: HttpResponse): SecretText | undefined => {
+        const { body } = response;
+        return typeof body === 'string' && body.startsWith('token=')
+            ? SecretText.of('Bearer ').andSecret(Secret.of(body.slice('token='.length)))
+            : undefined;
+    };
+    const session = Session.signingIn(jar(), signIn()).readBy('Authorization', bearer);
+    const flow = session.signed(each('https://api.example/a'));
+    expect(seen(flow.start(), 'Authorization')[0]).toBe(LOGIN);
+    const step = flow.answer({ status: 200, headers: [], body: 'token=t1' });
+    if (step.act !== 'send') {
+        throw new Error('the flow sends its request once signed in');
+    }
+    const token = headerIn(step.request, 'Authorization');
+    expect(token?.expose()).toBe('Bearer t1');
+    expect(`${JSON.stringify(step.request)}${inspect(step.request, { depth: 9 })}`).not.toContain(
+        't1',
+    );
+    const refused = Session.signingIn(jar(), signIn()).readBy('Authorization', bearer);
+    const { failed } = ran(refused.signed(each('https://api.example/a')), 'Authorization', [
+        { status: 200, headers: [], body: 'no token' },
+    ]);
+    expect(failed?.kind).toBe('unopened');
+});
+
+test('a session handed by a refusal is kept and carried', () => {
+    const session = Session.handed(jar(), 'X-Session-Id');
+    expect(
+        ran(
+            session.signed(each('https://rpc.example/rpc', 'https://rpc.example/rpc')),
+            'X-Session-Id',
+            [
+                answer(409, ['X-Session-Id', 'id1']),
+                answer(200),
+                answer(409, ['X-Session-Id', 'id2']),
+                answer(200),
+            ],
+        ),
+    ).toEqual({
+        sent: [
+            line('GET https://rpc.example/rpc'),
+            line('GET https://rpc.example/rpc', null, 'id1'),
+            line('GET https://rpc.example/rpc', null, 'id1'),
+            line('GET https://rpc.example/rpc', null, 'id2'),
+        ],
+        found: [200, 200],
+    });
+    expect(session.isOpen()).toBe(true);
+});
+
+test('a refusal that hands no session fails the flow, and an empty id is one', () => {
+    const session = Session.handed(jar(), 'X-Session-Id');
+    const { sent, failed } = ran(session.signed(each('https://rpc.example/rpc')), 'X-Session-Id', [
+        answer(409),
+    ]);
+    expect([failed?.kind, failed?.status, sent.length]).toEqual(['unopened', 409, 1]);
+    expect(
+        ran(session.signed(each('https://rpc.example/rpc')), 'X-Session-Id', [
+            answer(409, ['X-Session-Id', '']),
+            answer(200),
+        ]).sent,
+    ).toEqual([line('GET https://rpc.example/rpc'), line('GET https://rpc.example/rpc', null, '')]);
+});
+
+test('a session opened again by another flow is carried without opening it once more', () => {
+    const session = Session.signingIn(jar(), signIn());
+    const first = session.signed(each('https://api.example/a'));
+    const second = session.signed(each('https://api.example/b'));
+    first.start();
+    expect(first.answer(answer(204, ['Set-Cookie', 'SESSION=s1'])).act).toBe('send');
+    expect(seen(second.start(), '-')[1]).toBe('SESSION=s1');
+    const signing = first.answer(answer(401));
+    expect(signing.act === 'send' && seen(signing.request, '-')[0]).toBe(LOGIN);
+    const again = first.answer(answer(204, ['Set-Cookie', 'SESSION=s2']));
+    expect(again.act === 'send' && seen(again.request, '-')[1]).toBe('SESSION=s2');
+    // The second was sent with the session the first's refusal spent: it is sent again with the one
+    // opened since, and nothing signs in.
+    const carried = second.answer(answer(401));
+    expect(carried.act === 'send' && seen(carried.request, '-')).toEqual(
+        line('GET https://api.example/b', 'SESSION=s2'),
+    );
+    expect(second.answer(answer(200))).toEqual({ act: 'done', found: [200] });
+});
+
+test('a session is taken for refused by the status it is told', () => {
+    const session = Session.signingIn(jar(), signIn()).refusedWith(403);
+    const once = ran(session.signed(each('https://api.example/a')), '-', [
+        answer(204, ['Set-Cookie', 'SESSION=s1']),
+        answer(401),
+    ]);
+    expect([once.sent.length, once.found]).toEqual([2, [401]]);
+    const again = ran(session.signed(each('https://api.example/a')), '-', [
+        answer(403),
+        answer(204, ['Set-Cookie', 'SESSION=s2']),
+        answer(200),
+    ]);
+    expect([again.sent.length, again.found]).toEqual([3, [200]]);
+});
+
+test('a session forgotten is signed in to before the next request', () => {
+    const session = Session.signingIn(jar(), signIn());
+    ran(session.signed(each('https://api.example/a')), '-', [
+        answer(204, ['Set-Cookie', 'SESSION=s1']),
+        answer(200),
+    ]);
+    session.forget();
+    expect(session.isOpen()).toBe(false);
+    const { sent } = ran(session.signed(each('https://api.example/a')), '-', [
+        answer(204, ['Set-Cookie', 'SESSION=s2']),
+        answer(200),
+    ]);
+    expect([sent[0]?.[0], sent[1]?.[1]]).toEqual([LOGIN, 'SESSION=s2']);
+    session.jar().clear();
+    expect(session.jar().isEmpty()).toBe(true);
+});
+
+test('the jar’s cookies take the place of a cookie the request carried', () => {
+    const carrying: Flow<undefined> = {
+        start: () => replacing(get('https://api.example/a'), 'cookie', SecretText.of('mine=1')),
+        answer: () => ({ act: 'done', found: undefined }),
+    };
+    const session = Session.handed(jar(), 'X-Session-Id');
+    const flow = session.signed(carrying);
+    expect(seen(flow.start(), '-')[1]).toBe('mine=1');
+    const again = flow.answer(answer(409, ['X-Session-Id', 'id1'], ['Set-Cookie', 'kept=2']));
+    if (again.act !== 'send') {
+        throw new Error('sends again');
+    }
+    expect(seen(again.request, 'X-Session-Id')).toEqual(
+        line('GET https://api.example/a', 'kept=2', 'id1'),
+    );
+    const cookies = again.request.headers.filter(([name]) => name.toLowerCase() === 'cookie');
+    expect(cookies).toHaveLength(1);
+});
+
+test('an answer before any request is the flow’s', () => {
+    const flow = Session.handed(jar(), 'X-Session-Id').signed(each('https://api.example/a'));
+    expect(flow.answer(answer(409))).toEqual({ act: 'done', found: [409] });
+});
+
+test('a session shows no cookie and no token', () => {
+    const session = Session.signingIn(jar(), signIn()).carriedIn('X-Auth-Token');
+    const flow = session.signed(each('https://api.example/a'));
+    flow.start();
+    flow.answer(answer(200, ['X-Auth-Token', 't0ken'], ['Set-Cookie', 'SESSION=c00kie']));
+    const shown = [inspect(session, { depth: 9 }), JSON.stringify(session), inspect(flow)].join('');
+    for (const secret of ['t0ken', 'c00kie', 'hunter2']) {
+        expect(shown).not.toContain(secret);
+    }
+});
+
+test('a session error names its kind and status', () => {
+    const refused = new SessionError('refused', 403);
+    expect([refused.kind, refused.status, refused.name]).toEqual(['refused', 403, 'SessionError']);
+    expect(refused.message).toBe('the service refused to sign in: it answered 403');
+    expect(new SessionError('unopened', 200).message).toBe(
+        'the service opened no session: it answered 200',
+    );
+    expect([SIGNED_OUT, HANDED]).toEqual([401, 409]);
+});
