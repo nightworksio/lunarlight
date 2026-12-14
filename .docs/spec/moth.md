@@ -225,6 +225,44 @@ its own.
   it starts, before it serves, and `moth-cli` runs them, says where each
   stands and repairs one from a command, each through the same runner.
 
+## Queues
+
+`moth-queue` gives an application a queue of messages of its own type.
+A message is written as JSON through `json` and read back, sent under an
+id, and handed to its queue's handler with that id and the number of its
+try. The handler answers that the work was done, that it failed in a way
+that may pass, naming its wait or not, or that it never will; a handler
+whose work was a request answers as `pace` decides whether that request
+would be sent again.
+
+A message that failed in a way that may pass is tried again after
+`backoff`'s doubling wait, spread at random, or after the wait it named.
+It is set aside after its last try, and at once where it never will
+pass, cannot be read as its queue's message, or names a wait longer than
+its queue waits, and it keeps the reason it was set aside. A queue tries
+each message five times, half a minute apart at first, unless it says
+otherwise.
+
+A message is delivered at least once on every host. Its id names the
+work and not the sending: a message sent twice under one id is handled
+once, by the table where the queue is one, and through a mark kept in the
+store's `Kv` where the host's queue cannot tell.
+
+| Host | The queue | A message tried again | A message set aside |
+|------|-----------|-----------------------|---------------------|
+| A native process, Spin | a table of the SQL store, polled from a timer or a cron trigger | due again after its wait | kept in the table with its reason, until taken up again |
+| Cloudflare Workers | Workers Queues | retried with its wait as its delay | sent to a dead-letter queue, with its reason |
+| AWS Lambda | SQS | out of sight for its wait | sent to a dead-letter queue, with its reason |
+
+In the table, a consumer claims a batch of the messages that are due,
+each for a while, in one statement that holds it to messages still due,
+so that two consumers never take one message. A message whose consumer
+stopped is due again once that while is over, its try counted, and a
+consumer writes what came of a message only where its claim still
+holds. Messages are claimed in the order they are due and handed over in
+the order they were sent, but two consumers handle their batches at
+once, so the table is not first in, first out.
+
 ## Observing
 
 - **Health and `doctor`.** A liveness and a readiness answer, and
