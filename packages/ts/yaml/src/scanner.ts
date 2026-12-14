@@ -22,8 +22,11 @@ const ORIGIN: Marker = { index: 0, line: 0, col: 0 };
 interface SimpleKey {
     /** Whether the token may still be a key. */
     possible: boolean;
-    /** Whether the token must be a key, so that its not being one is an error. */
-    required: boolean;
+    /**
+     * Whether the token must be a key, so that its not being one is an error. A key held for no
+     * token is never possible, so it says nothing of this.
+     */
+    required?: boolean;
     /** The number of the token, counted over those handed out and those held. */
     tokenNumber: number;
     mark: Marker;
@@ -226,8 +229,6 @@ export class Scanner {
             case '`':
                 // `%`, `@` and `` ` `` are reserved, and start no token.
                 throw new ScanError(this.#cursor.mark);
-            default:
-                break;
         }
         this.#fetchPlainScalar();
     }
@@ -274,9 +275,9 @@ export class Scanner {
         const input = this.#cursor.input;
         for (;;) {
             const c = input.peek();
+            // A tab before the indentation is refused only in a block: it is -1 where none is open.
             if (
                 c === '\t' &&
-                this.#isWithinBlock() &&
                 this.#cursor.leadingWhitespace &&
                 this.#cursor.mark.col < this.#indent
             ) {
@@ -302,14 +303,17 @@ export class Scanner {
         this.#refuseInterruptedPlain();
     }
 
-    /** Refuses a plain scalar a comment cut off that goes on, in a block, on the very next line. */
+    /**
+     * Refuses a plain scalar a comment cut off that goes on, in a block, on the very next line. A
+     * comment cuts one off only in a block, and the scanner is still in it here, as this is the
+     * first white space skipped after the scalar.
+     */
     #refuseInterruptedPlain(): void {
         const input = this.#cursor.input;
         const interrupted = this.#interruptedPlainByComment;
         this.#interruptedPlainByComment = undefined;
         if (
             interrupted !== undefined &&
-            this.#flowLevel === 0 &&
             this.#cursor.mark.line === interrupted.line + 1 &&
             this.#cursor.mark.col > this.#indent &&
             !input.nextIsZ() &&
@@ -363,13 +367,15 @@ export class Scanner {
             key.possible = false;
         }
         this.#unrollIndent(-1);
-        this.#removeSimpleKey();
-        this.#simpleKeyAllowed = false;
         this.#push({ start: this.#cursor.mark, end: this.#cursor.mark }, { kind: 'StreamEnd' });
     }
 
+    /**
+     * A directive, at the start of a line. Only a document not yet started may have one, where no
+     * block is open; anywhere else the parser refuses it where it is, so no block is closed in
+     * front of it.
+     */
     #fetchDirective(): void {
-        this.#unrollIndent(-1);
         this.#removeSimpleKey();
         this.#simpleKeyAllowed = false;
         this.#tokens.push(scanDirective(this.#cursor));
@@ -407,7 +413,7 @@ export class Scanner {
             // Misplaced bracket.
             throw new ScanError(this.#cursor.mark);
         }
-        this.#removeSimpleKey();
+        // The level's key goes with it, and no key in a flow collection has to be one.
         this.#decreaseFlowLevel();
         this.#simpleKeyAllowed = false;
         if (type.kind === 'FlowSequenceEnd') {
@@ -421,9 +427,8 @@ export class Scanner {
         this.#cursor.skipNonBlank();
         this.#cursor.skipWsToEol();
         // A flow collection in a flow mapping may be a key, and its value may follow the `:` at once.
-        if (this.#flowLevel > 0) {
-            this.#adjacentValueAllowedAt = this.#cursor.mark.index;
-        }
+        // Outside a flow collection a `:` is never read so, whatever is next.
+        this.#adjacentValueAllowedAt = this.#cursor.mark.index;
         this.#push({ start, end: this.#cursor.mark }, type);
     }
 
@@ -482,14 +487,15 @@ export class Scanner {
         if (this.#cursor.input.nextIsBreak() || this.#cursor.input.nextIsFlow()) {
             this.#rollOneColIndent();
         }
-        this.#removeSimpleKey();
+        // No key is held here: a key may start where a `-` is, which no token that holds one leaves
+        // so on its own line, and a key of a line before is stale.
         this.#simpleKeyAllowed = true;
         this.#push({ start: this.#cursor.mark, end: this.#cursor.mark }, { kind: 'BlockEntry' });
     }
 
+    /** A byte order mark at the start of a line, before which a key held is of a line before. */
     #fetchByteOrderMark(): void {
         this.#unrollIndent(-1);
-        this.#removeSimpleKey();
         // A byte order mark is no content, and takes no column.
         const mark = this.#cursor.mark;
         this.#cursor.input.skip();
@@ -533,9 +539,8 @@ export class Scanner {
             this.#indent + 1,
             this.#flowLevel > 0,
         );
-        if (interrupted !== undefined) {
-            this.#interruptedPlainByComment = interrupted;
-        }
+        // The white space skipped before the scalar left none.
+        this.#interruptedPlainByComment = interrupted;
         if (this.#cursor.leadingWhitespace) {
             this.#simpleKeyAllowed = true;
         }
@@ -590,9 +595,9 @@ export class Scanner {
         const sk = { ...key };
         const start = this.#cursor.mark;
         const implicitAt = this.#implicitFlowMappingStates.length - 1;
-        const isImplicitFlowMapping =
-            this.#implicitFlowMappingStates[implicitAt] !== undefined &&
-            this.#flowMappingStarted.at(-1) === false;
+        // Only a sequence has not started a mapping, and only one may hold a mapping without
+        // braces.
+        const isImplicitFlowMapping = this.#flowMappingStarted.at(-1) === false;
         if (isImplicitFlowMapping) {
             this.#implicitFlowMappingStates[implicitAt] = 'inside';
         }
@@ -662,11 +667,7 @@ export class Scanner {
             return;
         }
         // A level of one column made for an entry is a block's level after all.
-        const last = this.#indents.at(-1);
-        if (this.#indent <= col && last !== undefined && !last.needsBlockEnd) {
-            this.#indent = last.indent;
-            this.#indents.pop();
-        }
+        this.#unrollNonBlockIndents();
         if (this.#indent < col) {
             this.#indents.push({ indent: this.#indent, needsBlockEnd: true });
             this.#indent = col;
@@ -709,13 +710,13 @@ export class Scanner {
         }
     }
 
-    /** Closes the last levels of one column. */
+    /**
+     * Closes the last level where it is one of one column. Only the last may be: one is opened only
+     * over a block's, and a block's only once the last is closed.
+     */
     #unrollNonBlockIndents(): void {
-        for (
-            let last = this.#indents.at(-1);
-            last !== undefined && !last.needsBlockEnd;
-            last = this.#indents.at(-1)
-        ) {
+        const last = this.#indents.at(-1);
+        if (last !== undefined && !last.needsBlockEnd) {
             this.#indent = last.indent;
             this.#indents.pop();
         }
@@ -747,11 +748,6 @@ export class Scanner {
         last.possible = false;
     }
 
-    /** Whether the scanner is in a block and not in a flow collection. */
-    #isWithinBlock(): boolean {
-        return this.#indents.length > 0;
-    }
-
     /** Ends a mapping without braces in a flow sequence, where one is open. */
     #endImplicitMapping(mark: Marker): void {
         const at = this.#implicitFlowMappingStates.length - 1;
@@ -763,5 +759,5 @@ export class Scanner {
 }
 
 function newSimpleKey(mark: Marker): SimpleKey {
-    return { possible: false, required: false, tokenNumber: 0, mark };
+    return { possible: false, tokenNumber: 0, mark };
 }

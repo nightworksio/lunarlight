@@ -255,32 +255,22 @@ export class Parser {
 
     #documentEnd(): Parsed {
         // A byte order mark ends the document, and only more of them, comments, or document
-        // markers may follow it.
+        // markers may follow it. A `...` is passed over where the next document starts.
         const first = this.#peekToken();
-        if (first.type.kind === 'ByteOrderMark') {
-            while (this.#peekToken().type.kind === 'ByteOrderMark') {
-                this.#skip();
-            }
-            const kind = this.#peekToken().type.kind;
-            if (kind !== 'DocumentStart' && kind !== 'DocumentEnd' && kind !== 'StreamEnd') {
-                // A byte order mark must not appear inside a document.
-                throw new ScanError(first.span.start);
-            }
+        while (this.#peekToken().type.kind === 'ByteOrderMark') {
+            this.#skip();
         }
         const token = this.#peekToken();
-        // A `...` is passed over where the next document starts.
-        const explicitEnd = token.type.kind === 'DocumentEnd';
+        const kind = token.type.kind;
+        if (kind !== 'DocumentStart' && kind !== 'DocumentEnd' && kind !== 'StreamEnd') {
+            // A byte order mark must not appear inside a document, and trailing content is refused
+            // here rather than in the next document, and so is a directive, which needs `...`
+            // before it: did not find expected <document start>. Either is refused where the
+            // document was to end.
+            throw new ScanError(first.span.start);
+        }
         this.#tags.clear();
         this.#state = 'DocumentStart';
-        if (!explicitEnd) {
-            const next = this.#peekToken();
-            const kind = next.type.kind;
-            if (kind !== 'DocumentStart' && kind !== 'StreamEnd') {
-                // Trailing content is refused here rather than in the next document, and so is a
-                // directive, which needs `...` before it: did not find expected <document start>.
-                throw new ScanError(next.span.start);
-            }
-        }
         return [{ kind: 'DocumentEnd' }, token.span];
     }
 
