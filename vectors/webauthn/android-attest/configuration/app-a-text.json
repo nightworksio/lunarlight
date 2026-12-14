@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "android-attest/configuration/app-a-text",
+  "input": {
+    "configuration": "{\"apps\":[\"com.example.app\"]}"
+  },
+  "expect": {
+    "error": "configuration"
+  }
+}

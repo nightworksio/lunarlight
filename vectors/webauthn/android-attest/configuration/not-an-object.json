@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "android-attest/configuration/not-an-object",
+  "input": {
+    "configuration": "[{\"package\":\"com.example.app\",\"signatures\":[\"gTpcK3EMMRNeQNLkXRZKX44sFrKwoCQyVX4bG3ELMK0\"]}]"
+  },
+  "expect": {
+    "error": "configuration"
+  }
+}

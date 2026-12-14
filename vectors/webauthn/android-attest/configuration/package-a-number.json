@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "android-attest/configuration/package-a-number",
+  "input": {
+    "configuration": "{\"apps\":[{\"package\":1,\"signatures\":[\"gTpcK3EMMRNeQNLkXRZKX44sFrKwoCQyVX4bG3ELMK0\"]}]}"
+  },
+  "expect": {
+    "error": "configuration"
+  }
+}

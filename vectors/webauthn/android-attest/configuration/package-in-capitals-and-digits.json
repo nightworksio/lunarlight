@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "android-attest/configuration/package-in-capitals-and-digits",
+  "input": {
+    "configuration": "{\"apps\":[{\"package\":\"Com.Example9.App_1\",\"signatures\":[\"gTpcK3EMMRNeQNLkXRZKX44sFrKwoCQyVX4bG3ELMK0\"]}]}"
+  },
+  "expect": {
+    "ok": true
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "android-attest/configuration/status-list-not-an-object",
+  "input": {
+    "configuration": "{\"apps\":[{\"package\":\"com.example.app\",\"signatures\":[\"gTpcK3EMMRNeQNLkXRZKX44sFrKwoCQyVX4bG3ELMK0\"]}],\"status_list\":[]}"
+  },
+  "expect": {
+    "error": "status_list"
+  }
+}

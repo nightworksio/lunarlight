@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "android-attest/configuration/apps-none",
+  "input": {
+    "configuration": "{\"apps\":[]}"
+  },
+  "expect": {
+    "error": "android_apps"
+  }
+}

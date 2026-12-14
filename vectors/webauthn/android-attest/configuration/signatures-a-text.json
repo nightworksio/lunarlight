@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "android-attest/configuration/signatures-a-text",
+  "input": {
+    "configuration": "{\"apps\":[{\"package\":\"com.example.app\",\"signatures\":\"gTpcK3EMMRNeQNLkXRZKX44sFrKwoCQyVX4bG3ELMK0\"}]}"
+  },
+  "expect": {
+    "error": "configuration"
+  }
+}

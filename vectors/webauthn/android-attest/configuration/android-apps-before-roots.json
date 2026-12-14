@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "android-attest/configuration/android-apps-before-roots",
+  "input": {
+    "configuration": "{\"apps\":[],\"roots\":[]}"
+  },
+  "expect": {
+    "error": "android_apps"
+  }
+}

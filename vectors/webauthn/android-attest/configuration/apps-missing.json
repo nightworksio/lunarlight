@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "android-attest/configuration/apps-missing",
+  "input": {
+    "configuration": "{\"security_level\":\"strong_box\"}"
+  },
+  "expect": {
+    "error": "configuration"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "android-attest/configuration/package-part-starting-with-a-digit",
+  "input": {
+    "configuration": "{\"apps\":[{\"package\":\"com.2example.app\",\"signatures\":[\"gTpcK3EMMRNeQNLkXRZKX44sFrKwoCQyVX4bG3ELMK0\"]}]}"
+  },
+  "expect": {
+    "error": "android_apps"
+  }
+}

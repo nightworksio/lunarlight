@@ -9,7 +9,7 @@
   "properties": {
     "case": {
       "description": "The case's path begins with the directory of its kind.",
-      "pattern": "^(?:configuration/|registration-options/|authentication-options/|registration/|authentication/|record/|ceremony/|app-attest/configuration/|app-attest/attestation/|app-attest/assertion/|app-attest/key/)"
+      "pattern": "^(?:configuration/|registration-options/|authentication-options/|registration/|authentication/|record/|ceremony/|app-attest/configuration/|app-attest/attestation/|app-attest/assertion/|app-attest/key/|android-attest/configuration/|android-attest/attestation/)"
     },
     "component": {
       "const": "webauthn"
