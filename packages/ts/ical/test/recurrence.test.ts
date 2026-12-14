@@ -93,6 +93,16 @@ test('a zone neither the file nor the caller knows is refused on its line', () =
     expect(() => zoned.withTimeZones(() => undefined)).toThrow(refusal('zone'));
 });
 
+test('a rule that cannot be read names no year a zone is given for', () => {
+    const file = calendar('DTSTART;TZID=Europe/Amsterdam:20260105T090000', 'RRULE:FREQ=NEVER');
+    const zones = file
+        .withTimeZones(() => 'Europe/Amsterdam')
+        .component()
+        .components()
+        .filter((component) => component.name() === 'VTIMEZONE');
+    expect(zones.map((zone) => zone.find('TZID')?.asText())).toEqual(['Europe/Amsterdam']);
+});
+
 test('the zones a calendar is given are in the order of their names in UTF-8', () => {
     // U+FF61 is EF BD A1 in UTF-8 and U+1F600 is F0 9F 98 80, though its first unit in UTF-16 is
     // the lower, D83D.

@@ -397,7 +397,7 @@ const CLOCK = /^(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/iu;
 function durationParts(text: string): string[] | undefined {
     const weeks = WEEKS.exec(text);
     if (weeks !== null) {
-        return [weeks[1] ?? '', weeks[2] ?? '', '', '', '', '', ''];
+        return written([weeks[1], weeks[2], '', '', '', '', '']);
     }
     const found = DAYS.exec(text);
     if (found === null) {
@@ -408,7 +408,7 @@ function durationParts(text: string): string[] | undefined {
     if (clock === null) {
         return undefined;
     }
-    return [
+    return written([
         found[1],
         '',
         found[2],
@@ -416,7 +416,12 @@ function durationParts(text: string): string[] | undefined {
         clock[1],
         clock[2],
         clock[3],
-    ].map((part) => part ?? '');
+    ]);
+}
+
+/** The parts a pattern matched, each it did not empty. */
+function written(parts: readonly (string | undefined)[]): string[] {
+    return parts.map((part) => part ?? '');
 }
 
 /** `digits` times `size`, 0 where there are none, or nothing past what is counted. */
