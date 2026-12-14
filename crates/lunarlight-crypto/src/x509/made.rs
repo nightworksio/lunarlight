@@ -141,9 +141,19 @@ impl std::error::Error for MadeError {
 }
 
 /// A name a certificate is made out to: a host's name in DNS, or an address.
+///
+/// A name in DNS is made by [`Named::dns`] alone, so that each one written
+/// is a host's name; a text it refuses cannot be put in the variant by hand:
+///
+/// ```compile_fail,E0603
+/// use lunarlight_crypto::x509::Named;
+///
+/// let named = Named::Dns(String::from("evil\nhost"));
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum Named {
     /// A host's name in DNS, as [`Named::dns`] takes it.
+    #[non_exhaustive]
     Dns(String),
     /// An IPv4 or IPv6 address.
     Address(IpAddr),
