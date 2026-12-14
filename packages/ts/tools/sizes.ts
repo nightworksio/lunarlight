@@ -143,7 +143,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // are read as text by `bytes`. Raised for editing as the crate edits: the style of a document
     // read as it is read, the six edits planned by path with their limits and their refusals, the
     // changes they are made of, and a session of several, kept as pieces of the text it was given.
-    json: 7_800,
+    // Raised for JSON-RPC: a call and a reply written in either version, and each envelope of a
+    // request or an answer read strictly, with its flaw, where it is and the id a reply repeats.
+    json: 9_600,
     // The index of a text's lines with its counts in steps, the line ends of either choice, the
     // four measures of a length, and bytes read as UTF-8, UTF-16 or Windows-1252 with the bytes each
     // part was read from; the refusal and the limits are `bytes`', as is reading UTF-8.

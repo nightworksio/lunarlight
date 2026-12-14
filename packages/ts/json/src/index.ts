@@ -27,6 +27,11 @@
  *   time of `units`, as a service names a wait in a body, in decimal as it is written and not
  *   through a double, so that `2500.5` milliseconds is the same wait in every language.
  * - {@link Limits} bound the bytes and the depth read.
+ * - {@link rpcCall} and {@link rpcReply} write a JSON-RPC call and a server's reply, 2.0 or
+ *   1.0, and {@link rpcBatch} several as one batch; {@link rpcRequests} and {@link rpcAnswers}
+ *   read what a server received and what a client was answered from a {@link Document}, one
+ *   envelope or a batch, each a request, an answer with its fault, or {@link RpcInvalid} with its
+ *   flaw, as the Rust crate's `rpc` module does.
  */
 
 // The unit {@link Node.nanoseconds} takes is `units`' own, as the Rust crate's is.
@@ -46,6 +51,32 @@ export { JsonError, type Reason } from './error.ts';
 export { type Indent, type LineEnd, NewValue } from './new.ts';
 export { BYTES, DEPTH, Limits, parse, read } from './parse.ts';
 export { Pointer, PointerError, type PointerKind, pointed, pointerOf } from './pointer.ts';
+export {
+    isNotification,
+    RPC_FAILURES,
+    RPC_INTERNAL_ERROR,
+    RPC_INVALID_PARAMS,
+    RPC_INVALID_REQUEST,
+    RPC_METHOD_NOT_FOUND,
+    RPC_PARSE_ERROR,
+    type RpcAnswer,
+    type RpcBatched,
+    rpcAnswers,
+    rpcBatch,
+    rpcCall,
+    type RpcCall,
+    type RpcFailure,
+    type RpcFault,
+    type RpcFlaw,
+    type RpcId,
+    RpcInvalid,
+    type RpcParams,
+    type RpcReply,
+    rpcReply,
+    type RpcRequest,
+    rpcRequests,
+    type RpcVersion,
+} from './rpc.ts';
 export { Session } from './session.ts';
 export type { Layout } from './style.ts';
 export { quoted } from './write.ts';

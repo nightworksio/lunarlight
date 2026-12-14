@@ -73,6 +73,14 @@ settings.text(); // "editor" made, then filled, each line indented by four as "t
 - `Limits` bound the bytes and the depth read: a megabyte and 128 unless
   `bytes()` or `depth()` sets another, and `mostBytes()` and `mostDepth()`
   answer them.
+- `rpcCall` and `rpcReply` write a JSON-RPC call and a server's reply, in 2.0
+  or 1.0, as the Rust crate's `rpc` module writes them, and `rpcBatch`
+  several as one batch. `rpcRequests` and `rpcAnswers` read what a server
+  received and what a client was answered from a `Document`, one envelope or
+  a batch: a request with its method, its parameters as the document's own
+  value and its id, an answer with its result or its fault, or an
+  `RpcInvalid` that names its flaw, the byte it is at and the id a reply to
+  it repeats.
 
 `JSON.parse` keeps the last of two keys without a word, reads a number as a
 double that loses what was written, and says where it stopped in words of its
@@ -80,8 +88,8 @@ own. Only JSON is read: no comments, no comma after the last member, no quotes
 but `"`.
 
 The answers are those of `vectors/json/parse/`, `edit/`, `session/`,
-`quoted/`, `pointer/`, `compact/`, `indented/`, `where/` and `duration/`. A
-document's canonical form is the Rust crate's alone.
+`quoted/`, `pointer/`, `compact/`, `indented/`, `where/`, `duration/` and
+`rpc/`. A document's canonical form is the Rust crate's alone.
 
 ## Lunarlight
 

@@ -1,7 +1,8 @@
 // What this package answers for a vector of `vectors/json/parse/`, `edit/`, `session/`, `quoted/`,
-// `pointer/`, `compact/`, `indented/`, `where/` and `duration/`, here and inside workerd, as the
-// Rust crate's `tests/vectors.rs` describes them. A `where/` case reads as a `parse/` one does, so
-// `workerd.ts` hands it over with its kind.
+// `pointer/`, `compact/`, `indented/`, `where/`, `duration/` and `rpc/`, here and inside workerd,
+// as the Rust crate's `tests/vectors.rs` describes them. A `where/` case reads as a `parse/` one
+// does, and an `rpc/requests/` or `rpc/answers/` case holds a text alone, so `workerd.ts` hands
+// each over with its kind.
 
 import { readTimeUnit } from '@nightworksio/lunarlight-units';
 
@@ -10,6 +11,7 @@ import {
     type Edits,
     type Indent,
     JsonError,
+    JsonNumber,
     type Layout,
     type LineEnd,
     Limits,
@@ -20,6 +22,17 @@ import {
     parse,
     pointed,
     quoted,
+    type RpcAnswer,
+    type RpcBatched,
+    rpcAnswers,
+    rpcCall,
+    type RpcId,
+    RpcInvalid,
+    type RpcParams,
+    rpcReply,
+    type RpcRequest,
+    rpcRequests,
+    type RpcVersion,
     Session,
     type Step,
 } from '../src/index.ts';
@@ -35,6 +48,42 @@ export function answer(input: Fields): unknown {
     if (input['kind'] === 'where') {
         fields(input, ['kind', 'text', 'limits']);
         return refusedAt(text(input['text']), limitsOf(input));
+    }
+    if (input['kind'] === 'requests' || input['kind'] === 'answers') {
+        fields(input, ['kind', 'text']);
+        const document = parse(text(input['text']));
+        return input['kind'] === 'requests'
+            ? batched(rpcRequests(document), shownRequest)
+            : batched(rpcAnswers(document), shownAnswer);
+    }
+    if ('call' in input) {
+        fields(input, ['call']);
+        const call = fields(input['call'], ['version', 'method', 'params', 'id']);
+        return rpcCall({
+            version: versionOf(call['version']),
+            method: text(call['method']),
+            ...(call['params'] === undefined ? {} : { params: paramsOf(call['params']) }),
+            ...('id' in call ? { id: idOf(call['id']) } : {}),
+        });
+    }
+    if ('reply' in input) {
+        fields(input, ['reply']);
+        const reply = fields(input['reply'], ['version', 'id', 'result', 'error']);
+        const version = versionOf(reply['version']);
+        const id = idOf(reply['id']);
+        if ('result' in reply) {
+            return rpcReply({ version, id, result: written(reply['result']) });
+        }
+        const error = fields(reply['error'], ['code', 'message', 'data']);
+        return rpcReply({
+            version,
+            id,
+            error: {
+                code: number(error['code']),
+                message: text(error['message']),
+                ...(error['data'] === undefined ? {} : { data: written(error['data']) }),
+            },
+        });
     }
     if ('op' in input) {
         fields(input, [...ON, ...ASKED]);
@@ -222,4 +271,82 @@ function shown(node: Node): unknown {
         ...(node.said === undefined ? {} : { value: node.said }),
         ...(node.shadowed ? { shadowed: true } : {}),
     };
+}
+
+/** The version a vector names. */
+function versionOf(given: unknown): RpcVersion {
+    if (given !== '1.0' && given !== '2.0') {
+        throw new TypeError(`${JSON.stringify(given)} is no version`);
+    }
+    return given;
+}
+
+/** An id, as a vector writes one: a string, `{ "number" }` or `null`. */
+function idOf(given: unknown): RpcId {
+    if (given === null || typeof given === 'string') {
+        return given;
+    }
+    return new JsonNumber(text(fields(given, ['number'])['number']));
+}
+
+/** An id, as a vector expects one. */
+function idShown(id: RpcId | undefined): unknown {
+    return id instanceof JsonNumber ? { number: id.written } : id;
+}
+
+/** The parameters of a call, as a vector writes them. */
+function paramsOf(given: unknown): RpcParams {
+    const params = fields(given, ['positional', 'named']);
+    if ('positional' in params) {
+        return { positional: list(params['positional']).map(written) };
+    }
+    return {
+        named: list(params['named']).map((member) => {
+            const [key, held] = list(member);
+            return [text(key), written(held)] as const;
+        }),
+    };
+}
+
+/** What `read` holds, each envelope as `shown` writes it or as invalid. */
+function batched<T>(read: RpcBatched<T | RpcInvalid>, shown: (one: T) => unknown): unknown {
+    const item = (one: T | RpcInvalid): unknown =>
+        one instanceof RpcInvalid
+            ? {
+                  invalid: {
+                      flaw: one.flaw,
+                      at: one.at,
+                      version: one.version,
+                      id: idShown(one.id),
+                  },
+              }
+            : shown(one);
+    return 'one' in read ? { one: item(read.one) } : { batch: read.batch.map(item) };
+}
+
+function shownRequest(request: RpcRequest): unknown {
+    return {
+        request: {
+            version: request.version,
+            method: request.method,
+            params: request.params?.span,
+            id: idShown(request.id),
+            notification: request.notification,
+        },
+    };
+}
+
+function shownAnswer(answer: RpcAnswer): unknown {
+    const said =
+        'result' in answer
+            ? { result: answer.result.span }
+            : {
+                  fault: {
+                      code: answer.fault.code,
+                      message: answer.fault.message,
+                      data: answer.fault.data?.span,
+                      span: answer.fault.node.span,
+                  },
+              };
+    return { answer: { version: answer.version, id: idShown(answer.id), ...said } };
 }
