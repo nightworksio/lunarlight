@@ -103,6 +103,8 @@ mod problem;
 mod regex;
 #[cfg(test)]
 mod tables;
+#[cfg(test)]
+mod testing;
 mod value;
 
 pub use check::Failure;

@@ -1,9 +1,5 @@
 use super::*;
-
-/// Its kind, document, place and keyword, as a vector writes them.
-fn said(error: &Error) -> (&'static str, Option<&str>, &str, Option<&str>) {
-    (error.kind(), error.document(), error.at(), error.keyword())
-}
+use crate::testing::said;
 
 fn refused(schema: &str) -> Error {
     Schema::read(schema).unwrap_err()

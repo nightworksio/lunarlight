@@ -1,15 +1,11 @@
 use super::*;
+use crate::testing::said;
 use crate::{Limits, Schema};
 
 /// The error reading `documents` gives, the first of them the entry.
 fn refused(documents: &[(&str, &str)]) -> Error {
     let entry = documents.first().map_or("", |(name, _)| *name);
     Schema::read_all(entry, documents, &Limits::new()).unwrap_err()
-}
-
-/// Its kind, document, place and keyword, as a vector writes them.
-fn said(error: &Error) -> (&'static str, Option<&str>, &str, Option<&str>) {
-    (error.kind(), error.document(), error.at(), error.keyword())
 }
 
 /// Where checking `value` against the schema the documents are fails.
