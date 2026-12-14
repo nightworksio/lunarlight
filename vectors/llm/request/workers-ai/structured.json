@@ -4,7 +4,7 @@
   "input": {
     "provider": "workers-ai",
     "ask": {
-      "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+      "model": "@cf/openai/gpt-oss-120b",
       "system": "Triage the issue the user sends.",
       "messages": [
         {
@@ -44,12 +44,13 @@
         ],
         "additionalProperties": false
       },
-      "max_tokens": 1024
+      "max_tokens": 1024,
+      "temperature": 0.2
     }
   },
   "expect": {
     "ok": {
-      "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+      "model": "@cf/openai/gpt-oss-120b",
       "inputs": {
         "messages": [
           {
@@ -62,39 +63,44 @@
           }
         ],
         "max_tokens": 1024,
+        "temperature": 0.2,
         "response_format": {
           "type": "json_schema",
           "json_schema": {
-            "type": "object",
-            "properties": {
-              "priority": {
-                "type": "string",
-                "enum": [
-                  "high",
-                  "normal",
-                  "low"
-                ],
-                "description": "How soon it is looked at."
-              },
-              "labels": {
-                "type": "array",
-                "items": {
-                  "type": "string"
+            "name": "answer",
+            "strict": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "priority": {
+                  "type": "string",
+                  "enum": [
+                    "high",
+                    "normal",
+                    "low"
+                  ],
+                  "description": "How soon it is looked at."
+                },
+                "labels": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "duplicate_of": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
                 }
               },
-              "duplicate_of": {
-                "type": [
-                  "integer",
-                  "null"
-                ]
-              }
-            },
-            "required": [
-              "priority",
-              "labels",
-              "duplicate_of"
-            ],
-            "additionalProperties": false
+              "required": [
+                "priority",
+                "labels",
+                "duplicate_of"
+              ],
+              "additionalProperties": false
+            }
           }
         }
       }

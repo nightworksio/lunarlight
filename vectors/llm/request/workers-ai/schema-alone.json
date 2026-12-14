@@ -1,11 +1,11 @@
 {
   "component": "llm",
-  "case": "request/workers-ai/json-schema",
+  "case": "request/workers-ai/schema-alone",
   "input": {
     "provider": "workers-ai",
-    "chat_format": "json_schema",
+    "chat_format": "schema_alone",
     "ask": {
-      "model": "@cf/openai/gpt-oss-120b",
+      "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
       "system": "Triage the issue the user sends.",
       "messages": [
         {
@@ -45,13 +45,12 @@
         ],
         "additionalProperties": false
       },
-      "max_tokens": 1024,
-      "temperature": 0.2
+      "max_tokens": 1024
     }
   },
   "expect": {
     "ok": {
-      "model": "@cf/openai/gpt-oss-120b",
+      "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
       "inputs": {
         "messages": [
           {
@@ -64,44 +63,39 @@
           }
         ],
         "max_tokens": 1024,
-        "temperature": 0.2,
         "response_format": {
           "type": "json_schema",
           "json_schema": {
-            "name": "answer",
-            "strict": true,
-            "schema": {
-              "type": "object",
-              "properties": {
-                "priority": {
-                  "type": "string",
-                  "enum": [
-                    "high",
-                    "normal",
-                    "low"
-                  ],
-                  "description": "How soon it is looked at."
-                },
-                "labels": {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
-                },
-                "duplicate_of": {
-                  "type": [
-                    "integer",
-                    "null"
-                  ]
+            "type": "object",
+            "properties": {
+              "priority": {
+                "type": "string",
+                "enum": [
+                  "high",
+                  "normal",
+                  "low"
+                ],
+                "description": "How soon it is looked at."
+              },
+              "labels": {
+                "type": "array",
+                "items": {
+                  "type": "string"
                 }
               },
-              "required": [
-                "priority",
-                "labels",
-                "duplicate_of"
-              ],
-              "additionalProperties": false
-            }
+              "duplicate_of": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "priority",
+              "labels",
+              "duplicate_of"
+            ],
+            "additionalProperties": false
           }
         }
       }

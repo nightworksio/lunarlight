@@ -3,7 +3,6 @@
   "case": "request/workers-ai/image",
   "input": {
     "provider": "workers-ai",
-    "chat_format": "json_schema",
     "ask": {
       "model": "@cf/meta/llama-4-scout-17b-16e-instruct",
       "system": "Triage the issue the user sends.",
