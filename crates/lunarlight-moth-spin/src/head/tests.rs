@@ -34,6 +34,16 @@ fn a_request_is_its_method_its_whole_uri_its_fields_and_its_body() {
 }
 
 #[test]
+fn the_client_spin_names_is_put_beside_the_request() {
+    let sent = head(None, &[("spin-client-addr", b"192.0.2.7:52341")]);
+    let request = sent.request(Vec::new()).unwrap();
+    let peer = request.extensions().get::<Peer>().copied();
+    assert_eq!(peer.map(Peer::subject).as_deref(), Some("192.0.2.7"));
+    let request = head(None, &[]).request(Vec::new()).unwrap();
+    assert_eq!(request.extensions().get::<Peer>(), None);
+}
+
+#[test]
 fn a_method_of_the_request_s_own_is_kept() {
     let mut sent = head(None, &[]);
     sent.method = "PURGE".to_owned();

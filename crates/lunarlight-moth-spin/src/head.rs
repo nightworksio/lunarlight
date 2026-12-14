@@ -6,6 +6,12 @@ use std::fmt;
 use http::header::{HOST, HeaderName, HeaderValue};
 use http::uri::{Authority, PathAndQuery, Scheme, Uri};
 use http::{Method, Request};
+use lunarlight_moth::Peer;
+
+/// The field Spin names a request's client in, its address and its port:
+/// Spin writes it over whatever the client sent, so it says where the
+/// request came from.
+const CLIENT_ADDR: &str = "spin-client-addr";
 
 /// What a request's head is, as `wasi:http` hands it over: its method by
 /// name, the scheme and the authority it was sent to where the host says,
@@ -70,6 +76,8 @@ impl Head {
     /// A target that is missing is `/`. A request with no `Host` field
     /// gains one of its authority, as every request in HTTP/1.1 has one,
     /// so that whatever reads `Host` reads the authority it was sent to.
+    /// The [`Peer`] its `spin-client-addr` names is put beside it, for the
+    /// application's rate limits.
     pub(crate) fn request(self, body: Vec<u8>) -> Result<Request<Vec<u8>>, Unreceived> {
         let method = Method::from_bytes(self.method.as_bytes()).map_err(|_| Unreceived::Method)?;
         let target = self.target.as_deref().unwrap_or("/");
@@ -97,6 +105,9 @@ impl Head {
         {
             let value = HeaderValue::from_str(authority).map_err(|_| Unreceived::Field)?;
             headers.insert(HOST, value);
+        }
+        if let Some(peer) = Peer::from_header(headers, CLIENT_ADDR) {
+            request.extensions_mut().insert(peer);
         }
         Ok(request)
     }
