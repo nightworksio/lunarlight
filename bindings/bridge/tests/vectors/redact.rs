@@ -1,9 +1,15 @@
 //! `vectors/redact/`, through the surface's `redact` module.
+//!
+//! A value the vectors write as text where a binding holds a secret, a
+//! value the rules know, one a gate looks for or one the values learned
+//! keep or were sent, is lent as a secret handle, and the request names
+//! its place, as a binding hands it over.
 
 #![cfg(feature = "redact")]
 
 use crate::surface::Failure;
 use crate::surface::redact::{Alike, Gate, Learned, Redactor, Stream, Told, spellings};
+use crate::surface::secret::Secret;
 use jiff::Timestamp;
 use lunarlight_testkit::vectors::{answer_every, described};
 use serde::Deserialize;
@@ -24,12 +30,40 @@ fn deep(text: &str) -> Value {
     Value::deserialize(&mut reader).unwrap()
 }
 
-/// The rules of `input`, as the bridge reads them: none is what ships.
-fn rules(input: &Value) -> String {
-    match &input["rules"] {
-        Value::Null => "{}".to_owned(),
-        rules => rules.to_string(),
+/// The rules of `input`, as the bridge reads them, none being what ships,
+/// and the values they know, each lent as a handle at the place the rules
+/// name.
+fn rules(input: &Value) -> (String, Vec<Secret>) {
+    let mut rules = match &input["rules"] {
+        Value::Null => json!({}),
+        given => given.clone(),
+    };
+    let mut secrets = Vec::new();
+    if let Some(known) = rules.get_mut("known").and_then(Value::as_array_mut) {
+        for given in known {
+            let place = secrets.len();
+            secrets.push(held(given));
+            *given = json!(place);
+        }
     }
+    (rules.to_string(), secrets)
+}
+
+/// The handle of the secret `given` writes, `{ "value", "name" }`.
+fn held(given: &Value) -> Secret {
+    let value = given["value"].as_str().unwrap();
+    Secret::new(value.as_bytes(), given["name"].as_str())
+}
+
+/// `secrets`, lent to a call.
+fn lent(secrets: &[Secret]) -> Vec<&Secret> {
+    secrets.iter().collect()
+}
+
+/// The redactor of the rules of `input`.
+fn redactor(input: &Value) -> Result<Redactor, Failure> {
+    let (rules, secrets) = rules(input);
+    Redactor::new(&rules, &lent(&secrets))
 }
 
 /// The milliseconds since the Unix epoch of the instant `text` writes, as
@@ -42,14 +76,17 @@ fn millis(text: &Value) -> f64 {
 
 /// What a gate of the secrets `input` gives answers.
 fn gated(input: &Value) -> Result<Value, Failure> {
-    let gate = Gate::new(&input["gate"].to_string())?;
+    let values = input["gate"].as_array().unwrap().iter();
+    let secrets: Vec<Secret> = values
+        .map(|value| Secret::new(value.as_str().unwrap().as_bytes(), None))
+        .collect();
+    let gate = Gate::new(&lent(&secrets))?;
     let checked = if let Some(text) = input["finds"].as_str() {
         return Ok(Value::Bool(gate.finds(text.as_bytes())));
     } else if let Some(text) = input["checked"].as_str() {
         gate.check(text)
     } else {
-        let redactor = Redactor::new(&rules(input))?;
-        gate.redacted(&redactor, input["redacted"].as_str().unwrap())
+        gate.redacted(&redactor(input)?, input["redacted"].as_str().unwrap())
     }?;
     Ok(json!({ "text": checked }))
 }
@@ -82,7 +119,8 @@ fn compared(given: &Value) -> Result<Value, Failure> {
 fn learning(input: &Value) -> Result<Value, Failure> {
     let given = &input["learned"];
     let shortest = u32::try_from(given["shortest"].as_u64().unwrap()).unwrap();
-    let mut learned = Learned::new(&rules(input), shortest)?;
+    let (rules, secrets) = rules(input);
+    let mut learned = Learned::new(&rules, shortest, &lent(&secrets))?;
     let told = Told::new();
     if let Some(now) = given.get("timed") {
         told.set(millis(now));
@@ -106,16 +144,24 @@ fn learning(input: &Value) -> Result<Value, Failure> {
         let (what, given) = step.as_object().unwrap().iter().next().unwrap();
         answers.push(match what.as_str() {
             "keep" => {
-                learned.keep(&given.to_string())?;
+                learned.keep(&held(given))?;
                 Value::Null
             }
             "keep_until" => {
-                let secret = json!({ "value": given["value"], "name": given.get("name") });
-                learned.keep_until(&secret.to_string(), millis(&given["expires"]))?;
+                learned.keep_until(&held(given), millis(&given["expires"]))?;
                 Value::Null
             }
             "sent" => {
-                learned.sent(&given.to_string())?;
+                let mut pieces = given.clone();
+                let mut secrets = Vec::new();
+                for piece in pieces.as_array_mut().unwrap() {
+                    if let Some(secret) = piece.get_mut("secret") {
+                        let place = secrets.len();
+                        secrets.push(held(secret));
+                        *secret = json!(place);
+                    }
+                }
+                learned.sent(&pieces.to_string(), &lent(&secrets))?;
                 Value::Null
             }
             "at" => {
@@ -206,7 +252,7 @@ fn answer(input: &Value) -> Result<Value, Failure> {
     } else if input.get("learned").is_some() {
         return learning(input);
     }
-    let redactor = Redactor::new(&rules(input))?;
+    let redactor = redactor(input)?;
     Ok(if let Some(given) = input.get("value") {
         value(&redactor, &given.to_string())?
     } else if let Some(given) = input.get("nested") {

@@ -26,6 +26,39 @@ pub(crate) fn done<T>(step: Step<T>) -> Result<T, Failure> {
     }
 }
 
+/// `presented`, a request of an ID token whose credentials are written as
+/// text, as a binding hands it over: each lent as a secret handle, and the
+/// request naming its place.
+#[cfg(feature = "webhook-id-token")]
+fn lent(presented: &serde_json::Value) -> (String, Vec<crate::secret::Secret>) {
+    let mut request = presented.clone();
+    let mut secrets = Vec::new();
+    for field in ["token", "nonce", "access_token", "code"] {
+        if let Some(value) = request.get(field).and_then(serde_json::Value::as_str) {
+            let secret = crate::secret::Secret::new(value.as_bytes(), None);
+            request[field] = secrets.len().into();
+            secrets.push(secret);
+        }
+    }
+    (request.to_string(), secrets)
+}
+
+/// The ID token `presented` checked, its credentials lent as handles.
+#[cfg(feature = "webhook-id-token")]
+pub(crate) fn checked(
+    presented: &serde_json::Value,
+) -> Result<crate::webhook::IdToken, Failure> {
+    let (request, secrets) = lent(presented);
+    crate::webhook::check_id_token(&request, &secrets.iter().collect::<Vec<_>>())
+}
+
+/// The ID token `presented` screened, its credentials lent as handles.
+#[cfg(feature = "webhook-id-token")]
+pub(crate) fn screened(presented: &serde_json::Value) -> Result<String, Failure> {
+    let (request, secrets) = lent(presented);
+    crate::webhook::screen_id_token(&request, &secrets.iter().collect::<Vec<_>>())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

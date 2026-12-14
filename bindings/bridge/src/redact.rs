@@ -12,8 +12,14 @@
 //!   "keys": { "sets": ["credentials"], "named": [], "holding": [], "ending": [] },
 //!   "shapes": [{ "name": "acme", "pattern": "acme_[a-z]{8}", "proof": "acme_abcdefgh" },
 //!              { "name": "account", "pattern": "account ([A-Z0-9 ]+)", "checksum": "iban" }],
-//!   "known": [{ "value": "hunter2", "name": "DATABASE" }] }
+//!   "known": [0, 1] }
 //! ```
+//!
+//! `known` names values this process holds, each the place of a secret
+//! handle among those the call is handed, as the `secret` module says, and
+//! reported under the secret's name: a value a redactor is told of crosses
+//! as text nowhere, and neither does one the values learned keep, nor one a
+//! gate looks for.
 //!
 //! `keys` may also be a list, for keys put together in an order of their
 //! own, each piece `{ "set": "credentials" }`, `{ "named": […] }`,
@@ -44,11 +50,11 @@ use lunarlight_clock::Clock;
 use lunarlight_redact::{
     Builder, Checksum, Keys, Leak, MOST_DEPTH, Report, RuleError, Shape, Spelling, TooMany,
 };
-use lunarlight_secret::{Secret, SecretText};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::failure::{Failure, read, written};
+use crate::secret::{Secret, Written, text, whole};
 
 /// What stands in place of what is removed, unless the rules name another:
 /// the marker of `lunarlight-secret`, as the engine's own default is.
@@ -66,7 +72,7 @@ pub(crate) struct Rules {
     keys: Option<GivenKeys>,
     shapes: Option<Vec<Given>>,
     #[serde(default)]
-    known: Vec<Known>,
+    known: Vec<usize>,
 }
 
 /// The keys whose values are removed: the sets and the words, or pieces in
@@ -148,38 +154,11 @@ struct GivenShape {
     checksum: Option<String>,
 }
 
-/// A value this process holds, and the name it is reported under.
-///
-/// `Deserialize` is derived for the value, which is held as a secret as soon
-/// as it is read and never written out.
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Known {
-    value: String,
-    name: Option<String>,
-}
-
-/// A piece of a text that was sent: as it is, or a secret.
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields, rename_all = "snake_case")]
-enum Piece {
-    Plain(String),
-    Secret(Known),
-}
-
-impl From<Known> for Secret<String> {
-    fn from(Known { value, name }: Known) -> Self {
-        match name {
-            Some(name) => Self::named(name, value),
-            None => Self::new(value),
-        }
-    }
-}
-
-/// The rules `rules` describe, before a redactor is made of them: a marker
-/// it cannot have is refused only then.
-fn builder(rules: &str) -> Result<Builder, Failure> {
-    built(read(rules)?)
+/// The rules `rules` describe, each value they know the one at its place
+/// in `secrets`, before a redactor is made of them: a marker it cannot have
+/// is refused only then.
+fn builder(rules: &str, secrets: &[&Secret]) -> Result<Builder, Failure> {
+    built(read(rules)?, secrets)
 }
 
 #[cfg(feature = "cassette")]
@@ -191,14 +170,15 @@ impl Rules {
     }
 }
 
-/// The rules `rules` read as, before a redactor is made of them.
+/// The rules `rules` read as, each value they know the one at its place in
+/// `secrets`, before a redactor is made of them.
 ///
 /// # Errors
 ///
 /// A [`Failure`] of kind `pattern` for a shape that cannot be made, and of
-/// kind `request` for a checksum there is none of or a place no shape ships
-/// at.
-pub(crate) fn built(rules: Rules) -> Result<Builder, Failure> {
+/// kind `request` for a checksum there is none of, a place no shape ships
+/// at, or a value the call was not handed or that is not UTF-8.
+pub(crate) fn built(rules: Rules, secrets: &[&Secret]) -> Result<Builder, Failure> {
     let mut builder = lunarlight_redact::Redactor::builder();
     if let Some(marker) = &rules.marker {
         builder = builder.marker(marker);
@@ -210,8 +190,8 @@ pub(crate) fn built(rules: Rules) -> Result<Builder, Failure> {
         let shapes = given.into_iter().map(made).collect::<Result<_, _>>()?;
         builder = builder.shapes(shapes);
     }
-    let known = rules.known.into_iter().map(Secret::from);
-    Ok(builder.known(known.collect()))
+    let known = rules.known.into_iter().map(|place| whole(secrets, place));
+    Ok(builder.known(known.collect::<Result<_, _>>()?))
 }
 
 fn keys(given: &GivenKeys) -> Keys {
@@ -342,14 +322,16 @@ fn failed(error: RuleError) -> Failure {
 pub struct Redactor(lunarlight_redact::Redactor);
 
 impl Redactor {
-    /// The redactor `rules` describe.
+    /// The redactor `rules` describe, each value they know the one at its
+    /// place in `secrets`.
     ///
     /// # Errors
     ///
     /// A [`Failure`] of the kind of the `RuleError`, `marker` or `pattern`,
-    /// or of kind `request` where `rules` is not JSON of the shape above.
-    pub fn new(rules: &str) -> Result<Self, Failure> {
-        builder(rules)?.build().map(Self).map_err(failed)
+    /// or of kind `request` where `rules` is not JSON of the shape above or
+    /// names a value it was not handed.
+    pub fn new(rules: &str, secrets: &[&Secret]) -> Result<Self, Failure> {
+        builder(rules, secrets)?.build().map(Self).map_err(failed)
     }
 
     /// `text` without what the rules match, and the report:
@@ -555,18 +537,20 @@ impl Stream {
 pub struct Gate(lunarlight_redact::Gate);
 
 impl Gate {
-    /// A gate for `secrets`, a JSON list of texts. A blank one is left out:
-    /// it is in every text.
+    /// A gate for each of `secrets`. A blank one is left out: it is in
+    /// every text.
     ///
     /// # Errors
     ///
-    /// A [`Failure`] of kind `request` where `secrets` is not a list of
-    /// texts, and of kind `known` where they are too many, or too long, to
-    /// be looked for at once.
-    pub fn new(secrets: &str) -> Result<Self, Failure> {
-        let given: Vec<String> = read(secrets)?;
-        let secrets: Vec<Secret<String>> = given.into_iter().map(Secret::new).collect();
-        lunarlight_redact::Gate::new(&secrets)
+    /// A [`Failure`] of kind `request` where a value is not UTF-8, and of
+    /// kind `known` where they are too many, or too long, to be looked for
+    /// at once.
+    pub fn new(secrets: &[&Secret]) -> Result<Self, Failure> {
+        let held = secrets
+            .iter()
+            .map(|secret| secret.text())
+            .collect::<Result<Vec<_>, _>>()?;
+        lunarlight_redact::Gate::new(&held)
             .map(Self)
             .map_err(failed)
     }
@@ -655,19 +639,21 @@ impl Alike {
 pub struct Learned(lunarlight_redact::Learned);
 
 impl Learned {
-    /// Values learned for a redactor of `rules`, none of them yet, each
-    /// left alone where it is shorter than `shortest` characters.
+    /// Values learned for a redactor of `rules`, each value they know the
+    /// one at its place in `secrets`, none learned yet, each left alone
+    /// where it is shorter than `shortest` characters.
     ///
     /// # Errors
     ///
     /// A [`Failure`] of kind `pattern` for a shape that cannot be made, and
-    /// of kind `request` where `rules` is not JSON of the shape above or
-    /// `shortest` is 0. A marker the redactor cannot have is refused when
-    /// one is asked for, as the engine refuses it.
-    pub fn new(rules: &str, shortest: u32) -> Result<Self, Failure> {
+    /// of kind `request` where `rules` is not JSON of the shape above,
+    /// names a value it was not handed, or `shortest` is 0. A marker the
+    /// redactor cannot have is refused when one is asked for, as the engine
+    /// refuses it.
+    pub fn new(rules: &str, shortest: u32, secrets: &[&Secret]) -> Result<Self, Failure> {
         let shortest = counted(shortest, "the shortest value")?;
         Ok(Self(lunarlight_redact::Learned::new(
-            builder(rules)?,
+            builder(rules, secrets)?,
             shortest,
         )))
     }
@@ -723,15 +709,15 @@ impl Learned {
         Self(self.0.clone().spelled())
     }
 
-    /// The secret `secret`, `{ "value", "name" }` as JSON, held for as long
-    /// as the process runs.
+    /// The secret `secret`, reported under its name, held for as long as
+    /// the process runs.
     ///
     /// # Errors
     ///
-    /// A [`Failure`] of kind `request` where `secret` is not of that shape.
-    /// It quotes nothing of it.
-    pub fn keep(&self, secret: &str) -> Result<(), Failure> {
-        self.0.keep(&self::secret(secret)?);
+    /// A [`Failure`] of kind `request` where its value is not UTF-8. It
+    /// quotes nothing of it.
+    pub fn keep(&self, secret: &Secret) -> Result<(), Failure> {
+        self.0.keep(&secret.text()?);
         Ok(())
     }
 
@@ -741,30 +727,26 @@ impl Learned {
     ///
     /// # Errors
     ///
-    /// A [`Failure`] of kind `request` where `secret` is not of that shape.
-    pub fn keep_until(&self, secret: &str, expires: f64) -> Result<(), Failure> {
-        let secret = self::secret(secret)?;
-        self.0.keep_until(&secret, instant(expires, Timestamp::MAX));
+    /// A [`Failure`] of kind `request` where its value is not UTF-8.
+    pub fn keep_until(&self, secret: &Secret, expires: f64) -> Result<(), Failure> {
+        self.0
+            .keep_until(&secret.text()?, instant(expires, Timestamp::MAX));
         Ok(())
     }
 
     /// Every secret of the text `text` held until it can no longer be
-    /// valid: a JSON list of `{ "plain": text }` and
-    /// `{ "secret": { "value", "name" } }`.
+    /// valid: a text as the `secret` module writes one, its pieces
+    /// `{ "plain": text }` and `{ "secret": <place> }`, each secret the one
+    /// at its place in `secrets`.
     ///
     /// # Errors
     ///
-    /// A [`Failure`] of kind `request` where `text` is not of that shape.
-    /// It quotes nothing of it.
-    pub fn sent(&self, text: &str) -> Result<(), Failure> {
-        let pieces: Vec<Piece> = read(text)?;
-        let text = pieces
-            .into_iter()
-            .fold(SecretText::default(), |text, piece| match piece {
-                Piece::Plain(plain) => text.and(plain),
-                Piece::Secret(secret) => text.and_secret(secret.into()),
-            });
-        self.0.sent(&text);
+    /// A [`Failure`] of kind `request` where `text` is not of that shape,
+    /// or names a secret it was not handed or one whose value is not
+    /// UTF-8. It quotes nothing of it.
+    pub fn sent(&self, text: &str, secrets: &[&Secret]) -> Result<(), Failure> {
+        let written: Written = read(text)?;
+        self.0.sent(&self::text(written, secrets)?);
         Ok(())
     }
 
@@ -883,16 +865,6 @@ fn instant(millis: f64, unread: Timestamp) -> Timestamp {
         })
 }
 
-/// The secret `given` holds, `{ "value", "name" }` as a known value is.
-///
-/// # Errors
-///
-/// A [`Failure`] of kind `request` where it is not JSON of that shape. The
-/// failure quotes nothing of it.
-fn secret(given: &str) -> Result<Secret<String>, Failure> {
-    read::<Known>(given).map(Secret::from)
-}
-
 /// `value` in the spelling named `spelling`.
 ///
 /// # Errors
@@ -922,13 +894,16 @@ pub fn spelled(spelling: &str, value: &str) -> Result<String, Failure> {
 /// none.
 #[must_use]
 pub fn spellings(value: &str, either_case: bool) -> String {
-    let secret = Secret::new(value.to_owned());
+    let secret = lunarlight_secret::Secret::new(value.to_owned());
     let spelled = if either_case {
         lunarlight_redact::spellings_in_either_case(&secret)
     } else {
         lunarlight_redact::spellings(&secret)
     };
-    let texts: Vec<&String> = spelled.iter().map(Secret::expose).collect();
+    let texts: Vec<&String> = spelled
+        .iter()
+        .map(lunarlight_secret::Secret::expose)
+        .collect();
     written(&texts)
 }
 

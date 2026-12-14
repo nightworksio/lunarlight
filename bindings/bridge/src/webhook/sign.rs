@@ -6,7 +6,9 @@
 //! ```
 //!
 //! `key` is `{ "secret", "id" }`, a shared key as the scheme writes its keys,
-//! or `{ "pem", "id" }`, the PEM of a private key, `at` is when it is signed,
+//! or `{ "pem", "id" }`, the PEM of a private key, each the place of a
+//! secret handle among those the call is handed, as the `secret` module
+//! says, so no key crosses as text; `at` is when it is signed,
 //! and `id` the delivery's own, for a scheme that signs one. The headers that
 //! sign it come back as a list of `[name, value]`.
 //!
@@ -17,12 +19,12 @@ use jiff::Timestamp;
 use lunarlight_crypto::PrivateKey;
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_rand::{Random, RandomError};
-use lunarlight_secret::Secret;
 use lunarlight_webhook::{Key, Outgoing, SendingKey, Sent, Unsigned, sign as signed};
 use serde::Deserialize;
 
 use super::{Own, at_once, chosen};
 use crate::failure::{Failure, read, written};
+use crate::secret::{Secret, whole};
 
 /// A delivery to sign, as JSON describes it.
 #[derive(Deserialize)]
@@ -37,23 +39,25 @@ struct Signing {
     url: Option<String>,
 }
 
-/// The key a delivery is signed with, held as a secret as soon as it is
-/// read.
+/// The key a delivery is signed with: the place of its secret among those
+/// the call is handed.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, untagged)]
 enum Sending {
-    Shared { secret: String, id: Option<String> },
-    Private { pem: String, id: Option<String> },
+    Shared { secret: usize, id: Option<String> },
+    Private { pem: usize, id: Option<String> },
 }
 
 /// The headers that sign the delivery `request` describes, whose body is
-/// `body`, as a list of `[name, value]` in JSON.
+/// `body`, with the key at its place in `secrets`, as a list of
+/// `[name, value]` in JSON.
 ///
 /// # Errors
 ///
 /// A [`Failure`] of the kind of the refusal to sign, or of kind `request`
-/// where `request` cannot be read, names no vendor there is, or names none.
-pub fn sign(request: &str, body: &[u8]) -> Result<String, Failure> {
+/// where `request` cannot be read, names no vendor there is, names none,
+/// or names a key it was not handed or one whose value is not UTF-8.
+pub fn sign(request: &str, body: &[u8], secrets: &[&Secret]) -> Result<String, Failure> {
     let signing: Signing = read(request)?;
     let scheme = chosen(signing.vendor.as_deref(), signing.scheme.as_ref())?;
     let mut outgoing = Outgoing::new(body, signing.at);
@@ -66,7 +70,7 @@ pub fn sign(request: &str, body: &[u8]) -> Result<String, Failure> {
     let signer = RustCrypto::new(Unneeded);
     let headers = match signing.key {
         Sending::Shared { secret, id } => {
-            let key = Key::new(Secret::new(secret));
+            let key = Key::new(whole(secrets, secret)?);
             let key = match id {
                 Some(id) => key.with_id(id),
                 None => key,
@@ -79,8 +83,9 @@ pub fn sign(request: &str, body: &[u8]) -> Result<String, Failure> {
         Sending::Private { pem, id } => {
             // A key that cannot be read signs nothing, as the packages' own
             // code says of it.
-            let private = PrivateKey::from_pem(&Secret::new(pem))
-                .map_err(|_| unsigned(Unsigned::UnusableKey))?;
+            let pem = whole(secrets, pem)?;
+            let private =
+                PrivateKey::from_pem(&pem).map_err(|_| unsigned(Unsigned::UnusableKey))?;
             at_once(
                 signed(
                     &signer,

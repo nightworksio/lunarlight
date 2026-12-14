@@ -21,12 +21,16 @@
 //!
 //! A connection is judged as a dial, `{ "host", "port", "tls", "held" }`,
 //! or as a WebSocket's handshake, `{ "url", "headers", "cleartext",
-//! "held" }`, whose headers are `[name, text]` pairs, a credential among
-//! them a secret handle; `held` is the addresses it is held to already, or
-//! `null`. What passed answers `{ "host" | "url", "addresses" }`: the host
-//! or the URL as the connection is made to it, so every client reads the
-//! same host in it, and the addresses it may be made to and nothing else,
-//! or `null` where the policy holds it to none.
+//! "held" }`, whose URL is a text and whose headers are `[name, text]`
+//! pairs, each text plain or in pieces, a credential among them, such as
+//! the `?token=` of a URL, a secret handle; `held` is the addresses it is
+//! held to already, or `null`. What passed answers `{ "host" | "url",
+//! "addresses" }`: the host or the URL as the connection is made to it, so
+//! every client reads the same host in it, and the addresses it may be made
+//! to and nothing else, or `null` where the policy holds it to none. A URL
+//! is answered as it was handed in: plain where it holds no secret, and
+//! otherwise in pieces, each secret by its place, so none crosses back as
+//! text.
 //!
 //! Where a name is looked up, the host's resolver is asked:
 //!
@@ -46,13 +50,14 @@ use std::sync::Arc;
 
 use lunarlight_egress::outward::Inward;
 use lunarlight_egress::{Egress as Judge, Hosts, Outward, Resolver, SpecialUse, Unresolved};
+use lunarlight_secret::{SecretText, Segment};
 use lunarlight_socket::{Dial, Handshake};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::failure::{Failure, read, written};
 use crate::secret::{Secret, Written, text};
-use crate::task::{Answer, Desk, Step, suspended};
+use crate::task::{Declined, Desk, Step, suspended};
 
 /// A policy as a host writes one.
 #[derive(Deserialize)]
@@ -102,7 +107,7 @@ struct Dialed {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Opened {
-    url: String,
+    url: Written,
     #[serde(default)]
     headers: Vec<(String, Written)>,
     #[serde(default)]
@@ -189,9 +194,10 @@ impl Egress {
     }
 
     /// The handshake `handshake` writes, as the policy lets it be sent,
-    /// each secret of its headers the one at its place in `secrets`:
-    /// `{ "url", "addresses" }`. A name is looked up as [`dialing`] looks
-    /// one up.
+    /// each secret of its URL and its headers the one at its place in
+    /// `secrets`: `{ "url", "addresses" }`, the URL written as it was
+    /// given, plain or in pieces with each secret by its place. A name is
+    /// looked up as [`dialing`] looks one up.
     ///
     /// It is done with a [`Failure`] of the kind the policy refuses it for,
     /// `cleartext` among them where a socket that is not secured would send
@@ -206,28 +212,29 @@ impl Egress {
             Ok(handshake) => handshake,
             Err(failure) => return Step::Done(Err(failure)),
         };
+        let handed: Vec<Secret> = secrets.iter().map(|&secret| secret.clone()).collect();
         let desk = Arc::new(Desk::default());
         let judge = Judge::new((), Asked(Arc::clone(&desk)), self.0.clone());
         suspended(desk, async move {
             let sent = judge.opening(handshake).await.map_err(|why| refusal(&why))?;
-            let url = sent.url.expose();
-            Ok(written(
-                &json!({ "url": url.as_str(), "addresses": shown(sent.addresses.as_deref()) }),
-            ))
+            Ok(written(&json!({
+                "url": pieces(&sent.url, &handed),
+                "addresses": shown(sent.addresses.as_deref()),
+            })))
         })
     }
 }
 
-/// The handshake `handshake` writes, each secret of its headers taken from
-/// `secrets`.
+/// The handshake `handshake` writes, each secret of its URL and its headers
+/// taken from `secrets`.
 ///
 /// # Errors
 ///
-/// A [`Failure`] of kind `request` where it is not JSON of its shape, or a
-/// header names a secret it was not handed.
+/// A [`Failure`] of kind `request` where it is not JSON of its shape, or
+/// its URL or a header names a secret it was not handed.
 fn opened(handshake: &str, secrets: &[&Secret]) -> Result<Handshake, Failure> {
     let given: Opened = read(handshake)?;
-    let mut handshake = Handshake::new(given.url.as_str());
+    let mut handshake = Handshake::new(text(given.url, secrets)?);
     for (name, value) in given.headers {
         handshake = handshake.header(&name, text(value, secrets)?);
     }
@@ -236,6 +243,26 @@ fn opened(handshake: &str, secrets: &[&Secret]) -> Result<Handshake, Failure> {
     }
     handshake.addresses = given.held;
     Ok(handshake)
+}
+
+/// `text` as a request writes a text: plain where it holds no secret, and
+/// otherwise its pieces, each secret by its place among `handed`. A secret
+/// none of them is, which no handshake holds, is written as its redaction.
+fn pieces(text: &SecretText, handed: &[Secret]) -> Value {
+    if !text.holds_secret() {
+        return Value::String(text.expose().as_str().to_owned());
+    }
+    let pieces = text.segments().iter().map(|segment| match segment {
+        Segment::Plain(plain) => json!({ "plain": plain }),
+        Segment::Secret(held) => handed
+            .iter()
+            .position(|secret| secret.text().is_ok_and(|own| &own == held))
+            .map_or_else(
+                || json!({ "plain": held.redacted() }),
+                |place| json!({ "secret": place }),
+            ),
+    });
+    Value::Array(pieces.collect())
 }
 
 /// Why a connection may not be made, as the host is told it: the kind,
@@ -261,18 +288,16 @@ impl Resolver for Asked {
         host: &str,
     ) -> impl Future<Output = Result<Vec<IpAddr>, Unresolved>> + Send {
         let question = json!({ "port": "resolver", "call": "addresses", "host": host });
-        let asking = self.0.ask(written(&question));
-        let desk = Arc::clone(&self.0);
+        let asking = self
+            .0
+            .call::<Vec<IpAddr>>(&question, "a resolver answers a list of addresses");
         async move {
-            match asking.await {
-                Answer::Ok(found) => serde_json::from_value(found).map_err(|_| {
-                    desk.unreadable("a resolver answers a list of addresses");
-                    Unresolved::new("the resolver's answer cannot be read")
-                }),
-                Answer::Error(kind) => Err(Unresolved::new(format_args!(
-                    "the host's resolver answered {kind}"
-                ))),
-            }
+            asking.await.map_err(|declined| match declined {
+                Declined::Unreadable => Unresolved::new("the resolver's answer cannot be read"),
+                Declined::Kind(kind) => {
+                    Unresolved::new(format_args!("the host's resolver answered {kind}"))
+                }
+            })
         }
     }
 }
@@ -397,6 +422,21 @@ mod tests {
         let user = json!({ "url": "wss://someone@a.example/" });
         let refused = done(anywhere.opening(&user.to_string(), &[])).unwrap_err();
         assert_eq!(refused.kind, "addressed");
+        let keyed = json!({ "url": [{ "plain": "wss://10.0.0.1/?token=" }, { "secret": 1 }] });
+        let other = Secret::new(b"other", None);
+        let answer = done(anywhere.opening(&keyed.to_string(), &[&other, &token])).unwrap();
+        assert_eq!(
+            serde_json::from_str::<Value>(&answer).unwrap(),
+            json!({ "addresses": null, "url": [{ "plain": "wss://10.0.0.1/?token=" }, { "secret": 1 }] })
+        );
+        let stray = SecretText::plain("wss://a/?t=")
+            .and_secret(lunarlight_secret::Secret::named("T", "x"));
+        assert_eq!(
+            pieces(&stray, &[other]),
+            json!([{ "plain": "wss://a/?t=" }, { "plain": "[REDACTED:T]" }])
+        );
+        let refused = done(anywhere.opening(&keyed.to_string(), &[])).unwrap_err();
+        assert_eq!(refused.kind, "request");
         let looked = json!({ "url": "wss://api.out-there/chat" });
         let standard = policy(&json!({}));
         let answer = looked_up(

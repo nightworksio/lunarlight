@@ -7,12 +7,20 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::task::{Context, Poll};
 
 use lunarlight_port::{Boxed, poll_once};
+use serde::de::DeserializeOwned;
+use serde_json::Value;
 
 use super::{Answer, Machine, Ran, Step, step};
-use crate::failure::Failure;
+use crate::failure::{Failure, written};
 
 /// Where a port the engine awaits leaves its question, and finds the
 /// host's answer.
+///
+/// A desk holds one question at a time: the host is asked one question at
+/// each step, and its answer is taken by the call that asked it. An engine
+/// that awaited two calls of its ports at once would have one question put
+/// over the other and the answer to one taken by the other, so a second
+/// question put while one is outstanding ends the operation instead.
 #[derive(Default)]
 pub(crate) struct Desk(Mutex<Held>);
 
@@ -21,8 +29,19 @@ pub(crate) struct Desk(Mutex<Held>);
 struct Held {
     asked: Option<String>,
     answered: Option<Answer>,
-    /// Why an answer could not be read as what its port answers.
-    unreadable: Option<Failure>,
+    /// Why the operation fails whatever its engine makes of it: an answer
+    /// that could not be read as what its port answers, or a question put
+    /// while another was outstanding.
+    failed: Option<Failure>,
+}
+
+/// Why a port's call has no answer it can use.
+pub(crate) enum Declined {
+    /// The host answered, and its answer cannot be read as what the port
+    /// answers: the operation fails as a request whatever comes of it.
+    Unreadable,
+    /// The host's port refused or failed, by this kind.
+    Kind(String),
 }
 
 impl Desk {
@@ -40,6 +59,27 @@ impl Desk {
         }
     }
 
+    /// What the host answers `question`, read as what its port answers,
+    /// which `expected` says: the one way each port asks the host and
+    /// reads its answer.
+    pub(crate) fn call<T: DeserializeOwned + Send + 'static>(
+        self: &Arc<Self>,
+        question: &Value,
+        expected: &'static str,
+    ) -> impl Future<Output = Result<T, Declined>> + Send + 'static {
+        let asking = self.ask(written(question));
+        let desk = Arc::clone(self);
+        async move {
+            match asking.await {
+                Answer::Ok(given) => serde_json::from_value(given).map_err(|_| {
+                    desk.unreadable(expected);
+                    Declined::Unreadable
+                }),
+                Answer::Error(kind) => Err(Declined::Kind(kind)),
+            }
+        }
+    }
+
     /// That the answer could not be read as what its port answers, which
     /// `expected` says: the operation fails as a request, whatever the
     /// engine makes of the port's failure.
@@ -48,7 +88,7 @@ impl Desk {
             Failure::REQUEST,
             format_args!("the answer cannot be read: {expected}"),
         );
-        self.held().unreadable.get_or_insert(failure);
+        self.held().failed.get_or_insert(failure);
     }
 }
 
@@ -68,7 +108,15 @@ impl Future for Asking {
             return Poll::Ready(answer);
         }
         if let Some(question) = asking.question.take() {
-            held.asked = Some(question);
+            if held.asked.is_some() {
+                // A second question at once would be put over the first.
+                held.failed.get_or_insert(Failure::new(
+                    Failure::UNANSWERED,
+                    "the engine asked a second question before the first was answered",
+                ));
+            } else {
+                held.asked = Some(question);
+            }
         }
         Poll::Pending
     }
@@ -88,16 +136,21 @@ impl<T> Machine<T> for Suspended<T> {
         let polled = poll_once(self.running.as_mut());
         let mut held = self.desk.held();
         match polled {
-            Poll::Ready(done) => Ran::Done(held.unreadable.take().map_or(done, Err)),
-            Poll::Pending => held.asked.take().map_or_else(
-                || {
-                    Ran::Done(Err(Failure::new(
-                        Failure::UNANSWERED,
-                        "the engine waited for an answer the bridge never gives",
-                    )))
-                },
-                Ran::Asks,
-            ),
+            Poll::Ready(done) => Ran::Done(held.failed.take().map_or(done, Err)),
+            Poll::Pending => {
+                if let Some(failed) = held.failed.take() {
+                    return Ran::Done(Err(failed));
+                }
+                held.asked.take().map_or_else(
+                    || {
+                        Ran::Done(Err(Failure::new(
+                            Failure::UNANSWERED,
+                            "the engine waited for an answer the bridge never gives",
+                        )))
+                    },
+                    Ran::Asks,
+                )
+            }
         }
     }
 }
@@ -161,6 +214,18 @@ mod tests {
     }
 
     #[test]
+    fn a_step_turned_is_answered_as_it_was_and_done_with_its_answer_turned() {
+        let task = asked(adding().map(|sum| sum.saturating_mul(10)));
+        let task = asked(task.answer(r#"{ "ok": 2 }"#));
+        assert_eq!(done(task.answer(r#"{ "ok": 3 }"#)), Ok(50));
+        let failed = asked(adding().map(|sum| sum.to_string()));
+        let failure = done(failed.answer(r#"{ "error": "down" }"#)).unwrap_err();
+        assert_eq!(failure.kind, "refused");
+        let at_once = suspended(Arc::new(Desk::default()), std::future::ready(Ok(4)));
+        assert_eq!(done(at_once.map(|four: i32| four.saturating_add(1))), Ok(5));
+    }
+
+    #[test]
     fn a_port_that_failed_is_the_engines_to_answer_and_its_words_are_not_kept() {
         let failure = done(asked(adding()).answer(r#"{ "error": "unreachable" }"#));
         assert_eq!(failure.unwrap_err().kind, "refused");
@@ -183,6 +248,62 @@ mod tests {
             let failure = done(asked(adding()).answer(unread)).unwrap_err();
             assert_eq!(failure.kind, "request", "{unread}");
         }
+    }
+
+    #[test]
+    fn a_second_question_while_one_is_outstanding_ends_the_operation() {
+        let desk = Arc::new(Desk::default());
+        let both = {
+            let desk = Arc::clone(&desk);
+            async move {
+                let first = desk.call::<i64>(&json!({ "port": "numbers", "call": "first" }), "a number");
+                let second =
+                    desk.call::<i64>(&json!({ "port": "numbers", "call": "second" }), "a number");
+                let mut first = Box::pin(first);
+                let mut second = Box::pin(second);
+                // Each is polled once, as a join of the two would poll them.
+                let _ = poll_once(first.as_mut());
+                let _ = poll_once(second.as_mut());
+                Ok::<i64, Failure>(0)
+            }
+        };
+        let failure = done(suspended(desk, async move {
+            both.await?;
+            std::future::pending::<()>().await;
+            Ok(0)
+        }))
+        .unwrap_err();
+        assert_eq!(
+            (failure.kind, failure.message.as_str()),
+            (
+                "unanswered",
+                "the engine asked a second question before the first was answered"
+            )
+        );
+    }
+
+    #[test]
+    fn a_call_reads_the_answer_as_its_port_answers_or_declines() {
+        let asking = |desk: Arc<Desk>| async move {
+            match desk.call::<i64>(&json!({ "port": "numbers", "call": "one" }), "a number").await {
+                Ok(number) => Ok(number),
+                Err(Declined::Unreadable) => Err(Failure::new("refused", "unreadable")),
+                Err(Declined::Kind(kind)) => Err(Failure::new("refused", kind)),
+            }
+        };
+        let step = |desk: Arc<Desk>| suspended(Arc::clone(&desk), asking(desk));
+        let task = asked(step(Arc::new(Desk::default())));
+        assert_eq!(task.question(), r#"{"call":"one","port":"numbers"}"#);
+        assert_eq!(done(task.answer(r#"{ "ok": 7 }"#)), Ok(7));
+        let declined = asked(step(Arc::new(Desk::default())));
+        let failure = done(declined.answer(r#"{ "error": "down" }"#)).unwrap_err();
+        assert_eq!((failure.kind, failure.message.as_str()), ("refused", "down"));
+        let unread = asked(step(Arc::new(Desk::default())));
+        let failure = done(unread.answer(r#"{ "ok": "seven" }"#)).unwrap_err();
+        assert_eq!(
+            (failure.kind, failure.message.as_str()),
+            ("request", "the answer cannot be read: a number")
+        );
     }
 
     #[test]

@@ -4,10 +4,15 @@
 //! ```text
 //! { "vendor": "stripe",
 //!   "headers": [["stripe-signature", "t=…,v1=…"]],
-//!   "keys": [{ "secret": "whsec_…", "id": "2026" }],
+//!   "keys": [{ "secret": 0, "id": "2026" }],
 //!   "now": "2026-01-01T00:00:00Z",
 //!   "method": "POST", "url": "https://example.com/hook" }
 //! ```
+//!
+//! Every credential a request names is a secret handle the call is handed,
+//! named by its place among them, as the `secret` module says: a key is
+//! `{ "secret": <place> }`, and a header's value is a text, plain or in
+//! pieces, so a bearer token is `[{ "plain": "Bearer " }, { "secret": 0 }]`.
 //!
 //! `scheme` stands in place of `vendor` for a scheme of one's own:
 //! `{ "kind": "body", "header", "prefix", "hash": "sha1" | "sha256",
@@ -75,7 +80,6 @@ use lunarlight_clock::Clock;
 use lunarlight_crypto::JwkSet;
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_http::Headers;
-use lunarlight_secret::Secret;
 use lunarlight_webhook::{
     Encoding, Hash, Key, Keys, Refused, Scheme, Seen, SeenError, Sent, Timing, openid,
     vendors as catalogue, verify_sent,
@@ -84,7 +88,8 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::failure::{Failure, read, written};
-use crate::task::{Answer, Desk, Step, suspended};
+use crate::secret::{Secret, Written, text, whole};
+use crate::task::{Declined, Desk, Step, suspended};
 
 /// What every signature is checked with: the pure implementation of the
 /// ports, taking an RSA key from the size every implementation of the
@@ -132,7 +137,7 @@ struct Delivery {
     vendor: Option<String>,
     scheme: Option<Own>,
     #[serde(default)]
-    headers: Vec<(String, String)>,
+    headers: Vec<(String, Written)>,
     #[serde(default)]
     keys: Vec<Given>,
     now: Timestamp,
@@ -173,11 +178,11 @@ enum Encoded {
     Base64,
 }
 
-/// A key, held as a secret as soon as it is read.
+/// A key: the place of its secret among those the call is handed.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Given {
-    secret: String,
+    secret: usize,
     id: Option<String>,
 }
 
@@ -186,7 +191,7 @@ struct Given {
 #[serde(deny_unknown_fields)]
 struct Pushed {
     #[serde(default)]
-    headers: Vec<(String, String)>,
+    headers: Vec<(String, Written)>,
     jwks: Value,
     audience: String,
     email: String,
@@ -200,27 +205,29 @@ pub fn vendors() -> String {
     written(&catalogue::ALL.iter().map(Scheme::name).collect::<Vec<_>>())
 }
 
-/// Verifies the delivery `request` describes, whose body is `body`.
+/// Verifies the delivery `request` describes, whose body is `body`, each
+/// secret it names the one at its place in `secrets`.
 ///
 /// # Errors
 ///
 /// A [`Failure`] of the kind of the refusal, or of kind `request` where
-/// `request` cannot be read, names no vendor there is, or names none.
-pub fn verify(request: &str, body: &[u8]) -> Result<Verified, Failure> {
+/// `request` cannot be read, names no vendor there is, names none, or
+/// names a secret it was not handed or one whose value is not UTF-8.
+pub fn verify(request: &str, body: &[u8], secrets: &[&Secret]) -> Result<Verified, Failure> {
     let delivery: Delivery = read(request)?;
     let scheme = chosen(delivery.vendor.as_deref(), delivery.scheme.as_ref())?;
-    let headers = Headers::received(delivery.headers);
+    let headers = arrived(delivery.headers, secrets)?;
     let keys: Keys = delivery
         .keys
         .into_iter()
         .map(|Given { secret, id }| {
-            let key = Key::new(Secret::new(secret));
-            match id {
+            let key = Key::new(whole(secrets, secret)?);
+            Ok(match id {
                 Some(id) => key.with_id(id),
                 None => key,
-            }
+            })
         })
-        .collect();
+        .collect::<Result<_, Failure>>()?;
     let (crypto, clock) = (verifier(), At(delivery.now));
     let verified = match delivery.method.as_deref().zip(delivery.url.as_deref()) {
         Some((method, url)) => {
@@ -286,15 +293,34 @@ fn scheme(given: &Own) -> Scheme<'_> {
     }
 }
 
-/// Verifies the token pushed with the delivery `request` describes.
+/// The headers `given` writes, held as a message arrived with them, each
+/// secret of their values taken from `secrets`.
+///
+/// # Errors
+///
+/// A [`Failure`] of kind `request` where a value names a secret the call
+/// was not handed, or one whose value is not UTF-8.
+pub(crate) fn arrived(
+    given: Vec<(String, Written)>,
+    secrets: &[&Secret],
+) -> Result<Headers, Failure> {
+    let headers = given
+        .into_iter()
+        .map(|(name, value)| Ok((name, text(value, secrets)?.expose().as_str().to_owned())))
+        .collect::<Result<Vec<_>, Failure>>()?;
+    Ok(Headers::received(headers))
+}
+
+/// Verifies the token pushed with the delivery `request` describes, each
+/// secret of its headers the one at its place in `secrets`.
 ///
 /// # Errors
 ///
 /// A [`Failure`] of the kind of the refusal, or of kind `request` where
-/// `request` cannot be read.
-pub fn verify_token(request: &str) -> Result<Verified, Failure> {
+/// `request` cannot be read or names a secret it was not handed.
+pub fn verify_token(request: &str, secrets: &[&Secret]) -> Result<Verified, Failure> {
     let pushed: Pushed = read(request)?;
-    let headers = Headers::received(pushed.headers);
+    let headers = arrived(pushed.headers, secrets)?;
     let keys = JwkSet::read(pushed.jwks.to_string().as_bytes())
         .map_err(|error| refusal(&Refused::from(error)))?;
     let mut expected = openid::Expected::google(&pushed.audience, &pushed.email);
@@ -398,17 +424,12 @@ impl Seen for Asked {
             "id": id,
             "until": until.to_string(),
         });
-        let asking = self.0.ask(written(&question));
-        let desk = Arc::clone(&self.0);
+        let asking = self.0.call::<bool>(&question, "a store answers true or false");
         async move {
-            match asking.await {
-                Answer::Ok(Value::Bool(new)) => Ok(new),
-                Answer::Ok(_) => {
-                    desk.unreadable("a store answers true or false");
-                    Err(SeenError::new("the store's answer cannot be read"))
-                }
-                Answer::Error(_) => Err(SeenError::new("the store did not answer")),
-            }
+            asking.await.map_err(|declined| match declined {
+                Declined::Unreadable => SeenError::new("the store's answer cannot be read"),
+                Declined::Kind(_) => SeenError::new("the store did not answer"),
+            })
         }
     }
 }
@@ -531,8 +552,18 @@ mod tests {
 
     const NOW: &str = "2026-01-01T00:00:00Z";
 
+    /// The key every delivery here is verified with, lent at place 0.
+    fn key() -> Secret {
+        Secret::new(b"key", None)
+    }
+
+    /// `request` verified with [`key`].
+    fn verified(request: &str, body: &[u8]) -> Result<Verified, Failure> {
+        verify(request, body, &[&key()])
+    }
+
     fn request(fields: &Value) -> String {
-        let mut request = json!({ "headers": [], "keys": [{ "secret": "key" }], "now": NOW });
+        let mut request = json!({ "headers": [], "keys": [{ "secret": 0 }], "now": NOW });
         for (name, value) in fields.as_object().unwrap() {
             request[name] = value.clone();
         }
@@ -540,7 +571,7 @@ mod tests {
     }
 
     fn kind(fields: &Value, body: &[u8]) -> &'static str {
-        verify(&request(fields), body).unwrap_err().kind
+        verified(&request(fields), body).unwrap_err().kind
     }
 
     #[test]
@@ -587,7 +618,7 @@ mod tests {
         ] {
             let mut request: Value = serde_json::from_str(&request(&fields)).unwrap();
             request["headers"] = json!([["x-sig", signature]]);
-            let verified = verify(&request.to_string(), b"a").unwrap();
+            let verified = verified(&request.to_string(), b"a").unwrap();
             let proven: Value = serde_json::from_str(&verified.proven()).unwrap();
             assert_eq!(
                 (&proven["scheme"], &proven["proof"]),
@@ -598,8 +629,16 @@ mod tests {
         let mut request: Value = serde_json::from_str(&request(&token)).unwrap();
         request["headers"] = json!([["x-token", "key"]]);
         assert_eq!(
-            verify(&request.to_string(), b"").unwrap().proven(),
+            verified(&request.to_string(), b"").unwrap().proven(),
             r#"{"id":null,"proof":"presented","scheme":"x-token","until":null}"#
+        );
+        // The token presented in a header is lent as a handle as well.
+        request["headers"] = json!([["x-token", [{ "secret": 0 }]]]);
+        assert!(verified(&request.to_string(), b"").is_ok());
+        request["headers"] = json!([["x-token", [{ "secret": 1 }]]]);
+        assert_eq!(
+            verified(&request.to_string(), b"").unwrap_err().kind,
+            "request"
         );
     }
 
@@ -608,7 +647,7 @@ mod tests {
         let until = |fields: &Value, header: [&str; 2]| {
             let mut delivery: Value = serde_json::from_str(&request(fields)).unwrap();
             delivery["headers"] = json!([header]);
-            let verified = verify(&delivery.to_string(), b"a").unwrap();
+            let verified = verified(&delivery.to_string(), b"a").unwrap();
             serde_json::from_str::<Value>(&verified.proven()).unwrap()["until"].clone()
         };
         // HMAC-SHA256 of "1767225600.a" under "key", as Stripe signs it.
@@ -637,7 +676,7 @@ mod tests {
                 "x-sig",
                 "t=1767225600,sha256=0f196ff4496e4f8c3fced4a087407b5905f8c44d70ad356ea5b3ec690318f14f"
             ]]);
-            verify(&request.to_string(), b"a").map(|verified| verified.proven())
+            verified(&request.to_string(), b"a").map(|verified| verified.proven())
         };
         assert!(labelled(json!("sha256")).is_ok());
         assert_eq!(labelled(json!("v1")).unwrap_err().kind, "malformed");
@@ -650,12 +689,17 @@ mod tests {
     fn a_key_with_an_id_and_an_address_are_handed_on() {
         let fields = json!({
             "vendor": "twilio",
-            "keys": [{ "secret": "key", "id": "one" }],
+            "keys": [{ "secret": 0, "id": "one" }],
             "method": "POST",
             "url": "https://example.com/hook",
         });
         assert_eq!(kind(&fields, b""), "missing");
         assert_eq!(kind(&json!({ "vendor": "twilio" }), b""), "unaddressed");
+        // A key is a handle, and one the call was not handed is refused.
+        let unhanded = request(&json!({ "vendor": "twilio", "keys": [{ "secret": 1 }] }));
+        assert_eq!(verified(&unhanded, b"").unwrap_err().kind, "request");
+        let written = request(&json!({ "vendor": "twilio", "keys": [{ "secret": "key" }] }));
+        assert_eq!(verified(&written, b"").unwrap_err().kind, "request");
     }
 
     #[test]
@@ -665,21 +709,21 @@ mod tests {
                 .to_string()
         };
         assert_eq!(
-            verify_token(&pushed(json!({ "keys": [] })))
+            verify_token(&pushed(json!({ "keys": [] })), &[])
                 .unwrap_err()
                 .kind,
             "malformed"
         );
         assert_eq!(
-            verify_token(&pushed(json!([]))).unwrap_err().kind,
+            verify_token(&pushed(json!([])), &[]).unwrap_err().kind,
             "unusable_key"
         );
-        assert_eq!(verify_token("{}").unwrap_err().kind, "request");
+        assert_eq!(verify_token("{}", &[]).unwrap_err().kind, "request");
         // A token from an issuer of one's own is read against its names.
         let issued = |issuers: Value| {
             let mut request: Value = serde_json::from_str(&pushed(json!({ "keys": [] }))).unwrap();
             request["issuers"] = issuers;
-            verify_token(&request.to_string()).unwrap_err().kind
+            verify_token(&request.to_string(), &[]).unwrap_err().kind
         };
         assert_eq!(issued(json!(["https://issuer.example"])), "malformed");
         assert_eq!(issued(json!("one")), "request");
@@ -687,7 +731,7 @@ mod tests {
 
     #[test]
     fn a_refusal_says_what_it_is_about_and_the_issuers_keys_are_checked_alone() {
-        let missing = verify(&request(&json!({ "vendor": "github" })), b"").unwrap_err();
+        let missing = verified(&request(&json!({ "vendor": "github" })), b"").unwrap_err();
         assert_eq!(missing.kind, "missing");
         assert!(missing.detail["what"].is_string());
         let late = refusal(&Refused::Unidentified);
@@ -721,7 +765,7 @@ mod tests {
             "stripe-signature",
             "t=1767225600,v1=0f196ff4496e4f8c3fced4a087407b5905f8c44d70ad356ea5b3ec690318f14f"
         ]]);
-        verify(&request.to_string(), b"a").unwrap()
+        verified(&request.to_string(), b"a").unwrap()
     }
 
     #[test]
@@ -768,7 +812,7 @@ mod tests {
         let token = json!({ "scheme": { "kind": "token", "header": "x-token" } });
         let mut request: Value = serde_json::from_str(&request(&token)).unwrap();
         request["headers"] = json!([["x-token", "key"]]);
-        let presented = verify(&request.to_string(), b"").unwrap();
+        let presented = verified(&request.to_string(), b"").unwrap();
         assert_eq!(done(presented.once(NOW)).unwrap_err().kind, "unidentified");
     }
 

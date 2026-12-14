@@ -24,9 +24,11 @@
 //! or `{ "base64": "…" }`, or left out where there is none, and `sealed`
 //! is whether it carries a secret, so that it is not recorded. A response
 //! answers `{ "status", "headers", "body" }`, its headers `[name, value]`
-//! pairs and its body `{ "text": "…" }`, `{ "base64": "…" }` where it is
-//! not UTF-8, or `null` where it was not kept. A request that went
-//! unanswered is a [`Failure`] of the way it went unanswered:
+//! pairs as they were answered, as [`Cassette::exchanges`] writes them, and
+//! its body `{ "text": "…" }`, `{ "base64": "…" }` where it is not UTF-8,
+//! or `null` where it was not kept: a replay answers what the cassette
+//! holds, and a recorder what the host's own client answered. A request
+//! that went unanswered is a [`Failure`] of the way it went unanswered:
 //! `unsendable`, `refused`, `unconnected`, `broken` or `timed_out`.
 //!
 //! A scrub is written as JSON, each part of it left out for what ships:
@@ -68,8 +70,8 @@ use serde_json::{Value, json};
 
 use crate::failure::{Failure, read, written};
 use crate::redact::{Read, Rules, built};
-use crate::secret::{Secret, Written, text};
-use crate::task::{Answer, Desk, Step, suspended};
+use crate::secret::{Secret, Written, handed, text};
+use crate::task::{Declined, Desk, Step, suspended};
 
 /// The methods a request is sent with, as HTTP spells them.
 const METHODS: [Method; 6] = [
@@ -234,15 +236,7 @@ struct Renumbering {
 ///
 /// As [`Cassette::scrubbed`], but for the refusals of the scrub itself.
 fn scrubbing(given: Scrubbing, secrets: &[&Secret]) -> Result<Scrub, Failure> {
-    let handed = |place: usize| {
-        let secret = secrets.get(place).ok_or_else(|| {
-            Failure::new(
-                Failure::REQUEST,
-                format_args!("the scrub names the secret at {place}, which it was not handed"),
-            )
-        })?;
-        secret.text()
-    };
+    let handed = |place: usize| handed(secrets, place)?.text();
     let mut scrub = Scrub::default();
     if let Some(rules) = given.rules {
         if rules.knows() {
@@ -251,7 +245,7 @@ fn scrubbing(given: Scrubbing, secrets: &[&Secret]) -> Result<Scrub, Failure> {
                 "a scrub's rules know no values: each secret is a handle `knowing` names",
             ));
         }
-        scrub = scrub.redacting(built(rules)?);
+        scrub = scrub.redacting(built(rules, &[])?);
     }
     let known = given.knowing.into_iter().map(handed);
     scrub = scrub.knowing(known.collect::<Result<Vec<_>, _>>()?);
@@ -336,12 +330,15 @@ fn request(sent: &str, secrets: &[&Secret]) -> Result<Request, Failure> {
     Ok(request)
 }
 
-/// `response` as the host is answered it.
+/// `response` as the host is answered it: each header as it was answered,
+/// for a replay as the cassette holds it and for a recorder as the host's
+/// client gave it, which is what the code under test reads. What a
+/// recording hands over is scrubbed apart from this.
 fn answered(response: &Response) -> String {
     let headers: Vec<(&str, String)> = response
         .headers
         .iter()
-        .map(|(name, value)| (name.as_str(), value.redacted()))
+        .map(|(name, value)| (name.as_str(), value.expose().as_str().to_owned()))
         .collect();
     let body = response.body.as_deref().map(|bytes| {
         from_utf8(bytes).map_or_else(
@@ -460,8 +457,8 @@ impl Replay {
                 .map(|response| answered(&response))
                 .map_err(|error| unanswered(&error)),
             Poll::Pending => Err(Failure::new(
-                Failure::FAULT,
-                "a replay answered later than at once",
+                Failure::UNANSWERED,
+                "the engine waited for an answer the bridge never gives",
             )),
         }
     }
@@ -571,21 +568,15 @@ impl Http for Sender {
                 ));
             };
             let question = json!({ "port": "http", "call": "send" });
-            match desk.ask(written(&question)).await {
-                Answer::Ok(given) => serde_json::from_value::<Received>(given)
-                    .map_err(|_| ())
-                    .and_then(Received::response)
-                    .map_err(|()| {
-                        desk.unreadable(
-                            "a response, { status, headers, body }, its body text, base64 or null",
-                        );
-                        HttpError::new(
-                            UnansweredKind::Broken,
-                            &url,
-                            "the host's answer cannot be read",
-                        )
-                    }),
-                Answer::Error(kind) => {
+            let expected = "a response, { status, headers, body }, its body text, base64 or null";
+            match desk.call::<Received>(&question, expected).await {
+                Ok(received) => Ok(received.response()),
+                Err(Declined::Unreadable) => Err(HttpError::new(
+                    UnansweredKind::Broken,
+                    &url,
+                    "the host's answer cannot be read",
+                )),
+                Err(Declined::Kind(kind)) => {
                     let why = UnansweredKind::ALL.into_iter().find(|why| why.name() == kind);
                     let why = why.unwrap_or_else(|| {
                         desk.unreadable("the way a request went unanswered");
@@ -605,7 +596,7 @@ struct Received {
     status: u16,
     #[serde(default)]
     headers: Vec<(String, String)>,
-    body: Option<Form>,
+    body: Option<Decoded>,
 }
 
 /// A body, as text or in base64.
@@ -626,15 +617,28 @@ impl Form {
     }
 }
 
+/// A body's bytes, read from its form as it is read: an answer whose body
+/// is no base64 cannot be read.
+#[derive(Deserialize)]
+#[serde(try_from = "Form")]
+struct Decoded(Vec<u8>);
+
+impl TryFrom<Form> for Decoded {
+    type Error = &'static str;
+
+    fn try_from(form: Form) -> Result<Self, Self::Error> {
+        form.bytes().map(Self).map_err(|()| "the body is no base64")
+    }
+}
+
 impl Received {
-    /// The response it answers, or nothing where its body is no base64.
-    fn response(self) -> Result<Response, ()> {
-        let body = self.body.map(Form::bytes).transpose()?;
-        Ok(Response {
+    /// The response it answers.
+    fn response(self) -> Response {
+        Response {
             status: self.status,
             headers: Headers::received(self.headers),
-            body,
-        })
+            body: self.body.map(|Decoded(bytes)| bytes),
+        }
     }
 }
 

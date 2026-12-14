@@ -1,17 +1,20 @@
 //! Checking an `OpenID` Connect ID token, described as JSON.
 //!
 //! ```text
-//! { "token": "eyJ…", "jwks": { "keys": […] },
+//! { "token": 0, "jwks": { "keys": […] },
 //!   "issuers": ["https://token.actions.example"], "audiences": ["https://hooks.example"],
-//!   "profile": "id_token", "party": "client", "nonce": "…",
-//!   "access_token": "…", "code": "…", "require_hashes": true,
+//!   "profile": "id_token", "party": "client", "nonce": 1,
+//!   "access_token": 2, "code": 3, "require_hashes": true,
 //!   "algorithms": ["RS256", "ES256", "EdDSA"], "leeway": 60, "max_age": 600, "lifetime": 3600,
 //!   "fewest_rsa_bits": 3072, "claims": { "repository": "org/*" },
 //!   "now": "2026-01-01T00:00:00Z" }
 //! ```
 //!
-//! `issuers` and `audiences` name one or more each, and everything after them
-//! may be left out. `profile` is `id_token`, or `jwt` for a bearer token that
+//! `token`, `nonce`, `access_token` and `code` are each the place of a
+//! secret handle among those the call is handed, as the `secret` module
+//! says: the token, and what was issued with it, are credentials, which
+//! cross as text nowhere. `issuers` and `audiences` name one or more each,
+//! and everything after them may be left out. `profile` is `id_token`, or `jwt` for a bearer token that
 //! need not name `sub` or `iat`. `require_hashes` refuses a token that
 //! lacks the `at_hash` of the access token or the `c_hash` of the code
 //! named, and is `false` where it is left out. The durations are whole
@@ -28,13 +31,15 @@
 //! with an activity a channel posts to a bot, under the framework's rules:
 //!
 //! ```text
-//! { "headers": [["Authorization", "Bearer eyJ…"]], "jwks": { "keys": […] },
+//! { "headers": [["Authorization", [{ "plain": "Bearer " }, { "secret": 0 }]]],
+//!   "jwks": { "keys": […] },
 //!   "cloud": "public", "app_id": "b07f…", "channel": "msteams",
 //!   "now": "2026-01-01T00:00:00Z" }
 //! ```
 //!
-//! `cloud` is `public` or `us_government`, and `public` where it is left
-//! out; [`bot_framework_cloud`] refuses another in the same words, for a
+//! A header's value is a text, plain or in pieces, and the bearer token in
+//! it a secret handle. `cloud` is `public` or `us_government`, and `public`
+//! where it is left out; [`bot_framework_cloud`] refuses another in the same words, for a
 //! host that refuses it before a delivery comes. The keys are the
 //! framework's set as it publishes it, and the token is checked with those
 //! endorsed for `channel` alone; keys left out, or `null`, are none.
@@ -44,29 +49,28 @@ use std::time::Duration;
 
 use jiff::Timestamp;
 use lunarlight_crypto::{Algorithm, JwkSet};
-use lunarlight_http::Headers;
-use lunarlight_secret::Secret;
 use lunarlight_webhook::Refused;
 use lunarlight_webhook::openid::{ALGORITHMS, BotFramework, Rules};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use super::{At, Verified, at_once, refusal, verifier};
+use super::{At, Verified, arrived, at_once, refusal, verifier};
 use crate::failure::{Failure, read, written};
+use crate::secret::{Secret, Written, whole};
 
 /// An ID token and the rules it is held to, as JSON describes them.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Presented {
-    token: String,
+    token: usize,
     jwks: Option<Value>,
     issuers: Vec<String>,
     audiences: Vec<String>,
     profile: Option<Profile>,
     party: Option<String>,
-    nonce: Option<String>,
-    access_token: Option<String>,
-    code: Option<String>,
+    nonce: Option<usize>,
+    access_token: Option<usize>,
+    code: Option<usize>,
     #[serde(default)]
     require_hashes: bool,
     algorithms: Option<Vec<String>>,
@@ -100,20 +104,23 @@ pub fn is_token_algorithm(name: &str) -> bool {
 /// What a request states, read: the token, its issuer's keys, the rules it
 /// is held to, and the instant it is held to them at.
 struct Stated {
-    token: String,
+    token: lunarlight_secret::Secret<String>,
     jwks: Option<Value>,
     rules: Rules,
     clock: At,
 }
 
-/// The token and the rules `request` states.
+/// The token and the rules `request` states, each secret it names taken
+/// from `secrets`.
 ///
 /// # Errors
 ///
 /// A [`Failure`] of kind `request` where `request` cannot be read, names no
-/// issuer or no audience, or names an algorithm no token is checked with.
-fn stated(request: &str) -> Result<Stated, Failure> {
+/// issuer or no audience, names an algorithm no token is checked with, or
+/// names a secret it was not handed or one whose value is not UTF-8.
+fn stated(request: &str, secrets: &[&Secret]) -> Result<Stated, Failure> {
     let presented: Presented = read(request)?;
+    let token = whole(secrets, presented.token)?;
     let mut issuers = presented.issuers.into_iter();
     let mut audiences = presented.audiences.into_iter();
     let (Some(issuer), Some(audience)) = (issuers.next(), audiences.next()) else {
@@ -132,13 +139,13 @@ fn stated(request: &str) -> Result<Stated, Failure> {
         rules = rules.party(party);
     }
     if let Some(nonce) = presented.nonce {
-        rules = rules.nonce(Secret::new(nonce));
+        rules = rules.nonce(whole(secrets, nonce)?);
     }
     if let Some(access_token) = presented.access_token {
-        rules = rules.access_token(Secret::new(access_token));
+        rules = rules.access_token(whole(secrets, access_token)?);
     }
     if let Some(code) = presented.code {
-        rules = rules.code(Secret::new(code));
+        rules = rules.code(whole(secrets, code)?);
     }
     if presented.require_hashes {
         rules = rules.require_hashes();
@@ -179,38 +186,39 @@ fn stated(request: &str) -> Result<Stated, Failure> {
         .into_iter()
         .fold(rules, |rules, (name, pattern)| rules.claim(name, pattern));
     Ok(Stated {
-        token: presented.token,
+        token,
         jwks: presented.jwks,
         rules,
         clock: At(presented.now),
     })
 }
 
-/// Checks the ID token `request` presents against the rules it states.
+/// Checks the ID token `request` presents against the rules it states,
+/// each secret it names the one at its place in `secrets`.
 ///
 /// # Errors
 ///
 /// A [`Failure`] of the kind of the refusal, or of kind `request` where
-/// `request` cannot be read, names no issuer or no audience, or names an
-/// algorithm no token is checked with.
-pub fn check_id_token(request: &str) -> Result<IdToken, Failure> {
+/// `request` cannot be read, names no issuer or no audience, names an
+/// algorithm no token is checked with, or names a secret it was not
+/// handed.
+pub fn check_id_token(request: &str, secrets: &[&Secret]) -> Result<IdToken, Failure> {
     let Stated {
         token,
         jwks,
         rules,
         clock,
-    } = stated(request)?;
+    } = stated(request, secrets)?;
     let keys = JwkSet::read(jwks.unwrap_or_default().to_string().as_bytes())
         .map_err(|error| refusal(&Refused::from(error)))?;
     let verifier = verifier();
-    at_once(rules.check(&verifier, &token, &keys, &clock), |refused| {
-        refusal(&refused)
-    })
-    .map(IdToken)
+    let checked = rules.check(&verifier, token.expose(), &keys, &clock);
+    at_once(checked, |refused| refusal(&refused)).map(IdToken)
 }
 
 /// The ID token `request` presents held to the rules it states with no
-/// key, as [`Rules::screen`] holds it, for a host that fetches the
+/// key, each secret it names the one at its place in `secrets`, as
+/// [`Rules::screen`] holds it, for a host that fetches the
 /// issuer's keys for each token: `{ "issuer", "key_id" }`, as JSON, with
 /// the keys that check it, and `key_id` null where the token names no key.
 ///
@@ -222,13 +230,13 @@ pub fn check_id_token(request: &str) -> Result<IdToken, Failure> {
 /// A [`Failure`] of the kind of the refusal, or of kind `request` where
 /// [`check_id_token`] would refuse it as one, or it holds keys, which a
 /// screen does not read.
-pub fn screen_id_token(request: &str) -> Result<String, Failure> {
+pub fn screen_id_token(request: &str, secrets: &[&Secret]) -> Result<String, Failure> {
     let Stated {
         token,
         jwks,
         rules,
         clock,
-    } = stated(request)?;
+    } = stated(request, secrets)?;
     if jwks.is_some() {
         return Err(Failure::new(
             Failure::REQUEST,
@@ -236,7 +244,7 @@ pub fn screen_id_token(request: &str) -> Result<String, Failure> {
         ));
     }
     let screened = rules
-        .screen(&token, &clock)
+        .screen(token.expose(), &clock)
         .map_err(|refused| refusal(&refused))?;
     Ok(written(
         &json!({ "issuer": screened.issuer(), "key_id": screened.key_id() }),
@@ -248,7 +256,7 @@ pub fn screen_id_token(request: &str) -> Result<String, Failure> {
 #[serde(deny_unknown_fields)]
 struct Framed {
     #[serde(default)]
-    headers: Vec<(String, String)>,
+    headers: Vec<(String, Written)>,
     jwks: Option<Value>,
     cloud: Option<String>,
     app_id: String,
@@ -257,14 +265,16 @@ struct Framed {
 }
 
 /// Checks the token the Bot Framework sent with the delivery `request`
-/// describes, under the rules of its cloud for its bot, with the keys of
+/// describes, each secret of its headers the one at its place in
+/// `secrets`, under the rules of its cloud for its bot, with the keys of
 /// its set endorsed for its channel.
 ///
 /// # Errors
 ///
 /// A [`Failure`] of the kind of the refusal, or of kind `request` where
-/// `request` cannot be read or names a cloud there is none of.
-pub fn check_bot_framework(request: &str) -> Result<IdToken, Failure> {
+/// `request` cannot be read, names a cloud there is none of, or names a
+/// secret it was not handed.
+pub fn check_bot_framework(request: &str, secrets: &[&Secret]) -> Result<IdToken, Failure> {
     let framed: Framed = read(request)?;
     let cloud = framed
         .cloud
@@ -273,7 +283,7 @@ pub fn check_bot_framework(request: &str) -> Result<IdToken, Failure> {
     let set = framed.jwks.unwrap_or_default().to_string();
     let keys = BotFramework::endorsed(set.as_bytes(), &framed.channel)
         .map_err(|refused| refusal(&refused))?;
-    let headers = Headers::received(framed.headers);
+    let headers = arrived(framed.headers, secrets)?;
     let verifier = verifier();
     let clock = At(framed.now);
     let checked = cloud.verify(&verifier, &headers, &framed.app_id, &keys, &clock);
@@ -339,6 +349,7 @@ impl IdToken {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testing::{checked, screened};
 
     const NOW: &str = "2027-01-15T08:00:00Z";
 
@@ -350,22 +361,22 @@ mod tests {
         vector["input"]["id_token"].clone()
     }
 
-    fn request(changes: &Value) -> String {
+    fn request(changes: &Value) -> Value {
         let mut request = vector();
         request["now"] = json!(NOW);
         for (name, value) in changes.as_object().unwrap() {
             request[name] = value.clone();
         }
-        request.to_string()
+        request
     }
 
     fn kind(changes: &Value) -> &'static str {
-        check_id_token(&request(changes)).unwrap_err().kind
+        checked(&request(changes)).unwrap_err().kind
     }
 
     #[test]
     fn a_token_is_checked_and_what_it_says_is_written() {
-        let token = check_id_token(&request(&json!({}))).unwrap();
+        let token = checked(&request(&json!({}))).unwrap();
         let said: Value = serde_json::from_str(&token.said()).unwrap();
         assert_eq!(said["issuer"], "https://token.actions.example");
         assert_eq!(said["subject"], "repo:org/plugin:ref:refs/heads/main");
@@ -391,7 +402,7 @@ mod tests {
             "fewest_rsa_bits": 4096,
             "claims": { "repository": "org/*" },
         });
-        assert!(check_id_token(&request(&fine)).is_ok());
+        assert!(checked(&request(&fine)).is_ok());
         for (changes, refused) in [
             (
                 json!({ "issuers": ["https://other.example"] }),
@@ -433,10 +444,10 @@ mod tests {
             assert_eq!(kind(&changes), refused, "{changes}");
         }
         let early = json!({ "now": "2027-01-15T08:05:59Z" });
-        assert!(check_id_token(&request(&early)).is_ok());
+        assert!(checked(&request(&early)).is_ok());
         // Without the rule, a token need carry neither hash.
         let issued = json!({ "access_token": "a", "code": "c", "require_hashes": false });
-        assert!(check_id_token(&request(&issued)).is_ok());
+        assert!(checked(&request(&issued)).is_ok());
     }
 
     #[test]
@@ -453,41 +464,42 @@ mod tests {
         ] {
             assert_eq!(kind(&changes), "request", "{changes}");
         }
-        let failure = check_id_token(&request(&json!({ "algorithms": ["HS256"] }))).unwrap_err();
+        let failure = checked(&request(&json!({ "algorithms": ["HS256"] }))).unwrap_err();
         assert!(failure.message.contains("HS256"), "{failure}");
+        // A credential is a handle the call is handed, and never text.
+        let written = request(&json!({})).to_string();
+        assert_eq!(check_id_token(&written, &[]).unwrap_err().kind, "request");
+        let token = Secret::new(forged().as_bytes(), None);
+        let mut unhanded = request(&json!({ "nonce": 1 }));
+        unhanded["token"] = json!(0);
+        let refused = check_id_token(&unhanded.to_string(), &[&token]).unwrap_err();
+        assert_eq!(refused.kind, "request");
     }
 
     #[test]
     fn a_token_is_screened_with_no_key_and_told_which_keys_check_it() {
-        let mut keyless = serde_json::from_str::<Value>(&request(&json!({}))).unwrap();
+        let mut keyless = request(&json!({}));
         let keys = keyless["jwks"].take();
         keyless.as_object_mut().unwrap().remove("jwks");
-        let screened: Value =
-            serde_json::from_str(&screen_id_token(&keyless.to_string()).unwrap()).unwrap();
+        let answer: Value = serde_json::from_str(&screened(&keyless).unwrap()).unwrap();
         assert_eq!(
-            screened,
+            answer,
             json!({ "issuer": "https://token.actions.example", "key_id": "ed-one" })
         );
         // A token signed by another key passes the screen, which proves
         // nothing, and the rules it asks refuse it before any key is read.
         keyless["token"] = json!(forged());
-        assert!(screen_id_token(&keyless.to_string()).is_ok());
+        assert!(screened(&keyless).is_ok());
         keyless["issuers"] = json!(["https://other.example"]);
-        let refused = screen_id_token(&keyless.to_string()).unwrap_err();
+        let refused = screened(&keyless).unwrap_err();
         assert_eq!(refused.kind, "wrong_issuer");
         // Keys are read where the token is checked, and a screen given them
         // is asked what it does not do.
         keyless["jwks"] = keys;
-        assert_eq!(
-            screen_id_token(&keyless.to_string()).unwrap_err().kind,
-            "request"
-        );
+        assert_eq!(screened(&keyless).unwrap_err().kind, "request");
         keyless["jwks"] = Value::Null;
-        assert_eq!(
-            screen_id_token(&keyless.to_string()).unwrap_err().kind,
-            "wrong_issuer"
-        );
-        assert_eq!(screen_id_token("{}").unwrap_err().kind, "request");
+        assert_eq!(screened(&keyless).unwrap_err().kind, "wrong_issuer");
+        assert_eq!(screen_id_token("{}", &[]).unwrap_err().kind, "request");
     }
 
     #[test]
@@ -498,10 +510,10 @@ mod tests {
         let vector: Value = serde_json::from_str(&text.replace("<>", "")).unwrap();
         let mut presented = vector["input"]["id_token"].clone();
         presented["now"] = vector["input"]["now"].clone();
-        assert!(check_id_token(&presented.to_string()).is_ok());
+        assert!(checked(&presented).is_ok());
         for bits in [1_u64 << 32, (1 << 53) - 1, u64::MAX] {
             presented["fewest_rsa_bits"] = json!(bits);
-            let refused = check_id_token(&presented.to_string()).unwrap_err();
+            let refused = checked(&presented).unwrap_err();
             assert_eq!(refused.kind, "unfit_key", "{bits}");
         }
     }
@@ -532,11 +544,11 @@ mod tests {
     #[test]
     fn the_token_is_quoted_nowhere() {
         let forged = forged();
-        let failure = check_id_token(&request(&json!({ "token": forged }))).unwrap_err();
+        let failure = checked(&request(&json!({ "token": forged }))).unwrap_err();
         assert_eq!(failure.kind, "wrong_signature");
         let signature = forged.rsplit_once('.').unwrap().1;
         assert!(!failure.message.contains(signature), "{failure}");
-        let shown = format!("{:?}", check_id_token(&request(&json!({}))).unwrap());
+        let shown = format!("{:?}", checked(&request(&json!({}))).unwrap());
         assert!(!shown.contains("org/plugin"), "{shown}");
     }
 }
@@ -545,7 +557,7 @@ mod tests {
 mod profiles {
     use serde_json::{Value, json};
 
-    use super::check_id_token;
+    use crate::testing::checked;
 
     /// A token of the vectors that names no `sub` and no `iat`, and the rules
     /// it is held to.
@@ -561,22 +573,19 @@ mod profiles {
 
     #[test]
     fn a_bearer_token_names_whom_it_is_about_where_it_does() {
-        let token = check_id_token(&bare().to_string()).unwrap();
+        let token = checked(&bare()).unwrap();
         let said: Value = serde_json::from_str(&token.said()).unwrap();
         assert_eq!(said["subject"], Value::Null);
         let mut held = bare();
         held["profile"] = json!("id_token");
-        assert_eq!(
-            check_id_token(&held.to_string()).unwrap_err().kind,
-            "malformed"
-        );
+        assert_eq!(checked(&held).unwrap_err().kind, "malformed");
     }
 
     #[test]
     fn a_time_that_is_not_accepted_says_which() {
         let mut held = bare();
         held["lifetime"] = json!(3600);
-        let failure = check_id_token(&held.to_string()).unwrap_err();
+        let failure = checked(&held).unwrap_err();
         assert_eq!(failure.kind, "outside_tolerance");
         assert_eq!(failure.detail["timing"], "no_issue");
     }
@@ -587,6 +596,7 @@ mod bot_framework {
     use serde_json::{Value, json};
 
     use super::{bot_framework_cloud, check_bot_framework};
+    use crate::secret::Secret;
 
     /// The delivery of the vector `name` of `bot-framework/`, as the bridge
     /// reads one.
@@ -605,7 +615,7 @@ mod bot_framework {
 
     #[test]
     fn a_token_is_checked_and_what_it_says_is_written() {
-        let token = check_bot_framework(&accepted().to_string()).unwrap();
+        let token = check_bot_framework(&accepted().to_string(), &[]).unwrap();
         let said: Value = serde_json::from_str(&token.said()).unwrap();
         assert_eq!(said["issuer"], "https://api.botframework.com");
         assert_eq!(said["subject"], Value::Null);
@@ -617,6 +627,19 @@ mod bot_framework {
         );
         let shown = format!("{token:?}");
         assert!(!shown.contains("smba"), "{shown}");
+        // The bearer token is lent as a handle, as a binding hands it over.
+        let mut lent = accepted();
+        let headers = lent["headers"].as_array_mut().unwrap();
+        let bearer = headers
+            .iter_mut()
+            .find(|header| header[0].as_str().unwrap().eq_ignore_ascii_case("authorization"))
+            .unwrap();
+        let value = bearer[1].as_str().unwrap().to_owned();
+        let token = Secret::new(value.strip_prefix("Bearer ").unwrap().as_bytes(), None);
+        bearer[1] = json!([{ "plain": "Bearer " }, { "secret": 0 }]);
+        assert!(check_bot_framework(&lent.to_string(), &[&token]).is_ok());
+        let unhanded = check_bot_framework(&lent.to_string(), &[]).unwrap_err();
+        assert_eq!(unhanded.kind, "request");
     }
 
     #[test]
@@ -626,7 +649,7 @@ mod bot_framework {
             for (name, value) in changes.as_object().unwrap() {
                 request[name] = value.clone();
             }
-            check_bot_framework(&request.to_string())
+            check_bot_framework(&request.to_string(), &[])
                 .map(|_| ())
                 .map_err(|failure| failure.kind)
         };
@@ -651,9 +674,10 @@ mod bot_framework {
         // Keys left out are none.
         let mut bare = accepted();
         bare.as_object_mut().unwrap().remove("jwks");
-        let failure = check_bot_framework(&bare.to_string()).unwrap_err();
+        let failure = check_bot_framework(&bare.to_string(), &[]).unwrap_err();
         assert_eq!(failure.kind, "unusable_key");
-        let failure = check_bot_framework(&json!({ "cloud": "moon" }).to_string()).unwrap_err();
+        let failure =
+            check_bot_framework(&json!({ "cloud": "moon" }).to_string(), &[]).unwrap_err();
         assert_eq!(failure.kind, "request");
     }
 
@@ -663,7 +687,7 @@ mod bot_framework {
         assert_eq!(bot_framework_cloud("us_government"), Ok(()));
         let mut moon = accepted();
         moon["cloud"] = json!("moon");
-        let delivered = check_bot_framework(&moon.to_string()).unwrap_err();
+        let delivered = check_bot_framework(&moon.to_string(), &[]).unwrap_err();
         let made = bot_framework_cloud("moon").unwrap_err();
         assert_eq!((made.kind, &made.message), (delivered.kind, &delivered.message));
         assert_eq!(made.message, r#"no cloud of the Bot Framework is named "moon""#);

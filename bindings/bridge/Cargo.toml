@@ -63,6 +63,8 @@ messageformat-dates = ["messageformat", "lunarlight-messageformat/dates"]
 messageformat-lists = ["messageformat", "lunarlight-messageformat/lists"]
 messageformat-numbers = ["messageformat", "lunarlight-messageformat/numbers"]
 redact = [
+  # A value it is told of, known, kept or sent, is a secret handle.
+  "secret",
   # The instants and durations of the values learned, and the host's clock.
   "dep:jiff",
   "dep:lunarlight-clock",
@@ -73,6 +75,8 @@ problem = ["dep:lunarlight-problem"]
 secret = ["dep:lunarlight-secret"]
 statement = ["dep:lunarlight-statement"]
 webhook = [
+  # A key, a token and what a token is checked against are secret handles.
+  "secret",
   "dep:jiff",
   # The instants a request names are read straight into jiff's types.
   "jiff/serde",

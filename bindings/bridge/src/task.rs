@@ -33,6 +33,39 @@ pub enum Step<T> {
     Asks(Task<T>),
 }
 
+impl<T: 'static> Step<T> {
+    /// The same operation, its answer turned by `turn` once it is done: for
+    /// a binding that hands each answer over in one form of its own, as
+    /// the C ABI hands every task's answer over as JSON. A task carries its
+    /// own operation on, so the task of a step turned so is answered as
+    /// any other is.
+    #[must_use]
+    pub fn map<U: 'static>(self, turn: fn(T) -> U) -> Step<U> {
+        match self {
+            Self::Done(done) => Step::Done(done.map(turn)),
+            Self::Asks(Task { machine, question }) => Step::Asks(Task {
+                machine: Box::new(Mapped { machine, turn }),
+                question,
+            }),
+        }
+    }
+}
+
+/// An operation whose answer is turned into another once it is done.
+struct Mapped<T, U> {
+    machine: Box<dyn Machine<T>>,
+    turn: fn(T) -> U,
+}
+
+impl<T, U> Machine<U> for Mapped<T, U> {
+    fn go(&mut self, answer: Option<Answer>) -> Ran<U> {
+        match self.machine.go(answer) {
+            Ran::Done(done) => Ran::Done(done.map(self.turn)),
+            Ran::Asks(question) => Ran::Asks(question),
+        }
+    }
+}
+
 /// An operation that waits for the host to answer its question.
 ///
 /// A host asks [`Task::question`] of the port it names, and hands the
@@ -118,4 +151,4 @@ fn step<T>(mut machine: Box<dyn Machine<T>>, answer: Option<Answer>) -> Step<T> 
 #[cfg(feature = "messageformat")]
 pub(crate) use replayed::{Answers, replayed};
 #[cfg(any(feature = "cassette", feature = "egress", feature = "webhook"))]
-pub(crate) use suspended::{Desk, suspended};
+pub(crate) use suspended::{Declined, Desk, suspended};

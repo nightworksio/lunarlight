@@ -47,7 +47,8 @@ name, so a binding carries the components it chooses:
   it;
 - `secret`: a secret's value held as a handle, the one way a secret
   crosses into the bridge: an operation's JSON names each it is handed
-  by its place, so no credential crosses as text;
+  by its place, so no credential crosses as text, whether it is a key,
+  a token, a value a redactor knows or a header that carries one;
 - `statement`: detecting and reading a bank's export, and its
   self-check;
 - `webhook`: verifying a delivery or a pushed token, and accepting either

@@ -11,17 +11,26 @@ const PEM: &str = concat!(
     "-----END PRIVATE KEY-----\n",
 );
 
-fn signing(fields: &Value) -> String {
+/// The headers that sign `body` as `fields` ask, whose key is written as
+/// text there and lent as a handle, as a binding hands it over.
+fn signed(fields: &Value, body: &[u8]) -> Result<String, Failure> {
     let mut request = json!({ "key": { "secret": "key" }, "at": NOW });
     for (name, value) in fields.as_object().unwrap() {
         request[name] = value.clone();
     }
-    request.to_string()
+    let mut secrets = Vec::new();
+    for form in ["secret", "pem"] {
+        if let Some(value) = request["key"].get(form).and_then(Value::as_str) {
+            secrets.push(Secret::new(value.as_bytes(), None));
+            request["key"][form] = json!(0);
+        }
+    }
+    sign(&request.to_string(), body, &secrets.iter().collect::<Vec<_>>())
 }
 
 #[test]
 fn a_delivery_is_signed_as_its_vendor_signs_it_and_verified_back() {
-    let written = sign(&signing(&json!({ "vendor": "stripe" })), b"a").unwrap();
+    let written = signed(&json!({ "vendor": "stripe" }), b"a").unwrap();
     let headers: Value = serde_json::from_str(&written).unwrap();
     // HMAC-SHA256 of "1767225600.a" under "key", as the verifier's test
     // reads it.
@@ -33,7 +42,7 @@ fn a_delivery_is_signed_as_its_vendor_signs_it_and_verified_back() {
         ]])
     );
     let labelled = json!({ "scheme": { "kind": "stamped", "header": "x-sig", "label": "sha256" } });
-    let written = sign(&signing(&labelled), b"a").unwrap();
+    let written = signed(&labelled, b"a").unwrap();
     assert!(written.contains("t=1767225600,sha256="), "{written}");
     let twilio = json!({
         "vendor": "twilio",
@@ -41,25 +50,25 @@ fn a_delivery_is_signed_as_its_vendor_signs_it_and_verified_back() {
         "method": "POST",
         "url": "https://hooks.example/a",
     });
-    let written = sign(&signing(&twilio), b"a=1").unwrap();
+    let written = signed(&twilio, b"a=1").unwrap();
     assert!(
         written.contains("key=k1,algorithm=HMAC_SHA256"),
         "{written}"
     );
     let standard =
         json!({ "vendor": "standard_webhooks", "key": { "secret": "whsec_a2V5" }, "id": "msg_1" });
-    let written = sign(&signing(&standard), b"a").unwrap();
+    let written = signed(&standard, b"a").unwrap();
     assert!(written.contains(r#"["webhook-id","msg_1"]"#), "{written}");
 }
 
 #[test]
 fn a_private_key_is_read_from_its_pem() {
     let discord = json!({ "vendor": "discord", "key": { "pem": PEM } });
-    let written: Value = serde_json::from_str(&sign(&signing(&discord), b"a").unwrap()).unwrap();
+    let written: Value = serde_json::from_str(&signed(&discord, b"a").unwrap()).unwrap();
     assert_eq!(written[1], json!(["x-signature-timestamp", "1767225600"]));
     let unreadable =
         json!({ "vendor": "discord", "key": { "pem": "-----BEGIN PRIVATE KEY-----" } });
-    let failure = sign(&signing(&unreadable), b"a").unwrap_err();
+    let failure = signed(&unreadable, b"a").unwrap_err();
     assert_eq!(failure.kind, "unusable_key");
     assert!(!failure.message.contains("PRIVATE"));
     let asymmetric = json!({
@@ -67,12 +76,12 @@ fn a_private_key_is_read_from_its_pem() {
         "key": { "pem": PEM, "id": "ep_1" },
         "id": "msg_1",
     });
-    assert!(sign(&signing(&asymmetric), b"a").is_ok());
+    assert!(signed(&asymmetric, b"a").is_ok());
 }
 
 #[test]
 fn a_refusal_to_sign_has_the_kind_of_the_engine() {
-    let kind = |fields: &Value| sign(&signing(fields), b"a").unwrap_err().kind;
+    let kind = |fields: &Value| signed(fields, b"a").unwrap_err().kind;
     assert_eq!(kind(&json!({ "vendor": "gitlab_token" })), "presented");
     assert_eq!(kind(&json!({ "vendor": "twilio" })), "unaddressed");
     assert_eq!(kind(&json!({ "vendor": "standard_webhooks" })), "no_id");
@@ -99,6 +108,11 @@ fn a_refusal_to_sign_has_the_kind_of_the_engine() {
     );
     let both = json!({ "vendor": "github", "scheme": { "kind": "token", "header": "x" } });
     assert_eq!(kind(&both), "request");
+    // A key is a handle the call is handed, and never text.
+    let written = json!({ "vendor": "github", "key": { "secret": "k" }, "at": NOW });
+    assert_eq!(sign(&written.to_string(), b"a", &[]).unwrap_err().kind, "request");
+    let unhanded = json!({ "vendor": "github", "key": { "pem": 0 }, "at": NOW });
+    assert_eq!(sign(&unhanded.to_string(), b"a", &[]).unwrap_err().kind, "request");
 }
 
 #[test]

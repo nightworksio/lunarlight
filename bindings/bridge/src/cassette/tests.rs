@@ -15,12 +15,12 @@ fn one() -> Cassette {
             "request": {
                 "method": "GET",
                 "url": "https://api.example/v1/notes/7",
-                "headers": [["accept", "application/json"]],
+                "headers": ["accept: application/json"],
                 "body": { "text": [] },
             },
             "response": {
                 "status": 200,
-                "headers": [["content-type", "application/json"]],
+                "headers": ["content-type: application/json", "x-request-id: r-7"],
                 "body": { "text": ["{\"id\":7}"] },
             },
         }],
@@ -125,11 +125,17 @@ fn a_scrub_takes_out_what_it_is_told_of_and_refuses_what_it_cannot() {
     let unhanded = cassette.scrubbed(r#"{ "knowing": [2] }"#, &[]).unwrap_err();
     assert_eq!(
         unhanded.message,
-        "the scrub names the secret at 2, which it was not handed"
+        "the request names the secret at 2, which the call was not handed"
     );
-    let known = json!({ "rules": { "known": [{ "value": "hunter2" }] } });
-    let refused = cassette.scrubbed(&known.to_string(), &[]).unwrap_err();
-    assert_eq!(refused.kind, "request");
+    let known = json!({ "rules": { "known": [0] } });
+    let refused = cassette.scrubbed(&known.to_string(), &[&token]).unwrap_err();
+    assert_eq!(
+        (refused.kind, refused.message.as_str()),
+        (
+            "request",
+            "a scrub's rules know no values: each secret is a handle `knowing` names"
+        )
+    );
     let shape = json!({ "rules": { "shapes": [{ "name": "bad", "pattern": "(" }] } });
     assert_eq!(
         cassette.scrubbed(&shape.to_string(), &[]).unwrap_err().kind,
@@ -184,9 +190,10 @@ fn a_replay_answers_what_matches_and_says_what_strayed() {
     );
     assert_eq!(answer["status"], 200);
     assert_eq!(answer["body"], json!({ "text": "{\"id\":7}" }));
+    // Each header as the cassette holds it, one the scrub kept included.
     assert_eq!(
         answer["headers"],
-        json!([["content-type", "application/json"]])
+        json!([["content-type", "application/json"], ["x-request-id", "r-7"]])
     );
     let stray = replay
         .send(&sent("https://api.example/v1/other"), &[])
@@ -289,11 +296,16 @@ fn a_recorder_asks_the_host_to_send_and_hands_over_no_secret_it_sent() {
     assert_eq!(task.question(), r#"{"call":"send","port":"http"}"#);
     let echoed = json!({ "ok": {
         "status": 200,
-        "headers": [["content-type", "text/plain"]],
+        "headers": [["content-type", "text/plain"], ["x-request-id", "r-829"]],
         "body": { "text": "your token is tok-9f8e7d6c5b4a" },
     } });
     let answer = parsed(&done(task.answer(&echoed.to_string())).unwrap());
     assert_eq!(answer["body"], json!({ "text": "your token is tok-9f8e7d6c5b4a" }));
+    // The code under test reads every header as the host's client gave it.
+    assert_eq!(
+        answer["headers"],
+        json!([["content-type", "text/plain"], ["x-request-id", "r-829"]])
+    );
     let binary = json!({ "ok": { "status": 204, "body": { "base64": "/wA=" } } });
     let task = asked(recorder.send(&sent("https://api.example/v1/bytes"), &[]));
     let answer = parsed(&done(task.answer(&binary.to_string())).unwrap());

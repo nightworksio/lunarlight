@@ -14,11 +14,16 @@
 //! with the key of the first example of RFC 8032. The vectors under `sign/`
 //! are signed through the bridge and answer its headers, or the kind of its
 //! refusal; a build without `webhook-sign` passes over them.
+//!
+//! Every credential a vector writes as text, a key, a token or what a token
+//! is held to, and every `Authorization` header, is lent as a secret
+//! handle, and the request names its place, as a binding hands it over.
 
 #![cfg(feature = "webhook")]
 
 use std::collections::BTreeSet;
 
+use crate::surface::secret::Secret;
 use crate::surface::webhook::{Verified, verify, verify_token};
 #[cfg(feature = "webhook-id-token")]
 use crate::surface::webhook::{check_bot_framework, check_id_token, screen_id_token};
@@ -33,15 +38,69 @@ fn vector(text: &str) -> Value {
     serde_json::from_str(&text.replace("<>", "")).unwrap()
 }
 
-/// `input` with only the keys the bridge reads of a delivery.
-fn delivery(input: &Value) -> String {
-    let fields = [
-        "vendor", "scheme", "headers", "keys", "now", "method", "url",
-    ];
-    let kept: Map<String, Value> = fields
+/// The secrets lent to a call, each named by its place.
+#[derive(Default)]
+struct Lent(Vec<Secret>);
+
+impl Lent {
+    /// The place of the text `value` writes, lent as a handle.
+    fn place(&mut self, value: &Value) -> Value {
+        let place = self.0.len();
+        self.0.push(Secret::new(value.as_str().unwrap().as_bytes(), None));
+        json!(place)
+    }
+
+    /// Lends the text at `field` of `given`, where it has one, and names its
+    /// place there instead.
+    fn field(&mut self, given: &mut Value, field: &str) {
+        let Some(value) = given.get(field).filter(|value| value.is_string()).cloned() else {
+            return;
+        };
+        given[field] = self.place(&value);
+    }
+
+    /// `headers`, each `Authorization` header's value lent as a handle and
+    /// written as the piece that names its place.
+    fn headers(&mut self, headers: &Value) -> Value {
+        let mut headers = headers.clone();
+        for header in headers.as_array_mut().into_iter().flatten() {
+            let named = header[0].as_str().unwrap_or_default();
+            if named.eq_ignore_ascii_case("authorization") && header[1].is_string() {
+                header[1] = json!([{ "secret": self.place(&header[1]) }]);
+            }
+        }
+        headers
+    }
+
+    /// `keys`, each key's secret lent as a handle.
+    fn keys(&mut self, keys: &Value) -> Value {
+        let mut keys = keys.clone();
+        for key in keys.as_array_mut().into_iter().flatten() {
+            self.field(key, "secret");
+        }
+        keys
+    }
+
+    /// The handles, as a call is lent them.
+    fn handles(&self) -> Vec<&Secret> {
+        self.0.iter().collect()
+    }
+}
+
+/// `input` with only the keys the bridge reads of a delivery, each
+/// credential in it lent to `lent`.
+fn delivery(input: &Value, lent: &mut Lent) -> String {
+    let fields = ["vendor", "scheme", "now", "method", "url"];
+    let mut kept: Map<String, Value> = fields
         .iter()
         .filter_map(|field| Some(((*field).to_owned(), input.get(*field)?.clone())))
         .collect();
+    if let Some(headers) = input.get("headers") {
+        kept.insert("headers".to_owned(), lent.headers(headers));
+    }
+    if let Some(keys) = input.get("keys") {
+        kept.insert("keys".to_owned(), lent.keys(keys));
+    }
     Value::Object(kept).to_string()
 }
 
@@ -84,41 +143,44 @@ fn once(input: &Value, verified: Verified) -> Result<Verified, Failure> {
 }
 
 fn answer(input: &Value) -> Result<Verified, Failure> {
+    let mut lent = Lent::default();
     if let Some(given) = input.get("openid") {
         let pushed = json!({
-            "headers": input["headers"],
+            "headers": lent.headers(&input["headers"]),
             "jwks": given["jwks"],
             "audience": given["audience"],
             "email": given["email"],
             "now": input["now"],
         });
-        return verify_token(&pushed.to_string());
+        return verify_token(&pushed.to_string(), &lent.handles());
     }
     #[cfg(feature = "webhook-id-token")]
     if let Some(given) = input.get("id_token") {
         let mut presented = given.clone();
         presented["now"] = input["now"].clone();
+        for field in ["token", "nonce", "access_token", "code"] {
+            lent.field(&mut presented, field);
+        }
         let fields = presented.as_object_mut().unwrap();
         if fields.remove("screen") == Some(json!(true)) {
             let mut keyless = fields.clone();
             keyless.remove("jwks");
-            screen_id_token(&Value::Object(keyless).to_string())?;
+            screen_id_token(&Value::Object(keyless).to_string(), &lent.handles())?;
         }
-        let token = check_id_token(&presented.to_string())?;
+        let token = check_id_token(&presented.to_string(), &lent.handles())?;
         return once(input, token.verified());
     }
     #[cfg(feature = "webhook-id-token")]
     if let Some(given) = input.get("bot_framework") {
         let mut framed = given.clone();
-        framed["headers"] = input["headers"].clone();
+        framed["headers"] = lent.headers(&input["headers"]);
         framed["now"] = input["now"].clone();
-        let token = check_bot_framework(&framed.to_string())?;
+        let token = check_bot_framework(&framed.to_string(), &lent.handles())?;
         return once(input, token.verified());
     }
-    once(
-        input,
-        verify(&delivery(input), &described::bytes(input, "body").unwrap())?,
-    )
+    let request = delivery(input, &mut lent);
+    let body = described::bytes(input, "body").unwrap();
+    once(input, verify(&request, &body, &lent.handles())?)
 }
 
 fn proven(verified: &Verified) -> Value {
@@ -246,20 +308,23 @@ mod signed {
         let keys = input["keys"].as_array().unwrap();
         if scheme(input).is_some_and(|name| ED25519.contains(&name)) {
             let id = keys.iter().find_map(|key| key["id"].as_str());
-            signing["key"] = json!({ "pem": PEM, "id": id });
+            signing["key"] = json!({ "pem": 0, "id": id });
             let public = if scheme(input) == Some("discord") {
                 PUBLIC.to_owned()
             } else {
                 let bytes = base16ct::lower::decode_vec(PUBLIC).unwrap();
                 format!("whpk_{}", STANDARD.encode(bytes))
             };
-            let written = sign(&signing.to_string(), &body).unwrap();
+            let pem = Secret::new(PEM.as_bytes(), None);
+            let written = sign(&signing.to_string(), &body, &[&pem]).unwrap();
             return vec![(json(&written), json!([{ "secret": public, "id": id }]))];
         }
         keys.iter()
             .filter_map(|key| {
-                signing["key"] = json!({ "secret": key["secret"], "id": key.get("id") });
-                match sign(&signing.to_string(), &body) {
+                let mut lent = Lent::default();
+                let secret = lent.place(&key["secret"]);
+                signing["key"] = json!({ "secret": secret, "id": key.get("id") });
+                match sign(&signing.to_string(), &body, &lent.handles()) {
                     Ok(written) => Some((json(&written), input["keys"].clone())),
                     Err(failure) if failure.kind == "unusable_key" => None,
                     Err(failure) => panic!("{case}: {failure}"),
@@ -276,7 +341,12 @@ mod signed {
         let fields = request.as_object_mut().unwrap();
         fields.remove("body");
         fields.remove("body_base64");
-        sign(&request.to_string(), &body)
+        let mut lent = Lent::default();
+        if let Some(key) = request.get_mut("key") {
+            lent.field(key, "secret");
+            lent.field(key, "pem");
+        }
+        sign(&request.to_string(), &body, &lent.handles())
     }
 
     pub(super) fn json(text: &str) -> Value {
@@ -323,8 +393,10 @@ mod signed {
         let names: Vec<String> = serde_json::from_str(&vendors()).unwrap();
         for name in names {
             let presented =
-                json!({ "vendor": name, "key": { "secret": "x" }, "at": "1970-01-01T00:00:00Z" });
-            if sign(&presented.to_string(), b"").is_err_and(|failure| failure.kind == "presented") {
+                json!({ "vendor": name, "key": { "secret": 0 }, "at": "1970-01-01T00:00:00Z" });
+            let key = Secret::new(b"x", None);
+            let refused = sign(&presented.to_string(), b"", &[&key]);
+            if refused.is_err_and(|failure| failure.kind == "presented") {
                 continue;
             }
             assert!(signed.contains_key(&name), "{name} is signed by no vector");

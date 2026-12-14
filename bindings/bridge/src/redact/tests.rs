@@ -1,7 +1,12 @@
 use super::*;
 
 fn made(rules: &str) -> Redactor {
-    Redactor::new(rules).unwrap()
+    Redactor::new(rules, &[]).unwrap()
+}
+
+/// The secret handle of `value`, named `name` where it has a name.
+fn secret(value: &str, name: Option<&str>) -> Secret {
+    Secret::new(value.as_bytes(), name)
 }
 
 #[test]
@@ -40,10 +45,11 @@ fn each_rule_is_taken_as_it_is_given() {
         "marker": "[GONE]",
         "keys": { "sets": ["settings"], "named": ["pin"], "holding": ["code"], "ending": ["_word"] },
         "shapes": [{ "name": "acme", "pattern": "acme_[a-z]{4}", "proof": "_w" }],
-        "known": [{ "value": "swordfish", "name": "VAULT" }, { "value": "marlin" }]
+        "known": [0, 1]
     }"#;
-    let said =
-        made(rules).text("pin=1 zipcode=2 pass_word=3 acme_wxyz swordfish marlin password=4");
+    let (vault, marlin) = (secret("swordfish", Some("VAULT")), secret("marlin", None));
+    let knowing = Redactor::new(rules, &[&vault, &marlin]).unwrap();
+    let said = knowing.text("pin=1 zipcode=2 pass_word=3 acme_wxyz swordfish marlin password=4");
     let said: Value = serde_json::from_str(&said).unwrap();
     assert_eq!(
         said["text"],
@@ -67,7 +73,7 @@ fn each_rule_is_taken_as_it_is_given() {
 
 #[test]
 fn a_rule_that_cannot_be_made_is_refused_by_its_kind() {
-    let refused = |rules: &str| Redactor::new(rules).unwrap_err().kind;
+    let refused = |rules: &str| Redactor::new(rules, &[]).unwrap_err().kind;
     assert_eq!(refused(r#"{ "marker": "" }"#), "marker");
     assert_eq!(
         refused(r#"{ "shapes": [{ "name": "a", "pattern": "(?i)a" }] }"#),
@@ -80,10 +86,13 @@ fn a_rule_that_cannot_be_made_is_refused_by_its_kind() {
     assert_eq!(refused(r#"{ "shapes": [{ "name": "a" }] }"#), "request");
     assert_eq!(refused(r#"{ "more": 1 }"#), "request");
     assert_eq!(refused(r#"{ "shapes": [{ "standard": 99 }] }"#), "request");
-    let marker = Redactor::new(r#"{ "marker": "" }"#).unwrap_err();
+    // A known value is a handle the call is handed, and never text.
+    assert_eq!(refused(r#"{ "known": [0] }"#), "request");
+    assert_eq!(refused(r#"{ "known": [{ "value": "hunter2" }] }"#), "request");
+    let marker = Redactor::new(r#"{ "marker": "" }"#, &[]).unwrap_err();
     assert_eq!(marker.detail["marker"], "");
     let pattern =
-        Redactor::new(r#"{ "shapes": [{ "name": "a", "pattern": "(?i)a" }] }"#).unwrap_err();
+        Redactor::new(r#"{ "shapes": [{ "name": "a", "pattern": "(?i)a" }] }"#, &[]).unwrap_err();
     assert_eq!(pattern.detail["name"], "a");
     assert!(pattern.detail["reason"].is_string());
     // Known values too many to look for at once are about none of them,
@@ -193,7 +202,7 @@ fn a_shape_of_ones_own_holds_to_the_checksum_it_names() {
         "there is no checksum ibn; the nearest is iban"
     );
     assert_eq!(
-        Redactor::new(r#"{ "shapes": [{ "name": "a", "pattern": "a", "checksum": "luhn" }] }"#)
+        Redactor::new(r#"{ "shapes": [{ "name": "a", "pattern": "a", "checksum": "luhn" }] }"#, &[])
             .unwrap_err()
             .kind,
         "request"
@@ -324,25 +333,27 @@ fn a_value_of_more_values_than_the_engine_reads_is_refused_as_the_engine_refuses
 
 #[test]
 fn a_gate_finds_what_it_was_given_however_it_is_written() {
-    let gate = Gate::new(r#"["hunter2", " "]"#).unwrap();
+    let gate = Gate::new(&[&secret("hunter2", None), &secret(" ", None)]).unwrap();
     assert!(gate.finds(b"a hunter2 b"));
     assert!(gate.finds(b"aHVudGVyMg"));
     assert!(!gate.finds(b"hunter 2"));
-    assert!(!Gate::new("[]").unwrap().finds(b"anything"));
+    assert!(!Gate::new(&[]).unwrap().finds(b"anything"));
     assert!(format!("{gate:?}").contains("secrets: 1"));
-    assert_eq!(Gate::new(r#"["a", 1]"#).unwrap_err().kind, "request");
-    let failure = Gate::new(r#"{"hunter2": 1}"#).unwrap_err();
-    assert!(!failure.message.contains("hunter2"));
+    let failure = Gate::new(&[&Secret::new(&[0xff, b'h'], None)]).unwrap_err();
+    assert_eq!(
+        (failure.kind, failure.message.as_str()),
+        ("request", "a secret held in a text is not UTF-8")
+    );
 }
 
 #[test]
 fn a_gate_checks_a_text_and_what_a_redactor_left_of_one() {
-    let gate = Gate::new(r#"["hunter2"]"#).unwrap();
+    let gate = Gate::new(&[&secret("hunter2", None)]).unwrap();
     assert_eq!(gate.check("all clear").as_deref(), Ok("all clear"));
     let leak = gate.check("say aHVudGVyMg").unwrap_err();
     assert_eq!(leak.kind, "leak");
     assert!(!leak.message.contains("hunter2"), "{leak}");
-    let redactor = made(r#"{ "known": [{ "value": "hunter2" }] }"#);
+    let redactor = Redactor::new(r#"{ "known": [0] }"#, &[&secret("hunter2", None)]).unwrap();
     assert_eq!(
         gate.redacted(&redactor, "x hunter2").as_deref(),
         Ok("x [REDACTED]")
@@ -431,13 +442,11 @@ fn a_value_is_spelled_by_the_name_of_its_spelling() {
 
 #[test]
 fn what_is_learned_is_removed_by_the_redactor_and_found_by_the_gate_it_hands_out() {
-    let learned = Learned::new(r#"{ "marker": "[GONE]" }"#, 4).unwrap();
-    learned
-        .keep(r#"{ "value": "hunter2", "name": "DB" }"#)
-        .unwrap();
-    let text_sent = r#"[{ "plain": "Bearer " }, { "secret": { "value": "tok_abcdef" } },
-        { "secret": { "value": "abc" } }]"#;
-    learned.sent(text_sent).unwrap();
+    let learned = Learned::new(r#"{ "marker": "[GONE]" }"#, 4, &[]).unwrap();
+    learned.keep(&secret("hunter2", Some("DB"))).unwrap();
+    let text_sent = r#"[{ "plain": "Bearer " }, { "secret": 0 }, { "secret": 1 }]"#;
+    let (token, short) = (secret("tok_abcdef", None), secret("abc", None));
+    learned.sent(text_sent, &[&token, &short]).unwrap();
     let said = learned
         .redactor()
         .unwrap()
@@ -447,14 +456,14 @@ fn what_is_learned_is_removed_by_the_redactor_and_found_by_the_gate_it_hands_out
     assert_eq!(said["report"], json!({ "known": 1, "known:DB": 1 }));
     let gate = learned.gate().unwrap();
     assert!(gate.finds(b"a tok_abcdef") && !gate.finds(b"abc Bearer"));
-    let crowded = Learned::new("{}", 4)
+    let crowded = Learned::new("{}", 4, &[])
         .unwrap()
         .crowded_past(1)
         .unwrap()
         .spelled();
     assert_eq!(crowded.crowded(), None);
-    crowded.keep(r#"{ "value": "hunter2" }"#).unwrap();
-    crowded.keep(r#"{ "value": "swordfish" }"#).unwrap();
+    crowded.keep(&secret("hunter2", None)).unwrap();
+    crowded.keep(&secret("swordfish", None)).unwrap();
     assert_eq!(crowded.crowded(), Some(2));
     assert_eq!(crowded.crowded(), None);
     let spelled = crowded.redactor().unwrap().text("aHVudGVyMg");
@@ -463,30 +472,31 @@ fn what_is_learned_is_removed_by_the_redactor_and_found_by_the_gate_it_hands_out
 
 #[test]
 fn what_a_learned_is_made_of_is_refused_by_its_kind_and_quoted_nowhere() {
-    let refused = Learned::new("{}", 0).unwrap_err();
+    let refused = Learned::new("{}", 0, &[]).unwrap_err();
     assert_eq!(
         (refused.kind, refused.message.as_str()),
         ("request", "the shortest value is 0")
     );
     assert_eq!(
-        Learned::new(r#"{ "more": 1 }"#, 1).unwrap_err().kind,
+        Learned::new(r#"{ "more": 1 }"#, 1, &[]).unwrap_err().kind,
         "request"
     );
     let pattern = r#"{ "shapes": [{ "name": "a", "pattern": "(?i)a" }] }"#;
-    assert_eq!(Learned::new(pattern, 1).unwrap_err().kind, "pattern");
+    assert_eq!(Learned::new(pattern, 1, &[]).unwrap_err().kind, "pattern");
     // A marker the redactor cannot have is refused once one is asked for,
     // as the engine refuses it.
-    let unmade = Learned::new(r#"{ "marker": "" }"#, 1).unwrap();
+    let unmade = Learned::new(r#"{ "marker": "" }"#, 1, &[]).unwrap();
     assert_eq!(unmade.redactor().unwrap_err().kind, "marker");
     assert_eq!(counted(3, "how many are many").unwrap().get(), 3);
-    let learned = Learned::new("{}", 1).unwrap();
+    let learned = Learned::new("{}", 1, &[]).unwrap();
     assert_eq!(learned.crowded_past(0).unwrap_err().kind, "request");
+    let unread = Secret::new(&[0xff, b'h'], None);
     let wrong = [
-        learned.keep(r#"{ "value": "hunter2", "more": 1 }"#),
-        learned.keep(r#""hunter2""#),
-        learned.keep_until(r#""hunter2""#, 0.0),
-        learned.sent(r#"[{ "hidden": "hunter2" }]"#),
-        learned.sent(r#"[{ "secret": "hunter2" }]"#),
+        learned.keep(&unread),
+        learned.keep_until(&unread, 0.0),
+        learned.sent(r#"[{ "hidden": "hunter2" }]"#, &[]),
+        learned.sent(r#"[{ "secret": "hunter2" }]"#, &[]),
+        learned.sent(r#"[{ "secret": 0 }]"#, &[]),
     ];
     for refused in wrong.map(Result::unwrap_err) {
         assert_eq!(refused.kind, "request");
@@ -498,10 +508,10 @@ fn what_a_learned_is_made_of_is_refused_by_its_kind_and_quoted_nowhere() {
 fn a_value_is_let_go_by_the_clock_the_host_reads_or_tells() {
     let told = Told::new();
     assert!(told.now().is_nan());
-    let learned = Learned::new("{}", 4).unwrap().told(&told);
+    let learned = Learned::new("{}", 4, &[]).unwrap().told(&told);
     told.set(0.0);
     learned
-        .keep_until(r#"{ "value": "hunter2" }"#, 60_000.0)
+        .keep_until(&secret("hunter2", None), 60_000.0)
         .unwrap();
     let said = |learned: &Learned| learned.redactor().unwrap().text("hunter2");
     assert!(said(&learned).contains("[REDACTED]"));
@@ -511,7 +521,7 @@ fn a_value_is_let_go_by_the_clock_the_host_reads_or_tells() {
     told.set(660_001.0);
     assert!(said(&learned).contains("hunter2"), "it expired");
     // Held past its expiry by the margin, and read through a function.
-    let margined = Learned::new("{}", 4)
+    let margined = Learned::new("{}", 4, &[])
         .unwrap()
         .timed(|| 61_000.0)
         .margin(10.0)
@@ -519,17 +529,17 @@ fn a_value_is_let_go_by_the_clock_the_host_reads_or_tells() {
         .retained(1.0)
         .unwrap();
     margined
-        .keep_until(r#"{ "value": "hunter2" }"#, 60_000.0)
+        .keep_until(&secret("hunter2", None), 60_000.0)
         .unwrap();
     assert!(said(&margined).contains("[REDACTED]"));
     // A clock that cannot be read lets nothing go.
-    let unread = Learned::new("{}", 4).unwrap().timed(|| f64::NAN);
+    let unread = Learned::new("{}", 4, &[]).unwrap().timed(|| f64::NAN);
     unread
-        .keep_until(r#"{ "value": "hunter2" }"#, -1.0)
+        .keep_until(&secret("hunter2", None), -1.0)
         .unwrap();
     assert!(said(&unread).contains("[REDACTED]"));
     assert_eq!(
-        Learned::new("{}", 1)
+        Learned::new("{}", 1, &[])
             .unwrap()
             .margin(f64::NAN)
             .unwrap_err()
@@ -537,7 +547,7 @@ fn a_value_is_let_go_by_the_clock_the_host_reads_or_tells() {
         "request"
     );
     assert_eq!(
-        Learned::new("{}", 1)
+        Learned::new("{}", 1, &[])
             .unwrap()
             .retained(1e300)
             .unwrap_err()
@@ -631,7 +641,7 @@ fn a_refusal_a_host_makes_is_the_one_the_engine_tells() {
 
 #[test]
 fn what_is_taken_is_a_list_of_texts() {
-    let redactor = made(r#"{ "known": [{ "value": "swordfish" }] }"#);
+    let redactor = Redactor::new(r#"{ "known": [0] }"#, &[&secret("swordfish", None)]).unwrap();
     let taken = redactor.taken("[REDACTED] swordfish password=hunter2");
     assert_eq!(
         serde_json::from_str::<Value>(&taken).unwrap(),

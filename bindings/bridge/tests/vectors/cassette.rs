@@ -67,7 +67,11 @@ fn replayed(input: &Value, cassette: &Cassette) -> Value {
         answers.push(match answer {
             Ok(text) => {
                 let response: Value = serde_json::from_str(&text).unwrap();
-                json!({ "status": response["status"], "body": response["body"]["text"] })
+                json!({
+                    "status": response["status"],
+                    "headers": response["headers"],
+                    "body": response["body"]["text"],
+                })
             }
             Err(_) if now > before => Value::Null,
             Err(failure) => json!({ "failure": failure.kind }),

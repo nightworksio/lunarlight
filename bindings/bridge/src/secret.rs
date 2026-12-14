@@ -3,13 +3,20 @@
 //!
 //! A credential that crossed as text would be in a host's request, a
 //! question or a log of either before anything could keep it from being
-//! shown. So an operation that takes a secret takes the [`Secret`]s a
+//! shown. So every operation that takes a secret takes the [`Secret`]s a
 //! binding holds as handles, and its JSON names each by its place among
-//! them: a text that holds one is written as its pieces, each
-//! `{ "plain": "…" }` or `{ "secret": <place> }`, the first being 0. The
-//! value leaves only through [`Secret::expose`], so every place it does is
-//! found by that name, and a host that holds the handle in place of the
-//! bytes holds nothing a printer of its own can show.
+//! them, the first being 0: a value that is a secret whole, such as a key,
+//! a token or a value a redactor knows, is written as its place, and a
+//! text that may hold one, such as a header's value or a URL, as a plain
+//! text or as its pieces, each `{ "plain": "…" }` or
+//! `{ "secret": <place> }`. The value leaves only through
+//! [`Secret::expose`], so every place it does is found by that name, and a
+//! host that holds the handle in place of the bytes holds nothing a
+//! printer of its own can show.
+//!
+//! A binding with no handle of its own, as the wasm module is, holds each
+//! secret its host hands over beside the request as one of these for the
+//! call, so a request's JSON holds no credential in any binding.
 //!
 //! A secret is bytes, as a key that is no text is; its name, which is shown
 //! wherever its value would be, is text. A text that holds a secret takes
@@ -17,10 +24,20 @@
 
 use std::fmt;
 
-#[cfg(any(feature = "cassette", feature = "doctor", feature = "egress"))]
+#[cfg(any(
+    feature = "doctor",
+    feature = "egress",
+    feature = "redact",
+    feature = "webhook"
+))]
 use serde::Deserialize;
 
-#[cfg(any(feature = "cassette", feature = "doctor", feature = "egress"))]
+#[cfg(any(
+    feature = "doctor",
+    feature = "egress",
+    feature = "redact",
+    feature = "webhook"
+))]
 use crate::failure::Failure;
 
 /// A secret's value, with the name its configuration gives it where it has
@@ -73,7 +90,12 @@ impl Secret {
     ///
     /// A [`Failure`] of kind `request` where its value is not UTF-8. It
     /// quotes nothing of it.
-    #[cfg(any(feature = "cassette", feature = "doctor", feature = "egress"))]
+    #[cfg(any(
+    feature = "doctor",
+    feature = "egress",
+    feature = "redact",
+    feature = "webhook"
+))]
     pub(crate) fn text(&self) -> Result<lunarlight_secret::Secret<String>, Failure> {
         let value = std::str::from_utf8(self.expose()).map_err(|_| {
             Failure::new(Failure::REQUEST, "a secret held in a text is not UTF-8")
@@ -91,7 +113,12 @@ impl fmt::Debug for Secret {
 
 /// A text as a request writes one: plain, or its pieces, where a secret is
 /// one of them.
-#[cfg(any(feature = "cassette", feature = "doctor", feature = "egress"))]
+#[cfg(any(
+    feature = "doctor",
+    feature = "egress",
+    feature = "redact",
+    feature = "webhook"
+))]
 #[derive(Deserialize)]
 #[serde(untagged)]
 pub(crate) enum Written {
@@ -103,7 +130,12 @@ pub(crate) enum Written {
 
 /// One piece of a text: plain, or the secret at a place among those the
 /// call is handed.
-#[cfg(any(feature = "cassette", feature = "doctor", feature = "egress"))]
+#[cfg(any(
+    feature = "doctor",
+    feature = "egress",
+    feature = "redact",
+    feature = "webhook"
+))]
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "snake_case")]
 pub(crate) enum Piece {
@@ -119,7 +151,12 @@ pub(crate) enum Piece {
 ///
 /// A [`Failure`] of kind `request` where a piece names a place `secrets`
 /// has no secret at, or a secret whose value is not UTF-8.
-#[cfg(any(feature = "cassette", feature = "doctor", feature = "egress"))]
+#[cfg(any(
+    feature = "doctor",
+    feature = "egress",
+    feature = "redact",
+    feature = "webhook"
+))]
 pub(crate) fn text(
     written: Written,
     secrets: &[&Secret],
@@ -133,21 +170,48 @@ pub(crate) fn text(
         .into_iter()
         .try_fold(SecretText::default(), |text, piece| match piece {
             Piece::Plain(plain) => Ok(text.and(plain)),
-            Piece::Secret(place) => {
-                let secret = secrets.get(place).ok_or_else(|| unhanded(place))?;
-                Ok(text.and_secret(secret.text()?))
-            }
+            Piece::Secret(place) => Ok(text.and_secret(whole(secrets, place)?)),
         })
 }
 
-/// The refusal of a piece that names the secret at `place`, where the call
-/// was handed none.
-#[cfg(any(feature = "cassette", feature = "doctor", feature = "egress"))]
-fn unhanded(place: usize) -> Failure {
-    Failure::new(
-        Failure::REQUEST,
-        format_args!("a piece names the secret at {place}, which the call was not handed"),
-    )
+/// The secret at `place` among `secrets`, which a request names.
+///
+/// # Errors
+///
+/// A [`Failure`] of kind `request` where the call was handed none there.
+#[cfg(any(
+    feature = "doctor",
+    feature = "egress",
+    feature = "redact",
+    feature = "webhook"
+))]
+pub(crate) fn handed<'a>(secrets: &[&'a Secret], place: usize) -> Result<&'a Secret, Failure> {
+    secrets.get(place).copied().ok_or_else(|| {
+        Failure::new(
+            Failure::REQUEST,
+            format_args!("the request names the secret at {place}, which the call was not handed"),
+        )
+    })
+}
+
+/// The text of the secret at `place` among `secrets`, with its name: a
+/// value a request names whole, such as a key or a token.
+///
+/// # Errors
+///
+/// A [`Failure`] of kind `request` where the call was handed none there,
+/// or its value is not UTF-8.
+#[cfg(any(
+    feature = "doctor",
+    feature = "egress",
+    feature = "redact",
+    feature = "webhook"
+))]
+pub(crate) fn whole(
+    secrets: &[&Secret],
+    place: usize,
+) -> Result<lunarlight_secret::Secret<String>, Failure> {
+    handed(secrets, place)?.text()
 }
 
 #[cfg(test)]
@@ -179,7 +243,12 @@ mod tests {
         assert!(!one.same(&Secret::new(KEY, None)));
     }
 
-    #[cfg(any(feature = "cassette", feature = "doctor", feature = "egress"))]
+    #[cfg(any(
+    feature = "doctor",
+    feature = "egress",
+    feature = "redact",
+    feature = "webhook"
+))]
     #[test]
     fn a_text_takes_each_secret_it_names_by_its_place() {
         let read = |json: &str, secrets: &[&Secret]| {
@@ -200,12 +269,16 @@ mod tests {
             (beyond.kind, beyond.message.as_str()),
             (
                 "request",
-                "a piece names the secret at 2, which the call was not handed"
+                "the request names the secret at 2, which the call was not handed"
             )
         );
         let bytes = Secret::new(&[0xff], None);
         let unread = read(r#"[{ "secret": 0 }]"#, &[&bytes]).unwrap_err();
         assert_eq!(unread.message, "a secret held in a text is not UTF-8");
         assert!(serde_json::from_str::<Written>(r#"[{ "plain": "a", "secret": 0 }]"#).is_err());
+        let key = whole(&[&unnamed, &named], 1).unwrap();
+        assert_eq!((key.expose().as_str(), key.name()), ("hunter2-hunter2", Some("TOKEN")));
+        assert!(handed(&[&named], 0).unwrap().same(&named));
+        assert_eq!(whole(&[], 0).unwrap_err().kind, "request");
     }
 }
