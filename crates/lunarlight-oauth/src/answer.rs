@@ -4,7 +4,7 @@
 use std::time::Duration;
 
 use lunarlight_http::Response;
-use lunarlight_json::{Document, Limits, Node, Options, Value, parse};
+use lunarlight_json::{Document, Limits, Node, Options, Value, parse_unique};
 use zeroize::Zeroize as _;
 
 use crate::error::{Error, Reason};
@@ -125,9 +125,8 @@ pub(crate) fn object(body: &[u8]) -> Result<Document<'_>, Error> {
     let malformed = || Error::new(Reason::Malformed);
     let text = std::str::from_utf8(body).map_err(|_| malformed())?;
     let limits = Limits::default().bytes(MOST_ANSWER_BYTES).depth(MOST_DEPTH);
-    let document = parse(text, &Options::new().limits(limits)).map_err(|_| malformed())?;
-    let is_object = matches!(document.root().value(), Value::Object(_));
-    if !is_object || document.duplicates().next().is_some() {
+    let document = parse_unique(text, &Options::new().limits(limits)).map_err(|_| malformed())?;
+    if !matches!(document.root().value(), Value::Object(_)) {
         return Err(malformed());
     }
     Ok(document)
