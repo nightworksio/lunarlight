@@ -471,7 +471,7 @@ impl Rules {
             // A nonce read through the `Secrets` port carries its name, and
             // two secrets are equal only where their names are: the values
             // alone are compared, each as a secret with no name.
-            let held = Secret::new(nonce.expose().clone());
+            let held: Secret<String> = Secret::new(nonce.expose().clone());
             let presented = claims
                 .get("nonce")
                 .and_then(Value::as_str)

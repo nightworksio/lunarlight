@@ -198,7 +198,7 @@ fn the_keys_kept_are_those_endorsed_for_the_channel() {
     assert_eq!(kept("skype"), ["teams"]);
     assert_eq!(kept("webchat"), ["web"]);
     assert_eq!(kept("MSTeams"), ["cased"]);
-    assert!(kept("emulator").is_empty());
+    assert_eq!(kept("emulator"), Vec::<String>::new());
     // A key without endorsements vouches for no channel.
     let mut bare = key("bare", Value::Null);
     bare.as_object_mut().unwrap().remove("endorsements");

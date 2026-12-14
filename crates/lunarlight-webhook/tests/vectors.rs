@@ -190,7 +190,8 @@ mod runner {
             let set = given["jwks"].to_string();
             let keys = openid::BotFramework::endorsed(set.as_bytes(), text("channel"))?;
             let clock = FakeClock::at(now);
-            let checked = cloud.verify(&verifier(), headers, text("app_id"), &keys, &clock);
+            let crypto = verifier();
+            let checked = cloud.verify(&crypto, headers, text("app_id"), &keys, &clock);
             Ok(answered(checked).unwrap()?.verified().clone())
         }
     }
