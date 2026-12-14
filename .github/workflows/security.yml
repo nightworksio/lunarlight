@@ -8,6 +8,8 @@ on:
   # there (promote.yml), so a push to main runs nothing of this.
   push:
     branches: [next]
+  # Started by hand, to check a branch that came to main another way.
+  workflow_dispatch:
 
 permissions:
   contents: read
