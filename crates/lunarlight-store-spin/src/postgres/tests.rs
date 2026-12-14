@@ -510,6 +510,21 @@ fn nothing_shows_a_value() {
     );
     assert!(!shown.contains("correct horse"), "{shown}");
     assert!(shown.contains("40001"), "{shown}");
-    let integer = format!("{:?}", Held::Integer(7));
-    assert_eq!(integer, format!("Integer({})", lunarlight_secret::REDACTED));
+    let redacted = lunarlight_secret::REDACTED;
+    for (held, shown) in [
+        (Held::Null, "Null".to_owned()),
+        (Held::Other, "Other".to_owned()),
+        (Held::Integer(7), format!("Integer({redacted})")),
+        (
+            Held::Text("hunter2".to_owned()),
+            format!("Text({redacted})"),
+        ),
+        (
+            Held::Bytes(b"hunter2".to_vec()),
+            format!("Bytes({redacted})"),
+        ),
+        (Held::Raw(b"hunter2".to_vec()), format!("Raw({redacted})")),
+    ] {
+        assert_eq!(format!("{held:?}"), shown);
+    }
 }
