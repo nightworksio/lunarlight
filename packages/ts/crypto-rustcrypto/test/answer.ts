@@ -4,9 +4,10 @@
 // and the coding;
 // VAPID's tokens, signed here and checked by the key, since ECDSA's signature is random; the
 // chains of `x509/chain/` and the tokens of `x5c/`, whose signatures are checked here; the
-// certificates of `x509/make/`, signed here; and the bundles of `pkcs12/`, written here.
+// certificates of `x509/make/`, signed here; the bundles of `pkcs12/`, written here; and the keys of
+// `drawn/`, drawn here, each of which signs what its public half then checks.
 
-import { type Bytes, base64, fromBase64, utf8 } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, base64, fromBase64, hex, utf8 } from '@nightworksio/lunarlight-bytes';
 import {
     AgreementPrivateKey,
     AgreementPublicKey,
@@ -26,6 +27,7 @@ import {
     fromBase64url,
     ALGORITHMS,
     type Algorithm,
+    type KeyKind,
     curveOf,
     der,
     fromJws,
@@ -42,6 +44,7 @@ import {
     agreed,
     agreementPublic,
     bundled,
+    drawn,
     open,
     openCoded,
     openPush,
@@ -133,6 +136,9 @@ export async function answer(input: Fields): Promise<unknown> {
                 'drawn',
             ]),
         );
+    }
+    if (path.startsWith('drawn/')) {
+        return drawnKey(fields(input, ['case', 'kind', 'drawn']));
     }
     if (path.startsWith('vapid/token/')) {
         return vapid(fields(input, ['case', 'key', 'audience', 'subject', 'now', 'lifetime']));
@@ -347,6 +353,25 @@ async function bundle(input: Fields): Promise<unknown> {
     };
     const written = await bundled(certificate, key, bundling, drawing(text(input['drawn'])));
     return base64(written.expose());
+}
+
+/**
+ * What `drawn/` answers: the key drawn and its public half, in hex, once the key has signed a
+ * message its public half checks, and no other.
+ */
+async function drawnKey(input: Fields): Promise<unknown> {
+    const kind = text(input['kind']) as KeyKind;
+    const key = await drawn(kind, drawing(text(input['drawn'])));
+    const half = await publicOf(key);
+    const algorithm: Algorithm =
+        kind === 'ec_p256' ? 'EcdsaP256Sha256' : kind === 'ec_p384' ? 'EcdsaP384Sha384' : 'Ed25519';
+    const message = utf8('a message a key drawn signs');
+    const signature = await sign(algorithm, key, message);
+    const holds = (message: Bytes): Promise<boolean> => verify(algorithm, half, message, signature);
+    if (key.kind() !== kind || !(await holds(message)) || (await holds(utf8('another message')))) {
+        throw new TypeError('a key drawn signs what its public half checks, and no other message');
+    }
+    return { pkcs8: hex(key.exposePkcs8()), spki: hex(half.toSpki()) };
 }
 
 /** The certificates `value` lists, each in base64. */

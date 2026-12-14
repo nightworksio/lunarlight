@@ -1,7 +1,7 @@
 // Elliptic curve Diffie-Hellman on P-256 with WebCrypto, as the Rust implementation of the ports
 // agrees a secret: the `x` coordinate of the point a private scalar makes of a public point.
 
-import { type Bytes, fromLenientBase64, hex, joined } from '@nightworksio/lunarlight-bytes';
+import type { Bytes } from '@nightworksio/lunarlight-bytes';
 import {
     type AgreementPrivateKey,
     AgreementPublicKey,
@@ -10,27 +10,14 @@ import {
 } from '@nightworksio/lunarlight-crypto';
 import { SecretBytes } from '@nightworksio/lunarlight-secret';
 
+import { isScalar, pointOf, unpaired } from './curves.ts';
+
 /** The algorithm WebCrypto agrees with. */
 const ECDH = { name: 'ECDH', namedCurve: 'P-256' } as const;
 
-/** The order of P-256: a scalar is below it. */
-const ORDER = 0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551n;
-
-/** The bytes of a scalar. */
-const SCALAR = 32;
-
-/** A PKCS#8 of RFC 5915's `ECPrivateKey` on P-256 up to its scalar, with no public key in it. */
-const PKCS8_PREFIX = fromLenientBase64('MEECAQAwEwYHKoZIzj0CAQYIKoZIzj0DAQcEJzAlAgEBBCA=');
-
-/** The bytes a coordinate of a JWK writes, in base64url as every runtime writes it. */
-function coordinate(written: unknown): Bytes {
-    return fromLenientBase64(String(written).replaceAll('-', '+').replaceAll('_', '/'));
-}
-
 /** Whether the 32 bytes `scalar`, read big-endian, are a scalar of the curve: not zero, and below its order. */
 export function takes(scalar: Uint8Array): boolean {
-    const value = BigInt(`0x0${hex(scalar)}`);
-    return scalar.length === SCALAR && value > 0n && value < ORDER;
+    return isScalar('P-256', scalar);
 }
 
 /** The key WebCrypto holds for `scalar`, or nothing where it is none of the curve's. */
@@ -40,9 +27,7 @@ export async function privateKey(scalar: Bytes): Promise<CryptoKey | undefined> 
 
 /** The key WebCrypto holds for `scalar`, which is one of the curve's. */
 export async function imported(scalar: Bytes): Promise<CryptoKey> {
-    return crypto.subtle.importKey('pkcs8', joined([PKCS8_PREFIX, scalar]), ECDH, true, [
-        'deriveBits',
-    ]);
+    return crypto.subtle.importKey('pkcs8', unpaired('P-256', scalar), ECDH, true, ['deriveBits']);
 }
 
 /** The key WebCrypto holds for `point`, or nothing where it is not on the curve. */
@@ -56,10 +41,7 @@ export async function publicKey(point: Bytes): Promise<CryptoKey | undefined> {
 
 /** The public half of `key`, uncompressed: `0x04`, then `x` and `y`. */
 export async function half(key: CryptoKey): Promise<AgreementPublicKey> {
-    const written = await crypto.subtle.exportKey('jwk', key);
-    return AgreementPublicKey.of(
-        joined([Uint8Array.of(4), coordinate(written.x), coordinate(written.y)]),
-    );
+    return AgreementPublicKey.of(await pointOf(key));
 }
 
 /** The secret `key` agrees with `other`. */

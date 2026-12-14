@@ -24,9 +24,15 @@
  *   that takes the two as one file reads it: encrypted as OpenSSL writes one by default, with
  *   AES-256-CBC under keys PBKDF2 derives from a password that may be empty, and held to an
  *   HMAC-SHA256, byte for byte as the crate writes it from the same drawn bytes.
+ * - {@link drawn} draws a private key from a source of random bytes, so that a certificate made for
+ *   a server needs no key from anywhere else: an Ed25519 key from 32 bytes, its seed, and a key on
+ *   P-256 or P-384 from the curve's length of bytes, read big-endian and drawn again where they are
+ *   zero or not below the curve's order, at most {@link MOST_SCALAR_DRAWS} times, each written as
+ *   PKCS#8 byte for byte as the crate writes it from the same drawn bytes.
  */
 
 export { agreed, agreementPublic } from './agreement.ts';
+export { DrawError, type DrawReason, MOST_SCALAR_DRAWS, drawn } from './drawing.ts';
 export { ed25519Signed, ed25519Verifies } from './ed25519.ts';
 export { openCoded, openPush, sealCoded, sealPush } from './push.ts';
 export type { Random } from '@nightworksio/lunarlight-bytes';

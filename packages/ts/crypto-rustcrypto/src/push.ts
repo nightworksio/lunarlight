@@ -24,13 +24,11 @@ import {
 } from '@nightworksio/lunarlight-crypto';
 
 import { agree, half, imported, privateKey, publicKey, takes, throwing } from './agreement.ts';
+import { drawnUntil } from './drawing.ts';
 
 /** The bytes of a salt and of a tag. */
 const SALT = SALT_LENGTH;
 const TAG = 16;
-
-/** How many times a scalar is drawn before the source is taken to give none. */
-const SCALAR_DRAWS = 4;
 
 /** `count` bytes from `random`, or nothing where it gives none. */
 function drawn(random: Random, count: number): Bytes | undefined {
@@ -43,15 +41,16 @@ function drawn(random: Random, count: number): Bytes | undefined {
     return bytes;
 }
 
-/** A scalar drawn from `random`, drawn again where it is none of the curve's, at most four times. */
+/**
+ * A scalar drawn from `random`, drawn again where it is none of the curve's, at most four times, as
+ * a key is drawn; nothing where none is.
+ */
 function scalar(random: Random): Bytes | undefined {
-    for (let draw = 0; draw < SCALAR_DRAWS; draw += 1) {
-        const bytes = drawn(random, 32);
-        if (bytes === undefined || takes(bytes)) {
-            return bytes;
-        }
+    try {
+        return drawnUntil(random, 32, takes);
+    } catch {
+        return undefined;
     }
-    return undefined;
 }
 
 /** `length` bytes HKDF-SHA256 derives from `keying` under `salt` with `info`. */

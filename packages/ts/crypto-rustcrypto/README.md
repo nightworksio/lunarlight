@@ -89,6 +89,17 @@ await verify('EcdsaP256Sha256', published, message, signature); // true
   plane) or `unpaired`, or a `CryptoError` of `refused` or `unsealable`.
   Its salts and IVs are drawn from `crypto.getRandomValues` unless a source
   of bytes is handed in.
+- `drawn` draws a private key of a kind, so that a certificate made for a
+  server needs no key from anywhere else: an Ed25519 key from 32 bytes, its
+  seed, and a key on P-256 or P-384 from the curve's length of bytes, read
+  big-endian and drawn again where they are zero or not below the curve's
+  order, at most `MOST_SCALAR_DRAWS` (4) times, its point worked out by
+  WebCrypto. Each is written as PKCS#8 as OpenSSL writes one, byte for byte
+  as the crate draws it from the same bytes. It throws a `DrawError` of
+  `unsupported` for any other kind, before anything is drawn,
+  `unavailable` where no bytes are drawn, or `out_of_range` where no draw
+  is a scalar. Its bytes are drawn from `crypto.getRandomValues` unless a
+  source of bytes is handed in.
 
 ```ts
 import { SharedKey } from '@nightworksio/lunarlight-crypto';
@@ -116,7 +127,7 @@ is what signs and verifies with a key, as the Rust adapter is beside the
 core crate. Its answers are every case of `vectors/crypto/sign/`,
 `verify/`, `seal/`, `open/`, `agree/`, `agreement-public/`, `push-seal/`, `push-open/`,
 `coded-seal/`, `coded-open/`, `vapid/token/`, `x509/chain/`, `x509/make/`,
-`pkcs12/` and `x5c/`, here and inside workerd, the chains and tokens
+`pkcs12/`, `drawn/` and `x5c/`, here and inside workerd, the chains and tokens
 checked and the certificates made by the crypto package with `verify`,
 `sign` and `publicOf` from here; an ECDSA signature is random, so it is
 checked by the key and not compared. Its budget is 8,500 bytes, near
