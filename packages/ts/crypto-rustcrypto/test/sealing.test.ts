@@ -8,7 +8,7 @@ import {
     hex,
 } from '@nightworksio/lunarlight-crypto';
 import { Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
-import { describe, expect, test, vi } from 'vitest';
+import { describe, expect, test } from 'vitest';
 
 import {
     chacha20,
@@ -17,6 +17,7 @@ import {
     poly1305,
 } from '../src/chacha.ts';
 import { open, seal } from '../src/index.ts';
+import { leftovers } from '../../tools/leftovers.ts';
 import { handed, wiped } from './handed.ts';
 
 function bytes(text: string): Uint8Array<ArrayBuffer> {
@@ -25,31 +26,6 @@ function bytes(text: string): Uint8Array<ArrayBuffer> {
         throw new TypeError('the test writes hex');
     }
     return read;
-}
-
-/**
- * The bytes of each buffer `run` makes that are not all zeros once it returns, in the order they
- * were made: what it leaves in memory for the collector to find. Each typed array it makes, and so
- * each one made by slicing one of those, is a `Uint8Array` of the kind made here while it runs.
- */
-function leftovers(run: () => void): string[] {
-    const made: Uint8Array[] = [];
-    class Watched extends Uint8Array {
-        constructor(...given: [ArrayBuffer, number?, number?]) {
-            super(...given);
-            made.push(this);
-        }
-    }
-    vi.stubGlobal('Uint8Array', Watched);
-    try {
-        run();
-    } finally {
-        vi.unstubAllGlobals();
-    }
-    return [...new Set(made.map(({ buffer }) => buffer))]
-        .map((buffer) => new Uint8Array(buffer))
-        .filter((held) => held.some((byte) => byte !== 0))
-        .map((held) => hex(held));
 }
 
 /** The key 00 01 … 1f, RFC 8439's own in sections 2.3.2 and 2.4.2. */

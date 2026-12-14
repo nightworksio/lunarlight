@@ -6,7 +6,7 @@ import { expect, test, vi } from 'vitest';
 import { password } from '../src/index.ts';
 import { blake2b } from '../src/password/argon2.ts';
 import { bcrypt } from '../src/password/bcrypt.ts';
-import { leftovers } from './leftovers.ts';
+import { leftovers } from '../../tools/leftovers.ts';
 import { quick } from '../../tools/quick.ts';
 
 // Held to the answers the Rust crate's unit tests hold it to; the shared vectors hold the rest.

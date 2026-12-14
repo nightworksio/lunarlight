@@ -56,7 +56,7 @@ import {
     signatureFromDer,
     signatureToDer,
 } from '../src/index.ts';
-import { leftovers } from './leftovers.ts';
+import { leftovers } from '../../tools/leftovers.ts';
 
 /** RFC 8037's key, appendix A. */
 const SEED = 'nWGxne_9WmC6hEr0kuwsxERJxWl7MmkZcDusAxyuf2A';
