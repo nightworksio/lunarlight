@@ -438,13 +438,20 @@ impl Reading {
 }
 
 /// Whether `statement` begins or ends a transaction, or a part of one, as
-/// its first word says. A statement run in a transaction it is given ends
+/// its first words say. A statement run in a transaction it is given ends
 /// that one early where it does.
+///
+/// Postgres's `PREPARE TRANSACTION` ends one too, as it takes the
+/// transaction away from the session; a `PREPARE` alone makes a prepared
+/// statement, which ends nothing.
 #[must_use]
 pub fn controls(statement: &str, dialect: Dialect) -> bool {
-    Tokens::new(statement, dialect)
-        .next()
-        .is_some_and(|first| CONTROLS.iter().any(|control| first.is(control)))
+    let mut tokens = Tokens::new(statement, dialect);
+    let Some(first) = tokens.next() else {
+        return false;
+    };
+    CONTROLS.iter().any(|control| first.is(control))
+        || (first.is("PREPARE") && tokens.next().is_some_and(|second| second.is("TRANSACTION")))
 }
 
 /// `text`, which names its parameters `$1`, `$2` and on, with each written

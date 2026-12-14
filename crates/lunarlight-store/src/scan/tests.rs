@@ -143,6 +143,8 @@ fn a_statement_that_begins_or_ends_a_transaction_is_told() {
             "START TRANSACTION",
             "ABORT",
             "-- first\nCOMMIT",
+            "PREPARE TRANSACTION 'a'",
+            "prepare /* a */ transaction 'a'",
         ] {
             assert!(controls(statement, dialect), "{statement}");
         }
@@ -152,6 +154,10 @@ fn a_statement_that_begins_or_ends_a_transaction_is_told() {
             "\"END\"",
             "",
             "-- COMMIT",
+            "PREPARE q AS SELECT 1",
+            "PREPARE",
+            "PREPARE \"TRANSACTION\"",
+            "SELECT TRANSACTION",
         ] {
             assert!(!controls(statement, dialect), "{statement}");
         }
