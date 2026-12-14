@@ -20,7 +20,7 @@ import {
 import type { Held } from './value.ts';
 
 /** The keywords that have no place in a type, refused by name. */
-const UNMODELLED: readonly string[] = [
+const UNMODELLED: ReadonlySet<string> = new Set([
     'not',
     'if',
     'then',
@@ -32,13 +32,13 @@ const UNMODELLED: readonly string[] = [
     'propertyNames',
     'dependentSchemas',
     'dependentRequired',
-];
+]);
 
 /**
  * The keywords that say what a value is, beside which a `$ref` or a lone `allOf` would say it
  * twice.
  */
-const SHAPING: readonly string[] = [
+const SHAPING: ReadonlySet<string> = new Set([
     'type',
     'const',
     'enum',
@@ -50,13 +50,13 @@ const SHAPING: readonly string[] = [
     'anyOf',
     'oneOf',
     '$ref',
-];
+]);
 
 /**
  * The keywords a document's value may have and still be no type of its own, but a list of
  * `$defs`.
  */
-const ONLY_DEFINITIONS: readonly string[] = [
+const ONLY_DEFINITIONS: ReadonlySet<string> = new Set([
     '$schema',
     '$id',
     '$anchor',
@@ -64,7 +64,7 @@ const ONLY_DEFINITIONS: readonly string[] = [
     '$comment',
     'title',
     'description',
-];
+]);
 
 /** Any value. */
 const ANY: Type = { kind: 'any' };
@@ -85,7 +85,7 @@ export function modelOf(schema: Schema): Model {
         const keywords = schema.keywords(id);
         if (document >= 0) {
             const stem = stemOf(held(schema.documents, document));
-            const typed = keywords?.present.some((key) => !ONLY_DEFINITIONS.includes(key)) === true;
+            const typed = keywords?.present.some((key) => !ONLY_DEFINITIONS.has(key)) === true;
             if (typed && stem !== '') {
                 name(id, stem);
             }
@@ -145,7 +145,7 @@ function isNull(keywords: Keywords): boolean {
     return (
         keywords.types === 1 &&
         keywords.present.every(
-            (key) => key === 'type' || !(SHAPING.includes(key) || UNMODELLED.includes(key)),
+            (key) => key === 'type' || !(SHAPING.has(key) || UNMODELLED.has(key)),
         )
     );
 }
@@ -164,6 +164,50 @@ function isObject(keywords: Keywords): boolean {
         keywords.constant === undefined &&
         (keywords.types === undefined || keywords.types === 4)
     );
+}
+
+/** Whether `keywords` has a keyword other than `besides` that says what a value is. */
+function shapesBesides(keywords: Keywords, besides: string): boolean {
+    return keywords.present.some((key) => key !== besides && SHAPING.has(key));
+}
+
+/** `type`, or `type` or `null` where `nullable`. */
+function nullableIf(nullable: boolean, type: Type): Type {
+    return nullable ? { kind: 'nullable', inner: type } : type;
+}
+
+/**
+ * The options of an untagged union, where each is a closed set one closed set of all their
+ * values, each once.
+ */
+function mergedEnums(types: readonly Type[]): readonly Type[] {
+    if (!types.every((one) => one.kind === 'enum')) {
+        return types;
+    }
+    const values: Constant[] = [];
+    for (const value of types.flatMap((one) => one.values)) {
+        if (!values.some((known) => same(known, value))) {
+            values.push(value);
+        }
+    }
+    return [{ kind: 'enum', values }];
+}
+
+/** The properties of `joined` with those of `own` after them, one of `own` taking a name's place. */
+function mergedProperties(
+    joined: readonly (readonly [string, number])[],
+    own: readonly (readonly [string, number])[],
+): [string, number][] {
+    const properties = joined.map(([name, schema]): [string, number] => [name, schema]);
+    for (const [name, schema] of own) {
+        const slot = properties.find(([known]) => known === name);
+        if (slot === undefined) {
+            properties.push([name, schema]);
+        } else {
+            slot[1] = schema;
+        }
+    }
+    return properties;
 }
 
 /** What reads the types of one schema. */
@@ -223,75 +267,81 @@ class Reader {
         if (keywords === undefined || keywords === true) {
             return ANY;
         }
-        const unmodelled = keywords.present.find((key) => UNMODELLED.includes(key));
+        const unmodelled = keywords.present.find((key) => UNMODELLED.has(key));
         if (unmodelled !== undefined) {
             throw this.#refused(id, unmodelled);
         }
-        const shaping = (besides: string): boolean =>
-            keywords.present.some((key) => key !== besides && SHAPING.includes(key));
+        return (
+            this.#referred(id, keywords) ??
+            this.#unioned(id, keywords) ??
+            this.#fixed(id, keywords) ??
+            this.#typed(id, keywords)
+        );
+    }
+
+    /**
+     * The type a `$ref` names, or the one schema of a lone `allOf`, where nothing beside says what
+     * a value is.
+     */
+    #referred(id: number, keywords: Keywords): Type | undefined {
         if (keywords.reference !== undefined) {
-            if (shaping('$ref')) {
+            if (shapesBesides(keywords, '$ref')) {
                 throw this.#refused(id, '$ref');
             }
             return this.refer(keywords.reference);
         }
-        if (keywords.allOf.length > 0) {
-            const [only] = keywords.allOf;
-            if (keywords.allOf.length === 1 && only !== undefined && !shaping('allOf')) {
-                return this.refer(only);
-            }
-            throw this.#refused(id, 'allOf');
+        if (keywords.allOf.length === 0) {
+            return undefined;
         }
+        const [only] = keywords.allOf;
+        if (
+            keywords.allOf.length === 1 &&
+            only !== undefined &&
+            !shapesBesides(keywords, 'allOf')
+        ) {
+            return this.refer(only);
+        }
+        throw this.#refused(id, 'allOf');
+    }
+
+    /** The union of `oneOf` or of `anyOf`, of which a schema may have one. */
+    #unioned(id: number, keywords: Keywords): Type | undefined {
         const { oneOf, anyOf } = keywords;
         if (oneOf.length > 0 && anyOf.length > 0) {
             throw this.#refused(id, 'anyOf');
         }
-        const options = oneOf.length === 0 ? anyOf : oneOf;
-        if (options.length > 0) {
-            return this.#union(id, keywords, options, oneOf.length === 0 ? 'anyOf' : 'oneOf');
+        if (oneOf.length > 0) {
+            return this.#union(id, keywords, oneOf, 'oneOf');
         }
+        return anyOf.length > 0 ? this.#union(id, keywords, anyOf, 'anyOf') : undefined;
+    }
+
+    /** The closed set of `enum`, or of `const`. */
+    #fixed(id: number, keywords: Keywords): Type | undefined {
         if (keywords.enumeration !== undefined) {
             return this.#constants(id, 'enum', keywords.enumeration);
         }
         if (keywords.constant !== undefined) {
             return this.#constants(id, 'const', [keywords.constant]);
         }
+        return undefined;
+    }
+
+    /**
+     * The type of the types `type` names, each read with what the schema says of it: one, a union
+     * of them, either of them or `null`. Without a `type`, what its keywords read as.
+     */
+    #typed(id: number, keywords: Keywords): Type {
         const set = keywords.types;
         if (set === undefined) {
-            if (keywords.properties.length > 0 || keywords.additionalProperties !== undefined) {
-                return this.#object(keywords);
-            }
-            if (keywords.prefixItems.length > 0 || keywords.items !== undefined) {
-                return this.#array(id, keywords);
-            }
-            return ANY;
+            return this.#untyped(id, keywords);
         }
         const types: Type[] = [];
-        const { format } = keywords;
         for (const [name, bit] of TYPES) {
             // A number holds every integer, so `["number", "integer"]` is a number.
             const held = name === 'integer' && (set & 16) !== 0;
-            if (name === 'null' || (set & bit) === 0 || held) {
-                continue;
-            }
-            switch (name) {
-                case 'boolean':
-                    types.push({ kind: 'boolean' });
-                    break;
-                case 'object':
-                    types.push(this.#object(keywords));
-                    break;
-                case 'array':
-                    types.push(this.#array(id, keywords));
-                    break;
-                case 'number':
-                    types.push({ kind: 'number', format });
-                    break;
-                case 'string':
-                    types.push({ kind: 'string', format });
-                    break;
-                default:
-                    types.push({ kind: 'integer', format });
+            if (name !== 'null' && (set & bit) !== 0 && !held) {
+                types.push(this.#typeOf(id, keywords, name));
             }
         }
         const [only] = types;
@@ -302,7 +352,37 @@ class Reader {
             types.length === 1
                 ? only
                 : { kind: 'inline', shape: { kind: 'untagged', options: types } };
-        return (set & 1) !== 0 ? { kind: 'nullable', inner: one } : one;
+        return nullableIf((set & 1) !== 0, one);
+    }
+
+    /** What a schema with no `type` reads as: an object, an array, or any value. */
+    #untyped(id: number, keywords: Keywords): Type {
+        if (keywords.properties.length > 0 || keywords.additionalProperties !== undefined) {
+            return this.#object(keywords);
+        }
+        if (keywords.prefixItems.length > 0 || keywords.items !== undefined) {
+            return this.#array(id, keywords);
+        }
+        return ANY;
+    }
+
+    /** The type `type` names `name`, but `null`, as the schema `keywords` says it. */
+    #typeOf(id: number, keywords: Keywords, name: string): Type {
+        const { format } = keywords;
+        switch (name) {
+            case 'boolean':
+                return { kind: 'boolean' };
+            case 'object':
+                return this.#object(keywords);
+            case 'array':
+                return this.#array(id, keywords);
+            case 'number':
+                return { kind: 'number', format };
+            case 'string':
+                return { kind: 'string', format };
+            default:
+                return { kind: 'integer', format };
+        }
     }
 
     /**
@@ -414,90 +494,90 @@ class Reader {
         // Each option is read as it is alone first, so whatever it or a schema it reaches in place
         // says that has no type is refused the same whether or not the options turn out to tag.
         const alone = present.map((option) => this.refer(option));
-        const branches: (Branch | undefined)[] = [];
-        for (const option of present) {
-            const own = this.#schema.keywords(option);
-            if (own === undefined) {
-                if (joined) {
-                    throw this.#refused(id, keyword);
-                }
-                branches.push(undefined);
-                continue;
-            }
-            if (joined && own.reference !== undefined) {
-                throw this.#refused(id, keyword);
-            }
-            const target = this.#through(option);
-            const reached = this.#schema.keywords(target);
-            if (reached === undefined) {
-                branches.push(undefined);
-                continue;
-            }
-            const properties: [string, number][] = joined
-                ? keywords.properties.map(([name, schema]): [string, number] => [name, schema])
-                : [];
-            for (const [name, schema] of reached.properties) {
-                const slot = properties.find(([known]) => known === name);
-                if (slot === undefined) {
-                    properties.push([name, schema]);
-                } else {
-                    slot[1] = schema;
-                }
-            }
-            branches.push({
-                doc: this.doc(option) ?? this.doc(target),
-                properties,
-                required: joined ? [...keywords.required, ...reached.required] : reached.required,
-                additional:
-                    reached.additionalProperties ??
-                    (joined ? keywords.additionalProperties : undefined),
-                object: isObject(reached),
-            });
-        }
+        const branches = present.map((option) =>
+            this.#branch(id, keywords, option, joined, keyword),
+        );
         const tagging = this.#tagOf(branches);
-        let shape: Shape;
-        if (tagging === undefined) {
-            const types: Type[] = [];
-            for (const [at, one] of alone.entries()) {
-                const branch = branches[at];
-                if (branch !== undefined && joined) {
-                    const fields = this.#fields(branch.properties, branch.required, undefined);
-                    const rest = this.#rest(branch.additional);
-                    types.push({ kind: 'inline', shape: { kind: 'struct', fields, rest } });
-                } else {
-                    types.push(one);
-                }
-            }
-            let merged = types;
-            if (types.every((one) => one.kind === 'enum')) {
-                const values: Constant[] = [];
-                const all = types.flatMap((one) => one.values);
-                for (const value of all) {
-                    if (!values.some((known) => same(known, value))) {
-                        values.push(value);
-                    }
-                }
-                merged = [{ kind: 'enum', values }];
-            }
-            const [only] = merged;
-            if (merged.length === 1 && only !== undefined) {
-                return nullable ? { kind: 'nullable', inner: only } : only;
-            }
-            shape = { kind: 'untagged', options: merged };
-        } else {
-            const { tag, variants } = tagging;
-            shape = {
-                kind: 'tagged',
-                tag,
-                variants: variants.map(([branch, value]): Variant => {
-                    const fields = this.#fields(branch.properties, branch.required, tag);
-                    const rest = this.#rest(branch.additional);
-                    return { value, doc: branch.doc, fields: { fields, rest } };
-                }),
-            };
+        return nullableIf(
+            nullable,
+            tagging === undefined
+                ? this.#untagged(alone, branches, joined)
+                : { kind: 'inline', shape: this.#tagged(tagging) },
+        );
+    }
+
+    /**
+     * The option `option` of the union `keyword` of the schema `id` as a branch, with the fields
+     * of `keywords` where they are `joined` to each; nothing where it is no object to read fields
+     * of.
+     */
+    #branch(
+        id: number,
+        keywords: Keywords,
+        option: number,
+        joined: boolean,
+        keyword: string,
+    ): Branch | undefined {
+        const own = this.#schema.keywords(option);
+        // Fields joined to each option have no keywords to join, where an option has none, nor
+        // one type, where it is a `$ref`.
+        if (joined && (own === undefined || own.reference !== undefined)) {
+            throw this.#refused(id, keyword);
         }
-        const one: Type = { kind: 'inline', shape };
-        return nullable ? { kind: 'nullable', inner: one } : one;
+        // An option with no keywords stands for itself, and reaches none.
+        const target = this.#through(option);
+        const reached = this.#schema.keywords(target);
+        if (reached === undefined) {
+            return undefined;
+        }
+        return {
+            doc: this.doc(option) ?? this.doc(target),
+            properties: mergedProperties(joined ? keywords.properties : [], reached.properties),
+            required: joined ? [...keywords.required, ...reached.required] : reached.required,
+            additional:
+                reached.additionalProperties ??
+                (joined ? keywords.additionalProperties : undefined),
+            object: isObject(reached),
+        };
+    }
+
+    /**
+     * An untagged union of the options read `alone`: each a struct of its branch's fields where
+     * fields are `joined` to it, and the options one closed set where each is one.
+     */
+    #untagged(
+        alone: readonly Type[],
+        branches: readonly (Branch | undefined)[],
+        joined: boolean,
+    ): Type {
+        const types = alone.map((one, at): Type => {
+            const branch = branches[at];
+            if (branch === undefined || !joined) {
+                return one;
+            }
+            const fields = this.#fields(branch.properties, branch.required, undefined);
+            const rest = this.#rest(branch.additional);
+            return { kind: 'inline', shape: { kind: 'struct', fields, rest } };
+        });
+        const merged = mergedEnums(types);
+        const [only] = merged;
+        if (merged.length === 1 && only !== undefined) {
+            return only;
+        }
+        return { kind: 'inline', shape: { kind: 'untagged', options: merged } };
+    }
+
+    /** A tagged union, each variant's fields but the tag. */
+    #tagged({ tag, variants }: Tagging): Shape {
+        return {
+            kind: 'tagged',
+            tag,
+            variants: variants.map(([branch, value]): Variant => {
+                const fields = this.#fields(branch.properties, branch.required, tag);
+                const rest = this.#rest(branch.additional);
+                return { value, doc: branch.doc, fields: { fields, rest } };
+            }),
+        };
     }
 
     /**
@@ -515,10 +595,7 @@ class Reader {
         let reached = id;
         for (;;) {
             const keywords = this.#schema.keywords(reached);
-            if (
-                keywords?.reference === undefined ||
-                keywords.present.some((key) => key !== '$ref' && SHAPING.includes(key))
-            ) {
+            if (keywords?.reference === undefined || shapesBesides(keywords, '$ref')) {
                 return reached;
             }
             reached = keywords.reference;
