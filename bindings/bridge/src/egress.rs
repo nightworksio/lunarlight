@@ -55,7 +55,7 @@ use lunarlight_socket::{Dial, Handshake};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::failure::{Failure, read, written};
+use crate::failure::{Failure, read, read_object, written};
 use crate::secret::{Secret, Written, text};
 use crate::task::{Declined, Desk, Step, suspended};
 
@@ -131,7 +131,7 @@ impl Egress {
     /// and nothing of what it says; and of kind `request` where `policy` is
     /// not JSON of the shape above.
     pub fn new(policy: &str) -> Result<Self, Failure> {
-        let given: Given = read(policy)?;
+        let given: Given = read_object(policy)?;
         let hosts = given
             .hosts
             .map(|listed| {

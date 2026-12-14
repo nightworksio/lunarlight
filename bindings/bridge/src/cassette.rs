@@ -68,7 +68,7 @@ use lunarlight_port::poll_once;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::failure::{Failure, read, written};
+use crate::failure::{Failure, read, read_object, written};
 use crate::redact::{Read, Rules, built};
 use crate::secret::{Secret, Written, handed, text};
 use crate::task::{Declined, Desk, Step, suspended};
@@ -417,7 +417,7 @@ impl Replay {
     /// read, with the template's place in its detail, `place`, and of kind
     /// `request` where `rules` is not JSON of its shape.
     pub fn new(cassette: &Cassette, rules: &str) -> Result<Self, Failure> {
-        let rules: Replaying = read(rules)?;
+        let rules: Replaying = read_object(rules)?;
         let mut matching = Matching::default();
         for (place, template) in rules.matching.paths.iter().enumerate() {
             let template = PathTemplate::new(template)

@@ -108,6 +108,16 @@ pub(crate) fn read<'a, T: serde::Deserialize<'a>>(json: &'a str) -> Result<T, Fa
     serde_json::from_str(json).map_err(|error| Failure::request(&error))
 }
 
+/// The request `json` holds, read as `T` from a JSON object alone. serde
+/// reads a struct from a list as well, by the place of each field, so a
+/// struct whose every field may be left out would read `[]` as `{}`, and
+/// a request of the wrong shape would pass for one that leaves all out.
+#[cfg(any(feature = "cassette", feature = "egress"))]
+pub(crate) fn read_object<T: serde::de::DeserializeOwned>(json: &str) -> Result<T, Failure> {
+    let object: Map<String, Value> = read(json)?;
+    T::deserialize(Value::Object(object)).map_err(|error| Failure::request(&error))
+}
+
 /// A language tag's refusal, as the host is told it: its kind, and the
 /// part of the tag it is refused for, where it names one, as `subtag` in
 /// its detail, from which a package builds its own error.
