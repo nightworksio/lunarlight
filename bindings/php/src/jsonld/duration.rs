@@ -65,8 +65,8 @@ impl DurationError {
     /// own crate makes: it is made before it is known to be needed, as a
     /// closure for it would be code no refusal runs.
     fn thrown(error: lunarlight_jsonld::DurationError) -> PhpException {
-        let unknown = failure::uncased(error.name());
-        let made = DurationReason::try_from(error.name())
+        let unknown = failure::uncased(error.kind());
+        let made = DurationReason::try_from(error.kind())
             .ok()
             .map(|reason| Made::new(Self { reason }, error.to_string()));
         made.map_or(unknown, Made::thrown)
