@@ -9,7 +9,8 @@ use ext_php_rs::prelude::*;
 use lunarlight_units::time;
 
 use super::{TimeError, whole};
-use crate::php::count;
+use crate::enumeration;
+use crate::number::count;
 use crate::thrown::made_by_factories;
 
 /// A unit of time, with one length and one symbol, its value. A month and
@@ -76,9 +77,12 @@ impl TimeUnit {
     /// The case whose symbol is `symbol`, as the crate names the one a
     /// slip of a unit meant.
     pub(crate) fn named(symbol: &str) -> Option<Self> {
-        Self::ALL
-            .into_iter()
-            .find(|unit| unit.read().name() == symbol)
+        enumeration::case_of(&Self::ALL, Self::symbol, &symbol)
+    }
+
+    /// Its symbol, the crate's name for it.
+    const fn symbol(self) -> &'static str {
+        self.read().name()
     }
 }
 

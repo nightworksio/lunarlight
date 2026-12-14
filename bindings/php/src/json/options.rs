@@ -8,7 +8,7 @@ use ext_php_rs::types::Zval;
 use lunarlight_json::{Error, Indent, Kind, Options};
 
 use crate::failure;
-use crate::php::{count, whole};
+use crate::number::{count, limit, whole};
 
 /// The most a reader takes on: how many bytes, and how many arrays and
 /// objects within each other. An edit is held to them too: one that would
@@ -44,7 +44,7 @@ impl Limits {
     ///
     /// A `ValueError` where `bytes` is below 0.
     pub fn bytes(&self, bytes: i64) -> PhpResult<Self> {
-        Ok(Self(self.0.bytes(count(bytes, "a limit")?)))
+        Ok(Self(self.0.bytes(limit(bytes)?)))
     }
 
     /// The same limits, reading arrays and objects at most `depth` within
@@ -54,7 +54,7 @@ impl Limits {
     ///
     /// A `ValueError` where `depth` is below 0.
     pub fn depth(&self, depth: i64) -> PhpResult<Self> {
-        Ok(Self(self.0.depth(count(depth, "a limit")?)))
+        Ok(Self(self.0.depth(limit(depth)?)))
     }
 
     /// The most bytes of a text that are read.

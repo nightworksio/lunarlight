@@ -3,7 +3,7 @@
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 
-use crate::php::whole;
+use crate::number::whole;
 use crate::thrown::{Made, made_by_factories};
 use crate::{entries, enumeration, failure};
 
@@ -68,7 +68,7 @@ impl Reason {
     /// The case the crate's reason is, or none where the crate refuses for
     /// a reason PHP has no case for yet: the crate's reasons may grow.
     fn of(reason: lunarlight_cbor::Reason) -> Option<Self> {
-        Self::ALL.into_iter().find(|case| case.read() == reason)
+        enumeration::case_of(&Self::ALL, Self::read, &reason)
     }
 
     /// Every case, in the order they are declared.

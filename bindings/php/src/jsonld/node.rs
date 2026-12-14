@@ -8,7 +8,7 @@ use ext_php_rs::prelude::*;
 use ext_php_rs::types::ZendHashTable;
 use lunarlight_json::Step;
 
-use crate::php::whole;
+use crate::number::whole;
 use crate::thrown::made_by_factories;
 
 /// One step of the path to a node: a key, or an index.

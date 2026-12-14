@@ -15,17 +15,16 @@ mod item;
 use std::sync::Arc;
 
 use ext_php_rs::binary_slice::BinarySlice;
-use ext_php_rs::builders::{FunctionBuilder, ModuleBuilder};
-use ext_php_rs::flags::{ClassFlags, DataType};
+use ext_php_rs::builders::ModuleBuilder;
+use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
-use ext_php_rs::types::Zval;
-use ext_php_rs::zend::ExecuteData;
 
 pub use error::{CborError, Reason, Shape};
 pub use item::{Entries, Integer, Item};
 
 use crate::cases;
-use crate::php::{count, whole};
+use crate::number::{limit, whole};
+use crate::says::{self, Says};
 
 /// The classes of the component.
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
@@ -45,19 +44,15 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
 ///
 /// Where PHP refuses the enum, which it does only for a name in use.
 pub(crate) fn startup() -> ext_php_rs::error::Result<()> {
-    let says = FunctionBuilder::new("says", says).returns(DataType::String, false, false);
-    cases::register::<Reason>(vec![says]).and_then(|()| cases::register::<Shape>(Vec::new()))
+    cases::register::<Reason>(vec![says::method::<Reason>()])
+        .and_then(|()| cases::register::<Shape>(Vec::new()))
 }
 
 /// `Reason::says()`: what the reason means, as a sentence without its end.
-extern "C" fn says(call: &mut ExecuteData, answered: &mut Zval) {
-    crate::fault::caught(|| {
-        if call.parser().parse().is_err() {
-            return;
-        }
-        let said = cases::this::<Reason>(call).map(|reason| reason.read().says());
-        cases::answer(answered, said);
-    });
+impl Says for Reason {
+    fn said(self) -> String {
+        self.read().says().to_owned()
+    }
 }
 
 /// How much CBOR is read: its bytes, how deep its maps and arrays nest,
@@ -92,15 +87,15 @@ impl Limits {
     ) -> PhpResult<Self> {
         let limits = lunarlight_cbor::Limits::new();
         let limits = match bytes {
-            Some(bytes) => limits.bytes(count(bytes, "a limit")?),
+            Some(bytes) => limits.bytes(limit(bytes)?),
             None => limits,
         };
         let limits = match depth {
-            Some(depth) => limits.depth(count(depth, "a limit")?),
+            Some(depth) => limits.depth(limit(depth)?),
             None => limits,
         };
         let limits = match items {
-            Some(items) => limits.items(count(items, "a limit")?),
+            Some(items) => limits.items(limit(items)?),
             None => limits,
         };
         Ok(Self(limits))
@@ -112,7 +107,7 @@ impl Limits {
     ///
     /// A `ValueError` where it is below zero.
     pub fn bytes(&self, bytes: i64) -> PhpResult<Self> {
-        Ok(Self(self.0.bytes(count(bytes, "a limit")?)))
+        Ok(Self(self.0.bytes(limit(bytes)?)))
     }
 
     /// The same limits, reading maps and arrays at most `depth` levels
@@ -123,7 +118,7 @@ impl Limits {
     ///
     /// A `ValueError` where it is below zero.
     pub fn depth(&self, depth: i64) -> PhpResult<Self> {
-        Ok(Self(self.0.depth(count(depth, "a limit")?)))
+        Ok(Self(self.0.depth(limit(depth)?)))
     }
 
     /// The same limits, reading at most `items` items, the outermost among
@@ -133,7 +128,7 @@ impl Limits {
     ///
     /// A `ValueError` where it is below zero.
     pub fn items(&self, items: i64) -> PhpResult<Self> {
-        Ok(Self(self.0.items(count(items, "a limit")?)))
+        Ok(Self(self.0.items(limit(items)?)))
     }
 
     /// The most bytes read.

@@ -8,7 +8,7 @@ use ext_php_rs::prelude::*;
 use ext_php_rs::zend::ce;
 
 use crate::failure;
-use crate::php::whole;
+use crate::number::whole;
 use crate::thrown::made_by_factories;
 
 /// What a wildcard of a glob is, by the name it has in every language. An

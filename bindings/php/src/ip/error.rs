@@ -56,7 +56,7 @@ impl Reason {
     /// The case the crate's error is, or none where the crate refuses for
     /// a reason PHP has no case for yet: the crate's errors may grow.
     fn of(error: lunarlight_ip::Error) -> Option<Self> {
-        Self::ALL.into_iter().find(|case| case.read() == error)
+        enumeration::case_of(&Self::ALL, Self::read, &error)
     }
 }
 

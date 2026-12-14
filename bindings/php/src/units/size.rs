@@ -7,7 +7,8 @@ use ext_php_rs::prelude::*;
 use lunarlight_units as units;
 
 use super::{UnitsError, whole};
-use crate::php::count;
+use crate::enumeration;
+use crate::number::count;
 use crate::thrown::made_by_factories;
 
 /// A system of units, by the name it has in every language: steps of 1000
@@ -139,9 +140,12 @@ impl Unit {
     /// The case whose symbol is `symbol`, as the crate names the one a
     /// slip of a unit meant.
     pub(crate) fn named(symbol: &str) -> Option<Self> {
-        Self::ALL
-            .into_iter()
-            .find(|unit| unit.read().name() == symbol)
+        enumeration::case_of(&Self::ALL, Self::symbol, &symbol)
+    }
+
+    /// Its symbol, the crate's name for it.
+    const fn symbol(self) -> &'static str {
+        self.read().name()
     }
 }
 

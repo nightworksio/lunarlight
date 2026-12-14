@@ -10,16 +10,14 @@ mod address;
 mod error;
 mod range;
 
-use ext_php_rs::builders::{FunctionBuilder, ModuleBuilder};
-use ext_php_rs::flags::DataType;
-use ext_php_rs::types::Zval;
-use ext_php_rs::zend::ExecuteData;
+use ext_php_rs::builders::ModuleBuilder;
 
 pub(crate) use address::{Address, Carried, Form, Special};
 pub(crate) use error::{IpError, Reason};
 pub(crate) use range::Range;
 
 use crate::cases;
+use crate::says::{self, Says};
 
 /// The classes of the component.
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
@@ -39,17 +37,12 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
 ///
 /// Where PHP refuses the enum, which it does only for a name in use.
 pub(crate) fn startup() -> ext_php_rs::error::Result<()> {
-    let says = FunctionBuilder::new("says", says).returns(DataType::String, false, false);
-    cases::register::<Reason>(vec![says])
+    cases::register::<Reason>(vec![says::method::<Reason>()])
 }
 
 /// `Reason::says()`: what the reason means, in the crate's words.
-extern "C" fn says(call: &mut ExecuteData, answered: &mut Zval) {
-    crate::fault::caught(|| {
-        if call.parser().parse().is_err() {
-            return;
-        }
-        let said = cases::this::<Reason>(call).map(|reason| reason.read().to_string());
-        cases::answer(answered, said);
-    });
+impl Says for Reason {
+    fn said(self) -> String {
+        self.read().to_string()
+    }
 }

@@ -11,7 +11,7 @@ use lunarlight_secret::REDACTED;
 use lunarlight_secret::withheld::{self, JWT};
 
 use crate::asked::Asked;
-use crate::php::count;
+use crate::number::count;
 
 /// Keeping a credential out of anything an operator is shown.
 ///

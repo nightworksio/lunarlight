@@ -13,7 +13,7 @@ use lunarlight_json::{Document as Read, Options, Value as Said};
 
 use super::{Integers, JsonError, Pointer, value};
 use crate::failure;
-use crate::php::whole;
+use crate::number::whole;
 use crate::thrown::made_by_factories;
 use crate::units::TimeUnit;
 

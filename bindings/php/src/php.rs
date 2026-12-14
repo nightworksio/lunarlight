@@ -1,4 +1,5 @@
-//! What PHP values are to the engines, and back.
+//! What PHP's strings are to the engines, and back; its integers are
+//! `number`'s.
 
 #[cfg(feature = "redact")]
 use ext_php_rs::binary::Binary;
@@ -22,16 +23,8 @@ use ext_php_rs::types::Zval;
 
 #[cfg(any(
     feature = "backoff",
-    feature = "cbor",
     feature = "clock",
-    feature = "crawl",
-    feature = "glob",
-    feature = "json",
-    feature = "jsonld",
-    feature = "named",
     feature = "redact",
-    feature = "secret",
-    feature = "units",
     feature = "webhook"
 ))]
 use crate::failure;
@@ -110,45 +103,4 @@ pub(crate) fn backed(value: &Zval, class: &str) -> Result<String, PhpException> 
                 .map(str::to_owned)
         })
         .ok_or_else(|| failure::type_error(format!("a case of {class} or its value was expected")))
-}
-
-#[cfg(any(
-    feature = "cbor",
-    feature = "crawl",
-    feature = "glob",
-    feature = "json",
-    feature = "jsonld",
-    feature = "named"
-))]
-/// `count` as PHP's integer. A count of what PHP holds, a string's bytes or
-/// a bound PHP set, is never past what one holds; past it, it is the most
-/// one holds.
-pub(crate) fn whole(count: usize) -> i64 {
-    i64::try_from(count).unwrap_or(i64::MAX)
-}
-
-#[cfg(any(
-    feature = "cbor",
-    feature = "crawl",
-    feature = "glob",
-    feature = "json",
-    feature = "jsonld",
-    feature = "named",
-    feature = "secret",
-    feature = "units"
-))]
-/// `given`, a count of `what` PHP set, such as a limit on what is read, as
-/// the count it is.
-///
-/// # Errors
-///
-/// A `ValueError` that names `what` where it is below zero, which no count
-/// is. It is made before it is known to be needed, as a closure for it
-/// would be code no count PHP sets well runs.
-pub(crate) fn count<T: TryFrom<i64>>(
-    given: i64,
-    what: &str,
-) -> ext_php_rs::exception::PhpResult<T> {
-    let below = failure::value_error(format!("{what} is a count from 0, not {given}"));
-    T::try_from(given).or(Err(below))
 }

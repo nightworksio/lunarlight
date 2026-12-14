@@ -15,7 +15,7 @@ use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::Iterable;
 
-use crate::php::{count, whole};
+use crate::number::{count, whole};
 use crate::{failure, php};
 
 /// The classes of the component.

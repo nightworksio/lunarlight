@@ -9,7 +9,7 @@ use ext_php_rs::types::{ZendHashTable, Zval};
 use super::{Candidate, Captures, GlobError, Options};
 use crate::asked::Asked;
 use crate::failure;
-use crate::php::whole;
+use crate::number::whole;
 
 /// A pattern over paths: `*` is any run of characters within a segment,
 /// `?` any one character of a segment, and a segment that is `**` alone

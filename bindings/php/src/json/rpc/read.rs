@@ -13,7 +13,7 @@ use super::{HeldId, RpcFlaw, RpcVersion};
 use crate::failure;
 use crate::json::Document;
 use crate::json::tree::{Node, Tree, listed};
-use crate::php::whole;
+use crate::number::whole;
 use crate::thrown::made_by_factories;
 
 /// A call a server received: its version, its method, whether it is

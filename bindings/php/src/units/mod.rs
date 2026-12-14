@@ -21,6 +21,7 @@ pub(crate) use error::{Reason, TimeError, TimeReason, UnitsError};
 pub(crate) use size::{Bare, Places, Size, System, Unit, Written};
 pub(crate) use time::{Duration, Rate, TimeUnit};
 
+use crate::says::{self, Says};
 use crate::{cases, failure};
 
 /// The classes of the component.
@@ -44,15 +45,13 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
 ///
 /// Where PHP refuses an enum, which it does only for a name in use.
 pub(crate) fn startup() -> ext_php_rs::error::Result<()> {
-    let says = FunctionBuilder::new("says", says).returns(DataType::String, false, false);
-    let time_says = FunctionBuilder::new("says", time_says).returns(DataType::String, false, false);
     let step = FunctionBuilder::new("step", step).returns(DataType::Long, false, false);
     let units = FunctionBuilder::new("units", units).returns(DataType::Array, false, false);
     let bytes = FunctionBuilder::new("bytes", bytes).returns(DataType::Long, false, false);
     let milliseconds =
         FunctionBuilder::new("milliseconds", milliseconds).returns(DataType::Long, false, false);
-    cases::register::<Reason>(vec![says])
-        .and_then(|()| cases::register::<TimeReason>(vec![time_says]))
+    cases::register::<Reason>(vec![says::method::<Reason>()])
+        .and_then(|()| cases::register::<TimeReason>(vec![says::method::<TimeReason>()]))
         .and_then(|()| cases::register::<System>(vec![step, units]))
         .and_then(|()| cases::register::<Unit>(vec![bytes]))
         .and_then(|()| cases::register::<TimeUnit>(vec![milliseconds]))
@@ -76,25 +75,17 @@ fn whole(count: impl TryInto<i64>) -> PhpResult<i64> {
 }
 
 /// `Reason::says()`: what the reason means, in the crate's words.
-extern "C" fn says(call: &mut ExecuteData, answered: &mut Zval) {
-    crate::fault::caught(|| {
-        if call.parser().parse().is_err() {
-            return;
-        }
-        let said = cases::this::<Reason>(call).map(|reason| reason.read().to_string());
-        cases::answer(answered, said);
-    });
+impl Says for Reason {
+    fn said(self) -> String {
+        self.read().to_string()
+    }
 }
 
 /// `TimeReason::says()`: what the reason means, in the crate's words.
-extern "C" fn time_says(call: &mut ExecuteData, answered: &mut Zval) {
-    crate::fault::caught(|| {
-        if call.parser().parse().is_err() {
-            return;
-        }
-        let said = cases::this::<TimeReason>(call).map(|reason| reason.read().to_string());
-        cases::answer(answered, said);
-    });
+impl Says for TimeReason {
+    fn said(self) -> String {
+        self.read().to_string()
+    }
 }
 
 /// `System::step()`: how many of a unit the next one is, 1000 or 1024.

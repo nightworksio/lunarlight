@@ -9,7 +9,7 @@ use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 
 use super::Limits;
-use crate::php::whole;
+use crate::number::whole;
 use crate::thrown::made_by_factories;
 
 /// Whether a robots.txt was read, and if not, what its answer means, as

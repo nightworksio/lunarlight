@@ -9,7 +9,7 @@ use ext_php_rs::prelude::*;
 
 use super::{Node, Options};
 use crate::json::{JsonError, Reason};
-use crate::php::whole;
+use crate::number::whole;
 use crate::thrown::made_by_factories;
 
 /// One JSON-LD block of a page: where its raw text is, and the text its

@@ -9,7 +9,7 @@ use lunarlight_json::Kind;
 
 use crate::entries::runtime_exception;
 use crate::failure;
-use crate::php::whole;
+use crate::number::whole;
 use crate::thrown::{Made, made_by_factories};
 
 /// Why a text is not JSON, or why an edit or a canonical form cannot be

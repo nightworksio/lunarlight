@@ -22,6 +22,7 @@ use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 
 use crate::failure;
+use crate::number::whole;
 use crate::thrown::made_by_factories;
 
 pub(crate) use breaker::{
@@ -117,7 +118,7 @@ fn drawn(drawn: Option<i64>) -> PhpResult<Option<u16>> {
 /// hands it is, so none is past it; one that were would be the most PHP
 /// holds.
 fn ms(wait: Duration) -> i64 {
-    i64::try_from(wait.as_millis()).unwrap_or(i64::MAX)
+    whole(wait.as_millis())
 }
 
 /// `instant`, milliseconds since 1970, as PHP's integer. The crate holds
@@ -125,7 +126,7 @@ fn ms(wait: Duration) -> i64 {
 /// before the most an integer holds; one that were past it would be the
 /// most PHP holds.
 fn instant(instant: u64) -> i64 {
-    i64::try_from(instant).unwrap_or(i64::MAX)
+    whole(instant)
 }
 
 /// How long to wait before trying again: `first` milliseconds after the

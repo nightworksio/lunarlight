@@ -7,7 +7,7 @@ use lunarlight_glob::Error;
 use crate::entries::runtime_exception;
 use crate::enumeration;
 use crate::failure;
-use crate::php::whole;
+use crate::number::whole;
 use crate::thrown::{Made, made_by_factories};
 
 /// Why a glob is refused, why a path does not stay below its root, or why

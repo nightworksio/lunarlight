@@ -13,7 +13,7 @@ use super::options::{indented, options};
 use super::tree::span;
 use super::{JsonError, Layout, Limits, LineEnd};
 use crate::failure;
-use crate::php::count;
+use crate::number::count;
 use crate::thrown::made_by_factories;
 
 /// A value a caller writes, as PHP holds it until it is written.

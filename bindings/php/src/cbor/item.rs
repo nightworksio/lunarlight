@@ -11,7 +11,7 @@ use ext_php_rs::zend::ce;
 use lunarlight_cbor::{Document, Value};
 
 use super::Shape;
-use crate::php::whole;
+use crate::number::whole;
 
 /// The items of a document, the outermost first, each with what it holds
 /// and where it is written in the bytes the document was read from.

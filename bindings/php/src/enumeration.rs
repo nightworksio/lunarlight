@@ -86,3 +86,15 @@ pub(crate) const fn backed(value: &[&'static str]) -> Option<ext_php_rs::enum_::
         _ => None,
     }
 }
+
+#[cfg(any(feature = "cbor", feature = "ip", feature = "units"))]
+/// The first of `cases` that `read` makes `reason` of, or none where the
+/// crate refuses for a reason PHP has no case for yet: a crate's reasons
+/// may grow.
+pub(crate) fn case_of<C: Copy, R: PartialEq<W>, W: ?Sized>(
+    cases: &[C],
+    read: impl Fn(C) -> R,
+    reason: &W,
+) -> Option<C> {
+    cases.iter().copied().find(|case| read(*case) == *reason)
+}

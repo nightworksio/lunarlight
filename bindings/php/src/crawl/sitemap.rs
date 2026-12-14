@@ -7,7 +7,7 @@ use ext_php_rs::types::ZendHashTable;
 
 use super::{Limits, SitemapError, WriteError};
 use crate::failure;
-use crate::php::whole;
+use crate::number::whole;
 use crate::thrown::made_by_factories;
 
 /// An entry of a sitemap, a page, or of a sitemap index, a sitemap: its

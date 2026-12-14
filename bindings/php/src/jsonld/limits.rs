@@ -6,7 +6,7 @@ use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 
 use crate::json::Limits as JsonLimits;
-use crate::php::{count, whole};
+use crate::number::{limit, whole};
 
 /// How much of a page is read, how deep its elements are read, how far
 /// into each block a node is taken, and the limits each block's JSON is
@@ -52,7 +52,7 @@ impl Limits {
     ///
     /// A `ValueError` where `bytes` is below 0.
     pub fn page_bytes(&self, bytes: i64) -> PhpResult<Self> {
-        Ok(Self(self.0.page_bytes(count(bytes, "a limit")?)))
+        Ok(Self(self.0.page_bytes(limit(bytes)?)))
     }
 
     /// The same limits, reading the elements of a page at most `depth`
@@ -63,7 +63,7 @@ impl Limits {
     ///
     /// A `ValueError` where `depth` is below 0.
     pub fn html_depth(&self, depth: i64) -> PhpResult<Self> {
-        Ok(Self(self.0.html_depth(count(depth, "a limit")?)))
+        Ok(Self(self.0.html_depth(limit(depth)?)))
     }
 
     /// The same limits, taking a node at most `depth` members below its
@@ -74,7 +74,7 @@ impl Limits {
     ///
     /// A `ValueError` where `depth` is below 0.
     pub fn depth(&self, depth: i64) -> PhpResult<Self> {
-        Ok(Self(self.0.depth(count(depth, "a limit")?)))
+        Ok(Self(self.0.depth(limit(depth)?)))
     }
 
     /// The same limits, reading each block's JSON within `limits`, its
