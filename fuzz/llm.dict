@@ -1,5 +1,6 @@
-# What the providers' answers and refusals and a JSON Schema are written
-# with, for the llm_read and llm_schema targets:
+# What the providers' answers and refusals, what a host's binding hands
+# back or throws, TypeSafe's decisions and a JSON Schema are written with,
+# for the llm_read and llm_schema targets:
 # cargo +nightly fuzz run --fuzz-dir fuzz llm_read -- -dict=fuzz/llm.dict
 "{"
 "}"
@@ -74,6 +75,32 @@
 "ThrottlingException"
 "AccessDeniedException"
 "prompt is too long"
+"\"response\""
+"\"answers\""
+"\"noul\""
+"\"choice\""
+"\"box\""
+"\"confidence\""
+"\"probabilities\""
+"\"top\""
+"\"bottom\""
+"\"left\""
+"\"right\""
+"\"detail\""
+"\"msg\""
+"\"max_tokens_exceeded\""
+"\"billing\""
+"\"tone\""
+"\"urgency\""
+"\"where\""
+"\"calm\""
+"\"angry\""
+"3040: "
+"3036: "
+"5007: "
+"JSON Mode couldn't be met"
+"model-not-supported"
+"InvalidInput"
 "\"priority\""
 "\"labels\""
 "\"score\""
