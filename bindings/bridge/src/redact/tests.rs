@@ -582,6 +582,13 @@ fn a_secret_that_carries_its_expiry_is_held_a_margin_past_it_kept_or_sent() {
         said(&learned).contains(r#""text":"hunter2 swordfish""#),
         "both expired"
     );
+    // An expiry left out is none.
+    assert!(
+        secret("hunter2", None)
+            .with_expires_if(None)
+            .same(&secret("hunter2", None))
+    );
+    assert!(minted.same(&secret("swordfish", None).with_expires_if(Some(60_000.0))));
     // An expiry that cannot be read is the last instant there is.
     let unread = secret("hunter2", None).with_expires(f64::NAN);
     learned.keep(&unread).unwrap();

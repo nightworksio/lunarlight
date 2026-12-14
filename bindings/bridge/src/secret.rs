@@ -79,6 +79,17 @@ impl Secret {
         Self(self.0.with_expires(instant(expires, Timestamp::MAX)))
     }
 
+    /// The same secret, which expires as [`Secret::with_expires`] reads
+    /// `expires` where it is given one, and as it is where it is not: how
+    /// a host that may leave the expiry out hands one over.
+    #[must_use]
+    pub fn with_expires_if(self, expires: Option<f64>) -> Self {
+        match expires {
+            Some(expires) => self.with_expires(expires),
+            None => self,
+        }
+    }
+
     /// What the configuration calls it, where it has a name.
     #[must_use]
     pub fn name(&self) -> Option<&str> {
