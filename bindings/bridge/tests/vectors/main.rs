@@ -22,6 +22,8 @@ mod surface {
 }
 
 #[cfg(test)]
+mod doctor;
+#[cfg(test)]
 mod locale;
 #[cfg(test)]
 mod messageformat;

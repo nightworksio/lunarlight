@@ -20,6 +20,8 @@
 //! a number or another object. Each component is behind a feature of its
 //! name, so a binding carries the components it chooses:
 //!
+//! - `doctor`: a doctor's report, from what its checks found, and its six
+//!   renderings;
 //! - `locale`: language tags, the ranges someone asks for,
 //!   `Accept-Language`, and how systems spell a language;
 //! - `messageformat`: reading, checking and writing translated messages,
@@ -35,6 +37,9 @@
 //!   value and a stream, and the values learned while the process runs,
 //!   the gate, the spellings of a value and the matching by shape beside
 //!   it;
+//! - `secret`: a secret's value held as a handle, the one way a secret
+//!   crosses into the bridge: an operation's JSON names each it is handed
+//!   by its place, so no credential crosses as text;
 //! - `statement`: detecting and reading a bank's export, and its
 //!   self-check;
 //! - `webhook`: verifying a delivery or a pushed token, and accepting either
@@ -121,6 +126,8 @@
 #![forbid(unsafe_code)]
 #![deny(clippy::arithmetic_side_effects)]
 
+#[cfg(feature = "doctor")]
+pub mod doctor;
 mod failure;
 #[cfg(feature = "locale")]
 pub mod locale;
@@ -130,6 +137,8 @@ pub mod messageformat;
 pub mod problem;
 #[cfg(feature = "redact")]
 pub mod redact;
+#[cfg(feature = "secret")]
+pub mod secret;
 #[cfg(feature = "statement")]
 pub mod statement;
 #[cfg(any(feature = "messageformat", feature = "webhook"))]
@@ -152,6 +161,8 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// The components this build carries, and the parts of them that are
 /// features of their own.
 const CARRIED: &[&str] = &[
+    #[cfg(feature = "doctor")]
+    "doctor",
     #[cfg(feature = "locale")]
     "locale",
     #[cfg(feature = "messageformat")]
@@ -166,6 +177,8 @@ const CARRIED: &[&str] = &[
     "problem",
     #[cfg(feature = "redact")]
     "redact",
+    #[cfg(feature = "secret")]
+    "secret",
     #[cfg(feature = "statement")]
     "statement",
     #[cfg(feature = "webhook")]
@@ -205,6 +218,7 @@ mod tests {
         assert_eq!(
             versions,
             serde_json::json!({
+                "doctor": version,
                 "locale": version,
                 "messageformat": version,
                 "messageformat-dates": version,
@@ -212,6 +226,7 @@ mod tests {
                 "messageformat-numbers": version,
                 "problem": version,
                 "redact": version,
+                "secret": version,
                 "statement": version,
                 "webhook": version,
                 "webhook-id-token": version,

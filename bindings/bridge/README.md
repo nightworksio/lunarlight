@@ -22,6 +22,8 @@ writes, and bytes where the engine reads bytes, and answers JSON, bytes,
 a number or another object. Each component is behind a feature of its
 name, so a binding carries the components it chooses:
 
+- `doctor`: a doctor's report, from what its checks found, and its six
+  renderings;
 - `locale`: language tags, the ranges someone asks for,
   `Accept-Language`, and how systems spell a language;
 - `messageformat`: reading, checking and writing translated messages,
@@ -37,6 +39,9 @@ name, so a binding carries the components it chooses:
   value and a stream, and the values learned while the process runs,
   the gate, the spellings of a value and the matching by shape beside
   it;
+- `secret`: a secret's value held as a handle, the one way a secret
+  crosses into the bridge: an operation's JSON names each it is handed
+  by its place, so no credential crosses as text;
 - `statement`: detecting and reading a bank's export, and its
   self-check;
 - `webhook`: verifying a delivery or a pushed token, and accepting either

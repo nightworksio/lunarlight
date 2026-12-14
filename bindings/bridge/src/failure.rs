@@ -94,6 +94,7 @@ impl std::error::Error for Failure {}
 
 /// The request `json` holds, read as `T`.
 #[cfg(any(
+    feature = "doctor",
     feature = "locale",
     feature = "messageformat",
     feature = "problem",
@@ -148,6 +149,7 @@ mod tests {
     #[test]
     fn what_is_read_is_what_was_written() {
         #[cfg(any(
+            feature = "doctor",
             feature = "locale",
             feature = "messageformat",
             feature = "problem",

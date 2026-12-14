@@ -17,7 +17,9 @@ publish.workspace = true
 # turns on what it carries.
 [features]
 default = [
+  "base",
   "engines",
+  "proof",
   "values",
   "messageformat-dates",
   "messageformat-lists",
@@ -25,8 +27,11 @@ default = [
   "webhook-id-token",
   "webhook-sign",
 ]
+base = ["secret"]
 engines = ["messageformat", "redact", "statement", "webhook"]
+proof = ["doctor"]
 values = ["locale", "problem"]
+doctor = ["secret", "dep:lunarlight-doctor"]
 locale = ["dep:lunarlight-locale"]
 # The language tags a message is written for, read with the `locale`
 # component.
@@ -44,6 +49,7 @@ redact = [
   "dep:lunarlight-secret",
 ]
 problem = ["dep:lunarlight-problem"]
+secret = ["dep:lunarlight-secret"]
 statement = ["dep:lunarlight-statement"]
 webhook = [
   "dep:jiff",
@@ -95,6 +101,7 @@ lunarlight-crypto = { workspace = true, optional = true }
 # carries is signed with ECDSA or sealed, and a binding would carry the
 # arithmetic of both. The check of a token adds ECDSA.
 lunarlight-crypto-rustcrypto = { workspace = true, optional = true, features = ["ed25519", "rsa"] }
+lunarlight-doctor = { workspace = true, optional = true }
 lunarlight-http = { workspace = true, optional = true }
 lunarlight-locale = { workspace = true, optional = true }
 lunarlight-messageformat = { workspace = true, optional = true }

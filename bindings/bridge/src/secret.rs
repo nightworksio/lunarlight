@@ -1,0 +1,216 @@
+//! A secret's value, held as a handle: the one way a secret crosses into
+//! the bridge.
+//!
+//! A credential that crossed as text would be in a host's request, a
+//! question or a log of either before anything could keep it from being
+//! shown. So an operation that takes a secret takes the [`Secret`]s a
+//! binding holds as handles, and its JSON names each by its place among
+//! them: a text that holds one is written as its pieces, each
+//! `{ "plain": "…" }` or `{ "secret": <place> }`, the first being 0. The
+//! value leaves only through [`Secret::expose`], so every place it does is
+//! found by that name, and a host that holds the handle in place of the
+//! bytes holds nothing a printer of its own can show.
+//!
+//! A secret is bytes, as a key that is no text is; its name, which is shown
+//! wherever its value would be, is text. A text that holds a secret takes
+//! one whose value is UTF-8.
+
+use std::fmt;
+
+#[cfg(feature = "doctor")]
+use serde::Deserialize;
+
+#[cfg(feature = "doctor")]
+use crate::failure::Failure;
+
+/// A secret's value, with the name its configuration gives it where it has
+/// one. Its `Debug` writes what its redaction does, and nothing of its
+/// value.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Secret(lunarlight_secret::Secret<Vec<u8>>);
+
+impl Secret {
+    /// The secret whose value is `value`, named `name` where it has a name:
+    /// the name is shown wherever the value would be, so it is never a part
+    /// of the secret itself.
+    #[must_use]
+    pub fn new(value: &[u8], name: Option<&str>) -> Self {
+        Self(match name {
+            Some(name) => lunarlight_secret::Secret::named(name, value),
+            None => lunarlight_secret::Secret::new(value),
+        })
+    }
+
+    /// What the configuration calls it, where it has a name.
+    #[must_use]
+    pub fn name(&self) -> Option<&str> {
+        self.0.name()
+    }
+
+    /// The value, for the code that sends it and nothing else: whatever is
+    /// done with what it answers, writing it to a log included, is done by
+    /// a caller that wrote `expose`.
+    #[must_use]
+    pub fn expose(&self) -> &[u8] {
+        self.0.expose()
+    }
+
+    /// How it is shown wherever its value would be: `[REDACTED:NAME]`, or
+    /// `[REDACTED]` where it has no name.
+    #[must_use]
+    pub fn redacted(&self) -> String {
+        self.0.redacted()
+    }
+
+    /// Whether `other` has the same name and the same value. The values are
+    /// compared in time that does not depend on where they differ, so the
+    /// time taken says nothing of either.
+    #[must_use]
+    pub fn same(&self, other: &Self) -> bool {
+        self == other
+    }
+
+    /// The secret as one held in a text, with its name.
+    ///
+    /// # Errors
+    ///
+    /// A [`Failure`] of kind `request` where its value is not UTF-8. It
+    /// quotes nothing of it.
+    #[cfg(feature = "doctor")]
+    pub(crate) fn text(&self) -> Result<lunarlight_secret::Secret<String>, Failure> {
+        let value = std::str::from_utf8(self.expose()).map_err(|_| {
+            Failure::new(Failure::REQUEST, "a secret held in a text is not UTF-8")
+        })?;
+        Ok(match self.name() {
+            Some(name) => lunarlight_secret::Secret::named(name, value),
+            None => lunarlight_secret::Secret::new(value),
+        })
+    }
+}
+
+/// The redaction, as the secret's own `Debug` writes it.
+impl fmt::Debug for Secret {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Debug::fmt(&self.0, f)
+    }
+}
+
+/// A text as a request writes one: plain, or its pieces, where a secret is
+/// one of them.
+#[cfg(feature = "doctor")]
+#[derive(Deserialize)]
+#[serde(untagged)]
+pub(crate) enum Written {
+    /// Plain text, all of it.
+    Plain(String),
+    /// Its pieces, in order.
+    Pieces(Vec<Piece>),
+}
+
+/// One piece of a text: plain, or the secret at a place among those the
+/// call is handed.
+#[cfg(feature = "doctor")]
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "snake_case")]
+pub(crate) enum Piece {
+    /// Plain text.
+    Plain(String),
+    /// The secret at this place, the first being 0.
+    Secret(usize),
+}
+
+/// The text `written` writes, each secret it names taken from `secrets`.
+///
+/// # Errors
+///
+/// A [`Failure`] of kind `request` where a piece names a place `secrets`
+/// has no secret at, or a secret whose value is not UTF-8.
+#[cfg(feature = "doctor")]
+pub(crate) fn text(
+    written: Written,
+    secrets: &[&Secret],
+) -> Result<lunarlight_secret::SecretText, Failure> {
+    use lunarlight_secret::SecretText;
+    let pieces = match written {
+        Written::Plain(text) => return Ok(SecretText::plain(text)),
+        Written::Pieces(pieces) => pieces,
+    };
+    pieces
+        .into_iter()
+        .try_fold(SecretText::default(), |text, piece| match piece {
+            Piece::Plain(plain) => Ok(text.and(plain)),
+            Piece::Secret(place) => {
+                let secret = secrets.get(place).ok_or_else(|| unhanded(place))?;
+                Ok(text.and_secret(secret.text()?))
+            }
+        })
+}
+
+/// The refusal of a piece that names the secret at `place`, where the call
+/// was handed none.
+#[cfg(feature = "doctor")]
+fn unhanded(place: usize) -> Failure {
+    Failure::new(
+        Failure::REQUEST,
+        format_args!("a piece names the secret at {place}, which the call was not handed"),
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const KEY: &[u8] = b"hunter2-hunter2";
+
+    #[test]
+    fn a_secret_is_shown_as_its_redaction_and_leaves_only_through_expose() {
+        let named = Secret::new(KEY, Some("DATABASE"));
+        assert_eq!(named.name(), Some("DATABASE"));
+        assert_eq!(named.redacted(), "[REDACTED:DATABASE]");
+        assert_eq!(format!("{named:?}"), "[REDACTED:DATABASE]");
+        assert_eq!(named.expose(), KEY);
+        let bytes = Secret::new(&[0, 0xff], None);
+        assert_eq!(bytes.name(), None);
+        assert_eq!(bytes.redacted(), "[REDACTED]");
+        assert_eq!(format!("{bytes:?}"), "[REDACTED]");
+        assert_eq!(bytes.expose(), [0, 0xff]);
+    }
+
+    #[test]
+    fn two_secrets_are_the_same_where_their_names_and_values_are() {
+        let one = Secret::new(KEY, Some("A"));
+        assert!(one.same(&Secret::new(KEY, Some("A"))));
+        assert!(!one.same(&Secret::new(b"other", Some("A"))));
+        assert!(!one.same(&Secret::new(KEY, Some("B"))));
+        assert!(!one.same(&Secret::new(KEY, None)));
+    }
+
+    #[cfg(feature = "doctor")]
+    #[test]
+    fn a_text_takes_each_secret_it_names_by_its_place() {
+        let read = |json: &str, secrets: &[&Secret]| {
+            text(serde_json::from_str(json).unwrap(), secrets)
+        };
+        let named = Secret::new(KEY, Some("TOKEN"));
+        let unnamed = Secret::new(b"second-secret", None);
+        let plain = read(r#""Bearer x""#, &[]).unwrap();
+        assert_eq!(plain.redacted(), "Bearer x");
+        assert!(!plain.holds_secret());
+        let pieces = r#"[{ "plain": "Bearer " }, { "secret": 1 }, { "secret": 0 }]"#;
+        let held = read(pieces, &[&named, &unnamed]).unwrap();
+        assert_eq!(held.redacted(), "Bearer [REDACTED][REDACTED:TOKEN]");
+        assert_eq!(held.expose().as_str(), "Bearer second-secrethunter2-hunter2");
+        let beyond = read(r#"[{ "secret": 2 }]"#, &[&named, &unnamed]).unwrap_err();
+        assert_eq!(
+            (beyond.kind, beyond.message.as_str()),
+            (
+                "request",
+                "a piece names the secret at 2, which the call was not handed"
+            )
+        );
+        let bytes = Secret::new(&[0xff], None);
+        let unread = read(r#"[{ "secret": 0 }]"#, &[&bytes]).unwrap_err();
+        assert_eq!(unread.message, "a secret held in a text is not UTF-8");
+        assert!(serde_json::from_str::<Written>(r#"[{ "plain": "a", "secret": 0 }]"#).is_err());
+    }
+}
