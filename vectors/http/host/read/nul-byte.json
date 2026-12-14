@@ -1,6 +1,6 @@
 {
   "component": "http",
-  "case": "host/read/nul",
+  "case": "host/read/nul-byte",
   "input": {
     "name": "a\u0000b"
   },
