@@ -62,8 +62,9 @@
 //!
 //! - a message whose work was done is let go of, and Lambda deletes it;
 //! - one tried again is kept out of sight for its wait with
-//!   `ChangeMessageVisibility`, and named as a batch item failure, so
-//!   Lambda leaves it in the queue;
+//!   `ChangeMessageVisibility`, eleven hours and three quarters at most,
+//!   which SQS takes however long the run has taken, and named as a batch
+//!   item failure, so Lambda leaves it in the queue;
 //! - one set aside is sent to its queue's dead-letter queue, as
 //!   `moth-queue`'s dead letter writes it, with its reason, and then
 //!   deleted.

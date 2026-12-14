@@ -314,8 +314,9 @@ fn a_queue_of_sqs_is_a_moth_queue_after_the_prefix() {
 }
 
 #[test]
-fn a_message_is_hidden_for_its_wait_in_whole_seconds_up_to_twelve_hours() {
+fn a_message_is_hidden_for_its_wait_in_whole_seconds_up_to_twelve_hours_less_a_run() {
     let http = ScriptedHttp::default()
+        .answering(Method::Post, SQS, answer("{}"))
         .answering(Method::Post, SQS, answer("{}"))
         .answering(Method::Post, SQS, answer("{}"))
         .answering(Method::Post, SQS, answer("{}"))
@@ -324,6 +325,7 @@ fn a_message_is_hidden_for_its_wait_in_whole_seconds_up_to_twelve_hours() {
     for wait in [
         Duration::from_millis(30_001),
         Duration::from_secs(30),
+        Duration::from_secs(42_300),
         MOST_HIDDEN,
         MOST_HIDDEN.saturating_add(Duration::from_secs(1)),
     ] {
@@ -335,7 +337,10 @@ fn a_message_is_hidden_for_its_wait_in_whole_seconds_up_to_twelve_hours() {
             r#"{{"QueueUrl":"{URL}","ReceiptHandle":"handle-1","VisibilityTimeout":{seconds}}}"#
         )
     };
-    assert_eq!(timeouts, [asked(31), asked(30), asked(43_200), asked(43_200)]);
+    assert_eq!(
+        timeouts,
+        [asked(31), asked(30), asked(42_300), asked(42_300), asked(42_300)]
+    );
     assert!(http.sent().iter().all(|request| {
         let target = request.headers.get("X-Amz-Target").unwrap();
         target.expose().as_str() == "AmazonSQS.ChangeMessageVisibility"

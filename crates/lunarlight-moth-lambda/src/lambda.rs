@@ -10,8 +10,8 @@ use http::{Method, Uri};
 use lunarlight_aws::lambda::RequestPayload;
 use lunarlight_aws_lambda::{Context, Failure, Function, Invocation, Serve, Served};
 use lunarlight_clock::Clock;
-use lunarlight_http::{Headers, Http, Response};
-use lunarlight_moth::{App, JobError, StartError};
+use lunarlight_http::{Http, Response};
+use lunarlight_moth::{App, JobError, StartError, Unserved};
 use lunarlight_secret::SecretText;
 
 use crate::deliveries::{Deliveries, Delivering};
@@ -227,11 +227,12 @@ impl<C: Send + Sync + 'static> Serve for Answering<C> {
     /// query as they were written, its headers, the cookies among them,
     /// and its body. One the `http` crate cannot hold, a method or a path
     /// it does not take or a header that is none, is answered `400` with
-    /// no body before the application sees it.
+    /// no body before the application sees it, as every host answers a
+    /// request it cannot hand over (`Unserved::Unread`).
     async fn serve(&self, request: RequestPayload, _: Context) -> Response {
         match incoming(&request) {
             Some(incoming) => Response::from(self.app.answer(incoming).await),
-            None => Response::new(400, Headers::new(), Vec::new()),
+            None => Response::from(Unserved::Unread.response()),
         }
     }
 }

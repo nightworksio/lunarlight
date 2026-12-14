@@ -335,7 +335,10 @@ Lambda's runtime API as values over any client.
   to their queues' consumers, each try SQS's `ApproximateReceiveCount`,
   and settled as the verdict says: a message done is left for Lambda to
   delete; one tried again is hidden for its wait with
-  `ChangeMessageVisibility` and named as a batch item failure; one set
+  `ChangeMessageVisibility`, held to twelve hours less the fifteen
+  minutes a run takes at most, as SQS counts its twelve from the
+  message's receipt and refuses a timeout past them, and named as a
+  batch item failure; one set
   aside is sent to its queue's dead-letter queue, its name with
   `-dead-letters` after it, and then deleted. In a FIFO batch every
   message after the first failure is named as failed too, unhandled. The

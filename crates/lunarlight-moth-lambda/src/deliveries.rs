@@ -53,7 +53,11 @@ where
 ///   as failed.
 /// - **Tried again.** Its visibility is changed to the wait, so SQS
 ///   delivers it again once that is over, and it is named as failed, so
-///   Lambda leaves it in the queue.
+///   Lambda leaves it in the queue. A wait is held to eleven hours and
+///   three quarters, the twelve SQS keeps a message out of sight at most
+///   less the fifteen minutes a run takes at most, as SQS counts its
+///   twelve from the message's receipt; a longer one is tried again
+///   after that, and not set aside.
 /// - **Set aside.** It is sent to its queue's dead-letter queue as
 ///   [`DeadLetter::envelope`] writes it, with the reason, and then
 ///   deleted. Where it could not be sent there, it is named as failed and

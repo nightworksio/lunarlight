@@ -43,6 +43,16 @@ pub const MOST_DELAY: Duration = Duration::from_mins(15);
 /// The longest SQS keeps a message out of sight: twelve hours.
 pub const MOST_HIDDEN: Duration = Duration::from_hours(12);
 
+/// The longest a run of a Lambda function takes: fifteen minutes.
+const LONGEST_RUN: Duration = Duration::from_mins(15);
+
+/// The longest a message tried again is kept out of sight for: twelve
+/// hours, less the longest run. SQS counts its twelve hours from the
+/// moment the message was received, and refuses a timeout past what is
+/// left of them, so a wait held to this is taken however long the run
+/// that received it has taken.
+const MOST_WAIT: Duration = MOST_HIDDEN.saturating_sub(LONGEST_RUN);
+
 /// The suffix a queue's dead-letter queue is named with, unless it is told
 /// another.
 pub const DEAD_LETTERS: &str = "-dead-letters";
@@ -248,7 +258,9 @@ impl<H: Http, K: Clock> Sqs<H, K> {
 
     /// Keeps the message received as `receipt` from the queue at `url` out
     /// of sight for `after`, rounded up to a whole second and held to
-    /// [`MOST_HIDDEN`]: the message is delivered again once it is over.
+    /// eleven hours and three quarters, [`MOST_HIDDEN`] less the fifteen
+    /// minutes a run takes at most, which SQS takes whenever in the run it
+    /// is asked: the message is delivered again once it is over.
     ///
     /// # Errors
     ///
@@ -259,7 +271,7 @@ impl<H: Http, K: Clock> Sqs<H, K> {
         receipt: &str,
         after: Duration,
     ) -> Result<(), QueueError> {
-        let hidden = seconds(after.min(MOST_HIDDEN)).to_string();
+        let hidden = seconds(after.min(MOST_WAIT)).to_string();
         let asked = New::Object(vec![
             ("QueueUrl", New::String(url)),
             ("ReceiptHandle", New::String(receipt)),
