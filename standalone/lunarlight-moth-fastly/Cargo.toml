@@ -34,7 +34,7 @@ same_length_and_capacity = "allow"
 
 [package]
 name = "lunarlight-moth-fastly"
-description = "Moth on Fastly Compute, with the store in Fastly's KV store"
+description = "Moth on Fastly Compute, with the store in Fastly's KV store and files in a bucket of S3's"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -54,6 +54,8 @@ lunarlight-moth = { path = "../../crates/lunarlight-moth" }
 # adapters are workspaces of their own beside this one.
 lunarlight-clock = { path = "../../crates/lunarlight-clock" }
 lunarlight-egress-fastly = { path = "../lunarlight-egress-fastly" }
+# The files port in a bucket of S3's, reached through the egress client.
+lunarlight-files-s3 = { path = "../../crates/lunarlight-files-s3" }
 lunarlight-rand = { path = "../../crates/lunarlight-rand", features = ["system"] }
 lunarlight-store-fastly-kv = { path = "../lunarlight-store-fastly-kv" }
 # A future polled once, by a host with no executor.

@@ -1,6 +1,6 @@
 //! Moth on Fastly Compute: each request a service receives answered by an
-//! application, with the store in a Fastly KV store and egress through
-//! Fastly's dynamic backends.
+//! application, with the store in a Fastly KV store, files in a bucket of
+//! S3's and egress through Fastly's dynamic backends.
 //!
 //! A Compute service runs once for each request: Fastly starts the program,
 //! hands it the request, and ends it once the answer is sent. So `serve`
@@ -53,6 +53,10 @@
 //! - **Egress**: `egress`, which is `lunarlight-egress-fastly`, a client
 //!   held to an egress policy that sends through a backend it makes for
 //!   each origin. The service has to be allowed dynamic backends.
+//! - **Files**: `files`, which is `lunarlight-files-s3`, the kit's files
+//!   port in a bucket of S3's, or of a service that speaks its API, such as
+//!   Fastly's Object Storage, sent through a client of `egress`: Compute
+//!   has no store of files a service keeps.
 //! - **The time**, [`SystemClock`], and **random bytes**, [`SystemRandom`],
 //!   which `serve` also draws each request's id from.
 //! - **No SQL database, no queue and no scheduled job.** Fastly Compute has
@@ -120,5 +124,6 @@ mod unserved;
 pub use crate::fastly::serve;
 pub use lunarlight_clock::SystemClock;
 pub use lunarlight_egress_fastly as egress;
+pub use lunarlight_files_s3 as files;
 pub use lunarlight_rand::SystemRandom;
 pub use lunarlight_store_fastly_kv as kv;

@@ -311,8 +311,10 @@ under `standalone/` (ADR-0006), beside the two adapters it names by path.
 - **No executor.** Fastly answers each call before the program runs on,
   so nothing waits: the start and the answer are each polled once.
 - **What it gives.** `store-fastly-kv`'s store over a KV store the service
-  is linked to, `egress-fastly`'s client, the system's clock, and its
-  random bytes, which each request's id is drawn from as well.
+  is linked to, `egress-fastly`'s client, the files port in a bucket of
+  S3's, such as Fastly's Object Storage, over that client through
+  `files-s3`, the system's clock, and its random bytes, which each
+  request's id is drawn from as well.
 - **What it answers itself.** A status alone, and a line on the standard
   error that names no value of the request, through the application's
   redactor or, where none was started, one of the rules that ship: `503`
@@ -636,8 +638,13 @@ fakes, and its migrations over SQLite in memory.
 - **Workflows.** `moth-workflow`: steps that survive a restart, over the
   store's lease (P9.97) on a host without workflows of its own, and over
   Cloudflare's Workflows on Workers, as Workflows below says.
-- **Files.** The kit's `files` port: a directory natively, R2 on Workers,
-  S3 on Lambda.
+- **Files.** The kit's `files` port: a directory natively through
+  `files-std`, R2 through its binding on Workers through `files-r2`, and
+  a bucket of S3's, or of a service that speaks its API, through
+  `files-s3` on the hosts with no store of files of their own: Lambda,
+  Spin and Fastly. Over an object store each directory is a marker, an
+  empty object whose key ends in `/`, so that every backend passes one
+  suite.
 
 ## SQL and migrations
 

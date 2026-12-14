@@ -506,6 +506,24 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
+name = "lunarlight-aws"
+version = "0.0.0"
+dependencies = [
+ "base16ct",
+ "base64",
+ "hmac",
+ "jiff",
+ "lunarlight-crypto",
+ "lunarlight-http",
+ "lunarlight-json",
+ "lunarlight-lines",
+ "lunarlight-secret",
+ "sha2 0.11.3",
+ "url",
+ "zeroize",
+]
+
+[[package]]
 name = "lunarlight-backoff"
 version = "0.0.0"
 dependencies = [
@@ -574,6 +592,29 @@ dependencies = [
  "lunarlight-http",
  "url",
 ]
+
+[[package]]
+name = "lunarlight-files"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-glob",
+ "lunarlight-port",
+ "lunarlight-secret",
+]
+
+[[package]]
+name = "lunarlight-files-s3"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-aws",
+ "lunarlight-clock",
+ "lunarlight-files",
+ "lunarlight-http",
+]
+
+[[package]]
+name = "lunarlight-glob"
+version = "0.0.0"
 
 [[package]]
 name = "lunarlight-http"
@@ -648,6 +689,7 @@ dependencies = [
  "http",
  "lunarlight-clock",
  "lunarlight-egress-fastly",
+ "lunarlight-files-s3",
  "lunarlight-moth",
  "lunarlight-port",
  "lunarlight-rand",
