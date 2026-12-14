@@ -164,7 +164,7 @@ fn each_hashing_and_each_refusal_has_its_name() {
     ];
     for (error, kind) in kinds {
         assert_eq!(error.kind(), kind);
-        assert!(!error.to_string().is_empty());
+        assert_ne!(error.to_string(), "");
     }
 }
 

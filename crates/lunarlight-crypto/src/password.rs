@@ -82,6 +82,7 @@ pub const MOST_HASH_BYTES: usize = 64;
 
 /// The bytes of an Argon2id hash that is made: the length every writer of
 /// the form writes.
+#[cfg(feature = "password")]
 const ARGON2_HASH_BYTES: usize = 32;
 
 /// The bytes of a bcrypt hash: the first 23 of the 24 it encrypts, as
