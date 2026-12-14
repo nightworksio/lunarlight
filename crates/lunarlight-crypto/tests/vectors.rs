@@ -239,6 +239,18 @@
 //!   are derived with other than 10,000. `expect` is `{ "ok": "<the
 //!   bundle's DER in base64>" }`, or the error `iterations`, `name`,
 //!   `unpaired`, or the error of the ports, asked in that order.
+//! - `drawn/…`: `input` is `{ "kind", "drawn" }`: the kind of key, by its
+//!   name, and in hex the bytes the implementation draws, 32 for an
+//!   Ed25519 key's seed, and the curve's length for a scalar on P-256 or
+//!   P-384 as often as it draws one: read big-endian, a draw that is zero
+//!   or not below the curve's order is drawn again, four times at most.
+//!   `expect` is `{ "ok": { "pkcs8", "spki" } }`, in hex: the key as PKCS#8
+//!   as OpenSSL writes it, an EC key with its point and without its curve
+//!   inside, and its public half's `SubjectPublicKeyInfo`. The key signs a
+//!   message its public half then checks, and no other. The errors are
+//!   `unsupported` for a key of another kind, asked before anything is
+//!   drawn, `unavailable` where the bytes run out, and `out_of_range`
+//!   where four draws give no scalar.
 //! - `x5c/…`: `input` is `{ "token", "algorithm", "roots", "now" }`: a token
 //!   in the compact form that carries its key's certificates in `x5c`, the
 //!   name JWS gives the algorithm it is checked under, and the roots and the
@@ -400,7 +412,11 @@
 //! 6979's nonces; `openssl verify` takes each as its own root, but where
 //! its dates do not hold. The bundles of `pkcs12/` were written by Python
 //! from RFC 7292 and RFC 8018, with OpenSSL's AES-256-CBC, and each is read
-//! back whole by `openssl pkcs12`. The tokens of `x5c/` were signed
+//! back whole by `openssl pkcs12`. The keys of `drawn/` are RFC 8032's
+//! first seed, RFC 6979's keys of appendices A.2.5 and A.2.6, and the
+//! least and the greatest scalar of each curve, each written, with its
+//! point and its public half, by `openssl pkey` from the scalar or the seed
+//! alone. The tokens of `x5c/` were signed
 //! by OpenSSL with ECDSA's nonces of RFC 6979. Every hash of `password/`
 //! was made outside this crate: bcrypt's by PHP's `crypt`, Argon2id's by
 //! OpenSSL's `ARGON2ID` and, where it takes the parameters (one lane and a
@@ -415,7 +431,8 @@ mod runner {
     use lunarlight_crypto::jws::{self, Compact, JwsError, MOST_COMPACT_BYTES};
     use lunarlight_crypto::vapid::{self, Claims, Subject, VapidError, VapidKey};
     use lunarlight_crypto::{
-        Algorithm, Curve, Jwk, JwkSet, Limits, PrivateKey, PublicKey, SigningKey, bucket, rollout,
+        Algorithm, Curve, Jwk, JwkSet, KeyKind, Limits, PrivateKey, PublicKey, SigningKey,
+        VerifyingKey, bucket, rollout,
     };
     use lunarlight_crypto_rustcrypto::RustCrypto;
     use lunarlight_secret::Secret;
@@ -827,6 +844,52 @@ mod runner {
     /// What a runner answers a vector, or the kind of its refusal.
     type Answered = Result<Value, &'static str>;
 
+    /// What `drawn/` answers: the key drawn and its public half, once the
+    /// key has signed a message its public half checks, and no other.
+    fn drawn(input: &Value) -> Result<Value, &'static str> {
+        let kinds = [
+            KeyKind::Shared,
+            KeyKind::Rsa,
+            KeyKind::Ec(Curve::P256),
+            KeyKind::Ec(Curve::P384),
+            KeyKind::Ed25519,
+            KeyKind::MlDsa44,
+            KeyKind::MlDsa65,
+            KeyKind::MlDsa87,
+        ];
+        let named = text(&input["kind"]);
+        let kind = kinds.into_iter().find(|kind| kind.name() == named).unwrap();
+        let crypto = pure(unhex(&input["drawn"]));
+        let key = crypto.drawn(kind).map_err(|error| error.kind())?;
+        assert_eq!((key.kind(), key.name()), (kind, None));
+        let public = crypto.public_half(&key).unwrap();
+        let algorithm = match kind {
+            KeyKind::Ec(Curve::P256) => Algorithm::EcdsaP256Sha256,
+            KeyKind::Ec(_) => Algorithm::EcdsaP384Sha384,
+            _ => Algorithm::Ed25519,
+        };
+        let message = b"a message a key drawn signs";
+        let signature = crypto
+            .signed(algorithm, SigningKey::Private(&key), message)
+            .unwrap();
+        let holds = |message: &[u8]| {
+            crypto
+                .verified(
+                    algorithm,
+                    VerifyingKey::Public(&public),
+                    message,
+                    &signature,
+                )
+                .unwrap()
+        };
+        assert!(holds(message));
+        assert!(!holds(b"another message"));
+        Ok(json!({
+            "pkcs8": hex(key.pkcs8_der().expose()),
+            "spki": hex(&public.to_spki()),
+        }))
+    }
+
     /// A hex string the vector expects, or `null` where there is none.
     fn nothing_or(hex: Option<String>) -> Value {
         hex.map_or(Value::Null, Value::String)
@@ -897,6 +960,7 @@ mod runner {
             x509::make(input, expected)
         }),
         ("pkcs12/", |_, input, _| x509::pkcs12(input)),
+        ("drawn/", |_, input, _| drawn(input)),
         ("x5c/", |_, input, _| x509::x5c(input)),
         ("vapid/key/", |_, input, _| vapid_key(input)),
         ("vapid/subject/", |_, input, _| {

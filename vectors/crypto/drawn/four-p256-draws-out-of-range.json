@@ -1,0 +1,11 @@
+{
+  "component": "crypto",
+  "case": "drawn/four-p256-draws-out-of-range",
+  "input": {
+    "kind": "ec_p256",
+    "drawn": "ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632552c9afa9d845ba75166b5c215767b1d6934e50c3db36e89b127b8a622b120f6721"
+  },
+  "expect": {
+    "error": "out_of_range"
+  }
+}

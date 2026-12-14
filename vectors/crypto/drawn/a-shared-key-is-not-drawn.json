@@ -1,0 +1,11 @@
+{
+  "component": "crypto",
+  "case": "drawn/a-shared-key-is-not-drawn",
+  "input": {
+    "kind": "shared",
+    "drawn": ""
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

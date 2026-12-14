@@ -1,0 +1,11 @@
+{
+  "component": "crypto",
+  "case": "drawn/an-ml-dsa-key-is-not-drawn",
+  "input": {
+    "kind": "ml_dsa_65",
+    "drawn": ""
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

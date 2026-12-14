@@ -1,0 +1,11 @@
+{
+  "component": "crypto",
+  "case": "drawn/too-few-bytes-for-a-p256-scalar",
+  "input": {
+    "kind": "ec_p256",
+    "drawn": "c9afa9d845ba75166b5c215767b1d6934e50c3db36e89b127b8a622b120f67"
+  },
+  "expect": {
+    "error": "unavailable"
+  }
+}

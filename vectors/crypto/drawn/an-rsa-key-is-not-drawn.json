@@ -1,0 +1,11 @@
+{
+  "component": "crypto",
+  "case": "drawn/an-rsa-key-is-not-drawn",
+  "input": {
+    "kind": "rsa",
+    "drawn": ""
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}
