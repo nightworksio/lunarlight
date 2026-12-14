@@ -27,8 +27,10 @@
 //!   schema of `lunarlight-schema`'s, each under its name in `$defs`. An
 //!   operation is checked as it is added, so a contract is always one
 //!   every client can be written from: each name one every language can
-//!   write, each type a schema names in it, and each body and answer an
-//!   object, which can gain a field without breaking a client.
+//!   write and none two names fold to alike, each type a schema names in
+//!   it, each body and answer an object, which can gain a field without
+//!   breaking a client, one route named by one set of parameters, and no
+//!   body where its method or its status carries none.
 //! - [`Contract::openapi`] writes it as an `OpenAPI` 3.1 document, and
 //!   [`Contract::read`] reads one back, so the contract released is kept as
 //!   the document it was published as.
@@ -46,8 +48,9 @@
 //! Moth is written in Rust alone, so the contract has no twin and no
 //! vectors: its tests are its own, and each client it writes in Rust,
 //! TypeScript and PHP is read back by its language's grammar in them. The
-//! clients in Python and PHP are compiled and run by their own programs in
-//! tests that are asked for, as `just contract-clients` asks.
+//! client in Rust is compiled and run in them too, and the clients in
+//! Python, PHP and TypeScript are compiled and run by their own programs
+//! in tests that are asked for, as `just contract-clients` asks.
 //!
 //! ```
 //! use lunarlight_moth::App;

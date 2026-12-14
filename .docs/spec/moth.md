@@ -945,7 +945,12 @@ document of those types, which `schema` reads into its model. A type's
 name is a type's name in all four languages, and a body or an answer is
 an object, so that a client names each type it sends and a body can gain
 a field without breaking one. An operation answers with one success
-status, and a client takes any status from 200 to 299 as one.
+status, and a client takes any status from 200 to 299 as one. Two names
+whose words, each in lower case, join to one text are one name, as camel
+case and PHP's methods read them; a route's parameters keep one set of
+names across its operations, as OpenAPI holds each path once; and no
+body is read by `GET`, `HEAD` or `TRACE`, nor answered to `HEAD` or with
+`204` or `205`, which carry none.
 
 The contract is written as an OpenAPI 3.1 document of paths, JSON bodies,
 the one success status, an RFC 9457 problem as every other answer, and
