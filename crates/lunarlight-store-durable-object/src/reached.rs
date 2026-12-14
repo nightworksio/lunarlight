@@ -3,7 +3,7 @@
 use std::fmt;
 use std::future::Future;
 
-use js_sys::{Function, Promise, Reflect};
+use js_sys::{Array, Function, Promise, Reflect};
 use lunarlight_store::{Answer, Dialect, Sql, Statement, StoreError};
 use lunarlight_store_js::{checked, failed, message};
 use send_wrapper::SendWrapper;
@@ -120,7 +120,10 @@ impl Sql for Reached {
                     "the object's class has no method `{method}` to call"
                 ))
             })?;
-            let answered = called.call1(&stub, &asked).map_err(thrown)?;
+            // A stub answers every name it is asked for with a call to the
+            // object, `call` as well, so the method is applied to the stub
+            // by `Reflect`, and not through a name of its own.
+            let answered = Reflect::apply(&called, &stub, &Array::of1(&asked)).map_err(thrown)?;
             let reply = JsFuture::from(Promise::resolve(&answered)).await;
             replied(&reply.map_err(thrown)?, &statements)
         })
