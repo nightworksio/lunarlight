@@ -5,8 +5,10 @@
 //! This file compiles only for a Worker, and is proved by the example
 //! Worker, which tests/workerd.mjs serves in workerd.
 
+use std::cell::RefCell;
 use std::fmt;
 use std::future::Future;
+use std::rc::Rc;
 use std::time::Duration;
 
 use js_sys::{Array, Function, Object, Promise, Reflect};
@@ -20,6 +22,7 @@ use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::{JsFuture, future_to_promise};
 
 use crate::instance::{platform_id, status};
+use crate::settle::First;
 
 /// The instances of an application's workflows in one Workflow of
 /// Cloudflare's, through the Worker's binding to it: `lunarlight-moth-workflow`'s
@@ -124,8 +127,13 @@ impl Instances for WorkersWorkflows {
 /// between them are `lunarlight-moth-workflow`'s, decided and recorded as
 /// steps of their own, so that a workflow tries as often, and waits as
 /// long, on every host.
+///
+/// A `step.do` or a `step.sleep` that throws stops the run as unreached,
+/// and the first error thrown is kept, for the run to throw again as the
+/// platform threw it: the platform's own errors are its to deal with.
 pub(crate) struct Platform {
     step: SendWrapper<JsValue>,
+    thrown: SendWrapper<Rc<RefCell<First<JsValue>>>>,
 }
 
 impl Platform {
@@ -133,13 +141,28 @@ impl Platform {
     pub(crate) fn new(step: JsValue) -> Self {
         Self {
             step: SendWrapper::new(step),
+            thrown: SendWrapper::new(Rc::new(RefCell::new(First::new()))),
         }
     }
+
+    /// The first error a step of the platform's threw, kept as the run
+    /// goes on.
+    pub(crate) fn thrown(&self) -> Rc<RefCell<First<JsValue>>> {
+        Rc::clone(&self.thrown)
+    }
+}
+
+/// `thrown`, kept in `first` where it is the first, as the stop of a run
+/// that cannot go on.
+fn stopped(first: &RefCell<First<JsValue>>, thrown: JsValue) -> Stop {
+    let said = message(&thrown);
+    first.borrow_mut().keep(Err(thrown));
+    Stop::unreached(said)
 }
 
 impl Journal for Platform {
     fn record(&self, step: &str, work: Work) -> impl Future<Output = Result<Vec<u8>, Stop>> + Send {
-        let target = self.step.clone();
+        let (target, thrown) = (self.step.clone(), self.thrown.clone());
         let name = JsValue::from_str(step);
         SendWrapper::new(async move {
             let callback = Closure::once_into_js(move || {
@@ -149,7 +172,7 @@ impl Journal for Platform {
             });
             let recorded = called(&target, "do", &[name, untried(), callback])
                 .await
-                .map_err(|thrown| Stop::unreached(message(&thrown)))?;
+                .map_err(|error| stopped(&thrown, error))?;
             recorded
                 .as_string()
                 .and_then(|recorded| isomorphic_bytes(&recorded).ok())
@@ -158,7 +181,7 @@ impl Journal for Platform {
     }
 
     fn sleep(&self, step: &str, wait: Duration) -> impl Future<Output = Result<(), Stop>> + Send {
-        let target = self.step.clone();
+        let (target, thrown) = (self.step.clone(), self.thrown.clone());
         let name = JsValue::from_str(step);
         // A wait in whole milliseconds, as the platform counts it, and no
         // shorter than asked.
@@ -167,7 +190,7 @@ impl Journal for Platform {
             called(&target, "sleep", &[name, JsValue::from_f64(millis)])
                 .await
                 .map(drop)
-                .map_err(|thrown| Stop::unreached(message(&thrown)))
+                .map_err(|error| stopped(&thrown, error))
         })
     }
 }

@@ -184,7 +184,11 @@ a `step.sleep`. The platform tries no step again itself: its tries and
 the waits between them are the workflow's, as on every host. A run
 that stops, its workflow's own failure or a step that failed for good,
 throws, and the platform ends the instance as errored, with what it
-threw; an instance's status reads it back.
+threw; an instance's status reads it back. A `step.do` or a
+`step.sleep` that throws stops the run, which throws again what the
+platform threw, so that the platform deals with its own error as it
+deals with any, as a run over a store leaves a store that did not
+answer to the run after it.
 
 A step's work is done at least once, as on every host: an isolate that
 stops after the work and before the platform recorded it leaves the

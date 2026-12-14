@@ -187,7 +187,9 @@ where
 ///
 /// An error saying why the run stopped, which ends the instance as failed:
 /// the application did not start or keeps no workflows, the instance's
-/// input is none this host wrote, or the workflow stopped it.
+/// input is none this host wrote, or the workflow stopped it. Where a
+/// step of the platform's threw, the run throws what it threw, which the
+/// platform deals with as its own.
 pub async fn workflow<C, E, F>(
     build: F,
     event: JsValue,
@@ -216,15 +218,25 @@ where
     let input = read("input")
         .and_then(|input| isomorphic_bytes(&input).ok())
         .ok_or_else(unread)?;
+    let platform = Platform::new(step);
+    let platform_threw = platform.thrown();
     let ran = workflows
-        .run(&workflow, &id, &input, Platform::new(step), SystemRandom)
+        .run(&workflow, &id, &input, platform, SystemRandom)
         .await;
     ran.map(|()| JsValue::UNDEFINED).map_err(|stopped| {
         said(
             Some(app),
             format_args!("the workflow `{workflow}` stopped its instance `{id}`: {stopped}"),
         );
-        thrown(&stopped)
+        // A run stopped where a step of the platform's threw throws what
+        // the platform threw, so that the platform does with it what it
+        // does with any error of its own, as a run over a store leaves a
+        // store that did not answer to the next run.
+        platform_threw
+            .replace(First::new())
+            .into_result()
+            .err()
+            .unwrap_or_else(|| thrown(&stopped))
     })
 }
 
