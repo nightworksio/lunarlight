@@ -80,6 +80,20 @@ async fn a_request_is_sent_as_given_and_its_response_read_back() {
     assert!(asked.ends_with("\r\n\r\n{}"), "{asked}");
 }
 
+/// A value past ASCII is read a character for each byte, as Fetch reads
+/// it: the UTF-8 of `é` is two characters, and no byte is replaced.
+#[tokio::test]
+async fn a_header_past_ascii_is_read_a_character_for_each_byte() {
+    let (port, server) = serve(vec![answer("200 OK", "X-Note: caf\u{e9}\r\n", "")]).await;
+    let answered = internal()
+        .send(get(&format!("http://127.0.0.1:{port}/")))
+        .await
+        .unwrap();
+    let note = answered.headers.get("x-note").unwrap().expose().to_string();
+    assert_eq!(note, "caf\u{c3}\u{a9}");
+    server.await.unwrap();
+}
+
 #[tokio::test]
 async fn each_method_is_sent_as_http_spells_it() {
     let methods = [

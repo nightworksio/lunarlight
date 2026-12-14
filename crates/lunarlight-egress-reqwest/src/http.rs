@@ -214,10 +214,14 @@ async fn exchange(
     };
     let mut answer = Response::new(
         response.status().as_u16(),
-        Headers::received(response.headers().iter().map(|(name, value)| {
-            let value = String::from_utf8_lossy(value.as_bytes());
-            (name.as_str(), value.into_owned())
-        })),
+        // A value's bytes are read a character for each, as Fetch reads
+        // them, so a byte past ASCII is read as every client reads it.
+        Headers::received_bytes(
+            response
+                .headers()
+                .iter()
+                .map(|(name, value)| (name.as_str(), value.as_bytes())),
+        ),
         Vec::new(),
     );
     if request.method.answered_with_body() {
