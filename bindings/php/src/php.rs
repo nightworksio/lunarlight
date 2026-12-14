@@ -11,7 +11,7 @@ use ext_php_rs::convert::IntoZval;
     feature = "webhook"
 ))]
 use ext_php_rs::exception::PhpException;
-#[cfg(any(feature = "cbor", feature = "crawl", feature = "glob"))]
+#[cfg(any(feature = "cbor", feature = "crawl", feature = "glob", feature = "jsonld"))]
 use ext_php_rs::exception::PhpResult;
 #[cfg(any(
     feature = "backoff",
@@ -28,6 +28,7 @@ use ext_php_rs::types::Zval;
     feature = "clock",
     feature = "crawl",
     feature = "glob",
+    feature = "jsonld",
     feature = "redact",
     feature = "webhook"
 ))]
@@ -113,6 +114,7 @@ pub(crate) fn backed(value: &Zval, class: &str) -> Result<String, PhpException> 
     feature = "cbor",
     feature = "crawl",
     feature = "glob",
+    feature = "jsonld",
     feature = "named"
 ))]
 /// `count` as PHP's integer. A count of what PHP holds, a string's bytes or
@@ -122,7 +124,7 @@ pub(crate) fn whole(count: usize) -> i64 {
     i64::try_from(count).unwrap_or(i64::MAX)
 }
 
-#[cfg(any(feature = "cbor", feature = "crawl", feature = "glob"))]
+#[cfg(any(feature = "cbor", feature = "crawl", feature = "glob", feature = "jsonld"))]
 /// `given`, a limit PHP set on what is read, as the count it is.
 ///
 /// # Errors

@@ -12,6 +12,7 @@ use ext_php_rs::zend::ClassEntry;
     feature = "crawl",
     feature = "glob",
     feature = "ip",
+    feature = "jsonld",
     feature = "redact",
     feature = "units",
     feature = "webhook"
@@ -90,6 +91,7 @@ unsafe extern "C" {
         feature = "crawl",
         feature = "glob",
         feature = "ip",
+        feature = "jsonld",
         feature = "redact",
         feature = "units",
         feature = "webhook"

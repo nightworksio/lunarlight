@@ -49,6 +49,16 @@ use Lunarlight\Ip\Carried;
 use Lunarlight\Ip\IpError;
 use Lunarlight\Ip\Range as IpRange;
 use Lunarlight\Ip\Special;
+use Lunarlight\JsonLd\Block;
+use Lunarlight\JsonLd\Duration as JsonLdDuration;
+use Lunarlight\JsonLd\DurationError;
+use Lunarlight\JsonLd\JsonError;
+use Lunarlight\JsonLd\Node;
+use Lunarlight\JsonLd\Options as JsonLdOptions;
+use Lunarlight\JsonLd\Page;
+use Lunarlight\JsonLd\Script;
+use Lunarlight\JsonLd\Skipped;
+use Lunarlight\JsonLd\Stop;
 use Lunarlight\Locale\Fault;
 use Lunarlight\Locale\TagError;
 use Lunarlight\Named\Budget;
@@ -244,6 +254,25 @@ final class NothingPrintsTest extends TestCase
                 static fn(): object => self::thrown(static fn(): mixed => Address::read(self::SECRET)),
                 self::SHOWN,
             ],
+            // jsonld: a page is public, and what is read of it is told by methods alone, so that a
+            // dump shows where a block and a node are and not what they say. A refusal shows nothing
+            // of what it refused.
+            JsonLdOptions::class => [static fn(): object => new JsonLdOptions(), self::SHOWN],
+            Page::class => [static fn(): object => self::page(), self::SHOWN],
+            Block::class => [static fn(): object => self::page()->blocks[0], self::SHOWN],
+            Skipped::class => [static fn(): object => self::page()->skipped()[0], self::SHOWN],
+            Stop::class => [static fn(): object => self::present(self::page()->stop), self::SHOWN],
+            Node::class => [static fn(): object => self::page()->nodes()[0], self::SHOWN],
+            JsonLdDuration::class => [static fn(): object => JsonLdDuration::read('PT1S'), self::SHOWN],
+            DurationError::class => [
+                static fn(): object => self::thrown(static fn(): mixed => JsonLdDuration::read(self::SECRET)),
+                self::SHOWN,
+            ],
+            JsonError::class => [
+                static fn(): object => self::thrown(static fn(): mixed => Script::text('{"' . self::SECRET)),
+                self::SHOWN,
+            ],
+            Script::class => [null, self::SHOWN],
             // named
             Budget::class => [static fn(): object => Budget::of(1, 3), self::SHOWN],
             Nearest::class => [null, self::SHOWN],
@@ -535,6 +564,9 @@ final class NothingPrintsTest extends TestCase
             'a size that is no size' => [static fn(): mixed => Size::read(self::SECRET)],
             'a length of time that is no length' => [static fn(): mixed => Duration::read(self::SECRET)],
             'a rate that is no rate' => [static fn(): mixed => TimeRate::read(self::SECRET)],
+            'a text that is no duration' => [static fn(): mixed => JsonLdDuration::read(self::SECRET)],
+            'a script that is no JSON' => [static fn(): mixed => Script::text('{"' . self::SECRET)],
+            'an element that is no JSON' => [static fn(): mixed => Script::element('{"' . self::SECRET)],
             'a token that is no token' => [
                 static fn(): mixed => self::rules(['https://issuer.example.test'], ['audience'])->screen(self::SECRET),
             ],
@@ -695,6 +727,20 @@ final class NothingPrintsTest extends TestCase
     private static function robots(): Robots
     {
         return Robots::read('# ' . self::SECRET . "\nUser-agent: *\nDisallow: /a\n");
+    }
+
+    /**
+     * A page whose one block names a person by a credential, a second that is no JSON for one, and
+     * a tag it ends in, so that it holds a block, a node, a block skipped and a stop.
+     */
+    private static function page(): Page
+    {
+        $open = '<script type="application/ld+json">';
+
+        return Page::read(
+            $open . '{"@type":"Person","email":"' . self::SECRET . '"}</script>'
+                . $open . '{"' . self::SECRET . '"}</script><p',
+        );
     }
 
     private static function der(): string

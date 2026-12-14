@@ -27,6 +27,8 @@ lunarlight-clock = { path = "../../crates/lunarlight-clock" }
 lunarlight-crawl = { path = "../../crates/lunarlight-crawl" }
 lunarlight-glob = { path = "../../crates/lunarlight-glob" }
 lunarlight-ip = { path = "../../crates/lunarlight-ip" }
+lunarlight-json = { path = "../../crates/lunarlight-json" }
+lunarlight-jsonld = { path = "../../crates/lunarlight-jsonld" }
 lunarlight-named = { path = "../../crates/lunarlight-named" }
 lunarlight-secret = { path = "../../crates/lunarlight-secret" }
 lunarlight-shown = { path = "../../crates/lunarlight-shown" }
@@ -77,7 +79,7 @@ doctest = false
 default = ["base", "engines", "values", "webhook-sign"]
 base = ["backoff", "cbor", "clock", "glob", "ip", "named", "secret", "shown", "units"]
 values = ["locale"]
-engines = ["crawl", "messageformat", "redact", "statement", "webhook"]
+engines = ["crawl", "jsonld", "messageformat", "redact", "statement", "webhook"]
 # A breaker and a bucket told the time as PHP's dates, and kept as the JSON
 # the crate writes.
 backoff = ["dep:lunarlight-backoff", "dep:jiff", "dep:serde", "dep:serde_json"]
@@ -93,6 +95,10 @@ glob = ["dep:lunarlight-glob"]
 # IP addresses and ranges, read and written as the crate reads and writes
 # them, with IANA's special-purpose registries it holds.
 ip = ["dep:lunarlight-ip"]
+# A page's JSON-LD found as a browser finds it, its durations and its
+# scripts, read and written as the crate reads and writes them; a node's
+# path is told by `json`'s steps.
+jsonld = ["dep:lunarlight-jsonld", "dep:lunarlight-json"]
 locale = ["lunarlight-bridge/locale", "dep:serde", "dep:serde_json"]
 # How every locale writes numbers, lists and dates, so that no message the
 # vectors write is passed over: an extension is installed once, and its size
@@ -142,6 +148,8 @@ lunarlight-clock = { workspace = true, optional = true }
 lunarlight-crawl = { workspace = true, optional = true }
 lunarlight-glob = { workspace = true, optional = true }
 lunarlight-ip = { workspace = true, optional = true }
+lunarlight-json = { workspace = true, optional = true }
+lunarlight-jsonld = { workspace = true, optional = true }
 lunarlight-named = { workspace = true, optional = true }
 lunarlight-secret = { workspace = true, optional = true }
 lunarlight-shown = { workspace = true, optional = true }

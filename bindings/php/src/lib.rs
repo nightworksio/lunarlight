@@ -15,6 +15,8 @@
 //!   below their root;
 //! - `ip`: IP addresses and the ranges they are listed in, each read one
 //!   way and written one way;
+//! - `jsonld`: the JSON-LD a web page holds, found as a browser finds it,
+//!   ISO 8601 durations, and JSON written into a script;
 //! - `named`: the known name a misspelt one most likely meant;
 //! - `shown`: text from elsewhere, written so that a terminal or a log
 //!   shows what it is;
@@ -38,9 +40,9 @@
 //! store a delivery is accepted once by, is asked through the bridge's
 //! question loop, and answered by the callable or the object PHP handed
 //! over. A component the extension alone carries, as `secret`, `backoff`,
-//! `cbor`, `clock`, `crawl`, `glob`, `ip`, `named`, `shown` or `units`, is
-//! glue over its crate, which calls what PHP handed over as it calls its
-//! own port.
+//! `cbor`, `clock`, `crawl`, `glob`, `ip`, `jsonld`, `named`, `shown` or
+//! `units`, is glue over its crate, which calls what PHP handed over as it
+//! calls its own port.
 //!
 //! The classes of those five are under `Lunarlight\Native\<Component>\`,
 //! and every other component's under `Lunarlight\<Component>\`; each takes
@@ -99,6 +101,7 @@ mod crawl;
     feature = "crawl",
     feature = "glob",
     feature = "ip",
+    feature = "jsonld",
     feature = "locale",
     feature = "redact",
     feature = "secret",
@@ -115,6 +118,7 @@ mod enumeration;
     feature = "crawl",
     feature = "glob",
     feature = "ip",
+    feature = "jsonld",
     feature = "locale",
     feature = "messageformat",
     feature = "named",
@@ -132,6 +136,8 @@ mod glob;
 mod interface;
 #[cfg(feature = "ip")]
 mod ip;
+#[cfg(feature = "jsonld")]
+mod jsonld;
 #[cfg(feature = "locale")]
 mod locale;
 #[cfg(feature = "messageformat")]
@@ -145,6 +151,7 @@ mod named;
     feature = "clock",
     feature = "crawl",
     feature = "glob",
+    feature = "jsonld",
     feature = "named",
     feature = "redact",
     feature = "webhook"
@@ -165,6 +172,7 @@ mod statement;
     feature = "crawl",
     feature = "glob",
     feature = "ip",
+    feature = "jsonld",
     feature = "locale",
     feature = "redact",
     feature = "units",

@@ -378,7 +378,7 @@ wraps a crate, called as the crate calls its port.
 | `webauthn` | package | no | no | no | no | A registration or a sign-in is a few kilobytes read once, which crossing into a binding costs more than; the TypeScript package checks its signatures with its `crypto-rustcrypto`, as the crate does through its port. |
 | `ci` | package | no | no | no | no | Its parts are carried apart. The run's ID token (`id_token`): the TypeScript package, as a job in any language asks for it in one request. What a job's variables say of its run, what it writes to its log and summary, a workflow or an action's `action.yml` read (`workflow`), and GitHub Actions' results service: Rust alone. Each is a few kilobytes read once, which crossing into a binding costs more than, and the package answers the vectors of the part it carries (`id-token/`) and passes over the rest. |
 | `crawl` | package | yes | no | no | no | A robots.txt is read once for each site a crawl visits and asked a path at a time, and a sitemap is read or written once for each crawl, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. |
-| `jsonld` | package | no | no | no | no | A page is read once for each visit to it and a block written once for each page served, each a few kilobytes, which crossing into a binding costs more than. |
+| `jsonld` | package | yes | no | no | no | A page is read once for each visit to it and a block written once for each page served, each a few kilobytes, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. |
 | every other component | no | no | no | no | no | Rust only (ADR-0007). |
 
 A TypeScript package with no module to hand its work to is pure
@@ -414,7 +414,8 @@ would be without it.
 - `ext-lunarlight`, built with `ext-php-rs`. Cargo features pick the
   components compiled in (`secret`, `clock`, `cbor`, `named`, `shown`,
   `backoff`, `glob`, `ip`, `units`, `redact`, `webhook`, `statement`,
-  `locale`, `messageformat`, `crawl`) and the parts of one (`webhook-sign`), with
+  `locale`, `messageformat`, `crawl`, `jsonld`) and the parts of one
+  (`webhook-sign`), with
   one per layer (`base`, `values`, `engines`) that turns on the components
   of that layer it carries; the default is all of them. PHP ^8.4.
 - It is a Cargo workspace of its own, as `fuzz/` is. It builds against a

@@ -9,7 +9,8 @@ It is glue over `lunarlight-bridge`, the surface of JSON and bytes every
 binding is a layer over: each class turns PHP's values into what the bridge
 reads, and what it answers into PHP's, and names no engine. A component the
 extension alone carries, as `secret`, `clock`, `cbor`, `named`, `shown`,
-`backoff`, `glob`, `ip`, `units` or `crawl`, is glue over its crate instead.
+`backoff`, `glob`, `ip`, `units`, `crawl` or `jsonld`, is glue over its
+crate instead.
 Where an engine asks something only PHP can answer, an application's
 functions as a message is written or the store a delivery is accepted once
 by, the bridge asks it through its question loop, and the extension puts
@@ -21,12 +22,12 @@ Each component is a Cargo feature of its own name, every one by default, and
 each layer is one that turns on the components of that layer it carries:
 `base` is `secret`, `clock`, `cbor`, `named`, `shown`, `backoff`, `glob`,
 `ip` and `units`, `values` is `locale`, and `engines` is `redact`,
-`webhook`, `statement`, `messageformat` and `crawl`. It registers each
-component's version as `LUNARLIGHT_<COMPONENT>_VERSION`.
+`webhook`, `statement`, `messageformat`, `crawl` and `jsonld`. It registers
+each component's version as `LUNARLIGHT_<COMPONENT>_VERSION`.
 
 The classes of `secret`, `clock`, `cbor`, `named`, `shown`, `backoff`,
-`glob`, `ip`, `units` and `crawl`, the enums and exceptions of `redact`,
-`webhook` and `locale`,
+`glob`, `ip`, `units`, `crawl` and `jsonld`, the enums and exceptions of
+`redact`, `webhook` and `locale`,
 and the interfaces an application implements, are under their final names,
 `Lunarlight\<Component>\`, and are the extension's own: no package is loaded
 beside it. The other classes are under `Lunarlight\Native\<Component>\`. A
@@ -51,6 +52,7 @@ a method.
 | `statement` | | `Format`, `Options`, `Reader`, `Statement`, `Unreadable` (`$kind`) |
 | `messageformat` | | `Message`, `Formatter`, `Formatted`, `Number`, `PluralRules`, `PluralForms`, `Unreadable` (`$errors`), `Unevaluable` (`$kind`) |
 | `crawl` | `Robots` (`$availability`, `$sitemaps`, `$cut`, `$skipped`), `Agent` (`$named`, `$crawlDelay`), `Verdict` (`$allowed`, `$by`, `$rule`), `Rule` (`$allows`, `$pattern`, `$line`), `Limits`, `Sitemap` (`$isIndex`, `$entries`, `$skipped`), `Entry` (`$loc`, `$lastmod`, `$changefreq`, `$priority`, `$images`), `SitemapError` (`$reason`, `$at`, `$sitemapLine`, `$limit`), `WriteError` (`$reason`, `$entry`, `$limit`), the enums `Availability`, `Grouping`, `By`, `Reason` and `WriteReason` | |
+| `jsonld` | `Page` (`$blocks`, `$stop`), `Block` (`$start`, `$end`), `Skipped` (`$block`, `$at`, `$jsonLine`), `Stop` (`$at`, `$pageLine`), `Node` (`$block`, `$depth`, `$start`, `$end`), `Options`, `Duration` (`$seconds`, `$nanoseconds`), `Script`, `DurationError` (`$reason`), `JsonError` (`$at`, `$jsonLine`), the enum `DurationReason` | |
 
 An enum's methods are methods of its cases, as `Vendor::Stripe->scheme()`
 and `Spelling::Posix->read('pt_BR')`. A refusal has the same class, message
