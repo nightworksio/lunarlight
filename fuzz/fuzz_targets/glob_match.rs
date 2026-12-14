@@ -16,11 +16,12 @@
 //! same options, overlaps the glob wherever a path matches both, and the
 //! two overlap or not either way round. What each wildcard took is there
 //! exactly where the path matches, each text where its range says in the
-//! path, in order and none over another, and a slot held to a predicate
-//! takes only what it accepts, of a path the glob matches, the predicate
-//! asked of each text where its range says with the rest of the path after
-//! it. Each path captured is written back by `fill` as itself, and given
-//! other values for its slots as a path the glob matches, or refused.
+//! path, in order and none over another, and a slot held to a predicate,
+//! but a word, takes only what it accepts, of a path the glob matches,
+//! the predicate asked of each text where its range says with the rest of
+//! the path after it. Each path captured is written back by `fill` as
+//! itself, and given other values for its slots as a path the glob
+//! matches, or refused.
 
 #![no_main]
 
@@ -181,10 +182,12 @@ fn captured(glob: &Glob, path: &str, matched: bool) {
         assert_eq!(path.get(range.end..), Some(candidate.after()));
         candidate.as_str().len().is_multiple_of(2)
     };
+    // A word is a slot to what is taken, and is never asked.
+    let words = glob.as_str().contains(":word}");
     if let Some(held) = glob.captures_with(path, even) {
         assert!(matched, "{glob:?} {path:?}");
         for capture in held.iter() {
-            if let Wildcard::Slot(_) = capture.wildcard() {
+            if let (false, Wildcard::Slot(_)) = (words, capture.wildcard()) {
                 assert!(capture.as_str().len().is_multiple_of(2), "{glob:?} {path:?}");
             }
         }
