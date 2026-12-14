@@ -15,6 +15,9 @@ use crate::write::{self, Ids};
 /// The content type of every body: JSON, in UTF-8, as Slack and Teams ask
 /// it to be named.
 const JSON: &str = "application/json; charset=utf-8";
+/// The header a Gotify application's token is carried in
+/// (<https://gotify.net/docs/pushmsg>).
+const GOTIFY_KEY: &str = "X-Gotify-Key";
 /// The event every Matrix message is
 /// (<https://spec.matrix.org/latest/client-server-api/#mroommessage>).
 const MATRIX_MESSAGE: &str = "m.room.message";
@@ -27,8 +30,8 @@ impl Target {
     /// A message after the first is a reply where the vendor threads: on
     /// Slack's Web API in the thread of the first (`thread_ts`), on Matrix
     /// in the thread the first opens and in reply to the one before it, on
-    /// Mastodon in reply to the one before it. Through a webhook, and on
-    /// Discord, it is posted after the one before it. A Matrix message is
+    /// Mastodon in reply to the one before it. Through a webhook, on
+    /// Discord, ntfy and Gotify, it is posted after the one before it. A Matrix message is
     /// sent under a transaction id, a Mastodon status under an
     /// `Idempotency-Key` and a Discord bot's message under a nonce, each
     /// drawn from the post's [`key`](crate::Post::key), and such a request
@@ -102,6 +105,11 @@ impl Target {
                 .bearer(token)
                 .header("Content-Type", SecretText::plain(JSON)),
             },
+            Way::Server { base, token } if vendor == Vendor::Gotify => {
+                Request::new(Method::Post, SecretText::plain(format!("{base}/message")))
+                    .header(GOTIFY_KEY, token.value())
+                    .header("Content-Type", SecretText::plain(JSON))
+            }
             Way::Server { base, token } => {
                 let request = Request::new(
                     Method::Post,
@@ -114,12 +122,31 @@ impl Target {
                     _ => request,
                 }
             }
+            Way::Topic { base, token, .. } => {
+                let request = Request::new(Method::Post, SecretText::plain(format!("{base}/")))
+                    .header("Content-Type", SecretText::plain(JSON));
+                match token {
+                    Some(token) => request.bearer(token),
+                    None => request,
+                }
+            }
         };
-        let request = match self.agent() {
+        let request = self.identify(request);
+        // An ntfy topic is named in the body, which is sealed: whoever
+        // knows the name of a topic no token guards may write to it.
+        let request = match &self.way {
+            Way::Topic { .. } => request.sealed_body(body),
+            _ => request.body(body),
+        };
+        Ok(request.at_most(MOST_ANSWER_BYTES))
+    }
+
+    /// `request`, saying who sends it where the target names an agent.
+    pub(crate) fn identify(&self, request: Request) -> Request {
+        match self.agent() {
             Some(agent) => request.identified(agent),
             None => request,
-        };
-        Ok(request.body(body).at_most(MOST_ANSWER_BYTES))
+        }
     }
 
     /// What message `index` of `thread` names beside its words: the ids of
@@ -144,7 +171,7 @@ impl Target {
         let (root, before) = match (&self.way, vendor) {
             (Way::Api { .. }, Vendor::Slack) => (Some(id(0)?), None),
             (Way::Api { .. }, Vendor::Matrix) => (Some(id(0)?), Some(id(earlier)?)),
-            (Way::Server { .. }, _) => (None, Some(id(earlier)?)),
+            (Way::Server { .. }, Vendor::Mastodon) => (None, Some(id(earlier)?)),
             _ => (None, None),
         };
         Ok(Ids { root, before, key })

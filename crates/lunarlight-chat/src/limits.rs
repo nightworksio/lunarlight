@@ -80,9 +80,9 @@ impl Limits {
     }
 
     /// With each whole message at most `most` long: the bytes of the
-    /// request for Slack, Discord and Teams, of the event's content for
-    /// Matrix, and a status as Mastodon counts it, its content warning with
-    /// it.
+    /// request for Slack, Discord, Teams and Gotify, of the event's content
+    /// for Matrix, of the notice's message for ntfy, and a status as
+    /// Mastodon counts it, its content warning with it.
     #[must_use]
     pub const fn message(self, most: usize) -> Self {
         Self {

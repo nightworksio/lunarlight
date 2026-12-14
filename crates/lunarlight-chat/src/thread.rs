@@ -296,7 +296,9 @@ impl Target {
                         <= MOST_DISCORD_EMBED_CHARS
                         && Measure::Chars.count(&mentioned) <= most)
             }
-            Vendor::Teams | Vendor::Matrix | Vendor::Mastodon => true,
+            Vendor::Teams | Vendor::Matrix | Vendor::Mastodon | Vendor::Ntfy | Vendor::Gotify => {
+                true
+            }
         };
         let message = self.limits.most_message().or_else(|| vendor.message());
         fields
@@ -304,6 +306,7 @@ impl Target {
                 let ids = Ids::longest(self, first);
                 match vendor {
                     Vendor::Mastodon => write::counted(self, head, part, first),
+                    Vendor::Ntfy => write::notice(head, part, first).len(),
                     _ => write::body(self, head, part, first, &ids).len(),
                 }
             })

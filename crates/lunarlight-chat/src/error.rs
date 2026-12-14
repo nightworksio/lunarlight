@@ -27,9 +27,10 @@ pub enum Kind {
     /// A webhook's URL or an API's base is not `https`, or plain `http` to
     /// this machine, or has a login or a fragment.
     BadUrl,
-    /// A channel or a room is not one the vendor names: empty, longer than
-    /// [`MOST_PLACE_BYTES`](crate::MOST_PLACE_BYTES), or not written as the
-    /// vendor writes its ids.
+    /// A channel, a room or a topic is not one the vendor names: empty,
+    /// longer than [`MOST_PLACE_BYTES`](crate::MOST_PLACE_BYTES) or, for an
+    /// ntfy topic, [`MOST_NTFY_TOPIC_BYTES`](crate::MOST_NTFY_TOPIC_BYTES),
+    /// or not written as the vendor writes its ids.
     BadPlace,
     /// A token holds a byte that is not printable ASCII or a space, or a
     /// space at an end, or is empty: its header cannot carry it as it is
@@ -38,6 +39,8 @@ pub enum Kind {
     /// A language is not two or three lower-case letters, as ISO 639
     /// writes it.
     BadLanguage,
+    /// A priority is not one the vendor takes.
+    BadPriority,
     /// An id of an earlier message is not one the vendor gives.
     BadId,
     /// The target cannot do what is asked of it: a base set for a webhook,
@@ -45,7 +48,7 @@ pub enum Kind {
     Unsupported,
     /// A mention is not written as the vendor writes one, or names what
     /// the vendor mentions none of: a role on Matrix or Teams, anyone on
-    /// Mastodon.
+    /// Mastodon, ntfy or Gotify.
     BadMention,
     /// A post names more than [`MOST_MENTIONS`](crate::MOST_MENTIONS)
     /// mentions.
@@ -94,6 +97,7 @@ impl Kind {
             Self::BadPlace => "bad_place",
             Self::BadToken => "bad_token",
             Self::BadLanguage => "bad_language",
+            Self::BadPriority => "bad_priority",
             Self::BadId => "bad_id",
             Self::Unsupported => "unsupported",
             Self::BadMention => "bad_mention",
@@ -125,9 +129,10 @@ impl fmt::Display for Kind {
             Self::BadUrl => {
                 "the URL is not https, or plain http to this machine, or has a login or a fragment"
             }
-            Self::BadPlace => "the channel or the room is not one the vendor names",
+            Self::BadPlace => "the channel, the room or the topic is not one the vendor names",
             Self::BadToken => Credential::REFUSED,
             Self::BadLanguage => "the language is not two or three lower-case letters",
+            Self::BadPriority => "the priority is not one the vendor takes",
             Self::BadId => "the id of an earlier message is not one the vendor gives",
             Self::Unsupported => "the target cannot do what is asked of it",
             Self::BadMention => "a mention is not one the vendor writes",

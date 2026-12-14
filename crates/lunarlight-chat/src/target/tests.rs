@@ -241,3 +241,123 @@ fn a_status_is_written_as_the_caller_says() {
     .collect();
     assert_eq!(names, ["public", "unlisted", "private"]);
 }
+
+#[test]
+fn an_ntfy_topic_is_named_as_ntfy_names_one_and_its_token_is_optional() {
+    for topic in ["a", "alerts_2-x", &"t".repeat(MOST_NTFY_TOPIC_BYTES)] {
+        let target = Target::ntfy("https://ntfy.sh", secret(topic), None).unwrap();
+        assert_eq!(target.vendor(), Vendor::Ntfy);
+        assert!(!target.is_webhook());
+    }
+    for topic in [
+        "",
+        "a b",
+        "a/b",
+        "ä",
+        &"t".repeat(MOST_NTFY_TOPIC_BYTES + 1),
+    ] {
+        assert_eq!(
+            Target::ntfy("https://ntfy.sh", secret(topic), None)
+                .unwrap_err()
+                .reason(),
+            Kind::BadPlace,
+            "{topic}"
+        );
+    }
+    assert_eq!(
+        Target::ntfy("ftp://ntfy.sh", secret("a"), None)
+            .unwrap_err()
+            .reason(),
+        Kind::BadUrl
+    );
+    assert_eq!(
+        Target::ntfy("https://ntfy.sh", secret("a"), Some(secret("tk_a b ")))
+            .unwrap_err()
+            .reason(),
+        Kind::BadToken
+    );
+    let shown = format!(
+        "{:?}",
+        Target::ntfy(
+            "https://ntfy.sh",
+            secret("hidden"),
+            Some(secret("tk_hidden"))
+        )
+        .unwrap()
+    );
+    assert!(!shown.contains("hidden"), "{shown}");
+}
+
+#[test]
+fn a_gotify_server_is_a_base_and_its_token_one_a_header_carries() {
+    let target = Target::gotify("https://push.example/gotify/", secret("AbC.d")).unwrap();
+    assert_eq!(target.vendor(), Vendor::Gotify);
+    assert!(!format!("{target:?}").contains("AbC"));
+    assert_eq!(
+        Target::gotify("push.example", secret("a"))
+            .unwrap_err()
+            .reason(),
+        Kind::BadUrl
+    );
+    assert_eq!(
+        Target::gotify("https://push.example", secret(""))
+            .unwrap_err()
+            .reason(),
+        Kind::BadToken
+    );
+}
+
+#[test]
+fn a_priority_is_one_the_vendor_takes() {
+    let ntfy = || Target::ntfy("https://ntfy.sh", secret("a"), None).unwrap();
+    let gotify = || Target::gotify("https://g.example", secret("a")).unwrap();
+    assert_eq!(ntfy().notice_priority(), None);
+    for level in [1, 3, 5] {
+        assert_eq!(
+            ntfy().priority(level).unwrap().notice_priority(),
+            Some(level)
+        );
+    }
+    for level in [0, 10] {
+        assert_eq!(
+            gotify().priority(level).unwrap().notice_priority(),
+            Some(level)
+        );
+    }
+    for refused in [
+        ntfy().priority(0),
+        ntfy().priority(6),
+        gotify().priority(11),
+    ] {
+        assert_eq!(refused.unwrap_err().reason(), Kind::BadPriority);
+    }
+    let slack = Target::slack(secret("t"), "C1").unwrap();
+    assert_eq!(slack.priority(1).unwrap_err().reason(), Kind::Unsupported);
+}
+
+#[test]
+fn an_ntfy_or_gotify_target_takes_another_base() {
+    let ntfy = Target::ntfy("https://ntfy.sh", secret("a"), None)
+        .unwrap()
+        .at("http://localhost:2586/")
+        .unwrap();
+    let thread = ntfy.cut(&crate::Post::new("t", "x").unwrap()).unwrap();
+    assert_eq!(
+        ntfy.request(&thread, 0, &[]).unwrap().url.expose().as_str(),
+        "http://localhost:2586/"
+    );
+    let gotify = Target::gotify("https://g.example", secret("a"))
+        .unwrap()
+        .at("http://localhost:8080")
+        .unwrap();
+    let thread = gotify.cut(&crate::Post::new("t", "x").unwrap()).unwrap();
+    assert_eq!(
+        gotify
+            .request(&thread, 0, &[])
+            .unwrap()
+            .url
+            .expose()
+            .as_str(),
+        "http://localhost:8080/message"
+    );
+}

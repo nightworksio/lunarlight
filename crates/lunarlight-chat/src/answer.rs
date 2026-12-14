@@ -84,7 +84,8 @@ impl Posted {
     }
 
     /// The vendor's id for the message: Slack's timestamp through its Web
-    /// API, Discord's snowflake, Matrix's event id, Mastodon's status id;
+    /// API, Discord's snowflake, Matrix's event id, Mastodon's status id,
+    /// ntfy's and Gotify's notice id;
     /// nothing through a Slack or a Teams webhook, which answer with none,
     /// or where the id is not written as the vendor writes one.
     #[must_use]
@@ -150,7 +151,7 @@ impl Target {
         if response.succeeded() && !refused_ok {
             let id = document
                 .as_ref()
-                .and_then(|read| text(read, id_member(vendor)))
+                .and_then(|read| given_id(read, vendor))
                 .filter(|id| shaped(vendor, id))
                 .filter(|_| !self.is_webhook() || vendor == Vendor::Discord)
                 .map(ToOwned::to_owned);
@@ -199,7 +200,19 @@ const fn id_member(vendor: Vendor) -> &'static str {
     match vendor {
         Vendor::Slack => "ts",
         Vendor::Matrix => "event_id",
-        Vendor::Discord | Vendor::Teams | Vendor::Mastodon => "id",
+        Vendor::Discord | Vendor::Teams | Vendor::Mastodon | Vendor::Ntfy | Vendor::Gotify => "id",
+    }
+}
+
+/// The id a success `read` names the message by, as text: Gotify's is a
+/// number, written in decimal as the answer writes it, and every other
+/// vendor's a string.
+fn given_id<'d>(read: &'d Document<'_>, vendor: Vendor) -> Option<&'d str> {
+    let named = member(read, id_member(vendor))?;
+    match (vendor, named.value()) {
+        (Vendor::Gotify, Value::Number(number)) => Some(number),
+        (Vendor::Gotify, _) => None,
+        _ => named.as_str(),
     }
 }
 
@@ -208,7 +221,8 @@ const fn id_member(vendor: Vendor) -> &'static str {
 /// Discord snowflake; a Matrix event id, `$` and printable ASCII with no
 /// quote or backslash, which JSON writes as they are; a Mastodon id, of
 /// ASCII letters, digits, `-` and `_`, which covers Mastodon's numbers and
-/// the ids of the servers that speak its API. Teams gives no id.
+/// the ids of the servers that speak its API; an ntfy id, of ASCII letters
+/// and digits; a Gotify id, a number in decimal. Teams gives no id.
 fn shaped(vendor: Vendor, id: &str) -> bool {
     let digits = |text: &str| !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit());
     id.len() <= MOST_ID_BYTES
@@ -229,6 +243,8 @@ fn shaped(vendor: Vendor, id: &str) -> bool {
                         .bytes()
                         .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
             }
+            Vendor::Ntfy => !id.is_empty() && id.bytes().all(|byte| byte.is_ascii_alphanumeric()),
+            Vendor::Gotify => digits(id),
             Vendor::Teams => false,
         }
 }
@@ -261,8 +277,10 @@ fn text<'d>(read: &'d Document<'_>, name: &str) -> Option<&'d str> {
 /// bytes.
 ///
 /// Slack's is the word its webhook answers with, as text, or its Web
-/// API's `error`; Discord's its numeric `code`; Teams' its error's `code`;
-/// Matrix's its `errcode`. Mastodon names none: its refusal is a sentence.
+/// API's `error`; Discord's and ntfy's their numeric `code`; Teams' its
+/// error's `code`; Matrix's its `errcode`. Mastodon names none, its
+/// refusal being a sentence, and Gotify none but its status, as a number
+/// and as the words HTTP names it by.
 fn coded(target: &Target, read: Option<&Document<'_>>, response: &Response) -> Option<String> {
     let named = match target.vendor {
         Vendor::Slack if target.is_webhook() => response
@@ -272,7 +290,7 @@ fn coded(target: &Target, read: Option<&Document<'_>>, response: &Response) -> O
             .and_then(|body| std::str::from_utf8(body).ok())
             .map(|said| said.trim().to_owned()),
         Vendor::Slack => text(read?, "error").map(str::to_owned),
-        Vendor::Discord => match member(read?, "code")?.value() {
+        Vendor::Discord | Vendor::Ntfy => match member(read?, "code")?.value() {
             Value::Number(number) => Some(number.to_owned()),
             _ => None,
         },
@@ -281,7 +299,7 @@ fn coded(target: &Target, read: Option<&Document<'_>>, response: &Response) -> O
             .as_str()
             .map(str::to_owned),
         Vendor::Matrix => text(read?, "errcode").map(str::to_owned),
-        Vendor::Mastodon => None,
+        Vendor::Mastodon | Vendor::Gotify => None,
     }?;
     let word = !named.is_empty()
         && named.len() <= MOST_CODE
@@ -342,7 +360,7 @@ fn waited(vendor: Vendor, read: Option<&Document<'_>>, response: &Response) -> O
     let named = match vendor {
         Vendor::Discord => number("retry_after", Unit::Second),
         Vendor::Matrix => number("retry_after_ms", Unit::Millisecond),
-        Vendor::Slack | Vendor::Teams | Vendor::Mastodon => None,
+        Vendor::Slack | Vendor::Teams | Vendor::Mastodon | Vendor::Ntfy | Vendor::Gotify => None,
     };
     named
         .or_else(|| response.retry_after())

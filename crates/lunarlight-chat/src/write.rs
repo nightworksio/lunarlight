@@ -32,6 +32,8 @@ const MATRIX_THREAD: &str = "m.thread";
 const KEY_DIGITS: usize = 32;
 /// How many characters of a message's key a Discord nonce takes.
 const NONCE: usize = crate::vendor::MOST_DISCORD_NONCE_CHARS;
+/// The content type Gotify shows a notice's message as Markdown by.
+const MARKDOWN: &str = "text/markdown";
 /// What a message's text is parted from the title and the link by, where
 /// they share one text.
 const BREAK: &str = "\n\n";
@@ -72,7 +74,7 @@ pub(crate) fn body(target: &Target, head: &Head, part: &Text, first: bool, ids: 
     let link = head.link.as_ref().map(|(_, written)| written);
     let place = match &target.way {
         Way::Api { place, .. } => Some(place.as_str()),
-        Way::Webhook { .. } | Way::Server { .. } => None,
+        Way::Webhook { .. } | Way::Server { .. } | Way::Topic { .. } => None,
     };
     match target.vendor {
         Vendor::Slack => {
@@ -114,6 +116,22 @@ pub(crate) fn body(target: &Target, head: &Head, part: &Text, first: bool, ids: 
             );
             mastodon(target, &status, ids)
         }
+        Vendor::Ntfy => ntfy(target, head, &notice(head, part, first), first),
+        Vendor::Gotify => gotify(target, head, &notice(head, part, first), first),
+    }
+}
+
+/// The message of an ntfy or a Gotify notice of `part`, the first of its
+/// thread where `first`: its text, and the link after it in the first; the
+/// title, where that leaves nothing, since a notice of no message is
+/// refused by Gotify and said as `triggered` by ntfy.
+pub(crate) fn notice(head: &Head, part: &Text, first: bool) -> String {
+    let link = head.link.as_ref().map(|(_, written)| written.body());
+    let message = joined(first, "", part.body(), link, BREAK);
+    if message.is_empty() {
+        head.title.body().to_owned()
+    } else {
+        message
     }
 }
 
@@ -422,6 +440,58 @@ fn mastodon(target: &Target, status: &str, ids: &Ids) -> String {
     if let Some(before) = &ids.before {
         members.push(("in_reply_to_id", New::String(before)));
     }
+    New::Object(members).compact()
+}
+
+/// An ntfy notice: the topic, the title and the link it opens for the
+/// first, its message and its priority
+/// (<https://docs.ntfy.sh/publish/#publish-as-json>).
+fn ntfy(target: &Target, head: &Head, message: &str, first: bool) -> String {
+    let priority = target.priority.map(|level| level.to_string());
+    let mut members = Vec::new();
+    if let Way::Topic { topic, .. } = &target.way {
+        members.push(("topic", New::String(topic.expose())));
+    }
+    if first {
+        members.push(("title", New::String(&head.plain)));
+    }
+    members.push(("message", New::String(message)));
+    if let (true, Some((url, _))) = (first, &head.link) {
+        members.push(("click", New::String(url)));
+    }
+    if let Some(priority) = &priority {
+        members.push(("priority", New::Number(priority)));
+    }
+    New::Object(members).compact()
+}
+
+/// A Gotify notice: its title for the first, its message in Markdown, its
+/// priority, and the extras that say it is Markdown and, for the first,
+/// the link it opens (<https://gotify.net/docs/msgextras>).
+fn gotify(target: &Target, head: &Head, message: &str, first: bool) -> String {
+    let priority = target.priority.map(|level| level.to_string());
+    let mut members = Vec::new();
+    if first {
+        members.push(("title", New::String(&head.plain)));
+    }
+    members.push(("message", New::String(message)));
+    if let Some(priority) = &priority {
+        members.push(("priority", New::Number(priority)));
+    }
+    let mut extras = vec![(
+        "client::display",
+        New::Object(vec![("contentType", New::String(MARKDOWN))]),
+    )];
+    if let (true, Some((url, _))) = (first, &head.link) {
+        extras.push((
+            "client::notification",
+            New::Object(vec![(
+                "click",
+                New::Object(vec![("url", New::String(url))]),
+            )]),
+        ));
+    }
+    members.push(("extras", New::Object(extras)));
     New::Object(members).compact()
 }
 

@@ -355,3 +355,81 @@ fn a_teams_message_mentions_by_its_entities() {
     let nobody = first_mentioning(&target, &[]);
     assert_eq!(nobody["attachments"][0]["content"].get("msteams"), None);
 }
+
+#[test]
+fn an_ntfy_notice_is_its_topic_title_message_link_and_priority() {
+    let target = Target::ntfy("https://ntfy.sh", secret("alerts"), None)
+        .unwrap()
+        .priority(4)
+        .unwrap()
+        .limits(Limits::new().message(40));
+    let written = bodies(&target, &two_parts(), &Ids::default());
+    assert_eq!(
+        written,
+        [
+            json!({
+                "topic": "alerts",
+                "title": "Release 2.0",
+                "message": "First part.\n\nhttps://example.org/r?a=1",
+                "click": "https://example.org/r?a=1",
+                "priority": 4,
+            }),
+            json!({ "topic": "alerts", "message": "Second part.", "priority": 4 }),
+        ]
+    );
+}
+
+#[test]
+fn a_gotify_notice_is_markdown_that_opens_its_link() {
+    let target = Target::gotify("https://g.example", secret("t"))
+        .unwrap()
+        .limits(Limits::new().first(14));
+    let written = bodies(&target, &two_parts(), &Ids::default());
+    assert_eq!(
+        written,
+        [
+            json!({
+                "title": "Release 2.0",
+                "message": "First *part*\\.\n\n<https://example.org/r?a=1>",
+                "extras": {
+                    "client::display": { "contentType": "text/markdown" },
+                    "client::notification": { "click": { "url": "https://example.org/r?a=1" } },
+                },
+            }),
+            json!({
+                "message": "Second part\\.",
+                "extras": { "client::display": { "contentType": "text/markdown" } },
+            }),
+        ]
+    );
+}
+
+#[test]
+fn a_notice_of_no_text_says_its_title() {
+    let post = Post::new("Up *again*", "").unwrap();
+    for target in [
+        Target::ntfy("https://ntfy.sh", secret("a"), None).unwrap(),
+        Target::gotify("https://g.example", secret("t")).unwrap(),
+    ] {
+        let written = bodies(&target, &post, &Ids::default());
+        assert_eq!(written.len(), 1);
+        assert_eq!(written[0]["title"], "Up *again*");
+        assert_ne!(written[0]["message"], "");
+    }
+    let ntfy = Target::ntfy("https://ntfy.sh", secret("a"), None).unwrap();
+    assert_eq!(
+        bodies(&ntfy, &post, &Ids::default())[0]["message"],
+        "Up *again*"
+    );
+}
+
+#[test]
+fn an_ntfy_notice_is_cut_by_the_bytes_of_its_message() {
+    let target = Target::ntfy("https://ntfy.sh", secret("a"), None).unwrap();
+    let post = Post::new("t", &"word ".repeat(1_000)).unwrap();
+    let thread = target.cut(&post).unwrap();
+    assert_eq!(thread.len(), 2);
+    for (index, part) in thread.parts.iter().enumerate() {
+        assert!(notice(&thread.head, part, index == 0).len() <= crate::MOST_NTFY_MESSAGE_BYTES);
+    }
+}

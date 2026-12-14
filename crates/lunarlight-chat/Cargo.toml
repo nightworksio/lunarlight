@@ -1,6 +1,6 @@
 [package]
 name = "lunarlight-chat"
-description = "A post to Slack, Discord, Microsoft Teams, Matrix or Mastodon, written as the request each vendor takes within its limits, and its answer read"
+description = "A post to Slack, Discord, Microsoft Teams, Matrix, Mastodon, ntfy or Gotify, written as the request each vendor takes within its limits, and its answer read"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

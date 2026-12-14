@@ -194,3 +194,54 @@ fn a_message_out_of_its_thread_is_refused() {
         "https://h.example[REDACTED:a URL the service led to]"
     );
 }
+
+#[test]
+fn an_ntfy_notice_is_posted_to_the_server_its_topic_sealed_in_its_body() {
+    let target = split(
+        Target::ntfy(
+            "https://ntfy.sh",
+            secret("hidden-topic"),
+            Some(secret("tk_hidden")),
+        )
+        .unwrap()
+        .identified("Mine/1"),
+    );
+    let thread = target.cut(&post()).unwrap();
+    for index in 0..2 {
+        let request = target.request(&thread, index, &[]).unwrap();
+        assert_eq!(request.method, Method::Post);
+        assert_eq!(request.url.expose().as_str(), "https://ntfy.sh/");
+        assert_eq!(
+            header(&request, "authorization").as_deref(),
+            Some("Bearer tk_hidden")
+        );
+        assert_eq!(header(&request, "content-type").as_deref(), Some(JSON));
+        assert_eq!(header(&request, "user-agent").as_deref(), Some("Mine/1"));
+        assert!(request.sealed);
+        assert!(!request.repeatable);
+        assert!(!format!("{request:?}{request}").contains("hidden"));
+        let body: Json = serde_json::from_slice(&request.body).unwrap();
+        assert_eq!(body["topic"], "hidden-topic");
+    }
+    let open = Target::ntfy("https://ntfy.sh", secret("a"), None).unwrap();
+    let thread = open.cut(&post()).unwrap();
+    let request = open.request(&thread, 0, &[]).unwrap();
+    assert_eq!(header(&request, "authorization"), None);
+}
+
+#[test]
+fn a_gotify_notice_is_posted_to_its_message_with_the_application_s_key() {
+    let target = split(Target::gotify("https://push.example/g/", secret("AbCd")).unwrap());
+    let thread = target.cut(&post()).unwrap();
+    let request = target.request(&thread, 1, &[]).unwrap();
+    assert_eq!(request.method, Method::Post);
+    assert_eq!(
+        request.url.expose().as_str(),
+        "https://push.example/g/message"
+    );
+    assert_eq!(header(&request, "x-gotify-key").as_deref(), Some("AbCd"));
+    assert_eq!(header(&request, "content-type").as_deref(), Some(JSON));
+    assert_eq!(request.headers.iter().count(), 2);
+    assert!(!request.sealed);
+    assert!(!format!("{request:?}{request}").contains("AbCd"));
+}

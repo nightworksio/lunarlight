@@ -29,10 +29,10 @@ impl Explain for Error {
             ),
             // A token is refused as every component refuses a credential.
             Kind::BadToken => Credential::EXPLAINED,
-            Kind::BadUrl | Kind::BadPlace | Kind::BadLanguage => (
-                "The webhook, the API, the channel, the room or the language is not one a request is written for.",
+            Kind::BadUrl | Kind::BadPlace | Kind::BadLanguage | Kind::BadPriority => (
+                "The webhook, the API, the channel, the room, the language or the priority is not one a request is written for.",
                 UNASKED,
-                "Give the webhook's URL as the chat shows it, an API by its HTTPS URL, a channel or a room by its id, and a language as two or three lower-case letters.",
+                "Give the webhook's URL as the chat shows it, an API by its HTTPS URL, a channel, a room or a topic by its id, a language as two or three lower-case letters, and a priority the chat takes.",
             ),
             Kind::BadId | Kind::Unthreaded | Kind::NoPart | Kind::NoKey | Kind::Unsupported => (
                 "The message is asked for out of its thread.",
@@ -93,11 +93,34 @@ mod tests {
         CHAT = "ACME-12" { status: 502, title: "Chat", docs: "Look at the chat." }
     }
 
+    fn explained(error: &Error, what: &str, means: &str) {
+        let problem = error.explain(CHAT);
+        assert_eq!(problem.code(), CHAT);
+        assert!(problem.what().starts_with(what), "{error:?}");
+        assert_eq!(problem.means(), means, "{error:?}");
+        assert_eq!(problem.detail(), Some(error.to_string().as_str()));
+        assert_eq!(problem.retry_after(), None);
+    }
+
     #[test]
-    fn each_kind_says_what_it_means_and_what_to_do() {
+    fn each_kind_of_the_chat_s_answer_says_what_it_means_and_what_to_do() {
         let answered = |kind| {
             Error::of(kind, Vendor::Slack).answered(400, Some("no_service".to_owned()), None, None)
         };
+        for (error, what) in [
+            (answered(Kind::RateLimited), "The chat asks"),
+            (answered(Kind::Down), "The chat asks"),
+            (answered(Kind::AuthFailed), "The chat did not take"),
+            (answered(Kind::Gone), "The webhook or the channel is gone"),
+            (answered(Kind::TooLarge), "The chat answered"),
+            (answered(Kind::Refused), "The chat refused"),
+        ] {
+            explained(&error, what, UNPOSTED);
+        }
+    }
+
+    #[test]
+    fn each_kind_found_before_asking_says_what_it_means_and_what_to_do() {
         for (error, what, means) in [
             (Error::new(Kind::NoTitle), "The post's title", UNASKED),
             (Error::new(Kind::BadLink), "The post's title", UNASKED),
@@ -123,6 +146,11 @@ mod tests {
             ),
             (
                 Error::of(Kind::BadLanguage, Vendor::Mastodon),
+                "The webhook, the API",
+                UNASKED,
+            ),
+            (
+                Error::of(Kind::BadPriority, Vendor::Ntfy),
                 "The webhook, the API",
                 UNASKED,
             ),
@@ -171,27 +199,8 @@ mod tests {
                 "The post does not fit",
                 UNASKED,
             ),
-            (answered(Kind::RateLimited), "The chat asks", UNPOSTED),
-            (answered(Kind::Down), "The chat asks", UNPOSTED),
-            (
-                answered(Kind::AuthFailed),
-                "The chat did not take",
-                UNPOSTED,
-            ),
-            (
-                answered(Kind::Gone),
-                "The webhook or the channel is gone",
-                UNPOSTED,
-            ),
-            (answered(Kind::TooLarge), "The chat answered", UNPOSTED),
-            (answered(Kind::Refused), "The chat refused", UNPOSTED),
         ] {
-            let problem = error.explain(CHAT);
-            assert_eq!(problem.code(), CHAT);
-            assert!(problem.what().starts_with(what), "{error:?}");
-            assert_eq!(problem.means(), means, "{error:?}");
-            assert_eq!(problem.detail(), Some(error.to_string().as_str()));
-            assert_eq!(problem.retry_after(), None);
+            explained(&error, what, means);
         }
     }
 

@@ -61,6 +61,15 @@ pub const MOST_MASTODON_STATUS: usize = 500;
 /// where a server sets no other (same page,
 /// `configuration.statuses.characters_reserved_per_url`).
 pub const MASTODON_URL_LENGTH: usize = 23;
+/// The most bytes of an ntfy notice's message, where a server sets no
+/// other: its `message-size-limit`, 4096 bytes, beyond which a server
+/// keeps the message as an attachment, or refuses it where it keeps none
+/// (<https://docs.ntfy.sh/config/#message-limits>).
+pub const MOST_NTFY_MESSAGE_BYTES: usize = 4_096;
+/// The most bytes of the title of an ntfy or a Gotify notice. Neither
+/// documents a bound, and a phone shows a notice's title on a line or two,
+/// so a longer one is shortened here rather than cut off there.
+pub const MOST_NOTICE_TITLE_BYTES: usize = 256;
 
 /// Where links to people and rooms point on Matrix, which a client shows
 /// as a mention, so that no link there is kept as one.
@@ -81,6 +90,10 @@ pub enum Vendor {
     Matrix,
     /// Mastodon, whose statuses are plain text.
     Mastodon,
+    /// An ntfy topic, whose notices are plain text.
+    Ntfy,
+    /// A Gotify server, whose notices are Markdown.
+    Gotify,
 }
 
 impl Vendor {
@@ -93,19 +106,22 @@ impl Vendor {
             Self::Teams => "teams",
             Self::Matrix => "matrix",
             Self::Mastodon => "mastodon",
+            Self::Ntfy => "ntfy",
+            Self::Gotify => "gotify",
         }
     }
 
     /// How the vendor counts a title and a part of the text: Slack and
-    /// Discord in characters, as their pages say; Teams and Matrix in the
-    /// bytes their limits are of; Mastodon in what a reader sees as
-    /// characters, as it counts a status
-    /// (`app/validators/status_length_validator.rb`, `each_grapheme_cluster`).
+    /// Discord in characters, as their pages say; Teams, Matrix and ntfy
+    /// in the bytes their limits are of, and Gotify, which documents none,
+    /// alike; Mastodon in what a reader sees as characters, as it counts a
+    /// status (`app/validators/status_length_validator.rb`,
+    /// `each_grapheme_cluster`).
     #[must_use]
     pub const fn measure(self) -> Measure {
         match self {
             Self::Slack | Self::Discord => Measure::Chars,
-            Self::Teams | Self::Matrix => Measure::Bytes,
+            Self::Teams | Self::Matrix | Self::Ntfy | Self::Gotify => Measure::Bytes,
             Self::Mastodon => Measure::Graphemes,
         }
     }
@@ -124,7 +140,13 @@ impl Vendor {
     ///   (<https://learn.microsoft.com/en-us/microsoftteams/platform/task-modules-and-cards/cards/cards-format>).
     /// - Matrix: plain text with HTML beside it, a link to `matrix.to`,
     ///   which a client shows as a mention, kept as its text alone.
-    /// - Mastodon: plain text, each link's target spelled out.
+    /// - Mastodon and ntfy: plain text, each link's target spelled out. An
+    ///   ntfy notice is not marked as Markdown, which not every client of
+    ///   ntfy shows as such.
+    /// - Gotify's Markdown, which its web page and its Android app show
+    ///   (<https://gotify.net/docs/msgextras>, `client::display`):
+    ///   punctuation behind backslashes, a link's target after its text,
+    ///   headings of up to three `#`, code fenced with its language.
     ///
     /// Every sigil, `@` and `#` among them, is broken from what follows on
     /// each of them, so that no text names a person or a channel.
@@ -151,7 +173,12 @@ impl Vendor {
             Self::Matrix => Profile::new(Escape::Neutral, Links::Spelled)
                 .html()
                 .mentions(MATRIX_TO),
-            Self::Mastodon => Profile::new(Escape::Neutral, Links::Spelled),
+            Self::Mastodon | Self::Ntfy => Profile::new(Escape::Neutral, Links::Spelled),
+            Self::Gotify => Profile::new(Escape::Backslash, Links::Bracketed)
+                .heading(Heading::Hashes(3))
+                .emphasis("*")
+                .strong("**")
+                .fences(Fences::Labelled),
         }
     }
 
@@ -164,6 +191,7 @@ impl Vendor {
             Self::Teams => MOST_TEAMS_TITLE_BYTES,
             Self::Matrix => MOST_MATRIX_TITLE_BYTES,
             Self::Mastodon => MOST_MASTODON_TITLE,
+            Self::Ntfy | Self::Gotify => MOST_NOTICE_TITLE_BYTES,
         }
     }
 
@@ -173,7 +201,7 @@ impl Vendor {
         match self {
             Self::Slack => Some(MOST_SLACK_SECTION_CHARS),
             Self::Discord => Some(MOST_DISCORD_DESCRIPTION_CHARS),
-            Self::Teams | Self::Matrix | Self::Mastodon => None,
+            Self::Teams | Self::Matrix | Self::Mastodon | Self::Ntfy | Self::Gotify => None,
         }
     }
 
@@ -183,19 +211,21 @@ impl Vendor {
         match self {
             Self::Slack => Some(MOST_SLACK_SECTION_CHARS),
             Self::Discord => Some(MOST_DISCORD_CONTENT_CHARS),
-            Self::Teams | Self::Matrix | Self::Mastodon => None,
+            Self::Teams | Self::Matrix | Self::Mastodon | Self::Ntfy | Self::Gotify => None,
         }
     }
 
     /// The most of a whole message, where the vendor bounds one: the bytes
-    /// of a Teams request, of a Matrix event's content, the characters of
-    /// a Mastodon status as it counts them.
+    /// of a Teams request, of a Matrix event's content and of an ntfy
+    /// notice's message, the characters of a Mastodon status as it counts
+    /// them. Gotify documents no bound.
     pub(crate) const fn message(self) -> Option<usize> {
         match self {
-            Self::Slack | Self::Discord => None,
+            Self::Slack | Self::Discord | Self::Gotify => None,
             Self::Teams => Some(MOST_TEAMS_BYTES),
             Self::Matrix => Some(MOST_MATRIX_CONTENT_BYTES),
             Self::Mastodon => Some(MOST_MASTODON_STATUS),
+            Self::Ntfy => Some(MOST_NTFY_MESSAGE_BYTES),
         }
     }
 }
@@ -209,6 +239,8 @@ impl fmt::Display for Vendor {
             Self::Teams => "Microsoft Teams",
             Self::Matrix => "Matrix",
             Self::Mastodon => "Mastodon",
+            Self::Ntfy => "ntfy",
+            Self::Gotify => "Gotify",
         })
     }
 }

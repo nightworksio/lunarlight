@@ -2,12 +2,14 @@ use lunarlight_markdown::chat::Measure;
 
 use super::*;
 
-const VENDORS: [Vendor; 5] = [
+const VENDORS: [Vendor; 7] = [
     Vendor::Slack,
     Vendor::Discord,
     Vendor::Teams,
     Vendor::Matrix,
     Vendor::Mastodon,
+    Vendor::Ntfy,
+    Vendor::Gotify,
 ];
 
 #[test]
@@ -24,6 +26,8 @@ fn each_vendor_is_named_as_a_vector_and_its_own_pages_name_it() {
             ("teams", "Microsoft Teams".to_owned()),
             ("matrix", "Matrix".to_owned()),
             ("mastodon", "Mastodon".to_owned()),
+            ("ntfy", "ntfy".to_owned()),
+            ("gotify", "Gotify".to_owned()),
         ]
     );
 }
@@ -39,6 +43,8 @@ fn each_vendor_counts_as_its_limits_are_written() {
             Measure::Bytes,
             Measure::Bytes,
             Measure::Graphemes,
+            Measure::Bytes,
+            Measure::Bytes,
         ]
     );
 }
@@ -64,6 +70,8 @@ fn each_vendor_s_own_limits_are_those_its_pages_give() {
             (1_000, None, None, Some(28_000)),
             (256, None, None, Some(57_344)),
             (100, None, None, Some(500)),
+            (256, None, None, Some(4_096)),
+            (256, None, None, None),
         ]
     );
     assert_eq!(MOST_MATRIX_CONTENT_BYTES + 8_192, 65_536);
@@ -107,6 +115,8 @@ fn each_vendor_writes_markdown_in_its_own_markup() {
     );
     assert_eq!(written[4].0, written[3].0);
     assert_eq!(written[4].1, None);
+    assert_eq!(written[5], written[4]);
+    assert_eq!(written[6], written[1]);
 }
 
 #[test]

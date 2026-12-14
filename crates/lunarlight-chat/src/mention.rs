@@ -37,7 +37,7 @@ pub enum Whom {
 /// a Slack user is `U…` or `W…` and a user group `S…`; a Discord user or
 /// role is a snowflake; a Matrix user is `@local:server`; a Teams user is
 /// a Microsoft Entra object id, a GUID. Matrix and Teams mention people
-/// alone, and Mastodon no one.
+/// alone, and Mastodon, ntfy and Gotify no one.
 ///
 /// ```
 /// use lunarlight_chat::{Mention, Post};
@@ -119,7 +119,8 @@ impl Mention {
             (Vendor::Discord, _) => crate::target::snowflake(&self.id),
             (Vendor::Matrix, Whom::User) => matrix_user(&self.id),
             (Vendor::Teams, Whom::User) => is_uuid(&self.id) && shown_name(self.shown()),
-            (Vendor::Matrix | Vendor::Teams, Whom::Role) | (Vendor::Mastodon, _) => false,
+            (Vendor::Matrix | Vendor::Teams, Whom::Role)
+            | (Vendor::Mastodon | Vendor::Ntfy | Vendor::Gotify, _) => false,
         }
     }
 
@@ -132,7 +133,9 @@ impl Mention {
             (Vendor::Slack, Whom::Role) => format!("<!subteam^{}>", self.id),
             (Vendor::Discord, Whom::Role) => format!("<@&{}>", self.id),
             (Vendor::Teams, _) => format!("<at>{}</at>", self.shown()),
-            (Vendor::Matrix | Vendor::Mastodon, _) => self.id.clone(),
+            (Vendor::Matrix | Vendor::Mastodon | Vendor::Ntfy | Vendor::Gotify, _) => {
+                self.id.clone()
+            }
         }
     }
 

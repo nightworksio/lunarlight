@@ -6,11 +6,13 @@
 //! vendor. Each case's `input` names a `target`:
 //!
 //! - `target` is `{ "vendor" }`, the vendor `slack`, `discord`, `teams`,
-//!   `matrix` or `mastodon`, with `webhook`, a webhook's URL, or else
-//!   `token`, with `place`, a Slack or a Discord channel or a Matrix room,
-//!   and `base`, the API's base, which Matrix and Mastodon need and Slack
-//!   and Discord take in place of their own. It may have `agent`, the
-//!   `User-Agent`; `statuses`, Mastodon's `{ "visibility", "language",
+//!   `matrix`, `mastodon`, `ntfy` or `gotify`, with `webhook`, a webhook's
+//!   URL, or else `token`, which ntfy may go without, with `place`, a Slack
+//!   or a Discord channel, a Matrix room or an ntfy topic, and `base`, the
+//!   API's base, which Matrix, Mastodon, ntfy and Gotify need and Slack and
+//!   Discord take in place of their own. It may have `agent`, the
+//!   `User-Agent`; `priority`, each ntfy or Gotify notice's;
+//!   `statuses`, Mastodon's `{ "visibility", "language",
 //!   "warning", "url_length" }`, each of which may be left out;
 //!   `limits`, `{ "title", "first", "rest", "message", "parts",
 //!   "markdown_bytes" }`, each of which may be left out, and is then the
@@ -62,6 +64,7 @@ mod runner {
         place: Option<String>,
         base: Option<String>,
         agent: Option<String>,
+        priority: Option<u8>,
         statuses: Option<Written>,
         limits: Option<Bounds>,
         #[serde(default)]
@@ -134,6 +137,8 @@ mod runner {
             "teams" => Vendor::Teams,
             "matrix" => Vendor::Matrix,
             "mastodon" => Vendor::Mastodon,
+            "ntfy" => Vendor::Ntfy,
+            "gotify" => Vendor::Gotify,
             other => panic!("no vendor {other}"),
         }
     }
@@ -211,6 +216,15 @@ mod runner {
                 secret(aimed.token),
                 statuses(aimed.statuses)?,
             )?,
+            (Vendor::Ntfy, None) => Target::ntfy(
+                aimed.base.as_deref().unwrap_or_default(),
+                secret(aimed.place),
+                aimed.token.map(Secret::new),
+            )?,
+            (Vendor::Gotify, None) => Target::gotify(
+                aimed.base.as_deref().unwrap_or_default(),
+                secret(aimed.token),
+            )?,
             (other, None) => panic!("{other:?} is reached through a webhook alone"),
             (other, Some(_)) => panic!("{other:?} has no webhook"),
         };
@@ -219,6 +233,9 @@ mod runner {
         }
         if let Some(agent) = &aimed.agent {
             target = target.identified(agent);
+        }
+        if let Some(level) = aimed.priority {
+            target = target.priority(level)?;
         }
         if aimed.single {
             target = target.single();

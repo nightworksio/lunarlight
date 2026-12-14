@@ -589,3 +589,112 @@ fn a_redirect_is_a_refusal() {
         assert_eq!(error.reason(), Kind::Refused);
     }
 }
+
+fn notices() -> [Target; 2] {
+    [
+        Target::ntfy("https://ntfy.sh", secret("a"), None).unwrap(),
+        Target::gotify("https://g.example", secret("t")).unwrap(),
+    ]
+}
+
+#[test]
+fn an_ntfy_or_gotify_notice_taken_is_read_with_its_id() {
+    let [ntfy, gotify] = notices();
+    let posted = ntfy
+        .read(&answer(
+            200,
+            &[],
+            r#"{"id":"sPs71M8A2T","time":1643935928,"event":"message","topic":"a","message":"x"}"#,
+        ))
+        .unwrap();
+    assert_eq!(
+        (posted.vendor(), posted.id(), posted.permalink()),
+        (Vendor::Ntfy, Some("sPs71M8A2T"), None)
+    );
+    let posted = gotify
+        .read(&answer(
+            200,
+            &[],
+            r#"{"id":25,"appid":5,"message":"x","title":"t","priority":5}"#,
+        ))
+        .unwrap();
+    assert_eq!(posted.id(), Some("25"));
+    for (target, body) in [
+        (&ntfy, r#"{"id":"a-b"}"#),
+        (&ntfy, r#"{"id":7}"#),
+        (&gotify, r#"{"id":"25"}"#),
+        (&gotify, r#"{"id":2.5}"#),
+        (&gotify, r#"{"id":-1}"#),
+    ] {
+        assert_eq!(
+            target.read(&answer(200, &[], body)).unwrap().id(),
+            None,
+            "{body}"
+        );
+    }
+    assert_eq!(Posted::kept(Vendor::Gotify, "25").unwrap().id(), Some("25"));
+    assert_eq!(
+        Posted::kept(Vendor::Ntfy, "x_y").unwrap_err().reason(),
+        Kind::BadId
+    );
+}
+
+#[test]
+fn an_ntfy_or_gotify_refusal_is_read_by_its_status_and_ntfy_s_code() {
+    let [ntfy, gotify] = notices();
+    for (target, response, expected) in [
+        (
+            &ntfy,
+            answer(
+                429,
+                &[("Retry-After", "7")],
+                r#"{"code":42901,"http":429,"error":"limit reached: too many requests","link":"https://ntfy.sh/docs/publish/#limitations"}"#,
+            ),
+            (
+                Kind::RateLimited,
+                Some("42901"),
+                Some(Duration::from_secs(7)),
+            ),
+        ),
+        (
+            &ntfy,
+            answer(
+                403,
+                &[],
+                r#"{"code":40301,"http":403,"error":"forbidden","link":"https://ntfy.sh/docs/publish/#authentication"}"#,
+            ),
+            (Kind::AuthFailed, Some("40301"), None),
+        ),
+        (
+            &ntfy,
+            answer(
+                413,
+                &[],
+                r#"{"code":41301,"http":413,"error":"invalid request: entity too large"}"#,
+            ),
+            (Kind::TooLarge, Some("41301"), None),
+        ),
+        (
+            &gotify,
+            answer(
+                401,
+                &[],
+                r#"{"error":"Unauthorized","errorCode":401,"errorDescription":"you need to provide a valid access token or user credentials to access this api"}"#,
+            ),
+            (Kind::AuthFailed, None, None),
+        ),
+        (
+            &gotify,
+            answer(
+                400,
+                &[],
+                r#"{"error":"Bad Request","errorCode":400,"errorDescription":"Field 'message' is required"}"#,
+            ),
+            (Kind::Refused, None, None),
+        ),
+        (&gotify, answer(503, &[], ""), (Kind::Down, None, None)),
+    ] {
+        let (kind, code, wait) = refused(target, &response);
+        assert_eq!((kind, code.as_deref(), wait), expected);
+    }
+}
