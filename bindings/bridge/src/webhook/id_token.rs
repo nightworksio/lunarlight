@@ -34,9 +34,10 @@
 //! ```
 //!
 //! `cloud` is `public` or `us_government`, and `public` where it is left
-//! out. The keys are the framework's set as it publishes it, and the token
-//! is checked with those endorsed for `channel` alone; keys left out, or
-//! `null`, are none.
+//! out; [`bot_framework_cloud`] refuses another in the same words, for a
+//! host that refuses it before a delivery comes. The keys are the
+//! framework's set as it publishes it, and the token is checked with those
+//! endorsed for `channel` alone; keys left out, or `null`, are none.
 
 use std::collections::BTreeMap;
 use std::time::Duration;
@@ -265,15 +266,10 @@ struct Framed {
 /// `request` cannot be read or names a cloud there is none of.
 pub fn check_bot_framework(request: &str) -> Result<IdToken, Failure> {
     let framed: Framed = read(request)?;
-    let cloud = match framed.cloud.as_deref() {
-        None => BotFramework::Public,
-        Some(name) => BotFramework::named(name).ok_or_else(|| {
-            Failure::new(
-                Failure::REQUEST,
-                format_args!("no cloud of the Bot Framework is named {name:?}"),
-            )
-        })?,
-    };
+    let cloud = framed
+        .cloud
+        .as_deref()
+        .map_or(Ok(BotFramework::Public), cloud_named)?;
     let set = framed.jwks.unwrap_or_default().to_string();
     let keys = BotFramework::endorsed(set.as_bytes(), &framed.channel)
         .map_err(|refused| refusal(&refused))?;
@@ -282,6 +278,31 @@ pub fn check_bot_framework(request: &str) -> Result<IdToken, Failure> {
     let clock = At(framed.now);
     let checked = cloud.verify(&verifier, &headers, &framed.app_id, &keys, &clock);
     at_once(checked, |refused| refusal(&refused)).map(IdToken)
+}
+
+/// Whether the Bot Framework has a cloud named `name`, `public` or
+/// `us_government`, for a host that refuses a bot of another as it is made,
+/// in the words [`check_bot_framework`] refuses a delivery naming it in.
+///
+/// # Errors
+///
+/// A [`Failure`] of kind `request` where no cloud is named `name`.
+pub fn bot_framework_cloud(name: &str) -> Result<(), Failure> {
+    cloud_named(name).map(|_| ())
+}
+
+/// The cloud of the Bot Framework named `name`.
+///
+/// # Errors
+///
+/// A [`Failure`] of kind `request` where none is.
+fn cloud_named(name: &str) -> Result<BotFramework, Failure> {
+    BotFramework::named(name).ok_or_else(|| {
+        Failure::new(
+            Failure::REQUEST,
+            format_args!("no cloud of the Bot Framework is named {name:?}"),
+        )
+    })
 }
 
 /// An ID token that was checked. What it says is asked for, and never
@@ -564,7 +585,7 @@ mod profiles {
 mod bot_framework {
     use serde_json::{Value, json};
 
-    use super::check_bot_framework;
+    use super::{bot_framework_cloud, check_bot_framework};
 
     /// The delivery of the vector `name` of `bot-framework/`, as the bridge
     /// reads one.
@@ -632,5 +653,17 @@ mod bot_framework {
         assert_eq!(failure.kind, "unusable_key");
         let failure = check_bot_framework(&json!({ "cloud": "moon" }).to_string()).unwrap_err();
         assert_eq!(failure.kind, "request");
+    }
+
+    #[test]
+    fn a_cloud_is_refused_as_a_delivery_naming_it_is() {
+        assert_eq!(bot_framework_cloud("public"), Ok(()));
+        assert_eq!(bot_framework_cloud("us_government"), Ok(()));
+        let mut moon = accepted();
+        moon["cloud"] = json!("moon");
+        let delivered = check_bot_framework(&moon.to_string()).unwrap_err();
+        let made = bot_framework_cloud("moon").unwrap_err();
+        assert_eq!((made.kind, &made.message), (delivered.kind, &delivered.message));
+        assert_eq!(made.message, r#"no cloud of the Bot Framework is named "moon""#);
     }
 }

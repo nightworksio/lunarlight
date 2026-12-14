@@ -60,7 +60,8 @@ mod sign;
 
 #[cfg(feature = "webhook-id-token")]
 pub use id_token::{
-    IdToken, check_bot_framework, check_id_token, is_token_algorithm, screen_id_token,
+    IdToken, bot_framework_cloud, check_bot_framework, check_id_token, is_token_algorithm,
+    screen_id_token,
 };
 #[cfg(feature = "webhook-sign")]
 pub use sign::{refused_to_sign, sign};
