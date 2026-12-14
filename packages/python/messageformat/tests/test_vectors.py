@@ -6,6 +6,7 @@ application's ``MessageFunction`` does."""
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Iterable, Mapping
 from typing import Any
 
@@ -227,6 +228,37 @@ def bad(key: str) -> bool:
     return False
 
 
+MISANSWERED = re.compile(
+    "|".join(
+        [
+            "a function answers text or what it resolved to",
+            "a function resolves to a value",
+            "a function resolves to a text or the error that stops it",
+            "the options are a mapping of Inputs",
+            "an option is an Input",
+            "a direction is ltr or rtl",
+            "whether a value selects is true or false",
+            "a list of strings was expected",
+            "a function selects with a Selection",
+            r"a message takes a text, a list of texts or a number, not \w+",
+            ".+ is no field of what a function resolved to",
+            ".+ is no kind of error a function gives",
+            ".+ is no direction; it is ltr or rtl",
+        ]
+    )
+)
+"""What this package refuses an answer of a function's with where it has
+no shape an answer has, each of which the bridge refuses as a ``request``.
+A refusal said otherwise, such as of a number no message is given, is of
+another kind, and fails the vector."""
+
+
+def misanswered(refusal: Exception) -> bool:
+    """Whether ``refusal`` is this package's refusal of an answer in no shape
+    an answer has."""
+    return type(refusal) in (TypeError, ValueError) and MISANSWERED.fullmatch(str(refusal)) is not None
+
+
 def written(asked: dict[str, Any], syntax: str, expected: dict[str, Any]) -> Any:
     """What is asked of a message that is written: all that ``expected`` has."""
     arguments = {
@@ -244,10 +276,9 @@ def written(asked: dict[str, Any], syntax: str, expected: dict[str, Any]) -> Any
         answer = {"text": formatted.text, "parts": formatted.parts, "errors": formatted.errors}
     except Unreadable as refused:
         answer = {"text": "", "parts": [], "errors": refused.errors}
-    except (TypeError, ValueError):
-        # An answer of a function's in no shape an answer has is refused as
-        # the bridge refuses it, by a `request` error, which is a TypeError
-        # or a ValueError here.
+    except (TypeError, ValueError) as refusal:
+        if not misanswered(refusal):
+            raise
         answer = {"text": "", "parts": [], "errors": [], "refused": "request"}
     kinds = [one.kind for one in answer["errors"]]
 
