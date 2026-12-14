@@ -146,6 +146,11 @@ functions:
 
 A value that cannot be written has `bad_option` as the error that stops it.
 
+`format/functions.json` uses a fourth, of its own: `:test:locale` writes the
+text or number it is given as it is, resolves to it, and selects; without one
+it fails with `bad_operand`. Asked to select, it matches the key that is the
+locale it is given, as its tag is written, and finds no key bad.
+
 ## Placeholders
 
 The files in `placeholder/` hold the placeholders of the syntaxes catalogs

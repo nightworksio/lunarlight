@@ -241,9 +241,17 @@ impl<'f> Counted<'f> {
 
     /// The keys among `keys` that `value` matches, as the application's
     /// function of this name answers.
-    fn select(&self, name: &str, value: &Input, keys: &[String]) -> Result<Selection, ErrorKind> {
+    fn select(
+        &self,
+        name: &str,
+        value: &Input,
+        keys: &[String],
+        locale: &Tag,
+    ) -> Result<Selection, ErrorKind> {
         let function = self.function(name)?;
-        function.select(value, keys).map_err(ErrorKind::from)
+        function
+            .select(value, keys, locale)
+            .map_err(ErrorKind::from)
     }
 }
 
@@ -362,7 +370,9 @@ impl<'w> Writing<'w> {
             let answer = match value.as_deref().map(|held| (&held.chooser, &held.input)) {
                 Some((Chooser::Keys { keys, number }, _)) => Ok(own(keys, *number, variants, at)),
                 Some((Chooser::Function(name), input)) => {
-                    self.functions.select(name, input, &offered(variants, at))
+                    let locale = &self.formatter.locale;
+                    self.functions
+                        .select(name, input, &offered(variants, at), locale)
                 }
                 Some((Chooser::Nothing, _)) | None => Err(ErrorKind::BadSelector),
             };

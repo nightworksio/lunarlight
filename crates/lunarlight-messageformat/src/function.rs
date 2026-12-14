@@ -35,7 +35,9 @@ pub trait MessageFunction {
     /// The keys among `keys` that `value` matches, best first, and those it
     /// finds bad. It is asked only of a value it resolved and said it
     /// [`selects`](Resolved::selects) by, with the keys the variants have
-    /// for it, each once, in the order the message has them.
+    /// for it, each once, in the order the message has them, and the
+    /// `locale` the message is written for, by whose rules a key such as a
+    /// plural category is matched.
     ///
     /// One that never selects need not say how: it has no answer.
     ///
@@ -44,8 +46,13 @@ pub trait MessageFunction {
     /// One of the five kinds of a [`FunctionErrorKind`], where it cannot
     /// choose by `value`: no variant is chosen by it but the one that is
     /// there for every value.
-    fn select(&self, value: &Input, keys: &[String]) -> Result<Selection, FunctionErrorKind> {
-        let _ = (value, keys);
+    fn select(
+        &self,
+        value: &Input,
+        keys: &[String],
+        locale: &Tag,
+    ) -> Result<Selection, FunctionErrorKind> {
+        let _ = (value, keys, locale);
         Err(FunctionErrorKind::BadSelector)
     }
 }

@@ -186,6 +186,9 @@ fn number(input: &Value) -> Option<String> {
 /// bridge's questions about one.
 fn tested(question: &Value) -> Value {
     let refused = |kind: &str| json!({ "error": kind });
+    if question["name"] == "test:locale" {
+        return localed(question);
+    }
     if question["call"] == "select" {
         let value = &question["value"];
         if ["select", "always"].contains(&option(value, "fails").as_str()) {
@@ -259,6 +262,27 @@ fn tested(question: &Value) -> Value {
     } })
 }
 
+/// `:test:locale`, which selects by the locale it is given: it writes the
+/// text or number it is given as it is, and matches the key that is the
+/// locale.
+fn localed(question: &Value) -> Value {
+    if question["call"] == "select" {
+        let keys = question["keys"].as_array().unwrap();
+        let matches: Vec<&Value> = keys
+            .iter()
+            .filter(|key| **key == question["locale"])
+            .collect();
+        return json!({ "ok": { "matches": matches } });
+    }
+    let value = &question["operand"]["value"];
+    let text = match value {
+        Value::String(text) => text.clone(),
+        Value::Object(number) => number["number"].as_str().unwrap().to_owned(),
+        _ => return json!({ "error": "bad_operand" }),
+    };
+    json!({ "ok": { "value": value, "text": text, "selects": true } })
+}
+
 /// `message` written with `request`, every question answered by
 /// [`tested`].
 fn formatted(message: &Message, request: &Value) -> Value {
@@ -287,7 +311,7 @@ fn written(asked: &Value, syntax: &str, expected: &Value) -> Value {
     let mut request = json!({
         "locale": asked["locale"].as_str().unwrap_or("en"),
         "arguments": asked.get("arguments").cloned().unwrap_or(json!({})),
-        "functions": ["test:function", "test:format", "test:select"],
+        "functions": ["test:function", "test:format", "test:select", "test:locale"],
     });
     if let Some(isolate) = asked.get("isolate") {
         request["isolate"] = isolate.clone();

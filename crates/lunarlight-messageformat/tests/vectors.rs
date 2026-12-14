@@ -278,7 +278,12 @@ mod runner {
             })
         }
 
-        fn select(&self, value: &Input, keys: &[String]) -> Result<Selection, FunctionErrorKind> {
+        fn select(
+            &self,
+            value: &Input,
+            keys: &[String],
+            _: &Tag,
+        ) -> Result<Selection, FunctionErrorKind> {
             if ["select", "always"].contains(&option(&value.options, "fails").as_str()) {
                 return Err(FunctionErrorKind::BadSelector);
             }
@@ -295,6 +300,35 @@ mod runner {
             Ok(Selection {
                 matches: matches.collect(),
                 bad: bad.cloned().collect(),
+            })
+        }
+    }
+
+    /// `:test:locale`, which selects by the locale it is given: it writes
+    /// the text or number it is given as it is, and matches the key that is
+    /// the locale, as its tag is written.
+    struct Localed;
+
+    impl MessageFunction for Localed {
+        fn format(&self, call: &Call) -> Result<Resolved, FunctionErrorKind> {
+            let operand = call.operand.ok_or(FunctionErrorKind::BadOperand)?;
+            let text = operand.text().ok_or(FunctionErrorKind::BadOperand)?;
+            Ok(Resolved {
+                selects: true,
+                ..Resolved::new(operand.value.clone(), text)
+            })
+        }
+
+        fn select(
+            &self,
+            _: &Input,
+            keys: &[String],
+            locale: &Tag,
+        ) -> Result<Selection, FunctionErrorKind> {
+            let matches = keys.iter().filter(|key| *key == locale.as_str());
+            Ok(Selection {
+                matches: matches.cloned().collect(),
+                bad: Vec::new(),
             })
         }
     }
@@ -362,6 +396,7 @@ mod runner {
         for (name, function) in &TESTED {
             formatter = formatter.with(name, function);
         }
+        formatter = formatter.with("test:locale", &Localed);
         if let Some(isolate) = asked["isolate"].as_bool() {
             formatter = formatter.isolating(isolate);
         }

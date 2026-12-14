@@ -182,6 +182,7 @@ fn a_value_that_selects_is_asked_of_with_the_keys_of_its_variants() {
         assert_eq!(question["name"], "shop:gender");
         assert_eq!(question["value"], json!({ "value": "a", "options": {} }));
         assert_eq!(question["keys"], json!(["f", "m"]));
+        assert_eq!(question["locale"], "en");
         done(task.answer(&answer.to_string())).unwrap()
     };
     let chosen = format(json!({ "ok": { "matches": ["m", "f"] } }));

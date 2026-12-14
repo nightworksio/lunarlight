@@ -26,6 +26,14 @@
         "locale": "en",
         "isolate": false,
         "arguments": {"d": ["1"]}
+      },
+      {
+        "message": ".local $x = {|a| :test:locale} .match $x en {{English}} nl {{Dutch}} * {{other}}",
+        "locale": "nl"
+      },
+      {
+        "message": ".local $x = {|a| :test:locale} .match $x en {{English}} nl {{Dutch}} * {{other}}",
+        "locale": "en"
       }
     ]
   },
@@ -35,7 +43,9 @@
       {"errors": [["bad_variant_key", 71, 82], ["bad_variant_key", 83, 94]], "text": "c"},
       {"errors": [["bad_selector", 49, 51]], "text": "other"},
       {"errors": [], "text": "1.0"},
-      {"errors": [["bad_option", 0, 35]], "text": "{|1|}"}
+      {"errors": [["bad_option", 0, 35]], "text": "{|1|}"},
+      {"errors": [], "text": "Dutch"},
+      {"errors": [], "text": "English"}
     ]
   }
 }

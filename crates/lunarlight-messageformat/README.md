@@ -11,7 +11,7 @@ Unicode `MessageFormat` 2 (MF2), through one syntax tree.
 - `Formatter` writes a message, as text or in parts, with the
   application's own `MessageFunction`s by their names. A function resolves a
   value, says whether it selects, and is asked to select by the keys of
-  the variants; it fails by one of MF2's five kinds of a function's
+  the variants and the locale; it fails by one of MF2's five kinds of a function's
   error, a `FunctionErrorKind`.
 - `PluralRules` are those of every language in CLDR, with CLDR's
   samples of the numbers each category is for.

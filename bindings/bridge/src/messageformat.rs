@@ -51,11 +51,12 @@
 //! though there is an answer. Only `value` and `text` are needed.
 //!
 //! A value a function resolved and said it selects by is asked of again,
-//! with the keys the variants have for it, each once, in the message's order:
+//! with the keys the variants have for it, each once, in the message's
+//! order, and the locale the message is written for:
 //!
 //! ```text
 //! { "port": "functions", "call": "select", "name": "shop:gender",
-//!   "value": <input>, "keys": ["feminine", "masculine"] }
+//!   "value": <input>, "keys": ["feminine", "masculine"], "locale": "nl" }
 //! ```
 //!
 //! The host answers `{ "ok": { "matches", "bad" } }`, the keys it matches,
@@ -392,13 +393,19 @@ impl MessageFunction for Hosted<'_> {
         self.asked.ask(&question, read_resolved)
     }
 
-    fn select(&self, value: &Input, keys: &[String]) -> Result<Selection, FunctionErrorKind> {
+    fn select(
+        &self,
+        value: &Input,
+        keys: &[String],
+        locale: &Tag,
+    ) -> Result<Selection, FunctionErrorKind> {
         let question = json!({
             "port": "functions",
             "call": "select",
             "name": self.name,
             "value": input(value),
             "keys": keys,
+            "locale": locale.as_str(),
         });
         self.asked.ask(&question, read_selection)
     }
