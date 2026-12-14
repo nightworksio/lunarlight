@@ -60,6 +60,6 @@ where
     // what it was sending is counted by what sends it: a tracer counts the
     // spans of a send it cut as failed.
     if let Some(work) = after {
-        drop(poll_once(work));
+        let _ = poll_once(work);
     }
 }
