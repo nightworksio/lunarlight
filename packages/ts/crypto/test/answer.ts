@@ -1,6 +1,6 @@
 // What this package answers for a vector of `vectors/crypto/algorithm/`, `der/`, `der-tag/`, `der-write/`, `pem/`, `cose-key/`, `key/`,
 // `ecdsa/`, `jwk-set/`, `jws/`, `claims/`, `jwt/`, `x509/read/`, `vapid/key/`, `vapid/subject/`, `parts/`,
-// `digest/`, `hash/`, `bucket/`, `rollout/`, `base64/` and `hex/`, here
+// `digest/`, `hash/`, `bucket/`, `rollout/`, `base64/`, `hex/` and `jwk-write/`, here
 // and inside workerd, as the Rust crate's `tests/vectors.rs` describes them. Where a private key is read, its public half is worked out by WebCrypto, as the
 // Rust runner has the implementation of the ports work it out.
 
@@ -108,6 +108,10 @@ export async function answer(input: Fields): Promise<unknown> {
     if (path.startsWith('jwk-set/')) {
         fields(input, ['case', 'set', 'text', 'limits']);
         return jwkSet(input);
+    }
+    if (path.startsWith('jwk-write/')) {
+        fields(input, ['case', 'keys']);
+        return JwkSet.of(list(input['keys']).map((key) => Jwk.read(JSON.stringify(key)))).toJson();
     }
     if (path.startsWith('jws/')) {
         fields(input, ['case', 'token', 'accepted', 'jwks', 'most', 'verify']);

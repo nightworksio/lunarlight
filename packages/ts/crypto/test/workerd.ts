@@ -1,6 +1,6 @@
 // The cases `tools/workerd.ts` runs inside workerd: the vectors of `vectors/crypto/algorithm/`,
 // `der/`, `der-tag/`, `der-write/`, `pem/`, `cose-key/`, `key/`, `ecdsa/`, `jwk-set/`, `jws/`, `claims/`, `jwt/`, `x509/read/`, `vapid/key/`,
-// `vapid/subject/`, `parts/`, `digest/`, `hash/`, `bucket/`, `rollout/`, `base64/` and `hex/`. The cases of `sign/`, `verify/`,
+// `vapid/subject/`, `parts/`, `digest/`, `hash/`, `bucket/`, `rollout/`, `base64/`, `hex/` and `jwk-write/`. The cases of `sign/`, `verify/`,
 // `x509/chain/`, `x5c/` and `vapid/token/` are `crypto-rustcrypto`'s, and sealing is the ports',
 // whose implementations are Rust's.
 // Each case carries its path in its input, which says what it asks.
@@ -30,6 +30,7 @@ const OURS = [
     'rollout/',
     'base64/',
     'hex/',
+    'jwk-write/',
 ];
 
 /** Each vector this package answers. */

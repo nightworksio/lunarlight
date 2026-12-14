@@ -58,6 +58,12 @@ keyOf(fromHttp('rsa-pss-sha512') ?? 'RsaPssSha512'); // 'rsa'
   others from being found: `skipped` counts them and `skips` says whether
   one of them had an id. `find` looks a key up by its `kid` and `only` is
   the one key a set holds.
+- `Jwk.publicOf` makes a public key a JWK to publish, and `withId`,
+  `withAlgorithm` and `withUsage` give it its `kid`, `alg` and `use`.
+  `JwkSet.of` and `with` make a set, and `toJson` writes it as an issuer
+  publishes it: each key's public members with its `kid`, `alg` and
+  `use`, in the order of their names, as the crate writes it, and never a
+  private member or a shared key (`Jwk.toPublicJson` is one key's).
 - `Compact.read` reads a JSON Web Signature in its compact form within 16
   KiB: three parts in base64url and a header that is a JSON object.
   `algorithm` is the header's `alg`, where the caller accepts it and
@@ -173,7 +179,7 @@ most ten.
 
 The answers are those of `vectors/crypto/algorithm/`, `key/`, `ecdsa/`,
 `jwk-set/`, `jws/`, `x509/read/`, `vapid/key/`, `vapid/subject/`, `parts/`,
-`digest/`, `bucket/`, `rollout/`, `base64/` and `hex/`; those of `sign/`, `verify/`,
+`digest/`, `bucket/`, `rollout/`, `base64/`, `hex/` and `jwk-write/`; those of `sign/`, `verify/`,
 `x509/chain/`, `x5c/` and `vapid/token/` are the adapter's.
 Sealing and the sealed box are the ports of the crate, whose
 implementations are Rust's.

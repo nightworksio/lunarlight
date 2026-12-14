@@ -10,6 +10,7 @@ import {
     curveLength,
     fits,
     fromJws,
+    jwsNameOf,
 } from './algorithm.ts';
 import { fromBase64url } from './base64url.ts';
 import { KeyError, naming } from './error.ts';
@@ -139,6 +140,64 @@ export class Jwk {
         };
     }
 
+    /**
+     * The JWK of the public key `key`, with no `kid`, `alg` or `use`, for a set that is published;
+     * nothing for an ML-DSA key, which JWS gives no form.
+     */
+    static publicOf(key: PublicKey): Jwk | undefined {
+        return key.toJwk() === undefined
+            ? undefined
+            : new Jwk([undefined, undefined, undefined], [key, undefined]);
+    }
+
+    /** The same key, named `id` by its `kid`. */
+    withId(id: string): Jwk {
+        return new Jwk([id, this.#algorithm, this.#usage], [this.#key, this.#private]);
+    }
+
+    /**
+     * The same key, for `algorithm` alone by its `alg`: its JWS name, and none where JWS gives it
+     * none, since a JWK names an algorithm by that name alone.
+     */
+    withAlgorithm(algorithm: Algorithm): Jwk {
+        return new Jwk([this.#id, jwsNameOf(algorithm), this.#usage], [this.#key, this.#private]);
+    }
+
+    /**
+     * The same key, for `usage` alone by its `use`: `sig` for a key that signs, `enc` for one that
+     * encrypts.
+     */
+    withUsage(usage: string): Jwk {
+        return new Jwk([this.#id, this.#algorithm, usage], [this.#key, this.#private]);
+    }
+
+    /**
+     * The key as a set publishes it: the public members its type requires, and its `kid`, `alg`
+     * and `use` where it has them, in the order of their names and with no white space, as the
+     * Rust crate writes it; nothing for a shared key or an ML-DSA key, neither of which is
+     * published. A private key is written as its public half alone.
+     */
+    toPublicJson(): string | undefined {
+        const written = this.public()?.toJwk();
+        if (written === undefined) {
+            return undefined;
+        }
+        const members = new Map(Object.entries(JSON.parse(written) as Record<string, string>));
+        for (const [name, value] of [
+            ['alg', this.#algorithm],
+            ['kid', this.#id],
+            ['use', this.#usage],
+        ] as const) {
+            if (value !== undefined) {
+                members.set(name, value);
+            }
+        }
+        const names = [...members.keys()].sort();
+        return `{${names
+            .map((name) => `${JSON.stringify(name)}:${JSON.stringify(members.get(name))}`)
+            .join(',')}}`;
+    }
+
     /** The key's id, its `kid`, where it has one. */
     id(): string | undefined {
         return this.#id;
@@ -257,6 +316,26 @@ export class JwkSet {
             }
         }
         return new JwkSet(keys, skipped);
+    }
+
+    /** A set of `keys`, in their order, to be published with {@link JwkSet.toJson}. */
+    static of(keys: Iterable<Jwk>): JwkSet {
+        return new JwkSet([...keys], []);
+    }
+
+    /** The same set with `key` after its keys. */
+    with(key: Jwk): JwkSet {
+        return new JwkSet([...this.#keys, key], this.#skipped);
+    }
+
+    /**
+     * The set as an issuer publishes it, `{"keys":[…]}`: each key as {@link Jwk.toPublicJson}
+     * writes it, in the order of the set, with no white space, and a shared key or an ML-DSA key
+     * left out, as the Rust crate writes it.
+     */
+    toJson(): string {
+        const keys = this.#keys.flatMap((key) => key.toPublicJson() ?? []);
+        return `{"keys":[${keys.join(',')}]}`;
     }
 
     /** The first key whose `kid` is `id`. */
