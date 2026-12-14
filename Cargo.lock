@@ -3067,6 +3067,7 @@ name = "lunarlight-secret"
 version = "0.0.0"
 dependencies = [
  "base16ct",
+ "jiff",
  "lunarlight-port",
  "lunarlight-testkit",
  "regex",

@@ -1386,6 +1386,7 @@ dependencies = [
 name = "lunarlight-secret"
 version = "0.0.0"
 dependencies = [
+ "jiff",
  "lunarlight-port",
  "serde",
  "zeroize",

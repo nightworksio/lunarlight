@@ -10,6 +10,9 @@ authors.workspace = true
 publish.workspace = true
 
 [dependencies]
+# When a secret issued for a time expires, an instant as the clock's port
+# tells one.
+jiff.workspace = true
 # The twin and the forwards of `Secrets`, written by its macro.
 lunarlight-port.workspace = true
 serde.workspace = true

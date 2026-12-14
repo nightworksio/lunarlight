@@ -19,7 +19,10 @@ What is here:
   `REDACTED_PREFIX` what each opens with, so a redactor elsewhere
   writes and finds them without spelling the marker out.
   `without_secrets` takes known secrets out of a text that was never
-  held in pieces.
+  held in pieces. A secret issued for a time, such as a token minted
+  for an hour, carries when it expires, which is no secret: the caller
+  asks `Secret::expired_at` at the instant its clock tells, and the
+  crate reads no time of its own.
 - `Secrets`, the port a component asks for a secret by name, with
   `DynSecrets` for the caller that needs it as a trait object, and
   `SecretError` for why a secret could not be read.

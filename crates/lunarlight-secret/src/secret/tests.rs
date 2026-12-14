@@ -1,6 +1,7 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use jiff::Timestamp;
 use zeroize::Zeroize;
 
 use super::*;
@@ -127,4 +128,48 @@ fn a_clone_is_zeroed_on_its_own_drop() {
     drop(secret.clone());
     assert!(zeroed.load(Ordering::SeqCst));
     assert_eq!(secret.name(), None);
+}
+
+fn at(second: i64) -> Timestamp {
+    Timestamp::from_second(second).unwrap()
+}
+
+#[test]
+fn a_secret_expires_at_its_instant_and_from_then_on() {
+    let minted = token().with_expires(at(3_600));
+    assert_eq!(minted.expires(), Some(at(3_600)));
+    assert!(!minted.expired_at(at(0)));
+    assert!(!minted.expired_at(at(3_600) - jiff::SignedDuration::from_nanos(1)));
+    assert!(minted.expired_at(at(3_600)));
+    assert!(minted.expired_at(at(3_601)));
+}
+
+#[test]
+fn a_secret_issued_for_no_time_never_expires() {
+    assert_eq!(token().expires(), None);
+    assert!(!token().expired_at(Timestamp::MIN));
+    assert!(!token().expired_at(Timestamp::MAX));
+}
+
+#[test]
+fn an_expiry_shows_nothing_more_and_keeps_the_name_and_the_value() {
+    let minted = token().with_expires(at(3_600));
+    assert_eq!(minted.name(), Some("DISCORD_TOKEN"));
+    assert_eq!(minted.expose(), "hunter2");
+    assert_eq!(format!("{minted:?}"), "[REDACTED:DISCORD_TOKEN]");
+    assert_eq!(format!("{minted}"), "[REDACTED:DISCORD_TOKEN]");
+    assert_eq!(
+        serde_json::to_string(&minted).unwrap(),
+        "\"[REDACTED:DISCORD_TOKEN]\""
+    );
+    assert_eq!(minted.clone().expires(), Some(at(3_600)));
+}
+
+#[test]
+fn secrets_are_equal_by_their_expiry_too() {
+    let minted = token().with_expires(at(3_600));
+    assert_eq!(minted, token().with_expires(at(3_600)));
+    assert_ne!(minted, token());
+    assert_ne!(minted, token().with_expires(at(3_601)));
+    assert_eq!(token().with_expires(at(1)).with_expires(at(3_600)), minted);
 }

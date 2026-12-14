@@ -2,6 +2,7 @@
 
 use std::fmt;
 
+use jiff::Timestamp;
 use serde::{Serialize, Serializer};
 use zeroize::{Zeroize, Zeroizing};
 
@@ -49,7 +50,7 @@ impl fmt::Display for Redaction<'_> {
 }
 
 /// A secret's value, with the name its configuration gives it where it has
-/// one.
+/// one, and when it stops being good where it is issued for a time.
 ///
 /// Its `Debug`, its `Display` and its `Serialize` write the name alone, as
 /// [`Secret::redacted`] spells it, so no derive on a type that holds one can
@@ -60,6 +61,7 @@ impl fmt::Display for Redaction<'_> {
 #[derive(Clone)]
 pub struct Secret<T: Zeroize> {
     name: Option<String>,
+    expires: Option<Timestamp>,
     value: Zeroizing<T>,
 }
 
@@ -70,6 +72,7 @@ impl<T: Zeroize> Secret<T> {
     pub fn new(value: impl Into<T>) -> Self {
         Self {
             name: None,
+            expires: None,
             value: Zeroizing::new(value.into()),
         }
     }
@@ -82,6 +85,7 @@ impl<T: Zeroize> Secret<T> {
     pub fn named(name: impl Into<String>, value: impl Into<T>) -> Self {
         Self {
             name: Some(name.into()),
+            expires: None,
             value: Zeroizing::new(value.into()),
         }
     }
@@ -96,14 +100,44 @@ impl<T: Zeroize> Secret<T> {
     pub fn named_if(name: Option<&str>, value: impl Into<T>) -> Self {
         Self {
             name: name.map(str::to_owned),
+            expires: None,
             value: Zeroizing::new(value.into()),
         }
+    }
+
+    /// The same secret, good until `expires` and not from then on: a
+    /// credential issued for a time, such as a token minted for an hour.
+    ///
+    /// The instant is no secret, and [`Secret::expires`] answers it, but the
+    /// secret is shown by its name alone, as every secret is. A redactor
+    /// holds the value until a while after it, and the caller that sends the
+    /// value asks [`Secret::expired_at`] whether to renew it first. The time
+    /// is read by whoever asks, through their clock, so a secret reads none
+    /// itself.
+    #[must_use]
+    pub fn with_expires(mut self, expires: Timestamp) -> Self {
+        self.expires = Some(expires);
+        self
     }
 
     /// The name the configuration gives it, where it has one.
     #[must_use]
     pub fn name(&self) -> Option<&str> {
         self.name.as_deref()
+    }
+
+    /// When it stops being good, where it was issued for a time.
+    #[must_use]
+    pub fn expires(&self) -> Option<Timestamp> {
+        self.expires
+    }
+
+    /// Whether it is no longer good at `now`: from the instant it expires
+    /// on, that instant included, as a token valid until a time is refused
+    /// at it. A secret issued for no time never expires.
+    #[must_use]
+    pub fn expired_at(&self, now: Timestamp) -> bool {
+        self.expires.is_some_and(|expires| now >= expires)
     }
 
     /// The value, for the adapter that sends it and nothing else.
@@ -123,12 +157,14 @@ impl<T: Zeroize> Secret<T> {
     }
 }
 
-/// Equal by the name and the whole value. Every byte of the value is
-/// compared whatever the first difference, so the time taken says nothing of
-/// where two values differ.
+/// Equal by the name, the expiry and the whole value. Every byte of the
+/// value is compared whatever the first difference, so the time taken says
+/// nothing of where two values differ.
 impl<T: Zeroize + AsRef<[u8]>> PartialEq for Secret<T> {
     fn eq(&self, other: &Self) -> bool {
-        self.name == other.name && same(self.value.as_ref(), other.value.as_ref())
+        self.name == other.name
+            && self.expires == other.expires
+            && same(self.value.as_ref(), other.value.as_ref())
     }
 }
 
