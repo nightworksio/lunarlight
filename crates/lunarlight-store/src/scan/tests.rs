@@ -148,6 +148,26 @@ fn a_function_of_postgres_begun_atomic_holds_its_body_whole() {
         statements("SELECT atomic; END", postgres),
         ["SELECT atomic", "END"],
     );
+    assert_eq!(
+        statements(
+            "create or replace function f() returns int language sql begin atomic select 1; end; SELECT 2",
+            postgres
+        ),
+        [
+            "create or replace function f() returns int language sql begin atomic select 1; end",
+            "SELECT 2"
+        ],
+    );
+    // Nor anywhere but in a function or a procedure made, where `begin` is
+    // a column and `atomic` a label.
+    assert_eq!(
+        statements("SELECT begin atomic FROM t; COMMIT; DROP TABLE t; END", postgres),
+        ["SELECT begin atomic FROM t", "COMMIT", "DROP TABLE t", "END"],
+    );
+    assert_eq!(
+        statements("CREATE VIEW v AS SELECT begin atomic FROM t; SELECT 2", postgres),
+        ["CREATE VIEW v AS SELECT begin atomic FROM t", "SELECT 2"],
+    );
 }
 
 #[test]

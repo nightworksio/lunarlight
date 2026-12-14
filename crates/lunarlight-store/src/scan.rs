@@ -404,9 +404,14 @@ enum Last {
 struct Reading {
     /// Where its first token begins and its last ends.
     span: Option<(usize, usize)>,
-    /// Whether every token so far is `CREATE`, `TEMP` or `TEMPORARY`, so
-    /// that a `TRIGGER` next makes a trigger.
+    /// Whether every token so far is `CREATE`, with `TEMP` or `TEMPORARY`
+    /// in SQLite's and `OR REPLACE` in Postgres's, so that a `TRIGGER` next
+    /// makes a trigger of SQLite's, and a `FUNCTION` or a `PROCEDURE` a
+    /// routine of Postgres's.
     creates: bool,
+    /// Whether it makes a function or a procedure of Postgres's, whose
+    /// body alone may be begun `BEGIN ATOMIC`.
+    routine: bool,
     /// Whether it holds a body of statements.
     body: bool,
     /// What the token before was.
@@ -424,10 +429,18 @@ impl Reading {
         self.span = Some((start, token.end));
         let sqlite = dialect == Dialect::Sqlite;
         self.body |= sqlite && self.creates && token.is("TRIGGER");
-        self.creates &= token.is("TEMP") || token.is("TEMPORARY");
+        self.routine |=
+            !sqlite && self.creates && (token.is("FUNCTION") || token.is("PROCEDURE"));
+        self.creates &= if sqlite {
+            token.is("TEMP") || token.is("TEMPORARY")
+        } else {
+            token.is("OR") || token.is("REPLACE")
+        };
         // A body of Postgres's may hold no statement, so `BEGIN ATOMIC`
         // stands where an end inside it does: an `END` next closes it.
-        let atomic = !sqlite && self.last == Last::Begin && token.is("ATOMIC");
+        // Anywhere else, `begin` may be a column and `atomic` a label, as
+        // in `SELECT begin atomic FROM t`, which opens nothing.
+        let atomic = self.routine && self.last == Last::Begin && token.is("ATOMIC");
         self.body |= atomic;
         self.last = if atomic {
             Last::End
