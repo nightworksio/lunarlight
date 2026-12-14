@@ -166,6 +166,9 @@ impl Sql for Postgres {
     }
 
     async fn transaction(&self, statements: Vec<Statement>) -> Result<Vec<Answer>, StoreError> {
+        // The server counts each statement's parameters itself, but takes a
+        // statement that ends the transaction it runs in.
+        postgres::uncontrolled(&statements)?;
         let mut held = self.connection.lock().await;
         if let Some(why) = held.gone(self.connect).await {
             let made = Connection::again(why, &self.config, &self.tls, self.connect).await?;
