@@ -16,13 +16,21 @@ const VECTORS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/egress
 
 /// The answer of the resolver the vector's `names` describe to
 /// `question`: the addresses a name stands for, nothing for a name it does
-/// not hold, and a failure for one it fails.
+/// not hold, and a failure for one it fails. A name carries no case, so it
+/// is looked up whatever case the host is asked in.
 fn resolved(question: &str, names: &Value) -> String {
     let question: Value = serde_json::from_str(question).unwrap();
     assert_eq!(question["port"], "resolver");
     assert_eq!(question["call"], "addresses");
     let host = question["host"].as_str().unwrap();
-    match names.get(host) {
+    let found = names
+        .as_object()
+        .into_iter()
+        .flatten()
+        .filter(|(name, _)| name.eq_ignore_ascii_case(host))
+        .map(|(_, answer)| answer)
+        .next();
+    match found {
         None => json!({ "ok": [] }),
         Some(Value::String(_)) => json!({ "error": "unresolved" }),
         Some(addresses) => json!({ "ok": addresses }),

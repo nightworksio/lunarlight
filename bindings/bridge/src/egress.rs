@@ -341,9 +341,9 @@ mod tests {
             task.question(),
             r#"{"call":"addresses","host":"api.out-there","port":"resolver"}"#
         );
-        let resolved = task.answer(r#"{ "ok": ["192.88.99.10", "2001:db8::1"] }"#);
+        let resolved = task.answer(r#"{ "ok": ["192.88.99.10", "2000::7"] }"#);
         let addresses = looked_up(resolved, "").map(|answer| answer["addresses"].clone());
-        assert_eq!(addresses, Ok(json!(["192.88.99.10", "2001:db8::1"])));
+        assert_eq!(addresses, Ok(json!(["192.88.99.10", "2000::7"])));
         let dialed = |answer: &str| looked_up(standard.dialing(&dial.to_string()), answer);
         assert_eq!(
             dialed(r#"{ "ok": ["10.0.0.7"] }"#).unwrap_err().kind,
