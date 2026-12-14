@@ -21,6 +21,8 @@ pub(crate) enum Flaw {
     DeletesBlindly,
     /// It deletes a key by leaving it empty.
     LeavesItEmpty,
+    /// It lists nothing under any prefix.
+    ListsNothing,
 }
 
 /// A store in memory that lets every other runner take a turn after it
@@ -93,6 +95,9 @@ impl Kv for Store {
     }
 
     async fn list(&self, prefix: &[String]) -> Result<Vec<Pair>, StoreError> {
+        if self.is(Flaw::ListsNothing) {
+            return Ok(Vec::new());
+        }
         self.kv.list(prefix).await
     }
 }

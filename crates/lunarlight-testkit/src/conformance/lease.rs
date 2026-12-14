@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use jiff::Timestamp;
-use lunarlight_store::{Held, Kv, Lease, Taken};
+use lunarlight_store::{Held, Kv, Lease, Leases, Taken};
 
 use super::kv::cleared;
 use super::{Failure, ensure, together};
@@ -12,10 +12,13 @@ use crate::FakeClock;
 crate::suite! {
     /// What a [`Lease`] does over every [`Kv`]: one runner holds it at a
     /// time, its holder alone renews and releases it, one past its time is
-    /// taken over and lost to its old holder, and of the runners that ask at
-    /// once one holds it. A lease is only as sound as the conditional write
-    /// beneath it, so a store that passes [`kv_conformance`](super::kv_conformance)
-    /// and fails here is one whose write a lease cannot stand on.
+    /// taken over and lost to its old holder, of the runners that ask at
+    /// once one holds it, a lease taken over counts its lapse until it is
+    /// released, and the work whose lease lapsed is found among [`Leases`]
+    /// and taken up. A lease is only as sound as the conditional write and
+    /// the listing beneath it, so a store that passes
+    /// [`kv_conformance`](super::kv_conformance) and fails here is one a
+    /// lease cannot stand on.
     ///
     /// The time is a fake clock's, moved by the cases, so nothing waits. Each
     /// case keeps to keys under `lunarlight-conformance` and clears them first.
@@ -25,6 +28,8 @@ crate::suite! {
         a_lease_past_its_time_is_taken_over,
         of_runners_that_ask_at_once_one_holds_the_lease,
         of_runners_that_take_over_at_once_one_holds_the_lease,
+        a_lease_taken_up_after_it_lapsed_counts_each_lapse,
+        the_work_whose_lease_lapsed_is_found_and_taken_up,
 }
 
 /// How many runners ask at once.
@@ -38,6 +43,12 @@ const ALMOST: Duration = Duration::from_secs(599);
 
 /// How long a holder works before it renews its lease.
 const WORK: Duration = Duration::from_secs(60);
+
+/// The rest of a lifetime after [`WORK`].
+const REST: Duration = Duration::from_secs(540);
+
+/// Why a case fails where a lease nobody held was not taken.
+const NOBODY: &str = "a lease nobody held was not taken";
 
 /// The instant every case starts at.
 fn start() -> Timestamp {
@@ -64,10 +75,7 @@ fn held(taken: Taken, what: &str) -> Result<Held, Failure> {
 async fn one_runner_holds_a_lease_at_a_time<K: Kv>(kv: &K) -> Result<(), Failure> {
     let clock = FakeClock::at(start());
     let lease = leased(kv, &clock, "lease-held").await?;
-    held(
-        lease.take("runner-1").await?,
-        "a lease nobody held was not taken",
-    )?;
+    held(lease.take("runner-1").await?, NOBODY)?;
     clock.advance(ALMOST);
     ensure(
         matches!(lease.take("runner-2").await?, Taken::Busy { ref holder, .. } if holder == "runner-1"),
@@ -78,10 +86,7 @@ async fn one_runner_holds_a_lease_at_a_time<K: Kv>(kv: &K) -> Result<(), Failure
 async fn a_holder_renews_and_releases_its_lease<K: Kv>(kv: &K) -> Result<(), Failure> {
     let clock = FakeClock::at(start());
     let lease = leased(kv, &clock, "lease-renewed").await?;
-    let first = held(
-        lease.take("runner-1").await?,
-        "a lease nobody held was not taken",
-    )?;
+    let first = held(lease.take("runner-1").await?, NOBODY)?;
     clock.advance(WORK);
     let renewed = lease.renew(&first).await?;
     let renewed = renewed.ok_or_else(|| Failure::new("its holder did not renew a lease"))?;
@@ -104,10 +109,7 @@ async fn a_holder_renews_and_releases_its_lease<K: Kv>(kv: &K) -> Result<(), Fai
 async fn a_lease_past_its_time_is_taken_over<K: Kv>(kv: &K) -> Result<(), Failure> {
     let clock = FakeClock::at(start());
     let lease = leased(kv, &clock, "lease-taken-over").await?;
-    let stale = held(
-        lease.take("runner-1").await?,
-        "a lease nobody held was not taken",
-    )?;
+    let stale = held(lease.take("runner-1").await?, NOBODY)?;
     clock.advance(LIFETIME);
     let taken = held(
         lease.take("runner-2").await?,
@@ -156,10 +158,7 @@ async fn of_runners_that_take_over_at_once_one_holds_the_lease<K: Kv>(
 ) -> Result<(), Failure> {
     let clock = FakeClock::at(start());
     let lease = leased(kv, &clock, "lease-raced-over").await?;
-    held(
-        lease.take("runner-old").await?,
-        "a lease nobody held was not taken",
-    )?;
+    held(lease.take("runner-old").await?, NOBODY)?;
     clock.advance(LIFETIME);
     let names: Vec<String> = (0..RUNNERS)
         .map(|runner| format!("runner-{runner}"))
@@ -168,6 +167,67 @@ async fn of_runners_that_take_over_at_once_one_holds_the_lease<K: Kv>(
     ensure(
         holders(takes)? == 1,
         "other than one of them took over the lease",
+    )
+}
+
+async fn a_lease_taken_up_after_it_lapsed_counts_each_lapse<K: Kv>(kv: &K) -> Result<(), Failure> {
+    let clock = FakeClock::at(start());
+    let lease = leased(kv, &clock, "lease-lapses").await?;
+    let first = held(lease.take("runner-1").await?, NOBODY)?;
+    ensure(first.lapses() == 0, "a lease nobody held counts a lapse")?;
+    clock.advance(LIFETIME);
+    let taken = held(
+        lease.take("runner-2").await?,
+        "a lease past its time was not taken over",
+    )?;
+    ensure(
+        taken.lapses() == 1,
+        "a lease taken over did not count its lapse",
+    )?;
+    clock.advance(WORK);
+    let renewed = lease.renew(&taken).await?;
+    let renewed = renewed.ok_or_else(|| Failure::new("its holder did not renew a lease"))?;
+    ensure(
+        renewed.lapses() == 1,
+        "a renewal did not keep the count of lapses",
+    )?;
+    ensure(
+        lease.release(renewed).await?,
+        "its holder did not release a lease",
+    )?;
+    let fresh = held(
+        lease.take("runner-3").await?,
+        "a released lease was not taken",
+    )?;
+    ensure(
+        fresh.lapses() == 0,
+        "a released lease kept its count of lapses",
+    )
+}
+
+async fn the_work_whose_lease_lapsed_is_found_and_taken_up<K: Kv>(kv: &K) -> Result<(), Failure> {
+    let clock = FakeClock::at(start());
+    let prefix = cleared(kv, "lease-work").await?;
+    let leases = Leases::new(kv, &clock, prefix, LIFETIME)?;
+    held(leases.lease("stopped").take("runner-1").await?, NOBODY)?;
+    clock.advance(WORK);
+    held(leases.lease("working").take("runner-2").await?, NOBODY)?;
+    clock.advance(REST);
+    let lapsed = leases.lapsed().await?;
+    ensure(
+        matches!(
+            lapsed.as_slice(),
+            [one] if one.work() == "stopped" && one.holder() == "runner-1" && one.lapses() == 1
+        ),
+        "other than the work whose lease lapsed was found",
+    )?;
+    let taken = held(
+        leases.lease("stopped").take("runner-3").await?,
+        "the work whose lease lapsed was not taken up",
+    )?;
+    ensure(
+        taken.lapses() == 1 && leases.lapsed().await?.is_empty(),
+        "work that was taken up was found lapsed still",
     )
 }
 
