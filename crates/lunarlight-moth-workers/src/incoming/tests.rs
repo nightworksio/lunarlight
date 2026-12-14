@@ -23,6 +23,19 @@ fn a_request_is_its_method_its_url_and_its_headers_in_order() {
 }
 
 #[test]
+fn the_client_cloudflare_names_is_put_beside_the_request() {
+    let parts = head(
+        "GET",
+        "https://notes.example/",
+        headers(&[("cf-connecting-ip", "2001:db8::7")]),
+    )
+    .unwrap();
+    assert_eq!(Peer::subject_of(&parts).as_deref(), Some("2001:db8:0:0::/64"));
+    let parts = head("GET", "https://notes.example/", headers(&[])).unwrap();
+    assert_eq!(Peer::of(&parts), None);
+}
+
+#[test]
 fn a_method_of_its_own_is_kept_as_it_is_written() {
     let parts = head("PURGE", "https://notes.example/", headers(&[])).unwrap();
     assert_eq!(parts.method.as_str(), "PURGE");

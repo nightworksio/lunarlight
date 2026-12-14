@@ -6,6 +6,11 @@ use http::header::UPGRADE;
 use http::request::Parts;
 use http::{HeaderName, HeaderValue, Method, Request, Uri};
 use lunarlight_http::isomorphic_bytes;
+use lunarlight_moth::Peer;
+
+/// The header Cloudflare names a request's client in: it writes it over
+/// whatever the client sent, so it says where the request came from.
+const CONNECTING_IP: &str = "cf-connecting-ip";
 
 /// Why the head of a request a Worker was handed is no `http` request.
 ///
@@ -34,7 +39,8 @@ impl fmt::Display for Unread {
 }
 
 /// The head of the request whose method, URL and headers a Worker handed
-/// over, each as JavaScript's text.
+/// over, each as JavaScript's text, with the [`Peer`] its
+/// `CF-Connecting-IP` names beside it, for the application's rate limits.
 ///
 /// A header's value is a byte string in Fetch, which JavaScript holds as a
 /// text of one character for each byte. So each character is read back as
@@ -55,6 +61,9 @@ pub(crate) fn head(
             .and_then(|bytes| HeaderValue::from_bytes(&bytes).ok())
             .ok_or(Unread::Header)?;
         parts.headers.append(name, value);
+    }
+    if let Some(peer) = Peer::from_header(&parts.headers, CONNECTING_IP) {
+        parts.extensions.insert(peer);
     }
     Ok(parts)
 }
