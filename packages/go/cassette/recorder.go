@@ -2,7 +2,6 @@ package cassette
 
 import (
 	"errors"
-	"math"
 	"time"
 
 	"github.com/nightworksio/lunarlight-go/internal/native"
@@ -39,9 +38,6 @@ type Recorder struct {
 // millis is the time clock tells, as milliseconds since the Unix epoch, as
 // the engine reads an instant.
 func millis(clock func() time.Time) float64 {
-	if clock == nil {
-		return math.NaN()
-	}
 	return float64(clock().UnixMicro()) / 1000
 }
 
