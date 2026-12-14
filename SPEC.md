@@ -180,6 +180,9 @@ setter named after each bound and a `most_<bound>()` that answers it;
 `lunarlight-arch` holds both. One convention is kept by review, with no rule
 of its own: a reader of bytes checks its length bound before it decodes,
 while a reader of a header never refuses for its bytes but skips the entry.
+
+Every editor of a structured text names its edits and refusals as
+`lunarlight-json`'s session does.
 7. **One answer, three languages.** Every engine component has
    `vectors/<component>/*.json`. The Rust tests, the PHP extension, the TS
    package and the wasm build all run the same files, each for the
