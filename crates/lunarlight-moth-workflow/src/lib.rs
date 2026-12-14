@@ -25,7 +25,7 @@
 //!   that runs an instance, with [`Doubled`].
 //! - [`Steps`], through which a body does its work: a step that is
 //!   [`run`](Steps::run), tried as [`Tries`] says, each try handed its
-//!   [`Attempt`] and failing as [`Failure`] says, and a
+//!   [`Attempt`] and failing as [`Failure`], Moth's core's, says, and a
 //!   [`sleep`](Steps::sleep). Where a run cannot go on it [`Stop`]s, as
 //!   [`StopKind`] says.
 //! - [`Journal`], the port a host records the steps of a run in, with
@@ -112,6 +112,7 @@ pub use app::{AppWorkflows, JOB};
 pub use engine::{Came, Engine, LIFETIME, MOST_LAPSES, Ran};
 pub use instances::{DynInstances, InstanceError, InstanceErrorKind, Instances, Started, Status};
 pub use journal::{DynJournal, Journal, Work};
+pub use lunarlight_moth::Failure;
 pub use lunarlight_store::{Record, Unfit};
 pub use name::{
     InstanceId, MOST_ID_BYTES, MOST_NAME_BYTES, MOST_STEP_BYTES, Misnamed, MisnamedKind,
@@ -119,5 +120,5 @@ pub use name::{
 };
 pub use steps::{Attempt, Steps};
 pub use stop::{Stop, StopKind};
-pub use tries::{Failure, Tries};
+pub use tries::Tries;
 pub use workflow::{Body, Doubled, Flow, Running, Workflow, Workflows};

@@ -27,7 +27,7 @@ What is here:
   that runs an instance, with `Doubled`.
 - `Steps`, through which a body does its work: a step that is
   `run`, tried as `Tries` says, each try handed its
-  `Attempt` and failing as `Failure` says, and a
+  `Attempt` and failing as `Failure`, Moth's core's, says, and a
   `sleep`. Where a run cannot go on it `Stop`s, as
   `StopKind` says.
 - `Journal`, the port a host records the steps of a run in, with

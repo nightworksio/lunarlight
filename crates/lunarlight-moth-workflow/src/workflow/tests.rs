@@ -10,10 +10,11 @@ use lunarlight_rand::Undrawn;
 use lunarlight_testkit::{FakeClock, FakeKv, answered};
 
 use super::*;
+use crate::Failure;
 use crate::engine::{Engine, LIFETIME};
 use crate::journal::{Journal, Work};
 use crate::stop::StopKind;
-use crate::tries::{Failure, Tries};
+use crate::tries::Tries;
 
 /// A journal that does each step's work and records nothing.
 struct Forgetful;

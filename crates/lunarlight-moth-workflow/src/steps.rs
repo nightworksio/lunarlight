@@ -6,6 +6,7 @@ use std::future::Future;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
+use lunarlight_moth::Failure;
 use lunarlight_port::Boxed;
 use lunarlight_rand::{Random, draw};
 use lunarlight_store::Record;
@@ -13,7 +14,7 @@ use lunarlight_store::Record;
 use crate::journal::{DynJournal, Work};
 use crate::name::{InstanceId, WorkflowName, step};
 use crate::stop::Stop;
-use crate::tries::{Failure, Outcome, Tries};
+use crate::tries::{Outcome, Tries};
 
 /// The steps of one run of an instance: what a workflow does its work
 /// through, so that the work survives a restart.

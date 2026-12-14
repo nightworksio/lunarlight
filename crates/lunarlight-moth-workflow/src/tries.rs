@@ -1,11 +1,11 @@
-//! How often a step is tried, how long it waits between two tries, why a
-//! try failed, and what a try came to as its record keeps it.
+//! How often a step is tried, how long it waits between two tries, and
+//! what a try came to as its record keeps it. Why a try failed is Moth's
+//! core's `Failure`, which a queue's handler answers as well.
 
-use std::fmt;
 use std::time::Duration;
 
 use lunarlight_backoff::Backoff;
-use lunarlight_secret::withheld::Quoted;
+use lunarlight_moth::Failure;
 
 /// How many times a step is tried in all, and how long it waits before
 /// each try after the first.
@@ -59,9 +59,9 @@ impl Tries {
     /// A failure that will never pass is given up whatever its try, and
     /// one that may where this try was the last.
     pub(crate) fn decide(&self, attempt: u32, failure: &Failure, draw: Option<u16>) -> Outcome {
-        let reason = &failure.reason;
-        if failure.again == Again::Never {
-            return Outcome::Spent(reason.as_str().to_owned());
+        let reason = failure.reason();
+        if !failure.passes() {
+            return Outcome::Spent(reason.to_owned());
         }
         if attempt >= self.most() {
             let most = self.most();
@@ -69,14 +69,12 @@ impl Tries {
                 "its last try, {attempt} of {most}, failed: {reason}"
             ));
         }
-        match failure.again {
-            Again::After(after) => Outcome::Again(after),
-            // A try numbered from 1 is the failure numbered from 0 that the
-            // backoff counts: the first waits its first wait.
-            Again::Backoff | Again::Never => {
-                Outcome::Again(self.backoff.wait(attempt.saturating_sub(1), draw))
-            }
-        }
+        // A try numbered from 1 is the failure numbered from 0 that the
+        // backoff counts: the first waits its first wait.
+        let wait = failure
+            .named()
+            .unwrap_or_else(|| self.backoff.wait(attempt.saturating_sub(1), draw));
+        Outcome::Again(wait)
     }
 }
 
@@ -85,91 +83,6 @@ impl Default for Tries {
         Self::STANDARD
     }
 }
-
-/// Whether a failure may pass, and after how long.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-enum Again {
-    /// After the step's own wait.
-    Backoff,
-    /// After the wait the failure names, unmoved.
-    After(Duration),
-    /// Never: trying again would fail again.
-    Never,
-}
-
-/// Why a step's work was not done, and whether trying again may do it.
-///
-/// Its reason is kept with an instance that failed and shown where it is,
-/// so every credential in it is withheld when it is made.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Failure {
-    reason: Quoted,
-    again: Again,
-}
-
-impl Failure {
-    /// A failure that may pass, such as a service that did not answer: the
-    /// step is tried again after its wait.
-    #[must_use]
-    pub fn again(reason: impl fmt::Display) -> Self {
-        Self {
-            reason: Quoted::new(reason),
-            again: Again::Backoff,
-        }
-    }
-
-    /// A failure that names its wait, as a service's `Retry-After` does:
-    /// the step is tried again after `after`, unmoved.
-    #[must_use]
-    pub fn after(reason: impl fmt::Display, after: Duration) -> Self {
-        Self {
-            reason: Quoted::new(reason),
-            again: Again::After(after),
-        }
-    }
-
-    /// A failure that will never pass, such as a service that refused what
-    /// it was asked: the step is not tried again, and its instance fails.
-    #[must_use]
-    pub fn never(reason: impl fmt::Display) -> Self {
-        Self {
-            reason: Quoted::new(reason),
-            again: Again::Never,
-        }
-    }
-
-    /// Its kind, in `snake_case`, named as the constructor that makes it:
-    /// `again` where it passes after the step's wait, `after` where it
-    /// names its own, and `never` where it will never pass.
-    #[must_use]
-    pub const fn kind(&self) -> &'static str {
-        match self.again {
-            Again::Backoff => "again",
-            Again::After(_) => "after",
-            Again::Never => "never",
-        }
-    }
-
-    /// Why the work was not done, with every credential in it withheld.
-    #[must_use]
-    pub fn reason(&self) -> &str {
-        self.reason.as_str()
-    }
-
-    /// Whether trying again may do it.
-    #[must_use]
-    pub fn passes(&self) -> bool {
-        self.again != Again::Never
-    }
-}
-
-impl fmt::Display for Failure {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.reason.fmt(f)
-    }
-}
-
-impl std::error::Error for Failure {}
 
 /// What a try of a step came to, as its record keeps it.
 ///

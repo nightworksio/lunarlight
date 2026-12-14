@@ -9,12 +9,13 @@ use lunarlight_testkit::schedule::utc;
 use lunarlight_testkit::{FakeClock, FakeKv, answered};
 
 use super::*;
+use crate::Failure;
 use crate::engine::LIFETIME;
 use crate::instances::{Instances, Status};
 use crate::name::{InstanceId, WorkflowName};
 use crate::steps::{Attempt, Steps};
 use crate::stop::Stop;
-use crate::tries::{Failure, Tries};
+use crate::tries::Tries;
 use crate::workflow::{Flow, Workflow};
 
 fn orders() -> Workflows {

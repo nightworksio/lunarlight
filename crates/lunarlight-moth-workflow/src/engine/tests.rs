@@ -13,8 +13,9 @@ use lunarlight_store::{Stamped, StoreError};
 use lunarlight_testkit::{FakeClock, FakeKv, answered, sendable};
 
 use super::*;
+use crate::Failure;
 use crate::steps::{Attempt, Steps};
-use crate::tries::{Failure, Tries};
+use crate::tries::Tries;
 use crate::workflow::{Flow, Workflow};
 
 /// How long a lease holds in these tests.

@@ -10,7 +10,6 @@ use lunarlight_problem::{Code, Explain, Problem};
 use crate::instances::{InstanceError, InstanceErrorKind};
 use crate::name::Misnamed;
 use crate::stop::{Stop, StopKind};
-use crate::tries::Failure;
 use crate::workflow::Doubled;
 
 /// What it means that the application is not set up as it is to be: it
@@ -56,23 +55,6 @@ impl Explain for InstanceError {
                 "Try again later; an instance started again under its id runs once.",
             ],
         };
-        Problem::of(code, said, self)
-    }
-}
-
-/// A step's work that failed, by whether trying again may do it.
-impl Explain for Failure {
-    fn explain(&self, code: Code) -> Problem {
-        let means = if self.passes() {
-            "The step is tried again after its wait, and its instance fails after its last try."
-        } else {
-            "The step is not tried again, and its instance fails."
-        };
-        let said = [
-            "A step's work was not done.",
-            means,
-            "Read why in the detail, and mend what the step needs.",
-        ];
         Problem::of(code, said, self)
     }
 }
@@ -126,7 +108,6 @@ mod tests {
             InstanceError::unfit("deep"),
             InstanceError::unreached("down"),
         );
-        let (again, never) = (Failure::again("down"), Failure::never("gone"));
         let stops = [
             Stop::asleep(SystemTime::UNIX_EPOCH),
             Stop::lost(),
@@ -138,8 +119,6 @@ mod tests {
             (doubled.explain(FAILED), doubled.to_string()),
             (unfit.explain(FAILED), unfit.to_string()),
             (unreached.explain(FAILED), unreached.to_string()),
-            (again.explain(FAILED), again.to_string()),
-            (never.explain(FAILED), never.to_string()),
         ];
         problems.extend(
             stops
@@ -159,11 +138,6 @@ mod tests {
         let asleep = Stop::asleep(SystemTime::UNIX_EPOCH).explain(FAILED);
         assert_eq!(failed.what(), "An instance failed.");
         assert_eq!(asleep.what(), "An instance sleeps.");
-        let never = Failure::never("gone").explain(FAILED);
-        assert_eq!(
-            never.means(),
-            "The step is not tried again, and its instance fails."
-        );
         let unfit = InstanceError::unfit("deep").explain(FAILED);
         assert_eq!(unfit.what(), "An instance's input cannot be written.");
     }
