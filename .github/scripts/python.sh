@@ -14,7 +14,8 @@
 #   a line, for the workflows that install or build each.
 #
 # vectors builds the extension into the packages' environment, as uv builds
-# it with maturin, and runs every package's tests, which answer the vectors
+# it with maturin, afresh each time, since the engines it is built from lie
+# outside the directory uv watches, and runs every package's tests, which answer the vectors
 # of each component and show that nothing prints a secret. lint is ruff
 # over the packages and the extension's own Python, all by the packages'
 # configuration, since ruff would find none above the extension's, and
@@ -72,7 +73,7 @@ step() {
     deny) cargo deny "${manifest[@]}" --locked check --config deny.toml bans licenses sources ;;
     features) cargo hack clippy "${manifest[@]}" --each-feature --all-targets --locked -- -D warnings ;;
     vectors)
-      (cd packages/python && uv sync --all-packages --locked && uv run --locked pytest)
+      (cd packages/python && uv sync --all-packages --locked --reinstall-package lunarlight-native && uv run --locked pytest)
       ;;
     lint)
       (

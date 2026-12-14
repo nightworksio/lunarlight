@@ -30,3 +30,16 @@ Repository = "https://github.com/nightworksio/lunarlight"
 # the types of the extension, which maturin puts beside it in the wheel.
 python-source = "python"
 module-name = "lunarlight_native._native"
+
+[tool.uv]
+# uv builds the extension again only when one of these changes, and by
+# default it watches pyproject.toml alone: a change to the glue, in Rust
+# or in Python, would go untested. The bridge and the engines lie outside this directory, which
+# no key reaches; python.sh's vectors step rebuilds the extension for them.
+cache-keys = [
+  { file = "pyproject.toml" },
+  { file = "Cargo.toml" },
+  { file = "Cargo.lock" },
+  { file = "src/**/*.rs" },
+  { file = "python/**/*" },
+]
