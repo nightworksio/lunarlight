@@ -19,11 +19,7 @@ pub(crate) const CYCLE: i64 = calendar::ERA;
 
 /// The days of `year`.
 pub(crate) fn year_length(year: i64) -> i64 {
-    if calendar::leap(year) {
-        366
-    } else {
-        365
-    }
+    if calendar::leap(year) { 366 } else { 365 }
 }
 
 /// The day `date` is, from 1970.
