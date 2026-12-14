@@ -1,0 +1,14 @@
+{
+  "component": "backoff",
+  "case": "jitter/all-of-the-longest-wait-is-held-to-it",
+  "input": {
+    "wait_ms": 9007199254740991,
+    "percent": 100,
+    "draw": 65535
+  },
+  "expect": {
+    "ok": {
+      "wait_ms": 9007199254740991
+    }
+  }
+}
