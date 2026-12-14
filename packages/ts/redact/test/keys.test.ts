@@ -1,6 +1,7 @@
 import { isSecret } from '@nightworksio/lunarlight-secret';
 import { expect, test } from 'vitest';
 
+import { Redactor } from '../src/index.ts';
 import { type Keys, isAccount, listed, meansOtherwise, position } from '../src/keys.ts';
 
 function entry(keys: Keys, key: string): string | undefined {
@@ -164,4 +165,13 @@ test('the password of an account is one whatever it looks like', () => {
     for (const key of ['pass', 'tests_pass', 'db__pass', 'db_passes', 'db', 'mydbxxxx']) {
         expect(isAccount(key), key).toBe(false);
     }
+});
+
+test('what is under a word of the settings goes, whatever it says', () => {
+    // A directory under a key that ends in `pwd` is the working directory, unless the key is a
+    // setting's, as `sid` alone makes it.
+    const settings = new Redactor({ keys: { sets: ['settings'] } });
+    expect(settings.value({ sid_pwd: '/home/ana' })).toEqual({ sid_pwd: '[REDACTED]' });
+    const named = new Redactor({ keys: { named: ['sid_pwd'] } });
+    expect(named.value({ sid_pwd: '/home/ana' })).toEqual({ sid_pwd: '/home/ana' });
 });

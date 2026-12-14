@@ -306,11 +306,8 @@ function wordAt(
     const stop = back(line, isEnding, end, from);
     const assigned = written.as === 'assigned';
     const [ends, code] = assigned ? [isSourceEnd, isSource] : [isNothing, isNothing];
-    if (
-        stop === from ||
-        line.subarray(stop, end).some(ends) ||
-        window(line.subarray(0, stop), from).some(code)
-    ) {
+    // An empty word is no value, which `isReal` says below.
+    if (line.subarray(stop, end).some(ends) || window(line.subarray(0, stop), from).some(code)) {
         return undefined;
     }
     // A line is read without the spaces it ends with, so a space is always before something.

@@ -22,7 +22,9 @@ test('a checked text is the text, and only a gate makes one', () => {
     expect(String(checked)).toBe('an ordinary line');
     expect(JSON.stringify({ checked })).toBe('{"checked":"an ordinary line"}');
     const forged = Checked as unknown as new (passed: symbol, text: string) => Checked;
-    expect(() => new forged(Symbol('checked'), 'anything')).toThrow(TypeError);
+    expect(() => new forged(Symbol('checked'), 'anything')).toThrow(
+        new TypeError('only a gate makes a checked text'),
+    );
 });
 
 test('a leak says neither which secret nor where, and a gate shows none', () => {

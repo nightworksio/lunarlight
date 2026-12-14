@@ -10,6 +10,8 @@
 // what is in a list or an object `MOST_DEPTH` deep. So this reading is bounded as the engine's is,
 // and a value of a few objects held in many places is refused here, before it is written out.
 
+import { wellFormed } from '@nightworksio/lunarlight-bytes';
+
 import { MOST_DEPTH, MOST_VALUES } from './engine.ts';
 import { TooMany } from './error.ts';
 
@@ -73,7 +75,7 @@ function part(
     reading: Reading,
 ): Held {
     if (typeof value === 'string') {
-        return { as: 'text', text: value, sent: whole(value) };
+        return { as: 'text', text: value, sent: wellFormed(value) };
     }
     if (typeof value !== 'object' || value === null) {
         return { as: 'kept', value, sent: standIn(value) };
@@ -96,7 +98,7 @@ function part(
 /** What a `toJSON` answered, which is not asked again. */
 function asTold(told: unknown, depth: number, removed: boolean, reading: Reading): Held {
     if (typeof told === 'string') {
-        return { as: 'text', text: told, sent: whole(told) };
+        return { as: 'text', text: told, sent: wellFormed(told) };
     }
     if (typeof told !== 'object' || told === null) {
         return { as: 'kept', value: told, sent: standIn(told) };
@@ -133,9 +135,9 @@ function named(object: object, depth: number, reading: Reading): Held {
     const given = Object.entries(object);
     // Two names with halves of characters can be written the same, and are then one field to an
     // engine: the last. Which value an earlier one had cannot be said, so it is the marker, unread.
-    const last = new Map(given.map(([name], at) => [whole(name), at]));
+    const last = new Map(given.map(([name], at) => [wellFormed(name), at]));
     const fields = given.map(([name, inner], at) => {
-        const sent = whole(name);
+        const sent = wellFormed(name);
         if (last.get(sent) !== at) {
             return [name, MARKER] as const;
         }
@@ -146,7 +148,7 @@ function named(object: object, depth: number, reading: Reading): Held {
         return [name, part(inner, depth, name, removed, reading)] as const;
     });
     // Not by assigning each, which would make `__proto__` something else than a name.
-    const sent = Object.fromEntries(fields.map(([name, inner]) => [whole(name), inner.sent]));
+    const sent = Object.fromEntries(fields.map(([name, inner]) => [wellFormed(name), inner.sent]));
     return { as: 'fields', fields, sent };
 }
 
@@ -169,7 +171,8 @@ function standIn(value: unknown): unknown {
             if (Number.isFinite(value)) {
                 return value;
             }
-            return value > 0 ? 1 : -1;
+            // Of what is not finite, only infinity is a count.
+            return value === Number.POSITIVE_INFINITY ? 1 : -1;
         case 'bigint':
             return value >= 0n ? 1 : -1;
         case 'boolean':
@@ -203,9 +206,9 @@ export function restored(
                 ? given.items.map((item, index) => restored(item, out[index], marker, renamed))
                 : out;
         case 'fields':
-            return typeof out === 'object' && out !== null
-                ? fields(given.fields, out as Record<string, unknown>, marker, renamed)
-                : out;
+            // An object is answered with an object: one a key's rule removes, or too deep, is held
+            // as the marker.
+            return fields(given.fields, out as Record<string, unknown>, marker, renamed);
     }
 }
 
@@ -221,18 +224,10 @@ function fields(
     renamed: (name: string) => string,
 ): object {
     const answered = given.map(([name, inner]) => {
-        const sent = whole(name);
+        const sent = wellFormed(name);
         const shown = Object.hasOwn(out, sent) ? sent : renamed(sent);
         const value = restored(inner, out[shown], marker, renamed);
         return [shown === sent ? name : shown, value] as const;
     });
     return Object.fromEntries(answered);
-}
-
-/** `text` with each half of a character that has no other half written as U+FFFD, as UTF-8 does. */
-export function whole(text: string): string {
-    return text.replace(
-        /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g,
-        '�',
-    );
 }

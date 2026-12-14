@@ -1,15 +1,9 @@
 // The package's own comparison by shape, for a host that has no module, or a module of another
 // version, and for a value the module does not read.
 
-import { byBytes } from '@nightworksio/lunarlight-bytes';
+import { byBytes, isList, jsonMembers, jsonTree } from '@nightworksio/lunarlight-bytes';
 import { realDate } from '@nightworksio/lunarlight-ident';
 import { Pointer } from '@nightworksio/lunarlight-json';
-
-/**
- * How deep a document in a string is read: the depth the Rust crate's JSON reader reads to, so that
- * a text deeper than that is no document in any language.
- */
-export const DEEPEST = 127;
 
 /** A shape a value a service makes afresh takes. */
 type Shape = 'uuid' | `hex:${number}` | 'moment';
@@ -83,8 +77,9 @@ type Step =
     | { readonly at: Pointer };
 
 /**
- * Adds to `unread` the comparisons of two lists at `at`, item by item with the first on top, under
- * the difference in their lengths where there is one, which is found after every item they share.
+ * Adds to `unread` the comparisons of two lists at `at`, item by item with the first on top: an
+ * item only one of them has is a difference, so that one in their lengths is found after every item
+ * they share.
  */
 function items(
     unread: Step[],
@@ -92,12 +87,13 @@ function items(
     taken: readonly unknown[],
     at: Pointer,
 ): void {
-    if (held.length !== taken.length) {
-        unread.push({ at: at.child(String(Math.min(held.length, taken.length))) });
-    }
-    const shared = held.slice(0, taken.length);
-    for (let index = shared.length - 1; index >= 0; index--) {
-        unread.push({ held: held[index], taken: taken[index], at: at.child(String(index)) });
+    for (let index = Math.max(held.length, taken.length) - 1; index >= 0; index--) {
+        const place = at.child(String(index));
+        unread.push(
+            index < held.length && index < taken.length
+                ? { held: held[index], taken: taken[index], at: place }
+                : { at: place },
+        );
     }
 }
 
@@ -132,61 +128,15 @@ function names(held: object, taken: object): string[] {
 
 /**
  * The JSON list or object `text` holds, where it holds one that the Rust crate reads too: no deeper
- * than it reads, no number past the largest there is, and no half of a pair of surrogates.
+ * than it reads, no number past the largest there is, and no half of a pair of surrogates, written
+ * as itself or escaped.
  */
 function documented(text: string): { readonly value: unknown } | undefined {
-    if (!/^\s*[[{]/.test(text) || tooDeep(text)) {
+    if (/\p{Cs}/u.test(text)) {
         return undefined;
     }
-    try {
-        const value: unknown = JSON.parse(text);
-        return readable(value) ? { value } : undefined;
-    } catch {
-        return undefined;
-    }
-}
-
-/** Whether a list or an object in `text` is more than {@link DEEPEST} deep. */
-function tooDeep(text: string): boolean {
-    let depth = 0;
-    let quoted = false;
-    for (let at = 0; at < text.length; at++) {
-        const sign = text[at];
-        if (quoted) {
-            at += sign === '\\' ? 1 : 0;
-            quoted = sign !== '"';
-        } else if (sign === '"') {
-            quoted = true;
-        } else if (sign === '[' || sign === '{') {
-            depth++;
-            if (depth > DEEPEST) {
-                return true;
-            }
-        } else if (sign === ']' || sign === '}') {
-            depth--;
-        }
-    }
-    return false;
-}
-
-/** Whether every text of `value` is whole and every number finite. */
-function readable(value: unknown): boolean {
-    const unread = [value];
-    while (unread.length > 0) {
-        const next = unread.pop();
-        if (typeof next === 'string' && /\p{Cs}/u.test(next)) {
-            return false;
-        }
-        if (typeof next === 'number' && !Number.isFinite(next)) {
-            return false;
-        }
-        if (typeof next === 'object' && next !== null) {
-            for (const [name, held] of Object.entries(next)) {
-                unread.push(name, held);
-            }
-        }
-    }
-    return true;
+    const value = jsonTree(text)?.[0];
+    return isList(value) || jsonMembers(value) !== undefined ? { value } : undefined;
 }
 
 /** Whether `text` is a UUID in its hyphenated form. */

@@ -79,13 +79,11 @@ export interface Open {
     readonly before: number | undefined;
 }
 
-/** Where a key begins or ends, with the dashes after it. */
+/** Where a key begins or ends, with the dashes after it, or where a body begins. */
 interface Edge {
     readonly start: number;
     readonly end: number;
     readonly begins: boolean;
-    /** Whether it is a body that begins with no line that says so. */
-    readonly bare: boolean;
 }
 
 /**
@@ -100,9 +98,10 @@ export function keysIn(line: Uint8Array): { found: Range[]; open: Open | undefin
     let open: Open | undefined;
     let began: Edge | undefined;
     const edges = edgesOf(line);
-    // Up to the last end, a key is what is between a beginning and the end after it.
+    // Up to the last end, a key is what is between a beginning and the end after it. A beginning
+    // after the last end finds no end here.
     const ends = edges.findLastIndex((edge) => !edge.begins) + 1;
-    for (const edge of edges.slice(0, ends)) {
+    for (const edge of edges) {
         if (edge.begins) {
             began ??= edge;
         } else if (began) {
@@ -112,10 +111,11 @@ export function keysIn(line: Uint8Array): { found: Range[]; open: Open | undefin
     }
     // After it, each beginning is a key that goes on as long as its lines read as one. A body the
     // key before it goes on into is of that key. One it stops short of is a key of its own. A key
-    // never goes on into the edge of the next, as no part of it takes five dashes.
+    // never goes on into the edge of the next, as no part of it takes five dashes, so only a body
+    // starts within one.
     let reached = 0;
     for (const [at, edge] of edges.entries()) {
-        if (at >= ends && !(edge.bare && edge.start < reached)) {
+        if (at >= ends && edge.start >= reached) {
             const rest = line.subarray(edge.end);
             const end = edge.end + within.reach(rest);
             open =
@@ -139,14 +139,13 @@ function edgesOf(text: Uint8Array): Edge[] {
             start: found.start,
             end,
             begins: has(text, '-----B', found.start),
-            bare: false,
         });
         found = edge.search(text, found.end);
     }
     found = bodyStart.search(text);
     while (found) {
         const [start, end] = taken(found);
-        all.push({ start, end, begins: true, bare: true });
+        all.push({ start, end, begins: true });
         found = bodyStart.search(text, found.end);
     }
     return all.toSorted((one, other) => one.start - other.start);

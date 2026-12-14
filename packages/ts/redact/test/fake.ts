@@ -1,6 +1,8 @@
 // A module of the package's own making, which answers as the wasm module does, through the same
 // interface, with the package's own engine behind it. The suite tests what the package hands a
 // module with it, where no build of the module is.
+import { wellFormed } from '@nightworksio/lunarlight-bytes';
+
 import { isBlank } from '../src/bytes.ts';
 import { Comparison } from '../src/comparison.ts';
 import type { Options, Spelling } from '../src/index.ts';
@@ -43,9 +45,10 @@ class Redactor {
         }
     }
 
+    /** The text, which reaches the module as UTF-8, and so with each half of a character U+FFFD. */
     text(text: string): string {
         const report: Report = new Map();
-        return answered('text', this.#own.text(text, report), report);
+        return answered('text', this.#own.text(wellFormed(text), report), report);
     }
 
     taken(text: string): string {

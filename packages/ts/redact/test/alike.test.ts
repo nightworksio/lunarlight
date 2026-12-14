@@ -76,3 +76,30 @@ test('values of other kinds differ, and equal ones do not', () => {
     expect(pointers(true, true)).toBeNull();
     expect(pointers(0, -0)).toBeNull();
 });
+
+test('a text of a shape is that shape whole, and nothing else of its length is', () => {
+    const uuid = '3f2b8c1e-9a4d-4f6b-8e2a-1c5d7e9f0a3b';
+    const moment = '2026-10-24T05:12:33Z';
+    for (const [held, taken] of [
+        ['x'.repeat(32), 'y'.repeat(32)],
+        [`x${uuid}`, `y${uuid}`],
+        [`${uuid}x`, `${uuid}y`],
+        [`x${moment}`, `y${moment}`],
+        [`${moment}x`, `${moment}y`],
+    ]) {
+        expect(pointers(held, taken), held).toEqual(['']);
+    }
+});
+
+test('an item or a member only one of two values has is a difference, whatever it holds', () => {
+    expect(pointers([undefined], [])).toEqual(['/0']);
+    expect(pointers([], [undefined])).toEqual(['/0']);
+    expect(pointers([1, 2, 3], [1])).toEqual(['/1']);
+    expect(pointers([1, 2], [1, 2])).toBeNull();
+    expect(pointers({ a: undefined }, {})).toEqual(['/a']);
+    expect(pointers({}, { a: undefined })).toEqual(['/a']);
+});
+
+test('a text with half a character written as itself holds no document', () => {
+    expect(pointers('["\ud800"]', '["\ufffd"]')).toEqual(['']);
+});

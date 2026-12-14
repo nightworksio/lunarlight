@@ -30,10 +30,6 @@ export const CHECKSUMS: readonly Checksum[] = ['bsn', 'iban'];
 
 const SPACE = 0x20;
 
-/** Whether `byte` is a digit or a capital, and so a character of an IBAN. */
-const ibanCharacter = (byte: number) =>
-    (byte >= 0x30 && byte <= 0x39) || (byte >= 0x41 && byte <= 0x5a);
-
 /**
  * How many bytes of `found`, from its start, are a value whose sum holds, or nothing where none is.
  *
@@ -45,34 +41,35 @@ export function kept(checksum: Checksum, found: Uint8Array): number | undefined 
     return checksum === 'iban' ? iban(found) : bsn(found);
 }
 
-/** How long the IBAN at the start of `found` is, written with its spaces, if one is there. */
+/**
+ * How long the IBAN at the start of `found` is, written with its spaces, if one is there. A country
+ * with no IBANs has no length, which no value is as long as.
+ *
+ * Every other byte is taken into the value, and MOD 97-10 refuses one that is no digit and no
+ * capital: such a value is none.
+ */
 function iban(found: Uint8Array): number | undefined {
     const country = String.fromCodePoint(...found.subarray(0, 2));
     const length = IBAN_LENGTHS.find(([code]) => code === country)?.[1];
-    if (length === undefined) {
-        return undefined;
-    }
     const value: number[] = [];
     let end = 0;
-    let spaced = false;
+    // Where the last space between two groups is.
+    let space: number | undefined;
     for (const [at, byte] of found.entries()) {
         if (value.length === length) {
             break;
         }
-        if (byte === SPACE && !spaced && value.length % 4 === 0) {
-            // A space stands between groups of four, and one at a time. The country's letters are
-            // before the first.
-            spaced = true;
-        } else if (ibanCharacter(byte)) {
-            value.push(byte);
-            spaced = false;
+        if (byte === SPACE && space !== at - 1 && value.length % 4 === 0) {
+            // A space stands between groups of four, and one at a time.
+            space = at;
         } else {
-            return undefined;
+            value.push(byte);
         }
         end = at + 1;
     }
     const ends = end === found.length || found[end] === SPACE;
-    const digits = value.slice(2, 4).every((byte) => byte >= 0x30 && byte <= 0x39);
+    // A capital is no check digit, and the sum refuses what is neither.
+    const digits = value.slice(2, 4).every((byte) => byte <= 0x39);
     // The country and the check digits moved to the end, as MOD 97-10 reads an IBAN. Check digits
     // that are never given out, `00`, `01` and `99`, pass where `97`, `98` and `02` do, and a value
     // with them is removed as one with those is: what holds to the sum is removed, whether a bank

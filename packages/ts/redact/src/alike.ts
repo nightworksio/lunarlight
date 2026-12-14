@@ -7,7 +7,9 @@
 // moment. The same holds inside a string that holds JSON, which a service writes where it stores a
 // document of its own.
 
-import { Comparison, DEEPEST } from './comparison.ts';
+import { JSON_DEPTH } from '@nightworksio/lunarlight-bytes';
+
+import { Comparison } from './comparison.ts';
 import { type Compares, alikeOf } from './wasm.ts';
 
 /**
@@ -80,7 +82,7 @@ export class Alike {
      */
     difference(held: unknown, taken: unknown): Difference | undefined {
         const pointers =
-            this.#module !== undefined && plain(held, DEEPEST) && plain(taken, DEEPEST)
+            this.#module !== undefined && plain(held, JSON_DEPTH) && plain(taken, JSON_DEPTH)
                 ? (JSON.parse(
                       this.#module.difference(JSON.stringify(held), JSON.stringify(taken)),
                   ) as string[] | null)

@@ -172,6 +172,42 @@ test('a value is read 256 deep, and what is deeper is the marker, counted as ove
         nested(255, { token: '[REDACTED]', other: '[REDACTED]' }),
     );
     expect(Object.fromEntries(keyed)).toEqual({ 'key:token': 1, overlong: 1 });
+    // An object is a level as a list is.
+    const objects = (depth: number, inner: unknown = {}) =>
+        Array.from({ length: depth }).reduce<unknown>((value) => ({ a: value }), inner);
+    expect(standard.value(objects(256))).toEqual(objects(256, '[REDACTED]'));
+    expect(standard.value(objects(255))).toEqual(objects(255));
+    expect(standard.value(objects(100_000))).toEqual(objects(256, '[REDACTED]'));
+    // What is too deep is not read, however much of it there is.
+    const many = Array.from({ length: 1_000_000 }, () => 7);
+    expect(standard.value(nested(256, many))).toEqual(nested(256, '[REDACTED]'));
+});
+
+test('what JSON cannot write is judged under a key by what stands in for it', () => {
+    const call = () => 1;
+    expect(
+        standard.value({
+            up_pass: Number.POSITIVE_INFINITY,
+            down_pass: Number.NEGATIVE_INFINITY,
+            nan_pass: Number.NaN,
+            zero_pass: 0n,
+            run_pass: 12n,
+            low_pass: -12n,
+            none_pass: undefined,
+            call_pass: call,
+            null_pass: null,
+        }),
+    ).toEqual({
+        up_pass: Number.POSITIVE_INFINITY,
+        down_pass: '[REDACTED]',
+        nan_pass: '[REDACTED]',
+        zero_pass: 0n,
+        run_pass: 12n,
+        low_pass: '[REDACTED]',
+        none_pass: '[REDACTED]',
+        call_pass: '[REDACTED]',
+        null_pass: null,
+    });
 });
 
 test('a value of more than a million values is refused, each place an object is in counted', () => {

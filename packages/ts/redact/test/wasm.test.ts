@@ -194,6 +194,19 @@ test('what a module refuses is refused as the package refuses it', async () => {
     expect(await thrown(broken)).toBe(broken);
     expect(await thrown(null)).toBeNull();
     expect(await thrown(failed('other', 'x'))).toMatchObject({ kind: 'other' });
+    expect(await thrown(failed('too_many', 'x'))).toBeInstanceOf(TooMany);
+});
+
+test('what a key removes through a module is not read, however much of it there is', async () => {
+    const [, wasm] = await both();
+    const many = Array.from({ length: 1_000_001 }, () => 7);
+    expect(wasm.value({ token: many, said: [7] })).toEqual({ token: '[REDACTED]', said: [7] });
+});
+
+test('a value with what JSON cannot write is compared by the package itself', async () => {
+    await useWasm(fake());
+    // Written as JSON, the member that holds nothing is left out, and the two would be alike.
+    expect(new Alike().difference({ a: 1, b: undefined }, { a: 1 })?.pointers).toEqual(['/b']);
 });
 
 test('a module that does not match is refused, and the last one given decides', async () => {
