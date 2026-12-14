@@ -5,7 +5,6 @@ import {
     ByteReader,
     type Bytes,
     HOST_RANDOM,
-    halves,
     joined,
     type Random,
     utf8,
@@ -84,14 +83,13 @@ async function keys(keying: Bytes, salt: Bytes): Promise<readonly [CryptoKey, By
 
 /**
  * The nonce of record `number`: its number, big-endian, put by exclusive or into the last eight
- * bytes, which hold every number a record can have.
+ * bytes. The records are counted in an array, which holds fewer than 2^32, so a number is below
+ * it, and the four bytes before the last four are those of the first nonce.
  */
 function nonce(first: Bytes, number: number): Bytes {
     const made = first.slice();
     const view = new DataView(made.buffer);
-    const [high, low] = halves(number);
-    view.setUint32(4, view.getUint32(4) ^ high);
-    view.setUint32(8, view.getUint32(8) ^ low);
+    view.setUint32(8, view.getUint32(8) ^ number);
     return made;
 }
 
