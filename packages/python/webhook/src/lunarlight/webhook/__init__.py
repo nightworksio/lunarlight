@@ -28,10 +28,9 @@ from enum import StrEnum
 from typing import Any, Final, NamedTuple, Protocol, final
 
 import lunarlight_native
+from lunarlight.secret import HoldsSecret, Secret
 from lunarlight_native import Failed, Failure
 from lunarlight_native import _native as native
-
-from lunarlight.secret import HoldsSecret, Secret
 
 __all__ = [
     "VENDORS",

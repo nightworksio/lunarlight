@@ -31,10 +31,9 @@ from enum import StrEnum
 from typing import Any, Final, NamedTuple, final
 
 import lunarlight_native
+from lunarlight.secret import REDACTED, Secret, SecretText
 from lunarlight_native import Failed, Failure
 from lunarlight_native import _native as native
-
-from lunarlight.secret import REDACTED, Secret, SecretText
 
 __all__ = [
     "LONGEST_LINE",
