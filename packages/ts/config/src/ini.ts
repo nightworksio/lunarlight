@@ -181,9 +181,9 @@ export class Ini {
         if (back === undefined || escaped(back) !== escaped(unescaped(written))) {
             const start = this.#taking(at);
             const taking = utf8(text.slice(0, start)).length;
-            // The line that would take it in is a setting's, or a header's or a comment's, which is no
-            // setting's.
-            const setting = this.#entries.find((entry) => entry.start === start);
+            // The line that would take it in is a setting's, or a header's or a comment's, which
+            // is no setting's. A logical line starts past the blanks before it, where a key does.
+            const setting = this.#entries.find((entry) => entry.name === start);
             const path =
                 setting === undefined ? undefined : steps(this.#sectionOf(setting), setting.key);
             throw new ConfigError('unclosed', placed(utf8(text), taking), path);
