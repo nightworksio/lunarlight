@@ -62,7 +62,12 @@ patterns a caller gives, and Aho-Corasick for its keys and known values.
 
 What crosses into the module and out of it is JSON and bytes, so what a
 JavaScript value means is settled by the TS package that calls in, in one
-place, the same with and without the module. Every function and class is a
+place, the same with and without the module. A credential, a key, a token, a
+header that carries one or a value the redactor is told of, crosses as its
+own text in a list handed beside the request, whose JSON names it by its
+place in the list, `{ "secret": 0 }`, and the module holds it as the bridge's
+secret handle from there: a JavaScript host holds no handle of the module's,
+and no credential is written into JSON. Every function and class is a
 turn of `lunarlight-bridge`, the surface of JSON and bytes that every binding
 is a layer over, and each of the module's features turns on the bridge's
 feature of the same name. A failure is an `Error` whose
@@ -76,23 +81,29 @@ as `what`.
   module that carries its engine at its own version. `webhook-id-token` is
   named beside `webhook` where the build checks an ID token, and
   `webhook-sign` where it signs.
-- `new Redactor(rules)` takes the rules as JSON: `marker`, `keys` (`sets`,
-  `named`, `holding`, `ending`), `shapes` and `known`. `text(text)` and
-  `value(json)` answer JSON with the result and its report, and
-  `stream(longestLine?)` gives a `Stream` with `push`, `finish` and `report`.
+- `new Redactor(rules, values, names)` takes the rules as JSON: `marker`,
+  `keys` (`sets`, `named`, `holding`, `ending`), `shapes` and `known`, the
+  places of the values it knows, each the text at its place in `values`
+  under the name at the same place in `names`, where it has one.
+  `text(text)` and `value(json)` answer JSON with the result and its report,
+  `taken(text)` answers, as a JSON list, what the redactor takes out of a
+  text, and `stream(longestLine?)` gives a `Stream` with `push`, `finish`
+  and `report`.
   A value is read up to 1 024 lists and objects deep, deeper than the package
   ever hands one over: it writes what is more than a thousand deep as the
   marker.
-- `new Learned(rules, shortest)` holds values learned while the process
-  runs, each shorter than `shortest` characters left alone. `timed(clock)`
-  lets go of a value by the host's clock, an object whose `now()` gives a
-  `Date`, and `margin(seconds)`, `retained(seconds)`, `crowdedPast(many)` and
+- `new Learned(rules, shortest, values, names)` holds values learned while
+  the process runs, beside the rules' own, handed as a redactor's are, each
+  shorter than `shortest` characters left alone. `timed(clock)` lets go of a
+  value by the host's clock, an object whose `now()` gives a `Date`, and
+  `margin(seconds)`, `retained(seconds)`, `crowdedPast(many)` and
   `spelled()` set the rest; each answers with the same values, so calls
-  chain. `keep(secret)` and `keepUntil(secret, expires)` take a secret as
-  JSON, `{ "value", "name" }`, and an expiry in milliseconds since the epoch,
-  `sent(text)` a JSON list of `{ "plain" }` and `{ "secret" }`, and
-  `crowded()`, `redactor()` and `gate()` answer as the engine does.
-- `new Gate(secrets)` takes the secrets as a JSON list of texts, and
+  chain. `keep(value, name?)` and `keepUntil(value, name, expires)` take a
+  secret's text and its name, and an expiry in milliseconds since the epoch,
+  `sent(text, values, names)` a JSON list of `{ "plain" }` and
+  `{ "secret": place }` with the secrets beside it, and `crowded()`,
+  `redactor()` and `gate()` answer as the engine does.
+- `new Gate(values)` takes the secrets' texts as a list, and
   `finds(bytes)` answers whether the bytes hold one, however they are
   written in them. It is the engine's own gate, which shares no code with
   the redactor, and it answers nothing else: the proof that a text was
@@ -103,27 +114,32 @@ as `what`.
   the engine's JSON reader reads is refused as a `request`.
 - `spelled(spelling, value)` writes a value in one spelling, by its name,
   and `spellings(value, eitherCase)` in every one, as a JSON list.
-- `vendors()` lists the webhook vendors. `verify(request, body)` verifies a
-  delivery by a vendor's name or by a scheme, `verifyToken(request)` a pushed
-  token against the keys it is given, and a `Verified` answers what was proven
-  with `proven()`: the proof, the id, and until when its signed time is
-  accepted. In a build with `webhook-id-token`, `checkIdToken(request)`
-  holds an OpenID Connect ID token to the rules the request states, and its
+- `vendors()` lists the webhook vendors. `verify(request, body, secrets)`
+  verifies a delivery by a vendor's name or by a scheme, each key and each
+  secret of a header the text at its place in `secrets`,
+  `verifyToken(request, secrets)` a pushed token against the keys it is
+  given, and a `Verified` answers what was proven
+  with `proven()`: the scheme it was checked under, the proof, the id, and
+  until when its signed time is accepted. In a build with `webhook-id-token`,
+  `checkIdToken(request, secrets)` holds an OpenID Connect ID token, and the
+  values it is held to, each the text at its place in `secrets`, to the
+  rules the request states, and its
   `IdToken` answers `said()` (the issuer, the subject and what was proven), a
   `claim(name)` a pattern reads, and the `verified()` that `once` takes;
-  nothing it says is shown otherwise. `screenIdToken(request)` holds the
+  nothing it says is shown otherwise. `screenIdToken(request, secrets)` holds the
   same request with no keys to the rules a token can be held to before its
   issuer's keys are fetched, and answers, as JSON, its issuer and the key it
   names, `{ "issuer", "key_id" }`; nothing is proven by it.
-  `checkBotFramework(request)` holds the token Microsoft's Bot Framework
+  `checkBotFramework(request, secrets)` holds the token Microsoft's Bot Framework
   sends with an activity to the rules of its cloud for a bot, with the keys
   of the set endorsed for a channel, and answers the same `IdToken`.
   `once(verified, seen, until)` accepts a
   verified delivery once, asking `seen.insert(id, until)` of the host's store, and leaves `verified`
   to its caller. A store's failure is never quoted: what it says may hold a
-  credential. In a build with `webhook-sign`, `sign(request, body)` writes
-  the headers that sign a delivery as its vendor would, with a shared key or
-  the PEM of a private key, as a JSON list of `[name, value]`; a refusal to
+  credential. In a build with `webhook-sign`, `sign(request, body, secrets)`
+  writes the headers that sign a delivery as its vendor would, with a shared
+  key or the PEM of a private key, the text at its place in `secrets`, as a
+  JSON list of `[name, value]`; a refusal to
   sign has the kind of the engine's `Unsigned`.
 - `detect(bytes)` names the format of a bank's export, and
   `readStatements(bytes, options)` reads it with its self-check.

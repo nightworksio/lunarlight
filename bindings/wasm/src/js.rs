@@ -6,6 +6,8 @@
 
 use js_sys::{Error, Object, Reflect};
 use lunarlight_bridge::Failure;
+#[cfg(any(feature = "redact", feature = "webhook"))]
+use lunarlight_bridge::secret::Secret;
 use wasm_bindgen::prelude::*;
 
 /// The engines this build carries, each with its version, as JSON.
@@ -40,6 +42,27 @@ fn thrown(
     error.into()
 }
 
+/// The secrets a host hands beside a request, each the value at its place
+/// in `values` and the name at the same place in `names`, where it gives
+/// one, held as the bridge's handles from here: a JavaScript host holds no
+/// handle of the module's, so the value crosses on its own, never written
+/// into the request's JSON, which names it by its place.
+#[cfg(any(feature = "redact", feature = "webhook"))]
+fn held(values: &[String], names: &[JsValue]) -> Vec<Secret> {
+    let mut held = Vec::with_capacity(values.len());
+    for (place, value) in values.iter().enumerate() {
+        let name = names.get(place).and_then(JsValue::as_string);
+        held.push(Secret::new(value.as_bytes(), name.as_deref()));
+    }
+    held
+}
+
+/// `held`, lent to a call.
+#[cfg(any(feature = "redact", feature = "webhook"))]
+fn lent(held: &[Secret]) -> Vec<&Secret> {
+    held.iter().collect()
+}
+
 #[cfg(feature = "redact")]
 mod redact {
     use js_sys::{Date, Function, Reflect};
@@ -47,7 +70,7 @@ mod redact {
     use send_wrapper::SendWrapper;
     use wasm_bindgen::prelude::*;
 
-    use super::thrown;
+    use super::{Secret, held, lent, thrown};
 
     /// A redactor, made once from its rules and used for every text.
     #[wasm_bindgen]
@@ -55,14 +78,18 @@ mod redact {
 
     #[wasm_bindgen]
     impl Redactor {
-        /// The redactor `rules`, as JSON, describe.
+        /// The redactor `rules`, as JSON, describe, each value they know
+        /// the one at its place in `values`, under the name at the same
+        /// place in `names`, where it is given one.
         ///
         /// # Errors
         ///
-        /// An `Error` of kind `marker`, `pattern` or `request`.
+        /// An `Error` of kind `marker`, `pattern`, `known` or `request`.
         #[wasm_bindgen(constructor)]
-        pub fn new(rules: &str) -> Result<Self, JsValue> {
-            redact::Redactor::new(rules).map(Self).map_err(thrown)
+        pub fn new(rules: &str, values: Vec<String>, names: Vec<JsValue>) -> Result<Self, JsValue> {
+            let secrets = held(&values, &names);
+            let made = redact::Redactor::new(rules, &lent(&secrets));
+            Ok(Self(made.map_err(thrown)?))
         }
 
         /// `{ "text", "report" }`, as JSON.
@@ -125,14 +152,16 @@ mod redact {
 
     #[wasm_bindgen]
     impl Gate {
-        /// A gate for `secrets`, a JSON list of texts.
+        /// A gate for the secrets `values`.
         ///
         /// # Errors
         ///
-        /// An `Error` of kind `known` or `request`.
+        /// An `Error` of kind `known`.
         #[wasm_bindgen(constructor)]
-        pub fn new(secrets: &str) -> Result<Self, JsValue> {
-            redact::Gate::new(secrets).map(Self).map_err(thrown)
+        pub fn new(values: Vec<String>) -> Result<Self, JsValue> {
+            let secrets = held(&values, &[]);
+            let made = redact::Gate::new(&lent(&secrets));
+            Ok(Self(made.map_err(thrown)?))
         }
 
         /// Whether `text` holds a secret, however it is written in it.
@@ -176,17 +205,23 @@ mod redact {
 
     #[wasm_bindgen]
     impl Learned {
-        /// Values learned for a redactor of `rules`, as JSON, each left alone
-        /// where it is shorter than `shortest` characters.
+        /// Values learned for a redactor of `rules`, as JSON, each value
+        /// they know handed as a redactor's is, each value learned left
+        /// alone where it is shorter than `shortest` characters.
         ///
         /// # Errors
         ///
         /// An `Error` of kind `pattern` or `request`.
         #[wasm_bindgen(constructor)]
-        pub fn new(rules: &str, shortest: u32) -> Result<Self, JsValue> {
-            redact::Learned::new(rules, shortest)
-                .map(Self)
-                .map_err(thrown)
+        pub fn new(
+            rules: &str,
+            shortest: u32,
+            values: Vec<String>,
+            names: Vec<JsValue>,
+        ) -> Result<Self, JsValue> {
+            let secrets = held(&values, &names);
+            let made = redact::Learned::new(rules, shortest, &lent(&secrets));
+            Ok(Self(made.map_err(thrown)?))
         }
 
         /// The same, letting go of a value by the host's `clock`, an object
@@ -231,36 +266,54 @@ mod redact {
             Self(self.0.spelled())
         }
 
-        /// The secret `secret`, `{ "value", "name" }` as JSON, held for as
+        /// The secret `value`, reported under `name` where it is given one,
+        /// held for as long as the process runs.
+        ///
+        /// # Errors
+        ///
+        /// None that a JavaScript text meets: the bridge refuses a value
+        /// that is not UTF-8, and a text is.
+        pub fn keep(&self, value: &str, name: Option<String>) -> Result<(), JsValue> {
+            let secret = Secret::new(value.as_bytes(), name.as_deref());
+            self.0.keep(&secret).map_err(thrown)
+        }
+
+        /// The secret `value`, reported under `name` where it is given one,
+        /// which expires `expires` milliseconds after the Unix epoch, held
+        /// until it can no longer be valid. An invalid date is held for as
         /// long as the process runs.
         ///
         /// # Errors
         ///
-        /// An `Error` of kind `request` where `secret` is not of that shape.
-        pub fn keep(&self, secret: &str) -> Result<(), JsValue> {
-            self.0.keep(secret).map_err(thrown)
-        }
-
-        /// The secret `secret`, which expires `expires` milliseconds after
-        /// the Unix epoch, held until it can no longer be valid. An invalid
-        /// date is held for as long as the process runs.
-        ///
-        /// # Errors
-        ///
-        /// An `Error` of kind `request` where `secret` is not of that shape.
+        /// None that a JavaScript text meets, as of `keep`.
         #[wasm_bindgen(js_name = keepUntil)]
-        pub fn keep_until(&self, secret: &str, expires: f64) -> Result<(), JsValue> {
-            self.0.keep_until(secret, expires).map_err(thrown)
+        pub fn keep_until(
+            &self,
+            value: &str,
+            name: Option<String>,
+            expires: f64,
+        ) -> Result<(), JsValue> {
+            let secret = Secret::new(value.as_bytes(), name.as_deref());
+            self.0.keep_until(&secret, expires).map_err(thrown)
         }
 
         /// Every secret of the text `text` held until it can no longer be
-        /// valid: a JSON list of `{ "plain" }` and `{ "secret" }`.
+        /// valid: a JSON list of `{ "plain" }` and `{ "secret": place }`,
+        /// each secret the value at its place in `values`, under the name
+        /// at the same place in `names`, where it is given one.
         ///
         /// # Errors
         ///
-        /// An `Error` of kind `request` where `text` is not of that shape.
-        pub fn sent(&self, text: &str) -> Result<(), JsValue> {
-            self.0.sent(text).map_err(thrown)
+        /// An `Error` of kind `request` where `text` is not of that shape,
+        /// or names a place it was not handed.
+        pub fn sent(
+            &self,
+            text: &str,
+            values: Vec<String>,
+            names: Vec<JsValue>,
+        ) -> Result<(), JsValue> {
+            let secrets = held(&values, &names);
+            self.0.sent(text, &lent(&secrets)).map_err(thrown)
         }
 
         /// How many values are held, where more are held than are many,
@@ -352,7 +405,7 @@ mod webhook {
     use wasm_bindgen::prelude::*;
     use wasm_bindgen_futures::JsFuture;
 
-    use super::thrown;
+    use super::{held, lent, thrown};
 
     /// The names of the vendors in the catalogue, as JSON.
     #[wasm_bindgen]
@@ -361,81 +414,97 @@ mod webhook {
         webhook::vendors()
     }
 
-    /// The delivery `request`, as JSON, with the body `body`, verified.
+    /// The delivery `request`, as JSON, with the body `body`, verified,
+    /// each key and each secret of a header it names the value at its
+    /// place in `secrets`.
     ///
     /// # Errors
     ///
     /// An `Error` of the kind of the refusal, or of kind `request`.
     #[wasm_bindgen]
-    pub fn verify(request: &str, body: &[u8]) -> Result<Verified, JsValue> {
-        webhook::verify(request, body).map(Verified).map_err(thrown)
+    pub fn verify(request: &str, body: &[u8], secrets: Vec<String>) -> Result<Verified, JsValue> {
+        let secrets = held(&secrets, &[]);
+        let verified = webhook::verify(request, body, &lent(&secrets));
+        Ok(Verified(verified.map_err(thrown)?))
     }
 
     /// The headers that sign the delivery `request`, as JSON, with the body
-    /// `body`, as a list of `[name, value]` in JSON. A build with `webhook`
-    /// alone has none, so a Worker that only verifies carries no signer.
+    /// `body`, with the key it names the value at its place in `secrets`,
+    /// as a list of `[name, value]` in JSON. A build with `webhook` alone
+    /// has none, so a Worker that only verifies carries no signer.
     ///
     /// # Errors
     ///
     /// An `Error` of the kind of the refusal to sign, or of kind `request`.
     #[cfg(feature = "webhook-sign")]
     #[wasm_bindgen]
-    pub fn sign(request: &str, body: &[u8]) -> Result<String, JsValue> {
-        webhook::sign(request, body).map_err(thrown)
+    pub fn sign(request: &str, body: &[u8], secrets: Vec<String>) -> Result<String, JsValue> {
+        let secrets = held(&secrets, &[]);
+        let signed = webhook::sign(request, body, &lent(&secrets));
+        signed.map_err(thrown)
     }
 
-    /// The token pushed with the delivery `request`, as JSON, verified.
+    /// The token pushed with the delivery `request`, as JSON, verified, each
+    /// secret of a header it names the value at its place in `secrets`.
     ///
     /// # Errors
     ///
     /// An `Error` of the kind of the refusal, or of kind `request`.
     #[wasm_bindgen(js_name = verifyToken)]
-    pub fn verify_token(request: &str) -> Result<Verified, JsValue> {
-        webhook::verify_token(request).map(Verified).map_err(thrown)
+    pub fn verify_token(request: &str, secrets: Vec<String>) -> Result<Verified, JsValue> {
+        let secrets = held(&secrets, &[]);
+        let verified = webhook::verify_token(request, &lent(&secrets));
+        Ok(Verified(verified.map_err(thrown)?))
     }
 
     /// The ID token `request` presents, as JSON, checked against the rules
-    /// it states. A build with `webhook` alone has none, so a Worker that
-    /// verifies vendors' deliveries carries no check of an ID token.
+    /// it states, the token and each value it is held to the value at its
+    /// place in `secrets`. A build with `webhook` alone has none, so a
+    /// Worker that verifies vendors' deliveries carries no check of an ID
+    /// token.
     ///
     /// # Errors
     ///
     /// An `Error` of the kind of the refusal, or of kind `request`.
     #[cfg(feature = "webhook-id-token")]
     #[wasm_bindgen(js_name = checkIdToken)]
-    pub fn check_id_token(request: &str) -> Result<IdToken, JsValue> {
-        webhook::check_id_token(request)
-            .map(IdToken)
-            .map_err(thrown)
+    pub fn check_id_token(request: &str, secrets: Vec<String>) -> Result<IdToken, JsValue> {
+        let secrets = held(&secrets, &[]);
+        let token = webhook::check_id_token(request, &lent(&secrets));
+        Ok(IdToken(token.map_err(thrown)?))
     }
 
     /// The ID token `request` presents, as JSON with no keys, held to the
-    /// rules it states with no key: `{ "issuer", "key_id" }`, as JSON, which
-    /// says which keys check it. Nothing is proven by it.
+    /// rules it states with no key, the token and each value it is held to
+    /// the value at its place in `secrets`: `{ "issuer", "key_id" }`, as
+    /// JSON, which says which keys check it. Nothing is proven by it.
     ///
     /// # Errors
     ///
     /// An `Error` of the kind of the refusal, or of kind `request`.
     #[cfg(feature = "webhook-id-token")]
     #[wasm_bindgen(js_name = screenIdToken)]
-    pub fn screen_id_token(request: &str) -> Result<String, JsValue> {
-        webhook::screen_id_token(request).map_err(thrown)
+    pub fn screen_id_token(request: &str, secrets: Vec<String>) -> Result<String, JsValue> {
+        let secrets = held(&secrets, &[]);
+        let screened = webhook::screen_id_token(request, &lent(&secrets));
+        screened.map_err(thrown)
     }
 
     /// Checks the token Microsoft's Bot Framework sent with the delivery
     /// `request` describes, as JSON: `{ "headers", "jwks", "cloud",
-    /// "app_id", "channel", "now" }`. It is held to the rules of its cloud
-    /// for its bot, with the keys of the set endorsed for its channel.
+    /// "app_id", "channel", "now" }`, each secret of a header it names the
+    /// value at its place in `secrets`. It is held to the rules of its
+    /// cloud for its bot, with the keys of the set endorsed for its channel.
     ///
     /// # Errors
     ///
     /// An `Error` of the kind of the refusal, or of kind `request`.
     #[cfg(feature = "webhook-id-token")]
     #[wasm_bindgen(js_name = checkBotFramework)]
-    pub fn check_bot_framework(request: &str) -> Result<IdToken, JsValue> {
-        webhook::check_bot_framework(request)
-            .map(IdToken)
-            .map_err(thrown)
+    pub fn check_bot_framework(request: &str, secrets: Vec<String>) -> Result<IdToken, JsValue> {
+        let secrets = held(&secrets, &[]);
+        let token = webhook::check_bot_framework(request, &lent(&secrets));
+        Ok(IdToken(token.map_err(thrown)?))
     }
 
     /// An ID token that was checked. What it says is asked for, and never
@@ -472,7 +541,7 @@ mod webhook {
 
     #[wasm_bindgen]
     impl Verified {
-        /// `{ "proof", "id", "until" }`, as JSON.
+        /// `{ "scheme", "proof", "id", "until" }`, as JSON.
         #[must_use]
         pub fn proven(&self) -> String {
             self.0.proven()

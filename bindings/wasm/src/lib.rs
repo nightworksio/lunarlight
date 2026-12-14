@@ -19,14 +19,17 @@
 //! Every engine is reached through `lunarlight-bridge`, the surface of JSON
 //! and bytes that every binding is a layer over, and this crate is the glue
 //! between it and wasm-bindgen. What crosses into the module and out of it
-//! is JSON and bytes. A value of the host is never read here, so what a
-//! JavaScript value means, such as a `toJSON` or a `Date`, is settled by the
-//! TypeScript package that calls in, in one place, the same way with and
-//! without this module. A failure is a JavaScript `Error` whose `kind` is
-//! the name the kind has in every language, and whose `detail` names what
-//! else it says, as `timing`. Where the bridge asks the host
-//! a question, as `once` asks the store, the glue puts it to the JavaScript
-//! object it was handed and awaits its promise.
+//! is JSON and bytes. A credential crosses as its own text, handed beside
+//! the request, whose JSON names it by its place, and is held as the
+//! bridge's secret handle from there: a JavaScript host holds no handle of
+//! the module's, and no credential is written into JSON. A value of the host
+//! is never read here, so what a JavaScript value means, such as a `toJSON`
+//! or a `Date`, is settled by the TypeScript package that calls in, in one
+//! place, the same way with and without this module. A failure is a
+//! JavaScript `Error` whose `kind` is the name the kind has in every
+//! language, and whose `detail` names what else it says, as `timing`. Where
+//! the bridge asks the host a question, as `once` asks the store, the glue
+//! puts it to the JavaScript object it was handed and awaits its promise.
 //!
 //! `versions()` names the engines a build carries, each with its version, so
 //! a package hands its work only to a module that answers as its own code
