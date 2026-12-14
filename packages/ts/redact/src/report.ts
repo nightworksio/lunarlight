@@ -1,3 +1,5 @@
+import { byBytes } from '@nightworksio/lunarlight-bytes';
+
 /**
  * Which rule fired, and how often.
  *
@@ -30,23 +32,9 @@ export function count(report: Report, rule: string): void {
  * order of their code points.
  */
 export function inOrder(report: Report): void {
-    const rules = Array.from(report).sort(([one], [other]) => byPoints(one, other));
+    const rules = Array.from(report).sort(([one], [other]) => byBytes(one, other));
     report.clear();
     for (const [rule, times] of rules) {
         report.set(rule, times);
     }
-}
-
-/**
- * Which of two names that differ comes first by code points. Not by the units of UTF-16, which is how
- * strings compare: there a character past U+FFFF comes before one from U+E000 on.
- */
-function byPoints(one: string, other: string): number {
-    const [points, others] = [Array.from(one), Array.from(other)];
-    const at = points.findIndex((point, index) => point !== others[index]);
-    // Nothing of `one` differs, and no two rules have one name: it is the start of `other`.
-    if (at < 0) {
-        return -1;
-    }
-    return Number(points[at]?.codePointAt(0)) - (others[at]?.codePointAt(0) ?? -1);
 }
