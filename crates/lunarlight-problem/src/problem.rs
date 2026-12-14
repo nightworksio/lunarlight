@@ -185,8 +185,9 @@ impl Problem {
     /// Its problem document (RFC 9457), as the text a surface answers a
     /// request with, under its [`status`](Self::status) and
     /// `application/problem+json`: the members its serialisation writes,
-    /// in their order, its cause a document of its own, and its detail
-    /// left out.
+    /// in their order, its cause a document of its own, and the detail
+    /// given with [`with_detail`](Self::with_detail) left out; `what` is
+    /// the document's `detail`.
     ///
     /// Every surface that answers with one writes it here, so no two write
     /// a member, an escape or the order of the members differently.
