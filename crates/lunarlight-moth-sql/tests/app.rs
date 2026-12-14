@@ -3,76 +3,28 @@
 //! fails the start with its error kept. Each list and each step is kept in
 //! the application, for a command to run, read and repair.
 
+/// The application's migrations over SQLite in memory, as the program's
+/// tests build them too.
+#[cfg(test)]
+#[path = "support/migrations.rs"]
+mod support;
+
 #[cfg(test)]
 mod app {
     use std::error::Error as _;
-    use std::future::{Future, ready};
+    use std::future::ready;
     use std::io;
     use std::sync::Arc;
     use std::sync::atomic::{AtomicUsize, Ordering};
-    use std::time::Duration;
 
-    use lunarlight_clock::Timer;
     use lunarlight_moth::App;
     use lunarlight_moth_sql::{
-        AppSql, Database, Listed, Migrating, Migration, MigrationError, Migrations, Migrator,
-        Repair, SetError, State, Step,
+        AppSql, Database, Listed, Migrating, MigrationError, Migrations, Repair, SetError, State,
+        Step,
     };
-    use lunarlight_store::{Leases, SqlKv};
     use lunarlight_store_sqlite::Sqlite;
-    use lunarlight_testkit::FakeClock;
 
-    /// The store of `lunarlight_kv` the leases are kept in.
-    const LEASES: &str = "leases";
-
-    /// A timer that waits no time at all: no other runner holds the lease.
-    #[derive(Clone)]
-    struct Prompt;
-
-    impl Timer for Prompt {
-        fn sleep(&self, _: Duration) -> impl Future<Output = ()> + Send {
-            ready(())
-        }
-    }
-
-    type Runner = Migrator<Arc<Sqlite>, SqlKv<Arc<Sqlite>>, FakeClock, Prompt>;
-
-    /// A database in memory.
-    fn sqlite() -> Arc<Sqlite> {
-        Arc::new(Sqlite::in_memory().unwrap())
-    }
-
-    /// A runner of `sqlite`, whose leases are kept in its table
-    /// `lunarlight_kv`, which nothing has laid out.
-    fn runner(sqlite: &Arc<Sqlite>) -> Runner {
-        let kv = SqlKv::new(Arc::clone(sqlite), LEASES);
-        let leases = Leases::new(
-            kv,
-            FakeClock::default(),
-            vec!["migrations".to_owned()],
-            Duration::from_secs(300),
-        );
-        Migrator::new(Arc::clone(sqlite), leases.unwrap(), Prompt, "web-1")
-    }
-
-    /// The application, laying out the leases' table of `sqlite` before
-    /// its migrations.
-    fn laid_out(sqlite: &Arc<Sqlite>) -> App<()> {
-        let kv = SqlKv::new(Arc::clone(sqlite), LEASES);
-        App::new(()).before_migrations(LEASES, move || {
-            let kv = kv.clone();
-            async move { kv.lay_out().await }
-        })
-    }
-
-    /// The list `history` of `migrations`, each a version, a name and a
-    /// text.
-    fn list(history: &str, migrations: &[(i64, &str, &str)]) -> Migrations {
-        let migrations = migrations
-            .iter()
-            .map(|(version, name, text)| Migration::new(*version, *name, *text).unwrap());
-        Migrations::new(history, migrations).unwrap()
-    }
+    use super::support::{LEASES, laid_out, list, runner, sqlite};
 
     /// The list `app` of `text`, its one migration.
     fn one(text: &str) -> Migrations {
@@ -131,7 +83,9 @@ mod app {
     async fn a_step_before_the_migrations_that_fails_fails_the_start_before_they_run() {
         let sqlite = sqlite();
         let app = App::new(())
-            .before_migrations(LEASES, || async { Err::<(), _>(io::Error::other("no room")) })
+            .before_migrations(LEASES, || async {
+                Err::<(), _>(io::Error::other("no room"))
+            })
             .migrate(runner(&sqlite), one("CREATE TABLE notes (id INTEGER);"))
             .unwrap();
         let failed = app.start().await.unwrap_err();
@@ -226,7 +180,7 @@ mod app {
         assert_eq!(told.ran[0].name, "tags");
         // A runner the application told runs one so where the command
         // leaves its flag off.
-        let sqlite = self::sqlite();
+        let sqlite = super::support::sqlite();
         laid_out(&sqlite)
             .migrate(runner(&sqlite), list("app", &first))
             .unwrap()
@@ -238,7 +192,11 @@ mod app {
             .unwrap();
         let listed = &app.extension::<Migrating>().unwrap().lists()[0];
         let ran = listed.run(false).await.unwrap();
-        let names: Vec<&str> = ran.ran.iter().map(|applied| applied.name.as_str()).collect();
+        let names: Vec<&str> = ran
+            .ran
+            .iter()
+            .map(|applied| applied.name.as_str())
+            .collect();
         assert_eq!(names, ["tags", "pins"]);
     }
 
