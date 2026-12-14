@@ -17,7 +17,7 @@ import {
     JsonNumber,
     JsonObject,
     Limits as JsonLimits,
-    parse,
+    parseUnique,
 } from '@nightworksio/lunarlight-json';
 
 import { refused } from './error.ts';
@@ -112,14 +112,12 @@ export function object(body: Body, limits: Limits): JsonObject {
     const within = new JsonLimits().bytes(limits.mostBytes()).depth(limits.mostDepth());
     let document;
     try {
-        document = parse(text, within);
+        document = parseUnique(text, within);
     } catch (error) {
         // The JSON reader refuses a text with a `JsonError`, and nothing else.
         const { kind } = error as JsonError;
-        throw refused(kind === 'too_large' || kind === 'too_deep' ? kind : 'not_json');
-    }
-    if (document.duplicates.length > 0) {
-        throw refused('repeated');
+        const named = kind === 'too_large' || kind === 'too_deep' || kind === 'repeated';
+        throw refused(named ? kind : 'not_json');
     }
     const root = document.value();
     if (!isObject(root)) {
