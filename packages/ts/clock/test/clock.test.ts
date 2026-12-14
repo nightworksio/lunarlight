@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 
 import { failures } from '../../tools/vectors.ts';
-import { StoppedClock, systemClock } from '../src/index.ts';
+import { StoppedClock, StoppedTimer, systemClock, systemTimer } from '../src/index.ts';
 import { answer } from './answer.ts';
 import { cases } from './workerd.ts';
 
@@ -36,4 +36,26 @@ test('it is moved forwards and back by milliseconds', () => {
 
 test('what runs inside workerd is answered here too', async () => {
     expect(await failures(cases(), answer)).toEqual([]);
+});
+
+test('the host waits as long as it is asked, and a wait of less than none at once', async () => {
+    const before = performance.now();
+    await systemTimer.sleep(30);
+    expect(performance.now() - before).toBeGreaterThanOrEqual(25);
+    const now = performance.now();
+    await systemTimer.sleep(-1000);
+    expect(performance.now() - now).toBeLessThan(500);
+});
+
+test('a stopped timer moves its clock on by each wait, and keeps them', async () => {
+    const clock = new StoppedClock(new Date('2027-01-15T08:00:00Z'));
+    const timer = new StoppedTimer(clock);
+    await timer.sleep(1500);
+    await timer.sleep(-40);
+    await timer.sleep(0.5);
+    expect(clock.now().toISOString()).toBe('2027-01-15T08:00:01.500Z');
+    const waits = timer.waits();
+    expect(waits).toEqual([1500, -40, 0.5]);
+    waits.push(9);
+    expect(timer.waits()).toEqual([1500, -40, 0.5]);
 });

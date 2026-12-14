@@ -1,6 +1,6 @@
 {
   "name": "@nightworksio/lunarlight-clock",
-  "description": "The clock a component reads the time from, and one that stands still for a test",
+  "description": "The clock a component reads the time from and the timer it waits through, and a clock and a timer that stand still for a test",
   "version": "0.0.0",
   "private": true,
   "license": "LicenseRef-Hippocratic-3.0",
