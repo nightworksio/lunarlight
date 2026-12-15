@@ -59,13 +59,11 @@ fn members(read: &Value) -> Vec<(String, String)> {
     pairs
         .into_iter()
         .flatten()
-        .filter_map(|pair| Some((text(pair.get(0)?)?, text(pair.get(1)?)?)))
+        .filter_map(|pair| {
+            let [key, value] = [pair.get(0)?, pair.get(1)?].map(Value::as_str);
+            Some((key?.to_owned(), value?.to_owned()))
+        })
         .collect()
-}
-
-/// The text `value` is.
-fn text(value: &Value) -> Option<String> {
-    value.as_str().map(str::to_owned)
 }
 
 /// `members` as a `tracestate` carries them.
