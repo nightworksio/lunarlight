@@ -1,11 +1,15 @@
 //! The shared vectors of `vectors/bytes/`, run through this crate.
 //!
 //! They hold what a structure's bytes read as, read in turn from the front,
-//! and which read refuses them.
+//! and which read refuses them, and whether a text is written as
+//! hexadecimal digits in lower case.
 //!
 //! # The shape
 //!
-//! There is one kind of case. `input` is `{ "hex", "reads" }`: the bytes,
+//! A case of `lower-hex/` asks `is_lower_hex`: `input` is
+//! `{ "lower_hex" }`, the text asked of, and `expect` is `{ "ok": <bool> }`.
+//!
+//! Every other case reads a structure. `input` is `{ "hex", "reads" }`: the bytes,
 //! as hex in lower case, and the reads made of them in turn. A read is
 //! one of these:
 //!
@@ -29,7 +33,7 @@
 
 #[cfg(test)]
 mod runner {
-    use lunarlight_bytes::{Error, Reader};
+    use lunarlight_bytes::{Error, Reader, is_lower_hex};
     use lunarlight_testkit::vectors::{self, Vector};
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
@@ -39,6 +43,13 @@ mod runner {
     struct Input {
         hex: String,
         reads: Vec<Read>,
+    }
+
+    /// The input of a case of `lower-hex/`.
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Asked {
+        lower_hex: String,
     }
 
     #[derive(Deserialize)]
@@ -98,7 +109,15 @@ mod runner {
         lunarlight_testkit::vectors::answer_vectors(
             concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/bytes"),
             "bytes",
-            |vector: Vector| (vector.expect, answer(vector.input)),
+            |vector: Vector| {
+                let answered = if vector.case.starts_with("lower-hex/") {
+                    let asked: Asked = serde_json::from_value(vector.input).unwrap();
+                    json!({ "ok": is_lower_hex(&asked.lower_hex) })
+                } else {
+                    answer(vector.input)
+                };
+                (vector.expect, answered)
+            },
         )
         .unwrap();
     }
