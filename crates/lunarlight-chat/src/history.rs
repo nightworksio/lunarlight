@@ -52,6 +52,9 @@ pub const PAGE_STATUSES: usize = 40;
 /// its own, `CROSSPOSTED`
 /// (<https://discord.com/developers/docs/resources/message#message-object-message-flags>).
 const DISCORD_CROSSPOSTED: u64 = 1;
+/// The flag of a Discord thread pinned to the top of its forum, `PINNED`
+/// (<https://discord.com/developers/docs/resources/channel#channel-object-channel-flags>).
+const DISCORD_PINNED: u64 = 2;
 /// The types of a Discord message someone wrote, `DEFAULT` and `REPLY`;
 /// every other type is one Discord writes of what was done, such as a
 /// pin or a thread opened
@@ -231,6 +234,35 @@ impl Found {
     #[must_use]
     pub const fn thread(&self) -> Option<&FoundThread> {
         self.thread.as_ref()
+    }
+
+    /// The same, pinned: as a list of pins finds it.
+    pub(crate) fn pinned_here(self) -> Self {
+        Self {
+            pinned: Some(true),
+            ..self
+        }
+    }
+
+    /// The post of a Discord forum that opened the thread `thread`, a
+    /// channel, where Discord marks the thread as pinned in its forum: the
+    /// post's first message, whose id is the thread's, in that thread.
+    pub(crate) fn pinned_post(thread: &Node<'_>) -> Option<Self> {
+        if number(thread, "flags").is_none_or(|flags| flags & DISCORD_PINNED == 0) {
+            return None;
+        }
+        let opened = found_thread(thread, None)?;
+        let posted = Posted::kept_in_thread(Vendor::Discord, opened.id(), opened.id()).ok()?;
+        Some(Self {
+            posted,
+            marker: None,
+            route: None,
+            pinned: Some(true),
+            replies_to: None,
+            crossposted: None,
+            system: false,
+            thread: Some(opened),
+        })
     }
 
     /// The same, a reply in the thread of the message `root`.

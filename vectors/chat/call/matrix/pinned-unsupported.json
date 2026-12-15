@@ -1,0 +1,16 @@
+{
+  "component": "chat",
+  "case": "call/matrix/pinned-unsupported",
+  "input": {
+    "call": "pinned",
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example"
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

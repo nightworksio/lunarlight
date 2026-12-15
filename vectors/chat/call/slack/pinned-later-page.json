@@ -1,0 +1,16 @@
+{
+  "component": "chat",
+  "case": "call/slack/pinned-later-page",
+  "input": {
+    "call": "pinned",
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123456789"
+    },
+    "cursor": "x"
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

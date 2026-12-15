@@ -1,0 +1,17 @@
+{
+  "component": "chat",
+  "case": "call/discord/pinned-posts-guild-not-an-id",
+  "input": {
+    "call": "pinned",
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566180000000000010",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)"
+    },
+    "guild": "my server"
+  },
+  "expect": {
+    "error": "bad_place"
+  }
+}

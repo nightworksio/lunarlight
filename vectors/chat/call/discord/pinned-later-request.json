@@ -1,0 +1,26 @@
+{
+  "component": "chat",
+  "case": "call/discord/pinned-later-request",
+  "input": {
+    "call": "pinned",
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177531",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)"
+    },
+    "cursor": "2026-10-31T12:00:02.000000+00:00"
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://discord.com/api/v10/channels/1566184281406177531/messages/pins?limit=50&before=2026-10-31T12%3A00%3A02.000000%2B00%3A00",
+      "headers": [
+        "Authorization: Bot bot-test-token",
+        "User-Agent: DiscordBot (https://example.org/bot, 1.0)"
+      ],
+      "body": null,
+      "repeatable": false
+    }
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "component": "chat",
+  "case": "call/discord/pinned-posts",
+  "input": {
+    "call": "pinned",
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566180000000000010",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)"
+    },
+    "account": "80351110224678912",
+    "guild": "1566180000000000001",
+    "status": 200,
+    "headers": [],
+    "body": "{\"threads\":[{\"id\":\"1566200000000000041\",\"type\":11,\"guild_id\":\"1566180000000000001\",\"parent_id\":\"1566180000000000010\",\"owner_id\":\"80351110224678912\",\"name\":\"Release 2\",\"flags\":2,\"thread_metadata\":{\"archived\":false,\"auto_archive_duration\":10080,\"archive_timestamp\":\"2026-10-31T12:00:02.000000+00:00\",\"locked\":false,\"create_timestamp\":\"2026-10-31T12:00:02.000000+00:00\"}},{\"id\":\"1566200000000000042\",\"type\":11,\"guild_id\":\"1566180000000000001\",\"parent_id\":\"1566180000000000010\",\"owner_id\":\"80351110224678912\",\"name\":\"Release 3\",\"flags\":0,\"thread_metadata\":{\"archived\":false,\"auto_archive_duration\":10080,\"archive_timestamp\":\"2026-11-01T12:00:02.000000+00:00\",\"locked\":false}},{\"id\":\"1566200000000000043\",\"type\":11,\"guild_id\":\"1566180000000000001\",\"parent_id\":\"1566180000000000010\",\"owner_id\":\"1\",\"name\":\"A person's\",\"flags\":2,\"thread_metadata\":{\"archived\":false,\"auto_archive_duration\":10080,\"archive_timestamp\":\"2026-11-01T12:00:02.000000+00:00\",\"locked\":false}},{\"id\":\"1566200000000000044\",\"type\":11,\"guild_id\":\"1566180000000000001\",\"parent_id\":\"1566180000000000099\",\"owner_id\":\"80351110224678912\",\"name\":\"Elsewhere\",\"flags\":2,\"thread_metadata\":{\"archived\":false,\"auto_archive_duration\":10080,\"archive_timestamp\":\"2026-11-01T12:00:02.000000+00:00\",\"locked\":false}}],\"members\":[]}"
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": "1566200000000000041",
+          "permalink": null,
+          "marker": null,
+          "route": null,
+          "pinned": true,
+          "replies_to": null,
+          "crossposted": null,
+          "system": false,
+          "thread": {
+            "id": "1566200000000000041",
+            "opened": "2026-10-31T12:00:02Z",
+            "archived": false,
+            "locked": false
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "component": "chat",
+  "case": "call/discord/pinned",
+  "input": {
+    "call": "pinned",
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177531",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)"
+    },
+    "account": "80351110224678912",
+    "status": 200,
+    "headers": [],
+    "body": "{\"items\":[{\"pinned_at\":\"2026-11-01T12:00:02.000000+00:00\",\"message\":{\"id\":\"1566200000000000031\",\"type\":0,\"channel_id\":\"1566184281406177531\",\"author\":{\"id\":\"80351110224678912\",\"bot\":true},\"pinned\":true,\"flags\":0,\"embeds\":[{\"url\":\"https://example.org/r/3#lunarlight-release-3\"}]}},{\"pinned_at\":\"2026-10-31T12:00:02.000000+00:00\",\"message\":{\"id\":\"1566200000000000020\",\"type\":0,\"channel_id\":\"1566184281406177531\",\"author\":{\"id\":\"1\"},\"pinned\":true,\"flags\":0,\"content\":\"a person's\"}}],\"has_more\":true}"
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": "1566200000000000031",
+          "permalink": null,
+          "marker": "release-3",
+          "route": null,
+          "pinned": true,
+          "replies_to": null,
+          "crossposted": false,
+          "system": false,
+          "thread": null
+        }
+      ],
+      "next": "2026-10-31T12:00:02.000000+00:00"
+    }
+  }
+}

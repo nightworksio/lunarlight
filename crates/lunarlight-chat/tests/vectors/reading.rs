@@ -25,6 +25,13 @@
 //!   "target", "account", "message", "status", "headers", "body" }`, its
 //!   answer, and `expect` `{ "ok": { "found", "next" } }`, as a
 //!   `history/` case expects a page.
+//! - `pinned`: `input` is `{ "call", "target" }`, with `cursor` where the
+//!   page is a later one, and `expect` the request for a page of the
+//!   channel's pins; or `{ "call", "target", "account", "status",
+//!   "headers", "body" }`, its answer, and `expect` `{ "ok": { "found",
+//!   "next" } }`, as a `history/` case expects a page. With `guild`, the
+//!   Discord server a forum is in, it asks for the forum's pinned posts,
+//!   and their answer `expect`s `{ "ok": { "found" } }`.
 
 use lunarlight_chat::{Account, Cursor, Error, Found, Page, Pins, Posted, Vendor};
 use serde::Deserialize;
@@ -230,6 +237,51 @@ fn replies(input: &Json) -> Result<Json, Error> {
     Ok(paged(&page))
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Pinned {
+    #[serde(rename = "call")]
+    _call: String,
+    target: Aimed,
+    account: Option<String>,
+    guild: Option<String>,
+    cursor: Option<String>,
+    status: Option<u16>,
+    #[serde(default)]
+    headers: Vec<(String, String)>,
+    body: Option<String>,
+}
+
+/// A `pinned` call's answer.
+fn pinned(input: &Json) -> Result<Json, Error> {
+    let input = Pinned::deserialize(input).unwrap();
+    let target = target(input.target)?;
+    let Some(status) = input.status else {
+        if let Some(guild) = &input.guild {
+            return Ok(written(&target.pinned_posts(guild)?));
+        }
+        let cursor = input.cursor.as_deref().map(Cursor::new);
+        return Ok(written(&target.pinned_messages(cursor.as_ref())?));
+    };
+    let account = Account::kept(
+        target.vendor(),
+        input
+            .account
+            .as_deref()
+            .expect("pins read name their account"),
+    )?;
+    let answer = response(status, input.headers, input.body);
+    if input.guild.is_some() {
+        let posts: Vec<Json> = target
+            .read_pinned_posts(&account, &answer)?
+            .iter()
+            .map(found)
+            .collect();
+        return Ok(json!({ "found": posts }));
+    }
+    Ok(paged(&target.read_pinned_messages(&account, &answer)?))
+}
+
 /// The answer to the call `name` asked with `input`, where it is one this
 /// module answers.
 pub(crate) fn call(name: &str, input: &Json) -> Option<Json> {
@@ -237,6 +289,7 @@ pub(crate) fn call(name: &str, input: &Json) -> Option<Json> {
         "permalink" => Some(outcome(permalink(input))),
         "message" => Some(outcome(message(input))),
         "replies" => Some(outcome(replies(input))),
+        "pinned" => Some(outcome(pinned(input))),
         _ => None,
     }
 }

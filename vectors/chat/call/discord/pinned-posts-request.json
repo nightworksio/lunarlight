@@ -1,0 +1,26 @@
+{
+  "component": "chat",
+  "case": "call/discord/pinned-posts-request",
+  "input": {
+    "call": "pinned",
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566180000000000010",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)"
+    },
+    "guild": "1566180000000000001"
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://discord.com/api/v10/guilds/1566180000000000001/threads/active",
+      "headers": [
+        "Authorization: Bot bot-test-token",
+        "User-Agent: DiscordBot (https://example.org/bot, 1.0)"
+      ],
+      "body": null,
+      "repeatable": false
+    }
+  }
+}
