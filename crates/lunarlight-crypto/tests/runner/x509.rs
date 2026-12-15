@@ -200,7 +200,8 @@ pub(super) fn make(input: &Value, expected: &Value) -> Result<Value, &'static st
     Ok(json!({ "signed": STANDARD.encode(part), "signature": shown }))
 }
 
-/// What `pkcs12/` answers.
+/// What `pkcs12/` answers, held to the floor unless the case says
+/// `below_floor`.
 pub(super) fn pkcs12(input: &Value) -> Result<Value, &'static str> {
     let certificate = Certificate::read(&bytes(&input["certificate"])).unwrap();
     let key = PrivateKey::from_pkcs8(Secret::new(bytes(&input["key"]))).unwrap();
@@ -211,6 +212,11 @@ pub(super) fn pkcs12(input: &Value) -> Result<Value, &'static str> {
     }
     if let Some(iterations) = input.get("iterations") {
         bundling = bundling.iterated(u32::try_from(iterations.as_u64().unwrap()).unwrap());
+    }
+    match input.get("below_floor") {
+        Some(Value::Bool(true)) => bundling = bundling.below_floor(),
+        None => {}
+        Some(other) => panic!("below_floor is true where it is given, not {other}"),
     }
     let bundle = pure(unhex(&input["drawn"]))
         .bundled(&certificate, &key, &bundling)
