@@ -31,7 +31,7 @@ from enum import StrEnum
 from typing import Any, Final, NamedTuple, final
 
 import lunarlight_native
-from lunarlight.secret import REDACTED, Secret, SecretText
+from lunarlight.secret import REDACTED, Secret, SecretText, instant
 from lunarlight_native import Failed, Failure, Fault
 from lunarlight_native import _native as native
 
@@ -528,11 +528,10 @@ class Alike:
 
 def _millis(moment: datetime) -> float:
     """``moment`` as milliseconds since the Unix epoch, as the engine reads
-    an instant. A moment without an offset from UTC is refused: which
-    instant it is cannot be told."""
-    if moment.utcoffset() is None:
-        raise ValueError("a moment without a time zone is no instant")
-    return moment.timestamp() * 1000.0
+    an instant. A moment without an offset from UTC is refused, as
+    :func:`~lunarlight.secret.instant` refuses one: which instant it is
+    cannot be told."""
+    return instant(moment).timestamp() * 1000.0
 
 
 def _expires(secret: Secret) -> float | None:
