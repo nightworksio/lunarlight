@@ -46,7 +46,7 @@ import {
 } from '../src/index.ts';
 import { pulls } from './family.ts';
 
-/** The places a refusal names beside its kind: http's, of a header. */
+/** The places a refusal names beside its kind, as the core's runner names them. */
 export { places } from '../../forge/test/answer.ts';
 
 /** An account as this family's vectors write one, with its number, or `null`. */
