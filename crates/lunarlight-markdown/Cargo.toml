@@ -21,9 +21,10 @@ parse = ["dep:lunarlight-yaml", "dep:markdown", "dep:toml", "dep:unicode-segment
 # front matter is explained as `lunarlight-yaml` explains it.
 problem = ["dep:lunarlight-problem", "lunarlight-yaml?/problem"]
 # HTML read into Markdown or plain text, over `lunarlight-xml`'s HTML
-# reader. Off by default, so that taking this crate for Markdown alone never
-# brings in an XML reader. It needs nothing `parse` brings, so a build that
-# reads HTML alone takes it without the default features.
+# reader, and, with `parse`, Markdown written as HTML through its escape.
+# Off by default, so that taking this crate for Markdown alone never brings
+# in an XML reader. Reading HTML needs nothing `parse` brings, so a build
+# that reads HTML alone takes it without the default features.
 html = ["dep:lunarlight-xml", "lunarlight-xml/html"]
 
 [dependencies]

@@ -23,12 +23,13 @@ writes a new value in the field's own style.
   as a last resort, and the `_or_literal` forms never fail: Markdown
   they refuse is written as its text, saying why.
 - With the `html` feature, which is off by default, `html` reads HTML
-  from anyone into Markdown or plain text.
+  from anyone into Markdown or plain text, and, with `parse` too,
+  `html::render` writes Markdown as HTML, safe to show by default.
 - `escaped` writes a text as Markdown that shows it as it is, for a
   name or a title put into Markdown a caller writes.
 
-All but `html` and `escaped` is the `parse` feature's, which is on by
-default. A program that only reads HTML, in every build it makes, wasm
+All but `html`'s readers and `escaped` is the `parse` feature's, which
+is on by default. A program that only reads HTML, in every build it makes, wasm
 among them, takes `html` without the default features, and with it
 neither the parser nor YAML nor TOML: the HTML reader reads the lines
 it writes without the parser. `escaped` is in every build.

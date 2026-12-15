@@ -1,5 +1,8 @@
 //! HTML that a stranger wrote, read into Markdown, into plain text, or into
-//! one line of text: the body of a feed's entry, or its title.
+//! one line of text: the body of a feed's entry, or its title. And, the
+//! other way, Markdown written as HTML by `render`, with the `parse`
+//! feature as well, raw HTML in it shown as its text and a link kept only
+//! to a safe target unless its `Options` trust the document.
 //!
 //! The HTML is read by `lunarlight-xml`'s reader, which follows WHATWG's
 //! tokenizer and implies the ends HTML implies. Nothing in it is run or
@@ -43,13 +46,17 @@
 
 use std::fmt::Write as _;
 
-use lunarlight_xml::{Element, Event, Options, Reader};
+use lunarlight_xml::{Element, Event, Reader};
 
 use crate::escape::{SCHEMES, safe_url};
 use crate::{Error, Kind, Limits, line};
 use escape::{escaped, reference, shown, unfinished, unreferenced};
+#[cfg(feature = "parse")]
+pub use render::{Options, Raw, Schemes, render};
 
 mod escape;
+#[cfg(feature = "parse")]
+mod render;
 
 /// `html` as Markdown: paragraphs, headings, emphasis, code, lists, quotes
 /// and links to the web or mail kept; scripts, styles and the other
@@ -145,7 +152,10 @@ fn read(html: &str, limits: Limits, mut writer: Writer) -> Result<String, Error>
         };
         return Err(Error::new(kind, html, limits.most_bytes()));
     }
-    let mut reader = Reader::new(html, Options::new(limits.most_depth()).html());
+    let mut reader = Reader::new(
+        html,
+        lunarlight_xml::Options::new(limits.most_depth()).html(),
+    );
     loop {
         match reader.read() {
             Ok(Event::Start(element)) => writer.start(&element),
