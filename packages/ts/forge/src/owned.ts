@@ -73,8 +73,11 @@ interface OwnedFields {
     readonly fork: boolean;
     readonly defaultBranch: string | undefined;
     readonly topics: readonly string[];
+    readonly template: boolean;
+    readonly language: string | undefined;
     readonly created: Moment | undefined;
     readonly updated: Moment | undefined;
+    readonly pushed: Moment | undefined;
 }
 
 /** A repository, as its owner's listing describes it. */
@@ -152,6 +155,22 @@ export class OwnedRepository {
         return this.#of.topics;
     }
 
+    /**
+     * Whether it is a template that others are made from: GitHub's and Forgejo's mark, and never on
+     * GitLab, which marks no project one.
+     */
+    template(): boolean {
+        return this.#of.template;
+    }
+
+    /**
+     * The language most of its code is in, as GitHub and Forgejo name it, where they name one;
+     * GitLab's listing names none.
+     */
+    language(): string | undefined {
+        return this.#of.language;
+    }
+
     /** When it was made, where the forge says. */
     created(): Moment | undefined {
         return this.#of.created;
@@ -161,21 +180,35 @@ export class OwnedRepository {
     updated(): Moment | undefined {
         return this.#of.updated;
     }
+
+    /**
+     * When a commit was last pushed to it, where the forge says: GitHub's last push, and GitLab's
+     * last activity, a push or any other change; Forgejo says none.
+     */
+    pushed(): Moment | undefined {
+        return this.#of.pushed;
+    }
 }
 
 /**
- * The query of one page of a GitHub organization's or user's repositories, those it owns alone, by
- * name, each with its topics: the 20 GitHub lets a repository have, all of them.
+ * The query of one page of a GitHub organization's or user's repositories, those it owns alone, in
+ * the order `$order` asks, each with its topics: the 20 GitHub lets a repository have, all of them.
  */
 const GITHUB_QUERY =
-    'query($login: String!, $first: Int!, $after: String) { owner: repositoryOwner(login: $login) { repositories(first: $first, after: $after, ownerAffiliations: [OWNER], orderBy: { field: NAME, direction: ASC }) { nodes { databaseId name nameWithOwner description url visibility isArchived isFork defaultBranchRef { name } repositoryTopics(first: 20) { nodes { topic { name } } } createdAt updatedAt } pageInfo { hasNextPage endCursor } } } }';
+    'query($login: String!, $first: Int!, $after: String, $order: RepositoryOrder!) { owner: repositoryOwner(login: $login) { repositories(first: $first, after: $after, ownerAffiliations: [OWNER], orderBy: $order) { nodes { databaseId name nameWithOwner description url visibility isArchived isFork isTemplate primaryLanguage { name } defaultBranchRef { name } repositoryTopics(first: 20) { nodes { topic { name } } } createdAt updatedAt pushedAt } pageInfo { hasNextPage endCursor } } } }';
 
 /**
- * The query of one page of a GitLab group's or user's projects, in the order GitLab lists them,
- * those of its subgroups too where `$subgroups` says.
+ * The query of one page of a GitLab group's or user's projects, in the order `$sort` asks, or
+ * GitLab's own where it is `null`, those of its subgroups too where `$subgroups` says.
  */
 const GITLAB_QUERY =
-    'query($login: ID!, $first: Int!, $after: String, $subgroups: Boolean!) { owner: namespace(fullPath: $login) { repositories: projects(first: $first, after: $after, includeSubgroups: $subgroups) { nodes { id path fullPath description webUrl visibility archived forkedFrom { id } repository { rootRef } topics createdAt updatedAt } pageInfo { hasNextPage endCursor } } } }';
+    'query($login: ID!, $first: Int!, $after: String, $subgroups: Boolean!, $sort: NamespaceProjectSort) { owner: namespace(fullPath: $login) { repositories: projects(first: $first, after: $after, includeSubgroups: $subgroups, sort: $sort) { nodes { id path fullPath description webUrl visibility archived forkedFrom { id } repository { rootRef } topics createdAt updatedAt lastActivityAt } pageInfo { hasNextPage endCursor } } } }';
+
+/**
+ * GitHub's `orderBy` of its repositories by name, the order its listing asks for unless asked
+ * otherwise.
+ */
+const BY_NAME = { field: 'NAME', direction: 'ASC' };
 
 /** What a GitLab project's global id is written after. */
 const GLOBAL_ID = 'gid://gitlab/Project/';
@@ -196,8 +229,11 @@ interface Written {
     readonly fork: boolean;
     readonly defaultBranch: string | undefined;
     readonly topics: readonly string[];
+    readonly template: boolean;
+    readonly language: string | undefined;
     readonly created: string | undefined;
     readonly updated: string | undefined;
+    readonly pushed: string | undefined;
 }
 
 /** The texts the list `name` holds, none where it is not written or is `null`. */
@@ -210,6 +246,7 @@ function textsIn(found: Members, name: string): string[] {
 function hubWritten(node: Node): Written {
     const found = members(node);
     const branch = maybe(found, 'defaultBranchRef');
+    const language = maybe(found, 'primaryLanguage');
     const topics = items(needed(members(needed(found, 'repositoryTopics')), 'nodes'));
     return {
         id: number(found, 'databaseId'),
@@ -222,8 +259,11 @@ function hubWritten(node: Node): Written {
         fork: needFlag(found, 'isFork'),
         defaultBranch: branch === undefined ? undefined : text(members(branch), 'name'),
         topics: topics.map((topic) => text(members(needed(members(topic), 'topic')), 'name')),
+        template: flag(found, 'isTemplate'),
+        language: language === undefined ? undefined : text(members(language), 'name'),
         created: maybeText(found, 'createdAt'),
         updated: maybeText(found, 'updatedAt'),
+        pushed: maybeText(found, 'pushedAt'),
     };
 }
 
@@ -243,8 +283,11 @@ function labWritten(node: Node): Written {
         defaultBranch:
             repository === undefined ? undefined : maybeText(members(repository), 'rootRef'),
         topics: textsIn(found, 'topics'),
+        template: false,
+        language: undefined,
         created: maybeText(found, 'createdAt'),
         updated: maybeText(found, 'updatedAt'),
+        pushed: maybeText(found, 'lastActivityAt'),
     };
 }
 
@@ -270,8 +313,11 @@ function made(read: Written): OwnedRepository {
         fork: read.fork,
         defaultBranch: read.defaultBranch,
         topics: read.topics,
+        template: read.template,
+        language: read.language,
         created: atAny(read.created),
         updated: atAny(read.updated),
+        pushed: atAny(read.pushed),
     });
 }
 
@@ -321,6 +367,8 @@ function joRepository(node: Node): OwnedRepository {
         fork: flag(found, 'fork'),
         defaultBranch: given(maybeText(found, 'default_branch')),
         topics: textsIn(found, 'topics'),
+        template: maybeFlag(found, 'template') ?? false,
+        language: given(maybeText(found, 'language')),
         created: maybeText(found, 'created_at'),
         updated: maybeText(found, 'updated_at'),
     };
@@ -328,6 +376,7 @@ function joRepository(node: Node): OwnedRepository {
         ...read,
         created: atAny(read.created),
         updated: atAny(read.updated),
+        pushed: undefined,
     });
 }
 
@@ -349,14 +398,14 @@ export function repositories(owner: Owner): Listing<OwnedRepository> {
     if (forge === 'github') {
         return Listing.graphed(api, {
             query: GITHUB_QUERY,
-            variables: { login: owner.login(), first, after: null },
+            variables: { login: owner.login(), first, after: null, order: BY_NAME },
             read: page,
         });
     }
     if (forge === 'gitlab') {
         return Listing.graphed(api, {
             query: GITLAB_QUERY,
-            variables: { login: owner.login(), first, after: null, subgroups: false },
+            variables: { login: owner.login(), first, after: null, subgroups: false, sort: null },
             read: page,
         });
     }

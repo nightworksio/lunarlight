@@ -22,7 +22,7 @@ import { SecretText } from '@nightworksio/lunarlight-secret';
 
 import type { Api } from './api.ts';
 import { checked } from './answer.ts';
-import type { Members } from './body.ts';
+import type { Members, Sent } from './body.ts';
 import { ForgeError } from './error.ts';
 import type { Forge, Limits } from './forge.ts';
 import type { Page, Weighed } from './account.ts';
@@ -344,6 +344,22 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
             return this;
         }
         const variables = { ...read.variables, subgroups: true };
+        return new Listing(this.#api, this.#first, { ...read, variables }, this.#polling);
+    }
+
+    /**
+     * The same listing, its GraphQL query asked with `value` as its variable `name`, where the query
+     * names that variable: a listing whose query does not, or that is no GraphQL connection, is the
+     * same listing.
+     *
+     * @internal
+     */
+    varied(name: string, value: Sent): Listing<T> {
+        const read = this.#read;
+        if (typeof read === 'function' || !(name in read.variables)) {
+            return this;
+        }
+        const variables = { ...read.variables, [name]: value };
         return new Listing(this.#api, this.#first, { ...read, variables }, this.#polling);
     }
 
