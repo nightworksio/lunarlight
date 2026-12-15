@@ -1,0 +1,297 @@
+use std::sync::{Arc, Mutex};
+use std::task::Poll;
+
+use http::Request;
+use lunarlight_moth::{App, Connection, Upgrade};
+use lunarlight_port::{Boxed, poll_once};
+use lunarlight_socket::DynWebSocket;
+use tokio::io::{DuplexStream, duplex};
+use tokio::time::Instant;
+
+use super::*;
+
+/// The key the tests' client masks its frames with.
+const KEY: [u8; 4] = [7, 1, 8, 2];
+
+/// What the tests' work heard, each as its `Debug` shows it.
+type Heard = Arc<Mutex<Vec<String>>>;
+
+/// The socket a route upgraded to, reading at most `most` bytes of a
+/// message, whose work is `work`.
+fn accepted<F, Fut>(most: usize, work: F) -> Accepted
+where
+    F: FnOnce(Box<dyn DynWebSocket>) -> Fut + Clone + Send + Sync + 'static,
+    Fut: Future<Output = ()> + Send + 'static,
+{
+    let app = App::new(())
+        .socket("/socket", move |upgrade: Upgrade| {
+            let work = work.clone();
+            async move { upgrade.at_most(most).on(work) }
+        })
+        .unwrap();
+    let request = Request::get("/socket")
+        .header("upgrade", "websocket")
+        .header("connection", "Upgrade")
+        .header("sec-websocket-key", "dGhlIHNhbXBsZSBub25jZQ==")
+        .header("sec-websocket-version", "13")
+        .body(Vec::new())
+        .unwrap();
+    let Poll::Ready(mut response) = poll_once(app.answer(request)) else {
+        panic!("a handler that answers at once answers when first polled");
+    };
+    match Connection::taken(&mut response) {
+        Some(Connection::Socket(accepted)) => accepted,
+        other => panic!("no socket: {other:?}"),
+    }
+}
+
+/// Work that echoes each message it receives and notes everything else,
+/// until a receive answers a close or fails.
+fn echoing(
+    heard: &Heard,
+) -> impl FnOnce(Box<dyn DynWebSocket>) -> Boxed<'static, ()> + Clone + Send + Sync + 'static {
+    let heard = Arc::clone(heard);
+    move |mut socket: Box<dyn DynWebSocket>| {
+        Box::pin(async move {
+            loop {
+                let received = socket.receive().await;
+                heard.lock().unwrap().push(format!("{received:?}"));
+                match received {
+                    Ok(Received::Text(text)) => {
+                        socket.send(SecretText::plain(text)).await.unwrap();
+                    }
+                    Ok(Received::Binary(bytes)) => socket.send_binary(bytes).await.unwrap(),
+                    Ok(Received::Heard) => {}
+                    _ => return,
+                }
+            }
+        })
+    }
+}
+
+/// The client's side of a socket.
+struct Client {
+    io: DuplexStream,
+    frames: Frames,
+}
+
+impl Client {
+    /// Sends `payload` as a frame of `opcode`, masked as a client masks it.
+    async fn send(&mut self, opcode: Opcode, payload: &[u8]) {
+        let framed = lunarlight_socket::frame::frame(opcode, payload, KEY).unwrap();
+        self.io.write_all(&framed).await.unwrap();
+    }
+
+    /// The next frame the server sent; nothing once its connection ended.
+    async fn next(&mut self) -> Option<Arrived> {
+        loop {
+            if let Some(arrived) = self.frames.arrived() {
+                return Some(arrived.unwrap());
+            }
+            let read = self.io.read(self.frames.space()).await.unwrap();
+            if read == 0 {
+                return None;
+            }
+            self.frames.filled(read);
+        }
+    }
+}
+
+/// A socket run over one end of a pipe whose other end is the client's,
+/// and the sender that tells it the process stops.
+fn opened(accepted: Accepted) -> (Client, watch::Sender<bool>, tokio::task::JoinHandle<()>) {
+    let (server, client) = duplex(64 << 10);
+    let (stopping, told) = watch::channel(false);
+    let running = tokio::spawn(run(server, accepted, told, SecretText::plain("/socket")));
+    let client = Client {
+        io: client,
+        frames: Frames::new(1 << 20),
+    };
+    (client, stopping, running)
+}
+
+#[tokio::test]
+async fn a_message_is_read_as_the_work_asks_and_a_close_is_answered_in_kind() {
+    let heard = Heard::default();
+    let (mut client, _stopping, running) = opened(accepted(64, echoing(&heard)));
+    client.send(Opcode::Text, b"hello").await;
+    assert_eq!(client.next().await, Some(Arrived::Text("hello".to_owned())));
+    client.send(Opcode::Binary, &[1, 2, 3]).await;
+    assert_eq!(client.next().await, Some(Arrived::Binary(vec![1, 2, 3])));
+    client.send(Opcode::Close, &1000_u16.to_be_bytes()).await;
+    assert_eq!(client.next().await, Some(Arrived::Close(Some(1000))));
+    running.await.unwrap();
+    assert_eq!(
+        client.next().await,
+        None,
+        "the server let the connection go"
+    );
+    assert_eq!(
+        *heard.lock().unwrap(),
+        [
+            "Ok(Text(5 bytes))",
+            "Ok(Binary(3 bytes))",
+            "Ok(Closed(1000))"
+        ]
+    );
+}
+
+#[tokio::test]
+async fn a_ping_is_answered_with_a_pong_of_what_it_carried() {
+    let heard = Heard::default();
+    let (mut client, _stopping, _running) = opened(accepted(64, echoing(&heard)));
+    client.send(Opcode::Ping, b"are you there").await;
+    assert_eq!(client.next().await, Some(Arrived::Pong));
+    client.send(Opcode::Text, b"yes").await;
+    assert_eq!(client.next().await, Some(Arrived::Text("yes".to_owned())));
+    assert_eq!(heard.lock().unwrap()[0], "Ok(Heard)");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_silent_client_is_pinged_and_let_go_of_once_it_answers_none() {
+    let heard = Heard::default();
+    let (mut client, _stopping, running) = opened(accepted(64, echoing(&heard)));
+    let began = Instant::now();
+    assert!(matches!(client.next().await, Some(Arrived::Ping(_))));
+    assert_eq!(began.elapsed(), PING);
+    running.await.unwrap();
+    assert!(began.elapsed() >= PING.saturating_mul(2));
+    let heard = heard.lock().unwrap();
+    assert!(heard[0].contains("answered no ping"), "{heard:?}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_client_that_answers_a_ping_is_kept() {
+    let heard = Heard::default();
+    let (mut client, _stopping, _running) = opened(accepted(64, echoing(&heard)));
+    for _ in 0..3 {
+        assert!(matches!(client.next().await, Some(Arrived::Ping(_))));
+        client.send(Opcode::Pong, &[]).await;
+    }
+    client.send(Opcode::Text, b"still here").await;
+    assert_eq!(
+        client.next().await,
+        Some(Arrived::Text("still here".to_owned()))
+    );
+    assert!(
+        heard
+            .lock()
+            .unwrap()
+            .iter()
+            .all(|one| one.starts_with("Ok("))
+    );
+}
+
+#[tokio::test]
+async fn a_message_longer_than_the_route_takes_closes_the_socket_with_1009() {
+    let heard = Heard::default();
+    let (mut client, _stopping, running) = opened(accepted(8, echoing(&heard)));
+    client.send(Opcode::Text, b"nine byte").await;
+    assert_eq!(client.next().await, Some(Arrived::Close(Some(1009))));
+    client.send(Opcode::Close, &1009_u16.to_be_bytes()).await;
+    running.await.unwrap();
+    assert_eq!(*heard.lock().unwrap(), ["Ok(Closed(1009))"]);
+}
+
+#[tokio::test]
+async fn a_frame_a_client_did_not_mask_closes_the_socket_with_1002() {
+    let heard = Heard::default();
+    let (mut client, _stopping, running) = opened(accepted(64, echoing(&heard)));
+    let bare = unmasked(Opcode::Text, b"bare").unwrap();
+    client.io.write_all(&bare).await.unwrap();
+    assert_eq!(client.next().await, Some(Arrived::Close(Some(1002))));
+    client.send(Opcode::Close, &1002_u16.to_be_bytes()).await;
+    running.await.unwrap();
+    let heard = heard.lock().unwrap();
+    assert!(heard[0].starts_with("Err("), "{heard:?}");
+}
+
+#[tokio::test]
+async fn the_process_stopping_closes_the_socket_with_1001_as_the_work_waits() {
+    let heard = Heard::default();
+    let (mut client, stopping, running) = opened(accepted(64, echoing(&heard)));
+    client.send(Opcode::Text, b"one").await;
+    assert_eq!(client.next().await, Some(Arrived::Text("one".to_owned())));
+    stopping.send_replace(true);
+    assert_eq!(client.next().await, Some(Arrived::Close(Some(1001))));
+    client.send(Opcode::Close, &1001_u16.to_be_bytes()).await;
+    running.await.unwrap();
+    assert_eq!(heard.lock().unwrap()[1], "Ok(Closed(1001))");
+}
+
+#[tokio::test]
+async fn work_that_sends_as_the_process_stops_is_told_the_socket_closed() {
+    let failed = Heard::default();
+    let noted = Arc::clone(&failed);
+    let (go_on, waiting) = tokio::sync::oneshot::channel::<()>();
+    let waiting = Arc::new(Mutex::new(Some(waiting)));
+    let work = move |mut socket: Box<dyn DynWebSocket>| {
+        let (noted, waiting) = (Arc::clone(&noted), Arc::clone(&waiting));
+        async move {
+            socket.send(SecretText::plain("tick")).await.unwrap();
+            let waited = waiting.lock().unwrap().take();
+            if let Some(waited) = waited {
+                waited.await.ok();
+            }
+            let sent = socket.send(SecretText::plain("tock")).await;
+            noted.lock().unwrap().push(format!("{:?}", sent.is_err()));
+        }
+    };
+    let (mut client, stopping, running) = opened(accepted(64, work));
+    assert_eq!(client.next().await, Some(Arrived::Text("tick".to_owned())));
+    stopping.send_replace(true);
+    go_on.send(()).unwrap();
+    assert_eq!(client.next().await, Some(Arrived::Close(Some(1001))));
+    client.send(Opcode::Close, &1001_u16.to_be_bytes()).await;
+    running.await.unwrap();
+    assert_eq!(*failed.lock().unwrap(), ["true"]);
+}
+
+#[tokio::test]
+async fn work_that_ends_closes_its_socket_with_1000_and_hears_the_client_close() {
+    let work = |mut socket: Box<dyn DynWebSocket>| async move {
+        socket.send(SecretText::plain("bye")).await.unwrap();
+    };
+    let (mut client, _stopping, running) = opened(accepted(64, work));
+    assert_eq!(client.next().await, Some(Arrived::Text("bye".to_owned())));
+    assert_eq!(client.next().await, Some(Arrived::Close(Some(1000))));
+    client.send(Opcode::Close, &1000_u16.to_be_bytes()).await;
+    running.await.unwrap();
+    assert_eq!(client.next().await, None);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_client_that_never_closes_in_turn_is_let_go_of_after_closing() {
+    let work = |mut socket: Box<dyn DynWebSocket>| async move {
+        socket.close(4000).await;
+    };
+    let (mut client, _stopping, running) = opened(accepted(64, work));
+    let began = Instant::now();
+    assert_eq!(client.next().await, Some(Arrived::Close(Some(4000))));
+    running.await.unwrap();
+    assert_eq!(began.elapsed(), CLOSING);
+    assert_eq!(client.next().await, None);
+}
+
+#[tokio::test]
+async fn work_that_hands_its_socket_on_has_it_closed_once_it_is_let_go_of() {
+    let (kept, keeping) = tokio::sync::oneshot::channel::<Box<dyn DynWebSocket>>();
+    let kept = Arc::new(Mutex::new(Some(kept)));
+    let work = move |socket: Box<dyn DynWebSocket>| {
+        let kept = Arc::clone(&kept);
+        async move {
+            if let Some(kept) = kept.lock().unwrap().take() {
+                kept.send(socket).ok();
+            }
+        }
+    };
+    let (mut client, _stopping, running) = opened(accepted(64, work));
+    let mut socket = keeping.await.unwrap();
+    socket.send(SecretText::plain("later")).await.unwrap();
+    assert_eq!(client.next().await, Some(Arrived::Text("later".to_owned())));
+    assert!(!running.is_finished());
+    drop(socket);
+    assert_eq!(client.next().await, Some(Arrived::Close(Some(1000))));
+    client.send(Opcode::Close, &[]).await;
+    running.await.unwrap();
+}

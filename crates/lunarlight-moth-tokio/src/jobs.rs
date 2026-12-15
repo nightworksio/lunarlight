@@ -7,7 +7,7 @@ use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
 use lunarlight_clock::{Clock, Timer};
-use lunarlight_moth::{App, Level};
+use lunarlight_moth::{App, Hold, Level};
 use lunarlight_port::{Raced, first};
 use lunarlight_schedule::Schedule;
 
@@ -34,8 +34,8 @@ const LONGEST_WAIT: Duration = Duration::from_secs(60);
 /// behind does not run over and over to catch up. The application logs
 /// that a run ran or failed; a run that panics is noted here, as the
 /// application never learns of it, and the next runs at its instant.
-pub(crate) async fn run<C, K, T>(
-    app: &Arc<App<C>>,
+pub(crate) async fn run<C, H, K, T>(
+    app: &Arc<App<C, H>>,
     name: &str,
     schedule: &Schedule,
     clock: &K,
@@ -44,6 +44,7 @@ pub(crate) async fn run<C, K, T>(
     notes: &Notes,
 ) where
     C: Send + Sync + 'static,
+    H: Hold,
     K: Clock,
     T: Timer,
 {

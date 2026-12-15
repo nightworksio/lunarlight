@@ -7,6 +7,8 @@ use http::{HeaderMap, HeaderValue, StatusCode};
 use lunarlight_moth::{Limits, Stage};
 use lunarlight_port::poll_once;
 
+use tokio::sync::watch;
+
 use super::*;
 
 /// Why a test's body could not be read.
@@ -65,6 +67,12 @@ impl Body for Frames {
 /// Nothing read yet of a body held to `most`, with no length announced.
 fn limited(most: Option<usize>) -> Taken {
     Taken::new(most, &HeaderMap::new())
+}
+
+/// What carries on the answers of a connection: these hold none, so
+/// whether the process stops is never asked.
+fn carrying() -> Carrying {
+    Carrying::new(watch::channel(false).1, Notes::new())
 }
 
 /// What `future`, which waits for nothing, answers.
@@ -133,14 +141,14 @@ fn posted<B>(body: B, headers: &[(&'static str, &str)]) -> Request<B> {
 }
 
 /// The status of `response` and its body, read whole.
-fn opened(response: Response<Whole>) -> (StatusCode, Vec<u8>) {
+fn opened(response: Response<Sent>) -> (StatusCode, Vec<u8>) {
     let status = response.status();
     let (body, _) = now(read_whole(response.into_body()));
     (status, body)
 }
 
 /// The bytes of `body`, and how many frames held them.
-async fn read_whole(body: Whole) -> (Vec<u8>, usize) {
+async fn read_whole(body: Sent) -> (Vec<u8>, usize) {
     let mut body = pin!(body);
     let (mut bytes, mut frames) = (Vec::new(), 0_usize);
     while let Some(frame) = poll_fn(|context| body.as_mut().poll_frame(context)).await {
@@ -154,7 +162,7 @@ async fn read_whole(body: Whole) -> (Vec<u8>, usize) {
 fn a_body_within_the_limit_is_handed_to_the_application() {
     let app = echo(5);
     let (body, _) = Frames::of(&["ab", "cde"]);
-    let (status, echoed) = opened(now(respond(&app, posted(body, &[]))));
+    let (status, echoed) = opened(now(respond(&app, posted(body, &[]), &carrying())));
     assert_eq!(status, StatusCode::OK);
     assert_eq!(echoed, b"abcde");
 }
@@ -163,7 +171,7 @@ fn a_body_within_the_limit_is_handed_to_the_application() {
 fn a_body_past_the_limit_is_refused_by_the_application() {
     let app = echo(5);
     let (body, asked) = Frames::of(&["abc", "def", "ghi"]);
-    let response = now(respond(&app, posted(body, &[])));
+    let response = now(respond(&app, posted(body, &[]), &carrying()));
     assert_eq!(response.status(), StatusCode::PAYLOAD_TOO_LARGE);
     assert!(response.headers().contains_key("x-request-id"));
     assert_eq!(asked.load(Ordering::SeqCst), 2);
@@ -173,7 +181,11 @@ fn a_body_past_the_limit_is_refused_by_the_application() {
 fn a_body_announced_past_the_limit_is_not_read_and_is_refused() {
     let app = echo(5);
     let (body, asked) = Frames::of(&["abcdef"]);
-    let response = now(respond(&app, posted(body, &[("content-length", "6")])));
+    let response = now(respond(
+        &app,
+        posted(body, &[("content-length", "6")]),
+        &carrying(),
+    ));
     assert_eq!(response.status(), StatusCode::PAYLOAD_TOO_LARGE);
     assert_eq!(asked.load(Ordering::SeqCst), 0);
 }
@@ -183,7 +195,7 @@ fn a_body_of_an_application_without_a_limit_is_read_whole() {
     let app = echo(5).without(Stage::BodyLimit);
     let (body, _) = Frames::of(&["abc", "def", "ghi"]);
     let request = posted(body, &[("content-length", "9")]);
-    let (status, echoed) = opened(now(respond(&app, request)));
+    let (status, echoed) = opened(now(respond(&app, request, &carrying())));
     assert_eq!(status, StatusCode::OK);
     assert_eq!(echoed, b"abcdefghi");
 }
@@ -200,7 +212,7 @@ fn a_body_that_cannot_be_read_is_answered_400_and_reaches_no_handler() {
         .unwrap();
     let frames = VecDeque::from([Ok(Frame::data(Bytes::from_static(b"half"))), Err(Cut)]);
     let (body, _) = Frames::framed(frames);
-    let response = now(respond(&app, posted(body, &[])));
+    let response = now(respond(&app, posted(body, &[]), &carrying()));
     assert_eq!(response.status(), StatusCode::BAD_REQUEST);
     assert!(response.body().is_end_stream());
     assert_eq!(reached.load(Ordering::SeqCst), 0);
@@ -208,11 +220,11 @@ fn a_body_that_cannot_be_read_is_answered_400_and_reaches_no_handler() {
 
 #[test]
 fn a_whole_body_is_one_frame_of_its_exact_length() {
-    let body = Whole::new(b"hello".to_vec());
+    let body = Sent::whole(b"hello".to_vec());
     assert!(!body.is_end_stream());
     assert_eq!(body.size_hint().exact(), Some(5));
     assert_eq!(now(read_whole(body)), (b"hello".to_vec(), 1));
-    let empty = Whole::new(Vec::new());
+    let empty = Sent::whole(Vec::new());
     assert!(empty.is_end_stream());
     assert_eq!(empty.size_hint().exact(), Some(0));
     assert_eq!(now(read_whole(empty)), (Vec::new(), 0));

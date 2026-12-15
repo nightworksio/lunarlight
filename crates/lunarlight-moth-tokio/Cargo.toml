@@ -16,9 +16,9 @@ http.workspace = true
 # The server of a connection, in HTTP/1.1 and HTTP/2, and its bodies.
 hyper = { workspace = true, features = ["http1", "http2", "server"] }
 # The bridge from tokio's connections and timer to `hyper`'s, HTTP/1.1 or
-# HTTP/2 chosen by a connection's first bytes, and a stop that lets each
-# connection finish.
-hyper-util = { workspace = true, features = ["server-auto", "server-graceful", "tokio"] }
+# HTTP/2 chosen by a connection's first bytes, a connection handed back
+# once it is upgraded, and a stop that lets each connection finish.
+hyper-util = { workspace = true, features = ["server-auto", "tokio"] }
 # The time a scheduled job is due at and a queue's message is claimed by,
 # and the wait a job's runs and the queues' polls are paced by.
 lunarlight-clock.workspace = true
@@ -31,8 +31,11 @@ lunarlight-egress-tokio.workspace = true
 # The files port, over a directory of the machine.
 lunarlight-files.workspace = true
 lunarlight-files-std.workspace = true
-# The application served, and its scheduled jobs, which this host fires.
-lunarlight-moth = { workspace = true, features = ["schedule"] }
+# The error a WebSocket's work is told its socket broke off with.
+lunarlight-http.workspace = true
+# The application served, its scheduled jobs, which this host fires, and
+# the streams of events and WebSockets it holds open.
+lunarlight-moth = { workspace = true, features = ["schedule", "socket", "sse"] }
 # The application's consumers, handed the messages polled from a table of
 # the database.
 lunarlight-moth-queue.workspace = true
@@ -47,13 +50,16 @@ lunarlight-redact.workspace = true
 lunarlight-schedule.workspace = true
 # A database's address, which may hold a password.
 lunarlight-secret.workspace = true
+# A WebSocket's frames, read from a client and written to it, and the port
+# its work is handed it through.
+lunarlight-socket.workspace = true
 # The ports a database is handed to an application through.
 lunarlight-store.workspace = true
 lunarlight-store-postgres.workspace = true
 lunarlight-store-sqlite.workspace = true
-# The listener, the tasks beside it, the signals a process stops on, and
-# the timer.
-tokio = { workspace = true, features = ["net", "rt", "signal", "sync", "time"] }
+# The listener, the tasks beside it, the signals a process stops on, the
+# timer, and the reads and writes of a WebSocket's connection.
+tokio = { workspace = true, features = ["io-util", "net", "rt", "signal", "sync", "time"] }
 
 [dev-dependencies]
 # A client of HTTP/1.1 and one of HTTP/2, which no code of this crate's
@@ -71,6 +77,8 @@ lunarlight-json.workspace = true
 lunarlight-moth = { workspace = true, features = ["limit"] }
 # The rate limits' buckets, kept in the database the host opened.
 lunarlight-store = { workspace = true, features = ["limit"] }
+# The events the tests' streams are handed.
+lunarlight-sse.workspace = true
 # The fakes: a clock and its timer, a directory of a test's own, and the
 # suite every implementation of the files port passes.
 lunarlight-testkit = { workspace = true, features = ["clock", "files", "schedule"] }

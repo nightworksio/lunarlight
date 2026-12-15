@@ -58,6 +58,16 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
   first bytes say, in plain text: TLS is the proxy's in front of the
   process. A client that never finishes its request's head is let go of
   after thirty seconds.
+- **It holds a connection open** for a route of `App::events` or
+  `App::socket`, so it serves an `App<C, Held>` as it serves any other.
+  A stream of events is written as its publishers hand it events, on
+  tokio's timer, with a comment line each heartbeat it is quiet. A
+  request upgraded to a WebSocket is served on over its connection in
+  HTTP/1.1: its work reads a message as it asks for one, so a client
+  that sends faster is held back by the connection's own window; a ping
+  is answered as it is read, a client silent for `lunarlight_moth::PING`
+  is pinged and one silent as long again is let go of, and a message
+  longer than the route takes closes the socket with `1009`.
 - **It fires the application's scheduled jobs**, those of
   `App::schedule`, each at the instants its schedule fires, read on the
   machine's wall clock once a minute at least, so that a clock set right
@@ -70,9 +80,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 - **It stops when it is told,** by `SIGTERM` or ctrl-c: no connection is
   accepted after, no job or poll begins, and the requests, the jobs and
   the poll under way are given the configuration's grace before they are
-  cut. What the application keeps to do once it has answered, such as
-  spans to send, is done after, for at most five seconds more: a process
-  takes up to its grace and five seconds to stop.
+  cut; a stream of events ends, and a WebSocket is closed with `1001`,
+  which its work hears as it next receives. What the application keeps
+  to do once it has answered, such as spans to send, is done after, for
+  at most five seconds more: a process takes up to its grace and five
+  seconds to stop.
 - **It keeps files below a directory**, through `lunarlight-files-std`,
   which follows no link on the way and lands each write whole. Each call
   is done on tokio's threads for blocking work, so a disk's wait holds no
@@ -104,8 +116,9 @@ a `Response` back into its own, and gives the application what its host
 has. It is the one kind of Moth crate that names a runtime: its row in
 the architecture table lists `http`, `hyper`, `hyper-util` and `tokio`,
 `hyper-util` for the bridge from tokio's connections to `hyper`'s, the
-choice of HTTP/1.1 or HTTP/2 by a connection's first bytes, and a stop
-that lets each connection finish. It names `moth`, `moth-queue`, whose
+choice of HTTP/1.1 or HTTP/2 by a connection's first bytes, a
+connection handed back once it is upgraded, and a stop that lets each
+connection finish. It names `moth`, `moth-queue`, whose
 queues it polls, and the kit's native adapters, `files-std` among them.
 
 ## Moth

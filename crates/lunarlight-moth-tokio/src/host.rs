@@ -12,7 +12,7 @@ use lunarlight_egress::Egress;
 use lunarlight_egress_reqwest::ReqwestHttp;
 use lunarlight_egress_tokio::{Native, SystemResolver};
 use lunarlight_files_std::Directory;
-use lunarlight_moth::{App, Level, Line};
+use lunarlight_moth::{App, Hold, Level, Line};
 use lunarlight_moth_queue::{Queues, SqlQueue};
 use lunarlight_rand::SystemRandom;
 use lunarlight_redact::Redactor;
@@ -221,7 +221,10 @@ impl Host {
     /// [`HostError::Signal`] where the signals cannot be listened for,
     /// [`HostError::Bind`] where the address cannot be, and as
     /// [`Host::serve_on`] says.
-    pub async fn serve<C: Send + Sync + 'static>(self, app: App<C>) -> Result<(), HostError> {
+    pub async fn serve<C: Send + Sync + 'static, K: Hold>(
+        self,
+        app: App<C, K>,
+    ) -> Result<(), HostError> {
         let signalled = serve::signalled().map_err(HostError::Signal)?;
         let listener = TcpListener::bind(self.config.listen)
             .await
@@ -241,7 +244,11 @@ impl Host {
     /// connection is served in HTTP/1.1 or HTTP/2 as its first bytes say,
     /// in plain text: TLS is the proxy's in front of the process. Each
     /// request's body is read within the application's limit and the
-    /// request handed to `App::answer`.
+    /// request handed to `App::answer`. A stream of events is written as
+    /// its publishers hand it events, and a request upgraded to a
+    /// WebSocket is served on over its connection in HTTP/1.1: a client
+    /// in HTTP/2 opens one over a connection of HTTP/1.1, as a browser
+    /// does where a server offers no WebSocket over HTTP/2.
     ///
     /// Once `stop` is done, no connection is accepted, no job or poll
     /// begins, and the requests, the jobs and the poll under way are given
@@ -254,9 +261,9 @@ impl Host {
     /// [`HostError::Start`] where the application did not start, a step
     /// that laid the queues' table out among those it names; nothing is
     /// served then.
-    pub async fn serve_on<C: Send + Sync + 'static>(
+    pub async fn serve_on<C: Send + Sync + 'static, K: Hold>(
         self,
-        app: App<C>,
+        app: App<C, K>,
         listener: TcpListener,
         stop: impl Future<Output = ()>,
     ) -> Result<(), HostError> {

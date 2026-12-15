@@ -1,6 +1,7 @@
 //! The connections a native process accepts, each served by `hyper` in
-//! HTTP/1.1 or HTTP/2, and its stop: no connection accepted after it, and
-//! the work under way given its grace.
+//! HTTP/1.1 or HTTP/2, a connection upgraded to a WebSocket carried on
+//! past its answer, and its stop: no connection accepted after it, and the
+//! work under way given its grace.
 
 use std::convert::Infallible;
 use std::future::Future;
@@ -16,15 +17,14 @@ use hyper::body::Incoming;
 use hyper::service::service_fn;
 use hyper_util::rt::{TokioExecutor, TokioIo};
 use hyper_util::server::conn::auto::Builder;
-use hyper_util::server::graceful::GracefulShutdown;
-use lunarlight_moth::{App, Level, Peer, Then};
+use lunarlight_moth::{App, Hold, Level, Peer, Then};
 use lunarlight_port::{Raced, first};
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::watch;
 use tokio::task::JoinSet;
 
-use crate::body::respond;
+use crate::body::{Carrying, respond};
 use crate::notes::Notes;
 use crate::task::{isolated, stopped};
 
@@ -82,14 +82,15 @@ pub(crate) struct Background {
 /// A connection that is asked to stop answers the requests under way and
 /// no other: an idle one closes at once, one in HTTP/1.1 closes after its
 /// answer, and one in HTTP/2 says so to its client and finishes its
-/// streams.
+/// streams. A stream of events ends, and a WebSocket is closed with
+/// `1001`, which its work hears as it next receives.
 ///
 /// The work `app` does once it has answered is done each second, beside
 /// the connections, and once more as the process stops, for all that is
 /// held: after the work under way is done or its grace is spent, for at
 /// most [`LAST`].
-pub(crate) async fn serve<C, L>(
-    app: Arc<App<C>>,
+pub(crate) async fn serve<C, K, L>(
+    app: Arc<App<C, K>>,
     mut listener: L,
     stop: impl Future<Output = ()>,
     mut background: Background,
@@ -97,10 +98,10 @@ pub(crate) async fn serve<C, L>(
     notes: &Notes,
 ) where
     C: Send + Sync + 'static,
+    K: Hold,
     L: Listener,
 {
     let builder = builder();
-    let graceful = GracefulShutdown::new();
     let mut connections = JoinSet::new();
     let mut after = JoinSet::new();
     after.spawn(afterwards(
@@ -116,25 +117,41 @@ pub(crate) async fn serve<C, L>(
             Raced::Other(Ok((stream, client))) => {
                 let app = Arc::clone(&app);
                 let peer = client.map(Peer::new);
+                let told = background.stopping.subscribe();
+                let carrying = Carrying::new(told.clone(), notes.clone());
+                let carried = carrying.clone();
                 let service = service_fn(move |mut request: Request<Incoming>| {
-                    let app = Arc::clone(&app);
+                    let (app, carrying) = (Arc::clone(&app), carrying.clone());
                     if let Some(peer) = peer {
                         request.extensions_mut().insert(peer);
                     }
                     hosted(&mut request);
-                    async move { Ok::<_, Infallible>(respond(&app, request).await) }
+                    async move { Ok::<_, Infallible>(respond(&app, request, &carrying).await) }
                 });
                 let connection = builder
-                    .serve_connection(TokioIo::new(stream), service)
+                    .serve_connection_with_upgrades(TokioIo::new(stream), service)
                     .into_owned();
-                let connection = graceful.watch(connection);
                 let notes = notes.clone();
                 connections.spawn(async move {
-                    if let Err(error) = connection.await {
+                    let mut connection = pin!(connection);
+                    let ended = match first(connection.as_mut(), stopped(told)).await {
+                        Raced::One(ended) => ended,
+                        Raced::Other(()) => {
+                            connection.as_mut().graceful_shutdown();
+                            connection.await
+                        }
+                    };
+                    if let Err(error) = ended {
                         notes.write(
                             Level::Debug,
                             &format!("a connection ended in an error: {error}"),
                         );
+                    }
+                    // A connection upgraded to a WebSocket is handed back
+                    // once its `101` is sent, and served on here, so that
+                    // the process's stop waits for it as for any other.
+                    if let Some(socket) = carried.socket() {
+                        socket.await;
                     }
                 });
             }
@@ -157,7 +174,6 @@ pub(crate) async fn serve<C, L>(
     background.stopping.send_replace(true);
     let tasks = &mut background.tasks;
     let drained = async {
-        graceful.shutdown().await;
         while connections.join_next().await.is_some() {}
         while tasks.join_next().await.is_some() {}
         while after.join_next().await.is_some() {}
@@ -199,8 +215,8 @@ pub(crate) async fn serve<C, L>(
 /// The work is asked for on a timer, not after each answer, so a process
 /// that answers many requests at once sends what they kept together; and
 /// once more as the process stops, by [`serve`], for all that is held.
-async fn afterwards<C: Send + Sync + 'static>(
-    app: Arc<App<C>>,
+async fn afterwards<C: Send + Sync + 'static, K: Hold>(
+    app: Arc<App<C, K>>,
     told: watch::Receiver<bool>,
     notes: Notes,
 ) {
@@ -218,7 +234,11 @@ async fn afterwards<C: Send + Sync + 'static>(
 /// alone, and is noted, and the next is asked for all the same. The work
 /// is asked for inside the task too, as what asks for it is a feature
 /// crate's code.
-async fn answered<C: Send + Sync + 'static>(app: &Arc<App<C>>, then: Then, notes: &Notes) {
+async fn answered<C: Send + Sync + 'static, K: Hold>(
+    app: &Arc<App<C, K>>,
+    then: Then,
+    notes: &Notes,
+) {
     let app = Arc::clone(app);
     let done = isolated(async move {
         if let Some(work) = app.afterwards(then) {
