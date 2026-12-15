@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/github-own-access-of-a-maintainer",
+  "input": {
+    "forge": "github",
+    "call": {
+      "own_access": {}
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"id\": 1, \"permissions\": {\"admin\": false, \"maintain\": true, \"push\": true, \"triage\": true, \"pull\": true}}"
+  },
+  "expect": {
+    "ok": "maintain"
+  }
+}

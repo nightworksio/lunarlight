@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/github-own-access-not-there",
+  "input": {
+    "forge": "github",
+    "call": {
+      "own_access": {}
+    },
+    "status": 404,
+    "headers": [],
+    "body": "{}"
+  },
+  "expect": {
+    "ok": null
+  }
+}

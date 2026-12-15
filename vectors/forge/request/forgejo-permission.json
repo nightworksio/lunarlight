@@ -1,0 +1,21 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-permission",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "permission": "octo"
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://codeberg.org/api/v1/repos/acme/app/collaborators/octo/permission",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

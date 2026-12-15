@@ -1,0 +1,19 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-member-access-of-a-developer",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "member_access": 42
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"id\": 42, \"username\": \"octo\", \"access_level\": 30}"
+  },
+  "expect": {
+    "ok": {
+      "level": "write",
+      "said": "30"
+    }
+  }
+}

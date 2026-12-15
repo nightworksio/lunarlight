@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/github-permission-not-a-collaborator",
+  "input": {
+    "forge": "github",
+    "call": {
+      "permission": "octo"
+    },
+    "status": 404,
+    "headers": [],
+    "body": "{}"
+  },
+  "expect": {
+    "ok": null
+  }
+}

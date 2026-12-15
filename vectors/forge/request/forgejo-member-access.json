@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-member-access",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "member_access": 42
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

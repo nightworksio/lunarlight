@@ -1,0 +1,19 @@
+{
+  "component": "forge",
+  "case": "answer/github-permission-of-a-custom-role",
+  "input": {
+    "forge": "github",
+    "call": {
+      "permission": "octo"
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"permission\": \"write\", \"role_name\": \"release-manager\", \"user\": {\"login\": \"octo\", \"permissions\": {\"admin\": false, \"maintain\": false, \"push\": true, \"triage\": true, \"pull\": true}}}"
+  },
+  "expect": {
+    "ok": {
+      "level": "write",
+      "said": "release-manager"
+    }
+  }
+}

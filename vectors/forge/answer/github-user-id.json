@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/github-user-id",
+  "input": {
+    "forge": "github",
+    "call": {
+      "user_id": "octo"
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"login\": \"octo\", \"id\": 583231}"
+  },
+  "expect": {
+    "ok": 583231
+  }
+}

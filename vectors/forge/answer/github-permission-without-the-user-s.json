@@ -1,0 +1,19 @@
+{
+  "component": "forge",
+  "case": "answer/github-permission-without-the-user-s",
+  "input": {
+    "forge": "github",
+    "call": {
+      "permission": "octo"
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"permission\": \"admin\"}"
+  },
+  "expect": {
+    "ok": {
+      "level": "admin",
+      "said": "admin"
+    }
+  }
+}

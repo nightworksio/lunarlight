@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-own-access-through-a-group",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "own_access": {}
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"id\": 1, \"permissions\": {\"project_access\": {\"access_level\": 20}, \"group_access\": {\"access_level\": 40}}}"
+  },
+  "expect": {
+    "ok": "maintain"
+  }
+}

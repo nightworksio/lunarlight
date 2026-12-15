@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "request/github-permission-of-a-path",
+  "input": {
+    "forge": "github",
+    "call": {
+      "permission": "a/b"
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

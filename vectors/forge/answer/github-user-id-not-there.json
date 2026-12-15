@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/github-user-id-not-there",
+  "input": {
+    "forge": "github",
+    "call": {
+      "user_id": "octo"
+    },
+    "status": 404,
+    "headers": [],
+    "body": "{}"
+  },
+  "expect": {
+    "ok": null
+  }
+}

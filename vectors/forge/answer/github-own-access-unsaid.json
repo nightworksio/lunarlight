@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/github-own-access-unsaid",
+  "input": {
+    "forge": "github",
+    "call": {
+      "own_access": {}
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"id\": 1}"
+  },
+  "expect": {
+    "ok": "none"
+  }
+}

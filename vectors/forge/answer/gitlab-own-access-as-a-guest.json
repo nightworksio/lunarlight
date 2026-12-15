@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-own-access-as-a-guest",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "own_access": {}
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"id\": 1, \"permissions\": {\"project_access\": {\"access_level\": 10}, \"group_access\": null}}"
+  },
+  "expect": {
+    "ok": "read"
+  }
+}

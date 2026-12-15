@@ -1,0 +1,21 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-user-id",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "user_id": "octo"
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://gitlab.com/api/v4/users?username=octo",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "request/github-user-id-of-a-path",
+  "input": {
+    "forge": "github",
+    "call": {
+      "user_id": "a/b"
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

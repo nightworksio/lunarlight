@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-member-access-not-a-member",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "member_access": 42
+    },
+    "status": 404,
+    "headers": [],
+    "body": "{}"
+  },
+  "expect": {
+    "ok": null
+  }
+}

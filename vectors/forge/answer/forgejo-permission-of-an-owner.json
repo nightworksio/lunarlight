@@ -1,0 +1,19 @@
+{
+  "component": "forge",
+  "case": "answer/forgejo-permission-of-an-owner",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "permission": "octo"
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"permission\": \"owner\", \"role_name\": \"owner\"}"
+  },
+  "expect": {
+    "ok": {
+      "level": "admin",
+      "said": "owner"
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-user-id",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "user_id": "octo"
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://codeberg.org/api/v1/users/octo",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

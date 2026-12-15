@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-user-id-of-no-one",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "user_id": "octo"
+    },
+    "status": 200,
+    "headers": [],
+    "body": "[]"
+  },
+  "expect": {
+    "ok": null
+  }
+}

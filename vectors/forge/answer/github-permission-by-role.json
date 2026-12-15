@@ -1,0 +1,19 @@
+{
+  "component": "forge",
+  "case": "answer/github-permission-by-role",
+  "input": {
+    "forge": "github",
+    "call": {
+      "permission": "octo"
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"permission\": \"write\", \"role_name\": \"maintain\", \"user\": {\"login\": \"octo\", \"permissions\": {\"admin\": false, \"maintain\": true, \"push\": true, \"triage\": true, \"pull\": true}}}"
+  },
+  "expect": {
+    "ok": {
+      "level": "maintain",
+      "said": "maintain"
+    }
+  }
+}

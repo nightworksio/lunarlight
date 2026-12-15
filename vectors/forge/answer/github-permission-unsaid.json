@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/github-permission-unsaid",
+  "input": {
+    "forge": "github",
+    "call": {
+      "permission": "octo"
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"user\": {\"login\": \"octo\"}}"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-permission",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "permission": "octo"
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

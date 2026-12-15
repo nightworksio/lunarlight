@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "request/github-member-access",
+  "input": {
+    "forge": "github",
+    "call": {
+      "member_access": 42
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}
