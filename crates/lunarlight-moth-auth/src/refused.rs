@@ -114,7 +114,9 @@ pub enum AuthRefusal {
     /// their place. `503`.
     Unrandom,
     /// A setting of the application's is not one that can be used: a
-    /// cookie's name, an endpoint, a key or a relying party. `500`.
+    /// cookie's name, an endpoint, a key or a relying party; or an
+    /// admission the application does not make, of the bearer tokens or
+    /// the sessions a route takes. `500`.
     Setting {
         /// What the setting is of.
         what: &'static str,

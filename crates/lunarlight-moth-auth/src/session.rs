@@ -18,7 +18,8 @@ use std::fmt;
 use std::sync::Arc;
 use std::time::Duration;
 
-use http::HeaderMap;
+use http::request::Parts;
+use http::{Extensions, HeaderMap};
 use lunarlight_clock::{Clock, whole_second, whole_seconds};
 use lunarlight_http::SetCookie;
 use lunarlight_json::New;
@@ -53,6 +54,9 @@ const TOUCH: Duration = Duration::from_secs(60);
 
 /// What setting a refusal of a session's names.
 const WHAT: &str = "session's cookie";
+
+/// What setting the refusal of a session nothing admitted names.
+const UNADMITTED: &str = "admission of sessions";
 
 /// How sessions are kept: the cookie that names one, how long one lasts
 /// unused and at all, and where in the store.
@@ -297,24 +301,27 @@ impl Sessions {
         self.jar.cleared(WHAT)
     }
 
-    /// The session a request carries put beside it, for the extractors a
-    /// handler takes it by: its [`Session`], or the refusal of the cookie
-    /// it carries. A request that carries no session's cookie is left as
-    /// it is, so a page anyone may see is answered whatever its cookies.
+    /// The session the request of `request` carries put beside it, for the
+    /// extractors a handler takes it by: its [`Session`], or the refusal
+    /// of the cookie it carries, [`AuthRefusal::NoSession`] where it
+    /// carries none. So a request that carries nothing beside it was never
+    /// admitted, which is the application's setting and not the request's
+    /// fault, and a page anyone may see is answered whatever its cookies.
     ///
-    /// The pipeline, or a host, admits each request so before the
-    /// application answers it: an extractor does not wait for the store.
-    pub async fn admit<K, C, B>(&self, kv: &K, clock: &C, request: &mut http::Request<B>)
+    /// [`AppAuth::sessions`](crate::AppAuth::sessions) admits each request
+    /// so before the application answers it: an extractor does not wait
+    /// for the store.
+    pub(crate) async fn admit<K, C>(&self, kv: &K, clock: &C, request: &mut Parts)
     where
         K: Kv + ?Sized,
         C: Clock + ?Sized,
     {
-        let admitted = match self.load(kv, clock, request.headers()).await {
-            Ok(None) => return,
+        let admitted = match self.load(kv, clock, &request.headers).await {
+            Ok(None) => Err(AuthRefusal::NoSession),
             Ok(Some(session)) => Ok(session),
             Err(refused) => Err(refused),
         };
-        request.extensions_mut().insert(Admitted(admitted));
+        request.extensions.insert(Admitted(admitted));
     }
 
     /// A session of `subject`, signed in to at `created` and used last at
@@ -398,6 +405,22 @@ impl Session {
     pub const fn seen(&self) -> i64 {
         self.seen
     }
+
+    /// The session admitted beside a request whose `extensions` are
+    /// these: for a connection a host holds past the router, whose request
+    /// the application admitted as it admits any.
+    ///
+    /// # Errors
+    ///
+    /// The refusal of the cookie the request carried, or of its having
+    /// none; and [`AuthRefusal::Setting`] where nothing admitted it, as
+    /// for an application that admits no session.
+    pub fn admitted(extensions: &Extensions) -> Result<Self, AuthRefusal> {
+        match extensions.get::<Admitted>() {
+            Some(Admitted(found)) => found.clone(),
+            None => Err(AuthRefusal::Setting { what: UNADMITTED }),
+        }
+    }
 }
 
 impl fmt::Debug for Session {
@@ -454,21 +477,19 @@ impl fmt::Debug for Started {
 }
 
 /// What a request's session's cookie was found to name, put beside the
-/// request by [`Sessions::admit`].
+/// request by its admission.
 #[derive(Debug, Clone)]
 pub(crate) struct Admitted(pub(crate) Result<Session, AuthRefusal>);
 
 /// A handler takes the session its request carries as an argument; a
 /// request that carries none, or one whose cookie was refused, is answered
-/// with the refusal in the handler's place.
+/// with the refusal in the handler's place, as one of an application that
+/// admits no session is.
 impl<C> Extract<C> for Session {
     type Refused = AuthRefusal;
 
     fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, AuthRefusal> {
-        match incoming.extensions().get::<Admitted>() {
-            Some(Admitted(found)) => found.clone(),
-            None => Err(AuthRefusal::NoSession),
-        }
+        Self::admitted(incoming.extensions())
     }
 }
 

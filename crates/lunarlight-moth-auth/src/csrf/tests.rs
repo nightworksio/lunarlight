@@ -1,7 +1,10 @@
+use std::sync::Arc;
+
 use http::{Request, StatusCode};
 use lunarlight_moth::App;
 
 use super::*;
+use crate::AppAuth;
 use crate::Sessions;
 use crate::testing::{Ports, carrying, headers, run};
 
@@ -302,6 +305,7 @@ fn a_handler_that_changes_something_takes_same_origin_first() {
     let none = HeaderMap::new();
     let started = run(sessions.start(&ports.kv, &ports.random, &ports.clock, &none, "a")).unwrap();
     let app = App::new(Context { csrf: csrf() })
+        .sessions(sessions.clone(), Arc::clone(&ports.kv), ports.clock.clone())
         .post("/notes", |_: SameOrigin, session: Session| async move {
             (StatusCode::CREATED, session.subject().to_owned())
         })
@@ -318,7 +322,6 @@ fn a_handler_that_changes_something_takes_same_origin_first() {
             );
         }
         *request.headers_mut() = sent;
-        run(sessions.admit(&ports.kv, &ports.clock, &mut request));
         run(app.answer(request)).status()
     };
     assert_eq!(
@@ -345,12 +348,12 @@ fn a_handler_that_changes_something_takes_same_origin_first() {
 fn a_session_that_was_refused_carries_no_token_to_check() {
     let ports = Ports::seeded(1);
     let app = App::new(Context { csrf: csrf() })
+        .sessions(Sessions::new(), Arc::clone(&ports.kv), ports.clock.clone())
         .post("/sign-out", |_: SameOrigin| async {})
         .unwrap();
     let mut request = Request::post("https://notes.example/sign-out")
         .body(Vec::<u8>::new())
         .unwrap();
     *request.headers_mut() = headers(&[("cookie", "__Host-session=gone")]);
-    run(Sessions::new().admit(&ports.kv, &ports.clock, &mut request));
     assert_eq!(run(app.answer(request)).status(), StatusCode::NO_CONTENT);
 }

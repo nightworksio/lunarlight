@@ -58,6 +58,9 @@ lunarlight-webhook = { workspace = true, features = ["id-token"] }
 [dev-dependencies]
 # The moment the tests' clock starts at.
 jiff.workspace = true
+# Doctor's report behind a bearer token, the guard its route is mounted
+# with.
+lunarlight-moth = { workspace = true, features = ["health"] }
 # Signatures made and checked in the tests: an ID token's in Ed25519, a
 # bearer token's in HMAC and the example passkey's in ECDSA.
 lunarlight-crypto-rustcrypto = { workspace = true, features = ["ecdsa", "ed25519"] }

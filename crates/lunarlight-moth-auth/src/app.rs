@@ -1,0 +1,135 @@
+//! What an application gains with this crate: each request's bearer token
+//! and session found before its route's handler runs.
+//!
+//! An extractor reads what a request holds and does not wait, so a token's
+//! signature and a session in the store are checked first, by an admission
+//! the application takes through the core's `App::admitting`. Each host
+//! hands every request to the application, so each admits alike.
+
+use http::request::Parts;
+use lunarlight_clock::Clock;
+use lunarlight_crypto::{DynVerifier, Verifier};
+use lunarlight_moth::{Admission, App, Hold};
+use lunarlight_store::{DynKv, Kv};
+
+use crate::bearer::Bearers;
+use crate::session::Sessions;
+
+/// What an application gains with this crate: the bearer token and the
+/// session each request it routes carries, checked before its handler
+/// runs, for the [`Bearer`](crate::Bearer), [`Session`](crate::Session),
+/// [`MaybeSession`](crate::MaybeSession) and
+/// [`SameOrigin`](crate::SameOrigin) a handler takes.
+///
+/// An application admits bearer tokens one way and sessions one way: a
+/// second call of either replaces the first. A route that takes a
+/// [`Bearer`](crate::Bearer) or a [`Session`](crate::Session) of an
+/// application that admits none is answered `500`, with a line in the log
+/// that names what it does not admit, since nothing could ever let a
+/// request past it.
+///
+/// ```
+/// use std::time::Duration;
+///
+/// use lunarlight_crypto::SharedKey;
+/// use lunarlight_crypto_rustcrypto::RustCrypto;
+/// use lunarlight_moth::App;
+/// use lunarlight_moth_auth::{AppAuth, Bearer, Bearers, Sessions};
+/// use lunarlight_rand::Undrawn;
+/// use lunarlight_secret::Secret;
+/// use lunarlight_testkit::{FakeClock, FakeKv};
+/// use lunarlight_token::Keys;
+///
+/// let key = SharedKey::new(Secret::named("API_KEY", vec![7; 32]))?;
+/// let clock = FakeClock::default();
+/// let app = App::new(())
+///     .bearers(
+///         Bearers::new(Keys::new().hmac("api-1", key)?, "api"),
+///         RustCrypto::new(Undrawn),
+///         clock.clone(),
+///     )
+///     .sessions(Sessions::new().idle(Duration::from_secs(600)), FakeKv::default(), clock)
+///     .get("/me", |bearer: Bearer| async move {
+///         bearer.subject().unwrap_or_default().to_owned()
+///     })?;
+/// # drop(app);
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
+pub trait AppAuth: Sized {
+    /// The application, checking the bearer token of each request it
+    /// routes as `bearers` says, through `verifier` at the time `clock`
+    /// reads.
+    #[must_use]
+    fn bearers<V, T>(self, bearers: Bearers, verifier: V, clock: T) -> Self
+    where
+        V: Verifier + Send + 'static,
+        T: Clock + Send + 'static;
+
+    /// The application, finding the session of each request it routes as
+    /// `sessions` says, in `kv`, at the time `clock` reads.
+    #[must_use]
+    fn sessions<K, T>(self, sessions: Sessions, kv: K, clock: T) -> Self
+    where
+        K: Kv + Send + 'static,
+        T: Clock + Send + 'static;
+}
+
+impl<C: Send + Sync + 'static, H: Hold> AppAuth for App<C, H> {
+    fn bearers<V, T>(self, bearers: Bearers, verifier: V, clock: T) -> Self
+    where
+        V: Verifier + Send + 'static,
+        T: Clock + Send + 'static,
+    {
+        self.admitting(BearerAdmission {
+            bearers,
+            verifier: Box::new(verifier),
+            clock: Box::new(clock),
+        })
+    }
+
+    fn sessions<K, T>(self, sessions: Sessions, kv: K, clock: T) -> Self
+    where
+        K: Kv + Send + 'static,
+        T: Clock + Send + 'static,
+    {
+        self.admitting(SessionAdmission {
+            sessions,
+            kv: Box::new(kv),
+            clock: Box::new(clock),
+        })
+    }
+}
+
+/// The admission of bearer tokens. Its ports are trait objects, so it is
+/// one type whatever they are, and the core keeps one of it per
+/// application.
+struct BearerAdmission {
+    bearers: Bearers,
+    verifier: Box<dyn DynVerifier + Send>,
+    clock: Box<dyn Clock + Send>,
+}
+
+impl Admission for BearerAdmission {
+    async fn admit(&self, request: &mut Parts) {
+        self.bearers
+            .admit(&*self.verifier, &*self.clock, request)
+            .await;
+    }
+}
+
+/// The admission of sessions, of one type whatever its ports, as the
+/// admission of bearer tokens is.
+struct SessionAdmission {
+    sessions: Sessions,
+    kv: Box<dyn DynKv + Send>,
+    clock: Box<dyn Clock + Send>,
+}
+
+impl Admission for SessionAdmission {
+    async fn admit(&self, request: &mut Parts) {
+        self.sessions.admit(&*self.kv, &*self.clock, request).await;
+    }
+}
+
+#[cfg(test)]
+mod tests;

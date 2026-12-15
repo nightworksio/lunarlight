@@ -2,6 +2,8 @@ use http::StatusCode;
 use lunarlight_crypto::SharedKey;
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_moth::App;
+
+use crate::AppAuth;
 use lunarlight_secret::Secret;
 use lunarlight_testkit::FakeRandom;
 use lunarlight_token::{Mint, Signing};
@@ -143,6 +145,7 @@ fn a_handler_takes_the_bearer_a_request_was_admitted_with() {
     let ports = Ports::seeded(1);
     let token = minted(&ports, "api-1", "api", "account-7");
     let app = App::new(())
+        .bearers(bearers(), crypto(), ports.clock.clone())
         .get("/me", |bearer: Bearer| async move {
             bearer.subject().unwrap_or_default().to_owned()
         })
@@ -154,7 +157,6 @@ fn a_handler_takes_the_bearer_a_request_was_admitted_with() {
         if let Some(authorization) = authorization {
             *request.headers_mut() = headers(&[("authorization", authorization)]);
         }
-        run(bearers().admit(&crypto(), &ports.clock, &mut request));
         run(app.answer(request))
     };
     let bearer = format!("Bearer {token}");
@@ -164,10 +166,63 @@ fn a_handler_takes_the_bearer_a_request_was_admitted_with() {
     let none = asked(None);
     assert_eq!(none.status(), StatusCode::UNAUTHORIZED);
     assert_eq!(none.headers()[http::header::WWW_AUTHENTICATE], "Bearer");
+    let invalid = "Bearer error=\"invalid_token\"";
     let refused = asked(Some("Bearer abc"));
     assert_eq!(refused.status(), StatusCode::UNAUTHORIZED);
+    assert_eq!(refused.headers()[http::header::WWW_AUTHENTICATE], invalid);
+    let other_key = minted(&ports, "api-2", "api", "account-7");
+    let wrong = asked(Some(format!("Bearer {other_key}").as_str()));
+    assert_eq!(wrong.status(), StatusCode::UNAUTHORIZED);
+    assert_eq!(wrong.headers()[http::header::WWW_AUTHENTICATE], invalid);
+    ports.later(LEEWAY.as_secs().saturating_add(3600));
+    let expired = asked(Some(bearer.as_str()));
+    assert_eq!(expired.status(), StatusCode::UNAUTHORIZED);
+    assert_eq!(expired.headers()[http::header::WWW_AUTHENTICATE], invalid);
+}
+
+#[test]
+fn a_bearer_of_an_application_that_admits_none_is_its_setting_s_fault() {
+    let ports = Ports::seeded(1);
+    let token = minted(&ports, "api-1", "api", "account-7");
+    let app = App::new(()).get("/me", |_: Bearer| async {}).unwrap();
+    let request = http::Request::get("https://api.notes.example/me")
+        .header("authorization", format!("Bearer {token}"))
+        .body(Vec::<u8>::new())
+        .unwrap();
+    let answered = run(app.answer(request));
+    assert_eq!(answered.status(), StatusCode::INTERNAL_SERVER_ERROR);
+    assert!(
+        !answered
+            .headers()
+            .contains_key(http::header::WWW_AUTHENTICATE)
+    );
     assert_eq!(
-        refused.headers()[http::header::WWW_AUTHENTICATE],
-        "Bearer error=\"invalid_token\""
+        Bearer::admitted(&http::Extensions::new()),
+        Err(AuthRefusal::Setting {
+            what: "admission of bearer tokens"
+        })
+    );
+}
+
+#[test]
+fn a_bearer_is_read_from_the_extensions_of_a_request_admitted_past_the_router() {
+    let ports = Ports::seeded(1);
+    let token = minted(&ports, "api-1", "api", "account-7");
+    let (mut head, ()) = http::Request::get("https://api.notes.example/socket")
+        .header("authorization", format!("Bearer {token}"))
+        .body(())
+        .unwrap()
+        .into_parts();
+    run(bearers().admit(&crypto(), &ports.clock, &mut head));
+    let bearer = Bearer::admitted(&head.extensions).unwrap();
+    assert_eq!(bearer.subject(), Some("account-7"));
+    let (mut bare, ()) = http::Request::get("https://api.notes.example/socket")
+        .body(())
+        .unwrap()
+        .into_parts();
+    run(bearers().admit(&crypto(), &ports.clock, &mut bare));
+    assert_eq!(
+        Bearer::admitted(&bare.extensions),
+        Err(AuthRefusal::NoBearer)
     );
 }

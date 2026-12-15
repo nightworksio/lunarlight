@@ -2,6 +2,7 @@
 //! the random bytes they are handed, and the requests a browser sends.
 
 use std::future::Future;
+use std::sync::Arc;
 use std::time::Duration;
 
 use http::header::{COOKIE, HeaderName};
@@ -14,10 +15,11 @@ use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom, answered as polled, send
 /// The second every test starts at.
 pub(crate) const NOW: i64 = 1_800_000_000;
 
-/// The ports a test hands what it tests: a store in memory, a clock that
+/// The ports a test hands what it tests: a store in memory, shared with
+/// the application a test admits requests through, a clock that
 /// stands at [`NOW`] until a test moves it, and random bytes without end.
 pub(crate) struct Ports {
-    pub(crate) kv: FakeKv,
+    pub(crate) kv: Arc<FakeKv>,
     pub(crate) clock: FakeClock,
     pub(crate) random: FakeRandom,
 }
@@ -26,7 +28,7 @@ impl Ports {
     /// The ports, the random bytes drawn from `seed`.
     pub(crate) fn seeded(seed: u64) -> Self {
         Self {
-            kv: FakeKv::default(),
+            kv: Arc::default(),
             clock: FakeClock::at(Timestamp::from_second(NOW).unwrap()),
             random: FakeRandom::seeded(seed),
         }

@@ -46,13 +46,18 @@
 //! # Mounted in an application
 //!
 //! An extractor reads what a request holds and does not wait, so what
-//! has to wait for the store or a verifier is done before the application
-//! answers: [`Sessions::admit`] and [`Bearers::admit`] put what a request
-//! carries beside it, and a handler takes it by the extractors here: a
+//! has to wait for the store or a verifier is done before the handler
+//! runs: the application admits bearer tokens and sessions through
+//! [`AppAuth`], which puts what each request it routes carries beside it,
+//! on every host alike. A handler takes it by the extractors here: a
 //! [`Session`], a [`MaybeSession`] for a page anyone may see, a [`Bearer`],
 //! [`SameOrigin`] for a request that changes something, and a [`Callback`]
 //! for the browser that comes back from a provider. A request that carries
-//! what was refused is answered with the refusal in the handler's place. A
+//! what was refused is answered with the refusal in the handler's place,
+//! and a [`Bearer`] or a [`Session`] of an application that admits none is
+//! answered `500`, its log line naming what it does not admit. A
+//! connection a host holds past the router reads them from its request's
+//! extensions by [`Bearer::admitted`] and [`Session::admitted`]. A
 //! sign-in, a ceremony and a session's start are begun and finished in a
 //! handler, which awaits them with the ports the application's context
 //! holds.
@@ -80,6 +85,7 @@
 // sum is checked or saturating.
 #![deny(clippy::arithmetic_side_effects)]
 
+mod app;
 mod bearer;
 mod cookie;
 mod csrf;
@@ -93,6 +99,7 @@ mod provider;
 mod refused;
 mod session;
 
+pub use app::AppAuth;
 pub use bearer::{Bearer, Bearers};
 pub use csrf::{CSRF_FIELD, CSRF_HEADER, Csrf, SameOrigin};
 pub use device::{DEVICE_COOKIE, DeviceBegun, Polled};

@@ -1,4 +1,5 @@
 use std::future::Future;
+use std::sync::Arc;
 
 use http::StatusCode;
 use lunarlight_moth::App;
@@ -6,6 +7,7 @@ use lunarlight_store::{Kv, Pair, Stamped, StoreError, Versionstamp};
 use lunarlight_testkit::{FakeKv, FakeRandom};
 
 use super::*;
+use crate::AppAuth;
 use crate::testing::{NOW, Ports, carrying, headers, run, written};
 
 fn started(ports: &Ports, sessions: &Sessions, before: &HeaderMap, subject: &str) -> Started {
@@ -367,9 +369,11 @@ fn a_session_shows_whose_it_is_and_never_its_id_or_token() {
     assert!(!shown.contains(&lunarlight_token::Hash::of(&id).hex()));
 }
 
-/// The application of the tests that take a session by its extractors.
-fn app() -> App<()> {
+/// The application of the tests that take a session by its extractors,
+/// admitting each request's session by `sessions` over `ports`.
+fn app(ports: &Ports, sessions: &Sessions) -> App<()> {
     App::new(())
+        .sessions(sessions.clone(), Arc::clone(&ports.kv), ports.clock.clone())
         .get("/me", |session: Session| async move {
             session.subject().to_owned()
         })
@@ -384,7 +388,7 @@ fn app() -> App<()> {
 }
 
 /// What `app` answers a `GET` of `path` with `browser`'s headers,
-/// admitted by `sessions` first.
+/// admitted by `sessions`.
 fn asked(
     ports: &Ports,
     sessions: &Sessions,
@@ -395,8 +399,7 @@ fn asked(
         .body(Vec::<u8>::new())
         .unwrap();
     *request.headers_mut() = browser.clone();
-    run(sessions.admit(&ports.kv, &ports.clock, &mut request));
-    let response = run(app().answer(request));
+    let response = run(app(ports, sessions).answer(request));
     (
         response.status(),
         String::from_utf8(response.body().clone()).unwrap(),
@@ -433,20 +436,57 @@ fn a_handler_takes_the_session_a_request_was_admitted_with() {
 }
 
 #[test]
-fn a_request_with_no_session_cookie_is_admitted_as_it_is() {
+fn a_session_past_its_lifetime_is_refused_however_much_it_is_used() {
     let ports = Ports::seeded(1);
-    let mut request = http::Request::get("https://notes.example/")
+    let sessions = Sessions::new().absolute(Duration::from_mins(15));
+    let started = started(&ports, &sessions, &HeaderMap::new(), "account-7");
+    let browser = carrying(started.cookie());
+    for _ in 0..3 {
+        ports.later(299);
+        assert_eq!(asked(&ports, &sessions, "/me", &browser).0, StatusCode::OK);
+    }
+    ports.later(3);
+    assert_eq!(
+        asked(&ports, &sessions, "/me", &browser).0,
+        StatusCode::UNAUTHORIZED
+    );
+    assert!(
+        run(ports.kv.list(&[])).unwrap().is_empty(),
+        "ended as found"
+    );
+}
+
+#[test]
+fn every_request_is_admitted_with_what_its_cookie_names() {
+    let ports = Ports::seeded(1);
+    let (mut head, ()) = http::Request::get("https://notes.example/")
         .body(())
-        .unwrap();
-    run(Sessions::new().admit(&ports.kv, &ports.clock, &mut request));
-    assert!(request.extensions().get::<Admitted>().is_none());
-    let planted = headers(&[("cookie", "__Host-session=planted")]);
-    *request.headers_mut() = planted;
-    run(Sessions::new().admit(&ports.kv, &ports.clock, &mut request));
-    assert!(matches!(
-        request.extensions().get::<Admitted>(),
-        Some(Admitted(Err(AuthRefusal::NoSession)))
-    ));
+        .unwrap()
+        .into_parts();
+    run(Sessions::new().admit(&*ports.kv, &ports.clock, &mut head));
+    assert_eq!(
+        Session::admitted(&head.extensions),
+        Err(AuthRefusal::NoSession)
+    );
+    head.headers = headers(&[("cookie", "__Host-session=planted")]);
+    run(Sessions::new().admit(&*ports.kv, &ports.clock, &mut head));
+    assert_eq!(
+        Session::admitted(&head.extensions),
+        Err(AuthRefusal::NoSession)
+    );
+    let started = started(&ports, &Sessions::new(), &HeaderMap::new(), "account-7");
+    head.headers = carrying(started.cookie());
+    run(Sessions::new().admit(&*ports.kv, &ports.clock, &mut head));
+    assert_eq!(
+        Session::admitted(&head.extensions).as_ref(),
+        Ok(started.session())
+    );
+    assert_eq!(
+        Session::admitted(&http::Extensions::new()),
+        Err(AuthRefusal::Setting {
+            what: "admission of sessions"
+        })
+    );
 }
 
 #[test]
@@ -477,7 +517,15 @@ fn the_session_extractor_refuses_with_what_its_cookie_was_refused_for() {
         answer(incoming(Some(Admitted(Ok(session))))).status(),
         StatusCode::OK
     );
-    assert_eq!(answer(incoming(None)).status(), StatusCode::UNAUTHORIZED);
+    assert_eq!(
+        answer(incoming(Some(Admitted(Err(AuthRefusal::NoSession))))).status(),
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        answer(incoming(None)).status(),
+        StatusCode::INTERNAL_SERVER_ERROR,
+        "an application that admits no session"
+    );
     let refused = answer(incoming(Some(Admitted(Err(AuthRefusal::Store {
         failed: lunarlight_store::FailedKind::Unavailable,
     })))));

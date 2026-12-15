@@ -208,7 +208,7 @@ fn field(body: &[u8], name: &str) -> Option<Secret<String>> {
 
 /// That a request which changes something was sent by the application's
 /// own pages, as [`Csrf::check`] says, by the check the context holds and
-/// the session [`Sessions::admit`](crate::Sessions::admit) found.
+/// the session [`AppAuth::sessions`](crate::AppAuth::sessions) found.
 ///
 /// A handler that changes something takes it as an argument before any
 /// other that reads its body, so that a request another site sent is

@@ -9,8 +9,9 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use http::HeaderMap;
 use http::header::AUTHORIZATION;
+use http::request::Parts;
+use http::{Extensions, HeaderMap};
 use lunarlight_clock::Clock;
 use lunarlight_crypto::Verifier;
 use lunarlight_http::{Authorization, Headers};
@@ -102,23 +103,22 @@ impl Bearers {
         }
     }
 
-    /// The bearer token a request carries put beside it, for the
-    /// extractor a handler takes it by: its [`Bearer`], or why it was
-    /// refused. A request that carries no `Authorization` is left as it
-    /// is.
+    /// The bearer token the request of `request` carries put beside it,
+    /// for the extractor a handler takes it by: its [`Bearer`], or why it
+    /// was refused, [`AuthRefusal::NoBearer`] where it carries none. So
+    /// a request that carries nothing beside it was never admitted, which
+    /// is the application's setting and not the request's fault.
     ///
-    /// The pipeline, or a host, admits each request so before the
-    /// application answers it: an extractor does not wait for a verifier.
-    pub async fn admit<V, C, B>(&self, verifier: &V, clock: &C, request: &mut http::Request<B>)
+    /// [`AppAuth::bearers`](crate::AppAuth::bearers) admits each request
+    /// so before the application answers it: an extractor does not wait
+    /// for a verifier.
+    pub(crate) async fn admit<V, C>(&self, verifier: &V, clock: &C, request: &mut Parts)
     where
         V: Verifier + ?Sized,
         C: Clock + ?Sized,
     {
-        if !request.headers().contains_key(AUTHORIZATION) {
-            return;
-        }
-        let checked = self.check(verifier, clock, request.headers()).await;
-        request.extensions_mut().insert(Carried(checked));
+        let checked = self.check(verifier, clock, &request.headers).await;
+        request.extensions.insert(Carried(checked));
     }
 }
 
@@ -145,10 +145,29 @@ impl Bearer {
     pub fn subject(&self) -> Option<&str> {
         self.claims.subject()
     }
+
+    /// The bearer token admitted beside a request whose `extensions` are
+    /// these: for a connection a host holds past the router, whose request
+    /// the application admitted as it admits any.
+    ///
+    /// # Errors
+    ///
+    /// The refusal of the token the request carried, or of its having
+    /// none; and [`AuthRefusal::Setting`] where nothing admitted it, as
+    /// for an application that admits no bearer token.
+    pub fn admitted(extensions: &Extensions) -> Result<Self, AuthRefusal> {
+        match extensions.get::<Carried>() {
+            Some(Carried(checked)) => checked.clone(),
+            None => Err(AuthRefusal::Setting { what: UNADMITTED }),
+        }
+    }
 }
 
+/// What setting the refusal of a bearer token nothing admitted names.
+const UNADMITTED: &str = "admission of bearer tokens";
+
 /// What a request's bearer token was found to be, put beside the request
-/// by [`Bearers::admit`].
+/// by its admission.
 #[derive(Debug, Clone)]
 struct Carried(Result<Bearer, AuthRefusal>);
 
@@ -156,10 +175,7 @@ impl<C> Extract<C> for Bearer {
     type Refused = AuthRefusal;
 
     fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, AuthRefusal> {
-        match incoming.extensions().get::<Carried>() {
-            Some(Carried(checked)) => checked.clone(),
-            None => Err(AuthRefusal::NoBearer),
-        }
+        Self::admitted(incoming.extensions())
     }
 }
 
