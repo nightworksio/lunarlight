@@ -150,10 +150,17 @@ function limitsOf(given: unknown): Limits {
 }
 
 /**
- * One case of a file of the suite, answered: its schema's refusal, or whether each test is valid.
+ * One case of a file of the suite, answered: its schema's refusal, or whether each test is valid,
+ * checked with formats asserted where the case says so.
  */
 function suite(one: Fields): unknown {
-    const { schema, external, tests } = fields(one, ['description', 'schema', 'external', 'tests']);
+    const { schema, external, formats, tests } = fields(one, [
+        'description',
+        'schema',
+        'external',
+        'formats',
+        'tests',
+    ]);
     const documents: (readonly [string, string])[] = [['', text(schema)]];
     for (const pair of list(external)) {
         const [uri, said] = list(pair);
@@ -164,6 +171,9 @@ function suite(one: Fields): unknown {
         checking = Schema.readAll('', documents);
     } catch (error) {
         return refused(error);
+    }
+    if (formats === true) {
+        checking = assertingFormats(checking);
     }
     return {
         valid: list(tests).map((test) => {
