@@ -1,0 +1,112 @@
+package trace_test
+
+import (
+	"bytes"
+	"encoding/gob"
+	"encoding/json"
+	"fmt"
+	"strings"
+	"testing"
+
+	"github.com/nightworksio/lunarlight-go/secret"
+	"github.com/nightworksio/lunarlight-go/trace"
+)
+
+// Nothing prints a collector's address or its headers: an endpoint and an
+// export show their host alone, however fmt, encoding/json or gob is asked
+// to write them, and the export hands the address and each header back as
+// secrets that its Expose alone reads.
+
+// token is what the address's query and a header carry, which nothing may
+// show.
+const token = "hunter2-token-made-for-this-test"
+
+// password is the address's password, which nothing may show.
+const password = "pass-made-for-this-test"
+
+// address is the collector's address, with a user and a password and a
+// token in its query.
+const address = "https://user:" + password + "@collector.example:4318/v1/traces?token=" + token
+
+// shownEvery is v as fmt and encoding/json write it, in every way a
+// caller might.
+func shownEvery(v any) []string {
+	written, _ := json.Marshal(v)
+	return []string{
+		fmt.Sprint(v), fmt.Sprintf("%v", v), fmt.Sprintf("%+v", v), fmt.Sprintf("%#v", v),
+		fmt.Sprintf("%s", v), fmt.Sprintf("%q", v), fmt.Sprintf("%x", v),
+		fmt.Sprintf("%v", []any{v}), fmt.Sprintf("%#v", []any{v}), string(written),
+	}
+}
+
+// heldBack fails t where any of shown carries what nothing may show.
+func heldBack(t *testing.T, what string, shown []string) {
+	t.Helper()
+	for _, one := range shown {
+		for _, hidden := range []string{token, password, "user:"} {
+			if strings.Contains(one, hidden) {
+				t.Errorf("%s is shown as %q", what, one)
+			}
+		}
+	}
+}
+
+func TestAnEndpointAndAnExportShowTheirHostAlone(t *testing.T) {
+	endpoint, err := trace.JSONEndpoint(
+		secret.New(address),
+		trace.SecretHeader{Name: "authorization", Value: secret.New("Bearer " + token)},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer endpoint.Close()
+	if endpoint.Host() != "collector.example" {
+		t.Fatalf("the endpoint's host is %q", endpoint.Host())
+	}
+	heldBack(t, "the endpoint", shownEvery(endpoint))
+	if shown := fmt.Sprint(endpoint); !strings.Contains(shown, "collector.example") {
+		t.Errorf("the endpoint is shown as %q, without its host", shown)
+	}
+
+	tracer, err := trace.NewTracer("notes", endpoint, redactor(), trace.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tracer.Close()
+	span, err := tracer.Begin("GET /notes", trace.Server, nil)
+	if err != nil || span == nil {
+		t.Fatalf("no span was begun: %v", err)
+	}
+	if err := span.End(); err != nil {
+		t.Fatal(err)
+	}
+	export, err := tracer.Take()
+	if err != nil || export == nil {
+		t.Fatalf("nothing was taken: %v", err)
+	}
+	heldBack(t, "the export", shownEvery(export))
+	heldBack(t, "the export's address", shownEvery(export.URL()))
+	heldBack(t, "the export's headers", shownEvery(export.Headers()))
+	heldBack(t, "the tracer", shownEvery(tracer))
+	if export.Host() != "collector.example" || export.Records() != 1 || export.Signal() != trace.Traces {
+		t.Fatalf("the export is %v", export)
+	}
+	if export.URL().Expose() != address {
+		t.Error("the export's address is not the endpoint's")
+	}
+	var authorization string
+	for _, header := range export.Headers() {
+		if header.Name == "authorization" {
+			authorization = header.Value.Expose()
+		}
+	}
+	if authorization != "Bearer "+token {
+		t.Error("the export's authorization is not the endpoint's")
+	}
+	for name, held := range map[string]any{"the endpoint": endpoint, "the export": export} {
+		var out bytes.Buffer
+		if err := gob.NewEncoder(&out).Encode(held); err == nil {
+			t.Errorf("%s is encoded by gob", name)
+		}
+	}
+}

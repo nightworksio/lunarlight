@@ -1,0 +1,479 @@
+package trace_test
+
+import (
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/nightworksio/lunarlight-go/internal/vectors"
+	"github.com/nightworksio/lunarlight-go/redact"
+	"github.com/nightworksio/lunarlight-go/secret"
+	"github.com/nightworksio/lunarlight-go/trace"
+)
+
+// Every vector of vectors/trace/, answered through this package as the
+// crate's own runner answers it, each text through a redactor of the rules
+// that ship.
+
+// collector is the collector every export of a vector is sent to.
+const collector = "https://collector.example/v1/"
+
+// clock tells the time it is set to.
+type clock struct {
+	at time.Time
+}
+
+// now is the time it is set to.
+func (c *clock) now() time.Time { return c.at }
+
+// drawn hands each span's random bytes, one span's at each Read.
+type drawn struct {
+	spans [][]byte
+}
+
+// Read hands the next span's bytes.
+func (d *drawn) Read(into []byte) (int, error) {
+	if len(d.spans) == 0 {
+		return 0, io.EOF
+	}
+	next := d.spans[0]
+	d.spans = d.spans[1:]
+	return copy(into, next), nil
+}
+
+// moment is the instant nanos, its digits, are: every instant of the
+// vectors is a whole millisecond.
+func moment(nanos any) (time.Time, error) {
+	text, _ := nanos.(string)
+	var whole int64
+	if _, err := fmt.Sscan(text, &whole); err != nil {
+		return time.Time{}, fmt.Errorf("%v is no instant: %w", nanos, err)
+	}
+	return time.UnixMilli(whole / 1_000_000), nil
+}
+
+// endpoint is the endpoint of the encoding a case's directory names.
+func endpoint(name string) (*trace.Endpoint, error) {
+	if strings.Contains(name, "/protobuf/") {
+		return trace.ProtobufEndpoint(secret.New(collector))
+	}
+	return trace.JSONEndpoint(secret.New(collector))
+}
+
+// written is what sent carries, as a vector writes it.
+func written(name string, sent *trace.Export) (any, error) {
+	if sent == nil {
+		return nil, nil
+	}
+	if strings.Contains(name, "/protobuf/") {
+		return hex.EncodeToString(sent.Body()), nil
+	}
+	return vectors.Decode(sent.Body())
+}
+
+// attributes is the attributes a vector writes, each an object of its key
+// and one of text, int, bool and double.
+func attributes(given any) ([]trace.Attribute, error) {
+	list, _ := given.([]any)
+	read := make([]trace.Attribute, 0, len(list))
+	for _, item := range list {
+		attribute := vectors.Object(item)
+		key, _ := attribute["key"].(string)
+		switch {
+		case attribute["text"] != nil:
+			text, _ := attribute["text"].(string)
+			read = append(read, trace.Text(key, text))
+		case attribute["int"] != nil:
+			whole, ok := vectors.Int(attribute["int"])
+			if !ok {
+				return nil, fmt.Errorf("%v is no whole number", attribute["int"])
+			}
+			read = append(read, trace.Int(key, whole))
+		case attribute["bool"] != nil:
+			flag, _ := attribute["bool"].(bool)
+			read = append(read, trace.Bool(key, flag))
+		default:
+			number, ok := attribute["double"].(json.Number)
+			if !ok {
+				return nil, fmt.Errorf("%v says no value", attribute)
+			}
+			double, err := number.Float64()
+			if err != nil {
+				return nil, err
+			}
+			read = append(read, trace.Double(key, double))
+		}
+	}
+	return read, nil
+}
+
+// context is the context a vector says a span or a record was received in.
+func context(told map[string]any) (*trace.SpanContext, error) {
+	parent, _ := told["traceparent"].(string)
+	read, err := trace.ReadTraceparent(parent)
+	if err != nil {
+		return nil, err
+	}
+	if state, ok := told["tracestate"].(string); ok {
+		if read.State, err = trace.ReadTraceState(state); err != nil {
+			return nil, err
+		}
+	}
+	return &read, nil
+}
+
+// unhexed is the bytes of the hexadecimal digits value.
+func unhexed(value any) ([]byte, error) {
+	text, _ := value.(string)
+	return hex.DecodeString(text)
+}
+
+func traces(name string, given map[string]any) (any, error) {
+	spans, _ := given["spans"].([]any)
+	random := &drawn{}
+	for _, one := range spans {
+		span := vectors.Object(one)
+		var bytes []byte
+		if span["parent"] == nil {
+			root, err := unhexed(span["trace_id"])
+			if err != nil {
+				return nil, err
+			}
+			bytes = root
+		}
+		own, err := unhexed(span["span_id"])
+		if err != nil {
+			return nil, err
+		}
+		random.spans = append(random.spans, append(bytes, own...))
+	}
+	resource, err := attributes(given["resource"])
+	if err != nil {
+		return nil, err
+	}
+	sending, err := endpoint(name)
+	if err != nil {
+		return nil, err
+	}
+	at := &clock{}
+	service, _ := given["service"].(string)
+	tracer, err := trace.NewTracer(service, sending, redactor(), trace.Options{Resource: resource, Clock: at.now, Random: random})
+	if err != nil {
+		return nil, err
+	}
+	var begun []trace.SpanContext
+	for _, one := range spans {
+		span := vectors.Object(one)
+		var parent *trace.SpanContext
+		if above, ok := span["parent"].(map[string]any); ok {
+			if place, ok := vectors.Int(above["span"]); ok {
+				parent = &begun[place]
+			} else if parent, err = context(above); err != nil {
+				return nil, err
+			}
+		}
+		if at.at, err = moment(span["start"]); err != nil {
+			return nil, err
+		}
+		spanName, _ := span["name"].(string)
+		kind, _ := span["kind"].(string)
+		made, err := tracer.Begin(spanName, trace.Kind(kind), parent)
+		if err != nil {
+			return nil, err
+		}
+		if made == nil {
+			return nil, errors.New("a span was not begun")
+		}
+		told, err := attributes(span["attributes"])
+		if err != nil {
+			return nil, err
+		}
+		if err := made.Set(told...); err != nil {
+			return nil, err
+		}
+		switch status := span["status"].(type) {
+		case string:
+			if status == "ok" {
+				err = made.SetStatus(trace.StatusOK)
+			} else {
+				err = made.SetStatus(trace.StatusUnset)
+			}
+		case map[string]any:
+			words, _ := status["error"].(string)
+			err = made.SetStatus(trace.ErrorStatus(words))
+		}
+		if err != nil {
+			return nil, err
+		}
+		stands, err := made.Context()
+		if err != nil {
+			return nil, err
+		}
+		begun = append(begun, stands)
+		if at.at, err = moment(span["end"]); err != nil {
+			return nil, err
+		}
+		if err := made.End(); err != nil {
+			return nil, err
+		}
+	}
+	sent, err := tracer.Take()
+	if err != nil {
+		return nil, err
+	}
+	return written(name, sent)
+}
+
+func metrics(name string, given map[string]any) (any, error) {
+	start, err := moment(given["start"])
+	if err != nil {
+		return nil, err
+	}
+	at := &clock{at: start}
+	options := trace.Options{Clock: at.now}
+	if series, ok := vectors.Int(given["series"]); ok {
+		options.Limits.Series = int(series)
+	}
+	service, _ := given["service"].(string)
+	temporality, _ := given["temporality"].(string)
+	meter, err := trace.NewMeter(service, redactor(), trace.Temporality(temporality), options)
+	if err != nil {
+		return nil, err
+	}
+	kinds := map[string]string{}
+	instruments, _ := given["instruments"].([]any)
+	for _, one := range instruments {
+		instrument := vectors.Object(one)
+		named, _ := instrument["name"].(string)
+		description, _ := instrument["description"].(string)
+		unit, _ := instrument["unit"].(string)
+		kind, _ := instrument["kind"].(string)
+		kinds[named] = kind
+		if kind == "counter" {
+			_, err = meter.Counter(named, description, unit)
+		} else {
+			var bounds []float64
+			if listed, ok := instrument["bounds"].([]any); ok {
+				bounds = []float64{}
+				for _, bound := range listed {
+					number, _ := bound.(json.Number)
+					value, err := number.Float64()
+					if err != nil {
+						return nil, err
+					}
+					bounds = append(bounds, value)
+				}
+			}
+			_, err = meter.Histogram(named, description, unit, bounds)
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	sending, err := endpoint(name)
+	if err != nil {
+		return nil, err
+	}
+	var read []any
+	steps, _ := given["steps"].([]any)
+	for _, one := range steps {
+		step := vectors.Object(one)
+		recorded, _ := step["record"].([]any)
+		for _, record := range recorded {
+			if err := measured(meter, kinds, vectors.Object(record)); err != nil {
+				return nil, err
+			}
+		}
+		if at.at, err = moment(step["time"]); err != nil {
+			return nil, err
+		}
+		if strings.Contains(name, "/prometheus/") {
+			text, err := meter.Prometheus()
+			if err != nil {
+				return nil, err
+			}
+			read = append(read, text)
+			continue
+		}
+		sent, err := meter.Take(sending)
+		if err != nil {
+			return nil, err
+		}
+		taken, err := written(name, sent)
+		if err != nil {
+			return nil, err
+		}
+		read = append(read, taken)
+	}
+	return read, nil
+}
+
+// measured counts or measures what record says of the instrument it names.
+func measured(meter *trace.Meter, kinds map[string]string, record map[string]any) error {
+	named, _ := record["instrument"].(string)
+	told, err := attributes(record["attributes"])
+	if err != nil {
+		return err
+	}
+	number, _ := record["value"].(json.Number)
+	value, err := number.Float64()
+	if err != nil {
+		return err
+	}
+	if kinds[named] == "counter" {
+		counter, err := meter.Counter(named, "", "")
+		if err != nil {
+			return err
+		}
+		return counter.Add(uint64(value), told...)
+	}
+	histogram, err := meter.Histogram(named, "", "", nil)
+	if err != nil {
+		return err
+	}
+	return histogram.Record(value, told...)
+}
+
+func logs(name string, given map[string]any) (any, error) {
+	sending, err := endpoint(name)
+	if err != nil {
+		return nil, err
+	}
+	at := &clock{}
+	service, _ := given["service"].(string)
+	logger, err := trace.NewLogger(service, sending, redactor(), trace.Options{Clock: at.now})
+	if err != nil {
+		return nil, err
+	}
+	records, _ := given["records"].([]any)
+	for _, one := range records {
+		record := vectors.Object(one)
+		if at.at, err = moment(record["time"]); err != nil {
+			return nil, err
+		}
+		var within *trace.SpanContext
+		if told, ok := record["context"].(map[string]any); ok {
+			if within, err = context(told); err != nil {
+				return nil, err
+			}
+		}
+		told, err := attributes(record["attributes"])
+		if err != nil {
+			return nil, err
+		}
+		severity, _ := record["severity"].(string)
+		body, _ := record["body"].(string)
+		if err := logger.Emit(trace.Severity(severity), body, within, told...); err != nil {
+			return nil, err
+		}
+	}
+	sent, err := logger.Take()
+	if err != nil {
+		return nil, err
+	}
+	return written(name, sent)
+}
+
+// redactor is a redactor of the rules that ship.
+func redactor() *redact.Redactor {
+	made, err := redact.New()
+	if err != nil {
+		panic(err)
+	}
+	return made
+}
+
+// refused is the kind err refuses with, where it is a traceparent's or a
+// tracestate's.
+func refused(err error) (string, bool) {
+	var parent *trace.TraceparentError
+	if errors.As(err, &parent) {
+		return parent.Kind(), true
+	}
+	var state *trace.TraceStateError
+	if errors.As(err, &state) {
+		return state.Kind(), true
+	}
+	return "", false
+}
+
+// answer is what this package answers for the vector of name, in the shape
+// of its expect.
+func answer(name string, given map[string]any) (any, error) {
+	kind, _, _ := strings.Cut(name, "/")
+	switch kind {
+	case "traceparent":
+		text, _ := given["traceparent"].(string)
+		read, err := trace.ReadTraceparent(text)
+		if why, ok := refused(err); ok {
+			return map[string]any{"error": why}, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		return map[string]any{"ok": map[string]any{
+			"trace_id": read.TraceID, "parent_id": read.SpanID, "sampled": read.Sampled, "written": read.Traceparent(),
+		}}, nil
+	case "tracestate":
+		values, _ := vectors.Texts(given["tracestate"])
+		state, err := trace.ReadTraceState(values...)
+		if why, ok := refused(err); ok {
+			return map[string]any{"error": why}, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		return map[string]any{"ok": map[string]any{"members": state.Members(), "written": state.String()}}, nil
+	case "context":
+		listed, _ := given["headers"].([]any)
+		var headers []trace.Header
+		for _, one := range listed {
+			pair, _ := vectors.Texts(one)
+			if len(pair) != 2 {
+				return nil, fmt.Errorf("%v is no header", one)
+			}
+			headers = append(headers, trace.Header{Name: pair[0], Value: pair[1]})
+		}
+		received, err := trace.Received(headers)
+		if err != nil {
+			return nil, err
+		}
+		if received == nil {
+			return map[string]any{"ok": nil}, nil
+		}
+		return map[string]any{"ok": map[string]any{
+			"trace_id": received.TraceID, "parent_id": received.SpanID, "sampled": received.Sampled,
+			"tracestate": received.State.Members(),
+		}}, nil
+	case "traces":
+		read, err := traces(name, given)
+		return map[string]any{"ok": read}, err
+	case "metrics":
+		read, err := metrics(name, given)
+		return map[string]any{"ok": read}, err
+	case "logs":
+		read, err := logs(name, given)
+		return map[string]any{"ok": read}, err
+	default:
+		return nil, fmt.Errorf("%s is no kind of case trace answers", name)
+	}
+}
+
+func TestEveryVectorIsAnsweredAsItExpects(t *testing.T) {
+	ran := vectors.AnswerEvery(t, vectors.Read(t, "trace"), func(one vectors.Case) (any, any, error) {
+		given, expected, err := vectors.Vector(one.Text, "trace", one.Name)
+		if err != nil {
+			return nil, nil, err
+		}
+		answered, err := answer(one.Name, given)
+		return expected, answered, err
+	})
+	if ran != 91 {
+		t.Fatalf("vectors/trace holds 91 vectors, and %d were read", ran)
+	}
+}
