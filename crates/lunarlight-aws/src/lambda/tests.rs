@@ -470,6 +470,9 @@ fn a_request_shows_no_secret() {
         "{shown}"
     );
     assert!(shown.contains("body: 16 bytes"), "{shown}");
+    event["body"] = json!("p");
+    let shown = format!("{:?}", read(&event).unwrap());
+    assert!(shown.contains("body: 1 byte,"), "{shown}");
     assert!(shown.contains("query: Some(\"[REDACTED]\")"), "{shown}");
     event["rawQueryString"] = json!("");
     let shown = format!("{:?}", read(&event).unwrap());

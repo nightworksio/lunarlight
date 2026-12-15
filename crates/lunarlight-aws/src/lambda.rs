@@ -311,7 +311,18 @@ impl fmt::Debug for RequestPayload {
             .field("path", &shown_path(&self.path))
             .field("query", &self.query().map(|_| lunarlight_secret::REDACTED))
             .field("headers", &self.headers)
-            .field("body", &format_args!("{} bytes", self.body.len()))
+            .field(
+                "body",
+                &format_args!(
+                    "{} {}",
+                    self.body.len(),
+                    if self.body.len() == 1 {
+                        "byte"
+                    } else {
+                        "bytes"
+                    }
+                ),
+            )
             .field("source_ip", &self.source_ip)
             .field("request_id", &self.request_id)
             .finish()
