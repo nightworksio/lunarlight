@@ -270,7 +270,15 @@
 //!   message its public half then checks, and no other. The errors are
 //!   `unsupported` for a key of another kind, asked before anything is
 //!   drawn, `unavailable` where the bytes run out, and `out_of_range`
-//!   where four draws give no scalar.
+//!   where four draws give no scalar. An RSA key's input is `{ "kind":
+//!   "rsa", "bits" }` instead: it is drawn by its size, with the source's
+//!   bytes as often as its primes take, which is each library's own, so
+//!   `expect` is its shape, `{ "ok": { "bits", "exponent" } }`, the size
+//!   of its modulus and its public exponent in hex. It is read back from
+//!   its PKCS#8 and its PEM as the same key, and signs a message its
+//!   public half then checks, and no other. The error is
+//!   `unsupported_bits` for a size other than 2048, 3072, 4096 or 8192,
+//!   asked before anything is drawn.
 //! - `x5c/…`: `input` is `{ "token", "algorithm", "roots", "now" }`: a token
 //!   in the compact form that carries its key's certificates in `x5c`, the
 //!   name JWS gives the algorithm it is checked under, and the roots and the
@@ -747,6 +755,9 @@ mod runner {
     /// What `drawn/` answers: the key drawn and its public half, once the
     /// key has signed a message its public half checks, and no other.
     fn drawn(input: &Value) -> Result<Value, &'static str> {
+        if let Some(bits) = input.get("bits") {
+            return rsa_drawn(usize::try_from(bits.as_u64().unwrap()).unwrap());
+        }
         let kind = kind_named(text(&input["kind"]));
         let crypto = pure(unhex(&input["drawn"]));
         let key = crypto.drawn(kind).map_err(|error| error.kind())?;
@@ -777,6 +788,45 @@ mod runner {
             "pkcs8": hex(key.pkcs8_der().expose()),
             "spki": hex(&public.to_spki()),
         }))
+    }
+
+    /// What `drawn/` answers for an RSA key: its size and its exponent,
+    /// once it is read back as itself and has signed a message its public
+    /// half checks, and no other.
+    fn rsa_drawn(bits: usize) -> Result<Value, &'static str> {
+        let crypto = seeded();
+        let key = crypto.drawn_rsa(bits).map_err(|error| error.kind())?;
+        assert_eq!((key.kind(), key.name()), (KeyKind::Rsa, None));
+        let der = key.pkcs8_der().expose();
+        let again = PrivateKey::from_pkcs8(Secret::new(der.clone())).unwrap();
+        assert_eq!(again.pkcs8_der().expose(), der);
+        let read = PrivateKey::from_pem(&Secret::new(key.to_pem().expose().clone())).unwrap();
+        assert_eq!(read.pkcs8_der().expose(), der);
+        let public = crypto.public_half(&key).unwrap();
+        assert_eq!(key.carried().as_ref(), Some(&public));
+        assert!(public.takes());
+        let message = b"a message a key drawn signs";
+        for algorithm in [Algorithm::RsaPkcs1Sha256, Algorithm::RsaPssSha256] {
+            let signature = crypto
+                .signed(algorithm, SigningKey::Private(&key), message)
+                .unwrap();
+            let holds = |message: &[u8]| {
+                crypto
+                    .verified(
+                        algorithm,
+                        VerifyingKey::Public(&public),
+                        message,
+                        &signature,
+                    )
+                    .unwrap()
+            };
+            assert!(holds(message), "{algorithm:?}");
+            assert!(!holds(b"another message"), "{algorithm:?}");
+        }
+        let lunarlight_crypto::Material::Rsa { exponent, .. } = public.material() else {
+            panic!("a key drawn as RSA has an RSA public half");
+        };
+        Ok(json!({ "bits": public.bits(), "exponent": hex(exponent) }))
     }
 
     /// A hex string the vector expects, or `null` where there is none.

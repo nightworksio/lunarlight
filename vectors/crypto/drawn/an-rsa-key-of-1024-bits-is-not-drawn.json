@@ -1,0 +1,11 @@
+{
+  "component": "crypto",
+  "case": "drawn/an-rsa-key-of-1024-bits-is-not-drawn",
+  "input": {
+    "kind": "rsa",
+    "bits": 1024
+  },
+  "expect": {
+    "error": "unsupported_bits"
+  }
+}

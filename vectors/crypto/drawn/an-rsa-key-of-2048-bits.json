@@ -1,0 +1,14 @@
+{
+  "component": "crypto",
+  "case": "drawn/an-rsa-key-of-2048-bits",
+  "input": {
+    "kind": "rsa",
+    "bits": 2048
+  },
+  "expect": {
+    "ok": {
+      "bits": 2048,
+      "exponent": "010001"
+    }
+  }
+}
