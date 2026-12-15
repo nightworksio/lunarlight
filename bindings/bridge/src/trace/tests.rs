@@ -1,0 +1,488 @@
+use std::fmt;
+
+use super::*;
+use crate::redact::Redactor;
+use crate::secret::Secret;
+
+const TOKEN: &str = "hunter2-token";
+const PARENT: &str = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01";
+
+/// The redactor of the rules that ship.
+fn redactor() -> Redactor {
+    Redactor::new("{}", &[]).unwrap()
+}
+
+/// The URL of a collector that lets a service in by the token in its
+/// query, and the key in its header, each a handle.
+fn secrets() -> [Secret; 2] {
+    let url = format!("https://user:pass@collector.example:4318/v1/traces?token={TOKEN}");
+    [
+        Secret::new(url.as_bytes(), Some("COLLECTOR")),
+        Secret::new(format!("Bearer {TOKEN}").as_bytes(), None),
+    ]
+}
+
+/// An endpoint of `encoding`, its address and its header each secret.
+fn endpoint(given: &str) -> Endpoint {
+    let [url, key] = secrets();
+    Endpoint::new(given, &[&url, &key]).unwrap()
+}
+
+fn json_endpoint() -> Endpoint {
+    endpoint(
+        r#"{ "encoding": "json", "url": [{ "secret": 0 }], "headers": [["authorization", 1]] }"#,
+    )
+}
+
+/// The failure `answer` is, as its kind and its message.
+fn failed<T: fmt::Debug>(answer: Result<T, Failure>) -> (&'static str, String) {
+    let failure = answer.unwrap_err();
+    (failure.kind, failure.message)
+}
+
+fn tracer(described: &str) -> Tracer {
+    Tracer::new(described, &json_endpoint(), &redactor()).unwrap()
+}
+
+#[test]
+fn a_header_of_trace_context_is_read_or_refused_by_its_kind() {
+    let read: Json = serde_json::from_str(&traceparent(PARENT).unwrap()).unwrap();
+    assert_eq!(read["written"], PARENT);
+    assert_eq!(failed(traceparent("x")).0, "malformed");
+    let state: Json = serde_json::from_str(&tracestate(r#"["a=1", "b=2"]"#).unwrap()).unwrap();
+    assert_eq!(
+        state,
+        json!({ "members": [["a", "1"], ["b", "2"]], "written": "a=1,b=2" })
+    );
+    assert_eq!(failed(tracestate(r#"["A=1"]"#)).0, "key");
+    assert_eq!(failed(tracestate("{}")).0, "request");
+    assert_eq!(received("[]").unwrap(), "null");
+    assert_eq!(failed(received("{}")).0, "request");
+}
+
+#[test]
+fn a_context_is_carried_on_as_it_was_handed_back() {
+    let handed = format!(r#"{{ "traceparent": "{PARENT}", "tracestate": "a=1" }}"#);
+    assert_eq!(
+        carried(&handed).unwrap(),
+        format!(r#"[["traceparent","{PARENT}"],["tracestate","a=1"]]"#)
+    );
+    let plain = format!(r#"{{ "traceparent": "{PARENT}" }}"#);
+    assert_eq!(
+        carried(&plain).unwrap(),
+        format!(r#"[["traceparent","{PARENT}"]]"#)
+    );
+    assert_eq!(failed(carried(r#"{ "traceparent": "x" }"#)).0, "malformed");
+    assert_eq!(
+        failed(carried(r#"{ "traceparent": "x", "tracestate": "A" }"#)).0,
+        "malformed"
+    );
+    let unread = format!(r#"{{ "traceparent": "{PARENT}", "tracestate": "A=1" }}"#);
+    assert_eq!(failed(carried(&unread)).0, "key");
+    assert_eq!(failed(carried("[]")).0, "request");
+}
+
+#[test]
+fn an_endpoint_and_its_exports_show_the_host_alone() {
+    let endpoint = json_endpoint();
+    assert_eq!(endpoint.host(), "collector.example");
+    let shown = format!("{endpoint:?}");
+    assert_eq!(
+        shown,
+        r#"Endpoint { encoding: Json, host: "collector.example", .. }"#
+    );
+    let tracer = Tracer::new(r#"{ "service": "notes" }"#, &endpoint, &redactor()).unwrap();
+    let span = tracer
+        .begin(
+            r#"{ "name": "work", "kind": "internal" }"#,
+            &[7; 24],
+            1000.0,
+        )
+        .unwrap()
+        .unwrap();
+    span.end(1001.0);
+    let export = tracer.take().unwrap();
+    assert_eq!(
+        (export.signal(), export.records(), export.host()),
+        ("traces", 1, "collector.example")
+    );
+    let request: Json = serde_json::from_str(&export.request()).unwrap();
+    assert_eq!(
+        request,
+        json!({
+            "method": "POST",
+            "url": [{ "secret": 0 }],
+            "headers": [
+                ["content-type", "application/json"],
+                ["authorization", [{ "secret": 1 }]],
+            ],
+            "most": 65536,
+        })
+    );
+    let held: Vec<&[u8]> = export.secrets().iter().map(Secret::expose).collect();
+    let [url, key] = secrets();
+    assert_eq!(held, [url.expose(), key.expose()]);
+    assert_ne!(export.body(), b"");
+    for shown in [
+        format!("{export:?}"),
+        format!("{tracer:?}"),
+        format!("{span:?}"),
+        export.request(),
+        format!("{:?}", export.secrets()),
+    ] {
+        for hidden in [TOKEN, "user", "pass", "4318", "/v1/traces"] {
+            assert!(!shown.contains(hidden), "{shown} shows {hidden}");
+        }
+    }
+    assert_eq!(
+        format!("{export:?}"),
+        r#"Export { signal: Traces, records: 1, host: "collector.example", .. }"#
+    );
+}
+
+#[test]
+fn an_endpoint_over_grpc_names_its_signal_and_no_other_does() {
+    let grpc = endpoint(
+        r#"{ "encoding": "grpc", "signal": "logs", "url": "https://collector.example:4317" }"#,
+    );
+    let logger = Logger::new(r#"{ "service": "notes" }"#, &grpc, &redactor()).unwrap();
+    logger
+        .emit(r#"{ "severity": "info", "body": "hello" }"#, 1.0)
+        .unwrap();
+    // The whole address is a secret, however it was handed over.
+    let export = logger.take().unwrap();
+    let request: Json = serde_json::from_str(&export.request()).unwrap();
+    assert_eq!(request["url"], json!([{ "secret": 0 }]));
+    assert_eq!(
+        export.secrets()[0].expose(),
+        b"https://collector.example:4317/opentelemetry.proto.collector.logs.v1.LogsService/Export"
+    );
+    let [url, key] = secrets();
+    let refused = |given: &str| failed(Endpoint::new(given, &[&url, &key]));
+    let unsaid = "an endpoint names the signal it sends over grpc alone";
+    assert_eq!(refused(r#"{ "encoding": "grpc", "url": "x" }"#).1, unsaid);
+    assert_eq!(
+        refused(r#"{ "encoding": "json", "signal": "logs", "url": "x" }"#).1,
+        unsaid
+    );
+    assert_eq!(
+        refused(r#"{ "encoding": "grpc", "signal": "spans", "url": "x" }"#).1,
+        "the signal is none of traces, metrics and logs"
+    );
+    assert_eq!(
+        refused(r#"{ "encoding": "xml", "url": "x" }"#).1,
+        "the encoding is none of json, protobuf and grpc"
+    );
+    assert_eq!(
+        refused(r#"{ "encoding": "json", "url": [{ "secret": 2 }] }"#).0,
+        "request"
+    );
+    assert_eq!(
+        refused(r#"{ "encoding": "json", "url": "x", "headers": [["a", 2]] }"#).0,
+        "request"
+    );
+    assert_eq!(refused("[]").0, "request");
+    let protobuf = endpoint(r#"{ "encoding": "protobuf", "url": "https://collector.example" }"#);
+    assert_eq!(
+        format!("{protobuf:?}"),
+        r#"Endpoint { encoding: Protobuf, host: "collector.example", .. }"#
+    );
+}
+
+#[test]
+fn a_span_says_what_it_is_until_it_ends() {
+    let described = r#"{
+        "service": "notes",
+        "resource": [{ "key": "version", "text": "1" }],
+        "limits": { "records": 4, "batch": 2, "attributes": 8, "value": 64, "wait_ms": 10, "series": 3 },
+        "scope": { "name": "mine", "version": "1.0" }
+    }"#;
+    let tracer = tracer(described);
+    let parent = format!(r#"{{ "traceparent": "{PARENT}", "tracestate": "a=1" }}"#);
+    let begun = format!(r#"{{ "name": "work", "kind": "server", "parent": {parent} }}"#);
+    let span = tracer.begin(&begun, &[1; 8], 1000.0).unwrap().unwrap();
+    let context: Json = serde_json::from_str(&span.context()).unwrap();
+    assert_eq!(context["trace_id"], "0af7651916cd43dd8448eb211c80319c");
+    assert_eq!(context["span_id"], "0101010101010101");
+    assert_eq!(
+        (context["remote"].clone(), context["tracestate"].clone()),
+        (json!(false), json!("a=1"))
+    );
+    assert!(span.is_recording());
+    span.name("renamed");
+    let attributes = r#"[
+        { "key": "text", "text": "a" }, { "key": "int", "int": 1 }, { "key": "bool", "bool": true },
+        { "key": "double", "double": 0.5 }, { "key": "nan", "double": "NaN" },
+        { "key": "up", "double": "Infinity" }, { "key": "down", "double": "-Infinity" }
+    ]"#;
+    span.set(attributes).unwrap();
+    assert_eq!(
+        failed(span.set(r#"[{ "key": "x", "double": "many" }]"#)).1,
+        "a double is a number, NaN, Infinity or -Infinity"
+    );
+    assert_eq!(
+        failed(span.set(r#"[{ "key": "x", "int": 1, "bool": true }]"#)).1,
+        "an attribute gives one of text, int, bool and double"
+    );
+    assert_eq!(failed(span.set("{}")).0, "request");
+    for status in [r#""unset""#, r#""ok""#, r#"{ "error": "broke" }"#] {
+        span.status(status).unwrap();
+    }
+    assert_eq!(
+        failed(span.status(r#""bad""#)).1,
+        "a status is unset, ok or { error }"
+    );
+    assert_eq!(failed(span.status("1")).0, "request");
+    assert!(format!("{span:?}").contains("recording: true"));
+    span.end(1005.0);
+    span.end(1006.0);
+    span.name("late");
+    span.set("[]").unwrap();
+    span.status(r#""ok""#).unwrap();
+    assert!(!span.is_recording());
+    assert_eq!(tracer.pending(), 1);
+    // A child of a span begun here is a child of one that is not remote.
+    let local = span.context();
+    let child = format!(r#"{{ "name": "child", "kind": "internal", "parent": {local} }}"#);
+    let made = tracer.begin(&child, &[2; 8], 1010.0).unwrap().unwrap();
+    made.end(1011.0);
+    let body: Json = serde_json::from_slice(tracer.take().unwrap().body()).unwrap();
+    let spans = &body["resourceSpans"][0]["scopeSpans"][0]["spans"];
+    assert_eq!(
+        (spans[0]["flags"].clone(), spans[1]["flags"].clone()),
+        (json!(769), json!(257))
+    );
+    assert_eq!(spans[0]["name"], "renamed");
+}
+
+#[test]
+fn a_span_is_begun_of_a_kind_with_enough_random_bytes() {
+    let tracer = tracer(r#"{ "service": "notes", "restarting": true }"#);
+    let refused = |begun: &str| failed(tracer.begin(begun, &[1; 24], 1.0));
+    assert_eq!(
+        refused(r#"{ "name": "x", "kind": "worker" }"#).1,
+        "the kind is none of internal, server, client, producer and consumer"
+    );
+    assert_eq!(
+        refused(r#"{ "name": "x", "kind": "server", "parent": { "traceparent": "x" } }"#).0,
+        "malformed"
+    );
+    assert_eq!(refused("[]").0, "request");
+    assert!(
+        tracer
+            .begin(r#"{ "name": "x", "kind": "client" }"#, &[1; 23], 1.0)
+            .unwrap()
+            .is_none()
+    );
+    assert_eq!(
+        serde_json::from_str::<Json>(&tracer.counts()).unwrap(),
+        json!({ "ended": 0, "dropped": 0, "undrawn": 1, "sent": 0, "rejected": 0, "failed": 0 })
+    );
+    let headers = format!(r#"[["traceparent", "{PARENT}"]]"#);
+    assert_eq!(tracer.carried_on(&headers).unwrap(), "null");
+    assert_eq!(failed(tracer.carried_on("{}")).0, "request");
+    let carrying = self::tracer(r#"{ "service": "notes" }"#);
+    let carried: Json = serde_json::from_str(&carrying.carried_on(&headers).unwrap()).unwrap();
+    assert_eq!(carried["remote"], true);
+    assert!(!carrying.due(1.0));
+    assert!(carrying.take().is_none());
+}
+
+#[test]
+fn a_configuration_holds_what_its_own_reads_alone() {
+    let endpoint = json_endpoint();
+    let redactor = redactor();
+    let refused = |described: &str| failed(Tracer::new(described, &endpoint, &redactor));
+    assert_eq!(
+        refused(r#"{ "service": "notes", "temporality": "delta" }"#).1,
+        "a tracer reads what is its own alone: restarting is a tracer's, and a meter names its temporality"
+    );
+    assert_eq!(
+        refused(r#"{ "service": "notes", "resource": [{ "key": "x" }] }"#).0,
+        "request"
+    );
+    assert_eq!(refused("[]").0, "request");
+    let logged = |described: &str| failed(Logger::new(described, &endpoint, &redactor));
+    assert_eq!(
+        logged(r#"{ "service": "notes", "restarting": true }"#).0,
+        "request"
+    );
+    assert_eq!(
+        logged(r#"{ "service": "notes", "resource": [{ "key": "x" }] }"#).0,
+        "request"
+    );
+    let metered = |described: &str| failed(Meter::new(described, &redactor, 1.0));
+    assert_eq!(metered(r#"{ "service": "notes" }"#).0, "request");
+    assert_eq!(
+        metered(r#"{ "service": "notes", "temporality": "weekly" }"#).1,
+        "the temporality is none of delta and cumulative"
+    );
+    assert_eq!(
+        metered(r#"{ "service": "notes", "temporality": "delta", "resource": [{ "key": "x" }] }"#)
+            .0,
+        "request"
+    );
+}
+
+/// A tracer that took two spans, and settles what took them with
+/// `answer`, its body `body`.
+fn settled(answer: &str, body: &[u8]) -> Result<usize, Failure> {
+    let tracer = tracer(r#"{ "service": "notes" }"#);
+    for name in ["one", "two"] {
+        let begun = format!(r#"{{ "name": "{name}", "kind": "internal" }}"#);
+        tracer
+            .begin(&begun, &[3; 24], 1.0)
+            .unwrap()
+            .unwrap()
+            .end(2.0);
+    }
+    let export = tracer.take().unwrap();
+    tracer.settle(export.records(), answer, body)
+}
+
+#[test]
+fn a_collector_s_answer_is_counted_or_refused_by_its_kind() {
+    assert_eq!(settled(r#"{ "status": 200 }"#, b"{}"), Ok(2));
+    let partial = br#"{ "partialSuccess": { "rejectedSpans": 1 } }"#;
+    assert_eq!(
+        settled(r#"{ "status": 200, "headers": [] }"#, partial),
+        Ok(1)
+    );
+    let refused = settled(r#"{ "status": 503 }"#, b"").unwrap_err();
+    assert_eq!(
+        (refused.kind, refused.message.as_str()),
+        (
+            "refused",
+            "the collector answered 503, and 2 spans were lost"
+        )
+    );
+    assert_eq!(
+        refused.detail,
+        serde_json::from_value::<serde_json::Map<String, Json>>(
+            json!({ "records": 2, "may_pass": true, "status": 503 })
+        )
+        .unwrap()
+    );
+    let grpc = settled(
+        r#"{ "status": 200, "headers": [["grpc-status", "3"]] }"#,
+        b"",
+    )
+    .unwrap_err();
+    assert_eq!(
+        (
+            grpc.kind,
+            grpc.detail["status"].clone(),
+            grpc.detail["may_pass"].clone()
+        ),
+        ("failed", json!(3), json!(false))
+    );
+    let unanswered = settled(r#"{ "unanswered": "timed_out" }"#, b"").unwrap_err();
+    assert_eq!(
+        (unanswered.kind, unanswered.message.as_str()),
+        (
+            "unanswered",
+            "the collector did not answer (timed_out), and 2 spans were lost"
+        )
+    );
+    assert!(!unanswered.detail.contains_key("status"));
+    assert_eq!(
+        failed(settled(r#"{ "unanswered": "lost" }"#, b"")).1,
+        "the way a request went unanswered is none of unsendable, refused, unconnected, broken and timed_out"
+    );
+    assert_eq!(
+        failed(settled(r#"{ "status": 200, "more": 1 }"#, b"")).0,
+        "request"
+    );
+}
+
+#[test]
+fn a_meter_counts_and_measures_and_sends_what_it_read() {
+    let redactor = redactor();
+    let described = r#"{ "service": "notes", "temporality": "cumulative", "scope": { "name": "mine" },
+        "resource": [{ "key": "region", "text": "eu" }] }"#;
+    let meter = Meter::new(described, &redactor, 1000.0).unwrap();
+    let counter = meter.counter("requests", "", "");
+    counter
+        .add(2, r#"[{ "key": "route", "text": "/" }]"#)
+        .unwrap();
+    assert_eq!(failed(counter.add(1, "{}")).0, "request");
+    let histogram = meter.histogram("sizes", "", "", "[1, 2]").unwrap();
+    histogram.record(1.5, "[]").unwrap();
+    assert_eq!(failed(histogram.record(1.0, "{}")).0, "request");
+    drop(meter.histogram("spread", "", "", "null").unwrap());
+    assert_eq!(failed(meter.histogram("bad", "", "", "{}")).0, "request");
+    assert_eq!(
+        meter.prometheus(2000.0),
+        "# TYPE requests_total counter\nrequests_total{route=\"/\"} 2\n# TYPE sizes histogram\nsizes_bucket{le=\"1\"} 0\nsizes_bucket{le=\"2\"} 1\nsizes_bucket{le=\"+Inf\"} 1\nsizes_sum 1.5\nsizes_count 1\n"
+    );
+    let endpoint = endpoint(r#"{ "encoding": "protobuf", "url": [{ "secret": 0 }] }"#);
+    let export = meter.take(&endpoint, 2000.0).unwrap();
+    assert_eq!(
+        (export.signal(), export.records(), export.host()),
+        ("metrics", 2, "collector.example")
+    );
+    assert_eq!(meter.settle(2, r#"{ "status": 200 }"#, b""), Ok(2));
+    assert_eq!(failed(meter.settle(2, "[]", b"")).0, "request");
+    assert_eq!(
+        failed(meter.settle(2, r#"{ "status": 500 }"#, b"")).0,
+        "refused"
+    );
+    assert_eq!(
+        serde_json::from_str::<Json>(&meter.counts()).unwrap()["sent"],
+        2
+    );
+    for shown in [
+        format!("{meter:?}"),
+        format!("{counter:?}"),
+        format!("{histogram:?}"),
+    ] {
+        assert!(!shown.contains("route"), "{shown}");
+    }
+    assert_eq!(format!("{counter:?}"), r#"Counter("requests")"#);
+}
+
+#[test]
+fn a_logger_keeps_each_record_in_the_span_it_was_written_in() {
+    let logger = Logger::new(
+        r#"{ "service": "notes", "limits": { "batch": 1 },
+        "resource": [{ "key": "region", "text": "eu" }] }"#,
+        &json_endpoint(),
+        &redactor(),
+    )
+    .unwrap();
+    let emitted = format!(
+        r#"{{ "severity": "warn", "body": "password=hunter2", "attributes": [{{ "key": "a", "int": 1 }}], "context": {{ "traceparent": "{PARENT}" }} }}"#
+    );
+    logger.emit(&emitted, 5.0).unwrap();
+    assert!(logger.due(5.0));
+    assert_eq!(logger.pending(), 1);
+    assert!(!format!("{logger:?}").contains("hunter2"));
+    let refused = |emitted: &str| failed(logger.emit(emitted, 5.0));
+    assert_eq!(
+        refused(r#"{ "severity": "loud", "body": "x" }"#).1,
+        "the severity is none of trace, debug, info, warn, error and fatal"
+    );
+    assert_eq!(
+        refused(r#"{ "severity": "info", "body": "x", "attributes": [{ "key": "x" }] }"#).0,
+        "request"
+    );
+    assert_eq!(
+        refused(r#"{ "severity": "info", "body": "x", "context": { "traceparent": "x" } }"#).0,
+        "malformed"
+    );
+    assert_eq!(refused("[]").0, "request");
+    let export = logger.take().unwrap();
+    let body = String::from_utf8(export.body().to_vec()).unwrap();
+    assert!(!body.contains("hunter2"));
+    assert!(body.contains(r#""traceId":"0af7651916cd43dd8448eb211c80319c""#));
+    assert_eq!(logger.settle(1, r#"{ "status": 200 }"#, b"{}"), Ok(1));
+    assert_eq!(failed(logger.settle(1, "[]", b"")).0, "request");
+    assert_eq!(
+        failed(logger.settle(1, r#"{ "status": 400 }"#, b"")).0,
+        "refused"
+    );
+    assert_eq!(
+        serde_json::from_str::<Json>(&logger.counts()).unwrap()["failed"],
+        1
+    );
+}
