@@ -23,6 +23,11 @@ ci = ["dep:lunarlight-ci", "dep:lunarlight-crypto", "dep:lunarlight-http"]
 # them out twice. Off by default, so that taking this crate never brings in
 # the error model.
 problem = ["dep:lunarlight-problem"]
+# A check that answers the finding it is made with and counts how often it
+# was asked, and one that never answers, for a crate whose tests run checks
+# through what it builds of them. Off by default, as no build that ships
+# takes them.
+testing = []
 
 [dependencies]
 # The escapes of a workflow command, the text a step's summary quotes and

@@ -61,11 +61,15 @@ lunarlight_port::port! {
     pub trait DynCheck;
 }
 
-#[cfg(test)]
-pub(crate) mod testing {
-    //! The checks the crate's tests share.
+#[cfg(any(test, feature = "testing"))]
+pub mod testing {
+    //! Checks for a test: one that answers the finding it is made with,
+    //! and one that never answers. The crate's own tests take them, and so
+    //! does a crate that tests what it builds of checks, such as an
+    //! application's health routes, with the `testing` feature.
 
     use std::future::{Future, pending, ready};
+    use std::sync::Arc;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     use super::Check;
@@ -73,25 +77,36 @@ pub(crate) mod testing {
 
     /// A check that answers the finding it was made with, and counts how
     /// often it was asked.
-    pub(crate) struct Fixed {
-        pub(crate) id: &'static str,
-        pub(crate) title: &'static str,
-        pub(crate) finding: Finding,
-        pub(crate) asked: AtomicUsize,
+    pub struct Fixed {
+        id: &'static str,
+        title: &'static str,
+        finding: Finding,
+        asked: Arc<AtomicUsize>,
     }
 
     impl Fixed {
-        pub(crate) fn new(id: &'static str, title: &'static str, finding: Finding) -> Self {
+        /// The check `id`, titled `title`, which finds `finding`.
+        #[must_use]
+        pub fn new(id: &'static str, title: &'static str, finding: Finding) -> Self {
             Self {
                 id,
                 title,
                 finding,
-                asked: AtomicUsize::new(0),
+                asked: Arc::default(),
             }
         }
 
-        pub(crate) fn asked(&self) -> usize {
+        /// How often it was asked.
+        #[must_use]
+        pub fn asked(&self) -> usize {
             self.asked.load(Ordering::SeqCst)
+        }
+
+        /// What counts how often it was asked, for a test that hands the
+        /// check over and reads the count after.
+        #[must_use]
+        pub fn counter(&self) -> Arc<AtomicUsize> {
+            Arc::clone(&self.asked)
         }
     }
 
@@ -111,7 +126,7 @@ pub(crate) mod testing {
     }
 
     /// A check that never answers.
-    pub(crate) struct Never;
+    pub struct Never;
 
     impl Check for Never {
         fn id(&self) -> &'static str {

@@ -60,6 +60,10 @@ std::process::exit(report.exit_code(ExitCodes::FAILURES).into());
   as a finding. A problem has the three sentences of a finding (`what`,
   `means`, `todo`), so a project that raises its errors as problems
   reports them here without writing them twice.
+- With the `testing` feature, which is off by default, `testing::Fixed`,
+  a check that answers the finding it is made with and counts how often
+  it was asked, and `testing::Never`, one that never answers, for a
+  crate whose tests run checks through what it builds of them.
 
 ## The format
 
