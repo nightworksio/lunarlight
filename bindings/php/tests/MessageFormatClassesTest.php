@@ -143,6 +143,12 @@ final class MessageFormatClassesTest extends TestCase
             // @phpstan-ignore arguments.count (handed wrong on purpose, to be refused)
             static fn(): FunctionError => new FunctionError(),
         );
+        self::assertThrows(
+            TypeError::class,
+            "the kind of a function's error is a string",
+            // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+            static fn(): FunctionError => new FunctionError(7),
+        );
     }
 
     public function testASyntaxThereIsNotIsRefused(): void

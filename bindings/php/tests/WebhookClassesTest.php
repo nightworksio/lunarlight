@@ -424,6 +424,14 @@ final class WebhookClassesTest extends TestCase
         } catch (Refused $refused) {
             self::assertSame(Reason::UnusableKey, $refused->reason);
         }
+        // A set that names its keys twice is read as JSON reads it, and refused as the framework's.
+        $twice = Jwks::read('{"keys": [], "keys": []}');
+        try {
+            BotFramework::endorsement($twice, 'msteams');
+            self::fail('a set that names its keys twice was sorted');
+        } catch (Refused $refused) {
+            self::assertSame(Reason::UnusableKey, $refused->reason);
+        }
         // A cloud there is none of is refused in the engine's words, as a delivery naming it is.
         $this->expectException(ValueError::class);
         $this->expectExceptionMessage('no cloud of the Bot Framework is named "moon"');
