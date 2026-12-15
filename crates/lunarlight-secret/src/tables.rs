@@ -1,6 +1,6 @@
 //! The constants the twins in other languages hold themselves to, written
 //! into `tables.json` for their tests to read: the marker and what every
-//! redaction opens with, the words a setting's name is withheld by, the
+//! redaction opens with, the value a stand-in holds, the words a setting's name is withheld by, the
 //! headers whose value is a credential, the shortest key a path carries,
 //! and the one rule a JWT is told by, with the pieces its near misses are
 //! made of. With them go the classes of
@@ -12,7 +12,7 @@
 use lunarlight_testkit::tables::Tables;
 use serde_json::json;
 
-use crate::secret::{NAMED, REDACTED, REDACTED_PREFIX};
+use crate::secret::{NAMED, REDACTED, REDACTED_PREFIX, STAND_IN};
 use crate::testing::JWT_PIECES;
 use crate::withheld::address::KEY_LENGTH;
 use crate::withheld::names::SECRET_HEADERS;
@@ -52,6 +52,7 @@ fn the_tables_are_the_constants() {
             "REDACTED": REDACTED,
             "REDACTED_PREFIX": REDACTED_PREFIX,
             "SECRET_HEADERS": SECRET_HEADERS,
+            "STAND_IN": STAND_IN,
             "UNICODE_VERSION": format!("{major}.{minor}.{update}"),
             "WHITE_SPACE": ranges(char::is_whitespace),
             "WHOLE_WORDS": WHOLE_WORDS,

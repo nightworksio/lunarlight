@@ -1632,6 +1632,7 @@
     "COOKIE",
     "SET-COOKIE"
   ],
+  "STAND_IN": "stand-in",
   "UNICODE_VERSION": "17.0.0",
   "WHITE_SPACE": [
     "0009..000D",

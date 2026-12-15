@@ -173,3 +173,22 @@ fn secrets_are_equal_by_their_expiry_too() {
     assert_ne!(minted, token().with_expires(at(3_601)));
     assert_eq!(token().with_expires(at(1)).with_expires(at(3_600)), minted);
 }
+
+#[test]
+fn a_stand_in_holds_a_value_that_is_no_credential_and_shows_its_name() {
+    let stand_in = Secret::<String>::stand_in("FORGE_TOKEN");
+    assert_eq!(stand_in, Secret::named("FORGE_TOKEN", "stand-in"));
+    assert_eq!(stand_in.expose(), STAND_IN);
+    assert_eq!(stand_in.to_string(), "[REDACTED:FORGE_TOKEN]");
+    assert_eq!(format!("{stand_in:?}"), "[REDACTED:FORGE_TOKEN]");
+    let bytes = Secret::<Vec<u8>>::stand_in("KEY");
+    assert_eq!(bytes.expose().as_slice(), STAND_IN.as_bytes());
+    // Every rule a credential is held to takes it: printable ASCII, no
+    // white space, a Bearer token.
+    assert!(STAND_IN.bytes().all(|byte| byte.is_ascii_graphic()));
+    assert!(
+        STAND_IN
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || b"-._~+/".contains(&byte))
+    );
+}

@@ -21,6 +21,9 @@
 //!   for an hour, carries when it expires, which is no secret: the caller
 //!   asks [`Secret::expired_at`] at the instant its clock tells, and the
 //!   crate reads no time of its own.
+//!   [`Secret::stand_in`] holds the place of a secret in a request that is
+//!   written and never sent, a dry run's, with a value, [`STAND_IN`], that
+//!   every rule a credential is held to takes and that is no credential.
 //! - [`Secrets`], the port a component asks for a secret by name, with
 //!   [`DynSecrets`] for the caller that needs it as a trait object, and
 //!   [`SecretError`] for why a secret could not be read.
@@ -53,5 +56,5 @@ pub use environment::EnvSecrets;
 pub use error::SecretError;
 pub use lunarlight_port::Boxed;
 pub use port::{DynSecrets, Secrets};
-pub use secret::{REDACTED, REDACTED_PREFIX, Secret, redaction};
+pub use secret::{REDACTED, REDACTED_PREFIX, STAND_IN, Secret, redaction};
 pub use text::{SecretText, Segment, without_secrets};

@@ -21,6 +21,13 @@ pub const REDACTED: &str = "[REDACTED]";
 /// recognises one without writing the marker out itself.
 pub const REDACTED_PREFIX: &str = "[REDACTED";
 
+/// The value of a [stand-in](Secret::stand_in): plain enough for every
+/// rule a credential is held to (printable ASCII, no white space, a token
+/// of RFC 6750's `Bearer` and a field-value of RFC 9110), and plainly no
+/// credential, so a request written with it is written as a real one is
+/// and could reach nothing.
+pub const STAND_IN: &str = "stand-in";
+
 /// What a named secret is shown opening with, its name and a `]` following:
 /// [`REDACTED_PREFIX`] and a `:`.
 pub(crate) const NAMED: &str = "[REDACTED:";
@@ -103,6 +110,21 @@ impl<T: Zeroize> Secret<T> {
             expires: None,
             value: Zeroizing::new(value.into()),
         }
+    }
+
+    /// A stand-in for the secret `name`, for what writes a request it never
+    /// sends, such as a dry run or a preview: its value is [`STAND_IN`],
+    /// so a header written from it is held and sent as one written from the
+    /// real secret would be, where an empty value would leave a header that
+    /// cannot be written (`Bearer ` and nothing). It is shown by its name,
+    /// as the real secret is, so what the dry run shows is what a real run
+    /// would.
+    #[must_use]
+    pub fn stand_in(name: impl Into<String>) -> Self
+    where
+        T: From<&'static str>,
+    {
+        Self::named(name, STAND_IN)
     }
 
     /// The same secret, good until `expires` and not from then on: a
