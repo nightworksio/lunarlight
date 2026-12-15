@@ -1,5 +1,5 @@
 //! What a service says of its work written as an OTLP export in JSON, as
-//! OTLP over HTTP carries it: its spans, and its metrics.
+//! OTLP over HTTP carries it: its spans, its metrics and its logs.
 //!
 //! Ids are written as hexadecimal digits and the enums as their numbers,
 //! as OTLP's JSON has them, and a 64-bit integer as its digits in a string,
@@ -12,6 +12,7 @@ use std::fmt::Write as _;
 use lunarlight_json::quote_into;
 
 use crate::attribute::{Attribute, Value, unfinite};
+use crate::log::LogRecord;
 use crate::metric::{Data, HistogramPoint, Metric, Number, NumberPoint};
 use crate::otlp::{Resource, Scope};
 use crate::span::{SpanRecord, Status};
@@ -175,6 +176,53 @@ fn write_histogram(out: &mut String, point: &HistogramPoint) {
     if let Some(max) = counted.max {
         out.push_str(r#","max":"#);
         double(out, max);
+    }
+    out.push('}');
+}
+
+/// `records` of the service `resource` says, written by `scope`, as one
+/// export of logs: one resource, one scope, and the records in their order.
+#[must_use]
+pub fn logs(resource: &Resource, scope: &Scope, records: &[LogRecord]) -> String {
+    let mut out = String::from(r#"{"resourceLogs":[{"#);
+    write_resource(&mut out, resource);
+    out.push_str(r#","scopeLogs":[{"#);
+    write_scope(&mut out, scope);
+    out.push_str(r#","logRecords":["#);
+    for (place, record) in records.iter().enumerate() {
+        if place > 0 {
+            out.push(',');
+        }
+        write_log(&mut out, record);
+    }
+    out.push_str("]}]}]}");
+    out
+}
+
+/// `record`, written onto the end of `out`. It was observed as it was
+/// written, so both its times are the one it was written at.
+fn write_log(out: &mut String, record: &LogRecord) {
+    let severity = record.severity();
+    let _ = write!(
+        out,
+        r#"{{"timeUnixNano":"{time}","observedTimeUnixNano":"{time}","severityNumber":{},"severityText":"{}","body":"#,
+        severity.number(),
+        severity.text(),
+        time = record.time(),
+    );
+    value(out, &Value::Text(record.body().to_owned()));
+    if !record.attributes().is_empty() {
+        out.push_str(r#","attributes":"#);
+        attributes(out, record.attributes());
+    }
+    if record.dropped() > 0 {
+        let _ = write!(out, r#","droppedAttributesCount":{}"#, record.dropped());
+    }
+    if record.flags() > 0 {
+        let _ = write!(out, r#","flags":{}"#, record.flags());
+    }
+    if let (Some(trace), Some(span)) = (record.trace_id(), record.span_id()) {
+        let _ = write!(out, r#","traceId":"{trace}","spanId":"{span}""#);
     }
     out.push('}');
 }

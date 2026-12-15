@@ -1,6 +1,6 @@
-//! Layer 1, values: traces and metrics as OpenTelemetry carries them, each
-//! attribute through a redactor first, so that nothing a service says of
-//! its work carries a credential.
+//! Layer 1, values: traces, metrics and logs as OpenTelemetry carries
+//! them, each attribute through a redactor first, so that nothing a
+//! service says of its work carries a credential.
 //!
 //! The crate reaches no runtime, and builds for both wasm32 targets: what
 //! it holds leaves through the host's own client, a value of the
@@ -97,6 +97,11 @@
 //!   never assumed: from when it started, or from the last time it was
 //!   read. [`Meter::collect`] reads each [`Metric`] as it stands, and
 //!   [`Meter::flush`] sends them, as [`Tracer::flush`] sends spans.
+//! - [`Logging`] and [`Logger`]: what a service writes of its work as a
+//!   [`LogRecord`] of a [`Severity`], its body and its attributes through
+//!   the redactor, carrying the trace and the span it was written in, so
+//!   that a backend shows it beside them. It is kept and sent as a
+//!   tracer's spans are.
 //!
 //! With the `problem` feature, which is off by default, an
 //! [`ExportError`], a [`TraceparentError`] and a [`TraceStateError`] each
@@ -120,6 +125,7 @@ mod context;
 mod export;
 mod id;
 mod limits;
+mod log;
 mod metric;
 pub mod otlp;
 #[cfg(feature = "problem")]
@@ -138,6 +144,7 @@ pub use context::{
 pub use export::{Counts, Endpoint, Export, ExportError, JSON, MOST_ANSWER, Signal};
 pub use id::{SpanId, TraceId};
 pub use limits::Limits;
+pub use log::{LogParts, LogRecord, Logger, Logging, Severity};
 pub use metric::{
     Counted, Counter, DEFAULT_BOUNDS, Data, Histogram, HistogramPoint, Meter, Metering, Metric,
     Number, NumberPoint, OVERFLOW, SECONDS_BOUNDS, Temporality,
