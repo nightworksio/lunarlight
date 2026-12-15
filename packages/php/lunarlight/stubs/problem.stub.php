@@ -1,0 +1,237 @@
+<?php
+
+// The classes ext-lunarlight registers for `problem`, as PHP declares them, for an analysis and for
+// an editor, under `Lunarlight\Problem\`. A plain value is a `readonly` property, which the
+// extension serves by a getter. It is never loaded: the extension defines these classes. The
+// extension's `tests/StubTest.php` holds each class, property and method here to the extension's
+// own.
+
+declare(strict_types=1);
+
+namespace Lunarlight\Problem {
+    use Lunarlight\Backoff\Backoff;
+    use SensitiveParameter;
+    use Stringable;
+    use TypeError;
+    use ValueError;
+
+    /** How much a problem matters, by the word every language spells it with. */
+    enum Severity: string
+    {
+        /** For the record: nothing has to be done. */
+        case Advisory = 'advisory';
+
+        /** Something is off, and will become a problem if nothing is done. */
+        case Warning = 'warning';
+
+        /** Something failed: the default. */
+        case Error = 'error';
+
+        /** Something failed that stops more than itself. */
+        case Critical = 'critical';
+    }
+
+    /**
+     * A kind of problem, with everything published about it: its status, its severity, what a
+     * process that ends on it exits with, its title, its docs and the index that explains it. Only
+     * {@see Code::declare()} makes one, and the extension keeps each declaration once for the life of
+     * the process.
+     */
+    final class Code implements Stringable
+    {
+        /** What a process that ends on a problem exits with where its code names nothing else. */
+        public const int FAILURE = 1;
+
+        /** The code. */
+        public readonly string $code;
+
+        /** The status a problem with this code is answered with. */
+        public readonly int $status;
+
+        /** How much a problem with this code matters. */
+        public readonly Severity $severity;
+
+        /** What a process that ends on a problem with this code exits with. */
+        public readonly int $exit;
+
+        /** Its title, the same every time. */
+        public readonly string $title;
+
+        /** What is published about it. */
+        public readonly string $docs;
+
+        /** The error index that explains it. */
+        public readonly string $index;
+
+        private function __construct() {}
+
+        /**
+         * The code `code` in the index `index`, answered with `status`, titled `title`, explained by
+         * `docs`, of `severity`, {@see Severity::Error} where it is left out, and exiting with `exit`.
+         *
+         * @throws ValueError where what is declared explains nothing: the code is not letters,
+         *                    digits, `-` and `_`, the status is not from 400 to 599, the exit code not
+         *                    from 1 to 125, or the title or docs are blank
+         */
+        public static function declare(
+            string $code,
+            int $status,
+            string $title,
+            string $docs,
+            string $index,
+            ?Severity $severity = null,
+            int $exit = 1,
+        ): self {}
+
+        /**
+         * Whether what is declared about a code explains it: it can be written in a URL, its status is
+         * an error's, and neither its title nor its docs are blank.
+         */
+        public static function explained(string $code, int $status, string $title, string $docs): bool {}
+
+        /** Whether a process may exit with `exit` to say it ended on a problem: from 1 to 125. */
+        public static function exitsWith(int $exit): bool {}
+
+        /** Its place in the error index, which a problem document's `type` is. */
+        public function uri(): string {}
+
+        /** The code alone. */
+        public function __toString(): string {}
+    }
+
+    /**
+     * A problem: what happened, what it means and what to do about it, under the code it is a kind
+     * of. Its technical detail, any credential in it withheld, is behind {@see Problem::detail()}
+     * and never in its document.
+     */
+    final class Problem implements Stringable
+    {
+        /** The kind of problem it is. */
+        public readonly Code $code;
+
+        /** What happened. */
+        public readonly string $what;
+
+        /** What it means for the reader. */
+        public readonly string $means;
+
+        /** What to do about it. */
+        public readonly string $todo;
+
+        /** How long until asking again may succeed, in milliseconds of whole seconds, where known. */
+        public readonly ?int $retryAfter;
+
+        /** The problem that led to this one, where there is one. */
+        public readonly ?Problem $cause;
+
+        /** The status it is answered with, its code's. */
+        public readonly int $status;
+
+        /** How much it matters, its code's. */
+        public readonly Severity $severity;
+
+        /** What a process that ends on it exits with, its code's. */
+        public readonly int $exit;
+
+        /**
+         * The problem `code`: `what` happened, in one plain sentence, what it `means` for the reader,
+         * and `todo`, phrased as something to do.
+         */
+        public function __construct(Code $code, string $what, string $means, string $todo) {}
+
+        /** The same problem with the technical `detail`, any credential in it withheld. */
+        public function withDetail(#[SensitiveParameter] string $detail): self {}
+
+        /**
+         * The same problem, saying that asking again may succeed once `milliseconds` have passed,
+         * held in whole seconds, a part of one rounded up.
+         *
+         * @throws ValueError where it is below 0
+         */
+        public function withRetryAfter(int $milliseconds): self {}
+
+        /** The same problem, led to by `cause`. */
+        public function causedBy(Problem $cause): self {}
+
+        /** The technical detail, any credential in it withheld, where it was given one. */
+        public function detail(): ?string {}
+
+        /**
+         * Its problem document (RFC 9457), as the text a surface answers a request with, the
+         * technical detail left out.
+         */
+        public function document(): string {}
+
+        /** The code and what happened, on one line, for a log. */
+        public function __toString(): string {}
+    }
+
+    /** One problem, with how many times it happened. Only the extension makes one. */
+    final class Repeated
+    {
+        /** The problem, as it was first reported. */
+        public readonly Problem $problem;
+
+        /** How many times it happened, at least once. */
+        public readonly int $times;
+
+        /** How the count is said, `this happened 2 times`, or null where it happened once. */
+        public readonly ?string $said;
+
+        private function __construct() {}
+
+        /**
+         * `problems` with each that is the same as one before it, the same code and the same account
+         * of what happened, folded into that one, which keeps its place and counts it.
+         *
+         * @param array<Problem> $problems
+         * @return list<Repeated>
+         * @throws TypeError where one of them is no Problem
+         */
+        public static function folded(array $problems): array {}
+    }
+
+    /**
+     * How often to try, and how long to wait in between, each wait twice the one before as
+     * {@see Backoff} works it out. Nothing here waits: the caller does.
+     */
+    final class Retry
+    {
+        /** How many tries in all. */
+        public readonly int $attempts;
+
+        /** How long to wait between them. */
+        public readonly Backoff $backoff;
+
+        /**
+         * `attempts` tries in all, waiting as `backoff` says between them: by default the first wait
+         * 200 milliseconds, each twice the one before, with no jitter.
+         *
+         * @throws ValueError where `attempts` is below 0 or past what 32 bits hold
+         */
+        public function __construct(int $attempts = 3, ?Backoff $backoff = null) {}
+
+        /**
+         * The wait in milliseconds before trying again after `attempt` attempts, moved by `draw`
+         * where the backoff is jittered, or null where no attempt is left.
+         *
+         * @throws ValueError where `attempt` is below 0 or past 32 bits, or `draw` not from 0 to 65535
+         */
+        public function again(int $attempt, ?int $draw = null): ?int {}
+
+        /**
+         * How a failure reads after `attempts` attempts, or null after one.
+         *
+         * @throws ValueError where `attempts` is below 0 or past what 32 bits hold
+         */
+        public function said(int $attempts): ?string {}
+
+        /**
+         * How a failure reads after `attempts` attempts, `still failing after 3 attempts`, or null
+         * after one.
+         *
+         * @throws ValueError where `attempts` is below 0 or past what 32 bits hold
+         */
+        public static function stillFailing(int $attempts): ?string {}
+    }
+}

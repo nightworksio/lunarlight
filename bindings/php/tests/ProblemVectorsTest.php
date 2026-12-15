@@ -1,0 +1,133 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lunarlight\Native\Tests;
+
+use Lunarlight\Backoff\Backoff;
+use Lunarlight\Problem\Code;
+use Lunarlight\Problem\Problem;
+use Lunarlight\Problem\Repeated;
+use Lunarlight\Problem\Retry;
+use Lunarlight\Problem\Severity;
+use Lunarlight\Tests\Support\Input;
+use Lunarlight\Tests\Support\VectorsTestCase;
+use RuntimeException;
+use ValueError;
+
+/**
+ * Every vector under `vectors/problem/`, answered by the extension's classes as the crate's own
+ * runner answers it. A case's kind is told by its directories, `document/`, `folded/`,
+ * `declared/` and `retry/`; the shapes are written at the head of
+ * `crates/lunarlight-problem/tests/vectors.rs`.
+ */
+final class ProblemVectorsTest extends VectorsTestCase
+{
+    protected const string COMPONENT = 'problem';
+
+    protected function answer(Input $input): array
+    {
+        $case = (string) $this->dataName();
+
+        return match (true) {
+            str_starts_with($case, 'document/') => ['ok' => self::document(self::problem($input->object('problem')))],
+            str_starts_with($case, 'folded/') => ['ok' => self::folded($input)],
+            str_starts_with($case, 'declared/') => ['ok' => self::declared($input)],
+            str_starts_with($case, 'retry/') => self::retried($input),
+            default => throw new RuntimeException("no kind of case {$case}"),
+        };
+    }
+
+    /**
+     * The problem's document, read back as JSON, the same document as its text, and its exit code.
+     *
+     * @return array<string, mixed>
+     */
+    private static function document(Problem $problem): array
+    {
+        $text = $problem->document();
+
+        return [
+            'document' => json_decode($text, flags: JSON_THROW_ON_ERROR),
+            'text' => $text,
+            'exit' => $problem->exit,
+        ];
+    }
+
+    /** @return list<array<string, mixed>> */
+    private static function folded(Input $input): array
+    {
+        $problems = array_map(self::problem(...), $input->objects('problems'));
+
+        return array_map(
+            static fn(Repeated $one): array => [
+                'code' => $one->problem->code->code,
+                'what' => $one->problem->what,
+                'times' => $one->times,
+                'said' => $one->said,
+            ],
+            Repeated::folded($problems),
+        );
+    }
+
+    /** Whether what is declared explains the code and its exit code is a failure's. */
+    private static function declared(Input $input): bool
+    {
+        $code = $input->text('code');
+        $status = $input->number('status');
+        $title = $input->text('title');
+        $docs = $input->text('docs');
+        $input->maybe('severity');
+        $exit = $input->has('exit') ? $input->number('exit') : Code::FAILURE;
+
+        return Code::explained($code, $status, $title, $docs) && Code::exitsWith($exit);
+    }
+
+    /** @return array<string, mixed> */
+    private static function retried(Input $input): array
+    {
+        $tries = $input->object('retry');
+        $backoff = null;
+        if ($tries->has('backoff')) {
+            $waits = $tries->object('backoff');
+            $jitter = $waits->any('jitter') === true;
+            $backoff = new Backoff($waits->number('first_ms'), $waits->number('longest_ms'), $jitter);
+        }
+        $retry = new Retry($tries->number('attempts'), $backoff);
+        $attempt = $input->number('attempt');
+        $draw = $input->any('draw');
+        if ($draw !== null && !\is_int($draw)) {
+            throw new RuntimeException('a draw is a number or null');
+        }
+        try {
+            $wait = $retry->again($attempt, $draw);
+        } catch (ValueError) {
+            return ['error' => 'out_of_range'];
+        }
+
+        return ['ok' => ['wait_ms' => $wait, 'said' => $retry->said($attempt)]];
+    }
+
+    /** A problem as a vector writes one. */
+    private static function problem(Input $written): Problem
+    {
+        $declared = $written->object('declared');
+        $severity = $declared->maybe('severity');
+        $code = Code::declare(
+            $declared->text('code'),
+            $declared->number('status'),
+            $declared->text('title'),
+            $declared->text('docs'),
+            $declared->text('index'),
+            $severity === null ? null : Severity::from($severity),
+            $declared->has('exit') ? $declared->number('exit') : Code::FAILURE,
+        );
+        $problem = new Problem($code, $written->text('what'), $written->text('means'), $written->text('todo'));
+        $detail = $written->maybe('detail');
+        $problem = $detail === null ? $problem : $problem->withDetail($detail);
+        $wait = $written->any('retry_after_ms');
+        $problem = \is_int($wait) ? $problem->withRetryAfter($wait) : $problem;
+
+        return $written->has('cause') ? $problem->causedBy(self::problem($written->object('cause'))) : $problem;
+    }
+}

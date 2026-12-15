@@ -26,6 +26,7 @@ use std::ptr;
     feature = "ip",
     feature = "json",
     feature = "jsonld",
+    feature = "problem",
     feature = "redact",
     feature = "sse",
     feature = "units"
@@ -42,6 +43,7 @@ use ext_php_rs::exception::{PhpException, PhpResult};
     feature = "ip",
     feature = "json",
     feature = "jsonld",
+    feature = "problem",
     feature = "redact",
     feature = "sse",
     feature = "units"
@@ -179,6 +181,7 @@ fn said(exception: &mut ZendObject, message: &str, previous: Option<Zval>) -> Ph
     feature = "ip",
     feature = "json",
     feature = "jsonld",
+    feature = "problem",
     feature = "redact",
     feature = "sse",
     feature = "units"
@@ -202,6 +205,7 @@ pub(crate) fn made_by_factories(class: ClassBuilder) -> ClassBuilder {
     feature = "ip",
     feature = "json",
     feature = "jsonld",
+    feature = "problem",
     feature = "redact",
     feature = "sse",
     feature = "units"

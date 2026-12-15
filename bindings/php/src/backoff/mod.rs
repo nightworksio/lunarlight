@@ -85,7 +85,7 @@ fn millis(wait: i64, what: &str) -> PhpResult<Duration> {
 /// # Errors
 ///
 /// A `ValueError` that names `what` where it is not.
-fn count(count: i64, what: &str) -> PhpResult<u32> {
+pub(crate) fn count(count: i64, what: &str) -> PhpResult<u32> {
     u32::try_from(count).map_err(|_| {
         failure::value_error(format!(
             "{what} is a count from 0 to {MOST_COUNT}, not {count}"
@@ -109,7 +109,7 @@ fn draw(draw: i64) -> PhpResult<u16> {
 /// # Errors
 ///
 /// As [`draw`].
-fn drawn(drawn: Option<i64>) -> PhpResult<Option<u16>> {
+pub(crate) fn drawn(drawn: Option<i64>) -> PhpResult<Option<u16>> {
     drawn.map(draw).transpose()
 }
 
@@ -117,7 +117,7 @@ fn drawn(drawn: Option<i64>) -> PhpResult<Option<u16>> {
 /// here to [`MOST`] where it was handed one no longer, as every wait PHP
 /// hands it is, so none is past it; one that were would be the most PHP
 /// holds.
-fn ms(wait: Duration) -> i64 {
+pub(crate) fn ms(wait: Duration) -> i64 {
     whole(wait.as_millis())
 }
 
@@ -205,6 +205,19 @@ impl Backoff {
     pub fn wait(&self, failures: i64, draw: Option<i64>) -> PhpResult<i64> {
         let failures = count(failures, "the failures in a row")?;
         Ok(ms(self.0.wait(failures, drawn(draw)?)))
+    }
+}
+
+#[cfg(feature = "problem")]
+impl Backoff {
+    /// The crate's backoff, as PHP holds it.
+    pub(crate) const fn of(backoff: lunarlight_backoff::Backoff) -> Self {
+        Self(backoff)
+    }
+
+    /// The crate's backoff this holds.
+    pub(crate) const fn held(&self) -> lunarlight_backoff::Backoff {
+        self.0
     }
 }
 

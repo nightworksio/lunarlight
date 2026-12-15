@@ -43,6 +43,8 @@ pub fn get_module(module: ModuleBuilder) -> ModuleBuilder {
     let module = crate::locale::register(module);
     #[cfg(feature = "messageformat")]
     let module = crate::messageformat::register(module);
+    #[cfg(feature = "problem")]
+    let module = crate::problem::register(module);
     #[cfg(feature = "redact")]
     let module = crate::redact::register(module);
     #[cfg(feature = "secret")]

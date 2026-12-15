@@ -1,0 +1,208 @@
+//! `Lunarlight\Problem\Code`: a kind of problem, as a registry declares it.
+
+use std::sync::{Mutex, PoisonError};
+
+use ext_php_rs::flags::ClassFlags;
+use ext_php_rs::prelude::*;
+use lunarlight_problem::{Declaration, FAILURE};
+
+use super::Severity;
+use crate::failure;
+use crate::thrown::made_by_factories;
+
+/// Every declaration PHP made, each kept once for the life of the process,
+/// as the crate holds a code's: declaring the same code again finds it, so
+/// a process that declares its codes on every request keeps one of each.
+static DECLARED: Mutex<Vec<&'static Declaration>> = Mutex::new(Vec::new());
+
+/// A kind of problem, with everything published about it: its status, its
+/// severity, what a process that ends on it exits with, its title, its docs
+/// and the index that explains it. A raise site names the code and nothing
+/// else, so it cannot disagree with what is published. Only
+/// `Code::declare()` makes one.
+#[php_class]
+#[php(name = "Lunarlight\\Problem\\Code")]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
+#[php(no_constructor, modifier = made_by_factories)]
+pub struct Code(pub(super) lunarlight_problem::Code);
+
+/// A code no application declares, which PHP never makes of a final class
+/// of an extension with no constructor.
+impl Default for Code {
+    fn default() -> Self {
+        static NONE: Declaration = Declaration {
+            code: "",
+            status: 500,
+            severity: lunarlight_problem::Severity::Error,
+            exit: FAILURE,
+            title: "",
+            docs: "",
+            index: "",
+            retired: None,
+        };
+        Self(lunarlight_problem::Code::declared(&NONE))
+    }
+}
+
+#[php_impl]
+impl Code {
+    /// What a process that ends on a problem exits with where its code
+    /// names nothing else: the code every shell reads as a failure.
+    const FAILURE: i64 = 1;
+
+    /// The code `code` in the index `index`, answered with `status`, titled
+    /// `title`, explained by `docs`, of `severity`, `Severity::Error` where
+    /// it is left out, and exiting with `exit`.
+    ///
+    /// # Errors
+    ///
+    /// A `ValueError` where what is declared explains nothing: the code is
+    /// not letters, digits, `-` and `_`, the status is not from 400 to 599,
+    /// the exit code not from 1 to 125, or the title or docs are blank.
+    #[php(defaults(exit = 1))]
+    pub fn declare(
+        code: &str,
+        status: i64,
+        title: &str,
+        docs: &str,
+        index: &str,
+        severity: Option<Severity>,
+        exit: i64,
+    ) -> PhpResult<Self> {
+        let refused = failure::value_error(format!(
+            "{code:?} explains nothing; a code is letters, digits, - and _, its status is from 400 to 599, its exit code from 1 to 125, and its title and docs are not blank"
+        ));
+        let status = u16::try_from(status).ok();
+        let exit = u8::try_from(exit).ok();
+        let (Some(status), Some(exit)) = (status, exit) else {
+            return Err(refused);
+        };
+        if !lunarlight_problem::explained(code, status, title, docs)
+            || !lunarlight_problem::exits_with(exit)
+        {
+            return Err(refused);
+        }
+        let declared = Declared {
+            code,
+            status,
+            severity: severity.unwrap_or(Severity::Error).read(),
+            exit,
+            title,
+            docs,
+            index,
+        };
+        Ok(Self(lunarlight_problem::Code::declared(kept(&declared))))
+    }
+
+    /// Whether what is declared about a code explains it: it can be written
+    /// in a URL, its status is an error's, and neither its title nor its
+    /// docs are blank.
+    pub fn explained(code: &str, status: i64, title: &str, docs: &str) -> bool {
+        u16::try_from(status)
+            .is_ok_and(|status| lunarlight_problem::explained(code, status, title, docs))
+    }
+
+    /// Whether a process may exit with `exit` to say it ended on a problem:
+    /// from 1 to 125, as a shell answers others for what did not happen.
+    pub fn exits_with(exit: i64) -> bool {
+        u8::try_from(exit).is_ok_and(lunarlight_problem::exits_with)
+    }
+
+    /// The code.
+    #[php(getter)]
+    pub fn get_code(&self) -> &'static str {
+        self.0.as_str()
+    }
+
+    /// The status a problem with this code is answered with.
+    #[php(getter)]
+    pub fn get_status(&self) -> i64 {
+        i64::from(self.0.declaration().status)
+    }
+
+    /// How much a problem with this code matters.
+    #[php(getter)]
+    pub fn get_severity(&self) -> Severity {
+        Severity::of(self.0.declaration().severity)
+    }
+
+    /// What a process that ends on a problem with this code exits with.
+    #[php(getter)]
+    pub fn get_exit(&self) -> i64 {
+        i64::from(self.0.declaration().exit)
+    }
+
+    /// Its title, the same every time.
+    #[php(getter)]
+    pub fn get_title(&self) -> &'static str {
+        self.0.declaration().title
+    }
+
+    /// What is published about it.
+    #[php(getter)]
+    pub fn get_docs(&self) -> &'static str {
+        self.0.declaration().docs
+    }
+
+    /// The error index that explains it.
+    #[php(getter)]
+    pub fn get_index(&self) -> &'static str {
+        self.0.declaration().index
+    }
+
+    /// Its place in the error index, which a problem document's `type` is.
+    pub fn uri(&self) -> String {
+        self.0.declaration().uri()
+    }
+
+    /// The code alone.
+    pub fn __to_string(&self) -> &'static str {
+        self.0.as_str()
+    }
+}
+
+/// What a declaration holds, its texts borrowed from PHP's strings.
+struct Declared<'a> {
+    code: &'a str,
+    status: u16,
+    severity: lunarlight_problem::Severity,
+    exit: u8,
+    title: &'a str,
+    docs: &'a str,
+    index: &'a str,
+}
+
+impl Declared<'_> {
+    /// Whether `kept` declares the same.
+    fn is(&self, kept: &Declaration) -> bool {
+        (self.code, self.status, self.severity, self.exit)
+            == (kept.code, kept.status, kept.severity, kept.exit)
+            && (self.title, self.docs, self.index) == (kept.title, kept.docs, kept.index)
+    }
+}
+
+/// `declared`, kept for the life of the process: the one kept before where
+/// it declares the same, so its texts are kept once.
+fn kept(declared: &Declared<'_>) -> &'static Declaration {
+    let mut kept = DECLARED.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some(found) = kept.iter().find(|found| declared.is(found)) {
+        return found;
+    }
+    let declaration: &'static Declaration = Box::leak(Box::new(Declaration {
+        code: leaked(declared.code),
+        status: declared.status,
+        severity: declared.severity,
+        exit: declared.exit,
+        title: leaked(declared.title),
+        docs: leaked(declared.docs),
+        index: leaked(declared.index),
+        retired: None,
+    }));
+    kept.push(declaration);
+    declaration
+}
+
+/// `text`, kept for the life of the process, as a declaration's texts are.
+fn leaked(text: &str) -> &'static str {
+    Box::leak(text.into())
+}

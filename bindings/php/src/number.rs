@@ -9,6 +9,7 @@
     feature = "json",
     feature = "jsonld",
     feature = "named",
+    feature = "problem",
     feature = "secret",
     feature = "sse",
     feature = "units"
@@ -23,6 +24,7 @@ use crate::failure;
     feature = "json",
     feature = "jsonld",
     feature = "named",
+    feature = "problem",
     feature = "sse"
 ))]
 /// `count` as PHP's integer. A count of what PHP holds, a string's bytes or
@@ -39,6 +41,7 @@ pub(crate) fn whole(count: impl TryInto<i64>) -> i64 {
     feature = "json",
     feature = "jsonld",
     feature = "named",
+    feature = "problem",
     feature = "secret",
     feature = "sse",
     feature = "units"

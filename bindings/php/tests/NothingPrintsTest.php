@@ -93,6 +93,7 @@ use Lunarlight\Native\Webhook\Scheme;
 use Lunarlight\Native\Webhook\Sent;
 use Lunarlight\Native\Webhook\Signer;
 use Lunarlight\Native\Webhook\Verifier;
+use Lunarlight\Problem;
 use Lunarlight\Redact\TooMany;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Secret\SecretText;
@@ -513,6 +514,14 @@ final class NothingPrintsTest extends TestCase
                 },
                 self::SHOWN,
             ],
+            // problem
+            Problem\Code::class => [static fn(): object => self::code(), self::SHOWN],
+            Problem\Problem::class => [static fn(): object => self::problem(), self::SHOWN],
+            Problem\Repeated::class => [
+                static fn(): object => Problem\Repeated::folded([self::problem(), self::problem()])[0],
+                self::SHOWN,
+            ],
+            Problem\Retry::class => [static fn(): object => new Problem\Retry(), self::SHOWN],
             // sse
             Sse\SseError::class => [
                 static fn(): object => self::thrown(static fn(): mixed => new Sse\Frame()->id(self::SECRET . "\n")),
@@ -665,6 +674,18 @@ final class NothingPrintsTest extends TestCase
         }
     }
 
+    /** A problem code, as an application declares one. */
+    private static function code(): Problem\Code
+    {
+        return Problem\Code::declare('ACME_E0001', 503, 'Closed', 'Wait.', 'https://acme.example/errors');
+    }
+
+    /** A problem whose detail holds the credential, which it withholds. */
+    private static function problem(): Problem\Problem
+    {
+        return new Problem\Problem(self::code(), 'The bank did not answer.', 'm', 't')->withDetail(self::SECRET);
+    }
+
     /** @return array<string, array{Closure(): mixed}> */
     public static function refusals(): array
     {
@@ -733,6 +754,7 @@ final class NothingPrintsTest extends TestCase
             'a statement that cannot be read' => [
                 static fn(): mixed => Reader::read('<' . self::SECRET, new Options(2026), 'camt053'),
             ],
+            'a problem told to wait less than nothing' => [static fn(): mixed => self::problem()->withRetryAfter(-1)],
             'an event id that breaks its line' => [static fn(): mixed => new Sse\Frame()->id(self::SECRET . "\n")],
             'an event id no header carries' => [static fn(): mixed => Sse\Reconnect::resuming(self::SECRET . ' ')],
             'a stream past its limit' => [

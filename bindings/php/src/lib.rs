@@ -31,6 +31,9 @@
 //!   state a reconnection resumes from;
 //! - `units`: sizes in bytes in decimal and binary units, and lengths of
 //!   time and rates in words, each unit by its own symbol;
+//! - `problem`: a problem that says what happened, what it means and what
+//!   to do, under a code an application declares, written as a problem
+//!   document, folded where it repeats, and how often to try again;
 //! - `redact`: keys, shapes, a redactor, its stream and its report;
 //! - `webhook`: verifying a delivery or a pushed token, checking an ID token
 //!   against the rules a caller states, and accepting either once;
@@ -50,7 +53,7 @@
 //! question loop, and answered by the callable or the object PHP handed
 //! over. A component the extension alone carries, as `secret`, `backoff`,
 //! `cbor`, `clock`, `crawl`, `glob`, `ip`, `json`, `jsonld`, `named`,
-//! `shown`, `sse` or `units`, is glue over its crate, which calls what PHP handed
+//! `problem`, `shown`, `sse` or `units`, is glue over its crate, which calls what PHP handed
 //! over as it calls its own port.
 //!
 //! The classes of `redact`, `webhook`, `statement`, `locale`,
@@ -137,6 +140,7 @@ mod enumeration;
     feature = "locale",
     feature = "messageformat",
     feature = "named",
+    feature = "problem",
     feature = "redact",
     feature = "secret",
     feature = "sse",
@@ -171,6 +175,7 @@ mod named;
     feature = "json",
     feature = "jsonld",
     feature = "named",
+    feature = "problem",
     feature = "secret",
     feature = "sse",
     feature = "units"
@@ -185,6 +190,8 @@ mod number;
     feature = "webhook"
 ))]
 mod php;
+#[cfg(feature = "problem")]
+mod problem;
 mod property;
 #[cfg(feature = "redact")]
 mod redact;
@@ -208,6 +215,7 @@ mod statement;
     feature = "jsonld",
     feature = "locale",
     feature = "messageformat",
+    feature = "problem",
     feature = "redact",
     feature = "sse",
     feature = "units",

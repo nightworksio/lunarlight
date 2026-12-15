@@ -1351,6 +1351,7 @@ dependencies = [
  "lunarlight-json",
  "lunarlight-jsonld",
  "lunarlight-named",
+ "lunarlight-problem",
  "lunarlight-secret",
  "lunarlight-shown",
  "lunarlight-sse",
@@ -1362,6 +1363,17 @@ dependencies = [
 [[package]]
 name = "lunarlight-port"
 version = "0.0.0"
+
+[[package]]
+name = "lunarlight-problem"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-backoff",
+ "lunarlight-lines",
+ "lunarlight-secret",
+ "serde",
+ "serde_json",
+]
 
 [[package]]
 name = "lunarlight-rand"

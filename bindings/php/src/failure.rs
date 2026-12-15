@@ -170,6 +170,7 @@ pub(crate) fn thrown() -> PhpException {
     feature = "jsonld",
     feature = "locale",
     feature = "messageformat",
+    feature = "problem",
     feature = "redact",
     feature = "secret",
     feature = "sse",
@@ -226,6 +227,7 @@ const MISSING: &str = "PHP has no such class or function";
     feature = "locale",
     feature = "messageformat",
     feature = "named",
+    feature = "problem",
     feature = "redact",
     feature = "secret",
     feature = "webhook"
@@ -245,6 +247,7 @@ pub(crate) fn type_error(message: impl Into<String>) -> PhpException {
     feature = "jsonld",
     feature = "messageformat",
     feature = "named",
+    feature = "problem",
     feature = "redact",
     feature = "secret",
     feature = "sse",

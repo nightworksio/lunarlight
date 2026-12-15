@@ -1,0 +1,206 @@
+//! `Lunarlight\Problem\Problem`, and `Repeated`, a problem with how many
+//! times it happened.
+
+use ext_php_rs::binary_slice::BinarySlice;
+use ext_php_rs::flags::ClassFlags;
+use ext_php_rs::prelude::*;
+use ext_php_rs::types::ZendHashTable;
+
+use super::{Code, Severity};
+use crate::failure;
+use crate::number::{count, whole};
+use crate::thrown::made_by_factories;
+
+/// A problem: what happened, what it means and what to do about it, under
+/// the code it is a kind of. It is written as an RFC 9457 problem document
+/// by `document()`, answered with its status as
+/// `application/problem+json`. Its technical detail, any credential in it
+/// withheld, is for whoever runs the service, behind `detail()`, and never
+/// in the document.
+#[php_class]
+#[php(name = "Lunarlight\\Problem\\Problem")]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
+pub struct Problem(lunarlight_problem::Problem);
+
+#[php_impl]
+impl Problem {
+    /// The problem `code`: `what` happened, in one plain sentence, what it
+    /// `means` for the reader, and `todo`, phrased as something to do.
+    pub fn __construct(code: &Code, what: &str, means: &str, todo: &str) -> Self {
+        Self(lunarlight_problem::Problem::new(code.0, what, means, todo))
+    }
+
+    /// The same problem with the technical `detail`, any credential in it
+    /// withheld. A text that is not UTF-8 is read with U+FFFD for what is
+    /// not.
+    #[php(sensitive(detail))]
+    pub fn with_detail(&self, detail: BinarySlice<u8>) -> Self {
+        let detail = String::from_utf8_lossy(detail.into());
+        Self(self.0.clone().with_detail(&detail))
+    }
+
+    /// The same problem, saying that asking again may succeed once
+    /// `milliseconds` have passed, held in whole seconds, a part of one
+    /// rounded up, as a `Retry-After` header says it.
+    ///
+    /// # Errors
+    ///
+    /// A `ValueError` where it is below 0.
+    pub fn with_retry_after(&self, milliseconds: i64) -> PhpResult<Self> {
+        let wait =
+            core::time::Duration::from_millis(count(milliseconds, "a wait in milliseconds")?);
+        Ok(Self(self.0.clone().with_retry_after(wait)))
+    }
+
+    /// The same problem, led to by `cause`.
+    pub fn caused_by(&self, cause: &Problem) -> Self {
+        Self(self.0.clone().caused_by(cause.0.clone()))
+    }
+
+    /// The kind of problem it is.
+    #[php(getter)]
+    pub fn get_code(&self) -> Code {
+        Code(self.0.code())
+    }
+
+    /// What happened.
+    #[php(getter)]
+    pub fn get_what(&self) -> String {
+        self.0.what().to_owned()
+    }
+
+    /// What it means for the reader.
+    #[php(getter)]
+    pub fn get_means(&self) -> String {
+        self.0.means().to_owned()
+    }
+
+    /// What to do about it.
+    #[php(getter)]
+    pub fn get_todo(&self) -> String {
+        self.0.todo().to_owned()
+    }
+
+    /// How long until asking again may succeed, in milliseconds of whole
+    /// seconds, where it is known.
+    #[php(getter)]
+    pub fn get_retry_after(&self) -> Option<i64> {
+        self.0.retry_after().map(|wait| whole(wait.as_millis()))
+    }
+
+    /// The problem that led to this one, where there is one.
+    #[php(getter)]
+    pub fn get_cause(&self) -> Option<Problem> {
+        self.0.cause().cloned().map(Self)
+    }
+
+    /// The status it is answered with, its code's.
+    #[php(getter)]
+    pub fn get_status(&self) -> i64 {
+        i64::from(self.0.status())
+    }
+
+    /// How much it matters, its code's.
+    #[php(getter)]
+    pub fn get_severity(&self) -> Severity {
+        Severity::of(self.0.severity())
+    }
+
+    /// What a process that ends on it exits with, its code's.
+    #[php(getter)]
+    pub fn get_exit(&self) -> i64 {
+        i64::from(self.0.exit())
+    }
+
+    /// The technical detail, any credential in it withheld, where it was
+    /// given one.
+    pub fn detail(&self) -> Option<String> {
+        self.0.detail().map(str::to_owned)
+    }
+
+    /// Its problem document, as the text a surface answers a request with:
+    /// `type`, `title`, `status`, `detail` (what happened), `code`, `means`,
+    /// `todo`, `severity`, `retry_after` in whole seconds and `cause`, in
+    /// that order, the technical detail left out.
+    pub fn document(&self) -> String {
+        self.0.document()
+    }
+
+    /// The code and what happened, on one line, for a log.
+    pub fn __to_string(&self) -> String {
+        self.0.to_string()
+    }
+}
+
+/// One problem, with how many times it happened, as `Repeated::folded()`
+/// counts it. Only the extension makes one.
+#[php_class]
+#[php(name = "Lunarlight\\Problem\\Repeated")]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
+#[php(no_constructor, modifier = made_by_factories)]
+pub struct Repeated {
+    problem: lunarlight_problem::Problem,
+    times: usize,
+    said: Option<String>,
+}
+
+/// A problem of no code that happened once, which PHP never makes of a
+/// final class of an extension with no constructor.
+impl Default for Repeated {
+    fn default() -> Self {
+        let code = Code::default().0;
+        Self {
+            problem: lunarlight_problem::Problem::new(code, "", "", ""),
+            times: 1,
+            said: None,
+        }
+    }
+}
+
+#[php_impl]
+impl Repeated {
+    /// `problems` with each that is the same as one before it, the same code
+    /// and the same account of what happened, folded into that one, which
+    /// keeps its place and counts it.
+    ///
+    /// # Errors
+    ///
+    /// A `TypeError` where one of them is no `Problem`.
+    pub fn folded(problems: &ZendHashTable) -> PhpResult<Vec<Repeated>> {
+        let problems = problems
+            .values()
+            .map(|value| {
+                let problem = value.extract::<ClassRef<Problem>>();
+                let problem = problem.map(|problem| problem.0.clone());
+                problem.ok_or_else(|| failure::type_error("a Problem was expected"))
+            })
+            .collect::<PhpResult<Vec<_>>>()?;
+        let folded = lunarlight_problem::folded(problems)
+            .into_iter()
+            .map(|one| Self {
+                problem: one.problem().clone(),
+                times: one.times(),
+                said: one.said(),
+            });
+        Ok(folded.collect())
+    }
+
+    /// The problem, as it was first reported.
+    #[php(getter)]
+    pub fn get_problem(&self) -> Problem {
+        Problem(self.problem.clone())
+    }
+
+    /// How many times it happened, at least once.
+    #[php(getter)]
+    pub fn get_times(&self) -> i64 {
+        whole(self.times)
+    }
+
+    /// How the count is said, `this happened 2 times`, or `null` where it
+    /// happened once.
+    #[php(getter)]
+    pub fn get_said(&self) -> Option<String> {
+        self.said.clone()
+    }
+}

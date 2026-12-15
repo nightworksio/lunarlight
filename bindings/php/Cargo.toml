@@ -30,6 +30,7 @@ lunarlight-ip = { path = "../../crates/lunarlight-ip" }
 lunarlight-json = { path = "../../crates/lunarlight-json" }
 lunarlight-jsonld = { path = "../../crates/lunarlight-jsonld" }
 lunarlight-named = { path = "../../crates/lunarlight-named" }
+lunarlight-problem = { path = "../../crates/lunarlight-problem" }
 lunarlight-secret = { path = "../../crates/lunarlight-secret" }
 lunarlight-shown = { path = "../../crates/lunarlight-shown" }
 lunarlight-sse = { path = "../../crates/lunarlight-sse" }
@@ -79,7 +80,7 @@ doctest = false
 [features]
 default = ["base", "engines", "values", "webhook-sign"]
 base = ["backoff", "cbor", "clock", "glob", "ip", "named", "secret", "shown", "units"]
-values = ["json", "locale", "sse", "trace"]
+values = ["json", "locale", "problem", "sse", "trace"]
 engines = ["crawl", "jsonld", "messageformat", "redact", "statement", "webhook"]
 # A breaker and a bucket told the time as PHP's dates, and kept as the JSON
 # the crate writes.
@@ -119,6 +120,10 @@ messageformat = [
   "dep:serde_json",
 ]
 named = ["dep:lunarlight-named"]
+# A problem under a code an application declares, written as the crate
+# writes its document, and how often to try again over `backoff`'s
+# `Backoff`.
+problem = ["dep:lunarlight-problem", "backoff"]
 # What a redactor took out of a text is a `Secret`.
 redact = ["lunarlight-bridge/redact", "dep:serde", "dep:serde_json", "secret"]
 # A secret's expiry, read and written as PHP's dates.
@@ -167,6 +172,7 @@ lunarlight-ip = { workspace = true, optional = true }
 lunarlight-json = { workspace = true, optional = true }
 lunarlight-jsonld = { workspace = true, optional = true }
 lunarlight-named = { workspace = true, optional = true }
+lunarlight-problem = { workspace = true, optional = true }
 lunarlight-secret = { workspace = true, optional = true }
 lunarlight-shown = { workspace = true, optional = true }
 lunarlight-sse = { workspace = true, optional = true }
