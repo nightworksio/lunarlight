@@ -1,0 +1,18 @@
+{
+  "component": "gateway",
+  "case": "slack/agent-unwritable-with-a-space-last",
+  "input": {
+    "settings": {
+      "agent": "acme-bot/1.2 "
+    },
+    "steps": [
+      {
+        "at_ms": 0,
+        "start": true
+      }
+    ]
+  },
+  "expect": {
+    "error": "bad_agent"
+  }
+}

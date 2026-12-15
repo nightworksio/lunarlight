@@ -1,0 +1,44 @@
+{
+  "component": "gateway",
+  "case": "slack/agent-named-in-the-request",
+  "input": {
+    "settings": {
+      "agent": "acme-bot/1.2 (+https://acme.example/bot)"
+    },
+    "steps": [
+      {
+        "at_ms": 0,
+        "start": true
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "deadline_ms": null,
+        "out": [
+          {
+            "open": {
+              "headers": [
+                [
+                  "Content-Type",
+                  "application/x-www-form-urlencoded"
+                ],
+                [
+                  "User-Agent",
+                  "acme-bot/1.2 (+https://acme.example/bot)"
+                ],
+                [
+                  "Authorization",
+                  "Bearer slack-app-token"
+                ]
+              ],
+              "method": "POST",
+              "url": "https://slack.com/api/apps.connections.open"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

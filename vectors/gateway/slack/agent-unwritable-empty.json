@@ -1,0 +1,18 @@
+{
+  "component": "gateway",
+  "case": "slack/agent-unwritable-empty",
+  "input": {
+    "settings": {
+      "agent": ""
+    },
+    "steps": [
+      {
+        "at_ms": 0,
+        "start": true
+      }
+    ]
+  },
+  "expect": {
+    "error": "bad_agent"
+  }
+}
