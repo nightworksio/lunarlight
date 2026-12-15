@@ -601,10 +601,10 @@ const _: () = {
     sent::<crate::trace::LunarlightTraceExport>();
     sent::<crate::trace::LunarlightTracer>();
     sent::<crate::trace::LunarlightSpan>();
-    sent::<crate::trace::LunarlightMeter>();
-    sent::<crate::trace::LunarlightCounter>();
-    sent::<crate::trace::LunarlightHistogram>();
-    sent::<crate::trace::LunarlightLogger>();
+    sent::<crate::trace::meter::LunarlightMeter>();
+    sent::<crate::trace::meter::LunarlightCounter>();
+    sent::<crate::trace::meter::LunarlightHistogram>();
+    sent::<crate::trace::logger::LunarlightLogger>();
 };
 #[cfg(feature = "webhook")]
 const _: () = sent::<crate::webhook::LunarlightVerified>();

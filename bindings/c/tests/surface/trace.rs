@@ -1,21 +1,26 @@
 //! The bridge's `trace` module, through the C ABI. An export's body is
 //! read once, as it is handed over, so the runner reads it as the bridge's.
 
-use lunarlight_c::trace::{
-    LunarlightCounter, LunarlightHistogram, LunarlightLogger, LunarlightMeter, LunarlightSpan,
-    LunarlightTraceEndpoint, LunarlightTraceExport, LunarlightTracer, lunarlight_trace_carried,
-    lunarlight_trace_counter_add, lunarlight_trace_counter_free, lunarlight_trace_endpoint_free,
-    lunarlight_trace_endpoint_host, lunarlight_trace_endpoint_new, lunarlight_trace_export_body,
-    lunarlight_trace_export_free, lunarlight_trace_export_host, lunarlight_trace_export_records,
-    lunarlight_trace_export_request, lunarlight_trace_export_secret,
-    lunarlight_trace_export_secrets, lunarlight_trace_export_signal,
-    lunarlight_trace_histogram_free, lunarlight_trace_histogram_record,
-    lunarlight_trace_logger_counts, lunarlight_trace_logger_due, lunarlight_trace_logger_emit,
-    lunarlight_trace_logger_free, lunarlight_trace_logger_new, lunarlight_trace_logger_pending,
-    lunarlight_trace_logger_settle, lunarlight_trace_logger_take, lunarlight_trace_meter_counter,
+use lunarlight_c::trace::logger::{
+    LunarlightLogger, lunarlight_trace_logger_counts, lunarlight_trace_logger_due,
+    lunarlight_trace_logger_emit, lunarlight_trace_logger_free, lunarlight_trace_logger_new,
+    lunarlight_trace_logger_pending, lunarlight_trace_logger_settle, lunarlight_trace_logger_take,
+};
+use lunarlight_c::trace::meter::{
+    LunarlightCounter, LunarlightHistogram, LunarlightMeter, lunarlight_trace_counter_add,
+    lunarlight_trace_counter_free, lunarlight_trace_histogram_free,
+    lunarlight_trace_histogram_record, lunarlight_trace_meter_counter,
     lunarlight_trace_meter_counts, lunarlight_trace_meter_free, lunarlight_trace_meter_histogram,
     lunarlight_trace_meter_new, lunarlight_trace_meter_prometheus, lunarlight_trace_meter_settle,
-    lunarlight_trace_meter_take, lunarlight_trace_received, lunarlight_trace_span_context,
+    lunarlight_trace_meter_take,
+};
+use lunarlight_c::trace::{
+    LunarlightSpan, LunarlightTraceEndpoint, LunarlightTraceExport, LunarlightTracer,
+    lunarlight_trace_carried, lunarlight_trace_endpoint_free, lunarlight_trace_endpoint_host,
+    lunarlight_trace_endpoint_new, lunarlight_trace_export_body, lunarlight_trace_export_free,
+    lunarlight_trace_export_host, lunarlight_trace_export_records, lunarlight_trace_export_request,
+    lunarlight_trace_export_secret, lunarlight_trace_export_secrets,
+    lunarlight_trace_export_signal, lunarlight_trace_received, lunarlight_trace_span_context,
     lunarlight_trace_span_end, lunarlight_trace_span_free, lunarlight_trace_span_name,
     lunarlight_trace_span_recording, lunarlight_trace_span_set, lunarlight_trace_span_status,
     lunarlight_trace_traceparent, lunarlight_trace_tracer_begin,
