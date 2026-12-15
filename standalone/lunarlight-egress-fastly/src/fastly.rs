@@ -14,7 +14,7 @@ use lunarlight_http::{
     Capped, Headers, Http, HttpError, Method, Request, Response, UnansweredKind,
 };
 
-use crate::asked::{Asked, Limits, Reach};
+use crate::asked::{Asked, Limits, Reach, unusable};
 use crate::error::{unanswered, unmade};
 
 /// The most of a body that is read at once.
@@ -143,10 +143,12 @@ impl FastlyHttp {
     /// The backend `asked` goes through: the one made for its origin and
     /// these limits earlier in the service's run, or one made now.
     ///
-    /// A backend found by its name is asked where it leads and how long it
-    /// waits, whether the name was cut or not, and one that leads elsewhere
-    /// or waits otherwise is not used: the service's settings or another
-    /// part of it may have made one under the name.
+    /// A backend found by its name is asked where it leads, what it sends
+    /// as `Host` and how long it waits, whether the name was cut or not, and
+    /// one that is not the one this client would have made is not used:
+    /// the service's settings or another part of it may have made one under
+    /// the name. One of the service's settings is never used, as Fastly
+    /// does not tell how it checks a certificate.
     fn backend(&self, asked: &Asked) -> Result<Backend, Failed> {
         let name = asked.backend(self.limits);
         let reach = asked.reach(self.limits);
@@ -154,15 +156,19 @@ impl FastlyHttp {
             && found.exists()
         {
             let leads = Reach {
+                dynamic: found.is_dynamic(),
                 host: found.get_host(),
                 port: found.get_port(),
                 secure: found.is_ssl(),
+                host_override: found
+                    .get_host_override()
+                    .map(|header| header.as_bytes().to_vec()),
                 connect: found.get_connect_timeout(),
                 first_byte: found.get_first_byte_timeout(),
                 between_bytes: found.get_between_bytes_timeout(),
             };
-            if leads != reach {
-                return Err(Failed::refused("a backend of its name leads elsewhere"));
+            if let Some(why) = unusable(asked, self.limits, &leads) {
+                return Err(Failed::refused(why));
             }
             return Ok(found);
         }

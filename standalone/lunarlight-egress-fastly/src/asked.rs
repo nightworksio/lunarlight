@@ -36,15 +36,25 @@ impl Limits {
 ///
 /// A backend found under its name is asked for this before it is used: the
 /// service's own settings, or another part of the service, may have made
-/// one under that name that leads to another origin.
+/// one under that name that leads to another origin, sends another `Host`,
+/// or checks certificates otherwise. Fastly tells all that this client sets
+/// of a backend but how it checks a certificate and what it names in the
+/// handshake, so a backend is used only where it is dynamic, made by the
+/// program and not by the service's settings, and everything Fastly tells
+/// of it is what this client would have set.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Reach {
+    /// Whether the program made it, rather than the service's settings.
+    pub(crate) dynamic: bool,
     /// The host it connects to.
     pub(crate) host: String,
     /// The port it connects to.
     pub(crate) port: u16,
     /// Whether it connects over TLS.
     pub(crate) secure: bool,
+    /// The `Host` it sends in place of the request's, where it has one, as
+    /// the bytes Fastly gives back.
+    pub(crate) host_override: Option<Vec<u8>>,
     /// How long a connection may take to open.
     pub(crate) connect: Duration,
     /// How long the head of an answer may take.
@@ -147,20 +157,37 @@ impl Asked {
         cut.unwrap_or(name)
     }
 
-    /// Where the backend this goes through leads, and how long it waits:
-    /// the connection's limit to open it, and the whole's for the head of
-    /// the answer and between two parts of its body, as no part of an
-    /// answer may take longer than all of it.
+    /// Where the backend this goes through leads, and how long it waits,
+    /// as this client makes it: dynamic, to the host and the port, sending
+    /// them as `Host`, with the connection's limit to open it, and the
+    /// whole's for the head of the answer and between two parts of its
+    /// body, as no part of an answer may take longer than all of it.
     pub(crate) fn reach(&self, limits: Limits) -> Reach {
         let total = Duration::from_millis(u64::from(limits.total_ms));
         Reach {
+            dynamic: true,
             host: self.host.clone(),
             port: self.port,
             secure: self.secure,
+            host_override: Some(self.authority.as_bytes().to_vec()),
             connect: Duration::from_millis(u64::from(limits.connect_ms)),
             first_byte: total,
             between_bytes: total,
         }
+    }
+}
+
+/// Why a backend found under the name of the one `asked` goes through,
+/// which reaches as `found` does, is not used, or nothing where it is the
+/// one this client would have made: a backend of the service's settings is
+/// not, as Fastly does not tell how it checks a certificate.
+pub(crate) fn unusable(asked: &Asked, limits: Limits, found: &Reach) -> Option<&'static str> {
+    if !found.dynamic {
+        Some("a backend of its name is one of the service's settings")
+    } else if *found != asked.reach(limits) {
+        Some("a backend of its name leads elsewhere")
+    } else {
+        None
     }
 }
 

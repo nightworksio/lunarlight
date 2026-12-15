@@ -194,32 +194,34 @@ fn a_backend_reaches_the_origin_with_the_limits_it_is_named_by() {
     assert_eq!(
         reach,
         Reach {
+            dynamic: true,
             host: "api.example".to_owned(),
             port: 443,
             secure: true,
+            host_override: Some(b"api.example".to_vec()),
             connect: Duration::from_secs(1),
             first_byte: Duration::from_secs(30),
             between_bytes: Duration::from_secs(30),
         }
     );
-    assert_eq!(
-        asked("http://[2000::7]:8080/").reach(LIMITS).host,
-        "[2000::7]"
-    );
+    let reach = asked("http://[2000::7]:8080/").reach(LIMITS);
+    assert_eq!(reach.host, "[2000::7]");
+    assert_eq!(reach.host_override.as_deref(), Some(&b"[2000::7]:8080"[..]));
 }
 
 #[test]
-fn a_backend_under_the_origin_s_name_that_reaches_elsewhere_is_not_its_reach() {
+fn a_backend_under_the_origin_s_name_that_reaches_elsewhere_is_refused() {
     // What a backend found under the name of `https://api.example/` with
-    // these limits may lead to: each is refused, as only the origin's own
-    // reach is used. The name is whole here, and is no proof of where a
-    // backend found by it leads.
+    // these limits may lead to, send or wait for: each is refused, as only
+    // the one this client would have made is used. The name is whole here,
+    // and is no proof of where a backend found by it leads.
     let asked = asked("https://api.example/");
     assert_eq!(
         asked.backend(LIMITS),
         "1000ms 30000ms https://api.example:443"
     );
     let reach = asked.reach(LIMITS);
+    assert_eq!(unusable(&asked, LIMITS, &reach), None);
     let elsewhere = [
         Reach {
             host: "elsewhere.example".to_owned(),
@@ -231,6 +233,18 @@ fn a_backend_under_the_origin_s_name_that_reaches_elsewhere_is_not_its_reach() {
         },
         Reach {
             secure: false,
+            ..reach.clone()
+        },
+        Reach {
+            host_override: Some(b"elsewhere.example".to_vec()),
+            ..reach.clone()
+        },
+        Reach {
+            host_override: Some(b"api.example:443".to_vec()),
+            ..reach.clone()
+        },
+        Reach {
+            host_override: None,
             ..reach.clone()
         },
         Reach {
@@ -247,8 +261,28 @@ fn a_backend_under_the_origin_s_name_that_reaches_elsewhere_is_not_its_reach() {
         },
     ];
     for found in elsewhere {
-        assert_ne!(found, reach, "{found:?}");
+        assert_eq!(
+            unusable(&asked, LIMITS, &found),
+            Some("a backend of its name leads elsewhere"),
+            "{found:?}"
+        );
     }
+}
+
+#[test]
+fn a_backend_of_the_service_s_settings_under_the_origin_s_name_is_refused() {
+    // Fastly does not tell how a backend checks a certificate or what it
+    // names in the handshake, so one the service's settings made is not
+    // used even where all it tells is the origin's.
+    let asked = asked("https://api.example/");
+    let settled = Reach {
+        dynamic: false,
+        ..asked.reach(LIMITS)
+    };
+    assert_eq!(
+        unusable(&asked, LIMITS, &settled),
+        Some("a backend of its name is one of the service's settings")
+    );
 }
 
 #[test]

@@ -42,10 +42,14 @@ certificate against the host and names a domain in the handshake. Every
 request is passed to the service, so no answer is taken from Fastly's
 cache, and none is kept there.
 
-A backend found by its name is asked where it leads and how long it
-waits before it is used: one that the service's settings or another part
-of it made under the name, and that leads to another origin or waits
-otherwise, is refused.
+A backend found by its name is asked where it leads, what it sends as
+`Host` and how long it waits before it is used: one that another part of
+the service made under the name, and that leads to another origin, sends
+another `Host` or waits otherwise, is refused. One of the service's
+settings under the name is refused whatever it tells, as Fastly does not
+tell how a backend checks a certificate or what it names in the
+handshake. A backend another part of the program made under the name is
+trusted on those two.
 
 ## Waiting
 
