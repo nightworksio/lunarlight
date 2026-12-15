@@ -19,7 +19,7 @@ use std::future::{Future, ready};
 
 use lunarlight_crypto::{
     AGREED_LENGTH, AGREEMENT_PRIVATE_LENGTH, AgreementPrivateKey, AgreementPublicKey, CryptoError,
-    KeyAgreement,
+    KeyAgreement, P256_UNPAIRED_PKCS8_PREFIX,
 };
 use lunarlight_secret::Secret;
 use send_wrapper::SendWrapper;
@@ -33,15 +33,6 @@ use crate::subtle::{Subtle, Thrown, object};
 const ORDER: [u8; AGREEMENT_PRIVATE_LENGTH] = [
     0xff, 0xff, 0xff, 0xff, 0x00, 0x00, 0x00, 0x00, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
     0xbc, 0xe6, 0xfa, 0xad, 0xa7, 0x17, 0x9e, 0x84, 0xf3, 0xb9, 0xca, 0xc2, 0xfc, 0x63, 0x25, 0x51,
-];
-
-/// A PKCS#8 of RFC 5915's `ECPrivateKey` on P-256 up to its scalar, with no
-/// public point in it, which WebCrypto imports a scalar from and works the
-/// point out of.
-const UNPAIRED: [u8; 35] = [
-    0x30, 0x41, 0x02, 0x01, 0x00, 0x30, 0x13, 0x06, 0x07, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01,
-    0x06, 0x08, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07, 0x04, 0x27, 0x30, 0x25, 0x02, 0x01,
-    0x01, 0x04, 0x20,
 ];
 
 /// The bits of an agreed secret, as WebCrypto asks for its length.
@@ -60,12 +51,13 @@ fn ecdh() -> JsValue {
 }
 
 /// The key WebCrypto holds for `scalar`, a scalar of the curve, which no
-/// script can export.
+/// script can export: imported from the PKCS#8 of the scalar alone, which
+/// WebCrypto works the point out of.
 pub(crate) async fn private_key(
     subtle: &Subtle,
     scalar: &[u8; AGREEMENT_PRIVATE_LENGTH],
 ) -> Result<JsValue, Thrown> {
-    let pkcs8 = Zeroizing::new([UNPAIRED.as_slice(), scalar.as_slice()].concat());
+    let pkcs8 = Zeroizing::new([P256_UNPAIRED_PKCS8_PREFIX.as_slice(), scalar.as_slice()].concat());
     subtle
         .imported("pkcs8", &pkcs8, &ecdh(), false, &["deriveBits"])
         .await

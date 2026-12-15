@@ -8,10 +8,10 @@
 
 use std::future::Future;
 
-use lunarlight_crypto::der::{self, Reader, Tag};
 use lunarlight_crypto::{
-    Algorithm, CryptoError, Curve, ED25519_LENGTH, Hash, KeyKind, Material, PrivateKey, PublicKey,
-    Signer, SigningKey, Verifier, VerifyingKey, ed25519_weak,
+    Algorithm, CryptoError, Curve, ED25519_LENGTH, ED25519_PKCS8_PREFIX, Ed25519Pkcs8, Hash,
+    KeyKind, Material, PrivateKey, PublicKey, Signer, SigningKey, Verifier, VerifyingKey,
+    ed25519_weak,
 };
 use send_wrapper::SendWrapper;
 use wasm_bindgen::JsValue;
@@ -23,12 +23,6 @@ use crate::subtle::{Subtle, Thrown, jwk_member, object};
 
 /// The bytes of an Ed25519 signature: a point and a scalar.
 const ED25519_SIGNATURE: usize = 64;
-
-/// RFC 8410's PKCS#8 of an Ed25519 key up to its seed, with nothing after
-/// it: the one form every host imports an Ed25519 key from.
-const ED25519_PKCS8: [u8; 16] = [
-    0x30, 0x2e, 0x02, 0x01, 0x00, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x04, 0x22, 0x04, 0x20,
-];
 
 /// What a key signs to show the public key it carries is its own.
 const PROBE: &[u8] = b"the public key this key carries";
@@ -157,15 +151,6 @@ fn refused(name: Option<&str>) -> CryptoError {
     }
 }
 
-/// The seed of the Ed25519 PKCS#8 `der`, which every host imports an
-/// Ed25519 key from, written into the one PKCS#8 every host takes.
-fn ed25519_seed(der: &[u8]) -> Option<&[u8]> {
-    let mut info = Reader::new(der::whole(der, Tag::SEQUENCE)?);
-    info.element(Tag::INTEGER)?;
-    info.element(Tag::SEQUENCE)?;
-    der::whole(info.element(Tag::OCTET_STRING)?, Tag::OCTET_STRING)
-}
-
 /// The key WebCrypto holds for the private key `key` under `scheme`, for
 /// signing. Where `exported`, it can be exported as a JWK, whose private
 /// members are JavaScript strings that nothing zeroes, so only a key that
@@ -180,8 +165,10 @@ async fn private_key(
     let der = key.pkcs8_der().expose();
     let imported_as = scheme.imported_as();
     let made = if matches!(scheme, Scheme::Ed25519) {
-        let seed = ed25519_seed(der).ok_or(Failed::Refused)?;
-        let pkcs8 = Zeroizing::new([ED25519_PKCS8.as_slice(), seed].concat());
+        // The seed as the crypto crate reads it, in the one PKCS#8 every
+        // host imports an Ed25519 key from.
+        let seed = Ed25519Pkcs8::read(der).map_err(|_| Failed::Refused)?.seed();
+        let pkcs8 = Zeroizing::new([ED25519_PKCS8_PREFIX.as_slice(), seed].concat());
         subtle
             .imported("pkcs8", &pkcs8, &imported_as, exported, &["sign"])
             .await
