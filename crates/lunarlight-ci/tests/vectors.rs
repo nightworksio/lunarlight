@@ -33,8 +33,10 @@
 //!   that starts no command holds it.
 //! - `continuing/…`: `input` is `{ "line", "text" }`: `text` written to
 //!   continue a line that holds `line`.
-//! - `json/…`: `input` is `{ "text" }`, any text, and `expect` the line of
-//!   a log that holds it as JSON, or `null` where it is no JSON.
+//! - `json/…`: `input` is `{ "text", "limits" }`, any text, and `expect`
+//!   the line of a log that holds it as JSON, or `null` where it is no JSON
+//!   within `limits`. `limits` is `{ "bytes", "depth" }`, and where it is
+//!   left out `json`'s own: 1048576 bytes, 128 deep.
 //! - `log/…`: `input` is `{ "writes" }`, a list of `[text, ended]`, each
 //!   written in turn to one line of a log, `ended` where a line break is
 //!   written after it. `expect` is the list of what each wrote.
@@ -114,7 +116,7 @@ mod runner {
     };
     use lunarlight_ci::{
         Annotation, Ask, Asking, Found, IdTokenError, Inline, Job, Level, LogLine, PullRequest,
-        Summary, Variables, continuing, inert, inert_json, masks, output,
+        Summary, Variables, continuing, inert, inert_json, inert_json_within, masks, output,
     };
     use lunarlight_http::{Headers, Request, Response};
     use lunarlight_secret::Secret;
@@ -132,6 +134,23 @@ mod runner {
         input[name]
             .as_str()
             .unwrap_or_else(|| panic!("{name} is no text"))
+    }
+
+    /// `json`'s options with the limits a `json/…` vector sets.
+    fn within(limits: &Value) -> lunarlight_json::Options {
+        let most = |name: &str| {
+            usize::try_from(
+                limits[name]
+                    .as_u64()
+                    .unwrap_or_else(|| panic!("{name} is no count")),
+            )
+            .unwrap()
+        };
+        lunarlight_json::Options::new().limits(
+            lunarlight_json::Limits::new()
+                .bytes(most("bytes"))
+                .depth(most("depth")),
+        )
     }
 
     fn job(input: &Value) -> Value {
@@ -584,7 +603,10 @@ mod runner {
             ),
             "inert" => json!(inert(text(input, "text"))),
             "continuing" => json!(continuing(text(input, "line"), text(input, "text"))),
-            "json" => json!(inert_json(text(input, "text"))),
+            "json" => json!(match input.get("limits") {
+                None => inert_json(text(input, "text")),
+                Some(limits) => inert_json_within(text(input, "text"), &within(limits)),
+            }),
             "log" => {
                 let mut line = LogLine::default();
                 let written: Vec<String> = input["writes"]

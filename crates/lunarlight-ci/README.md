@@ -33,7 +33,8 @@ set an output or stop every command after it. Here both are values:
   no command, as GitHub, Forgejo, Gitea, Azure and `TeamCity` read them,
   however many writes make a line; and `inert_json`, JSON on one line
   of a log that starts none and reads back as the same value, each
-  number as it was written.
+  number as it was written, within `json`'s limits or a caller's
+  (`inert_json_within`).
 - `Inline` and `Summary`: text quoted in a step's summary that is no
   Markdown, and a summary that keeps within the size a runner takes
   (`STEP_SUMMARY`), saying what it left out.

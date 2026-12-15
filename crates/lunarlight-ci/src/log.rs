@@ -176,7 +176,37 @@ impl LogLine {
 /// as JSON to its log, and another reads it back from there.
 #[must_use]
 pub fn inert_json(text: &str) -> Option<String> {
-    parse(text, &Options::new()).ok()?;
+    inert_json_within(text, &Options::new())
+}
+
+/// The JSON `text` on one line of a log, as [`inert_json`] writes it, or
+/// `None` where `text` is no JSON within the limits of `options`.
+///
+/// ```
+/// use lunarlight_ci::inert_json_within;
+/// use lunarlight_json::{Limits, Options};
+///
+/// let text = "[\n  \"#1\"\n]";
+/// let within = Options::new().limits(Limits::new().bytes(64));
+/// assert_eq!(
+///     inert_json_within(text, &within).as_deref(),
+///     Some(r#"["\u00231"]"#)
+/// );
+/// let under = Options::new().limits(Limits::new().bytes(4));
+/// assert_eq!(inert_json_within(text, &under), None);
+/// ```
+///
+/// A tool's findings can be larger than the megabyte `json` reads by
+/// default, and the caller that knows how large they may be says so here,
+/// so they are written on one line too. Only the limits are read: the
+/// line has no layout to take an indent or a line end from. Nothing else
+/// is the caller's to choose: a `#` in a string is written as `\u0023`
+/// however large the text, as it is what keeps a runner from reading
+/// `##vso[...]`, `##[error]` and the like in a string as a command, and
+/// whatever reads the line as JSON reads `#` back from it.
+#[must_use]
+pub fn inert_json_within(text: &str, options: &Options) -> Option<String> {
+    parse(text, options).ok()?;
     let mut inert = String::with_capacity(text.len());
     let mut characters = text.chars();
     let mut quoted = false;
@@ -294,6 +324,7 @@ fn colour(text: &str) -> Option<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use lunarlight_json::Limits;
 
     #[test]
     fn no_line_starts_a_workflow_command_however_it_is_indented() {
@@ -420,6 +451,23 @@ mod tests {
             inert_json(" \"::add-mask::s\" ").as_deref(),
             Some("\"::add-mask::s\"")
         );
+    }
+
+    #[test]
+    fn json_past_the_default_limits_is_written_within_a_callers() {
+        let text = format!(
+            "{{\"note\": \"##vso[x]\",{}\"n\": 1}}",
+            " ".repeat(1024 * 1024)
+        );
+        assert_eq!(inert_json(&text), None);
+        let larger = Options::new().limits(Limits::new().bytes(2 * 1024 * 1024));
+        assert_eq!(
+            inert_json_within(&text, &larger).as_deref(),
+            Some(r#"{"note":"\u0023\u0023vso[x]","n":1}"#)
+        );
+        let shallow = Options::new().limits(Limits::new().depth(1));
+        assert_eq!(inert_json_within("[[1]]", &shallow), None);
+        assert_eq!(inert_json_within("[1]", &shallow).as_deref(), Some("[1]"));
     }
 
     #[test]

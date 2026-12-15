@@ -31,7 +31,8 @@
 //!   no command, as GitHub, Forgejo, Gitea, Azure and `TeamCity` read them,
 //!   however many writes make a line; and [`inert_json`], JSON on one line
 //!   of a log that starts none and reads back as the same value, each
-//!   number as it was written.
+//!   number as it was written, within `json`'s limits or a caller's
+//!   ([`inert_json_within`]).
 //! - [`Inline`] and [`Summary`]: text quoted in a step's summary that is no
 //!   Markdown, and a summary that keeps within the size a runner takes
 //!   ([`STEP_SUMMARY`]), saying what it left out.
@@ -97,5 +98,5 @@ pub use id_token::{
     IdTokenError, IdTokenKind, MOST_ID_TOKEN_BYTES, id_token,
 };
 pub use job::{Ci, Job, PullRequest, Unset, Variables, WorkflowRef};
-pub use log::{LogLine, continuing, inert, inert_json};
+pub use log::{LogLine, continuing, inert, inert_json, inert_json_within};
 pub use summary::{Inline, LeftOut, STEP_SUMMARY, Summary};
