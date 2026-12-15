@@ -1,8 +1,13 @@
-// A tree of a repository: every entry below a path, however deep.
+// A tree of a repository: every entry below a path, however deep, or those of one directory alone.
 
-import type { End } from './listing.ts';
+import { percentForm } from '@nightworksio/lunarlight-http';
+
+import { checkedPath, pathSegments } from './files.ts';
 import type { Forge } from './forge.ts';
-import { flag, items, maybe, members, root, text } from './read.ts';
+import { type End, Listing } from './listing.ts';
+import { queried, segment } from './names.ts';
+import { flag, items, maybe, maybeNumber, members, root, text } from './read.ts';
+import type { Repository } from './repository.ts';
 
 /** What an entry of a tree is: a file, an executable one, a symbolic link, a directory, or a submodule. */
 export type EntryKind = 'file' | 'executable' | 'link' | 'directory' | 'submodule';
@@ -39,11 +44,13 @@ export class Entry {
     readonly #path: string;
     readonly #sha: string;
     readonly #kind: EntryKind;
+    readonly #size: number | undefined;
 
-    private constructor(path: string, sha: string, kind: EntryKind) {
+    private constructor(path: string, sha: string, kind: EntryKind, size: number | undefined) {
         this.#path = path;
         this.#sha = sha;
         this.#kind = kind;
+        this.#size = size;
     }
 
     /**
@@ -58,7 +65,7 @@ export class Entry {
      */
     static page(forge: Forge, below: string, body: string): readonly [Entry[], number, End] {
         const node = root(body);
-        let read: (readonly [string, string, string, string])[];
+        let read: (readonly [string, string, string, string, number | undefined])[];
         let end: End = 'paged';
         if (forge === 'gitlab') {
             read = items(node).map((entry) => {
@@ -68,6 +75,7 @@ export class Entry {
                     text(found, 'id'),
                     text(found, 'type'),
                     text(found, 'mode'),
+                    undefined,
                 ] as const;
             });
         } else {
@@ -81,6 +89,7 @@ export class Entry {
                     text(held, 'sha'),
                     text(held, 'type'),
                     text(held, 'mode'),
+                    maybeNumber(held, 'size'),
                 ] as const;
             });
             const truncated = flag(found, 'truncated');
@@ -89,10 +98,11 @@ export class Entry {
             }
         }
         const entries: Entry[] = [];
-        for (const [path, sha, type, mode] of read) {
+        for (const [path, sha, type, mode, size] of read) {
             const kind = entryKindOf(type, mode);
             if (kind !== undefined) {
-                entries.push(new Entry(path, sha, kind));
+                const blob = kind === 'file' || kind === 'executable' || kind === 'link';
+                entries.push(new Entry(path, sha, kind, blob ? size : undefined));
             }
         }
         return [entries, read.length, end];
@@ -112,4 +122,51 @@ export class Entry {
     kind(): EntryKind {
         return this.#kind;
     }
+
+    /**
+     * How many bytes its blob holds, where the forge says: GitHub and Forgejo say it of a file and a
+     * link, and GitLab of none, so a caller that weighs what it reads before it reads it knows
+     * where it cannot.
+     */
+    size(): number | undefined {
+        return this.#size;
+    }
+}
+
+/**
+ * The listing of the entries below `path` of `repository`, or below its root where it names none,
+ * at `reference`, a branch, a tag or a commit: however deep where `deep` says, and of that
+ * directory alone where not.
+ *
+ * @internal
+ * @throws {ForgeError} `bad_name` where `reference` is empty, `.` or `..`, or longer than is read,
+ *   and `bad_path` where `path` is not a path
+ */
+export function entries(
+    repository: Repository,
+    reference: string,
+    path: string | undefined,
+    deep: boolean,
+): Listing<Entry> {
+    const below = path === undefined ? undefined : checkedPath(path);
+    const forge = repository.forge();
+    const size = String(repository.api().readWithin().pageOn(forge));
+    let tail: string;
+    if (forge === 'gitlab') {
+        const at = below === undefined ? '' : `path=${percentForm(below)}&`;
+        const recursive = deep ? 'recursive=true&' : '';
+        tail = `/repository/tree?${at}ref=${queried(reference)}&${recursive}per_page=${size}`;
+    } else {
+        const at = below === undefined ? '' : `:${pathSegments(below)}`;
+        let query: string;
+        if (forge === 'github') {
+            query = deep ? '?recursive=1' : '';
+        } else {
+            query = deep ? `?recursive=true&per_page=${size}` : `?per_page=${size}`;
+        }
+        tail = `/git/trees/${segment(reference)}${at}${query}`;
+    }
+    return new Listing(repository.api(), repository.url() + tail, (on, body) =>
+        Entry.page(on, below ?? '', body),
+    );
 }

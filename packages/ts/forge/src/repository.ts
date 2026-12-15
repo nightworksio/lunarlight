@@ -1,7 +1,7 @@
 // A repository on a forge, and the flows that read and write it.
 
 import { longerThan } from '@nightworksio/lunarlight-bytes';
-import { type HttpRequest, percentForm } from '@nightworksio/lunarlight-http';
+import type { HttpRequest } from '@nightworksio/lunarlight-http';
 
 import { type Alert, type AlertTool, githubAlerts } from './alert.ts';
 import type { Api, NewIssue, NewPull, NewRelease } from './api.ts';
@@ -12,11 +12,11 @@ import {
     type Change,
     Committing,
     MOST_CHANGED,
-    ReadFile,
+    type ReadFile,
     checkedPath,
-    pathSegments,
+    fileAt,
 } from './files.ts';
-import { Entry } from './tree.ts';
+import { type Entry, entries } from './tree.ts';
 import { ForgeError } from './error.ts';
 import { type Forge, type Which, sizedBy, stateOf } from './forge.ts';
 import {
@@ -355,13 +355,7 @@ export class Repository {
      *   `branch` is empty or longer than is read
      */
     file(branch: string, path: string): ReadFile {
-        const checked = checkedPath(path);
-        const reference = queried(branch);
-        const tail =
-            this.forge() === 'gitlab'
-                ? `/repository/files/${escaped(checked)}?ref=${reference}`
-                : `/contents/${pathSegments(checked)}?ref=${reference}`;
-        return new ReadFile(this, checked, this.#get(tail));
+        return fileAt(this, path, branch);
     }
 
     /**
@@ -452,21 +446,7 @@ export class Repository {
      *   names nothing
      */
     tree(reference: string, path?: string): Listing<Entry> {
-        const below = path === undefined ? undefined : checkedPath(path);
-        const forge = this.forge();
-        const size = this.#size();
-        let tail: string;
-        if (forge === 'gitlab') {
-            const at = below === undefined ? '' : `path=${percentForm(below)}&`;
-            tail = `/repository/tree?${at}ref=${queried(reference)}&recursive=true&per_page=${size}`;
-        } else {
-            const at = below === undefined ? '' : `:${pathSegments(below)}`;
-            const query = forge === 'github' ? 'recursive=1' : `recursive=true&per_page=${size}`;
-            tail = `/git/trees/${segment(reference)}${at}?${query}`;
-        }
-        return new Listing(this.#api, this.#url + tail, (on, body) =>
-            Entry.page(on, below ?? '', body),
-        );
+        return entries(this, reference, path, true);
     }
 
     /**

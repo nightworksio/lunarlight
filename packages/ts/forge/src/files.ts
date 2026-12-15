@@ -1,5 +1,6 @@
-// Files on a branch: one read with what a write names to replace it, and a change of one file or
-// several written as one commit, each file compared with what it expects.
+// Files on a branch: one read with what a write names to replace it and the `ETag` it was answered
+// with, and a change of one file or several written as one commit, each file compared with what it
+// expects.
 
 import { base64, fromBase64, longerThan, utf8 } from '@nightworksio/lunarlight-bytes';
 import type { Node } from '@nightworksio/lunarlight-json';
@@ -9,6 +10,7 @@ import {
     type HttpResponse,
     type Send,
     type Step,
+    Validators,
     isSegmentValue,
     percentEncode,
     replacing,
@@ -21,6 +23,7 @@ import { checked, checkedBody, written } from './answer.ts';
 import { type Sent, bodyOf } from './body.ts';
 import { ForgeError } from './error.ts';
 import type { Forge } from './forge.ts';
+import { escaped, queried } from './names.ts';
 import {
     lastIn,
     malformed,
@@ -42,8 +45,21 @@ export const MOST_FILE_PATH = 4096;
  */
 export const MOST_CHANGED = 100;
 
-/** GitHub's media type of a blob's bytes as they are, which it answers where its JSON answer holds none of them. */
-const GITHUB_RAW = 'application/vnd.github.raw+json';
+/**
+ * GitHub's media type of a blob's bytes as they are, which it answers where its JSON answer holds
+ * none of them.
+ *
+ * @internal
+ */
+export const GITHUB_RAW = 'application/vnd.github.raw+json';
+
+/**
+ * What GitLab names the default branch by, where a read must name a reference and the caller names
+ * none.
+ *
+ * @internal
+ */
+export const HEAD = 'HEAD';
 
 /** The mode of a plain file, which a file GitHub's Git data API writes is. */
 const PLAIN = '100644';
@@ -77,13 +93,15 @@ export class File {
     readonly #sha: string;
     readonly #revision: Revision;
     readonly #content: Uint8Array;
+    readonly #etag: string | undefined;
 
     /** @internal */
-    constructor(path: string, sha: string, revision: Revision, content: Uint8Array) {
+    constructor(path: string, sha: string, revision: Revision, content: Uint8Array, etag?: string) {
         this.#path = path;
         this.#sha = sha;
         this.#revision = revision;
         this.#content = content;
+        this.#etag = etag;
     }
 
     /** Its path, from the repository's root. */
@@ -106,13 +124,28 @@ export class File {
         return this.#content.slice();
     }
 
-    /** Its path, its sha, its revision, and its content by its length alone. */
-    toJSON(): { path: string; sha: string; revision: string; content: string } {
+    /**
+     * The `ETag` the forge answered it with, where it answered one a request can carry back: a caller
+     * that reads the file again by its bytes alone asks a read of them conditional on it.
+     */
+    etag(): string | undefined {
+        return this.#etag;
+    }
+
+    /** Its path, its sha, its revision, its content by its length alone, and its `ETag`. */
+    toJSON(): {
+        path: string;
+        sha: string;
+        revision: string;
+        content: string;
+        etag: string | undefined;
+    } {
         return {
             path: this.#path,
             sha: this.#sha,
             revision: this.#revision.asStr(),
             content: `${String(this.#content.length)} bytes`,
+            etag: this.#etag,
         };
     }
 }
@@ -292,13 +325,13 @@ function sized(bytes: Uint8Array, size: number): Uint8Array {
  *
  * Where GitHub's answer holds none of the file's bytes, as it holds none of a file past 1 MB, they
  * are asked of its blob, by the sha that answer gave, so they are the bytes of that sha and of no
- * later write.
+ * later write, and the file carries the `ETag` of the answer that gave it.
  */
 export class ReadFile implements Flow<File | undefined> {
     readonly #repository: Repository;
     readonly #path: string;
     readonly #request: HttpRequest;
-    #blob: readonly [string, number] | undefined;
+    #blob: readonly [string, number, string | undefined] | undefined;
 
     /** @internal */
     constructor(repository: Repository, path: string, request: HttpRequest) {
@@ -322,18 +355,20 @@ export class ReadFile implements Flow<File | undefined> {
         const blob = this.#blob;
         if (blob !== undefined) {
             this.#blob = undefined;
-            const [sha, size] = blob;
+            const [sha, size, etag] = blob;
             const content = sized(bytesOf(checkedBody(forge, response)), size);
-            return { act: 'done', found: new File(this.#path, sha, new Revision(sha), content) };
+            const file = new File(this.#path, sha, new Revision(sha), content, etag);
+            return { act: 'done', found: file };
         }
         if (response.status === 404) {
             return { act: 'done', found: undefined };
         }
+        const etag = Validators.of(response).etag;
         const body = checked(forge, response);
         if (forge === 'gitlab') {
-            return { act: 'done', found: this.#lab(body) };
+            return { act: 'done', found: this.#lab(body, etag) };
         }
-        const read = this.#hub(body);
+        const read = this.#hub(body, etag);
         if (read instanceof File) {
             return { act: 'done', found: read };
         }
@@ -341,7 +376,7 @@ export class ReadFile implements Flow<File | undefined> {
         if (forge !== 'github' || size > this.#repository.api().readWithin().mostAnswer()) {
             throw new ForgeError('too_long');
         }
-        this.#blob = read;
+        this.#blob = [sha, size, etag];
         const asked = this.#repository
             .api()
             .request('GET', `${this.#repository.url()}/git/blobs/${percentEncode(sha)}`);
@@ -357,7 +392,7 @@ export class ReadFile implements Flow<File | undefined> {
      * The file GitHub's or Forgejo's contents API answered with, or the sha and the size of one it
      * answered without its bytes.
      */
-    #hub(body: string): File | readonly [string, number] {
+    #hub(body: string, etag: string | undefined): File | readonly [string, number] {
         const node = root(body);
         if (node.kind === 'array') {
             throw new ForgeError('not_a_file');
@@ -373,11 +408,11 @@ export class ReadFile implements Flow<File | undefined> {
         if (content === '' && size > 0) {
             return [sha, size];
         }
-        return new File(this.#path, sha, new Revision(sha), decoded(content, size));
+        return new File(this.#path, sha, new Revision(sha), decoded(content, size), etag);
     }
 
     /** The file GitLab's repository files API answered with. */
-    #lab(body: string): File {
+    #lab(body: string, etag: string | undefined): File {
         const found = members(root(body));
         const sha = text(found, 'blob_id');
         const revision = text(found, 'last_commit_id');
@@ -387,8 +422,31 @@ export class ReadFile implements Flow<File | undefined> {
         if (encoding !== 'base64') {
             throw malformed();
         }
-        return new File(this.#path, sha, new Revision(revision), decoded(content, size));
+        return new File(this.#path, sha, new Revision(revision), decoded(content, size), etag);
     }
+}
+
+/**
+ * The flow that reads the file at `path` of `repository` at `reference`, a branch, a tag or a
+ * commit, or on the default branch where it names none, with what a write names to replace it:
+ * GitHub and Forgejo are asked with no reference, and GitLab, which must be asked one, for its
+ * `HEAD`.
+ *
+ * @internal
+ * @throws {ForgeError} `bad_path` where `path` is not a file's path, and `bad_name` where
+ *   `reference` is empty or longer than is read
+ */
+export function fileAt(repository: Repository, path: string, reference?: string): ReadFile {
+    const checked = checkedPath(path);
+    const named = reference === undefined ? undefined : queried(reference);
+    let tail: string;
+    if (repository.forge() === 'gitlab') {
+        tail = `/repository/files/${escaped(checked)}?ref=${named ?? HEAD}`;
+    } else {
+        tail = `/contents/${pathSegments(checked)}${named === undefined ? '' : `?ref=${named}`}`;
+    }
+    const request = repository.api().request('GET', repository.url() + tail);
+    return new ReadFile(repository, checked, request);
 }
 
 /**
