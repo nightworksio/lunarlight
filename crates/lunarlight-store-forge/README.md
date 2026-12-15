@@ -23,6 +23,17 @@ it makes its own, in one commit, and GitLab, which refuses a commit that
 deletes a file not on the head it is made on, takes one write of a stamp
 alone.
 
+GitHub may answer a read of the branch with a file as it was before a
+write it has just taken, while it checks each write against the
+branch's head, so a store that read its own write back would take it for
+another's. On GitHub the store keeps, for each path it wrote, the commit
+its last write of it made and the revisions the path had before: a read
+of the branch, or a tree of it, that answers one of those reads the path
+at that commit, and one that answers anything else is of that write or a
+later one, and the path is read at the branch from then on. A path
+another store removed after this one made it is read as this one made it
+until this one writes it again, which the forge refuses.
+
 A write is a commit, so a branch keeps what is written seldom: settings, a
 cursor, a lease, the state of a scheduled job. Every write is a request or
 two and a commit, a forge limits how often a token may ask, and a branch

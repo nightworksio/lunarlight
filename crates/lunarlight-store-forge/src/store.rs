@@ -1,5 +1,6 @@
 //! A branch, as a key-value store.
 
+use std::collections::BTreeMap;
 use std::fmt;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -9,6 +10,7 @@ use lunarlight_rand::Random;
 use lunarlight_store::{Kv, Pair, Stamped, StoreError, Versionstamp};
 
 use crate::key::{directory, key_of, mark, path};
+use crate::remembered::Remembered;
 use crate::stored::{drawn, read, written};
 
 /// How many times a write is tried where the forge refuses it as a conflict
@@ -66,6 +68,8 @@ pub struct BranchKv<H, R> {
     // Whether the branch was found, so each write does not ask again; one
     // refused as a conflict asks again, in case the branch went away.
     found: AtomicBool,
+    // What the store wrote on GitHub, so it reads its own writes back.
+    remembered: Remembered,
 }
 
 impl<H: Http, R: Random> BranchKv<H, R> {
@@ -96,6 +100,7 @@ impl<H: Http, R: Random> BranchKv<H, R> {
             http,
             random,
             found: AtomicBool::new(false),
+            remembered: Remembered::default(),
         })
     }
 
@@ -129,9 +134,32 @@ impl<H: Http, R: Random> BranchKv<H, R> {
         Ok(self)
     }
 
-    /// The file at `path`, its stamp read, where there is one.
+    /// The file at `path`, its stamp read, where there is one: read at the
+    /// branch, or on GitHub at the commit of the store's own last write of
+    /// it where the branch answers it as it was before that write.
     async fn held(&self, path: &str) -> Result<Option<(Stamped, Revision)>, StoreError> {
-        let flow = self.repository.file(&self.branch, path).map_err(failed)?;
+        let read = self.read_at(&self.branch, path).await?;
+        let Some(wrote) = self.remembered.get(path) else {
+            return Ok(read);
+        };
+        if !wrote.before(read.as_ref().map(|(_, revision)| revision)) {
+            self.remembered.forget(path);
+            return Ok(read);
+        }
+        if wrote.gone {
+            return Ok(None);
+        }
+        self.read_at(&wrote.commit, path).await
+    }
+
+    /// The file at `path` at `reference`, a branch or a commit, its stamp
+    /// read, where there is one.
+    async fn read_at(
+        &self,
+        reference: &str,
+        path: &str,
+    ) -> Result<Option<(Stamped, Revision)>, StoreError> {
+        let flow = self.repository.file(reference, path).map_err(failed)?;
         let Some(file) = run(flow, &self.http).await.map_err(failed)? else {
             return Ok(None);
         };
@@ -189,32 +217,46 @@ impl<H: Http, R: Random> BranchKv<H, R> {
     }
 
     /// Writes `change`, which names the revision each file was read at.
-    /// Answers whether the forge took it: not where it refused it as a
-    /// conflict, or as naming what is not there, which a file deleted since
-    /// it was read is.
-    async fn wrote(&self, change: &Change) -> Result<bool, StoreError> {
+    /// Answers the commit it made where the forge took it, and nothing
+    /// where it refused it as a conflict, or as naming what is not there,
+    /// which a file deleted since it was read is.
+    async fn wrote(&self, change: &Change) -> Result<Option<String>, StoreError> {
         let flow: Committing = self
             .repository
             .commit_files(&self.branch, change)
             .map_err(failed)?;
         match run(flow, &self.http).await {
-            Ok(_) => Ok(true),
+            Ok(committed) => Ok(Some(committed.commit().to_owned())),
             Err(error) if matches!(error.reason(), Kind::Conflict | Kind::Missing) => {
                 self.found.store(false, Ordering::Release);
-                Ok(false)
+                Ok(None)
             }
             Err(error) => Err(failed(error)),
         }
     }
 
+    /// Keeps, on GitHub, that the store wrote `path` by `commit` over the
+    /// file at `replaced`, or where none was, and removed it where `gone`
+    /// says; GitLab and Forgejo answer a read of a branch with its head.
+    fn remember(&self, path: &str, commit: &str, replaced: Option<Revision>, gone: bool) {
+        if self.repository.forge() == Forge::GitHub {
+            self.remembered.wrote(path, commit, replaced, gone);
+        }
+    }
+
     /// Writes what `write` makes of the file at `path` as it is held, its
-    /// stamp and its revision, where `write` makes a change of it: tried
-    /// again while the forge refuses it and the file still holds what was
-    /// read. Answers what `write` answered with, or nothing where it made no
-    /// change.
+    /// stamp and its revision, where `write` makes a change of it, which
+    /// removes the file where `gone` says: tried again while the forge
+    /// refuses it and the file still holds what was read. Answers what
+    /// `write` answered with, or nothing where it made no change.
+    ///
+    /// A write that made no commit, refused or not answered, sends the
+    /// path's next read to the branch, where it read the path at the
+    /// commit of the store's own last write.
     async fn tried<T>(
         &self,
         path: &str,
+        gone: bool,
         write: impl Fn(Option<Held>) -> Result<Option<(Change, T)>, StoreError>,
     ) -> Result<Option<T>, StoreError> {
         for _ in 0..MOST_TRIES {
@@ -223,10 +265,19 @@ impl<H: Http, R: Random> BranchKv<H, R> {
                 stamp: stamped.versionstamp,
                 revision,
             });
+            let replaced = held.as_ref().map(|held| held.revision.clone());
+            // The commit the file was read at, where it was not read at the
+            // branch.
+            let read_by = self.remembered.get(path).map(|wrote| wrote.commit);
             let Some((change, answer)) = write(held)? else {
                 return Ok(None);
             };
-            if self.wrote(&change).await? {
+            let committed = self.wrote(&change).await;
+            if let (Ok(None) | Err(_), Some(commit)) = (&committed, &read_by) {
+                self.remembered.forget_at(path, commit);
+            }
+            if let Some(commit) = committed? {
+                self.remember(path, &commit, replaced, gone);
                 return Ok(Some(answer));
             }
         }
@@ -234,6 +285,80 @@ impl<H: Http, R: Random> BranchKv<H, R> {
             "the forge refused a write {MOST_TRIES} times while the file held what it expected"
         )))
     }
+}
+
+impl<H: Http, R: Random> BranchKv<H, R> {
+    /// The file of each value below `prefix`, longer than it, as the tree
+    /// of the prefix's directory lists them, and where each is read: on
+    /// GitHub, a file the store wrote that the tree lists as it was before
+    /// the write is read at the write's commit, or passed over where the
+    /// write removed it, and one it made that the tree does not list yet is
+    /// read there too.
+    ///
+    /// # Errors
+    ///
+    /// Where the tree is longer than is read, or the forge does not answer.
+    async fn listed(&self, prefix: &[String]) -> Result<Vec<Listed>, StoreError> {
+        let below = directory(&self.root, prefix)?;
+        let tree = self
+            .repository
+            .tree(
+                &self.branch,
+                Some(below.as_str()).filter(|below| !below.is_empty()),
+            )
+            .map_err(failed)?;
+        let entries = match run(tree, &self.http).await.map_err(failed)? {
+            Some(listed) if !listed.whole() => {
+                return Err(StoreError::refused(
+                    "the tree below the prefix is longer than is read: raise the API's limits",
+                ));
+            }
+            Some(listed) => listed.into_items(),
+            None => Vec::new(),
+        };
+        let mut files: BTreeMap<String, (Vec<String>, Option<Revision>)> = BTreeMap::new();
+        for entry in entries {
+            let Some(key) = key_of(&self.root, entry.path()) else {
+                continue;
+            };
+            if entry.kind() == EntryKind::File && key.len() > prefix.len() {
+                let revision = Revision::new(entry.sha());
+                files.insert(entry.path().to_owned(), (key, Some(revision)));
+            }
+        }
+        let mut at = BTreeMap::new();
+        for (path, wrote) in self.remembered.below(&below) {
+            let seen = files.get(&path).and_then(|(_, revision)| revision.as_ref());
+            if !wrote.before(seen) {
+                self.remembered.forget(&path);
+                continue;
+            }
+            if wrote.gone {
+                files.remove(&path);
+                continue;
+            }
+            if let Some(key) = key_of(&self.root, &path).filter(|key| key.len() > prefix.len()) {
+                files.entry(path.clone()).or_insert((key, None));
+                at.insert(path, wrote.commit);
+            }
+        }
+        Ok(files
+            .into_iter()
+            .map(|(path, (key, _))| Listed {
+                key,
+                at: at.remove(&path),
+                path,
+            })
+            .collect())
+    }
+}
+
+/// The file of a value a tree lists, and the commit it is read at where it
+/// is not read at the branch.
+struct Listed {
+    key: Vec<String>,
+    path: String,
+    at: Option<String>,
 }
 
 impl<H, R> fmt::Debug for BranchKv<H, R> {
@@ -261,7 +386,7 @@ impl<H: Http, R: Random> Kv for BranchKv<H, R> {
     ) -> Result<Option<Versionstamp>, StoreError> {
         let path = path(&self.root, key)?;
         let message = self.message.as_str();
-        self.tried(&path, |held| {
+        self.tried(&path, false, |held| {
             let change = Change::new(message);
             let (change, stamp) = match (held, &expected) {
                 (None, None) => {
@@ -294,7 +419,7 @@ impl<H: Http, R: Random> Kv for BranchKv<H, R> {
         let path = path(&self.root, key)?;
         let message = self.message.as_str();
         let deleted = self
-            .tried(&path, |held| {
+            .tried(&path, true, |held| {
                 let held = held.filter(|held| held.stamp == expected);
                 Ok(held.map(|held| {
                     let change = Change::new(message).delete(&path, held.revision.clone());
@@ -306,34 +431,13 @@ impl<H: Http, R: Random> Kv for BranchKv<H, R> {
     }
 
     async fn list(&self, prefix: &[String]) -> Result<Vec<Pair>, StoreError> {
-        let below = directory(&self.root, prefix)?;
-        let tree = self
-            .repository
-            .tree(
-                &self.branch,
-                Some(below.as_str()).filter(|below| !below.is_empty()),
-            )
-            .map_err(failed)?;
-        let Some(listed) = run(tree, &self.http).await.map_err(failed)? else {
-            return Ok(Vec::new());
-        };
-        if !listed.whole() {
-            return Err(StoreError::refused(
-                "the tree below the prefix is longer than is read: raise the API's limits",
-            ));
-        }
         let mut pairs = Vec::new();
-        for entry in listed.items() {
-            let Some(key) = key_of(&self.root, entry.path()) else {
-                continue;
-            };
-            if entry.kind() != EntryKind::File || key.len() <= prefix.len() {
-                continue;
-            }
+        for listed in self.listed(prefix).await? {
+            let reference = listed.at.as_deref().unwrap_or(&self.branch);
             // A file deleted since the tree was read is passed over.
-            if let Some((stamped, _)) = self.held(entry.path()).await? {
+            if let Some((stamped, _)) = self.read_at(reference, &listed.path).await? {
                 pairs.push(Pair {
-                    key,
+                    key: listed.key,
                     value: stamped.value,
                 });
             }

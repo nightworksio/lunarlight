@@ -471,3 +471,86 @@ async fn a_key_no_path_holds_is_refused_before_anything_is_asked() {
     }
     assert_eq!(model.asked(), Vec::<String>::new());
 }
+
+#[tokio::test]
+async fn a_store_on_github_reads_its_own_writes_while_the_branch_answers_late() {
+    let repository = repository(Forge::GitHub, 100);
+    let model = Model::new(&repository);
+    let kv = store(&model, repository);
+    model.lagging(1);
+    let key = at("a");
+    let made = kv.set_if(&key, b"1".to_vec(), None).await.unwrap().unwrap();
+    assert_eq!(kv.get(&key).await.unwrap().unwrap().value, b"1");
+    let pairs = kv.list(&[]).await.unwrap();
+    assert_eq!((pairs.len(), pairs[0].value.as_slice()), (1, &b"1"[..]));
+    let replaced = kv
+        .set_if(&key, b"2".to_vec(), Some(made))
+        .await
+        .unwrap()
+        .unwrap();
+    let stamped = kv.get(&key).await.unwrap().unwrap();
+    assert_eq!(
+        (stamped.value, &stamped.versionstamp),
+        (b"2".to_vec(), &replaced)
+    );
+    assert_eq!(kv.list(&[]).await.unwrap()[0].value, b"2");
+    assert!(kv.delete_if(&key, replaced).await.unwrap());
+    assert_eq!(kv.get(&key).await.unwrap(), None);
+    assert_eq!(kv.list(&[]).await.unwrap(), Vec::new());
+    // Once the branch answers the write, it is read there.
+    model.lagging(0);
+    kv.set_if(&key, b"3".to_vec(), None).await.unwrap().unwrap();
+    let read = model.asked().len();
+    assert_eq!(kv.get(&key).await.unwrap().unwrap().value, b"3");
+    assert_eq!(model.asked().len(), read + 1);
+    assert_eq!(model.strays(), Vec::<String>::new());
+}
+
+#[tokio::test]
+async fn a_store_on_github_sees_another_s_write_after_its_own() {
+    let repository = repository(Forge::GitHub, 100);
+    let model = Model::new(&repository);
+    let kv = store(&model, repository.clone());
+    let other = BranchKv::new(repository, BRANCH, &model, FakeRandom::seeded(9))
+        .unwrap()
+        .below("state/kv")
+        .unwrap();
+    model.lagging(1);
+    let key = at("a");
+    let made = kv.set_if(&key, b"1".to_vec(), None).await.unwrap().unwrap();
+    model.lagging(0);
+    let theirs = other
+        .set_if(&key, b"2".to_vec(), Some(made.clone()))
+        .await
+        .unwrap()
+        .unwrap();
+    model.lagging(1);
+    // The branch answers the file as this store wrote it, before the
+    // other's write: no revision the file had before this store's write, so
+    // it is taken as the branch's, and the store's write over it is refused.
+    assert_eq!(kv.get(&key).await.unwrap().unwrap().value, b"1");
+    model.lagging(0);
+    assert_eq!(
+        kv.set_if(&key, b"3".to_vec(), Some(made)).await.unwrap(),
+        None
+    );
+    let stamped = kv.get(&key).await.unwrap().unwrap();
+    assert_eq!(
+        (stamped.value, stamped.versionstamp),
+        (b"2".to_vec(), theirs)
+    );
+}
+
+#[tokio::test]
+async fn a_branch_on_github_that_answers_late_passes_the_suites() {
+    for lag in [1, 3] {
+        let repository = repository(Forge::GitHub, 2);
+        let model = Model::new(&repository);
+        let kv = store(&model, repository);
+        model.lagging(lag);
+        kv_conformance().run(&kv).await.unwrap();
+        lease_conformance().run(&kv).await.unwrap();
+        limit_conformance().run(&kv).await.unwrap();
+        assert_eq!(model.strays(), Vec::<String>::new(), "{lag}");
+    }
+}

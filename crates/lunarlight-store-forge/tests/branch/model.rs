@@ -41,6 +41,7 @@ pub enum Failing {
 }
 
 /// A file on the branch.
+#[derive(Clone)]
 struct File {
     content: Vec<u8>,
     /// The last commit that changed it, which GitLab compares.
@@ -51,6 +52,11 @@ struct File {
 #[derive(Default)]
 struct State {
     files: BTreeMap<String, File>,
+    /// The files as each commit left them, by its id.
+    history: BTreeMap<String, BTreeMap<String, File>>,
+    /// How many commits behind the branch's head a read of the branch is
+    /// answered, as GitHub may answer one after a write it took.
+    lag: u64,
     branchless: bool,
     commits: u64,
     /// How many writes to come are refused as though the branch moved on.
@@ -104,6 +110,13 @@ impl Model {
         self
     }
 
+    /// Answers each read of the branch, its files and its tree, as the
+    /// branch was `commits` commits before its head, as GitHub may answer
+    /// one while it checks each write against the head.
+    pub fn lagging(&self, commits: u64) {
+        self.state().lag = commits;
+    }
+
     /// Refuses the next `writes` writes as though the branch moved on while
     /// each was made.
     pub fn busy(&self, writes: usize) {
@@ -145,13 +158,8 @@ impl Model {
 
     /// Puts `content` at `path`, as another writer would.
     pub fn put(&self, path: &str, content: &[u8]) {
-        let mut state = self.state();
-        let commit = state.commit();
-        let file = File {
-            content: content.to_vec(),
-            commit,
-        };
-        state.files.insert(path.to_owned(), file);
+        self.state()
+            .commit_files(vec![(path.to_owned(), Some(content.to_vec()))]);
     }
 
     /// What the file at `path` holds, where there is one.
@@ -310,8 +318,22 @@ impl State {
         !self.branchless && reference == BRANCH
     }
 
+    /// The files at `reference`: the branch, as late as it is answered, or
+    /// a commit. Nothing where it is neither.
+    fn files_at(&self, reference: &str) -> Option<&BTreeMap<String, File>> {
+        static EMPTY: BTreeMap<String, File> = BTreeMap::new();
+        if !self.on_branch(reference) {
+            return self.history.get(reference);
+        }
+        if self.lag == 0 {
+            return Some(&self.files);
+        }
+        let commit = self.commits.checked_sub(self.lag).filter(|at| *at > 0);
+        Some(commit.map_or(&EMPTY, |at| &self.history[&format!("{at:040x}")]))
+    }
+
     fn hub_file(&self, path: &str, reference: &str) -> Response {
-        let Some(file) = self.files.get(path).filter(|_| self.on_branch(reference)) else {
+        let Some(file) = self.files_at(reference).and_then(|files| files.get(path)) else {
             return answer(404, &json!({"message": "Not Found"}));
         };
         // GitHub breaks the base64 into lines of 60.
@@ -465,7 +487,7 @@ impl State {
         }
         let file = decoded(path.strip_prefix("/repository/files/")?);
         let reference = query.get("ref")?;
-        let Some(held) = self.files.get(&file).filter(|_| self.on_branch(reference)) else {
+        let Some(held) = self.files_at(reference).and_then(|files| files.get(&file)) else {
             return Some(answer(404, &json!({"message": "404 File Not Found"})));
         };
         Some(answer(
@@ -548,7 +570,7 @@ impl State {
             }
         }
         if let Some(landing) = self.landing.take() {
-            self.commit_files("another's write", landing);
+            self.commit_files(landing);
         }
         for (word, path, _, _) in &actions {
             let message = match (word.as_str(), self.files.contains_key(path)) {
@@ -562,15 +584,15 @@ impl State {
             .into_iter()
             .map(|(_, path, content, _)| (path, content))
             .collect();
-        let commit = self.commit_files(&message, changes);
+        self.messages.push(message);
+        let commit = self.commit_files(changes);
         answer(201, &json!({"id": commit, "short_id": &commit[..8]}))
     }
 
     /// Writes `changes`, each file to what it holds or away where it holds
-    /// nothing, as one commit made with `message`, and answers its id.
-    fn commit_files(&mut self, message: &str, changes: Vec<(String, Option<Vec<u8>>)>) -> String {
+    /// nothing, as one commit, and answers its id.
+    fn commit_files(&mut self, changes: Vec<(String, Option<Vec<u8>>)>) -> String {
         let commit = self.commit();
-        self.messages.push(message.to_owned());
         for (path, content) in changes {
             match content {
                 Some(content) => {
@@ -585,22 +607,21 @@ impl State {
                 }
             }
         }
+        self.history.insert(commit.clone(), self.files.clone());
         commit
     }
 
     /// Writes `written` at `path`, as one commit, and answers its id.
     fn wrote(&mut self, path: &str, written: &Written) -> String {
-        let message = written.message.clone();
-        self.commit_files(&message, vec![(path.to_owned(), written.content.clone())])
+        self.messages.push(written.message.clone());
+        self.commit_files(vec![(path.to_owned(), written.content.clone())])
     }
 
     /// Every entry below `below` at `reference`, however deep, by its path
     /// from the root: its path, its sha, and whether it is a directory.
     /// Nothing where `below` is no directory.
     fn tree(&mut self, reference: &str, below: &str) -> Option<Vec<(String, String, bool)>> {
-        if !self.on_branch(reference) {
-            return None;
-        }
+        let files = self.files_at(reference)?;
         let under = |path: &str| {
             below.is_empty()
                 || path
@@ -609,7 +630,7 @@ impl State {
         };
         let mut directories = BTreeSet::new();
         let mut entries = Vec::new();
-        for (path, file) in &self.files {
+        for (path, file) in files {
             if !under(path) {
                 continue;
             }
