@@ -21,7 +21,7 @@ import {
     signs,
 } from '@nightworksio/lunarlight-crypto';
 
-import { ed25519Signed, ed25519Verifies } from './ed25519.ts';
+import { ed25519Imported, ed25519Signed, ed25519Verifies } from './ed25519.ts';
 import { mlDsaHolds } from './mldsa.ts';
 import { withBytes } from './wiping.ts';
 
@@ -150,9 +150,12 @@ export async function verify(
 export async function publicOf(key: PrivateKey): Promise<PublicKey> {
     const kind = key.kind();
     const refused = new CryptoError('refused', key.name());
+    // An Ed25519 key is imported from its seed, as the crypto package reads it, and its public half
+    // is the seed's, which the public key it carries, where it carries one, is held to.
+    const ed25519 = kind === 'ed25519' ? (ed25519Imported(key) ?? reject(refused)) : undefined;
     let half: PublicKey;
     try {
-        const imported = await withBytes(key.exposePkcs8(), (pkcs8) =>
+        const imported = await withBytes(ed25519?.pkcs8 ?? key.exposePkcs8(), (pkcs8) =>
             crypto.subtle.importKey('pkcs8', pkcs8, importedAs(kind), true, ['sign']),
         );
         const jwk = (await crypto.subtle.exportKey('jwk', imported)) as Record<string, unknown>;
@@ -164,6 +167,10 @@ export async function publicOf(key: PrivateKey): Promise<PublicKey> {
             half = PublicKey.rsa(number('n'), number('e'));
         } else if (curve === undefined) {
             half = PublicKey.ed25519(number('x'));
+            const carried = ed25519?.carried;
+            if (carried !== undefined && !half.equals(PublicKey.ed25519(carried))) {
+                return reject(refused);
+            }
         } else {
             half = PublicKey.ec(curve, Uint8Array.from([0x04, ...number('x'), ...number('y')]));
         }

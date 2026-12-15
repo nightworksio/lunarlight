@@ -8,30 +8,16 @@
 // holds for every implementation of the ports.
 
 import { type Bytes, joined } from '@nightworksio/lunarlight-bytes';
-import { type PrivateKey, type PublicKey, ed25519Weak } from '@nightworksio/lunarlight-crypto';
+import {
+    ED25519_PKCS8_PREFIX,
+    Ed25519Pkcs8,
+    type PrivateKey,
+    PublicKey,
+    ed25519Weak,
+} from '@nightworksio/lunarlight-crypto';
 
 /** The bytes of a signature: a point and a scalar. */
 const SIGNATURE_LENGTH = 64;
-
-/** The PKCS#8 of RFC 8410 up to the seed, which is how every runtime imports an Ed25519 key. */
-const PKCS8_PREFIX = Uint8Array.of(
-    0x30,
-    0x2e,
-    0x02,
-    0x01,
-    0x00,
-    0x30,
-    0x05,
-    0x06,
-    0x03,
-    0x2b,
-    0x65,
-    0x70,
-    0x04,
-    0x22,
-    0x04,
-    0x20,
-);
 
 /** Whether `signature` is the Ed25519 signature of `message` by `key`. A key of another kind signed nothing. */
 export async function ed25519Verifies(
@@ -60,24 +46,53 @@ export async function ed25519Verifies(
 }
 
 /**
- * The Ed25519 signature of `message` by `key`, and nothing where it is a key of another kind. The
- * seed the key exposes is written into the one PKCS#8 every runtime imports, and both are wiped
- * once it has signed.
+ * The PKCS#8 every runtime imports the Ed25519 key `key` from, its seed after the crypto package's
+ * prefix, and the public key `key` carries, where it carries one: the seed read as the crypto
+ * package reads it, so that every way a key is written reads here as it does in every
+ * implementation. Nothing where it is a key of another kind, or one that package's reader refuses.
+ * The copies of the key it reads are wiped once it has.
+ */
+export function ed25519Imported(
+    key: PrivateKey,
+): { pkcs8: Uint8Array<ArrayBuffer>; carried: Bytes | undefined } | undefined {
+    const der = key.exposePkcs8();
+    let read: Ed25519Pkcs8;
+    try {
+        read = Ed25519Pkcs8.read(der);
+    } catch {
+        return undefined;
+    } finally {
+        der.fill(0);
+    }
+    const seed = read.exposeSeed();
+    const pkcs8 = joined([ED25519_PKCS8_PREFIX, seed]);
+    seed.fill(0);
+    return { pkcs8, carried: read.public() };
+}
+
+/**
+ * The Ed25519 signature of `message` by `key`, and nothing where it is a key of another kind or
+ * one that carries a public key that does not check it: that key would sign what nobody checks.
+ * The seed is written into the one PKCS#8 every runtime imports, which is wiped once it has signed.
  */
 export async function ed25519Signed(
     key: PrivateKey,
     message: Uint8Array<ArrayBuffer>,
 ): Promise<Bytes | undefined> {
-    const seed = key.exposeEd25519Seed();
-    if (seed === undefined) {
+    const imported = ed25519Imported(key);
+    if (imported === undefined) {
         return undefined;
     }
-    const pkcs8 = joined([PKCS8_PREFIX, seed]);
-    seed.fill(0);
+    const { pkcs8, carried } = imported;
+    let signature: Uint8Array<ArrayBuffer>;
     try {
-        const imported = await crypto.subtle.importKey('pkcs8', pkcs8, 'Ed25519', false, ['sign']);
-        return new Uint8Array(await crypto.subtle.sign('Ed25519', imported, message));
+        const made = await crypto.subtle.importKey('pkcs8', pkcs8, 'Ed25519', false, ['sign']);
+        signature = new Uint8Array(await crypto.subtle.sign('Ed25519', made, message));
     } finally {
         pkcs8.fill(0);
     }
+    const holds =
+        carried === undefined ||
+        (await ed25519Verifies(PublicKey.ed25519(carried), message, signature));
+    return holds ? signature : undefined;
 }

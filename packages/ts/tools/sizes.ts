@@ -88,8 +88,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // value sealed with AES-256-GCM or with ChaCha20-Poly1305 of its own, which WebCrypto does not
     // carry, near 1,100 of it; a certificate and its key written in a PKCS#12 bundle, near 1,400
     // of it; a word's turns and halves are `bytes`'. A crypto error it throws says why in words of
-    // `crypto`'s, the kind of a key it gives no public half of among them.
-    'crypto-rustcrypto': 8_600,
+    // `crypto`'s, the kind of a key it gives no public half of among them, and an Ed25519 key's
+    // seed is read out of its PKCS#8 by `crypto`'s reader.
+    'crypto-rustcrypto': 8_800,
     // A file's rows cut and its delimiter found within its limits, the cells of a row among them,
     // and a row written with each cell guarded and quoted; its bytes are read as UTF-8, UTF-16 or
     // Windows-1252 by `lines`' decoders, and a text's UTF-8 is `bytes`'.

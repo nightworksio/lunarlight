@@ -2,7 +2,11 @@
 // scalar is below, and the PKCS#8 WebCrypto imports a scalar alone from, to work out its point.
 
 import { type Bytes, fromLenientBase64, hex, joined } from '@nightworksio/lunarlight-bytes';
-import { type Curve, curveLength } from '@nightworksio/lunarlight-crypto';
+import {
+    type Curve,
+    P256_UNPAIRED_PKCS8_PREFIX,
+    curveLength,
+} from '@nightworksio/lunarlight-crypto';
 
 /** The order of each curve: a scalar of it is below it. */
 const ORDERS: Readonly<Record<Curve, bigint>> = {
@@ -13,10 +17,11 @@ const ORDERS: Readonly<Record<Curve, bigint>> = {
 
 /**
  * A PKCS#8 of RFC 5915's `ECPrivateKey` on each curve up to its scalar, with no public key in it,
- * which WebCrypto imports and works the point out from.
+ * which WebCrypto imports and works the point out from: P-256's the crypto package's, as every
+ * implementation imports one.
  */
 const UNPAIRED: Readonly<Record<Curve, Bytes>> = {
-    'P-256': fromLenientBase64('MEECAQAwEwYHKoZIzj0CAQYIKoZIzj0DAQcEJzAlAgEBBCA='),
+    'P-256': P256_UNPAIRED_PKCS8_PREFIX,
     'P-384': fromLenientBase64('ME4CAQAwEAYHKoZIzj0CAQYFK4EEACIENzA1AgEBBDA='),
 };
 
