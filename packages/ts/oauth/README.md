@@ -66,8 +66,12 @@ address: the caller hands over the endpoint, the clock and what sends.
   and the challenge of its PKCE `Verifier`; `callback` reads the code it comes
   back with.
 - `WellKnown` and `Metadata`: where a service publishes what it is, and that
-  read for the issuer that was asked.
-- `Failure` says why, by its `kind`, the same kinds as the Rust crate's.
+  read for the issuer that was asked: every endpoint it names held to the rule
+  below, or only those the caller names (`readEndpoints`), so a service that
+  names an endpoint the caller never sends to is still read.
+- `Failure` says why, by its `kind`, the same kinds as the Rust crate's; a URL
+  refused names its `fault`, as http's `Base` does, and a refusal of
+  metadata the `endpoint` it is about.
 
 Every URL a credential is sent to is `https`, or `http` to this machine alone,
 unless the caller allows plain `http` to any host with `allowingHttp`,

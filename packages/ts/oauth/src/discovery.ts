@@ -127,8 +127,13 @@ function fetching(url: string): HttpRequest {
  * What a service says of itself: its issuer, its endpoints, and what it supports.
  *
  * Only an answer that names the issuer that was asked for is read (RFC 8414, section 3.3; OpenID
- * Connect Discovery 1.0, section 4.3), and only one whose endpoints are each a URL a credential may
- * be sent to.
+ * Connect Discovery 1.0, section 4.3), and only one whose endpoints that are read are each a URL a
+ * credential may be sent to: every endpoint it may name, with {@link Metadata.read}, or those the
+ * caller names alone, with {@link Metadata.readEndpoints}. An endpoint the caller does not send to
+ * is no danger, however it is written, so a caller that asks one endpoint of a service, its keys
+ * most often, reads that one and leaves the rest unread rather than be refused for them. A refusal
+ * names the endpoint, {@link Failure.endpoint}, and what is wrong with its URL,
+ * {@link Failure.fault}.
  */
 export class Metadata {
     /** The issuer, as it was asked for and named. */
@@ -160,10 +165,26 @@ export class Metadata {
      * It throws `busy`, `refused` and `too_large` as {@link Token.read} answers them; `malformed`
      * where it is not one JSON object, each member once, whose endpoints are strings and whose
      * lists are lists of strings; `wrong_issuer` where it names no issuer or another; and `bad_url`
-     * where an endpoint is not one a credential may be sent to.
+     * where an endpoint is not one a credential may be sent to. Either of the last two names the
+     * endpoint and, for a URL, its fault.
      */
     static read(response: HttpResponse, issuer: string): Metadata {
-        return Metadata.#read(response, issuer, false);
+        return Metadata.#read(response, issuer, false, ENDPOINTS);
+    }
+
+    /**
+     * The metadata `response` gives for `issuer`, as {@link Metadata.read} reads it, with only the
+     * members `endpoints` names read as endpoints: `['jwks_uri']` for a caller that wants the
+     * service's keys alone. Any member may be named, one this package does not list among them, and
+     * an endpoint that is not named is not read, so {@link Metadata.endpoint} answers nothing for
+     * it. It throws as {@link Metadata.read} does, of the endpoints named alone.
+     */
+    static readEndpoints(
+        response: HttpResponse,
+        issuer: string,
+        endpoints: readonly string[],
+    ): Metadata {
+        return Metadata.#read(response, issuer, false, endpoints);
     }
 
     /**
@@ -177,20 +198,41 @@ export class Metadata {
      * A login, a fragment and any other scheme are refused all the same.
      */
     static readAllowingHttp(response: HttpResponse, issuer: string): Metadata {
-        return Metadata.#read(response, issuer, true);
+        return Metadata.#read(response, issuer, true, ENDPOINTS);
     }
 
-    static #read(response: HttpResponse, issuer: string, allowingHttp: boolean): Metadata {
+    /**
+     * The same as {@link Metadata.readEndpoints}, taking endpoints that are plain `http` to any
+     * host, as {@link Metadata.readAllowingHttp} takes them.
+     */
+    static readEndpointsAllowingHttp(
+        response: HttpResponse,
+        issuer: string,
+        endpoints: readonly string[],
+    ): Metadata {
+        return Metadata.#read(response, issuer, true, endpoints);
+    }
+
+    static #read(
+        response: HttpResponse,
+        issuer: string,
+        allowingHttp: boolean,
+        named: readonly string[],
+    ): Metadata {
         const root = object(body(response));
         if (text(root, 'issuer') !== issuer) {
             throw new Failure('wrong_issuer');
         }
         const endpoints = new Map<string, string>();
-        for (const name of ENDPOINTS) {
-            const url = text(root, name);
-            if (url !== undefined) {
-                endpoints.set(name, secure(url, false, allowingHttp));
+        for (const name of named) {
+            const url = endpoints.has(name) ? undefined : root.member(name);
+            if (url === undefined) {
+                continue;
             }
+            if (typeof url !== 'string') {
+                throw new Failure('malformed', { endpoint: name });
+            }
+            endpoints.set(name, secure(url, false, allowingHttp, name));
         }
         const lists = new Map<string, readonly string[]>();
         for (const name of LISTS) {
@@ -209,7 +251,11 @@ export class Metadata {
         return new Metadata(issuer, endpoints, lists, iss);
     }
 
-    /** The endpoint `name`, such as `token_endpoint` or `jwks_uri`, where it is named: one of {@link ENDPOINTS}. */
+    /**
+     * The endpoint `name`, such as `token_endpoint` or `jwks_uri`, where it is named and was read:
+     * one of {@link ENDPOINTS} where {@link Metadata.read} read it, and one its caller named where
+     * {@link Metadata.readEndpoints} did.
+     */
     endpoint(name: string): string | undefined {
         return this.#endpoints.get(name);
     }

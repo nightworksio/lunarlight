@@ -10,15 +10,21 @@
 // and serves no TLS, such as one on a private network beside it or one a test starts: what crosses
 // it can then be read by whoever is on the way. Nothing else of the rule is lifted.
 
-import { Base } from '@nightworksio/lunarlight-http';
+import { Base, type BaseError } from '@nightworksio/lunarlight-http';
 
 import { Failure } from './failure.ts';
 
 /**
  * `url`, where a credential may be sent to it, over `http` to any host where `anywhere`, and with
- * no query where `pathOnly`, as an issuer has none.
+ * no query where `pathOnly`, as an issuer has none. A URL refused is `bad_url`, with its fault and
+ * the `endpoint` of a service's metadata it was read from, where it was read from one.
  */
-export function secure(url: string, pathOnly: boolean, anywhere: boolean): string {
+export function secure(
+    url: string,
+    pathOnly: boolean,
+    anywhere: boolean,
+    endpoint?: string,
+): string {
     const plain = anywhere ? 'allowed' : 'loopback';
     try {
         if (pathOnly) {
@@ -26,9 +32,10 @@ export function secure(url: string, pathOnly: boolean, anywhere: boolean): strin
         } else {
             Base.endpoint(url, plain);
         }
-    } catch {
+    } catch (error) {
         // A URL is refused with a `BaseError`, and nothing else.
-        throw new Failure('bad_url');
+        const fault = (error as BaseError).kind;
+        throw new Failure('bad_url', endpoint === undefined ? { fault } : { fault, endpoint });
     }
     return url;
 }

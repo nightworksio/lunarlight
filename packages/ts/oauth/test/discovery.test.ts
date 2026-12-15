@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
 import { kindOf } from '../../tools/thrown.ts';
-import { ENDPOINTS, LISTS, Metadata, WellKnown } from '../src/index.ts';
+import { ENDPOINTS, Failure, LISTS, Metadata, WellKnown } from '../src/index.ts';
 
 const answered = (body: string) => ({ status: 200, headers: [], body });
 
@@ -134,5 +134,95 @@ describe('metadata', () => {
         const body = answered(JSON.stringify({ issuer: plain, token_endpoint: `${plain}/token` }));
         expect(kindOf(() => Metadata.read(body, plain))).toBe('bad_url');
         expect(Metadata.readAllowingHttp(body, plain).tokenEndpoint()).toBe(`${plain}/token`);
+    });
+
+    /** What `read` throws, as the failure names it. */
+    const refusal = (read: () => unknown) => {
+        try {
+            read();
+        } catch (error) {
+            const { kind, endpoint, fault, message } = error as Failure;
+            return { kind, endpoint, fault, message };
+        }
+        throw new Error('nothing was refused');
+    };
+
+    test('names the endpoint a refusal is about, and what is wrong with its URL', () => {
+        const read = (members: Record<string, unknown>) =>
+            refusal(() => Metadata.read(answered(JSON.stringify(members)), issuer));
+        expect(read({ issuer, token_endpoint: 'http://i.example/token' })).toEqual({
+            kind: 'bad_url',
+            endpoint: 'token_endpoint',
+            fault: 'plain',
+            message: 'a URL is not one a credential may be sent to, token_endpoint: plain',
+        });
+        expect(read({ issuer, jwks_uri: `${issuer}/keys#a` })).toMatchObject({
+            endpoint: 'jwks_uri',
+            fault: 'fragment',
+        });
+        expect(read({ issuer, token_endpoint: 1 })).toMatchObject({
+            kind: 'malformed',
+            endpoint: 'token_endpoint',
+            fault: undefined,
+        });
+        expect(read({ issuer, scopes_supported: 'openid' })).toMatchObject({
+            kind: 'malformed',
+            endpoint: undefined,
+        });
+        expect(refusal(() => WellKnown.OPENID_CONFIGURATION.url('http://i.example'))).toMatchObject(
+            {
+                kind: 'bad_url',
+                endpoint: undefined,
+                fault: 'plain',
+            },
+        );
+        expect(new Failure('bad_url').fault).toBeUndefined();
+    });
+
+    test('reads only the endpoints a caller names, and holds those to the rule', () => {
+        const body = answered(
+            JSON.stringify({
+                issuer,
+                authorization_endpoint: 'http://i.example/authorize',
+                token_endpoint: 'https://user@i.example/token',
+                jwks_uri: `${issuer}/keys`,
+                pushed_authorization_request_endpoint: `${issuer}/par`,
+            }),
+        );
+        expect(refusal(() => Metadata.read(body, issuer))).toMatchObject({
+            endpoint: 'authorization_endpoint',
+            fault: 'plain',
+        });
+        const keys = Metadata.readEndpoints(body, issuer, ['jwks_uri']);
+        expect([keys.jwksUri(), keys.tokenEndpoint(), keys.authorizationEndpoint()]).toEqual([
+            `${issuer}/keys`,
+            undefined,
+            undefined,
+        ]);
+        const named = Metadata.readEndpoints(body, issuer, [
+            'pushed_authorization_request_endpoint',
+            'jwks_uri',
+            'jwks_uri',
+            'end_session_endpoint',
+        ]);
+        expect(named.endpoint('pushed_authorization_request_endpoint')).toBe(`${issuer}/par`);
+        expect(named.endpoint('end_session_endpoint')).toBeUndefined();
+        expect(
+            refusal(() => Metadata.readEndpoints(body, issuer, ['jwks_uri', 'token_endpoint'])),
+        ).toMatchObject({ kind: 'bad_url', endpoint: 'token_endpoint', fault: 'login' });
+        expect(Metadata.readEndpoints(body, issuer, []).jwksUri()).toBeUndefined();
+        const plain = 'http://i.example';
+        const elsewhere = answered(
+            JSON.stringify({ issuer: plain, jwks_uri: `${plain}/keys`, token_endpoint: 'ftp://x' }),
+        );
+        expect(Metadata.readEndpointsAllowingHttp(elsewhere, plain, ['jwks_uri']).jwksUri()).toBe(
+            `${plain}/keys`,
+        );
+        expect(refusal(() => Metadata.readEndpoints(elsewhere, plain, ['jwks_uri']))).toMatchObject(
+            {
+                endpoint: 'jwks_uri',
+                fault: 'plain',
+            },
+        );
     });
 });

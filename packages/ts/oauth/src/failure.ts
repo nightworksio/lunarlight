@@ -1,4 +1,4 @@
-import { tooLongClause } from '@nightworksio/lunarlight-http';
+import { type BaseFault, tooLongClause } from '@nightworksio/lunarlight-http';
 import { wholeSeconds } from '@nightworksio/lunarlight-units';
 
 /** What each reason means, as the end of a sentence, by the name it has in every language. */
@@ -62,6 +62,17 @@ export interface Details {
      * least of the response's `mostBytes` and the most this package reads of an answer.
      */
     readonly mostBytes?: number;
+    /**
+     * What is wrong with a URL that was refused, as http's `Base` names it, where the kind is
+     * `bad_url`; never the URL, which may hold a login.
+     */
+    readonly fault?: BaseFault;
+    /**
+     * The member of a service's metadata the failure is about, such as `jwks_uri`, where it is one:
+     * the endpoint whose URL was refused, or whose value is no string. It is a name the caller or
+     * this package gave, never a word of the answer.
+     */
+    readonly endpoint?: string;
 }
 
 /**
@@ -82,6 +93,8 @@ export class Failure extends Error {
     readonly retryAfter: bigint | undefined;
     readonly crypto: string | undefined;
     readonly mostBytes: number | undefined;
+    readonly fault: BaseFault | undefined;
+    readonly endpoint: string | undefined;
 
     constructor(kind: Reason, details: Details = {}) {
         super(said(kind, details));
@@ -92,6 +105,8 @@ export class Failure extends Error {
         this.retryAfter = details.retryAfter;
         this.crypto = details.crypto;
         this.mostBytes = details.mostBytes;
+        this.fault = details.fault;
+        this.endpoint = details.endpoint;
     }
 }
 
@@ -104,7 +119,10 @@ function numbered(number: number | undefined, coded: boolean): string | undefine
 }
 
 /** The message of a failure of `kind`, with what it names. */
-function said(kind: Reason, { status, code, number, retryAfter, mostBytes }: Details): string {
+function said(
+    kind: Reason,
+    { status, code, number, retryAfter, mostBytes, fault, endpoint }: Details,
+): string {
     const named = [code, numbered(number, code !== undefined)]
         .filter((part) => part !== undefined)
         .join(' ');
@@ -114,5 +132,7 @@ function said(kind: Reason, { status, code, number, retryAfter, mostBytes }: Det
         named === '' ? '' : `: ${named}`,
         status === undefined ? '' : `, status ${status}`,
         retryAfter === undefined ? '' : `, for ${String(wholeSeconds(retryAfter))}s`,
+        endpoint === undefined ? '' : `, ${endpoint}`,
+        fault === undefined ? '' : `: ${fault}`,
     ].join('');
 }

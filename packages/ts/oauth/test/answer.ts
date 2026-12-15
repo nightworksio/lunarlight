@@ -8,7 +8,15 @@ import { type HttpRequest, exposedBody } from '@nightworksio/lunarlight-http';
 import { Secret } from '@nightworksio/lunarlight-secret';
 import { wholeSeconds } from '@nightworksio/lunarlight-units';
 
-import { type Fields, fields, list, mostBytesPlaces, optional, text } from '../../tools/vectors.ts';
+import {
+    type Fields,
+    fields,
+    list,
+    mostBytesPlaces,
+    optional,
+    placesNamed,
+    text,
+} from '../../tools/vectors.ts';
 import type { Vector } from '../../tools/vectors.ts';
 import {
     Assertion,
@@ -37,8 +45,13 @@ import {
 } from '../src/index.ts';
 import { google, microsoft } from '../src/vendors.ts';
 
-/** The places a refusal names beside its kind: the most bytes read of an answer too long. */
-export { mostBytesPlaces as places } from '../../tools/vectors.ts';
+/**
+ * The places a refusal names beside its kind: the most bytes read of an answer too long, the
+ * endpoint of a service's metadata it is about, and what is wrong with a URL refused.
+ */
+export function places(error: unknown): Readonly<Record<string, unknown>> {
+    return { ...mostBytesPlaces(error), ...placesNamed('endpoint', 'fault')(error) };
+}
 
 /** `vectors`, each with its path in its input, as {@link answer} reads it. */
 export function withCases(vectors: readonly Vector[]): Vector[] {
@@ -547,16 +560,25 @@ function discoveryUrl(input: Fields): unknown {
 }
 
 function discoveryRead(input: Fields): unknown {
-    fields(input, ['issuer', 'status', 'body', 'allowing_http']);
+    fields(input, ['issuer', 'status', 'body', 'allowing_http', 'endpoints']);
     const answered = {
         status: Number(input['status']),
         headers: [],
         body: input['body'] === null ? null : text(input['body']),
     };
     const issuer = text(input['issuer']);
-    const metadata = allowingHttp(input)
-        ? Metadata.readAllowingHttp(answered, issuer)
-        : Metadata.read(answered, issuer);
+    const endpoints =
+        input['endpoints'] === undefined ? undefined : list(input['endpoints']).map(text);
+    let metadata: Metadata;
+    if (endpoints === undefined) {
+        metadata = allowingHttp(input)
+            ? Metadata.readAllowingHttp(answered, issuer)
+            : Metadata.read(answered, issuer);
+    } else {
+        metadata = allowingHttp(input)
+            ? Metadata.readEndpointsAllowingHttp(answered, issuer, endpoints)
+            : Metadata.readEndpoints(answered, issuer, endpoints);
+    }
     const named = <T>(names: readonly string[], of: (name: string) => T | undefined) =>
         Object.fromEntries(
             names.flatMap((name) => {
@@ -566,7 +588,7 @@ function discoveryRead(input: Fields): unknown {
         );
     return {
         issuer: metadata.issuer,
-        endpoints: named(ENDPOINTS, (name) => metadata.endpoint(name)),
+        endpoints: named(endpoints ?? ENDPOINTS, (name) => metadata.endpoint(name)),
         supported: named(LISTS, (name) => metadata.supported(name)),
         pkce: metadata.pkce(),
         iss_parameter: metadata.issParameter,
