@@ -165,7 +165,10 @@ fn every_error_has_a_kind_and_a_sentence_of_its_own() {
         (Error::TooLong, "too_long"),
     ] {
         assert_eq!(error.kind(), kind);
-        assert!(said.insert(error.to_string()), "{error:?} says what another says");
+        assert!(
+            said.insert(error.to_string()),
+            "{error:?} says what another says"
+        );
     }
     assert_eq!(said.len(), 10);
 }
