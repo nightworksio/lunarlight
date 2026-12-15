@@ -124,9 +124,10 @@ pub enum Refusal {
         refused: CorsRefused,
     },
     /// The request is past a rate limit of the application's, or came
-    /// with so many others for the same bucket at once that every try at
-    /// it lost to them. `429`, with a `Retry-After` of the wait in whole
-    /// seconds, rounded up, where a limit refused it and it will ever go.
+    /// with so many others for the same bucket of a limit that fails
+    /// closed that every try at it lost to them. `429`, with a
+    /// `Retry-After` of the wait in whole seconds, rounded up, where it
+    /// will ever go: a second where the request lost every try.
     #[cfg(feature = "limit")]
     RateLimited {
         /// The name the application gave the limit that refused it, and

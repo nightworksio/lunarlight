@@ -2,6 +2,7 @@
 //! instance of it shares.
 
 use std::fmt;
+use std::time::Duration;
 
 use http::request::Parts;
 use lunarlight_clock::Clock;
@@ -13,20 +14,28 @@ use crate::log::{Level, Logs};
 use crate::peer::Peer;
 use crate::refusal::Refusal;
 
-/// What a limit does with a request where its store does not answer.
+/// What a limit does with a request it cannot count: where its store does
+/// not answer, or where every try at its bucket lost to other writers.
 ///
 /// No answer is right for every limit, so each says its own: one that
 /// guards a sign-in against guessing holds even then, as a guess let
 /// through is what it is there to stop; one that keeps a client from
 /// taking more than its share lets the request through, as refusing every
-/// client while a store is down is worse than serving one too many.
+/// client while a store is down is worse than serving one too many. A
+/// bucket that every try lost on is one many requests wrote at once, and
+/// where it is shared, as a limit on everyone's is, most of them were
+/// other clients', so a lost race says nothing of the one that lost it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Fails {
     /// The request goes, as though the limit were not there, and the
-    /// application's log says the store failed.
+    /// application's log says why it was not counted.
     Open,
-    /// The request is refused `503`, as
-    /// [`Refusal::LimitUnkept`](crate::Refusal::LimitUnkept).
+    /// The request is refused: `503`, as
+    /// [`Refusal::LimitUnkept`](crate::Refusal::LimitUnkept), where the
+    /// store did not answer, and `429`, as
+    /// [`Refusal::RateLimited`](crate::Refusal::RateLimited) with a
+    /// `Retry-After` of a second and no limit named, where every try at
+    /// its bucket lost, as the writers it lost to are done by then.
     Closed,
 }
 
@@ -76,9 +85,10 @@ impl<K: Kv + Send, C: Clock + Send> Limiting for Limiter<K, C> {
 /// before the request it means to send, which is counted, so counting it
 /// as well would halve what a page of another origin may send.
 ///
-/// Where the store does not answer, each limit does as its [`Fails`]
-/// says: the request is refused where a limit that holds it fails
-/// closed, and goes otherwise.
+/// Where a request cannot be counted, as the store does not answer or
+/// every try at a bucket lost to other writers, each limit does as its
+/// [`Fails`] says: the request is refused where a limit that holds it
+/// fails closed, and goes otherwise.
 ///
 /// ```
 /// use std::time::Duration;
@@ -162,21 +172,19 @@ impl RateLimits {
     }
 
     /// Holds the request that `asked` says is each subject to its limits,
-    /// writing to `logs` under `id` where a store's failure let it
-    /// through.
+    /// writing to `logs` under `id` where it could not be counted.
     ///
-    /// The limits are asked as one chain. Where the store fails, those
+    /// The limits are asked as one chain. Where it cannot be counted, those
     /// that fail closed are asked again alone, as the chain says no more
     /// than that one of them failed: the request goes where they let it,
     /// and is refused where they fail again. What a chain took is given
     /// back where it fails, so a request asked twice is counted once.
     ///
-    /// A store that does not answer is the only failure a limit's
-    /// [`Fails`] decides. A bucket every try lost to other writers was
-    /// raced by requests sent at once, as a flood is, so the request is
-    /// refused as past a limit; and a bucket that cannot be read or
-    /// written will not be by trying again, so the request is refused as
-    /// a limit that could not be kept.
+    /// A store that does not answer and a bucket every try at which lost
+    /// to other writers are what a limit's [`Fails`] decides, and the log
+    /// says which it was. A bucket that cannot be read or written will not
+    /// be by trying again, so the request is refused as a limit that could
+    /// not be kept, whatever the limit fails as.
     ///
     /// A limit that holds a request to no subject where its host put no
     /// client beside it may be one that holds a client by its address, and
@@ -185,8 +193,8 @@ impl RateLimits {
     /// # Errors
     ///
     /// [`Refusal::RateLimited`] where a limit refuses it, or every try at
-    /// its bucket lost to other writers, and [`Refusal::LimitUnkept`]
-    /// where a limit could not be kept.
+    /// the bucket of a limit that fails closed lost to other writers, and
+    /// [`Refusal::LimitUnkept`] where a limit could not be kept.
     pub(crate) async fn admit(
         &self,
         asked: &Asked,
@@ -210,22 +218,27 @@ impl RateLimits {
         }
         let fault = match self.held(&holding).await {
             Ok(held) => return held,
-            Err(RecordError::Store(fault)) => fault,
-            Err(fault) => return Err(unkept(fault)),
+            Err(fault @ (RecordError::Store(_) | RecordError::Contended { .. })) => fault,
+            Err(fault) => return Err(Refusal::LimitUnkept { fault }),
         };
+        let what = if matches!(fault, RecordError::Contended { .. }) {
+            "every try at a bucket of the rate limits lost to other writers"
+        } else {
+            "the store of the rate limits failed"
+        };
+        logs.write(
+            Level::Warning,
+            id,
+            &format!("{what}, and each limit that holds the request did as it fails: {fault}"),
+        );
         let closed: Vec<(&Guarded, &str)> = holding
             .iter()
             .copied()
             .filter(|(guarded, _)| guarded.fails == Fails::Closed)
             .collect();
         if closed.len() == holding.len() {
-            return Err(Refusal::LimitUnkept { fault: fault.into() });
+            return Err(unkept(fault));
         }
-        logs.write(
-            Level::Warning,
-            id,
-            &format!("the store of the rate limits failed, and the limits that let a request through then did: {fault}"),
-        );
         if closed.is_empty() {
             return Ok(());
         }
@@ -261,14 +274,15 @@ impl RateLimits {
     }
 }
 
-/// The refusal of a request whose limits failed as `fault` says, where the
-/// limit's [`Fails`] does not decide it: past a limit where every try lost
-/// to other writers, and a limit not kept otherwise.
+/// The refusal of a request a limit that fails closed could not count as
+/// `fault` says: past a limit, to be sent again in a second, where every
+/// try at its bucket lost to other writers, and a limit not kept
+/// otherwise.
 fn unkept(fault: RecordError) -> Refusal {
     match fault {
         RecordError::Contended { .. } => Refusal::RateLimited {
             limit: None,
-            wait: None,
+            wait: Some(Duration::from_secs(1)),
         },
         fault => Refusal::LimitUnkept { fault },
     }

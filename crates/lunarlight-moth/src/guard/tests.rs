@@ -399,16 +399,29 @@ mod limits {
     }
 
     #[test]
-    fn a_bucket_raced_by_requests_sent_at_once_refuses_the_request_though_its_limit_fails_open() {
+    fn a_bucket_raced_by_requests_sent_at_once_is_as_its_limit_fails_and_the_log_says_so() {
         let ran = Arc::new(AtomicUsize::new(0));
-        let limiter = Limiter::new(Raced::default(), FakeClock::default(), vec!["limits".to_owned()]);
-        let limits = RateLimits::new(limiter).limit(per_second("courtesy", 100), Fails::Open, everyone());
-        let app = notes(&ran).rate_limits(limits);
-        let refused = answered(&app, request(Method::GET, &[]));
-        assert_eq!(refused.status(), StatusCode::TOO_MANY_REQUESTS);
-        assert_eq!(kind(&refused), "rate_limited");
-        assert!(!refused.headers().contains_key(RETRY_AFTER));
-        assert_eq!(ran.load(Ordering::SeqCst), 0);
+        let lines = Arc::new(Mutex::new(Vec::new()));
+        let raced = |fails| {
+            let limiter = Limiter::new(Raced::default(), FakeClock::default(), vec!["limits".to_owned()]);
+            let limits = RateLimits::new(limiter).limit(per_second("everyone", 100), fails, everyone());
+            logged(&ran, &lines).rate_limits(limits)
+        };
+        // A shared bucket other clients raced says nothing of this one.
+        let open = answered(&raced(Fails::Open), request(Method::GET, &[]));
+        assert_eq!(open.status(), StatusCode::OK);
+        assert_eq!(ran.load(Ordering::SeqCst), 1);
+        let closed = answered(&raced(Fails::Closed), request(Method::GET, &[]));
+        assert_eq!(closed.status(), StatusCode::TOO_MANY_REQUESTS);
+        assert_eq!(kind(&closed), "rate_limited");
+        assert_eq!(closed.headers()[RETRY_AFTER], "1");
+        assert_eq!(ran.load(Ordering::SeqCst), 1);
+        let lines = lines.lock().unwrap();
+        let told = lines
+            .iter()
+            .filter(|line| line.contains("every try at a bucket of the rate limits lost to other writers"))
+            .count();
+        assert_eq!(told, 2, "{lines:?}");
     }
 
     #[test]
