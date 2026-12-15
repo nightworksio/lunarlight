@@ -422,19 +422,11 @@ class Verified:
             ``unidentified`` where nothing says which delivery it is, and
             ``unkept`` where the store failed, from what it raised.
         """
-        failed: list[BaseException] = []
 
-        def answer(question: dict[str, Any]) -> dict[str, Any]:
-            try:
-                return {"ok": bool(seen.insert(str(question["id"]), datetime.fromisoformat(question["until"])))}
-            except Exception as error:  # noqa: BLE001 - what a store says of its failure is never quoted
-                failed.append(error)
-                return {"error": "unkept"}
+        def insert(question: dict[str, Any]) -> bool:
+            return bool(seen.insert(str(question["id"]), datetime.fromisoformat(question["until"])))
 
-        try:
-            done = lunarlight_native.asked(self._native.once(_instant(until)), answer)
-        except Failure as failure:
-            raise _refused(failure) from (failed[0] if failed else None)
+        done = _stored(lambda: self._native.once(_instant(until)), insert)
         assert isinstance(done, native.Verified)
         return Verified._of(done)
 
@@ -447,20 +439,34 @@ class Verified:
         :raises Refused: ``unkept`` where the store failed, from what it
             raised. The delivery may still be remembered.
         """
-        failed: list[BaseException] = []
 
-        def answer(question: dict[str, Any]) -> dict[str, Any]:
-            try:
-                seen.release(str(question["id"]))
-            except Exception as error:  # noqa: BLE001 - what a store says of its failure is never quoted
-                failed.append(error)
-                return {"error": "unkept"}
-            return {"ok": None}
+        def forget(question: dict[str, Any]) -> None:
+            seen.release(str(question["id"]))
 
+        _stored(self._native.release, forget)
+
+
+def _stored(start: Callable[[], Any], call: Callable[[dict[str, Any]], Any]) -> Any:
+    """What the question loop ``start`` begins comes to, each question of
+    the store answered with what ``call``, the store's own call, returns.
+    A store that raises is answered ``unkept``, and what it said is never
+    quoted: the refusal is raised from it.
+
+    :raises Refused: as the module refuses.
+    """
+    failed: list[BaseException] = []
+
+    def answer(question: dict[str, Any]) -> dict[str, Any]:
         try:
-            lunarlight_native.asked(self._native.release(), answer)
-        except Failure as failure:
-            raise _refused(failure) from (failed[0] if failed else None)
+            return {"ok": call(question)}
+        except Exception as error:  # noqa: BLE001 - what a store says of its failure is never quoted
+            failed.append(error)
+            return {"error": "unkept"}
+
+    try:
+        return lunarlight_native.asked(start(), answer)
+    except Failure as failure:
+        raise _refused(failure) from (failed[0] if failed else None)
 
 
 def _lent(value: str, secrets: list[str]) -> int:
