@@ -1,0 +1,25 @@
+{
+  "component": "chat",
+  "case": "call/slack/conversation-shared-through-slack-connect",
+  "input": {
+    "call": "conversation",
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123456789"
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"ok\":true,\"channel\":{\"id\":\"C0123456789\",\"is_private\":true,\"is_archived\":false,\"is_shared\":true,\"is_ext_shared\":true,\"is_org_shared\":false,\"is_pending_ext_shared\":false}}"
+  },
+  "expect": {
+    "ok": {
+      "private": true,
+      "archived": false,
+      "shared": true,
+      "externally_shared": true,
+      "pending_externally_shared": false,
+      "org_shared": false
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "chat",
+  "case": "call/discord/conversation-unsupported",
+  "input": {
+    "call": "conversation",
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177531",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)"
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

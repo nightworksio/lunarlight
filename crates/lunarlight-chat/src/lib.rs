@@ -120,6 +120,7 @@ pub use commands::{
     Choice, MOST_COMMAND_DESCRIPTION_CHARS, MOST_COMMAND_NAME_CHARS, MOST_COMMANDS, MOST_OPTIONS,
     MOST_ROLE_NAME_CHARS, MOST_ROLES_BYTES, Registered, Role, Takes,
 };
+pub use conversation::{Conversation, MOST_SCOPES_BYTES};
 pub use error::{Error, Kind};
 pub use history::{
     Account, Cursor, Found, FoundThread, MARKING, MOST_MARKER_BYTES, MOST_MARKING_BYTES,

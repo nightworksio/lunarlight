@@ -14,7 +14,9 @@
   },
   "expect": {
     "ok": {
-      "account": "80351110224678912"
+      "account": "80351110224678912",
+      "scopes": null,
+      "enterprise_install": null
     }
   }
 }

@@ -14,7 +14,9 @@
   },
   "expect": {
     "ok": {
-      "account": "@joe:example.org"
+      "account": "@joe:example.org",
+      "scopes": null,
+      "enterprise_install": null
     }
   }
 }

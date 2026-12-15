@@ -103,6 +103,8 @@ pub(crate) fn marking_name(name: &str) -> bool {
 pub struct Account {
     vendor: Vendor,
     id: String,
+    pub(crate) scopes: Option<Vec<String>>,
+    pub(crate) enterprise_install: Option<bool>,
 }
 
 impl Account {
@@ -124,6 +126,8 @@ impl Account {
         Ok(Self {
             vendor,
             id: id.to_owned(),
+            scopes: None,
+            enterprise_install: None,
         })
     }
 
@@ -379,7 +383,9 @@ impl Target {
     /// [`whoami`](Self::whoami) wrote, says the target posts as.
     ///
     /// A Slack token that is no bot's names no `bot_id`, and its messages
-    /// are not found.
+    /// are not found. A Slack account names the scopes its token was
+    /// granted and whether its app is installed across an Enterprise Grid
+    /// organization.
     ///
     /// # Errors
     ///
@@ -393,16 +399,34 @@ impl Target {
             Vendor::Matrix => "user_id",
             _ => "id",
         };
-        let id = response
+        let read = response
             .body
             .as_deref()
             .filter(|body| body.len() <= MOST_ANSWER_BYTES)
-            .and_then(object)
-            .and_then(|read| member(&read, name).and_then(|id| id.as_str().map(ToOwned::to_owned)))
+            .and_then(object);
+        let id = read
+            .as_ref()
+            .and_then(|read| member(read, name))
+            .and_then(|id| id.as_str())
             .ok_or_else(|| {
                 Error::of(Kind::BadId, vendor).answered(response.status, None, None, None)
             })?;
-        Account::kept(vendor, &id)
+        let account = Account::kept(vendor, id)?;
+        if vendor != Vendor::Slack {
+            return Ok(account);
+        }
+        let enterprise_install = read
+            .as_ref()
+            .and_then(|read| member(read, "is_enterprise_install"))
+            .and_then(|install| match install.value() {
+                Value::Bool(install) => Some(install),
+                _ => None,
+            });
+        Ok(Account {
+            scopes: crate::conversation::granted(response),
+            enterprise_install,
+            ..account
+        })
     }
 
     /// The request for a page of the channel's history, newest first:
@@ -824,7 +848,7 @@ fn owned_mark(mark: Option<(&str, Option<&str>)>) -> (Option<String>, Option<Str
 }
 
 /// The member `name` of the object `node`, where it is `true` or `false`.
-fn flag(node: &Node<'_>, name: &str) -> Option<bool> {
+pub(crate) fn flag(node: &Node<'_>, name: &str) -> Option<bool> {
     match at(node, name)?.value() {
         Value::Bool(flag) => Some(flag),
         _ => None,

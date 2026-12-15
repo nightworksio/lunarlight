@@ -1,5 +1,9 @@
 //! The `whoami/<vendor>/…`, `history/<vendor>/…` and `pins/<vendor>/…`
-//! cases, as the head of `vectors.rs` says them, each message a
+//! cases, as the head of `vectors.rs` says them, a `whoami/` case's
+//! account naming also `scopes`, those its token was granted, and
+//! `enterprise_install`, whether its Slack app is installed across an
+//! Enterprise Grid organization, each `null` where the vendor says
+//! nothing; each message a
 //! `history/` case finds naming also `route`, the route its marker is
 //! written beside, `crossposted`, whether it was published to the
 //! channels that follow its own, each `null` where the vendor says
@@ -32,6 +36,11 @@
 //!   "next" } }`, as a `history/` case expects a page. With `guild`, the
 //!   Discord server a forum is in, it asks for the forum's pinned posts,
 //!   and their answer `expect`s `{ "ok": { "found" } }`.
+//! - `conversation`: `input` is `{ "call", "target" }`, and `expect` the
+//!   request that asks what the channel is; or `{ "call", "target",
+//!   "status", "headers", "body" }`, its answer, and `expect` `{ "ok": {
+//!   "private", "archived", "shared", "externally_shared",
+//!   "pending_externally_shared", "org_shared" } }`.
 
 use lunarlight_chat::{Account, Cursor, Error, Found, Page, Pins, Posted, Vendor};
 use serde::Deserialize;
@@ -71,7 +80,11 @@ pub(crate) fn whoami(input: Json) -> Result<Json, Error> {
         return Ok(written(&target.whoami()?));
     };
     let account = target.read_whoami(&response(status, input.headers, input.body))?;
-    Ok(json!({ "account": account.id() }))
+    Ok(json!({
+        "account": account.id(),
+        "scopes": account.scopes(),
+        "enterprise_install": account.enterprise_install(),
+    }))
 }
 
 /// A `history/` case's answer.
@@ -282,6 +295,36 @@ fn pinned(input: &Json) -> Result<Json, Error> {
     Ok(paged(&target.read_pinned_messages(&account, &answer)?))
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Asked {
+    #[serde(rename = "call")]
+    _call: String,
+    target: Aimed,
+    status: Option<u16>,
+    #[serde(default)]
+    headers: Vec<(String, String)>,
+    body: Option<String>,
+}
+
+/// A `conversation` call's answer.
+fn conversation(input: &Json) -> Result<Json, Error> {
+    let input = Asked::deserialize(input).unwrap();
+    let target = target(input.target)?;
+    let Some(status) = input.status else {
+        return Ok(written(&target.conversation()?));
+    };
+    let read = target.read_conversation(&response(status, input.headers, input.body))?;
+    Ok(json!({
+        "private": read.private(),
+        "archived": read.archived(),
+        "shared": read.shared(),
+        "externally_shared": read.externally_shared(),
+        "pending_externally_shared": read.pending_externally_shared(),
+        "org_shared": read.org_shared(),
+    }))
+}
+
 /// The answer to the call `name` asked with `input`, where it is one this
 /// module answers.
 pub(crate) fn call(name: &str, input: &Json) -> Option<Json> {
@@ -290,6 +333,7 @@ pub(crate) fn call(name: &str, input: &Json) -> Option<Json> {
         "message" => Some(outcome(message(input))),
         "replies" => Some(outcome(replies(input))),
         "pinned" => Some(outcome(pinned(input))),
+        "conversation" => Some(outcome(conversation(input))),
         _ => None,
     }
 }

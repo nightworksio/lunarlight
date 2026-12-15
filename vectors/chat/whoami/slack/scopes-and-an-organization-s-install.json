@@ -1,0 +1,35 @@
+{
+  "component": "chat",
+  "case": "whoami/slack/scopes-and-an-organization-s-install",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123456789",
+      "team": "T0123ABCD"
+    },
+    "status": 200,
+    "headers": [
+      [
+        "x-oauth-scopes",
+        "chat:write,chat:write.public,channels:history,groups:read,pins:read,pins:write,metadata.message:read"
+      ]
+    ],
+    "body": "{\"ok\":true,\"url\":\"https://acme-org.enterprise.slack.com/\",\"team\":null,\"user\":\"release-bot\",\"team_id\":\"T0123ABCD\",\"user_id\":\"U0123ABCD\",\"bot_id\":\"B0123ABCD\",\"enterprise_id\":\"E0123ABCD\",\"is_enterprise_install\":true}"
+  },
+  "expect": {
+    "ok": {
+      "account": "B0123ABCD",
+      "scopes": [
+        "chat:write",
+        "chat:write.public",
+        "channels:history",
+        "groups:read",
+        "pins:read",
+        "pins:write",
+        "metadata.message:read"
+      ],
+      "enterprise_install": true
+    }
+  }
+}

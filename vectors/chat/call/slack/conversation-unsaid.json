@@ -1,0 +1,19 @@
+{
+  "component": "chat",
+  "case": "call/slack/conversation-unsaid",
+  "input": {
+    "call": "conversation",
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123456789"
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"ok\":true,\"channel\":{\"id\":\"C0123456789\",\"is_private\":true,\"is_archived\":false,\"is_shared\":false}}"
+  },
+  "expect": {
+    "error": "refused",
+    "status": 200
+  }
+}

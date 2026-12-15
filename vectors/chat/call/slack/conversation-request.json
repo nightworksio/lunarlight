@@ -1,0 +1,23 @@
+{
+  "component": "chat",
+  "case": "call/slack/conversation-request",
+  "input": {
+    "call": "conversation",
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123456789"
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://slack.com/api/conversations.info?channel=C0123456789",
+      "headers": [
+        "Authorization: Bearer xoxb-test-token"
+      ],
+      "body": null,
+      "repeatable": false
+    }
+  }
+}

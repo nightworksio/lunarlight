@@ -13,7 +13,9 @@
   },
   "expect": {
     "ok": {
-      "account": "B0123ABCD"
+      "account": "B0123ABCD",
+      "scopes": null,
+      "enterprise_install": false
     }
   }
 }

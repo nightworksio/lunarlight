@@ -1,0 +1,26 @@
+{
+  "component": "chat",
+  "case": "whoami/slack/scopes-not-written-as-scopes",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123456789"
+    },
+    "status": 200,
+    "headers": [
+      [
+        "X-OAuth-Scopes",
+        "chat:write,<https://example.org>"
+      ]
+    ],
+    "body": "{\"ok\":true,\"team_id\":\"T0123ABCD\",\"user_id\":\"U0123ABCD\",\"bot_id\":\"B0123ABCD\",\"is_enterprise_install\":false}"
+  },
+  "expect": {
+    "ok": {
+      "account": "B0123ABCD",
+      "scopes": null,
+      "enterprise_install": false
+    }
+  }
+}
