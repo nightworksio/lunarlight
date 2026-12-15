@@ -350,6 +350,16 @@ export class Checking implements Flow<Listed<Check> | undefined> {
     }
 
     /**
+     * Its listings: GitHub's check runs, where it reads them, and the statuses, for the forge's
+     * families, which ask them again by their validators.
+     *
+     * @internal
+     */
+    listings(): readonly [Listing<Check> | undefined, Listing<Check>] {
+        return [this.#runs, this.#statuses];
+    }
+
+    /**
      * The same checks, asked again by `validators`, those each page of their listings was answered
      * with when they were last read, as a `Rechecked` listing hands them back: a poll of a
      * commit's checks, which reads them again only where a page changed. Given none, they are read
