@@ -198,10 +198,18 @@ keyOf(fromHttp('rsa-pss-sha512') ?? 'RsaPssSha512'); // 'rsa'
   and `verifies` checks a password, comparing in constant time; `written`
   is the hash in its form, a `Secret`. `password.ARGON2ID` (OWASP's 19 MiB,
   two passes, one lane), `password.BCRYPT` (cost 10) and
-  `password.QT_PBKDF2_SHA512` (100,000 iterations) are the defaults. bcrypt
-  makes no hash of a password past 72 bytes or holding a NUL. A
+  `password.QT_PBKDF2_SHA512` (100,000 iterations) are the defaults. A
+  hash is made at no less than the floor, OWASP's least:
+  `password.FLOOR_ARGON2_WORK` (35,840 KiB times passes, such as 7 MiB and
+  five passes), `password.FLOOR_BCRYPT_COST` (10) and
+  `password.FLOOR_QT_ITERATIONS` (10,000). `password.belowFloor(hashing)`
+  makes one below it, for a test or to match a system that checks cheaper
+  hashes; a hash that is read is not held to the floor, and
+  `password.meetsFloor` tells a caller to make it again. bcrypt makes no
+  hash of a password past 72 bytes or holding a NUL. A
   `password.PasswordError` names each refusal: `malformed`, `unsupported`,
-  `too_costly`, `invalid`, `too_long`, `nul_byte` or `unsalted`. PBKDF2 is
+  `too_costly`, `invalid`, `below_floor`, `too_long`, `nul_byte` or
+  `unsalted`. PBKDF2 is
   Web Crypto's; Argon2id and bcrypt, which no platform carries, are worked
   out here, Blowfish's tables from π when bcrypt is first asked for. A host
   may hold PBKDF2 to fewer iterations than a Qt hash names, as Cloudflare

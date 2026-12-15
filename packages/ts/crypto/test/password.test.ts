@@ -11,7 +11,7 @@ import { quick } from '../../tools/quick.ts';
 
 // Held to the answers the Rust crate's unit tests hold it to; the shared vectors hold the rest.
 
-const { Limits, PasswordError, PasswordHash, QT_ITERATIONS } = password;
+const { Limits, PasswordError, PasswordHash, QT_ITERATIONS, belowFloor } = password;
 
 /**
  * An Argon2id hash of `correct horse battery staple` at 64 KiB, one pass and one lane, salted with
@@ -209,6 +209,7 @@ test('each refusal has its name and says what is wrong', () => {
         'unsupported',
         'too_costly',
         'invalid',
+        'below_floor',
         'too_long',
         'nul_byte',
         'unsalted',
@@ -238,7 +239,7 @@ test('a hash made with a salt is the one another program makes', async () => {
         [{ name: 'qt-pbkdf2-sha512', iterations: 1 }, QT],
     ];
     for (const [hashing, written] of cases) {
-        const made = await PasswordHash.salted(hashing, PASSWORD, counting(16));
+        const made = await PasswordHash.salted(belowFloor(hashing), PASSWORD, counting(16));
         expect(made.written().expose()).toBe(written);
         expect(made.sameAs(PasswordHash.read(written, new Limits(), 1))).toBe(true);
         expect(made.sameAs(PasswordHash.read(BCRYPT))).toBe(written === BCRYPT);
@@ -246,7 +247,7 @@ test('a hash made with a salt is the one another program makes', async () => {
 });
 
 test('a hash is salted with what the source draws, and none without it', async () => {
-    const hashing: password.Hashing = { name: 'qt-pbkdf2-sha512', iterations: 1 };
+    const hashing = belowFloor({ name: 'qt-pbkdf2-sha512', iterations: 1 });
     const drawn = (bytes: Uint8Array): void => {
         bytes.set(counting(bytes.length));
     };
@@ -258,14 +259,10 @@ test('a hash is salted with what the source draws, and none without it', async (
     expect(await refusal(() => PasswordHash.make(hashing, PASSWORD, empty))).toBe('unsalted');
     // Where every mutant runs the tests, instrumented, the standard memory takes minutes to fill,
     // past a test's time: the least is drawn into there.
-    const standard = quick<password.Hashing>(password.ARGON2ID, {
-        name: 'argon2id',
-        memory: 64,
-        passes: 1,
-        lanes: 1,
-    });
-    const another = await PasswordHash.make(standard, PASSWORD);
-    expect(another.hashing()).toEqual(standard);
+    const least: password.Hashing = { name: 'argon2id', memory: 64, passes: 1, lanes: 1 };
+    const making = quick<password.Hashing | password.Making>(password.ARGON2ID, belowFloor(least));
+    const another = await PasswordHash.make(making, PASSWORD);
+    expect(another.hashing()).toEqual(quick(password.ARGON2ID, least));
 });
 
 test('bcrypt makes no hash of a part of a password', async () => {
@@ -282,7 +279,11 @@ test('bcrypt makes no hash of a part of a password', async () => {
     expect(await read.verifies(Secret.of(again))).toBe(false);
     // The other forms read every byte, a NUL among them.
     const argon2: password.Hashing = { name: 'argon2id', memory: 8, passes: 1, lanes: 1 };
-    const nulled = await PasswordHash.salted(argon2, Secret.of('pass\0word'), counting(16));
+    const nulled = await PasswordHash.salted(
+        belowFloor(argon2),
+        Secret.of('pass\0word'),
+        counting(16),
+    );
     expect(await nulled.verifies(Secret.of('pass\0word'))).toBe(true);
 });
 
@@ -301,10 +302,10 @@ test('a hash is the same as another made the same way, of the same salt and the 
 test('the bytes a password is read into are wiped once it is hashed or checked, or refused', async () => {
     const encode = vi.spyOn(TextEncoder.prototype, 'encode');
     const salt = counting(16);
-    const qt: password.Hashing = { name: 'qt-pbkdf2-sha512', iterations: 1 };
+    const qt = belowFloor({ name: 'qt-pbkdf2-sha512', iterations: 1 });
     const nul = Secret.of('pass\0word');
     await PasswordHash.salted(password.BCRYPT, nul, salt).catch(() => undefined);
-    await PasswordHash.salted({ name: 'bcrypt', cost: 4 }, PASSWORD, salt);
+    await PasswordHash.salted(belowFloor({ name: 'bcrypt', cost: 4 }), PASSWORD, salt);
     await PasswordHash.salted(qt, PASSWORD, salt);
     await PasswordHash.read(BCRYPT).verifies(nul);
     await PasswordHash.read(QT, new Limits(), 1).verifies(PASSWORD);
@@ -320,7 +321,7 @@ test('the bytes a password is read into are wiped once it is hashed or checked, 
 
 test('PBKDF2 is handed a copy of the password, which is wiped once it is derived', async () => {
     const importKey = vi.spyOn(crypto.subtle, 'importKey');
-    const qt: password.Hashing = { name: 'qt-pbkdf2-sha512', iterations: 1 };
+    const qt = belowFloor({ name: 'qt-pbkdf2-sha512', iterations: 1 });
     await PasswordHash.salted(qt, PASSWORD, counting(16));
     const handed = importKey.mock.calls.map(([, data]) => new Uint8Array(data as ArrayBuffer));
     importKey.mockRestore();
@@ -351,4 +352,77 @@ test('no hash is made with parameters or a salt its form does not take', async (
         const made = (): unknown => PasswordHash.salted(hashing, PASSWORD, new Uint8Array(salt));
         expect(await refusal(made), JSON.stringify(hashing)).toBe('invalid');
     }
+});
+
+test('a hash is made at the floor and refused below it, unless it is made below it by name', async () => {
+    const salt = counting(16);
+    const at: password.Hashing = {
+        name: 'qt-pbkdf2-sha512',
+        iterations: password.FLOOR_QT_ITERATIONS,
+    };
+    expect((await PasswordHash.salted(at, PASSWORD, salt)).hashing()).toEqual(at);
+    const below: readonly password.Hashing[] = [
+        { name: 'argon2id', memory: 7_167, passes: 5, lanes: 1 },
+        { name: 'bcrypt', cost: password.FLOOR_BCRYPT_COST - 1 },
+        { name: 'qt-pbkdf2-sha512', iterations: password.FLOOR_QT_ITERATIONS - 1 },
+    ];
+    const drawn = (bytes: Uint8Array): void => {
+        bytes.set(counting(bytes.length));
+    };
+    for (const hashing of below) {
+        const name = JSON.stringify(hashing);
+        expect(await refusal(() => PasswordHash.salted(hashing, PASSWORD, salt)), name).toBe(
+            'below_floor',
+        );
+        expect(await refusal(() => PasswordHash.make(hashing, PASSWORD, drawn)), name).toBe(
+            'below_floor',
+        );
+    }
+    const cheap: password.Hashing = { name: 'qt-pbkdf2-sha512', iterations: 1 };
+    expect((await PasswordHash.salted(belowFloor(cheap), PASSWORD, salt)).hashing()).toEqual(cheap);
+});
+
+test('what no hash is made with is refused before the floor', async () => {
+    const bcrypt4: password.Hashing = { name: 'bcrypt', cost: 4 };
+    const long = Secret.of('a'.repeat(password.MOST_BCRYPT_BYTES + 1));
+    const salt = new Uint8Array(password.SALT_LENGTH);
+    expect(await refusal(() => PasswordHash.salted(bcrypt4, long, salt))).toBe('too_long');
+    const short = new Uint8Array(15);
+    expect(await refusal(() => PasswordHash.salted(bcrypt4, PASSWORD, short))).toBe('invalid');
+    const cost3 = belowFloor({ name: 'bcrypt', cost: 3 });
+    expect(await refusal(() => PasswordHash.salted(cost3, PASSWORD, salt))).toBe('invalid');
+});
+
+test('the floor is the work of Argon2id, the cost of bcrypt and the iterations of Qt', () => {
+    const argon2id = (memory: number, passes: number): password.Hashing => ({
+        name: 'argon2id',
+        memory,
+        passes,
+        lanes: 1,
+    });
+    const cases: readonly [password.Hashing, boolean][] = [
+        [argon2id(7_168, 5), true],
+        [argon2id(7_167, 5), false],
+        [argon2id(7_168, 4), false],
+        [argon2id(35_840, 1), true],
+        [argon2id(35_839, 1), false],
+        [argon2id(19_456, 2), true],
+        [password.ARGON2ID, true],
+        [password.BCRYPT, true],
+        [{ name: 'bcrypt', cost: 9 }, false],
+        [{ name: 'bcrypt', cost: 31 }, true],
+        [password.QT_PBKDF2_SHA512, true],
+        [{ name: 'qt-pbkdf2-sha512', iterations: 10_000 }, true],
+        [{ name: 'qt-pbkdf2-sha512', iterations: 9_999 }, false],
+    ];
+    for (const [hashing, meets] of cases) {
+        expect(password.meetsFloor(hashing), JSON.stringify(hashing)).toBe(meets);
+    }
+});
+
+test('a hashing made below the floor says so, and nothing else changes', () => {
+    const below = belowFloor(password.BCRYPT);
+    expect(below).toEqual({ hashing: password.BCRYPT, floored: false });
+    expect(Object.isFrozen(below)).toBe(true);
+    expect(new PasswordError('below_floor').message).toContain('bcrypt at cost 10');
 });

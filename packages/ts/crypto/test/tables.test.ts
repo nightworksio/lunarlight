@@ -39,6 +39,11 @@ test('a password’s hash is made and read within the bounds the Rust crate hold
         bcrypt_cost: BCRYPT.cost,
         fewest_hash_bytes: password.FEWEST_HASH_BYTES,
         fewest_salt_bytes: password.FEWEST_SALT_BYTES,
+        floor: {
+            argon2id_work: password.FLOOR_ARGON2_WORK,
+            bcrypt_cost: password.FLOOR_BCRYPT_COST,
+            qt_iterations: password.FLOOR_QT_ITERATIONS,
+        },
         limits: {
             cost: limits.mostCost(),
             lanes: limits.mostLanes(),

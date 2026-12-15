@@ -92,7 +92,7 @@ export async function answer(input: Fields): Promise<unknown> {
         return isLowerHex(text(input['text']));
     }
     if (path.startsWith('password/make/')) {
-        fields(input, ['case', 'hashing', 'password', 'salt']);
+        fields(input, ['case', 'hashing', 'below_floor', 'password', 'salt']);
         return passwordMade(input);
     }
     if (path.startsWith('password/check/')) {
@@ -570,13 +570,14 @@ function unhex(written: string): Bytes {
 }
 
 /**
- * What `password/make/` answers: the hash made, which checks the password it was made of and no
- * other, and is read back as itself.
+ * What `password/make/` answers: the hash made, held to the floor unless the case says
+ * `below_floor`, which checks the password it was made of and no other, and is read back as itself.
  */
 async function passwordMade(input: Fields): Promise<string> {
     const hashing = fields(input['hashing']) as unknown as password.Hashing;
+    const making = input['below_floor'] === true ? password.belowFloor(hashing) : hashing;
     const secret = Secret.of(text(input['password']));
-    const made = await password.PasswordHash.salted(hashing, secret, unhex(text(input['salt'])));
+    const made = await password.PasswordHash.salted(making, secret, unhex(text(input['salt'])));
     // The other password differs in its first byte, which bcrypt reads of one of any length.
     const other = Secret.of(`.${secret.expose()}`);
     if (!(await made.verifies(secret)) || (await made.verifies(other))) {

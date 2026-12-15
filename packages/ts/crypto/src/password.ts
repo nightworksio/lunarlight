@@ -24,6 +24,13 @@
 //   such a refusal is a `too_costly` one; Argon2id and bcrypt, which no platform carries, are
 //   worked out here.
 //
+// A hash that is made is held to a floor of cost, below which a guess is cheap enough to try every
+// common password: Argon2id of `FLOOR_ARGON2_WORK` KiB-passes, OWASP's lowest setting of 7 MiB and
+// five passes, bcrypt at `FLOOR_BCRYPT_COST`, and Qt's form at `FLOOR_QT_ITERATIONS`. A hash below
+// it is made only where the caller says so by name, with `belowFloor`, for a test or to match a
+// system whose hashes are cheaper. A hash that is read is not held to the floor: a password set
+// long ago still checks, and `meetsFloor` tells the caller to make it again.
+//
 // A hash is no password, but whoever holds it can guess against it with no one watching, so it is
 // held as a secret: its string, its JSON and what Node's inspector prints are a redaction, and its
 // written form leaves it only as a `Secret`. A hash that is read is held to its `Limits` before
@@ -140,6 +147,56 @@ export const QT_PBKDF2_SHA512: QtPbkdf2Sha512 = Object.freeze({
 });
 
 /**
+ * The least work of an Argon2id hash that is made, its memory in KiB times its passes: OWASP's
+ * lowest setting, 7 MiB (7,168 KiB) and five passes, and each of the others it lists, more memory
+ * for fewer passes.
+ */
+export const FLOOR_ARGON2_WORK = 35_840;
+
+/** The least cost of a bcrypt hash that is made, the one OWASP gives and most programs make it at. */
+export const FLOOR_BCRYPT_COST = 10;
+
+/** The fewest iterations of a Qt hash that is made, a tenth of the `QT_ITERATIONS` it checks with. */
+export const FLOOR_QT_ITERATIONS = 10_000;
+
+/**
+ * How a hash is made: a {@link Hashing}, held to the floor of cost unless {@link belowFloor} says
+ * otherwise. A `Hashing` given where a `Making` is taken is held to the floor.
+ */
+export interface Making {
+    /** How the hash is made. */
+    readonly hashing: Hashing;
+    /** Whether it is refused where it costs less than the floor. */
+    readonly floored: boolean;
+}
+
+/**
+ * `hashing`, made even where it costs less than the floor ({@link FLOOR_ARGON2_WORK},
+ * {@link FLOOR_BCRYPT_COST} and {@link FLOOR_QT_ITERATIONS}). It is for a test, which makes hashes
+ * by the hundred, and for a program that writes hashes another system checks at a lower cost it
+ * cannot change. A hash made so is as cheap to guess against as its cost says.
+ */
+export function belowFloor(hashing: Hashing): Making {
+    return Object.freeze({ hashing, floored: false });
+}
+
+/**
+ * Whether a hash made as `hashing` says costs at least the floor. A hash that is read is not held
+ * to the floor, so that a password set long ago still checks; a caller that asks this of
+ * {@link PasswordHash.hashing} after the password checks knows to make the hash again.
+ */
+export function meetsFloor(hashing: Hashing): boolean {
+    switch (hashing.name) {
+        case 'argon2id':
+            return hashing.memory * hashing.passes >= FLOOR_ARGON2_WORK;
+        case 'bcrypt':
+            return hashing.cost >= FLOOR_BCRYPT_COST;
+        case 'qt-pbkdf2-sha512':
+            return hashing.iterations >= FLOOR_QT_ITERATIONS;
+    }
+}
+
+/**
  * The bounds a hash is read within, as in Rust: Argon2id of at most 256 MiB, 32 passes and 16
  * lanes, and bcrypt of at most cost 16. A hash that is read was written by someone else, and
  * checking a password against it costs what it says: these bounds keep that cost the caller's.
@@ -221,7 +278,14 @@ export class Limits {
 
 /** Why a hash is not read or made, by the name a vector expects. */
 export type PasswordReason =
-    'malformed' | 'unsupported' | 'too_costly' | 'invalid' | 'too_long' | 'nul_byte' | 'unsalted';
+    | 'malformed'
+    | 'unsupported'
+    | 'too_costly'
+    | 'invalid'
+    | 'below_floor'
+    | 'too_long'
+    | 'nul_byte'
+    | 'unsalted';
 
 const SAYS: Readonly<Record<PasswordReason, string>> = {
     malformed: 'the text is not a password hash in a form that is read here',
@@ -229,6 +293,7 @@ const SAYS: Readonly<Record<PasswordReason, string>> = {
         'the hash is of a variant or a version not read here: Argon2id is read at version 19',
     too_costly: 'the hash costs more to check than is allowed here',
     invalid: 'no hash is made with these parameters or this salt',
+    below_floor: `the hash would cost less than the floor: Argon2id of ${FLOOR_ARGON2_WORK} KiB times its passes, such as 7 MiB and five passes, bcrypt at cost ${FLOOR_BCRYPT_COST}, or Qt's form at ${FLOOR_QT_ITERATIONS} iterations`,
     too_long: `the password is longer than the ${MOST_BCRYPT_BYTES} bytes bcrypt reads`,
     nul_byte: 'the password holds a NUL, where bcrypt stops reading',
     unsalted: 'no random bytes could be drawn for the salt',
@@ -582,14 +647,15 @@ export class PasswordHash extends HoldsSecret {
     }
 
     /**
-     * `password` hashed as `hashing` says, salted with {@link SALT_LENGTH} bytes drawn from
-     * `random`, the host's own where none is given.
+     * `password` hashed as `making` says, salted with {@link SALT_LENGTH} bytes drawn from
+     * `random`, the host's own where none is given: a {@link Hashing}, held to the floor of cost,
+     * or one made with {@link belowFloor}.
      *
      * @throws {PasswordError} `unsalted` where `random` has no bytes for the salt, and otherwise as
      *   {@link PasswordHash.salted}.
      */
     static async make(
-        hashing: Hashing,
+        making: Hashing | Making,
         password: Secret,
         random: Random = HOST_RANDOM,
     ): Promise<PasswordHash> {
@@ -599,23 +665,27 @@ export class PasswordHash extends HoldsSecret {
         } catch {
             throw new PasswordError('unsalted');
         }
-        return PasswordHash.salted(hashing, password, salt);
+        return PasswordHash.salted(making, password, salt);
     }
 
     /**
-     * `password` hashed as `hashing` says with the `salt` given: the same hash every time, for a
+     * `password` hashed as `making` says with the `salt` given: the same hash every time, for a
      * caller that keeps its own source of salt, and for a test.
      *
-     * @throws {PasswordError} `invalid` where no hash is made with `hashing`'s parameters or with a
-     *   salt of this length: bcrypt takes 16 bytes, and the others 8 to 64. For bcrypt, `too_long`
-     *   where the password is longer than the 72 bytes it reads, and `nul_byte` where it holds a
-     *   NUL. For a Qt hash, `too_costly` where the host's Web Crypto refuses its iterations.
+     * @throws {PasswordError} For bcrypt, `too_long` where the password is longer than the 72 bytes
+     *   it reads, and `nul_byte` where it holds a NUL. `invalid` where no hash is made with the
+     *   parameters or with a salt of this length: bcrypt takes 16 bytes, and the others 8 to 64.
+     *   `below_floor` where the hash would cost less than the floor and `making` holds it there.
+     *   They are asked in that order. For a Qt hash, `too_costly` where the host's Web Crypto
+     *   refuses its iterations.
      */
     static async salted(
-        hashing: Hashing,
+        making: Hashing | Making,
         password: Secret,
         salt: Uint8Array,
     ): Promise<PasswordHash> {
+        const { hashing, floored } =
+            'floored' in making ? making : { hashing: making, floored: true };
         const bytes = utf8(password.expose());
         try {
             let length = ARGON2_HASH_BYTES;
@@ -633,6 +703,9 @@ export class PasswordHash extends HoldsSecret {
             }
             if (!valid(hashing) || !saltFits) {
                 throw new PasswordError('invalid');
+            }
+            if (floored && !meetsFloor(hashing)) {
+                throw new PasswordError('below_floor');
             }
             const hash = await derived(hashing, bytes, salt, length);
             return new PasswordHash({ hashing, letter: 'b', salt: new Uint8Array(salt), hash });
