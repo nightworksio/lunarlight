@@ -8,7 +8,9 @@
  * - Reading an answer: `checked` and `checkedBody` refuse an answer as the forge's, `written` a
  *   write's, and `saidIn` is what its body says; the readers of `read.ts` (`root`, `members`,
  *   `text`, `maybeText`, `number`, `at`, `flag`, …) read its JSON as the Rust crate does, a member
- *   written twice refused and whatever is not as it is read `malformed`.
+ *   written twice refused and whatever is not as it is read `malformed`; `permissions` reads the
+ *   permissions an app is granted or asks for, and `day` a day written `YYYY-MM-DD`, as the core
+ *   reads them.
  * - Asking: `get`, `send`, `put`, `patch`, `remove` and `act` make a request below a repository or
  *   an owner, as the core's own calls make them, and `pageSize` is how many items a page of a
  *   listing asks for; `bodyOf` writes a body as the Rust crate does; `numbered`, `segment`,
@@ -39,6 +41,7 @@ export {
     written,
 } from './answer.ts';
 export { bodyOf, type Members as SentMembers, type Sent } from './body.ts';
+export { permissions } from './app.ts';
 export { type Reader } from './flow.ts';
 export { pageOf, sizedBy, stateOf } from './forge.ts';
 export {
@@ -60,6 +63,7 @@ export {
     type Read,
     type Weigher,
 } from './listing.ts';
+export { day } from './milestone.ts';
 export { blank, escaped, marked, numbered, queried, segment } from './names.ts';
 export * from './read.ts';
 

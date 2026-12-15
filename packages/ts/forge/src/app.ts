@@ -260,9 +260,12 @@ export class Installation {
 
 /**
  * Each permission the member `permissions` of `found` names, by name, each level a text; none where
- * it is not written. Written as `null`, it is no object, as the crate reads it.
+ * it is not written. Written as `null`, it is no object, as the crate reads it: an installation's,
+ * and an app's that its family reads.
+ *
+ * @internal
  */
-function permissions(found: Members): (readonly [string, string])[] {
+export function permissions(found: Members): (readonly [string, string])[] {
     const node = permissionsIn(found);
     return node === undefined ? [] : permissionsOf(node);
 }

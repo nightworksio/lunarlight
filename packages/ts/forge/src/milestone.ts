@@ -230,8 +230,10 @@ function opened(said: string, open: string): State {
  * The day `written` writes, as `YYYY-MM-DD` alone, of a month that has it.
  *
  * @throws {ForgeError} `malformed` where it writes no day that way
+ *
+ * @internal
  */
-function day(written: string): string {
+export function day(written: string): string {
     const parts = /^(\d{4})-(\d{2})-(\d{2})$/u.exec(written);
     if (parts === null) {
         throw malformed();
