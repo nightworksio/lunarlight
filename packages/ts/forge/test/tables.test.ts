@@ -1,8 +1,19 @@
-// The bounds, the addresses and the names this package holds are the Rust crate's, as the crate's
-// own test writes them into its tables, so the two cannot drift.
+// The bounds, the addresses and the names this package and the forge's family packages hold are the
+// Rust crate's, as the crate's own test writes them into its tables, so the two cannot drift.
 import { expect, test } from 'vitest';
 
 import { tables } from '../../tools/files.ts';
+import {
+    ACCESS_LEVELS,
+    ALLOWED_ACTIONS,
+    GITLAB_ACCESS_LEVELS,
+    HOOK_EVENTS,
+    MEMBERSHIPS,
+    NAMESPACE_KINDS,
+    REPOSITORY_ORDERS,
+} from '../../forge-admin/src/index.ts';
+import { COMPARE_STATUSES, FILE_STATUSES } from '../../forge-ci/src/index.ts';
+import { SQUASH_OPTIONS } from '../../forge-contents/src/index.ts';
 import {
     AGENT,
     ALERT_STATES,
@@ -12,14 +23,19 @@ import {
     CHECK_KINDS,
     CHECK_STATES,
     CODEBERG_API,
+    CODEBERG_HOST,
     DEPLOYMENT_STATES,
     ENTRY_KINDS,
     FORGEJO_PAGE,
     FORGES,
+    GHE_COM,
     GITHUB_API,
+    GITHUB_HOST,
     GITHUB_MEDIA,
+    GITHUB_VARIABLES_PAGE,
     GITHUB_VERSION,
     GITLAB_API,
+    GITLAB_HOST,
     GRAPHQL_RATE_LIMITED,
     GRAPHQL_RATE_LIMITED_AT,
     MOST_ANSWER_BYTES,
@@ -49,29 +65,51 @@ import {
     PULL_ACTIONS,
     RELEASE_ACTIONS,
 } from '../../forge-events/src/index.ts';
+import {
+    GRAPHQL_MOST_FIRST,
+    GRAPHQL_MOST_NODES,
+    GRAPHQL_RATE_LIMIT_FIELD,
+} from '../../forge-graphql/src/index.ts';
+import { MERGE_METHODS, REVIEW_STATES, UPDATES } from '../../forge-pulls/src/index.ts';
 
 test("the constants are the crate's own, each time in whole seconds", () => {
     expect(tables('forge')).toEqual({
+        ACCESS_LEVELS,
         AGENT,
         ALERT_STATES,
         ALERT_TOOLS,
+        ALLOWED_ACTIONS,
         APP_JWT_BACKDATED,
         APP_JWT_LASTS,
         CHECK_KINDS,
         CHECK_STATES,
         CODEBERG_API,
+        CODEBERG_HOST,
+        COMPARE_STATUSES,
         DEPLOYMENT_STATES,
         ENTRY_KINDS,
         EVENT_KINDS,
+        FILE_STATUSES,
         FORGEJO_PAGE,
+        GHE_COM,
         GITHUB_API,
+        GITHUB_HOST,
         GITHUB_MEDIA,
         GITHUB_PUSHED,
+        GITHUB_VARIABLES_PAGE,
         GITHUB_VERSION,
+        GITLAB_ACCESS_LEVELS,
         GITLAB_API,
+        GITLAB_HOST,
+        GRAPHQL_MOST_FIRST,
+        GRAPHQL_MOST_NODES,
         GRAPHQL_RATE_LIMITED,
         GRAPHQL_RATE_LIMITED_AT,
+        GRAPHQL_RATE_LIMIT_FIELD,
+        HOOK_EVENTS,
         ISSUE_ACTIONS,
+        MEMBERSHIPS,
+        MERGE_METHODS,
         MOST_ANSWER_BYTES,
         MOST_APP_JWT,
         MOST_CHANGED,
@@ -87,11 +125,16 @@ test("the constants are the crate's own, each time in whole seconds", () => {
         MOST_PUSHED,
         MOST_SAID,
         MOST_TOKEN_REPOSITORIES,
+        NAMESPACE_KINDS,
         OWNER_KINDS,
         PULL_ACTIONS,
         QUEUE_STATES,
         RELEASE_ACTIONS,
+        REPOSITORY_ORDERS,
+        REVIEW_STATES,
         SEVERITIES,
+        SQUASH_OPTIONS,
+        UPDATES,
         VISIBILITIES,
     });
 });
