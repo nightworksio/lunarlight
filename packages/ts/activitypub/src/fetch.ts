@@ -46,7 +46,7 @@ export function answered(response: HttpResponse, given: Rules = rules()): Uint8A
         throw refused('not_activity_json');
     }
     if (response.body === null) {
-        throw refused('too_large');
+        throw new ActivityPubError('too_large', undefined, undefined, response.mostBytes);
     }
     return bytesOf(response.body);
 }

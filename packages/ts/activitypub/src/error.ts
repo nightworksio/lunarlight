@@ -57,12 +57,18 @@ export class ActivityPubError extends Error {
     readonly kind: string;
     /** The status the server answered, where that is the reason. */
     readonly status: number | undefined;
+    /**
+     * The most bytes of a server's answer that were read, where it was longer and the answer named
+     * them: the limit that held, which may be less than the request asked for.
+     */
+    readonly mostBytes: number | undefined;
 
-    constructor(reason: Reason, status?: number, refused?: Refusal) {
-        super(said(SENTENCES[reason], status, refused));
+    constructor(reason: Reason, status?: number, refused?: Refusal, mostBytes?: number) {
+        super(said(SENTENCES[reason], status, refused, mostBytes));
         this.reason = reason;
         this.kind = refused?.kind ?? reason;
         this.status = status;
+        this.mostBytes = mostBytes;
     }
 
     /** Why the signature was refused, or could not be made or checked. */
@@ -79,13 +85,15 @@ interface Refusal {
 
 /**
  * The message of an error whose reason says `sentence`: with the signature's own refusal where
- * there is one, or else with the status the server answered where there is one.
+ * there is one, or else with the most bytes read of an answer too long and the status the server
+ * answered, where there are any.
  */
-function said(sentence: string, status?: number, refused?: Refusal): string {
+function said(sentence: string, status?: number, refused?: Refusal, mostBytes?: number): string {
     if (refused !== undefined) {
         return `${sentence}: ${refused.sentence}`;
     }
-    return status === undefined ? sentence : `${sentence} (${status})`;
+    const read = mostBytes === undefined ? sentence : `${sentence}, which is ${mostBytes} bytes`;
+    return status === undefined ? read : `${read} (${status})`;
 }
 
 /** An error of `reason`, to be thrown. */
