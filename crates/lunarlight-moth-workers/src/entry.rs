@@ -29,7 +29,7 @@ use worker::worker_sys::{
 };
 
 use crate::application::Application;
-use crate::connections::{Object, Opened, Said, Stream};
+use crate::connections::{Object, Opened, Said};
 use crate::console::said;
 use crate::env::Env;
 use crate::host::{Build, Host, Worker, erased, started};
@@ -75,7 +75,7 @@ where
         let app = host.app.as_ref();
         return forwarded(app, &env, &forward.binding, &object, request).await;
     }
-    let answer = answered(host.app.as_ref(), head, request).await;
+    let answer = answered(host.app.as_ref(), head, request, |_| {}).await;
     afterwards(host.app.as_ref(), ctx);
     answer
 }
@@ -382,8 +382,14 @@ fn head_of(request: &Request) -> Result<Parts, Unread> {
 }
 
 /// `app`'s answer to the request of `head`, its body read from `request`
-/// as far as the application reads one.
-async fn answered(app: &dyn Application, head: Parts, request: &Request) -> Answered {
+/// as far as the application reads one; a stream of events it answers with
+/// is handed to `keep` before it is written.
+async fn answered(
+    app: &dyn Application,
+    head: Parts,
+    request: &Request,
+    keep: impl FnOnce(&Events),
+) -> Answered {
     let mut taken = app.taken(&head.headers);
     if taken.wanted().is_some()
         && let Some(body) = request.body()
@@ -396,7 +402,10 @@ async fn answered(app: &dyn Application, head: Parts, request: &Request) -> Answ
         .answer(http::Request::from_parts(head, taken.into_body()))
         .await;
     match Connection::taken(&mut response) {
-        Some(Connection::Events(events)) => evented(events, response),
+        Some(Connection::Events(events)) => {
+            keep(&events);
+            evented(events, response)
+        }
         Some(Connection::Socket(accepted)) => upgraded(app, accepted, &response, place),
         Some(connection) => {
             said(
@@ -697,34 +706,33 @@ async fn held_fetch(env: &Env, object: &Object, build: &Build, request: &Request
         .connections
         .as_ref()
         .map_or(Opened::Answer, |connections| connections.opening(&head));
-    // A connection the object holds is opened past the application's
-    // router, so the application's guards hold its request first, as they
-    // hold any: one sent elsewhere, or a socket opened from a page of
-    // another site, is refused, and the rate limits are asked.
-    let carried = match opened {
-        Opened::Answer => http::HeaderMap::new(),
-        _ => match app.admit(&head).await {
-            Ok(carried) => carried,
-            Err(refused) => return respond(&Outgoing::from(refused)),
-        },
+    let answer = match opened {
+        Opened::Socket { tags } => {
+            // A socket the object holds is opened past the application's
+            // router, so the application's guards hold its request first,
+            // as they hold any: one sent elsewhere, or one opened from a
+            // page of another site, is refused, and the rate limits are
+            // asked.
+            return match app.admit(&head).await {
+                Err(refused) => respond(&Outgoing::from(refused)),
+                Ok(carried) if upgrades(&head) => accepted(object, tags, &carried),
+                Ok(_) => unserved(Some(app), &Unserved::Unupgraded),
+            };
+        }
+        // A stream is the application's route's, answered through its
+        // router as anywhere, and the object keeps a publisher of it.
+        Opened::Stream { tags } => {
+            let keep = |events: &Events| object.hold(tags, events.publisher());
+            answered(app, head, request, keep).await
+        }
+        Opened::Answer => answered(app, head, request, |_| {}).await,
     };
-    match opened {
-        Opened::Socket { tags } if upgrades(&head) => accepted(object, tags, &carried),
-        Opened::Socket { .. } => unserved(Some(app), &Unserved::Unupgraded),
-        Opened::Stream { tags, mut headers } => {
-            headers.extend(carried);
-            streamed(object, tags, headers)
-        }
-        Opened::Answer => {
-            let answer = answered(app, head, request).await;
-            // An object runs until the work it began is done, so the work
-            // after the answer is begun beside it.
-            if let Some(work) = app.afterwards(Then::Stops) {
-                spawn_local(work);
-            }
-            answer
-        }
+    // An object runs until the work it began is done, so the work after
+    // the answer is begun beside it.
+    if let Some(work) = app.afterwards(Then::Stops) {
+        spawn_local(work);
     }
+    answer
 }
 
 /// A WebSocket the object accepts with `tags`, and the `101` that hands its
@@ -744,18 +752,6 @@ fn accepted(object: &Object, tags: Vec<String>, carried: &http::HeaderMap) -> An
     init.set_headers(&headers);
     init.websocket(&client)?;
     Response::new_with_opt_str_and_init(None, &init)
-}
-
-/// A stream the object holds with `tags`, and the `200` with `headers`
-/// whose body it is.
-fn streamed(object: &Object, tags: Vec<String>, headers: http::HeaderMap) -> Answered {
-    let pipe = TransformStream::new()?;
-    let writer = pipe.writable().get_writer()?;
-    object.hold(Stream::new(writer, tags));
-    let mut response = http::Response::new(Vec::new());
-    *response.headers_mut() = headers;
-    let init = init(&Outgoing::from(response))?;
-    Response::new_with_opt_readable_stream_and_init(Some(&pipe.readable()), &init)
 }
 
 /// Hands `socket`'s close to the application's connections.

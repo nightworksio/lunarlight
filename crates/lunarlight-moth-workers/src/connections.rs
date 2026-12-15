@@ -1,23 +1,21 @@
 //! The connections a Durable Object holds: the WebSocket ones, held
-//! through the runtime's hibernation API, and streams a response is
-//! written to over time.
+//! through the runtime's hibernation API, and streams of events, held open
+//! for what is said in their room.
 
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 use std::error::Error;
 use std::fmt;
 use std::future::Future;
 use std::pin::Pin;
-use std::rc::Rc;
 
-use http::HeaderMap;
 use http::request::Parts;
 use js_sys::Uint8Array;
+use lunarlight_moth::Publisher;
 use lunarlight_secret::withheld::Quoted;
 use lunarlight_store_durable_object::DurableObject;
 use lunarlight_store_js::message;
 use wasm_bindgen::JsValue;
-use wasm_bindgen_futures::JsFuture;
-use worker::web_sys::{WebSocket, WritableStreamDefaultWriter};
+use worker::web_sys::WebSocket;
 use worker::worker_sys::DurableObjectState;
 
 /// What a handler of a connection does, which the object waits for before
@@ -28,8 +26,8 @@ pub type Handled<'a> = Pin<Box<dyn Future<Output = ()> + 'a>>;
 /// which requests open one, and what it does with what a socket says.
 ///
 /// Each method is handed the [`Object`] that holds the connection, which
-/// finds the sockets and the streams of a tag, so that what one client
-/// says reaches the others.
+/// finds the sockets and the publishers of the streams of a tag, so that
+/// what one client says reaches the others.
 pub trait Connections: 'static {
     /// What the request `head`, sent on to the object, opens: a WebSocket,
     /// a stream, or neither, when the application answers it as it answers
@@ -64,13 +62,15 @@ pub enum Opened {
         /// What the socket is found by, as a room's name.
         tags: Vec<String>,
     },
-    /// A stream answered `200` with `headers`, and written to over time,
-    /// found again by `tags`, until its client goes.
+    /// The stream of events the application's route answers, as a route of
+    /// `App::events` answers one wherever it runs, held open by the object
+    /// and found again by `tags` until its client goes or the object lets
+    /// go of it: a publisher [`Object::streams`] hands writes to it as the
+    /// handler's own does. A route that answers no stream is answered as
+    /// it says, and nothing is held.
     Stream {
         /// What the stream is found by.
         tags: Vec<String>,
-        /// The headers it is answered with, as its type.
-        headers: HeaderMap,
     },
     /// Nothing: the application answers the request.
     Answer,
@@ -109,7 +109,14 @@ impl Said {
 /// its streams, which keep it awake while one is open.
 pub struct Object {
     state: DurableObjectState,
-    streams: RefCell<Vec<Stream>>,
+    streams: RefCell<Vec<Kept>>,
+}
+
+/// A stream of events the object holds open: the publisher it keeps of
+/// it, and the tags it is found by.
+struct Kept {
+    tags: Vec<String>,
+    publisher: Publisher,
 }
 
 impl fmt::Debug for Object {
@@ -150,22 +157,32 @@ impl Object {
         Socket { socket, tags }
     }
 
-    /// Each stream the object holds that has `tag` and whose client has
-    /// not gone; the streams whose client went are let go of.
+    /// A publisher of each stream the object holds that has `tag` and
+    /// whose client has not gone, which publishes to it as any stream's
+    /// publisher does; the streams whose client went are let go of.
     #[must_use]
-    pub fn streams(&self, tag: &str) -> Vec<Stream> {
+    pub fn streams(&self, tag: &str) -> Vec<Publisher> {
         let mut streams = self.streams.borrow_mut();
-        streams.retain(|stream| !stream.gone.get());
+        streams.retain(|kept| !kept.publisher.is_gone());
         streams
             .iter()
-            .filter(|stream| stream.tags.iter().any(|one| one == tag))
-            .cloned()
+            .filter(|kept| kept.tags.iter().any(|one| one == tag))
+            .map(|kept| kept.publisher.clone())
             .collect()
     }
 
-    /// Holds `stream`.
-    pub(crate) fn hold(&self, stream: Stream) {
-        self.streams.borrow_mut().push(stream);
+    /// Lets go of each stream the object holds that has `tag`: each ends
+    /// once what was published to it is written and every other publisher
+    /// of it is dropped.
+    pub fn let_go(&self, tag: &str) {
+        self.streams
+            .borrow_mut()
+            .retain(|kept| !kept.tags.iter().any(|one| one == tag));
+    }
+
+    /// Holds the stream `publisher` publishes to, found by `tags`.
+    pub(crate) fn hold(&self, tags: Vec<String>, publisher: Publisher) {
+        self.streams.borrow_mut().push(Kept { tags, publisher });
     }
 
     /// The object's own SQLite database, where its storage can be reached.
@@ -233,73 +250,7 @@ impl Socket {
     }
 }
 
-/// A stream a response is written to over time.
-#[derive(Clone)]
-pub struct Stream {
-    writer: WritableStreamDefaultWriter,
-    tags: Rc<[String]>,
-    gone: Rc<Cell<bool>>,
-}
-
-impl fmt::Debug for Stream {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Stream")
-            .field("tags", &self.tags)
-            .field("gone", &self.gone.get())
-            .finish_non_exhaustive()
-    }
-}
-
-impl Stream {
-    /// A stream written through `writer`, found by `tags`.
-    pub(crate) fn new(writer: WritableStreamDefaultWriter, tags: Vec<String>) -> Self {
-        Self {
-            writer,
-            tags: tags.into(),
-            gone: Rc::default(),
-        }
-    }
-
-    /// The tags it was opened with.
-    #[must_use]
-    pub fn tags(&self) -> &[String] {
-        &self.tags
-    }
-
-    /// Writes `bytes` to it, and waits until the stream took them.
-    ///
-    /// # Errors
-    ///
-    /// [`Unsent`] where its client went, after which the object lets go of
-    /// it.
-    pub async fn write(&self, bytes: &[u8]) -> Result<(), Unsent> {
-        if self.gone.get() {
-            return Err(Unsent::gone());
-        }
-        let written = self.writer.write_with_chunk(&Uint8Array::from(bytes));
-        JsFuture::from(written).await.map(drop).map_err(|thrown| {
-            self.gone.set(true);
-            Unsent::of(&thrown)
-        })
-    }
-
-    /// Ends it, and lets go of it.
-    ///
-    /// # Errors
-    ///
-    /// [`Unsent`] where its client went first.
-    pub async fn close(&self) -> Result<(), Unsent> {
-        if self.gone.replace(true) {
-            return Err(Unsent::gone());
-        }
-        JsFuture::from(self.writer.close())
-            .await
-            .map(drop)
-            .map_err(|thrown| Unsent::of(&thrown))
-    }
-}
-
-/// Why a connection took nothing, as the runtime said, with every
+/// Why a socket took nothing, as the runtime said, with every
 /// credential in its words withheld.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Unsent(Quoted);
@@ -308,11 +259,6 @@ impl Unsent {
     /// What the runtime threw.
     fn of(thrown: &JsValue) -> Self {
         Self(Quoted::new(message(thrown)))
-    }
-
-    /// A stream whose client went before.
-    fn gone() -> Self {
-        Self(Quoted::new("its client went"))
     }
 
     /// The error's kind, in `snake_case`.

@@ -153,15 +153,21 @@ runtime and the kit's Workers adapters.
   its messages held in an inbox of the route's most bytes in all, which
   closes it `1009` where more than that waits for the work. The isolate holds no hibernation for them; a room
   that outlives a request is a Durable Object's.
-- **Connections.** A request the Worker names a Durable Object for runs
-  the application's guards first, through `App::admit`, and is answered
-  by the refusal where one refuses it; otherwise it is sent on to that
-  object of the class `Held`, where the application's
+- **Connections.** A request the Worker names a Durable Object for is
+  sent on to that object of the class `Held`, where the application's
   connections open a WebSocket, held through the runtime's hibernation
-  API and found again by its tags, or a stream written to over time, or
-  leave it to the application to answer. A socket's messages and its
-  close are handed to the connections with the object, which finds the
-  sockets and the streams of a tag. The class answers the transactions
+  API and found again by its tags, or a stream of events, or leave it to
+  the application to answer. A stream is the one the application's route
+  of `App::events` answers, through its router, so an application
+  writes a stream the same way in the isolate and in the object: the
+  object keeps a `Publisher` of it, found again by its tags, and holds it
+  open until its client goes or the object lets go of it. A socket's
+  messages and its close are handed to the connections with the object,
+  which finds the sockets of a tag and the publishers of its streams.
+  A socket is opened past the router, so it runs the application's
+  guards first, through `App::admit`, and is answered by the refusal
+  where one refuses it; a stream and an answer pass them in the router.
+  The class answers the transactions
   of `store-durable-object`, so that a Worker reaches the object's
   database.
 - **What it gives.** `store-d1`'s D1 and `store-durable-object`'s
@@ -185,8 +191,10 @@ runtime and the kit's Workers adapters.
 Its mappings are tested off the target. CI builds an example Worker,
 serves it in workerd under Miniflare over D1, two queues and a Durable
 Object, fires its cron trigger, and asks it over HTTP and over a
-WebSocket: a stream and a socket in the isolate, a socket's page of
-another site refused, and a room of the object's.
+WebSocket: a stream and a socket in the isolate, the same stream in the
+object, a socket's page of another site refused, and a room of the
+object's, whose socket's text reaches its streams until it lets go of
+them.
 
 ## Spin
 

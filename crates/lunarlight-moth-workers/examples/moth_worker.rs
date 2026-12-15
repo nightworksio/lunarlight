@@ -3,8 +3,8 @@
 //! suite of the files port over an R2 bucket, a job a cron trigger fires, a
 //! queue whose messages are done, tried again and set aside, a workflow
 //! whose steps Cloudflare's Workflows record, a stream of events and a
-//! WebSocket held in the isolate, and a room of sockets and streams held
-//! in a Durable Object.
+//! WebSocket held in the isolate, the same stream answered in a Durable
+//! Object, and a room of sockets and streams held there.
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod worker {
@@ -12,9 +12,8 @@ mod worker {
     use std::sync::Arc;
     use std::time::{Duration, UNIX_EPOCH};
 
-    use http::header::CONTENT_TYPE;
+    use http::StatusCode;
     use http::request::Parts;
-    use http::{HeaderMap, HeaderValue, StatusCode};
     use jiff::tz::TimeZone;
     use lunarlight_http::Listening;
     use lunarlight_json::{New, Node, Step};
@@ -291,6 +290,14 @@ mod worker {
         })
     }
 
+    /// A stream of a room, which its object holds open and writes each text
+    /// a socket of the room sends to: its handler keeps no publisher of its
+    /// own.
+    async fn listen(stream: EventStream) -> Events {
+        let (_publisher, events) = stream.channel(8);
+        events
+    }
+
     /// A socket that echoes each text it is sent, until it is closed.
     async fn echo(upgrade: Upgrade) -> Upgraded {
         upgrade.on(|mut socket| async move {
@@ -311,8 +318,9 @@ mod worker {
         }
     }
 
-    /// The rooms: a socket or a stream for each, and every text a socket
-    /// sends handed to each socket and each stream of its room.
+    /// The rooms: a socket or a stream for each, every text a socket sends
+    /// handed to each socket and each stream of its room, and the room's
+    /// streams let go of where the text is `end`.
     struct Rooms;
 
     impl Connections for Rooms {
@@ -322,15 +330,9 @@ mod worker {
                 (Some(room), Some("socket")) => Opened::Socket {
                     tags: vec![room.to_owned()],
                 },
-                (Some(room), Some("stream")) => {
-                    let mut headers = HeaderMap::new();
-                    let events = HeaderValue::from_static("text/event-stream");
-                    headers.insert(CONTENT_TYPE, events);
-                    Opened::Stream {
-                        tags: vec![room.to_owned()],
-                        headers,
-                    }
-                }
+                (Some(room), Some("stream")) => Opened::Stream {
+                    tags: vec![room.to_owned()],
+                },
                 _ => Opened::Answer,
             }
         }
@@ -341,15 +343,21 @@ mod worker {
                     return;
                 };
                 for room in socket.tags() {
+                    if text == "end" {
+                        object.let_go(room);
+                        continue;
+                    }
                     for one in object.sockets(room) {
                         // A socket that is closing takes nothing, and needs
                         // nothing more.
                         let _sent = one.send_text(&text);
                     }
-                    let event = format!("data: {text}\n\n");
+                    let event = Frame::message(&text);
                     for stream in object.streams(room) {
-                        // A stream whose client went is let go of.
-                        let _written = stream.write(event.as_bytes()).await;
+                        // A stream that keeps as many events as it may
+                        // misses this one, so that no client that reads
+                        // slowly holds the room back.
+                        let _published = stream.try_send(&event);
                     }
                 }
             })
@@ -439,6 +447,8 @@ mod worker {
             .get("/flows/{id}", ordered)?
             .get("/flowed", flowed)?
             .events("/ticks", ticks)?
+            .events("/rooms/{room}/ticks", ticks)?
+            .events("/rooms/{room}/stream", listen)?
             .socket("/echo", echo)?
             .keep_workflows(orders(orders_flow, Arc::clone(&db))?)
             .schedule("tick", every_five, tick)?

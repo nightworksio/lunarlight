@@ -215,22 +215,32 @@ every other header of the application's `101` is answered.
 
 ## Connections held in a Durable Object
 
-A WebSocket, or a stream a response is written to over time, that
-outlives one request is held in a Durable Object: a request that `Worker::forward` names an object
+A WebSocket, or a stream of events, that outlives one request is held
+in a Durable Object: a request that `Worker::forward` names an object
 for is sent on to that object of the Worker's class `Held`, and there
 the application's `Connections` say what it opens: a WebSocket the
 object holds through the runtime's hibernation API, with tags it is
-found by again, a stream, or the application's answer, as any request
-has. A message a socket sends, and its close, are handed to the
-connections with the `Object` that holds them, which finds the
-sockets and the streams of a tag.
+found by again, a stream of events the object holds open with its
+tags, or the application's answer, as any request has. A message a
+socket sends, and its close, are handed to the connections with the
+`Object` that holds them, which finds the sockets and the streams of a
+tag.
 
-Such a request is opened past the application's router, so the object
-holds it to the application's guards first, through `App::admit`: one
-sent elsewhere, or a socket opened from a page of another site, is
-answered with its refusal, and the rate limits are asked. The `101` and
-the stream carry the headers the guards answer with, its id and what
-its CORS says.
+A stream is written as it is in the isolate: the object's request is
+answered by the application's route of `App::events`, through its
+router, and the object keeps a `Publisher` of the `Events` it answers,
+which `Object::streams` hands back, so the room's events are published
+as any handler publishes its own. The stream stays open while the
+object keeps it, until its client goes or `Object::let_go` lets go of
+it, and is written as the isolate writes one, paced by
+`WorkersTimer`.
+
+A socket is opened past the application's router, so the object holds
+its request to the application's guards first, through `App::admit`:
+one sent elsewhere, or one opened from a page of another site, is
+answered with its refusal, and the rate limits are asked. The `101`
+carries the headers the guards answer with, its id and what its CORS
+says. A stream, routed, passes the guards as any request does.
 
 The class's `transaction` answers the SQL of `Env::object_sql`, so a
 Worker reaches the object's database through it.

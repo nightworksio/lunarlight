@@ -3,8 +3,9 @@
 // that it conforms: its requests, the files port over R2, its job fired by a
 // cron trigger, its queue's messages done, tried again and set aside, a
 // workflow whose steps Cloudflare's Workflows record, a stream of events and a
-// WebSocket held in the isolate, the SQL of its Durable Object, and a room of
-// sockets and streams the object holds, each guarded as any request.
+// WebSocket held in the isolate, the same stream answered in its Durable
+// Object, the SQL of the object, and a room of sockets and streams the object
+// holds, each guarded as any request.
 //
 // Miniflare is found in the directory LUNARLIGHT_MINIFLARE names, which is where
 // `npm install miniflare` ran. The wasm-bindgen on the PATH must be the version in
@@ -160,14 +161,20 @@ try {
     await answer.arrayBuffer();
 
     // Connections held in the isolate: a stream of events, which goes on
-    // after the last event its client read, and a socket that echoes.
-    answer = await ask("/ticks", { headers: { "Last-Event-ID": "4" } });
-    check("a stream of events is answered as one", answer.headers.get("content-type") === "text/event-stream");
-    const ticks = await within(answer.text());
-    check(
-      `a stream writes its events after the last one read, not ${JSON.stringify(ticks)}`,
-      ticks === "id: 5\ndata: tick 5\n\nid: 6\ndata: tick 6\n\nid: 7\ndata: tick 7\n\n",
-    );
+    // after the last event its client read, and a socket that echoes. The
+    // same stream is answered alike in a Durable Object.
+    for (const [path, where] of [
+      ["/ticks", "in the isolate"],
+      ["/rooms/lobby/ticks", "in a Durable Object"],
+    ]) {
+      answer = await ask(path, { headers: { "Last-Event-ID": "4" } });
+      check(`a stream of events is answered as one ${where}`, answer.headers.get("content-type") === "text/event-stream");
+      const ticks = await within(answer.text());
+      check(
+        `a stream ${where} writes its events after the last one read, not ${JSON.stringify(ticks)}`,
+        ticks === "id: 5\ndata: tick 5\n\nid: 6\ndata: tick 6\n\nid: 7\ndata: tick 7\n\n",
+      );
+    }
     const handshake = {
       Upgrade: "websocket",
       Connection: "Upgrade",
@@ -198,8 +205,9 @@ try {
     answer = await ask("/kept");
     check("the words are read back from the Durable Object's database", (await answer.text()) === "plum");
 
-    // A room in a Durable Object: a request answered there, a stream, and a
-    // socket whose text reaches both.
+    // A room in a Durable Object: a request answered there, a stream the
+    // object holds open, and a socket whose text reaches both, and which
+    // has the object let go of the room's streams.
     answer = await ask("/rooms/lobby/hello");
     check("a request sent on to the object is answered by the application", (await answer.text()) === "hello from lobby");
     answer = await ask("/rooms/lobby/socket");
@@ -209,7 +217,7 @@ try {
     check(`a socket the object holds, opened from a page of another site, is refused 403, not ${answer.status}`, answer.status === 403);
     await answer.arrayBuffer();
     const stream = await ask("/rooms/lobby/stream");
-    check("a stream is opened as its headers say", stream.headers.get("content-type") === "text/event-stream");
+    check("a stream the object holds is answered as one", stream.headers.get("content-type") === "text/event-stream");
     const events = stream.body.getReader();
     const opened = await ask("/rooms/lobby/socket", { headers: { Upgrade: "websocket" } });
     const socket = opened.webSocket;
@@ -221,6 +229,9 @@ try {
       check("a socket's text reaches the sockets of its room", (await within(echoed)) === "hi");
       const event = await within(events.read());
       check("a socket's text reaches the streams of its room", new TextDecoder().decode(event?.value) === "data: hi\n\n");
+      socket.send("end");
+      const ended = await within(events.read());
+      check("a stream the object lets go of ends", ended?.done === true);
       socket.close(1000, "done");
     }
     await events.cancel();
