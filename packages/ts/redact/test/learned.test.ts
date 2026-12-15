@@ -117,3 +117,39 @@ test('without a clock a secret that carries its expiry is held for good', () => 
     learned.sent(SecretText.of('Bearer ').andSecret(new Secret('minted value').withExpires(gone)));
     expect(learned.redactor().text(`${SECRET} minted value`)).toBe('[REDACTED] [REDACTED]');
 });
+
+test('a value learned with its expiry keeps the latest one when it is sent again without one', () => {
+    const clock = new StoppedClock(new Date('1970-01-01T00:00:00Z'));
+    const learned = new Learned(8).timed(clock);
+    learned.keepUntil(new Secret(SECRET, 'app'), new Date('1970-01-01T02:00:00Z'));
+    learned.keepUntil(new Secret(SECRET, 'app'), new Date('1970-01-01T01:00:00Z'));
+    clock.set(new Date('1970-01-01T01:40:00Z'));
+    learned.sent(SecretText.of('Bearer ').andSecret(new Secret(SECRET, 'minted')));
+    clock.set(new Date('1970-01-01T02:10:00Z'));
+    expect(learned.redactor().text(SECRET)).toBe('[REDACTED]');
+    clock.set(new Date('1970-01-01T02:10:01Z'));
+    expect(learned.redactor().text(SECRET)).toBe(SECRET);
+});
+
+test('a value kept for good after it was kept with an expiry is held for good', () => {
+    const clock = new StoppedClock(new Date('1970-01-01T00:00:00Z'));
+    const learned = new Learned(8).timed(clock);
+    learned.keepUntil(new Secret(SECRET), new Date('1970-01-01T01:00:00Z'));
+    learned.keep(new Secret(SECRET));
+    clock.set(new Date('1971-01-01T00:00:00Z'));
+    learned.sent(SecretText.of(new Secret(SECRET)));
+    expect(learned.redactor().text(SECRET)).toBe('[REDACTED]');
+});
+
+test('a value sent before its expiry was known keeps the day it was given', () => {
+    const clock = new StoppedClock(new Date('1970-01-01T00:00:00Z'));
+    const learned = new Learned(8).timed(clock);
+    learned.sent(SecretText.of('Bearer ').andSecret(new Secret(SECRET)));
+    learned.keepUntil(new Secret(SECRET, 'app'), new Date('1970-01-01T01:00:00Z'));
+    clock.set(new Date('1970-01-01T02:00:00Z'));
+    learned.sent(SecretText.of('Bearer ').andSecret(new Secret(SECRET)));
+    clock.set(new Date('1970-01-02T00:00:00Z'));
+    expect(learned.redactor().text(SECRET)).toBe('[REDACTED]');
+    clock.set(new Date('1970-01-02T00:00:01Z'));
+    expect(learned.redactor().text(SECRET)).toBe(SECRET);
+});

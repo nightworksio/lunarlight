@@ -96,8 +96,9 @@ new Alike().difference(recorded, taken)?.pointers; // ['/body/id'], or nothing
 - `Learned` holds values learned while the process runs: `keep` for good,
   `keepUntil` until `margin` (`Learned.MARGIN`, 600 seconds) past an expiry, and
   `sent` for `retained` (`Learned.RETAINED`, a day) after a text carried them,
-  each with its lines. A secret that carries its expiry (`withExpires`) is held
-  `margin` past it, kept or sent. Through a `Clock` a value is let go once it can no longer
+  each with its lines. A secret that carries its expiry (`withExpires`), or
+  whose value was learned with one, is held `margin` past it however often it
+  is sent. Through a `Clock` a value is let go once it can no longer
   be valid, and never before; without one every value is held for good. Past
   `crowdedPast` (`Learned.CROWDED`, 4 096) values, `crowded()` says how many once.
   A time past the last one the Rust crate's clock holds, the year 9999, is for

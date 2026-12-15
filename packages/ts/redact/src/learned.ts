@@ -22,10 +22,14 @@ import { spellings } from './spelling.ts';
 /** For as long as the process runs: after every time there is. */
 const EVER = Infinity;
 
-/** One value held, until a time in milliseconds, or {@link EVER}. */
+/**
+ * One value held, until a time in milliseconds, or {@link EVER}, and the latest time in
+ * milliseconds it was learned to expire at, where it was: a sending that says none keeps to it.
+ */
 interface Entry {
     secret: Secret;
     until: number;
+    expires: number | undefined;
 }
 
 /** Whether more values are held than are many, and whether that was said. */
@@ -46,7 +50,8 @@ export class Learned {
 
     /**
      * How long a value of no known expiry, known only by its sending, is held after it was last
-     * sent, in seconds.
+     * sent, in seconds. A value whose expiry is known is held {@link Learned.MARGIN} past it
+     * instead, however it is sent.
      */
     static readonly RETAINED: number = 24 * 60 * 60;
 
@@ -131,10 +136,10 @@ export class Learned {
      */
     keep(secret: Secret): void {
         this.#prune();
-        const expires = secret.expires;
-        const until = expires === undefined ? EVER : this.#expiring(expires.getTime());
+        const expires = secret.expires?.getTime();
+        const until = expires === undefined ? EVER : this.#expiring(expires);
         for (const part of parts(secret)) {
-            this.#hold(part, until);
+            this.#hold(part, until, expires);
         }
     }
 
@@ -147,30 +152,31 @@ export class Learned {
         this.#prune();
         const until = this.#expiring(expires.getTime());
         for (const part of parts(secret)) {
-            this.#hold(part, until);
+            this.#hold(part, until, expires.getTime());
         }
     }
 
     /**
      * Every secret `text` carries held until it can no longer be valid: a URL or a header as it was
-     * sent, which may carry a value that was minted for it. A secret that carries when it expires is
-     * held as {@link Learned.keepUntil} holds it, the margin past its expiry however often it is
-     * sent; any other for the time retained after it was last sent. Without a clock each is held
-     * for as long as the process runs.
+     * sent, which may carry a value that was minted for it. A secret whose expiry is known, because
+     * it carries it or because its value was learned with one before, is held as
+     * {@link Learned.keepUntil} holds it, the margin past its expiry however often it is sent: a
+     * sending does not make a value valid for longer. Any other is held for the time retained after
+     * it was last sent. Without a clock each is held for as long as the process runs.
      */
     sent(text: SecretText): void {
         this.#prune();
         const now = this.#now();
         const retained = now === undefined ? EVER : after(now, this.#retained);
         for (const secret of text.secrets()) {
-            const expires = secret.expires;
+            const expires = secret.expires?.getTime() ?? this.#expires(secret.expose());
             if (expires === undefined) {
-                this.#hold(secret, retained);
+                this.#hold(secret, retained, undefined);
                 continue;
             }
-            const until = this.#expiring(expires.getTime());
+            const until = this.#expiring(expires);
             for (const part of parts(secret)) {
-                this.#hold(part, until);
+                this.#hold(part, until, expires);
             }
         }
     }
@@ -219,6 +225,14 @@ export class Learned {
     }
 
     /**
+     * The latest time in milliseconds the value `value` was learned to expire at, where it is held
+     * and was learned so.
+     */
+    #expires(value: string): number | undefined {
+        return this.#values.find((entry) => entry.secret.expose() === value)?.expires;
+    }
+
+    /**
      * How long a value that expires at `expires`, in milliseconds, is held: the margin past it, or
      * for as long as the process runs where there is no clock.
      */
@@ -228,19 +242,23 @@ export class Learned {
 
     /**
      * `secret` held until `until`, or longer where it is held longer, and shown by the name of the
-     * one held longest.
+     * one held longest. Where it was learned to expire at `expires`, the latest such time is
+     * remembered for it.
      */
-    #hold(secret: Secret, until: number): void {
+    #hold(secret: Secret, until: number, expires: number | undefined): void {
         const value = secret.expose();
         if (isBlank(value)) {
             return;
         }
         const found = this.#values.find((entry) => entry.secret.expose() === value);
-        if (found !== undefined && found.until >= until) {
-            return;
+        if (found !== undefined) {
+            found.expires = latest(found.expires, expires);
+            if (found.until >= until) {
+                return;
+            }
         }
         if (found === undefined) {
-            this.#values.push({ secret, until });
+            this.#values.push({ secret, until, expires });
         } else {
             found.secret = secret;
             found.until = until;
@@ -290,6 +308,14 @@ function counted(count: number, what: string): number {
         throw new RangeError(`${what} is a whole number above 0, and ${String(count)} is none`);
     }
     return count;
+}
+
+/** The later of two times in milliseconds, where either is one. */
+function latest(held: number | undefined, given: number | undefined): number | undefined {
+    if (held === undefined) {
+        return given;
+    }
+    return given === undefined ? held : Math.max(held, given);
 }
 
 /**
