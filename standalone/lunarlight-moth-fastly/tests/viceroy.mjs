@@ -6,7 +6,9 @@
 // request is routed by its path and answered as the application answers it, a `HEAD`
 // with no body, that each request's id is drawn from the host's random bytes or kept
 // where the client sent one, that a body is read as far as the application reads one
-// whether its length is announced or not, and that the KV store keeps what it is given.
+// whether its length is announced or not, that the KV store keeps what it is given,
+// that its liveness and its readiness answer as health checks, and that doctor's
+// report is answered to the operator alone.
 import { execFileSync, spawn } from "node:child_process";
 import { createServer } from "node:net";
 import { join } from "node:path";
@@ -103,6 +105,25 @@ try {
   });
   const streamed = await ask("/echo", { method: "POST", body: chunks, duplex: "half" });
   checkEqual("POST /echo of 17 bytes, in chunks", streamed.status, 413);
+
+  // Liveness and readiness, as a health check answers, which no cache keeps;
+  // doctor's report to the operator's token alone.
+  for (const path of ["/livez", "/readyz"]) {
+    const answer = await ask(path);
+    checkEqual(`GET ${path}`, `${answer.status} ${answer.body}`, '200 {"status":"pass"}');
+    checkEqual(`GET ${path}'s type`, answer.headers.get("content-type"), "application/health+json");
+    checkEqual(`GET ${path}'s caching`, answer.headers.get("cache-control"), "no-store");
+  }
+  checkEqual("GET /doctor, no token", (await ask("/doctor")).status, 401);
+  const report = await ask("/doctor", { headers: { authorization: "Bearer viceroy-operator" } });
+  checkEqual("GET /doctor, the operator's", report.status, 200);
+  checkEqual("GET /doctor's type", report.headers.get("content-type"), "application/json");
+  try {
+    const checks = JSON.parse(report.body).checks.map((one) => `${one.id} ${one.status}`).join(", ");
+    checkEqual("GET /doctor's checks", checks, "kv.reachable ok");
+  } catch (error) {
+    failures.push(`GET /doctor is no JSON: ${error}`);
+  }
 
   // The KV store keeps a note, and a note replaced.
   checkEqual("GET /notes/greeting, none", (await ask("/notes/greeting")).status, 404);
