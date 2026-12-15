@@ -119,6 +119,28 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // listing's pages, a poll's weighing and a GraphQL connection's pages. Built alone it holds
     // what it re-exports of the core, which the families share with `forge` in a bundle.
     'forge/family': 6_000,
+    // The building blocks of the families' packages, each an entry a family imports alone for what
+    // it needs. Built alone, each holds what it re-exports of the core, which the families share
+    // with `forge` in a bundle, and the error the core refuses with, near 2,100 of it, is in each.
+    // The security alerts below any URL of GitHub's or any group of GitLab's: how GitHub lists them
+    // and what GitLab's GraphQL API is asked of a group, with the readers of an alert and of a page
+    // of a GraphQL connection.
+    'forge/family/alerts': 6_900,
+    // What an answer is held to, and what a refusal keeps of what the forge said.
+    'forge/family/answer': 3_700,
+    // The requests below a repository or an owner, a body written as the Rust crate writes it, and
+    // a number or a name put into a path or a query, with where the CI variables are, which brings
+    // the reader of a variable.
+    'forge/family/ask': 4_100,
+    // A file's path taken as the core takes it, and what asks for a file's bytes alone.
+    'forge/family/files': 2_600,
+    // A GraphQL request and its readers, a connection's pages, a node written as its JSON and a
+    // tag's message.
+    'forge/family/graphql': 4_700,
+    // How a listing asks for a page, and an item weighed as a poll weighs it.
+    'forge/family/listing': 2_800,
+    // The readers of an answer's JSON, an app's permissions, a day and who may see a repository.
+    'forge/family/read': 3_700,
     // Each family of the forge's calls, a package of its own: its calls, each a free function of the
     // core's repository, owner or API, and what each finds; the flows, the readers and the core's
     // items are `forge`'s.

@@ -1,7 +1,7 @@
 // A GitHub App's installation tokens, as the Rust crate's `app` module holds them: the JWT the app
 // asserts itself with, its installation looked up, and a token asked for it and read.
 
-import { byBytes, longerThan, lower, secondIn, utf8 } from '@nightworksio/lunarlight-bytes';
+import { longerThan, lower, secondIn, utf8 } from '@nightworksio/lunarlight-bytes';
 import {
     JwtClaims,
     type PrivateKey,
@@ -22,7 +22,7 @@ import {
     type Step,
     run,
 } from '@nightworksio/lunarlight-http';
-import { type Node, quoted } from '@nightworksio/lunarlight-json';
+import { quoted } from '@nightworksio/lunarlight-json';
 import { inspectedAs, Secret } from '@nightworksio/lunarlight-secret';
 
 import { Account } from './account.ts';
@@ -32,11 +32,11 @@ import { ForgeError } from './error.ts';
 import { Create } from './flow.ts';
 import type { Moment } from './moment.ts';
 import { MOST_NAME, numbered, segment } from './names.ts';
+import { permissions, permissionsIn, permissionsOf } from './permissions.ts';
 import {
     at,
     atAny,
     items,
-    malformed,
     maybe,
     maybeNumber,
     maybeText,
@@ -44,7 +44,6 @@ import {
     number,
     root,
     text,
-    textIn,
     type Members,
 } from './read.ts';
 
@@ -256,41 +255,6 @@ export class Installation {
     suspended(): Moment | undefined {
         return this.#suspended;
     }
-}
-
-/**
- * Each permission the member `permissions` of `found` names, by name, each level a text; none where
- * it is not written. Written as `null`, it is no object, as the crate reads it: an installation's,
- * and an app's that its family reads.
- *
- * @internal
- */
-export function permissions(found: Members): (readonly [string, string])[] {
-    const node = permissionsIn(found);
-    return node === undefined ? [] : permissionsOf(node);
-}
-
-/**
- * The member `permissions` of `found`, where it is written, an object: the shape the crate reads
- * before it reads anything of what an object holds.
- */
-function permissionsIn(found: Members): Node | undefined {
-    const node = found.get('permissions');
-    if (node !== undefined && node.kind !== 'object') {
-        throw malformed();
-    }
-    return node;
-}
-
-/** Each permission `node`, an object, names at its level, sorted by name. */
-function permissionsOf(node: Node): (readonly [string, string])[] {
-    // A name written twice holds its later level, as serde_json's map keeps it.
-    const read = new Map<string, string>();
-    for (const member of node.children) {
-        read.set(member.name(), textIn(member));
-    }
-    // By their UTF-8, as a Rust map orders its keys.
-    return [...read].sort(([one], [other]) => byBytes(one, other));
 }
 
 /** The installation `body` holds. */

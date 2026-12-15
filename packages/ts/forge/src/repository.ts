@@ -7,9 +7,9 @@ import type { Api, NewIssue, NewPull, NewRelease } from './api.ts';
 import { type Sent, bodyOf } from './body.ts';
 import { Branch, HEADS, fullSha } from './branch.ts';
 import { Check, Checking, Requiring } from './check.ts';
-import { type Change, Committing, type ReadFile, checkedChange, fileAt } from './files.ts';
+import { type Change, Committing, ReadFile, checkedChange } from './files.ts';
 import { Orphaning } from './orphan.ts';
-import { type Entry, entries } from './tree.ts';
+import { Entry } from './tree.ts';
 import { ForgeError } from './error.ts';
 import { type Forge, type Which, sizedBy, stateOf } from './forge.ts';
 import {
@@ -349,7 +349,7 @@ export class Repository {
      *   `branch` is empty or longer than is read
      */
     file(branch: string, path: string): ReadFile {
-        return fileAt(this, path, branch);
+        return ReadFile.at(this, path, branch);
     }
 
     /**
@@ -445,7 +445,7 @@ export class Repository {
      *   names nothing
      */
     tree(reference: string, path?: string): Listing<Entry> {
-        return entries(this, reference, path, true);
+        return Entry.listing(this, reference, path, true);
     }
 
     /**

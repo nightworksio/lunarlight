@@ -376,6 +376,30 @@ export class ReadFile implements Flow<File | undefined> {
         this.#request = request;
     }
 
+    /**
+     * The flow that reads the file at `path` of `repository` at `reference`, a branch, a tag or a
+     * commit, or on the default branch where it names none, with what a write names to replace it:
+     * GitHub and Forgejo are asked with no reference, and GitLab, which must be asked one, for its
+     * `HEAD`.
+     *
+     * @internal
+     * @throws {ForgeError} `bad_path` where `path` is not a file's path, and `bad_name` where
+     *   `reference` is empty or longer than is read
+     */
+    static at(repository: Repository, path: string, reference?: string): ReadFile {
+        const checked = checkedPath(path);
+        const named = reference === undefined ? undefined : queried(reference);
+        let tail: string;
+        if (repository.forge() === 'gitlab') {
+            tail = `/repository/files/${escaped(checked)}?ref=${named ?? HEAD}`;
+        } else {
+            const at = named === undefined ? '' : `?ref=${named}`;
+            tail = `/contents/${pathSegments(checked)}${at}`;
+        }
+        const request = repository.api().request('GET', repository.url() + tail);
+        return new ReadFile(repository, checked, request);
+    }
+
     start(): HttpRequest {
         this.#blob = undefined;
         return this.#request;
@@ -466,29 +490,6 @@ export class ReadFile implements Flow<File | undefined> {
         }
         return new File(this.#path, sha, new Revision(revision), decoded(content, size), etag);
     }
-}
-
-/**
- * The flow that reads the file at `path` of `repository` at `reference`, a branch, a tag or a
- * commit, or on the default branch where it names none, with what a write names to replace it:
- * GitHub and Forgejo are asked with no reference, and GitLab, which must be asked one, for its
- * `HEAD`.
- *
- * @internal
- * @throws {ForgeError} `bad_path` where `path` is not a file's path, and `bad_name` where
- *   `reference` is empty or longer than is read
- */
-export function fileAt(repository: Repository, path: string, reference?: string): ReadFile {
-    const checked = checkedPath(path);
-    const named = reference === undefined ? undefined : queried(reference);
-    let tail: string;
-    if (repository.forge() === 'gitlab') {
-        tail = `/repository/files/${escaped(checked)}?ref=${named ?? HEAD}`;
-    } else {
-        tail = `/contents/${pathSegments(checked)}${named === undefined ? '' : `?ref=${named}`}`;
-    }
-    const request = repository.api().request('GET', repository.url() + tail);
-    return new ReadFile(repository, checked, request);
 }
 
 /**

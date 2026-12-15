@@ -15,7 +15,7 @@ import {
 import { ForgeError } from './error.ts';
 import type { Forge, Which } from './forge.ts';
 import { type Connection, connectionIn, found, globalNumber, graphedOf } from './graphql.ts';
-import { type Graphed, Listing } from './listing.ts';
+import { type Graph, type Graphed, Listing } from './listing.ts';
 import { at, atAny, malformed, maybe, maybeText, members, text } from './read.ts';
 import type { Api } from './api.ts';
 import type { Owner } from './owner.ts';
@@ -193,18 +193,19 @@ function page(forge: Forge, response: HttpResponse): Graphed<Alert> | undefined 
 }
 
 /**
- * The listing `asking` asks of what is at the full path `path` on `api`: the vulnerabilities `tool`
- * raised, or any tool where it names none, the open ones alone where `which` says, the newest
- * detected first, page by page by the cursor each ends at.
+ * What GitLab's GraphQL API is asked by `asking` of what is at the full path `path` on `api`, and
+ * how each page is read: the vulnerabilities `tool` raised, or any tool where it names none, the
+ * open ones alone where `which` says, the newest detected first, page by page by the cursor each
+ * ends at.
  */
-function asked(
+function graphOf(
     api: Api,
     asking: string,
     path: string,
     tool: AlertTool | undefined,
     which: Which,
-): Listing<Alert> {
-    return Listing.graphed(api, {
+): Graph<Alert> {
+    return {
         query: asking,
         variables: {
             path,
@@ -215,7 +216,7 @@ function asked(
         },
         read: page,
         polled: true,
-    });
+    };
 }
 
 /**
@@ -235,19 +236,21 @@ export function vulnerabilities(
     if (!repository.path().includes('/')) {
         throw new ForgeError('unsupported');
     }
-    return asked(repository.api(), QUERY, repository.path(), tool, which);
+    const api = repository.api();
+    return Listing.graphed(api, graphOf(api, QUERY, repository.path(), tool, which));
 }
 
 /**
- * The listing of the vulnerabilities `tool` raised, or any tool where it names none, in every
- * project of the GitLab group `group`, however deep, each with the project it is in.
+ * What GitLab's GraphQL API is asked of the vulnerabilities `tool` raised, or any tool where it
+ * names none, in every project of the GitLab group `group`, however deep, each with the project it
+ * is in, and how each page is read: the graph `Listing.graphed` lists them by.
  *
  * @internal
  */
-export function groupVulnerabilities(
+export function groupVulnerabilityGraph(
     group: Owner,
     tool: AlertTool | undefined,
     which: Which,
-): Listing<Alert> {
-    return asked(group.api(), GROUP_QUERY, group.login(), tool, which);
+): Graph<Alert> {
+    return graphOf(group.api(), GROUP_QUERY, group.login(), tool, which);
 }

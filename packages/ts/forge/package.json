@@ -20,6 +20,34 @@
     "./family": {
       "types": "./dist/family.d.ts",
       "default": "./dist/family.js"
+    },
+    "./family/alerts": {
+      "types": "./dist/family/alerts.d.ts",
+      "default": "./dist/family/alerts.js"
+    },
+    "./family/answer": {
+      "types": "./dist/family/answer.d.ts",
+      "default": "./dist/family/answer.js"
+    },
+    "./family/ask": {
+      "types": "./dist/family/ask.d.ts",
+      "default": "./dist/family/ask.js"
+    },
+    "./family/files": {
+      "types": "./dist/family/files.d.ts",
+      "default": "./dist/family/files.js"
+    },
+    "./family/graphql": {
+      "types": "./dist/family/graphql.d.ts",
+      "default": "./dist/family/graphql.js"
+    },
+    "./family/listing": {
+      "types": "./dist/family/listing.d.ts",
+      "default": "./dist/family/listing.js"
+    },
+    "./family/read": {
+      "types": "./dist/family/read.d.ts",
+      "default": "./dist/family/read.js"
     }
   },
   "files": [

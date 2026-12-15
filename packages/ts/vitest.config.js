@@ -16,6 +16,11 @@ export default defineConfig({
                 find: /^@nightworksio\/lunarlight-forge\/family$/,
                 replacement: fileURLToPath(new URL('./forge/src/family.ts', import.meta.url)),
             },
+            // The forge's `./family/…` entries, which its families' packages import.
+            {
+                find: /^@nightworksio\/lunarlight-forge\/family\/(.*)$/,
+                replacement: fileURLToPath(new URL('./forge/src/family/$1.ts', import.meta.url)),
+            },
             {
                 find: /^@nightworksio\/lunarlight-(.*)$/,
                 replacement: fileURLToPath(new URL('./$1/src/index.ts', import.meta.url)),

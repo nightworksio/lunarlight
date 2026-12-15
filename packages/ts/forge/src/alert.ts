@@ -14,7 +14,7 @@ import type { Weighed } from './account.ts';
 import type { Api } from './api.ts';
 import { ForgeError } from './error.ts';
 import type { Forge, Which } from './forge.ts';
-import { Listing } from './listing.ts';
+import { Listing, type Weigher } from './listing.ts';
 import type { Moment } from './moment.ts';
 import {
     type Members,
@@ -351,22 +351,21 @@ export function alertWeighed(alert: Alert): Weighed<Alert> {
 }
 
 /**
- * The flow that lists the alerts raised by `tool` below `below`, a repository's or an
- * organization's URL on GitHub's API `api`, the open ones alone where `which` says. A secret
- * scanning alert's secret is asked to be left out of the answer, as `hide_secret` asks. A poll asks
- * for them by when each last changed, newest first, as GitHub lists them by when each was raised
- * unless it is asked so.
+ * How GitHub lists the alerts raised by `tool` below `below`, a repository's or an organization's
+ * URL on GitHub's API `api`, the open ones alone where `which` says: the first page asked, and the
+ * weigher of each page, which `Listing.weighing` lists them by, with {@link GITHUB_BY_CHANGE}. A
+ * secret scanning alert's secret is asked to be left out of the answer, as `hide_secret` asks.
  *
  * @internal
  * @throws {ForgeError} `unsupported` for every tool, as GitHub lists one at a time, or a tool
  *   GitHub has not
  */
-export function githubAlertsBelow(
+export function githubAlertsAt(
     api: Api,
     below: string,
     tool: AlertTool | undefined,
     which: Which,
-): Listing<Alert> {
+): readonly [string, Weigher<Alert>] {
     const listed = tool === undefined ? undefined : GITHUB_ALERTS.get(tool);
     if (tool === undefined || listed === undefined) {
         throw new ForgeError('unsupported');
@@ -376,14 +375,20 @@ export function githubAlertsBelow(
     const hidden = tool === 'secret_scanning' ? '&hide_secret=true' : '';
     const weigh = (_: Forge, body: string): readonly Weighed<Alert>[] =>
         items(root(body)).map((node) => alertWeighed(hubAlert(tool, node)));
-    const first = `${below}${listed}?per_page=${size}${open}${hidden}`;
-    const byChange = 'sort=updated&direction=desc';
-    return Listing.weighing(api, first, weigh, undefined, byChange);
+    return [`${below}${listed}?per_page=${size}${open}${hidden}`, weigh];
 }
 
 /**
+ * What a poll asks GitHub's alerts by: when each last changed, newest first, as GitHub lists them
+ * by when each was raised unless it is asked so.
+ *
+ * @internal
+ */
+export const GITHUB_BY_CHANGE = 'sort=updated&direction=desc';
+
+/**
  * The flow that lists `repository`'s alerts raised by `tool`, the open ones alone where `which`
- * says, where GitHub raises them, as {@link githubAlertsBelow} lists them: GitLab's are its
+ * says, where GitHub raises them, as {@link githubAlertsAt} asks for them: GitLab's are its
  * vulnerabilities.
  *
  * @internal
@@ -398,5 +403,7 @@ export function githubAlerts(
     if (repository.forge() !== 'github') {
         throw new ForgeError('unsupported');
     }
-    return githubAlertsBelow(repository.api(), repository.url(), tool, which);
+    const api = repository.api();
+    const [first, weigh] = githubAlertsAt(api, repository.url(), tool, which);
+    return Listing.weighing(api, first, weigh, undefined, GITHUB_BY_CHANGE);
 }

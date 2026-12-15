@@ -108,6 +108,44 @@ export class Entry {
         return [entries, read.length, end];
     }
 
+    /**
+     * The listing of the entries below `path` of `repository`, or below its root where it names
+     * none, at `reference`, a branch, a tag or a commit: however deep where `deep` says, and of that
+     * directory alone where not.
+     *
+     * @internal
+     * @throws {ForgeError} `bad_name` where `reference` is empty, `.` or `..`, or longer than is
+     *   read, and `bad_path` where `path` is not a path
+     */
+    static listing(
+        repository: Repository,
+        reference: string,
+        path: string | undefined,
+        deep: boolean,
+    ): Listing<Entry> {
+        const below = path === undefined ? undefined : checkedPath(path);
+        const forge = repository.forge();
+        const size = String(repository.api().readWithin().pageOn(forge));
+        let tail: string;
+        if (forge === 'gitlab') {
+            const at = below === undefined ? '' : `path=${percentForm(below)}&`;
+            const recursive = deep ? 'recursive=true&' : '';
+            tail = `/repository/tree?${at}ref=${queried(reference)}&${recursive}per_page=${size}`;
+        } else {
+            const at = below === undefined ? '' : `:${pathSegments(below)}`;
+            let query: string;
+            if (forge === 'github') {
+                query = deep ? '?recursive=1' : '';
+            } else {
+                query = deep ? `?recursive=true&per_page=${size}` : `?per_page=${size}`;
+            }
+            tail = `/git/trees/${segment(reference)}${at}${query}`;
+        }
+        return new Listing(repository.api(), repository.url() + tail, (on, body) =>
+            Entry.page(on, below ?? '', body),
+        );
+    }
+
     /** Its path, from the repository's root. */
     path(): string {
         return this.#path;
@@ -131,42 +169,4 @@ export class Entry {
     size(): number | undefined {
         return this.#size;
     }
-}
-
-/**
- * The listing of the entries below `path` of `repository`, or below its root where it names none,
- * at `reference`, a branch, a tag or a commit: however deep where `deep` says, and of that
- * directory alone where not.
- *
- * @internal
- * @throws {ForgeError} `bad_name` where `reference` is empty, `.` or `..`, or longer than is read,
- *   and `bad_path` where `path` is not a path
- */
-export function entries(
-    repository: Repository,
-    reference: string,
-    path: string | undefined,
-    deep: boolean,
-): Listing<Entry> {
-    const below = path === undefined ? undefined : checkedPath(path);
-    const forge = repository.forge();
-    const size = String(repository.api().readWithin().pageOn(forge));
-    let tail: string;
-    if (forge === 'gitlab') {
-        const at = below === undefined ? '' : `path=${percentForm(below)}&`;
-        const recursive = deep ? 'recursive=true&' : '';
-        tail = `/repository/tree?${at}ref=${queried(reference)}&${recursive}per_page=${size}`;
-    } else {
-        const at = below === undefined ? '' : `:${pathSegments(below)}`;
-        let query: string;
-        if (forge === 'github') {
-            query = deep ? '?recursive=1' : '';
-        } else {
-            query = deep ? `?recursive=true&per_page=${size}` : `?per_page=${size}`;
-        }
-        tail = `/git/trees/${segment(reference)}${at}${query}`;
-    }
-    return new Listing(repository.api(), repository.url() + tail, (on, body) =>
-        Entry.page(on, below ?? '', body),
-    );
 }

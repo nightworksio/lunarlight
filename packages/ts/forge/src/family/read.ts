@@ -1,0 +1,15 @@
+/**
+ * The readers of an answer's JSON, for the packages of the forge's families of calls, which read
+ * as the core does: it is no entry for an application, and what it holds may change with the core.
+ *
+ * `root`, `members`, `text`, `maybeText`, `number`, `at`, `flag` and the rest read a body as the
+ * Rust crate does, a member written twice refused and whatever is not as it is read `malformed`;
+ * `permissions` reads the permissions an app is granted or asks for, `day` a day written
+ * `YYYY-MM-DD`, and `visibilityNamed` and `visibilityFlagged` who may see something, each as the
+ * core reads its own.
+ */
+
+export * from '../read.ts';
+export { permissions } from '../permissions.ts';
+export { day } from '../milestone.ts';
+export { flagged as visibilityFlagged, named as visibilityNamed } from '../owned.ts';
