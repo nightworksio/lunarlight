@@ -226,13 +226,14 @@ def test_a_moment_with_an_offset_is_an_instant_and_one_without_is_none() -> None
 
 
 def test_a_moment_without_a_time_zone_is_no_instant() -> None:
+    secret = Secret(VALUE)
     for naive in (datetime(2026, 12, 14, 13), datetime(2026, 12, 14, 13, tzinfo=Offsetless())):
         with pytest.raises(ValueError, match="no instant"):
-            Secret(VALUE).with_expires(naive)
+            secret.with_expires(naive)
         with pytest.raises(ValueError, match="no instant"):
-            Secret(VALUE).expired_at(naive)
+            secret.expired_at(naive)
     with pytest.raises(TypeError):
-        Secret(VALUE).with_expires("2026-12-14T13:00:00Z")  # type: ignore[arg-type]
+        secret.with_expires("2026-12-14T13:00:00Z")  # type: ignore[arg-type]
 
 
 def test_what_is_made_of_wrong_parts_is_refused() -> None:
