@@ -4,7 +4,7 @@ use std::fmt;
 use std::time::Duration;
 
 use lunarlight_crypto::CryptoError;
-use lunarlight_http::{Credential, HttpError, UnansweredKind};
+use lunarlight_http::{Credential, HttpError, TooLong, UnansweredKind};
 use lunarlight_secret::withheld::Quoted;
 
 /// What went wrong.
@@ -182,6 +182,7 @@ pub struct Error {
     origin: Option<String>,
     wait: Option<Duration>,
     said: Option<Box<Quoted>>,
+    long: Option<TooLong>,
     unanswered: Option<Box<HttpError>>,
     crypto: Option<Box<CryptoError>>,
 }
@@ -195,6 +196,7 @@ impl Error {
             origin: None,
             wait: None,
             said: None,
+            long: None,
             unanswered: None,
             crypto: None,
         }
@@ -275,6 +277,17 @@ impl Error {
         self.wait
     }
 
+    /// The most bytes of an answer that were read, where it was longer:
+    /// the limit that held as the client read it, which may be less than
+    /// the request asked for where an egress policy reads less.
+    #[must_use]
+    pub const fn most(&self) -> Option<usize> {
+        match self.long {
+            Some(long) => long.most(),
+            None => None,
+        }
+    }
+
     /// What the forge said of a refusal, with anything that reads as a
     /// credential withheld: a reason a person can act on, such as that a
     /// pull request for the branch is open already.
@@ -297,8 +310,17 @@ impl Error {
     }
 }
 
-/// The reason, then the status, the origin, the wait and what the forge
-/// said, where there are any.
+/// An answer longer than is read: [`Kind::TooLong`], named by the limit
+/// that held.
+impl From<TooLong> for Error {
+    fn from(long: TooLong) -> Self {
+        Self {
+            long: Some(long),
+            ..Self::new(Kind::TooLong)
+        }
+    }
+}
+
 /// Nothing answered: the client's error, as [`Error::unanswered`] keeps
 /// it, so that [`run`](crate::run) hands it on as a flow's own.
 impl From<HttpError> for Error {
@@ -307,6 +329,8 @@ impl From<HttpError> for Error {
     }
 }
 
+/// The reason, then the most bytes that were read, the status, the origin,
+/// the wait and what the forge said, where there are any.
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         if let Some(error) = &self.unanswered {
@@ -316,6 +340,9 @@ impl fmt::Display for Error {
             return write!(f, "{}: {error}", self.kind);
         }
         fmt::Display::fmt(&self.kind, f)?;
+        if let Some(long) = self.long {
+            write!(f, "{}", long.clause())?;
+        }
         if let Some(status) = self.status {
             write!(f, " ({status})")?;
         }
@@ -409,6 +436,28 @@ mod tests {
             (bare.status(), bare.origin(), bare.wait(), bare.said()),
             (None, None, None, None)
         );
+    }
+
+    #[test]
+    fn an_answer_too_long_names_the_limit_that_held() {
+        let error = Error::from(TooLong::new(4096));
+        assert_eq!((error.reason(), error.most()), (Kind::TooLong, Some(4096)));
+        assert_eq!(
+            error.to_string(),
+            "the forge's answer is longer than is read, which is 4096 bytes"
+        );
+        assert!(
+            Error::from(TooLong::new(1))
+                .to_string()
+                .ends_with(", which is 1 byte")
+        );
+        let unbound = Error::from(TooLong::new(usize::MAX));
+        assert_eq!(unbound.most(), None);
+        assert_eq!(
+            unbound.to_string(),
+            "the forge's answer is longer than is read"
+        );
+        assert_eq!(Error::new(Kind::TooLong).most(), None);
     }
 
     #[test]

@@ -1,7 +1,7 @@
 //! What a forge answered: a body to read, or a refusal told by its kind.
 
 use jiff::Timestamp;
-use lunarlight_http::{Response, status};
+use lunarlight_http::{Response, TooLong, status};
 use lunarlight_json::strict::{self, Strict};
 use lunarlight_secret::withheld::Quoted;
 use serde::de::{DeserializeOwned, Error as _};
@@ -22,7 +22,7 @@ pub const MOST_SAID: usize = 512;
 /// # Errors
 ///
 /// As [`refused`] says, and [`Kind::TooLong`] where the body was longer
-/// than the request reads.
+/// than was read, naming the limit that held.
 pub(crate) fn checked(forge: Forge, response: &Response) -> Result<&[u8], Error> {
     if !response.succeeded() {
         return Err(refused(forge, response));
@@ -30,7 +30,7 @@ pub(crate) fn checked(forge: Forge, response: &Response) -> Result<&[u8], Error>
     response
         .body
         .as_deref()
-        .ok_or_else(|| Error::new(Kind::TooLong))
+        .ok_or_else(|| TooLong::new(response.most).into())
 }
 
 /// The status a forge answers a write whose condition, such as an
@@ -268,10 +268,8 @@ mod tests {
         let ok = response(200, &[], "[]");
         assert_eq!(checked(Forge::GitHub, &ok).unwrap(), b"[]");
         let cut = response(200, &[], "[]").within(1);
-        assert_eq!(
-            checked(Forge::GitHub, &cut).unwrap_err().reason(),
-            Kind::TooLong
-        );
+        let refused = checked(Forge::GitHub, &cut).unwrap_err();
+        assert_eq!((refused.reason(), refused.most()), (Kind::TooLong, Some(1)));
         assert_eq!(json::<Vec<u8>>(b"[1]").unwrap(), [1]);
         assert_eq!(json::<Vec<u8>>(b"{").unwrap_err().reason(), Kind::Malformed);
     }
