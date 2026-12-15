@@ -71,6 +71,12 @@ fastly = { version = "=0.13.3", default-features = false }
 # The port the example's handlers read and write its KV store through.
 [dev-dependencies]
 lunarlight-store = { path = "../../crates/lunarlight-store" }
+# Doctor's report behind an operator's bearer token, checked in HMAC.
+lunarlight-crypto = { path = "../../crates/lunarlight-crypto" }
+lunarlight-crypto-rustcrypto = { path = "../../crates/lunarlight-crypto-rustcrypto", default-features = false }
+lunarlight-moth-auth = { path = "../../crates/lunarlight-moth-auth" }
+lunarlight-secret = { path = "../../crates/lunarlight-secret" }
+lunarlight-token = { path = "../../crates/lunarlight-token" }
 
 [lints]
 workspace = true

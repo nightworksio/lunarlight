@@ -6,7 +6,8 @@
 //! KV store `moth-test`, which `tests/viceroy.toml` links it to
 //! (`GET /notes/{key}` and `PUT /notes/{key}`). Its health: liveness
 //! (`GET /livez`), readiness over the KV store (`GET /readyz`), and
-//! doctor's report to an operator alone (`GET /doctor`).
+//! doctor's report to a bearer token of an operator's alone
+//! (`GET /doctor`).
 
 #[cfg(all(target_arch = "wasm32", target_os = "wasi"))]
 mod service {
@@ -16,14 +17,26 @@ mod service {
     use std::sync::atomic::{AtomicBool, Ordering};
 
     use http::StatusCode;
+    use lunarlight_clock::SystemClock;
+    use lunarlight_crypto::SharedKey;
+    use lunarlight_crypto_rustcrypto::RustCrypto;
     use lunarlight_moth::doctor::{Check, Finding};
-    use lunarlight_moth::{App, Body, Extract, Health, Incoming, Limits, Path};
+    use lunarlight_moth::{App, Body, Health, Limits, Path};
+    use lunarlight_moth_auth::{AppAuth, Bearer, Bearers};
     use lunarlight_moth_fastly::kv::{Fastly, FastlyKv};
     use lunarlight_moth_fastly::{SystemRandom, serve};
+    use lunarlight_rand::Undrawn;
+    use lunarlight_secret::Secret;
     use lunarlight_store::Kv as _;
+    use lunarlight_token::Keys;
 
     /// The KV store the service is linked to.
     const STORE: &str = "moth-test";
+
+    /// The key the tests' bearer tokens are signed with, which
+    /// `tests/viceroy.mjs` signs with too. A service of its own reads its
+    /// key from its secret store.
+    const TOKEN_KEY: &str = "the operator's key of the tests, 32 bytes or more";
 
     /// What its handlers use.
     struct Service {
@@ -54,23 +67,6 @@ mod service {
                         "Link a KV store named moth-test to the service.",
                     ),
                 }
-            }
-        }
-    }
-
-    /// The tests' operator: a request whose bearer token is the one
-    /// `tests/viceroy.mjs` sends, and `401` for any other. A service's own
-    /// guard checks a token of `moth-auth`'s, or one its secret store
-    /// holds.
-    struct Operator;
-
-    impl Extract<Service> for Operator {
-        type Refused = StatusCode;
-
-        fn extract(incoming: &Incoming, _: &Arc<Service>) -> Result<Self, StatusCode> {
-            match incoming.headers().get("authorization") {
-                Some(sent) if sent == "Bearer viceroy-operator" => Ok(Self),
-                _ => Err(StatusCode::UNAUTHORIZED),
             }
         }
     }
@@ -126,7 +122,10 @@ mod service {
             marked.store(true, Ordering::SeqCst);
             Ok::<(), Infallible>(())
         };
+        let key = SharedKey::from_text(&Secret::named("TOKEN_KEY", TOKEN_KEY.to_owned()))?;
+        let bearers = Bearers::new(Keys::new().hmac("ops-1", key)?, "operator");
         let app = App::new(Service { notes, started })
+            .bearers(bearers, RustCrypto::new(Undrawn), SystemClock)
             .limits(Limits::new().body(16))
             .starting("mark", mark)
             .get("/started", has_started)?
@@ -135,7 +134,7 @@ mod service {
             .put("/notes/{key}", write)?
             .liveness("/livez")?
             .readiness("/readyz", &health)?
-            .doctor::<Operator>("/doctor", &health)?;
+            .doctor::<Bearer>("/doctor", &health)?;
         Ok(app)
     }
 

@@ -10,8 +10,23 @@
 // that its liveness and its readiness answer as health checks, and that doctor's
 // report is answered to the operator alone.
 import { execFileSync, spawn } from "node:child_process";
+import { createHmac, randomBytes } from "node:crypto";
 import { createServer } from "node:net";
 import { join } from "node:path";
+
+// The key the service's bearer tokens are signed with, as its example holds it.
+const tokenKey = "the operator's key of the tests, 32 bytes or more";
+
+// A bearer token of lunarlight-token's, made as the application's keys read one:
+// its parts, and an HMAC-SHA256 under `key` of them after the token's label. It is
+// for `purpose`, issued `ago` seconds before now and lasting an hour.
+const minted = ({ key = tokenKey, purpose = "operator", ago = 0 } = {}) => {
+  const issued = Math.floor(Date.now() / 1000) - ago;
+  const parts = ["llt1", "ops-1", purpose, issued, issued + 3600, randomBytes(16).toString("base64url")];
+  const unsigned = `${parts.join(".")}.${Buffer.from("operator").toString("base64url")}`;
+  const signature = createHmac("sha256", key).update(`lunarlight-token\n${unsigned}`).digest("base64url");
+  return `${unsigned}.${signature}`;
+};
 
 const crate = join(import.meta.dirname, "..");
 const built = execFileSync(
@@ -114,8 +129,16 @@ try {
     checkEqual(`GET ${path}'s type`, answer.headers.get("content-type"), "application/health+json");
     checkEqual(`GET ${path}'s caching`, answer.headers.get("cache-control"), "no-store");
   }
+  const bearing = (token) => ({ headers: { authorization: `Bearer ${token}` } });
   checkEqual("GET /doctor, no token", (await ask("/doctor")).status, 401);
-  const report = await ask("/doctor", { headers: { authorization: "Bearer viceroy-operator" } });
+  for (const [what, token] of [
+    ["another key", minted({ key: "another key" })],
+    ["another purpose", minted({ purpose: "magic-link" })],
+    ["a token past its time", minted({ ago: 7200 })],
+  ]) {
+    checkEqual(`GET /doctor, ${what}`, (await ask("/doctor", bearing(token))).status, 401);
+  }
+  const report = await ask("/doctor", bearing(minted()));
   checkEqual("GET /doctor, the operator's", report.status, 200);
   checkEqual("GET /doctor's type", report.headers.get("content-type"), "application/json");
   try {
