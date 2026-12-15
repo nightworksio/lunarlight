@@ -60,7 +60,7 @@ pub enum Lost {
 impl Lost {
     /// Every kind's name, in the order of the variants: the same in every
     /// language.
-    pub const KINDS: [&'static str; 10] = [
+    pub const KINDS: [&str; 10] = [
         "unopened",
         "broke_off",
         "closed",
