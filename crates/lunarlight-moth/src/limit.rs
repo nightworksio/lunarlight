@@ -10,6 +10,7 @@ use lunarlight_store::{Kv, Limit, Limiter, RecordError, Verdict};
 
 use crate::ids::RequestId;
 use crate::log::{Level, Logs};
+use crate::peer::Peer;
 use crate::refusal::Refusal;
 
 /// What a limit does with a request where its store does not answer.
@@ -70,6 +71,11 @@ impl<K: Kv + Send, C: Clock + Send> Limiting for Limiter<K, C> {
 /// `Retry-After` of the wait in whole seconds, rounded up, and costs the
 /// limits before it nothing.
 ///
+/// A browser's preflight costs a limit nothing, and nor does a request
+/// the guards before it refuse: a preflight is the browser's own, sent
+/// before the request it means to send, which is counted, so counting it
+/// as well would halve what a page of another origin may send.
+///
 /// Where the store does not answer, each limit does as its [`Fails`]
 /// says: the request is refused where a limit that holds it fails
 /// closed, and goes otherwise.
@@ -101,8 +107,13 @@ pub struct RateLimits {
 }
 
 /// The subjects a request was found to be: each limit that holds it, by
-/// its place, and the subject it holds the request to.
-pub(crate) type Asked = Vec<(usize, String)>;
+/// its place, and the subject it holds the request to; and whether a limit
+/// held it to none where its host put no client beside it.
+#[derive(Debug, Default)]
+pub(crate) struct Asked {
+    subjects: Vec<(usize, String)>,
+    peerless: bool,
+}
 
 impl RateLimits {
     /// No limits yet, each to be kept through `limiter`: its store, the
@@ -140,11 +151,14 @@ impl RateLimits {
 
     /// The subjects the request of `request` is to its limits.
     pub(crate) fn asked(&self, request: &Parts) -> Asked {
-        self.limits
+        let subjects: Vec<(usize, String)> = self
+            .limits
             .iter()
             .enumerate()
             .filter_map(|(place, guarded)| (guarded.subject)(request).map(|subject| (place, subject)))
-            .collect()
+            .collect();
+        let peerless = subjects.len() < self.limits.len() && Peer::of(request).is_none();
+        Asked { subjects, peerless }
     }
 
     /// Holds the request that `asked` says is each subject to its limits,
@@ -164,6 +178,10 @@ impl RateLimits {
     /// written will not be by trying again, so the request is refused as
     /// a limit that could not be kept.
     ///
+    /// A limit that holds a request to no subject where its host put no
+    /// client beside it may be one that holds a client by its address, and
+    /// then holds nobody: the log says so, once for the request.
+    ///
     /// # Errors
     ///
     /// [`Refusal::RateLimited`] where a limit refuses it, or every try at
@@ -175,7 +193,15 @@ impl RateLimits {
         logs: &Logs,
         id: Option<&RequestId>,
     ) -> Result<(), Refusal> {
+        if asked.peerless {
+            logs.write(
+                Level::Warning,
+                id,
+                "the request has no client beside it, so a rate limit that holds a client by its address holds nobody",
+            );
+        }
         let holding: Vec<(&Guarded, &str)> = asked
+            .subjects
             .iter()
             .filter_map(|(place, subject)| self.limits.get(*place).map(|guarded| (guarded, subject.as_str())))
             .collect();

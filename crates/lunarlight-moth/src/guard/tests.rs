@@ -456,6 +456,32 @@ mod limits {
     }
 
     #[test]
+    fn a_limit_that_holds_nobody_as_no_client_is_beside_the_request_says_so_once() {
+        let ran = Arc::new(AtomicUsize::new(0));
+        let lines = Arc::new(Mutex::new(Vec::new()));
+        let kept = Kept::default();
+        let limits = kept
+            .limits()
+            .limit(per_second("per-client", 1), Fails::Closed, Peer::subject_of)
+            .limit(per_second("per-network", 1), Fails::Closed, Peer::subject_of);
+        let app = logged(&ran, &lines).rate_limits(limits);
+        assert_eq!(answered(&app, request(Method::GET, &[])).status(), StatusCode::OK);
+        let warned = || {
+            let lines = lines.lock().unwrap();
+            let warned = lines
+                .iter()
+                .filter(|line| line.contains("the request has no client beside it"))
+                .count();
+            (warned, lines.clone())
+        };
+        let (count, said) = warned();
+        assert_eq!(count, 1, "{said:?}");
+        let client = from(request(Method::GET, &[]), [192, 0, 2, 7]);
+        assert_eq!(answered(&app, client).status(), StatusCode::OK);
+        assert_eq!(warned().0, 1);
+    }
+
+    #[test]
     fn a_preflight_and_a_request_sent_elsewhere_cost_a_limit_nothing() {
         let ran = Arc::new(AtomicUsize::new(0));
         let kept = Kept::default();
