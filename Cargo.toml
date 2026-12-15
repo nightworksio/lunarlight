@@ -51,6 +51,7 @@ lunarlight-crawl = { path = "crates/lunarlight-crawl" }
 lunarlight-crypto = { path = "crates/lunarlight-crypto" }
 lunarlight-crypto-native = { path = "crates/lunarlight-crypto-native", default-features = false }
 lunarlight-crypto-rustcrypto = { path = "crates/lunarlight-crypto-rustcrypto", default-features = false }
+lunarlight-crypto-webcrypto = { path = "crates/lunarlight-crypto-webcrypto" }
 lunarlight-csv = { path = "crates/lunarlight-csv" }
 lunarlight-doctor = { path = "crates/lunarlight-doctor" }
 lunarlight-egress = { path = "crates/lunarlight-egress" }

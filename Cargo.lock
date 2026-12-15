@@ -1712,6 +1712,7 @@ dependencies = [
  "lunarlight-crypto",
  "lunarlight-crypto-native",
  "lunarlight-crypto-rustcrypto",
+ "lunarlight-crypto-webcrypto",
  "lunarlight-csv",
  "lunarlight-doctor",
  "lunarlight-egress",
@@ -2135,6 +2136,23 @@ dependencies = [
  "sha1",
  "sha2",
  "subtle",
+ "zeroize",
+]
+
+[[package]]
+name = "lunarlight-crypto-webcrypto"
+version = "0.0.0"
+dependencies = [
+ "js-sys",
+ "lunarlight-crypto",
+ "lunarlight-crypto-rustcrypto",
+ "lunarlight-rand",
+ "lunarlight-secret",
+ "lunarlight-testkit",
+ "send_wrapper",
+ "serde_json",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
  "zeroize",
 ]
 

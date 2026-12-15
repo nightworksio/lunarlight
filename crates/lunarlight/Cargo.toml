@@ -22,6 +22,7 @@ default = [
   "proof",
   "crypto-rustcrypto",
   "crypto-native",
+  "crypto-webcrypto",
   "aws-lambda",
   "egress-reqwest",
   "egress-tokio",
@@ -161,6 +162,7 @@ crypto-rustcrypto = [
   "lunarlight-crypto-rustcrypto/sealed-box",
 ]
 crypto-native = ["dep:lunarlight-crypto-native"]
+crypto-webcrypto = ["dep:lunarlight-crypto-webcrypto"]
 doctor = ["dep:lunarlight-doctor"]
 egress = ["dep:lunarlight-egress"]
 egress-fetch = ["dep:lunarlight-egress-fetch"]
@@ -336,6 +338,7 @@ lunarlight-crawl = { workspace = true, optional = true }
 lunarlight-crypto = { workspace = true, optional = true }
 lunarlight-csv = { workspace = true, optional = true }
 lunarlight-crypto-rustcrypto = { workspace = true, optional = true }
+lunarlight-crypto-webcrypto = { workspace = true, optional = true }
 lunarlight-doctor = { workspace = true, optional = true }
 lunarlight-egress = { workspace = true, optional = true }
 lunarlight-egress-fetch = { workspace = true, optional = true }

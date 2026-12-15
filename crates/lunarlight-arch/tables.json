@@ -3,6 +3,7 @@
     "aws-lambda": "aws",
     "crypto-native": "crypto",
     "crypto-rustcrypto": "crypto",
+    "crypto-webcrypto": "crypto",
     "egress-fastly": "egress",
     "egress-fetch": "egress",
     "egress-reqwest": "egress",

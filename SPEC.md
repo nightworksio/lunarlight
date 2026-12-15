@@ -216,7 +216,7 @@ L0 base      secret · clock · rand · lines · glob · port · shown · backof
              named · ip · cbor · units · slack · bytes · calendar
 L1 values    http · socket · problem · locale · xml · json · yaml · sse
              version · codegen · schedule · csv · ident · gitconfig
-             schema · crypto (+ crypto-rustcrypto, crypto-native)
+             schema · crypto (+ crypto-rustcrypto, crypto-native, crypto-webcrypto)
 L2 engines   redact · webhook · statement · messageformat · facts · markdown
              aws (+ aws-lambda) · feed · signature · oauth · codeowners · hls · ci · oci
              mail · gateway · forge · config · llm · token · webpush
@@ -241,14 +241,15 @@ tools        check
 A component may use anything in a lower layer, and nothing in its own layer
 or a higher one, with ten exceptions:
 
-1. An adapter (`crypto-rustcrypto`, `crypto-native`, `aws-lambda`, `egress-reqwest`, `egress-tokio`,
+1. An adapter (`crypto-rustcrypto`, `crypto-native`, `crypto-webcrypto`, `aws-lambda`, `egress-reqwest`, `egress-tokio`,
    `egress-fetch`, `egress-spin`, `egress-workers`, `store-js`, `store-<backend>`, `egress-fastly` and `store-fastly-kv` each in a
    workspace of its own, `files-std`, `files-s3`, `files-r2`) uses the component it adapts, `crypto`,
    `aws`, `egress`, `store` or `files`, in its own layer, and `store-d1`, `store-deno-kv` and
    `store-durable-object` use `store-js`, the glue they share, and
    `egress-reqwest`, `egress-tokio` and `store-postgres` use `native`,
    what the native adapters share. `crypto-native` uses
-   `crypto-rustcrypto` for what neither of its libraries carries out.
+   `crypto-rustcrypto` for what neither of its libraries carries out, and
+   `crypto-webcrypto` uses it for what the host's WebCrypto does not.
    `crypto` uses `crypto-rustcrypto` as a dev-dependency, to answer its
    vectors.
    No core crate names an adapter but as a dev-dependency, unless its row
@@ -334,8 +335,8 @@ Each layer's components are described in a file of their own:
 - [L1 values](.docs/spec/l1.md), and [those that read and write a written
   form](.docs/spec/l1-formats.md): `http`, `socket`, `problem`, `locale`,
   `xml`, `json`, `yaml`, `sse`, `version`, `codegen`, `schedule`, `csv`,
-  `ident`, `gitconfig`, `schema`, `crypto`, `crypto-rustcrypto` and
-  `crypto-native`.
+  `ident`, `gitconfig`, `schema`, `crypto`, `crypto-rustcrypto`,
+  `crypto-native` and `crypto-webcrypto`.
 - [L2 engines](.docs/spec/l2.md), [those that speak to
   services](.docs/spec/l2-services.md), and [those that read the
   web](.docs/spec/l2-web.md): `redact`, `webhook`, `statement`,
@@ -668,7 +669,7 @@ lunarlight/
     lunarlight-egress-spin/ -testkit/ -cassette/ -doctor/ -locale/
     lunarlight-messageformat/ -facts/ -markdown/ -pace/ -store/
     lunarlight-store-js/ -store-<backend>/ -xml/ -lines/ -json/ -crypto/
-    lunarlight-crypto-rustcrypto/ -crypto-native/ -aws/ -aws-lambda/ -feed/ -signature/
+    lunarlight-crypto-rustcrypto/ -crypto-native/ -crypto-webcrypto/ -aws/ -aws-lambda/ -feed/ -signature/
     lunarlight-port/ -yaml/ -glob/ -sse/ -version/ -oauth/
     lunarlight-codeowners/ -hls/ -ci/ -oci/ -files/ -files-std/ -files-s3/ -files-r2/ -shown/
     lunarlight-backoff/ -mail/ -gateway/ -forge/ -activitypub/ -codegen/

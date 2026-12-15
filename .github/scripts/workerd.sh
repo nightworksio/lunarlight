@@ -14,6 +14,7 @@ set -euo pipefail
 
 # A crate is added by adding its name.
 crates=(
+  lunarlight-crypto-webcrypto
   lunarlight-egress-fetch
   lunarlight-egress-workers
   lunarlight-files-r2

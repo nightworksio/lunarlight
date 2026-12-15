@@ -1,0 +1,49 @@
+[package]
+name = "lunarlight-crypto-webcrypto"
+description = "Signing, verifying, sealing and agreeing secrets carried out with the host's WebCrypto, for a JavaScript host such as a Worker"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+# What the test runs inside workerd: a module of its own, with the suites
+# and the vectors in it.
+[[example]]
+name = "webcrypto_worker"
+crate-type = ["cdylib"]
+
+[features]
+# RSA PKCS#1 v1.5 over SHA-1, checked and never made, and off unless a
+# build opts in: SHA-1's collisions are within reach, and what still needs
+# it is a TPM's attestation.
+sha1 = []
+
+[target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dependencies]
+js-sys.workspace = true
+lunarlight-crypto.workspace = true
+# What WebCrypto does not carry out: ChaCha20-Poly1305, and ML-DSA, whose
+# signatures are checked and never made.
+lunarlight-crypto-rustcrypto = { workspace = true, features = ["ml-dsa", "seal"] }
+# Where a sealed value's nonce, a push message's key and a salt are drawn
+# from.
+lunarlight-rand.workspace = true
+# What is opened and agreed is answered as a secret.
+lunarlight-secret.workspace = true
+send_wrapper.workspace = true
+wasm-bindgen.workspace = true
+wasm-bindgen-futures.workspace = true
+# Zeroing the copies of a key and of what is opened.
+zeroize.workspace = true
+
+[dev-dependencies]
+# A source of random bytes a test chose, the suites every implementation of
+# the ports passes, the shared vectors read as each is, and the test that
+# runs them inside workerd.
+lunarlight-testkit = { workspace = true, features = ["crypto", "rand", "vectors"] }
+serde_json.workspace = true
+
+[lints]
+workspace = true

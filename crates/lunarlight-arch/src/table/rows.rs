@@ -221,6 +221,23 @@ pub(super) const ROWS: &[Component] = &[
             },
         )
     },
+    // Signing, verifying, sealing and agreeing secrets with the host's
+    // WebCrypto, through `js-sys`, `wasm-bindgen` and its futures, and
+    // `send_wrapper`'s claim that a promise is awaited on the thread it was
+    // made on. What WebCrypto does not carry out it hands to
+    // `crypto-rustcrypto`, an adapter of its own layer. Its test has node
+    // run the suites and the vectors in workerd, the ban it lifts.
+    Component {
+        siblings: &["lunarlight-crypto-rustcrypto"],
+        bans: Bans::Lifts(&["std::process::Command"]),
+        ..Row::new(
+            "lunarlight-crypto-webcrypto",
+            Layer::Values,
+            Role::Adapter {
+                of: "lunarlight-crypto",
+            },
+        )
+    },
     core("lunarlight-redact", Layer::Engines),
     core("lunarlight-webhook", Layer::Engines),
     core("lunarlight-statement", Layer::Engines),
