@@ -185,6 +185,12 @@ others are in [L1 values](l1.md).
   mapping is still refused. A value set over a tagged scalar takes the
   place of its tag too: what the caller wrote is the value, and a tag such
   as `!secret` would make it mean something else.
+- A plain `<<` is a merge key, a type of YAML 1.1, and is refused by
+  default. With `Options::merge_keys(MergeKeys::Plain)` it is the key `<<`
+  it is written as, as a reader of the core schema alone reads it and
+  GitHub reads a workflow: nothing is merged, since the readers that merge
+  disagree on what a merge says, and a key twice is refused still.
+  `MergeKeys` is a closed set, `refused` and `plain`, found by its name.
 - `edit::set` writes a scalar at a path with every other byte of the text
   as it was, comments and blank lines among them, in the style the old
   value was written in where that style holds the new one; `edit::put`

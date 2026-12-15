@@ -9,7 +9,7 @@ use saphyr_parser::{Event, Parser, ScalarStyle};
 use crate::document::{Document, Held, Member, Stored, Style};
 use crate::offsets::Offsets;
 use crate::scalar::{Plain, plain};
-use crate::{Error, Kind, Options};
+use crate::{Error, Kind, MergeKeys, Options};
 
 /// The one document `text` holds.
 ///
@@ -19,9 +19,9 @@ use crate::{Error, Kind, Options};
 /// anything is read. [`Kind::Syntax`] for a text that is not YAML,
 /// [`Kind::Empty`] for one that holds no document and [`Kind::Documents`]
 /// at the second document of one that holds more. [`Kind::Tag`],
-/// [`Kind::MergeKey`], [`Kind::Key`], [`Kind::DuplicateKey`],
-/// [`Kind::Alias`] and [`Kind::Overflow`] at the first value or key the
-/// reader does not take. [`Kind::TooMany`], [`Kind::TooLong`] and
+/// [`Kind::MergeKey`] where [`Options::merge_keys`] refuses one,
+/// [`Kind::Key`], [`Kind::DuplicateKey`], [`Kind::Alias`] and
+/// [`Kind::Overflow`] at the first value or key the reader does not take. [`Kind::TooMany`], [`Kind::TooLong`] and
 /// [`Kind::TooDeep`] at the first value that passes a bound, each alias
 /// counted as the value it names.
 pub fn read(text: &str, options: &Options) -> Result<Document, Error> {
@@ -336,7 +336,7 @@ impl Reader<'_> {
     }
 
     /// A scalar that is a mapping's key: the text it says, however it is
-    /// written.
+    /// written, but for a plain `<<` that the options refuse.
     fn key(
         &mut self,
         text: &str,
@@ -344,7 +344,10 @@ impl Reader<'_> {
         anchor: usize,
         at: usize,
     ) -> Result<(), Kind> {
-        if style == ScalarStyle::Plain && text == "<<" {
+        if style == ScalarStyle::Plain
+            && text == "<<"
+            && self.options.merge_keys == MergeKeys::Refused
+        {
             return Err(Kind::MergeKey);
         }
         if !self.document.fresh(text) {

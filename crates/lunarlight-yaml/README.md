@@ -18,7 +18,8 @@ and refuses the rest by name.
   `Mapping`. Text is written in a `Style`, and `Node::text_at`
   finds where its own text starts, past its anchor and its tag.
 - `Options` hold the bounds: the bytes and the depth of `Limits`,
-  and the number of values.
+  and the number of values; and whether a tag is taken, and what a
+  plain `<<` key is, as `MergeKeys` says.
 - `edit::set` writes a scalar at a path with every other byte of the
   text as it was, comments and blank lines among them, and
   `edit::put` adds the keys on the way that a block mapping does not
@@ -67,7 +68,7 @@ however its aliases multiply.
 | no document at all, asked for one | `Kind::Empty` |
 | a second document, asked for one | `Kind::Documents` |
 | any tag: `!!str`, `!!binary`, `!custom`, `!`, but a scalar's where `Options::tags` takes them | `Kind::Tag` |
-| a merge key, `<<` without quotes | `Kind::MergeKey` |
+| a merge key, `<<` without quotes, but where `Options::merge_keys` reads it as a key | `Kind::MergeKey` |
 | a key that is a sequence, a mapping or an alias | `Kind::Key` |
 | a key twice in one mapping | `Kind::DuplicateKey` |
 | an alias inside the value it names | `Kind::Alias` |
@@ -87,6 +88,14 @@ program reads, as `password: !secret db_password` does. With
 `Options::tags`, which is off by default, a tagged scalar is read as
 the text it says, with its tag as written, which `Node::tag` answers;
 a tag is not followed, so `!!int 5` is the text `5`.
+
+A merge key is a type of YAML 1.1 that the core schema does not have:
+to a reader that merges, `<<: *base` copies the members of `base` in,
+and to one that does not, `<<` is a key like any other. With
+`MergeKeys::Plain`, which `Options::merge_keys` sets, a plain `<<`
+is read as the key it is written as, as GitHub reads a workflow; a key
+twice is refused still, and nothing is ever merged. Written in quotes,
+`"<<"` is the key `<<` whichever is set.
 
 The three bounds on what the text expands to are what refuse a "billion
 laughs": each value is counted where it is written and again wherever

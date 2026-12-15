@@ -24,7 +24,9 @@ pub enum Kind {
     /// A mapping has a merge key, `<<` written plainly. Merging is a type of
     /// YAML 1.1 that the core schema of 1.2 does not have, and readers
     /// disagree on what it says. Written in quotes, `"<<"` is a key like any
-    /// other.
+    /// other, and so is a plain one where
+    /// [`Options::merge_keys`](crate::Options::merge_keys) reads it as
+    /// [`MergeKeys::Plain`](crate::MergeKeys::Plain).
     MergeKey,
     /// A mapping's key is not a scalar written there: it is a sequence, a
     /// mapping, or an alias.

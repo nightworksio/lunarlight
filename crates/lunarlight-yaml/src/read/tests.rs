@@ -222,6 +222,38 @@ fn a_merge_key_is_refused_and_a_quoted_one_is_a_key() {
 }
 
 #[test]
+fn a_plain_merge_key_is_the_key_it_is_written_as_where_the_options_say_so() {
+    let plain = Options::new().merge_keys(MergeKeys::Plain);
+    let read_plainly = |text: &str| shown(read(text, &plain).expect("it is read").root());
+    assert_eq!(
+        read_plainly("base: &base {a: 1}\nmore:\n  <<: *base\n  b: 2\n"),
+        r#"{"base": {"a": 1}, "more": {"<<": {"a": 1}, "b": 2}}"#
+    );
+    assert_eq!(read_plainly("{<<: [1, 2]}"), r#"{"<<": [1, 2]}"#);
+    // Nothing merged, so a key beside it is no key twice.
+    assert_eq!(
+        read_plainly("a: &a {x: 1}\nb:\n  <<: *a\n  x: 2\n"),
+        r#"{"a": {"x": 1}, "b": {"<<": {"x": 1}, "x": 2}}"#
+    );
+    // It is one key however it is written, and a key twice is refused.
+    assert_eq!(
+        refused_within("<<: 1\n<<: 2\n", &plain),
+        ("duplicate_key", 6, 2)
+    );
+    assert_eq!(
+        refused_within("'<<': 1\n<<: 2\n", &plain),
+        ("duplicate_key", 8, 2)
+    );
+    // Setting the default again refuses it again.
+    assert_eq!(
+        refused_within("<<: 1\n", &plain.merge_keys(MergeKeys::Refused)),
+        ("merge_key", 0, 1)
+    );
+    // The key is counted as any other is.
+    assert_eq!(refused_within("{<<: 1}", &plain.values(1)).0, "too_many");
+}
+
+#[test]
 fn a_key_that_is_no_scalar_is_refused_where_it_starts() {
     assert_eq!(refused("? [a, b]\n: c\n"), ("key", 2, 1));
     assert_eq!(refused("? {a: b}\n: c\n"), ("key", 2, 1));

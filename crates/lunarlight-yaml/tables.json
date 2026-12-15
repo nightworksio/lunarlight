@@ -3,5 +3,9 @@
     "bytes": 1048576,
     "depth": 64
   },
+  "MERGE_KEYS": [
+    "refused",
+    "plain"
+  ],
   "VALUES": 100000
 }

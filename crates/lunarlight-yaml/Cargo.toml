@@ -18,6 +18,8 @@ problem = ["dep:lunarlight-problem"]
 [dependencies]
 # The line an error is on, and the limits a text is read within.
 lunarlight-lines.workspace = true
+# `MergeKeys` found again by the name a vector or a setting writes.
+lunarlight-named.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 # YAML's syntax, as events with where each is written. What the events mean
 # is read here.

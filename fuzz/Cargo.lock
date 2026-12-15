@@ -1404,6 +1404,7 @@ name = "lunarlight-yaml"
 version = "0.0.0"
 dependencies = [
  "lunarlight-lines",
+ "lunarlight-named",
  "saphyr-parser",
 ]
 
