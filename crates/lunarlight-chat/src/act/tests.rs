@@ -275,6 +275,49 @@ fn a_matrix_edit_replaces_the_event_and_pings_no_one_again() {
 }
 
 #[test]
+fn each_different_matrix_edit_is_a_transaction_of_its_own() {
+    let target = matrix();
+    let message = posted(Vendor::Matrix, "$event:m.example");
+    let edited = |markdown: &str| {
+        let post = Post::new("Release 2", markdown)
+            .unwrap()
+            .key(&IdempotencyKey::new("post-2").unwrap());
+        let thread = target.cut(&post).unwrap();
+        target
+            .edit(&thread, 0, &message)
+            .unwrap()
+            .url
+            .expose()
+            .to_string()
+    };
+    assert_eq!(edited("Now ready"), edited("Now ready"));
+    assert_ne!(edited("Now ready"), edited("Now shipped"));
+}
+
+#[test]
+fn a_matrix_edit_is_sent_under_the_caller_s_key_where_it_gives_one() {
+    let target = matrix();
+    let message = posted(Vendor::Matrix, "$event:m.example");
+    let unkeyed = target.cut(&Post::new("Release 2", "x").unwrap()).unwrap();
+    let key = IdempotencyKey::new("edit/2 of post-2").unwrap();
+    let edit = target.edit_keyed(&unkeyed, 0, &message, &key).unwrap();
+    assert_eq!(
+        edit.url.expose().as_str(),
+        "https://m.example/_matrix/client/v3/rooms/%21room%3Am.example/send/m.room.message/edit%2F2%20of%20post-2"
+    );
+    assert!(edit.repeatable);
+    assert_eq!(
+        body(&edit)["m.relates_to"],
+        json!({ "rel_type": "m.replace", "event_id": "$event:m.example" })
+    );
+    let thread = discord().cut(&post()).unwrap();
+    let error = discord()
+        .edit_keyed(&thread, 0, &posted(Vendor::Discord, "1"), &key)
+        .unwrap_err();
+    assert_eq!(error.reason(), Kind::Unsupported);
+}
+
+#[test]
 fn a_matrix_edit_too_long_keeps_its_fallback_short() {
     let words = "word ".repeat(40);
     let post = Post::new("t", &words)

@@ -11,7 +11,7 @@
 use lunarlight_crypto::{Framing, Parts};
 use lunarlight_http::base::{LED, led};
 use lunarlight_http::percent::{Kept, encode};
-use lunarlight_http::{Method, Request, Response};
+use lunarlight_http::{IdempotencyKey, Method, Request, Response};
 use lunarlight_json::New;
 use lunarlight_secret::{Secret, SecretText};
 
@@ -25,7 +25,7 @@ use crate::vendor::Vendor;
 use crate::write;
 
 /// The tag a Matrix edit's transaction id is drawn under, from the post's
-/// key, the message's place and the event it edits.
+/// key, the message's place, the event it edits and what the edit says.
 const EDIT_TXN: &str = "lunarlight-chat/edit/1";
 /// The tag a Matrix redaction's transaction id is drawn under, from the
 /// event it redacts.
@@ -169,9 +169,10 @@ impl Target {
     /// posted, in the thread the message is in, a Teams bot an activity,
     /// Mastodon a status. A Matrix edit is
     /// an `m.replace` event, sent under a transaction id drawn from the
-    /// post's key, the message's place and the event, so that each version
-    /// of a post is given a key of its own, and an edit sent again under
-    /// the same key is taken once.
+    /// post's key, the message's place, the event and what the edit says,
+    /// so that each different edit is a transaction of its own, which a
+    /// homeserver never answers with an earlier edit's event, and the same
+    /// edit sent again is taken once.
     ///
     /// # Errors
     ///
@@ -186,6 +187,42 @@ impl Target {
     /// members, so a post that may be edited is cut with a few hundred
     /// bytes to spare.
     pub fn edit(&self, thread: &Thread, index: usize, message: &Posted) -> Result<Request, Error> {
+        self.edited(thread, index, message, None)
+    }
+
+    /// The request [`edit`](Self::edit) writes, sent to a Matrix room under
+    /// the transaction id `key`, which the caller keeps for this one edit,
+    /// percent-encoded, as a Matrix message posted under a key of the
+    /// caller's is: the post's own key is not needed, and the same edit
+    /// sent again under `key` is taken once.
+    ///
+    /// # Errors
+    ///
+    /// As [`edit`](Self::edit), and [`Kind::Unsupported`] for a target that
+    /// is not a Matrix room, the one vendor whose edit is taken once under
+    /// a key.
+    pub fn edit_keyed(
+        &self,
+        thread: &Thread,
+        index: usize,
+        message: &Posted,
+        key: &IdempotencyKey,
+    ) -> Result<Request, Error> {
+        if !matches!((&self.way, self.vendor), (Way::Api { .. }, Vendor::Matrix)) {
+            return Err(Error::of(Kind::Unsupported, self.vendor));
+        }
+        self.edited(thread, index, message, Some(key))
+    }
+
+    /// The request that edits `message`, sent under `keyed` where the
+    /// caller gives one.
+    fn edited(
+        &self,
+        thread: &Thread,
+        index: usize,
+        message: &Posted,
+        keyed: Option<&IdempotencyKey>,
+    ) -> Result<Request, Error> {
         let vendor = self.vendor;
         if thread.vendor() != vendor {
             return Err(Error::of(Kind::Unsupported, vendor));
@@ -219,17 +256,22 @@ impl Target {
                 if body.len() > most {
                     return Err(Error::of(Kind::TooNarrow, vendor));
                 }
-                let key = thread
-                    .key
-                    .as_ref()
-                    .ok_or_else(|| Error::of(Kind::NoKey, vendor))?;
-                let place_of = u64::try_from(index).unwrap_or(u64::MAX);
-                let txn = Parts::new(Framing::BigEndian, EDIT_TXN)
-                    .part(key.as_str())
-                    .part(place_of.to_be_bytes())
-                    .part(id)
-                    .digest()
-                    .half_hex();
+                let txn = if let Some(key) = keyed {
+                    segment(key.as_str())
+                } else {
+                    let key = thread
+                        .key
+                        .as_ref()
+                        .ok_or_else(|| Error::of(Kind::NoKey, vendor))?;
+                    let place_of = u64::try_from(index).unwrap_or(u64::MAX);
+                    Parts::new(Framing::BigEndian, EDIT_TXN)
+                        .part(key.as_str())
+                        .part(place_of.to_be_bytes())
+                        .part(id)
+                        .part(body.as_bytes())
+                        .digest()
+                        .half_hex()
+                };
                 Request::new(
                     Method::Put,
                     SecretText::plain(format!(

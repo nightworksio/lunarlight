@@ -5,7 +5,8 @@
 //! was posted to, `null` where there is none.
 //!
 //! An `act/` case's `input` may name `thread`, the thread the message is
-//! in or opened, as the vendor gave it.
+//! in or opened, as the vendor gave it, and for `edit` `edit_key`, the key
+//! the edit is sent under.
 //!
 //! The calls that act on a message, each a case under `call/<vendor>/…`
 //! named by its file's first word:
@@ -21,6 +22,7 @@
 //!   that opened it, and `expect` `{ "ok": { "id", "thread" } }`.
 
 use lunarlight_chat::{Act, Error, Posted, Target};
+use lunarlight_http::IdempotencyKey;
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
 
@@ -45,6 +47,7 @@ struct Acting {
     post: Option<Said>,
     #[serde(default)]
     index: usize,
+    edit_key: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -102,7 +105,13 @@ pub(crate) fn acting(input: Json) -> Result<Json, Error> {
         Act::Edit => {
             let said = input.post.expect("an edit names the post");
             let thread = target.cut(&post(&said)?)?;
-            target.edit(&thread, input.index, &message)?
+            match &input.edit_key {
+                Some(key) => {
+                    let key = IdempotencyKey::new(key).unwrap();
+                    target.edit_keyed(&thread, input.index, &message, &key)?
+                }
+                None => target.edit(&thread, input.index, &message)?,
+            }
         }
         Act::Delete => target.delete(&message)?,
         Act::Pin => target.pin(&message)?,

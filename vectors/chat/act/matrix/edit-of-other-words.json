@@ -1,0 +1,48 @@
+{
+  "component": "chat",
+  "case": "act/matrix/edit-of-other-words",
+  "input": {
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example"
+    },
+    "act": "edit",
+    "message": "$YUwRidLecu:matrix.example",
+    "post": {
+      "title": "Release 2",
+      "markdown": "Now shipped",
+      "key": "k-1"
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "PUT",
+      "url": "https://matrix.example/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.example/send/m.room.message/4cfb5a9808674704fcd630d2bc00adcc",
+      "headers": [
+        "Authorization: Bearer syt_test_token",
+        "Content-Type: application/json; charset=utf-8"
+      ],
+      "body": {
+        "msgtype": "m.text",
+        "body": "* Release 2\n\nNow shipped",
+        "format": "org.matrix.custom.html",
+        "formatted_body": "* <h4>Release 2</h4>\n<p>Now shipped</p>",
+        "m.mentions": {},
+        "m.new_content": {
+          "msgtype": "m.text",
+          "body": "Release 2\n\nNow shipped",
+          "format": "org.matrix.custom.html",
+          "formatted_body": "<h4>Release 2</h4>\n<p>Now shipped</p>",
+          "m.mentions": {}
+        },
+        "m.relates_to": {
+          "rel_type": "m.replace",
+          "event_id": "$YUwRidLecu:matrix.example"
+        }
+      },
+      "repeatable": true
+    }
+  }
+}
