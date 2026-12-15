@@ -11,11 +11,9 @@ use http::Method;
 use http::request::Parts;
 use lunarlight_http::Http;
 use lunarlight_moth::{App, Ended, Extract, Hold, Incoming, RequestId, Watch, Watching};
+use lunarlight_trace::{Kind, Span, SpanContext, Status, Tracer};
 
-use crate::context::SpanContext;
 use crate::sending::Sending;
-use crate::span::{Kind, Span, Status};
-use crate::tracer::Tracer;
 
 /// The methods HTTP's semantic conventions name; a request of any other is
 /// named `_OTHER`, so that a client cannot fill a collector with names of
@@ -49,11 +47,14 @@ pub trait Traced {
 
 impl<C: Send + Sync + 'static, K: Hold> Traced for App<C, K> {
     fn traced<H: Http + Send + 'static>(self, tracer: &Tracer, http: H) -> Self {
-        self.watch(tracer.clone())
+        self.watch(Watched(tracer.clone()))
             .after(Sending::new(tracer.clone(), http))
             .extend(tracer.clone())
     }
 }
+
+/// What a tracer watches an application through.
+pub(crate) struct Watched(pub(crate) Tracer);
 
 /// A span of the kind `server` for each request, a child of the span its
 /// `traceparent` names where the tracer carries a request's trace on, and
@@ -66,20 +67,21 @@ impl<C: Send + Sync + 'static, K: Hold> Traced for App<C, K> {
 /// its id, and is an error where its status is a fault of the
 /// application's, a `5xx`. A job's span is named by the job, and is an
 /// error, in the job's error's words, where it failed.
-impl Watch for Tracer {
+impl Watch for Watched {
     fn request(&self, request: &mut Parts, id: Option<&RequestId>) -> Option<Box<dyn Watching>> {
-        let parent = if self.inner().continuing {
-            SpanContext::received(&request.headers)
-        } else {
-            None
-        };
+        let Self(tracer) = self;
+        let headers = request
+            .headers
+            .iter()
+            .map(|(name, value)| (name.as_str(), value.as_bytes()));
+        let parent = tracer.carried_on(headers);
         let known = KNOWN.contains(&request.method);
         let method = if known {
             request.method.as_str()
         } else {
             "HTTP"
         };
-        let mut span = self.begin(method, Kind::Server, parent.as_ref())?;
+        let mut span = tracer.begin(method, Kind::Server, parent.as_ref())?;
         if known {
             span.set("http.request.method", method);
         } else {
@@ -89,14 +91,14 @@ impl Watch for Tracer {
         if let Some(id) = id {
             span.set("moth.request.id", id.as_str());
         }
-        let trace = Trace(Some((self.clone(), span.context().clone())));
+        let trace = Trace(Some((tracer.clone(), span.context().clone())));
         request.extensions.insert(trace);
         let method = method.to_owned();
         Some(Box::new(Answering { span, method }))
     }
 
     fn job(&self, name: &str, due: SystemTime) -> Option<Box<dyn Watching>> {
-        let mut span = self.begin(name, Kind::Internal, None)?;
+        let mut span = self.0.begin(name, Kind::Internal, None)?;
         let due = due.duration_since(UNIX_EPOCH).unwrap_or_default();
         span.set("moth.job.name", name);
         span.set(

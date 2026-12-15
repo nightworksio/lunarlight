@@ -1,6 +1,6 @@
 [package]
 name = "lunarlight-moth-otel"
-description = "Spans of a Moth application's requests and jobs over OTLP, each attribute through redact"
+description = "Spans and metrics of a Moth application's requests and jobs over OTLP, each attribute through redact"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -15,44 +15,34 @@ default = ["problem"]
 # application's code. On by default, as Moth's core is, since an
 # application answers each error as a problem; the crate of problems stays
 # an optional dependency, for an application that answers otherwise.
-problem = ["dep:lunarlight-problem", "lunarlight-moth/problem"]
+problem = ["lunarlight-trace/problem", "lunarlight-moth/problem"]
 
 [dependencies]
 # The request a span is begun from, its method and its headers.
 http.workspace = true
-# The time each span begins and ends at.
+# The time each request a meter measures begins and ends at.
 lunarlight-clock.workspace = true
-# An id written as hexadecimal digits and read back.
-lunarlight-crypto.workspace = true
-# The port spans are sent through, and the request and the answer it
-# carries.
+# The port spans are sent through.
 lunarlight-http.workspace = true
-# The one way a string is quoted in JSON, which an export is written with.
-lunarlight-json.workspace = true
 # The application traced, the watch it tells of each request and job, and
 # the extractor a handler takes its trace by.
 lunarlight-moth.workspace = true
-# Each error explained, with the `problem` feature.
-lunarlight-problem = { workspace = true, optional = true }
-# The source of random bytes each trace's and span's id is drawn from.
-lunarlight-rand.workspace = true
-# What every text of a span passes through before it is kept.
-lunarlight-redact.workspace = true
-# The collector's address and headers, each of which may carry a
-# credential.
-lunarlight-secret.workspace = true
-# The value an attribute is handed to the redactor as, a double written
-# as JSON writes one, and a collector's answer read.
-serde_json.workspace = true
+# What every text of a span and every attribute of a point passes through
+# before it is kept: a redactor is `trace`'s scrubber.
+lunarlight-redact = { workspace = true, features = ["trace"] }
+# Spans, metrics, Trace Context and OTLP, which this crate hands Moth.
+lunarlight-trace.workspace = true
 
 [dev-dependencies]
-# The instants the vectors' spans begin and end at.
+# The instants the tests' spans begin and end at.
 jiff.workspace = true
+# A collector's key, which no span may show.
+lunarlight-secret.workspace = true
 # The fakes: a clock, random bytes, and a collector that answers what a
-# test scripted; and every vector answered.
-lunarlight-testkit = { workspace = true, features = ["clock", "http", "rand", "vectors"] }
-# A vector's input read.
-serde = { workspace = true, features = ["derive", "std"] }
+# test scripted.
+lunarlight-testkit = { workspace = true, features = ["clock", "http", "rand"] }
+# A sent export read back.
+serde_json.workspace = true
 
 [lints]
 workspace = true

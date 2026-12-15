@@ -3,12 +3,9 @@
 
 use jiff::Timestamp;
 use lunarlight_redact::Redactor;
-use lunarlight_secret::Secret;
 use lunarlight_testkit::{FakeClock, FakeRandom};
+use lunarlight_trace::{Endpoint, Export, Tracer, Tracing};
 use serde_json::Value as Json;
-
-use crate::export::{Endpoint, Export};
-use crate::tracer::{Tracer, Tracing};
 
 /// Where the tests' spans are sent.
 pub(crate) const COLLECTOR: &str = "https://collector.example/v1/traces";
@@ -23,16 +20,7 @@ pub(crate) fn at(seconds: i64) -> Timestamp {
 pub(crate) fn tracing() -> Tracing {
     Tracing::new(
         "notes",
-        Endpoint::new(COLLECTOR),
-        Redactor::builder().build().unwrap(),
-    )
-}
-
-/// The same tracing, its collector let in by a bearer token.
-pub(crate) fn guarded() -> Tracing {
-    Tracing::new(
-        "notes",
-        Endpoint::new(COLLECTOR).header("authorization", Secret::new("Bearer hunter2".to_owned())),
+        Endpoint::json(COLLECTOR),
         Redactor::builder().build().unwrap(),
     )
 }
@@ -50,14 +38,9 @@ pub(crate) fn tracer() -> (Tracer, FakeClock) {
     started(tracing(), FakeRandom::seeded(1))
 }
 
-/// What `export` sends, read as JSON.
-pub(crate) fn sent(export: &Export) -> Json {
-    serde_json::from_slice(&export.request().body).unwrap()
-}
-
 /// The spans `export` sends, each read as JSON.
 pub(crate) fn spans(export: &Export) -> Vec<Json> {
-    let sent = sent(export);
+    let sent: Json = serde_json::from_slice(&export.request().body).unwrap();
     sent["resourceSpans"][0]["scopeSpans"][0]["spans"]
         .as_array()
         .unwrap()

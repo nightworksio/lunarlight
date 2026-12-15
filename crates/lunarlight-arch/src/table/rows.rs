@@ -534,7 +534,7 @@ pub(super) const ROWS: &[Component] = &[
         ..core("lunarlight-moth-auth", Layer::MothFeatures)
     },
     Component {
-        outside: Some(&["http", "serde_json"]),
+        outside: Some(&["http"]),
         ..core("lunarlight-moth-otel", Layer::MothFeatures)
     },
     // Its test has node run the clients it writes in Python and in PHP in

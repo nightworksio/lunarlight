@@ -1,14 +1,16 @@
-//! Moth's tracing: a span for each request and job, sent over OTLP where the
-//! host lets it, each attribute through `redact` first, so that no span
-//! carries a credential.
+//! Moth's tracing and metrics: a span for each request and job, and a
+//! measure of how long each request took, sent over OTLP where the host
+//! lets it, each attribute through `redact` first, so that no span or
+//! point carries a credential.
 //!
 //! A feature crate is a part an application may leave out, so it names
 //! `moth` and the components and no other feature crate, builds for both
 //! wasm32 targets, and reaches no runtime: a span leaves through the host's
-//! egress. The outside crates its row in the architecture table lists are
-//! `http`, whose request a span is begun from, and `serde_json`, the value
-//! an attribute is handed to the redactor as and a collector's answer is
-//! read as.
+//! egress. What a span, a point and an export are, and Trace Context, are
+//! `lunarlight-trace`'s, which any service takes; this crate hands them to
+//! Moth's watch, its extractors and its work after an answer. The outside
+//! crate its row in the architecture table lists is `http`, whose request
+//! a span is begun from.
 //!
 //! # An application traced
 //!
@@ -39,7 +41,7 @@
 //! }
 //!
 //! const COLLECTOR: &str = "https://collector.example/v1/traces";
-//! let tracing = Tracing::new("notes", Endpoint::new(COLLECTOR), Redactor::builder().build()?);
+//! let tracing = Tracing::new("notes", Endpoint::json(COLLECTOR), Redactor::builder().build()?);
 //! let clock = FakeClock::at("2026-12-14T09:00:00Z".parse()?);
 //! let tracer = tracing.start(clock, FakeRandom::seeded(7));
 //! let took = Response::new(200, Headers::new(), "{}");
@@ -63,35 +65,24 @@
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 //!
+//! # An application measured
+//!
+//! [`Metered::metered`] hands a `lunarlight_trace` [`Meter`] to the
+//! application, which then measures how long each request took in the
+//! histogram `http.server.request.duration`, in seconds, as HTTP's
+//! semantic conventions name it, told by its method, its route's template
+//! and its status: never by its path, whose values may be a credential.
+//! A native process serves [`Meter::prometheus`] for a Prometheus server
+//! to scrape, and any host sends [`Meter::flush`] to a collector.
+//!
 //! # What is here
 //!
-//! - [`Tracing`] and [`Limits`]: what a service traces with, and how much
-//!   it keeps, and [`Tracer`], which begins each [`Span`] and keeps it,
-//!   once it ends, in a queue of a bounded length: a span that ends while
-//!   the queue is full is dropped and counted, as a request is never
-//!   slowed for its trace.
-//! - [`Span`], of a [`Kind`], which says what it is by attributes, each a
-//!   [`Value`], and how it went by a [`Status`]. Each text it is told
-//!   passes through the redactor as it is told: an attribute as the member
-//!   of an object, so that a credential's key takes its value whole, and a
-//!   name and the words of a status as text.
-//! - [`SpanContext`]: where a span stands in its trace, read from a
-//!   request's `traceparent` and `tracestate` with
-//!   [`SpanContext::received`], and carried on to a request it sends with
-//!   [`SpanContext::carried_by`], as W3C Trace Context has it; each read on
-//!   its own with [`read_traceparent`] and [`TraceState::read`], and their
-//!   ids a [`TraceId`] and a [`SpanId`].
-//! - [`Tracer::take`]: what is held, written as the request that sends it
-//!   to the [`Endpoint`], OTLP over HTTP in JSON; [`Tracer::settle`], what
-//!   its answer says came of it, in [`Counts`]; and [`Tracer::flush`],
-//!   both over a client of `lunarlight_http::Http`, an egress policy's
-//!   among them. [`Tracer::due`] says when a flush is worth it.
 //! - [`Traced`] and [`Trace`]: an application traced, what it holds sent
 //!   once it has answered, and the trace a handler takes.
-//!
-//! With the `problem` feature, on by default, an [`ExportError`], a
-//! [`TraceparentError`] and a [`TraceStateError`] each explain themselves
-//! as a `lunarlight_problem::Problem`.
+//! - [`Metered`]: an application measured.
+//! - What they are built of, from `lunarlight_trace`: [`Tracing`],
+//!   [`Tracer`], [`Span`] of a [`Kind`] and a [`Status`], [`SpanContext`],
+//!   [`Endpoint`], [`Counts`], [`Limits`], [`Metering`] and [`Meter`].
 //!
 //! # Sending what is held
 //!
@@ -106,9 +97,9 @@
 //! send at a time; where it may stop once it is done, all that is held.
 //!
 //! Spans that the collector does not take are counted as failed and not
-//! sent again. [`Tracer::flush`], or [`Tracer::take`] and
-//! [`Tracer::settle`], send by hand, and [`ExportError::may_pass`] says
-//! whether to wait before the next.
+//! sent again. `Tracer::flush`, or `Tracer::take` and `Tracer::settle`,
+//! send by hand, and `ExportError::may_pass` says whether to wait before
+//! the next.
 //!
 //! # Not traced
 //!
@@ -122,27 +113,15 @@
 // sum is checked or saturating.
 #![deny(clippy::arithmetic_side_effects)]
 
-mod attribute;
-mod context;
-mod export;
-mod id;
+mod metered;
 mod moth;
-mod otlp;
-#[cfg(feature = "problem")]
-mod problem;
 mod sending;
-mod span;
 #[cfg(test)]
 mod testing;
-mod tracer;
 
-pub use attribute::Value;
-pub use context::{
-    MOST_MEMBERS, SpanContext, TRACEPARENT, TRACESTATE, TraceState, TraceStateError,
-    TraceparentError, read_traceparent,
+pub use lunarlight_trace::{
+    Counts, Endpoint, ExportError, Kind, Limits, Meter, Metering, Span, SpanContext, Status,
+    Tracer, Tracing,
 };
-pub use export::{Counts, Endpoint, Export, ExportError};
-pub use id::{SpanId, TraceId};
+pub use metered::{DURATION, Metered};
 pub use moth::{Trace, Traced};
-pub use span::{Kind, Span, Status};
-pub use tracer::{Limits, Tracer, Tracing};

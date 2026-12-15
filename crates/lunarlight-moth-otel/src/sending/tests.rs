@@ -1,10 +1,10 @@
 use lunarlight_http::{Headers, Method, Response};
 use lunarlight_testkit::{FakeRandom, ScriptedHttp, answered};
 
+use lunarlight_trace::{Kind, Limits};
+
 use super::*;
-use crate::span::Kind;
 use crate::testing::{COLLECTOR, started, tracing};
-use crate::tracer::Limits;
 
 /// A collector that takes `sends` sends, each answered `200`.
 fn collector(sends: usize) -> Arc<ScriptedHttp> {

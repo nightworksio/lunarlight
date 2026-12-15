@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use lunarlight_http::{Boxed, Http};
 use lunarlight_moth::{After, Then};
 
-use crate::tracer::Tracer;
+use lunarlight_trace::Tracer;
 
 /// What sends a tracer's spans through `http` after its application has
 /// answered: what is held where the host may stop once it is done, and

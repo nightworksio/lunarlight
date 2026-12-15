@@ -2764,16 +2764,12 @@ dependencies = [
  "http",
  "jiff",
  "lunarlight-clock",
- "lunarlight-crypto",
  "lunarlight-http",
- "lunarlight-json",
  "lunarlight-moth",
- "lunarlight-problem",
- "lunarlight-rand",
  "lunarlight-redact",
  "lunarlight-secret",
  "lunarlight-testkit",
- "serde",
+ "lunarlight-trace",
  "serde_json",
 ]
 

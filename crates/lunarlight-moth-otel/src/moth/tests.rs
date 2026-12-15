@@ -5,8 +5,9 @@ use http::{Request, StatusCode};
 use lunarlight_testkit::{FakeRandom, ScriptedHttp, answered};
 use serde_json::{Value as Json, json};
 
+use lunarlight_trace::TRACEPARENT;
+
 use super::*;
-use crate::context::TRACEPARENT;
 use crate::testing::{spans, started, tracer, tracing};
 
 /// A trace's parent as W3C Trace Context's example writes it.
@@ -182,10 +183,10 @@ fn a_request_traced_by_none_carries_an_empty_trace() {
 fn a_job_is_an_internal_span_of_its_own_trace_and_an_error_where_it_failed() {
     let (tracer, clock) = tracer();
     let due = SystemTime::UNIX_EPOCH + Duration::from_secs(1_797_238_807);
-    let ran = tracer.job("sweep", due).unwrap();
+    let ran = Watched(tracer.clone()).job("sweep", due).unwrap();
     clock.set(crate::testing::at(1));
     ran.ended(&Ended::Ran);
-    let failed = tracer.job("report", due).unwrap();
+    let failed = Watched(tracer.clone()).job("report", due).unwrap();
     let fault = std::io::Error::other("the job `report` failed");
     failed.ended(&Ended::Failed { fault: &fault });
     let sent = spans(&tracer.take().unwrap());
@@ -204,7 +205,7 @@ fn a_job_is_an_internal_span_of_its_own_trace_and_an_error_where_it_failed() {
         sent[1]["status"],
         json!({ "message": "the job `report` failed", "code": 2 })
     );
-    let early = tracer
+    let early = Watched(tracer.clone())
         .job("early", SystemTime::UNIX_EPOCH - Duration::from_secs(1))
         .unwrap();
     early.ended(&Ended::Ran);
