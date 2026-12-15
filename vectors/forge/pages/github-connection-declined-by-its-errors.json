@@ -1,0 +1,30 @@
+{
+  "component": "forge",
+  "case": "pages/github-connection-declined-by-its-errors",
+  "input": {
+    "forge": "github",
+    "call": {
+      "connection": {
+        "query": "query($owner: String!, $name: String!, $first: Int!, $after: String) { repository(owner: $owner, name: $name) { discussions(first: $first, after: $after) { nodes { number title } pageInfo { hasNextPage endCursor } } } }",
+        "variables": {
+          "owner": "acme",
+          "name": "app"
+        },
+        "at": [
+          "repository",
+          "discussions"
+        ]
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"data\": null, \"errors\": [{\"message\": \"Field 'discussions' doesn't exist on type 'Repository'\"}]}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "declined"
+  }
+}

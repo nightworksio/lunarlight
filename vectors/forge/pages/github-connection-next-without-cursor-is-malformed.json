@@ -1,0 +1,30 @@
+{
+  "component": "forge",
+  "case": "pages/github-connection-next-without-cursor-is-malformed",
+  "input": {
+    "forge": "github",
+    "call": {
+      "connection": {
+        "query": "query($owner: String!, $name: String!, $first: Int!, $after: String) { repository(owner: $owner, name: $name) { discussions(first: $first, after: $after) { nodes { number title } pageInfo { hasNextPage endCursor } } } }",
+        "variables": {
+          "owner": "acme",
+          "name": "app"
+        },
+        "at": [
+          "repository",
+          "discussions"
+        ]
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"data\": {\"repository\": {\"discussions\": {\"nodes\": [], \"pageInfo\": {\"hasNextPage\": true, \"endCursor\": null}}}}}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

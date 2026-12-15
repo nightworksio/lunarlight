@@ -1,0 +1,35 @@
+{
+  "component": "forge",
+  "case": "pages/github-connection-gone-on-a-later-page",
+  "input": {
+    "forge": "github",
+    "call": {
+      "connection": {
+        "query": "query($owner: String!, $name: String!, $first: Int!, $after: String) { repository(owner: $owner, name: $name) { discussions(first: $first, after: $after) { nodes { number title } pageInfo { hasNextPage endCursor } } } }",
+        "variables": {
+          "owner": "acme",
+          "name": "app"
+        },
+        "at": [
+          "repository",
+          "discussions"
+        ]
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"data\": {\"repository\": {\"discussions\": {\"nodes\": [{\"number\": 1, \"title\": \"a\"}], \"pageInfo\": {\"hasNextPage\": true, \"endCursor\": \"MQ\"}}}}}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"data\": {\"repository\": null}}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "missing"
+  }
+}

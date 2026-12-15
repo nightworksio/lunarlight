@@ -37,6 +37,9 @@
 //!   its path of names and indexes; and the rate limit `{ "limit",
 //!   "remaining", "used", "reset", "cost" }`, `reset` as RFC 3339 writes
 //!   it, or `null` where the query did not ask it.
+//! - `connection` `{ "query", "variables", "at" }`: the listing of the
+//!   connection at the path `at` of the data of the query a caller writes,
+//!   each node written as it was answered.
 
 use lunarlight_forge::{
     Answered, Commit, Dated, Dating, Error, Forge, Issue, Listed, Milestone, PathPart, PullRequest,
@@ -48,7 +51,7 @@ use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value as Json, json};
 
-use crate::call::{Made, made};
+use crate::call::{Made, listed, made};
 use crate::item::time;
 use crate::runner::Input;
 
@@ -79,6 +82,7 @@ pub(crate) fn flow(
         "dated" => date(repository, value),
         "counted" => Ok(count(repository, &read(value))),
         "graphql" => query(repository, &read(value)),
+        "connection" => connect(repository, &read(value)),
         _ => return None,
     })
 }
@@ -251,7 +255,24 @@ fn query(repository: &Repository, asked: &Asked) -> Result<Made, Error> {
     }))
 }
 
-/// An error a GraphQL answer lists, as a `graphql` call writes it.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Connect {
+    query: String,
+    variables: Json,
+    at: Vec<String>,
+}
+
+/// The listing of the connection `asked` names.
+fn connect(repository: &Repository, asked: &Connect) -> Result<Made, Error> {
+    let at: Vec<&str> = asked.at.iter().map(String::as_str).collect();
+    let list = repository
+        .api()
+        .connection(&asked.query, &asked.variables, &at)?;
+    Ok(listed(list, Json::clone))
+}
+
+/// What a query could not resolve, as a `graphql` call writes it.
 fn unresolved(error: &Unresolved) -> Json {
     let path: Vec<Json> = error
         .path()

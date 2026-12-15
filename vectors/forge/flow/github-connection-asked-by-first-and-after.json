@@ -1,0 +1,77 @@
+{
+  "component": "forge",
+  "case": "flow/github-connection-asked-by-first-and-after",
+  "input": {
+    "forge": "github",
+    "call": {
+      "connection": {
+        "query": "query($owner: String!, $name: String!, $first: Int!, $after: String) { repository(owner: $owner, name: $name) { discussions(first: $first, after: $after) { nodes { number title } pageInfo { hasNextPage endCursor } } } }",
+        "variables": {
+          "owner": "acme",
+          "name": "app"
+        },
+        "at": [
+          "repository",
+          "discussions"
+        ]
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"data\": {\"repository\": {\"discussions\": {\"nodes\": [{\"number\": 1, \"title\": \"a\"}], \"pageInfo\": {\"hasNextPage\": true, \"endCursor\": \"MQ\"}}}}}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"data\": {\"repository\": {\"discussions\": {\"nodes\": [{\"number\": 2, \"title\": \"b\"}], \"pageInfo\": {\"hasNextPage\": false, \"endCursor\": null}}}}}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "found": [
+          {
+            "number": 1,
+            "title": "a"
+          },
+          {
+            "number": 2,
+            "title": "b"
+          }
+        ],
+        "whole": true
+      },
+      "asked": [
+        {
+          "method": "POST",
+          "url": "https://api.github.com/graphql",
+          "body": {
+            "query": "query($owner: String!, $name: String!, $first: Int!, $after: String) { repository(owner: $owner, name: $name) { discussions(first: $first, after: $after) { nodes { number title } pageInfo { hasNextPage endCursor } } } }",
+            "variables": {
+              "owner": "acme",
+              "name": "app",
+              "first": 100,
+              "after": null
+            }
+          }
+        },
+        {
+          "method": "POST",
+          "url": "https://api.github.com/graphql",
+          "body": {
+            "query": "query($owner: String!, $name: String!, $first: Int!, $after: String) { repository(owner: $owner, name: $name) { discussions(first: $first, after: $after) { nodes { number title } pageInfo { hasNextPage endCursor } } } }",
+            "variables": {
+              "owner": "acme",
+              "name": "app",
+              "first": 100,
+              "after": "MQ"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

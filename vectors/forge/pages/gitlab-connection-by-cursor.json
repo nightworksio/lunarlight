@@ -1,0 +1,51 @@
+{
+  "component": "forge",
+  "case": "pages/gitlab-connection-by-cursor",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "connection": {
+        "query": "query($path: ID!, $first: Int, $after: String) { project(fullPath: $path) { issues(first: $first, after: $after) { count nodes { iid } pageInfo { hasNextPage endCursor } } } }",
+        "variables": {
+          "path": "acme/app"
+        },
+        "at": [
+          "project",
+          "issues"
+        ]
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"data\": {\"project\": {\"issues\": {\"nodes\": [{\"iid\": \"1\"}], \"pageInfo\": {\"hasNextPage\": true, \"endCursor\": \"eyJpZCI6MX0\"}}}}}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"data\": {\"project\": {\"issues\": {\"nodes\": [{\"iid\": \"2\"}, {\"iid\": \"3\"}], \"pageInfo\": {\"hasNextPage\": false, \"endCursor\": null}}}}}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "iid": "1"
+        },
+        {
+          "iid": "2"
+        },
+        {
+          "iid": "3"
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://gitlab.com/api/graphql",
+        "https://gitlab.com/api/graphql"
+      ]
+    }
+  }
+}

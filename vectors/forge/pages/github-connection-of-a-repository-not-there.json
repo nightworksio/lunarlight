@@ -1,0 +1,36 @@
+{
+  "component": "forge",
+  "case": "pages/github-connection-of-a-repository-not-there",
+  "input": {
+    "forge": "github",
+    "call": {
+      "connection": {
+        "query": "query($owner: String!, $name: String!, $first: Int!, $after: String) { repository(owner: $owner, name: $name) { discussions(first: $first, after: $after) { nodes { number title } pageInfo { hasNextPage endCursor } } } }",
+        "variables": {
+          "owner": "acme",
+          "name": "app"
+        },
+        "at": [
+          "repository",
+          "discussions"
+        ]
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"data\": {\"repository\": null}, \"errors\": [{\"type\": \"NOT_FOUND\", \"path\": [\"repository\"], \"message\": \"Could not resolve to a Repository with the name 'acme/app'.\"}]}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": null,
+      "whole": null,
+      "asked": [
+        "https://api.github.com/graphql"
+      ]
+    }
+  }
+}

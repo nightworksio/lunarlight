@@ -1,0 +1,35 @@
+{
+  "component": "forge",
+  "case": "pages/gitlab-connection-of-no-project",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "connection": {
+        "query": "query($path: ID!, $first: Int, $after: String) { project(fullPath: $path) { issues(first: $first, after: $after) { count nodes { iid } pageInfo { hasNextPage endCursor } } } }",
+        "variables": {
+          "path": "acme/app"
+        },
+        "at": [
+          "project",
+          "issues"
+        ]
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"data\": {\"project\": null}}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": null,
+      "whole": null,
+      "asked": [
+        "https://gitlab.com/api/graphql"
+      ]
+    }
+  }
+}
