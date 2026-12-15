@@ -14,7 +14,7 @@ use lunarlight_http::{
     Capped, Headers, Http, HttpError, Method, Request, Response, UnansweredKind,
 };
 
-use crate::asked::{Asked, Limits};
+use crate::asked::{Asked, Limits, Reach};
 use crate::error::{unanswered, unmade};
 
 /// The most of a body that is read at once.
@@ -143,35 +143,34 @@ impl FastlyHttp {
     /// The backend `asked` goes through: the one made for its origin and
     /// these limits earlier in the service's run, or one made now.
     ///
-    /// A backend found by a name that was cut is asked where it leads, and
-    /// one that leads elsewhere is not used. Its timeouts are the limits:
-    /// the connection's to open it, and the whole's for the head of the
-    /// answer and between two parts of its body, as no part of an answer
-    /// may take longer than all of it.
+    /// A backend found by its name is asked where it leads and how long it
+    /// waits, whether the name was cut or not, and one that leads elsewhere
+    /// or waits otherwise is not used: the service's settings or another
+    /// part of it may have made one under the name.
     fn backend(&self, asked: &Asked) -> Result<Backend, Failed> {
-        let (name, whole) = asked.backend(self.limits);
-        let connect = Duration::from_millis(u64::from(self.limits.connect_ms));
-        let total = Duration::from_millis(u64::from(self.limits.total_ms));
+        let name = asked.backend(self.limits);
+        let reach = asked.reach(self.limits);
         if let Ok(found) = Backend::from_name(&name)
             && found.exists()
         {
-            let same = whole
-                || (found.get_host() == asked.host
-                    && found.get_port() == asked.port
-                    && found.is_ssl() == asked.secure
-                    && found.get_connect_timeout() == connect
-                    && found.get_first_byte_timeout() == total
-                    && found.get_between_bytes_timeout() == total);
-            if !same {
+            let leads = Reach {
+                host: found.get_host(),
+                port: found.get_port(),
+                secure: found.is_ssl(),
+                connect: found.get_connect_timeout(),
+                first_byte: found.get_first_byte_timeout(),
+                between_bytes: found.get_between_bytes_timeout(),
+            };
+            if leads != reach {
                 return Err(Failed::refused("a backend of its name leads elsewhere"));
             }
             return Ok(found);
         }
         let mut made = Backend::builder(&name, asked.target())
             .override_host(&asked.authority)
-            .connect_timeout(connect)
-            .first_byte_timeout(total)
-            .between_bytes_timeout(total);
+            .connect_timeout(reach.connect)
+            .first_byte_timeout(reach.first_byte)
+            .between_bytes_timeout(reach.between_bytes);
         if asked.secure {
             made = made.enable_ssl().check_certificate(&asked.host);
             // A name is told to the service in the handshake; an address

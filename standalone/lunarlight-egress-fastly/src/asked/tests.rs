@@ -152,11 +152,11 @@ fn what_the_host_cannot_keep_or_cannot_read_is_refused() {
 fn a_backend_is_named_by_all_that_makes_it_another() {
     assert_eq!(
         asked("https://api.example/a?b").backend(LIMITS),
-        ("1000ms 30000ms https://api.example:443".to_owned(), true)
+        "1000ms 30000ms https://api.example:443"
     );
     assert_eq!(
         asked("http://[2000::7]:8080/").backend(LIMITS),
-        ("1000ms 30000ms http://[2000::7]:8080".to_owned(), true)
+        "1000ms 30000ms http://[2000::7]:8080"
     );
     let brief = Limits {
         connect_ms: 1,
@@ -164,25 +164,91 @@ fn a_backend_is_named_by_all_that_makes_it_another() {
     };
     assert_eq!(
         asked("http://127.0.0.1:9/").backend(brief),
-        ("1ms 400ms http://127.0.0.1:9".to_owned(), true)
+        "1ms 400ms http://127.0.0.1:9"
     );
 }
 
 #[test]
 fn a_name_longer_than_fastly_takes_is_cut_at_the_end_of_the_host() {
-    // The name of a host of `length` bytes, and whether it is whole.
+    // The name of a host of `length` bytes.
     let named = |length: usize| {
         let host = format!("a.{}", "b".repeat(length - 2));
         asked(&format!("https://{host}/")).backend(LIMITS)
     };
     let around = MOST_NAME_BYTES - "1000ms 30000ms https://".len() - ":443".len();
-    let (name, whole) = named(around);
-    assert_eq!((name.len(), whole), (MOST_NAME_BYTES, true));
+    let name = named(around);
+    assert_eq!(name.len(), MOST_NAME_BYTES);
     assert!(name.ends_with(":443"), "{name}");
-    let (name, whole) = named(around + 1);
-    assert_eq!((name.len(), whole), (MOST_NAME_BYTES, false));
+    let name = named(around + 1);
+    assert_eq!(name.len(), MOST_NAME_BYTES);
     assert!(name.starts_with("1000ms 30000ms https://a.bbb"), "{name}");
     assert!(name.ends_with("bbb:44"), "{name}");
+    // Two hosts that differ past the cut share the name.
+    let other = format!("https://a.{}c/", "b".repeat(around + 3));
+    assert_eq!(asked(&other).backend(LIMITS), named(around + 6));
+}
+
+#[test]
+fn a_backend_reaches_the_origin_with_the_limits_it_is_named_by() {
+    let reach = asked("https://api.example/a").reach(LIMITS);
+    assert_eq!(
+        reach,
+        Reach {
+            host: "api.example".to_owned(),
+            port: 443,
+            secure: true,
+            connect: Duration::from_secs(1),
+            first_byte: Duration::from_secs(30),
+            between_bytes: Duration::from_secs(30),
+        }
+    );
+    assert_eq!(
+        asked("http://[2000::7]:8080/").reach(LIMITS).host,
+        "[2000::7]"
+    );
+}
+
+#[test]
+fn a_backend_under_the_origin_s_name_that_reaches_elsewhere_is_not_its_reach() {
+    // What a backend found under the name of `https://api.example/` with
+    // these limits may lead to: each is refused, as only the origin's own
+    // reach is used. The name is whole here, and is no proof of where a
+    // backend found by it leads.
+    let asked = asked("https://api.example/");
+    assert_eq!(
+        asked.backend(LIMITS),
+        "1000ms 30000ms https://api.example:443"
+    );
+    let reach = asked.reach(LIMITS);
+    let elsewhere = [
+        Reach {
+            host: "elsewhere.example".to_owned(),
+            ..reach.clone()
+        },
+        Reach {
+            port: 8443,
+            ..reach.clone()
+        },
+        Reach {
+            secure: false,
+            ..reach.clone()
+        },
+        Reach {
+            connect: Duration::from_secs(2),
+            ..reach.clone()
+        },
+        Reach {
+            first_byte: Duration::from_secs(60),
+            ..reach.clone()
+        },
+        Reach {
+            between_bytes: Duration::from_secs(60),
+            ..reach.clone()
+        },
+    ];
+    for found in elsewhere {
+        assert_ne!(found, reach, "{found:?}");
+    }
 }
 
 #[test]

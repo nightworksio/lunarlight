@@ -40,6 +40,11 @@
 //! request is passed to the service, so no answer is taken from Fastly's
 //! cache, and none is kept there.
 //!
+//! A backend found by its name is asked where it leads and how long it
+//! waits before it is used: one that the service's settings or another part
+//! of it made under the name, and that leads to another origin or waits
+//! otherwise, is refused.
+//!
 //! # Waiting
 //!
 //! A Compute service has no executor that waits for the host: Fastly

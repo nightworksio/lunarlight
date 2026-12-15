@@ -1,6 +1,8 @@
 //! A request in the parts a dynamic backend and Fastly's request take, and
 //! the name of the backend it goes through.
 
+use std::time::Duration;
+
 use lunarlight_egress::{Policy, counted, held_to_addresses};
 use lunarlight_http::{HttpError, Request, UnansweredKind};
 use url::{Host, Position, Url};
@@ -28,6 +30,27 @@ impl Limits {
             total_ms: counted(policy.total.ceil_millis(), u32::MAX),
         }
     }
+}
+
+/// Where a backend leads and how long it waits, as Fastly tells it of one.
+///
+/// A backend found under its name is asked for this before it is used: the
+/// service's own settings, or another part of the service, may have made
+/// one under that name that leads to another origin.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Reach {
+    /// The host it connects to.
+    pub(crate) host: String,
+    /// The port it connects to.
+    pub(crate) port: u16,
+    /// Whether it connects over TLS.
+    pub(crate) secure: bool,
+    /// How long a connection may take to open.
+    pub(crate) connect: Duration,
+    /// How long the head of an answer may take.
+    pub(crate) first_byte: Duration,
+    /// How long may pass between two parts of an answer's body.
+    pub(crate) between_bytes: Duration,
 }
 
 /// A request in the parts a backend and Fastly's request take. It holds
@@ -100,26 +123,44 @@ impl Asked {
         format!("{}:{}", self.host, self.port)
     }
 
-    /// The name of the backend this goes through, and whether it is whole.
+    /// The name of the backend this goes through.
     ///
     /// A backend is made once in a service's run and found by its name
     /// after that, so the name says all that makes one backend another:
     /// its limits, its scheme, its host and its port, as
     /// `1000ms 30000ms https://api.example:443`. Fastly takes a name of
     /// [`MOST_NAME_BYTES`] at most, so a longer one is cut there, the limits
-    /// first, so that only the end of a long host is lost; a backend found
-    /// by a name that was cut is asked where it leads before it is used.
-    pub(crate) fn backend(&self, limits: Limits) -> (String, bool) {
+    /// first, so that only the end of a long host is lost. A name that was
+    /// cut is shared by every host that begins as it does, and one that is
+    /// whole may have been taken by a backend the service's settings or
+    /// another part of it made, so a backend found by either is asked for
+    /// its [`Reach`] before it is used.
+    pub(crate) fn backend(&self, limits: Limits) -> String {
         let scheme = if self.secure { "https" } else { "http" };
         let name = format!(
             "{}ms {}ms {scheme}://{}:{}",
             limits.connect_ms, limits.total_ms, self.host, self.port
         );
-        let whole = name.len() <= MOST_NAME_BYTES;
         // A URL of these schemes writes every host in ASCII, so any byte
         // ends a character and a long name is always cut.
         let cut = name.get(..MOST_NAME_BYTES).map(str::to_owned);
-        (cut.unwrap_or(name), whole)
+        cut.unwrap_or(name)
+    }
+
+    /// Where the backend this goes through leads, and how long it waits:
+    /// the connection's limit to open it, and the whole's for the head of
+    /// the answer and between two parts of its body, as no part of an
+    /// answer may take longer than all of it.
+    pub(crate) fn reach(&self, limits: Limits) -> Reach {
+        let total = Duration::from_millis(u64::from(limits.total_ms));
+        Reach {
+            host: self.host.clone(),
+            port: self.port,
+            secure: self.secure,
+            connect: Duration::from_millis(u64::from(limits.connect_ms)),
+            first_byte: total,
+            between_bytes: total,
+        }
     }
 }
 
