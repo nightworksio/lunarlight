@@ -1,0 +1,15 @@
+# @nightworksio/lunarlight-forge-graphql
+
+A caller's own queries of GitHub's and GitLab's GraphQL APIs, past what
+`@nightworksio/lunarlight-forge` asks of them for its own calls: a query or
+a mutation a caller writes, its data kept beside the errors it lists and
+GitHub's rate limit read where it asks; a connection of such a query listed
+page by page by the cursor each page ends at; and several repositories'
+newest releases and tags asked in one query. Each is a free function of the
+`Api` of `@nightworksio/lunarlight-forge`, asked at the GraphQL endpoint it
+names with its token, and a flow of that package's kind: nothing here sends
+a request, so any HTTP client sends them. It reads every answer as the Rust
+crate `lunarlight-forge` does, and the shared vectors in `vectors/forge`
+whose calls are these hold both to that. It needs
+`@nightworksio/lunarlight-forge`, `-json` and `-bytes`, and nothing of
+Node's: it runs in a Worker as it does in Node.

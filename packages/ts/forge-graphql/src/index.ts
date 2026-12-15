@@ -1,0 +1,36 @@
+/**
+ * A caller's own queries of GitHub's and GitLab's GraphQL APIs, past those
+ * `@nightworksio/lunarlight-forge` asks for its own calls, as the Rust crate `lunarlight-forge`
+ * holds them, answering the shared vectors of `vectors/forge/` whose calls are these alike:
+ *
+ * - {@link graphql} and {@link graphqlMutation} ask a query or a mutation a caller writes, as a
+ *   {@link Querying} flow, which finds what the forge {@link Answered}: its data, kept beside the
+ *   errors it lists, each {@link Unresolved} with the {@link PathPart}s of the field it is of, and
+ *   GitHub's {@link RateLimit} where the query asks {@link GRAPHQL_RATE_LIMIT_FIELD}. An answer of
+ *   no data is refused by its errors, and the rate limit's refuses a query whatever came with it.
+ * - {@link connection} lists a connection of such a query page by page, by the cursor each page
+ *   ends at, `$first` held by {@link graphqlFirst} to {@link GRAPHQL_MOST_FIRST}.
+ * - {@link batch} asks several repositories, each a {@link Member}, for their newest releases and,
+ *   on GitHub, tags in one query, in {@link Fields} light or full, and finds each {@link Watched}
+ *   or none, a query held to the {@link GRAPHQL_MOST_NODES} GitHub answers.
+ *
+ * Each is a free function of the core's `Api`, asked at the GraphQL endpoint it names with its
+ * token, and a flow of the core's kind, which any HTTP client drives. Forgejo has no GraphQL API.
+ */
+
+export { type Fields, type Member, Batch, Watched, batch } from './batch.ts';
+export {
+    GRAPHQL_MOST_FIRST,
+    GRAPHQL_MOST_NODES,
+    GRAPHQL_RATE_LIMIT_FIELD,
+    type PathPart,
+    type Variables,
+    Answered,
+    Querying,
+    RateLimit,
+    Unresolved,
+    connection,
+    graphql,
+    graphqlFirst,
+    graphqlMutation,
+} from './query.ts';

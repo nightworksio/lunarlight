@@ -1,0 +1,33 @@
+{
+  "name": "@nightworksio/lunarlight-forge-graphql",
+  "description": "A caller's own queries of GitHub's and GitLab's GraphQL APIs past what @nightworksio/lunarlight-forge asks: a query or a mutation, its data kept beside the errors it lists and GitHub's rate limit read, a connection listed page by page by its cursor, and several repositories' newest releases and tags asked in one query",
+  "version": "0.0.0",
+  "private": true,
+  "license": "LicenseRef-Hippocratic-3.0",
+  "author": "NightWorksIO",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nightworksio/lunarlight.git",
+    "directory": "packages/ts/forge-graphql"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p .",
+    "vectors": "vitest run --root .. forge-graphql/test/vectors.test.ts"
+  },
+  "dependencies": {
+    "@nightworksio/lunarlight-bytes": "workspace:^",
+    "@nightworksio/lunarlight-forge": "workspace:^",
+    "@nightworksio/lunarlight-json": "workspace:^"
+  }
+}

@@ -122,6 +122,10 @@ const BUDGETS: Readonly<Record<string, number>> = {
     'forge-admin': 6_000,
     'forge-ci': 3_700,
     'forge-contents': 3_700,
+    // A caller's own GraphQL queries, mutations and connections, and the batch of several
+    // repositories' releases and tags in one query; the GraphQL request and its readers are
+    // `forge`'s.
+    'forge-graphql': 3_700,
     'forge-pulls': 7_000,
     // Discord's and Slack's sessions, the WebSocket addresses and Retry-After.
     gateway: 7_200,
