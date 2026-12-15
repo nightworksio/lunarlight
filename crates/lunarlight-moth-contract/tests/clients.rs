@@ -6,12 +6,11 @@
 //! unless it is asked for, as `just contract-clients` asks.
 
 use std::convert::Infallible;
-use std::pin::pin;
 use std::sync::{Mutex, PoisonError};
-use std::task::{Context, Poll, Waker};
 
 use lunarlight_json::New;
 use lunarlight_moth_contract::{Client, Contract, Error, Language, Operation, Typed, Types};
+use lunarlight_testkit::answered;
 
 use self::contract::client::{self as rust, Answer, Request, Transport};
 use self::contract::types;
@@ -215,15 +214,6 @@ impl Transport for Fake {
     }
 }
 
-/// What `future` answers when it is polled once, which a call over
-/// [`Fake`] is enough for, and nothing where it waits.
-fn now<F: Future>(future: F) -> Option<F::Output> {
-    match pin!(future).poll(&mut Context::from_waker(Waker::noop())) {
-        Poll::Ready(output) => Some(output),
-        Poll::Pending => None,
-    }
-}
-
 #[test]
 fn the_rust_client_sends_its_requests_and_reads_its_answers() {
     let answer = |status: u16, body: &str| Answer {
@@ -245,7 +235,9 @@ fn the_rust_client_sends_its_requests_and_reads_its_answers() {
     });
     let sent = |at: usize| client.0.sent.lock().unwrap()[at].clone();
 
-    let read = now(client.show_note("a/b c", Some("2"))).unwrap().unwrap();
+    let read = answered(client.show_note("a/b c", Some("2")))
+        .unwrap()
+        .unwrap();
     let pinned = types::Note {
         text: "p".to_owned(),
         created_at: None,
@@ -274,7 +266,7 @@ fn the_rust_client_sends_its_requests_and_reads_its_answers() {
     let new = types::NewNote {
         text: "new".to_owned(),
     };
-    let written = now(client.write_note("yes", &new)).unwrap().unwrap();
+    let written = answered(client.write_note("yes", &new)).unwrap().unwrap();
     assert_eq!(written.text, "new");
     let request = sent(1);
     assert_eq!(
@@ -286,11 +278,11 @@ fn the_rust_client_sends_its_requests_and_reads_its_answers() {
         Some(br#"{"text":"new"}"#.as_slice())
     );
 
-    now(client.forget_note("x")).unwrap().unwrap();
+    answered(client.forget_note("x")).unwrap().unwrap();
     assert_eq!(sent(2).target, "/notes/x");
 
     let circle = |radius| types::Shape::Circle(types::ShapeCircle { radius });
-    now(client.draw("c", &circle(2.5))).unwrap().unwrap();
+    answered(client.draw("c", &circle(2.5))).unwrap().unwrap();
     let request = sent(3);
     assert_eq!(request.target, "/shapes/c:draw");
     assert_eq!(
@@ -298,22 +290,22 @@ fn the_rust_client_sends_its_requests_and_reads_its_answers() {
         Some(br#"{"kind":"circle","radius":2.5}"#.as_slice())
     );
     for radius in [f64::NAN, f64::INFINITY] {
-        let refused = now(client.draw("c", &circle(radius))).unwrap();
+        let refused = answered(client.draw("c", &circle(radius))).unwrap();
         assert!(matches!(refused, Err(rust::Error::Json(_))), "{refused:?}");
     }
     assert_eq!(client.0.sent.lock().unwrap().len(), 4);
 
-    let shape = now(client.show_shape("s")).unwrap().unwrap();
+    let shape = answered(client.show_shape("s")).unwrap().unwrap();
     assert_eq!(
         shape,
         types::Shape::Square(types::ShapeSquare { side: 3.0 })
     );
 
-    let missing = now(client.show_note("x", None)).unwrap();
+    let missing = answered(client.show_note("x", None)).unwrap();
     assert!(
         matches!(&missing, Err(rust::Error::Status(answer)) if answer.status == 404),
         "{missing:?}"
     );
-    let unfit = now(client.show_note("x", None)).unwrap();
+    let unfit = answered(client.show_note("x", None)).unwrap();
     assert!(matches!(unfit, Err(rust::Error::Json(_))), "{unfit:?}");
 }
