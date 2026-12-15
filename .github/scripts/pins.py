@@ -1,8 +1,9 @@
 """Names every hand pin with a newer release. Dependabot moves none of them:
 the tools .github/tools.json pins for install-tool.sh, the tools a workflow downloads by a
 `<NAME>_VERSION` of its own, the images a workflow pins by digest, and the
-data a crate is built from: IANA's registries and the Unicode CLDR, each
-named on the first lines of the file made from it. A release counts once it
+data a crate is built from: IANA's registries, the Unicode CLDR and the
+Unicode Character Database, each named on the first lines of the file made
+from it. A release counts once it
 is a week old, the cooldown dependabot.yml gives every ecosystem. A
 registry has no releases, only the date of its last change, which counts at
 once. It exits 1 while any pin is behind."""
@@ -24,11 +25,17 @@ DIGESTED = re.compile(r"([\w./-]+(?::[\w.-]+)?)@(sha256:[0-9a-f]{64})")
 COOLDOWN_SECONDS = 7 * 24 * 60 * 60
 CLDR = "unicode-org/cldr-json"
 # What a data file's first lines are: each registry it was made from, by the
-# name IANA gives it, and that registry's date, a registry to a line; or the
-# release of CLDR.
+# name IANA gives it, and that registry's date, a registry to a line; the
+# release of CLDR; or what the file holds and the version of Unicode it was
+# read at, `idna unicode 16.0.0`.
 REGISTERED = re.compile(r"([a-z0-9]+(?:-[a-z0-9]+)*) (\d{4}-\d{2}-\d{2})")
 RELEASED = re.compile(r"cldr[ ;](\d+(?:\.\d+)*)")
+UNICODE = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)* unicode (\d+\.\d+\.\d+)")
 IANA = "https://www.iana.org/assignments/{0}/{0}"
+# The Unicode Character Database's latest release names its version in the
+# ReadMe of its directory, as `version 18.0.0 of the`.
+UCD = "https://www.unicode.org/Public/UCD/latest/ReadMe.txt"
+UCD_VERSION = re.compile(r"version (\d+\.\d+\.\d+) of the")
 
 
 class Registry(NamedTuple):
@@ -100,8 +107,8 @@ def images(texts: list[str]) -> set[tuple[str, str]]:
 
 
 class Data(NamedTuple):
-    """A data file, what it was made from (a registry of REGISTRIES, or
-    `cldr`), and the date or the release its first lines name."""
+    """A data file, what it was made from (a registry of REGISTRIES, `cldr`
+    or `unicode`), and the date or the release its first lines name."""
     path: str
     source: str
     version: str
@@ -109,7 +116,8 @@ class Data(NamedTuple):
 
 def data(root: pathlib.Path) -> list[Data]:
     """Every file of a crate's `data/` that holds data, with what its first
-    lines say it was made from: a line for each registry, or one for CLDR.
+    lines say it was made from: a line for each registry, or one for CLDR or
+    for Unicode.
     A file is read whether or not anything here knows its name. One whose
     first line names neither, or that names a registry REGISTRIES does not
     hold, is refused rather than passed over: its age could not be told. The
@@ -125,11 +133,14 @@ def data(root: pathlib.Path) -> list[Data]:
             if match := RELEASED.fullmatch(line):
                 found.append(Data(name, "cldr", match.group(1)))
                 continue
+            if match := UNICODE.fullmatch(line):
+                found.append(Data(name, "unicode", match.group(1)))
+                continue
             while match := REGISTERED.fullmatch(line):
                 named.append(match.groups())
                 line = file.readline().rstrip("\n")
         if not named:
-            raise ValueError(f"{name} begins with neither a registry and its date nor `cldr`,"
+            raise ValueError(f"{name} begins with neither a registry and its date, `cldr` nor `unicode`,"
                              " so pins.py cannot tell its age")
         for registry, date in named:
             if registry not in REGISTRIES:
@@ -147,16 +158,21 @@ def dated(name: str, text: str) -> str:
     return match.group(1)
 
 
-def stale(found: list[Data], dates: dict[str, str], releases: list[str]) -> list[str]:
+def stale(found: list[Data], dates: dict[str, str], releases: list[str],
+          unicode: str | None = None) -> list[str]:
     """Each data file made from an older registry than the one of its date in
-    `dates`, or from an older CLDR than the newest of `releases`. A file
-    names CLDR by as many numbers as it chooses, and a release is newer where
-    it is greater in those: a file that says 49 is current under 49.1."""
+    `dates`, from an older CLDR than the newest of `releases`, or read at an
+    older Unicode than `unicode`, the latest. A file names CLDR by as many
+    numbers as it chooses, and a release is newer where it is greater in
+    those: a file that says 49 is current under 49.1."""
     plain = [tag for tag in releases if re.fullmatch(NUMBER, tag)]
     newest = max(plain, key=numbers, default=None)
     lines = []
     for item in found:
-        if item.source != "cldr":
+        if item.source == "unicode":
+            if unicode and numbers(unicode) > numbers(item.version):
+                lines.append(f"{item.path} is of Unicode {item.version}, which has {unicode}")
+        elif item.source != "cldr":
             # ISO dates sort as text.
             if dates[item.source] > item.version:
                 lines.append(f"{item.path} is of {item.source} of {item.version},"
@@ -164,6 +180,14 @@ def stale(found: list[Data], dates: dict[str, str], releases: list[str]) -> list
         elif newest and numbers(newest)[:len(numbers(item.version))] > numbers(item.version):
             lines.append(f"{item.path} is of CLDR {item.version}, which has {newest}")
     return lines
+
+
+def latest_unicode(text: str) -> str:
+    """The version of Unicode the ReadMe of the latest UCD, `text`, names."""
+    match = UCD_VERSION.search(text)
+    if not match:
+        raise ValueError("the latest UCD's ReadMe does not say its version where pins.py reads it")
+    return match.group(1)
 
 
 def numbers(version: str) -> tuple[int, ...]:
@@ -209,8 +233,11 @@ def behind() -> list[str]:
     held = data(ROOT)
     dates = {name: dated(name, run("curl", "-sSfL", "--proto", "=https", "--tlsv1.2", "--retry", "3",
                                    REGISTRIES[name].url))
-             for name in sorted({item.source for item in held} - {"cldr"})}
-    return found + stale(held, dates, releases(CLDR))
+             for name in sorted({item.source for item in held} - {"cldr", "unicode"})}
+    unicode = None
+    if any(item.source == "unicode" for item in held):
+        unicode = latest_unicode(run("curl", "-sSfL", "--proto", "=https", "--tlsv1.2", "--retry", "3", UCD))
+    return found + stale(held, dates, releases(CLDR), unicode)
 
 
 if __name__ == "__main__":

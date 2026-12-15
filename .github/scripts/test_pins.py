@@ -151,6 +151,7 @@ class DataFiles(unittest.TestCase):
                                          "iana-ipv6-special-registry 2025-10-09\n0.0.0.0/8 tffft x\n",
             "crates/d/data/special-use.txt": "special-use-domain-names 2026-05-22\nregistry alt\n",
             "crates/d/data/only.txt": "special-use-domain-names 2026-05-22\n",
+            "crates/e/data/idna.txt": "idna unicode 16.0.0\npvalid 2d\n",
         })
         self.assertEqual(pins.data(root), [
             pins.Data("crates/a/data/likely.txt", "cldr", "49"),
@@ -160,13 +161,15 @@ class DataFiles(unittest.TestCase):
             pins.Data("crates/c/data/special.txt", "iana-ipv6-special-registry", "2025-10-09"),
             pins.Data("crates/d/data/only.txt", "special-use-domain-names", "2026-05-22"),
             pins.Data("crates/d/data/special-use.txt", "special-use-domain-names", "2026-05-22"),
+            pins.Data("crates/e/data/idna.txt", "unicode", "16.0.0"),
         ])
 
     def test_a_file_whose_first_lines_name_no_source_it_knows_is_refused(self):
         for head in ["language aa ab", "date 2026-11-30", "ipv4 2026-12-08",
                      "registry special-use-domain-names 2026-05-22", "language-subtag-registry 2026-11",
                      "language-subtag-registry", "iana-ipv4-special-registry 2026-12-08\nipv6 2025-10-09",
-                     "cldr", "cldr 49 and more", ""]:
+                     "cldr", "cldr 49 and more", "unicode 16.0.0", "idna unicode 16.0",
+                     "idna unicode 16.0.0 and more", ""]:
             with self.subTest(head):
                 root = self.tree({"crates/a/data/subtags.txt": head + "\n"})
                 with self.assertRaises(ValueError):
@@ -184,11 +187,12 @@ class DataFiles(unittest.TestCase):
             ("crates/lunarlight-locale/data/names.txt", "cldr"),
             ("crates/lunarlight-locale/data/subtags.txt", "language-subtag-registry"),
             ("crates/lunarlight-messageformat/data/locales.txt", "cldr"),
+            ("crates/lunarlight-schema/data/idna.txt", "unicode"),
         ])
 
     def test_the_script_beside_each_file_writes_the_registry_it_names(self):
         for item in pins.data(pins.ROOT):
-            if item.source != "cldr":
+            if item.source in pins.REGISTRIES:
                 with self.subTest(item.path):
                     script = (pins.ROOT / item.path).with_name("regenerate.py").read_text()
                     self.assertIn(f'"{item.source}"', script)
@@ -215,6 +219,15 @@ class DataFiles(unittest.TestCase):
                 for text in ["<registry><title>x</title></registry>", "<updated>soon</updated>", ""]:
                     with self.subTest(text), self.assertRaises(ValueError):
                         pins.dated(name, text)
+
+
+class LatestUnicode(unittest.TestCase):
+    def test_the_version_is_read_from_the_readme_s_sentence(self):
+        text = "# Unicode\n\nThis directory contains final data files and charts for version 18.0.0 of the\nUnicode"
+        self.assertEqual(pins.latest_unicode(text), "18.0.0")
+        for text in ["version 18 of the", "Unicode 18.0.0", ""]:
+            with self.subTest(text), self.assertRaises(ValueError):
+                pins.latest_unicode(text)
 
 
 class Stale(unittest.TestCase):
@@ -249,6 +262,12 @@ class Stale(unittest.TestCase):
         self.assertEqual(pins.stale([self.CLDR], {}, ["49.1.0"]), [])
         exact = pins.Data("locales.txt", "cldr", "49.0")
         self.assertEqual(pins.stale([exact], {}, ["49.1.0"]), ["locales.txt is of CLDR 49.0, which has 49.1.0"])
+
+    def test_a_newer_unicode_is_named_and_the_same_or_none_is_not(self):
+        idna = pins.Data("idna.txt", "unicode", "16.0.0")
+        self.assertEqual(pins.stale([idna], {}, [], "18.0.0"), ["idna.txt is of Unicode 16.0.0, which has 18.0.0"])
+        self.assertEqual(pins.stale([idna], {}, [], "16.0.0"), [])
+        self.assertEqual(pins.stale([idna], {}, ["50.0.0"]), [])
 
     def test_each_file_is_judged_by_its_own_source(self):
         dates = {"language-subtag-registry": "2026-12-01"}
