@@ -30,6 +30,9 @@ base16ct.workspace = true
 base64.workspace = true
 # The cipher bcrypt sets up and encrypts with, behind `password`.
 blowfish = { workspace = true, optional = true }
+# An HMAC over the hashes below, computed in place for the caller with no
+# runtime to ask a port in, its tag compared in constant time.
+hmac.workspace = true
 # The time a VAPID token is made at, which the caller's clock gives, and
 # the whole second it is in, which the token's expiry counts from.
 jiff.workspace = true

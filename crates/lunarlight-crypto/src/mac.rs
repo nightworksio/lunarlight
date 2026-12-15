@@ -8,28 +8,25 @@
 //! HMAC too, for the caller that signs with whatever key it is handed, and
 //! the implementation in pure Rust computes its HMACs here.
 //!
-//! RFC 2104 is two hashes: of the key padded to the hash's block and
-//! masked with `0x36`, then the message; and of the key masked with `0x5c`,
-//! then the first hash. A key longer than the block is hashed first.
+//! It is the `hmac` crate, which pads a key to the hash's block, hashes
+//! a longer one first, and compares a tag in constant time.
 
+use ::hmac::{Hmac, KeyInit as _, Mac as _};
 use sha1::Sha1;
-use sha2::{Digest as _, Sha256, Sha384, Sha512};
-use zeroize::Zeroizing;
+use sha2::{Sha256, Sha384, Sha512};
 
 use crate::{Hash, SharedKey};
 
-/// What the key is masked with before the message.
-const INNER: u8 = 0x36;
-
-/// What the key is masked with before the inner hash.
-const OUTER: u8 = 0x5c;
-
-/// How many bytes `hash` hashes at a time, which a key is padded to.
-const fn block(hash: Hash) -> usize {
-    match hash {
-        Hash::Sha1 | Hash::Sha256 => 64,
-        Hash::Sha384 | Hash::Sha512 => 128,
-    }
+/// Calls `$over!` with the hash type `$hash` names.
+macro_rules! over_hash {
+    ($hash:expr, $over:ident) => {
+        match $hash {
+            Hash::Sha1 => $over!(Sha1),
+            Hash::Sha256 => $over!(Sha256),
+            Hash::Sha384 => $over!(Sha384),
+            Hash::Sha512 => $over!(Sha512),
+        }
+    };
 }
 
 /// The HMAC of `message` under `key`, over `hash`: as many bytes as the
@@ -52,42 +49,17 @@ const fn block(hash: Hash) -> usize {
 #[must_use]
 pub fn hmac(key: &SharedKey, hash: Hash, message: &[u8]) -> Vec<u8> {
     let key = key.secret().expose();
-    // The key padded with zeros to the block, or its hash where it is
-    // longer, zeroed once it is done with, as each masked copy is.
-    let mut padded = Zeroizing::new(vec![0; block(hash)]);
-    let hashed = Zeroizing::new(hash.digest(key));
-    let source = if key.len() > padded.len() {
-        hashed.as_slice()
-    } else {
-        key
-    };
-    for (pad, byte) in padded.iter_mut().zip(source) {
-        *pad = *byte;
-    }
-    let masked = |mask: u8| -> Zeroizing<Vec<u8>> {
-        Zeroizing::new(padded.iter().map(|byte| byte ^ mask).collect())
-    };
-    let (inner, outer) = (masked(INNER), masked(OUTER));
-    /// The two hashes over the hash `$hash`.
+    // A key of any length is one: a longer one than the hash's block is
+    // hashed first and a shorter one padded with zeros, so the library
+    // refuses none, and the empty answer is never given.
     macro_rules! over {
-        ($hash:ty) => {{
-            let first = <$hash>::new()
-                .chain_update(inner.as_slice())
-                .chain_update(message)
-                .finalize();
-            <$hash>::new()
-                .chain_update(outer.as_slice())
-                .chain_update(first)
-                .finalize()
-                .to_vec()
-        }};
+        ($hash:ty) => {
+            Hmac::<$hash>::new_from_slice(key)
+                .map(|mac| mac.chain_update(message).finalize().into_bytes().to_vec())
+                .unwrap_or_default()
+        };
     }
-    match hash {
-        Hash::Sha1 => over!(Sha1),
-        Hash::Sha256 => over!(Sha256),
-        Hash::Sha384 => over!(Sha384),
-        Hash::Sha512 => over!(Sha512),
-    }
+    over_hash!(hash, over)
 }
 
 /// Whether `tag` is the HMAC of `message` under `key` over `hash`,
@@ -97,17 +69,14 @@ pub fn hmac(key: &SharedKey, hash: Hash, message: &[u8]) -> Vec<u8> {
 /// the HMAC; the length of an HMAC is no secret.
 #[must_use]
 pub fn hmac_holds(key: &SharedKey, hash: Hash, message: &[u8], tag: &[u8]) -> bool {
-    let made = hmac(key, hash, message);
-    if made.len() != tag.len() {
-        return false;
+    let key = key.secret().expose();
+    macro_rules! over {
+        ($hash:ty) => {
+            Hmac::<$hash>::new_from_slice(key)
+                .is_ok_and(|mac| mac.chain_update(message).verify_slice(tag).is_ok())
+        };
     }
-    // Every byte is read, whatever the first that differs, and the
-    // compiler is kept from cutting the fold short.
-    let differs = made
-        .iter()
-        .zip(tag)
-        .fold(0, |differs, (made, held)| differs | (made ^ held));
-    std::hint::black_box(differs) == 0
+    over_hash!(hash, over)
 }
 
 #[cfg(test)]
