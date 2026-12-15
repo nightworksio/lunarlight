@@ -8,7 +8,6 @@ import { codes } from '@nightworksio/lunarlight-problem';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 import { expect, test } from 'vitest';
 
-import { tables } from '../../tools/files.ts';
 import {
     Asking,
     CIS,
@@ -109,7 +108,7 @@ test('an answer whose token is empty or no text holds no token', () => {
     }
 });
 
-test('an answer too long names the limit that held, or the request asked where it names none', () => {
+test('an answer too long names the limit that held, and none where it names none', () => {
     const refused = (mostBytes?: number): IdTokenError => {
         try {
             asked().read({
@@ -126,11 +125,12 @@ test('an answer too long names the limit that held, or the request asked where i
     expect(refused(1)).toMatchObject({
         kind: 'too_long',
         mostBytes: 1,
-        message: 'GitHub Actions answered the request for an ID token with more than 1 bytes',
+        message:
+            'GitHub Actions answered the request for an ID token with more than is read, which is 1 byte',
     });
     expect(refused().mostBytes).toBeUndefined();
     expect(refused().message).toBe(
-        `GitHub Actions answered the request for an ID token with more than ${String(tables('ci')['MOST_ID_TOKEN_ANSWER_BYTES'])} bytes`,
+        'GitHub Actions answered the request for an ID token with more than is read',
     );
 });
 
@@ -245,7 +245,7 @@ test('each refusal is said and explained as the crate says it', () => {
         [
             'too_long',
             'github_actions',
-            'GitHub Actions answered the request for an ID token with more than 32768 bytes',
+            'GitHub Actions answered the request for an ID token with more than is read',
             'Ask again',
         ],
         [

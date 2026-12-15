@@ -1,6 +1,11 @@
 // Why the run's ID token was not had, by the same kinds as in Rust.
 
-import { type CallError, Credential, type HttpError } from '@nightworksio/lunarlight-http';
+import {
+    type CallError,
+    Credential,
+    type HttpError,
+    tooLongClause,
+} from '@nightworksio/lunarlight-http';
 import { type Code, type Explain, Problem } from '@nightworksio/lunarlight-problem';
 
 import {
@@ -9,7 +14,6 @@ import {
     AZURE_SERVICE_CONNECTION,
     GITHUB_REQUEST_TOKEN,
     GITHUB_REQUEST_URL,
-    MOST_ID_TOKEN_ANSWER_BYTES,
     MOST_ID_TOKEN_BYTES,
 } from './bounds.ts';
 import { type Ci, title } from './ci.ts';
@@ -116,7 +120,7 @@ function todo(kind: IdTokenKind): string {
 
 /**
  * What went wrong, as the Rust crate's `Display` writes it: an answer too long names the limit that
- * held, or the request's own where the answer names none.
+ * held, and none where the answer names none.
  */
 function says(
     kind: IdTokenKind,
@@ -158,7 +162,7 @@ function says(
             return refused;
         }
         case 'too_long':
-            return `${named} answered the request for an ID token with more than ${call?.mostBytes ?? MOST_ID_TOKEN_ANSWER_BYTES} bytes`;
+            return `${named} answered the request for an ID token with more than is read${tooLongClause(call?.mostBytes)}`;
         case 'unanswered':
             return `${named} answered the request for an ID token with no token`;
         case 'unreadable':
