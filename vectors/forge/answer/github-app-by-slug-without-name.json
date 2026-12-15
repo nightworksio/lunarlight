@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/github-app-by-slug-without-name",
+  "input": {
+    "forge": "github",
+    "call": {
+      "app_by_slug": "bot"
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"id\": 3, \"slug\": \"bot\"}"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

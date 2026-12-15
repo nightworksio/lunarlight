@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-user-installations",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "user_installations": {}
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

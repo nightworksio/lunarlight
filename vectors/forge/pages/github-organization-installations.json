@@ -1,0 +1,45 @@
+{
+  "component": "forge",
+  "case": "pages/github-organization-installations",
+  "input": {
+    "forge": "github",
+    "call": {
+      "installations": {
+        "organization": "acme"
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "{\"total_count\": 1, \"installations\": [{\"id\": 7, \"app_id\": 3, \"app_slug\": \"release-bot\", \"client_id\": \"Iv23liAbC\", \"account\": {\"login\": \"acme\", \"id\": 9, \"type\": \"Organization\"}, \"target_type\": \"Organization\", \"repository_selection\": \"all\", \"permissions\": {\"contents\": \"read\", \"pull_requests\": \"write\"}, \"suspended_at\": null}]}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": 7,
+          "app": 3,
+          "slug": "release-bot",
+          "client_id": "Iv23liAbC",
+          "account": {
+            "login": "acme",
+            "bot": false
+          },
+          "target": "Organization",
+          "selection": "all",
+          "permissions": {
+            "contents": "read",
+            "pull_requests": "write"
+          },
+          "suspended": null
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://api.github.com/orgs/acme/installations?per_page=100"
+      ]
+    }
+  }
+}

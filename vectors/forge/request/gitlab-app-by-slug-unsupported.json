@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-app-by-slug-unsupported",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "app_by_slug": "bot"
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

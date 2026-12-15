@@ -29,6 +29,8 @@
       "found": {
         "id": 1,
         "app": 1,
+        "slug": "github-actions",
+        "client_id": null,
         "account": {
           "login": "octocat",
           "bot": false

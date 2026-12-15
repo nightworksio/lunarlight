@@ -1,0 +1,22 @@
+{
+  "component": "forge",
+  "case": "request/github-app-by-slug",
+  "input": {
+    "forge": "github",
+    "call": {
+      "app_by_slug": "release bot"
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://api.github.com/apps/release%20bot",
+      "headers": [
+        "Accept: application/vnd.github+json",
+        "X-GitHub-Api-Version: 2022-11-28",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

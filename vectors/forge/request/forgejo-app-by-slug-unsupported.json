@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-app-by-slug-unsupported",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "app_by_slug": "bot"
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

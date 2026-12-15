@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-user-installations",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "user_installations": {}
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

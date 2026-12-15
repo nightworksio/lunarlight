@@ -1,0 +1,22 @@
+{
+  "component": "forge",
+  "case": "answer/github-app-by-slug-without-client-id",
+  "input": {
+    "forge": "github",
+    "call": {
+      "app_by_slug": "old-bot"
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"id\": 4, \"slug\": \"old-bot\", \"name\": \"Old Bot\", \"permissions\": {}}"
+  },
+  "expect": {
+    "ok": {
+      "id": 4,
+      "slug": "old-bot",
+      "client_id": null,
+      "name": "Old Bot",
+      "permissions": {}
+    }
+  }
+}

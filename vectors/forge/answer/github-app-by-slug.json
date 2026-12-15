@@ -1,0 +1,25 @@
+{
+  "component": "forge",
+  "case": "answer/github-app-by-slug",
+  "input": {
+    "forge": "github",
+    "call": {
+      "app_by_slug": "release-bot"
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"id\": 3, \"slug\": \"release-bot\", \"client_id\": \"Iv23liAbC\", \"name\": \"Release Bot\", \"permissions\": {\"contents\": \"write\", \"metadata\": \"read\"}}"
+  },
+  "expect": {
+    "ok": {
+      "id": 3,
+      "slug": "release-bot",
+      "client_id": "Iv23liAbC",
+      "name": "Release Bot",
+      "permissions": {
+        "contents": "write",
+        "metadata": "read"
+      }
+    }
+  }
+}

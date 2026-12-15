@@ -1,0 +1,15 @@
+{
+  "component": "forge",
+  "case": "request/github-user-installations-of-a-user",
+  "input": {
+    "forge": "github",
+    "call": {
+      "installations": {
+        "user": "acme"
+      }
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

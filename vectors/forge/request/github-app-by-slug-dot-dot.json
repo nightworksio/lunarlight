@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "request/github-app-by-slug-dot-dot",
+  "input": {
+    "forge": "github",
+    "call": {
+      "app_by_slug": ".."
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

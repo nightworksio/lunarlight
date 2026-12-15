@@ -1,0 +1,15 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-organization-installations",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "installations": {
+        "organization": "acme"
+      }
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

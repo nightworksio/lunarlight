@@ -1,0 +1,21 @@
+{
+  "component": "forge",
+  "case": "pages/github-organization-installations-as-a-list",
+  "input": {
+    "forge": "github",
+    "call": {
+      "installations": {
+        "organization": "acme"
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"id\": 7, \"app_id\": 3, \"app_slug\": \"release-bot\", \"client_id\": \"Iv23liAbC\", \"account\": {\"login\": \"acme\", \"id\": 9, \"type\": \"Organization\"}, \"target_type\": \"Organization\", \"repository_selection\": \"all\", \"permissions\": {\"contents\": \"read\", \"pull_requests\": \"write\"}, \"suspended_at\": null}]"
+      }
+    ]
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

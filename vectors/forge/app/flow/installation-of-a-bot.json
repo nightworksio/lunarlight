@@ -24,6 +24,8 @@
       "found": {
         "id": 1,
         "app": null,
+        "slug": null,
+        "client_id": null,
         "account": {
           "login": "acme[bot]",
           "bot": true

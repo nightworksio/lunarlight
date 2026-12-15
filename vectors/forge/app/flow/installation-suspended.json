@@ -24,6 +24,8 @@
       "found": {
         "id": 1,
         "app": 2,
+        "slug": null,
+        "client_id": null,
         "account": null,
         "target": "Enterprise",
         "selection": null,
