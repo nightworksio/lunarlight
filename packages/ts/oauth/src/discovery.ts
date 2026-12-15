@@ -56,9 +56,14 @@ export class WellKnown {
     }
 
     /**
-     * The URL of the metadata of `issuer`, which loses a `/` at its end first. It throws `bad_url`
-     * where `issuer` is not one a credential may be sent to, or has a query or a fragment, which an
-     * issuer never has (RFC 8414, section 2).
+     * The URL of the metadata of `issuer`, which loses every `/` at its end first. It throws
+     * `bad_url` where `issuer` is not one a credential may be sent to, or has a query or a fragment,
+     * which an issuer never has (RFC 8414, section 2).
+     *
+     * Both specifications have "any terminating `/`" removed before the well-known path is written
+     * (OpenID Connect Discovery 1.0, section 4; RFC 8414, section 3.1), so `https://example.com/a//`
+     * is asked at the same URL as `https://example.com/a`. The issuer itself is still taken as
+     * written: the metadata must name it code point for code point, its `/`s included, to be read.
      */
     url(issuer: string): string {
         return this.#url(issuer, false);
@@ -93,7 +98,11 @@ export class WellKnown {
 
     #url(issuer: string, anywhere: boolean): string {
         const secured = secure(issuer, true, anywhere);
-        const trimmed = secured.endsWith('/') ? secured.slice(0, -1) : secured;
+        let end = secured.length;
+        while (secured.endsWith('/', end)) {
+            end -= 1;
+        }
+        const trimmed = secured.slice(0, end);
         if (this.name === 'openid-configuration') {
             return `${trimmed}/.well-known/openid-configuration`;
         }

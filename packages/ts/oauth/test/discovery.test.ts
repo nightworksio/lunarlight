@@ -25,6 +25,15 @@ describe('where metadata is published', () => {
         expect(server.url('https://i.example/')).toBe(
             'https://i.example/.well-known/oauth-authorization-server',
         );
+        expect(open.url('https://i.example/t//')).toBe(
+            'https://i.example/t/.well-known/openid-configuration',
+        );
+        expect(server.url('https://i.example/t///')).toBe(
+            'https://i.example/.well-known/oauth-authorization-server/t',
+        );
+        expect(server.url('https://i.example//')).toBe(
+            'https://i.example/.well-known/oauth-authorization-server',
+        );
         expect(kindOf(() => open.url('https://i.example/?a'))).toBe('bad_url');
         expect(kindOf(() => open.url('http://i.example'))).toBe('bad_url');
         expect(open.urlAllowingHttp('http://i.example')).toBe(
