@@ -1,0 +1,16 @@
+{
+  "component": "oauth",
+  "case": "discovery/read/refused/a-named-endpoint-of-another-type",
+  "input": {
+    "issuer": "https://server.example.com",
+    "status": 200,
+    "body": "{\"issuer\":\"https://server.example.com\",\"jwks_uri\":7}",
+    "endpoints": [
+      "jwks_uri"
+    ]
+  },
+  "expect": {
+    "error": "malformed",
+    "endpoint": "jwks_uri"
+  }
+}

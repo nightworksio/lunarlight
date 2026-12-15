@@ -1,0 +1,24 @@
+{
+  "component": "oauth",
+  "case": "discovery/read/allowing-http/named-endpoints-over-http",
+  "input": {
+    "issuer": "http://keycloak:8080/realms/test",
+    "status": 200,
+    "body": "{\"issuer\":\"http://keycloak:8080/realms/test\",\"jwks_uri\":\"http://keycloak:8080/realms/test/certs\",\"token_endpoint\":\"ftp://keycloak/token\"}",
+    "endpoints": [
+      "jwks_uri"
+    ],
+    "allowing_http": true
+  },
+  "expect": {
+    "ok": {
+      "issuer": "http://keycloak:8080/realms/test",
+      "endpoints": {
+        "jwks_uri": "http://keycloak:8080/realms/test/certs"
+      },
+      "supported": {},
+      "pkce": false,
+      "iss_parameter": false
+    }
+  }
+}

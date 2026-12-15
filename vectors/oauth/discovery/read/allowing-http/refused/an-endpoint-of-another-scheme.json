@@ -1,0 +1,15 @@
+{
+  "component": "oauth",
+  "case": "discovery/read/allowing-http/refused/an-endpoint-of-another-scheme",
+  "input": {
+    "issuer": "http://keycloak:8080/realms/test",
+    "status": 200,
+    "body": "{\"issuer\":\"http://keycloak:8080/realms/test\",\"jwks_uri\":\"http://keycloak:8080/realms/test/certs\",\"token_endpoint\":\"ftp://keycloak/token\"}",
+    "allowing_http": true
+  },
+  "expect": {
+    "error": "bad_url",
+    "endpoint": "token_endpoint",
+    "fault": "scheme"
+  }
+}

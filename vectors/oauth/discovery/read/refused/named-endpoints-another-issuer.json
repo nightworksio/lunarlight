@@ -1,0 +1,15 @@
+{
+  "component": "oauth",
+  "case": "discovery/read/refused/named-endpoints-another-issuer",
+  "input": {
+    "issuer": "https://server.example.com",
+    "status": 200,
+    "body": "{\"issuer\":\"https://other.example.com\",\"jwks_uri\":\"https://other.example.com/jwks\"}",
+    "endpoints": [
+      "jwks_uri"
+    ]
+  },
+  "expect": {
+    "error": "wrong_issuer"
+  }
+}

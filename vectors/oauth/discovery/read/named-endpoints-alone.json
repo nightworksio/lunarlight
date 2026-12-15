@@ -1,0 +1,27 @@
+{
+  "component": "oauth",
+  "case": "discovery/read/named-endpoints-alone",
+  "input": {
+    "issuer": "https://server.example.com",
+    "status": 200,
+    "body": "{\"issuer\":\"https://server.example.com\",\"authorization_endpoint\":\"http://server.example.com/authorize\",\"token_endpoint\":\"https://user@server.example.com/token\",\"jwks_uri\":\"https://server.example.com/jwks.json\",\"pushed_authorization_request_endpoint\":\"https://server.example.com/par\",\"scopes_supported\":[\"openid\"]}",
+    "endpoints": [
+      "jwks_uri"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "issuer": "https://server.example.com",
+      "endpoints": {
+        "jwks_uri": "https://server.example.com/jwks.json"
+      },
+      "supported": {
+        "scopes_supported": [
+          "openid"
+        ]
+      },
+      "pkce": false,
+      "iss_parameter": false
+    }
+  }
+}
