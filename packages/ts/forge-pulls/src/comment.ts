@@ -12,6 +12,7 @@ import {
     type End,
     at,
     atAny,
+    commentsAt,
     flag,
     items,
     maybe,
@@ -105,8 +106,9 @@ export class Note {
     }
 
     /**
-     * Whether GitLab's system wrote it, of something done to the issue or the merge request, such as
-     * a push or a label added, and not someone's comment: GitHub and Forgejo list no such comment.
+     * Whether GitLab's system wrote it, of something done to the issue or the merge request, such
+     * as a push or a label added, and not someone's comment: GitHub and Forgejo list no such
+     * comment.
      */
     system(): boolean {
         return this.#of.system;
@@ -114,9 +116,9 @@ export class Note {
 }
 
 /**
- * The comments one page of `forge`'s lists, oldest first, how many it lists, and where the listing
- * stands after it: Forgejo answers every comment in one page, as it pages none of them, and so it is
- * the last.
+ * The comments one page of `forge`'s lists, oldest first, how many it lists, and where the
+ * listing stands after it: Forgejo answers every comment in one page, as it pages none of them,
+ * and so it is the last.
  */
 function page(forge: Forge, body: string): readonly [readonly Note[], number, End] {
     const notes = items(root(body)).map((node) => Note.read(forge, node));
@@ -132,13 +134,7 @@ function page(forge: Forge, body: string): readonly [readonly Note[], number, En
  *   `MOST_NUMBER`
  */
 export function comments(repository: Repository, on: On): Listing<Note> {
-    const number = numbered(on.number);
     const size = String(pageSize(repository.api()));
-    const notes = on.pull ? 'merge_requests' : 'issues';
-    const tail = {
-        github: `/issues/${number}/comments?per_page=${size}`,
-        gitlab: `/${notes}/${number}/notes?sort=asc&order_by=created_at&per_page=${size}`,
-        forgejo: `/issues/${number}/comments`,
-    }[repository.forge()];
+    const tail = commentsAt(repository.forge(), on, numbered(on.number), size);
     return new Listing(repository.api(), repository.url() + tail, page);
 }
