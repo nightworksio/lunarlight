@@ -6,7 +6,9 @@
 //! In a build without `webhook-id-token` the vectors of an ID token and of
 //! the Bot Framework's are passed over, as a package then checks a token
 //! with its own code. A token whose vector says `screen` is screened first,
-//! with no keys, and refused by the screen where it would be.
+//! with no keys, and refused by the screen where it would be. The Bot
+//! Framework's key set of an `endorsement` vector is sorted by the channel
+//! its keys are endorsed for, and answers the ids of each kind.
 //! In a build with `webhook-sign`, every delivery a vector accepts as
 //! signed is signed again through the bridge, with each of its keys at the
 //! time it carries, and verified back to the same answer; the two schemes
@@ -26,7 +28,9 @@ use std::collections::BTreeSet;
 use crate::surface::secret::Secret;
 use crate::surface::webhook::{Verified, verify, verify_token};
 #[cfg(feature = "webhook-id-token")]
-use crate::surface::webhook::{check_bot_framework, check_id_token, screen_id_token};
+use crate::surface::webhook::{
+    bot_framework_endorsement, check_bot_framework, check_id_token, screen_id_token,
+};
 use crate::surface::{Failure, Step};
 use lunarlight_testkit::vectors::{answer_every, described};
 use serde_json::{Map, Value, json};
@@ -91,7 +95,15 @@ impl Lent {
 /// `input` with only the keys the bridge reads of a delivery, each
 /// credential in it lent to `lent`.
 fn delivery(input: &Value, lent: &mut Lent) -> String {
-    let fields = ["vendor", "scheme", "now", "method", "url"];
+    let fields = [
+        "vendor",
+        "scheme",
+        "now",
+        "tolerance",
+        "most_signatures",
+        "method",
+        "url",
+    ];
     let mut kept: Map<String, Value> = fields
         .iter()
         .filter_map(|field| Some(((*field).to_owned(), input.get(*field)?.clone())))
@@ -184,6 +196,18 @@ fn answer(input: &Value) -> Result<Verified, Failure> {
     once(input, verify(&request, &body, &lent.handles())?)
 }
 
+/// The ids of the keys of an `endorsement` vector's set endorsed for its
+/// channel and passed over, or the kind of the refusal.
+#[cfg(feature = "webhook-id-token")]
+fn endorsement(given: &Value) -> Value {
+    let jwks = given["jwks"].to_string();
+    let channel = given["channel"].as_str().unwrap();
+    match bot_framework_endorsement(jwks.as_bytes(), channel) {
+        Ok(named) => json!({ "ok": serde_json::from_str::<Value>(&named).unwrap() }),
+        Err(failure) => json!({ "error": failure.kind }),
+    }
+}
+
 fn proven(verified: &Verified) -> Value {
     let proven: Value = serde_json::from_str(&verified.proven()).unwrap();
     json!({ "proof": proven["proof"], "id": proven["id"] })
@@ -214,6 +238,11 @@ fn every_webhook_vector_is_answered_through_the_bridge() {
                 Ok(written) => json!({ "ok": signed::json(&written) }),
                 Err(failure) => json!({ "error": failure.kind }),
             };
+            return (vector["expect"].take(), answer);
+        }
+        #[cfg(feature = "webhook-id-token")]
+        if let Some(given) = vector["input"].get("endorsement") {
+            let answer = endorsement(given);
             return (vector["expect"].take(), answer);
         }
         let answer = match answer(&vector["input"]) {
