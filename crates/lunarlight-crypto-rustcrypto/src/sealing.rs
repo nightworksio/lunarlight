@@ -1,16 +1,18 @@
 //! Values sealed and opened in pure Rust, in the form every implementation
-//! of the port writes, with AES-256-GCM or ChaCha20-Poly1305.
+//! of the port writes, with AES-256-GCM or ChaCha20-Poly1305: with
+//! ChaCha20-Poly1305 alone where the build turns on `chacha20-poly1305`
+//! and not `seal`, which leaves AES out.
 
+#[cfg(feature = "seal")]
 use std::future::{Future, ready};
 
-use aes_gcm::aead::inout::InOutBuf;
-use aes_gcm::aead::{Nonce, Tag};
-use aes_gcm::{AeadInOut, Aes256Gcm, KeyInit};
-use chacha20poly1305::ChaCha20Poly1305;
+#[cfg(feature = "seal")]
+use aes_gcm::Aes256Gcm;
+use chacha20poly1305::aead::inout::InOutBuf;
+use chacha20poly1305::aead::{Nonce, Tag};
+use chacha20poly1305::{AeadInOut, ChaCha20Poly1305, KeyInit};
 use hkdf::Hkdf;
-use lunarlight_crypto::{
-    Cipher, CryptoError, NONCE_LENGTH, Sealer, Sealing, SharedKey, TAG_LENGTH,
-};
+use lunarlight_crypto::{Cipher, CryptoError, NONCE_LENGTH, Sealing, SharedKey, TAG_LENGTH};
 use lunarlight_rand::Random;
 use lunarlight_secret::Secret;
 use sha2::Sha256;
@@ -56,10 +58,14 @@ fn opened_with<C: AeadInOut + KeyInit>(
     Some(Secret::new(std::mem::take(&mut *held)))
 }
 
-/// What `sealed` holds, opened with the cipher `sealing` names.
+/// What `sealed` holds, opened with the cipher `sealing` names: nothing
+/// sealed with AES-256-GCM in a build without `seal`.
 fn opened(key: &SharedKey, sealing: Sealing<'_>, sealed: &[u8]) -> Option<Secret<Vec<u8>>> {
     match sealing.cipher {
+        #[cfg(feature = "seal")]
         Cipher::Aes256Gcm => opened_with::<Aes256Gcm>(key, sealing, sealed),
+        #[cfg(not(feature = "seal"))]
+        Cipher::Aes256Gcm => None,
         Cipher::ChaCha20Poly1305 => opened_with::<ChaCha20Poly1305>(key, sealing, sealed),
     }
 }
@@ -91,30 +97,39 @@ fn sealed_with<C: AeadInOut + KeyInit>(
 
 impl<R: Random> RustCrypto<R> {
     /// `plain` sealed under `key` as `sealing` says, with a fresh nonce,
-    /// with the cipher it names.
+    /// with the cipher it names: nothing with AES-256-GCM in a build
+    /// without `seal`, which draws no nonce for it.
     fn seal_in_place(
         &self,
         key: &SharedKey,
         sealing: Sealing<'_>,
         plain: &[u8],
     ) -> Option<Vec<u8>> {
+        #[cfg(not(feature = "seal"))]
+        if sealing.cipher == Cipher::Aes256Gcm {
+            return None;
+        }
         let mut nonce = [0; NONCE_LENGTH];
         self.random.fill(&mut nonce).ok()?;
         match sealing.cipher {
+            #[cfg(feature = "seal")]
             Cipher::Aes256Gcm => sealed_with::<Aes256Gcm>(key, sealing, &nonce, plain),
+            #[cfg(not(feature = "seal"))]
+            Cipher::Aes256Gcm => None,
             Cipher::ChaCha20Poly1305 => {
                 sealed_with::<ChaCha20Poly1305>(key, sealing, &nonce, plain)
             }
         }
     }
 
-    /// `plain` sealed under `key` as `sealing` says, as [`Sealer::seal`]
+    /// `plain` sealed under `key` as `sealing` says, as [`Sealer::seal`](lunarlight_crypto::Sealer::seal)
     /// answers it, at once.
     ///
     /// # Errors
     ///
-    /// As [`Sealer::seal`]: where the source of random bytes has none for
-    /// the nonce.
+    /// As [`Sealer::seal`](lunarlight_crypto::Sealer::seal): where the source of random bytes has none for
+    /// the nonce, and in a build without `seal`, where the cipher is
+    /// AES-256-GCM.
     pub fn sealed(
         &self,
         key: &SharedKey,
@@ -128,11 +143,12 @@ impl<R: Random> RustCrypto<R> {
     }
 
     /// What `sealed` holds, sealed under `key` as `sealing` says, as
-    /// [`Sealer::open`] answers it, at once.
+    /// [`Sealer::open`](lunarlight_crypto::Sealer::open) answers it, at once.
     ///
     /// # Errors
     ///
-    /// As [`Sealer::open`].
+    /// As [`Sealer::open`](lunarlight_crypto::Sealer::open), and in a build without `seal`, where the cipher
+    /// is AES-256-GCM.
     pub fn opened(
         &self,
         key: &SharedKey,
@@ -145,7 +161,8 @@ impl<R: Random> RustCrypto<R> {
     }
 }
 
-impl<R: Random> Sealer for RustCrypto<R> {
+#[cfg(feature = "seal")]
+impl<R: Random> lunarlight_crypto::Sealer for RustCrypto<R> {
     fn seal(
         &self,
         key: &SharedKey,
@@ -165,5 +182,7 @@ impl<R: Random> Sealer for RustCrypto<R> {
     }
 }
 
+// The tests seal with both ciphers.
 #[cfg(test)]
+#[cfg(feature = "seal")]
 mod tests;

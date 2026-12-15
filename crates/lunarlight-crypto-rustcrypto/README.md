@@ -85,6 +85,12 @@ the last four a build without it does not carry out at all. A build
 that turns one off leaves its arithmetic out, and answers its algorithms
 as
 `CryptoError::Unsupported`.
+`chacha20-poly1305`, which `seal` turns on, carries
+`RustCrypto::sealed` and `RustCrypto::opened` with that cipher
+alone, for a build that has AES-256-GCM elsewhere: without `seal` they
+seal nothing with AES-256-GCM and open nothing sealed with it, and the
+`Sealer` port, which carries both, is not
+carried out.
 HMAC is always there. `sha1`, which checks RSA over SHA-1, is off unless
 a build opts in: SHA-1's collisions are within reach, and what still
 needs it is a TPM's attestation.

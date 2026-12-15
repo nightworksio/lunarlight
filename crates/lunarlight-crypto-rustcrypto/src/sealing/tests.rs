@@ -1,3 +1,4 @@
+use lunarlight_crypto::Sealer as _;
 use lunarlight_secret::Secret;
 use lunarlight_testkit::vectors::{hex, unhex};
 use lunarlight_testkit::{FakeRandom, answered};

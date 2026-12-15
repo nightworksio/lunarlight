@@ -40,7 +40,11 @@ sha1 = ["dep:sha1", "rsa"]
 # messages in it (RFC 8291), and opened again.
 push = ["dep:aes-gcm", "dep:hkdf", "ecdh"]
 # Sealing and opening values, with AES-256-GCM or ChaCha20-Poly1305.
-seal = ["dep:aes-gcm", "dep:chacha20poly1305", "dep:hkdf", "dep:lunarlight-secret", "dep:zeroize"]
+seal = ["chacha20-poly1305", "dep:aes-gcm"]
+# Sealing and opening values with ChaCha20-Poly1305 alone, for a build that
+# has AES-256-GCM from elsewhere, such as a host's WebCrypto, and carries
+# no AES of its own.
+chacha20-poly1305 = ["dep:chacha20poly1305", "dep:hkdf", "dep:lunarlight-secret", "dep:zeroize"]
 # Sealing values in libsodium's sealed box, and opening them.
 sealed-box = [
   "dep:blake2",
