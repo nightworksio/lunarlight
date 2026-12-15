@@ -25,7 +25,9 @@
 //!   connection or a request is waited for, which is more than no time,
 //!   `lunarlight_clock`'s, which every adapter holds its timers to,
 //!   [`Proxy`], with [`ProxyCredentials`], whether a proxy reached in the
-//!   clear may be told who asks, which it is not by default, [`Roots`],
+//!   clear may be told who asks, which it is not by default, and
+//!   [`Policy::proxy_at`], a proxy's URL read as that says, a [`ProxyAt`]
+//!   or a [`NotAProxy`] with the [`ProxyFault`] that says why, [`Roots`],
 //!   [`Pin`],
 //!   [`Identity`], the certificate a client shows,
 //!   [`Hosts`], the only hosts it may lead to, and [`SpecialUse`], whether a
@@ -80,6 +82,7 @@ mod pin;
 mod policy;
 #[cfg(feature = "problem")]
 mod problem;
+mod proxy;
 mod redirect;
 mod resolver;
 #[cfg(test)]
@@ -95,5 +98,6 @@ pub use lunarlight_clock::{NoTimeout, Timeout};
 pub use origins::{NotAnOrigin, Origins};
 pub use pin::Pin;
 pub use policy::{Outward, Policy, Proxy, ProxyCredentials, Roots, SpecialUse};
+pub use proxy::{NotAProxy, ProxyAt, ProxyFault};
 pub use resolver::{DynResolver, Resolver, Unresolved};
 pub use tunnel::{OPENED, Refused, Tunnel, Tunnels};
