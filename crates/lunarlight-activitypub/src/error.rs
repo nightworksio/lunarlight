@@ -169,6 +169,7 @@ impl fmt::Display for Kind {
 pub struct Error {
     kind: Kind,
     status: Option<u16>,
+    most: Option<usize>,
     signature: Option<SignatureError>,
 }
 
@@ -178,7 +179,17 @@ impl Error {
         Self {
             kind,
             status: None,
+            most: None,
             signature: None,
+        }
+    }
+
+    /// A server's answer longer than was read: [`Kind::TooLarge`], naming
+    /// `most`, the most bytes of it that were read, the limit that held.
+    pub(crate) fn too_large(most: usize) -> Self {
+        Self {
+            most: Some(most),
+            ..Self::new(Kind::TooLarge)
         }
     }
 
@@ -214,6 +225,14 @@ impl Error {
         self.status
     }
 
+    /// The most bytes of a server's answer that were read, where it was
+    /// longer: the limit that held as the client read it, which may be less
+    /// than the request asked for where an egress policy reads less.
+    #[must_use]
+    pub const fn most(&self) -> Option<usize> {
+        self.most
+    }
+
     /// Why the signature was refused, or could not be made or checked,
     /// where that is the reason.
     #[must_use]
@@ -243,14 +262,17 @@ impl From<Refused> for Error {
     }
 }
 
-/// The reason, then the status or the signature's refusal where there is
-/// one.
+/// The reason, then the most bytes read of an answer too long, the status
+/// or the signature's refusal where there is one.
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         if let Some(signature) = &self.signature {
             return write!(f, "{}: {signature}", self.kind);
         }
         fmt::Display::fmt(&self.kind, f)?;
+        if let Some(most) = self.most {
+            write!(f, ", which is {most} bytes")?;
+        }
         if let Some(status) = self.status {
             write!(f, " ({status})")?;
         }

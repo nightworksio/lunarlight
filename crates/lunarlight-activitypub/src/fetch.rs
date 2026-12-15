@@ -37,7 +37,8 @@ pub fn fetch(id: &str, rules: &Rules, agent: &str) -> Result<Request, Error> {
 ///
 /// [`Kind::Status`] where the server did not answer with a success,
 /// [`Kind::NotActivityJson`] where it answered another media type, and
-/// [`Kind::TooLarge`] where the body was longer than the request read. Its
+/// [`Kind::TooLarge`] where the body was longer than was read, naming the
+/// limit that held. Its
 /// `Content-Type` is read as `rules` say.
 pub fn answered<'r>(response: &'r Response, rules: &Rules) -> Result<&'r [u8], Error> {
     if !response.succeeded() {
@@ -50,7 +51,10 @@ pub fn answered<'r>(response: &'r Response, rules: &Rules) -> Result<&'r [u8], E
     if !is_activity_json(content_type.as_deref(), rules.media) {
         return Err(Kind::NotActivityJson.into());
     }
-    response.body.as_deref().ok_or(Kind::TooLarge.into())
+    response
+        .body
+        .as_deref()
+        .ok_or_else(|| Error::too_large(response.most))
 }
 
 #[cfg(test)]
@@ -112,10 +116,13 @@ mod tests {
             Err("not_activity_json")
         );
         let long = Response::new(200, typed("application/activity+json"), "{}").within(1);
+        let error = answered(&long, &Rules::new()).unwrap_err();
+        assert_eq!((error.kind(), error.most()), ("too_large", Some(1)));
         assert_eq!(
-            answered(&long, &Rules::new()).map_err(|e| e.kind()),
-            Err("too_large")
+            error.to_string(),
+            "the document is longer than is read, which is 1 bytes"
         );
+        assert_eq!(Error::from(Kind::TooLarge).most(), None);
         let unquoted = Response::new(
             200,
             typed("application/ld+json; profile=https://www.w3.org/ns/activitystreams"),
