@@ -113,6 +113,22 @@ pub(crate) struct Changed {
     revision: Option<String>,
 }
 
+impl Changing {
+    /// The change the case names.
+    fn change(&self) -> Change {
+        self.files
+            .iter()
+            .fold(Change::new(&self.message), |change, file| {
+                match (&file.create, &file.update, &file.delete) {
+                    (Some(path), None, None) => change.create(path, file.bytes()),
+                    (None, Some(path), None) => change.update(path, file.bytes(), file.revision()),
+                    (None, None, Some(path)) => change.delete(path, file.revision()),
+                    _ => panic!("a file is created, updated or deleted"),
+                }
+            })
+    }
+}
+
 impl Changed {
     fn bytes(&self) -> Vec<u8> {
         match (&self.content, &self.base64) {
@@ -144,6 +160,7 @@ pub(crate) enum Call {
     CommentOnPull(Commented),
     File(Placed),
     CommitFiles(Changing),
+    CreateOrphanBranch(Changing),
     Branch(String),
     CreateBranch(Branching),
     Tree(Treed),
@@ -460,26 +477,14 @@ pub(crate) fn flow(repository: &Repository, call: Call) -> Result<Made, Error> {
             comment,
         ),
         Call::File(placed) => got(repository.file(&placed.branch, &placed.path)?, file),
-        Call::CommitFiles(changing) => {
-            let change =
-                changing
-                    .files
-                    .iter()
-                    .fold(Change::new(&changing.message), |change, file| {
-                        match (&file.create, &file.update, &file.delete) {
-                            (Some(path), None, None) => change.create(path, file.bytes()),
-                            (None, Some(path), None) => {
-                                change.update(path, file.bytes(), file.revision())
-                            }
-                            (None, None, Some(path)) => change.delete(path, file.revision()),
-                            _ => panic!("a file is created, updated or deleted"),
-                        }
-                    });
-            made(
-                repository.commit_files(&changing.branch, &change)?,
-                committed,
-            )
-        }
+        Call::CommitFiles(changing) => made(
+            repository.commit_files(&changing.branch, &changing.change())?,
+            committed,
+        ),
+        Call::CreateOrphanBranch(changing) => made(
+            repository.create_orphan_branch(&changing.branch, &changing.change())?,
+            committed,
+        ),
         Call::Branch(name) => got(repository.branch(&name)?, branch),
         Call::CreateBranch(branching) => made(
             repository.create_branch(&branching.name, &branching.from)?,

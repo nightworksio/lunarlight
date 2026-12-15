@@ -100,7 +100,8 @@
 //!   for the root.
 //! - `commit_files` `{ "branch", "message", "files" }`, each file `{
 //!   "create" }`, `{ "update", "revision" }` or `{ "delete", "revision" }`
-//!   with its path, and what it holds as `content`, a text, or `base64`.
+//!   with its path, and what it holds as `content`, a text, or `base64`;
+//!   `create_orphan_branch` the same, its `branch` the one it makes.
 //! - `checks`: a commit's sha; `required_checks`: a branch's name;
 //!   `keep_comment` `{ "issue" }` or `{ "pull" }` with its number, and `{
 //!   "by", "marker", "body" }`, `by` the login of its author.

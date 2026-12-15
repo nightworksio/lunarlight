@@ -28,6 +28,10 @@ use crate::error::{Error, Kind};
 use crate::issue::blank;
 use crate::repository::{MOST_NAME, Repository, queried, segment};
 
+mod orphan;
+
+pub use orphan::Orphaning;
+
 /// The most bytes of a file's path read: as long a path as git and the
 /// file systems it checks out to take.
 pub const MOST_FILE_PATH: usize = 4096;
@@ -789,24 +793,7 @@ impl Repository {
     /// writes no file; and [`Kind::TooMany`] where it writes more than
     /// [`MOST_CHANGED`] files or one twice.
     pub fn commit_files(&self, branch: &str, change: &Change) -> Result<Committing, Error> {
-        segment(branch)?;
-        let (Some(first), false) = (change.files.first(), blank(&change.message)) else {
-            return Err(Error::new(Kind::Empty));
-        };
-        if change.files.len() > MOST_CHANGED {
-            return Err(Error::new(Kind::TooMany));
-        }
-        let mut paths = std::collections::BTreeSet::new();
-        for file in &change.files {
-            if !paths.insert(checked_path(file.path())?) {
-                return Err(Error::new(Kind::TooMany));
-            }
-            if let Some(revision) = file.revision()
-                && (revision.0.is_empty() || revision.0.len() > MOST_NAME)
-            {
-                return Err(Error::new(Kind::BadName));
-            }
-        }
+        let first = checked_change(branch, change)?;
         Ok(Committing {
             first: self.whole(branch, change, first),
             repository: self.clone(),
@@ -875,6 +862,34 @@ impl Repository {
             }
         }
     }
+}
+
+/// The first file `change` writes on `branch`, where a forge is asked to
+/// write it there.
+///
+/// # Errors
+///
+/// As [`Repository::commit_files`] says.
+fn checked_change<'c>(branch: &str, change: &'c Change) -> Result<&'c Changed, Error> {
+    segment(branch)?;
+    let (Some(first), false) = (change.files.first(), blank(&change.message)) else {
+        return Err(Error::new(Kind::Empty));
+    };
+    if change.files.len() > MOST_CHANGED {
+        return Err(Error::new(Kind::TooMany));
+    }
+    let mut paths = std::collections::BTreeSet::new();
+    for file in &change.files {
+        if !paths.insert(checked_path(file.path())?) {
+            return Err(Error::new(Kind::TooMany));
+        }
+        if let Some(revision) = file.revision()
+            && (revision.0.is_empty() || revision.0.len() > MOST_NAME)
+        {
+            return Err(Error::new(Kind::BadName));
+        }
+    }
+    Ok(first)
 }
 
 /// The object of `members`, each a name and a text.

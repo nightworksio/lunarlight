@@ -59,7 +59,9 @@
 //!   [`Change`] of one file or several as one commit, each file made only
 //!   where none is and replaced or removed only at the revision it names,
 //!   which is the compare-and-set; a [`Branch`] read, or made from a
-//!   commit; and the [`Entry`]s of a tree, however deep, as a [`List`].
+//!   commit, or by [`Orphaning`] with no history, its first commit a
+//!   change of files each made where none is; and the [`Entry`]s of a
+//!   tree, however deep, as a [`List`].
 //! - What CI said: [`Checking`] lists a commit's [`Check`]s, GitHub's check
 //!   runs and every forge's statuses, each read into one [`CheckState`];
 //!   [`Requiring`] reads what a branch [`Required`] of them, GitHub's
@@ -315,7 +317,8 @@ pub use event::{
     ReleaseEvent, WorkflowRun,
 };
 pub use file::{
-    Change, Committed, Committing, File, MOST_CHANGED, MOST_FILE_PATH, ReadFile, Revision,
+    Change, Committed, Committing, File, MOST_CHANGED, MOST_FILE_PATH, Orphaning, ReadFile,
+    Revision,
 };
 pub use gesture::{LabelEvent, PushRecord};
 pub use graphql::{GRAPHQL_RATE_LIMITED, GRAPHQL_RATE_LIMITED_AT};

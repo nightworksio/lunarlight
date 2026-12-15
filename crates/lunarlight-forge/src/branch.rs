@@ -13,7 +13,7 @@ use crate::repository::{Repository, queried, segment};
 use crate::single::{Create, Get};
 
 /// What a branch is named under, as a reference.
-const HEADS: &str = "refs/heads/";
+pub(crate) const HEADS: &str = "refs/heads/";
 
 /// A branch, as any of the forges describes it.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]

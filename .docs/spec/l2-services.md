@@ -640,6 +640,19 @@ whose work is another service's requests and answers; the others are in
   listed and read. One directory is listed with each blob's size. A file
   is read at any reference with its ETag, or as its bytes alone, asked
   again only where they changed.
+- `create_orphan_branch` makes a branch with no history, its first commit
+  a `Change` of files each made where none is, so none of the
+  repository's other files or workflows ride on it. GitHub makes it
+  through its Git data API, the blobs, a tree of them alone, a commit with
+  no parent and the reference at it, and refuses a reference that is
+  there (`422`), which is `conflict`, so of two that make one branch one
+  alone makes it; it makes no reference in a repository that holds no
+  commit. GitLab and Forgejo make a new branch only from a commit, so they
+  make one with no history only in a repository that holds none
+  (GitLab's `empty_repo`, Forgejo's `empty`, read first), through
+  GitLab's commits API and Forgejo's contents API; in any other it is
+  `unsupported`. A change that replaces or removes a file is `conflict`
+  before anything is sent. `vectors/forge/flow/`, `request/`.
 - Administration of repositories and owners: an app's installations and
   an app by slug, a GitLab namespace's kind, an account's access as one
   `AccessLevel`, a GitLab token's scopes, GitHub's workflow and Actions
