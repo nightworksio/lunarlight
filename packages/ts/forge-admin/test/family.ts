@@ -1,0 +1,35 @@
+// The family of calls this package answers among the vectors of `vectors/forge/`, as the core's
+// `test/families.ts` reads it: the calls of administration and owners.
+
+import type { Family } from '../../forge/test/families.ts';
+
+/**
+ * The calls of administration and owners: the calls this package answers, and the words its
+ * vectors' names hold.
+ */
+export const admin: Family = {
+    name: 'admin',
+    words: [
+        '-installations-',
+        '-app-by-slug-',
+        '-secret',
+        '-hooks-',
+        '-hook-',
+        '-integrations-',
+        '-token-self-',
+        '-variables-',
+        '-variable-',
+        '-permission-',
+        '-user-id-',
+        '-teams-',
+        '-team-members-',
+        '-namespace-',
+        '-workflow-permissions-',
+        '-actions-permissions-',
+        '-selected-actions-',
+        '-repositories-',
+        '-custom-properties-',
+    ],
+    calls: [],
+    done: false,
+};

@@ -1,0 +1,31 @@
+{
+  "name": "@nightworksio/lunarlight-forge-admin",
+  "description": "GitHub's, GitLab's and Forgejo's administration past what @nightworksio/lunarlight-forge reads: an app's installations, CI secrets, webhooks, access levels, teams, a namespace's kind and what workflows are allowed",
+  "version": "0.0.0",
+  "private": true,
+  "license": "LicenseRef-Hippocratic-3.0",
+  "author": "NightWorksIO",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nightworksio/lunarlight.git",
+    "directory": "packages/ts/forge-admin"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p .",
+    "vectors": "vitest run --root .. forge-admin/test/vectors.test.ts"
+  },
+  "dependencies": {
+    "@nightworksio/lunarlight-forge": "workspace:^"
+  }
+}
