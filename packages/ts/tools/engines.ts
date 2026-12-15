@@ -31,6 +31,7 @@ interface Learned {
     keepUntil(value: string, name: string | undefined, expires: number): void;
     sent(text: string, values: string[], names: Names, expires?: (number | undefined)[]): void;
     crowded(): number | undefined;
+    many(): number;
     redactor(): Redactor;
 }
 
@@ -284,6 +285,8 @@ function learning(Made: NonNullable<Engines['Learned']>, input: Fields): unknown
                 return null;
             case 'crowded':
                 return learned.crowded() ?? null;
+            case 'many':
+                return learned.many();
             case 'text':
                 return json(learned.redactor().text(text(held)));
             default:

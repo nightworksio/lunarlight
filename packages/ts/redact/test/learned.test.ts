@@ -176,3 +176,13 @@ test('the expiry a value is remembered by is the latest it was kept with', () =>
     clock.set(new Date('1970-01-01T07:00:01Z'));
     expect(learned.redactor().text(SECRET)).toBe(SECRET);
 });
+
+test('a learner says how many values are many, before and past them', () => {
+    expect(new Learned(8).many()).toBe(Learned.CROWDED);
+    const learned = new Learned(8).crowdedPast(1);
+    expect(learned.many()).toBe(1);
+    learned.keep(new Secret('another value'));
+    learned.keep(new Secret('a third value'));
+    expect(learned.crowded()).toBe(2);
+    expect(learned.many()).toBe(1);
+});

@@ -106,7 +106,8 @@ new Alike().difference(recorded, taken)?.pointers; // ['/body/id'], or nothing
   whose value was learned with one, is held `margin` past it however often it
   is sent. Through a `Clock` a value is let go once it can no longer
   be valid, and never before; without one every value is held for good. Past
-  `crowdedPast` (`Learned.CROWDED`, 4 096) values, `crowded()` says how many once.
+  `crowdedPast` (`Learned.CROWDED`, 4 096) values, `crowded()` says how many once,
+  and `many()` says that count, for a caller to warn as it nears it.
   A time past the last one the Rust crate's clock holds, the year 9999, is for
   good.
 - `Alike` says whether a recorded JSON value holds what is taken again, holding

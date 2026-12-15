@@ -365,6 +365,8 @@ function learning(input: Fields): unknown {
                 return null;
             case 'crowded':
                 return learned.crowded() ?? null;
+            case 'many':
+                return learned.many();
             case 'text':
                 return texted(learned.redactor(), text(held));
             default:

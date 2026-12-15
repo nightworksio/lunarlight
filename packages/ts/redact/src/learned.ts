@@ -181,6 +181,15 @@ export class Learned {
         }
     }
 
+    /**
+     * How many values are many: {@link Learned.CROWDED}, or what {@link Learned.crowdedPast} set. A
+     * caller that reads its own count of what it handed over warns as it nears this, before
+     * {@link Learned.crowded} says it is past.
+     */
+    many(): number {
+        return this.#many;
+    }
+
     /** How many values are held, where more are held than are many, told once each time it becomes so. */
     crowded(): number | undefined {
         this.#prune();
