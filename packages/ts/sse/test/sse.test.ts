@@ -157,6 +157,15 @@ test('each reason says what it means with its limit', () => {
             new Parser(new Limits().held(6)).feed(utf8('data: 123456'), []);
         }),
     ).toBe('the stream asks to hold more than 6 bytes');
+    expect(new SseError('line_too_long', 1).message).toBe(
+        'the stream has a line longer than 1 byte',
+    );
+    expect(new SseError('event_too_large', 1).message).toBe(
+        'the stream has an event larger than 1 byte',
+    );
+    expect(new SseError('held_too_much', 1).message).toBe(
+        'the stream asks to hold more than 1 byte',
+    );
     expect(said(() => new Frame().id('\n'))).toBe('the id holds a line break');
     expect(said(() => new Frame().id('\0'))).toBe('the id holds NUL');
     expect(said(() => Reconnect.resuming('7 '))).toBe('the id cannot be sent back in a header');
