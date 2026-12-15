@@ -20,6 +20,8 @@
 //!   `limits`, `{ "title", "first", "rest", "message", "parts",
 //!   "markdown_bytes" }`, each of which may be left out, and is then the
 //!   vendor's own; and `single`, whether each post is cut to one message.
+//!   The keys a target, its limits and a post may have past these are
+//!   written at the head of `vectors/common.rs`.
 //!
 //! The kinds:
 //!
@@ -29,7 +31,8 @@
 //!   "role" }` with the vendor's id and perhaps `name`, each of which may
 //!   be left out. It may
 //!   have `posted`, the id the vendor answered each message with, in
-//!   order, `null` for one it answered with none. `expect` is `{ "ok": {
+//!   order, `null` for one it answered with none, and `keys`, as
+//!   `vectors/posting.rs` says. `expect` is `{ "ok": {
 //!   "title", "requests" } }`: the title as it is posted, and the request
 //!   for each message, each written with the ids of those before it, as `{
 //!   "method", "url", "headers", "body", "repeatable" }`, each header as
@@ -40,13 +43,14 @@
 //!   `lunarlight_markdown` names, where the Markdown is not read.
 //! - `answer/<vendor>/…`: `input` is `{ "target", "status", "headers",
 //!   "body" }`, the headers as pairs and the body a text or `null`, one
-//!   longer than a request reads. `expect` is `{ "ok": { "id", "permalink"
-//!   } }`, each `null` where there is none; a refusal names `status`, and
-//!   `code` and `wait_ms` where it has them.
+//!   longer than a request reads. `expect` is `{ "ok": { "id", "permalink",
+//!   "thread" } }`, each `null` where there is none; a refusal names
+//!   `status`, and `code` and `wait_ms` where it has them.
 //! - `act/<vendor>/…`: `input` is `{ "target", "act", "message" }`, the
 //!   act `edit`, `delete`, `pin` or `unpin` done to the message whose id
 //!   the vendor gave as `message`, and for `edit` the `post` as it reads
-//!   now and the `index` of the message in it, 0 where it is left out.
+//!   now and the `index` of the message in it, 0 where it is left out,
+//!   and `thread` and `edit_key` as `vectors/acting.rs` says.
 //!   `expect` is `{ "ok": <request> }`, the request written as a `post/`
 //!   case writes each, its body `null` where it has none.
 //! - `done/<vendor>/…`: `input` is `{ "target", "act", "status",
@@ -56,13 +60,16 @@
 //! - `whoami/<vendor>/…`: `input` is `{ "target" }` and `expect` the
 //!   request that asks who the target posts as; or `{ "target", "status",
 //!   "headers", "body" }`, its answer, and `expect` `{ "ok": { "account" }
-//!   }`, the account's id.
+//!   }`, the account's id, with `scopes` and `enterprise_install` as
+//!   `vectors/reading.rs` says.
 //! - `history/<vendor>/…`: `input` is `{ "target", "account" }`, the
 //!   account's id, with `cursor` where the page is a later one, and
 //!   `expect` the request for the page; or `{ "target", "account",
 //!   "status", "headers", "body" }`, its answer, and `expect` `{ "ok": {
 //!   "found", "next" } }`, each message found as `{ "id", "permalink",
-//!   "marker", "pinned", "replies_to" }`, each `null` where there is none.
+//!   "marker", "pinned", "replies_to" }`, each `null` where there is none,
+//!   and `route`, `crossposted`, `system` and `thread` as
+//!   `vectors/reading.rs` says.
 //! - `pins/<vendor>/…`: `input` is `{ "target" }` and `expect` the request
 //!   that reads the room's pins; or `{ "target", "status", "headers",
 //!   "body" }`, its answer, and `expect` `{ "ok": { "pinned" } }`, the ids
@@ -77,13 +84,19 @@
 //!   delivery is checked as `lunarlight-webhook` checks one, at `now`, and
 //!   `expect` is `{ "error" }`, its refusal's name, or `{ "ok": {
 //!   "read", "acknowledgement" } }`: each interaction read, `{ "kind" }`,
-//!   `ping`, `other`, or `command` with `name`, `text`, `options`, `place`,
-//!   `user`, `reply` and `service`, or `press` with `action`, `value`,
-//!   `message`, `place`, `user`, `reply` and `service`, `reply` naming the
-//!   service the answer goes to; and the body it is answered with at once.
+//!   `ping`, `other`, `command` with `name`, `text`, `options`, `place`,
+//!   `user`, `reply` and `service`, `press` with `action`, `value`,
+//!   `message`, `place`, `user`, `reply` and `service`, or `completing`,
+//!   `reply` naming the service the answer goes to; and the body it is
+//!   answered with at once. A command and a press also name `workspace`,
+//!   `enterprise`, `parent`, `roles`, `member` and `interaction`, a
+//!   command `replies_to`, `thread` and `at`, each `null` where the
+//!   service names none, and a delivery may name `gateway`, all as
+//!   `vectors/inbound.rs` says.
 //! - `reply/<vendor>/…`: `input` is a delivery, as `interaction/` has it,
 //!   with `target` and `markdown`, and `expect` the requests that answer
-//!   its first interaction with the Markdown, seen as `seen` says.
+//!   its first interaction with the Markdown, seen as `seen` says, with
+//!   `buttons` where the answer carries them.
 //!
 //! A request past these kinds is a call, a case under `call/<vendor>/…`,
 //! whose `input` names it as `call`. What it is asked with and what it
