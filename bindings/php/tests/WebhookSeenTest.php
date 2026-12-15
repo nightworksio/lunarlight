@@ -7,8 +7,11 @@ namespace Lunarlight\Native\Tests;
 use ArrayObject;
 use DateTimeImmutable;
 use DateTimeZone;
+use Lunarlight\Native\Webhook\Key;
+use Lunarlight\Native\Webhook\Scheme;
 use Lunarlight\Native\Webhook\Verified;
 use Lunarlight\Native\Webhook\Verifier;
+use Lunarlight\Tests\Support\Stopped;
 use Lunarlight\Webhook\Proof;
 use Lunarlight\Webhook\Reason;
 use Lunarlight\Webhook\Refused;
@@ -155,6 +158,47 @@ final class WebhookSeenTest extends TestCase
         self::delivery()->once($store, $until);
         self::assertInstanceOf(DateTimeImmutable::class, $store->until);
         self::assertSame($until->format('Y-m-d\TH:i:s.u e'), $store->until->format('Y-m-d\TH:i:s.u e'));
+    }
+
+    /**
+     * A delivery whose signed time is accepted past the date the caller gave is remembered as long
+     * as it is accepted, and the store is handed that later date, not the caller's.
+     */
+    public function testAStoreIsHandedTheLaterDateADeliveryIsAcceptedUntil(): void
+    {
+        $store = new class implements Seen {
+            public ?DateTimeImmutable $until = null;
+
+            public function insert(string $id, DateTimeImmutable $until): bool
+            {
+                $this->until = $until;
+
+                return true;
+            }
+
+            public function release(string $id): void {}
+        };
+        // Signed at 2027-01-15T08:00:00Z, the instant the clock and the caller give, and accepted
+        // for the scheme's tolerance after it.
+        $now = new DateTimeImmutable('2027-01-15T08:00:00Z');
+        $verified = new Verifier(
+            Scheme::vendor('standard_webhooks'),
+            new Key('whsec_YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFh'),
+        )->verify(
+            [
+                'webhook-id' => 'msg_1',
+                'webhook-timestamp' => '1800000000',
+                'webhook-signature' => 'v1,iGnRt2Gy8HoG/be515ehrbOBjaHBV55CR1a03bDGk9U=',
+            ],
+            '{"event":"order.paid","id":42,"name":"Zoë"}',
+            null,
+            new Stopped($now),
+        );
+        self::assertInstanceOf(DateTimeImmutable::class, $verified->until);
+        self::assertGreaterThan($now, $verified->until);
+        $verified->once($store, $now);
+        self::assertInstanceOf(DateTimeImmutable::class, $store->until);
+        self::assertEquals($verified->until, $store->until);
     }
 
     public function testWhatIsNoStoreIsRefusedAsPhpRefusesIt(): void
