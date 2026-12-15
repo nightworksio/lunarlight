@@ -489,7 +489,7 @@ impl Target {
     /// event, a Mastodon status.
     pub(crate) fn found(&self, account: &Account, message: &Node<'_>) -> Option<Found> {
         match (&self.way, self.vendor) {
-            (Way::Api { .. }, Vendor::Slack) => self.slack_found(account, message),
+            (Way::Api { place, .. }, Vendor::Slack) => self.slack_found(account, message, place),
             (Way::Api { .. }, Vendor::Discord) => self.discord_found(account, message),
             (Way::Api { place, .. }, Vendor::Matrix) => self.matrix_found(account, message, place),
             (Way::Server { .. }, Vendor::Mastodon) => self.mastodon_found(account, message),
@@ -497,10 +497,15 @@ impl Target {
         }
     }
 
-    /// A Slack message the bot `account` posted, with the marker its
-    /// metadata carries, whether it is pinned to a channel, and the
-    /// thread it replies in.
-    fn slack_found(&self, account: &Account, message: &Node<'_>) -> Option<Found> {
+    /// A Slack message of the channel `place` the bot `account` posted,
+    /// with the marker its metadata carries, whether it is pinned to that
+    /// channel, and the thread it replies in.
+    ///
+    /// A message shared to several channels is pinned in each apart, and
+    /// `pinned_to` names each it is pinned in
+    /// (<https://docs.slack.dev/reference/objects/message-object/>), so it
+    /// is pinned here only where that names the target's channel.
+    fn slack_found(&self, account: &Account, message: &Node<'_>, place: &str) -> Option<Found> {
         if text_at(message, "bot_id") != Some(account.id()) {
             return None;
         }
@@ -517,8 +522,11 @@ impl Target {
                 .as_ref()
                 .and_then(|payload| text_at(payload, "route")),
         );
-        let pinned =
-            at(message, "pinned_to").is_some_and(|channels| channels.children().next().is_some());
+        let pinned = at(message, "pinned_to").is_some_and(|channels| {
+            channels
+                .children()
+                .any(|channel| channel.as_str() == Some(place))
+        });
         let replies_to = text_at(message, "thread_ts")
             .filter(|root| *root != ts && shaped(Vendor::Slack, root))
             .map(ToOwned::to_owned);

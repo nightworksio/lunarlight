@@ -1,0 +1,46 @@
+{
+  "component": "chat",
+  "case": "history/slack/pinned-elsewhere",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123456789"
+    },
+    "account": "B0123ABCD",
+    "status": 200,
+    "headers": [],
+    "body": "{\"ok\":true,\"messages\":[{\"type\":\"message\",\"bot_id\":\"B0123ABCD\",\"text\":\"Release 3\",\"ts\":\"1512085970.000400\",\"pinned_to\":[\"C0999999999\"]},{\"type\":\"message\",\"bot_id\":\"B0123ABCD\",\"text\":\"Release 2\",\"ts\":\"1512085960.000300\",\"pinned_to\":[\"C0999999999\",\"C0123456789\"]},{\"type\":\"message\",\"bot_id\":\"B0123ABCD\",\"text\":\"Release 1\",\"ts\":\"1512085950.000216\",\"pinned_to\":[]}],\"has_more\":false}"
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": "1512085970.000400",
+          "permalink": null,
+          "marker": null,
+          "route": null,
+          "pinned": false,
+          "replies_to": null
+        },
+        {
+          "id": "1512085960.000300",
+          "permalink": null,
+          "marker": null,
+          "route": null,
+          "pinned": true,
+          "replies_to": null
+        },
+        {
+          "id": "1512085950.000216",
+          "permalink": null,
+          "marker": null,
+          "route": null,
+          "pinned": false,
+          "replies_to": null
+        }
+      ],
+      "next": null
+    }
+  }
+}

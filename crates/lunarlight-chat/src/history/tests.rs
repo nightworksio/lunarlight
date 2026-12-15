@@ -639,3 +639,22 @@ fn a_route_is_read_beside_its_marker_and_never_alone() {
         .unwrap();
     assert_eq!(page.found()[0].route(), Some("stable"));
 }
+
+#[test]
+fn a_slack_message_is_pinned_only_where_it_is_pinned_to_the_target_s_channel() {
+    for (pinned_to, pinned) in [
+        (r#"["C0123"]"#, true),
+        (r#"["C9","C0123"]"#, true),
+        (r#"["C9"]"#, false),
+        ("[]", false),
+        (r#"[7]"#, false),
+    ] {
+        let body = format!(
+            r#"{{"ok":true,"messages":[{{"bot_id":"B1","ts":"1.2","pinned_to":{pinned_to}}}]}}"#
+        );
+        let page = slack()
+            .read_history(&account(Vendor::Slack, "B1"), &answer(200, &[], body))
+            .unwrap();
+        assert_eq!(page.found()[0].pinned(), Some(pinned), "{pinned_to}");
+    }
+}
