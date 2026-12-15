@@ -164,9 +164,10 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   not `http`, `https` or `mailto` is its text alone (`Schemes::Safe`);
   `Raw::Kept` keeps the HTML, through GFM's tag filter where GFM is read,
   and `Schemes::Any` every target. Its vectors hold the CommonMark spec's
-  examples at a pinned version, each section a file, compared as an HTML
-  reader reads them; an example the parser's tree cannot give the answer
-  to is left out by the converter with its reason.
+  examples and the GFM spec's examples of its extensions, each at a pinned
+  version and each section a file, compared as an HTML reader reads them
+  and under the specs' CC-BY-SA 4.0; an example the parser cannot give the
+  answer to is left out by its converter with its reason.
 - An error is a kind, a byte offset and a line, never a part of the
   document. Behind the `problem` feature it explains itself as a `Problem`.
 - Rust only, as `facts` is: the tools that change documents are Rust. Its
