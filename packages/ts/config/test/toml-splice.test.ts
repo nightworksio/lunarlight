@@ -87,6 +87,15 @@ describe('a TOML section spliced in', () => {
         expect(spliced('', ['t'], ' [ s ]\nk = 1\n [  s.x ]\nj = 2\n', ['s'])).toBe(
             ' [t]\nk = 1\n [  t.x ]\nj = 2\n',
         );
+        expect(spliced('', ['t'], '\t[\ts ]\nk = 1\n\t[\ts.x ]\nj = 2\n', ['s'])).toBe(
+            '\t[t]\nk = 1\n\t[\tt.x ]\nj = 2\n',
+        );
+        expect(spliced('[[p]]\nn = 1\n', ['p', '0', 'new'], '[t]\nk = 1\n', ['t'])).toBe(
+            '[[p]]\nn = 1\n\n[p.new]\nk = 1\n',
+        );
+        expect(spliced('[a.b]\nk = 1\n', ['a', 'c'], '[t]\nk = 1\n', ['t'])).toBe(
+            '[a.b]\nk = 1\n\n[a.c]\nk = 1\n',
+        );
         expect(spliced('a = 1\n', ['t'], '[t]\r\nk = 1', ['t'])).toBe('a = 1\n\n[t]\r\nk = 1\n');
         expect(spliced('', ['t'], '[s.x]\nk = 1\n[s]\nj = 2\n', ['s'])).toBe(
             '[t.x]\nk = 1\n[t]\nj = 2\n',
@@ -111,6 +120,9 @@ describe('a TOML section spliced in', () => {
         expect(spliced('[x.y]\nk = 1\n[z]\n', ['x'], '[t]\nj = 2\n', ['t'])).toBe(
             '[x]\nj = 2\n[z]\n',
         );
+        expect(
+            spliced('[t]\na = 1\n[o]\nb = 2\n[t.x]\nc = 3\n', ['t'], '[s]\nj = 2\n', ['s']),
+        ).toBe('[t]\nj = 2\n[o]\nb = 2\n');
         expect(spliced('[[p]]\nn = 1\n[[p]]\nn = 2\n', ['p', '0'], ITEMS, ['presets', '1'])).toBe(
             '[[p]] # second\nname = "b" # bee\n[p.opts]\nx = 1\n[[p]]\nn = 2\n',
         );
@@ -133,6 +145,9 @@ describe('a TOML section spliced in', () => {
         );
         expect(spliced('[[p]]\n', ['p'], '[s.x]\nk = 1\n# s\n[s]\nj = 2\n', ['s'])).toBe(
             '[[p]]\n\n[[p]]\nj = 2\n[p.x]\nk = 1\n# s\n',
+        );
+        expect(spliced('[[p]]\n', ['p'], '[s.x]\nk = 1\n[o]\n[s]\nj = 2\n', ['s'])).toBe(
+            '[[p]]\n\n[[p]]\nj = 2\n[p.x]\nk = 1\n',
         );
         expect(spliced('a = 1\n', ['tools'], ITEMS, ['presets', '0'])).toBe(
             'a = 1\n\n[[tools]]\nname = "a"\n',

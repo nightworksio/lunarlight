@@ -85,6 +85,13 @@ describe('a TOML table', () => {
         expect(file.get(deep)?.equals(table(['k', int(1)]))).toBe(true);
         expect(file.get(deep.slice(0, 1))).toBeDefined();
         expect(file.get([])).toBeUndefined();
+        // An item of an array of tables is a table as deep again as its array.
+        const items = (count: number): string =>
+            Array.from({ length: count }, (_, at) => `[[${deep.slice(0, at + 1).join('.')}]]`).join(
+                '\n',
+            );
+        expect(Toml.read(items(TOML_MOST_DEPTH / 2 - 1)).get([])).toBeDefined();
+        expect(Toml.read(items(TOML_MOST_DEPTH / 2)).get([])).toBeUndefined();
     });
 
     test('added where a header can open it is a section of its own', () => {
@@ -179,6 +186,7 @@ describe('an item pushed onto an array', () => {
         expect(pushed('a = [1, 2]\n', ['a'], int(3))).toBe('a = [1, 2, 3]\n');
         expect(pushed('a = []\n', ['a'], int(3))).toBe('a = [3]\n');
         expect(pushed('a = [ ] # c\n', ['a'], int(3))).toBe('a = [3] # c\n');
+        expect(pushed('a = [  ]\n', ['a'], int(3))).toBe('a = [3]\n');
         expect(pushed('a = [ # none\n]\n', ['a'], int(3))).toBe('a = [3 # none\n]\n');
         expect(pushed('a = [\n  1,\n  2, # two\n]\n', ['a'], int(3))).toBe(
             'a = [\n  1,\n  2, # two\n  3,\n]\n',
@@ -190,6 +198,18 @@ describe('an item pushed onto an array', () => {
             'a = [\r\n    1,\r\n    3,\r\n]\r\n',
         );
         expect(pushed('a = [\n  1,\n  2]\n', ['a'], int(3))).toBe('a = [\n  1,\n  2,\n  3]\n');
+        expect(pushed('a = [\n    1\n]\n', ['a'], int(3))).toBe('a = [\n    1,\n    3\n]\n');
+        expect(pushed('a = [\n  1 ]\n', ['a'], int(3))).toBe('a = [\n  1,\n  3 ]\n');
+        expect(pushed('a = [\r\n  1 # one\r\n]\r\n', ['a'], int(3))).toBe(
+            'a = [\r\n  1, # one\r\n  3\r\n]\r\n',
+        );
+        expect(pushed('a = [\n\t1,\t# one\n]\n', ['a'], int(3))).toBe(
+            'a = [\n\t1,\t# one\n\t3,\n]\n',
+        );
+        expect(pushed('a = [\n  1,  # one\n]\n', ['a'], int(3))).toBe(
+            'a = [\n  1,  # one\n  3,\n]\n',
+        );
+        expect(pushed('a = [\n  1, \n]\n', ['a'], int(3))).toBe('a = [\n  1, \n  3,\n]\n');
         expect(pushed('a = [{ x = 1 }]\n', ['a'], table(['x', int(2)]))).toBe(
             'a = [{ x = 1 }, { x = 2 }]\n',
         );
@@ -285,6 +305,11 @@ describe('a TOML table that holds a key twice', () => {
             }),
         ).toEqual(['duplicate_key', 7, ['t', 's', '1', 'k']]);
         expect(
+            refusal('x = 1\n', (file) => {
+                file.set(['x'], twice);
+            }),
+        ).toEqual(['duplicate_key', 0, ['x', 'a']]);
+        expect(
             refusal('[t]\n', (file) => {
                 file.insert(['t'], 'u', twice);
             }),
@@ -314,8 +339,11 @@ describe('a TOML value', () => {
             ['a b', int(1)],
             ['t', table(['x', list(table())])],
             ['s', txt("it's")],
+            ['p', txt('plain')],
         );
-        expect(nested.written(true)).toBe('{ "a b" = 1, t = { x = [{}] }, s = "it\'s" }');
+        expect(nested.written(true)).toBe(
+            '{ "a b" = 1, t = { x = [{}] }, s = "it\'s", p = "plain" }',
+        );
     });
 
     test('a table or a list of tables is written as sections', () => {
@@ -360,6 +388,7 @@ describe('a TOML value', () => {
         expect(ab.equals(table(['b', int(2)], ['a', int(1)]))).toBe(false);
         expect(ab.equals(table(['a', int(1)], ['b', int(3)]))).toBe(false);
         expect(ab.equals(table(['a', int(1)]))).toBe(false);
+        expect(table(['a', int(1)]).equals(ab)).toBe(false);
         expect(ab.equals(list())).toBe(false);
         expect(table().equals(list())).toBe(false);
         expect(ab.entries().map(([key]) => key)).toEqual(['a', 'b']);
