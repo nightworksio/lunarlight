@@ -15,6 +15,8 @@ import {
     number,
     root,
     text,
+    visibilityFlagged,
+    visibilityNamed,
 } from '@nightworksio/lunarlight-forge/family';
 
 import { Identified } from './account.ts';
@@ -278,24 +280,18 @@ function small(written: string): string {
 }
 
 /**
- * Who may see the repository `found` describes: as GitHub names it, in any ASCII case, any name but
- * public and internal read as private; or else as GitHub's older servers and Forgejo flag it,
- * private unless it says it is not.
+ * Who may see the repository `found` describes: as GitHub names it, or else as GitHub's older
+ * servers and Forgejo flag it, each read as the core reads a repository's.
  */
 function visibility(found: Members): Visibility | undefined {
     const said = maybeText(found, 'visibility');
     if (said !== undefined) {
-        const named = small(said);
-        return named === 'public' || named === 'internal' ? named : 'private';
+        return visibilityNamed(said);
     }
     const flagged = maybeFlag(found, 'private');
-    if (flagged === undefined) {
-        return undefined;
-    }
-    if (flagged) {
-        return 'private';
-    }
-    return maybeFlag(found, 'internal') === true ? 'internal' : 'public';
+    return flagged === undefined
+        ? undefined
+        : visibilityFlagged(flagged, maybeFlag(found, 'internal') === true);
 }
 
 /** The repository the branch `found` names `name` is in, where it names one. */
