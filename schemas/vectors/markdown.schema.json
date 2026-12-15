@@ -9,7 +9,7 @@
   "properties": {
     "case": {
       "description": "The case's path begins with the directory of its kind.",
-      "pattern": "^(?:parse/|front/read/|front/write/|chat/convert/|chat/literal/|chat/chunk/|chat/lenient/convert/|chat/lenient/chunk/|html/markdown/|html/text/|html/line/)"
+      "pattern": "^(?:parse/|front/read/|front/write/|chat/convert/|chat/literal/|chat/chunk/|chat/lenient/convert/|chat/lenient/chunk/|escape/|html/markdown/|html/text/|html/line/)"
     },
     "component": {
       "const": "markdown"

@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "escape/letters-spaces-and-line-ends-kept",
+  "input": {
+    "text": "\u00dcn\u00efcode \uff20 text\n  next\tline \u3000end"
+  },
+  "expect": {
+    "ok": "\u00dcn\u00efcode \uff20 text\n  next\tline \u3000end"
+  }
+}

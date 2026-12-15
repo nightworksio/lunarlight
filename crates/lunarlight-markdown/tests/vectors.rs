@@ -39,6 +39,8 @@
 //!   or a list of them, and the kind of error the Markdown was refused for
 //!   and the text written as itself, or `null` where it was written as
 //!   Markdown.
+//! - `escape/…`: `input` is `{ "text" }`, and `expect` is
+//!   `{ "ok": "<the text written as Markdown that shows it as it is>" }`.
 //! - `html/markdown/…`, `html/text/…` and `html/line/…`: `input` is
 //!   `{ "text", "limits" }`, the HTML, and `expect` is `{ "ok": "<what it
 //!   is read into>" }`.
@@ -76,7 +78,7 @@ mod runner {
     };
     use lunarlight_markdown::mdast::Node;
     use lunarlight_markdown::{
-        Error, Field, FrontMatter, Language, Limits, Options, Style, html, parse,
+        Error, Field, FrontMatter, Language, Limits, Options, Style, escaped, html, parse,
     };
     use lunarlight_testkit::vectors::{Bounds, Vector};
     use serde::Deserialize;
@@ -357,6 +359,8 @@ mod runner {
             Ok(lenient(&written, |parts: &Vec<Message>| {
                 parts.iter().map(message).collect()
             }))
+        } else if case.starts_with("escape/") {
+            Ok(Json::from(escaped(&input.text)))
         } else if case.starts_with("html/markdown/") {
             html::markdown(&input.text, input.limits()).map(Json::from)
         } else if case.starts_with("html/text/") {

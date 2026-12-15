@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "escape/marks-behind-a-backslash",
+  "input": {
+    "text": "*a* _b_ [c](https://d.example) <e> &f; #g `h` ~i~ !j"
+  },
+  "expect": {
+    "ok": "\\*a\\* \\_b\\_ \\[c\\]\\(https\\:\\/\\/d\\.example\\) \\<e\\> \\&f\\; \\#g \\`h\\` \\~i\\~ \\!j"
+  }
+}
