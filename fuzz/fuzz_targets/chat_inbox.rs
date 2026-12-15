@@ -42,9 +42,8 @@ const APPLICATION: &str = "1234567890";
 const SLACK_SECRET: &str = "a signing secret of this target's own";
 /// The token a Matrix homeserver presents here.
 const HS_TOKEN: &str = "a homeserver token of this target's own";
-/// RFC 8032's first key, as PKCS#8: its prefix, then its seed.
-const ED25519_PKCS8: [u8; 48] = [
-    0x30, 0x2e, 0x02, 0x01, 0x00, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x04, 0x22, 0x04, 0x20,
+/// RFC 8032's first key's seed.
+const ED25519_SEED: [u8; 32] = [
     0x9d, 0x61, 0xb1, 0x9d, 0xef, 0xfd, 0x5a, 0x60, 0xba, 0x84, 0x4a, 0xf4, 0x92, 0xec, 0x2c, 0xc4,
     0x44, 0x49, 0xc5, 0x69, 0x7b, 0x32, 0x69, 0x19, 0x70, 0x3b, 0xac, 0x03, 0x1c, 0xae, 0x7f, 0x60,
 ];
@@ -95,7 +94,7 @@ fn vouchers() -> &'static Vouchers {
     MADE.get_or_init(|| {
         let now = Timestamp::from_second(1_800_000_000).expect("a time");
         let slack = Key::new(Secret::new(SLACK_SECRET));
-        let private = PrivateKey::from_pkcs8(Secret::new(ED25519_PKCS8.to_vec()))
+        let private = PrivateKey::from_ed25519(&Secret::new(ED25519_SEED.to_vec()))
             .expect("RFC 8032's first key");
         let matrix = Key::new(Secret::new(HS_TOKEN));
         let presented = Headers::received([("Authorization", format!("Bearer {HS_TOKEN}"))]);
