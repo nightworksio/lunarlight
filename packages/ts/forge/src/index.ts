@@ -103,7 +103,7 @@ export {
     type CheckKind,
     type CheckState,
     Checking,
-    type QueueMethod,
+    type MergeMethod,
     Required,
     Requiring,
 } from './check.ts';

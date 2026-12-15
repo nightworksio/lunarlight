@@ -413,20 +413,25 @@ export class Required {
     }
 
     /** How GitHub's merge queue merges what it holds, where its rule says so in a way read here. */
-    mergeQueueMethod(): QueueMethod | undefined {
+    mergeQueueMethod(): MergeMethod | undefined {
         return this.#branch.mergeQueueMethod;
     }
 }
 
-/** How GitHub's merge queue merges what it holds: the names forge's `MergeMethod` gives them. */
-export type QueueMethod = 'merge' | 'squash' | 'rebase';
+/**
+ * How a pull request's commits are brought into its base: `merge`, a merge commit; `squash`, one
+ * commit of all its changes; `rebase`, each of its commits made again on the base; and
+ * `fast_forward`, the base moved on to its head, where the head holds the base: on Forgejo alone,
+ * whose call names it. GitHub's merge queue merges by the first three.
+ */
+export type MergeMethod = 'merge' | 'squash' | 'rebase' | 'fast_forward';
 
 /** What a branch is when read, beside the checks it requires. */
 interface Branched {
     readonly head: string | undefined;
     readonly protected: boolean;
     readonly mergeQueue: boolean;
-    readonly mergeQueueMethod: QueueMethod | undefined;
+    readonly mergeQueueMethod: MergeMethod | undefined;
 }
 
 /** A branch of no head, unprotected, merged through no queue. */
@@ -438,14 +443,14 @@ const UNBRANCHED: Branched = {
 };
 
 /** The method GitHub's merge queue names `said`, where it is one of those it names. */
-const QUEUED_BY: ReadonlyMap<string, QueueMethod> = new Map([
+const QUEUED_BY: ReadonlyMap<string, MergeMethod> = new Map([
     ['MERGE', 'merge'],
     ['SQUASH', 'squash'],
     ['REBASE', 'rebase'],
 ]);
 
 /** What one of GitHub's rules of a branch requires, of those read. */
-type Rule = { readonly check: string } | { readonly queue: QueueMethod | undefined };
+type Rule = { readonly check: string } | { readonly queue: MergeMethod | undefined };
 
 /** Where the flow of what a branch requires stands. */
 type Asking = 'branch' | 'rules' | 'project';
