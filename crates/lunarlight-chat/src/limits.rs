@@ -134,6 +134,11 @@ impl Limits {
     /// text; [`Thread::literal`](crate::Thread::literal) says why. The
     /// title, the link, the mentions and a footer are never cut, so a post
     /// whose message has no room for them is refused all the same.
+    ///
+    /// Slack's mrkdwn has no escape, so a text Slack is sent as itself
+    /// is sent as it is written, and Slack may still show `*b*` in it bold
+    /// (<https://docs.slack.dev/messaging/formatting-message-text>);
+    /// every other vendor's is escaped and shows its markup.
     #[must_use]
     pub const fn lenient(self) -> Self {
         Self {

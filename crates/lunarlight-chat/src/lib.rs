@@ -63,6 +63,51 @@
 //!   [`Inbox::acknowledgement`] is what it is answered with at once, and
 //!   [`Target::answer`] writes the answer its [`Reply`] goes through.
 //!
+//! Beside those, each vendor's own ways are written as its pages give
+//! them:
+//!
+//! - A post's first message may carry a [`Button`], a link or an action,
+//!   on Slack, Discord and Teams, and end with a
+//!   [`footer`](Post::footer) after its mentions; mentions the first
+//!   message has no room for are pinged in messages after it, within
+//!   [`Limits::mentions`]. Each message may be sent under the caller's own
+//!   key ([`Target::request_keyed`]), and a post may carry a
+//!   [`route`](Post::route) beside its marker.
+//! - [`Limits::lenient`] posts a text however it reads: a piece no
+//!   message holds is cut, and Markdown that is not read is posted as
+//!   itself, and [`Thread::literal`] says why.
+//! - A Discord target may post into a forum ([`Target::forum`]), each
+//!   post a thread of its own, and a bot may crosspost a message and open,
+//!   rename, archive and lock its thread ([`Target::open_thread`]); a
+//!   Teams bot may post later messages in its first's reply chain
+//!   ([`Target::threaded`]); a Slack app installed across an organization
+//!   names its workspace ([`Target::in_team`]).
+//! - [`Target::note`] says one line about a message posted, in its thread
+//!   or quoting it, as [`Noting`] says.
+//! - A Discord application's commands are registered as [`Registered`]
+//!   ([`Target::register`]), and a server's roles given, taken, listed and
+//!   made ([`Target::give_role`]).
+//! - What was posted is read back: one message by its id
+//!   ([`Target::message`]), its link ([`Target::permalink`]), the replies
+//!   in its thread ([`Target::replies`]), a channel's pins
+//!   ([`Target::pinned_messages`]) and a Discord forum's pinned posts
+//!   ([`Target::pinned_posts`]); a Slack token's scopes
+//!   ([`Account::scopes`]) and its channel ([`Target::conversation`]), and
+//!   the [`Permissions`] a Discord bot holds in its channel
+//!   ([`Target::permissions`]).
+//! - A [`Command`] and a [`Press`] name the workspace, the thread and the
+//!   member they came from. A Discord member typing into an option that
+//!   completes is answered with choices ([`Inbox::completed`], or
+//!   [`Target::callback`] for an interaction the bot's own Gateway session
+//!   received), a press of a Teams card may be refused with Teams' own
+//!   error ([`Inbox::refusal`]), and an answer may carry buttons
+//!   ([`Target::answer_with`]). A Matrix room that no homeserver pushes
+//!   from is read through the bot's own sync ([`Target::sync`],
+//!   [`Inbox::read_sync`]).
+//! - An [`Error`] keeps the vendor's own words for why
+//!   ([`Error::message`]) and the scopes Slack says a token lacks
+//!   ([`Error::needed`]).
+//!
 //! Whatever the Markdown says, nothing posted mentions anyone the post does
 //! not name: the title and the text are written inert, as
 //! `lunarlight_markdown::chat` writes them, and each mention the post names

@@ -176,7 +176,7 @@ impl fmt::Display for Kind {
                 "the marker or the name posts are marked under is not written as one is"
             }
             Self::BadCommand => "the command's prefix is not one word",
-            Self::BadId => "the id of an earlier message is not one the vendor gives",
+            Self::BadId => "an id is not one the vendor gives or writes",
             Self::Unsupported => "the target cannot do what is asked of it",
             Self::BadMention => "a mention is not one the vendor writes",
             Self::TooManyMentions => "the post names more mentions than a message takes",
@@ -201,7 +201,9 @@ impl fmt::Display for Kind {
             Self::BadButton => "a button is not one the vendor shows",
             Self::TooManyButtons => "the message carries more buttons than the vendor shows",
             Self::BadName => "the name is not one the vendor takes",
-            Self::TooManyChoices => "the answer offers more choices than the vendor shows",
+            Self::TooManyChoices => {
+                "more choices, options or commands are given than the vendor takes"
+            }
         })
     }
 }

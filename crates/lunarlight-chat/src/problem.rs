@@ -44,7 +44,7 @@ impl Explain for Error {
             Kind::BadId | Kind::Unthreaded | Kind::NoPart | Kind::NoKey | Kind::Unsupported => (
                 "The message is asked for out of its thread.",
                 UNASKED,
-                "Send the messages of a thread in order, to the target that cut it, each with the answers to those before it, and give a Matrix post a key.",
+                "Send the messages of a thread in order, to the target that cut it, each with the answers to those before it, give a Matrix post a key, and write each Discord id as Discord writes one.",
             ),
             Kind::Markdown => (
                 "The post's Markdown cannot be read.",
