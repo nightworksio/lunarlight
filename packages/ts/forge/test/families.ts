@@ -1,6 +1,6 @@
 // Which package answers each vector of `vectors/forge/`: this one, the core, or the package of one
-// family of calls, `forge-pulls`, `forge-ci`, `forge-contents` or `forge-admin`, each through the
-// core's runner. A family names in its package's `test/family.ts` the calls it answers, the words
+// family of calls, `forge-pulls`, `forge-ci`, `forge-contents`, `forge-admin` or `forge-graphql`,
+// each through the core's runner. A family names in its package's `test/family.ts` the calls it answers, the words
 // the names of its vectors hold, and whether it is done.
 //
 // A case that makes no call, or one of the core's, is the core's. One whose call a family names is
@@ -14,6 +14,7 @@
 import { admin } from '../../forge-admin/test/family.ts';
 import { ci } from '../../forge-ci/test/family.ts';
 import { contents } from '../../forge-contents/test/family.ts';
+import { graphql } from '../../forge-graphql/test/family.ts';
 import { pulls } from '../../forge-pulls/test/family.ts';
 import { vectorsOf } from '../../tools/files.ts';
 import { type Fields, type Vector, kinded } from '../../tools/vectors.ts';
@@ -32,7 +33,7 @@ export interface Family {
 }
 
 /** Every family, in the order a case's name is held to their words. */
-export const FAMILIES: readonly Family[] = [pulls, ci, contents, admin];
+export const FAMILIES: readonly Family[] = [pulls, ci, contents, admin, graphql];
 
 /** The call `vector` makes, by the key of its object, where it makes one. */
 function callOf(vector: Vector): string | undefined {

@@ -1,24 +1,17 @@
 // The calls of the core past those `answer.ts` and `rest.ts` name, and the `host/…` cases, as
 // `crates/lunarlight-forge/tests/vectors/core.rs` writes them: listings that stop at a link outside
-// the API, asked again by their validators, or counted; reads that keep their answer's date; queries
-// and connections a caller writes for a forge's GraphQL API, several repositories' releases and tags
-// in one query; tags read to their commits; and a forge's host read into its API. And the answer a
+// the API, asked again by their validators, or counted; reads that keep their answer's date; tags
+// read to their commits; and a forge's host read into its API. A caller's own GraphQL queries,
+// connections and batches are `forge-graphql`'s, written by `writing` here. And the answer a
 // case names, read within the bytes it names, as every kind of case reads one.
-
-import { type Json, JsonNumber, JsonObject } from '@nightworksio/lunarlight-json';
 
 import { type Fields, fields, list, number, text } from '../../../tools/vectors.ts';
 import {
-    type Answered,
-    type Batch,
     type Commit,
-    type Member,
-    type Watched,
     type Dated,
     type Dating,
     type Flow,
     type Get,
-    type Unresolved,
     type HttpResponse,
     type Issue,
     type Listed,
@@ -30,7 +23,6 @@ import {
     type Relisting,
     type Repository,
     type Tag,
-    type Variables,
     Validators,
     apiOf,
     forgeNamed,
@@ -39,7 +31,6 @@ import {
 } from '../../src/index.ts';
 import type { Calls } from '../calls.ts';
 import { time } from '../item.ts';
-import { restWritten } from '../rest.ts';
 
 /** What a relisting found, with how each of its items is written. */
 class Written<T> {
@@ -199,113 +190,9 @@ function relist(asked: Repository, value: unknown): Flow<unknown> {
     }
 }
 
-/** `json` as the JSON it is, each number as the one it writes. */
-function plain(json: Json): unknown {
-    if (json instanceof JsonNumber) {
-        return Number(json.written);
-    }
-    if (json instanceof JsonObject) {
-        return Object.fromEntries(json.members().map(([name, member]) => [name, plain(member)]));
-    }
-    return Array.isArray(json) ? json.map(plain) : json;
-}
-
-/** An error a GraphQL answer lists, as a `graphql` call writes it. */
-function unresolvedIn(error: Unresolved): unknown {
-    return { message: error.message() ?? null, kind: error.kind() ?? null, path: error.path() };
-}
-
-/** The query `value` names, asked of the repository's forge. */
-function query(asked: Repository, value: unknown): Flow<unknown> {
-    const read = fields(value, ['query', 'variables', 'mutation', 'at']);
-    const at = read['at'];
-    const api = at === undefined ? asked.api() : asked.api().graphqlAt(text(at));
-    const variables = read['variables'] as Variables;
-    const querying =
-        read['mutation'] === true
-            ? api.graphqlMutation(text(read['query']), variables)
-            : api.graphql(text(read['query']), variables);
-    return writing(querying, (found: Answered) => {
-        const limit = found.rateLimit();
-        return {
-            data: found.data() === undefined ? null : plain(found.data() ?? null),
-            errors: found.errors().map(unresolvedIn),
-            rate_limit:
-                limit === undefined
-                    ? null
-                    : {
-                          limit: limit.limit(),
-                          remaining: limit.remaining(),
-                          used: limit.used() ?? null,
-                          reset: time(limit.reset()),
-                          cost: limit.cost() ?? null,
-                      },
-        };
-    });
-}
-
-/** The listing of the connection `value` names, each node written as it was answered. */
-function connect(asked: Repository, value: unknown): Flow<unknown> {
-    const read = fields(value, ['query', 'variables', 'at']);
-    const at = list(read['at']).map(text);
-    const listing = asked.api().connection(text(read['query']), read['variables'] as Variables, at);
-    return writing(listing, (found: Listed<Json> | undefined) =>
-        found === undefined ? null : { found: found.items().map(plain), whole: found.whole() },
-    );
-}
-
-/** A release a batch found, as `answer/…` writes one. */
-function release(found: Release): unknown {
-    return {
-        tag: found.tag(),
-        name: found.name() ?? null,
-        body: found.body() ?? null,
-        draft: found.draft(),
-        prerelease: found.prerelease() ?? null,
-        upcoming: found.upcoming() ?? null,
-        url: found.url(),
-        created: time(found.created()),
-        published: time(found.published()),
-    };
-}
-
-/** The batch `value` names, each member it finds written with its releases and tags. */
-function batched(asked: Repository, value: unknown): Flow<unknown> {
-    const read = fields(value, ['members', 'releases', 'tags', 'fields']);
-    const members = list(read['members']).map((named): Member => {
-        const member = fields(named, ['path', 'project']);
-        return member['path'] === undefined
-            ? { project: number(member['project']) }
-            : { path: text(member['path']) };
-    });
-    const asking = read['fields'] === undefined ? 'light' : text(read['fields']);
-    if (asking !== 'light' && asking !== 'full') {
-        throw new TypeError('no batch asks those fields');
-    }
-    let batch: Batch = asked.api().batch(members).fields(asking);
-    if (read['releases'] !== undefined && number(read['releases']) > 0) {
-        batch = batch.releases(number(read['releases']));
-    }
-    if (read['tags'] !== undefined && number(read['tags']) > 0) {
-        batch = batch.tags(number(read['tags']));
-    }
-    return writing(batch, (found: (Watched | undefined)[]) =>
-        found.map((watched) =>
-            watched === undefined
-                ? null
-                : {
-                      id: watched.id(),
-                      url: watched.url() ?? null,
-                      releases: watched.releases().map(release),
-                      tags: watched.tags().map(restWritten),
-                  },
-        ),
-    );
-}
-
 /** The calls of the core past those `answer.ts` names, the flow each makes, and what it finds. */
 export const core: Calls = {
-    calls: ['relisted', 'dated', 'counted', 'graphql', 'connection', 'batch'],
+    calls: ['relisted', 'dated', 'counted'],
     flow: (asked, name, value) => {
         switch (name) {
             case 'relisted':
@@ -314,12 +201,6 @@ export const core: Calls = {
                 return date(asked, value);
             case 'counted':
                 return count(asked, value);
-            case 'graphql':
-                return query(asked, value);
-            case 'connection':
-                return connect(asked, value);
-            case 'batch':
-                return batched(asked, value);
             default:
                 throw new TypeError('the core names no such call');
         }
