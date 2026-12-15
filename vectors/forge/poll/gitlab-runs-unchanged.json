@@ -1,0 +1,49 @@
+{
+  "component": "forge",
+  "case": "poll/gitlab-runs-unchanged",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "runs": {}
+    },
+    "cursor": {
+      "etag": "W/\"9\"",
+      "last_modified": null,
+      "mark": "2026-01-01T00:05:00Z",
+      "seen": [
+        "47"
+      ]
+    },
+    "most_pages": 4,
+    "answers": [
+      {
+        "status": 304,
+        "body": ""
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [],
+      "cut": false,
+      "changed": false,
+      "cursor": {
+        "etag": "W/\"9\"",
+        "last_modified": null,
+        "mark": "1767225900000000000",
+        "seen": [
+          "47"
+        ]
+      },
+      "asked": [
+        "https://gitlab.com/api/v4/projects/acme%2Fapp/pipelines?per_page=100&order_by=updated_at&sort=desc"
+      ],
+      "conditional": [
+        [
+          "If-None-Match",
+          "W/\"9\""
+        ]
+      ]
+    }
+  }
+}

@@ -1,0 +1,67 @@
+{
+  "component": "forge",
+  "case": "pages/forgejo-changed-files-of-a-pull-request",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "changed_files": 12
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"filename\": \"a.rs\", \"status\": \"changed\", \"previous_filename\": \"\"}, {\"filename\": \"b.rs\", \"status\": \"deleted\"}, {\"filename\": \"c.rs\", \"status\": \"added\"}, {\"filename\": \"d.rs\", \"status\": \"copied\", \"previous_filename\": \"c.rs\"}, {\"filename\": \"e.rs\", \"status\": \"unchanged\"}, {\"filename\": \"f.rs\", \"status\": \"bent\"}]"
+      },
+      {
+        "status": 200,
+        "body": "[]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "path": "a.rs",
+          "previous": null,
+          "status": "modified",
+          "said": "changed"
+        },
+        {
+          "path": "b.rs",
+          "previous": null,
+          "status": "removed",
+          "said": "deleted"
+        },
+        {
+          "path": "c.rs",
+          "previous": null,
+          "status": "added",
+          "said": "added"
+        },
+        {
+          "path": "d.rs",
+          "previous": "c.rs",
+          "status": "copied",
+          "said": "copied"
+        },
+        {
+          "path": "e.rs",
+          "previous": null,
+          "status": "unchanged",
+          "said": "unchanged"
+        },
+        {
+          "path": "f.rs",
+          "previous": null,
+          "status": "other",
+          "said": "bent"
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://codeberg.org/api/v1/repos/acme/app/pulls/12/files?limit=50",
+        "https://codeberg.org/api/v1/repos/acme/app/pulls/12/files?limit=50&page=2"
+      ]
+    }
+  }
+}

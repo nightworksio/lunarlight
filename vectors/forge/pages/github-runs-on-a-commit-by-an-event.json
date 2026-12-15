@@ -1,0 +1,28 @@
+{
+  "component": "forge",
+  "case": "pages/github-runs-on-a-commit-by-an-event",
+  "input": {
+    "forge": "github",
+    "call": {
+      "runs": {
+        "event": "pull_request",
+        "head_sha": "c1"
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "{\"total_count\": 0, \"workflow_runs\": []}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [],
+      "whole": true,
+      "asked": [
+        "https://api.github.com/repos/acme/app/actions/runs?per_page=100&event=pull_request&head_sha=c1"
+      ]
+    }
+  }
+}

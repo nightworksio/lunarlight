@@ -1,0 +1,52 @@
+{
+  "component": "forge",
+  "case": "pages/forgejo-jobs-of-a-run-in-one-page",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "jobs": {
+        "run": 5
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"id\": 12, \"repo_id\": 1, \"owner_id\": 1, \"name\": \"build\", \"needs\": [], \"runs_on\": [\"docker\"], \"task_id\": 40, \"status\": \"failure\", \"run_id\": 5, \"attempt\": 2, \"html_url\": \"https://codeberg.org/acme/app/actions/runs/5/jobs/0\", \"steps\": []}, {\"id\": 13, \"name\": \"lint\", \"status\": \"success\", \"run_id\": 5, \"attempt\": 1}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": 12,
+          "name": "build",
+          "state": "failed",
+          "said": "failure",
+          "run": 5,
+          "sha": null,
+          "attempt": 2,
+          "allowed_to_fail": false,
+          "retried": false,
+          "url": "https://codeberg.org/acme/app/actions/runs/5/jobs/0"
+        },
+        {
+          "id": 13,
+          "name": "lint",
+          "state": "passed",
+          "said": "success",
+          "run": 5,
+          "sha": null,
+          "attempt": 1,
+          "allowed_to_fail": false,
+          "retried": false,
+          "url": null
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://codeberg.org/api/v1/repos/acme/app/actions/runs/5/jobs"
+      ]
+    }
+  }
+}

@@ -1,0 +1,65 @@
+{
+  "component": "forge",
+  "case": "pages/gitlab-runs-are-pipelines-by-when-each-last-changed",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "runs": {
+        "status": "success",
+        "event": "merge_request_event",
+        "branch": "main",
+        "head_sha": "a9"
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"id\": 47, \"iid\": 12, \"project_id\": 3, \"name\": \"Build pipeline\", \"sha\": \"a91957a858320c0e17f3a0eca7cfacbff50ea29a\", \"ref\": \"main\", \"status\": \"success\", \"source\": \"merge_request_event\", \"created_at\": \"2026-01-01T00:00:00Z\", \"updated_at\": \"2026-01-01T00:05:00Z\", \"web_url\": \"https://gitlab.com/acme/app/-/pipelines/47\"}, {\"id\": 46, \"iid\": 11, \"sha\": \"b\", \"ref\": \"main\", \"status\": \"manual\", \"source\": \"push\", \"created_at\": \"2026-01-01T00:00:00Z\", \"updated_at\": \"2026-01-01T00:00:00Z\", \"web_url\": \"https://gitlab.com/acme/app/-/pipelines/46\"}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": 47,
+          "number": 12,
+          "attempt": null,
+          "workflow": "Build pipeline",
+          "title": null,
+          "event": "merge_request_event",
+          "reference": "main",
+          "sha": "a91957a858320c0e17f3a0eca7cfacbff50ea29a",
+          "state": "passed",
+          "said": "success",
+          "actor": null,
+          "url": "https://gitlab.com/acme/app/-/pipelines/47",
+          "created": "2026-01-01T00:00:00Z",
+          "updated": "2026-01-01T00:05:00Z",
+          "stopped": null
+        },
+        {
+          "id": 46,
+          "number": 11,
+          "attempt": null,
+          "workflow": null,
+          "title": null,
+          "event": "push",
+          "reference": "main",
+          "sha": "b",
+          "state": "pending",
+          "said": "manual",
+          "actor": null,
+          "url": "https://gitlab.com/acme/app/-/pipelines/46",
+          "created": "2026-01-01T00:00:00Z",
+          "updated": "2026-01-01T00:00:00Z",
+          "stopped": null
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://gitlab.com/api/v4/projects/acme%2Fapp/pipelines?per_page=100&order_by=updated_at&sort=desc&status=success&source=merge_request_event&ref=main&sha=a9"
+      ]
+    }
+  }
+}

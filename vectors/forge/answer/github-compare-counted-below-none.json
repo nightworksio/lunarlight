@@ -1,0 +1,19 @@
+{
+  "component": "forge",
+  "case": "answer/github-compare-counted-below-none",
+  "input": {
+    "forge": "github",
+    "call": {
+      "compare": {
+        "base": "main",
+        "head": "x"
+      }
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"url\": \"u\", \"html_url\": \"h\", \"status\": \"diverged\", \"ahead_by\": 3, \"behind_by\": -1, \"total_commits\": 3, \"commits\": [{\"sha\": \"a\"}], \"files\": []}"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

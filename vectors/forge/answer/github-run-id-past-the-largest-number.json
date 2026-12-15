@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/github-run-id-past-the-largest-number",
+  "input": {
+    "forge": "github",
+    "call": {
+      "run": 1
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"id\": 9007199254740992, \"status\": \"queued\"}"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

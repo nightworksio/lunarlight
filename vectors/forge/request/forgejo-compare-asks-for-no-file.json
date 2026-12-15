@@ -1,0 +1,24 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-compare-asks-for-no-file",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "compare": {
+        "base": "main",
+        "head": "v1.0"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://codeberg.org/api/v1/repos/acme/app/compare/main...v1.0?files=false&verification=false",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

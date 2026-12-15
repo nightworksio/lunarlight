@@ -1,0 +1,19 @@
+{
+  "component": "forge",
+  "case": "pages/forgejo-statuses-writing-both-a-state-and-a-status",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "statuses": "main"
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"id\": 3, \"context\": \"ci\", \"status\": \"success\", \"state\": \"success\"}]"
+      }
+    ]
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

@@ -1,0 +1,53 @@
+{
+  "component": "forge",
+  "case": "pages/github-jobs-failed-kept-of-every-one-listed",
+  "input": {
+    "forge": "github",
+    "call": {
+      "jobs": {
+        "run": 29679449,
+        "failed": true
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "{\"total_count\": 3, \"jobs\": [{\"id\": 399444496, \"run_id\": 29679449, \"run_attempt\": 1, \"head_sha\": \"f83a356\", \"name\": \"test\", \"status\": \"completed\", \"conclusion\": \"failure\", \"html_url\": \"https://github.com/acme/app/actions/runs/29679449/job/399444496\", \"started_at\": \"2026-01-01T00:00:00Z\", \"completed_at\": \"2026-01-01T00:05:00Z\", \"steps\": []}, {\"id\": 399444497, \"run_id\": 29679449, \"run_attempt\": 1, \"head_sha\": \"f83a356\", \"name\": \"lint\", \"status\": \"completed\", \"conclusion\": \"success\", \"html_url\": \"https://github.com/acme/app/actions/runs/29679449/job/399444497\"}, {\"id\": 399444498, \"run_id\": 29679449, \"run_attempt\": 1, \"head_sha\": \"f83a356\", \"name\": \"deploy\", \"status\": \"completed\", \"conclusion\": \"cancelled\"}]}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": 399444496,
+          "name": "test",
+          "state": "failed",
+          "said": "failure",
+          "run": 29679449,
+          "sha": "f83a356",
+          "attempt": 1,
+          "allowed_to_fail": false,
+          "retried": false,
+          "url": "https://github.com/acme/app/actions/runs/29679449/job/399444496"
+        },
+        {
+          "id": 399444498,
+          "name": "deploy",
+          "state": "failed",
+          "said": "cancelled",
+          "run": 29679449,
+          "sha": "f83a356",
+          "attempt": 1,
+          "allowed_to_fail": false,
+          "retried": false,
+          "url": null
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://api.github.com/repos/acme/app/actions/runs/29679449/jobs?per_page=100&filter=latest"
+      ]
+    }
+  }
+}

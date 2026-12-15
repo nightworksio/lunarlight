@@ -1,0 +1,50 @@
+{
+  "component": "forge",
+  "case": "pages/gitlab-changed-files-of-a-merge-request",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "changed_files": 12
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"old_path\": \"a.rs\", \"new_path\": \"a.rs\", \"a_mode\": \"100644\", \"b_mode\": \"100644\", \"diff\": \"@@\", \"new_file\": false, \"renamed_file\": false, \"deleted_file\": false}, {\"old_path\": \"old.rs\", \"new_path\": \"new.rs\", \"new_file\": false, \"renamed_file\": true, \"deleted_file\": false}, {\"old_path\": \"c.rs\", \"new_path\": \"c.rs\", \"new_file\": true, \"renamed_file\": false, \"deleted_file\": false}, {\"old_path\": \"d.rs\", \"new_path\": \"d.rs\", \"new_file\": false, \"renamed_file\": false, \"deleted_file\": true}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "path": "a.rs",
+          "previous": null,
+          "status": "modified",
+          "said": "modified"
+        },
+        {
+          "path": "new.rs",
+          "previous": "old.rs",
+          "status": "renamed",
+          "said": "renamed"
+        },
+        {
+          "path": "c.rs",
+          "previous": null,
+          "status": "added",
+          "said": "added"
+        },
+        {
+          "path": "d.rs",
+          "previous": null,
+          "status": "removed",
+          "said": "removed"
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://gitlab.com/api/v4/projects/acme%2Fapp/merge_requests/12/diffs?per_page=100"
+      ]
+    }
+  }
+}

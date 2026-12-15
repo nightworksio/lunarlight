@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-check-suites-are-github-s-alone",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "check_suites": "c"
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/github-run-at-no-time",
+  "input": {
+    "forge": "github",
+    "call": {
+      "run": 1
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"id\": 1, \"status\": \"queued\", \"created_at\": \"yesterday\"}"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

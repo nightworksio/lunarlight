@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "request/github-compare-of-an-empty-base",
+  "input": {
+    "forge": "github",
+    "call": {
+      "compare": {
+        "base": "",
+        "head": "x"
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

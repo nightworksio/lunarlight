@@ -1,0 +1,48 @@
+{
+  "component": "forge",
+  "case": "pages/github-check-suites-of-a-commit",
+  "input": {
+    "forge": "github",
+    "call": {
+      "check_suites": "d6fde92"
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "{\"total_count\": 2, \"check_suites\": [{\"id\": 5, \"node_id\": \"MDE\", \"head_branch\": \"main\", \"head_sha\": \"d6fde92\", \"status\": \"completed\", \"conclusion\": \"neutral\", \"app\": {\"id\": 1, \"slug\": \"octoapp\", \"name\": \"Octo App\"}, \"created_at\": \"2026-01-01T00:00:00Z\", \"updated_at\": \"2026-01-01T00:05:00Z\", \"latest_check_runs_count\": 1}, {\"id\": 6, \"head_branch\": null, \"head_sha\": \"d6fde92\", \"status\": null, \"conclusion\": null, \"app\": null}]}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": 5,
+          "app": "octoapp",
+          "app_name": "Octo App",
+          "reference": "main",
+          "sha": "d6fde92",
+          "state": "passed",
+          "said": "neutral",
+          "created": "2026-01-01T00:00:00Z",
+          "updated": "2026-01-01T00:05:00Z"
+        },
+        {
+          "id": 6,
+          "app": null,
+          "app_name": null,
+          "reference": null,
+          "sha": "d6fde92",
+          "state": "pending",
+          "said": "queued",
+          "created": null,
+          "updated": null
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://api.github.com/repos/acme/app/commits/d6fde92/check-suites?per_page=100"
+      ]
+    }
+  }
+}

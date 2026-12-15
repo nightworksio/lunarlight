@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "request/github-check-suites-of-dot-dot",
+  "input": {
+    "forge": "github",
+    "call": {
+      "check_suites": ".."
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

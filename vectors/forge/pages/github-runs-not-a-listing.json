@@ -1,0 +1,19 @@
+{
+  "component": "forge",
+  "case": "pages/github-runs-not-a-listing",
+  "input": {
+    "forge": "github",
+    "call": {
+      "runs": {}
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"id\": 30433641, \"status\": \"in_progress\", \"conclusion\": null}]"
+      }
+    ]
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

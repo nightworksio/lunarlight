@@ -1,0 +1,27 @@
+{
+  "component": "forge",
+  "case": "pages/github-jobs-of-no-run",
+  "input": {
+    "forge": "github",
+    "call": {
+      "jobs": {
+        "run": 1
+      }
+    },
+    "answers": [
+      {
+        "status": 404,
+        "body": "{\"message\": \"Not Found\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": null,
+      "whole": null,
+      "asked": [
+        "https://api.github.com/repos/acme/app/actions/runs/1/jobs?per_page=100&filter=latest"
+      ]
+    }
+  }
+}

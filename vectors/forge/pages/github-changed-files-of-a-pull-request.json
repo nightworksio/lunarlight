@@ -1,0 +1,50 @@
+{
+  "component": "forge",
+  "case": "pages/github-changed-files-of-a-pull-request",
+  "input": {
+    "forge": "github",
+    "call": {
+      "changed_files": 12
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"sha\": \"s\", \"filename\": \"src/a.rs\", \"status\": \"modified\", \"additions\": 1, \"deletions\": 0, \"changes\": 1}, {\"sha\": \"s\", \"filename\": \"src/b.rs\", \"status\": \"renamed\", \"previous_filename\": \"src/old.rs\"}, {\"sha\": \"s\", \"filename\": \"run.sh\", \"status\": \"changed\"}, {\"sha\": \"s\", \"filename\": \"gone.rs\", \"status\": \"removed\"}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "path": "src/a.rs",
+          "previous": null,
+          "status": "modified",
+          "said": "modified"
+        },
+        {
+          "path": "src/b.rs",
+          "previous": "src/old.rs",
+          "status": "renamed",
+          "said": "renamed"
+        },
+        {
+          "path": "run.sh",
+          "previous": null,
+          "status": "changed",
+          "said": "changed"
+        },
+        {
+          "path": "gone.rs",
+          "previous": null,
+          "status": "removed",
+          "said": "removed"
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://api.github.com/repos/acme/app/pulls/12/files?per_page=100"
+      ]
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "component": "forge",
+  "case": "answer/github-job-read",
+  "input": {
+    "forge": "github",
+    "call": {
+      "job": 399444496
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"id\": 399444496, \"run_id\": 29679449, \"run_attempt\": 1, \"head_sha\": \"f83a356\", \"name\": \"test\", \"status\": \"completed\", \"conclusion\": \"failure\", \"html_url\": \"https://github.com/acme/app/actions/runs/29679449/job/399444496\", \"started_at\": \"2026-01-01T00:00:00Z\", \"completed_at\": \"2026-01-01T00:05:00Z\", \"steps\": []}"
+  },
+  "expect": {
+    "ok": {
+      "id": 399444496,
+      "name": "test",
+      "state": "failed",
+      "said": "failure",
+      "run": 29679449,
+      "sha": "f83a356",
+      "attempt": 1,
+      "allowed_to_fail": false,
+      "retried": false,
+      "url": "https://github.com/acme/app/actions/runs/29679449/job/399444496"
+    }
+  }
+}

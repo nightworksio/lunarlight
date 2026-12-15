@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "request/github-tasks-are-forgejo-s-alone",
+  "input": {
+    "forge": "github",
+    "call": {
+      "tasks": {}
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

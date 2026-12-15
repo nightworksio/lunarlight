@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-pipeline-checks-past-the-largest-number",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "pipeline_checks": {
+        "sha": "c",
+        "pipeline": 9007199254740992
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

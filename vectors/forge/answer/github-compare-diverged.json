@@ -1,0 +1,23 @@
+{
+  "component": "forge",
+  "case": "answer/github-compare-diverged",
+  "input": {
+    "forge": "github",
+    "call": {
+      "compare": {
+        "base": "main",
+        "head": "feature"
+      }
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"url\": \"u\", \"html_url\": \"h\", \"status\": \"diverged\", \"ahead_by\": 3, \"behind_by\": 2, \"total_commits\": 3, \"commits\": [{\"sha\": \"a\"}], \"files\": []}"
+  },
+  "expect": {
+    "ok": {
+      "ahead": 3,
+      "behind": 2,
+      "status": "diverged"
+    }
+  }
+}

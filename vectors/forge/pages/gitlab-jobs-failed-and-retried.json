@@ -1,0 +1,54 @@
+{
+  "component": "forge",
+  "case": "pages/gitlab-jobs-failed-and-retried",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "jobs": {
+        "run": 6,
+        "failed": true,
+        "retried": true
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"id\": 7, \"name\": \"test\", \"stage\": \"test\", \"status\": \"failed\", \"allow_failure\": false, \"retried\": false, \"pipeline\": {\"id\": 6, \"project_id\": 1, \"ref\": \"main\", \"sha\": \"0ff3ae1\", \"status\": \"failed\"}, \"web_url\": \"https://gitlab.com/acme/app/-/jobs/7\"}, {\"id\": 5, \"name\": \"test\", \"stage\": \"test\", \"status\": \"canceled\", \"allow_failure\": false, \"retried\": true, \"pipeline\": {\"id\": 6, \"project_id\": 1, \"ref\": \"main\", \"sha\": \"0ff3ae1\", \"status\": \"failed\"}, \"web_url\": \"https://gitlab.com/acme/app/-/jobs/5\"}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": 7,
+          "name": "test",
+          "state": "failed",
+          "said": "failed",
+          "run": 6,
+          "sha": "0ff3ae1",
+          "attempt": null,
+          "allowed_to_fail": false,
+          "retried": false,
+          "url": "https://gitlab.com/acme/app/-/jobs/7"
+        },
+        {
+          "id": 5,
+          "name": "test",
+          "state": "failed",
+          "said": "canceled",
+          "run": 6,
+          "sha": "0ff3ae1",
+          "attempt": null,
+          "allowed_to_fail": false,
+          "retried": true,
+          "url": "https://gitlab.com/acme/app/-/jobs/5"
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://gitlab.com/api/v4/projects/acme%2Fapp/pipelines/6/jobs?per_page=100&scope%5B%5D=failed&scope%5B%5D=canceled&include_retried=true"
+      ]
+    }
+  }
+}

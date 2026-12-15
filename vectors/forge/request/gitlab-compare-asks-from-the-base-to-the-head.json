@@ -1,0 +1,24 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-compare-asks-from-the-base-to-the-head",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "compare": {
+        "base": "main",
+        "head": "feature/a b"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/repository/compare?from=main&to=feature%2Fa+b",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

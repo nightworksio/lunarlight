@@ -1,0 +1,32 @@
+{
+  "component": "forge",
+  "case": "answer/forgejo-run-not-stopped-says-no-time-of-stopping",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "run": 82
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"id\": 82, \"index_in_repo\": 6, \"workflow_id\": \"ci.yml\", \"status\": \"waiting\", \"event\": \"push\", \"prettyref\": \"main\", \"commit_sha\": \"c4\", \"html_url\": \"https://codeberg.org/acme/app/actions/runs/6\", \"trigger_user\": null, \"created\": \"2026-01-01T00:05:00Z\", \"updated\": \"2026-01-01T00:05:00Z\", \"stopped\": \"1970-01-01T00:00:00Z\"}"
+  },
+  "expect": {
+    "ok": {
+      "id": 82,
+      "number": 6,
+      "attempt": null,
+      "workflow": "ci.yml",
+      "title": null,
+      "event": "push",
+      "reference": "main",
+      "sha": "c4",
+      "state": "pending",
+      "said": "waiting",
+      "actor": null,
+      "url": "https://codeberg.org/acme/app/actions/runs/6",
+      "created": "2026-01-01T00:05:00Z",
+      "updated": "2026-01-01T00:05:00Z",
+      "stopped": null
+    }
+  }
+}

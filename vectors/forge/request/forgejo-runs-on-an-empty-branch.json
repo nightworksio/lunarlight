@@ -1,0 +1,15 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-runs-on-an-empty-branch",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "runs": {
+        "branch": ""
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

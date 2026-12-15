@@ -1,0 +1,71 @@
+{
+  "component": "forge",
+  "case": "pages/forgejo-runs-on-a-branch-by-its-full-reference",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "runs": {
+        "branch": "main",
+        "status": "failure"
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "{\"total_count\": 2, \"workflow_runs\": [{\"id\": 82, \"index_in_repo\": 6, \"workflow_id\": \"ci.yml\", \"status\": \"waiting\", \"event\": \"push\", \"prettyref\": \"main\", \"commit_sha\": \"c4\", \"html_url\": \"https://codeberg.org/acme/app/actions/runs/6\", \"trigger_user\": null, \"created\": \"2026-01-01T00:05:00Z\", \"updated\": \"2026-01-01T00:05:00Z\", \"stopped\": \"1970-01-01T00:00:00Z\"}, {\"id\": 81, \"index_in_repo\": 5, \"workflow_id\": \"ci.yml\", \"title\": \"Fix\", \"status\": \"failure\", \"event\": \"push\", \"trigger_event\": \"push\", \"prettyref\": \"main\", \"commit_sha\": \"c3\", \"html_url\": \"https://codeberg.org/acme/app/actions/runs/5\", \"trigger_user\": {\"id\": 1, \"login\": \"ada\"}, \"created\": \"2026-01-01T00:00:00Z\", \"updated\": \"2026-01-01T00:05:00Z\", \"started\": \"2026-01-01T00:00:00Z\", \"stopped\": \"2026-01-01T00:05:00Z\", \"need_approval\": false}]}"
+      },
+      {
+        "status": 200,
+        "body": "{\"total_count\": 2, \"workflow_runs\": []}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": 82,
+          "number": 6,
+          "attempt": null,
+          "workflow": "ci.yml",
+          "title": null,
+          "event": "push",
+          "reference": "main",
+          "sha": "c4",
+          "state": "pending",
+          "said": "waiting",
+          "actor": null,
+          "url": "https://codeberg.org/acme/app/actions/runs/6",
+          "created": "2026-01-01T00:05:00Z",
+          "updated": "2026-01-01T00:05:00Z",
+          "stopped": null
+        },
+        {
+          "id": 81,
+          "number": 5,
+          "attempt": null,
+          "workflow": "ci.yml",
+          "title": "Fix",
+          "event": "push",
+          "reference": "main",
+          "sha": "c3",
+          "state": "failed",
+          "said": "failure",
+          "actor": {
+            "login": "ada",
+            "bot": false
+          },
+          "url": "https://codeberg.org/acme/app/actions/runs/5",
+          "created": "2026-01-01T00:00:00Z",
+          "updated": "2026-01-01T00:05:00Z",
+          "stopped": "2026-01-01T00:05:00Z"
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://codeberg.org/api/v1/repos/acme/app/actions/runs?limit=50&status=failure&ref=refs%2Fheads%2Fmain",
+        "https://codeberg.org/api/v1/repos/acme/app/actions/runs?limit=50&status=failure&ref=refs%2Fheads%2Fmain&page=2"
+      ]
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-jobs-retried-are-not-listed",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "jobs": {
+        "run": 5,
+        "retried": true
+      }
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

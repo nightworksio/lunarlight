@@ -1,0 +1,35 @@
+{
+  "component": "forge",
+  "case": "answer/forgejo-run-cancelled",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "run": 81
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"id\": 81, \"index_in_repo\": 5, \"workflow_id\": \"ci.yml\", \"title\": \"Fix\", \"status\": \"cancelled\", \"event\": \"push\", \"trigger_event\": \"push\", \"prettyref\": \"main\", \"commit_sha\": \"c3\", \"html_url\": \"https://codeberg.org/acme/app/actions/runs/5\", \"trigger_user\": {\"id\": 1, \"login\": \"ada\"}, \"created\": \"2026-01-01T00:00:00Z\", \"updated\": \"2026-01-01T00:05:00Z\", \"started\": \"2026-01-01T00:00:00Z\", \"stopped\": \"2026-01-01T00:05:00Z\", \"need_approval\": false}"
+  },
+  "expect": {
+    "ok": {
+      "id": 81,
+      "number": 5,
+      "attempt": null,
+      "workflow": "ci.yml",
+      "title": "Fix",
+      "event": "push",
+      "reference": "main",
+      "sha": "c3",
+      "state": "failed",
+      "said": "cancelled",
+      "actor": {
+        "login": "ada",
+        "bot": false
+      },
+      "url": "https://codeberg.org/acme/app/actions/runs/5",
+      "created": "2026-01-01T00:00:00Z",
+      "updated": "2026-01-01T00:05:00Z",
+      "stopped": "2026-01-01T00:05:00Z"
+    }
+  }
+}

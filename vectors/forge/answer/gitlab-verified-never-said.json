@@ -1,0 +1,19 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-verified-never-said",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "verified": "6dcb09b5b57875f334f61aebed695e2e4193db5e"
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"id\": \"6dcb09b5b57875f334f61aebed695e2e4193db5e\", \"message\": \"Fix\", \"parent_ids\": [], \"web_url\": \"https://example/commit\"}"
+  },
+  "expect": {
+    "ok": {
+      "sha": "6dcb09b5b57875f334f61aebed695e2e4193db5e",
+      "verified": null
+    }
+  }
+}

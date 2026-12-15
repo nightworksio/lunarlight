@@ -1,0 +1,25 @@
+{
+  "component": "forge",
+  "case": "pages/github-changed-files-of-no-pull-request",
+  "input": {
+    "forge": "github",
+    "call": {
+      "changed_files": 12
+    },
+    "answers": [
+      {
+        "status": 404,
+        "body": "{\"message\": \"Not Found\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": null,
+      "whole": null,
+      "asked": [
+        "https://api.github.com/repos/acme/app/pulls/12/files?per_page=100"
+      ]
+    }
+  }
+}

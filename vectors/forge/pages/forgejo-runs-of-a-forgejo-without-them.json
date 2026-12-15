@@ -1,0 +1,25 @@
+{
+  "component": "forge",
+  "case": "pages/forgejo-runs-of-a-forgejo-without-them",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "runs": {}
+    },
+    "answers": [
+      {
+        "status": 404,
+        "body": "{\"message\": \"404 page not found\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": null,
+      "whole": null,
+      "asked": [
+        "https://codeberg.org/api/v1/repos/acme/app/actions/runs?limit=50"
+      ]
+    }
+  }
+}

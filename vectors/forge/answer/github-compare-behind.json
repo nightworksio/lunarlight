@@ -1,0 +1,23 @@
+{
+  "component": "forge",
+  "case": "answer/github-compare-behind",
+  "input": {
+    "forge": "github",
+    "call": {
+      "compare": {
+        "base": "main",
+        "head": "feature"
+      }
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"url\": \"u\", \"html_url\": \"h\", \"status\": \"behind\", \"ahead_by\": 0, \"behind_by\": 4, \"total_commits\": 3, \"commits\": [{\"sha\": \"a\"}], \"files\": []}"
+  },
+  "expect": {
+    "ok": {
+      "ahead": 0,
+      "behind": 4,
+      "status": "behind"
+    }
+  }
+}

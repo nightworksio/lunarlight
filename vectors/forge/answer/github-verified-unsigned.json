@@ -1,0 +1,19 @@
+{
+  "component": "forge",
+  "case": "answer/github-verified-unsigned",
+  "input": {
+    "forge": "github",
+    "call": {
+      "verified": "6dcb09b5b57875f334f61aebed695e2e4193db5e"
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"sha\": \"6dcb09b5b57875f334f61aebed695e2e4193db5e\", \"html_url\": \"https://example/commit\", \"commit\": {\"message\": \"Fix\", \"author\": null, \"committer\": null, \"verification\": {\"verified\": false, \"reason\": \"unsigned\", \"signature\": null, \"payload\": null, \"verified_at\": null}}, \"author\": null, \"parents\": []}"
+  },
+  "expect": {
+    "ok": {
+      "sha": "6dcb09b5b57875f334f61aebed695e2e4193db5e",
+      "verified": false
+    }
+  }
+}

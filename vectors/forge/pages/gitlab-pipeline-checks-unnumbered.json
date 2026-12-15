@@ -1,0 +1,39 @@
+{
+  "component": "forge",
+  "case": "pages/gitlab-pipeline-checks-unnumbered",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "pipeline_checks": {
+        "sha": "c",
+        "pipeline": 6
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"name\": \"lint\", \"status\": \"success\"}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "name": "lint",
+          "kind": "status",
+          "state": "passed",
+          "said": "success",
+          "url": null,
+          "description": null,
+          "allowed_to_fail": false,
+          "id": null
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://gitlab.com/api/v4/projects/acme%2Fapp/repository/commits/c/statuses?pipeline_id=6&per_page=100"
+      ]
+    }
+  }
+}

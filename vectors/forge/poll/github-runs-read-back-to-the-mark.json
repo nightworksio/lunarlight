@@ -1,0 +1,92 @@
+{
+  "component": "forge",
+  "case": "poll/github-runs-read-back-to-the-mark",
+  "input": {
+    "forge": "github",
+    "call": {
+      "runs": {}
+    },
+    "cursor": {
+      "etag": "\"1\"",
+      "last_modified": null,
+      "mark": "2026-01-01T00:05:00Z",
+      "seen": [
+        "1"
+      ]
+    },
+    "most_pages": 4,
+    "answers": [
+      {
+        "status": 200,
+        "body": "{\"total_count\": 3, \"workflow_runs\": [{\"id\": 3, \"name\": \"CI\", \"status\": \"in_progress\", \"conclusion\": null, \"head_sha\": \"c\", \"created_at\": \"2026-01-01T00:00:00Z\", \"updated_at\": \"2026-01-03T00:00:00Z\"}, {\"id\": 2, \"name\": \"CI\", \"status\": \"completed\", \"conclusion\": \"success\", \"head_sha\": \"c\", \"created_at\": \"2026-01-01T00:00:00Z\", \"updated_at\": \"2026-01-02T00:00:00Z\"}, {\"id\": 1, \"name\": \"CI\", \"status\": \"completed\", \"conclusion\": \"success\", \"head_sha\": \"c\", \"created_at\": \"2026-01-01T00:00:00Z\", \"updated_at\": \"2026-01-01T00:05:00Z\"}]}",
+        "headers": [
+          [
+            "ETag",
+            "\"2\""
+          ]
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": 3,
+          "number": null,
+          "attempt": null,
+          "workflow": "CI",
+          "title": null,
+          "event": null,
+          "reference": null,
+          "sha": "c",
+          "state": "pending",
+          "said": "in_progress",
+          "actor": null,
+          "url": null,
+          "created": "2026-01-01T00:00:00Z",
+          "updated": "2026-01-03T00:00:00Z",
+          "stopped": null
+        },
+        {
+          "id": 2,
+          "number": null,
+          "attempt": null,
+          "workflow": "CI",
+          "title": null,
+          "event": null,
+          "reference": null,
+          "sha": "c",
+          "state": "passed",
+          "said": "success",
+          "actor": null,
+          "url": null,
+          "created": "2026-01-01T00:00:00Z",
+          "updated": "2026-01-02T00:00:00Z",
+          "stopped": null
+        }
+      ],
+      "cut": false,
+      "changed": true,
+      "cursor": {
+        "etag": "\"2\"",
+        "last_modified": null,
+        "mark": "1767398400000000000",
+        "seen": [
+          "3",
+          "2",
+          "1"
+        ]
+      },
+      "asked": [
+        "https://api.github.com/repos/acme/app/actions/runs?per_page=100"
+      ],
+      "conditional": [
+        [
+          "If-None-Match",
+          "\"1\""
+        ]
+      ]
+    }
+  }
+}

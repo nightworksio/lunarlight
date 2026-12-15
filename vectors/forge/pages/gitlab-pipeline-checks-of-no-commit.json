@@ -1,0 +1,28 @@
+{
+  "component": "forge",
+  "case": "pages/gitlab-pipeline-checks-of-no-commit",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "pipeline_checks": {
+        "sha": "18f3e63d",
+        "pipeline": 6
+      }
+    },
+    "answers": [
+      {
+        "status": 404,
+        "body": "{\"message\": \"404 Commit Not Found\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": null,
+      "whole": null,
+      "asked": [
+        "https://gitlab.com/api/v4/projects/acme%2Fapp/repository/commits/18f3e63d/statuses?pipeline_id=6&per_page=100"
+      ]
+    }
+  }
+}

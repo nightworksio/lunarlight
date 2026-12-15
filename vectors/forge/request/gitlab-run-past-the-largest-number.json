@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-run-past-the-largest-number",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "run": 9007199254740992
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "component": "forge",
+  "case": "answer/github-compare-identical",
+  "input": {
+    "forge": "github",
+    "call": {
+      "compare": {
+        "base": "main",
+        "head": "main"
+      }
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"url\": \"u\", \"html_url\": \"h\", \"status\": \"identical\", \"ahead_by\": 0, \"behind_by\": 0, \"total_commits\": 3, \"commits\": [{\"sha\": \"a\"}], \"files\": []}"
+  },
+  "expect": {
+    "ok": {
+      "ahead": 0,
+      "behind": 0,
+      "status": "identical"
+    }
+  }
+}

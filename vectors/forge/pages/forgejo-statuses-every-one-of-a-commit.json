@@ -1,0 +1,47 @@
+{
+  "component": "forge",
+  "case": "pages/forgejo-statuses-every-one-of-a-commit",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "statuses": "main"
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"id\": 3, \"status\": \"warning\", \"target_url\": \"\", \"description\": \"slow\", \"url\": \"u\", \"context\": \"ci/drone\", \"creator\": {\"id\": 2, \"login\": \"drone\"}, \"created_at\": \"2026-01-01T00:00:00Z\", \"updated_at\": \"2026-01-01T00:00:00Z\"}]"
+      },
+      {
+        "status": 200,
+        "body": "[]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": 3,
+          "context": "ci/drone",
+          "state": "passed",
+          "said": "warning",
+          "description": "slow",
+          "url": "",
+          "sha": null,
+          "creator": {
+            "login": "drone",
+            "bot": false
+          },
+          "allowed_to_fail": false,
+          "created": "2026-01-01T00:00:00Z",
+          "updated": "2026-01-01T00:00:00Z"
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://codeberg.org/api/v1/repos/acme/app/commits/main/statuses?limit=50",
+        "https://codeberg.org/api/v1/repos/acme/app/commits/main/statuses?limit=50&page=2"
+      ]
+    }
+  }
+}

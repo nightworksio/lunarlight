@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/github-verified-of-no-commit",
+  "input": {
+    "forge": "github",
+    "call": {
+      "verified": "6dcb09b5b57875f334f61aebed695e2e4193db5e"
+    },
+    "status": 404,
+    "headers": [],
+    "body": "{\"message\": \"No commit found for SHA\"}"
+  },
+  "expect": {
+    "ok": null
+  }
+}

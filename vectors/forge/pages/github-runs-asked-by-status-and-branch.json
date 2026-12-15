@@ -1,0 +1,66 @@
+{
+  "component": "forge",
+  "case": "pages/github-runs-asked-by-status-and-branch",
+  "input": {
+    "forge": "github",
+    "call": {
+      "runs": {
+        "status": "completed",
+        "branch": "release/1.0"
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "{\"total_count\": 2, \"workflow_runs\": [{\"id\": 30433642, \"name\": \"CI\", \"node_id\": \"MDEx\", \"head_branch\": \"main\", \"head_sha\": \"acb5820ced9479c074f688cc328bf03f341a511d\", \"run_number\": 562, \"run_attempt\": 2, \"event\": \"push\", \"display_title\": \"Fix the build\", \"status\": \"completed\", \"conclusion\": \"failure\", \"workflow_id\": 159038, \"html_url\": \"https://github.com/acme/app/actions/runs/30433642\", \"actor\": {\"login\": \"octocat\", \"id\": 1, \"type\": \"User\"}, \"created_at\": \"2026-01-01T00:00:00Z\", \"updated_at\": \"2026-01-01T00:05:00Z\"}, {\"id\": 30433641, \"status\": \"in_progress\", \"conclusion\": null}]}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": 30433642,
+          "number": 562,
+          "attempt": 2,
+          "workflow": "CI",
+          "title": "Fix the build",
+          "event": "push",
+          "reference": "main",
+          "sha": "acb5820ced9479c074f688cc328bf03f341a511d",
+          "state": "failed",
+          "said": "failure",
+          "actor": {
+            "login": "octocat",
+            "bot": false
+          },
+          "url": "https://github.com/acme/app/actions/runs/30433642",
+          "created": "2026-01-01T00:00:00Z",
+          "updated": "2026-01-01T00:05:00Z",
+          "stopped": null
+        },
+        {
+          "id": 30433641,
+          "number": null,
+          "attempt": null,
+          "workflow": null,
+          "title": null,
+          "event": null,
+          "reference": null,
+          "sha": null,
+          "state": "pending",
+          "said": "in_progress",
+          "actor": null,
+          "url": null,
+          "created": null,
+          "updated": null,
+          "stopped": null
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://api.github.com/repos/acme/app/actions/runs?per_page=100&status=completed&branch=release%2F1.0"
+      ]
+    }
+  }
+}

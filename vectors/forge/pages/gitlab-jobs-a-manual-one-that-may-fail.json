@@ -1,0 +1,40 @@
+{
+  "component": "forge",
+  "case": "pages/gitlab-jobs-a-manual-one-that-may-fail",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "jobs": {
+        "run": 6
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"id\": 8, \"name\": \"deploy\", \"status\": \"manual\", \"allow_failure\": true, \"pipeline\": {\"id\": 6, \"sha\": \"0ff3ae1\"}}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": 8,
+          "name": "deploy",
+          "state": "passed",
+          "said": "manual",
+          "run": 6,
+          "sha": "0ff3ae1",
+          "attempt": null,
+          "allowed_to_fail": true,
+          "retried": false,
+          "url": null
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://gitlab.com/api/v4/projects/acme%2Fapp/pipelines/6/jobs?per_page=100"
+      ]
+    }
+  }
+}

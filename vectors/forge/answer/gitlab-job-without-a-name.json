@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-job-without-a-name",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "job": 7
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"id\": 7, \"status\": \"failed\"}"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

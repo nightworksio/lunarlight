@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/github-run-not-there",
+  "input": {
+    "forge": "github",
+    "call": {
+      "run": 1
+    },
+    "status": 404,
+    "headers": [],
+    "body": "{\"message\": \"Not Found\"}"
+  },
+  "expect": {
+    "ok": null
+  }
+}

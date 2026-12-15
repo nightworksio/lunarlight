@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/forgejo-job-not-there",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "job": 12
+    },
+    "status": 404,
+    "headers": [],
+    "body": "{\"message\": \"job not found\"}"
+  },
+  "expect": {
+    "ok": null
+  }
+}

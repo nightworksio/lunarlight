@@ -1,0 +1,23 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-compare-counts-the-head-s-commits-alone",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "compare": {
+        "base": "main",
+        "head": "feature"
+      }
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"commit\": {\"id\": \"b\"}, \"commits\": [{\"id\": \"a\"}, {\"id\": \"b\"}], \"diffs\": [], \"compare_timeout\": false, \"compare_same_ref\": false, \"web_url\": \"w\"}"
+  },
+  "expect": {
+    "ok": {
+      "ahead": 2,
+      "behind": null,
+      "status": null
+    }
+  }
+}

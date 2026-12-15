@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "request/github-pipeline-checks-are-gitlab-s-alone",
+  "input": {
+    "forge": "github",
+    "call": {
+      "pipeline_checks": {
+        "sha": "c",
+        "pipeline": 6
+      }
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-job-read",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "job": 7
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"id\": 7, \"name\": \"test\", \"stage\": \"test\", \"status\": \"failed\", \"allow_failure\": false, \"retried\": false, \"pipeline\": {\"id\": 6, \"project_id\": 1, \"ref\": \"main\", \"sha\": \"0ff3ae1\", \"status\": \"failed\"}, \"web_url\": \"https://gitlab.com/acme/app/-/jobs/7\"}"
+  },
+  "expect": {
+    "ok": {
+      "id": 7,
+      "name": "test",
+      "state": "failed",
+      "said": "failed",
+      "run": 6,
+      "sha": "0ff3ae1",
+      "attempt": null,
+      "allowed_to_fail": false,
+      "retried": false,
+      "url": "https://gitlab.com/acme/app/-/jobs/7"
+    }
+  }
+}

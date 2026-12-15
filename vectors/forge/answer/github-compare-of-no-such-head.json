@@ -1,0 +1,19 @@
+{
+  "component": "forge",
+  "case": "answer/github-compare-of-no-such-head",
+  "input": {
+    "forge": "github",
+    "call": {
+      "compare": {
+        "base": "main",
+        "head": "gone"
+      }
+    },
+    "status": 404,
+    "headers": [],
+    "body": "{\"message\": \"Not Found\"}"
+  },
+  "expect": {
+    "ok": null
+  }
+}
