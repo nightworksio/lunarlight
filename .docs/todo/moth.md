@@ -74,6 +74,12 @@ P9.96 and P9.100. Before P10.18: P9.97.
 - [ ] **P10.15 Auth.** (L) `moth-auth`: bearer tokens by `token`, OAuth
       and OpenID Connect sign-in by `oauth` and `webhook`'s ID tokens,
       passkeys by `webauthn`, and cookie sessions with a CSRF check.
+      Left: `Bearers` and `Sessions` admitted by `App::admitting`
+      (e5480439c) in every host, with host conformance; plan in
+      `.planning/internal/handoff/agent-moth-auth.md`. Decided with the
+      owner on 2026-12-15: a `Bearer` or `Session` guard on an app that
+      wired no admission answers 500 and logs why, since it is the app's
+      setup fault.
 - [ ] **P10.16 Streams and connections.** (M) Server-sent events through
       `sse`, and WebSockets through `socket`, on each host that holds a
       connection.

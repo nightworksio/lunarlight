@@ -227,3 +227,47 @@ which is taken when; each box earns its place by P8's rule.
       again until one is in range, each written as PKCS#8 and held in a
       `Secret`; vectors from fixed bytes, and the TypeScript twin.
       Decided with the owner on 2026-12-14.
+- [ ] **P9.106 `ci`: a step's inputs and a job read as a given CI.**
+      (agent: `lunarlight-extractor`, M) A workflow step's `with`, its
+      `env` (and the job's and workflow's), and `run`'s lines with its
+      `shell` and `working-directory`, each scalar written as text as
+      GitHub's runner writes it (a boolean `true`/`false`, a number in
+      .NET's `G15`, a null `""`), and a whole `${{ }}` in place of `env`
+      or `with`; a `uses:` naming an action by its whole URL, as Forgejo
+      reads one (built: 0443f9c7c, fe066bcf7). `Job::of(Ci, &Variables)`
+      read without detecting, with the API URL, the workflow ref parsed,
+      the run id and attempt, the event name and the event file's path;
+      `Variables::required` whose error names the unset variable.
+      Decided with the owner on 2026-12-15: on GitLab and Buildkite, which
+      count retries from 0, the attempt is that count plus 1, so it means
+      the same on every CI. Plan and drafts:
+      `.planning/internal/handoff/agent-ci-46-47.md`.
+- [ ] **P9.107 `doctor`: a report's own extension.** (agent:
+      `lunarlight-extractor`, S) A `Report` carries an application's own
+      object beside its checks, written by every renderer that writes
+      JSON, so an application keeps a section of its own (a federation's
+      state, say) in the one report. Decided with the owner on
+      2026-12-15.
+- [ ] **P9.108 `arch`: each crate's reach on its own.** (agent:
+      `lunarlight-architect`, S) An opt-in that checks what each crate
+      reaches when built alone, not only the workspace's union, so an
+      application can drop its own architecture crate. Decided with the
+      owner on 2026-12-15.
+- [ ] **P9.109 `chat`: a Gateway's interaction proved by its dispatch.**
+      (agent: `lunarlight-extractor`, S) `Inbox::read_dispatch` takes
+      `lunarlight-gateway`'s own Discord `Dispatch` rather than a name and
+      data, so only what a Gateway session read can be passed; checked
+      against SPEC §2.2's layers first (if chat may not depend on
+      gateway, gateway hands chat a value chat defines). Decided with the
+      owner on 2026-12-15.
+- [ ] **P9.110 `schema`: `format` asserted where a caller opts in.**
+      (agent: `lunarlight-extractor`, M) Built: `Schema::asserting_formats`
+      over 19 formats and TS `./formats`, IDNA's tables at Unicode 16.0.0
+      throughout, and JSON-Schema-Test-Suite's format-assertion cases run
+      in Rust and TS. Decided with the owner on 2026-12-15: `idn-hostname`
+      and `idn-email` check a name as written (RFC 5890/5891), with no
+      UTS 46 mapping, and `uri-template` refuses an apostrophe in a
+      literal as RFC 6570 §2.1 does; those seven suite cases stay skipped
+      with their reasons in `convert.py`. Left: the checks listed in
+      `.planning/internal/handoff/agent-schema-suite.md`; ticked once CI
+      passes.
