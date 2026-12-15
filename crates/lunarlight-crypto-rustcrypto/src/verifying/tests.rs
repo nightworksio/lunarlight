@@ -41,18 +41,23 @@ fn an_hmac_under_another_key_or_over_another_hash_does_not_verify() {
 
 #[test]
 fn an_hmac_over_each_hash_holds_only_whole() {
-    for (hash, algorithm) in [
-        (Hash::Sha256, Algorithm::HmacSha256),
-        (Hash::Sha384, Algorithm::HmacSha384),
-        (Hash::Sha512, Algorithm::HmacSha512),
+    for algorithm in [
+        Algorithm::HmacSha256,
+        Algorithm::HmacSha384,
+        Algorithm::HmacSha512,
     ] {
         let key = SharedKey::new(Secret::new(vec![7; 20])).unwrap();
-        let made = crate::signing::mac(hash, &[7; 20], b"m").unwrap();
-        assert!(mac_holds(hash, &[7; 20], b"m", &made));
-        assert!(!mac_holds(hash, &[8; 20], b"m", &made));
-        assert!(!mac_holds(hash, &[7; 20], b"n", &made));
-        assert!(!mac_holds(hash, &[7; 20], b"m", &made[..made.len() - 1]));
-        assert_eq!(verify(algorithm, (&key).into(), b"m", &made), Ok(true));
+        let other = SharedKey::new(Secret::new(vec![8; 20])).unwrap();
+        let made = crate::testing::pure()
+            .signed(algorithm, (&key).into(), b"m")
+            .unwrap();
+        let holds = |key: &SharedKey, message: &[u8], signature: &[u8]| {
+            verify(algorithm, key.into(), message, signature).unwrap()
+        };
+        assert!(holds(&key, b"m", &made));
+        assert!(!holds(&other, b"m", &made));
+        assert!(!holds(&key, b"n", &made));
+        assert!(!holds(&key, b"m", &made[..made.len() - 1]));
     }
 }
 

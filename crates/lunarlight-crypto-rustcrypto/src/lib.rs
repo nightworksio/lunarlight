@@ -96,9 +96,10 @@
 //! seal nothing with AES-256-GCM and open nothing sealed with it, and the
 //! [`Sealer`](lunarlight_crypto::Sealer) port, which carries both, is not
 //! carried out.
-//! HMAC is always there. `sha1`, which checks RSA over SHA-1, is off unless
-//! a build opts in: SHA-1's collisions are within reach, and what still
-//! needs it is a TPM's attestation.
+//! HMAC, which `lunarlight-crypto` computes, is always there. `sha1`,
+//! which checks RSA over SHA-1, is off unless a build opts in: SHA-1's
+//! collisions are within reach, and what still needs it is a TPM's
+//! attestation.
 
 #![forbid(unsafe_code)]
 

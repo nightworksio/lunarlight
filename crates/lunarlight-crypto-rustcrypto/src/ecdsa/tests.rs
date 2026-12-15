@@ -117,6 +117,8 @@ fn a_key_of_the_other_curve_and_bytes_that_are_no_key_are_refused() {
     assert_eq!(p384::half(&[]), None);
 }
 
+// SHA-512 is a hash of the schemes where RSA, which signs over it, is built.
+#[cfg(feature = "rsa")]
 #[test]
 fn a_hash_longer_than_the_curve_is_cut_to_its_bits() {
     for (wide, (signed, half, holds), _, _) in CURVES {

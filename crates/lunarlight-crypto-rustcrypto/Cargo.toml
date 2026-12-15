@@ -29,7 +29,7 @@ ml-dsa = ["dep:ml-dsa"]
 # A certificate and its key written in a PKCS#12 bundle, encrypted with
 # AES-256-CBC under a key PBKDF2 derives. The key's public half is worked
 # out by the family of algorithms it is of, which the build turns on beside.
-pkcs12 = ["dep:aes-gcm", "dep:lunarlight-secret", "dep:pbkdf2", "dep:zeroize"]
+pkcs12 = ["dep:aes-gcm", "dep:hmac", "dep:lunarlight-secret", "dep:pbkdf2", "dep:zeroize"]
 # RSA, with PKCS#1 v1.5 and PSS padding, and keys of it drawn.
 rsa = ["dep:lunarlight-secret", "dep:rsa"]
 # RSA PKCS#1 v1.5 over SHA-1, checked and never made, and off unless a
@@ -72,7 +72,9 @@ ecdsa = { workspace = true, optional = true }
 curve25519-dalek = { workspace = true, optional = true }
 ed25519-dalek = { workspace = true, optional = true }
 hkdf = { workspace = true, optional = true }
-hmac.workspace = true
+# The HMAC-SHA256 a PKCS#12 bundle is held to. Every other HMAC is the
+# crypto crate's, which computes it in place.
+hmac = { workspace = true, optional = true }
 # A sealed box's key and tag, read from the front, big-endian.
 lunarlight-bytes = { workspace = true, optional = true }
 lunarlight-crypto.workspace = true

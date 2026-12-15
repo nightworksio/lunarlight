@@ -15,22 +15,27 @@ use lunarlight_crypto::Algorithm;
 ))]
 use lunarlight_crypto::{KeyKind, Material, PublicKey};
 
-/// A hash of the SHA-2 family.
+/// A hash of the SHA-2 family, which an RSA or ECDSA signature is made
+/// over. An HMAC's is `lunarlight-crypto`'s, which computes it.
+#[cfg(any(feature = "ecdsa", feature = "rsa"))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Hash {
     Sha256,
     Sha384,
+    /// RSA's alone among the schemes: no ECDSA algorithm signs over it.
+    #[cfg(feature = "rsa")]
     Sha512,
 }
 
+#[cfg(feature = "ecdsa")]
 impl Hash {
     /// The digest of `message` under the hash.
-    #[cfg(feature = "ecdsa")]
     pub(crate) fn digest(self, message: &[u8]) -> Vec<u8> {
         use sha2::Digest as _;
         match self {
             Self::Sha256 => sha2::Sha256::digest(message).to_vec(),
             Self::Sha384 => sha2::Sha384::digest(message).to_vec(),
+            #[cfg(feature = "rsa")]
             Self::Sha512 => sha2::Sha512::digest(message).to_vec(),
         }
     }
@@ -74,11 +79,11 @@ pub(crate) enum Check {
     MlDsa,
 }
 
-/// The hash of each HMAC.
-const HMACS: [(Algorithm, Hash); 3] = [
-    (Algorithm::HmacSha256, Hash::Sha256),
-    (Algorithm::HmacSha384, Hash::Sha384),
-    (Algorithm::HmacSha512, Hash::Sha512),
+/// The hash of each HMAC, which `lunarlight-crypto` computes.
+const HMACS: [(Algorithm, lunarlight_crypto::Hash); 3] = [
+    (Algorithm::HmacSha256, lunarlight_crypto::Hash::Sha256),
+    (Algorithm::HmacSha384, lunarlight_crypto::Hash::Sha384),
+    (Algorithm::HmacSha512, lunarlight_crypto::Hash::Sha512),
 ];
 
 /// The scheme of each algorithm that signs with a private key, of those
@@ -152,7 +157,7 @@ pub(crate) fn check(algorithm: Algorithm) -> Option<Check> {
 }
 
 /// The hash of the HMAC `algorithm` is, where it is one.
-pub(crate) fn hmac(algorithm: Algorithm) -> Option<Hash> {
+pub(crate) fn hmac(algorithm: Algorithm) -> Option<lunarlight_crypto::Hash> {
     HMACS
         .iter()
         .find(|(named, _)| *named == algorithm)

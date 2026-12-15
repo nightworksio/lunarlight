@@ -43,6 +43,7 @@ macro_rules! curve {
                         &digest,
                         &[],
                     ),
+                    #[cfg(feature = "rsa")]
                     Hash::Sha512 => sign_prehashed_rfc6979::<$curve::$named, sha2::Sha512>(
                         private,
                         &digest,

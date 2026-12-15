@@ -2,31 +2,13 @@
 
 use std::future::{Future, ready};
 
-use hmac::{Hmac, KeyInit as _, Mac as _};
 use lunarlight_crypto::{Algorithm, CryptoError, PrivateKey, PublicKey, Signer, SigningKey};
 use lunarlight_rand::Random;
 
 use crate::RustCrypto;
+use crate::scheme;
 #[cfg(any(feature = "ecdsa", feature = "ed25519", feature = "rsa"))]
 use crate::scheme::Scheme;
-use crate::scheme::{self, Hash};
-
-/// The HMAC of `message` under `key`, over `hash`.
-pub(crate) fn mac(hash: Hash, key: &[u8], message: &[u8]) -> Option<Vec<u8>> {
-    /// The HMAC over the hash `$hash`. A key of any length is one.
-    macro_rules! over {
-        ($hash:ty) => {
-            Hmac::<$hash>::new_from_slice(key)
-                .ok()
-                .map(|mac| mac.chain_update(message).finalize().into_bytes().to_vec())
-        };
-    }
-    match hash {
-        Hash::Sha256 => over!(sha2::Sha256),
-        Hash::Sha384 => over!(sha2::Sha384),
-        Hash::Sha512 => over!(sha2::Sha512),
-    }
-}
 
 /// The Ed25519 key the PKCS#8 `der` holds, made from its seed as the
 /// crypto crate reads it, so that every way a key is written reads here as
@@ -59,7 +41,8 @@ impl<R: Random> RustCrypto<R> {
         match key.fitting(algorithm)? {
             SigningKey::Shared(shared) => {
                 let hash = scheme::hmac(algorithm).ok_or(unsupported)?;
-                mac(hash, shared.secret().expose(), message)
+                // An HMAC has one answer, which the crypto crate gives.
+                Some(lunarlight_crypto::hmac(shared, hash, message))
             }
             #[cfg(any(feature = "ecdsa", feature = "ed25519", feature = "rsa"))]
             SigningKey::Private(private) => {

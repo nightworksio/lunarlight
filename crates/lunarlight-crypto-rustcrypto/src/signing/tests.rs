@@ -3,7 +3,6 @@ use lunarlight_secret::Secret;
 use lunarlight_testkit::vectors::hex;
 
 use super::*;
-use crate::scheme::Hash;
 use crate::testing::pure;
 
 fn sign(algorithm: Algorithm, key: SigningKey<'_>, message: &[u8]) -> Result<Vec<u8>, CryptoError> {
@@ -37,9 +36,15 @@ fn an_hmac_is_rfc_4231_s() {
 
 #[test]
 fn an_hmac_is_made_over_each_hash_under_a_key_of_any_length() {
-    for (hash, length) in [(Hash::Sha256, 32), (Hash::Sha384, 48), (Hash::Sha512, 64)] {
+    for (algorithm, length) in [
+        (Algorithm::HmacSha256, 32),
+        (Algorithm::HmacSha384, 48),
+        (Algorithm::HmacSha512, 64),
+    ] {
         for key in [&[1][..], &[7; 200]] {
-            assert_eq!(mac(hash, key, b"m").unwrap().len(), length);
+            let key = SharedKey::new(Secret::new(key.to_vec())).unwrap();
+            let made = sign(algorithm, (&key).into(), b"m").unwrap();
+            assert_eq!(made.len(), length);
         }
     }
 }

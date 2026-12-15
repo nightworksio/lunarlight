@@ -27,9 +27,10 @@ mod asymmetric {
 
     #[test]
     fn each_algorithm_is_carried_out_with_the_hash_and_padding_it_names() {
-        assert_eq!(hmac(Algorithm::HmacSha256), Some(Hash::Sha256));
-        assert_eq!(hmac(Algorithm::HmacSha384), Some(Hash::Sha384));
-        assert_eq!(hmac(Algorithm::HmacSha512), Some(Hash::Sha512));
+        use lunarlight_crypto::Hash as Mac;
+        assert_eq!(hmac(Algorithm::HmacSha256), Some(Mac::Sha256));
+        assert_eq!(hmac(Algorithm::HmacSha384), Some(Mac::Sha384));
+        assert_eq!(hmac(Algorithm::HmacSha512), Some(Mac::Sha512));
         let rsa = |algorithm| scheme(algorithm).unwrap();
         assert_eq!(
             rsa(Algorithm::RsaPkcs1Sha256),

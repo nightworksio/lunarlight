@@ -858,7 +858,6 @@ name = "lunarlight-crypto-rustcrypto"
 version = "0.0.0"
 dependencies = [
  "ed25519-dalek",
- "hmac",
  "lunarlight-crypto",
  "lunarlight-rand",
  "lunarlight-secret",
