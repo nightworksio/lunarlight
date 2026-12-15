@@ -9,9 +9,12 @@
 //!   "own": ["203.0.113.9"] }
 //! ```
 //!
-//! `outward` is `only` (a host that stands for any internal address is
-//! refused), `names_unchecked` (only what the host is written as is judged,
-//! for a host that looks names up itself) or `internal_allowed`; `hosts`
+//! `outward` is where a connection may lead, by the [`name`](Outward::name)
+//! of an [`Outward`], the one setting `Policy::outward` sets: `only` (a host
+//! that stands for any internal address is refused), `names_unchecked`
+//! (only what the host is written as is judged, for a host that looks names
+//! up itself) or `internal_allowed` (anywhere, for a stack that calls its
+//! own services); `hosts`
 //! the only hosts a connection may lead to, or `null` or left out for any;
 //! and `special_use` `refused` or `looked_up`, whether a special-use name
 //! such as `printer.local` is refused unasked; and `own` this host's own
@@ -51,7 +54,7 @@ use std::sync::Arc;
 use lunarlight_egress::{Egress as Judge, Hosts, Outward, Resolver, SpecialUse, Unresolved};
 use lunarlight_secret::{SecretText, Segment};
 use lunarlight_socket::{Dial, Handshake};
-use serde::Deserialize;
+use serde::{Deserialize, Deserializer, de};
 use serde_json::{Value, json};
 
 use crate::failure::{Failure, read, read_object, written};
@@ -62,8 +65,8 @@ use crate::task::{Desk, Step, suspended};
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Given {
-    #[serde(default)]
-    outward: Leads,
+    #[serde(default = "standard", deserialize_with = "leading")]
+    outward: Outward,
     #[serde(default)]
     hosts: Option<Vec<String>>,
     #[serde(default)]
@@ -72,14 +75,17 @@ struct Given {
     own: Vec<IpAddr>,
 }
 
-/// Where a connection may lead, as every language spells it.
-#[derive(Deserialize, Default, Clone, Copy)]
-#[serde(rename_all = "snake_case")]
-enum Leads {
-    #[default]
-    Only,
-    NamesUnchecked,
-    InternalAllowed,
+/// Where a connection leads where a policy does not say: where the
+/// standard policy lets it.
+fn standard() -> Outward {
+    lunarlight_egress::Policy::STANDARD.outward
+}
+
+/// Where a connection may lead, read by the name the crate gives it, which
+/// every language spells it with.
+fn leading<'de, D: Deserializer<'de>>(given: D) -> Result<Outward, D::Error> {
+    let name = String::deserialize(given)?;
+    Outward::named(&name).ok_or_else(|| de::Error::custom("no policy lets a connection lead there"))
 }
 
 /// Whether a special-use name is refused or looked up.
@@ -143,11 +149,7 @@ impl Egress {
             })
             .transpose()?;
         Ok(Self(lunarlight_egress::Policy {
-            outward: match given.outward {
-                Leads::Only => Outward::Only,
-                Leads::NamesUnchecked => Outward::NamesUnchecked,
-                Leads::InternalAllowed => Outward::InternalAllowed,
-            },
+            outward: given.outward,
             hosts,
             special_use: match given.special_use {
                 Special::Refused => SpecialUse::Refused,
@@ -450,6 +452,15 @@ mod tests {
             answer,
             Ok(json!({ "url": "wss://api.out-there/chat", "addresses": ["192.88.99.10"] }))
         );
+    }
+
+    #[test]
+    fn a_policy_leads_where_the_name_of_an_outward_says() {
+        for outward in Outward::ALL {
+            let given = json!({ "outward": outward.name() }).to_string();
+            assert_eq!(Egress::new(&given).unwrap().0.outward, outward);
+        }
+        assert_eq!(Egress::new("{}").unwrap().0.outward, Outward::Only);
     }
 
     #[test]
