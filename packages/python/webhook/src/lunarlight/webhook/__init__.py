@@ -493,8 +493,8 @@ def verify(
     scheme: Scheme | None = None,
     method: str | None = None,
     url: str | None = None,
-    tolerance: int | None = None,
-    most_signatures: int | None = None,
+    tolerance: float | None = None,
+    most_signatures: float | None = None,
 ) -> Verified:
     """The delivery whose ``body`` and ``headers`` arrived, verified by the
     scheme of ``vendor`` or ``scheme`` with one of ``keys`` at ``now``.
@@ -507,7 +507,8 @@ def verify(
     is the bound. ``most_signatures`` refuses a delivery that carries more
     signatures than it as ``malformed``, before any is checked, from one to
     :data:`MOST_SIGNATURES`; without it the first sixteen are tried and the
-    rest passed over.
+    rest passed over. Each is a number, taken whole with its fraction
+    dropped, and one outside its bounds, however far, as the nearer end.
 
     :raises Refused: where the delivery is not its vendor's.
     """
