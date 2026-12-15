@@ -80,7 +80,15 @@
       },
       {
         "deadline_ms": 1030,
-        "out": []
+        "out": [
+          {
+            "lost": {
+              "cause": "closed",
+              "code": 4009,
+              "wait_ms": 1000
+            }
+          }
+        ]
       },
       {
         "deadline_ms": 21030,

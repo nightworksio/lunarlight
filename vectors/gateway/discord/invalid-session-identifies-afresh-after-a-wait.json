@@ -91,6 +91,12 @@
         "out": [
           {
             "close": 1000
+          },
+          {
+            "lost": {
+              "cause": "invalid",
+              "wait_ms": 4999
+            }
           }
         ]
       },

@@ -152,7 +152,17 @@
       },
       {
         "deadline_ms": 1141000,
-        "out": []
+        "out": [
+          {
+            "lost": {
+              "cause": "unaddressed",
+              "link": null,
+              "said": null,
+              "status": 500,
+              "wait_ms": 1000
+            }
+          }
+        ]
       },
       {
         "deadline_ms": 1141000,
@@ -201,7 +211,16 @@
       },
       {
         "deadline_ms": 1143100,
-        "out": []
+        "out": [
+          {
+            "lost": {
+              "cause": "closed",
+              "code": null,
+              "link": 2,
+              "wait_ms": 2000
+            }
+          }
+        ]
       },
       {
         "deadline_ms": 1143100,
@@ -246,6 +265,13 @@
             "close": {
               "code": 1000,
               "link": 3
+            }
+          },
+          {
+            "lost": {
+              "cause": "asked",
+              "link": 3,
+              "wait_ms": 4000
             }
           }
         ]

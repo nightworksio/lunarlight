@@ -60,7 +60,16 @@
       },
       {
         "deadline_ms": 1200,
-        "out": []
+        "out": [
+          {
+            "lost": {
+              "cause": "closed",
+              "code": null,
+              "link": 1,
+              "wait_ms": 1000
+            }
+          }
+        ]
       },
       {
         "deadline_ms": null,

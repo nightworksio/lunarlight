@@ -102,6 +102,12 @@
         "out": [
           {
             "close": 4200
+          },
+          {
+            "lost": {
+              "cause": "unacknowledged",
+              "wait_ms": 1000
+            }
           }
         ]
       },

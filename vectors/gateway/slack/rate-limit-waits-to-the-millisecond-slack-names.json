@@ -57,7 +57,17 @@
       },
       {
         "deadline_ms": 1005,
-        "out": []
+        "out": [
+          {
+            "lost": {
+              "cause": "unaddressed",
+              "link": null,
+              "said": null,
+              "status": 429,
+              "wait_ms": 1005
+            }
+          }
+        ]
       },
       {
         "deadline_ms": 1005,

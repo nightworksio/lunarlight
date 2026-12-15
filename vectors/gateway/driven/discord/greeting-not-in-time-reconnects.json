@@ -20,7 +20,15 @@
   },
   "expect": {
     "ok": {
-      "events": [],
+      "events": [
+        {
+          "at_ms": 20000,
+          "lost": {
+            "cause": "ungreeted",
+            "wait_ms": 1000
+          }
+        }
+      ],
       "transcript": [
         "open wss://gateway.discord.gg/?[REDACTED]",
         "CLOSE 4200",

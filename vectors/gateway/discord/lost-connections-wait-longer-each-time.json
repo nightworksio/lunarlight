@@ -80,7 +80,15 @@
       },
       {
         "deadline_ms": 510,
-        "out": []
+        "out": [
+          {
+            "lost": {
+              "cause": "closed",
+              "code": null,
+              "wait_ms": 500
+            }
+          }
+        ]
       },
       {
         "deadline_ms": 20510,
@@ -92,7 +100,15 @@
       },
       {
         "deadline_ms": 2020,
-        "out": []
+        "out": [
+          {
+            "lost": {
+              "cause": "closed",
+              "code": null,
+              "wait_ms": 1500
+            }
+          }
+        ]
       },
       {
         "deadline_ms": 22020,
@@ -104,7 +120,15 @@
       },
       {
         "deadline_ms": 6029,
-        "out": []
+        "out": [
+          {
+            "lost": {
+              "cause": "closed",
+              "code": 1006,
+              "wait_ms": 3999
+            }
+          }
+        ]
       },
       {
         "deadline_ms": 26029,
@@ -116,7 +140,15 @@
       },
       {
         "deadline_ms": 8530,
-        "out": []
+        "out": [
+          {
+            "lost": {
+              "cause": "closed",
+              "code": null,
+              "wait_ms": 2500
+            }
+          }
+        ]
       },
       {
         "deadline_ms": 28530,
@@ -167,7 +199,15 @@
       },
       {
         "deadline_ms": 9060,
-        "out": []
+        "out": [
+          {
+            "lost": {
+              "cause": "closed",
+              "code": null,
+              "wait_ms": 500
+            }
+          }
+        ]
       }
     ]
   }

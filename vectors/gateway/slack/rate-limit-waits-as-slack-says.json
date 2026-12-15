@@ -67,7 +67,17 @@
       },
       {
         "deadline_ms": 30100,
-        "out": []
+        "out": [
+          {
+            "lost": {
+              "cause": "unaddressed",
+              "link": null,
+              "said": null,
+              "status": 429,
+              "wait_ms": 30000
+            }
+          }
+        ]
       },
       {
         "deadline_ms": null,
@@ -92,7 +102,17 @@
       },
       {
         "deadline_ms": 35200,
-        "out": []
+        "out": [
+          {
+            "lost": {
+              "cause": "unaddressed",
+              "link": null,
+              "said": "ratelimited",
+              "status": 200,
+              "wait_ms": 5000
+            }
+          }
+        ]
       },
       {
         "deadline_ms": 35200,

@@ -96,6 +96,13 @@
               "code": 1000,
               "link": 1
             }
+          },
+          {
+            "lost": {
+              "cause": "ungreeted",
+              "link": 1,
+              "wait_ms": 1000
+            }
           }
         ]
       },

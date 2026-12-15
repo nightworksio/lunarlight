@@ -1,0 +1,68 @@
+{
+  "component": "gateway",
+  "case": "discord/each-wait-says-why",
+  "input": {
+    "steps": [
+      {
+        "at_ms": 0,
+        "start": true
+      },
+      {
+        "at_ms": 100,
+        "closed": 1011
+      },
+      {
+        "at_ms": 1100,
+        "tick": true
+      },
+      {
+        "at_ms": 1200,
+        "closed": null
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "deadline_ms": 20000,
+        "out": [
+          {
+            "connect": "wss://gateway.discord.gg/?v=10&encoding=json"
+          }
+        ]
+      },
+      {
+        "deadline_ms": 1100,
+        "out": [
+          {
+            "lost": {
+              "cause": "closed",
+              "code": 1011,
+              "wait_ms": 1000
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": 21100,
+        "out": [
+          {
+            "connect": "wss://gateway.discord.gg/?v=10&encoding=json"
+          }
+        ]
+      },
+      {
+        "deadline_ms": 3200,
+        "out": [
+          {
+            "lost": {
+              "cause": "closed",
+              "code": null,
+              "wait_ms": 2000
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

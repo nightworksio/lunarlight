@@ -46,6 +46,14 @@
           "hello": 1
         },
         {
+          "at_ms": 0,
+          "lost": {
+            "cause": "asked",
+            "link": 1,
+            "wait_ms": 1000
+          }
+        },
+        {
           "at_ms": 1000,
           "hello": 1
         }

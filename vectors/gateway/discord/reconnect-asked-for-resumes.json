@@ -87,6 +87,12 @@
         "out": [
           {
             "close": 4200
+          },
+          {
+            "lost": {
+              "cause": "asked",
+              "wait_ms": 1000
+            }
           }
         ]
       },

@@ -1,0 +1,271 @@
+{
+  "component": "gateway",
+  "case": "slack/each-wait-says-why",
+  "input": {
+    "steps": [
+      {
+        "at_ms": 0,
+        "start": true
+      },
+      {
+        "at_ms": 100,
+        "answer": {
+          "status": 200,
+          "headers": [
+            [
+              "Content-Type",
+              "application/json"
+            ]
+          ],
+          "body": "{\"ok\": true, \"url\": \"wss://wss-primary.slack.com/link/?ticket=abc&app_id=A1\"}"
+        }
+      },
+      {
+        "at_ms": 500,
+        "closed": 1011
+      },
+      {
+        "at_ms": 1500,
+        "tick": true
+      },
+      {
+        "at_ms": 1600,
+        "answer": {
+          "status": 200,
+          "headers": [
+            [
+              "Content-Type",
+              "application/json"
+            ]
+          ],
+          "body": "{\"ok\": false, \"error\": \"Something Went Wrong\"}"
+        }
+      },
+      {
+        "at_ms": 3600,
+        "tick": true
+      },
+      {
+        "at_ms": 3700,
+        "answer": {
+          "status": 503
+        }
+      },
+      {
+        "at_ms": 7700,
+        "tick": true
+      },
+      {
+        "at_ms": 7800,
+        "answer": {
+          "status": 200,
+          "headers": [
+            [
+              "Content-Type",
+              "application/json"
+            ]
+          ],
+          "body": "{\"ok\": true}"
+        }
+      },
+      {
+        "at_ms": 15800,
+        "tick": true
+      },
+      {
+        "at_ms": 15900,
+        "answer": {
+          "unanswered": "timed_out"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "deadline_ms": null,
+        "out": [
+          {
+            "open": {
+              "headers": [
+                [
+                  "Content-Type",
+                  "application/x-www-form-urlencoded"
+                ],
+                [
+                  "Authorization",
+                  "Bearer slack-app-token"
+                ]
+              ],
+              "method": "POST",
+              "url": "https://slack.com/api/apps.connections.open"
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": 10100,
+        "out": [
+          {
+            "connect": {
+              "link": 1,
+              "url": "wss://wss-primary.slack.com/link/?ticket=abc&app_id=A1"
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": 1500,
+        "out": [
+          {
+            "lost": {
+              "cause": "closed",
+              "code": 1011,
+              "link": 1,
+              "wait_ms": 1000
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": null,
+        "out": [
+          {
+            "open": {
+              "headers": [
+                [
+                  "Content-Type",
+                  "application/x-www-form-urlencoded"
+                ],
+                [
+                  "Authorization",
+                  "Bearer slack-app-token"
+                ]
+              ],
+              "method": "POST",
+              "url": "https://slack.com/api/apps.connections.open"
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": 3600,
+        "out": [
+          {
+            "lost": {
+              "cause": "unaddressed",
+              "link": null,
+              "said": null,
+              "status": 200,
+              "wait_ms": 2000
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": null,
+        "out": [
+          {
+            "open": {
+              "headers": [
+                [
+                  "Content-Type",
+                  "application/x-www-form-urlencoded"
+                ],
+                [
+                  "Authorization",
+                  "Bearer slack-app-token"
+                ]
+              ],
+              "method": "POST",
+              "url": "https://slack.com/api/apps.connections.open"
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": 7700,
+        "out": [
+          {
+            "lost": {
+              "cause": "unaddressed",
+              "link": null,
+              "said": null,
+              "status": 503,
+              "wait_ms": 4000
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": null,
+        "out": [
+          {
+            "open": {
+              "headers": [
+                [
+                  "Content-Type",
+                  "application/x-www-form-urlencoded"
+                ],
+                [
+                  "Authorization",
+                  "Bearer slack-app-token"
+                ]
+              ],
+              "method": "POST",
+              "url": "https://slack.com/api/apps.connections.open"
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": 15800,
+        "out": [
+          {
+            "lost": {
+              "cause": "unaddressed",
+              "link": null,
+              "said": null,
+              "status": 200,
+              "wait_ms": 8000
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": null,
+        "out": [
+          {
+            "open": {
+              "headers": [
+                [
+                  "Content-Type",
+                  "application/x-www-form-urlencoded"
+                ],
+                [
+                  "Authorization",
+                  "Bearer slack-app-token"
+                ]
+              ],
+              "method": "POST",
+              "url": "https://slack.com/api/apps.connections.open"
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": 31900,
+        "out": [
+          {
+            "lost": {
+              "cause": "unanswered",
+              "link": null,
+              "unanswered": "timed_out",
+              "wait_ms": 16000
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

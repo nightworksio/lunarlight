@@ -63,6 +63,12 @@
         "out": [
           {
             "close": 4200
+          },
+          {
+            "lost": {
+              "cause": "ungreeted",
+              "wait_ms": 1000
+            }
           }
         ]
       },
@@ -83,6 +89,12 @@
         "out": [
           {
             "close": 4200
+          },
+          {
+            "lost": {
+              "cause": "ungreeted",
+              "wait_ms": 2000
+            }
           }
         ]
       },

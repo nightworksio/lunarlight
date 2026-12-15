@@ -50,6 +50,14 @@
           "hello": 1
         },
         {
+          "at_ms": 10000,
+          "lost": {
+            "cause": "silent",
+            "link": 1,
+            "wait_ms": 1000
+          }
+        },
+        {
           "at_ms": 11000,
           "hello": 1
         }

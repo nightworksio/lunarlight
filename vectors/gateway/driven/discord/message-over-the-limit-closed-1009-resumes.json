@@ -39,6 +39,14 @@
         {
           "at_ms": 0,
           "dispatch": "READY"
+        },
+        {
+          "at_ms": 0,
+          "lost": {
+            "cause": "closed",
+            "code": 1009,
+            "wait_ms": 1000
+          }
         }
       ],
       "transcript": [
