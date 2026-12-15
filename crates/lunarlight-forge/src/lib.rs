@@ -253,7 +253,10 @@ pub use app::{
 };
 pub use apps::AppInfo;
 pub use branch::Branch;
-pub use check::{Check, CheckKind, CheckState, Checking, Required, Requiring};
+pub use check::{
+    Check, CheckKind, CheckState, CheckValidators, Checking, Rechecked, Rechecking, Required,
+    Requiring,
+};
 pub use comment::Comment;
 pub use commit::{Commit, Person};
 pub use compare::{ChangedFile, CompareStatus, Compared, FileStatus};

@@ -12,6 +12,10 @@ use crate::error::Error;
 use crate::list::{List, Listed};
 use crate::repository::{Repository, numbered, segment};
 
+mod rechecking;
+
+pub use rechecking::{CheckValidators, Rechecked, Rechecking};
+
 /// Where a check stands, as every forge's states are read into one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
@@ -291,11 +295,47 @@ fn statuses(forge: Forge, body: &[u8]) -> Result<(Vec<Check>, usize), Error> {
 /// shows none to the token.
 #[derive(Debug)]
 pub struct Checking {
+    lists: Lists,
     runs: Option<List<Check>>,
     statuses: List<Check>,
     on_runs: bool,
     found: Vec<Check>,
     whole: bool,
+}
+
+/// Where a commit's checks are listed: GitHub's check runs, where they are
+/// asked, and the statuses, each by the tail of its path, so that a
+/// relisting makes each listing again as often as it asks it.
+#[derive(Debug, Clone)]
+struct Lists {
+    repository: Repository,
+    runs: Option<String>,
+    statuses: String,
+}
+
+impl Lists {
+    /// The listing of the check runs, where they are asked.
+    fn runs(&self) -> Option<List<Check>> {
+        let tail = self.runs.as_ref()?;
+        Some(List::new(&self.repository, tail, runs))
+    }
+
+    /// The listing of the statuses.
+    fn statuses(&self) -> List<Check> {
+        List::new(&self.repository, &self.statuses, statuses)
+    }
+
+    /// The flow that reads the checks these list.
+    fn checking(self) -> Checking {
+        Checking {
+            runs: self.runs(),
+            statuses: self.statuses(),
+            lists: self,
+            on_runs: false,
+            found: Vec::new(),
+            whole: true,
+        }
+    }
 }
 
 impl Flow for Checking {
@@ -594,13 +634,9 @@ impl Repository {
     pub fn checks(&self, sha: &str) -> Result<Checking, Error> {
         let sha = segment(sha)?;
         let size = self.api().read_within().page_on(self.forge());
-        let (runs, tail) = match self.forge() {
+        let (runs, statuses) = match self.forge() {
             Forge::GitHub => (
-                Some(List::new(
-                    self,
-                    &format!("/commits/{sha}/check-runs?per_page={size}"),
-                    runs,
-                )),
+                Some(format!("/commits/{sha}/check-runs?per_page={size}")),
                 format!("/commits/{sha}/status?per_page={size}"),
             ),
             Forge::GitLab => (
@@ -609,13 +645,12 @@ impl Repository {
             ),
             Forge::Forgejo => (None, format!("/commits/{sha}/status?limit={size}")),
         };
-        Ok(Checking {
+        Ok(Lists {
+            repository: self.clone(),
             runs,
-            statuses: List::new(self, &tail, statuses),
-            on_runs: false,
-            found: Vec::new(),
-            whole: true,
-        })
+            statuses,
+        }
+        .checking())
     }
 
     /// The flow that reads the checks of the commit `sha` that the GitLab
@@ -639,15 +674,14 @@ impl Repository {
         let sha = segment(sha)?;
         let pipeline = numbered(pipeline)?;
         let size = self.api().read_within().page_on(self.forge());
-        let tail =
-            format!("/repository/commits/{sha}/statuses?pipeline_id={pipeline}&per_page={size}");
-        Ok(Checking {
+        Ok(Lists {
+            repository: self.clone(),
             runs: None,
-            statuses: List::new(self, &tail, statuses),
-            on_runs: false,
-            found: Vec::new(),
-            whole: true,
-        })
+            statuses: format!(
+                "/repository/commits/{sha}/statuses?pipeline_id={pipeline}&per_page={size}"
+            ),
+        }
+        .checking())
     }
 
     /// The flow that reads what the branch `name` requires of a pull
