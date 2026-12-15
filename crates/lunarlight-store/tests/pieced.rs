@@ -6,7 +6,7 @@
 #[cfg(test)]
 mod pieced {
     use std::future::Future;
-    use std::sync::Mutex;
+    use std::sync::{Arc, Mutex};
 
     use lunarlight_store::{
         FailedKind, Kv, NoRoom, Pair, Pieced, Stamped, StoreError, Versionstamp,
@@ -56,6 +56,7 @@ mod pieced {
         Set,
         Delete,
         List,
+        Keys,
     }
 
     type Hook = Box<dyn FnMut(&FakeKv, Call, &[String]) + Send>;
@@ -141,6 +142,12 @@ mod pieced {
             self.called(Call::List, prefix);
             listed
         }
+
+        async fn keys(&self, prefix: &[String]) -> Result<Vec<Vec<String>>, StoreError> {
+            let keys = self.kv.keys(prefix).await;
+            self.called(Call::Keys, prefix);
+            keys
+        }
     }
 
     fn pieced<K: Kv, R>(kv: K, random: R) -> Pieced<K, R> {
@@ -171,6 +178,26 @@ mod pieced {
             let store = Pieced::new(&kv, FakeRandom::seeded(7), piece, 64).unwrap();
             assert_eq!(done(kv_conformance().run(&store)), Ok(()), "{piece}");
         }
+    }
+
+    #[test]
+    fn the_keys_are_read_from_the_keys_of_the_heads_alone() {
+        let small = Small::default();
+        let store = pieced(&small, FakeRandom::seeded(7));
+        for path in ["notes/b/c", "notes/a", "notes", "other/a"] {
+            done(store.set_if(&at(path), long(3), None))
+                .unwrap()
+                .unwrap();
+        }
+        let asked = Arc::new(Mutex::new(Vec::new()));
+        let noted = Arc::clone(&asked);
+        small.hooked(move |_, call, _| noted.lock().unwrap().push(call));
+        let keys = done(store.keys(&at("notes")));
+        assert_eq!(keys, Ok(vec![at("notes/a"), at("notes/b/c")]));
+        assert_eq!(*asked.lock().unwrap(), [Call::Keys]);
+        let away = StoreError::unavailable("the test took it away");
+        small.kv.fail_next(away.clone());
+        assert_eq!(done(store.keys(&at("notes"))), Err(away));
     }
 
     #[test]

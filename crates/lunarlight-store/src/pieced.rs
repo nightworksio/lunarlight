@@ -412,4 +412,21 @@ impl<K: Kv, R: Random> Kv for Pieced<K, R> {
         }
         Ok(pairs)
     }
+
+    /// Each head under `prefix` names a key, so the keys beneath are read
+    /// alone, and no head or piece is: in the order of the heads, as a list
+    /// answers them.
+    async fn keys(&self, prefix: &[String]) -> Result<Vec<Vec<String>>, StoreError> {
+        let mut beneath = self.kv.keys(prefix).await?;
+        beneath.sort();
+        Ok(beneath
+            .into_iter()
+            .filter_map(|mut at| {
+                // As a list tells a head, by its last part and the length
+                // of the key it heads.
+                let last = at.pop()?;
+                (last == HEAD && at.len() > prefix.len()).then_some(at)
+            })
+            .collect())
+    }
 }
