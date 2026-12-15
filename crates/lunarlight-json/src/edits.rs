@@ -47,7 +47,10 @@ impl fmt::Debug for Replacement {
     /// Its range and how long its text is, and not the text: it may be a
     /// value a caller would not see in a log.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{:?} => {} bytes", self.range, self.text.len())
+        match self.text.len() {
+            1 => write!(f, "{:?} => 1 byte", self.range),
+            length => write!(f, "{:?} => {length} bytes", self.range),
+        }
     }
 }
 

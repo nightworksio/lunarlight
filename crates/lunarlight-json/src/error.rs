@@ -116,6 +116,7 @@ impl fmt::Display for Kind {
             Self::Surrogate => f.write_str("an escape names half of a character"),
             Self::Control => f.write_str("a string holds a control character unescaped"),
             Self::Trailing => f.write_str("something follows the value"),
+            Self::TooLarge { limit: 1 } => f.write_str("the text is longer than 1 byte"),
             Self::TooLarge { limit } => write!(f, "the text is longer than {limit} bytes"),
             Self::TooDeep { limit } => write!(f, "the text nests deeper than {limit}"),
             Self::NoPath => f.write_str("the path names no value"),

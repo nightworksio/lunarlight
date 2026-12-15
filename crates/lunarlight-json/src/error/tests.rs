@@ -36,6 +36,11 @@ fn each_kind_has_a_name_and_a_message() {
             "the text is longer than 3 bytes",
         ),
         (
+            Kind::TooLarge { limit: 1 },
+            "too_large",
+            "the text is longer than 1 byte",
+        ),
+        (
             Kind::TooDeep { limit: 2 },
             "too_deep",
             "the text nests deeper than 2",

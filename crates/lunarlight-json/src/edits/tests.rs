@@ -84,5 +84,7 @@ fn a_replacement_shows_its_range_and_length_and_not_its_text() {
     let mut edits = Edits::new();
     edits.replace(1..2, "secret");
     assert_eq!(format!("{edits:?}"), "[1..2 => 6 bytes]");
+    edits.replace(3..3, "s");
+    assert_eq!(format!("{edits:?}"), "[1..2 => 6 bytes, 3..3 => 1 byte]");
     assert_eq!(edits.clone(), edits);
 }
