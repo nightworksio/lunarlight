@@ -30,7 +30,16 @@
           "place": "!room:example.org",
           "user": "@ann:example.org",
           "reply": "matrix",
-          "service": null
+          "service": null,
+          "workspace": null,
+          "enterprise": null,
+          "parent": null,
+          "roles": null,
+          "member": null,
+          "interaction": null,
+          "replies_to": null,
+          "thread": null,
+          "at": "2027-01-15T08:00:00Z"
         }
       ],
       "acknowledgement": "{}"

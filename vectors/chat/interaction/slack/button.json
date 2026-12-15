@@ -33,7 +33,13 @@
           "place": "C0123456789",
           "user": "U0123ABCD",
           "reply": "slack",
-          "service": null
+          "service": null,
+          "workspace": "T12345678",
+          "enterprise": null,
+          "parent": null,
+          "roles": null,
+          "member": null,
+          "interaction": null
         }
       ],
       "acknowledgement": ""

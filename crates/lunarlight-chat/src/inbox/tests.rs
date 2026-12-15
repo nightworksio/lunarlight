@@ -951,3 +951,5 @@ fn a_url_lies_under_a_base_past_a_slash_and_in_printable_ascii() {
     assert_eq!(under("https://a.example/\u{e9}", base), None);
     assert_eq!(under("https://b.example/x", base), None);
 }
+
+mod fields;

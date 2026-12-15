@@ -11,6 +11,7 @@
 //! where it was given and by whom, and the [`Reply`] its answer goes
 //! through, which [`Target::answer`](crate::Target::answer) writes.
 
+use jiff::Timestamp;
 use lunarlight_clock::Clock;
 use lunarlight_crypto::{JwkSet, Verifier};
 use lunarlight_http::Headers;
@@ -157,6 +158,25 @@ impl Reply {
     }
 }
 
+/// Where an interaction was given past its place, and who gave it past
+/// their id, as each service names them; read alike for a command and a
+/// press, each where the service names it and none where it does not.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct Context {
+    /// Slack's team, Discord's server, Teams' tenant.
+    pub(crate) workspace: Option<String>,
+    /// Slack's Enterprise Grid organization.
+    pub(crate) enterprise: Option<String>,
+    /// The channel the thread it was given in lies in.
+    pub(crate) parent: Option<String>,
+    /// The roles a Discord member holds in the server.
+    pub(crate) roles: Option<Vec<String>>,
+    /// The member's Microsoft Entra object id, from Teams.
+    pub(crate) member: Option<String>,
+    /// Discord's id of the interaction.
+    pub(crate) interaction: Option<String>,
+}
+
 /// A command a member gave.
 #[derive(Debug, Clone)]
 pub struct Command {
@@ -166,6 +186,10 @@ pub struct Command {
     pub(crate) place: String,
     pub(crate) user: String,
     pub(crate) reply: Reply,
+    pub(crate) context: Context,
+    pub(crate) replies_to: Option<String>,
+    pub(crate) thread: Option<String>,
+    pub(crate) at: Option<Timestamp>,
 }
 
 impl Command {
@@ -220,6 +244,76 @@ impl Command {
     pub const fn reply(&self) -> &Reply {
         &self.reply
     }
+
+    /// The workspace it was given in: Slack's team, Discord's server,
+    /// where it was given in one, or the Microsoft Entra tenant Teams
+    /// names. An application that answers several tells their members
+    /// apart by it, as a member's id is unique within one alone.
+    #[must_use]
+    pub fn workspace(&self) -> Option<&str> {
+        self.context.workspace.as_deref()
+    }
+
+    /// The Enterprise Grid organization a Slack workspace is of, where it
+    /// is of one.
+    #[must_use]
+    pub fn enterprise(&self) -> Option<&str> {
+        self.context.enterprise.as_deref()
+    }
+
+    /// The channel the thread it was given in lies in: a Discord thread's
+    /// parent channel, or the Teams channel a conversation's thread is of,
+    /// so that a permission granted for the channel holds in its threads.
+    #[must_use]
+    pub fn parent(&self) -> Option<&str> {
+        self.context.parent.as_deref()
+    }
+
+    /// The roles the Discord member who gave it holds in the server, by
+    /// their ids, where it was given in one.
+    #[must_use]
+    pub fn roles(&self) -> Option<&[String]> {
+        self.context.roles.as_deref()
+    }
+
+    /// The Microsoft Entra object id of the Teams member who gave it, as
+    /// Teams gives it: the one id of theirs that holds across the bot's
+    /// conversations and the tenant's directory.
+    #[must_use]
+    pub fn member(&self) -> Option<&str> {
+        self.context.member.as_deref()
+    }
+
+    /// Discord's id of the interaction, which a callback through
+    /// [`Target::callback`](crate::Target::callback) names.
+    #[must_use]
+    pub fn interaction(&self) -> Option<&str> {
+        self.context.interaction.as_deref()
+    }
+
+    /// The Matrix message the command replies to, where it truly replies
+    /// to one: a message in a thread that falls back to a reply to the
+    /// thread's latest, for a client that shows no threads, replies to
+    /// none.
+    #[must_use]
+    pub fn replies_to(&self) -> Option<&str> {
+        self.replies_to.as_deref()
+    }
+
+    /// The Matrix thread the command was given in, by the message it
+    /// started under.
+    #[must_use]
+    pub fn thread(&self) -> Option<&str> {
+        self.thread.as_deref()
+    }
+
+    /// When the homeserver received a Matrix command, as its
+    /// `origin_server_ts` says: a command given while nothing listened is
+    /// told apart by it.
+    #[must_use]
+    pub const fn at(&self) -> Option<Timestamp> {
+        self.at
+    }
 }
 
 /// A button a member pressed.
@@ -231,6 +325,7 @@ pub struct Press {
     pub(crate) place: String,
     pub(crate) user: String,
     pub(crate) reply: Reply,
+    pub(crate) context: Context,
 }
 
 impl Press {
@@ -272,6 +367,48 @@ impl Press {
     #[must_use]
     pub const fn reply(&self) -> &Reply {
         &self.reply
+    }
+
+    /// The workspace it was pressed in, as
+    /// [`Command::workspace`] names one.
+    #[must_use]
+    pub fn workspace(&self) -> Option<&str> {
+        self.context.workspace.as_deref()
+    }
+
+    /// The Enterprise Grid organization a Slack workspace is of, where it
+    /// is of one.
+    #[must_use]
+    pub fn enterprise(&self) -> Option<&str> {
+        self.context.enterprise.as_deref()
+    }
+
+    /// The channel the thread it was pressed in lies in, as
+    /// [`Command::parent`] names one.
+    #[must_use]
+    pub fn parent(&self) -> Option<&str> {
+        self.context.parent.as_deref()
+    }
+
+    /// The roles the Discord member who pressed it holds in the server, by
+    /// their ids, where it was pressed in one.
+    #[must_use]
+    pub fn roles(&self) -> Option<&[String]> {
+        self.context.roles.as_deref()
+    }
+
+    /// The Microsoft Entra object id of the Teams member who pressed it,
+    /// as Teams gives it.
+    #[must_use]
+    pub fn member(&self) -> Option<&str> {
+        self.context.member.as_deref()
+    }
+
+    /// Discord's id of the interaction, which a callback through
+    /// [`Target::callback`](crate::Target::callback) names.
+    #[must_use]
+    pub fn interaction(&self) -> Option<&str> {
+        self.context.interaction.as_deref()
     }
 }
 
@@ -656,6 +793,21 @@ pub(crate) fn number(node: &Node<'_>, name: &str) -> Option<u64> {
 /// `text`, where it is not empty.
 pub(crate) fn given(text: Option<&str>) -> Option<&str> {
     text.filter(|text| !text.is_empty())
+}
+
+/// `id`, where it is written as an id a service names a workspace, an
+/// organization or a member by: not empty, within
+/// [`MOST_ID_BYTES`](crate::MOST_ID_BYTES), of printable ASCII with no
+/// quote or backslash, so that it is written back as it reads.
+pub(crate) fn id_of(id: Option<&str>) -> Option<String> {
+    id.filter(|id| {
+        !id.is_empty()
+            && id.len() <= crate::answer::MOST_ID_BYTES
+            && id
+                .bytes()
+                .all(|byte| byte.is_ascii_graphic() && byte != b'"' && byte != b'\\')
+    })
+    .map(ToOwned::to_owned)
 }
 
 #[cfg(test)]

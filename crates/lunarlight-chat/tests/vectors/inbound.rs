@@ -1,6 +1,11 @@
 //! The `interaction/<vendor>/…` and `reply/<vendor>/…` cases, what a chat
 //! sends in and the answer to it, as the head of `vectors.rs` says them.
 //!
+//! Each interaction read names, past what the head of `vectors.rs` says,
+//! `workspace`, `enterprise`, `parent`, `roles`, `member` and
+//! `interaction`, and a command `replies_to`, `thread` and `at`, the time
+//! in RFC 3339, each `null` where the service names none.
+//!
 //! No call is answered here yet: [`call`] answers none, and a call this
 //! module answers has its `input` and what it expects written here.
 
@@ -134,6 +139,15 @@ fn shown(read: &Interaction) -> Json {
             "user": command.user(),
             "reply": command.reply().vendor().name(),
             "service": command.reply().service(),
+            "workspace": command.workspace(),
+            "enterprise": command.enterprise(),
+            "parent": command.parent(),
+            "roles": command.roles(),
+            "member": command.member(),
+            "interaction": command.interaction(),
+            "replies_to": command.replies_to(),
+            "thread": command.thread(),
+            "at": command.at().map(|at| at.to_string()),
         }),
         Interaction::Press(press) => json!({
             "kind": "press",
@@ -144,6 +158,12 @@ fn shown(read: &Interaction) -> Json {
             "user": press.user(),
             "reply": press.reply().vendor().name(),
             "service": press.reply().service(),
+            "workspace": press.workspace(),
+            "enterprise": press.enterprise(),
+            "parent": press.parent(),
+            "roles": press.roles(),
+            "member": press.member(),
+            "interaction": press.interaction(),
         }),
         other => panic!("{other:?} is no interaction a vector shows"),
     }

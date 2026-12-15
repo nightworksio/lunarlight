@@ -32,7 +32,16 @@
           "place": "G8PSS9T3V",
           "user": "U2CERLKJA",
           "reply": "slack",
-          "service": null
+          "service": null,
+          "workspace": "T1DC2JH3J",
+          "enterprise": null,
+          "parent": null,
+          "roles": null,
+          "member": null,
+          "interaction": null,
+          "replies_to": null,
+          "thread": null,
+          "at": null
         }
       ],
       "acknowledgement": ""

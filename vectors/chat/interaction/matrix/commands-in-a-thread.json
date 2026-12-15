@@ -1,0 +1,86 @@
+{
+  "component": "chat",
+  "case": "interaction/matrix/commands-in-a-thread",
+  "input": {
+    "inbox": {
+      "vendor": "matrix",
+      "prefix": "!deploy",
+      "own": "@deploybot:example.org"
+    },
+    "now": "2027-01-15T08:00:00Z",
+    "headers": [
+      [
+        "Authorization",
+        "Bearer an-invented-homeserver-token"
+      ]
+    ],
+    "body": "{\"events\":[{\"type\":\"m.room.message\",\"room_id\":\"!room:example.org\",\"event_id\":\"$cmd2:example.org\",\"sender\":\"@ann:example.org\",\"origin_server_ts\":1800000000000,\"content\":{\"msgtype\":\"m.text\",\"body\":\"!deploy staging\",\"m.relates_to\":{\"rel_type\":\"m.thread\",\"event_id\":\"$root:example.org\",\"is_falling_back\":true,\"m.in_reply_to\":{\"event_id\":\"$latest:example.org\"}}}},{\"type\":\"m.room.message\",\"room_id\":\"!room:example.org\",\"event_id\":\"$cmd3:example.org\",\"sender\":\"@ann:example.org\",\"origin_server_ts\":1800000001500,\"content\":{\"msgtype\":\"m.text\",\"body\":\"!deploy done\",\"m.relates_to\":{\"rel_type\":\"m.thread\",\"event_id\":\"$root:example.org\",\"is_falling_back\":false,\"m.in_reply_to\":{\"event_id\":\"$answer:example.org\"}}}},{\"type\":\"m.room.message\",\"room_id\":\"!room:example.org\",\"event_id\":\"$cmd4:example.org\",\"sender\":\"@ann:example.org\",\"origin_server_ts\":1800000002000,\"content\":{\"msgtype\":\"m.text\",\"body\":\"!deploy done\",\"m.relates_to\":{\"m.in_reply_to\":{\"event_id\":\"$answer:example.org\"}}}}]}",
+    "keys": [
+      "an-invented-homeserver-token"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "read": [
+        {
+          "kind": "command",
+          "name": "!deploy",
+          "text": "staging",
+          "options": [],
+          "place": "!room:example.org",
+          "user": "@ann:example.org",
+          "reply": "matrix",
+          "service": null,
+          "workspace": null,
+          "enterprise": null,
+          "parent": null,
+          "roles": null,
+          "member": null,
+          "interaction": null,
+          "replies_to": null,
+          "thread": "$root:example.org",
+          "at": "2027-01-15T08:00:00Z"
+        },
+        {
+          "kind": "command",
+          "name": "!deploy",
+          "text": "done",
+          "options": [],
+          "place": "!room:example.org",
+          "user": "@ann:example.org",
+          "reply": "matrix",
+          "service": null,
+          "workspace": null,
+          "enterprise": null,
+          "parent": null,
+          "roles": null,
+          "member": null,
+          "interaction": null,
+          "replies_to": "$answer:example.org",
+          "thread": "$root:example.org",
+          "at": "2027-01-15T08:00:01.5Z"
+        },
+        {
+          "kind": "command",
+          "name": "!deploy",
+          "text": "done",
+          "options": [],
+          "place": "!room:example.org",
+          "user": "@ann:example.org",
+          "reply": "matrix",
+          "service": null,
+          "workspace": null,
+          "enterprise": null,
+          "parent": null,
+          "roles": null,
+          "member": null,
+          "interaction": null,
+          "replies_to": "$answer:example.org",
+          "thread": null,
+          "at": "2027-01-15T08:00:02Z"
+        }
+      ],
+      "acknowledgement": "{}"
+    }
+  }
+}

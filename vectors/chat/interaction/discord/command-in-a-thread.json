@@ -1,0 +1,64 @@
+{
+  "component": "chat",
+  "case": "interaction/discord/command-in-a-thread",
+  "input": {
+    "inbox": {
+      "vendor": "discord",
+      "application": "1566100000000000001"
+    },
+    "now": "2027-01-15T08:00:00Z",
+    "headers": [
+      [
+        "X-Signature-Ed25519",
+        "b43f0311538d14a0995b96aa507c19efe5ff2b4f36ef0efb8b9fe65379c67d658fab923f63c6689824063dce99a9340be632684f90c86730f99687b249687f00"
+      ],
+      [
+        "X-Signature-Timestamp",
+        "1800000000"
+      ]
+    ],
+    "body": "{\"application_id\":\"1566100000000000001\",\"channel_id\":\"1566184281406177600\",\"guild_id\":\"1566100000000000077\",\"id\":\"1566200000000000101\",\"member\":{\"user\":{\"id\":\"80351110224678912\",\"username\":\"Nelly\"},\"roles\":[\"1566100000000000201\",\"1566100000000000202\"]},\"token\":\"aW50ZXJhY3Rpb246MTU2NjIwMDAwMDAwMDAwMDEwMQ.dG9rZW4\",\"type\":2,\"version\":1,\"data\":{\"id\":\"1566100000000000050\",\"name\":\"release\",\"type\":1,\"options\":[{\"name\":\"latest\",\"type\":1,\"options\":[{\"name\":\"project\",\"type\":3,\"value\":\"lunar\"},{\"name\":\"share\",\"type\":5,\"value\":true}]}]},\"channel\":{\"id\":\"1566184281406177600\",\"type\":11,\"parent_id\":\"1566184281406177531\",\"name\":\"releases\"}}",
+    "keys": [
+      "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a"
+    ],
+    "seen": "everyone"
+  },
+  "expect": {
+    "ok": {
+      "read": [
+        {
+          "kind": "command",
+          "name": "release latest",
+          "text": "",
+          "options": [
+            [
+              "project",
+              "lunar"
+            ],
+            [
+              "share",
+              "true"
+            ]
+          ],
+          "place": "1566184281406177600",
+          "user": "80351110224678912",
+          "reply": "discord",
+          "service": null,
+          "workspace": "1566100000000000077",
+          "enterprise": null,
+          "parent": "1566184281406177531",
+          "roles": [
+            "1566100000000000201",
+            "1566100000000000202"
+          ],
+          "member": null,
+          "interaction": "1566200000000000101",
+          "replies_to": null,
+          "thread": null,
+          "at": null
+        }
+      ],
+      "acknowledgement": "{\"type\":5}"
+    }
+  }
+}

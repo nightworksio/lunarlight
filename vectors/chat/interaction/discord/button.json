@@ -33,7 +33,13 @@
           "place": "1566184281406177531",
           "user": "80351110224678912",
           "reply": "discord",
-          "service": null
+          "service": null,
+          "workspace": null,
+          "enterprise": null,
+          "parent": null,
+          "roles": null,
+          "member": null,
+          "interaction": "1566200000000000102"
         }
       ],
       "acknowledgement": "{\"type\":5,\"data\":{\"flags\":64}}"

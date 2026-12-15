@@ -3,9 +3,10 @@
 //! read (<https://spec.matrix.org/latest/application-service-api/#put_matrixappv1transactionstxnid>).
 //! Matrix has no buttons: a member presses one by giving its command.
 
-use lunarlight_json::Node;
+use jiff::Timestamp;
+use lunarlight_json::{Node, Value};
 
-use super::{Command, Interaction, MOST_DELIVERY_BYTES, Reply, To, document, user_id};
+use super::{Command, Context, Interaction, MOST_DELIVERY_BYTES, Reply, To, document, user_id};
 use crate::answer::shaped;
 use crate::history::{at, text_at};
 use crate::request::MATRIX_MESSAGE;
@@ -26,18 +27,22 @@ pub(super) fn read(prefix: &str, own: &str, body: &[u8]) -> Option<Vec<Interacti
     Some(
         events
             .iter()
-            .filter_map(|event| command(prefix, own, event))
+            .filter_map(|event| {
+                let room = text_at(event, "room_id")?;
+                command(prefix, own, room, event)
+            })
             .collect(),
     )
 }
 
-/// The command the event `event` gives, where it is one.
-fn command(prefix: &str, own: &str, event: &Node<'_>) -> Option<Interaction> {
+/// The command the event `event` in the room `room` gives, where it is
+/// one.
+fn command(prefix: &str, own: &str, room: &str, event: &Node<'_>) -> Option<Interaction> {
     if text_at(event, "type") != Some(MATRIX_MESSAGE) {
         return None;
     }
     let sender = text_at(event, "sender").filter(|sender| user_id(sender) && *sender != own)?;
-    let room = text_at(event, "room_id").filter(|room| room_id(room))?;
+    let room = Some(room).filter(|room| room_id(room))?;
     let id = text_at(event, "event_id").filter(|id| shaped(Vendor::Matrix, id))?;
     let content = at(event, "content")?;
     if text_at(&content, "msgtype") != Some(TEXT) {
@@ -59,6 +64,24 @@ fn command(prefix: &str, own: &str, event: &Node<'_>) -> Option<Interaction> {
         .filter(|_| kind == Some(MATRIX_THREAD))
         .and_then(|relation| text_at(relation, "event_id"))
         .filter(|root| shaped(Vendor::Matrix, root));
+    // A message in a thread names the thread's latest as the message it
+    // replies to, falling back for a client that shows no threads, and
+    // that replies to nothing
+    // (<https://spec.matrix.org/latest/client-server-api/#fallback-for-unthreaded-clients>).
+    let falling_back = relation
+        .as_ref()
+        .and_then(|relation| at(relation, "is_falling_back"))
+        .is_some_and(|flag| matches!(flag.value(), Value::Bool(true)));
+    let replies_to = relation
+        .as_ref()
+        .and_then(|relation| at(relation, "m.in_reply_to"))
+        .and_then(|replied| text_at(&replied, "event_id"))
+        .filter(|replied| shaped(Vendor::Matrix, replied))
+        .filter(|_| !(thread.is_some() && falling_back));
+    let received = at(event, "origin_server_ts").and_then(|written| match written.value() {
+        Value::Number(millis) => millis.parse::<i64>().ok(),
+        _ => None,
+    });
     Some(Interaction::Command(Command {
         name: Some(prefix.to_owned()),
         text: rest.trim().to_owned(),
@@ -72,5 +95,9 @@ fn command(prefix: &str, own: &str, event: &Node<'_>) -> Option<Interaction> {
                 thread: thread.map(ToOwned::to_owned),
             },
         },
+        context: Context::default(),
+        replies_to: replies_to.map(ToOwned::to_owned),
+        thread: thread.map(ToOwned::to_owned),
+        at: received.and_then(|millis| Timestamp::from_millisecond(millis).ok()),
     }))
 }

@@ -6,7 +6,10 @@
 use lunarlight_http::form::{Form, Limits};
 use lunarlight_secret::Secret;
 
-use super::{Command, Interaction, MOST_DELIVERY_BYTES, Press, Reply, To, document, given, under};
+use super::{
+    Command, Context, Interaction, MOST_DELIVERY_BYTES, Press, Reply, To, document, given, id_of,
+    under,
+};
 use crate::history::{at, text_at};
 
 /// What a command's or a press's response URL is called where it is held.
@@ -45,6 +48,10 @@ pub(super) fn read(hooks: &str, body: &[u8]) -> Option<Interaction> {
         place: given(field("channel_id"))?.to_owned(),
         user: given(field("user_id"))?.to_owned(),
         reply: reply(hooks, field("response_url"))?,
+        context: context(id_of(field("team_id")), id_of(field("enterprise_id"))),
+        replies_to: None,
+        thread: None,
+        at: None,
     }))
 }
 
@@ -69,7 +76,20 @@ fn pressed(hooks: &str, payload: &str) -> Option<Interaction> {
         place: id("channel")?.to_owned(),
         user: id("user")?.to_owned(),
         reply: reply(hooks, text_at(&root, "response_url"))?,
+        context: context(id_of(id("team")), id_of(id("enterprise"))),
     }))
+}
+
+/// Where a command or a press was given: the workspace `team` and the
+/// Enterprise Grid organization `enterprise` it is of, each where Slack
+/// names it. A press sent to an app installed across an organization may
+/// name no workspace, whose channel then tells it.
+fn context(team: Option<String>, enterprise: Option<String>) -> Context {
+    Context {
+        workspace: team,
+        enterprise,
+        ..Context::default()
+    }
 }
 
 /// The answer through the response URL `url`, where a path below `hooks`

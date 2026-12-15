@@ -43,7 +43,16 @@
           "place": "1566184281406177531",
           "user": "80351110224678912",
           "reply": "discord",
-          "service": null
+          "service": null,
+          "workspace": "1566100000000000077",
+          "enterprise": null,
+          "parent": null,
+          "roles": [],
+          "member": null,
+          "interaction": "1566200000000000101",
+          "replies_to": null,
+          "thread": null,
+          "at": null
         }
       ],
       "acknowledgement": "{\"type\":5}"

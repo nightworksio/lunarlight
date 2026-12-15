@@ -6,12 +6,17 @@
 //! "Step 4"). A message to the bot is a command, and a press of a card's
 //! `Action.Execute` a press
 //! (<https://learn.microsoft.com/en-us/adaptive-cards/authoring-cards/universal-action-model>).
+//! Each names the tenant and the member's Microsoft Entra object id where
+//! the activity does: its `channelData.tenant.id` and its sender's
+//! `aadObjectId`
+//! (<https://learn.microsoft.com/en-us/microsoftteams/platform/bots/build-conversational-capability>,
+//! "Teams channel data").
 
 use lunarlight_json::Node;
 
 use super::{
-    Command, Interaction, MOST_DELIVERY_BYTES, Press, Reply, TEAMS_CHANNEL, To, document, given,
-    under,
+    Command, Context, Interaction, MOST_DELIVERY_BYTES, Press, Reply, TEAMS_CHANNEL, To, document,
+    given, id_of, under,
 };
 use crate::error::{Error, Kind};
 use crate::history::{at, text_at};
@@ -32,6 +37,10 @@ const MENTION: &str = "mention";
 /// The type of a conversation between a member and the bot alone, where a
 /// message is to the bot without naming it.
 const PERSONAL: &str = "personal";
+/// What a channel's conversation names a thread in it by, before the id of
+/// the thread's first message
+/// (<https://learn.microsoft.com/en-us/microsoftteams/platform/bots/how-to/conversations/send-proactive-messages>).
+const THREAD: &str = ";messageid=";
 
 /// What the activity `body` asks, where its token vouched for the service
 /// URL `vouched` and the activity names the same, on `origin`. An activity
@@ -63,6 +72,19 @@ pub(super) fn read(origin: &str, vouched: Option<&str>, body: &[u8]) -> Result<I
     if user == bot {
         return Ok(Interaction::Other);
     }
+    let context = || Context {
+        workspace: id_of(
+            at(&root, "channelData")
+                .and_then(|data| at(&data, "tenant"))
+                .and_then(|tenant| text_at(&tenant, "id")),
+        ),
+        parent: place
+            .split_once(THREAD)
+            .and_then(|(channel, _)| given(Some(channel)))
+            .map(ToOwned::to_owned),
+        member: id_of(at(&root, "from").and_then(|from| text_at(&from, "aadObjectId"))),
+        ..Context::default()
+    };
     let reply = |activity: &str| Reply {
         to: To::Teams {
             service: service.to_owned(),
@@ -83,6 +105,10 @@ pub(super) fn read(origin: &str, vouched: Option<&str>, body: &[u8]) -> Result<I
                 place: place.to_owned(),
                 user: user.to_owned(),
                 reply: reply(id),
+                context: context(),
+                replies_to: None,
+                thread: None,
+                at: None,
             }))
         }
         Some(INVOKE) if text_at(&root, "name") == Some(CARD_ACTION) => {
@@ -100,6 +126,7 @@ pub(super) fn read(origin: &str, vouched: Option<&str>, body: &[u8]) -> Result<I
                 place: place.to_owned(),
                 user: user.to_owned(),
                 reply: reply(message.unwrap_or(id)),
+                context: context(),
             }))
         }
         _ => Ok(Interaction::Other),

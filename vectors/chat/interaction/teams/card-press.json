@@ -52,7 +52,13 @@
           "place": "19:abc@thread.tacv2;messageid=1699999999999",
           "user": "29:1member",
           "reply": "teams",
-          "service": "https://smba.trafficmanager.net/emea"
+          "service": "https://smba.trafficmanager.net/emea",
+          "workspace": "72f988bf-86f1-41af-91ab-2d7cd011db47",
+          "enterprise": null,
+          "parent": "19:abc@thread.tacv2",
+          "roles": null,
+          "member": "6b2b6f1e-0000-4000-8000-000000000001",
+          "interaction": null
         }
       ],
       "acknowledgement": "{\"statusCode\":200,\"type\":\"application/vnd.microsoft.activity.message\",\"value\":\"Subscribing\"}"
