@@ -176,6 +176,48 @@ async fn a_prefix_is_read_page_by_page() {
 }
 
 #[tokio::test]
+async fn the_keys_are_read_without_the_values() {
+    let item = |rest: &str| json!({"pk": {"S": "a/"}, "sk": {"S": rest}});
+    let kv = store(&[
+        (
+            200,
+            json!({"Items": [item("/b/"), item("/b/c/")], "LastEvaluatedKey": "last"}),
+        ),
+        (200, json!({"Items": [item("/b/d/")]})),
+        (200, json!({"Items": [item("/")]})),
+        (
+            200,
+            json!({"Items": [{"pk": {"S": "a"}, "sk": {"S": "/"}}]}),
+        ),
+    ]);
+    let under = vec![key(&["a", "b", "c"]), key(&["a", "b", "d"])];
+    assert_eq!(kv.keys(&key(&["a", "b"])).await, Ok(under));
+    assert_eq!(kv.keys(&[]).await, Ok(vec![key(&["a"])]));
+    assert_eq!(kv.keys(&[]).await, Err(foreign()));
+    let first = json!({
+        "KeyConditionExpression": "#pk = :pk AND begins_with(#sk, :sk)",
+        "ProjectionExpression": "#pk, #sk",
+        "ExpressionAttributeNames": {"#pk": "pk", "#sk": "sk"},
+        "ExpressionAttributeValues": {":pk": {"S": "a/"}, ":sk": {"S": "/b/"}},
+        "ConsistentRead": true,
+    });
+    let mut second = first.clone();
+    merge(&mut second, json!({"ExclusiveStartKey": "last"}));
+    let scan = json!({
+        "ProjectionExpression": "#pk, #sk",
+        "ExpressionAttributeNames": {"#pk": "pk", "#sk": "sk"},
+        "ConsistentRead": true,
+    });
+    let asked = [
+        ("Query".to_owned(), first),
+        ("Query".to_owned(), second),
+        ("Scan".to_owned(), scan.clone()),
+        ("Scan".to_owned(), scan),
+    ];
+    assert_eq!(sent(&kv), asked);
+}
+
+#[tokio::test]
 async fn an_item_of_another_is_refused() {
     let whole =
         json!({"pk": {"S": "a/"}, "sk": {"S": "/"}, "value": {"B": "AA=="}, "stamp": {"S": "s"}});

@@ -251,10 +251,14 @@ impl<'b> Expression<'b> {
         let values = body
             .get("ExpressionAttributeValues")
             .and_then(Value::as_object);
-        let used: String = ["ConditionExpression", "KeyConditionExpression"]
-            .iter()
-            .filter_map(|member| body.get(member)?.as_str())
-            .collect();
+        let used: String = [
+            "ConditionExpression",
+            "KeyConditionExpression",
+            "ProjectionExpression",
+        ]
+        .iter()
+        .filter_map(|member| body.get(member)?.as_str())
+        .collect();
         let placeholders = names.keys().chain(values.into_iter().flat_map(Map::keys));
         for placeholder in placeholders {
             if !used.contains(placeholder.as_str()) {
@@ -348,6 +352,22 @@ fn deleted(state: &mut State, body: &Value) -> Result<Value, Refused> {
     Ok(json!({}))
 }
 
+/// The attributes a query or a scan reads of each item, where it names
+/// them: a list of placeholders, each of a name.
+fn projection(body: &Value) -> Result<Option<Vec<&str>>, Refused> {
+    let Some(projection) = body.get("ProjectionExpression") else {
+        return Ok(None);
+    };
+    let projection = projection
+        .as_str()
+        .ok_or((INVALID, "a projection is text"))?;
+    let expression = Expression::of(body)?;
+    let names = projection
+        .split(", ")
+        .map(|placeholder| expression.name(placeholder));
+    Ok(Some(names.collect::<Result<_, _>>()?))
+}
+
 /// A page of a query, which reads one partition from where a sort key
 /// begins, or of a scan, which reads the whole table.
 fn listed(state: &State, body: &Value, page: usize, query: bool) -> Result<Value, Refused> {
@@ -380,7 +400,19 @@ fn listed(state: &State, body: &Value, page: usize, query: bool) -> Result<Value
         })
         .filter(|(at, _)| after.as_ref().is_none_or(|after| *at > after))
         .collect();
-    let items: Vec<&Item> = found.iter().take(page).map(|(_, item)| *item).collect();
+    let projected = projection(body)?;
+    let items: Vec<Item> = found
+        .iter()
+        .take(page)
+        .map(|(_, item)| match &projected {
+            Some(names) => item
+                .iter()
+                .filter(|(name, _)| names.contains(&name.as_str()))
+                .map(|(name, value)| (name.clone(), value.clone()))
+                .collect(),
+            None => (*item).clone(),
+        })
+        .collect();
     let mut answer = json!({ "Items": items, "Count": items.len() });
     if found.len() > page
         && let Some(((pk, sk), _)) = found.get(page - 1)

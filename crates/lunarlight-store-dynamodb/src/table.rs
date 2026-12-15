@@ -300,6 +300,35 @@ impl<H: Http, C: Clock, R: Random> Kv for DynamoDb<H, C, R> {
     }
 
     async fn list(&self, prefix: &[String]) -> Result<Vec<Pair>, StoreError> {
+        let items = self.under(prefix, json!({})).await?;
+        let pairs = items.into_iter().map(|(key, item)| {
+            let value = stamped(&item)?.value;
+            Ok(Pair { key, value })
+        });
+        pairs.collect()
+    }
+
+    /// The items are read with their keys alone, so no value is sent.
+    async fn keys(&self, prefix: &[String]) -> Result<Vec<Vec<String>>, StoreError> {
+        let keys_alone = json!({
+            "ProjectionExpression": "#pk, #sk",
+            "ExpressionAttributeNames": {"#pk": "pk", "#sk": "sk"},
+        });
+        let items = self.under(prefix, keys_alone).await?;
+        Ok(items.into_iter().map(|(key, _)| key).collect())
+    }
+}
+
+impl<H: Http, C: Clock, R: Random> DynamoDb<H, C, R> {
+    /// Every item under `prefix`, longer than it, with its key, in the order
+    /// DynamoDB answers them: a query of the partition of the prefix's first
+    /// part, or a scan of the whole table where it has none, page by page,
+    /// each asked with the members of `more` as well.
+    async fn under(
+        &self,
+        prefix: &[String],
+        more: Value,
+    ) -> Result<Vec<(Vec<String>, Value)>, StoreError> {
         let (action, mut asked) = if prefix.is_empty() {
             ("Scan", json!({}))
         } else {
@@ -312,26 +341,30 @@ impl<H: Http, C: Clock, R: Random> Kv for DynamoDb<H, C, R> {
             ("Query", under)
         };
         merge(&mut asked, json!({"ConsistentRead": true}));
-        let mut pairs = Vec::new();
+        merge(&mut asked, more);
+        let mut items = Vec::new();
         loop {
-            let page = self.call(action, asked.clone()).await?.unwrap_or_default();
-            let items = page.get("Items").and_then(Value::as_array);
-            for item in items.into_iter().flatten() {
-                let key = text(item, "pk", "S").zip(text(item, "sk", "S"));
+            let mut page = self.call(action, asked.clone()).await?.unwrap_or_default();
+            let found = match page.get_mut("Items").map(Value::take) {
+                Some(Value::Array(found)) => found,
+                _ => Vec::new(),
+            };
+            for item in found {
+                let key = text(&item, "pk", "S").zip(text(&item, "sk", "S"));
                 let key = key
                     .and_then(|(first, rest)| read(first, rest))
                     .ok_or_else(foreign)?;
-                let value = stamped(item)?.value;
-                pairs.push(Pair { key, value });
+                // The key that the prefix is starts with itself.
+                if key != prefix {
+                    items.push((key, item));
+                }
             }
             match page.get("LastEvaluatedKey") {
                 Some(last) => merge(&mut asked, json!({"ExclusiveStartKey": last})),
                 None => break,
             }
         }
-        // The key that the prefix is starts with itself.
-        pairs.retain(|pair| pair.key != prefix);
-        Ok(pairs)
+        Ok(items)
     }
 }
 
