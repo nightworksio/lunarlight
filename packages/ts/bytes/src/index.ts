@@ -61,6 +61,7 @@ export {
     joined,
     longerThan,
     lossy,
+    points,
     lower,
     same,
     sameAscii,

@@ -1,11 +1,13 @@
 // `trimmed` and `trimmedEnd`, which every package takes a run of some characters off a text with,
-// the trims of white space as Rust's `str` has them, `cut`, and a text's length in bytes of UTF-8.
+// the trims of white space as Rust's `str` has them, `cut`, a text's length in bytes of UTF-8, and
+// its code points.
 import { expect, test } from 'vitest';
 
 import {
     byteLength,
     cut,
     isWhite,
+    points,
     trimmed,
     trimmedAscii,
     trimmedEnd,
@@ -106,4 +108,10 @@ test('a text is cut at its first separator, wherever that is', () => {
         undefined,
         ['a', 'b'],
     ]);
+});
+
+test("the code points of a text are each character's, half a character its own unit", () => {
+    expect(points('aé\u{1f600}')).toEqual([0x61, 0xe9, 0x1f600]);
+    expect(points('a\udc00')).toEqual([0x61, 0xdc00]);
+    expect(points('')).toEqual([]);
 });

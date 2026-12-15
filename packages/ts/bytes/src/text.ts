@@ -35,6 +35,11 @@ export function utf8(text: string): Bytes {
     return ENCODER.encode(text);
 }
 
+/** The code points of `text`, half a character as its own code unit. */
+export function points(text: string): number[] {
+    return Array.from(text, (character) => Number(character.codePointAt(0)));
+}
+
 /** How many bytes of UTF-8 `text` is, half a character as the three of U+FFFD. */
 export function byteLength(text: string): number {
     return utf8(text).length;
