@@ -7,7 +7,7 @@ use lunarlight_store::{
     Answer, Closing, Column, Dialect, FailedKind, Sql as _, Statement, StoreError, Unreadable,
     Value,
 };
-use lunarlight_store_postgres::{Columns, Options, Postgres, Timeout};
+use lunarlight_store_postgres::{Columns, Options, Postgres, Quoting, Timeout};
 
 use crate::server::{Door, Reply, Sent, When, certified, serve, serving};
 
@@ -524,6 +524,67 @@ async fn a_connection_the_database_ended_during_a_statement_says_why_until_one_i
     let answered = sql.transaction(vec![first()]).await.unwrap();
     assert_eq!(answered, [Answer::changed(0)]);
     assert_eq!(logins(&sent), 4);
+}
+
+#[tokio::test]
+async fn a_message_that_names_no_row_s_data_is_written_beside_its_code_where_asked() {
+    let replies = vec![
+        ("TWICE", fails(When::Run, "23505", Some("notes_pkey"))),
+        ("UNRUN", fails(When::Run, "22P02", None)),
+        ("SLOW", fails(When::Run, "57014", None)),
+        ("LOST", fails(When::Run, "08006", None)),
+        ("ENDED", fails(When::Terminated, "57P01", None)),
+    ];
+    let (port, _, refusing) = serving(Door::Plain, replies).await;
+    let at = format!("127.0.0.1:{port}/notes?sslmode=disable");
+    let options = Options {
+        quoting: Quoting::Messages,
+        ..Options::default()
+    };
+    let sql = connected_with(&at, &options).await.unwrap();
+    // The fake server's message of every error is the same; what tells a
+    // message that is written from one that is not is its code.
+    for (statement, failed, reason) in [
+        (
+            "TWICE",
+            FailedKind::Refused,
+            "statement 1: error 23505 of the constraint notes_pkey",
+        ),
+        ("UNRUN", FailedKind::Refused, "statement 1: error 22P02"),
+        (
+            "SLOW",
+            FailedKind::Unavailable,
+            "statement 1: \"a value\" is wrong (error 57014)",
+        ),
+        (
+            "LOST",
+            FailedKind::Unavailable,
+            "statement 1: \"a value\" is wrong (error 08006)",
+        ),
+        (
+            "ENDED",
+            FailedKind::Unavailable,
+            "statement 1: terminating connection due to administrator command (error 57P01)",
+        ),
+    ] {
+        let ran = sql.transaction(vec![Statement::change(statement, vec![])]);
+        let error = ran.await.unwrap_err();
+        assert_eq!((error.failed(), error.reason()), (failed, reason));
+        // The detail and the hint are kept, and never written.
+        let printed = format!("{error} {error:?}");
+        assert!(!printed.contains("already exists"), "{printed}");
+        assert!(!printed.contains("Give an id"), "{printed}");
+    }
+    *refusing.lock().unwrap() = Some("28000");
+    let error = sql.transaction(vec![]).await.unwrap_err();
+    let refused = "the connection ended (terminating connection due to administrator \
+                   command (error 57P01)) and could not be made again: \"a value\" is \
+                   wrong (error 28000)";
+    assert_eq!(
+        (error.failed(), error.reason()),
+        (FailedKind::Refused, refused)
+    );
+    kept_why_the_connection_ended(&error, "28000");
 }
 
 #[tokio::test]

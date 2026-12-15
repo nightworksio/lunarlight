@@ -11,42 +11,45 @@
 //! is told by, are `lunarlight-store`'s, which every backend over Postgres
 //! reads alike.
 
-use lunarlight_store::postgres::{self, Reported};
+use lunarlight_store::postgres::{Quoting, Reported};
 use lunarlight_store::{Said, StoreError};
 use tokio_postgres::Error;
 use tokio_postgres::error::DbError;
 
-/// The database could not be reached, or a transaction could not begin or end.
-pub(crate) fn unconnected(error: Error) -> StoreError {
-    let reason = named(&error);
+/// The database could not be reached, or a transaction could not begin or
+/// end, told as `quoting` words it.
+pub(crate) fn unconnected(error: Error, quoting: Quoting) -> StoreError {
+    let reason = named(&error, quoting);
     told(error, &reason)
 }
 
 /// The statement at `place` could not be read. What Postgres says of it is about
 /// the statement's own text: no value is bound yet.
 pub(crate) fn unread(place: usize, error: Error) -> StoreError {
-    let said = error
-        .as_db_error()
-        .map_or_else(|| named(&error), |database| database.message().to_owned());
+    let said = error.as_db_error().map_or_else(
+        || error.to_string(),
+        |database| database.message().to_owned(),
+    );
     told(error, &said).at_statement(place)
 }
 
-/// The statement at `place` failed as it ran.
-pub(crate) fn unrun(place: usize, error: Error) -> StoreError {
-    let reason = named(&error);
+/// The statement at `place` failed as it ran, told as `quoting` words it.
+pub(crate) fn unrun(place: usize, error: Error, quoting: Quoting) -> StoreError {
+    let reason = named(&error, quoting);
     told(error, &reason).at_statement(place)
 }
 
-/// The code of `error` and its constraint, and not its message, as
-/// [`postgres::named`] words them.
+/// The code of `error` and its constraint, and its message where `quoting`
+/// asks for it and it names no row's data, as [`Reported::worded`] words
+/// them.
 ///
 /// An error that is not the database's says what could not be done, and leaves the
 /// address it could not be done at to its cause, which is not told.
-pub(crate) fn named(error: &Error) -> String {
-    let Some(database) = error.as_db_error() else {
-        return error.to_string();
-    };
-    postgres::named(database.code().code(), database.constraint())
+pub(crate) fn named(error: &Error, quoting: Quoting) -> String {
+    error.as_db_error().map_or_else(
+        || error.to_string(),
+        |database| server(database).worded(quoting),
+    )
 }
 
 /// `error` as a store's, for `reason`, with all that was said of it kept. An

@@ -39,6 +39,7 @@ use crate::value::{Bound, values};
 pub use crate::timeout::Timeout;
 pub use crate::value::Columns;
 pub use lunarlight_clock::NoTimeout;
+pub use lunarlight_store::postgres::Quoting;
 
 /// How a database is reached.
 ///
@@ -83,6 +84,12 @@ pub struct Options {
     /// Certificate authorities in PEM that are trusted beside Mozilla's, for a
     /// database whose certificate its own company signed.
     pub roots: Option<String>,
+    /// How the server's errors are worded in a reason: by their code alone,
+    /// [`Quoting::Codes`], unless it is set to [`Quoting::Messages`], which
+    /// writes the server's message before the code for an error whose
+    /// message names no row's data. All that the server said is kept in the
+    /// error's [`said`](StoreError::said) either way.
+    pub quoting: Quoting,
 }
 
 impl Default for Options {
@@ -93,6 +100,7 @@ impl Default for Options {
             answer: None,
             columns: Columns::Every,
             roots: None,
+            quoting: Quoting::Codes,
         }
     }
 }
@@ -115,6 +123,8 @@ pub struct Postgres {
     answer: Answering,
     /// Which columns of an answer are read.
     columns: Columns,
+    /// How the server's errors are worded.
+    quoting: Quoting,
     connection: Mutex<Connection>,
 }
 
@@ -141,13 +151,14 @@ impl Postgres {
         let set = config.get_options().unwrap_or_default();
         config.options(format!("{set} {limit}"));
         let tls = Tls::trusting(options.roots.as_deref())?;
-        let connection = Connection::made(&config, &tls, connect).await?;
+        let connection = Connection::made(&config, &tls, connect, options.quoting).await?;
         Ok(Self {
             config,
             tls,
             connect,
             answer: Answering::of(options),
             columns: options.columns,
+            quoting: options.quoting,
             connection: Mutex::new(connection),
         })
     }
@@ -171,7 +182,8 @@ impl Sql for Postgres {
         postgres::uncontrolled(&statements)?;
         let mut held = self.connection.lock().await;
         if let Some(why) = held.gone(self.connect).await {
-            let made = Connection::again(why, &self.config, &self.tls, self.connect).await?;
+            let (config, tls) = (&self.config, &self.tls);
+            let made = Connection::again(why, config, tls, self.connect, self.quoting).await?;
             *held = made;
         }
         // Its client and why it closes, borrowed apart.
@@ -180,7 +192,8 @@ impl Sql for Postgres {
         let begun = closing
             .answered(self.answer, connection.client.transaction())
             .await?;
-        let transaction = begun.map_err(|error| unconnected(closing.heard_from(error)))?;
+        let transaction =
+            begun.map_err(|error| unconnected(closing.heard_from(error), closing.quoting))?;
         let mut answers = Vec::with_capacity(statements.len());
         for (place, statement) in (1..).zip(&statements) {
             let (limit, columns) = (self.answer, self.columns);
@@ -189,7 +202,7 @@ impl Sql for Postgres {
             answers.push(answer);
         }
         let committed = closing.answered(self.answer, transaction.commit()).await?;
-        committed.map_err(|error| unconnected(closing.heard_from(error)))?;
+        committed.map_err(|error| unconnected(closing.heard_from(error), closing.quoting))?;
         Ok(answers)
     }
 }
@@ -219,12 +232,13 @@ async fn answered(
             let changed = changed.await?;
             changed
                 .map(Answer::changed)
-                .map_err(|error| unrun(place, closing.heard_from(error)))
+                .map_err(|error| unrun(place, closing.heard_from(error), closing.quoting))
         }
         Answers::Rows => {
             let rows = closing.answered(limit, transaction.query(&prepared, &bound));
             let rows = rows.await?;
-            let rows = rows.map_err(|error| unrun(place, closing.heard_from(error)))?;
+            let rows =
+                rows.map_err(|error| unrun(place, closing.heard_from(error), closing.quoting))?;
             let rows = rows.iter().map(|row| values(row, place, columns));
             rows.collect::<Result<_, _>>().map(Answer::rows)
         }

@@ -14,6 +14,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use lunarlight_store::StoreError;
+use lunarlight_store::postgres::Quoting;
 use tokio::task::AbortHandle;
 use tokio_postgres::error::{DbError, Severity};
 use tokio_postgres::{Client, Config, Error};
@@ -98,6 +99,8 @@ pub(crate) struct Closing {
     /// dead. The client left behind tells whoever asks it that its
     /// connection closed.
     reading: AbortHandle,
+    /// How the server's errors are worded in the reasons told of them.
+    pub(crate) quoting: Quoting,
 }
 
 /// Why a connection closed: in words that quote nothing, for the reason of
@@ -110,10 +113,10 @@ pub(crate) struct Why {
 }
 
 impl Why {
-    /// The connection closed with `error`.
-    fn of(error: &Error) -> Self {
+    /// The connection closed with `error`, told as `quoting` words it.
+    fn of(error: &Error, quoting: Quoting) -> Self {
         Self {
-            named: named(error),
+            named: named(error, quoting),
             closing: said(error).into(),
         }
     }
@@ -134,7 +137,7 @@ impl Closing {
     pub(crate) fn heard_from(&mut self, error: Error) -> Error {
         let severity = error.as_db_error().and_then(DbError::parsed_severity);
         if matches!(severity, Some(Severity::Fatal | Severity::Panic)) {
-            self.first(Why::of(&error));
+            self.first(Why::of(&error, self.quoting));
         }
         error
     }
@@ -193,14 +196,15 @@ impl Closing {
 
 impl Connection {
     /// A connection to the server `config` names, made within `limit` with the
-    /// login included.
+    /// login included, whose server's errors are told as `quoting` words them.
     pub(crate) async fn made(
         config: &Config,
         tls: &Tls,
         limit: Duration,
+        quoting: Quoting,
     ) -> Result<Self, StoreError> {
         let connecting = within(limit, config.connect(tls.clone())).await?;
-        let (client, connection) = connecting.map_err(unconnected)?;
+        let (client, connection) = connecting.map_err(|error| unconnected(error, quoting))?;
         let ended = Arc::new(Mutex::new(None));
         let said = Arc::clone(&ended);
         // It ends with the connection, and keeps why. The connection is dropped
@@ -208,13 +212,15 @@ impl Connection {
         // once why is kept.
         let reading = tokio::spawn(async move {
             let mut connection = pin!(connection);
-            let why = connection.as_mut().await.err().map(|error| Why::of(&error));
+            let failed = connection.as_mut().await.err();
+            let why = failed.map(|error| Why::of(&error, quoting));
             *said.lock().unwrap_or_else(PoisonError::into_inner) = why;
         });
         let closing = Closing {
             said: None,
             ended,
             reading: reading.abort_handle(),
+            quoting,
         };
         Ok(Self { client, closing })
     }
@@ -234,15 +240,18 @@ impl Connection {
         config: &Config,
         tls: &Tls,
         limit: Duration,
+        quoting: Quoting,
     ) -> Result<Self, StoreError> {
-        Self::made(config, tls, limit).await.map_err(|error| {
-            let said = format!(
-                "the connection ended ({}) and could not be made again: {}",
-                why.named,
-                error.reason()
-            );
-            error.with_reason(said).with_closing(why.closing)
-        })
+        Self::made(config, tls, limit, quoting)
+            .await
+            .map_err(|error| {
+                let said = format!(
+                    "the connection ended ({}) and could not be made again: {}",
+                    why.named,
+                    error.reason()
+                );
+                error.with_reason(said).with_closing(why.closing)
+            })
     }
 
     /// Nothing where the server answers within `limit`; where it does not,
@@ -257,7 +266,7 @@ impl Connection {
         let checked = match within(limit, self.client.check_connection()).await {
             Ok(Ok(())) => return None,
             Ok(Err(error)) => {
-                let checked = Why::of(&error);
+                let checked = Why::of(&error, self.closing.quoting);
                 // The driver's own error says only that the connection
                 // closed, and what ended its task says more, where that
                 // was heard: the server's is said as the server said it.

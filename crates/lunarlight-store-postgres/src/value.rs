@@ -7,6 +7,7 @@ use lunarlight_store::{StoreError, Value, postgres};
 use tokio_postgres::Row;
 use tokio_postgres::types::{Format, FromSql, IsNull, ToSql, Type, to_sql_checked};
 
+use crate::Quoting;
 use crate::error::unrun;
 
 /// A value bound to a parameter.
@@ -109,6 +110,9 @@ fn held<'a, T: FromSql<'a>>(
     place: usize,
     value: impl Fn(T) -> Value,
 ) -> Result<Value, StoreError> {
-    let held: Option<T> = row.try_get(index).map_err(|error| unrun(place, error))?;
+    // A value that cannot be read is the driver's error, never the
+    // server's, so no message of the server's is there to quote.
+    let unread = |error| unrun(place, error, Quoting::Codes);
+    let held: Option<T> = row.try_get(index).map_err(unread)?;
     Ok(held.map_or(Value::Null, value))
 }

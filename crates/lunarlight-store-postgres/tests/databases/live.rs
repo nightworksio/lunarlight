@@ -14,7 +14,7 @@ use std::time::Duration;
 
 use lunarlight_secret::Secret;
 use lunarlight_store::{Answer, Column, FailedKind, Sql, Statement, StoreError, Unreadable, Value};
-use lunarlight_store_postgres::{Columns, Options, Postgres, Timeout};
+use lunarlight_store_postgres::{Columns, Options, Postgres, Quoting, Timeout};
 use lunarlight_testkit::conformance::{Spread, sql_conformance, sql_kv_conformance};
 
 /// The address of the server.
@@ -237,6 +237,39 @@ async fn a_statement_runs_no_longer_than_it_was_given() {
     let error = slow.await.unwrap_err();
     assert_eq!(error.failed(), FailedKind::Unavailable);
     assert_eq!(error.reason(), "statement 1: error 57014");
+}
+
+/// A store that writes the server's message beside the code passes the
+/// suite, whose errors quote no value, and writes the messages of a
+/// cancelled statement and of a database that is not there.
+#[tokio::test]
+#[ignore = "needs a Postgres server"]
+async fn a_store_that_quotes_messages_quotes_those_alone() {
+    let quoting = Options {
+        statement: Timeout::new(Duration::from_secs(1)).unwrap(),
+        quoting: Quoting::Messages,
+        ..Options::default()
+    };
+    fresh("quoting").await;
+    let sql = connected("quoting", &quoting).await;
+    sql_conformance().run(&sql).await.unwrap();
+    let slow = sql.transaction(vec![query("SELECT pg_sleep(30)::text")]);
+    let error = slow.await.unwrap_err();
+    assert_eq!(
+        error.reason(),
+        "statement 1: canceling statement due to statement timeout (error 57014)"
+    );
+
+    let address = std::env::var(ADDRESS).unwrap();
+    let (before, after) = address.split_once('?').unwrap_or((&address, ""));
+    let (server, _) = before.rsplit_once('/').unwrap();
+    let missing = Secret::named(ADDRESS, format!("{server}/lunarlight_missing?{after}"));
+    let error = Postgres::connect(&missing, &quoting).await.unwrap_err();
+    assert_eq!(error.failed(), FailedKind::Refused);
+    assert_eq!(
+        error.reason(),
+        "database \"lunarlight_missing\" does not exist (error 3D000)"
+    );
 }
 
 /// The longest timeout made is one the server takes, so none is refused
