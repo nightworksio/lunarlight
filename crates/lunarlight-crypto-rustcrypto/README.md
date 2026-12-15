@@ -84,7 +84,9 @@ the content coding and Web Push, and `pkcs12` for the bundle, each of
 the last four a build without it does not carry out at all. A build
 that turns one off leaves its arithmetic out, and answers its algorithms
 as
-`CryptoError::Unsupported`.
+`CryptoError::Unsupported`,
+and the public half of a key of its kind as
+`CryptoError::UnsupportedKey`.
 `chacha20-poly1305`, which `seal` turns on, carries
 `RustCrypto::sealed` and `RustCrypto::opened` with that cipher
 alone, for a build that has AES-256-GCM elsewhere: without `seal` they
