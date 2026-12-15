@@ -223,3 +223,84 @@ fn each_forge_lists_and_reads_its_milestones_as_it_asks_for_them() {
     let past = crate::MOST_NUMBER + 1;
     assert_eq!(github.milestone(past).unwrap_err().reason(), Kind::BadName);
 }
+
+#[test]
+fn a_milestone_is_known_by_its_id_and_its_group() {
+    let github = read(Forge::GitHub, GITHUB_MILESTONE);
+    assert_eq!((github.id(), github.group()), (3, None));
+    let forgejo = read(Forge::Forgejo, FORGEJO_MILESTONE);
+    assert_eq!((forgejo.id(), forgejo.group()), (7, None));
+    let project = read(Forge::GitLab, GITLAB_MILESTONE);
+    assert_eq!((project.id(), project.group()), (12, None));
+    let grouped = GITLAB_MILESTONE.replace(r#""project_id": 1,"#, r#""group_id": 5,"#);
+    assert_eq!(read(Forge::GitLab, &grouped).group(), Some(5));
+    let both =
+        GITLAB_MILESTONE.replace(r#""project_id": 1,"#, r#""project_id": 1, "group_id": 5,"#);
+    assert_eq!(read(Forge::GitLab, &both).group(), None);
+    let unnumbered = GITLAB_MILESTONE.replace(r#""id": 12,"#, "");
+    let refused = page(Forge::GitLab, format!("[{unnumbered}]").as_bytes()).unwrap_err();
+    assert_eq!(refused.reason(), Kind::Malformed);
+}
+
+#[test]
+fn a_milestone_is_read_by_its_id() {
+    let github = Api::github().repository("a/b").unwrap();
+    let gitlab = Api::gitlab().repository("g/p").unwrap();
+    assert_eq!(
+        shown(&first(github.milestone_by_id(3).unwrap())).0,
+        "https://api.github.com/repos/a/b/milestones/3"
+    );
+    assert_eq!(
+        shown(&first(gitlab.milestone_by_id(12).unwrap())).0,
+        "https://gitlab.com/api/v4/projects/g%2Fp/milestones/12"
+    );
+    let found = answered(gitlab.milestone_by_id(12).unwrap(), 200, GITLAB_MILESTONE);
+    assert_eq!(found.unwrap().map(|milestone| milestone.number()), Some(3));
+    let found = answered(github.milestone_by_id(3).unwrap(), 200, GITHUB_MILESTONE);
+    assert_eq!(found.unwrap().map(|milestone| milestone.id()), Some(3));
+    assert_eq!(
+        answered(gitlab.milestone_by_id(12).unwrap(), 404, "{}").unwrap(),
+        None
+    );
+    let past = crate::MOST_NUMBER + 1;
+    let refused = gitlab.milestone_by_id(past).unwrap_err();
+    assert_eq!(refused.reason(), Kind::BadName);
+}
+
+#[test]
+fn a_gitlab_group_lists_and_reads_its_own_milestones() {
+    let group = Api::gitlab().organization("g/sub").unwrap();
+    assert_eq!(
+        listed(group.milestones(Which::Open).unwrap()),
+        "https://gitlab.com/api/v4/groups/g%2Fsub/milestones?state=active&per_page=100"
+    );
+    assert_eq!(
+        listed(group.milestones(Which::All).unwrap()),
+        "https://gitlab.com/api/v4/groups/g%2Fsub/milestones?per_page=100"
+    );
+    assert_eq!(
+        shown(&first(group.milestone(12).unwrap())).0,
+        "https://gitlab.com/api/v4/groups/g%2Fsub/milestones/12"
+    );
+    let grouped = GITLAB_MILESTONE.replace(r#""project_id": 1,"#, r#""group_id": 5,"#);
+    let found = answered(group.milestone(12).unwrap(), 200, &grouped).unwrap();
+    assert_eq!(found.and_then(|milestone| milestone.group()), Some(5));
+    let past = crate::MOST_NUMBER + 1;
+    assert_eq!(group.milestone(past).unwrap_err().reason(), Kind::BadName);
+    for owner in [
+        Api::gitlab().user("root").unwrap(),
+        Api::github().organization("acme").unwrap(),
+        Api::codeberg().organization("acme").unwrap(),
+    ] {
+        assert_eq!(
+            owner.milestones(Which::All).unwrap_err().reason(),
+            Kind::Unsupported
+        );
+        assert_eq!(owner.milestone(1).unwrap_err().reason(), Kind::Unsupported);
+    }
+}
+
+/// The URL of the first page `list` asks for.
+fn listed(list: List<Milestone>) -> String {
+    shown(&first(list)).0
+}

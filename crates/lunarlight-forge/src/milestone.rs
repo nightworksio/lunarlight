@@ -1,14 +1,17 @@
-//! A repository's milestones: listed, and read by their number.
+//! A repository's milestones, and a GitLab group's: listed, and read by
+//! their number or by their id.
 
 use jiff::Timestamp;
 use jiff::civil::Date;
 use jiff::tz::Offset;
+use lunarlight_http::Method;
 use serde::Deserialize;
 
 use crate::answer::{Counted, at, at_any, json, number};
 use crate::api::{Forge, sized};
 use crate::error::{Error, Kind};
 use crate::list::List;
+use crate::owner::{Owner, OwnerKind};
 use crate::repository::{Repository, numbered};
 use crate::single::Get;
 use crate::state::{State, Which};
@@ -16,7 +19,9 @@ use crate::state::{State, Which};
 /// A milestone, as any of the forges describes it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Milestone {
+    id: u64,
     number: u64,
+    group: Option<u64>,
     title: String,
     description: Option<String>,
     state: State,
@@ -30,6 +35,23 @@ pub struct Milestone {
 }
 
 impl Milestone {
+    /// Its id, which [`Repository::milestone_by_id`] reads it by: GitLab's
+    /// `id`, which the instance numbers every milestone by, and elsewhere
+    /// its [`number`](Self::number), which is the one GitHub's and
+    /// Forgejo's APIs read a milestone by.
+    #[must_use]
+    pub const fn id(&self) -> u64 {
+        self.id
+    }
+
+    /// The GitLab group it is of, by the group's id, where it is a group's
+    /// and not a project's: a group's milestone is shared by every project
+    /// in the group. None elsewhere.
+    #[must_use]
+    pub const fn group(&self) -> Option<u64> {
+        self.group
+    }
+
     /// The number it is read by: GitHub's `number`, GitLab's `iid` and
     /// Forgejo's `id`, which is the one each shows on its page.
     #[must_use]
@@ -129,10 +151,13 @@ impl HubMilestone {
             Some(due) => Some(Offset::UTC.to_datetime(at(due)?).date()),
             None => None,
         };
+        let number = number
+            .map(|Counted(number)| number)
+            .ok_or_else(|| Error::new(Kind::Malformed))?;
         Ok(Milestone {
-            number: number
-                .map(|Counted(number)| number)
-                .ok_or_else(|| Error::new(Kind::Malformed))?,
+            id: number,
+            number,
+            group: None,
             title: self.title,
             description: self.description,
             state: opened(&self.state, "open")?,
@@ -151,7 +176,11 @@ impl HubMilestone {
 #[derive(Deserialize)]
 struct LabMilestone {
     #[serde(deserialize_with = "number")]
+    id: u64,
+    #[serde(deserialize_with = "number")]
     iid: u64,
+    project_id: Option<Counted>,
+    group_id: Option<Counted>,
     title: String,
     description: Option<String>,
     state: String,
@@ -163,8 +192,16 @@ struct LabMilestone {
 
 impl LabMilestone {
     fn read(self) -> Result<Milestone, Error> {
+        // GitLab names the group of a group's milestone, and the project of
+        // a project's.
+        let group = match (self.project_id, self.group_id) {
+            (None, Some(Counted(group))) => Some(group),
+            _ => None,
+        };
         Ok(Milestone {
+            id: self.id,
             number: self.iid,
+            group,
             title: self.title,
             description: self.description,
             state: opened(&self.state, "active")?,
@@ -226,6 +263,15 @@ fn page(forge: Forge, body: &[u8]) -> Result<(Vec<Milestone>, usize), Error> {
     Ok((read, listed))
 }
 
+/// The milestone `forge` answered with by itself, as each forge answers
+/// one asked for by its id.
+fn by_id(forge: Forge, body: &[u8]) -> Result<Option<Milestone>, Error> {
+    match forge {
+        Forge::GitLab => json::<LabMilestone>(body)?.read().map(Some),
+        Forge::GitHub | Forge::Forgejo => json::<HubMilestone>(body)?.read(forge).map(Some),
+    }
+}
+
 /// The milestone `forge` answered with: on GitLab, the first its listing
 /// holds, where it holds any.
 fn one(forge: Forge, body: &[u8]) -> Result<Option<Milestone>, Error> {
@@ -269,6 +315,72 @@ impl Repository {
             Forge::GitHub | Forge::Forgejo => format!("/milestones/{number}"),
         };
         Ok(Get::new(self.forge(), self.get(&tail), one))
+    }
+
+    /// The flow that reads the milestone whose [`id`](Milestone::id) is
+    /// `id`: on GitLab the instance's id of it, and elsewhere its number,
+    /// as [`milestone`](Self::milestone) reads it. It, or nothing where
+    /// there is none.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadName`] where `id` is larger than
+    /// [`MOST_NUMBER`](crate::MOST_NUMBER).
+    pub fn milestone_by_id(&self, id: u64) -> Result<Get<Milestone>, Error> {
+        let id = numbered(id)?;
+        Ok(Get::new(
+            self.forge(),
+            self.get(&format!("/milestones/{id}")),
+            by_id,
+        ))
+    }
+}
+
+impl Owner {
+    /// The URL of what a GitLab group holds, below it, where it is one: a
+    /// GitLab user, GitHub and Forgejo hold no milestones nor issues of an
+    /// owner's own.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Unsupported`] where it is no GitLab group.
+    pub(crate) fn group_url(&self, tail: &str) -> Result<String, Error> {
+        match (self.forge(), self.kind()) {
+            (Forge::GitLab, OwnerKind::Organization) => Ok(format!("{}{tail}", self.url())),
+            _ => Err(Error::new(Kind::Unsupported)),
+        }
+    }
+
+    /// The flow that lists the milestones `which` names of a GitLab
+    /// group, its own and not its projects', the first made first, as
+    /// GitLab lists them.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Unsupported`] where it is no GitLab group: GitHub and
+    /// Forgejo keep milestones in repositories alone.
+    pub fn milestones(&self, which: Which) -> Result<List<Milestone>, Error> {
+        let size = self.page_size();
+        let tail = match which {
+            Which::Open => format!("/milestones?state=active&per_page={size}"),
+            Which::All => format!("/milestones?per_page={size}"),
+        };
+        Ok(List::of(self.api(), self.group_url(&tail)?, page))
+    }
+
+    /// The flow that reads a GitLab group's milestone whose
+    /// [`id`](Milestone::id) is `id`: it, or nothing where there is none.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Unsupported`] where it is no GitLab group, and
+    /// [`Kind::BadName`] where `id` is larger than
+    /// [`MOST_NUMBER`](crate::MOST_NUMBER).
+    pub fn milestone(&self, id: u64) -> Result<Get<Milestone>, Error> {
+        let id = numbered(id)?;
+        let url = self.group_url(&format!("/milestones/{id}"))?;
+        let request = self.api().request(Method::Get, url);
+        Ok(Get::new(Forge::GitLab, request, by_id))
     }
 }
 
