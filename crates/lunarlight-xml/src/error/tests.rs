@@ -55,6 +55,11 @@ fn each_kind_has_a_name_and_a_message() {
             "too_long",
             "an element holds more than 4 bytes of text",
         ),
+        (
+            Kind::TooLong { limit: 1 },
+            "too_long",
+            "an element holds more than 1 byte of text",
+        ),
     ];
     for (kind, name, message) in kinds {
         assert_eq!(kind.name(), name);

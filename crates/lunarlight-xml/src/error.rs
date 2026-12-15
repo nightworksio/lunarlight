@@ -88,6 +88,7 @@ impl fmt::Display for Kind {
             Self::SecondRoot => f.write_str("there is an element after the root element"),
             Self::OutsideRoot => f.write_str("there is text outside the root element"),
             Self::TooDeep { limit } => write!(f, "elements are nested deeper than {limit}"),
+            Self::TooLong { limit: 1 } => f.write_str("an element holds more than 1 byte of text"),
             Self::TooLong { limit } => {
                 write!(f, "an element holds more than {limit} bytes of text")
             }
