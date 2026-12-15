@@ -17,10 +17,6 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
-    "./family": {
-      "types": "./dist/family.d.ts",
-      "default": "./dist/family.js"
-    },
     "./family/alerts": {
       "types": "./dist/family/alerts.d.ts",
       "default": "./dist/family/alerts.js"

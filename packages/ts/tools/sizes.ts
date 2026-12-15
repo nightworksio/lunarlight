@@ -114,11 +114,6 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // Raised for a branch made with no history, its first commit through GitHub's Git data API or
     // in an empty repository through GitLab's and Forgejo's.
     forge: 31_000,
-    // The building blocks the families' packages make their calls of: the readers of an answer,
-    // the requests below a repository or an owner, a body written as the Rust crate writes it, a
-    // listing's pages, a poll's weighing and a GraphQL connection's pages. Built alone it holds
-    // what it re-exports of the core, which the families share with `forge` in a bundle.
-    'forge/family': 6_000,
     // The building blocks of the families' packages, each an entry a family imports alone for what
     // it needs. Built alone, each holds what it re-exports of the core, which the families share
     // with `forge` in a bundle, and the error the core refuses with, near 2,100 of it, is in each.

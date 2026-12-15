@@ -680,7 +680,8 @@ whose work is another service's requests and answers; the others are in
   a GitHub App's token among it, on the `http` and `json` packages. Its
   families are packages of their own, each a set of free functions over
   the core's `Repository`, `Owner` or `Api`, built on the core's
-  `./family` entry: `forge-pulls` (pull requests and the merge queue),
+  `./family/…` entries, each imported for what a family needs:
+  `forge-pulls` (pull requests and the merge queue),
   `forge-ci` (runs, jobs, statuses, compares and checks asked again),
   `forge-contents` (a repository's contents and how it is kept),
   `forge-admin` (administration and owners), `forge-graphql` (a caller's

@@ -22,8 +22,9 @@ reviews and the merge queue), `-ci` (runs, jobs, statuses, compares and a
 commit's checks asked again), `-contents` (a repository's contents and how
 it is kept), `-admin` (administration and owners), `-graphql` (a caller's
 own GraphQL queries and batches) and `-events` (webhook deliveries). Each
-reads as this package does, through its `./family` entry, which is theirs
-and no application's.
+reads as this package does, through its `./family/…` entries, each of which
+a family imports for what it needs, and which are theirs and no
+application's.
 
 ```ts
 import { Api, NewIssue, type Send, Token } from '@nightworksio/lunarlight-forge';
