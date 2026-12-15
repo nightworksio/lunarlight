@@ -280,6 +280,21 @@ pub unsafe extern "C" fn lunarlight_learned_sent(
     })
 }
 
+/// How many values are many, written to `many`, for a host to warn as it
+/// nears it.
+#[unsafe(no_mangle)]
+pub extern "C" fn lunarlight_learned_many(
+    learned: Option<&LunarlightLearned>,
+    many: Option<&mut MaybeUninit<usize>>,
+    failure: Option<&mut MaybeUninit<LunarlightFailure>>,
+) -> LunarlightStatus {
+    called(failure, || {
+        let learned = held(learned, "the learned handle")?;
+        place(many)?.write(learned.0.many());
+        Ok(LunarlightStatus::Done)
+    })
+}
+
 /// Whether more values are held than are many, told once each time it
 /// becomes so, written to `crowded`, and how many are held then, written to
 /// `count`, which is 0 where it is not so.

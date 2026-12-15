@@ -1213,6 +1213,12 @@ enum LunarlightStatus lunarlight_learned_sent(const struct LunarlightLearned *le
                                               struct LunarlightSecrets secrets,
                                               struct LunarlightFailure *failure);
 
+// How many values are many, written to `many`, for a host to warn as it
+// nears it.
+enum LunarlightStatus lunarlight_learned_many(const struct LunarlightLearned *learned,
+                                              size_t *many,
+                                              struct LunarlightFailure *failure);
+
 // Whether more values are held than are many, told once each time it
 // becomes so, written to `crowded`, and how many are held then, written to
 // `count`, which is 0 where it is not so.

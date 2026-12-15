@@ -8,7 +8,8 @@ use lunarlight_bridge::redact as bridge;
 use lunarlight_bridge::secret::Secret as Held;
 use lunarlight_c::redact::learned::{
     lunarlight_gate_check, lunarlight_learned_crowded, lunarlight_learned_keep,
-    lunarlight_learned_new, lunarlight_learned_told, lunarlight_told_now, lunarlight_told_set,
+    lunarlight_learned_many, lunarlight_learned_new, lunarlight_learned_told, lunarlight_told_now,
+    lunarlight_told_set,
 };
 use lunarlight_c::redact::{
     lunarlight_alike_new, lunarlight_redact_check_shape, lunarlight_redact_refused,
@@ -313,9 +314,12 @@ fn what_is_learned_is_removed_by_the_redactor_and_found_by_the_gate_it_hands_out
         .unwrap()
         .spelled();
     assert_eq!(crowded.crowded(), None);
+    assert_eq!(crowded.many(), 1);
     crowded.keep(&Secret::new(b"hunter2", None)).unwrap();
     crowded.keep(&Secret::new(b"swordfish", None)).unwrap();
     assert_eq!(crowded.crowded(), Some(2));
+    assert_eq!(crowded.many(), 1);
+    assert_eq!(Learned::new("{}", 4, &[]).unwrap().many(), 4096);
 }
 
 #[test]
@@ -374,6 +378,15 @@ fn what_values_learned_are_made_of_is_refused_as_the_bridge_refuses_it() {
     let crowded =
         called(|out, failure| lunarlight_learned_crowded(learned.0.lent(), out, None, failure));
     assert_eq!(said(&declined(crowded)), ("request", NOWHERE));
+    let many = called(|_: Option<&mut surface::Out<usize>>, failure| {
+        lunarlight_learned_many(learned.0.lent(), None, failure)
+    });
+    assert_eq!(said(&declined(many)), ("request", NOWHERE));
+    let unheld = called(|out, failure| lunarlight_learned_many(None, out, failure));
+    assert_eq!(
+        said(&declined(unheld)),
+        ("request", "the learned handle is null")
+    );
     let unmade = called(|out, failure| {
         // SAFETY: the rules are lent for the call.
         unsafe { lunarlight_learned_new(NOT_UTF8.as_ptr(), 2, 4, NONE, out, failure) }

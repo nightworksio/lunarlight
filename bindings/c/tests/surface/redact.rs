@@ -7,10 +7,10 @@ use lunarlight_c::redact::learned::{
     lunarlight_gate_finds, lunarlight_gate_free, lunarlight_gate_new, lunarlight_gate_redacted,
     lunarlight_learned_crowded, lunarlight_learned_crowded_past, lunarlight_learned_free,
     lunarlight_learned_gate, lunarlight_learned_keep, lunarlight_learned_keep_until,
-    lunarlight_learned_margin, lunarlight_learned_new, lunarlight_learned_redactor,
-    lunarlight_learned_retained, lunarlight_learned_sent, lunarlight_learned_spelled,
-    lunarlight_learned_told, lunarlight_told_free, lunarlight_told_new, lunarlight_told_now,
-    lunarlight_told_set,
+    lunarlight_learned_many, lunarlight_learned_margin, lunarlight_learned_new,
+    lunarlight_learned_redactor, lunarlight_learned_retained, lunarlight_learned_sent,
+    lunarlight_learned_spelled, lunarlight_learned_told, lunarlight_told_free, lunarlight_told_new,
+    lunarlight_told_now, lunarlight_told_set,
 };
 use lunarlight_c::redact::{
     LunarlightAlike, LunarlightRedactor, LunarlightStream, lunarlight_alike_difference,
@@ -285,6 +285,10 @@ impl Learned {
                 )
             }
         })
+    }
+
+    pub fn many(&self) -> usize {
+        called(|out, failure| lunarlight_learned_many(self.0.lent(), out, failure)).unwrap()
     }
 
     pub fn crowded(&self) -> Option<usize> {
