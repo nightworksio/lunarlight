@@ -20,6 +20,8 @@ What is here:
   and keep what they were handed. `FakeCrypto` signs, verifies, seals
   and agrees keys with no cryptography in it, for the test of what
   stands around a signature, a sealed value or a push message.
+  `FakeScrub` takes a credential out of a trace's attributes as the
+  rules a redactor ships with do.
   `ScriptedHttp` and
   `ScriptedSql` stand in for what cannot be done there: each is told what it
   will be asked and what to answer, and its `finish` says where the two
