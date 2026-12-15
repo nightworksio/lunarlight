@@ -233,15 +233,25 @@ on for each part below):
   served over TLS, whether it is offered past this machine, and the names
   it answers to besides loopback's. A request whose `Host` is missing,
   sent twice or names another host is `misdirected` (421): a name rebound
-  to the application's address carries the name it was rebound from. One
-  whose `Origin` is sent twice, cannot be read, is `null` or names an
-  origin that is neither the application's nor one its CORS lists is
-  `cross_origin` (403); a CORS of every origin lists none, as it says only
-  what any page may read. A request with no `Origin` is let through, as a
-  script sends none and a browser always does. Both are refused before
-  the body limit, so a rebound request costs nothing to read. A host
-  gives a request in HTTP/2, which names where it was sent in its
-  `:authority`, the `Host` of it.
+  to the application's address carries the name it was rebound from. So
+  is one whose `Host` names another than the authority its target names,
+  as one in HTTP/2 or of an absolute target may: RFC 9113 calls it
+  malformed, and RFC 9112 settles it for the target. A host gives a
+  request in HTTP/2 with no `Host`, which names where it was sent in its
+  `:authority` alone, the `Host` of it. One whose `Origin` is sent twice,
+  cannot be read, is `null` or names an origin other than the
+  application's is `cross_origin` (403), unless its CORS lets it past: an
+  origin it lists, or, where it lets in every origin, a request with no
+  credential its browser added of its own. Those are a `Cookie` and an
+  `Authorization` of a scheme a browser answers a challenge with and then
+  sends unasked, `Basic`, `Digest`, `Negotiate` and `NTLM`, or one whose
+  scheme cannot be read: what a page of another site makes a browser send
+  without seeing it, which a forged request rides on. A bearer token or a
+  key is the page's own, and a preflight carries no credential, so a
+  page of anyone may call an API whose callers carry a token of their
+  own. A request with no `Origin` is let through, as a script sends none
+  and a browser always does. Each is refused before the body limit, so a
+  rebound request costs nothing to read.
 - **CORS.** `App::cors` takes a `Cors`: every origin, answered `*`, or a
   list of origins, each an origin alone, compared as a browser writes
   one; the methods and the headers a page may send besides those every
@@ -267,17 +277,19 @@ on for each part below):
   is counted. One past a limit is `rate_limited` (429), named by the
   limit, with a `Retry-After` of the wait in whole seconds, rounded up,
   and reaches no handler. Whether a limit lets a request through where
-  its store does not answer is the application's to say of each,
+  it cannot count it, as its store does not answer or every try at its
+  bucket lost to other writers, is the application's to say of each,
   `Fails::Open` or `Fails::Closed`: closed for one that guards a sign-in,
-  open for a courtesy; `store` stays neutral. A closed limit that cannot
-  be kept refuses the request as `limit_unkept` (503); an open one lets
-  it through, and the log says the store failed. The chain is asked once,
-  and where the store fails, the closed limits are asked again alone.
-  The store's not answering is the only failure `Fails` decides: a
-  bucket every try at which lost to other writers, as a flood's requests
-  race it, refuses the request `rate_limited` with no `Retry-After`, and
-  one that cannot be read or written refuses it `limit_unkept`. What the
-  store said is the log's, and no answer's. A request a limit holds to no
+  open for a courtesy; `store` stays neutral. A lost race says nothing of
+  the client that lost it, as a bucket shared by many clients is raced by
+  the others. An open limit lets the request through. A closed one
+  refuses it `limit_unkept` (503) where the store did not answer, and
+  `rate_limited` (429) with a `Retry-After` of a second and no limit
+  named where the race was lost. Either way the log says which it was.
+  The chain is asked once, and where it cannot be counted, the closed
+  limits are asked again alone. A bucket that cannot be read or written
+  refuses the request `limit_unkept`, whatever the limit fails as. What
+  the store said is the log's, and no answer's. A request a limit holds to no
   subject where its host put no `Peer` beside it is let through by that
   limit, and the log warns of it once for the request.
 - **The client.** Each host puts a `Peer` beside each request, the
@@ -287,9 +299,9 @@ on for each part below):
   Fastly the client's address, and Workers and Spin the header their
   platform writes over the client's, `CF-Connecting-IP` and
   `spin-client-addr`, which each platform replaces where a client sends
-  it. Cloudflare's edge writes `CF-Connecting-IP`, so a request another
-  Worker sends over a service binding carries what that Worker put in
-  it. No host reads a header a client may write, such as
+  it. Cloudflare's edge writes `CF-Connecting-IP`, but a request another
+  Worker sends over a service binding does not pass the edge, and
+  carries what that Worker put in it. No host reads a header a client may write, such as
   `X-Forwarded-For`. A host's `Peer` is the address that connected to it,
   so an application behind a proxy of its own limits by the proxy's
   address unless its subject names the client by the header that proxy
