@@ -137,6 +137,9 @@ fn its_debug_shows_the_body_by_its_length_alone() {
         format!("{body:?}"),
         "Capped { most: 16, body: longer than 16 bytes }"
     );
+    let mut one = Capped::new(4);
+    assert_eq!(one.push(b"a"), Ok(()));
+    assert_eq!(format!("{one:?}"), "Capped { most: 4, body: 1 byte }");
 }
 
 #[test]

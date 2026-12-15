@@ -376,8 +376,12 @@ fn a_debugged_response_shows_no_body_and_no_credential() {
                 \"Set-Cookie\": \"[REDACTED]\"}, body:";
     assert_eq!(format!("{response:?}"), format!("{head} 7 bytes }}"));
     assert_eq!(
-        format!("{:?}", response.within(0)),
+        format!("{:?}", response.clone().within(0)),
         format!("{head} longer than 0 bytes }}")
+    );
+    assert_eq!(
+        format!("{:?}", response.within(1)),
+        format!("{head} longer than 1 byte }}")
     );
 }
 

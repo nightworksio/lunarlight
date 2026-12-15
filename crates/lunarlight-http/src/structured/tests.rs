@@ -493,6 +493,7 @@ fn a_value_s_debug_shows_no_text_it_holds() {
         "[String([REDACTED], 7 bytes), Token([REDACTED], 7 bytes), \
          Bytes([REDACTED], 7 bytes), DisplayString([REDACTED], 7 bytes)]"
     );
+    assert_eq!(format!("{:?}", text("a")), "String([REDACTED], 1 byte)");
     assert_eq!(
         format!(
             "{:?}",

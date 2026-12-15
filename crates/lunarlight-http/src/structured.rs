@@ -21,6 +21,8 @@ use std::fmt;
 
 use lunarlight_secret::REDACTED;
 
+use crate::response::bytes;
+
 mod parse;
 mod write;
 
@@ -62,7 +64,7 @@ pub enum Bare {
 impl fmt::Debug for Bare {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let hidden = |f: &mut fmt::Formatter<'_>, kind: &str, length: usize| {
-            write!(f, "{kind}({REDACTED}, {length} bytes)")
+            write!(f, "{kind}({REDACTED}, {length} {})", bytes(length))
         };
         match self {
             Self::Integer(number) => write!(f, "Integer({number})"),

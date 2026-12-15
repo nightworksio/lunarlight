@@ -10,6 +10,7 @@ use crate::error::{HttpError, UnansweredKind};
 use crate::headers::Headers;
 use crate::idempotency::{HEADER, IdempotencyKey};
 use crate::method::Method;
+use crate::response::bytes;
 
 /// One request, as a value.
 ///
@@ -270,7 +271,10 @@ impl fmt::Debug for Request {
             .field("method", &self.method)
             .field("url", &self.url.redacted())
             .field("headers", &self.headers)
-            .field("body", &format_args!("{} bytes", self.body.len()))
+            .field(
+                "body",
+                &format_args!("{} {}", self.body.len(), bytes(self.body.len())),
+            )
             .field("sealed", &self.sealed)
             .field("most", &self.most)
             .field("repeatable", &self.repeatable)
@@ -287,7 +291,7 @@ impl fmt::Display for Request {
         if self.body.is_empty() {
             return Ok(());
         }
-        write!(f, "\n\n{} bytes", self.body.len())
+        write!(f, "\n\n{} {}", self.body.len(), bytes(self.body.len()))
     }
 }
 

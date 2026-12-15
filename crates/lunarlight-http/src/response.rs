@@ -544,9 +544,15 @@ fn followed(page: &str, target: &str) -> Result<SecretText, Option<String>> {
 /// were read where it was longer.
 pub(crate) fn shown(body: Option<&[u8]>, most: usize) -> String {
     body.map_or_else(
-        || format!("longer than {most} bytes"),
-        |body| format!("{} bytes", body.len()),
+        || format!("longer than {most} {}", bytes(most)),
+        |body| format!("{} {}", body.len(), bytes(body.len())),
     )
+}
+
+/// The word a length in bytes is shown with, which agrees with it: `1 byte`,
+/// `2 bytes`.
+pub(crate) const fn bytes(count: usize) -> &'static str {
+    if count == 1 { "byte" } else { "bytes" }
 }
 
 #[cfg(test)]

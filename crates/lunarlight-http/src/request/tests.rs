@@ -135,6 +135,9 @@ fn a_request_displays_with_its_secrets_redacted_and_its_body_where_asked() {
         .body(r#"{"content":"hi"}"#);
     let head = "POST https://example.org/hook/[REDACTED:TOKEN]\nContent-Type: application/json";
     assert_eq!(request.to_string(), format!("{head}\n\n16 bytes"));
+    let one = Request::new(Method::Post, SecretText::plain("https://example.org/")).body("1");
+    assert_eq!(one.to_string(), "POST https://example.org/\n\n1 byte");
+    assert!(format!("{one:?}").contains("body: 1 byte,"), "{one:?}");
     assert_eq!(
         request.with_body().to_string(),
         format!("{head}\n\n{{\"content\":\"hi\"}}")
