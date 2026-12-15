@@ -380,6 +380,14 @@ pub(super) const ROWS: &[Component] = &[
             "lunarlight-egress",
         )
     },
+    // OTLP over gRPC for a native process: a client of HTTP/2, over tokio,
+    // that hands an answer's trailers back, through which `trace` sends
+    // what it writes for gRPC. Its TLS is `native`'s, which every native
+    // adapter shares.
+    Component {
+        siblings: &["lunarlight-native"],
+        ..adapter("lunarlight-trace-grpc", Layer::Edges, "lunarlight-trace")
+    },
     // What the native adapters share, so it is written once: the TLS a
     // client speaks and the system resolver. It adapts no one component,
     // and behind its `policy` feature it reads `egress`'s policy and its

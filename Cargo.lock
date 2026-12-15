@@ -1774,6 +1774,7 @@ dependencies = [
  "lunarlight-store-sqlite",
  "lunarlight-token",
  "lunarlight-trace",
+ "lunarlight-trace-grpc",
  "lunarlight-units",
  "lunarlight-url",
  "lunarlight-version",
@@ -3416,6 +3417,24 @@ dependencies = [
  "lunarlight-testkit",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "lunarlight-trace-grpc"
+version = "0.0.0"
+dependencies = [
+ "bytes",
+ "hyper",
+ "hyper-util",
+ "lunarlight-http",
+ "lunarlight-native",
+ "lunarlight-secret",
+ "lunarlight-testkit",
+ "lunarlight-trace",
+ "rustls",
+ "serde_json",
+ "tokio",
+ "tokio-rustls",
 ]
 
 [[package]]
