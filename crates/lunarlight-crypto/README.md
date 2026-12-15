@@ -127,6 +127,12 @@ What is here:
   hashes are what this crate computes itself rather than through a port:
   a hash has one answer, which every library gives, and a digest that is
   kept needs that answer and no host's choice.
+- `hmac`, the HMAC of a message under a `SharedKey` over one of
+  those hashes, computed in place for the caller that seals a record
+  where no runtime runs, and `hmac_holds`, whether a tag is that HMAC,
+  compared in time that says nothing of where the two differ. An HMAC
+  has one answer, as a hash has; `Signer` and `Verifier` carry it
+  too, for the caller that signs with whatever key it is handed.
 - `password`, a password's hash as other programs write and read it:
   Argon2id in the PHC string format, bcrypt in its modular crypt form,
   and PBKDF2-SHA512 in Qt's, each read within bounds and written back
