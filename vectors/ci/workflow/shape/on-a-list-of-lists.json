@@ -1,8 +1,8 @@
 {
   "component": "ci",
-  "case": "workflow/shape/on-a-number",
+  "case": "workflow/shape/on-a-list-of-lists",
   "input": {
-    "text": "on: 1.5\n"
+    "text": "on: [[push]]\n"
   },
   "expect": {
     "error": "shape",

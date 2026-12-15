@@ -1,0 +1,87 @@
+{
+  "component": "ci",
+  "case": "workflow/env-anchored",
+  "input": {
+    "text": "env: &shared\n  A: 1\n  B: two\njobs:\n  a:\n    env: *shared\n    steps:\n      - run: make\n        env:\n          <<: three\n"
+  },
+  "expect": {
+    "ok": {
+      "name": null,
+      "triggers": [],
+      "permissions": null,
+      "env": {
+        "line": 1,
+        "expression": null,
+        "entries": [
+          {
+            "name": "A",
+            "value": "1",
+            "line": 2
+          },
+          {
+            "name": "B",
+            "value": "two",
+            "line": 3
+          }
+        ]
+      },
+      "jobs": [
+        {
+          "id": "a",
+          "line": 5,
+          "name": null,
+          "if": null,
+          "needs": [],
+          "permissions": null,
+          "env": {
+            "line": 1,
+            "expression": null,
+            "entries": [
+              {
+                "name": "A",
+                "value": "1",
+                "line": 2
+              },
+              {
+                "name": "B",
+                "value": "two",
+                "line": 3
+              }
+            ]
+          },
+          "uses": null,
+          "steps": [
+            {
+              "line": 8,
+              "id": null,
+              "name": null,
+              "if": null,
+              "run": "make",
+              "run_lines": [
+                [
+                  8,
+                  "make"
+                ]
+              ],
+              "shell": null,
+              "working_directory": null,
+              "uses": null,
+              "with": null,
+              "env": {
+                "line": 10,
+                "expression": null,
+                "entries": [
+                  {
+                    "name": "<<",
+                    "value": "three",
+                    "line": 10
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

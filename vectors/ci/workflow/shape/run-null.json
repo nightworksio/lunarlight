@@ -1,0 +1,11 @@
+{
+  "component": "ci",
+  "case": "workflow/shape/run-null",
+  "input": {
+    "text": "jobs:\n  a:\n    steps:\n      - run:\n"
+  },
+  "expect": {
+    "error": "shape",
+    "line": 4
+  }
+}

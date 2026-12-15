@@ -15,7 +15,27 @@
           "name": null,
           "if": null,
           "run": "make",
-          "uses": null
+          "run_lines": [
+            [
+              5,
+              "make"
+            ]
+          ],
+          "shell": "bash",
+          "working_directory": null,
+          "uses": null,
+          "with": null,
+          "env": {
+            "line": 8,
+            "expression": null,
+            "entries": [
+              {
+                "name": "<<",
+                "value": "here",
+                "line": 8
+              }
+            ]
+          }
         }
       ]
     }

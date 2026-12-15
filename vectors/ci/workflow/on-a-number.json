@@ -1,0 +1,21 @@
+{
+  "component": "ci",
+  "case": "workflow/on-a-number",
+  "input": {
+    "text": "on: 1.5\n"
+  },
+  "expect": {
+    "ok": {
+      "name": null,
+      "triggers": [
+        {
+          "event": "1.5",
+          "filters": []
+        }
+      ],
+      "permissions": null,
+      "env": null,
+      "jobs": []
+    }
+  }
+}

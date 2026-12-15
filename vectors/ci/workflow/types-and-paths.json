@@ -28,6 +28,7 @@
         }
       ],
       "permissions": null,
+      "env": null,
       "jobs": []
     }
   }

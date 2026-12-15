@@ -1,0 +1,171 @@
+{
+  "component": "ci",
+  "case": "workflow/run-lines",
+  "input": {
+    "text": "jobs:\n  a:\n    steps:\n      - run: |+\n          one\n\n        shell: bash\n      - run: |-\n\n          after a blank\n      - run: >\n          folded\n          lines\n\n          kept apart\n      - run: \"a\\nb\"\n      - run: &cmd |\n          anchored\n      - run: *cmd\n      - run:\n          plain\n          folded\n"
+  },
+  "expect": {
+    "ok": {
+      "name": null,
+      "triggers": [],
+      "permissions": null,
+      "env": null,
+      "jobs": [
+        {
+          "id": "a",
+          "line": 2,
+          "name": null,
+          "if": null,
+          "needs": [],
+          "permissions": null,
+          "env": null,
+          "uses": null,
+          "steps": [
+            {
+              "line": 4,
+              "id": null,
+              "name": null,
+              "if": null,
+              "run": "one\n\n",
+              "run_lines": [
+                [
+                  5,
+                  "one"
+                ],
+                [
+                  6,
+                  ""
+                ]
+              ],
+              "shell": "bash",
+              "working_directory": null,
+              "uses": null,
+              "with": null,
+              "env": null
+            },
+            {
+              "line": 8,
+              "id": null,
+              "name": null,
+              "if": null,
+              "run": "\nafter a blank",
+              "run_lines": [
+                [
+                  9,
+                  ""
+                ],
+                [
+                  10,
+                  "after a blank"
+                ]
+              ],
+              "shell": null,
+              "working_directory": null,
+              "uses": null,
+              "with": null,
+              "env": null
+            },
+            {
+              "line": 11,
+              "id": null,
+              "name": null,
+              "if": null,
+              "run": "folded lines\nkept apart\n",
+              "run_lines": [
+                [
+                  11,
+                  "folded lines"
+                ],
+                [
+                  11,
+                  "kept apart"
+                ]
+              ],
+              "shell": null,
+              "working_directory": null,
+              "uses": null,
+              "with": null,
+              "env": null
+            },
+            {
+              "line": 16,
+              "id": null,
+              "name": null,
+              "if": null,
+              "run": "a\nb",
+              "run_lines": [
+                [
+                  16,
+                  "a"
+                ],
+                [
+                  16,
+                  "b"
+                ]
+              ],
+              "shell": null,
+              "working_directory": null,
+              "uses": null,
+              "with": null,
+              "env": null
+            },
+            {
+              "line": 17,
+              "id": null,
+              "name": null,
+              "if": null,
+              "run": "anchored\n",
+              "run_lines": [
+                [
+                  18,
+                  "anchored"
+                ]
+              ],
+              "shell": null,
+              "working_directory": null,
+              "uses": null,
+              "with": null,
+              "env": null
+            },
+            {
+              "line": 19,
+              "id": null,
+              "name": null,
+              "if": null,
+              "run": "anchored\n",
+              "run_lines": [
+                [
+                  18,
+                  "anchored"
+                ]
+              ],
+              "shell": null,
+              "working_directory": null,
+              "uses": null,
+              "with": null,
+              "env": null
+            },
+            {
+              "line": 20,
+              "id": null,
+              "name": null,
+              "if": null,
+              "run": "plain folded",
+              "run_lines": [
+                [
+                  21,
+                  "plain folded"
+                ]
+              ],
+              "shell": null,
+              "working_directory": null,
+              "uses": null,
+              "with": null,
+              "env": null
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

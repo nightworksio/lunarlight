@@ -15,13 +15,18 @@
           "name": null,
           "if": null,
           "run": null,
+          "run_lines": [],
+          "shell": null,
+          "working_directory": null,
           "uses": {
             "text": "actions/checkout",
             "line": 4,
             "pinned": false,
             "form": null,
             "error": "no_reference"
-          }
+          },
+          "with": null,
+          "env": null
         }
       ]
     }

@@ -1,0 +1,64 @@
+{
+  "component": "ci",
+  "case": "workflow/env-an-expression",
+  "input": {
+    "text": "env: ${{ fromJSON(vars.ENV) }}\njobs:\n  a:\n    env: ${{ needs.setup.outputs.env }}\n    steps:\n      - uses: a/b@v1\n        with: ${{ matrix.inputs }}\n        env: 'stage-${{ matrix.stage }}'\n"
+  },
+  "expect": {
+    "ok": {
+      "name": null,
+      "triggers": [],
+      "permissions": null,
+      "env": {
+        "line": 1,
+        "expression": "${{ fromJSON(vars.ENV) }}",
+        "entries": []
+      },
+      "jobs": [
+        {
+          "id": "a",
+          "line": 3,
+          "name": null,
+          "if": null,
+          "needs": [],
+          "permissions": null,
+          "env": {
+            "line": 4,
+            "expression": "${{ needs.setup.outputs.env }}",
+            "entries": []
+          },
+          "uses": null,
+          "steps": [
+            {
+              "line": 6,
+              "id": null,
+              "name": null,
+              "if": null,
+              "run": null,
+              "run_lines": [],
+              "shell": null,
+              "working_directory": null,
+              "uses": {
+                "text": "a/b@v1",
+                "line": 6,
+                "pinned": false,
+                "form": "action",
+                "error": null
+              },
+              "with": {
+                "line": 7,
+                "expression": "${{ matrix.inputs }}",
+                "entries": []
+              },
+              "env": {
+                "line": 8,
+                "expression": "stage-${{ matrix.stage }}",
+                "entries": []
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

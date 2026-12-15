@@ -1,0 +1,11 @@
+{
+  "component": "ci",
+  "case": "workflow/shape/env-value-a-mapping",
+  "input": {
+    "text": "env:\n  A:\n    B: 1\n"
+  },
+  "expect": {
+    "error": "shape",
+    "line": 3
+  }
+}

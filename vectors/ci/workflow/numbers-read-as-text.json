@@ -1,0 +1,84 @@
+{
+  "component": "ci",
+  "case": "workflow/numbers-read-as-text",
+  "input": {
+    "text": "name: 3.10\non:\n  push:\n    branches: [1.0, 017, 0o17, 0x1F, 1e15, 0.00001, .inf, -.inf, .nan, 12345678901234567, -0.0]\njobs:\n  a:\n    steps:\n      - run: 1.5\n        env:\n          RATIO: 0.1\n          SEED: 1e-7\n"
+  },
+  "expect": {
+    "ok": {
+      "name": "3.1",
+      "triggers": [
+        {
+          "event": "push",
+          "filters": [
+            [
+              "branches",
+              [
+                "1",
+                "17",
+                "15",
+                "31",
+                "1E+15",
+                "1E-05",
+                "Infinity",
+                "-Infinity",
+                "NaN",
+                "1.23456789012346E+16",
+                "-0"
+              ]
+            ]
+          ]
+        }
+      ],
+      "permissions": null,
+      "env": null,
+      "jobs": [
+        {
+          "id": "a",
+          "line": 6,
+          "name": null,
+          "if": null,
+          "needs": [],
+          "permissions": null,
+          "env": null,
+          "uses": null,
+          "steps": [
+            {
+              "line": 8,
+              "id": null,
+              "name": null,
+              "if": null,
+              "run": "1.5",
+              "run_lines": [
+                [
+                  8,
+                  "1.5"
+                ]
+              ],
+              "shell": null,
+              "working_directory": null,
+              "uses": null,
+              "with": null,
+              "env": {
+                "line": 10,
+                "expression": null,
+                "entries": [
+                  {
+                    "name": "RATIO",
+                    "value": "0.1",
+                    "line": 10
+                  },
+                  {
+                    "name": "SEED",
+                    "value": "1E-07",
+                    "line": 11
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

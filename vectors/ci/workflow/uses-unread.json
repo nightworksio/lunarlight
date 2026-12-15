@@ -9,6 +9,7 @@
       "name": null,
       "triggers": [],
       "permissions": null,
+      "env": null,
       "jobs": [
         {
           "id": "a",
@@ -17,6 +18,7 @@
           "if": null,
           "needs": [],
           "permissions": null,
+          "env": null,
           "uses": null,
           "steps": [
             {
@@ -25,13 +27,18 @@
               "name": null,
               "if": null,
               "run": null,
+              "run_lines": [],
+              "shell": null,
+              "working_directory": null,
               "uses": {
                 "text": "actions/checkout",
                 "line": 4,
                 "pinned": false,
                 "form": null,
                 "error": "no_reference"
-              }
+              },
+              "with": null,
+              "env": null
             },
             {
               "line": 5,
@@ -39,13 +46,18 @@
               "name": null,
               "if": null,
               "run": null,
+              "run_lines": [],
+              "shell": null,
+              "working_directory": null,
               "uses": {
                 "text": "",
                 "line": 5,
                 "pinned": false,
                 "form": null,
                 "error": "empty"
-              }
+              },
+              "with": null,
+              "env": null
             }
           ]
         }

@@ -1,0 +1,11 @@
+{
+  "component": "ci",
+  "case": "workflow/shape/env-null",
+  "input": {
+    "text": "on: push\nenv:\n"
+  },
+  "expect": {
+    "error": "shape",
+    "line": 2
+  }
+}

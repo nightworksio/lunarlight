@@ -23,6 +23,7 @@
         }
       ],
       "permissions": null,
+      "env": null,
       "jobs": [
         {
           "id": "a",
@@ -33,6 +34,7 @@
             "2"
           ],
           "permissions": null,
+          "env": null,
           "uses": null,
           "steps": []
         }

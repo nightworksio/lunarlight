@@ -14,6 +14,7 @@
         }
       ],
       "permissions": null,
+      "env": null,
       "jobs": [
         {
           "id": "a",
@@ -22,6 +23,7 @@
           "if": null,
           "needs": [],
           "permissions": null,
+          "env": null,
           "uses": null,
           "steps": [
             {
@@ -30,13 +32,18 @@
               "name": null,
               "if": null,
               "run": null,
+              "run_lines": [],
+              "shell": null,
+              "working_directory": null,
               "uses": {
                 "text": "actions/checkout@v4",
                 "line": 6,
                 "pinned": false,
                 "form": "action",
                 "error": null
-              }
+              },
+              "with": null,
+              "env": null
             }
           ]
         },
@@ -47,6 +54,7 @@
           "if": null,
           "needs": [],
           "permissions": null,
+          "env": null,
           "uses": null,
           "steps": [
             {
@@ -55,13 +63,18 @@
               "name": null,
               "if": null,
               "run": null,
+              "run_lines": [],
+              "shell": null,
+              "working_directory": null,
               "uses": {
                 "text": "actions/checkout@v4",
                 "line": 6,
                 "pinned": false,
                 "form": "action",
                 "error": null
-              }
+              },
+              "with": null,
+              "env": null
             },
             {
               "line": 10,
@@ -69,7 +82,17 @@
               "name": null,
               "if": null,
               "run": "echo ${{ secrets.TOKEN }}",
-              "uses": null
+              "run_lines": [
+                [
+                  10,
+                  "echo ${{ secrets.TOKEN }}"
+                ]
+              ],
+              "shell": null,
+              "working_directory": null,
+              "uses": null,
+              "with": null,
+              "env": null
             }
           ]
         }

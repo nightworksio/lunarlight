@@ -14,6 +14,22 @@
         }
       ],
       "permissions": null,
+      "env": {
+        "line": 3,
+        "expression": null,
+        "entries": [
+          {
+            "name": "<<",
+            "value": "here",
+            "line": 3
+          },
+          {
+            "name": "REGION",
+            "value": "eu",
+            "line": 4
+          }
+        ]
+      },
       "jobs": [
         {
           "id": "build",
@@ -22,6 +38,17 @@
           "if": null,
           "needs": [],
           "permissions": null,
+          "env": {
+            "line": 7,
+            "expression": null,
+            "entries": [
+              {
+                "name": "<<",
+                "value": "there",
+                "line": 8
+              }
+            ]
+          },
           "uses": null,
           "steps": [
             {
@@ -30,7 +57,27 @@
               "name": null,
               "if": null,
               "run": "make",
-              "uses": null
+              "run_lines": [
+                [
+                  10,
+                  "make"
+                ]
+              ],
+              "shell": null,
+              "working_directory": null,
+              "uses": null,
+              "with": null,
+              "env": {
+                "line": 7,
+                "expression": null,
+                "entries": [
+                  {
+                    "name": "<<",
+                    "value": "there",
+                    "line": 8
+                  }
+                ]
+              }
             }
           ]
         }

@@ -1,0 +1,11 @@
+{
+  "component": "ci",
+  "case": "action/shape/shell-a-list",
+  "input": {
+    "text": "runs:\n  using: composite\n  steps:\n    - run: make\n      shell: [bash]\n"
+  },
+  "expect": {
+    "error": "shape",
+    "line": 5
+  }
+}

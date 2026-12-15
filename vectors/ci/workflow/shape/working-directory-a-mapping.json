@@ -1,0 +1,11 @@
+{
+  "component": "ci",
+  "case": "workflow/shape/working-directory-a-mapping",
+  "input": {
+    "text": "jobs:\n  a:\n    steps:\n      - run: make\n        working-directory: {}\n"
+  },
+  "expect": {
+    "error": "shape",
+    "line": 5
+  }
+}

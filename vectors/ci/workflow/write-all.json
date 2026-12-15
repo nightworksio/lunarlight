@@ -9,6 +9,7 @@
       "name": null,
       "triggers": [],
       "permissions": "write-all",
+      "env": null,
       "jobs": []
     }
   }

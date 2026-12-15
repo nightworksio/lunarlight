@@ -1,0 +1,144 @@
+{
+  "component": "ci",
+  "case": "workflow/step-inputs",
+  "input": {
+    "text": "env:\n  CI: true\n  LEVEL: 3.10\n  EMPTY:\n  QUOTED: '0.1'\njobs:\n  build:\n    env:\n      NODE_ENV: test\n    steps:\n      - uses: actions/setup-node@v4\n        with:\n          node-version: 20\n          cache:\n          check-latest: false\n          registry-url: https://npm.example\n        env:\n          TOKEN: ${{ secrets.TOKEN }}\n      - name: Test\n        shell: bash\n        working-directory: ./app\n        run: |\n          npm ci\n\n          npm test\n"
+  },
+  "expect": {
+    "ok": {
+      "name": null,
+      "triggers": [],
+      "permissions": null,
+      "env": {
+        "line": 2,
+        "expression": null,
+        "entries": [
+          {
+            "name": "CI",
+            "value": "true",
+            "line": 2
+          },
+          {
+            "name": "LEVEL",
+            "value": "3.1",
+            "line": 3
+          },
+          {
+            "name": "EMPTY",
+            "value": "",
+            "line": 4
+          },
+          {
+            "name": "QUOTED",
+            "value": "0.1",
+            "line": 5
+          }
+        ]
+      },
+      "jobs": [
+        {
+          "id": "build",
+          "line": 7,
+          "name": null,
+          "if": null,
+          "needs": [],
+          "permissions": null,
+          "env": {
+            "line": 9,
+            "expression": null,
+            "entries": [
+              {
+                "name": "NODE_ENV",
+                "value": "test",
+                "line": 9
+              }
+            ]
+          },
+          "uses": null,
+          "steps": [
+            {
+              "line": 11,
+              "id": null,
+              "name": null,
+              "if": null,
+              "run": null,
+              "run_lines": [],
+              "shell": null,
+              "working_directory": null,
+              "uses": {
+                "text": "actions/setup-node@v4",
+                "line": 11,
+                "pinned": false,
+                "form": "action",
+                "error": null
+              },
+              "with": {
+                "line": 13,
+                "expression": null,
+                "entries": [
+                  {
+                    "name": "node-version",
+                    "value": "20",
+                    "line": 13
+                  },
+                  {
+                    "name": "cache",
+                    "value": "",
+                    "line": 14
+                  },
+                  {
+                    "name": "check-latest",
+                    "value": "false",
+                    "line": 15
+                  },
+                  {
+                    "name": "registry-url",
+                    "value": "https://npm.example",
+                    "line": 16
+                  }
+                ]
+              },
+              "env": {
+                "line": 18,
+                "expression": null,
+                "entries": [
+                  {
+                    "name": "TOKEN",
+                    "value": "${{ secrets.TOKEN }}",
+                    "line": 18
+                  }
+                ]
+              }
+            },
+            {
+              "line": 19,
+              "id": null,
+              "name": "Test",
+              "if": null,
+              "run": "npm ci\n\nnpm test\n",
+              "run_lines": [
+                [
+                  23,
+                  "npm ci"
+                ],
+                [
+                  24,
+                  ""
+                ],
+                [
+                  25,
+                  "npm test"
+                ]
+              ],
+              "shell": "bash",
+              "working_directory": "./app",
+              "uses": null,
+              "with": null,
+              "env": null
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

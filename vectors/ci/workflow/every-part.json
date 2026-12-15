@@ -57,6 +57,7 @@
           "write"
         ]
       ],
+      "env": null,
       "jobs": [
         {
           "id": "build",
@@ -65,6 +66,7 @@
           "if": "${{ github.event_name == 'push' }}",
           "needs": [],
           "permissions": "read-all",
+          "env": null,
           "uses": null,
           "steps": [
             {
@@ -73,13 +75,18 @@
               "name": null,
               "if": null,
               "run": null,
+              "run_lines": [],
+              "shell": null,
+              "working_directory": null,
               "uses": {
                 "text": "actions/checkout@8e5e7e5ab8b370d6c329ec480221332ada57f0ab",
                 "line": 23,
                 "pinned": true,
                 "form": "action",
                 "error": null
-              }
+              },
+              "with": null,
+              "env": null
             },
             {
               "line": 24,
@@ -87,7 +94,17 @@
               "name": "Test",
               "if": "false",
               "run": "cargo test",
-              "uses": null
+              "run_lines": [
+                [
+                  27,
+                  "cargo test"
+                ]
+              ],
+              "shell": null,
+              "working_directory": null,
+              "uses": null,
+              "with": null,
+              "env": null
             },
             {
               "line": 28,
@@ -95,13 +112,18 @@
               "name": null,
               "if": null,
               "run": null,
+              "run_lines": [],
+              "shell": null,
+              "working_directory": null,
               "uses": {
                 "text": "./.github/actions/setup",
                 "line": 28,
                 "pinned": true,
                 "form": "local",
                 "error": null
-              }
+              },
+              "with": null,
+              "env": null
             }
           ]
         },
@@ -114,6 +136,7 @@
             "build"
           ],
           "permissions": null,
+          "env": null,
           "uses": {
             "text": "acme/ci/.github/workflows/release.yml@v1",
             "line": 31,
@@ -133,6 +156,7 @@
             "release"
           ],
           "permissions": [],
+          "env": null,
           "uses": null,
           "steps": [
             {
@@ -141,13 +165,18 @@
               "name": null,
               "if": null,
               "run": null,
+              "run_lines": [],
+              "shell": null,
+              "working_directory": null,
               "uses": {
                 "text": "${{ matrix.action }}",
                 "line": 36,
                 "pinned": false,
                 "form": null,
                 "error": "expression"
-              }
+              },
+              "with": null,
+              "env": null
             }
           ]
         }
