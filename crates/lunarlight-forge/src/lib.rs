@@ -257,6 +257,7 @@ pub use check::{Check, CheckKind, CheckState, Checking, Required, Requiring};
 pub use comment::Comment;
 pub use commit::{Commit, Person};
 pub use compare::{ChangedFile, CompareStatus, Compared, FileStatus};
+pub use counts::IssueCounts;
 pub use dated::{Dated, Dating};
 pub use deployment::{Deployment, DeploymentState, DeploymentStatus};
 pub use detail::HeadPipeline;
