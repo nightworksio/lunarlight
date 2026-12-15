@@ -54,17 +54,7 @@ impl Api {
     /// empty, `.` or `..`, or more names than a group's path.
     pub fn organization(&self, login: &str) -> Result<Owner, Error> {
         let url = match self.forge() {
-            Forge::GitLab => {
-                // The length is held first, so a login of many `/` is never
-                // split into as many names.
-                let held = login.len() <= MOST_PATH
-                    && login.split('/').count() < MOST_GITLAB_NAMES
-                    && login.split('/').all(is_segment_value);
-                if !held {
-                    return Err(Error::new(Kind::BadName));
-                }
-                format!("{}/groups/{}", self.base(), encode_segment(login))
-            }
+            Forge::GitLab => format!("{}/groups/{}", self.base(), group_segment(login)?),
             Forge::GitHub | Forge::Forgejo => {
                 format!("{}/orgs/{}", self.base(), login_segment(login)?)
             }
@@ -99,11 +89,30 @@ impl Api {
 ///
 /// [`Kind::BadName`] where it is empty, `.` or `..`, longer than is read,
 /// or holds a `/`.
-fn login_segment(login: &str) -> Result<String, Error> {
+pub(crate) fn login_segment(login: &str) -> Result<String, Error> {
     if login.contains('/') {
         return Err(Error::new(Kind::BadName));
     }
     segment(login)
+}
+
+/// `path`, a GitLab group's or a namespace's full path such as
+/// `group/subgroup`, as one segment, `/` escaped, as GitLab names one.
+///
+/// # Errors
+///
+/// [`Kind::BadName`] where it is longer than is read, or holds a name that
+/// is empty, `.` or `..`, or more names than a group's path.
+pub(crate) fn group_segment(path: &str) -> Result<String, Error> {
+    // The length is held first, so a path of many `/` is never split into
+    // as many names.
+    let held = path.len() <= MOST_PATH
+        && path.split('/').count() < MOST_GITLAB_NAMES
+        && path.split('/').all(is_segment_value);
+    if !held {
+        return Err(Error::new(Kind::BadName));
+    }
+    Ok(encode_segment(path))
 }
 
 impl Owner {
