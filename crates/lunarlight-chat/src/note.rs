@@ -66,7 +66,8 @@ impl Target {
     /// as a [`single`](Self::single) target cuts a post: ended with `…`
     /// where the rest was cut off. It pings no one.
     ///
-    /// - Slack's Web API posts it with `thread_ts`, and for
+    /// - Slack's Web API posts it with `thread_ts`, the message's own or,
+    ///   for a reply, its thread's root, and for
     ///   [`Noting::InThreadAndChannel`] `reply_broadcast`
     ///   (<https://docs.slack.dev/reference/methods/chat.postMessage/>).
     /// - A Discord bot posts it into the thread the message is in or
@@ -74,8 +75,9 @@ impl Target {
     ///   with a `message_reference` to it
     ///   (<https://discord.com/developers/docs/resources/message#create-message>),
     ///   under a nonce drawn from `key`.
-    /// - Matrix sends a notice in the thread the message is the root of, or
-    ///   for [`Noting::Quoting`] in reply to it, under a transaction id of
+    /// - Matrix sends a notice in reply to the message in the thread it is
+    ///   the root of, or it is in, or for [`Noting::Quoting`] in reply to it
+    ///   alone, under a transaction id of
     ///   `key` percent-encoded, or else drawn from the message and the
     ///   note (<https://spec.matrix.org/latest/client-server-api/#threading>).
     /// - A Teams bot replies in the message's reply chain with one Adaptive
@@ -128,8 +130,15 @@ impl Target {
             ),
             _ => None,
         };
-        let text = self.noted(markdown, |text| self.note_body(text, id, way, key))?;
-        let body = self.note_body(&text, id, way, key);
+        // A Slack or Matrix reply in a thread is noted in that thread, under
+        // its root: neither threads a reply under a reply.
+        let root = match vendor {
+            Vendor::Slack | Vendor::Matrix => message.thread().unwrap_or(id),
+            _ => id,
+        };
+        let about = (id, root);
+        let text = self.noted(markdown, |text| self.note_body(text, about, way, key))?;
+        let body = self.note_body(&text, about, way, key);
         let request = match (&self.way, vendor) {
             (Way::Api { base, .. }, Vendor::Slack) => under(Method::Post, base, "chat.postMessage"),
             (Way::Api { base, place, .. }, Vendor::Discord) => {
@@ -216,12 +225,12 @@ impl Target {
         }
     }
 
-    /// The body of a note of `text` about the message `id`, as `noting`
-    /// says, under `key`.
+    /// The body of a note of `text` about the message `id`, in the thread
+    /// whose root is `root`, as `noting` says, under `key`.
     fn note_body(
         &self,
         text: &Text,
-        id: &str,
+        (id, root): (&str, &str),
         noting: Noting,
         key: Option<&IdempotencyKey>,
     ) -> String {
@@ -232,7 +241,7 @@ impl Target {
                 if let Some(team) = &self.team {
                     members.push(("team_id", New::String(team)));
                 }
-                members.push(("thread_ts", New::String(id)));
+                members.push(("thread_ts", New::String(root)));
                 if noting == Noting::InThreadAndChannel {
                     members.push(("reply_broadcast", New::Bool(true)));
                 }
@@ -270,7 +279,7 @@ impl Target {
             (_, Vendor::Matrix) => {
                 let thread = match noting {
                     Noting::Quoting => None,
-                    Noting::InThread | Noting::InThreadAndChannel => Some((id, true)),
+                    Noting::InThread | Noting::InThreadAndChannel => Some((root, true)),
                 };
                 matrix_notice(body, text.html(), matrix_reply(id, thread), None)
             }

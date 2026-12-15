@@ -333,6 +333,14 @@ fn a_slack_page_finds_the_bot_s_own_messages_and_their_markers() {
         page.marked("release-2").map(|found| found.posted().id()),
         Some(Some("1.000"))
     );
+    // A reply is kept in its root's thread, where a note about it goes.
+    assert_eq!(
+        page.found()
+            .iter()
+            .map(|found| found.posted().thread())
+            .collect::<Vec<_>>(),
+        [Some("1.000"), None, None]
+    );
     assert_eq!(page.next(), Some(&Cursor::new("bmV4dA==")));
     let last = json!({ "ok": true, "messages": [], "response_metadata": { "next_cursor": "" } });
     let page = slack()

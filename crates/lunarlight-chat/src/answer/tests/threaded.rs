@@ -141,6 +141,7 @@ fn a_message_is_kept_in_its_thread_where_both_are_discord_ids() {
         (Vendor::Discord, "1", ""),
         (Vendor::Slack, "1503435956.000247", "1"),
         (Vendor::Matrix, "$e", "1"),
+        (Vendor::Mastodon, "109372843234", "109372843233"),
     ] {
         assert_eq!(
             Posted::kept_in_thread(vendor, id, thread)
@@ -148,5 +149,16 @@ fn a_message_is_kept_in_its_thread_where_both_are_discord_ids() {
                 .reason(),
             Kind::BadId
         );
+    }
+}
+
+#[test]
+fn a_slack_or_matrix_reply_is_kept_in_the_thread_of_its_root() {
+    for (vendor, id, root) in [
+        (Vendor::Slack, "1503435957.000300", "1503435956.000247"),
+        (Vendor::Matrix, "$reply:m.example", "$root:m.example"),
+    ] {
+        let kept = Posted::kept_in_thread(vendor, id, root).unwrap();
+        assert_eq!((kept.id(), kept.thread()), (Some(id), Some(root)));
     }
 }

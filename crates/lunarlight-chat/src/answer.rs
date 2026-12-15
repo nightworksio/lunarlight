@@ -99,18 +99,22 @@ impl Posted {
         })
     }
 
-    /// The Discord message whose id is `id`, in the thread `thread`, as an
-    /// earlier answer gave them and the caller kept them: a forum post, or
-    /// a message posted into a thread, which is edited, deleted and
-    /// answered in that thread and not in the channel it was posted to.
+    /// The message whose id is `id`, in the thread `thread`, as an
+    /// earlier answer gave them and the caller kept them. On Discord, a
+    /// forum post, or a message posted into a thread, which is edited,
+    /// deleted and answered in that thread and not in the channel it was
+    /// posted to. On Slack and Matrix, a reply in the thread of the message
+    /// `thread`, its root, under which a note about it is said, since
+    /// neither threads a reply under a reply.
     ///
     /// # Errors
     ///
-    /// [`Kind::BadId`] where `vendor` is not Discord, the one vendor whose
-    /// message is named by its thread apart from its channel, or where
-    /// `id` or `thread` is not written as Discord writes an id.
+    /// [`Kind::BadId`] where `vendor` threads no message apart from its
+    /// channel, Discord, Slack and Matrix alone doing so, or where `id` or
+    /// `thread` is not written as the vendor writes an id.
     pub fn kept_in_thread(vendor: Vendor, id: &str, thread: &str) -> Result<Self, Error> {
-        if vendor != Vendor::Discord || !snowflake(thread) {
+        let threads = matches!(vendor, Vendor::Discord | Vendor::Slack | Vendor::Matrix);
+        if !threads || !shaped(vendor, thread) {
             return Err(Error::of(Kind::BadId, vendor));
         }
         Ok(Self {
@@ -127,6 +131,14 @@ impl Posted {
             id: Some(id),
             permalink,
             thread: None,
+        }
+    }
+
+    /// The same message, a reply in the thread of the message `root`.
+    pub(crate) fn replying_in(self, root: Option<&str>) -> Self {
+        Self {
+            thread: root.map(ToOwned::to_owned),
+            ..self
         }
     }
 

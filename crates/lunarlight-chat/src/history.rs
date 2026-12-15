@@ -696,7 +696,8 @@ impl Target {
             .map(ToOwned::to_owned);
         let system = text_at(message, "subtype").is_some_and(|kind| !SLACK_WRITTEN.contains(&kind));
         Some(Found {
-            posted: Posted::found(Vendor::Slack, ts.to_owned(), None),
+            posted: Posted::found(Vendor::Slack, ts.to_owned(), None)
+                .replying_in(replies_to.as_deref()),
             marker,
             route,
             pinned: Some(pinned),
@@ -764,7 +765,8 @@ impl Target {
             text_at(&content, &format!("{}.route", self.marking)),
         );
         Some(Found {
-            posted: Posted::found(Vendor::Matrix, id.to_owned(), Some(matrix_to(place, id))),
+            posted: Posted::found(Vendor::Matrix, id.to_owned(), Some(matrix_to(place, id)))
+                .replying_in(replies_to.as_deref()),
             marker,
             route,
             pinned: None,
