@@ -1,0 +1,23 @@
+{
+  "component": "chat",
+  "case": "call/discord/commands-name-upper-case",
+  "input": {
+    "call": "commands",
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177531",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)"
+    },
+    "application": "1566100000000000010",
+    "commands": [
+      {
+        "name": "Status",
+        "description": "x"
+      }
+    ]
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

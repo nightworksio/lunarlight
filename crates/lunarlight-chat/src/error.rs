@@ -46,7 +46,9 @@ pub enum Kind {
     BadMarker,
     /// A command's prefix is not one word a member writes.
     BadCommand,
-    /// An id of an earlier message is not one the vendor gives.
+    /// An id of an earlier message is not one the vendor gives, or an id
+    /// of a Discord application, server, member or role is not written as
+    /// Discord writes one.
     BadId,
     /// The target cannot do what is asked of it: a base set for a webhook,
     /// whose URL is whole, or a thread cut for another vendor.
@@ -104,9 +106,13 @@ pub enum Kind {
     TooManyButtons,
     /// A name is not one the vendor takes: a thread's, a command's, an
     /// option's or a role's, empty, longer than the vendor takes, or not
-    /// written as the vendor writes one.
+    /// written as the vendor writes one; or a command's or an option's
+    /// description is not, or one name is given twice where each is one's
+    /// own.
     BadName,
-    /// An answer offers more choices than its vendor shows.
+    /// An answer offers more choices than its vendor shows, or a command
+    /// takes more options, or an application more commands, than Discord
+    /// registers.
     TooManyChoices,
 }
 

@@ -1,0 +1,27 @@
+{
+  "component": "chat",
+  "case": "call/discord/role-list-request",
+  "input": {
+    "call": "role",
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177531",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)"
+    },
+    "act": "list",
+    "guild": "1566100000000000001"
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://discord.com/api/v10/guilds/1566100000000000001/roles",
+      "headers": [
+        "Authorization: Bot bot-test-token",
+        "User-Agent: DiscordBot (https://example.org/bot, 1.0)"
+      ],
+      "body": null,
+      "repeatable": false
+    }
+  }
+}

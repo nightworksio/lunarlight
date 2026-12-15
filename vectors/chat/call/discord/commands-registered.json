@@ -1,0 +1,24 @@
+{
+  "component": "chat",
+  "case": "call/discord/commands-registered",
+  "input": {
+    "call": "commands",
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177531",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)"
+    },
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "[{\"id\": \"1566100000000000020\", \"application_id\": \"1566100000000000010\", \"version\": \"1566100000000000021\", \"type\": 1, \"name\": \"status\", \"description\": \"What is running\"}]"
+  },
+  "expect": {
+    "ok": {}
+  }
+}

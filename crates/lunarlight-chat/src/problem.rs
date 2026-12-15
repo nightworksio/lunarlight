@@ -89,7 +89,7 @@ impl Explain for Error {
             Kind::BadName | Kind::TooManyChoices => (
                 "A name or a list of choices is not one the chat takes.",
                 UNASKED,
-                "Name each thread, command, option and role as the chat names one, and offer no more choices than it shows.",
+                "Name each thread, command, option and role as the chat names one, each once, describe each command and option within the chat's bounds, and offer no more choices, options or commands than it takes.",
             ),
             Kind::Unvouched | Kind::Unread => (
                 "What came in is not a command or a press its chat vouched for.",

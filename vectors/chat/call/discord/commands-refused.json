@@ -1,0 +1,27 @@
+{
+  "component": "chat",
+  "case": "call/discord/commands-refused",
+  "input": {
+    "call": "commands",
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177531",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)"
+    },
+    "status": 400,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"message\":\"Invalid Form Body\",\"code\":50035}"
+  },
+  "expect": {
+    "error": "refused",
+    "status": 400,
+    "code": "50035",
+    "message": "Invalid Form Body"
+  }
+}

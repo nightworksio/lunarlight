@@ -1,0 +1,26 @@
+{
+  "component": "chat",
+  "case": "call/discord/role-created-naming-none",
+  "input": {
+    "call": "role",
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177531",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)"
+    },
+    "act": "create",
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{}"
+  },
+  "expect": {
+    "error": "refused",
+    "status": 200
+  }
+}

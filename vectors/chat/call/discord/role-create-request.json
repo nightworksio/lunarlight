@@ -1,0 +1,32 @@
+{
+  "component": "chat",
+  "case": "call/discord/role-create-request",
+  "input": {
+    "call": "role",
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177531",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)"
+    },
+    "act": "create",
+    "guild": "1566100000000000001",
+    "name": "release watchers"
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://discord.com/api/v10/guilds/1566100000000000001/roles",
+      "headers": [
+        "Authorization: Bot bot-test-token",
+        "Content-Type: application/json; charset=utf-8",
+        "User-Agent: DiscordBot (https://example.org/bot, 1.0)"
+      ],
+      "body": {
+        "name": "release watchers",
+        "mentionable": true
+      },
+      "repeatable": false
+    }
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "component": "chat",
+  "case": "call/discord/commands-option-named-twice",
+  "input": {
+    "call": "commands",
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177531",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)"
+    },
+    "application": "1566100000000000010",
+    "commands": [
+      {
+        "name": "status",
+        "description": "x",
+        "options": [
+          {
+            "takes": "text",
+            "name": "a",
+            "description": "x"
+          },
+          {
+            "takes": "integer",
+            "name": "a",
+            "description": "y"
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "component": "chat",
+  "case": "call/discord/role-create-name-blank",
+  "input": {
+    "call": "role",
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177531",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)"
+    },
+    "act": "create",
+    "guild": "1566100000000000001",
+    "name": "  "
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "component": "chat",
+  "case": "call/discord/commands-none-left",
+  "input": {
+    "call": "commands",
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177531",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)"
+    },
+    "application": "1566100000000000010",
+    "commands": []
+  },
+  "expect": {
+    "ok": {
+      "method": "PUT",
+      "url": "https://discord.com/api/v10/applications/1566100000000000010/commands",
+      "headers": [
+        "Authorization: Bot bot-test-token",
+        "Content-Type: application/json; charset=utf-8",
+        "User-Agent: DiscordBot (https://example.org/bot, 1.0)"
+      ],
+      "body": [],
+      "repeatable": false
+    }
+  }
+}

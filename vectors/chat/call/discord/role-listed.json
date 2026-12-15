@@ -1,0 +1,36 @@
+{
+  "component": "chat",
+  "case": "call/discord/role-listed",
+  "input": {
+    "call": "role",
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177531",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)"
+    },
+    "act": "list",
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "[{\"id\": \"1566100000000000001\", \"name\": \"@everyone\", \"color\": 0, \"colors\": {\"primary_color\": 0, \"secondary_color\": null, \"tertiary_color\": null}, \"hoist\": false, \"icon\": null, \"unicode_emoji\": null, \"position\": 0, \"permissions\": \"2248473465835073\", \"managed\": false, \"mentionable\": false, \"flags\": 0}, {\"id\": \"1566100000000000003\", \"name\": \"release watchers\", \"color\": 0, \"hoist\": false, \"position\": 1, \"permissions\": \"0\", \"managed\": false, \"mentionable\": true, \"flags\": 0}, {\"id\": \"not-an-id\", \"name\": \"x\"}]"
+  },
+  "expect": {
+    "ok": {
+      "roles": [
+        {
+          "id": "1566100000000000001",
+          "name": "@everyone"
+        },
+        {
+          "id": "1566100000000000003",
+          "name": "release watchers"
+        }
+      ]
+    }
+  }
+}

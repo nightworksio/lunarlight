@@ -1,0 +1,157 @@
+{
+  "component": "chat",
+  "case": "call/discord/commands-too-many-options",
+  "input": {
+    "call": "commands",
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177531",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)"
+    },
+    "application": "1566100000000000010",
+    "commands": [
+      {
+        "name": "status",
+        "description": "x",
+        "options": [
+          {
+            "takes": "text",
+            "name": "o0",
+            "description": "x"
+          },
+          {
+            "takes": "text",
+            "name": "o1",
+            "description": "x"
+          },
+          {
+            "takes": "text",
+            "name": "o2",
+            "description": "x"
+          },
+          {
+            "takes": "text",
+            "name": "o3",
+            "description": "x"
+          },
+          {
+            "takes": "text",
+            "name": "o4",
+            "description": "x"
+          },
+          {
+            "takes": "text",
+            "name": "o5",
+            "description": "x"
+          },
+          {
+            "takes": "text",
+            "name": "o6",
+            "description": "x"
+          },
+          {
+            "takes": "text",
+            "name": "o7",
+            "description": "x"
+          },
+          {
+            "takes": "text",
+            "name": "o8",
+            "description": "x"
+          },
+          {
+            "takes": "text",
+            "name": "o9",
+            "description": "x"
+          },
+          {
+            "takes": "text",
+            "name": "o10",
+            "description": "x"
+          },
+          {
+            "takes": "text",
+            "name": "o11",
+            "description": "x"
+          },
+          {
+            "takes": "text",
+            "name": "o12",
+            "description": "x"
+          },
+          {
+            "takes": "text",
+            "name": "o13",
+            "description": "x"
+          },
+          {
+            "takes": "text",
+            "name": "o14",
+            "description": "x"
+          },
+          {
+            "takes": "text",
+            "name": "o15",
+            "description": "x"
+          },
+          {
+            "takes": "text",
+            "name": "o16",
+            "description": "x"
+          },
+          {
+            "takes": "text",
+            "name": "o17",
+            "description": "x"
+          },
+          {
+            "takes": "text",
+            "name": "o18",
+            "description": "x"
+          },
+          {
+            "takes": "text",
+            "name": "o19",
+            "description": "x"
+          },
+          {
+            "takes": "text",
+            "name": "o20",
+            "description": "x"
+          },
+          {
+            "takes": "text",
+            "name": "o21",
+            "description": "x"
+          },
+          {
+            "takes": "text",
+            "name": "o22",
+            "description": "x"
+          },
+          {
+            "takes": "text",
+            "name": "o23",
+            "description": "x"
+          },
+          {
+            "takes": "text",
+            "name": "o24",
+            "description": "x"
+          },
+          {
+            "takes": "text",
+            "name": "o25",
+            "description": "x"
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "error": "too_many_choices",
+    "count": 26,
+    "most": 25
+  }
+}

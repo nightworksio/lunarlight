@@ -1,0 +1,68 @@
+{
+  "component": "chat",
+  "case": "call/discord/commands-registered-everywhere",
+  "input": {
+    "call": "commands",
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177531",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)"
+    },
+    "application": "1566100000000000010",
+    "commands": [
+      {
+        "name": "status",
+        "description": "What is running",
+        "options": [
+          {
+            "takes": "boolean",
+            "name": "share",
+            "description": "Shown to everyone"
+          },
+          {
+            "takes": "text",
+            "name": "project",
+            "description": "Which project",
+            "required": true,
+            "autocomplete": true
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "method": "PUT",
+      "url": "https://discord.com/api/v10/applications/1566100000000000010/commands",
+      "headers": [
+        "Authorization: Bot bot-test-token",
+        "Content-Type: application/json; charset=utf-8",
+        "User-Agent: DiscordBot (https://example.org/bot, 1.0)"
+      ],
+      "body": [
+        {
+          "type": 1,
+          "name": "status",
+          "description": "What is running",
+          "options": [
+            {
+              "type": 3,
+              "name": "project",
+              "description": "Which project",
+              "required": true,
+              "autocomplete": true
+            },
+            {
+              "type": 5,
+              "name": "share",
+              "description": "Shown to everyone",
+              "required": false
+            }
+          ]
+        }
+      ],
+      "repeatable": false
+    }
+  }
+}

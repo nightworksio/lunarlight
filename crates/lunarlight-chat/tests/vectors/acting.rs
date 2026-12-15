@@ -20,8 +20,22 @@
 //!   for `lock`'s two. Or `{ "call", "target", "act": "open_thread",
 //!   "message", "status", "headers", "body" }`, the answer to the request
 //!   that opened it, and `expect` `{ "ok": { "id", "thread" } }`.
+//! - `commands`: `input` is `{ "call", "target", "application",
+//!   "commands" }`, with `guild` where they are registered in one server,
+//!   each command `{ "name", "description" }` with `options`, each `{
+//!   "takes", "name", "description" }` with `required` and
+//!   `autocomplete`, and `subcommands`, each a command, which may be left
+//!   out; `expect` is the request that registers them. Or `{ "call",
+//!   "target", "status", "headers", "body" }`, its answer, and `expect`
+//!   `{ "ok": {} }` where they are registered.
+//! - `role`: `input` is `{ "call", "target", "act", "guild" }`, the act
+//!   `give` or `take` with `user` and `role`, `list`, or `create` with
+//!   `name`, and `expect` its request. Or with `status`, `headers` and
+//!   `body`, its answer, and `expect` `{ "ok": {} }` for `give` and
+//!   `take`, `{ "ok": { "roles" } }` for `list`, each `{ "id", "name" }`,
+//!   and `{ "ok": { "id", "name" } }` for `create`.
 
-use lunarlight_chat::{Act, Error, Posted, Target};
+use lunarlight_chat::{Act, Choice, Error, Posted, Registered, Role, Target};
 use lunarlight_http::IdempotencyKey;
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
@@ -153,6 +167,152 @@ fn threading(name: &str, input: &Json) -> Result<Json, Error> {
     Ok(Json::Array(requests.iter().map(written).collect()))
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Registering {
+    #[serde(rename = "call")]
+    _call: String,
+    target: Aimed,
+    application: Option<String>,
+    guild: Option<String>,
+    #[serde(default)]
+    commands: Vec<Command>,
+    status: Option<u16>,
+    #[serde(default)]
+    headers: Vec<(String, String)>,
+    body: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Command {
+    name: String,
+    description: String,
+    #[serde(default)]
+    options: Vec<Opted>,
+    #[serde(default)]
+    subcommands: Vec<Command>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Opted {
+    takes: String,
+    name: String,
+    description: String,
+    #[serde(default)]
+    required: bool,
+    #[serde(default)]
+    autocomplete: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Roling {
+    #[serde(rename = "call")]
+    _call: String,
+    target: Aimed,
+    act: String,
+    guild: Option<String>,
+    user: Option<String>,
+    role: Option<String>,
+    name: Option<String>,
+    status: Option<u16>,
+    #[serde(default)]
+    headers: Vec<(String, String)>,
+    body: Option<String>,
+}
+
+/// The command `command` names.
+fn registered(command: &Command) -> Result<Registered, Error> {
+    let mut registered = Registered::new(&command.name, &command.description)?;
+    for opted in &command.options {
+        let mut choice = match opted.takes.as_str() {
+            "text" => Choice::text(&opted.name, &opted.description)?,
+            "integer" => Choice::integer(&opted.name, &opted.description)?,
+            "boolean" => Choice::boolean(&opted.name, &opted.description)?,
+            other => panic!("no option takes {other}"),
+        };
+        if opted.required {
+            choice = choice.required();
+        }
+        if opted.autocomplete {
+            choice = choice.autocomplete()?;
+        }
+        registered = registered.option(choice)?;
+    }
+    for subcommand in &command.subcommands {
+        registered = registered.subcommand(self::registered(subcommand)?)?;
+    }
+    Ok(registered)
+}
+
+/// A `commands` call's answer.
+fn commands(input: &Json) -> Result<Json, Error> {
+    let input = Registering::deserialize(input).unwrap();
+    let target = target(input.target)?;
+    if let Some(status) = input.status {
+        target.read_done(&response(status, input.headers, input.body))?;
+        return Ok(json!({}));
+    }
+    let commands = input
+        .commands
+        .iter()
+        .map(registered)
+        .collect::<Result<Vec<_>, _>>()?;
+    let application = input
+        .application
+        .expect("a registration names its application");
+    Ok(written(&target.register(
+        &application,
+        &commands,
+        input.guild.as_deref(),
+    )?))
+}
+
+/// `role` as a vector expects it.
+fn role(role: &Role) -> Json {
+    json!({ "id": role.id(), "name": role.name() })
+}
+
+/// A `role` call's answer.
+fn roling(input: &Json) -> Result<Json, Error> {
+    let input = Roling::deserialize(input).unwrap();
+    let target = target(input.target)?;
+    let guild = || input.guild.as_deref().expect("the act names its server");
+    let member = || {
+        (
+            input.user.as_deref().expect("the act names its member"),
+            input.role.as_deref().expect("the act names its role"),
+        )
+    };
+    if let Some(status) = input.status {
+        let answer = response(status, input.headers, input.body);
+        return Ok(match input.act.as_str() {
+            "list" => {
+                let roles: Vec<Json> = target.read_roles(&answer)?.iter().map(role).collect();
+                json!({ "roles": roles })
+            }
+            "create" => role(&target.read_role(&answer)?),
+            _ => {
+                target.read_done(&answer)?;
+                json!({})
+            }
+        });
+    }
+    let request = match input.act.as_str() {
+        "give" => target.give_role(guild(), member().0, member().1)?,
+        "take" => target.take_role(guild(), member().0, member().1)?,
+        "list" => target.roles(guild())?,
+        "create" => target.create_role(
+            guild(),
+            input.name.as_deref().expect("a role made is named"),
+        )?,
+        other => panic!("no role act {other}"),
+    };
+    Ok(written(&request))
+}
+
 /// A `done/` case's answer.
 pub(crate) fn done(input: Json) -> Result<Json, Error> {
     let input: Done = serde_json::from_value(input).unwrap();
@@ -205,6 +365,8 @@ pub(crate) fn refused(error: &Error) -> Json {
 pub(crate) fn call(name: &str, input: &Json) -> Option<Json> {
     match name {
         "crosspost" | "thread" => Some(outcome(threading(name, input))),
+        "commands" => Some(outcome(commands(input))),
+        "role" => Some(outcome(roling(input))),
         _ => None,
     }
 }

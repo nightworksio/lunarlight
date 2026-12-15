@@ -1,0 +1,16 @@
+{
+  "component": "chat",
+  "case": "call/discord/commands-of-a-webhook",
+  "input": {
+    "call": "commands",
+    "target": {
+      "vendor": "discord",
+      "webhook": "https://discord.com/api/webhooks/1566184281406177531/abcdefghijklmnopqrstuvwxyz"
+    },
+    "application": "1566100000000000010",
+    "commands": []
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}
