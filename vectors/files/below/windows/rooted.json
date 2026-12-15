@@ -1,0 +1,11 @@
+{
+  "component": "files",
+  "case": "below/windows/rooted",
+  "input": {
+    "path": "\\secret",
+    "separators": "both"
+  },
+  "expect": {
+    "error": "absolute"
+  }
+}

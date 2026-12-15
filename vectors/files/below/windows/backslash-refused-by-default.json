@@ -1,0 +1,11 @@
+{
+  "component": "files",
+  "case": "below/windows/backslash-refused-by-default",
+  "input": {
+    "path": "templates\\body.md",
+    "separators": "slash"
+  },
+  "expect": {
+    "error": "backslash"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "component": "files",
+  "case": "below/windows/not-a-device",
+  "input": {
+    "path": "CONSOLE\\COM10\\x.CON",
+    "separators": "both"
+  },
+  "expect": {
+    "ok": {
+      "path": "CONSOLE/COM10/x.CON",
+      "segments": [
+        "CONSOLE",
+        "COM10",
+        "x.CON"
+      ]
+    }
+  }
+}

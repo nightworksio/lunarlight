@@ -1,0 +1,17 @@
+{
+  "component": "files",
+  "case": "below/root/a-file",
+  "input": {
+    "path": "./a/b",
+    "root": true
+  },
+  "expect": {
+    "ok": {
+      "path": "a/b",
+      "segments": [
+        "a",
+        "b"
+      ]
+    }
+  }
+}

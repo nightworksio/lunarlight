@@ -1,0 +1,11 @@
+{
+  "component": "files",
+  "case": "below/windows/device-below",
+  "input": {
+    "path": "a\\nul.txt",
+    "separators": "both"
+  },
+  "expect": {
+    "error": "unportable"
+  }
+}

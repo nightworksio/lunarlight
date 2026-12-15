@@ -1,0 +1,11 @@
+{
+  "component": "files",
+  "case": "below/windows/control",
+  "input": {
+    "path": "a\\tab\there",
+    "separators": "both"
+  },
+  "expect": {
+    "error": "unportable"
+  }
+}

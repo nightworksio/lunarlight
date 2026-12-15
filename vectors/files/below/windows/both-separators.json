@@ -1,0 +1,18 @@
+{
+  "component": "files",
+  "case": "below/windows/both-separators",
+  "input": {
+    "path": "a/b\\c",
+    "separators": "both"
+  },
+  "expect": {
+    "ok": {
+      "path": "a/b/c",
+      "segments": [
+        "a",
+        "b",
+        "c"
+      ]
+    }
+  }
+}

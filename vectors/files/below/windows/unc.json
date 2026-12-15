@@ -1,0 +1,11 @@
+{
+  "component": "files",
+  "case": "below/windows/unc",
+  "input": {
+    "path": "\\\\server\\share\\file",
+    "separators": "both"
+  },
+  "expect": {
+    "error": "absolute"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "files",
+  "case": "below/windows/drive-relative",
+  "input": {
+    "path": "C:Windows",
+    "separators": "both"
+  },
+  "expect": {
+    "error": "absolute"
+  }
+}

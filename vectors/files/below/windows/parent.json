@@ -1,0 +1,11 @@
+{
+  "component": "files",
+  "case": "below/windows/parent",
+  "input": {
+    "path": "..\\secret",
+    "separators": "both"
+  },
+  "expect": {
+    "error": "parent"
+  }
+}

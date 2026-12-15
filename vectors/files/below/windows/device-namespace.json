@@ -1,0 +1,11 @@
+{
+  "component": "files",
+  "case": "below/windows/device-namespace",
+  "input": {
+    "path": "\\\\.\\PhysicalDrive0",
+    "separators": "both"
+  },
+  "expect": {
+    "error": "absolute"
+  }
+}

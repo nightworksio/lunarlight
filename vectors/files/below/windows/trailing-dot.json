@@ -1,0 +1,11 @@
+{
+  "component": "files",
+  "case": "below/windows/trailing-dot",
+  "input": {
+    "path": "a\\b.",
+    "separators": "both"
+  },
+  "expect": {
+    "error": "unportable"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "component": "files",
+  "case": "below/windows/unicode-name",
+  "input": {
+    "path": "résumé\\café.md",
+    "separators": "both"
+  },
+  "expect": {
+    "ok": {
+      "path": "résumé/café.md",
+      "segments": [
+        "résumé",
+        "café.md"
+      ]
+    }
+  }
+}

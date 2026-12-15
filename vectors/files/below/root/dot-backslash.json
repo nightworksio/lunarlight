@@ -1,0 +1,12 @@
+{
+  "component": "files",
+  "case": "below/root/dot-backslash",
+  "input": {
+    "path": ".\\",
+    "separators": "both",
+    "root": true
+  },
+  "expect": {
+    "ok": null
+  }
+}

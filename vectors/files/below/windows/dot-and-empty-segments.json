@@ -1,0 +1,17 @@
+{
+  "component": "files",
+  "case": "below/windows/dot-and-empty-segments",
+  "input": {
+    "path": ".\\a\\\\b\\",
+    "separators": "both"
+  },
+  "expect": {
+    "ok": {
+      "path": "a/b",
+      "segments": [
+        "a",
+        "b"
+      ]
+    }
+  }
+}

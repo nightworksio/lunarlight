@@ -1,0 +1,11 @@
+{
+  "component": "files",
+  "case": "below/windows/device",
+  "input": {
+    "path": "CON",
+    "separators": "both"
+  },
+  "expect": {
+    "error": "unportable"
+  }
+}

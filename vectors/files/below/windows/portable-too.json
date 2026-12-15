@@ -1,0 +1,12 @@
+{
+  "component": "files",
+  "case": "below/windows/portable-too",
+  "input": {
+    "path": "a\\ünïcode",
+    "separators": "both",
+    "names": "portable"
+  },
+  "expect": {
+    "error": "unportable"
+  }
+}

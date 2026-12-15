@@ -1,0 +1,11 @@
+{
+  "component": "files",
+  "case": "below/root/empty",
+  "input": {
+    "path": "",
+    "root": true
+  },
+  "expect": {
+    "error": "empty"
+  }
+}

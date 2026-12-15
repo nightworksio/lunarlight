@@ -1,0 +1,11 @@
+{
+  "component": "files",
+  "case": "below/windows/device-numbered-superscript",
+  "input": {
+    "path": "COM¹",
+    "separators": "both"
+  },
+  "expect": {
+    "error": "unportable"
+  }
+}

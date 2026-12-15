@@ -1,0 +1,17 @@
+{
+  "component": "files",
+  "case": "below/windows/backslash",
+  "input": {
+    "path": "templates\\body.md",
+    "separators": "both"
+  },
+  "expect": {
+    "ok": {
+      "path": "templates/body.md",
+      "segments": [
+        "templates",
+        "body.md"
+      ]
+    }
+  }
+}
