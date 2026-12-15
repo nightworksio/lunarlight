@@ -40,8 +40,10 @@
 //!   the URL of every page asked for, which for a GraphQL connection is its
 //!   endpoint each time.
 //! - `poll/…`: a listing read back by a poll. `input` adds `call`, a
-//!   listing's, of issues, pull requests, commits, releases, packages, an
-//!   owner's activity or alerts, `cursor`, what the poll before left: `{ "etag",
+//!   listing's, of issues, pull requests, commits, releases, tags,
+//!   packages, an owner's activity, alerts, CI runs, Forgejo's tasks,
+//!   GitHub's check suites or a commit's statuses, the last four named in
+//!   `vectors/ci.rs`, `cursor`, what the poll before left: `{ "etag",
 //!   "last_modified", "mark", "seen" }`, each validator `null` where there
 //!   is none, the mark an RFC 3339 time or `null`, and the ids seen, newest
 //!   first, `most_pages`, the most pages the poll reads, `every`, which may
