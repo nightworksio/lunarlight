@@ -13,68 +13,105 @@ fn limits_over_a_sound_store_pass_again_and_again() {
     assert_eq!(finished(limit_conformance().run(&interleaved)), Ok(()));
 }
 
+const LOST: &str = "the record kept changing: each of 6 tries, made one after the other without waiting, lost to another writer";
+const BURST_CASE: &str = "a subject s burst goes and the next request is refused";
+const FILLED: &str = "a bucket fills again by its rate";
+const APART: &str = "each subject and each limit keeps a bucket of its own";
+const CHAINED: &str = "a chain refused by a later limit gives back what it took";
+const SWEPT: &str = "a full bucket is swept away";
+const TAKEN: &str = "a bucket taken from while it is swept keeps its count";
+const RACED: &str = "of isolates that ask at once no more go than the burst";
+const COUNTED: &str = "a window lets what it holds through and starts again at the next";
+const REFUSED: &str = "a window refuses the rest until it ends and says its first refusal once";
+const WINDOW_RACED: &str = "of isolates that take a window at once no more go and one is first";
+const MARKED: &str = "of isolates refused at once one marks the window first";
+const ENDED: &str = "a window that ended is given nothing back";
+const WINDOW_SWEPT: &str = "a window that ended is swept away";
+const FIRST: &str = "other than one of the isolates refused at once was told it was first";
+
+/// The cases `flaw` fails, in their order, each with the reason it fails.
+fn fails(flaw: Flaw) -> Vec<(&'static str, &'static str)> {
+    match flaw {
+        Flaw::WritesBlindly => vec![
+            (
+                RACED,
+                "other than the burst went of the isolates that asked at once",
+            ),
+            (
+                WINDOW_RACED,
+                "other than a window's count went of the isolates that asked at once",
+            ),
+            (MARKED, FIRST),
+        ],
+        Flaw::NeverMakes => [
+            BURST_CASE,
+            FILLED,
+            APART,
+            CHAINED,
+            SWEPT,
+            TAKEN,
+            RACED,
+            COUNTED,
+            REFUSED,
+            WINDOW_RACED,
+            MARKED,
+            ENDED,
+            WINDOW_SWEPT,
+        ]
+        .map(|case| (case, LOST))
+        .to_vec(),
+        Flaw::NeverReplaces => vec![
+            (BURST_CASE, LOST),
+            (FILLED, LOST),
+            (CHAINED, LOST),
+            (TAKEN, LOST),
+            (RACED, LOST),
+            (COUNTED, LOST),
+            (REFUSED, "a window's first refusal was not said to be"),
+            (WINDOW_RACED, LOST),
+            (MARKED, FIRST),
+            (
+                ENDED,
+                "the store could not be reached: the other isolate could not take its turn",
+            ),
+            (WINDOW_SWEPT, LOST),
+        ],
+        Flaw::NeverDeletes => vec![(SWEPT, LOST), (WINDOW_SWEPT, LOST)],
+        Flaw::DeletesBlindly => vec![(
+            TAKEN,
+            "a bucket swept as it was taken from lost what was taken",
+        )],
+        Flaw::LeavesItEmpty => vec![
+            (
+                SWEPT,
+                "what the store holds is not a record of the type asked for: not a bucket as it is kept, an object of its full_at_ms alone",
+            ),
+            (
+                WINDOW_SWEPT,
+                "what the store holds is not a record of the type asked for: not a window as it is kept, an object of its start_ms, count and refused alone",
+            ),
+        ],
+        Flaw::ListsNothing => vec![
+            (SWEPT, "a full bucket was not swept"),
+            (WINDOW_SWEPT, "other than the window that ended was swept"),
+        ],
+    }
+}
+
 /// Each flaw fails exactly the cases it is named with, and each for the
 /// reason it is named with.
 #[test]
 fn each_flaw_fails_the_case_that_is_about_it() {
-    let lost = "the record kept changing: each of 6 tries, made one after the other without waiting, lost to another writer";
-    let burst = "a subject s burst goes and the next request is refused";
-    let filled = "a bucket fills again by its rate";
-    let apart = "each subject and each limit keeps a bucket of its own";
-    let chained = "a chain refused by a later limit gives back what it took";
-    let swept = "a full bucket is swept away";
-    let taken = "a bucket taken from while it is swept keeps its count";
-    let raced = "of isolates that ask at once no more go than the burst";
-    for (flaw, fails) in [
-        (
-            Flaw::WritesBlindly,
-            &[(
-                raced,
-                "other than the burst went of the isolates that asked at once",
-            )][..],
-        ),
-        (
-            Flaw::NeverMakes,
-            &[
-                (burst, lost),
-                (filled, lost),
-                (apart, lost),
-                (chained, lost),
-                (swept, lost),
-                (taken, lost),
-                (raced, lost),
-            ],
-        ),
-        (
-            Flaw::NeverReplaces,
-            &[
-                (burst, lost),
-                (filled, lost),
-                (chained, lost),
-                (taken, lost),
-                (raced, lost),
-            ],
-        ),
-        (Flaw::NeverDeletes, &[(swept, lost)]),
-        (
-            Flaw::DeletesBlindly,
-            &[(
-                taken,
-                "a bucket swept as it was taken from lost what was taken",
-            )],
-        ),
-        (
-            Flaw::LeavesItEmpty,
-            &[(
-                swept,
-                "what the store holds is not a record of the type asked for: not a bucket as it is kept, an object of its full_at_ms alone",
-            )],
-        ),
-        (
-            Flaw::ListsNothing,
-            &[(swept, "a full bucket was not swept")],
-        ),
+    for flaw in [
+        Flaw::WritesBlindly,
+        Flaw::NeverMakes,
+        Flaw::NeverReplaces,
+        Flaw::NeverDeletes,
+        Flaw::DeletesBlindly,
+        Flaw::LeavesItEmpty,
+        Flaw::ListsNothing,
     ] {
+        let fails = fails(flaw);
         let failures = finished(limit_conformance().run(&Store::new(Some(flaw)))).unwrap_err();
         let cases: Vec<&str> = fails.iter().map(|(case, _)| *case).collect();
         assert_eq!(failures.cases().collect::<Vec<_>>(), cases, "{flaw:?}");
