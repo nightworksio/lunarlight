@@ -62,5 +62,5 @@ export const admin: Family = {
         'counted_variables',
         'dated_variable',
     ],
-    done: false,
+    done: true,
 };
