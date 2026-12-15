@@ -96,8 +96,8 @@ pub use finding::Finding;
 pub use location::Location;
 pub use lunarlight_port::Boxed;
 pub use lunarlight_shown::{Shown, ShownLines};
-pub use render::{Json, Text, VERSION};
 #[cfg(feature = "ci")]
 pub use render::{CodeQuality, Github, Markdown, Sarif};
+pub use render::{Json, Text, VERSION};
 pub use report::{Checked, ExitCodes, Report};
 pub use status::Status;

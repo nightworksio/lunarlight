@@ -6,9 +6,9 @@ use serde::Serialize;
 
 use crate::check::Check;
 use crate::finding::Finding;
-use crate::render::{Json, Text};
 #[cfg(feature = "ci")]
 use crate::render::{CodeQuality, Github, Markdown, Sarif};
+use crate::render::{Json, Text};
 use crate::status::Status;
 
 /// One line of a report: a check, named, and what it found.
