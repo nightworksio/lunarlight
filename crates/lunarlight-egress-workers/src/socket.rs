@@ -1,5 +1,5 @@
-//! One WebSocket, which a Worker's `fetch` opened and hands over whole
-//! messages of.
+//! One WebSocket, which a Worker's `fetch` opened, or which a Worker
+//! answered a request's upgrade with, and hands over whole messages of.
 
 use std::cell::RefCell;
 use std::future::{Future, poll_fn};
@@ -9,7 +9,7 @@ use js_sys::{Array, ArrayBuffer, JsString, Object, Reflect, Uint8Array};
 use lunarlight_http::{HttpError, UnansweredKind};
 use lunarlight_port::{Raced, first};
 use lunarlight_secret::SecretText;
-use lunarlight_socket::{Handshake, Received, WebSocket};
+use lunarlight_socket::{DynWebSocket, Handshake, Received, WebSocket};
 use send_wrapper::SendWrapper;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::JsFuture;
@@ -118,8 +118,39 @@ pub(crate) async fn open(handshake: &Handshake, within: i32) -> Result<WorkersSo
         return Err(failed(UnansweredKind::Broken, why));
     }
     Ok(WorkersSocket(SendWrapper::new(Open::listening(
-        socket, handshake,
+        socket,
+        handshake.most,
+        handshake.url.clone(),
     ))))
+}
+
+/// The server's end of a WebSocket a Worker answers a request's upgrade
+/// with, the one of a `WebSocketPair` it keeps, taken and listened to as a
+/// socket the Worker opened is: whole messages of at most `most` bytes
+/// waiting in all, a close answered with its code, and nothing more
+/// waiting where the client sends faster than the socket is received from
+/// than that bound, past which it closes with `1009`. `place` is what its
+/// errors name, the path it was opened at.
+///
+/// No policy holds it, as nothing is dialled: the client opened it.
+///
+/// # Errors
+///
+/// [`UnansweredKind::Broken`] where `socket` is no WebSocket the runtime
+/// lets the Worker take.
+pub fn accepted(
+    socket: JsValue,
+    most: usize,
+    place: SecretText,
+) -> Result<Box<dyn DynWebSocket>, HttpError> {
+    let socket: Socket = socket.unchecked_into();
+    socket.set_binary_type("arraybuffer");
+    socket.accept().map_err(|thrown| {
+        let why = said(&thrown, "it could not be taken");
+        HttpError::new(UnansweredKind::Broken, &place, why)
+    })?;
+    let open = Open::listening(socket, most, place);
+    Ok(Box::new(WorkersSocket(SendWrapper::new(open))))
 }
 
 /// What `thrown` says, without the URL as the host spells it: a secret in
@@ -156,10 +187,11 @@ fn request(handshake: &Handshake, web: &str, abort: &Abort) -> Result<Asked, JsV
 }
 
 impl Open {
-    /// `socket`, opened as `handshake` says, with every message, close and
-    /// failure it is told of kept for a receive.
-    fn listening(socket: Socket, handshake: &Handshake) -> Self {
-        let inbox = Rc::new(RefCell::new(Inbox::new(handshake.most)));
+    /// `socket`, whose messages wait up to `most` bytes in all, with every
+    /// message, close and failure it is told of kept for a receive; its
+    /// errors name `place`.
+    fn listening(socket: Socket, most: usize, place: SecretText) -> Self {
+        let inbox = Rc::new(RefCell::new(Inbox::new(most)));
         let (kept, on) = (Rc::clone(&inbox), socket.clone());
         let heard = Closure::new(move |event: MessageEvent| {
             let close = arrived(&mut kept.borrow_mut(), &event.data());
@@ -194,7 +226,7 @@ impl Open {
             heard,
             ended,
             failed,
-            place: handshake.url.clone(),
+            place,
             closed: false,
         }
     }

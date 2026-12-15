@@ -71,6 +71,14 @@
 //! - **A close is answered.** A close the other side sends is received
 //!   with its code and answered with the same; one that ends without a
 //!   close fails the receive.
+//!
+//! # The other end
+//!
+//! `accepted` takes the server's end of a WebSocket a Worker answers a
+//! request's upgrade with, the one of a `WebSocketPair` it keeps, and hands
+//! it over as the same `lunarlight_socket` `WebSocket`, held to the same
+//! bound and answering a close the same way. No policy holds it, as
+//! nothing is dialled: the client opened it.
 
 #![forbid(unsafe_code)]
 // An overflow panics in a debug build and wraps in a release one, so each
@@ -90,5 +98,7 @@ mod stream;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod workers;
 
+#[cfg(all(target_family = "wasm", target_os = "unknown"))]
+pub use socket::accepted;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 pub use workers::{Workers, client};
