@@ -65,6 +65,8 @@ struct State {
     failing: VecDeque<Failing>,
     /// Whether GitHub says it cut a tree short.
     truncated: bool,
+    /// The status each query of a GraphQL API is refused with.
+    refusing_graphql: Option<u16>,
     /// The file that is gone once the next tree is listed.
     vanishing_after_tree: Option<String>,
     /// The file that is gone once the next write is asked for.
@@ -126,6 +128,11 @@ impl Model {
     /// Answers the next request with `failing`, after those already failing.
     pub fn failing(&self, failing: Failing) {
         self.state().failing.push_back(failing);
+    }
+
+    /// Refuses each query of a GraphQL API with `status`, or none.
+    pub fn refusing_graphql(&self, status: Option<u16>) {
+        self.state().refusing_graphql = status;
     }
 
     /// Says GitHub cut each tree it lists short.
@@ -218,7 +225,14 @@ impl Model {
             .into_owned()
             .collect();
         let body: Value = serde_json::from_slice(&request.body).unwrap_or(Value::Null);
-        let answered = if self.forge == Forge::GitLab {
+        let graphql = match self.forge {
+            Forge::GitHub => Some("https://api.github.com/graphql"),
+            Forge::GitLab => Some("https://gitlab.com/api/graphql"),
+            Forge::Forgejo => None,
+        };
+        let answered = if graphql == Some(url.as_str()) && request.method == Method::Post {
+            state.graphql(self.forge, &body)
+        } else if self.forge == Forge::GitLab {
             state.lab(request.method, path, &query, &body)
         } else {
             state.hub(self.forge, request.method, path, &query, &body)
@@ -587,6 +601,83 @@ impl State {
         self.messages.push(message);
         let commit = self.commit_files(changes);
         answer(201, &json!({"id": commit, "short_id": &commit[..8]}))
+    }
+
+    /// GitHub's or GitLab's answer to a query of its GraphQL API, as much
+    /// of it as the store asks: GitHub's blobs, each by an expression under
+    /// an alias, and GitLab's blobs of many paths at one reference.
+    fn graphql(&mut self, forge: Forge, body: &Value) -> Option<Response> {
+        if let Some(status) = self.refusing_graphql {
+            return Some(answer(
+                status,
+                &json!({"message": "Resource not accessible by integration"}),
+            ));
+        }
+        let query = body.get("query")?.as_str()?;
+        let variables = body.get("variables")?;
+        let text = |name: &str| variables.get(name).and_then(Value::as_str);
+        // A file's text, where it is UTF-8, and its size.
+        let blob = |files: &BTreeMap<String, File>, path: &str| {
+            let file = files.get(path)?;
+            Some((
+                String::from_utf8(file.content.clone()).ok(),
+                file.content.len(),
+            ))
+        };
+        let data = match forge {
+            Forge::GitHub => {
+                if (text("owner"), text("name")) != (Some("acme"), Some("app")) {
+                    return None;
+                }
+                let mut repository = serde_json::Map::new();
+                for at in 0.. {
+                    let alias = format!("f{at}");
+                    let Some(expression) = text(&alias) else {
+                        break;
+                    };
+                    let asked = format!(
+                        "{alias}: object(expression: ${alias}) {{ ... on Blob {{ text isBinary isTruncated byteSize }} }}"
+                    );
+                    if !query.contains(&asked) {
+                        return None;
+                    }
+                    let (reference, path) = expression.split_once(':')?;
+                    let read = self.files_at(reference).and_then(|files| blob(files, path));
+                    let node = match read {
+                        Some((text, size)) => json!({
+                            "isBinary": text.is_none(),
+                            "text": text,
+                            "isTruncated": false,
+                            "byteSize": size,
+                        }),
+                        None => Value::Null,
+                    };
+                    repository.insert(alias, node);
+                }
+                json!({"repository": repository})
+            }
+            Forge::GitLab => {
+                let asked = "blobs(ref: $ref, paths: $paths, first: 100) { nodes { path rawTextBlob size } }";
+                if text("path") != Some("acme/app") || !query.contains(asked) {
+                    return None;
+                }
+                let files = self.files_at(text("ref")?);
+                let nodes: Vec<Value> = variables
+                    .get("paths")?
+                    .as_array()?
+                    .iter()
+                    .filter_map(|path| {
+                        let path = path.as_str()?;
+                        let (text, size) = blob(files?, path)?;
+                        // GitLab writes a large number as its decimal text.
+                        Some(json!({"path": path, "rawTextBlob": text, "size": size.to_string()}))
+                    })
+                    .collect();
+                json!({"project": {"repository": {"blobs": {"nodes": nodes}}}})
+            }
+            Forge::Forgejo => return None,
+        };
+        Some(answer(200, &json!({ "data": data })))
     }
 
     /// Writes `changes`, each file to what it holds or away where it holds

@@ -554,3 +554,93 @@ async fn a_branch_on_github_that_answers_late_passes_the_suites() {
         assert_eq!(model.strays(), Vec::<String>::new(), "{lag}");
     }
 }
+
+/// How many of `asked` read a file through the REST API, and how many ask
+/// a GraphQL API.
+fn read(asked: &[String]) -> (usize, usize) {
+    let files = asked
+        .iter()
+        .filter(|seen| seen.contains("/contents/") || seen.contains("/repository/files/"))
+        .count();
+    let queries = asked
+        .iter()
+        .filter(|seen| seen.ends_with("/graphql"))
+        .count();
+    (files, queries)
+}
+
+#[tokio::test]
+async fn a_list_reads_the_values_through_graphql_where_the_forge_has_it() {
+    for forge in FORGES {
+        let repository = repository(forge, 100);
+        let model = Model::new(&repository);
+        let kv = store(&model, repository);
+        for at in 0..150 {
+            let key = vec!["k".to_owned(), at.to_string()];
+            kv.set_if(&key, at.to_string().into_bytes(), None)
+                .await
+                .unwrap();
+        }
+        // A value that is not text is read through the REST API.
+        kv.set_if(&at("binary"), vec![0xff, 0xfe], None)
+            .await
+            .unwrap();
+        let asked = model.asked().len();
+        let mut listed = kv.list(&[]).await.unwrap();
+        listed.sort_by(|one, other| one.key.cmp(&other.key));
+        assert_eq!(listed.len(), 151, "{forge:?}");
+        assert_eq!(listed[0].key, at("binary"));
+        assert_eq!(listed[0].value, [0xff, 0xfe]);
+        assert_eq!(listed[1].value, b"0");
+        let (files, queries) = read(&model.asked()[asked..]);
+        let graphql = forge != Forge::Forgejo;
+        if graphql {
+            assert_eq!((files, queries), (1, 2), "{forge:?}");
+        } else {
+            assert_eq!((files, queries), (151, 0));
+        }
+        let asked = model.asked().len();
+        let keys = kv.keys(&at("k")).await.unwrap();
+        assert_eq!(keys.len(), 150, "{forge:?}");
+        assert!(keys.iter().all(|key| key.len() == 2 && key[0] == "k"));
+        assert_eq!(read(&model.asked()[asked..]), (0, 0), "{forge:?}");
+        assert_eq!(model.strays(), Vec::<String>::new(), "{forge:?}");
+    }
+}
+
+#[tokio::test]
+async fn a_list_whose_query_is_refused_reads_each_value_through_rest() {
+    for forge in [Forge::GitHub, Forge::GitLab] {
+        let repository = repository(forge, 100);
+        let model = Model::new(&repository);
+        let kv = store(&model, repository);
+        for name in ["a", "b"] {
+            kv.set_if(&at(name), b"1".to_vec(), None).await.unwrap();
+        }
+        model.refusing_graphql(Some(403));
+        assert_eq!(kv.list(&[]).await.unwrap().len(), 2, "{forge:?}");
+        model.refusing_graphql(Some(502));
+        let refused = kv.list(&[]).await.unwrap_err();
+        assert_eq!(refused.failed(), FailedKind::Unavailable, "{forge:?}");
+        model.refusing_graphql(None);
+        model.put("state/kv/_c/value", b"by hand");
+        let refused = kv.list(&[]).await.unwrap_err();
+        assert!(refused.reason().contains("no write stamp"), "{forge:?}");
+        assert_eq!(kv.keys(&[]).await.unwrap().len(), 3);
+    }
+}
+
+#[tokio::test]
+async fn a_gitlab_project_named_by_its_number_is_listed_through_rest() {
+    let api = repository(Forge::GitLab, 100).api().clone();
+    let repository = api.project(42).unwrap();
+    let model = Model::new(&repository);
+    let kv = store(&model, repository);
+    for name in ["a", "b"] {
+        kv.set_if(&at(name), b"1".to_vec(), None).await.unwrap();
+    }
+    let asked = model.asked().len();
+    assert_eq!(kv.list(&[]).await.unwrap().len(), 2);
+    assert_eq!(model.asked().len() - asked, 3);
+    assert_eq!(model.strays(), Vec::<String>::new());
+}

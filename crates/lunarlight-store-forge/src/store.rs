@@ -7,8 +7,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use lunarlight_forge::{Change, Committing, EntryKind, Error, Forge, Kind, Repository, Revision};
 use lunarlight_http::{Http, run};
 use lunarlight_rand::Random;
-use lunarlight_store::{Kv, Pair, Stamped, StoreError, Versionstamp};
+use lunarlight_store::{FailedKind, Kv, Pair, Stamped, StoreError, Versionstamp};
+use serde_json::Value;
 
+use crate::graphql::{self, Asked, MOST_AT_ONCE};
 use crate::key::{directory, key_of, mark, path};
 use crate::remembered::Remembered;
 use crate::stored::{drawn, read, written};
@@ -52,9 +54,12 @@ struct Held {
 /// of two writes that read one stamp one alone is taken. Where the branch
 /// moved on but the file did not, the write is tried again, up to five
 /// times in all. A list reads the tree of the
-/// prefix's directory and then each file in it, one request each, and is
-/// refused where the tree is longer than the API's [`Limits`] read or than
-/// GitHub answers whole; a file another wrote at a key's path is refused,
+/// prefix's directory, and is refused where it is longer than the API's
+/// [`Limits`] read or than GitHub answers whole; then its values, through
+/// GitHub's and GitLab's GraphQL APIs a hundred to a query, and through the
+/// REST API one request each where the forge has none, refuses the query,
+/// or answers a file that is not text, or not whole. [`keys`](Self::keys)
+/// reads the tree alone. A file another wrote at a key's path is refused,
 /// so keep the store below a directory of its own.
 ///
 /// [`Limits`]: lunarlight_forge::Limits
@@ -288,6 +293,94 @@ impl<H: Http, R: Random> BranchKv<H, R> {
 }
 
 impl<H: Http, R: Random> BranchKv<H, R> {
+    /// The keys below `prefix`, each longer than it, as one read of the
+    /// tree of the prefix's directory lists them, with none of their values
+    /// read: a list that reads the tree and then every value, for a caller
+    /// that wants the keys alone. The tree is read page by page on GitLab
+    /// and Forgejo, within the API's [`Limits`].
+    ///
+    /// A file at a key's path is listed as the key's whoever wrote it, as
+    /// its value is not read; [`Kv::get`] refuses one the store did not
+    /// write.
+    ///
+    /// # Errors
+    ///
+    /// Where a part of the prefix is longer than a file's name may be, the
+    /// tree is longer than is read, or the forge does not answer, as the
+    /// store's list is refused.
+    ///
+    /// [`Limits`]: lunarlight_forge::Limits
+    pub async fn keys(&self, prefix: &[String]) -> Result<Vec<Vec<String>>, StoreError> {
+        let listed = self.listed(prefix).await?;
+        Ok(listed.into_iter().map(|listed| listed.key).collect())
+    }
+
+    /// The value of each of `listed`, read through the forge's GraphQL API
+    /// a hundred at a time where it has one that reads them, and through
+    /// its REST API where it has none, refuses the query, or answers a file
+    /// it does not hold whole as text; none where the file is gone.
+    ///
+    /// # Errors
+    ///
+    /// Where a file is not one the store wrote, or the forge does not
+    /// answer, or answers that it may later.
+    async fn values(&self, listed: &[Listed]) -> Result<Vec<Option<Vec<u8>>>, StoreError> {
+        let mut values = Vec::with_capacity(listed.len());
+        for some in listed.chunks(MOST_AT_ONCE) {
+            let asked: Vec<Asked<'_>> = some
+                .iter()
+                .map(|listed| Asked {
+                    reference: listed.at.as_deref().unwrap_or(&self.branch),
+                    path: &listed.path,
+                })
+                .collect();
+            let answered = match graphql::query(&self.repository, &asked) {
+                Some((query, variables)) => self.queried(&query, &variables, &asked).await?,
+                None => vec![None; asked.len()],
+            };
+            for (answered, file) in answered.into_iter().zip(&asked) {
+                let value = match answered {
+                    Some(content) => Some(read(content)?.value),
+                    None => self
+                        .read_at(file.reference, file.path)
+                        .await?
+                        .map(|(stamped, _)| stamped.value),
+                };
+                values.push(value);
+            }
+        }
+        Ok(values)
+    }
+
+    /// What the forge's GraphQL API answers `query` with of each of
+    /// `asked`: nothing of any where it refuses the query, as where the
+    /// token may not use it, so each is read through the REST API.
+    ///
+    /// # Errors
+    ///
+    /// Where it does not answer, or answers that it may later.
+    async fn queried(
+        &self,
+        query: &str,
+        variables: &Value,
+        asked: &[Asked<'_>],
+    ) -> Result<Vec<Option<Vec<u8>>>, StoreError> {
+        let flow = self.repository.api().graphql(query, variables);
+        match run(flow, &self.http).await {
+            Ok(answered) => Ok(answered.data().map_or_else(
+                || vec![None; asked.len()],
+                |data| graphql::read(self.repository.forge(), data, asked),
+            )),
+            Err(error) => {
+                let failed = failed(error);
+                if failed.failed() == FailedKind::Unavailable {
+                    return Err(failed);
+                }
+                Ok(vec![None; asked.len()])
+            }
+        }
+    }
+
     /// The file of each value below `prefix`, longer than it, as the tree
     /// of the prefix's directory lists them, and where each is read: on
     /// GitHub, a file the store wrote that the tree lists as it was before
@@ -431,18 +524,19 @@ impl<H: Http, R: Random> Kv for BranchKv<H, R> {
     }
 
     async fn list(&self, prefix: &[String]) -> Result<Vec<Pair>, StoreError> {
-        let mut pairs = Vec::new();
-        for listed in self.listed(prefix).await? {
-            let reference = listed.at.as_deref().unwrap_or(&self.branch);
-            // A file deleted since the tree was read is passed over.
-            if let Some((stamped, _)) = self.read_at(reference, &listed.path).await? {
-                pairs.push(Pair {
+        let listed = self.listed(prefix).await?;
+        let values = self.values(&listed).await?;
+        // A file deleted since the tree was read is passed over.
+        Ok(listed
+            .into_iter()
+            .zip(values)
+            .filter_map(|(listed, value)| {
+                Some(Pair {
                     key: listed.key,
-                    value: stamped.value,
-                });
-            }
-        }
-        Ok(pairs)
+                    value: value?,
+                })
+            })
+            .collect())
     }
 }
 

@@ -32,6 +32,11 @@
 //! another store removed after this one made it is read as this one made it
 //! until this one writes it again, which the forge refuses.
 //!
+//! A list reads the tree below its prefix once, and its values a hundred to
+//! a query of GitHub's or GitLab's GraphQL API, where the forge has one that
+//! reads them, so it asks a few requests for many values; [`BranchKv::keys`]
+//! reads the tree alone.
+//!
 //! A write is a commit, so a branch keeps what is written seldom: settings, a
 //! cursor, a lease, the state of a scheduled job. Every write is a request or
 //! two and a commit, a forge limits how often a token may ask, and a branch
@@ -39,6 +44,7 @@
 
 #![forbid(unsafe_code)]
 
+mod graphql;
 mod key;
 mod remembered;
 mod store;
