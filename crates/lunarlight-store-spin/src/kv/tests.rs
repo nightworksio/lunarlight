@@ -547,6 +547,35 @@ fn only_the_keys_under_a_prefix_are_read() {
 }
 
 #[test]
+fn the_keys_are_read_from_their_cells_alone() {
+    let memory = Memory::default();
+    let kv = over(&memory);
+    for parts in [&["a", "b"][..], &["a", "c"], &["b"]] {
+        let key: Vec<String> = parts.iter().map(|part| (*part).to_owned()).collect();
+        done(kv.set_if(&key, parts.concat().into_bytes(), None)).unwrap();
+    }
+    let gone = vec!["a".to_owned(), "c".to_owned()];
+    let stamp = done(kv.get(&gone)).unwrap().unwrap().versionstamp;
+    assert!(done(kv.delete_if(&gone, stamp)).unwrap());
+    let before = memory.called("get");
+    let keys = done(kv.keys(&key())).unwrap();
+    assert_eq!(keys, [vec!["a".to_owned(), "b".to_owned()]]);
+    let read: Vec<String> = memory
+        .calls
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|(called, _)| *called == "get")
+        .skip(before)
+        .map(|(_, name)| name.clone())
+        .collect();
+    assert_eq!(read, ["a~b~", "a~c~"], "a cell each, and no row of a value");
+    *memory.away.lock().unwrap() = true;
+    let away = done(kv.keys(&[])).unwrap_err();
+    assert_eq!(away.failed(), FailedKind::Unavailable);
+}
+
+#[test]
 fn nothing_is_written_without_a_versionstamp() {
     let memory = Memory::default();
     let kv = SpinKv::new(&memory, FakeRandom::of([7; 8]));

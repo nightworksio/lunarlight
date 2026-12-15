@@ -151,21 +151,45 @@ impl<B: Bucket, R: Random> SpinKv<B, R> {
         Ok(true)
     }
 
-    fn under(&self, prefix: &[String]) -> Result<Vec<Pair>, StoreError> {
+    /// The cell of each key under `prefix`, by its name, and the key, in the
+    /// order the host answers the names in. A row of a value is of no key.
+    fn named(&self, prefix: &[String]) -> Result<Vec<(String, Vec<String>)>, StoreError> {
         let prefix = names::prefix(prefix);
-        let mut pairs = Vec::new();
+        let mut cells = Vec::new();
         for name in self.bucket.names()? {
             if name == prefix || !name.starts_with(&prefix) {
                 continue;
             }
-            let Some(key) = names::read(&name) else {
-                continue;
-            };
+            if let Some(key) = names::read(&name) {
+                cells.push((name, key));
+            }
+        }
+        Ok(cells)
+    }
+
+    fn under(&self, prefix: &[String]) -> Result<Vec<Pair>, StoreError> {
+        let mut pairs = Vec::new();
+        for (name, key) in self.named(prefix)? {
             if let Some(Stamped { value, .. }) = self.value(&name)? {
                 pairs.push(Pair { key, value });
             }
         }
         Ok(pairs)
+    }
+
+    /// A key has a value where its cell holds a versionstamp, so the cells
+    /// alone are read, and no row of a value.
+    fn keys_under(&self, prefix: &[String]) -> Result<Vec<Vec<String>>, StoreError> {
+        let mut keys = Vec::new();
+        for (name, key) in self.named(prefix)? {
+            let Some(there) = self.bucket.get(&name)? else {
+                continue;
+            };
+            if cell::read(&there)?.is_some() {
+                keys.push(key);
+            }
+        }
+        Ok(keys)
     }
 }
 
@@ -191,6 +215,10 @@ impl<B: Bucket, R: Random> Kv for SpinKv<B, R> {
 
     async fn list(&self, prefix: &[String]) -> Result<Vec<Pair>, StoreError> {
         ready(self.under(prefix)).await
+    }
+
+    async fn keys(&self, prefix: &[String]) -> Result<Vec<Vec<String>>, StoreError> {
+        ready(self.keys_under(prefix)).await
     }
 }
 
