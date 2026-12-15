@@ -1,3 +1,6 @@
+import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { parseObject } from '@nightworksio/lunarlight-json';
+
 import { type Finding, type Status, worst } from './finding.ts';
 import { STEP_SUMMARY, codeQuality, markdown, sarif } from './ci.ts';
 import { github, text } from './render.ts';
@@ -52,11 +55,18 @@ export const VERSION = 1;
  * for code scanning ({@link Report.sarif}) and as GitLab's Code Quality report
  * ({@link Report.codeQuality}). None of them prints: where the output goes is the application's
  * choice.
+ *
+ * An application keeps a section of its own in the one report, such as the state of a federation
+ * it belongs to, as a JSON object beside the checks ({@link Report.setExtension}). The JSON report
+ * carries it as `extension`, and the SARIF log as its run's `properties.extension`. The text, the
+ * annotations and the step's summary are for a person, who reads the checks, and the Code Quality
+ * report is a list of issues with no place for anything beside them, so none of those writes it.
  */
 export class Report {
     /** The doctor's name, such as `acme doctor`, which a reader of several reports tells apart. */
     readonly name: string;
     readonly #checks: Checked[] = [];
+    #extension: string | undefined;
 
     constructor(name: string) {
         this.name = name;
@@ -77,6 +87,32 @@ export class Report {
     /** Adds what was found under the check `id`, titled `title`, after everything in the report. */
     push(id: string, title: string, finding: Finding): void {
         this.#checks.push(Object.freeze({ id, title, finding }));
+    }
+
+    /**
+     * Keeps `object`, the JSON text of an application's own object, as the report's extension, in
+     * place of any it held.
+     *
+     * The object is written as the application wrote it, with the space between its tokens taken
+     * out: its keys in their order, each number and each escape as it is spelt, which
+     * `JSON.stringify` of what `JSON.parse` read would not keep, so every language writes the same
+     * bytes. It is read as `lunarlight-json` reads a stranger's object, within its default limits
+     * and with each key once, since a reader that meets a key twice may take either value. A byte
+     * order mark before it is passed over, as that reader passes over one, and is not written.
+     *
+     * Nothing in it is redacted, so an application writes no credential into it.
+     *
+     * @throws {JsonError} where the text is not one JSON object, has a key twice in an object, or
+     *   is larger or deeper than the default limits. The report is then as it was.
+     */
+    setExtension(object: string): void {
+        parseObject(utf8(object));
+        this.#extension = compacted(object.startsWith('\uFEFF') ? object.slice(1) : object);
+    }
+
+    /** The application's own object, as the reports write it, where it keeps one. */
+    get extension(): string | undefined {
+        return this.#extension;
     }
 
     /** Every check and what it found, in the order they were added. */
@@ -117,9 +153,16 @@ export class Report {
         return text(this);
     }
 
-    /** The report as one JSON document: one line, or indented where `indented` is asked. */
+    /**
+     * The report as one JSON document: one line, or indented where `indented` is asked. The
+     * application's own object is its last key, written on one line as the application wrote it,
+     * and a report without one has no `extension`.
+     */
     json(indented = false): string {
-        return indented ? JSON.stringify(this, null, 2) : JSON.stringify(this);
+        const written = indented
+            ? JSON.stringify(this.#document(), null, 2)
+            : JSON.stringify(this.#document());
+        return this.#extension === undefined ? written : withExtension(written, this.#extension);
     }
 
     /** The report as GitHub Actions workflow commands, one for each check that did not hold. */
@@ -165,8 +208,20 @@ export class Report {
         return codeQuality(this, unplacedAt, indented);
     }
 
-    /** The document of the report format, every key there. */
+    /**
+     * The document of the report format. The application's own object is given as `JSON.parse`
+     * reads it, so a document a caller writes holds what it says, if not as it was spelt:
+     * {@link Report.json} writes it as it was.
+     */
     toJSON(): object {
+        const document = this.#document();
+        return this.#extension === undefined
+            ? document
+            : { ...document, extension: JSON.parse(this.#extension) as unknown };
+    }
+
+    /** The document of the report format but its extension, every key there. */
+    #document(): object {
         return {
             version: VERSION,
             name: this.name,
@@ -178,4 +233,48 @@ export class Report {
             })),
         };
     }
+}
+
+/**
+ * `written`, a document whose last value is the closing brace of its object, with `extension` added
+ * as its last key, as the Rust crate's serde writes the raw text of one: on one line in an indented
+ * document too.
+ */
+export function withExtension(written: string, extension: string): string {
+    const indented = written.endsWith('\n}');
+    const end = indented ? written.length - 2 : written.length - 1;
+    const key = indented ? ',\n  "extension": ' : ',"extension":';
+    return `${written.slice(0, end)}${key}${extension}${written.slice(end)}`;
+}
+
+/**
+ * `json`, which is JSON, with the space between its tokens taken out and every other character
+ * kept: inside a string a space is part of the value, and a quote a backslash escapes does not end
+ * it.
+ */
+function compacted(json: string): string {
+    let out = '';
+    let quoted = false;
+    let escaped = false;
+    for (const character of json) {
+        if (quoted) {
+            if (escaped) {
+                escaped = false;
+            } else if (character === '\\') {
+                escaped = true;
+            } else if (character === '"') {
+                quoted = false;
+            }
+            out += character;
+        } else if (
+            character !== ' ' &&
+            character !== '\t' &&
+            character !== '\n' &&
+            character !== '\r'
+        ) {
+            quoted = character === '"';
+            out += character;
+        }
+    }
+    return out;
 }

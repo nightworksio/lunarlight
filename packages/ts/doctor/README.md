@@ -56,6 +56,11 @@ process.exitCode = report.exitCode(FAILURES);
   at no file is placed at the file `unplacedAt` names, since GitHub's code
   scanning and GitLab take none without one. A log kept for an editor names
   the directory its files are in with `rootedAt`.
+- `setExtension()` keeps an application's own JSON object beside the checks,
+  a section of its own such as a federation's state: `json()` writes it as
+  `extension` and `sarif()` as the run's `properties.extension`, as the
+  application wrote it with the space between its tokens taken out. It is
+  read with each key once, and refused otherwise.
 
 Every value a report quotes is written so that it cannot start a line of its
 own, move the cursor or read as another value: a line break continues the

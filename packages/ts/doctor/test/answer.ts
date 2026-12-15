@@ -88,9 +88,10 @@ function within(value: unknown): number {
  * expects.
  */
 export function answer(input: Fields): unknown {
-    const { name, checks, unplaced, root } = fields(input, [
+    const { name, checks, extension, unplaced, root } = fields(input, [
         'name',
         'checks',
+        'extension',
         'within',
         'unplaced',
         'root',
@@ -101,6 +102,9 @@ export function answer(input: Fields): unknown {
     for (const one of list(checks)) {
         const checked = fields(one, CHECKED);
         report.push(text(checked['id']), text(checked['title']), finding(checked));
+    }
+    if (extension !== undefined && extension !== null) {
+        report.setExtension(text(extension));
     }
     return {
         text: report.text(),

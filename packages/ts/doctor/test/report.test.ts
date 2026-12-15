@@ -117,3 +117,50 @@ test('a report is one JSON document, on one line or indented', () => {
         '{\n  "version": 1,\n  "name": "doctor",\n  "status": "skip",\n  "checks": []\n}',
     );
 });
+
+test("an application's object is kept as it was written, without its space", () => {
+    const report = new Report('doctor');
+    expect(report.extension).toBeUndefined();
+    expect(report.json()).not.toContain('extension');
+    report.setExtension('﻿{ "zone": "eu west",\r\n\t"10": 1, "2": 1.50, "said": "a \\" b\\\\" }');
+    const object = '{"zone":"eu west","10":1,"2":1.50,"said":"a \\" b\\\\"}';
+    expect(report.extension).toBe(object);
+    expect(report.json()).toBe(
+        `{"version":1,"name":"doctor","status":"skip","checks":[],"extension":${object}}`,
+    );
+    expect(report.json(true)).toBe(
+        `{\n  "version": 1,\n  "name": "doctor",\n  "status": "skip",\n  "checks": [],\n  "extension": ${object}\n}`,
+    );
+    expect(JSON.parse(JSON.stringify(report))).toEqual(JSON.parse(report.json()));
+    const sarif = report.sarif();
+    expect(sarif.endsWith(`,"properties":{"extension":${object}}}]}`)).toBe(true);
+    expect(JSON.parse(report.sarif(undefined, undefined, true))).toEqual(JSON.parse(sarif));
+    expect(report.codeQuality()).toBe('[]');
+});
+
+test("an application's object that is no object, or says a key twice, is refused", () => {
+    const report = new Report('doctor');
+    report.setExtension('{"kept":true}');
+    for (const [text, kind] of [
+        ['[]', 'not_an_object'],
+        ['{"a":1,"a":2}', 'repeated'],
+        ['{', 'end'],
+        ['', 'end'],
+    ] as const) {
+        expect(() => {
+            report.setExtension(text);
+        }).toThrow(expect.objectContaining({ kind }));
+        expect(report.extension).toBe('{"kept":true}');
+    }
+});
+
+test("a check's text that reads as the stand-in of the object is written as it is", () => {
+    const report = new Report('extension');
+    report.push('extension', 'extension', Finding.skip('extension'));
+    report.setExtension('{"a":"extension"}');
+    const log = JSON.parse(report.sarif()) as {
+        runs: { tool: { driver: { name: string } }; properties: unknown }[];
+    };
+    expect(log.runs[0]?.tool.driver.name).toBe('extension');
+    expect(log.runs[0]?.properties).toEqual({ extension: { a: 'extension' } });
+});

@@ -156,7 +156,9 @@ function fileOf({ finding }: Checked, unplaced: string | undefined): string | un
 
 /**
  * A report as one SARIF 2.1.0 log: a rule for each check's id, and a result for each check that
- * did not simply hold, located where its finding points, or at the whole of `unplaced`.
+ * did not simply hold, located where its finding points, or at the whole of `unplaced`. The
+ * application's own object is a member of the run's property bag, `properties.extension`, so none
+ * of its keys can be read as the bag's own `tags`.
  */
 export function sarif(
     report: Report,
@@ -226,11 +228,25 @@ export function sarif(
                 },
                 columnKind: 'unicodeCodePoints',
                 results,
+                ...(report.extension === undefined ? {} : { properties: { extension: EXTENSION } }),
             },
         ],
     };
-    return indented ? JSON.stringify(log, null, 2) : JSON.stringify(log);
+    const written = indented ? JSON.stringify(log, null, 2) : JSON.stringify(log);
+    if (report.extension === undefined) {
+        return written;
+    }
+    // The application's own object is the last value of the log, so the last place its stand-in
+    // is written is its own, whatever a check's text says.
+    const at = written.lastIndexOf(JSON.stringify(EXTENSION));
+    return `${written.slice(0, at)}${report.extension}${written.slice(at + JSON.stringify(EXTENSION).length)}`;
 }
+
+/**
+ * What stands in the log for the application's own object until the object is written there as the
+ * text it is: `JSON.stringify` would write it as what `JSON.parse` read, not as it was spelt.
+ */
+const EXTENSION = 'extension';
 
 /** The severity of the Code Quality issue of a check of each status, where it is one. */
 const SEVERITIES: Readonly<Record<Status, string | undefined>> = {
