@@ -1,2 +1,197 @@
 //! The API a forge's host answers at, the forge a host is, and whether an
 //! API is a server of its own rather than the forge's public instance.
+//!
+//! A person names a forge by the host its web pages are at, as a remote's
+//! URL or a link to an issue does; a client asks the forge's API. These
+//! read one into the other, as each forge places its API: the public
+//! instances at their own, a GHE.com tenant at `api.` before its host, and
+//! a server of its own below its host, at `/api/v3` (GitHub Enterprise
+//! Server), `/api/v4` (GitLab) or `/api/v1` (Forgejo).
+
+use lunarlight_http::{Base, Plain};
+
+use crate::api::{Forge, public_api};
+use crate::error::{Error, Kind};
+
+/// The host of GitHub's public instance, github.com.
+pub const GITHUB_HOST: &str = "github.com";
+
+/// The host of GitLab's public instance, gitlab.com.
+pub const GITLAB_HOST: &str = "gitlab.com";
+
+/// The host of Codeberg, the public instance of Forgejo.
+pub const CODEBERG_HOST: &str = "codeberg.org";
+
+/// What the host of every GHE.com tenant ends with: GitHub's cloud for a
+/// company of its own, `<tenant>.ghe.com`, whose API is at
+/// `api.<tenant>.ghe.com`.
+pub const GHE_COM: &str = ".ghe.com";
+
+/// The host of `forge`'s public instance.
+const fn public_host(forge: Forge) -> &'static str {
+    match forge {
+        Forge::GitHub => GITHUB_HOST,
+        Forge::GitLab => GITLAB_HOST,
+        Forge::Forgejo => CODEBERG_HOST,
+    }
+}
+
+/// `host` as origins compare it, in lower case and without the port where
+/// it is `https`'s own, where it is a host alone, with any port: no scheme,
+/// path, query, fragment or login, which a URL would have and a host has
+/// not.
+fn host_alone(host: &str) -> Option<String> {
+    if host.contains(['/', '\\', '?', '#', '@']) {
+        return None;
+    }
+    let base = Base::new(&format!("https://{host}"), Plain::Refused).ok()?;
+    base.origin()
+        .strip_prefix("https://")
+        .map(ToOwned::to_owned)
+}
+
+/// Whether `host`, as [`host_alone`] gives it, is a GHE.com tenant's: a
+/// name of its own before [`GHE_COM`].
+fn tenant(host: &str) -> bool {
+    host.strip_suffix(GHE_COM)
+        .is_some_and(|name| !name.is_empty())
+}
+
+/// The API `forge` answers at on the host `host`, where its web pages are:
+/// the public instance's own API for its host ([`GITHUB_HOST`],
+/// [`GITLAB_HOST`] or [`CODEBERG_HOST`]); a GHE.com tenant's
+/// `https://api.<host>`; and a server of its own's `https://<host>/api/v3`
+/// on GitHub, `/api/v4` on GitLab and `/api/v1` on Forgejo. The host is
+/// read in lower case, and with no port where it names `https`'s own.
+///
+/// # Errors
+///
+/// [`Kind::BadUrl`] where `host` is no host, with any port: a URL, a host
+/// with a path, a query, a fragment or a login, or one no client reads as
+/// a host.
+pub fn api_of(forge: Forge, host: &str) -> Result<String, Error> {
+    let host = host_alone(host).ok_or_else(|| Error::new(Kind::BadUrl))?;
+    if host == public_host(forge) {
+        return Ok(public_api(forge).to_owned());
+    }
+    Ok(match forge {
+        Forge::GitHub if tenant(&host) => format!("https://api.{host}"),
+        Forge::GitHub => format!("https://{host}/api/v3"),
+        Forge::GitLab => format!("https://{host}/api/v4"),
+        Forge::Forgejo => format!("https://{host}/api/v1"),
+    })
+}
+
+/// The forge whose web pages are at `host`, where it is known by its host
+/// alone: a public instance's, and GitHub for a GHE.com tenant's. None for
+/// any other host, whose forge only its owner can say, nor for what is no
+/// host.
+#[must_use]
+pub fn forge_of(host: &str) -> Option<Forge> {
+    let host = host_alone(host)?;
+    if tenant(&host) {
+        return Some(Forge::GitHub);
+    }
+    [Forge::GitHub, Forge::GitLab, Forge::Forgejo]
+        .into_iter()
+        .find(|forge| public_host(*forge) == host)
+}
+
+/// Whether the API at `api` is a server of `forge`'s own, run by whoever
+/// runs it, rather than the forge's public instance or, on GitHub, a
+/// GHE.com tenant, which GitHub runs: what a caller tells apart where a
+/// server may lag the public instance, as GitHub Enterprise Server does.
+/// It is told by the API's origin, so a path, a `/` at its end or a case
+/// of its host does not change it; what is no API's URL is no server.
+#[must_use]
+pub fn is_server(forge: Forge, api: &str) -> bool {
+    let Ok(base) = Base::new(api, Plain::Allowed) else {
+        return false;
+    };
+    let origin = base.origin();
+    let public = Base::new(public_api(forge), Plain::Refused).map(|public| public.origin());
+    if public.is_ok_and(|public| public == origin) {
+        return false;
+    }
+    let host = origin.split_once("://").map_or("", |(_, host)| host);
+    !(forge == Forge::GitHub && host.strip_prefix("api.").is_some_and(tenant))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_public_instance_s_host_names_its_forge_and_its_own_api() {
+        for (forge, host, api) in [
+            (Forge::GitHub, GITHUB_HOST, "https://api.github.com"),
+            (Forge::GitLab, GITLAB_HOST, "https://gitlab.com/api/v4"),
+            (Forge::Forgejo, CODEBERG_HOST, "https://codeberg.org/api/v1"),
+        ] {
+            assert_eq!(forge_of(host), Some(forge));
+            assert_eq!(api_of(forge, host).unwrap(), api);
+            assert!(!is_server(forge, api));
+            assert!(!is_server(forge, &format!("{api}/")));
+        }
+        assert_eq!(forge_of("GitHub.com:443"), Some(Forge::GitHub));
+    }
+
+    #[test]
+    fn a_ghe_com_tenant_is_github_with_its_api_before_its_host() {
+        assert_eq!(forge_of("acme.ghe.com"), Some(Forge::GitHub));
+        assert_eq!(
+            api_of(Forge::GitHub, "Acme.GHE.com").unwrap(),
+            "https://api.acme.ghe.com"
+        );
+        assert!(!is_server(Forge::GitHub, "https://api.acme.ghe.com"));
+        assert_eq!(forge_of(".ghe.com"), None);
+        assert_eq!(forge_of("ghe.com"), None);
+        // A GHE.com host on another forge is a server of that forge's own.
+        assert_eq!(
+            api_of(Forge::GitLab, "acme.ghe.com").unwrap(),
+            "https://acme.ghe.com/api/v4"
+        );
+        assert!(is_server(Forge::GitLab, "https://api.acme.ghe.com"));
+    }
+
+    #[test]
+    fn a_server_of_its_own_answers_below_its_host() {
+        assert_eq!(forge_of("git.example"), None);
+        for (forge, api) in [
+            (Forge::GitHub, "https://git.example:8443/api/v3"),
+            (Forge::GitLab, "https://git.example:8443/api/v4"),
+            (Forge::Forgejo, "https://git.example:8443/api/v1"),
+        ] {
+            assert_eq!(api_of(forge, "git.example:8443").unwrap(), api);
+            assert!(is_server(forge, api));
+        }
+        // The public host of one forge is a server of its own on another.
+        assert_eq!(
+            api_of(Forge::GitHub, GITLAB_HOST).unwrap(),
+            "https://gitlab.com/api/v3"
+        );
+        assert!(is_server(Forge::GitHub, "http://localhost:3000/api/v3"));
+    }
+
+    #[test]
+    fn what_is_no_host_is_refused() {
+        for written in [
+            "",
+            "https://github.com",
+            "git.example/acme",
+            "git.example/",
+            "git.example?x",
+            "git.example#x",
+            "user@git.example",
+            "git.example\\x",
+            "git example",
+            "git.example:x",
+        ] {
+            let refused = api_of(Forge::GitLab, written).unwrap_err();
+            assert_eq!(refused.reason(), Kind::BadUrl, "{written:?}");
+            assert_eq!(forge_of(written), None, "{written:?}");
+        }
+        assert!(!is_server(Forge::GitHub, "git.example"));
+        assert!(!is_server(Forge::GitHub, "ftp://git.example"));
+    }
+}

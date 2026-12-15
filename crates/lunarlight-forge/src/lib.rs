@@ -277,6 +277,7 @@ pub use file::{
 pub use gesture::{LabelEvent, PushRecord};
 pub use graphql::{GRAPHQL_RATE_LIMITED, GRAPHQL_RATE_LIMITED_AT};
 pub use hook::{Hook, HookConfig, HookEvent, Integration, NewHook};
+pub use hosts::{CODEBERG_HOST, GHE_COM, GITHUB_HOST, GITLAB_HOST, api_of, forge_of, is_server};
 pub use image::{Image, ImageTag};
 pub use issue::{Issue, NewIssue};
 pub use keep::{Keeping, Kept, On};
