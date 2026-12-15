@@ -61,12 +61,12 @@
         },
         {
           "request": "POST https://api.example/login",
-          "cookie": "lang=nl",
+          "cookie": null,
           "header": null
         },
         {
           "request": "GET https://api.example/a",
-          "cookie": "lang=nl",
+          "cookie": null,
           "header": "t2"
         }
       ],

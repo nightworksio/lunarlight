@@ -67,7 +67,7 @@
         },
         {
           "request": "POST https://api.example/login",
-          "cookie": "SESSION=s1",
+          "cookie": null,
           "header": null
         },
         {
