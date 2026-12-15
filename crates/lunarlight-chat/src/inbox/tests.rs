@@ -487,10 +487,10 @@ fn a_discord_interaction_is_read_with_its_subcommands_and_options() {
     assert_eq!(pressed.message(), Some("1566200000000000021"));
     body["data"] = json!({ "custom_id": "pick", "values": ["two", "three"] });
     assert_eq!(press(read(&body)).value(), Some("two"));
-    for kind in [4, 5] {
-        body["type"] = json!(kind);
-        assert!(matches!(read(&body), Some(Interaction::Other)), "{kind}");
-    }
+    body["type"] = json!(5);
+    assert!(matches!(read(&body), Some(Interaction::Other)));
+    body["type"] = json!(4);
+    assert!(read(&body).is_none(), "typing into a command it names none of");
     body["type"] = json!(2);
     body["application_id"] = json!("1566100000000000002");
     assert!(matches!(read(&body), Some(Interaction::Other)));
