@@ -50,8 +50,15 @@ pub enum WellKnown {
 }
 
 impl WellKnown {
-    /// The URL of the metadata of `issuer`, which loses a `/` at its end
-    /// first.
+    /// The URL of the metadata of `issuer`, which loses every `/` at its
+    /// end first.
+    ///
+    /// Both specifications have "any terminating `/`" removed before the
+    /// well-known path is written (`OpenID` Connect Discovery 1.0, section
+    /// 4; RFC 8414, section 3.1), so `https://example.com/a//` is asked at
+    /// the same URL as `https://example.com/a`. The issuer itself is still
+    /// taken as written: the metadata must name it code point for code
+    /// point, its `/`s included, to be read.
     ///
     /// # Errors
     ///
@@ -83,7 +90,7 @@ impl WellKnown {
     /// `http` says.
     fn url_over(self, issuer: &str, http: Plain) -> Result<String, Error> {
         let issuer = secure(issuer, Tail::Path, http)?;
-        let trimmed = issuer.strip_suffix('/').unwrap_or(issuer);
+        let trimmed = issuer.trim_end_matches('/');
         Ok(match self {
             Self::OpenIdConfiguration => format!("{trimmed}/.well-known/openid-configuration"),
             Self::OAuthAuthorizationServer => {

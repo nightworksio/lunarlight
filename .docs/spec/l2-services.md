@@ -166,7 +166,10 @@ whose work is another service's requests and answers; the others are in
   is answered at the clock's now, or at an instant the caller gives with
   no clock (`Held::current_at`), by the one rule.
 - `Metadata` is a server's discovery document (OpenID Connect Discovery
-  1.0, RFC 8414), read only for exactly the issuer asked.
+  1.0, RFC 8414), read only for exactly the issuer asked. `WellKnown`
+  asks for it at the issuer with every `/` at its end removed, as both
+  specifications remove "any terminating `/`"; the issuer the document
+  must name is still the one written.
 - Every URL a credential is sent to is held to `http`'s `Base`: `https`,
   or `http` to this machine alone, unless the caller allows plain
   `http` to any host (`Grant::allowing_http`,

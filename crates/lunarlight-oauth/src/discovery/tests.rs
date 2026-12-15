@@ -173,9 +173,29 @@ fn the_urls_of_openid_connect_discovery_section_4_1_and_rfc_8414_section_3_1() {
             "https://example.com/.well-known/oauth-authorization-server",
         ),
         (
+            openid,
+            "https://example.com/issuer1//",
+            "https://example.com/issuer1/.well-known/openid-configuration",
+        ),
+        (
+            openid,
+            "https://example.com//",
+            "https://example.com/.well-known/openid-configuration",
+        ),
+        (
             oauth,
             "https://example.com/issuer1",
             "https://example.com/.well-known/oauth-authorization-server/issuer1",
+        ),
+        (
+            oauth,
+            "https://example.com/issuer1///",
+            "https://example.com/.well-known/oauth-authorization-server/issuer1",
+        ),
+        (
+            oauth,
+            "https://example.com//",
+            "https://example.com/.well-known/oauth-authorization-server",
         ),
         (
             oauth,
