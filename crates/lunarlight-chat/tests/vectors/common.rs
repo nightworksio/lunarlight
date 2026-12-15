@@ -15,7 +15,8 @@
 //!   the first's thread.
 //!
 //! Its `limits` may also have:
-//! - `mentions`: the most mentions a post names.
+//! - `mentions`: the most mentions a post names;
+//! - `lenient`: whether the text is posted however it reads.
 //!
 //! A `post` may also have:
 //! - `route`: written beside its marker;
@@ -88,6 +89,8 @@ pub(crate) struct Bounds {
     parts: Option<usize>,
     mentions: Option<usize>,
     markdown_bytes: Option<usize>,
+    #[serde(default)]
+    lenient: bool,
 }
 
 /// A case's `post`.
@@ -200,6 +203,9 @@ fn limits(bounds: Option<Bounds>) -> Limits {
     }
     if let Some(bytes) = bounds.markdown_bytes {
         limits = limits.markdown(lunarlight_markdown::Limits::default().bytes(bytes));
+    }
+    if bounds.lenient {
+        limits = limits.lenient();
     }
     limits
 }

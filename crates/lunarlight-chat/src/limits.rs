@@ -32,6 +32,7 @@ pub struct Limits {
     parts: usize,
     mentions: usize,
     markdown: lunarlight_markdown::Limits,
+    lenient: bool,
 }
 
 impl Limits {
@@ -48,6 +49,7 @@ impl Limits {
             parts: MOST_PARTS,
             mentions: crate::mention::MOST_MENTIONS,
             markdown: lunarlight_markdown::Limits::default(),
+            lenient: false,
         }
     }
 
@@ -125,6 +127,21 @@ impl Limits {
         }
     }
 
+    /// With the text posted however it reads, for a caller that has to
+    /// send it: a piece no message holds whole, a code block or a line, is
+    /// cut where it has to be, and a Markdown text that is not read, too
+    /// deep or too large, is posted as itself, its markup shown, and cut as
+    /// text; [`Thread::literal`](crate::Thread::literal) says why. The
+    /// title, the link, the mentions and a footer are never cut, so a post
+    /// whose message has no room for them is refused all the same.
+    #[must_use]
+    pub const fn lenient(self) -> Self {
+        Self {
+            lenient: true,
+            ..self
+        }
+    }
+
     /// The longest title, where it is set.
     #[must_use]
     pub const fn most_title(self) -> Option<usize> {
@@ -160,6 +177,13 @@ impl Limits {
     #[must_use]
     pub const fn most_mentions(self) -> usize {
         self.mentions
+    }
+
+    /// Whether the text is posted however it reads, as
+    /// [`lenient`](Self::lenient) says.
+    #[must_use]
+    pub const fn is_lenient(self) -> bool {
+        self.lenient
     }
 
     /// The limits the Markdown is read within.

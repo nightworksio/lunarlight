@@ -1,0 +1,59 @@
+{
+  "component": "chat",
+  "case": "post/discord/lenient-long-link-cut-as-text",
+  "input": {
+    "target": {
+      "vendor": "discord",
+      "webhook": "https://discord.com/api/webhooks/1566184281406177531/abcdefghijklmnopqrstuvwxyz",
+      "limits": {
+        "first": 80,
+        "rest": 80,
+        "lenient": true
+      }
+    },
+    "post": {
+      "title": "Build log",
+      "markdown": "The gate held [every change](https://ci.example.com/builds/2026/12/15/the-gate-held-every-change-it-was-given-and-no-other)."
+    }
+  },
+  "expect": {
+    "ok": {
+      "requests": [
+        {
+          "body": {
+            "allowed_mentions": {
+              "parse": []
+            },
+            "embeds": [
+              {
+                "description": "The gate held every change https\\:\\/\\/ci\\.example\\.com\\/builds\\/2026\\/12\\/15\\/th",
+                "title": "Build log"
+              }
+            ]
+          },
+          "headers": [
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "method": "POST",
+          "repeatable": false,
+          "url": "https://discord.com/api/webhooks/1566184281406177531/abcdefghijklmnopqrstuvwxyz?wait=true"
+        },
+        {
+          "body": {
+            "allowed_mentions": {
+              "parse": []
+            },
+            "content": "e\\-gate\\-held\\-every\\-change\\-it\\-was\\-given\\-and\\-no\\-other\\."
+          },
+          "headers": [
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "method": "POST",
+          "repeatable": false,
+          "url": "https://discord.com/api/webhooks/1566184281406177531/abcdefghijklmnopqrstuvwxyz?wait=true"
+        }
+      ],
+      "title": "Build log"
+    }
+  }
+}

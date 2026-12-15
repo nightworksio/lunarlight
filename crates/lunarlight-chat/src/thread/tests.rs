@@ -376,3 +376,28 @@ fn a_footer_ends_the_first_message_and_is_never_cut() {
     let wide = crate::testing::discord().limits(Limits::new().rest(30));
     assert!(wide.cut(&mentioned).is_ok());
 }
+
+#[test]
+fn a_lenient_target_posts_a_text_however_it_reads() {
+    let link = format!("[the gate](https://example.com/{})", "a".repeat(60));
+    let strict = slack().limits(Limits::new().first(40).rest(40));
+    let error = strict.cut(&post("t", &link)).unwrap_err();
+    assert_eq!(error.reason(), Kind::TooNarrow);
+    let lenient = slack().limits(Limits::new().first(40).rest(40).lenient());
+    assert!(lenient.limits.is_lenient() && !strict.limits.is_lenient());
+    let thread = lenient.cut(&post("t", &link)).unwrap();
+    assert!(thread.len() > 1);
+    assert_eq!(thread.literal(), None);
+    let large = Limits::new()
+        .markdown(lunarlight_markdown::Limits::default().bytes(8))
+        .lenient();
+    let thread = slack()
+        .limits(large)
+        .cut(&post("t", "**a** and *b*"))
+        .unwrap();
+    assert!(thread.literal().is_some());
+    assert_eq!(thread.text(0), Some("**a** and *b*"));
+    let narrow = slack().limits(Limits::new().title(1).lenient());
+    let error = narrow.cut(&post("title", "x")).unwrap_err();
+    assert_eq!(error.reason(), Kind::TooNarrow);
+}

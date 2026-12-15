@@ -2,7 +2,8 @@
 //! written as a request, as the head of `vectors.rs` says them. A case may
 //! also have `keys`, the key the caller chose for each message, in order,
 //! each written with `Target::request_keyed`; a message past them is
-//! written with `Target::request`.
+//! written with `Target::request`. Where the text was posted as itself, its
+//! answer says why as `literal`, the Markdown refusal's name.
 //!
 //! No call is answered here yet: [`call`] answers none, and a call this
 //! module answers has its `input` and what it expects written here.
@@ -47,7 +48,11 @@ pub(crate) fn posting(input: Json) -> Result<Json, Error> {
             posted.push(Posted::kept(vendor, id)?);
         }
     }
-    Ok(json!({ "title": thread.title(), "requests": requests }))
+    let mut answer = json!({ "title": thread.title(), "requests": requests });
+    if let Some(why) = thread.literal() {
+        answer["literal"] = json!(why.name());
+    }
+    Ok(answer)
 }
 
 /// The answer to the call `name` asked with `input`, where it is one this

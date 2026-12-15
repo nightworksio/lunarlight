@@ -1,0 +1,78 @@
+{
+  "component": "chat",
+  "case": "post/slack/lenient-long-link-cut-as-text",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "webhook": "https://hooks.slack.com/services/T/B/made-up",
+      "limits": {
+        "first": 80,
+        "rest": 80,
+        "lenient": true
+      }
+    },
+    "post": {
+      "title": "Build log",
+      "markdown": "The gate held [every change](https://ci.example.com/builds/2026/12/15/the-gate-held-every-change-it-was-given-and-no-other)."
+    }
+  },
+  "expect": {
+    "ok": {
+      "requests": [
+        {
+          "body": {
+            "blocks": [
+              {
+                "text": {
+                  "emoji": true,
+                  "text": "Build log",
+                  "type": "plain_text"
+                },
+                "type": "header"
+              },
+              {
+                "text": {
+                  "text": "The gate held every change https://ci.example.com/builds/2026/12/15/the-gate-hel",
+                  "type": "mrkdwn"
+                },
+                "type": "section"
+              }
+            ],
+            "text": "Build log\n\nThe gate held every change https://ci.example.com/builds/2026/12/15/the-gate-hel",
+            "unfurl_links": false,
+            "unfurl_media": false
+          },
+          "headers": [
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "method": "POST",
+          "repeatable": false,
+          "url": "https://hooks.slack.com/services/T/B/made-up"
+        },
+        {
+          "body": {
+            "blocks": [
+              {
+                "text": {
+                  "text": "d-every-change-it-was-given-and-no-other.",
+                  "type": "mrkdwn"
+                },
+                "type": "section"
+              }
+            ],
+            "text": "d-every-change-it-was-given-and-no-other.",
+            "unfurl_links": false,
+            "unfurl_media": false
+          },
+          "headers": [
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "method": "POST",
+          "repeatable": false,
+          "url": "https://hooks.slack.com/services/T/B/made-up"
+        }
+      ],
+      "title": "Build log"
+    }
+  }
+}

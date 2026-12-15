@@ -1,0 +1,45 @@
+{
+  "component": "chat",
+  "case": "post/discord/lenient-markdown-posted-as-itself",
+  "input": {
+    "target": {
+      "vendor": "discord",
+      "webhook": "https://discord.com/api/webhooks/1566184281406177531/abcdefghijklmnopqrstuvwxyz",
+      "limits": {
+        "markdown_bytes": 16,
+        "lenient": true
+      }
+    },
+    "post": {
+      "title": "Build log",
+      "markdown": "The **gate** held *every* change."
+    }
+  },
+  "expect": {
+    "ok": {
+      "literal": "too_large",
+      "requests": [
+        {
+          "body": {
+            "allowed_mentions": {
+              "parse": []
+            },
+            "embeds": [
+              {
+                "description": "The \\*\\*gate\\*\\* held \\*every\\* change\\.",
+                "title": "Build log"
+              }
+            ]
+          },
+          "headers": [
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "method": "POST",
+          "repeatable": false,
+          "url": "https://discord.com/api/webhooks/1566184281406177531/abcdefghijklmnopqrstuvwxyz?wait=true"
+        }
+      ],
+      "title": "Build log"
+    }
+  }
+}

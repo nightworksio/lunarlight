@@ -1,0 +1,21 @@
+{
+  "component": "chat",
+  "case": "post/slack/long-link-too-narrow",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "webhook": "https://hooks.slack.com/services/T/B/made-up",
+      "limits": {
+        "first": 80,
+        "rest": 80
+      }
+    },
+    "post": {
+      "title": "Build log",
+      "markdown": "The gate held [every change](https://ci.example.com/builds/2026/12/15/the-gate-held-every-change-it-was-given-and-no-other)."
+    }
+  },
+  "expect": {
+    "error": "too_narrow"
+  }
+}

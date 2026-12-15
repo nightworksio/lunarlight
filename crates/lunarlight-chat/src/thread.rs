@@ -4,7 +4,7 @@
 use jiff::Timestamp;
 use lunarlight_crypto::{Framing, Parts};
 use lunarlight_http::IdempotencyKey;
-use lunarlight_markdown::chat::{Measure, Message, Part};
+use lunarlight_markdown::chat::{Measure, Message, Part, Profile};
 use unicode_segmentation::UnicodeSegmentation;
 
 use crate::button::Button;
@@ -155,6 +155,8 @@ pub struct Thread {
     pub(crate) head: Head,
     pub(crate) parts: Vec<Text>,
     pub(crate) key: Option<IdempotencyKey>,
+    /// Why the text was posted as itself, where its Markdown was not read.
+    pub(crate) literal: Option<lunarlight_markdown::Kind>,
 }
 
 impl Thread {
@@ -208,6 +210,14 @@ impl Thread {
     #[must_use]
     pub fn thread_name(&self) -> Option<&str> {
         self.head.thread.as_deref()
+    }
+
+    /// Why its text was posted as itself, its markup shown, where it was
+    /// cut [`lenient`](crate::Limits::lenient)ly and its Markdown was not
+    /// read; nothing where the Markdown was written in the vendor's markup.
+    #[must_use]
+    pub const fn literal(&self) -> Option<lunarlight_markdown::Kind> {
+        self.literal
     }
 
     /// Whether its first message carries the post's route beside its
@@ -341,11 +351,9 @@ impl Target {
             (false, Part::First) => self.fits(&head, &text.clone().with(&firsts), true),
             (false, Part::Later) => self.fits(&head, text, false),
         };
-        let cut = profile
-            .chunk_fitting(post.markdown(), |message, part| {
-                fits(&Text::of(message), part)
-            })
-            .map_err(|error| Error::unreadable(&error, vendor))?;
+        let (cut, literal) = self.chunked(&profile, post.markdown(), |message, part| {
+            fits(&Text::of(message), part)
+        })?;
         let mut parts: Vec<Text> = cut.iter().map(Text::of).collect();
         if single {
             let more = parts.len() > 1;
@@ -376,7 +384,37 @@ impl Target {
         if parts.len() > most {
             return Err(Error::of(Kind::TooManyParts, vendor).sized(parts.len(), most));
         }
-        Ok(Thread { head, parts, key })
+        Ok(Thread {
+            head,
+            parts,
+            key,
+            literal,
+        })
+    }
+
+    /// `markdown` cut by `profile` into the parts `fits` holds for, and,
+    /// where the limits are [`lenient`](crate::Limits::lenient) and the
+    /// Markdown was not read, why the text was cut as itself.
+    ///
+    /// # Errors
+    ///
+    /// As [`cut`](Self::cut), for the text, where the limits are not
+    /// lenient.
+    fn chunked(
+        &self,
+        profile: &Profile,
+        markdown: &str,
+        fits: impl Fn(&Message, Part) -> bool,
+    ) -> Result<(Vec<Message>, Option<lunarlight_markdown::Kind>), Error> {
+        if self.limits.is_lenient() {
+            let written = profile.chunk_fitting_or_literal(markdown, fits);
+            let literal = written.refused().map(lunarlight_markdown::Error::reason);
+            return Ok((written.into_written(), literal));
+        }
+        let cut = profile
+            .chunk_fitting(markdown, fits)
+            .map_err(|error| Error::unreadable(&error, self.vendor))?;
+        Ok((cut, None))
     }
 
     /// How many of `mentions`, from the first, the first message pings: as
