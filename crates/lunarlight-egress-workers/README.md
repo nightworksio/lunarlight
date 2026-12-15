@@ -26,7 +26,7 @@ rules, as it does for `fetch`. So, as `lunarlight-egress-fetch` has it:
 
 - **A name that leads inward is not caught.** Only the host a dial or a
   handshake spells is judged, and a policy has to say that this is
-  enough, with `names_unchecked`.
+  enough, with `Outward::NamesUnchecked`.
 - A policy with pins, further roots, an identity or a proxy is refused,
   and so is a dial or a handshake held to addresses: the Worker would
   look its name up again.

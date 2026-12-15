@@ -13,7 +13,7 @@ mod worker {
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     use js_sys::{Function, Object, Promise, Reflect};
-    use lunarlight_egress::{Egress, NoResolver, Policy, Unkept};
+    use lunarlight_egress::{Egress, NoResolver, Outward, Policy, Unkept};
     use lunarlight_egress_workers::{Workers, client};
     use lunarlight_socket::{Boxed, Dial, Dialer as _, Handshake, Received};
     use lunarlight_testkit::conformance::{
@@ -200,7 +200,10 @@ mod worker {
         if client(Policy::STANDARD, connect.clone()).err() != Some(Unkept::Names) {
             failures.push("a policy that checks names was taken".to_owned());
         }
-        let Ok(unchecked) = client(Policy::STANDARD.names_unchecked(), connect.clone()) else {
+        let Ok(unchecked) = client(
+            Policy::STANDARD.outward(Outward::NamesUnchecked),
+            connect.clone(),
+        ) else {
             failures.push("a policy that leaves names unchecked was refused".to_owned());
             return;
         };
@@ -210,7 +213,10 @@ mod worker {
         if unchecked.dial(inward).await.is_ok() {
             failures.push("an internal address was connected to".to_owned());
         }
-        let Ok(internal) = client(Policy::STANDARD.internal_allowed(), connect.clone()) else {
+        let Ok(internal) = client(
+            Policy::STANDARD.outward(Outward::InternalAllowed),
+            connect.clone(),
+        ) else {
             failures.push("a policy that allows internal addresses was refused".to_owned());
             return;
         };
@@ -241,7 +247,10 @@ mod worker {
         let Some(spare) = servers.last().map(|server| server.plain.clone()) else {
             return "the other end has no servers".to_owned();
         };
-        let workers = match client(Policy::STANDARD.internal_allowed(), connect.clone()) {
+        let workers = match client(
+            Policy::STANDARD.outward(Outward::InternalAllowed),
+            connect.clone(),
+        ) {
             Ok(workers) => workers,
             Err(unkept) => return unkept.to_string(),
         };

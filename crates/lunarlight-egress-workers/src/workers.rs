@@ -31,8 +31,8 @@ pub struct Workers {
 /// can keep it, with `connect`, the function of that name the module
 /// `cloudflare:sockets` exports.
 ///
-/// `Policy::STANDARD.names_unchecked()` is the one for places anybody
-/// else may choose. A name that leads inward is not caught under it, and
+/// `Policy::STANDARD.outward(Outward::NamesUnchecked)` is the one for
+/// places anybody else may choose. A name that leads inward is not caught under it, and
 /// the platform refuses some places by itself.
 ///
 /// # Errors
