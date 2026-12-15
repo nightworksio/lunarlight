@@ -170,12 +170,13 @@ impl QueueEntry {
 
 /// The query of one page of the entries of a GitHub branch's merge queue,
 /// its first ahead, each who handed it there named with the kind of its
-/// account as `type`, as GitHub's REST API writes one.
+/// account as `type`, as GitHub's REST API writes one, and how many wait in
+/// all.
 pub(crate) const QUERY: &str = "query($owner: String!, $name: String!, $branch: String!, \
 $first: Int!, $after: String) { repository(owner: $owner, name: $name) { \
 mergeQueue(branch: $branch) { entries(first: $first, after: $after) { nodes { position state \
 enqueuedAt estimatedTimeToMerge enqueuer { login type: __typename } headCommit { oid } \
-pullRequest { number url } } pageInfo { hasNextPage endCursor } } } } }";
+pullRequest { number url } } pageInfo { hasNextPage endCursor } totalCount } } } }";
 
 /// The data of one page.
 #[derive(Deserialize)]
@@ -367,7 +368,9 @@ impl Repository {
     /// first ahead: GitHub's merge queue's entries, each page asked of its
     /// GraphQL API, and nothing where the branch has no queue; and the
     /// merge requests on GitLab's merge train of the branch, those still
-    /// on it.
+    /// on it. Its [`total`](crate::Listed::total) is how many wait: the
+    /// `totalCount` GitHub's queue answers, and GitLab's count of the
+    /// train.
     ///
     /// # Errors
     ///
