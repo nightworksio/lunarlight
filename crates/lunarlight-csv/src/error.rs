@@ -80,6 +80,16 @@ impl Kind {
             Self::NotText | Self::Unclosed => None,
         }
     }
+
+    /// What the limit counts, as one and as many, so that a message says
+    /// `1 row` and `2 rows`.
+    const fn units(self) -> [&'static str; 2] {
+        match self {
+            Self::TooManyRows { .. } => ["row", "rows"],
+            Self::TooManyCells { .. } | Self::TooManyFileCells { .. } => ["cell", "cells"],
+            _ => ["byte", "bytes"],
+        }
+    }
 }
 
 /// What is wrong, without where or how much: `a row is longer than is
@@ -178,20 +188,10 @@ impl fmt::Display for Error {
         if let Some(at) = self.at {
             write!(f, ", at byte {at}")?;
         }
-        match self.kind.most() {
-            Some(most) if matches!(self.kind, Kind::TooManyRows { .. }) => {
-                write!(f, ", which is {most} rows")
-            }
-            Some(most)
-                if matches!(
-                    self.kind,
-                    Kind::TooManyCells { .. } | Kind::TooManyFileCells { .. }
-                ) =>
-            {
-                write!(f, ", which is {most} cells")
-            }
-            Some(most) => write!(f, ", which is {most} bytes"),
-            None => Ok(()),
+        match (self.kind.most(), self.kind.units()) {
+            (Some(1), [one, _]) => write!(f, ", which is 1 {one}"),
+            (Some(most), [_, many]) => write!(f, ", which is {most} {many}"),
+            (None, _) => Ok(()),
         }
     }
 }
@@ -224,7 +224,12 @@ mod tests {
             (
                 Error::decoded(too_large, 1),
                 "too_large",
-                "the file is larger than is read, which is 1 bytes",
+                "the file is larger than is read, which is 1 byte",
+            ),
+            (
+                Error::whole(Kind::TooLarge { most: 2 }),
+                "too_large",
+                "the file is larger than is read, which is 2 bytes",
             ),
             (
                 Error::decoded(not_text, 64),
@@ -242,6 +247,11 @@ mod tests {
                 "the file has more rows than are read, which is 2 rows",
             ),
             (
+                Error::whole(Kind::TooManyRows { most: 1 }),
+                "too_many_rows",
+                "the file has more rows than are read, which is 1 row",
+            ),
+            (
                 Error::on(Kind::RowTooLong { most: 4 }, 2),
                 "row_too_long",
                 "line 2: a row is longer than is read, which is 4 bytes",
@@ -250,6 +260,11 @@ mod tests {
                 Error::on(Kind::TooManyCells { most: 3 }, 4),
                 "too_many_cells",
                 "line 4: a row has more cells than are read, which is 3 cells",
+            ),
+            (
+                Error::on(Kind::TooManyCells { most: 1 }, 4),
+                "too_many_cells",
+                "line 4: a row has more cells than are read, which is 1 cell",
             ),
             (
                 Error::whole(Kind::TooManyFileCells { most: 7 }),
