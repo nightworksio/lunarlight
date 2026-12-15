@@ -15,7 +15,7 @@ certificates and connects by its own rules. So:
 
 - **A name that leads inward is not caught.** Only the host a URL spells is
   judged, and a policy has to say that this is enough, with
-  `names_unchecked`.
+  `Outward::NamesUnchecked`.
 - A policy with pins, further roots or a proxy is refused, and so is a
   request held to addresses.
 - The time a connection may take to open is not counted apart. It is part
