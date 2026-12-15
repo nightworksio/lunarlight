@@ -1,6 +1,7 @@
 import { inspect } from 'node:util';
 
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
+import type { HttpResponse } from '@nightworksio/lunarlight-http';
 import { Secret } from '@nightworksio/lunarlight-secret';
 import { describe, expect, test } from 'vitest';
 
@@ -116,6 +117,21 @@ describe('a token', () => {
             'too_large',
         );
         expect(kindOf(() => Token.read(answered('{"error":1}')))).toBe('malformed');
+        const limited = (response: HttpResponse): unknown => {
+            try {
+                return Token.read(response);
+            } catch (thrown) {
+                return thrown;
+            }
+        };
+        expect(limited({ status: 200, headers: [], body: null, mostBytes: 1 })).toMatchObject({
+            kind: 'too_large',
+            mostBytes: 1,
+            message: 'the answer is longer than is read, which is 1 bytes',
+        });
+        expect(limited({ status: 200, headers: [], body: null })).toMatchObject({
+            mostBytes: MOST_ANSWER_BYTES,
+        });
         let failed: unknown;
         try {
             Token.read(answered('{"error":"Bad Thing"}'));

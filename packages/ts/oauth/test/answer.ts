@@ -292,7 +292,10 @@ function revocationPreview(input: Fields): Preview {
     return revocation(input).preview(text(input['endpoint']), client(input['client']));
 }
 
-/** What an answer that gave nothing names, as a vector writes it. */
+/**
+ * What an answer that gave nothing names, as a vector writes it: an answer too long names the most
+ * bytes of it that were read, too.
+ */
 function failed(error: unknown): unknown {
     if (!(error instanceof Failure)) {
         throw error;
@@ -305,8 +308,15 @@ function failed(error: unknown): unknown {
             code: code ?? null,
             number: number ?? null,
             retry_after: retryAfter === undefined ? null : Number(wholeSeconds(retryAfter)),
+            ...places(error),
         },
     };
+}
+
+/** The places a refusal names beside its kind: the most bytes read of an answer too long. */
+export function places(error: unknown): Readonly<Record<string, unknown>> {
+    const { mostBytes } = error as { readonly mostBytes?: number };
+    return mostBytes === undefined ? {} : { most_bytes: mostBytes };
 }
 
 function deviceRead(input: Fields): unknown {

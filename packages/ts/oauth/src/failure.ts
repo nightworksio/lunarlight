@@ -56,6 +56,11 @@ export interface Details {
      * `wrong_key`, `refused` or `unsupported`.
      */
     readonly crypto?: string;
+    /**
+     * The most bytes of an answer that were read, where it was longer: the limit that held, the
+     * least of the response's `mostBytes` and the most this package reads of an answer.
+     */
+    readonly mostBytes?: number;
 }
 
 /**
@@ -75,6 +80,7 @@ export class Failure extends Error {
     readonly number: number | undefined;
     readonly retryAfter: bigint | undefined;
     readonly crypto: string | undefined;
+    readonly mostBytes: number | undefined;
 
     constructor(kind: Reason, details: Details = {}) {
         super(said(kind, details));
@@ -84,6 +90,7 @@ export class Failure extends Error {
         this.number = details.number;
         this.retryAfter = details.retryAfter;
         this.crypto = details.crypto;
+        this.mostBytes = details.mostBytes;
     }
 }
 
@@ -96,12 +103,13 @@ function numbered(number: number | undefined, coded: boolean): string | undefine
 }
 
 /** The message of a failure of `kind`, with what it names. */
-function said(kind: Reason, { status, code, number, retryAfter }: Details): string {
+function said(kind: Reason, { status, code, number, retryAfter, mostBytes }: Details): string {
     const named = [code, numbered(number, code !== undefined)]
         .filter((part) => part !== undefined)
         .join(' ');
     return [
         SAYS[kind],
+        mostBytes === undefined ? '' : `, which is ${String(mostBytes)} bytes`,
         named === '' ? '' : `: ${named}`,
         status === undefined ? '' : `, status ${status}`,
         retryAfter === undefined ? '' : `, for ${String(wholeSeconds(retryAfter))}s`,

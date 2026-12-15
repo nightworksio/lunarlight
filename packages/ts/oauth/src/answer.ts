@@ -28,7 +28,7 @@ export const MOST_CODE = 64;
  * The body of `response`, where it is no refusal and is not too long: `busy` for `429` and `503`,
  * with the wait the service asked for; `refused` for any other status that is no success, named by
  * its error code where the body names one; and `too_large` where the body of a success was dropped
- * or is longer than {@link MOST_ANSWER_BYTES}.
+ * or is longer than {@link MOST_ANSWER_BYTES}, naming the least of the two limits, the one that held.
  */
 export function body(response: HttpResponse): Uint8Array {
     const failed = failure(response);
@@ -37,7 +37,8 @@ export function body(response: HttpResponse): Uint8Array {
     }
     const held = within(response);
     if (held === null) {
-        throw new Failure('too_large');
+        const most = Math.min(response.mostBytes ?? MOST_ANSWER_BYTES, MOST_ANSWER_BYTES);
+        throw new Failure('too_large', { mostBytes: most });
     }
     return held;
 }
