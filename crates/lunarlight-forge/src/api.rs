@@ -105,13 +105,14 @@ pub enum Token {
     Job(Secret<String>),
 }
 
-/// How much of what a forge answers is read.
+/// How much of what a forge answers is read, and where a listing stops.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Limits {
     page: Option<usize>,
     items: usize,
     pages: usize,
     answer: usize,
+    outside: bool,
 }
 
 /// Each forge's own page, [`MOST_ITEMS`], [`MOST_PAGES`] and
@@ -133,6 +134,7 @@ impl Limits {
             items: MOST_ITEMS,
             pages: MOST_PAGES,
             answer: MOST_ANSWER_BYTES,
+            outside: false,
         }
     }
 
@@ -173,6 +175,28 @@ impl Limits {
             answer: bytes,
             ..self
         }
+    }
+
+    /// The same limits, a listing ending at a page whose next page is
+    /// outside the API, as one that is not whole, in place of refusing it
+    /// as [`Kind::Elsewhere`]: for a caller that reads what a forge lists
+    /// below its API and takes a listing cut there for one cut at its
+    /// limits. Nothing is asked of that page, as the token would go with
+    /// it. A `Link` that cannot be read is refused all the same, as
+    /// [`Kind::BadLink`]: it says nothing of where the next page is.
+    #[must_use]
+    pub const fn stop_outside(self) -> Self {
+        Self {
+            outside: true,
+            ..self
+        }
+    }
+
+    /// Whether a listing ends at a next page outside the API, as
+    /// [`stop_outside`](Self::stop_outside) says, rather than refusing it.
+    #[must_use]
+    pub const fn stops_outside(self) -> bool {
+        self.outside
     }
 
     /// How many items a page of `forge`'s asks for.
@@ -467,6 +491,11 @@ mod tests {
         assert_eq!(set.most_items(), 1);
         assert_eq!(set.most_pages(), 1);
         assert_eq!(set.most_answer(), 9);
+        assert!(!limits.stops_outside());
+        let stopping = set.stop_outside();
+        assert!(stopping.stops_outside());
+        assert_eq!(stopping.most_answer(), 9);
+        assert_eq!(stopping.page(2).most_page(), Some(2));
         assert_eq!(limits.page(0).page_on(Forge::GitLab), 1);
         let api = Api::github().limits(set);
         assert_eq!(api.read_within(), &set);

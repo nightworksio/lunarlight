@@ -154,7 +154,9 @@ impl<T> Listed<T> {
 /// The next page is the one the page's `Link` names as `next`, read as RFC
 /// 8288 writes it, wherever among its links and in whatever case, and
 /// resolved against the page as [`Response::next_page`] resolves it: it is
-/// followed only below the API, where the token may go. Where a
+/// followed only below the API, where the token may go, and one anywhere
+/// else is refused, or ends the listing as one not whole where the limits
+/// [stop there](crate::Limits::stop_outside). Where a
 /// page has no `Link` at all, as some of Forgejo's listings do not, the
 /// next is asked for by its number: on GitHub and GitLab after a full page,
 /// and on Forgejo after any page that lists anything, since Forgejo lists
@@ -366,12 +368,13 @@ impl<T> List<T> {
     /// Where the listing goes after the page `response` answered, which its
     /// reader read to `end` and `listed` items in all: on to the page after
     /// it; to its end; or nowhere it can follow, where the forge listed
-    /// only part of it and lists no more.
+    /// only part of it and lists no more, or where its next page is
+    /// outside the API and the limits [stop there](crate::Limits::stop_outside).
     ///
     /// # Errors
     ///
-    /// Where the page names a next page that cannot be read or is outside
-    /// its API.
+    /// Where the page names a next page that cannot be read, or one outside
+    /// its API where the limits do not stop there.
     pub(crate) fn after(
         &self,
         response: &Response,
@@ -383,24 +386,32 @@ impl<T> List<T> {
             End::Last => After::End,
             End::After(cursor) => After::Page(Next::After(cursor)),
             End::Paged => match self.next(response, listed)? {
-                Some(url) => After::Page(Next::At(url)),
-                None => After::End,
+                After::Page(url) => After::Page(Next::At(url)),
+                After::End => After::End,
+                After::Unfollowed => After::Unfollowed,
             },
         })
     }
 
     /// The page after the one `response` answered, which listed `listed`
-    /// items in all: none after a page that lists nothing.
-    fn next(&self, response: &Response, listed: usize) -> Result<Option<SecretText>, Error> {
+    /// items in all: none after a page that lists nothing, and one not
+    /// followed where it is outside the API and the limits stop there.
+    fn next(&self, response: &Response, listed: usize) -> Result<After<SecretText>, Error> {
         if listed == 0 {
-            return Ok(None);
+            return Ok(After::End);
         }
-        let next = response
-            .next_page(&self.url.expose())
-            .map_err(|refused| match refused {
-                NextPageError::Elsewhere(origin) => Error::at(Kind::Elsewhere, origin),
-                _ => Error::new(Kind::BadLink),
-            })?;
+        let outside = |origin| {
+            if self.api.read_within().stops_outside() {
+                Ok(After::Unfollowed)
+            } else {
+                Err(Error::at(Kind::Elsewhere, origin))
+            }
+        };
+        let next = match response.next_page(&self.url.expose()) {
+            Ok(next) => next,
+            Err(NextPageError::Elsewhere(origin)) => return outside(origin),
+            Err(_) => return Err(Error::new(Kind::BadLink)),
+        };
         if let Some(next) = next {
             let url = next.expose();
             let base = self.api.base();
@@ -409,9 +420,9 @@ impl<T> List<T> {
             // is more than the page's origin that the next page is held to.
             let below = Base::new(base, Plain::Allowed).is_ok_and(|base| base.holds(&url));
             if !below {
-                return Err(Error::at(Kind::Elsewhere, origin_of(&url)));
+                return outside(origin_of(&url));
             }
-            return Ok(Some(next));
+            return Ok(After::Page(next));
         }
         // The links were read whole to find no next page among them.
         let unlinked = response.links().is_ok_and(|links| links.is_empty());
@@ -421,10 +432,12 @@ impl<T> List<T> {
             Forge::Forgejo => true,
             Forge::GitHub | Forge::GitLab => listed >= page,
         };
-        Ok((unlinked && full).then(|| {
+        Ok(if unlinked && full {
             let number = self.pages.saturating_add(1);
-            SecretText::plain(format!("{}&page={number}", self.first))
-        }))
+            After::Page(SecretText::plain(format!("{}&page={number}", self.first)))
+        } else {
+            After::End
+        })
     }
 
     /// What was found, `whole` where it is every item the forge lists.

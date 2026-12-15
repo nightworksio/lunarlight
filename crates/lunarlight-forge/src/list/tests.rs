@@ -300,6 +300,47 @@ fn a_next_page_outside_the_api_is_refused_with_its_origin() {
 }
 
 #[test]
+fn a_next_page_outside_the_api_ends_a_listing_that_stops_there() {
+    let stopping = Limits::default().stop_outside();
+    for link in [
+        "<https://evil.example/repos/a/b/releases?page=2>; rel=next",
+        "<https://api.github.com.evil.example/x>; rel=next",
+        r#"<http://[>; rel="next""#,
+    ] {
+        let (found, asked) = read(
+            github(stopping).releases(),
+            &[(200, Some(link), released(&["v2", "v1"]))],
+        )
+        .unwrap();
+        assert_eq!(
+            found,
+            Some((vec!["v2".into(), "v1".into()], false)),
+            "{link}"
+        );
+        assert_eq!(asked.len(), 1, "{link}");
+    }
+    // A link below the API is followed as any listing's is.
+    let below = "<https://api.github.com/repos/a/b/releases?page=2>; rel=next";
+    let (found, asked) = read(
+        github(stopping).releases(),
+        &[
+            (200, Some(below), released(&["v2"])),
+            (200, None, released(&["v1"])),
+        ],
+    )
+    .unwrap();
+    assert_eq!(found, Some((vec!["v2".into(), "v1".into()], true)));
+    assert_eq!(asked.len(), 2);
+    // A `Link` that cannot be read says nothing of where the next page is.
+    let error = read(
+        github(stopping).releases(),
+        &[(200, Some("next"), released(&["v1"]))],
+    )
+    .unwrap_err();
+    assert_eq!(error.reason(), Kind::BadLink);
+}
+
+#[test]
 fn a_link_that_cannot_be_read_is_refused() {
     let error = read(
         github(Limits::default()).releases(),

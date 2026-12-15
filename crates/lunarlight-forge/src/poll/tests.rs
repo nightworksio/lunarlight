@@ -323,6 +323,24 @@ fn a_poll_stops_at_its_most_pages_and_is_cut() {
 }
 
 #[test]
+fn a_poll_that_stops_outside_the_api_is_cut_there() {
+    let poll = github(Limits::default().stop_outside())
+        .issues(Which::All)
+        .read_back(read_to("2026-01-01T00:00:00Z", &[]), 4);
+    let outside = r#"<https://elsewhere.example/repos/a/b/issues?page=2>; rel="next""#;
+    let first = response(
+        200,
+        &[("Link", outside)],
+        issues(&[issue(5, "2026-01-05T00:00:00Z", false)]),
+    );
+    let (found, asked) = polled(poll, vec![first]);
+    let found = found.unwrap();
+    assert_eq!(numbers(&found), [5]);
+    assert!(found.cut());
+    assert_eq!(asked.len(), 1);
+}
+
+#[test]
 fn a_page_of_what_the_listing_leaves_out_is_weighed_all_the_same() {
     let poll = github(Limits::default())
         .issues(Which::All)
