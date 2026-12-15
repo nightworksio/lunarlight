@@ -2,12 +2,23 @@
 // the core's runner: the shapes are written at the head of `crates/lunarlight-forge/tests/vectors.rs`,
 // and each call's in `crates/lunarlight-forge/tests/vectors/pulls.rs`.
 
-import type { Flow, PullRequest, Repository } from '@nightworksio/lunarlight-forge';
+import { type Flow, On, type PullRequest, type Repository } from '@nightworksio/lunarlight-forge';
 
 import { answerWith } from '../../forge/test/answer.ts';
 import { time, whichOf } from '../../forge/test/item.ts';
 import { type Answer, fields, number, text } from '../../tools/vectors.ts';
-import { Detailed, type Identified, pullDetailed, pullsInto } from '../src/index.ts';
+import {
+    Detailed,
+    type Identified,
+    LabelEvent,
+    Note,
+    PushRecord,
+    comments,
+    labelEvents,
+    pullDetailed,
+    pullsInto,
+    pushes,
+} from '../src/index.ts';
 import { pulls } from './family.ts';
 
 /** The places a refusal names beside its kind: http's, of a header. */
@@ -71,6 +82,12 @@ function detailed(found: Detailed): unknown {
     };
 }
 
+/** What an issue or a pull request `value` names: `{ "issue" }` or `{ "pull" }`, by its number. */
+function on(value: unknown): On {
+    const { issue, pull } = fields(value, ['issue', 'pull']);
+    return issue === undefined ? On.pull(number(pull)) : On.issue(number(issue));
+}
+
 /** The flow the call `name` of this family makes of `value` on `asked`. */
 function flow(asked: Repository, name: string, value: unknown): Flow<unknown> {
     switch (name) {
@@ -79,6 +96,14 @@ function flow(asked: Repository, name: string, value: unknown): Flow<unknown> {
         case 'pulls_into': {
             const { which, base } = fields(value, ['which', 'base']);
             return pullsInto(asked, whichOf(which), text(base));
+        }
+        case 'comments':
+            return comments(asked, on(value));
+        case 'label_events':
+            return labelEvents(asked, on(value));
+        case 'pushes': {
+            const { pull } = fields(value, ['pull']);
+            return pushes(asked, Detailed.one(asked.forge(), text(pull)));
         }
         default:
             throw new TypeError('the family names no such call');
@@ -89,6 +114,35 @@ function flow(asked: Repository, name: string, value: unknown): Flow<unknown> {
 function written(found: unknown): unknown {
     if (found instanceof Detailed) {
         return detailed(found);
+    }
+    if (found instanceof Note) {
+        return {
+            id: found.id(),
+            body: found.body(),
+            author: account(found.author()),
+            url: found.url() ?? null,
+            created: time(found.created()),
+            updated: time(found.updated()),
+            system: found.system(),
+        };
+    }
+    if (found instanceof LabelEvent) {
+        return {
+            id: found.id(),
+            actor: account(found.actor()),
+            at: time(found.at()),
+            label: found.label(),
+            added: found.added(),
+        };
+    }
+    if (found instanceof PushRecord) {
+        return {
+            at: time(found.at()),
+            before: found.before() ?? null,
+            after: found.after() ?? null,
+            forced: found.forced() ?? null,
+            actor: account(found.actor()),
+        };
     }
     return undefined;
 }

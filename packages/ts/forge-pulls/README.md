@@ -2,7 +2,8 @@
 
 GitHub's, GitLab's and Forgejo's pull requests past what
 `@nightworksio/lunarlight-forge` reads: a pull request read in detail, with
-the accounts it names by their numbers, and those into one base. Each call is
+the accounts it names by their numbers, those into one base, and the
+comments, label events and pushes of an issue or a pull request. Each call is
 a free function of the `Repository` of `@nightworksio/lunarlight-forge`, and a
 flow of that package's kind: nothing here sends a request, so any HTTP client
 sends them. It reads every answer as the Rust crate `lunarlight-forge` does,

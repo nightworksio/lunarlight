@@ -1,9 +1,16 @@
 import { describe, expect, test } from 'vitest';
 
-import { Api, type Flow, type HttpResponse, Listed } from '@nightworksio/lunarlight-forge';
-
 import { driven } from '../../tools/flows.ts';
-import { Detailed, pullDetailed, pullsInto } from '../src/index.ts';
+import {
+    Api,
+    type Flow,
+    ForgeError,
+    type HttpResponse,
+    Listed,
+    On,
+} from '@nightworksio/lunarlight-forge';
+
+import { Detailed, labelEvents, pullDetailed, pullsInto, pushes } from '../src/index.ts';
 
 /** An answer of `status` whose body is `body` written as JSON. */
 function answered(body: unknown, status = 200): HttpResponse {
@@ -79,5 +86,33 @@ describe('the pull requests into one base', () => {
         );
         expect(listed).toBeInstanceOf(Listed);
         expect((listed as Listed<unknown>).items()).toHaveLength(1);
+    });
+});
+
+describe('what was done to a pull request', () => {
+    test('passes over a GitLab label event of an action neither adding nor taking off', () => {
+        const event = {
+            id: 1,
+            user: null,
+            created_at: '2026-01-01T00:00:00Z',
+            label: { name: 'bug' },
+            action: 'moved',
+        };
+        const listed = found(
+            labelEvents(Api.gitlab().repository('acme/app'), On.pull(5)),
+            answered([event]),
+        );
+        expect((listed as Listed<unknown>).items()).toEqual([]);
+    });
+
+    test("refuses Forgejo's push that writes no body as malformed", () => {
+        const pull = Detailed.one('forgejo', JSON.stringify(PULL));
+        const entry = { id: 1, type: 'pull_push', created_at: '2026-01-01T00:00:00Z' };
+        const refused = found(
+            pushes(Api.codeberg().repository('acme/app'), pull),
+            answered([entry]),
+        );
+        expect(refused).toBeInstanceOf(ForgeError);
+        expect((refused as ForgeError).kind).toBe('malformed');
     });
 });
