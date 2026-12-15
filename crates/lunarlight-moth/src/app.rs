@@ -703,6 +703,35 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         &self,
         request: Request<B>,
     ) -> impl Future<Output = Response> + Send + '_ {
+        self.answering(request, None)
+    }
+
+    /// The answer to `request`, which opens a connection its host holds
+    /// for whatever the application says, such as a room of a Durable
+    /// Object's: answered as [`App::answer`] answers it, but where its
+    /// route is found and each admission put beside it what it found,
+    /// `admits` says whether it may open the connection, and a refusal of
+    /// it is answered in the handler's place.
+    ///
+    /// So the check a host asks of a connection it holds is asked of a
+    /// stream its route answers as of a socket it opens past the router,
+    /// with [`App::admit`], and who may read a room is held alike over
+    /// both.
+    pub fn answer_admitting<'a, B: Into<Vec<u8>>>(
+        &'a self,
+        request: Request<B>,
+        admits: &'a (dyn Fn(&Parts) -> Result<(), Refusal> + Sync),
+    ) -> impl Future<Output = Response> + Send + 'a {
+        self.answering(request, Some(admits))
+    }
+
+    /// The answer to `request`, as [`App::answer`] says, asking `admits`,
+    /// where there is one, once the admissions ran.
+    fn answering<'a, B: Into<Vec<u8>>>(
+        &'a self,
+        request: Request<B>,
+        admits: Option<Admits<'a>>,
+    ) -> impl Future<Output = Response> + Send + 'a {
         let (mut parts, body) = request.into_parts();
         let body: Vec<u8> = body.into();
         let pipeline = &self.pipeline;
@@ -731,7 +760,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
                 let limited: Option<Refusal> = None;
                 match limited {
                     Some(refusal) => (refusal.answer(), None),
-                    None => match self.begin(parts, body, id.clone()).await {
+                    None => match self.begin(parts, body, id.clone(), admits).await {
                         Ok((answered, template)) => (answered, Some(template)),
                         Err(refusal) => (refusal.answer(), None),
                     },
@@ -882,13 +911,15 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     }
 
     /// The handler's answer to the request of `parts` and `body` with the
-    /// id `id`, once each admission put beside it what it found, and its
-    /// route's template; or the refusal of a path no route answers.
+    /// id `id`, once each admission put beside it what it found and
+    /// `admits`, where there is one, let it in, and its route's template;
+    /// or the refusal of a path no route answers, or of `admits`.
     async fn begin(
         &self,
         mut parts: Parts,
         body: Vec<u8>,
         id: Option<RequestId>,
+        admits: Option<Admits<'_>>,
     ) -> Result<(Answered, Arc<PathTemplate>), Refusal> {
         let route = match self.router.find(&parts.method, parts.uri.path(), &mut 0) {
             Found::Route(route) => route,
@@ -904,12 +935,19 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
             .collect();
         let template = Arc::clone(&route.template);
         self.admissions.admit(&mut parts).await;
+        if let Some(admits) = admits {
+            admits(&parts)?;
+        }
         let logger = Logger::new(Arc::clone(&self.pipeline.logs), id);
         let limits = self.pipeline.limits;
         let incoming = Incoming::new(parts, body, Arc::clone(&template), values, logger, limits);
         Ok(((route.handler)(incoming, &self.context).await, template))
     }
 }
+
+/// What lets a request into a connection its host holds, once the
+/// admissions put who sent it beside it, as [`App::answer_admitting`] asks.
+type Admits<'a> = &'a (dyn Fn(&Parts) -> Result<(), Refusal> + Sync);
 
 /// How many routes it has; its context is the application's to show.
 impl<C, K: Hold> fmt::Debug for App<C, K> {

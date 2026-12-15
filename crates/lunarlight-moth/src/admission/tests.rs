@@ -207,3 +207,42 @@ fn a_request_admitted_past_the_router_is_refused_as_any_refusal_is_answered() {
     let unnamed = app.refuse(&unadmitted, crate::Refusal::NotFound);
     assert!(!unnamed.headers().contains_key("x-request-id"));
 }
+
+/// The check of the tests' held connections: the sender `ada` alone.
+fn ada_alone(head: &Parts) -> Result<(), crate::Refusal> {
+    match head.extensions.get::<Sender>() {
+        Some(Sender("ada")) => Ok(()),
+        _ => Err(crate::Refusal::Unnamed {
+            name: "sender".to_owned(),
+        }),
+    }
+}
+
+#[test]
+fn a_held_connection_s_route_answers_once_its_check_lets_the_admitted_request_in() {
+    let asked = |name: &'static str, path: &str| {
+        let app = App::new(())
+            .admitting(Named {
+                name,
+                admitted: Arc::new(AtomicUsize::new(0)),
+            })
+            .get("/rooms/private", sender)
+            .unwrap();
+        let request = Request::get(path).body(Vec::<u8>::new()).unwrap();
+        let Poll::Ready(response) = poll_once(app.answer_admitting(request, &ada_alone)) else {
+            panic!("the tests' handlers answer at once");
+        };
+        response
+    };
+    let let_in = asked("ada", "/rooms/private");
+    assert_eq!(
+        (let_in.status(), let_in.body().as_slice()),
+        (StatusCode::OK, &b"ada"[..])
+    );
+    assert_eq!(
+        asked("grace", "/rooms/private").status(),
+        StatusCode::INTERNAL_SERVER_ERROR,
+        "refused in the handler's place"
+    );
+    assert_eq!(asked("ada", "/elsewhere").status(), StatusCode::NOT_FOUND);
+}

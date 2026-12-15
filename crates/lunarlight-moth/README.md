@@ -199,7 +199,8 @@ beside it.
 A host that hands a request to a connection it holds by means of its
 own, past the router, holds it to the same guards and admissions
 first, with `App::admit`, and answers a refusal of its own with
-`App::refuse`.
+`App::refuse`; a connection its route answers, such as a stream it
+holds, is asked the same check with `App::answer_admitting`.
 
 ## Connections
 
