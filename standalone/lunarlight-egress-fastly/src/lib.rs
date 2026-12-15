@@ -40,14 +40,16 @@
 //! request is passed to the service, so no answer is taken from Fastly's
 //! cache, and none is kept there.
 //!
-//! A backend found by its name is asked where it leads, what it sends as
-//! `Host` and how long it waits before it is used: one that another part of
-//! the service made under the name, and that leads to another origin, sends
-//! another `Host` or waits otherwise, is refused. One of the service's
-//! settings under the name is refused whatever it tells, as Fastly does not
-//! tell how a backend checks a certificate or what it names in the
-//! handshake. A backend another part of the program made under the name is
-//! trusted on those two.
+//! A backend found by its name is asked where it leads and what it sends
+//! as `Host` before it is used: one that another part of the service made
+//! under the name, and that leads to another origin or sends another
+//! `Host`, is refused. One of the service's settings under the name is
+//! refused whatever it tells, as Fastly does not tell how a backend checks
+//! a certificate or what it names in the handshake. A backend another part
+//! of the program made under the name is trusted on those two, and on how
+//! long it waits: Viceroy does not tell a backend's timeouts, Fastly's SDK
+//! ends the program where a host does not, and the limits lead the name,
+//! so a backend found by it was made with them.
 //!
 //! # Waiting
 //!
