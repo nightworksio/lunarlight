@@ -84,6 +84,7 @@ interface EntryFields {
     readonly by: Account | undefined;
     readonly head: string | undefined;
     readonly url: string | undefined;
+    readonly branch: string | undefined;
 }
 
 /** A pull request waiting in a branch's merge queue, as its forge lists it. */
@@ -97,6 +98,15 @@ export class QueueEntry {
     /** @internal */
     static of(fields: EntryFields): QueueEntry {
         return new QueueEntry(fields);
+    }
+
+    /**
+     * The merge request on GitLab's merge train `node` describes, as its REST API writes one.
+     *
+     * @internal
+     */
+    static car(node: Node): QueueEntry {
+        return car(node);
     }
 
     /** The number of its pull request, or of GitLab's merge request. */
@@ -149,14 +159,23 @@ export class QueueEntry {
     url(): string | undefined {
         return this.#of.url;
     }
+
+    /**
+     * The branch whose queue it is in, where the forge names it: GitLab does, as it lists every
+     * branch's train at once.
+     */
+    branch(): string | undefined {
+        return this.#of.branch;
+    }
 }
 
 /**
  * The query of one page of the entries of a GitHub branch's merge queue, its first ahead, each who
- * handed it there named with the kind of its account as `type`, as GitHub's REST API writes one.
+ * handed it there named with the kind of its account as `type`, as GitHub's REST API writes one,
+ * and how many wait in all.
  */
 const QUERY =
-    'query($owner: String!, $name: String!, $branch: String!, $first: Int!, $after: String) { repository(owner: $owner, name: $name) { mergeQueue(branch: $branch) { entries(first: $first, after: $after) { nodes { position state enqueuedAt estimatedTimeToMerge enqueuer { login type: __typename } headCommit { oid } pullRequest { number url } } pageInfo { hasNextPage endCursor } } } } }';
+    'query($owner: String!, $name: String!, $branch: String!, $first: Int!, $after: String) { repository(owner: $owner, name: $name) { mergeQueue(branch: $branch) { entries(first: $first, after: $after) { nodes { position state enqueuedAt estimatedTimeToMerge enqueuer { login type: __typename } headCommit { oid } pullRequest { number url } } pageInfo { hasNextPage endCursor } totalCount } } } }';
 
 /**
  * What GitHub writes of an entry, each member read as what it should be, and made an entry once
@@ -213,6 +232,7 @@ function entry(read: Written): Weighed<QueueEntry> {
         by: read.by,
         head: read.head,
         url: read.pull.url,
+        branch: undefined,
     });
     return [new Stamped(String(found.number()), undefined), found];
 }
@@ -249,6 +269,7 @@ function car(node: Node): QueueEntry {
         by: Account.maybe('gitlab', maybe(found, 'user')),
         status: text(found, 'status'),
         created: text(found, 'created_at'),
+        branch: maybeText(found, 'target_branch'),
     };
     return QueueEntry.of({
         number: read.number,
@@ -260,6 +281,7 @@ function car(node: Node): QueueEntry {
         by: read.by,
         head: undefined,
         url: read.url,
+        branch: read.branch,
     });
 }
 
@@ -270,7 +292,8 @@ function train(_: Forge, body: string): Page<QueueEntry> {
 }
 
 /**
- * The flow that lists what waits in the merge queue of `branch` of `repository`.
+ * The flow that lists what waits in the merge queue of `branch` of `repository`. Its `total` is how
+ * many wait: the `totalCount` GitHub's queue answers, and GitLab's count of the train.
  *
  * @internal
  * @throws {ForgeError} `unsupported` on Forgejo, which has no merge queue, and `bad_name` where

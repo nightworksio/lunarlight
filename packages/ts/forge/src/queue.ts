@@ -11,7 +11,7 @@ import {
 } from '@nightworksio/lunarlight-http';
 import type { Node } from '@nightworksio/lunarlight-json';
 
-import { checked, checkedBody, declined } from './answer.ts';
+import { checked, checkedBody, declined, refused } from './answer.ts';
 import { bodyOf } from './body.ts';
 import { fullSha } from './branch.ts';
 import { compact } from './compact.ts';
@@ -69,6 +69,7 @@ export class Queueing implements Flow<undefined> {
     readonly #repository: Repository;
     readonly #number: number;
     readonly #head: string | undefined;
+    #node: string | undefined;
     #stage: Stage = 'node';
 
     /** @internal */
@@ -79,13 +80,30 @@ export class Queueing implements Flow<undefined> {
     }
 
     /**
-     * GitHub's and Forgejo's pull request read for its node first; GitLab's merge request added to
-     * its merge train at the head, or its merge cancelled where none is given.
+     * The same flow, of the pull request GitHub's GraphQL API names `id`, as a detailed read of the
+     * pull request names it: GitHub's is sent its mutation at once, with no read of the pull request
+     * first. GitLab's is the same flow, as GitLab names a merge request by its number alone.
+     */
+    withNode(id: string): this {
+        if (this.#repository.forge() === 'github') {
+            this.#node = id;
+        }
+        return this;
+    }
+
+    /**
+     * GitHub's pull request sent its mutation at once where its node is known, else read for its
+     * node first; GitLab's merge request added to its merge train at the head, or its merge
+     * cancelled where none is given.
      */
     start(): HttpRequest {
         const api = this.#repository.api();
         const below = this.#repository.url();
         const head = this.#head;
+        if (this.#node !== undefined) {
+            this.#stage = 'mutation';
+            return this.#mutation(this.#node);
+        }
         if (this.#repository.forge() !== 'gitlab') {
             this.#stage = 'node';
             return api.request('GET', `${below}/pulls/${String(this.#number)}`);
@@ -102,7 +120,7 @@ export class Queueing implements Flow<undefined> {
 
     /**
      * @throws {ForgeError} `missing` where the pull request is not there, or the token may not see
-     *   it; `declined` where GitHub's GraphQL API lists errors, or GitLab's older cancel says it
+     *   it, with what the forge said of it; `declined` where GitHub's GraphQL API lists errors, or GitLab's older cancel says it
      *   cancelled nothing, each saying why; and as the forge refuses otherwise
      */
     answer(response: HttpResponse): Step<undefined> {
@@ -113,7 +131,7 @@ export class Queueing implements Flow<undefined> {
             return { act: 'send', request: this.#cancel(OLDER_CANCEL) };
         }
         if (status === 404) {
-            throw new ForgeError('missing', { status });
+            throw new ForgeError('missing', { status, said: refused(forge, response).said });
         }
         switch (this.#stage) {
             case 'node': {
