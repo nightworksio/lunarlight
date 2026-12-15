@@ -47,7 +47,10 @@ lunarlight_port::port! {
         ///
         /// # Errors
         ///
-        /// [`CryptoError::Refused`] where the implementation refuses the key.
+        /// [`CryptoError::Refused`] where the implementation refuses the key,
+        /// and [`CryptoError::UnsupportedKey`] where it carries nothing for a
+        /// key of its kind, which another implementation, or another build of
+        /// it, gives the public half of.
         fn public(&self, key: &PrivateKey) -> impl Future<Output = Result<PublicKey, CryptoError>> + Send => public_boxed;
     }
 
