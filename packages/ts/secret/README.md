@@ -19,6 +19,9 @@ await connect(url.expose()); // the one place the password is written out
   redaction, `[REDACTED]` or `[REDACTED:NAME]`. The value is held in a private
   field, so `Object.entries`, `structuredClone` and the inspector told to show
   what is hidden do not reach it. `expose()` is the only way out.
+  `Secret.standIn(name)` holds the place of a secret in a request written and
+  never sent, a dry run's: its value, `STAND_IN`, is one every header takes
+  and no credential, and it shows the name as the real secret would.
 - A `SecretText` is a text that may carry secrets, such as a URL or a header
   value, kept as its pieces so that showing it never has to find the secret in
   it again. `expose()` writes it with its values, `secrets()` hands over its

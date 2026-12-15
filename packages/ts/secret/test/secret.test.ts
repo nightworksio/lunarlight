@@ -9,6 +9,7 @@ import {
     CREDENTIAL_WORDS,
     REDACTED,
     REDACTED_PREFIX,
+    STAND_IN,
     Secret,
     SecretText,
     WHOLE_WORDS,
@@ -52,6 +53,14 @@ test('the marker is the Rust crate’s', () => {
     expect(rust['REDACTED']).toBe(REDACTED);
     expect(rust['REDACTED_PREFIX']).toBe(REDACTED_PREFIX);
     expect(Secret.named('A', VALUE).redacted()).toBe(`${String(rust['NAMED'])}A]`);
+    expect(rust['STAND_IN']).toBe(STAND_IN);
+});
+
+test('a stand-in holds a value that is no credential and shows its name', () => {
+    const standIn = Secret.standIn('FORGE_TOKEN');
+    expect(standIn.sameAs(Secret.named('FORGE_TOKEN', STAND_IN))).toBe(true);
+    expect([standIn.expose(), String(standIn)]).toEqual([STAND_IN, '[REDACTED:FORGE_TOKEN]']);
+    expect(STAND_IN).toMatch(/^[A-Za-z0-9._~+/-]+$/u);
 });
 
 test('a redaction by a name is what a secret of that name shows, and opens as every one does', () => {

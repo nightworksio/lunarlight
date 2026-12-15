@@ -33,6 +33,7 @@ export { ACCOUNT_WORDS, CREDENTIAL_WORDS, WHOLE_WORDS, isSecret, plainName } fro
 export {
     REDACTED,
     REDACTED_PREFIX,
+    STAND_IN,
     Secret,
     inspectedAs,
     inspectedAsRedacted,

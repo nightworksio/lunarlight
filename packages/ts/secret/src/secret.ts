@@ -15,6 +15,14 @@ export const REDACTED = '[REDACTED]';
  */
 export const REDACTED_PREFIX = '[REDACTED';
 
+/**
+ * The value of a stand-in ({@link Secret.standIn}): plain enough for every rule a credential is held
+ * to (printable ASCII, no white space, a token of RFC 6750's `Bearer` and a field-value of RFC
+ * 9110), and plainly no credential, so a request written with it is written as a real one is and
+ * could reach nothing.
+ */
+export const STAND_IN = 'stand-in';
+
 /** What a named secret is shown opening with, its name and a `]` following. */
 const NAMED = `${REDACTED_PREFIX}:`;
 
@@ -56,6 +64,16 @@ export class Secret {
     /** The secret `name`, whose value is `value`. */
     static named(name: string, value: string): Secret {
         return new Secret(value, name);
+    }
+
+    /**
+     * A stand-in for the secret `name`, for what writes a request it never sends, such as a dry run
+     * or a preview: its value is {@link STAND_IN}, so a header written from it is held and sent as
+     * one written from the real secret would be, where an empty value would leave a header that
+     * cannot be written (`Bearer ` and nothing). It is shown by its name, as the real secret is.
+     */
+    static standIn(name: string): Secret {
+        return new Secret(STAND_IN, name);
     }
 
     /**
