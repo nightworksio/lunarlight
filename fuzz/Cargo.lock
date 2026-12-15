@@ -910,6 +910,7 @@ dependencies = [
  "lunarlight-gitconfig",
  "lunarlight-http",
  "lunarlight-json",
+ "lunarlight-named",
  "lunarlight-secret",
  "serde",
  "serde_json",
