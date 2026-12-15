@@ -29,8 +29,8 @@
 //!   that starts no command holds it.
 //! - `continuing/…`: `input` is `{ "line", "text" }`: `text` written to
 //!   continue a line that holds `line`.
-//! - `json/…`: `input` is `{ "value" }`, any JSON, its members in the order
-//!   of their keys, and `expect` the line of a log that holds it as JSON.
+//! - `json/…`: `input` is `{ "text" }`, any text, and `expect` the line of
+//!   a log that holds it as JSON, or `null` where it is no JSON.
 //! - `log/…`: `input` is `{ "writes" }`, a list of `[text, ended]`, each
 //!   written in turn to one line of a log, `ended` where a line break is
 //!   written after it. `expect` is the list of what each wrote.
@@ -531,7 +531,7 @@ mod runner {
             ),
             "inert" => json!(inert(text(input, "text"))),
             "continuing" => json!(continuing(text(input, "line"), text(input, "text"))),
-            "json" => json!(inert_json(&input["value"])),
+            "json" => json!(inert_json(text(input, "text"))),
             "log" => {
                 let mut line = LogLine::default();
                 let written: Vec<String> = input["writes"]

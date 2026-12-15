@@ -25,8 +25,9 @@
 //!   delimiters, each of which nothing it holds can end early.
 //! - [`inert`], [`continuing`] and [`LogLine`]: text for a log that starts
 //!   no command, as GitHub, Forgejo, Gitea, Azure and `TeamCity` read them,
-//!   however many writes make a line; and [`inert_json`], a JSON value on
-//!   one line of a log that starts none and reads back as the same value.
+//!   however many writes make a line; and [`inert_json`], JSON on one line
+//!   of a log that starts none and reads back as the same value, each
+//!   number as it was written.
 //! - [`Inline`] and [`Summary`]: text quoted in a step's summary that is no
 //!   Markdown, and a summary that keeps within the size a runner takes
 //!   ([`STEP_SUMMARY`]), saying what it left out.

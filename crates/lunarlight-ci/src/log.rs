@@ -1,7 +1,7 @@
 //! Text for a log a CI runner reads commands from, which starts none.
 
+use lunarlight_json::{Options, parse};
 use lunarlight_shown::{is_format, is_invisible};
-use serde_json::Value;
 
 /// The escape a colour starts with, which a log keeps.
 const ESCAPE: char = '\u{1b}';
@@ -142,43 +142,55 @@ impl LogLine {
     }
 }
 
-/// `value` as JSON on one line of a log, which no runner reads as a
-/// command and every JSON reader reads as `value`.
+/// The JSON `text` on one line of a log, which no runner reads as a
+/// command and every JSON reader reads as `text`, or `None` where `text`
+/// is no JSON within `json`'s default limits.
 ///
 /// ```
 /// use lunarlight_ci::inert_json;
-/// use serde_json::{Value, json};
 ///
-/// let value = json!({ "note": "x ##vso[task.complete]\n::add-mask::s" });
-/// let line = inert_json(&value);
+/// let text = "{\n  \"note\": \"x ##vso[task.complete]\",\n  \"took\": 1.50e3\n}";
 /// assert_eq!(
-///     line,
-///     r#"{"note":"x \u0023\u0023vso[task.complete]\n::add-mask::s"}"#
+///     inert_json(text).as_deref(),
+///     Some(r#"{"note":"x \u0023\u0023vso[task.complete]","took":1.50e3}"#)
 /// );
-/// assert_eq!(serde_json::from_str::<Value>(&line).ok(), Some(value));
+/// assert_eq!(inert_json("{"), None);
 /// ```
 ///
-/// It is written with no space between its tokens, and a string holds a
+/// The white space between its tokens is left out, and a string holds a
 /// line break only as its escape, so it is one line, and it starts with
 /// `{`, `[`, `"`, a digit, `-` or a literal: never with the `::` of a
 /// workflow command, after any white space or colour. The commands that
 /// start anywhere in a line all start with `##`, which only a string can
-/// hold, so every `#` is written as `\u0023`. Every control character, a
-/// line or paragraph separator and every format character `shown` lists
-/// is written as its escape too, in UTF-16 as JSON escapes: a runner's
-/// search for a command skips a zero-width character, as [`inert`] says,
-/// and a viewer may end a line at a separator. Every other character is
-/// written as itself, so text in another script reads as it is.
+/// hold, so every `#` in a string is written as `\u0023`. Every control
+/// character, a line or paragraph separator and every format character
+/// `shown` lists is written as its escape too, in UTF-16 as JSON escapes:
+/// a runner's search for a command skips a zero-width character, as
+/// [`inert`] says, and a viewer may end a line at a separator.
 ///
-/// Each escape is one JSON has for that character, so whatever reads the
-/// line as JSON reads the same value: a tool writes what it found as JSON
-/// to its log, and another reads it back from there.
+/// Every other token is written as it is: a number keeps its spelling, so
+/// `1.0`, `-0`, `1e21` and an integer past any double read as they were
+/// written, and the TypeScript package writes the same line of the same
+/// text. Each escape is one JSON has for its character, so whatever reads
+/// the line as JSON reads what the text said: a tool writes what it found
+/// as JSON to its log, and another reads it back from there.
 #[must_use]
-pub fn inert_json(value: &Value) -> String {
-    let written = value.to_string();
-    let mut inert = String::with_capacity(written.len());
-    for character in written.chars() {
-        if acted_on(character) {
+pub fn inert_json(text: &str) -> Option<String> {
+    parse(text, &Options::new()).ok()?;
+    let mut inert = String::with_capacity(text.len());
+    let mut characters = text.chars();
+    let mut quoted = false;
+    while let Some(character) = characters.next() {
+        if !quoted {
+            if !matches!(character, ' ' | '\t' | '\r' | '\n') {
+                quoted = character == '"';
+                inert.push(character);
+            }
+        } else if character == '\\' {
+            // An escape is ASCII, and is kept as it is written.
+            inert.push(character);
+            inert.extend(characters.next());
+        } else if acted_on(character) {
             let mut units = [0; 2];
             for unit in character.encode_utf16(&mut units) {
                 inert.push_str("\\u");
@@ -188,10 +200,11 @@ pub fn inert_json(value: &Value) -> String {
                 }
             }
         } else {
+            quoted = character != '"';
             inert.push(character);
         }
     }
-    inert
+    Some(inert)
 }
 
 /// Whether a runner or a viewer could act on `character` in JSON written
@@ -373,37 +386,40 @@ mod tests {
 
     #[test]
     fn json_is_one_line_with_no_command_and_reads_as_the_same_value() {
-        let value = serde_json::json!({
-            "##[group]": ["::error::x\r\n::add-mask::s", "a ##vso[task.complete]"],
-            "colour": "\u{1b}[31m\u{7f}\u{9b}2K",
-            "hidden": "#\u{200b}#[error]\u{202e}\u{e0041}",
-            "lines": "a\u{2028}b\u{2029}c\u{85}d",
-            "kept": "é 中 \"q\" \\ : ::",
-            "numbers": [1, -2, 1.5, true, null, {}],
-        });
-        let line = inert_json(&value);
-        assert_eq!(serde_json::from_str::<Value>(&line).ok(), Some(value));
-        assert!(!line.contains(['#', '\r', '\n', '\u{2028}', '\u{2029}', '\u{85}']));
+        let text = "{\n  \"##[group]\": [\"::error::x\\r\\n::add-mask::s\", \"a ##vso[x]\"],\n\t\"colour\": \"\\u001b[31m\u{7f}\u{9b}2K\",\r\n  \"hidden\": \"#\u{200b}#[error]\u{202e}\u{e0041}\",\n  \"lines\": \"a\u{2028}b\u{2029}c\u{85}d\",\n  \"kept\": \"é 中 \\\"q\\\" \\\\ : :: \\u0041\",\n  \"numbers\": [1.0, -0, 1e21, 18446744073709551616, true, null, {}]\n}";
+        let line = inert_json(text).unwrap();
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(&line).ok(),
+            serde_json::from_str::<serde_json::Value>(text).ok()
+        );
+        assert!(!line.contains(['#', '\r', '\n', '\t', '\u{2028}', '\u{2029}', '\u{85}']));
         assert!(!line.chars().any(unprintable));
         assert_eq!(inert(&line), line);
-        assert!(line.contains(r#""kept":"é 中 \"q\" \\ : ::""#), "{line}");
+        assert!(
+            line.contains(r#""kept":"é 中 \"q\" \\ : :: \u0041""#),
+            "{line}"
+        );
         assert!(
             line.contains(r"\u0023\u200b\u0023[error]\u202e\udb40\udc41"),
             "{line}"
         );
         assert!(line.contains(r"a\u2028b\u2029c\u0085d"), "{line}");
         assert!(line.contains(r"\u001b[31m\u007f\u009b2K"), "{line}");
+        assert!(
+            line.contains("[1.0,-0,1e21,18446744073709551616,true,null,{}]"),
+            "{line}"
+        );
     }
 
     #[test]
-    fn json_that_holds_nothing_acted_on_is_written_as_serde_json_writes_it() {
-        for value in [
-            serde_json::json!(null),
-            serde_json::json!("::add-mask::s"),
-            serde_json::json!([1, "a:b", {"x": []}]),
-        ] {
-            assert_eq!(inert_json(&value), value.to_string());
+    fn what_is_no_json_is_written_as_nothing() {
+        for refused in ["", "{", "[1,]", "#", "{\"a\":1}x", "\"\u{1}\""] {
+            assert_eq!(inert_json(refused), None, "{refused:?}");
         }
+        assert_eq!(
+            inert_json(" \"::add-mask::s\" ").as_deref(),
+            Some("\"::add-mask::s\"")
+        );
     }
 
     #[test]

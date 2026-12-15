@@ -22,6 +22,10 @@ lunarlight-crypto.workspace = true
 # Jenkins names the repository by its remote's URL, read as git reads one
 # into the path it names on its forge, with no user or password of it.
 lunarlight-gitconfig.workspace = true
+# JSON written on one line of a log is read first as every reader of
+# this workspace reads it, so a text the TypeScript package refuses is
+# refused here too.
+lunarlight-json.workspace = true
 # A project's name in a run's URL is percent-encoded by http's one encoder,
 # so it is written as every other part of a URL is.
 lunarlight-http.workspace = true
