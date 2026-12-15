@@ -43,6 +43,7 @@ impl Kind {
 impl fmt::Display for Kind {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::TooLarge { most: 1 } => f.write_str("the file is larger than 1 byte"),
             Self::TooLarge { most } => write!(f, "the file is larger than {most} bytes"),
             Self::Header => f.write_str("a section's header is not written as git writes one"),
             Self::Key => f.write_str("a line is not a section's header, a setting or a comment"),
@@ -123,6 +124,12 @@ mod tests {
                 "too_large",
                 None,
                 "the file is larger than 9 bytes",
+            ),
+            (
+                Error::whole(Kind::TooLarge { most: 1 }),
+                "too_large",
+                None,
+                "the file is larger than 1 byte",
             ),
             (
                 Error::on(Kind::Header, 2),
