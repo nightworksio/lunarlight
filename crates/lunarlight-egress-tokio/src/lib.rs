@@ -62,9 +62,10 @@
 //!   policy's roots and never its pins, which are the host's, and shown no
 //!   identity, which is for the host; the host's own TLS runs inside the
 //!   tunnel. Who asks, a user and a password in the proxy's URL, is a
-//!   secret: it is told a proxy only over TLS, once that is up, and one
-//!   reached in the clear whose URL carries a user is refused, as no
-//!   policy allows a secret in the clear.
+//!   secret: it is told a proxy over TLS, once that is up, and one reached
+//!   in the clear whose URL carries a user is refused, as no policy sends
+//!   a secret in the clear unasked, unless the policy sends proxy
+//!   credentials in the clear: then it is told who asks in the clear.
 //! - **One wait.** The dial, the proxy, TLS and a WebSocket's handshake
 //!   are within the policy's `connect`, together. A read waits as long as
 //!   its caller does: every read is cancel-safe, and a protocol races it

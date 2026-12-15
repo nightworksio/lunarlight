@@ -273,6 +273,36 @@ async fn a_policy_s_proxy_tunnels_to_the_checked_address() {
     );
 }
 
+/// A proxy reached in the clear whose URL carries a user is refused, unless
+/// the policy sends proxy credentials in the clear: then it is told who
+/// asks as one over TLS is.
+#[tokio::test]
+async fn a_proxy_in_the_clear_is_told_who_asks_where_the_policy_sends_it_so() {
+    let (port, asked) = proxy("200 Connection established").await;
+    let url = format!("http://mail%2Bbox:s%40cret@127.0.0.1:{port}");
+    let told = Policy {
+        proxy: Proxy::At(SecretText::plain(url)),
+        ..internal()
+    };
+    let refused = Native::new(&told).err().map(|error| error.kind());
+    assert_eq!(refused, Some("proxy"));
+    let native = Native::new(&told.proxy_credentials_in_the_clear()).unwrap();
+    let mut dial = Dial::plain(HOST, 587).unwrap();
+    dial.addresses = Some(vec![IpAddr::V4(Ipv4Addr::new(192, 0, 2, 7))]);
+    let mut stream = native.dial(dial).await.unwrap();
+    let mut greeting = [0; 15];
+    let mut read = 0;
+    while read < greeting.len() {
+        read += stream.read(&mut greeting[read..]).await.unwrap();
+    }
+    assert_eq!(&greeting, b"220 tunnelled\r\n");
+    assert_eq!(
+        asked.await.unwrap(),
+        "CONNECT 192.0.2.7:587 HTTP/1.1\r\nHost: 192.0.2.7:587\r\n\
+         Proxy-Authorization: Basic bWFpbCtib3g6c0BjcmV0\r\n\r\n"
+    );
+}
+
 /// An IPv6 address is written in brackets where a port follows it, or the
 /// proxy reads its last group as the port.
 #[tokio::test]
