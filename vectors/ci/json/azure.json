@@ -1,0 +1,12 @@
+{
+  "component": "ci",
+  "case": "json/azure",
+  "input": {
+    "value": {
+      "note": "x ##vso[task.setvariable variable=a]b"
+    }
+  },
+  "expect": {
+    "ok": "{\"note\":\"x \\u0023\\u0023vso[task.setvariable variable=a]b\"}"
+  }
+}

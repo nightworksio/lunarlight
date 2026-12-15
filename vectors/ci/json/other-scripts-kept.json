@@ -1,0 +1,12 @@
+{
+  "component": "ci",
+  "case": "json/other-scripts-kept",
+  "input": {
+    "value": {
+      "name": "Zo\u00eb \u4e2d\u6587 \u05e2\u05d1\u05e8\u05d9\u05ea"
+    }
+  },
+  "expect": {
+    "ok": "{\"name\":\"Zo\u00eb \u4e2d\u6587 \u05e2\u05d1\u05e8\u05d9\u05ea\"}"
+  }
+}

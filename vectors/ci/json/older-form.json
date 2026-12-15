@@ -1,0 +1,10 @@
+{
+  "component": "ci",
+  "case": "json/older-form",
+  "input": {
+    "value": "x ##[error]injected"
+  },
+  "expect": {
+    "ok": "\"x \\u0023\\u0023[error]injected\""
+  }
+}

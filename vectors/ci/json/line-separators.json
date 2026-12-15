@@ -1,0 +1,10 @@
+{
+  "component": "ci",
+  "case": "json/line-separators",
+  "input": {
+    "value": "a\u2028b\u2029c\u0085d"
+  },
+  "expect": {
+    "ok": "\"a\\u2028b\\u2029c\\u0085d\""
+  }
+}

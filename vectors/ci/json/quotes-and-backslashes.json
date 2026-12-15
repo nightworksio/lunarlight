@@ -1,0 +1,10 @@
+{
+  "component": "ci",
+  "case": "json/quotes-and-backslashes",
+  "input": {
+    "value": "a \"quoted\" \\ path\\to"
+  },
+  "expect": {
+    "ok": "\"a \\\"quoted\\\" \\\\ path\\\\to\""
+  }
+}

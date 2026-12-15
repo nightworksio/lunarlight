@@ -1,0 +1,10 @@
+{
+  "component": "ci",
+  "case": "json/zero-width-between-hashes",
+  "input": {
+    "value": "#\u200b#[error]x"
+  },
+  "expect": {
+    "ok": "\"\\u0023\\u200b\\u0023[error]x\""
+  }
+}

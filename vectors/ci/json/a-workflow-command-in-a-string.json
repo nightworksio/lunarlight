@@ -1,0 +1,10 @@
+{
+  "component": "ci",
+  "case": "json/a-workflow-command-in-a-string",
+  "input": {
+    "value": "::add-mask::secret"
+  },
+  "expect": {
+    "ok": "\"::add-mask::secret\""
+  }
+}

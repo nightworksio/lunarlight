@@ -1,0 +1,12 @@
+{
+  "component": "ci",
+  "case": "json/hashes-in-a-key",
+  "input": {
+    "value": {
+      "##[group]": true
+    }
+  },
+  "expect": {
+    "ok": "{\"\\u0023\\u0023[group]\":true}"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "component": "ci",
+  "case": "json/plain",
+  "input": {
+    "value": {
+      "a": 1,
+      "b": "x",
+      "c": [
+        true,
+        false,
+        null
+      ]
+    }
+  },
+  "expect": {
+    "ok": "{\"a\":1,\"b\":\"x\",\"c\":[true,false,null]}"
+  }
+}

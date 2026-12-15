@@ -1,0 +1,10 @@
+{
+  "component": "ci",
+  "case": "json/tag-characters",
+  "input": {
+    "value": "flag\udb40\udc67\udb40\udc62\udb40\udc7f"
+  },
+  "expect": {
+    "ok": "\"flag\\udb40\\udc67\\udb40\\udc62\\udb40\\udc7f\""
+  }
+}
