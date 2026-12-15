@@ -1,0 +1,200 @@
+use super::*;
+use crate::testing::{discord, matrix, secret, slack};
+
+#[test]
+fn a_label_is_one_line_within_its_bound() {
+    let button = Button::link("  Read\n the  notes ", "https://example.org").unwrap();
+    assert_eq!(button.label(), "Read the notes");
+    assert_eq!(button.url(), Some("https://example.org"));
+    assert_eq!(button.id(), None);
+    assert_eq!(button.style(), None);
+    assert_eq!(button.carries(), None);
+    let longest = "é".repeat(MOST_BUTTON_LABEL_CHARS);
+    assert!(Button::link(&longest, "https://example.org").is_ok());
+    for label in [" \n ", &format!("{longest}é")] {
+        let error = Button::link(label, "https://example.org").unwrap_err();
+        assert_eq!(error.reason(), Kind::BadButton);
+        let error = Button::action(label, "go", Style::Primary).unwrap_err();
+        assert_eq!(error.reason(), Kind::BadButton);
+    }
+}
+
+#[test]
+fn a_link_is_a_web_address_within_its_bound() {
+    let longest = format!("https://e.org/{}", "a".repeat(MOST_BUTTON_URL_CHARS - 14));
+    assert!(Button::link("Go", &longest).is_ok());
+    for url in [
+        format!("{longest}a"),
+        "ftp://example.org".to_owned(),
+        "https://example.org/<a>".to_owned(),
+    ] {
+        let error = Button::link("Go", &url).unwrap_err();
+        assert_eq!(error.reason(), Kind::BadButton, "{url}");
+    }
+}
+
+#[test]
+fn an_action_s_id_is_printable_ascii_within_its_bound() {
+    let button = Button::action("Go", "go:now", Style::Danger).unwrap();
+    assert_eq!(button.id(), Some("go:now"));
+    assert_eq!(button.style(), Some(Style::Danger));
+    assert_eq!(button.url(), None);
+    assert!(Button::action("Go", &"a".repeat(MOST_BUTTON_ID_BYTES), Style::Primary).is_ok());
+    for id in ["", "a b", "é", &"a".repeat(MOST_BUTTON_ID_BYTES + 1)] {
+        let error = Button::action("Go", id, Style::Primary).unwrap_err();
+        assert_eq!(error.reason(), Kind::BadButton, "{id}");
+    }
+}
+
+#[test]
+fn an_action_carries_a_json_object_and_a_link_none() {
+    let button = Button::action("Go", "go", Style::Secondary)
+        .unwrap()
+        .value(r#"{"project":"widget"}"#)
+        .unwrap();
+    assert_eq!(button.carries(), Some(r#"{"project":"widget"}"#));
+    let action = Button::action("Go", "go", Style::Secondary).unwrap();
+    let long = format!(r#"{{"a":"{}"}}"#, "b".repeat(MOST_BUTTON_VALUE_CHARS));
+    for value in ["widget", "[1]", "{", "", long.as_str()] {
+        let error = action.clone().value(value).unwrap_err();
+        assert_eq!(error.reason(), Kind::BadButton, "{value}");
+    }
+    let link = Button::link("Go", "https://example.org").unwrap();
+    assert_eq!(link.value("{}").unwrap_err().reason(), Kind::BadButton);
+}
+
+#[test]
+fn every_style_is_named() {
+    let names: Vec<&str> = Style::ALL.iter().map(|style| style.name()).collect();
+    assert_eq!(names, ["primary", "secondary", "danger"]);
+    assert_eq!(Style::default(), Style::Secondary);
+}
+
+#[test]
+fn only_slack_discord_and_teams_show_buttons() {
+    let shown: Vec<Vendor> = [
+        Vendor::Slack,
+        Vendor::Discord,
+        Vendor::Teams,
+        Vendor::Matrix,
+        Vendor::Mastodon,
+        Vendor::Ntfy,
+        Vendor::Gotify,
+    ]
+    .into_iter()
+    .filter(|vendor| vendor.shows_buttons())
+    .collect();
+    assert_eq!(shown, [Vendor::Slack, Vendor::Discord, Vendor::Teams]);
+}
+
+#[test]
+fn buttons_are_held_to_what_the_target_shows() {
+    let go = Button::action("Go", "go", Style::Primary).unwrap();
+    let valued = go.clone().value("{}").unwrap();
+    let link = Button::link("Read", "https://example.org").unwrap();
+    assert_eq!(slack().held_buttons(&[]).unwrap(), []);
+    assert_eq!(matrix().held_buttons(&[]).unwrap(), []);
+    assert_eq!(
+        slack()
+            .held_buttons(&[go.clone(), link.clone()])
+            .unwrap()
+            .len(),
+        2
+    );
+    assert_eq!(
+        slack()
+            .held_buttons(std::slice::from_ref(&valued))
+            .unwrap()
+            .len(),
+        1
+    );
+    let refused = [
+        (
+            matrix().held_buttons(std::slice::from_ref(&link)),
+            Kind::Unsupported,
+        ),
+        (discord().held_buttons(&[valued]), Kind::Unsupported),
+        (
+            Target::teams_webhook(secret("https://example.org/hook"))
+                .unwrap()
+                .held_buttons(std::slice::from_ref(&go)),
+            Kind::Unsupported,
+        ),
+        (
+            slack().held_buttons(&[go.clone(), go.clone()]),
+            Kind::BadButton,
+        ),
+        (
+            slack().held_buttons(&vec![link.clone(); MOST_BUTTONS + 1]),
+            Kind::TooManyButtons,
+        ),
+    ];
+    for (held, kind) in refused {
+        assert_eq!(held.unwrap_err().reason(), kind);
+    }
+    let hook = Target::teams_webhook(secret("https://example.org/hook")).unwrap();
+    assert!(hook.held_buttons(&[link]).is_ok());
+    let many = slack().held_buttons(&vec![go; 2]).unwrap_err();
+    assert_eq!(many.reason(), Kind::BadButton);
+}
+
+#[test]
+fn discord_rows_hold_five_buttons() {
+    let buttons: Vec<Button> = (0..6)
+        .map(|at| Button::action("Go", &format!("go{at}"), Style::Danger).unwrap())
+        .chain([Button::link("Read", "https://example.org").unwrap()])
+        .collect();
+    let written = discord_written(&buttons);
+    let rows: serde_json::Value = serde_json::from_str(&written).unwrap();
+    assert_eq!(rows.as_array().unwrap().len(), 2);
+    assert_eq!(rows[0]["components"].as_array().unwrap().len(), 5);
+    assert_eq!(rows[0]["components"][0]["style"], 4);
+    assert_eq!(rows[1]["components"][1]["style"], 5);
+    assert_eq!(rows[1]["components"][1]["url"], "https://example.org");
+    assert!(super::discord(&[]).is_none());
+}
+
+fn discord_written(buttons: &[Button]) -> String {
+    super::discord(buttons).unwrap().compact()
+}
+
+#[test]
+fn a_teams_card_executing_an_action_is_of_version_1_5() {
+    let link = Button::link("Read", "https://example.org").unwrap();
+    let go = Button::action("Go", "go", Style::Primary)
+        .unwrap()
+        .value(r#"{"a":1}"#)
+        .unwrap();
+    let (actions, version) = teams(std::slice::from_ref(&link), "1.0");
+    assert_eq!(version, "1.0");
+    assert!(actions.is_some());
+    let both = [link, go];
+    let (actions, version) = teams(&both, "1.0");
+    assert_eq!(version, EXECUTING_VERSION);
+    let actions: serde_json::Value = serde_json::from_str(&actions.unwrap().compact()).unwrap();
+    assert_eq!(actions[1]["verb"], "go");
+    assert_eq!(actions[1]["data"]["a"], 1);
+    assert_eq!(actions[1]["style"], "positive");
+    assert_eq!(teams(&[], "1.0"), (None, "1.0"));
+}
+
+#[test]
+fn a_slack_button_names_its_value_and_its_style() {
+    let buttons = [
+        Button::action("Go", "go", Style::Secondary)
+            .unwrap()
+            .value(r#"{"a":1}"#)
+            .unwrap(),
+        Button::action("Stop", "stop", Style::Danger).unwrap(),
+    ];
+    let block: serde_json::Value = serde_json::from_str(&slack_written(&buttons)).unwrap();
+    assert_eq!(block["type"], "actions");
+    assert_eq!(block["elements"][0]["value"], r#"{"a":1}"#);
+    assert!(block["elements"][0].get("style").is_none());
+    assert_eq!(block["elements"][1]["style"], "danger");
+    assert!(super::slack(&[]).is_none());
+}
+
+fn slack_written(buttons: &[Button]) -> String {
+    super::slack(buttons).unwrap().compact()
+}

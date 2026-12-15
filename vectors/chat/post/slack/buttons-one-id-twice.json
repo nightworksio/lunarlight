@@ -1,0 +1,20 @@
+{
+  "component": "chat",
+  "case": "post/slack/buttons-one-id-twice",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123ABC"
+    },
+    "post": {
+      "title": "t",
+      "markdown": "x",
+      "buttons": [
+        { "label": "Go", "id": "go" },
+        { "label": "Go again", "id": "go" }
+      ]
+    }
+  },
+  "expect": { "error": "bad_button" }
+}

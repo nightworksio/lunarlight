@@ -1,0 +1,126 @@
+{
+  "component": "chat",
+  "case": "post/slack/too-many-buttons",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123ABC"
+    },
+    "post": {
+      "title": "t",
+      "markdown": "x",
+      "buttons": [
+        {
+          "label": "Notes",
+          "url": "https://example.org/0"
+        },
+        {
+          "label": "Notes",
+          "url": "https://example.org/1"
+        },
+        {
+          "label": "Notes",
+          "url": "https://example.org/2"
+        },
+        {
+          "label": "Notes",
+          "url": "https://example.org/3"
+        },
+        {
+          "label": "Notes",
+          "url": "https://example.org/4"
+        },
+        {
+          "label": "Notes",
+          "url": "https://example.org/5"
+        },
+        {
+          "label": "Notes",
+          "url": "https://example.org/6"
+        },
+        {
+          "label": "Notes",
+          "url": "https://example.org/7"
+        },
+        {
+          "label": "Notes",
+          "url": "https://example.org/8"
+        },
+        {
+          "label": "Notes",
+          "url": "https://example.org/9"
+        },
+        {
+          "label": "Notes",
+          "url": "https://example.org/10"
+        },
+        {
+          "label": "Notes",
+          "url": "https://example.org/11"
+        },
+        {
+          "label": "Notes",
+          "url": "https://example.org/12"
+        },
+        {
+          "label": "Notes",
+          "url": "https://example.org/13"
+        },
+        {
+          "label": "Notes",
+          "url": "https://example.org/14"
+        },
+        {
+          "label": "Notes",
+          "url": "https://example.org/15"
+        },
+        {
+          "label": "Notes",
+          "url": "https://example.org/16"
+        },
+        {
+          "label": "Notes",
+          "url": "https://example.org/17"
+        },
+        {
+          "label": "Notes",
+          "url": "https://example.org/18"
+        },
+        {
+          "label": "Notes",
+          "url": "https://example.org/19"
+        },
+        {
+          "label": "Notes",
+          "url": "https://example.org/20"
+        },
+        {
+          "label": "Notes",
+          "url": "https://example.org/21"
+        },
+        {
+          "label": "Notes",
+          "url": "https://example.org/22"
+        },
+        {
+          "label": "Notes",
+          "url": "https://example.org/23"
+        },
+        {
+          "label": "Notes",
+          "url": "https://example.org/24"
+        },
+        {
+          "label": "Notes",
+          "url": "https://example.org/25"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "error": "too_many_buttons",
+    "count": 26,
+    "most": 25
+  }
+}

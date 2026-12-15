@@ -1,0 +1,21 @@
+{
+  "component": "chat",
+  "case": "post/matrix/buttons-unsupported",
+  "input": {
+    "target": {
+      "vendor": "matrix",
+      "token": "syt_test_token",
+      "base": "https://matrix.example",
+      "place": "!room:matrix.example"
+    },
+    "post": {
+      "title": "t",
+      "markdown": "x",
+      "key": "7c4a8d09-ca37-4f8e-9d1c-6b1f0e2a3b4c",
+      "buttons": [
+        { "label": "Notes", "url": "https://example.org/releases/2.0" }
+      ]
+    }
+  },
+  "expect": { "error": "unsupported" }
+}

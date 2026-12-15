@@ -8,6 +8,7 @@
 use lunarlight_json::New;
 use lunarlight_markdown::chat::{Measure, Message};
 
+use crate::button::{self, Button};
 use crate::mention::Whom;
 
 use crate::answer::MOST_ID_BYTES;
@@ -269,8 +270,8 @@ fn section(text: &str) -> New<'_> {
 }
 
 /// A Slack message: a header of the title, a section of the text, one of
-/// the link and one of the mentions for the first, a section of the text
-/// for a later one, and the
+/// the link, one of the mentions and an `actions` block of the buttons for
+/// the first, a section of the text for a later one, and the
 /// text the notification shows beside them. The links it holds are not
 /// unfurled, so that it shows nothing it does not say
 /// (<https://docs.slack.dev/reference/methods/chat.postMessage/>).
@@ -318,6 +319,9 @@ fn slack(
     if first && !mentioned.is_empty() {
         blocks.push(section(&mentioned));
     }
+    if let Some(actions) = button::slack(&head.buttons).filter(|_| first) {
+        blocks.push(actions);
+    }
     let mut members = Vec::new();
     if let Some((channel, team)) = channel {
         members.push(("channel", New::String(channel)));
@@ -358,9 +362,10 @@ fn slack(
 }
 
 /// A Discord message: an embed of the title, the text, the link, the colour
-/// and the time for the first, with the post's mentions as its content,
-/// the text as content for a later one. Each may ping the users and the
-/// roles the first mentions and no one else, whatever its text holds
+/// and the time for the first, with the post's mentions as its content and
+/// its buttons as its `components`, the text as content for a later one.
+/// Each may ping the users and the roles the first mentions and no one
+/// else, whatever its text holds
 /// (<https://discord.com/developers/docs/resources/message#allowed-mentions-object>).
 /// A bot's message carries a nonce, so that one sent twice is taken once.
 ///
@@ -416,6 +421,9 @@ fn discord(target: &Target, head: &Head, text: &str, writing: Writing<'_>, first
     if let (Some(name), false) = (opening, bot) {
         members.push(("thread_name", New::String(name)));
     }
+    if let Some(rows) = button::discord(&head.buttons).filter(|_| first) {
+        members.push(("components", rows));
+    }
     if let (Some(name), true) = (opening, bot) {
         let message = New::Object(members).compact();
         let minutes = target.archive.map(|after| after.minutes().to_string());
@@ -449,10 +457,10 @@ fn block(text: &str) -> New<'_> {
 }
 
 /// A Teams message: one Adaptive Card of the title, large and bold, the
-/// text, the link and the mentions for the first, of the text for a later
-/// one, in the message activity a Workflows webhook takes. A mention is
-/// `<at>` and its name in the card's text, and an entity naming whom it
-/// pings (<https://learn.microsoft.com/en-us/microsoftteams/platform/task-modules-and-cards/cards/cards-format#mention-support-within-adaptive-cards>).
+/// text, the link and the mentions, with the buttons as its actions, for
+/// the first, of the text for a later one, in the message activity a
+/// Workflows webhook takes. A mention is `<at>` and its name in the card's
+/// text, and an entity naming whom it pings (<https://learn.microsoft.com/en-us/microsoftteams/platform/task-modules-and-cards/cards/cards-format#mention-support-within-adaptive-cards>).
 fn teams(head: &Head, text: &str, link: Option<&Message>, first: bool) -> String {
     let mut body = Vec::new();
     if first {
@@ -499,11 +507,14 @@ fn teams(head: &Head, text: &str, link: Option<&Message>, first: bool) -> String
         body.push(block(&mentioned));
     }
     let entities = if mentions { entities } else { Vec::new() };
+    let none: &[Button] = &[];
+    let buttons = if first { head.buttons.as_slice() } else { none };
+    let (actions, version) = button::teams(buttons, CARD_VERSION);
     New::Object(vec![
         ("type", New::String("message")),
         (
             "attachments",
-            New::Array(vec![card(body, None, entities, CARD_VERSION)]),
+            New::Array(vec![card(body, actions, entities, version)]),
         ),
     ])
     .compact()

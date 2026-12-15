@@ -1,0 +1,18 @@
+{
+  "component": "chat",
+  "case": "post/teams/buttons-webhook-action-unsupported",
+  "input": {
+    "target": {
+      "vendor": "teams",
+      "webhook": "https://example.webhook.office.com/workflows/abc"
+    },
+    "post": {
+      "title": "t",
+      "markdown": "x",
+      "buttons": [
+        { "label": "Subscribe", "id": "subscribe" }
+      ]
+    }
+  },
+  "expect": { "error": "unsupported" }
+}

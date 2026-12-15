@@ -68,3 +68,15 @@ fn a_colour_a_time_and_a_key_are_kept() {
     assert_eq!(post.at(), Some(at));
     assert_eq!(post.idempotency_key(), Some(&key));
 }
+
+#[test]
+fn buttons_are_kept_in_the_order_given() {
+    let read = crate::Button::link("Read", "https://example.org").unwrap();
+    let go = crate::Button::action("Go", "go", crate::Style::Primary).unwrap();
+    let post = Post::new("t", "x")
+        .unwrap()
+        .button(read.clone())
+        .button(go.clone());
+    assert_eq!(post.buttons(), [read, go]);
+    assert_eq!(Post::new("t", "x").unwrap().buttons(), []);
+}

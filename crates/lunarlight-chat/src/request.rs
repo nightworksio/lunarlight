@@ -81,7 +81,11 @@ impl Target {
                         waited(url).and(format!("&thread_id={}", segment(thread)))
                     }
                     // Discord answers with the message, and its id, only
-                    // where it is asked to wait for it.
+                    // where it is asked to wait for it, and shows its
+                    // buttons only where it is asked to.
+                    (Vendor::Discord, None) if first && !thread.head.buttons.is_empty() => {
+                        waited(url).and("&with_components=true")
+                    }
                     (Vendor::Discord, None) => waited(url),
                     _ => led(url.expose(), LED),
                 };

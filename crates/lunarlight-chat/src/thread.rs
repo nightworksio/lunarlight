@@ -7,6 +7,7 @@ use lunarlight_http::IdempotencyKey;
 use lunarlight_markdown::chat::{Measure, Message, Part};
 use unicode_segmentation::UnicodeSegmentation;
 
+use crate::button::Button;
 use crate::error::{Error, Kind};
 use crate::mention::{self, Mention};
 use crate::post::Post;
@@ -48,6 +49,8 @@ pub(crate) struct Head {
     /// The name of the thread the first message opens, where the target
     /// is a Discord forum.
     pub(crate) thread: Option<String>,
+    /// The buttons the first message carries, each held to the vendor.
+    pub(crate) buttons: Vec<Button>,
 }
 
 /// The text of one message in the vendor's markup, and its HTML where the
@@ -212,10 +215,14 @@ impl Target {
     /// grapheme of its title beside its `…`; [`Kind::TooManyParts`] where
     /// the text takes more messages than the limits allow;
     /// [`Kind::BadMention`] and [`Kind::TooManyMentions`] where a mention
-    /// is not one the vendor writes, or there are more than it takes.
+    /// is not one the vendor writes, or there are more than it takes;
+    /// [`Kind::Unsupported`], [`Kind::TooManyButtons`] and
+    /// [`Kind::BadButton`] where the post's buttons are not ones the target
+    /// shows.
     pub fn cut(&self, post: &Post) -> Result<Thread, Error> {
         let vendor = self.vendor;
         let mentions = mention::held(post.mentions(), vendor)?;
+        let buttons = self.held_buttons(post.buttons())?;
         let profile = vendor.profile().limits(self.limits.markdown_limits());
         let most = self.limits.most_title().unwrap_or_else(|| vendor.title());
         let plain = shortened(post.title(), most, vendor.measure())
@@ -258,6 +265,7 @@ impl Target {
             mentions,
             marker: marker.map(ToOwned::to_owned),
             thread,
+            buttons,
         };
         let key = post.idempotency_key().cloned();
         // One message alone keeps the room its `…` takes, and anything after

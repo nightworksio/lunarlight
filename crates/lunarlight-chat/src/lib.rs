@@ -112,6 +112,10 @@ mod write;
 pub use act::{Act, Pins};
 pub use answer::{MOST_ANSWER_BYTES, MOST_CODE, MOST_ID_BYTES, MOST_NEEDED_BYTES, Posted};
 pub use bot::{Cloud, MOST_TEAMS_BOT_BYTES};
+pub use button::{
+    Button, MOST_BUTTON_ID_BYTES, MOST_BUTTON_LABEL_CHARS, MOST_BUTTON_URL_CHARS,
+    MOST_BUTTON_VALUE_CHARS, MOST_BUTTONS, Style,
+};
 pub use error::{Error, Kind};
 pub use history::{
     Account, Cursor, Found, MARKING, MOST_MARKER_BYTES, MOST_MARKING_BYTES, MOST_PAGE_BYTES,

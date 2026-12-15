@@ -5,12 +5,15 @@
 //! whether it mentions its vendor's people and groups, and one more named
 //! by its link, and whether the target cuts it to one message; the second
 //! how far its limits are lowered, and the third the status of an answer;
-//! the rest is the title, the Markdown, the link and the answer's body,
-//! parted by NUL. A post is cut into at least one message, one alone where
-//! the target says so, and no more than its limits allow, or refused for a
-//! piece that is never cut, for its count, for its Markdown or for a
-//! mention. Discord's and Matrix's first message pings exactly whom the
-//! post names, and every later one no one. Every message's
+//! the rest is the title, the Markdown, the link, the answer's body and a
+//! button's label, parted by NUL; a post given a label carries a link and
+//! an action labelled by it. A post is cut into at least one message, one
+//! alone where the target says so, and no more than its limits allow, or
+//! refused for a piece that is never cut, for its count, for its Markdown,
+//! for a mention, or for buttons its target does not show. Its first
+//! message carries every button it was given. Discord's and Matrix's first
+//! message pings exactly whom the post names, and every later one no one.
+//! Every message's
 //! request is written, its body JSON within the vendor's bound of a whole
 //! message, and each section of Slack, each embed and content of Discord,
 //! within theirs; a Teams bot's counted as UTF-16, as it is bounded. An
@@ -21,9 +24,9 @@
 
 use libfuzzer_sys::fuzz_target;
 use lunarlight_chat::{
-    Kind, Limits, MOST_CODE, MOST_DISCORD_CONTENT_CHARS, MOST_DISCORD_DESCRIPTION_CHARS,
+    Button, Kind, Limits, MOST_CODE, MOST_DISCORD_CONTENT_CHARS, MOST_DISCORD_DESCRIPTION_CHARS,
     MOST_DISCORD_TITLE_CHARS, MOST_ID_BYTES, MOST_SLACK_BLOCKS, MOST_SLACK_SECTION_CHARS, Mention,
-    Post, Posted, Statuses, Target, Vendor,
+    Post, Posted, Statuses, Style, Target, Vendor,
 };
 use lunarlight_http::{Headers, IdempotencyKey, Response};
 use lunarlight_secret::Secret;
@@ -113,6 +116,7 @@ fuzz_target!(|data: &[u8]| {
         pieces.next().unwrap_or_default(),
     );
     let (link, body) = (pieces.next(), pieces.next().unwrap_or_default());
+    let label = pieces.next();
     let targets = targets();
     let target = targets[usize::from(choice % TARGETS)].clone();
     let bot = choice % TARGETS == TEAMS_BOT;
@@ -142,6 +146,17 @@ fuzz_target!(|data: &[u8]| {
             Some(link) if choice & 0x40 != 0 => post.clone().link(link).unwrap_or(post),
             _ => post,
         };
+        let buttons: Vec<Button> = label
+            .into_iter()
+            .flat_map(|label| {
+                [
+                    Button::link(label, "https://example.org/b"),
+                    Button::action(label, "go", Style::Primary),
+                ]
+            })
+            .filter_map(Result::ok)
+            .collect();
+        let post = buttons.iter().cloned().fold(post, Post::button);
         let post = if choice & 0x80 != 0 {
             post.key(&IdempotencyKey::new("fuzz-key").expect("a key"))
         } else {
@@ -204,6 +219,30 @@ fuzz_target!(|data: &[u8]| {
                         };
                         assert!(size <= most, "{size} > {most}");
                     }
+                    // The first message carries every button, and no
+                    // other message any.
+                    let carried = match vendor {
+                        Vendor::Slack => sent["blocks"]
+                            .as_array()
+                            .expect("blocks")
+                            .iter()
+                            .filter(|block| block["type"] == "actions")
+                            .map(|block| block["elements"].as_array().map_or(0, Vec::len))
+                            .sum(),
+                        Vendor::Discord => sent["components"]
+                            .as_array()
+                            .or_else(|| sent["message"]["components"].as_array())
+                            .into_iter()
+                            .flatten()
+                            .map(|row| row["components"].as_array().map_or(0, Vec::len))
+                            .sum(),
+                        Vendor::Teams => sent["attachments"][0]["content"]["actions"]
+                            .as_array()
+                            .map_or(0, Vec::len),
+                        _ => 0,
+                    };
+                    let expected = if index == 0 { buttons.len() } else { 0 };
+                    assert_eq!(carried, expected);
                     match vendor {
                         Vendor::Slack => {
                             // A section holds the text or the link, each within
@@ -266,7 +305,9 @@ fuzz_target!(|data: &[u8]| {
                             | Kind::Markdown
                             | Kind::BadMention
                             | Kind::TooManyMentions
-                    ),
+                    ) || (error.reason() == Kind::Unsupported
+                        && !buttons.is_empty()
+                        && (!vendor.shows_buttons() || vendor == Vendor::Teams)),
                     "{error:?}"
                 );
             }

@@ -1,0 +1,26 @@
+{
+  "component": "chat",
+  "case": "post/discord/buttons-value-unsupported",
+  "input": {
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177531",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)"
+    },
+    "post": {
+      "title": "t",
+      "markdown": "x",
+      "buttons": [
+        {
+          "label": "Subscribe",
+          "id": "subscribe",
+          "value": "{\"project\":\"widget\"}"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

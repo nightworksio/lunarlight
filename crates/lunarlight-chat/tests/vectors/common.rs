@@ -2,15 +2,22 @@
 //! `post` it says, and a request written as a vector expects it.
 //!
 //! A `target` and a `post` are read here as the head of `vectors.rs` says
-//! them, for every module that answers a kind or a call. A `target` may
-//! also have `forum`, whether a Discord target posts into a forum, each
-//! post a thread of its own, and `archive_after`, `hour`, `day`,
-//! `three_days` or `week`, how long a thread a Discord bot opens is left
-//! before it is archived.
+//! them, for every module that answers a kind or a call.
+//!
+//! A `target` may also have:
+//! - `forum`: whether a Discord target posts into a forum, each post a
+//!   thread of its own;
+//! - `archive_after`: `hour`, `day`, `three_days` or `week`, how long a
+//!   thread a Discord bot opens is left before it is archived.
+//!
+//! A `post` may also have:
+//! - `buttons`: each `{ "label", "url" }`, a link, or `{ "label", "id" }`,
+//!   an action, with `style`, `primary`, `secondary` (where it is left
+//!   out) or `danger`, and `value`, a JSON object written as text.
 
 use jiff::Timestamp;
 use lunarlight_chat::{
-    ArchiveAfter, Error, Limits, Mention, Post, Statuses, Target, Vendor, Visibility,
+    ArchiveAfter, Button, Error, Limits, Mention, Post, Statuses, Style, Target, Vendor, Visibility,
 };
 use lunarlight_http::{Headers, IdempotencyKey, Request, Response};
 use lunarlight_secret::Secret;
@@ -83,6 +90,40 @@ pub(crate) struct Said {
     marker: Option<String>,
     #[serde(default)]
     mentions: Vec<Named>,
+    #[serde(default)]
+    buttons: Vec<Pressed>,
+}
+
+/// A button a `post` carries: a link with `url`, or an action with `id`,
+/// `style` and perhaps `value`.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Pressed {
+    label: String,
+    url: Option<String>,
+    id: Option<String>,
+    style: Option<String>,
+    value: Option<String>,
+}
+
+/// The button `pressed` names.
+pub(crate) fn button(pressed: &Pressed) -> Result<Button, Error> {
+    let button = match (&pressed.url, &pressed.id) {
+        (Some(url), None) => Button::link(&pressed.label, url)?,
+        (None, Some(id)) => {
+            let name = pressed.style.as_deref().unwrap_or("secondary");
+            let style = Style::ALL
+                .into_iter()
+                .find(|style| style.name() == name)
+                .unwrap_or_else(|| panic!("no style {name}"));
+            Button::action(&pressed.label, id, style)?
+        }
+        _ => panic!("a button names a url or an id"),
+    };
+    match &pressed.value {
+        Some(value) => button.value(value),
+        None => Ok(button),
+    }
 }
 
 /// The vendor `name` names.
@@ -253,6 +294,9 @@ pub(crate) fn post(said: &Said) -> Result<Post, Error> {
             Some(name) => mention.named(name),
             None => mention,
         });
+    }
+    for pressed in &said.buttons {
+        post = post.button(button(pressed)?);
     }
     Ok(post)
 }

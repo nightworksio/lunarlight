@@ -3,6 +3,7 @@
 use jiff::Timestamp;
 use lunarlight_http::IdempotencyKey;
 
+use crate::button::Button;
 use crate::error::{Error, Kind};
 use crate::mention::Mention;
 
@@ -36,6 +37,7 @@ pub struct Post {
     key: Option<IdempotencyKey>,
     mentions: Vec<Mention>,
     marker: Option<String>,
+    buttons: Vec<Button>,
 }
 
 impl Post {
@@ -63,6 +65,7 @@ impl Post {
             key: None,
             mentions: Vec::new(),
             marker: None,
+            buttons: Vec::new(),
         })
     }
 
@@ -132,6 +135,24 @@ impl Post {
     pub fn mention(mut self, mention: Mention) -> Self {
         self.mentions.push(mention);
         self
+    }
+
+    /// The same post, its first message carrying `button` after those
+    /// given before it, where the vendor shows buttons: Slack in an
+    /// `actions` block, Discord in rows of five, Teams as its card's
+    /// actions. A post carrying one to a vendor that shows none is refused
+    /// when it is cut, rather than posted without it; see
+    /// [`Vendor::shows_buttons`](crate::Vendor::shows_buttons).
+    #[must_use]
+    pub fn button(mut self, button: Button) -> Self {
+        self.buttons.push(button);
+        self
+    }
+
+    /// The buttons its first message carries, in the order they were given.
+    #[must_use]
+    pub fn buttons(&self) -> &[Button] {
+        &self.buttons
     }
 
     /// The same post, carrying `marker` where the target can read it back
