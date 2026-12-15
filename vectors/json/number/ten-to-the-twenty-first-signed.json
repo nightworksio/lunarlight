@@ -1,0 +1,10 @@
+{
+  "component": "json",
+  "case": "number/ten-to-the-twenty-first-signed",
+  "input": {
+    "bits": "c44b1ae4d6e2ef50"
+  },
+  "expect": {
+    "ok": "-1e+21"
+  }
+}

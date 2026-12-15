@@ -1,0 +1,10 @@
+{
+  "component": "json",
+  "case": "number/the-largest-double",
+  "input": {
+    "bits": "7fefffffffffffff"
+  },
+  "expect": {
+    "ok": "1.7976931348623157e+308"
+  }
+}

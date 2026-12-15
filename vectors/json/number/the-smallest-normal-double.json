@@ -1,0 +1,10 @@
+{
+  "component": "json",
+  "case": "number/the-smallest-normal-double",
+  "input": {
+    "bits": "0010000000000000"
+  },
+  "expect": {
+    "ok": "2.2250738585072014e-308"
+  }
+}

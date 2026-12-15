@@ -1,0 +1,10 @@
+{
+  "component": "json",
+  "case": "number/a-fraction-signed",
+  "input": {
+    "bits": "c004000000000000"
+  },
+  "expect": {
+    "ok": "-2.5"
+  }
+}

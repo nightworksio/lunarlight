@@ -1,0 +1,10 @@
+{
+  "component": "json",
+  "case": "number/a-tenth",
+  "input": {
+    "bits": "3fb999999999999a"
+  },
+  "expect": {
+    "ok": "0.1"
+  }
+}

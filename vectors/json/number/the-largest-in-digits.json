@@ -1,0 +1,10 @@
+{
+  "component": "json",
+  "case": "number/the-largest-in-digits",
+  "input": {
+    "bits": "441ac53a7e04bcda"
+  },
+  "expect": {
+    "ok": "123456789012345680000"
+  }
+}

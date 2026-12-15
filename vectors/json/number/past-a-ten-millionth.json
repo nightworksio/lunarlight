@@ -1,0 +1,10 @@
+{
+  "component": "json",
+  "case": "number/past-a-ten-millionth",
+  "input": {
+    "bits": "3e8421f5f40d8376"
+  },
+  "expect": {
+    "ok": "1.5e-7"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "json",
+  "case": "number/infinite-below",
+  "input": {
+    "bits": "fff0000000000000"
+  },
+  "expect": {
+    "ok": null
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "json",
+  "case": "number/ten-to-the-twentieth",
+  "input": {
+    "bits": "4415af1d78b58c40"
+  },
+  "expect": {
+    "ok": "100000000000000000000"
+  }
+}
