@@ -1,0 +1,33 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-create-variable-masked-and-protected",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "create_variable_with": {
+        "name": "TOKEN",
+        "value": "t",
+        "masked": true,
+        "protected": true
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/variables",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge",
+        "Content-Type: application/json"
+      ],
+      "body": {
+        "key": "TOKEN",
+        "value": "t",
+        "masked": true,
+        "raw": false,
+        "protected": true
+      }
+    }
+  }
+}

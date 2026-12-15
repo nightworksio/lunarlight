@@ -1,0 +1,17 @@
+{
+  "component": "forge",
+  "case": "request/github-create-variable-masked",
+  "input": {
+    "forge": "github",
+    "call": {
+      "create_variable_with": {
+        "name": "A",
+        "value": "b",
+        "masked": true
+      }
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

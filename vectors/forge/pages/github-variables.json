@@ -31,7 +31,7 @@
       ],
       "whole": true,
       "asked": [
-        "https://api.github.com/repos/acme/app/actions/variables?per_page=100"
+        "https://api.github.com/repos/acme/app/actions/variables?per_page=30"
       ]
     }
   }

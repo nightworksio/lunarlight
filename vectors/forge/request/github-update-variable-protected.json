@@ -1,0 +1,17 @@
+{
+  "component": "forge",
+  "case": "request/github-update-variable-protected",
+  "input": {
+    "forge": "github",
+    "call": {
+      "update_variable_with": {
+        "name": "A",
+        "value": "b",
+        "protected": true
+      }
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

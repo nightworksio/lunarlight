@@ -1,0 +1,31 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-update-variable-raw",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "update_variable_with": {
+        "name": "TOKEN",
+        "value": "u",
+        "raw": true
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "PUT",
+      "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/variables/TOKEN",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge",
+        "Content-Type: application/json"
+      ],
+      "body": {
+        "value": "u",
+        "masked": false,
+        "raw": true,
+        "protected": false
+      }
+    }
+  }
+}
