@@ -236,6 +236,12 @@ fn a_change_is_refused_before_it_is_sent_where_it_names_nothing_to_write() {
     assert!(Change::new("m").is_empty());
     assert!(!one().is_empty());
     assert_eq!(one().message(), "Keep it");
+    let named = Change::new("m")
+        .create("b", "1")
+        .update("a/c", "2", Revision::new("r"))
+        .delete("d", Revision::new("s"));
+    assert_eq!(named.paths().collect::<Vec<_>>(), ["b", "a/c", "d"]);
+    assert_eq!(Change::new("m").paths().count(), 0);
 }
 
 #[test]

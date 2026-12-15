@@ -274,6 +274,13 @@ impl Change {
     pub fn is_empty(&self) -> bool {
         self.files.is_empty()
     }
+
+    /// The path of each file it writes, in the order each was named: for a
+    /// caller that keeps some of a branch's paths for its own, to know a
+    /// change keeps out of them.
+    pub fn paths(&self) -> impl Iterator<Item = &str> {
+        self.files.iter().map(Changed::path)
+    }
 }
 
 /// What a change came to: the commit it made on the branch.
