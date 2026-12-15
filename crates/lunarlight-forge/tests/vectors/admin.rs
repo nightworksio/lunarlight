@@ -53,12 +53,12 @@
 //!   "github_owned", "verified", "patterns" }`.
 //! - `ordered_repositories` `{ "organization", "user", "subgroups", "order"
 //!   }`, `order` the name of `RepositoryOrder`, each repository written as
-//!   `repositories` writes one, with `template`, `language` and `pushed`
-//!   beside; `custom_properties` `{ "organization", "user" }`, each written
-//!   `{ "id", "name", "path", "properties" }`, `properties` a list of `{
-//!   "name", "values" }`; `relisted_repositories` `{ "organization",
-//!   "user", "validators" }`, the owner's repositories asked again by
-//!   `validators` as `relisted` asks a listing, each written by its path.
+//!   `repositories` writes one; `custom_properties` `{ "organization",
+//!   "user" }`, each written `{ "id", "name", "path", "properties" }`,
+//!   `properties` a list of `{ "name", "values" }`; `relisted_repositories`
+//!   `{ "organization", "user", "validators" }`, the owner's repositories
+//!   asked again by `validators` as `relisted` asks a listing, each written
+//!   by its path.
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
@@ -348,7 +348,7 @@ fn owners(repository: &Repository, name: &str, value: &Json) -> Option<Result<Ma
                 } else {
                     held
                 };
-                listed(held.ordered(order(&ordered.order))?, held_repository)
+                listed(held.ordered(order(&ordered.order))?, owned_repository)
             }
             "custom_properties" => {
                 let whose: Whose = input(name, value);
@@ -479,14 +479,6 @@ fn selected(found: &SelectedActions) -> Json {
         "github_owned": found.github_owned(), "verified": found.verified(),
         "patterns": found.patterns(),
     })
-}
-
-fn held_repository(found: &OwnedRepository) -> Json {
-    let mut written = owned_repository(found);
-    written["template"] = json!(found.template());
-    written["language"] = json!(found.language());
-    written["pushed"] = time(found.pushed());
-    written
 }
 
 fn properties(found: &RepositoryProperties) -> Json {

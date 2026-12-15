@@ -266,8 +266,9 @@ pub(crate) fn owned_repository(repository: &OwnedRepository) -> Json {
         "description": repository.description(), "url": repository.url(),
         "visibility": repository.visibility().name(), "archived": repository.archived(),
         "fork": repository.fork(), "default_branch": repository.default_branch(),
-        "topics": repository.topics(), "created": time(repository.created()),
-        "updated": time(repository.updated()),
+        "topics": repository.topics(), "template": repository.template(),
+        "language": repository.language(), "created": time(repository.created()),
+        "updated": time(repository.updated()), "pushed": time(repository.pushed()),
     })
 }
 

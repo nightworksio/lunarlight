@@ -167,9 +167,10 @@
 //!   "repository_id", "ref", "ref_kind", "created" }`; an owner's
 //!   repository: `{ "id", "name", "path", "description", "url",
 //!   "visibility", "archived", "fork", "default_branch", "topics",
-//!   "created", "updated" }`; and an entry of a merge queue: `{
-//!   "number", "state", "said", "position", "queued", "estimate", "by",
-//!   "head", "url" }`, `estimate` in whole seconds and `by` an account.
+//!   "template", "language", "created", "updated", "pushed" }`; and an
+//!   entry of a merge queue: `{ "number", "state", "said", "position",
+//!   "queued", "estimate", "by", "head", "url" }`, `estimate` in whole
+//!   seconds and `by` an account.
 //!
 //! Each of these listings finds its items written whole among the `found`
 //! of `pages/…`. A write that reads only whether the forge did it, a
