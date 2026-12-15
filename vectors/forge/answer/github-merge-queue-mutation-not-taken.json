@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/github-merge-queue-mutation-not-taken",
+  "input": {
+    "forge": "github",
+    "call": {
+      "graphql_takes": "enqueuePullRequest"
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"data\": {\"__type\": {\"fields\": [{\"name\": \"addComment\"}]}}}"
+  },
+  "expect": {
+    "ok": false
+  }
+}

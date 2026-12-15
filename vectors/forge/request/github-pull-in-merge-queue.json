@@ -1,0 +1,30 @@
+{
+  "component": "forge",
+  "case": "request/github-pull-in-merge-queue",
+  "input": {
+    "forge": "github",
+    "call": {
+      "in_merge_queue": 5
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://api.github.com/graphql",
+      "headers": [
+        "Accept: application/vnd.github+json",
+        "X-GitHub-Api-Version: 2022-11-28",
+        "User-Agent: lunarlight-forge",
+        "Content-Type: application/json"
+      ],
+      "body": {
+        "query": "query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { isInMergeQueue } } }",
+        "variables": {
+          "owner": "acme",
+          "name": "app",
+          "number": 5
+        }
+      }
+    }
+  }
+}

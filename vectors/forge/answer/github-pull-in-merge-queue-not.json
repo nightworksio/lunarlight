@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/github-pull-in-merge-queue-not",
+  "input": {
+    "forge": "github",
+    "call": {
+      "in_merge_queue": 5
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"data\": {\"repository\": {\"pullRequest\": {\"isInMergeQueue\": false}}}}"
+  },
+  "expect": {
+    "ok": false
+  }
+}

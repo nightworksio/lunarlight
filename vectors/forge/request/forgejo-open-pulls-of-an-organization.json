@@ -1,0 +1,23 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-open-pulls-of-an-organization",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "open_pulls": {
+        "organization": "acme"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://codeberg.org/api/v1/repos/issues/search?type=pulls&state=open&owner=acme&limit=50",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

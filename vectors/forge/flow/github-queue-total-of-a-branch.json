@@ -1,0 +1,58 @@
+{
+  "component": "forge",
+  "case": "flow/github-queue-total-of-a-branch",
+  "input": {
+    "forge": "github",
+    "call": {
+      "counted_queue": "main"
+    },
+    "answers": [
+      {
+        "headers": [],
+        "status": 200,
+        "body": "{\"data\": {\"repository\": {\"mergeQueue\": {\"entries\": {\"nodes\": [{\"position\": 1, \"state\": \"AWAITING_CHECKS\", \"enqueuedAt\": \"2026-03-01T10:00:00Z\", \"estimatedTimeToMerge\": 600, \"enqueuer\": {\"login\": \"ana\", \"type\": \"User\"}, \"headCommit\": {\"oid\": \"0123456789abcdef0123456789abcdef01234567\"}, \"pullRequest\": {\"number\": 7, \"url\": \"https://github.com/acme/app/pull/7\"}}], \"pageInfo\": {\"hasNextPage\": false, \"endCursor\": null}, \"totalCount\": 1}}}}}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "found": [
+          {
+            "number": 7,
+            "state": "checking",
+            "said": "AWAITING_CHECKS",
+            "position": 1,
+            "queued": "2026-03-01T10:00:00Z",
+            "estimate": 600,
+            "by": {
+              "login": "ana",
+              "bot": false
+            },
+            "head": "0123456789abcdef0123456789abcdef01234567",
+            "url": "https://github.com/acme/app/pull/7",
+            "branch": null
+          }
+        ],
+        "whole": true,
+        "total": 1
+      },
+      "asked": [
+        {
+          "method": "POST",
+          "url": "https://api.github.com/graphql",
+          "body": {
+            "query": "query($owner: String!, $name: String!, $branch: String!, $first: Int!, $after: String) { repository(owner: $owner, name: $name) { mergeQueue(branch: $branch) { entries(first: $first, after: $after) { nodes { position state enqueuedAt estimatedTimeToMerge enqueuer { login type: __typename } headCommit { oid } pullRequest { number url } } pageInfo { hasNextPage endCursor } totalCount } } } }",
+            "variables": {
+              "owner": "acme",
+              "name": "app",
+              "branch": "main",
+              "first": 100,
+              "after": null
+            }
+          }
+        }
+      ]
+    }
+  }
+}

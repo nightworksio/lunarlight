@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-pull-in-merge-queue-is-github-s-alone",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "in_merge_queue": 5
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

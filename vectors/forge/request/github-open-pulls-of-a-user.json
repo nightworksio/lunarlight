@@ -1,0 +1,24 @@
+{
+  "component": "forge",
+  "case": "request/github-open-pulls-of-a-user",
+  "input": {
+    "forge": "github",
+    "call": {
+      "open_pulls": {
+        "user": "ana"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://api.github.com/search/issues?q=is%3Apr+is%3Aopen+user%3Aana&sort=updated&order=desc&per_page=100",
+      "headers": [
+        "Accept: application/vnd.github+json",
+        "X-GitHub-Api-Version: 2022-11-28",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

@@ -1,0 +1,87 @@
+{
+  "component": "forge",
+  "case": "flow/gitlab-open-pulls-of-a-group",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "open_pulls": {
+        "organization": "acme/sub"
+      }
+    },
+    "answers": [
+      {
+        "headers": [
+          [
+            "x-total",
+            "1"
+          ]
+        ],
+        "status": 200,
+        "body": "[{\"iid\": 5, \"project_id\": 70, \"title\": \"Fix the thing\", \"description\": \"Fixes it.\", \"state\": \"opened\", \"web_url\": \"https://gitlab.com/acme/sub/app/-/merge_requests/5\", \"author\": {\"username\": \"ana\", \"id\": 11}, \"draft\": false, \"created_at\": \"2026-01-01T00:00:00Z\", \"updated_at\": \"2026-01-02T00:00:00Z\", \"target_branch\": \"main\", \"source_branch\": \"fix/one\", \"sha\": \"bbb\", \"labels\": [\"bug\"], \"source_project_id\": 70, \"target_project_id\": 70, \"references\": {\"short\": \"!5\", \"relative\": \"app!5\", \"full\": \"acme/sub/app!5\"}}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "found": [
+          {
+            "repository": "acme/sub/app",
+            "repository_id": 70,
+            "pull": {
+              "number": 5,
+              "title": "Fix the thing",
+              "body": "Fixes it.",
+              "state": "open",
+              "draft": false,
+              "author": {
+                "login": "ana",
+                "bot": false,
+                "id": 11
+              },
+              "base": "main",
+              "head": "fix/one",
+              "head_sha": "bbb",
+              "merged_by": null,
+              "labels": [
+                "bug"
+              ],
+              "url": "https://gitlab.com/acme/sub/app/-/merge_requests/5",
+              "created": "2026-01-01T00:00:00Z",
+              "updated": "2026-01-02T00:00:00Z",
+              "merged": null,
+              "closed": null,
+              "node_id": null,
+              "head_repository": null,
+              "source_project": 70,
+              "target_project": 70,
+              "fork": false,
+              "reviewers": [],
+              "milestone": null,
+              "association": null,
+              "mergeable": null,
+              "merge_state": null,
+              "conflicts": null,
+              "auto_merge": null,
+              "head_pipeline": null,
+              "diverged": null,
+              "merge_base": null,
+              "repository_id": 70,
+              "base_visibility": null,
+              "locked": false
+            }
+          }
+        ],
+        "whole": true,
+        "total": 1
+      },
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://gitlab.com/api/v4/groups/acme%2Fsub/merge_requests?state=opened&scope=all&order_by=updated_at&sort=desc&per_page=100",
+          "body": null
+        }
+      ]
+    }
+  }
+}

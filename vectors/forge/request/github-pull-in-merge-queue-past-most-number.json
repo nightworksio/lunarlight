@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "request/github-pull-in-merge-queue-past-most-number",
+  "input": {
+    "forge": "github",
+    "call": {
+      "in_merge_queue": 9007199254740992
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-open-pulls-of-a-user",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "open_pulls": {
+        "user": "ana"
+      }
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

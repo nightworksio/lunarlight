@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "request/github-merge-queue-mutation-blank",
+  "input": {
+    "forge": "github",
+    "call": {
+      "graphql_takes": ""
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

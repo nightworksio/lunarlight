@@ -1,0 +1,23 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-open-pulls-of-a-group",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "open_pulls": {
+        "organization": "acme/sub"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://gitlab.com/api/v4/groups/acme%2Fsub/merge_requests?state=opened&scope=all&order_by=updated_at&sort=desc&per_page=100",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

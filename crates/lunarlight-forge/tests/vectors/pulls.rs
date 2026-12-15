@@ -45,10 +45,19 @@
 //! - `merge_trains` `{}`; `car`: a merge request's number. An entry is
 //!   written as the merge queue's is, with `branch` beside, and `car`
 //!   finds `null` where the merge request is on no train.
+//! - `counted_queue`: a branch's name, its queue listed as `queue` lists
+//!   it; and `open_pulls` `{ "organization", "user" }`, the other left
+//!   out. Each finds what a core `counted` call does, `{ "found", "whole",
+//!   "total" }`, each entry written as `merge_trains` writes one and each
+//!   open pull request `{ "repository", "repository_id", "pull" }`, `pull`
+//!   written as `pull_detailed` writes one.
+//! - `in_merge_queue`: a pull request's number; `graphql_takes`: a
+//!   mutation's name. Each finds `true`, `false`, or `null` where what it
+//!   asks of is not there.
 
 use lunarlight_forge::{
-    Account, Approval, Comment, Error, Flow, LabelEvent, Merge, MergeMethod, Merged, On,
-    PullRequest, PushRecord, QueueEntry, Repository, Review, Step, Update,
+    Account, Approval, Comment, Error, Flow, LabelEvent, Located, Merge, MergeMethod, Merged, On,
+    Owner, PullRequest, PushRecord, QueueEntry, Repository, Review, Step, Update, Visibility,
 };
 use lunarlight_testkit::exchange;
 use serde::Deserialize;
@@ -56,6 +65,7 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value as Json, json};
 
 use crate::call::{Made, acted, got, listed, made, polled};
+use crate::core::counted;
 use crate::item::{pull, time};
 use crate::rest::{queue_entry, which_named};
 
@@ -125,6 +135,23 @@ struct Noded {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Nothing {}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Owning {
+    organization: Option<String>,
+    user: Option<String>,
+}
+
+/// The owner `owning` names, on `repository`'s API.
+fn owner(repository: &Repository, owning: &Owning) -> Result<Owner, Error> {
+    let api = repository.api();
+    match (&owning.organization, &owning.user) {
+        (Some(login), None) => api.organization(login),
+        (None, Some(login)) => api.user(login),
+        _ => panic!("an owner is an organization or a user"),
+    }
+}
 
 /// The flow the call `name` makes of `value` on `repository`, or `None`
 /// where it is none of this family's.
@@ -202,6 +229,23 @@ pub(crate) fn flow(
             repository.merge_trains().map(|list| listed(list, car))
         }
         "car" => repository.car(read(value)).map(|flow| got(flow, car)),
+        "counted_queue" => {
+            let branch: String = read(value);
+            repository.queue(&branch).map(|list| counted(list, car))
+        }
+        "open_pulls" => owner(repository, &read(value))
+            .and_then(|owner| owner.open_pulls())
+            .map(|list| counted(list, located)),
+        "in_merge_queue" => repository
+            .in_merge_queue(read(value))
+            .map(|flow| made(flow, |found: &Option<bool>| json!(found))),
+        "graphql_takes" => {
+            let name: String = read(value);
+            repository
+                .api()
+                .graphql_takes(&name)
+                .map(|flow| made(flow, |found: &Option<bool>| json!(found)))
+        }
         _ => return None,
     })
 }
@@ -270,7 +314,7 @@ fn detailed(found: &PullRequest) -> Json {
         "conflicts": found.conflicts(), "auto_merge": found.auto_merge(),
         "head_pipeline": pipeline, "diverged": found.diverged(),
         "merge_base": found.merge_base(), "repository_id": found.repository_id(),
-        "base_visibility": found.base_visibility().map(|visibility| visibility.name()),
+        "base_visibility": found.base_visibility().map(Visibility::name),
         "locked": found.locked(),
     });
     if let (Some(written), Json::Object(detail)) = (written.as_object_mut(), detail) {
@@ -320,4 +364,11 @@ fn car(entry: &QueueEntry) -> Json {
         written.insert("branch".to_owned(), json!(entry.branch()));
     }
     written
+}
+
+fn located(found: &Located<PullRequest>) -> Json {
+    json!({
+        "repository": found.repository(), "repository_id": found.repository_id(),
+        "pull": detailed(found.item()),
+    })
 }

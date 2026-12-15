@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/github-pull-in-merge-queue-not-there",
+  "input": {
+    "forge": "github",
+    "call": {
+      "in_merge_queue": 5
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"data\": {\"repository\": {\"pullRequest\": null}}, \"errors\": [{\"type\": \"NOT_FOUND\", \"path\": [\"repository\", \"pullRequest\"], \"message\": \"Could not resolve to a PullRequest with the number of 5.\"}]}"
+  },
+  "expect": {
+    "ok": null
+  }
+}

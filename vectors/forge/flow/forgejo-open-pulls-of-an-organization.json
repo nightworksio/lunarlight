@@ -1,0 +1,92 @@
+{
+  "component": "forge",
+  "case": "flow/forgejo-open-pulls-of-an-organization",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "open_pulls": {
+        "organization": "acme"
+      }
+    },
+    "answers": [
+      {
+        "headers": [],
+        "status": 200,
+        "body": "[{\"number\": 5, \"title\": \"Fix the thing\", \"body\": \"Fixes it.\", \"state\": \"open\", \"html_url\": \"https://codeberg.org/acme/app/pulls/5\", \"user\": {\"login\": \"ana\", \"id\": 11}, \"created_at\": \"2026-01-01T00:00:00Z\", \"updated_at\": \"2026-01-02T00:00:00Z\", \"labels\": [{\"name\": \"bug\"}], \"milestone\": null, \"repository\": {\"id\": 9, \"name\": \"app\", \"owner\": \"acme\", \"full_name\": \"acme/app\"}, \"pull_request\": {\"merged\": false, \"merged_at\": null, \"draft\": true, \"html_url\": \"x\"}}]"
+      },
+      {
+        "headers": [],
+        "status": 200,
+        "body": "[]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "found": [
+          {
+            "repository": "acme/app",
+            "repository_id": 9,
+            "pull": {
+              "number": 5,
+              "title": "Fix the thing",
+              "body": "Fixes it.",
+              "state": "open",
+              "draft": true,
+              "author": {
+                "login": "ana",
+                "bot": false,
+                "id": 11
+              },
+              "base": null,
+              "head": null,
+              "head_sha": null,
+              "merged_by": null,
+              "labels": [
+                "bug"
+              ],
+              "url": "https://codeberg.org/acme/app/pulls/5",
+              "created": "2026-01-01T00:00:00Z",
+              "updated": "2026-01-02T00:00:00Z",
+              "merged": null,
+              "closed": null,
+              "node_id": null,
+              "head_repository": null,
+              "source_project": null,
+              "target_project": null,
+              "fork": null,
+              "reviewers": [],
+              "milestone": null,
+              "association": null,
+              "mergeable": null,
+              "merge_state": null,
+              "conflicts": null,
+              "auto_merge": null,
+              "head_pipeline": null,
+              "diverged": null,
+              "merge_base": null,
+              "repository_id": null,
+              "base_visibility": null,
+              "locked": false
+            }
+          }
+        ],
+        "whole": true,
+        "total": null
+      },
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://codeberg.org/api/v1/repos/issues/search?type=pulls&state=open&owner=acme&limit=50",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "https://codeberg.org/api/v1/repos/issues/search?type=pulls&state=open&owner=acme&limit=50&page=2",
+          "body": null
+        }
+      ]
+    }
+  }
+}

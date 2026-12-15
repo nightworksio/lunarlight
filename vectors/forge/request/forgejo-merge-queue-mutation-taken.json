@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-merge-queue-mutation-taken",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "graphql_takes": "enqueuePullRequest"
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

@@ -18,7 +18,7 @@
         "Content-Type: application/json"
       ],
       "body": {
-        "query": "query($owner: String!, $name: String!, $branch: String!, $first: Int!, $after: String) { repository(owner: $owner, name: $name) { mergeQueue(branch: $branch) { entries(first: $first, after: $after) { nodes { position state enqueuedAt estimatedTimeToMerge enqueuer { login type: __typename } headCommit { oid } pullRequest { number url } } pageInfo { hasNextPage endCursor } } } } }",
+        "query": "query($owner: String!, $name: String!, $branch: String!, $first: Int!, $after: String) { repository(owner: $owner, name: $name) { mergeQueue(branch: $branch) { entries(first: $first, after: $after) { nodes { position state enqueuedAt estimatedTimeToMerge enqueuer { login type: __typename } headCommit { oid } pullRequest { number url } } pageInfo { hasNextPage endCursor } totalCount } } } }",
         "variables": {
           "owner": "acme",
           "name": "app",
