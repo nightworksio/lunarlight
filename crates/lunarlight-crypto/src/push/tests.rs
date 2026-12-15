@@ -70,3 +70,27 @@ fn a_coding_is_its_record_size_and_key_id() {
         (16, 18, 4096, 3993)
     );
 }
+
+#[test]
+fn a_coded_body_is_read_from_its_header_and_one_cut_short_is_not() {
+    let mut sealed = vec![7; SALT_LENGTH];
+    sealed.extend_from_slice(&FEWEST_RECORD_BYTES.to_be_bytes());
+    sealed.extend_from_slice(&[2, b'a', b'1', 9, 9]);
+    let read = Coded::read(&sealed).unwrap();
+    let records: &[u8] = &[9, 9];
+    assert_eq!(
+        read,
+        Coded {
+            salt: [7; SALT_LENGTH],
+            coding: Coding::new(FEWEST_RECORD_BYTES, b"a1"),
+            records,
+        }
+    );
+    let header = SALT_LENGTH + 4 + 1 + 2;
+    assert_eq!(Coded::read(&sealed[..header]).unwrap().records, b"");
+    for cut in 0..header {
+        assert_eq!(Coded::read(&sealed[..cut]), None, "cut at {cut}");
+    }
+    sealed[SALT_LENGTH + 3] = 17;
+    assert_eq!(Coded::read(&sealed), None);
+}

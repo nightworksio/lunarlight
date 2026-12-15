@@ -179,5 +179,40 @@ impl<'a> Coding<'a> {
     }
 }
 
+/// A coded body as its header reads (RFC 8188, section 2.1): the salt, the
+/// record size as four bytes big-endian, the length of the key id as one
+/// byte and the key id, then the records. It is read here, beside
+/// [`Coding`], so that every implementation of
+/// [`PushSealer`](crate::PushSealer) reads the same header the same way.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Coded<'a> {
+    /// The salt its keys are derived under.
+    pub salt: [u8; SALT_LENGTH],
+    /// Its record size and the id of its key.
+    pub coding: Coding<'a>,
+    /// The records, each of the record size but the last.
+    pub records: &'a [u8],
+}
+
+impl<'a> Coded<'a> {
+    /// The coded body `sealed`, read from its header: nothing where the
+    /// header is cut short or names a record size below
+    /// [`FEWEST_RECORD_BYTES`]. Whether the records open is the
+    /// implementation's to say.
+    #[must_use]
+    pub fn read(sealed: &'a [u8]) -> Option<Self> {
+        let (salt, rest) = sealed.split_first_chunk::<SALT_LENGTH>()?;
+        let (record_size, rest) = rest.split_first_chunk::<4>()?;
+        let (length, rest) = rest.split_first()?;
+        let (key_id, records) = rest.split_at_checked(usize::from(*length))?;
+        let record_size = u32::from_be_bytes(*record_size);
+        (record_size >= FEWEST_RECORD_BYTES).then_some(Self {
+            salt: *salt,
+            coding: Coding::new(record_size, key_id),
+            records,
+        })
+    }
+}
+
 #[cfg(test)]
 mod tests;
