@@ -185,3 +185,22 @@ fn a_teams_answer_carries_its_buttons_on_its_last_message_alone() {
         .unwrap_err();
     assert_eq!(error.reason(), Kind::BadButton);
 }
+
+#[test]
+fn a_lenient_target_answers_with_a_text_however_it_reads() {
+    let asked = matrix_command();
+    let room =
+        || Target::matrix("https://m.example", secret("hidden"), "!room:example.org").unwrap();
+    let small = || Limits::new().markdown(lunarlight_markdown::Limits::default().bytes(8));
+    let error = room()
+        .limits(small())
+        .answer(asked.reply(), "**Ready** now", Seen::Everyone)
+        .unwrap_err();
+    assert_eq!(error.reason(), Kind::Markdown);
+    let requests = room()
+        .limits(small().lenient())
+        .answer(asked.reply(), "**Ready** now", Seen::Everyone)
+        .unwrap();
+    let body = &bodies(&requests)[0]["body"];
+    assert!(body.as_str().unwrap().contains("Ready") && body.as_str().unwrap().contains('*'));
+}
