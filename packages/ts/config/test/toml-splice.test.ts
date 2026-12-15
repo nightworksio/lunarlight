@@ -84,6 +84,9 @@ describe('a TOML section spliced in', () => {
                 'dark',
             ]),
         ).toBe('["a b"] # c\nk = 1\n["a b".sub]\nj = 2\n');
+        expect(spliced('', ['t'], ' [ s ]\nk = 1\n [  s.x ]\nj = 2\n', ['s'])).toBe(
+            ' [t]\nk = 1\n [  t.x ]\nj = 2\n',
+        );
         expect(spliced('a = 1\n', ['t'], '[t]\r\nk = 1', ['t'])).toBe('a = 1\n\n[t]\r\nk = 1\n');
         expect(spliced('', ['t'], '[s.x]\nk = 1\n[s]\nj = 2\n', ['s'])).toBe(
             '[t.x]\nk = 1\n[t]\nj = 2\n',

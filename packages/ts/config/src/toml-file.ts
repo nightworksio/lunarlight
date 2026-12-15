@@ -6,7 +6,7 @@ import { utf8 } from '@nightworksio/lunarlight-bytes';
 import { ConfigError, placed } from './error.ts';
 import { Limits } from './limits.ts';
 import { indentAt, lineEnd, linesOf, taken } from './lines.ts';
-import { read, Refusal } from './toml-document.ts';
+import { read, Refusal, type Walk } from './toml-document.ts';
 import { dottedKey, TomlValue } from './toml-value.ts';
 import type { Document } from './toml-walk.ts';
 
@@ -449,10 +449,10 @@ export class Toml {
         if (within === undefined) {
             return;
         }
-        const walk = this.#document.walk(path);
-        const index =
-            'found' in walk ? walk.found : 'missing' in walk ? walk.missing : walk.blocked;
-        throw this.#refusal('duplicate_key', index, [...path, ...within]);
+        throw this.#refusal('duplicate_key', reached(this.#document.walk(path)), [
+            ...path,
+            ...within,
+        ]);
     }
 
     /**
@@ -571,21 +571,9 @@ export class Toml {
         for (const [start, stop] of this.#ordered(source, item)) {
             let kept = start;
             for (const [from, to] of names.filter(([at]) => at >= start && at < stop)) {
-                const line = text.lastIndexOf('\n', from - 1) + 1;
-                let written: [number, number];
-                let replaced = named;
-                if (line === table.header) {
-                    const open = line + spaces(text, line);
-                    const count = text.startsWith('[[', open) ? 2 : 1;
-                    written = [open, to + spaces(text, to) + count];
-                    replaced = item ? `[[${named}]]` : `[${named}]`;
-                } else {
-                    const open = line + spaces(text, line);
-                    const brackets = text.startsWith('[[', open) ? 2 : 1;
-                    written = [open + brackets + spaces(text, open + brackets), to];
-                }
-                out += text.slice(kept, Math.max(written[0], kept)) + replaced;
-                kept = Math.max(kept, written[1]);
+                const [cut, resume, replaced] = renamed(text, from, to, table.header, named, item);
+                out += text.slice(kept, Math.max(cut, kept)) + replaced;
+                kept = Math.max(kept, resume);
             }
             out += text.slice(kept, stop);
             if (!out.endsWith('\n')) {
@@ -632,7 +620,7 @@ export class Toml {
         if ('blocked' in walk) {
             throw this.#refusal(walk.mismatch ? 'mismatch' : 'no_path', walk.blocked, path);
         }
-        throw this.#refusal('no_path', 'missing' in walk ? walk.missing : walk.found, path);
+        throw this.#refusal('no_path', reached(walk), path);
     }
 
     /** The refusal of `reason`, at the first character that names the node `index`, about `path`. */
@@ -791,6 +779,42 @@ export class Toml {
         const before = this.#text.slice(this.#document.start, at);
         return before === '' || before.endsWith('\n') ? '' : lineEnd(this.#text);
     }
+}
+
+/**
+ * The node `walk` stops at: the one it found, the table that lacks the key, or the value or array
+ * the path cannot go past.
+ */
+function reached(walk: Walk): number {
+    if ('found' in walk) {
+        return walk.found;
+    }
+    return 'missing' in walk ? walk.missing : walk.blocked;
+}
+
+/**
+ * Where a header's key path to the table taken out, which runs from `from` to `to` in `text`, is
+ * written over, where the text after it resumes, and what is written in its place: for its own
+ * header, the line at `header`, the whole of it, brackets and all, as `[named]`, or `[[named]]`
+ * where it goes as an `item`; for a header within it, the keys alone, as `named`, so that the keys
+ * past them stay.
+ */
+function renamed(
+    text: string,
+    from: number,
+    to: number,
+    header: number | undefined,
+    named: string,
+    item: boolean,
+): [number, number, string] {
+    // The key's own first character is never a line end, so the search may start on it.
+    const line = text.lastIndexOf('\n', from) + 1;
+    const open = line + spaces(text, line);
+    const brackets = text.startsWith('[[', open) ? 2 : 1;
+    if (line === header) {
+        return [open, to + spaces(text, to) + brackets, item ? `[[${named}]]` : `[${named}]`];
+    }
+    return [open + brackets + spaces(text, open + brackets), to, named];
 }
 
 /** How many spaces and tabs `text` holds from `at` on. */
