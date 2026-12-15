@@ -16,7 +16,8 @@
 //! up itself) or `internal_allowed` (anywhere, for a stack that calls its
 //! own services); `hosts`
 //! the only hosts a connection may lead to, or `null` or left out for any;
-//! and `special_use` `refused` or `looked_up`, whether a special-use name
+//! and `special_use`, by the [`name`](SpecialUse::name) of a
+//! [`SpecialUse`], `refused` or `looked_up`, whether a special-use name
 //! such as `printer.local` is refused unasked; and `own` this host's own
 //! addresses, which no connection leads back to however the rest is
 //! judged. Each may be left out for the policy's default: `only`, any
@@ -69,8 +70,8 @@ struct Given {
     outward: Outward,
     #[serde(default)]
     hosts: Option<Vec<String>>,
-    #[serde(default)]
-    special_use: Special,
+    #[serde(default, deserialize_with = "taking")]
+    special_use: SpecialUse,
     #[serde(default)]
     own: Vec<IpAddr>,
 }
@@ -88,13 +89,13 @@ fn leading<'de, D: Deserializer<'de>>(given: D) -> Result<Outward, D::Error> {
     Outward::named(&name).ok_or_else(|| de::Error::custom("no policy lets a connection lead there"))
 }
 
-/// Whether a special-use name is refused or looked up.
-#[derive(Deserialize, Default, Clone, Copy)]
-#[serde(rename_all = "snake_case")]
-enum Special {
-    #[default]
-    Refused,
-    LookedUp,
+/// Whether a special-use name is refused or looked up, read by the name
+/// the crate gives it, which every language spells it with. Left out, it is
+/// the default, as the standard policy's is.
+fn taking<'de, D: Deserializer<'de>>(given: D) -> Result<SpecialUse, D::Error> {
+    let name = String::deserialize(given)?;
+    SpecialUse::named(&name)
+        .ok_or_else(|| de::Error::custom("no policy takes a special-use name so"))
 }
 
 /// A dial as a host writes one.
@@ -151,10 +152,7 @@ impl Egress {
         Ok(Self(lunarlight_egress::Policy {
             outward: given.outward,
             hosts,
-            special_use: match given.special_use {
-                Special::Refused => SpecialUse::Refused,
-                Special::LookedUp => SpecialUse::LookedUp,
-            },
+            special_use: given.special_use,
             own: given.own,
             ..lunarlight_egress::Policy::STANDARD
         }))
@@ -461,6 +459,18 @@ mod tests {
             assert_eq!(Egress::new(&given).unwrap().0.outward, outward);
         }
         assert_eq!(Egress::new("{}").unwrap().0.outward, Outward::Only);
+    }
+
+    #[test]
+    fn a_policy_takes_a_special_use_name_as_the_name_of_a_special_use_says() {
+        for special_use in SpecialUse::ALL {
+            let given = json!({ "special_use": special_use.name() }).to_string();
+            assert_eq!(Egress::new(&given).unwrap().0.special_use, special_use);
+        }
+        assert_eq!(
+            Egress::new("{}").unwrap().0.special_use,
+            lunarlight_egress::Policy::STANDARD.special_use
+        );
     }
 
     #[test]
