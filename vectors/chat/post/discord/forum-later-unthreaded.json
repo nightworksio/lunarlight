@@ -1,0 +1,24 @@
+{
+  "component": "chat",
+  "case": "post/discord/forum-later-unthreaded",
+  "input": {
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177600",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)",
+      "forum": true,
+      "limits": {
+        "first": 10,
+        "rest": 60
+      }
+    },
+    "post": {
+      "title": "t",
+      "markdown": "## Added\n\n- the gate"
+    }
+  },
+  "expect": {
+    "error": "unthreaded"
+  }
+}

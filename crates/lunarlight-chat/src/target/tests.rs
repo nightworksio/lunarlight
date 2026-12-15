@@ -503,3 +503,62 @@ fn every_web_api_call_in_a_team_names_its_workspace() {
         "https://slack.com/api/conversations.history?channel=C0123&limit=100&include_all_metadata=true&team_id=T0123ABCD"
     );
 }
+
+#[test]
+fn a_forum_is_discord_s_alone_and_never_a_webhook_s_thread() {
+    let bot = Target::discord_forum(secret("t"), "222").unwrap();
+    assert!(bot.is_forum());
+    assert!(!Target::discord(secret("t"), "222").unwrap().is_forum());
+    let hook = Target::discord_webhook(secret("https://discord.com/api/webhooks/1/x?wait=false"))
+        .unwrap()
+        .forum()
+        .unwrap();
+    assert!(hook.is_forum() && hook.is_webhook());
+    for refused in [
+        Target::discord_webhook(secret("https://discord.com/api/webhooks/1/x?thread_id=2"))
+            .unwrap()
+            .forum(),
+        Target::discord_webhook(secret(
+            "https://discord.com/api/webhooks/1/x?a=1&thread_id=2",
+        ))
+        .unwrap()
+        .forum(),
+        Target::slack(secret("t"), "C0123").unwrap().forum(),
+        Target::slack_webhook(secret("https://hooks.slack.com/services/T/B/x"))
+            .unwrap()
+            .forum(),
+    ] {
+        assert_eq!(refused.unwrap_err().reason(), Kind::Unsupported);
+    }
+    assert_eq!(
+        Target::discord_forum(secret("t"), "x")
+            .unwrap_err()
+            .reason(),
+        Kind::BadPlace
+    );
+}
+
+#[test]
+fn a_thread_is_archived_after_what_a_discord_bot_says() {
+    let minutes: Vec<u32> = ArchiveAfter::ALL
+        .iter()
+        .map(|after| after.minutes())
+        .collect();
+    assert_eq!(minutes, [60, 1_440, 4_320, 10_080]);
+    let names: Vec<&str> = ArchiveAfter::ALL.iter().map(|after| after.name()).collect();
+    assert_eq!(names, ["hour", "day", "three_days", "week"]);
+    let bot = Target::discord(secret("t"), "222").unwrap();
+    assert_eq!(bot.archived_after(), None);
+    let bot = bot.archive_after(ArchiveAfter::Week).unwrap();
+    assert_eq!(bot.archived_after(), Some(ArchiveAfter::Week));
+    for refused in [
+        Target::discord_webhook(secret("https://discord.com/api/webhooks/1/x"))
+            .unwrap()
+            .archive_after(ArchiveAfter::Hour),
+        Target::slack(secret("t"), "C0123")
+            .unwrap()
+            .archive_after(ArchiveAfter::Hour),
+    ] {
+        assert_eq!(refused.unwrap_err().reason(), Kind::Unsupported);
+    }
+}

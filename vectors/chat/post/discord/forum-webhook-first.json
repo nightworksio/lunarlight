@@ -1,0 +1,64 @@
+{
+  "component": "chat",
+  "case": "post/discord/forum-webhook-first",
+  "input": {
+    "target": {
+      "vendor": "discord",
+      "webhook": "https://discord.com/api/webhooks/1566184281406177531/abcdefghijklmnopqrstuvwxyz",
+      "forum": true,
+      "limits": {
+        "first": 10,
+        "rest": 60
+      }
+    },
+    "post": {
+      "title": "A forum post whose title is longer than the hundred characters a Discord thread's name holds, so it is cut",
+      "markdown": "## Added\n\n- the gate",
+      "key": "7c4a8d09-ca37-4f8e-9d1c-6b1f0e2a3b4c"
+    },
+    "posted": [
+      "1566200000000000030"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "requests": [
+        {
+          "body": {
+            "allowed_mentions": {
+              "parse": []
+            },
+            "embeds": [
+              {
+                "description": "## Added",
+                "title": "A forum post whose title is longer than the hundred characters a Discord thread's name holds, so it is cut"
+              }
+            ],
+            "thread_name": "A forum post whose title is longer than the hundred characters a Discord thread's name holds, so it…"
+          },
+          "headers": [
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "method": "POST",
+          "repeatable": false,
+          "url": "https://discord.com/api/webhooks/1566184281406177531/abcdefghijklmnopqrstuvwxyz?wait=true"
+        },
+        {
+          "body": {
+            "allowed_mentions": {
+              "parse": []
+            },
+            "content": "- the gate"
+          },
+          "headers": [
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "method": "POST",
+          "repeatable": false,
+          "url": "https://discord.com/api/webhooks/1566184281406177531/abcdefghijklmnopqrstuvwxyz?wait=true&thread_id=1566200000000000030"
+        }
+      ],
+      "title": "A forum post whose title is longer than the hundred characters a Discord thread's name holds, so it is cut"
+    }
+  }
+}

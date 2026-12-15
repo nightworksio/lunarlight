@@ -214,6 +214,51 @@ impl Default for Statuses {
     }
 }
 
+/// How long a Discord thread is left without a message before Discord
+/// archives it, out of sight in the channel's list until someone writes in
+/// it again: one of the four durations Discord takes
+/// (<https://discord.com/developers/docs/resources/channel#start-thread-in-forum-or-media-channel>,
+/// `auto_archive_duration`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum ArchiveAfter {
+    /// An hour.
+    Hour,
+    /// A day.
+    Day,
+    /// Three days.
+    ThreeDays,
+    /// A week.
+    Week,
+}
+
+impl ArchiveAfter {
+    /// Every duration, from the shortest.
+    pub const ALL: [Self; 4] = [Self::Hour, Self::Day, Self::ThreeDays, Self::Week];
+
+    /// The duration's name, in `snake_case`, as a vector writes it.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Hour => "hour",
+            Self::Day => "day",
+            Self::ThreeDays => "three_days",
+            Self::Week => "week",
+        }
+    }
+
+    /// The duration in minutes, as Discord takes it.
+    #[must_use]
+    pub const fn minutes(self) -> u32 {
+        match self {
+            Self::Hour => 60,
+            Self::Day => 1_440,
+            Self::ThreeDays => 4_320,
+            Self::Week => 10_080,
+        }
+    }
+}
+
 /// Where a post is said: a vendor, the way it is reached, the credential
 /// that reaches it, and the limits each message is held to.
 ///
@@ -232,6 +277,10 @@ pub struct Target {
     /// Whether it posts into a Discord forum, where each post opens a
     /// thread of its own and every message after the first is in it.
     pub(crate) forum: bool,
+    /// How long a thread a Discord bot opens is left before it is
+    /// archived, where the caller says; the channel's own default where
+    /// not.
+    pub(crate) archive: Option<ArchiveAfter>,
     /// The Slack workspace every Web API call names, where the app is
     /// installed across an organization.
     pub(crate) team: Option<String>,
@@ -250,6 +299,7 @@ impl Target {
             marking: crate::history::MARKING.to_owned(),
             single: false,
             forum: false,
+            archive: None,
             team: None,
         }
     }
@@ -336,6 +386,19 @@ impl Target {
     /// digits; [`Kind::BadToken`] as [`slack`](Self::slack).
     pub fn discord(token: Secret<String>, channel: &str) -> Result<Self, Error> {
         Self::api(Vendor::Discord, DISCORD_API, token, channel, snowflake)
+    }
+
+    /// The Discord forum `forum`, posted to as the bot whose token is
+    /// `token`: each post opens a thread of its own in the forum, named by
+    /// its title, and every message after the first is posted in it
+    /// (<https://discord.com/developers/docs/resources/channel#start-thread-in-forum-or-media-channel>).
+    /// It is [`discord`](Self::discord) made [`forum`](Self::forum).
+    ///
+    /// # Errors
+    ///
+    /// As [`discord`](Self::discord).
+    pub fn discord_forum(token: Secret<String>, forum: &str) -> Result<Self, Error> {
+        Self::discord(token, forum)?.forum()
     }
 
     /// A Teams Workflows webhook at `url`, as the workflow's trigger "When
@@ -522,6 +585,70 @@ impl Target {
             },
         };
         Ok(Self { way, ..self })
+    }
+
+    /// The same Discord target, posting into a forum, where each post is a
+    /// thread of its own: a bot's first message opens it, named by the
+    /// post's title, and a webhook's first message names it as
+    /// `thread_name`
+    /// (<https://discord.com/developers/docs/resources/webhook#execute-webhook>).
+    /// Discord names the thread by the id of the message that opens it, so
+    /// every message after the first is posted in the thread the first
+    /// message's id names. The name is the title as it reads, shortened to
+    /// [`MOST_DISCORD_THREAD_NAME_CHARS`](crate::MOST_DISCORD_THREAD_NAME_CHARS)
+    /// between graphemes and ended with `…` where it was cut.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Unsupported`] for a target that is not Discord's, and for a
+    /// Discord webhook whose URL names a thread as `thread_id`, which posts
+    /// into that thread and opens none.
+    pub fn forum(self) -> Result<Self, Error> {
+        let threaded = match &self.way {
+            Way::Webhook { url } => url.expose().split_once('?').is_some_and(|(_, query)| {
+                query.split('&').any(|pair| pair.starts_with("thread_id="))
+            }),
+            Way::Api { .. } | Way::Server { .. } | Way::Topic { .. } => false,
+        };
+        if self.vendor != Vendor::Discord || threaded {
+            return Err(Error::of(Kind::Unsupported, self.vendor));
+        }
+        Ok(Self {
+            forum: true,
+            ..self
+        })
+    }
+
+    /// Whether it posts into a Discord forum, each post a thread of its own.
+    #[must_use]
+    pub const fn is_forum(&self) -> bool {
+        self.forum
+    }
+
+    /// The same Discord bot, each thread it opens archived once it has been
+    /// left `after` with no message: a forum post's, and a thread opened
+    /// from a message posted. Where none is given, Discord archives a
+    /// thread after the channel's own default.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Unsupported`] for a target that is not a Discord bot: a
+    /// webhook's thread is archived after the channel's default alone.
+    pub fn archive_after(self, after: ArchiveAfter) -> Result<Self, Error> {
+        if self.vendor != Vendor::Discord || !matches!(self.way, Way::Api { .. }) {
+            return Err(Error::of(Kind::Unsupported, self.vendor));
+        }
+        Ok(Self {
+            archive: Some(after),
+            ..self
+        })
+    }
+
+    /// How long a thread it opens is left before it is archived, where the
+    /// caller says.
+    #[must_use]
+    pub const fn archived_after(&self) -> Option<ArchiveAfter> {
+        self.archive
     }
 
     /// The same target, as an app installed across a Slack Enterprise Grid

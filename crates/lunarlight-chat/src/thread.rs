@@ -12,7 +12,8 @@ use crate::mention::{self, Mention};
 use crate::post::Post;
 use crate::target::{Target, Way};
 use crate::vendor::{
-    MOST_DISCORD_CONTENT_CHARS, MOST_DISCORD_EMBED_CHARS, MOST_SLACK_SECTION_CHARS, Vendor,
+    MOST_DISCORD_CONTENT_CHARS, MOST_DISCORD_EMBED_CHARS, MOST_DISCORD_THREAD_NAME_CHARS,
+    MOST_SLACK_SECTION_CHARS, Vendor,
 };
 use crate::write::{self, Ids};
 
@@ -44,6 +45,9 @@ pub(crate) struct Head {
     pub(crate) mentions: Vec<Mention>,
     /// The post's marker, where the first message carries it.
     pub(crate) marker: Option<String>,
+    /// The name of the thread the first message opens, where the target
+    /// is a Discord forum.
+    pub(crate) thread: Option<String>,
 }
 
 /// The text of one message in the vendor's markup, and its HTML where the
@@ -150,6 +154,15 @@ impl Thread {
         &self.head.plain
     }
 
+    /// The name of the thread its first message opens, where it was cut
+    /// for a Discord [`forum`](Target::forum): the title as it reads,
+    /// shortened to
+    /// [`MOST_DISCORD_THREAD_NAME_CHARS`](crate::MOST_DISCORD_THREAD_NAME_CHARS).
+    #[must_use]
+    pub fn thread_name(&self) -> Option<&str> {
+        self.head.thread.as_deref()
+    }
+
     /// Whether its first message carries the post's marker, which only a
     /// target that reads its history back writes.
     #[must_use]
@@ -195,10 +208,11 @@ impl Target {
     /// [`Error::markdown`] says; [`Kind::TooNarrow`] where the title cannot
     /// keep a grapheme beside its `…`, or a piece that is never cut, the
     /// title, the link, the mentions or a grapheme of the text, does not
-    /// fit a message; [`Kind::TooManyParts`] where the text takes more
-    /// messages than the limits allow; [`Kind::BadMention`] and
-    /// [`Kind::TooManyMentions`] where a mention is not one the vendor
-    /// writes, or there are more than it takes.
+    /// fit a message, or a forum post's thread cannot be named by a
+    /// grapheme of its title beside its `…`; [`Kind::TooManyParts`] where
+    /// the text takes more messages than the limits allow;
+    /// [`Kind::BadMention`] and [`Kind::TooManyMentions`] where a mention
+    /// is not one the vendor writes, or there are more than it takes.
     pub fn cut(&self, post: &Post) -> Result<Thread, Error> {
         let vendor = self.vendor;
         let mentions = mention::held(post.mentions(), vendor)?;
@@ -206,6 +220,15 @@ impl Target {
         let most = self.limits.most_title().unwrap_or_else(|| vendor.title());
         let plain = shortened(post.title(), most, vendor.measure())
             .ok_or_else(|| Error::of(Kind::TooNarrow, vendor))?;
+        // A forum post opens a thread named by its title, which Discord
+        // holds to fewer characters than an embed's title.
+        let thread = self
+            .forum
+            .then(|| {
+                shortened(&plain, MOST_DISCORD_THREAD_NAME_CHARS, Measure::Chars)
+                    .ok_or_else(|| Error::of(Kind::TooNarrow, vendor))
+            })
+            .transpose()?;
         let marker = post
             .marked_as()
             .filter(|_| self.carries_marker(post.link_url()));
@@ -234,6 +257,7 @@ impl Target {
             time: post.at(),
             mentions,
             marker: marker.map(ToOwned::to_owned),
+            thread,
         };
         let key = post.idempotency_key().cloned();
         // One message alone keeps the room its `…` takes, and anything after

@@ -5,6 +5,7 @@ use lunarlight_http::percent::{Kept, encode};
 use lunarlight_http::{IdempotencyKey, Method, Request};
 use lunarlight_secret::{Secret, SecretText};
 
+use crate::act::segment;
 use crate::answer::{MOST_ANSWER_BYTES, Posted};
 use crate::error::{Error, Kind};
 use crate::target::{Target, Way};
@@ -30,9 +31,12 @@ impl Target {
     /// A message after the first is a reply where the vendor threads: on
     /// Slack's Web API in the thread of the first (`thread_ts`), on Matrix
     /// in the thread the first opens and in reply to the one before it, on
-    /// Mastodon in reply to the one before it. Through a webhook, on
-    /// Discord, a Teams bot, ntfy and Gotify, it is posted after the one
-    /// before it. A Matrix message is sent under a transaction id, a Mastodon status under an
+    /// Mastodon in reply to the one before it, in a Discord forum in the
+    /// thread the first opened, which Discord names by the first's id.
+    /// Through a webhook, on Discord, a Teams bot, ntfy and Gotify, it is
+    /// posted after the one before it. A Discord bot's first message to a
+    /// forum starts the post's thread, and carries no nonce. A Matrix
+    /// message is sent under a transaction id, a Mastodon status under an
     /// `Idempotency-Key` and a Discord bot's message under a nonce, each
     /// drawn from the post's [`key`](crate::Post::key), and such a request
     /// may be sent again where its answer was lost.
@@ -70,17 +74,29 @@ impl Target {
         };
         let request = match &self.way {
             Way::Webhook { url } => {
-                let url = match vendor {
+                let url = match (vendor, &ids.root) {
+                    // A later message of a forum post goes into the thread
+                    // its first opened.
+                    (Vendor::Discord, Some(thread)) => {
+                        waited(url).and(format!("&thread_id={}", segment(thread)))
+                    }
                     // Discord answers with the message, and its id, only
                     // where it is asked to wait for it.
-                    Vendor::Discord => waited(url),
+                    (Vendor::Discord, None) => waited(url),
                     _ => led(url.expose(), LED),
                 };
                 Request::new(Method::Post, url).header("Content-Type", SecretText::plain(JSON))
             }
             Way::Api { base, place, .. } => match vendor {
+                Vendor::Discord if first && self.forum => {
+                    json(Method::Post, format!("{base}/channels/{place}/threads"))
+                }
                 Vendor::Discord => {
-                    let request = json(Method::Post, format!("{base}/channels/{place}/messages"));
+                    let channel = ids.root.as_deref().unwrap_or(place);
+                    let request = json(
+                        Method::Post,
+                        format!("{base}/channels/{}/messages", segment(channel)),
+                    );
                     if key.is_some() {
                         request.repeatable()
                     } else {
@@ -179,6 +195,8 @@ impl Target {
             (Way::Api { .. }, Vendor::Slack) => (Some(id(0)?), None),
             (Way::Api { .. }, Vendor::Matrix) => (Some(id(0)?), Some(id(earlier)?)),
             (Way::Server { .. }, Vendor::Mastodon) => (None, Some(id(earlier)?)),
+            // A forum post's thread is named by the id of its first message.
+            (_, Vendor::Discord) if self.forum => (Some(id(0)?), None),
             _ => (None, None),
         };
         Ok(Ids { root, before, key })

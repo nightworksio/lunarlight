@@ -2,10 +2,16 @@
 //! `post` it says, and a request written as a vector expects it.
 //!
 //! A `target` and a `post` are read here as the head of `vectors.rs` says
-//! them, for every module that answers a kind or a call.
+//! them, for every module that answers a kind or a call. A `target` may
+//! also have `forum`, whether a Discord target posts into a forum, each
+//! post a thread of its own, and `archive_after`, `hour`, `day`,
+//! `three_days` or `week`, how long a thread a Discord bot opens is left
+//! before it is archived.
 
 use jiff::Timestamp;
-use lunarlight_chat::{Error, Limits, Mention, Post, Statuses, Target, Vendor, Visibility};
+use lunarlight_chat::{
+    ArchiveAfter, Error, Limits, Mention, Post, Statuses, Target, Vendor, Visibility,
+};
 use lunarlight_http::{Headers, IdempotencyKey, Request, Response};
 use lunarlight_secret::Secret;
 use serde::Deserialize;
@@ -28,6 +34,9 @@ pub(crate) struct Aimed {
     limits: Option<Bounds>,
     #[serde(default)]
     single: bool,
+    #[serde(default)]
+    forum: bool,
+    archive_after: Option<String>,
 }
 
 /// A mention a `post` names.
@@ -197,6 +206,16 @@ pub(crate) fn target(aimed: Aimed) -> Result<Target, Error> {
     }
     if aimed.single {
         target = target.single();
+    }
+    if aimed.forum {
+        target = target.forum()?;
+    }
+    if let Some(name) = &aimed.archive_after {
+        let after = ArchiveAfter::ALL
+            .into_iter()
+            .find(|after| after.name() == name)
+            .unwrap_or_else(|| panic!("no archive_after {name}"));
+        target = target.archive_after(after)?;
     }
     Ok(target.limits(limits(aimed.limits)))
 }

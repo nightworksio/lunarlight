@@ -31,6 +31,10 @@ pub const MOST_DISCORD_CONTENT_CHARS: usize = 2_000;
 /// The most characters of a Discord message's `nonce`, by which a bot's
 /// message sent twice is taken once (same page).
 pub const MOST_DISCORD_NONCE_CHARS: usize = 25;
+/// The most characters of a Discord thread's name, which a forum post is
+/// named by: its title, shortened where it is longer
+/// (<https://discord.com/developers/docs/resources/channel#start-thread-in-forum-or-media-channel>).
+pub const MOST_DISCORD_THREAD_NAME_CHARS: usize = 100;
 /// The most bytes of a title written on a card for Microsoft Teams: room
 /// beside the text within [`MOST_TEAMS_BYTES`].
 pub const MOST_TEAMS_TITLE_BYTES: usize = 1_000;

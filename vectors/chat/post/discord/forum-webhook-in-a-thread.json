@@ -1,0 +1,16 @@
+{
+  "component": "chat",
+  "case": "post/discord/forum-webhook-in-a-thread",
+  "input": {
+    "target": {
+      "vendor": "discord",
+      "webhook": "https://discord.com/api/webhooks/1566184281406177531/abcdefghijklmnopqrstuvwxyz?thread_id=1566200000000000001",
+      "forum": true
+    },
+    "post": {
+      "title": "t",
+      "markdown": "x"
+    }
+  },
+  "expect": { "error": "unsupported" }
+}

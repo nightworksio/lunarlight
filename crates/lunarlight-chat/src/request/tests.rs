@@ -275,3 +275,85 @@ fn a_teams_bot_posts_each_message_to_its_conversation() {
         assert_eq!(body["type"], "message");
     }
 }
+
+#[test]
+fn a_bot_s_forum_post_opens_its_thread_and_continues_in_it() {
+    let target = split(Target::discord_forum(secret("hidden"), "222").unwrap())
+        .archive_after(crate::ArchiveAfter::Day)
+        .unwrap();
+    let thread = target.cut(&post()).unwrap();
+    assert_eq!(thread.thread_name(), Some("t"));
+    let first = target.request(&thread, 0, &[]).unwrap();
+    assert_eq!(
+        first.url.expose().as_str(),
+        "https://discord.com/api/v10/channels/222/threads"
+    );
+    assert!(!first.repeatable);
+    let body: Json = serde_json::from_slice(&first.body).unwrap();
+    assert_eq!(body["name"], "t");
+    assert_eq!(body["auto_archive_duration"], 1_440);
+    assert_eq!(body["message"]["embeds"][0]["description"], "one");
+    assert!(body["message"].get("nonce").is_none());
+    let posted = [Posted::kept(Vendor::Discord, "333").unwrap()];
+    let later = target.request(&thread, 1, &posted).unwrap();
+    assert_eq!(
+        later.url.expose().as_str(),
+        "https://discord.com/api/v10/channels/333/messages"
+    );
+    assert!(later.repeatable);
+    let error = target.request(&thread, 1, &[]).unwrap_err();
+    assert_eq!(error.reason(), Kind::Unthreaded);
+}
+
+#[test]
+fn a_webhook_s_forum_post_names_its_thread_and_continues_in_it() {
+    let target = split(
+        Target::discord_webhook(secret("https://discord.com/api/webhooks/1/x"))
+            .unwrap()
+            .forum()
+            .unwrap(),
+    );
+    let thread = target.cut(&post()).unwrap();
+    let first = target.request(&thread, 0, &[]).unwrap();
+    assert_eq!(
+        first.url.expose().as_str(),
+        "https://discord.com/api/webhooks/1/x?wait=true"
+    );
+    let body: Json = serde_json::from_slice(&first.body).unwrap();
+    assert_eq!(body["thread_name"], "t");
+    let posted = [Posted::kept(Vendor::Discord, "333").unwrap()];
+    let later = target.request(&thread, 1, &posted).unwrap();
+    assert_eq!(
+        later.url.expose().as_str(),
+        "https://discord.com/api/webhooks/1/x?wait=true&thread_id=333"
+    );
+    let body: Json = serde_json::from_slice(&later.body).unwrap();
+    assert!(body.get("thread_name").is_none());
+}
+
+#[test]
+fn a_forum_post_s_thread_is_named_by_its_title_shortened() {
+    let target = Target::discord_forum(secret("hidden"), "222").unwrap();
+    let title = "é".repeat(crate::MOST_DISCORD_THREAD_NAME_CHARS + 1);
+    let thread = target.cut(&Post::new(&title, "x").unwrap()).unwrap();
+    let name = thread.thread_name().unwrap();
+    assert_eq!(name.chars().count(), crate::MOST_DISCORD_THREAD_NAME_CHARS);
+    assert!(name.ends_with('\u{2026}'));
+    assert_eq!(thread.title(), title);
+    let whole = "é".repeat(crate::MOST_DISCORD_THREAD_NAME_CHARS);
+    let thread = target.cut(&Post::new(&whole, "x").unwrap()).unwrap();
+    assert_eq!(thread.thread_name(), Some(whole.as_str()));
+    let unnamed = crate::testing::discord().cut(&post()).unwrap();
+    assert_eq!(unnamed.thread_name(), None);
+}
+
+#[test]
+fn a_forum_thread_no_grapheme_names_is_too_narrow() {
+    let target = Target::discord_forum(secret("hidden"), "222").unwrap();
+    let wide = format!(
+        "a{}",
+        "\u{301}".repeat(crate::MOST_DISCORD_THREAD_NAME_CHARS)
+    );
+    let error = target.cut(&Post::new(&wide, "x").unwrap()).unwrap_err();
+    assert_eq!(error.reason(), Kind::TooNarrow);
+}

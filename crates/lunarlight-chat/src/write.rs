@@ -139,7 +139,7 @@ fn written(target: &Target, head: &Head, part: &Text, first: bool, writing: Writ
                 first,
             )
         }
-        Vendor::Discord => discord(head, text, place.is_some(), writing, first),
+        Vendor::Discord => discord(target, head, text, writing, first),
         Vendor::Teams => teams(head, text, link, first),
         Vendor::Matrix => {
             let body = joined(first, title, text, link.map(Message::body), BREAK);
@@ -364,10 +364,19 @@ fn slack(
 /// (<https://discord.com/developers/docs/resources/message#allowed-mentions-object>).
 /// A bot's message carries a nonce, so that one sent twice is taken once.
 ///
+/// The first message of a post to a forum opens its thread. A webhook's
+/// names the thread as `thread_name`
+/// (<https://discord.com/developers/docs/resources/webhook#execute-webhook>);
+/// a bot's is the message of the thread it starts, beside the thread's name
+/// and how long it is left before it is archived, and carries no nonce,
+/// which a thread's first message does not take
+/// (<https://discord.com/developers/docs/resources/channel#start-thread-in-forum-or-media-channel>).
+///
 /// An edit carries no nonce, and the first message's content even where it
 /// mentions no one, since what an edit leaves out Discord keeps
 /// (<https://discord.com/developers/docs/resources/message#edit-message>).
-fn discord(head: &Head, text: &str, bot: bool, writing: Writing<'_>, first: bool) -> String {
+fn discord(target: &Target, head: &Head, text: &str, writing: Writing<'_>, first: bool) -> String {
+    let bot = matches!(target.way, Way::Api { .. });
     let color = head.color.map(|color| color.to_string());
     let time = head.time.map(|at| at.to_string());
     let mentioned = mentioned(head);
@@ -403,6 +412,20 @@ fn discord(head: &Head, text: &str, bot: bool, writing: Writing<'_>, first: bool
         allowed.push(("roles", New::strings(&roles)));
     }
     members.push(("allowed_mentions", New::Object(allowed)));
+    let opening = head.thread.as_deref().filter(|_| first && !edit);
+    if let (Some(name), false) = (opening, bot) {
+        members.push(("thread_name", New::String(name)));
+    }
+    if let (Some(name), true) = (opening, bot) {
+        let message = New::Object(members).compact();
+        let minutes = target.archive.map(|after| after.minutes().to_string());
+        let mut thread = vec![("name", New::String(name))];
+        if let Some(minutes) = &minutes {
+            thread.push(("auto_archive_duration", New::Number(minutes)));
+        }
+        thread.push(("message", New::Raw(&message)));
+        return New::Object(thread).compact();
+    }
     let nonce = writing
         .ids()
         .key
