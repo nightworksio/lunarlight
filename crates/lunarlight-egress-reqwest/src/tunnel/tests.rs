@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use lunarlight_egress::{Identity, Pin, Proxy, Roots, Timeout};
+use lunarlight_egress::{Identity, Outward, Pin, Proxy, Roots, Timeout};
 use lunarlight_http::{Http as _, HttpError, Method, Request};
 use lunarlight_secret::SecretText;
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
@@ -97,7 +97,7 @@ fn through(port: u16, roots: &[&Made]) -> Policy {
             origin: "roots.pem".to_owned(),
             pem: roots.iter().map(|made| made.pem()).collect(),
         }),
-        ..Policy::STANDARD.internal_allowed()
+        ..Policy::STANDARD.outward(Outward::InternalAllowed)
     }
 }
 

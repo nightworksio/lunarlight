@@ -19,7 +19,7 @@ fn http(policy: Policy) -> ReqwestHttp {
 
 /// A client that may reach this machine.
 fn internal() -> ReqwestHttp {
-    http(Policy::STANDARD.internal_allowed())
+    http(Policy::STANDARD.outward(Outward::InternalAllowed))
 }
 
 fn held(url: &str, addresses: &[IpAddr]) -> Request {
@@ -334,7 +334,7 @@ async fn a_request_is_given_no_more_time_than_the_policy_gives() {
         http(Policy {
             connect: Timeout::new(connect).unwrap(),
             total: Timeout::new(total).unwrap(),
-            ..Policy::STANDARD.internal_allowed()
+            ..Policy::STANDARD.outward(Outward::InternalAllowed)
         })
     };
     let brief = Duration::from_millis(200);
@@ -354,7 +354,7 @@ async fn a_request_is_given_no_more_time_than_the_policy_gives() {
 fn through(proxy: Proxy) -> Policy {
     Policy {
         proxy,
-        ..Policy::STANDARD.internal_allowed()
+        ..Policy::STANDARD.outward(Outward::InternalAllowed)
     }
 }
 
@@ -376,7 +376,7 @@ async fn a_request_goes_through_the_proxy_a_policy_names() {
 
 #[test]
 fn a_policy_that_leaves_names_unchecked_is_refused() {
-    let policy = Policy::STANDARD.names_unchecked();
+    let policy = Policy::STANDARD.outward(Outward::NamesUnchecked);
     assert_eq!(ReqwestHttp::new(policy).err(), Some(BuildError::Unchecked));
 }
 

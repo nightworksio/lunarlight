@@ -52,6 +52,7 @@ pub fn client(policy: Policy) -> Result<Egress<ReqwestHttp, SystemResolver>, Bui
 
 #[cfg(test)]
 mod tests {
+    use lunarlight_egress::Outward;
     use lunarlight_http::{Http as _, UnansweredKind};
 
     use super::*;
@@ -71,7 +72,7 @@ mod tests {
                 "{host}"
             );
         }
-        let allowed = client(Policy::STANDARD.internal_allowed()).unwrap();
+        let allowed = client(Policy::STANDARD.outward(Outward::InternalAllowed)).unwrap();
         let answered = allowed.send(get(&format!("http://127.1:{port}/"))).await;
         assert_eq!(answered.unwrap().body.as_deref(), Some(&b"here"[..]));
         assert_eq!(
