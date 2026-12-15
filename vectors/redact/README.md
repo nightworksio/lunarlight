@@ -180,7 +180,7 @@ holds `shortest`, the fewest characters a value is removed at, and for some
 |------|--------------|------------|
 | `keep` | Holds a `value` (and `name`) for good, and each of its lines; where it carries `expires`, as `keep_until` holds it. | null |
 | `keep_until` | Holds it, and each of its lines, until `margin` past `expires`. | null |
-| `sent` | Holds each `secret` of a list of `plain` and `secret` pieces until `retained` after now; one that carries `expires`, and each of its lines, as `keep_until` holds it. | null |
+| `sent` | Holds each `secret` of a list of `plain` and `secret` pieces until `retained` after now; one whose expiry is known, and each of its lines, as `keep_until` holds it. | null |
 | `at` | Sets the clock. | null |
 | `crowded` | How many are held where more than `many` are, said once each time it becomes so. | a number or null |
 | `text` | Redacts a text. | `text` and `report` |
@@ -189,6 +189,11 @@ A secret's `expires` is when it stops being good, as the secret itself carries
 it, which is no secret. `margin` past it is the same `margin` as `keep_until`'s:
 ten minutes unless `learned` says otherwise, which `tables.json` holds as
 `MARGIN_SECONDS`.
+
+A secret's expiry is known where it carries `expires`, or where its value
+was held with one before, by `keep`, `keep_until` or `sent`, and is then the
+latest it was held with. A sending does not make a value valid for longer:
+one whose expiry is known is held `margin` past it however often it is sent.
 
 Without a clock every value is held for good. A value is held through its
 time, and let go at each step after it. Of two holds of one value the longer
