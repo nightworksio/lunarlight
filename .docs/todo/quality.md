@@ -990,10 +990,8 @@ the items they decide.
       against the last commit of `main` it passed, and `red` keeps the
       `ci-red` issue open while a watched workflow is red there. Until P4.0
       the PHP packages' mutants and coverage hold no push (nightly in
-      `whole.yml`). The repository holds no branch, key or ruleset of a
-      promotion: `main`'s one ruleset blocks force pushes and deletion.
-      Left: one full pass of every workflow on `main` before the first
-      version is tagged.
+      `whole.yml`); `main`'s one ruleset blocks force pushes and deletion.
+      Left: one full pass on `main` before the first version is tagged.
 - [x] **Q14.16 Data lives in one place each tool reads.** (agent:
       `lunarlight-architect`, S) Key material and published vectors live
       under `vectors/` or `**/fixtures/`, each with a README naming its
