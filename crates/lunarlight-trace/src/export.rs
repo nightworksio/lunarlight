@@ -198,8 +198,10 @@ impl Endpoint {
     fn request(&self, body: Vec<u8>) -> Request {
         let grpc = self.encoding == Encoding::Grpc;
         let body = if grpc { grpc::framed(&body) } else { body };
-        let mut request = Request::new(Method::Post, self.url.clone())
-            .header("content-type", SecretText::plain(self.encoding.media_type()));
+        let mut request = Request::new(Method::Post, self.url.clone()).header(
+            "content-type",
+            SecretText::plain(self.encoding.media_type()),
+        );
         if grpc {
             request = request.header("te", SecretText::plain("trailers"));
         }
@@ -226,10 +228,7 @@ impl fmt::Debug for Endpoint {
 /// user and may be a password, or its port. Empty where it names none.
 fn host_of(url: &str) -> &str {
     let rest = url.split_once("://").map_or(url, |(_, rest)| rest);
-    let authority = rest
-        .split(['/', '?', '#'])
-        .next()
-        .unwrap_or_default();
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
     let host = authority
         .rsplit_once('@')
         .map_or(authority, |(_, host)| host);
@@ -270,9 +269,7 @@ impl Counts {
             Ok(taken) => {
                 let taken = count(*taken);
                 self.sent = self.sent.saturating_add(taken);
-                self.rejected = self
-                    .rejected
-                    .saturating_add(records.saturating_sub(taken));
+                self.rejected = self.rejected.saturating_add(records.saturating_sub(taken));
             }
             Err(_) => self.failed = self.failed.saturating_add(records),
         }

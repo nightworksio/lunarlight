@@ -148,7 +148,12 @@ impl SpanContext {
     /// says it is sampled.
     #[must_use]
     pub fn traceparent(&self) -> String {
-        format!("{VERSION}-{}-{}-{:02x}", self.trace, self.span, self.flags())
+        format!(
+            "{VERSION}-{}-{}-{:02x}",
+            self.trace,
+            self.span,
+            self.flags()
+        )
     }
 
     /// The flags its `traceparent` and an OTLP record carry, of which W3C

@@ -11,9 +11,16 @@ fn answer(status: u16, body: &str) -> Response {
 #[test]
 fn a_success_takes_every_span_but_those_it_says_it_did_not() {
     assert_eq!(settled(Signal::Traces, 3, &Ok(answer(200, ""))), Ok(3));
-    assert_eq!(settled(Signal::Traces, 3, &Ok(answer(202, "not json"))), Ok(3));
     assert_eq!(
-        settled(Signal::Traces, 3, &Ok(answer(200, r#"{"partialSuccess":{}}"#))),
+        settled(Signal::Traces, 3, &Ok(answer(202, "not json"))),
+        Ok(3)
+    );
+    assert_eq!(
+        settled(
+            Signal::Traces,
+            3,
+            &Ok(answer(200, r#"{"partialSuccess":{}}"#))
+        ),
         Ok(3)
     );
     let partly = r#"{"partialSuccess":{"rejectedSpans":"2","errorMessage":"too old"}}"#;
@@ -158,7 +165,10 @@ fn a_host_is_read_from_any_address() {
 #[test]
 fn a_partial_success_is_read_by_the_count_of_its_signal() {
     let metrics = r#"{"partialSuccess":{"rejectedDataPoints":"1","rejectedSpans":"3"}}"#;
-    assert_eq!(settled(Signal::Metrics, 3, &Ok(answer(200, metrics))), Ok(2));
+    assert_eq!(
+        settled(Signal::Metrics, 3, &Ok(answer(200, metrics))),
+        Ok(2)
+    );
     let logs = r#"{"partialSuccess":{"rejectedLogRecords":3}}"#;
     assert_eq!(settled(Signal::Logs, 3, &Ok(answer(200, logs))), Ok(0));
     assert_eq!(settled(Signal::Traces, 3, &Ok(answer(200, logs))), Ok(3));
@@ -186,7 +196,11 @@ fn an_answer_is_read_in_the_encoding_it_says_it_is_written_in() {
     let partial = [0x0a, 0x02, 0x08, 0x02];
     let protobuf = written(PROTOBUF, &[], &partial);
     assert_eq!(settled(Signal::Logs, 5, &Ok(protobuf)), Ok(3));
-    let framed = written("application/grpc+proto", &[("grpc-status", "0")], &grpc::framed(&partial));
+    let framed = written(
+        "application/grpc+proto",
+        &[("grpc-status", "0")],
+        &grpc::framed(&partial),
+    );
     assert_eq!(settled(Signal::Metrics, 5, &Ok(framed)), Ok(3));
     let unframed = written(GRPC, &[("grpc-status", "0")], &partial);
     assert_eq!(settled(Signal::Metrics, 5, &Ok(unframed)), Ok(5));
@@ -197,7 +211,11 @@ fn an_answer_is_read_in_the_encoding_it_says_it_is_written_in() {
 #[test]
 fn a_grpc_status_other_than_ok_fails_the_export_and_says_whether_to_wait() {
     for (status, may_pass) in [("14", true), ("3", false), ("x", false)] {
-        let answer = written(GRPC, &[("grpc-status", status), ("grpc-message", "hunter2")], b"");
+        let answer = written(
+            GRPC,
+            &[("grpc-status", status), ("grpc-message", "hunter2")],
+            b"",
+        );
         let failed = settled(Signal::Traces, 2, &Ok(answer)).unwrap_err();
         assert_eq!(failed.kind(), "failed");
         assert_eq!(failed.records(), 2);
@@ -231,16 +249,34 @@ fn each_encoding_writes_its_request_as_it_is_sent() {
         [&json, &protobuf, &over_grpc].map(Endpoint::encoding),
         Encoding::ALL
     );
-    assert_eq!(Encoding::ALL.map(Encoding::name), ["json", "protobuf", "grpc"]);
+    assert_eq!(
+        Encoding::ALL.map(Encoding::name),
+        ["json", "protobuf", "grpc"]
+    );
     let media = |endpoint: &Endpoint| {
         let export = endpoint.export(Signal::Logs, 1, b"ab".to_vec());
         let request = export.into_request();
-        let said = |name: &str| request.headers.get(name).map(|value| value.expose().to_string());
-        (said("content-type"), said("te"), request.body.clone(), request.url.expose().to_string())
+        let said = |name: &str| {
+            request
+                .headers
+                .get(name)
+                .map(|value| value.expose().to_string())
+        };
+        (
+            said("content-type"),
+            said("te"),
+            request.body.clone(),
+            request.url.expose().to_string(),
+        )
     };
     assert_eq!(
         media(&json),
-        (Some(JSON.to_owned()), None, b"ab".to_vec(), "https://collector.example/v1/traces".to_owned())
+        (
+            Some(JSON.to_owned()),
+            None,
+            b"ab".to_vec(),
+            "https://collector.example/v1/traces".to_owned()
+        )
     );
     assert_eq!(media(&protobuf).0.as_deref(), Some(PROTOBUF));
     assert_eq!(

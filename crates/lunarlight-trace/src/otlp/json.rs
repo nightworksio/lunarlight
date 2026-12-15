@@ -87,7 +87,11 @@ fn write_metric(out: &mut String, metric: &Metric) {
                 }
                 write_number(out, point);
             }
-            let _ = write!(out, r#"],"aggregationTemporality":{}"#, temporality.number());
+            let _ = write!(
+                out,
+                r#"],"aggregationTemporality":{}"#,
+                temporality.number()
+            );
             if *monotonic {
                 out.push_str(r#","isMonotonic":true"#);
             }
@@ -104,7 +108,11 @@ fn write_metric(out: &mut String, metric: &Metric) {
                 }
                 write_histogram(out, point);
             }
-            let _ = write!(out, r#"],"aggregationTemporality":{}}}"#, temporality.number());
+            let _ = write!(
+                out,
+                r#"],"aggregationTemporality":{}}}"#,
+                temporality.number()
+            );
         }
     }
     out.push('}');

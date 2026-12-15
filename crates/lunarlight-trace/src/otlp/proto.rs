@@ -175,7 +175,8 @@ impl Writer {
     fn varint(&mut self, mut value: u64) {
         while value >= 0x80 {
             // The low seven bits, with the bit that says more follow.
-            self.0.push(u8::try_from(value & 0x7f).unwrap_or_default() | 0x80);
+            self.0
+                .push(u8::try_from(value & 0x7f).unwrap_or_default() | 0x80);
             value >>= 7;
         }
         self.0.push(u8::try_from(value).unwrap_or_default());
@@ -291,7 +292,10 @@ fn export(resource: &Resource, scope: &Scope, records: impl FnOnce(&mut Writer))
         out.message(field::SCOPES, |out| {
             out.message(field::SCOPE, |out| {
                 out.text(field::SCOPE_NAME, scope.name());
-                out.text(field::SCOPE_VERSION, scope.version_said().unwrap_or_default());
+                out.text(
+                    field::SCOPE_VERSION,
+                    scope.version_said().unwrap_or_default(),
+                );
             });
             records(out);
         });
@@ -378,7 +382,10 @@ fn write_histogram(out: &mut Writer, point: &HistogramPoint) {
     );
     out.packed(
         field::HISTOGRAM_BOUNDS,
-        point.bounds().iter().map(|bound| bound.to_bits().to_le_bytes()),
+        point
+            .bounds()
+            .iter()
+            .map(|bound| bound.to_bits().to_le_bytes()),
     );
     attributes(out, field::HISTOGRAM_ATTRIBUTES, point.attributes());
     if let Some(min) = counted.min {
@@ -391,7 +398,10 @@ fn write_histogram(out: &mut Writer, point: &HistogramPoint) {
 
 fn write_log(out: &mut Writer, record: &LogRecord) {
     out.fixed64(field::LOG_TIME, record.time());
-    out.uint(field::LOG_SEVERITY_NUMBER, u64::from(record.severity().number()));
+    out.uint(
+        field::LOG_SEVERITY_NUMBER,
+        u64::from(record.severity().number()),
+    );
     out.text(field::LOG_SEVERITY_TEXT, record.severity().text());
     out.message(field::LOG_BODY, |out| {
         value(out, &Value::Text(record.body().to_owned()));

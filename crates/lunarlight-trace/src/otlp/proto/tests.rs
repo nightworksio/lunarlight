@@ -48,7 +48,11 @@ fn a_varint_takes_seven_bits_a_byte_lowest_first() {
         out.varint(value);
     }
     assert_eq!(hex(&out.0), "00017f8001ac02ffffffffffffffffff01");
-    for (value, written) in [(0_u64, "00"), (300, "ac02"), (u64::MAX, "ffffffffffffffffff01")] {
+    for (value, written) in [
+        (0_u64, "00"),
+        (300, "ac02"),
+        (u64::MAX, "ffffffffffffffffff01"),
+    ] {
         let written = unhex(written);
         let mut read = written.as_slice();
         assert_eq!(read_varint(&mut read), Some(value));
@@ -92,7 +96,14 @@ fn a_metric_writes_its_points_and_a_histogram_packs_its_buckets() {
             temporality: Temporality::Cumulative,
             monotonic: true,
             points: vec![
-                NumberPoint::of(&shipped, Limits::new(), [("k".to_owned(), Value::from("v"))], 1, 2, Number::Int(-1)),
+                NumberPoint::of(
+                    &shipped,
+                    Limits::new(),
+                    [("k".to_owned(), Value::from("v"))],
+                    1,
+                    2,
+                    Number::Int(-1),
+                ),
                 NumberPoint::of(&shipped, Limits::new(), [], 1, 2, Number::Double(0.0)),
             ],
         },
@@ -157,7 +168,8 @@ fn a_log_record_carries_its_trace_its_span_and_their_flags() {
         attributes: vec![],
         context: None,
     };
-    let records = [carried, plain].map(|parts| LogRecord::of(&Rules::shipped(), Limits::new(), parts));
+    let records =
+        [carried, plain].map(|parts| LogRecord::of(&Rules::shipped(), Limits::new(), parts));
     assert_eq!(hex(&logs(&resource, &scope, &records)), LOGS);
 }
 

@@ -2,8 +2,8 @@ use lunarlight_testkit::FakeRandom;
 
 use super::*;
 use crate::context::read_traceparent;
-use crate::testing::{at, spans, started, tracer, tracing};
 use crate::limits::Limits;
+use crate::testing::{at, spans, started, tracer, tracing};
 
 #[test]
 fn each_kind_and_status_is_the_number_otlp_writes() {
@@ -113,7 +113,8 @@ fn a_span_of_a_trace_not_sampled_keeps_nothing_and_shows_its_context() {
 
 #[test]
 fn a_record_made_of_its_parts_passes_through_the_redactor_as_a_span_does() {
-    let parent = read_traceparent("00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01").unwrap();
+    let parent =
+        read_traceparent("00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01").unwrap();
     let context = SpanContext::new(
         parent.trace_id(),
         crate::SpanId::from_bytes([5; 8]).unwrap(),

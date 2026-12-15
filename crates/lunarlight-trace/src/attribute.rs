@@ -235,7 +235,12 @@ pub(crate) fn scrubbed_all(
     let mut kept: Vec<Attribute> = Vec::new();
     let mut dropped = 0_u32;
     for (key, value) in told {
-        set(&mut kept, &mut dropped, Attribute::scrubbed(scrub, key, value, most_value), most);
+        set(
+            &mut kept,
+            &mut dropped,
+            Attribute::scrubbed(scrub, key, value, most_value),
+            most,
+        );
     }
     (kept, dropped)
 }

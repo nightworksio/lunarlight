@@ -141,9 +141,9 @@ mod limits;
 mod log;
 mod metric;
 pub mod otlp;
-pub mod prometheus;
 #[cfg(feature = "problem")]
 mod problem;
+pub mod prometheus;
 mod queue;
 mod span;
 #[cfg(test)]
@@ -158,9 +158,7 @@ pub use context::{
     MOST_MEMBERS, SpanContext, TRACEPARENT, TRACESTATE, TraceState, TraceStateError,
     TraceparentError, read_traceparent,
 };
-pub use export::{
-    Counts, Encoding, Endpoint, Export, ExportError, JSON, MOST_ANSWER, Signal,
-};
+pub use export::{Counts, Encoding, Endpoint, Export, ExportError, JSON, MOST_ANSWER, Signal};
 pub use id::{SpanId, TraceId};
 pub use limits::Limits;
 pub use log::{LogParts, LogRecord, Logger, Logging, Severity};

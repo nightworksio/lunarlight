@@ -64,11 +64,14 @@ pub fn text(metrics: &[Metric]) -> String {
                     let bounds = point.bounds().iter().map(|bound| Some(*bound));
                     for (bound, count) in bounds.chain([None]).zip(&counted.buckets) {
                         below = below.saturating_add(*count);
-                        let le = bound.map_or_else(|| "+Inf".to_owned(), |bound| {
-                            let mut le = String::new();
-                            double(&mut le, bound);
-                            le
-                        });
+                        let le = bound.map_or_else(
+                            || "+Inf".to_owned(),
+                            |bound| {
+                                let mut le = String::new();
+                                double(&mut le, bound);
+                                le
+                            },
+                        );
                         let _ = write!(out, "{base}_bucket");
                         labels(&mut out, point.attributes(), Some(&le));
                         let _ = writeln!(out, " {below}");
@@ -149,13 +152,17 @@ fn shown(value: &Value) -> String {
 /// `text` as a metric's name: each character but a letter, a digit, `_`
 /// and `:` written as `_`, and a `_` before a digit that begins it.
 fn name(text: &str) -> String {
-    written(text, |character| character.is_ascii_alphanumeric() || matches!(character, '_' | ':'))
+    written(text, |character| {
+        character.is_ascii_alphanumeric() || matches!(character, '_' | ':')
+    })
 }
 
 /// `text` as a label's name: each character but a letter, a digit and `_`
 /// written as `_`, and a `_` before a digit that begins it.
 fn label(text: &str) -> String {
-    written(text, |character| character.is_ascii_alphanumeric() || character == '_')
+    written(text, |character| {
+        character.is_ascii_alphanumeric() || character == '_'
+    })
 }
 
 /// `text`, each character `taken` does not take written as `_`, with a `_`

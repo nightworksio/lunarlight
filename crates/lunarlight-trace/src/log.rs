@@ -207,7 +207,12 @@ impl Queued for LogRecord {
         self.time
     }
 
-    fn written(endpoint: &Endpoint, resource: &Resource, scope: &Scope, records: &[Self]) -> Vec<u8> {
+    fn written(
+        endpoint: &Endpoint,
+        resource: &Resource,
+        scope: &Scope,
+        records: &[Self],
+    ) -> Vec<u8> {
         match endpoint.encoding() {
             Encoding::Json => json::logs(resource, scope, records).into_bytes(),
             _ => proto::logs(resource, scope, records),

@@ -78,11 +78,7 @@ pub(crate) fn at(seconds: i64) -> jiff::Timestamp {
 /// The tracing of the service `notes`, sent to [`COLLECTOR`] as OTLP in
 /// JSON, through a redactor of the rules that ship.
 pub(crate) fn tracing() -> crate::Tracing {
-    crate::Tracing::new(
-        "notes",
-        crate::Endpoint::json(COLLECTOR),
-        Rules::shipped(),
-    )
+    crate::Tracing::new("notes", crate::Endpoint::json(COLLECTOR), Rules::shipped())
 }
 
 /// The same tracing, its collector let in by a bearer token.

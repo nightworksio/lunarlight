@@ -15,7 +15,11 @@ use crate::{
 };
 
 /// Each of `named`, by its name.
-fn by_name<T: Copy>(each: &[T], name: impl Fn(T) -> &'static str, value: impl Fn(T) -> Json) -> Json {
+fn by_name<T: Copy>(
+    each: &[T],
+    name: impl Fn(T) -> &'static str,
+    value: impl Fn(T) -> Json,
+) -> Json {
     let named: Map<String, Json> = each
         .iter()
         .map(|item| (name(*item).to_owned(), value(*item)))

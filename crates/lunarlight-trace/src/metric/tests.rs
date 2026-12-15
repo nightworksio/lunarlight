@@ -42,7 +42,10 @@ fn sums(metric: &Metric) -> Vec<Summed> {
 #[test]
 fn each_temporality_is_the_number_otlp_writes() {
     assert_eq!(Temporality::ALL.map(Temporality::number), [1, 2]);
-    assert_eq!(Temporality::ALL.map(Temporality::name), ["delta", "cumulative"]);
+    assert_eq!(
+        Temporality::ALL.map(Temporality::name),
+        ["delta", "cumulative"]
+    );
 }
 
 #[test]
@@ -50,8 +53,14 @@ fn a_cumulative_counter_counts_each_set_from_when_the_meter_started() {
     let (meter, clock) = meter(Temporality::Cumulative);
     assert_eq!(meter.temporality(), Temporality::Cumulative);
     let requests = meter.counter("http.server.requests", "Requests answered", "{request}");
-    requests.add(1, [("http.route", "/notes"), ("http.request.method", "GET")]);
-    requests.add(2, [("http.request.method", "GET"), ("http.route", "/notes")]);
+    requests.add(
+        1,
+        [("http.route", "/notes"), ("http.request.method", "GET")],
+    );
+    requests.add(
+        2,
+        [("http.request.method", "GET"), ("http.route", "/notes")],
+    );
     meter
         .counter("http.server.requests", "another", "s")
         .add(1, [("http.route", "/")]);
@@ -106,7 +115,10 @@ fn a_delta_counter_counts_what_came_since_it_was_last_read() {
     let first = meter.collect();
     let first = sums(&first[0]);
     assert_eq!(
-        first.iter().map(|point| (point.1, point.2, point.3)).collect::<Vec<_>>(),
+        first
+            .iter()
+            .map(|point| (point.1, point.2, point.3))
+            .collect::<Vec<_>>(),
         [
             (nanos_at(0), nanos_at(10), Number::Int(2)),
             (nanos_at(0), nanos_at(10), Number::Int(5)),
@@ -216,7 +228,10 @@ fn a_set_past_the_most_a_metric_keeps_is_counted_as_overflowed() {
         [
             (vec![("path".to_owned(), Value::from("/a"))], Number::Int(2)),
             (vec![("path".to_owned(), Value::from("/b"))], Number::Int(1)),
-            (vec![(OVERFLOW.to_owned(), Value::Bool(true))], Number::Int(2)),
+            (
+                vec![(OVERFLOW.to_owned(), Value::Bool(true))],
+                Number::Int(2)
+            ),
         ]
     );
 }
@@ -242,8 +257,14 @@ fn a_point_is_made_of_its_parts_through_a_redactor() {
         2,
         Number::Double(0.5),
     );
-    assert_eq!(point.attributes()[0].value(), &Value::Text(REDACTED.to_owned()));
-    assert_eq!((point.start(), point.time(), point.value()), (1, 2, Number::Double(0.5)));
+    assert_eq!(
+        point.attributes()[0].value(),
+        &Value::Text(REDACTED.to_owned())
+    );
+    assert_eq!(
+        (point.start(), point.time(), point.value()),
+        (1, 2, Number::Double(0.5))
+    );
     let counted = Counted {
         count: 1,
         sum: 3.0,
@@ -348,7 +369,9 @@ fn a_meter_sends_its_points_as_otlp_metrics_in_json() {
 fn what_a_collector_refuses_or_a_cut_send_loses_is_counted_as_failed() {
     let (meter, _) = meter(Temporality::Delta);
     let endpoint = Endpoint::json(crate::testing::COLLECTOR);
-    meter.counter("c", "", "").add(1, Vec::<(String, Value)>::new());
+    meter
+        .counter("c", "", "")
+        .add(1, Vec::<(String, Value)>::new());
     let refused = lunarlight_http::Response::new(503, lunarlight_http::Headers::new(), "");
     let failed = lunarlight_testkit::answered(meter.flush(&endpoint, &collector(refused)))
         .unwrap()
@@ -358,7 +381,9 @@ fn what_a_collector_refuses_or_a_cut_send_loses_is_counted_as_failed() {
     assert_eq!(meter.counts().failed, 1);
     // A delta point taken is not read again.
     assert!(meter.take(&endpoint).is_none());
-    meter.counter("c", "", "").add(1, Vec::<(String, Value)>::new());
+    meter
+        .counter("c", "", "")
+        .add(1, Vec::<(String, Value)>::new());
     let http = lunarlight_testkit::ScriptedHttp::default()
         .silent(lunarlight_http::Method::Post, crate::testing::COLLECTOR);
     let mut flushing = Box::pin(meter.flush(&endpoint, &http));

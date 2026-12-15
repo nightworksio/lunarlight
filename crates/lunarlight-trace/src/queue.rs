@@ -24,8 +24,12 @@ pub(crate) trait Queued: Sized + Send {
 
     /// `records`, written as one export of the service `resource` says, made
     /// by `scope`, in the encoding `endpoint` takes.
-    fn written(endpoint: &Endpoint, resource: &Resource, scope: &Scope, records: &[Self])
-    -> Vec<u8>;
+    fn written(
+        endpoint: &Endpoint,
+        resource: &Resource,
+        scope: &Scope,
+        records: &[Self],
+    ) -> Vec<u8>;
 }
 
 /// The records that have ended and are not sent yet, oldest first, and
@@ -47,7 +51,12 @@ struct Held<R> {
 impl<R: Queued> Queue<R> {
     /// An empty queue, keeping as much as `limits` say, its records sent to
     /// `endpoint` as the service `resource` says, made by `scope`.
-    pub(crate) fn new(limits: Limits, endpoint: Endpoint, resource: Resource, scope: Scope) -> Self {
+    pub(crate) fn new(
+        limits: Limits,
+        endpoint: Endpoint,
+        resource: Resource,
+        scope: Scope,
+    ) -> Self {
         Self {
             held: Mutex::new(Held {
                 records: VecDeque::new(),

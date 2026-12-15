@@ -516,9 +516,19 @@ impl Meter {
     /// rising order, each once. Asked for again by the same name, the meter
     /// hands out the same one, with the bounds it was first given.
     #[must_use]
-    pub fn histogram(&self, name: &str, description: &str, unit: &str, bounds: &[f64]) -> Histogram {
+    pub fn histogram(
+        &self,
+        name: &str,
+        description: &str,
+        unit: &str,
+        bounds: &[f64],
+    ) -> Histogram {
         self.instrument(name, description, unit, || {
-            let mut bounds: Vec<f64> = bounds.iter().copied().filter(|bound| bound.is_finite()).collect();
+            let mut bounds: Vec<f64> = bounds
+                .iter()
+                .copied()
+                .filter(|bound| bound.is_finite())
+                .collect();
             bounds.sort_by(f64::total_cmp);
             bounds.dedup();
             Shape::Histogram {
@@ -545,8 +555,7 @@ impl Meter {
         let start = if delta { kept.read } else { inner.started };
         kept.read = now;
         let temporality = inner.temporality;
-        kept
-            .instruments
+        kept.instruments
             .iter_mut()
             .filter_map(|instrument| {
                 let data = match &mut instrument.shape {
@@ -650,7 +659,10 @@ impl Meter {
     #[must_use]
     pub fn take(&self, endpoint: &Endpoint) -> Option<Export> {
         let metrics = self.collect();
-        let points = metrics.iter().map(Metric::points).fold(0, usize::saturating_add);
+        let points = metrics
+            .iter()
+            .map(Metric::points)
+            .fold(0, usize::saturating_add);
         if points == 0 {
             return None;
         }
@@ -821,7 +833,11 @@ impl Handle {
     fn record(&self, told: Vec<(String, Value)>, change: impl FnOnce(&mut Shape, Vec<Attribute>)) {
         let attributes = self.meter.attributes(told);
         let mut kept = self.meter.kept();
-        let Some(instrument) = kept.instruments.iter_mut().find(|held| held.name == self.name) else {
+        let Some(instrument) = kept
+            .instruments
+            .iter_mut()
+            .find(|held| held.name == self.name)
+        else {
             return;
         };
         let most = self.meter.limits.most_series();
@@ -877,7 +893,10 @@ fn series_of<'s, T: Clone>(
 
 /// Each of `series` as it is read: everything so far, or, where `delta`,
 /// what came since it was last read, which reading takes.
-fn read<T: Clone>(series: &mut [Series<T>], delta: bool) -> impl Iterator<Item = (Vec<Attribute>, T)> + '_ {
+fn read<T: Clone>(
+    series: &mut [Series<T>],
+    delta: bool,
+) -> impl Iterator<Item = (Vec<Attribute>, T)> + '_ {
     series.iter_mut().filter_map(move |series| {
         let value = if delta {
             series.since.take()?
