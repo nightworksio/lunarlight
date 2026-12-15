@@ -65,9 +65,9 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value as Json, json};
 
 use crate::call::{Made, acted, got, listed, made, polled};
-use crate::core::counted;
+use crate::forge_core::counted;
 use crate::item::{pull, time};
-use crate::rest::{queue_entry, which_named};
+use crate::rest::{owner_named, queue_entry, which_named};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -145,12 +145,11 @@ struct Owning {
 
 /// The owner `owning` names, on `repository`'s API.
 fn owner(repository: &Repository, owning: &Owning) -> Result<Owner, Error> {
-    let api = repository.api();
-    match (&owning.organization, &owning.user) {
-        (Some(login), None) => api.organization(login),
-        (None, Some(login)) => api.user(login),
-        _ => panic!("an owner is an organization or a user"),
-    }
+    owner_named(
+        repository,
+        owning.organization.as_deref(),
+        owning.user.as_deref(),
+    )
 }
 
 /// The flow the call `name` makes of `value` on `repository`, or `None`

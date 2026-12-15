@@ -52,7 +52,7 @@ use std::collections::BTreeMap;
 
 use lunarlight_forge::{
     AlertTool, Details, Entry, Error, File, Flow, Image, ImageTag, Issue, IssueCounts, Milestone,
-    Owner, RawRead, Repository, Step, Validators, Which,
+    Owner, OwnerKind, RawRead, Repository, SquashOption, Step, Validators, Which,
 };
 use lunarlight_testkit::exchange::response;
 use serde::Deserialize;
@@ -60,9 +60,9 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value as Json, json};
 
 use crate::call::{Made, got, listed, polled};
-use crate::core::relisted;
+use crate::forge_core::relisted;
 use crate::item::{entry, file, issue, time};
-use crate::rest::{alert, milestone, which_named};
+use crate::rest::{alert, milestone, owner, owner_named, which_named};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -148,7 +148,11 @@ pub(crate) fn flow(
         "issue_counts" => {
             let asked: Grouped = read(value);
             let title = asked.title.clone().unwrap_or_default();
-            match owner(repository, &asked) {
+            match owner(
+                repository,
+                asked.organization.as_deref(),
+                asked.user.as_deref(),
+            ) {
                 Ok(Some(owner)) => owner.issue_counts(&title),
                 Ok(None) => repository.issue_counts(&title),
                 Err(error) => Err(error),
@@ -161,7 +165,7 @@ pub(crate) fn flow(
                 projected,
             ))
         }),
-        "in_milestone" => in_milestone(repository, read(value)),
+        "in_milestone" => in_milestone(repository, &read(value)),
         "owner_alerts" => grouped(repository, value, |owner, asked| {
             let tool = asked.tool.as_deref().map(tool_named);
             let which = which_named(asked.which.as_deref());
@@ -214,17 +218,6 @@ fn read<T: DeserializeOwned>(value: &Json) -> T {
     serde_json::from_value(value.clone()).unwrap()
 }
 
-/// The owner `asked` names, on `repository`'s API, where it names one.
-fn owner(repository: &Repository, asked: &Grouped) -> Result<Option<Owner>, Error> {
-    let api = repository.api();
-    match (&asked.organization, &asked.user) {
-        (Some(login), None) => api.organization(login).map(Some),
-        (None, Some(login)) => api.user(login).map(Some),
-        (None, None) => Ok(None),
-        _ => panic!("an owner is an organization or a user"),
-    }
-}
-
 /// The call `make` makes of the owner `value` names.
 fn grouped(
     repository: &Repository,
@@ -232,7 +225,11 @@ fn grouped(
     make: impl FnOnce(&Owner, &Grouped) -> Result<Made, Error>,
 ) -> Result<Made, Error> {
     let asked: Grouped = read(value);
-    let owner = owner(repository, &asked)?.unwrap_or_else(|| panic!("the call names no owner"));
+    let owner = owner_named(
+        repository,
+        asked.organization.as_deref(),
+        asked.user.as_deref(),
+    )?;
     make(&owner, &asked)
 }
 
@@ -254,7 +251,11 @@ fn group_relisted(repository: &Repository, asked: GroupRelist) -> Result<Made, E
         title: None,
         tool: None,
     };
-    let owner = owner(repository, &named)?.unwrap_or_else(|| panic!("the call names no owner"));
+    let owner = owner_named(
+        repository,
+        named.organization.as_deref(),
+        named.user.as_deref(),
+    )?;
     let validators = asked
         .validators
         .iter()
@@ -267,7 +268,7 @@ fn group_relisted(repository: &Repository, asked: GroupRelist) -> Result<Made, E
 }
 
 /// The issues in the milestone `asked` gives the forge's answer of.
-fn in_milestone(repository: &Repository, asked: InMilestone) -> Result<Made, Error> {
+fn in_milestone(repository: &Repository, asked: &InMilestone) -> Result<Made, Error> {
     let mut reading = repository.milestone_by_id(1)?;
     reading.start();
     let Step::Done(Some(read)) = reading.answer(response(200, &[], &asked.milestone))? else {
@@ -292,11 +293,11 @@ fn details(details: &Details) -> Json {
         "topics": details.topics(), "properties": properties,
         "archived": details.archived(), "fork": details.fork(),
         "template": details.template(), "default_branch": details.default_branch(),
-        "owner_kind": details.owner_kind().map(|kind| kind.name()),
+        "owner_kind": details.owner_kind().map(OwnerKind::name),
         "merge": {
             "merge": merge.merge(), "squash": merge.squash(), "rebase": merge.rebase(),
             "fast_forward": merge.fast_forward(),
-            "squash_option": merge.squash_option().map(|option| option.name()),
+            "squash_option": merge.squash_option().map(SquashOption::name),
         },
         "merge_trains": details.merge_trains().map(|trains| json!({
             "enabled": trains.enabled(), "enforced": trains.enforced(),

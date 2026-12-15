@@ -181,7 +181,6 @@ pub(crate) enum Call {
     Other(Json),
 }
 
-
 /// What a case makes of a call: a flow whose found is written as the case's
 /// kind expects it, or a listing a poll may read back, which is driven as a
 /// listing where it is not.
@@ -391,7 +390,7 @@ fn family(repository: &Repository, call: &Json) -> Result<Made, Error> {
         panic!("a call is an object of one key: {call}");
     };
     let families: [Answers; 5] = [
-        crate::core::flow,
+        crate::forge_core::flow,
         crate::pulls::flow,
         crate::ci::flow,
         crate::contents::flow,
@@ -452,12 +451,14 @@ pub(crate) fn flow(repository: &Repository, call: Call) -> Result<Made, Error> {
             made(repository.open_pull(&pull_asked)?, pull)
         }
         Call::Publish(opened) => made(repository.publish(&new_release(&opened))?, release),
-        Call::CommentOnIssue(said) => {
-            made(repository.comment_on_issue(said.number, &said.body)?, comment)
-        }
-        Call::CommentOnPull(said) => {
-            made(repository.comment_on_pull(said.number, &said.body)?, comment)
-        }
+        Call::CommentOnIssue(said) => made(
+            repository.comment_on_issue(said.number, &said.body)?,
+            comment,
+        ),
+        Call::CommentOnPull(said) => made(
+            repository.comment_on_pull(said.number, &said.body)?,
+            comment,
+        ),
         Call::File(placed) => got(repository.file(&placed.branch, &placed.path)?, file),
         Call::CommitFiles(changing) => {
             let change =
@@ -474,7 +475,10 @@ pub(crate) fn flow(repository: &Repository, call: Call) -> Result<Made, Error> {
                             _ => panic!("a file is created, updated or deleted"),
                         }
                     });
-            made(repository.commit_files(&changing.branch, &change)?, committed)
+            made(
+                repository.commit_files(&changing.branch, &change)?,
+                committed,
+            )
         }
         Call::Branch(name) => got(repository.branch(&name)?, branch),
         Call::CreateBranch(branching) => made(

@@ -75,9 +75,9 @@ use serde_json::{Value as Json, json};
 
 use crate::app::{installation, levels};
 use crate::call::{Made, acted, got, listed, made};
-use crate::core::{counted, dated, relisted};
+use crate::forge_core::{counted, dated, relisted};
 use crate::item::{account, time};
-use crate::rest::owned_repository;
+use crate::rest::{owned_repository, owner, owner_named};
 
 /// An owner, where a call names one.
 #[derive(Deserialize, Default)]
@@ -90,20 +90,20 @@ struct Whose {
 impl Whose {
     /// The owner it names, or `None` where it names none.
     fn owner(&self, repository: &Repository) -> Result<Option<Owner>, Error> {
-        let api = repository.api();
-        match (&self.organization, &self.user) {
-            (Some(login), None) => api.organization(login).map(Some),
-            (None, Some(login)) => api.user(login).map(Some),
-            (None, None) => Ok(None),
-            _ => panic!("an owner is an organization or a user"),
-        }
+        owner(
+            repository,
+            self.organization.as_deref(),
+            self.user.as_deref(),
+        )
     }
 
     /// The owner it names, which it must.
     fn named(&self, repository: &Repository) -> Result<Owner, Error> {
-        Ok(self
-            .owner(repository)?
-            .unwrap_or_else(|| panic!("the call names no owner")))
+        owner_named(
+            repository,
+            self.organization.as_deref(),
+            self.user.as_deref(),
+        )
     }
 }
 

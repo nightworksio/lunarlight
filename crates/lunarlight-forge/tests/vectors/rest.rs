@@ -67,10 +67,15 @@ pub(crate) fn which_named(named: Option<&str>) -> Which {
     }
 }
 
-/// The owner `owned` names, on `repository`'s API, where it names one.
-fn owner(repository: &Repository, owned: &Owned) -> Result<Option<Owner>, Error> {
+/// The owner a call names, an organization or a user, on `repository`'s
+/// API, where it names one.
+pub(crate) fn owner(
+    repository: &Repository,
+    organization: Option<&str>,
+    user: Option<&str>,
+) -> Result<Option<Owner>, Error> {
     let api = repository.api();
-    match (&owned.organization, &owned.user) {
+    match (organization, user) {
         (Some(login), None) => api.organization(login).map(Some),
         (None, Some(login)) => api.user(login).map(Some),
         (None, None) => Ok(None),
@@ -78,22 +83,37 @@ fn owner(repository: &Repository, owned: &Owned) -> Result<Option<Owner>, Error>
     }
 }
 
+/// The owner a call of an owner's names, which it must.
+pub(crate) fn owner_named(
+    repository: &Repository,
+    organization: Option<&str>,
+    user: Option<&str>,
+) -> Result<Owner, Error> {
+    Ok(owner(repository, organization, user)?.unwrap_or_else(|| panic!("the call names no owner")))
+}
+
 /// The owner `owned` names, which a call of an owner's names.
 fn named_owner(repository: &Repository, owned: &Owned) -> Result<Owner, Error> {
-    Ok(owner(repository, owned)?.unwrap_or_else(|| panic!("the call names no owner")))
+    owner_named(
+        repository,
+        owned.organization.as_deref(),
+        owned.user.as_deref(),
+    )
 }
 
 pub(crate) fn rest_flow(repository: &Repository, call: Call) -> Result<Made, Error> {
     Ok(match call {
         Call::Tags {} => polled(repository.tags(), tag),
         Call::Tag(name) => got(repository.tag(&name)?, tag),
-        Call::Milestones(listing) => {
-            listed(repository.milestones(crate::call::which(&listing)), milestone)
-        }
+        Call::Milestones(listing) => listed(
+            repository.milestones(crate::call::which(&listing)),
+            milestone,
+        ),
         Call::Milestone(number) => got(repository.milestone(number)?, milestone),
-        Call::Deployments(deployed) => {
-            listed(repository.deployments(deployed.environment.as_deref())?, deployment)
-        }
+        Call::Deployments(deployed) => listed(
+            repository.deployments(deployed.environment.as_deref())?,
+            deployment,
+        ),
         Call::DeploymentStatuses(id) => {
             listed(repository.deployment_statuses(id)?, deployment_status)
         }
@@ -123,7 +143,11 @@ pub(crate) fn rest_flow(repository: &Repository, call: Call) -> Result<Made, Err
             polled(repository.alerts(tool, which)?, alert)
         }
         Call::Packages(asked) => polled(
-            match owner(repository, &asked)? {
+            match owner(
+                repository,
+                asked.organization.as_deref(),
+                asked.user.as_deref(),
+            )? {
                 Some(owner) => owner.packages(asked.kind.as_deref())?,
                 None => repository.packages(asked.kind.as_deref())?,
             },
@@ -132,7 +156,10 @@ pub(crate) fn rest_flow(repository: &Repository, call: Call) -> Result<Made, Err
         Call::PackageVersions(owned) => {
             let kind = owned.kind.as_deref().unwrap_or_default();
             let name = owned.name.as_deref().unwrap_or_default();
-            polled(named_owner(repository, &owned)?.package_versions(kind, name)?, package)
+            polled(
+                named_owner(repository, &owned)?.package_versions(kind, name)?,
+                package,
+            )
         }
         Call::Activity(owned) => polled(named_owner(repository, &owned)?.activity()?, activity),
         Call::Repositories(holding) => {
