@@ -1,0 +1,40 @@
+{
+  "component": "forge",
+  "case": "flow/gitlab-variables-counted-by-x-total",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "counted_variables": {}
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [
+          [
+            "X-Total",
+            "1"
+          ]
+        ],
+        "body": "[{\"key\": \"REGION\", \"value\": \"eu\"}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "found": [
+          "REGION"
+        ],
+        "whole": true,
+        "total": 1
+      },
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/variables?per_page=100",
+          "body": null
+        }
+      ]
+    }
+  }
+}

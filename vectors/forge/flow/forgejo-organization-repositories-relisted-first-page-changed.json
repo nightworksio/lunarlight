@@ -1,0 +1,96 @@
+{
+  "component": "forge",
+  "case": "flow/forgejo-organization-repositories-relisted-first-page-changed",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "relisted_repositories": {
+        "organization": "acme",
+        "validators": [
+          {
+            "etag": "\"1\"",
+            "last_modified": null
+          }
+        ]
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [
+          [
+            "ETag",
+            "\"2\""
+          ]
+        ],
+        "body": "[{\"id\": 5, \"name\": \"app\", \"full_name\": \"acme/app\", \"html_url\": \"https://codeberg.org/acme/app\", \"private\": false}]"
+      },
+      {
+        "status": 200,
+        "headers": [
+          [
+            "ETag",
+            "\"3\""
+          ]
+        ],
+        "body": "[]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "found": [
+          "acme/app"
+        ],
+        "whole": true,
+        "validators": [
+          {
+            "etag": "\"2\"",
+            "last_modified": null
+          },
+          {
+            "etag": "\"3\"",
+            "last_modified": null
+          }
+        ]
+      },
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://codeberg.org/api/v1/orgs/acme/repos?limit=50",
+          "body": null,
+          "headers": [
+            [
+              "Accept",
+              "application/json"
+            ],
+            [
+              "User-Agent",
+              "lunarlight-forge"
+            ],
+            [
+              "If-None-Match",
+              "\"1\""
+            ]
+          ]
+        },
+        {
+          "method": "GET",
+          "url": "https://codeberg.org/api/v1/orgs/acme/repos?limit=50&page=2",
+          "body": null,
+          "headers": [
+            [
+              "Accept",
+              "application/json"
+            ],
+            [
+              "User-Agent",
+              "lunarlight-forge"
+            ]
+          ]
+        }
+      ]
+    }
+  }
+}

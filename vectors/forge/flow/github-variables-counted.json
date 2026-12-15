@@ -1,0 +1,36 @@
+{
+  "component": "forge",
+  "case": "flow/github-variables-counted",
+  "input": {
+    "forge": "github",
+    "call": {
+      "counted_variables": {}
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"total_count\": 2, \"variables\": [{\"name\": \"REGION\", \"value\": \"eu\"}, {\"name\": \"TIER\", \"value\": \"\"}]}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "found": [
+          "REGION",
+          "TIER"
+        ],
+        "whole": true,
+        "total": 2
+      },
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://api.github.com/repos/acme/app/actions/variables?per_page=30",
+          "body": null
+        }
+      ]
+    }
+  }
+}

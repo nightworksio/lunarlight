@@ -1,0 +1,76 @@
+{
+  "component": "forge",
+  "case": "flow/forgejo-organization-repositories-relisted-unchanged",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "relisted_repositories": {
+        "organization": "acme",
+        "validators": [
+          {
+            "etag": "\"1\"",
+            "last_modified": null
+          }
+        ]
+      }
+    },
+    "answers": [
+      {
+        "status": 304,
+        "headers": [],
+        "body": ""
+      },
+      {
+        "status": 200,
+        "headers": [
+          [
+            "ETag",
+            "\"2\""
+          ]
+        ],
+        "body": "[]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": "unchanged",
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://codeberg.org/api/v1/orgs/acme/repos?limit=50",
+          "body": null,
+          "headers": [
+            [
+              "Accept",
+              "application/json"
+            ],
+            [
+              "User-Agent",
+              "lunarlight-forge"
+            ],
+            [
+              "If-None-Match",
+              "\"1\""
+            ]
+          ]
+        },
+        {
+          "method": "GET",
+          "url": "https://codeberg.org/api/v1/orgs/acme/repos?limit=50&page=2",
+          "body": null,
+          "headers": [
+            [
+              "Accept",
+              "application/json"
+            ],
+            [
+              "User-Agent",
+              "lunarlight-forge"
+            ]
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-variable-dated-with-no-date",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "dated_variable": "LEASE"
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"key\": \"LEASE\", \"value\": \"held\"}"
+  },
+  "expect": {
+    "ok": {
+      "item": "LEASE",
+      "date": null
+    }
+  }
+}

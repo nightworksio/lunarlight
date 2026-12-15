@@ -1,0 +1,21 @@
+{
+  "component": "forge",
+  "case": "answer/github-variable-dated-not-there",
+  "input": {
+    "forge": "github",
+    "call": {
+      "dated_variable": "LEASE"
+    },
+    "status": 404,
+    "headers": [
+      [
+        "Date",
+        "Sat, 03 Jan 2026 00:00:00 GMT"
+      ]
+    ],
+    "body": "{}"
+  },
+  "expect": {
+    "ok": null
+  }
+}

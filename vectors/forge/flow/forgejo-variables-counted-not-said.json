@@ -1,0 +1,45 @@
+{
+  "component": "forge",
+  "case": "flow/forgejo-variables-counted-not-said",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "counted_variables": {}
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "[{\"name\": \"REGION\", \"data\": \"eu\"}]"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "[]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "found": [
+          "REGION"
+        ],
+        "whole": true,
+        "total": null
+      },
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://codeberg.org/api/v1/repos/acme/app/actions/variables?limit=50",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "https://codeberg.org/api/v1/repos/acme/app/actions/variables?limit=50&page=2",
+          "body": null
+        }
+      ]
+    }
+  }
+}

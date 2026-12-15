@@ -1,0 +1,21 @@
+{
+  "component": "forge",
+  "case": "request/github-organization-repositories-relisted",
+  "input": {
+    "forge": "github",
+    "call": {
+      "relisted_repositories": {
+        "organization": "acme",
+        "validators": [
+          {
+            "etag": "\"1\"",
+            "last_modified": null
+          }
+        ]
+      }
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}
