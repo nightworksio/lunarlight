@@ -4,7 +4,8 @@ Part of [SPEC.md](../../SPEC.md), whose section 2.2 places every layer
 and says what a component of each may use. These are the engines that
 read what a site publishes for others to read: its feeds, its robots.txt
 and sitemaps, and the data its pages hold; the others are in
-[L2 engines](l2.md) and [L2 engines that speak to services](l2-services.md).
+[L2 engines](l2.md), [L2 engines that speak to services](l2-services.md)
+and [L2 engines that read what people write](l2-text.md).
 
 ## L2 `lunarlight-feed` (Rust only)
 
