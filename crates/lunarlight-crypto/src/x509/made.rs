@@ -32,6 +32,10 @@ const MOST_LABEL_BYTES: usize = 63;
 /// The seconds of a day.
 const DAY: i64 = 86_400;
 
+/// How many bytes of the SHA-256 of a key's bits its identifier keeps:
+/// RFC 7093's 160 bits, as long as an identifier of RFC 5280's is.
+const IDENTIFIER_BYTES: usize = 20;
+
 /// The contents of the object identifiers written here.
 const COMMON_NAME: &[u8] = &[0x55, 0x04, 0x03];
 const BASIC_CONSTRAINTS: &[u8] = &[0x55, 0x1d, 0x13];
@@ -263,8 +267,10 @@ pub enum Purpose {
 ///   with; the extended key usage, the purposes the caller names, a
 ///   server's by default, and none where it names none; the names, each a
 ///   `dNSName` or an `iPAddress` of four or sixteen bytes, in the caller's
-///   order; and the key's identifier, the SHA-1 of its `BIT STRING`'s
-///   bytes, as RFC 5280's first method derives one.
+///   order; and the key's identifier, the first 20 bytes of the SHA-256 of
+///   its `BIT STRING`'s bytes, as RFC 7093's first method derives one: an
+///   identifier only tells one key from another, and taken this way it is
+///   as long as RFC 5280's SHA-1 one without a hash that is broken.
 /// - the signature under the algorithm the key signs with: RSASSA-PKCS1-v1_5
 ///   over SHA-256 for an RSA key, ECDSA over the curve's own hash, and
 ///   Ed25519, or another the caller names that fits the key among those a
@@ -505,7 +511,8 @@ impl SelfSigned {
             unnamed,
             &der::write(Tag::SEQUENCE, &names),
         ));
-        let identifier = Hash::Sha1.digest(subject_key(spki).unwrap_or_default());
+        let mut identifier = Hash::Sha256.digest(subject_key(spki).unwrap_or_default());
+        identifier.truncate(IDENTIFIER_BYTES);
         written.push(extension(
             SUBJECT_KEY_IDENTIFIER,
             false,

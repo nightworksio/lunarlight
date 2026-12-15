@@ -184,7 +184,7 @@ fn a_certificate_made_is_read_back_as_it_was_asked_for() {
     let key_bits = subject_key(&pair.1.public.to_spki()).unwrap().to_vec();
     assert_eq!(
         certificate.extension("2.5.29.14").unwrap().value(),
-        der::write(Tag::OCTET_STRING, &[&Hash::Sha1.digest(&key_bits)])
+        der::write(Tag::OCTET_STRING, &[&Hash::Sha256.digest(&key_bits)[..20]])
     );
     // A strict reading takes it as a lenient one does.
     assert_eq!(
