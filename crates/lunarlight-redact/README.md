@@ -97,7 +97,8 @@ What it takes and need not:
   at run time, a secret read when it is first needed. They are held until
   they can no longer be valid, by a `lunarlight_clock::Clock`, and none is
   let go before its time, however many there are. A secret that carries
-  when it expires is held `Learned::MARGIN` past it. `Kept` holds
+  when it expires, or whose value was learned with an expiry, is held
+  `Learned::MARGIN` past it, however often it is sent. `Kept` holds
   every secret read through a `Secrets` port.
 - **Matching by shape** (`Alike`): whether a recorded body holds what
   is taken again, where a service makes some values afresh on every run,

@@ -41,10 +41,12 @@ enum Until {
     Ever,
 }
 
-/// One value held.
+/// One value held, and the latest time it was learned to expire at, where
+/// it was: a sending that says none keeps to it.
 struct Entry {
     secret: Secret<String>,
     until: Until,
+    expires: Option<Timestamp>,
 }
 
 /// Whether more values are held than are many, and whether that was said.
@@ -98,8 +100,9 @@ impl Held {
     }
 
     /// `secret` held until `until`, or longer where it is held longer, and
-    /// shown by the name of the one held longest.
-    fn hold(&mut self, secret: &Secret<String>, until: Until) {
+    /// shown by the name of the one held longest. Where it was learned to
+    /// expire at `expires`, the latest such time is remembered for it.
+    fn hold(&mut self, secret: &Secret<String>, until: Until, expires: Option<Timestamp>) {
         if secret.expose().trim().is_empty() {
             return;
         }
@@ -108,14 +111,18 @@ impl Held {
             .iter_mut()
             .find(|value| value.secret.expose() == secret.expose());
         match found {
-            Some(value) if value.until >= until => return,
             Some(value) => {
+                value.expires = value.expires.max(expires);
+                if value.until >= until {
+                    return;
+                }
                 value.secret = secret.clone();
                 value.until = until;
             }
             None => self.values.push(Entry {
                 secret: secret.clone(),
                 until,
+                expires,
             }),
         }
         self.built = None;
@@ -153,6 +160,15 @@ impl Held {
         if self.values.len() <= self.many.get() {
             self.crowded = Crowded::Not;
         }
+    }
+
+    /// The latest time the value `value` was learned to expire at, where it
+    /// is held and was learned so.
+    fn expires(&self, value: &str) -> Option<Timestamp> {
+        self.values
+            .iter()
+            .find(|held| held.secret.expose() == value)
+            .and_then(|held| held.expires)
     }
 
     /// How long a value that expires at `expires` is held: the margin past
@@ -193,7 +209,8 @@ impl Learned {
     pub const MARGIN: SignedDuration = SignedDuration::from_mins(10);
 
     /// How long a value of no known expiry, known only by its sending, is
-    /// held after it was last sent.
+    /// held after it was last sent. A value whose expiry is known is held
+    /// [`Learned::MARGIN`] past it instead, however it is sent.
     pub const RETAINED: SignedDuration = SignedDuration::from_hours(24);
 
     /// How many values are many unless the caller says otherwise: past it,
@@ -283,11 +300,10 @@ impl Learned {
     pub fn keep(&self, secret: &Secret<String>) {
         let mut held = self.held();
         held.prune();
-        let until = secret
-            .expires()
-            .map_or(Until::Ever, |expires| held.expiring(expires));
+        let expires = secret.expires();
+        let until = expires.map_or(Until::Ever, |expires| held.expiring(expires));
         for part in parts(secret) {
-            held.hold(&part, until);
+            held.hold(&part, until, expires);
         }
     }
 
@@ -300,16 +316,18 @@ impl Learned {
         held.prune();
         let until = held.expiring(expires);
         for part in parts(secret) {
-            held.hold(&part, until);
+            held.hold(&part, until, Some(expires));
         }
     }
 
     /// Every secret `text` carries held until it can no longer be valid: a
     /// URL or a header as it was sent, which may carry a value that was
-    /// minted for it. A secret that carries when it expires is held as
+    /// minted for it. A secret whose expiry is known, because it carries
+    /// it or because its value was learned with one before, is held as
     /// [`Learned::keep_until`] holds it, the margin past its expiry however
-    /// often it is sent; any other for the time retained after it was last
-    /// sent. Without a clock each is held for as long as the process runs.
+    /// often it is sent: a sending does not make a value valid for longer.
+    /// Any other is held for the time retained after it was last sent.
+    /// Without a clock each is held for as long as the process runs.
     pub fn sent(&self, text: &SecretText) {
         let mut held = self.held();
         held.prune();
@@ -318,14 +336,15 @@ impl Learned {
             None => Until::Ever,
         };
         for secret in text.secrets() {
-            match secret.expires() {
+            let expires = secret.expires().or_else(|| held.expires(secret.expose()));
+            match expires {
                 Some(expires) => {
                     let until = held.expiring(expires);
                     for part in parts(secret) {
-                        held.hold(&part, until);
+                        held.hold(&part, until, Some(expires));
                     }
                 }
-                None => held.hold(secret, retained),
+                None => held.hold(secret, retained, None),
             }
         }
     }

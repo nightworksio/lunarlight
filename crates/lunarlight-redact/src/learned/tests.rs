@@ -296,16 +296,95 @@ fn a_longer_hold_wins_and_a_shorter_one_changes_nothing() {
     let clock = FakeClock::default();
     let learned = learned(8).timed(clock.clone());
     let value = token("Hd1");
-    learned.keep_until(
-        &Secret::named("SOON", value.as_str()),
-        Timestamp::UNIX_EPOCH,
-    );
+    learned.sent(&SecretText::secret(Secret::named("SOON", value.as_str())));
+    clock.advance(hours(1));
     learned.sent(&SecretText::secret(Secret::named("LATER", value.as_str())));
     learned.keep_until(
         &Secret::named("SOONER", value.as_str()),
         Timestamp::UNIX_EPOCH,
     );
     assert_eq!(redacted(&learned, &value).1.count("known:LATER"), 1);
+}
+
+#[test]
+fn a_value_kept_with_its_expiry_keeps_it_when_it_is_sent_again_without_one() {
+    let clock = FakeClock::default();
+    let learned = learned(8).timed(clock.clone());
+    let expires = Timestamp::UNIX_EPOCH + SignedDuration::from_hours(1);
+    let value = token("Ks1");
+    learned.keep_until(&Secret::named("app", value.as_str()), expires);
+    clock.advance(minutes(50));
+    learned.sent(&sending(&value));
+    clock.advance(minutes(20));
+    let (said, report) = redacted(&learned, &value);
+    assert_eq!(said, "[REDACTED]", "held through its time");
+    assert_eq!(report.count("known:app"), 1, "by the name it was kept by");
+    clock.advance(Duration::from_secs(1));
+    assert_eq!(text(&learned, &value), value, "not a day after it was sent");
+}
+
+#[test]
+fn a_value_sent_with_its_expiry_keeps_it_when_it_is_sent_again_without_one() {
+    let clock = FakeClock::default();
+    let learned = learned(8).timed(clock.clone());
+    let expires = Timestamp::UNIX_EPOCH + SignedDuration::from_hours(1);
+    let value = token("Sw1");
+    let minted = Secret::named("minted", value.as_str()).with_expires(expires);
+    learned.sent(&SecretText::secret(minted));
+    clock.advance(minutes(50));
+    learned.sent(&sending(&value));
+    clock.advance(minutes(20));
+    assert_eq!(text(&learned, &value), "[REDACTED]");
+    clock.advance(Duration::from_secs(1));
+    assert_eq!(text(&learned, &value), value);
+}
+
+#[test]
+fn the_latest_expiry_a_value_was_learned_with_is_the_one_kept_to() {
+    let clock = FakeClock::default();
+    let learned = learned(8).timed(clock.clone());
+    let value = token("Lt1");
+    let secret = Secret::named("app", value.as_str());
+    learned.keep_until(
+        &secret,
+        Timestamp::UNIX_EPOCH + SignedDuration::from_hours(2),
+    );
+    learned.keep_until(
+        &secret,
+        Timestamp::UNIX_EPOCH + SignedDuration::from_hours(1),
+    );
+    clock.advance(minutes(100));
+    learned.sent(&sending(&value));
+    clock.advance(minutes(30));
+    assert_eq!(
+        text(&learned, &value),
+        "[REDACTED]",
+        "two hours and the margin"
+    );
+    clock.advance(Duration::from_secs(1));
+    assert_eq!(text(&learned, &value), value);
+}
+
+#[test]
+fn a_value_sent_before_its_expiry_was_known_keeps_the_day_it_was_given() {
+    let clock = FakeClock::default();
+    let learned = learned(8).timed(clock.clone());
+    let value = token("Bk1");
+    learned.sent(&sending(&value));
+    learned.keep_until(
+        &Secret::named("app", value.as_str()),
+        Timestamp::UNIX_EPOCH + SignedDuration::from_hours(1),
+    );
+    clock.advance(hours(2));
+    learned.sent(&sending(&value));
+    clock.advance(hours(22));
+    assert_eq!(text(&learned, &value), "[REDACTED]", "held through its day");
+    clock.advance(Duration::from_secs(1));
+    assert_eq!(
+        text(&learned, &value),
+        value,
+        "and not a day past this send"
+    );
 }
 
 #[test]
