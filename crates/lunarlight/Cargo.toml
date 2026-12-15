@@ -26,7 +26,6 @@ default = [
   "aws-lambda",
   "egress-reqwest",
   "egress-tokio",
-  "trace-grpc",
   "egress-fetch",
   "egress-spin",
   "egress-workers",
@@ -316,7 +315,6 @@ store-spin = ["dep:lunarlight-store-spin"]
 store-sqlite = ["dep:lunarlight-store-sqlite"]
 token = ["dep:lunarlight-token"]
 trace = ["dep:lunarlight-trace"]
-trace-grpc = ["dep:lunarlight-trace-grpc"]
 units = ["dep:lunarlight-units"]
 url = ["dep:lunarlight-url"]
 version = ["dep:lunarlight-version"]
@@ -424,7 +422,6 @@ lunarlight-egress-reqwest = { workspace = true, optional = true }
 lunarlight-egress-tokio = { workspace = true, optional = true }
 lunarlight-store-postgres = { workspace = true, optional = true }
 lunarlight-store-sqlite = { workspace = true, optional = true }
-lunarlight-trace-grpc = { workspace = true, optional = true }
 
 [lints]
 workspace = true
