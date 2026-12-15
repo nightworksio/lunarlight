@@ -13,7 +13,18 @@ fn a_success_is_read_whole() {
     assert_eq!((refused.reason(), refused.most()), (Kind::TooLong, Some(1)));
     assert_eq!(
         refused.to_string(),
-        "the registry's answer is longer than is read, which is 1 bytes"
+        "the registry's answer is longer than is read, which is 1 byte"
+    );
+    // An answer read within no limit names none.
+    let unbound = Response {
+        body: None,
+        ..response(200, &[], "{}")
+    };
+    let refused = checked(&unbound).unwrap_err();
+    assert_eq!((refused.reason(), refused.most()), (Kind::TooLong, None));
+    assert_eq!(
+        refused.to_string(),
+        "the registry's answer is longer than is read"
     );
     assert_eq!(checked(&ok).map(|_| ()), Ok(()));
     let refusal = checked(&response(404, &[], "")).unwrap_err();

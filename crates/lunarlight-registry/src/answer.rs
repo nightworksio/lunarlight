@@ -1,7 +1,7 @@
 //! What a registry answered: a body to read, or a refusal told by its kind.
 
 use jiff::Timestamp;
-use lunarlight_http::{Response, status};
+use lunarlight_http::{Response, TooLong, status};
 use lunarlight_json::strict;
 use lunarlight_secret::withheld::Quoted;
 use serde::de::{DeserializeOwned, Error as _};
@@ -28,7 +28,7 @@ pub(crate) fn checked(response: &Response) -> Result<&[u8], Error> {
     response
         .body
         .as_deref()
-        .ok_or_else(|| Error::too_long(response))
+        .ok_or_else(|| TooLong::new(response.most).into())
 }
 
 /// `body` read as `T`, each struct from an object alone, as every other
