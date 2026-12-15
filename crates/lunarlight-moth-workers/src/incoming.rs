@@ -8,8 +8,11 @@ use http::{HeaderName, HeaderValue, Method, Request, Uri};
 use lunarlight_http::isomorphic_bytes;
 use lunarlight_moth::Peer;
 
-/// The header Cloudflare names a request's client in: it writes it over
-/// whatever the client sent, so it says where the request came from.
+/// The header Cloudflare names a request's client in: its edge writes it
+/// over whatever the client sent, so it says where a request that came
+/// through the edge came from. A request another Worker sends over a
+/// service binding does not pass the edge, and carries what that Worker
+/// put in it.
 const CONNECTING_IP: &str = "cf-connecting-ip";
 
 /// Why the head of a request a Worker was handed is no `http` request.
