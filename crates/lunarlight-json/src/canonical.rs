@@ -84,7 +84,7 @@ impl<'a> Node<'a> {
                 match node.value() {
                     Value::Null => out.push_str("null"),
                     Value::Bool(flag) => out.push_str(if flag { "true" } else { "false" }),
-                    Value::Number(raw) => out.push_str(&number(&node, raw, integers)?),
+                    Value::Number(raw) => out.push_str(&canonical_number(&node, raw, integers)?),
                     Value::String(text) => quote(&mut out, text),
                     Value::Array(array) => {
                         out.push('[');
@@ -178,6 +178,30 @@ pub fn quote_into(out: &mut String, text: &str) {
     quote(out, text);
 }
 
+/// The double `value` as ECMAScript's `Number.prototype.toString` writes
+/// it, which is how `JSON.stringify` and RFC 8785 write a number: its
+/// shortest digits that read back as it, in exponent form from `1e+21` up
+/// and from `1e-7` down, and `0` for either zero. None for a value that is
+/// no number or is infinite, which JSON writes no number for.
+///
+/// A writer of a format that every language must write alike, a number in
+/// a telemetry export among them, takes it from here, so each writes the
+/// digits a JavaScript host writes.
+///
+/// ```
+/// use lunarlight_json::number;
+///
+/// assert_eq!(number(1.0).as_deref(), Some("1"));
+/// assert_eq!(number(0.1).as_deref(), Some("0.1"));
+/// assert_eq!(number(1e21).as_deref(), Some("1e+21"));
+/// assert_eq!(number(1.5e-7).as_deref(), Some("1.5e-7"));
+/// assert_eq!(number(f64::NAN), None);
+/// ```
+#[must_use]
+pub fn number(value: f64) -> Option<String> {
+    value.is_finite().then(|| Double::of(value).text())
+}
+
 /// `text` as a JSON string, escaped as `JSON.stringify` escapes it.
 fn quote(out: &mut String, text: &str) {
     out.push('"');
@@ -201,7 +225,7 @@ fn quote(out: &mut String, text: &str) {
 
 /// The number `raw`, written at `node`, as ECMAScript writes the double it
 /// reads as.
-fn number(node: &Node<'_>, raw: &str, integers: Integers) -> Result<String, Error> {
+fn canonical_number(node: &Node<'_>, raw: &str, integers: Integers) -> Result<String, Error> {
     let refuse = |kind| Error::new(kind, node.document_text(), node.span().start);
     // The parser took `raw` as a number JSON writes, which Rust reads every
     // one of: one too large to hold reads as infinite.

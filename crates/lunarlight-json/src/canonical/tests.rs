@@ -434,3 +434,26 @@ fn a_string_is_quoted_as_json_stringify_writes_it() {
     crate::quote_into(&mut out, "y");
     assert_eq!(out, "x:\"y\"");
 }
+
+#[test]
+fn a_double_is_written_as_ecmascript_writes_it_and_none_is_no_number() {
+    let cases = [
+        (0.0, "0"),
+        (-0.0, "0"),
+        (1.0, "1"),
+        (-2.5, "-2.5"),
+        (0.1, "0.1"),
+        (123_456_789_012_345_680_000.0, "123456789012345680000"),
+        (1e21, "1e+21"),
+        (0.000_001, "0.000001"),
+        (1.5e-7, "1.5e-7"),
+        (f64::MAX, "1.7976931348623157e+308"),
+        (1_424_953_923_781_206.2, "1424953923781206.2"),
+    ];
+    for (value, written) in cases {
+        assert_eq!(crate::number(value).as_deref(), Some(written), "{value:e}");
+    }
+    for value in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+        assert_eq!(crate::number(value), None);
+    }
+}
