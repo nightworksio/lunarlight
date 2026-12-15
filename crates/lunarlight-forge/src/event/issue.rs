@@ -177,8 +177,9 @@ pub(super) fn read(forge: Forge, body: &[u8]) -> Result<IssueEvent, Error> {
                 _ => return Err(Error::new(Kind::Malformed)),
             };
             let said = attributes.action.unwrap_or_default();
+            let project = event.project.path_with_namespace;
             Ok(IssueEvent {
-                repository: event.project.path_with_namespace,
+                repository: project.clone(),
                 action: IssueAction::named(forge, &said),
                 said,
                 issue: Issue {
@@ -194,6 +195,7 @@ pub(super) fn read(forge: Forge, body: &[u8]) -> Result<IssueEvent, Error> {
                     closed: hook_at_any(attributes.closed_at.as_deref())?,
                     confidential: attributes.confidential,
                     reason: None,
+                    project: Some(project),
                 },
             })
         },

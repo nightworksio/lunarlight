@@ -300,3 +300,105 @@ fn a_pull_request_answered_where_an_issue_was_opened_is_refused() {
     .unwrap_err();
     assert_eq!(error.reason(), Kind::Malformed);
 }
+
+#[test]
+fn an_issue_names_the_repository_it_is_in_where_the_forge_does() {
+    let issue = one(Forge::GitHub, GITHUB_ISSUE.as_bytes())
+        .unwrap()
+        .unwrap();
+    assert_eq!(issue.project(), None);
+    let named = GITHUB_ISSUE.replace(
+        r#""number": 7,"#,
+        r#""number": 7, "repository": {"id": 1, "full_name": "a/b"},"#,
+    );
+    let issue = one(Forge::Forgejo, named.as_bytes()).unwrap().unwrap();
+    assert_eq!(issue.project(), Some("a/b"));
+    let issue = one(Forge::GitLab, GITLAB_ISSUE.as_bytes())
+        .unwrap()
+        .unwrap();
+    assert_eq!(issue.project(), None);
+    let referenced = GITLAB_ISSUE.replace(
+        r#""iid": 3,"#,
+        r##""iid": 3, "references": {"short": "#3", "full": "g/sub/p#3"},"##,
+    );
+    let issue = one(Forge::GitLab, referenced.as_bytes()).unwrap().unwrap();
+    assert_eq!(issue.project(), Some("g/sub/p"));
+    let unreferenced =
+        GITLAB_ISSUE.replace(r#""iid": 3,"#, r#""iid": 3, "references": {"full": "p"},"#);
+    let issue = one(Forge::GitLab, unreferenced.as_bytes())
+        .unwrap()
+        .unwrap();
+    assert_eq!(issue.project(), None);
+}
+
+/// The milestone `body` answers to `repository`'s read of the milestone
+/// `number`.
+fn milestone(repository: &Repository, number: u64, body: &str) -> Milestone {
+    crate::testing::answered(repository.milestone(number).unwrap(), 200, body)
+        .unwrap()
+        .unwrap()
+}
+
+#[test]
+fn issues_in_a_milestone_are_asked_as_each_forge_names_it() {
+    let github = Api::github().repository("a/b").unwrap();
+    let one_zero = milestone(
+        &github,
+        3,
+        r#"{"number": 3, "title": "1.0 beta", "state": "open"}"#,
+    );
+    assert!(
+        shown(&github.issues(Which::Open).in_milestone(&one_zero).start())
+            .0
+            .ends_with("&per_page=100&milestone=3")
+    );
+    let gitlab = Api::gitlab().repository("a/b").unwrap();
+    let titled = milestone(
+        &gitlab,
+        3,
+        r#"[{"id": 12, "iid": 3, "title": "1.0 beta&rc", "state": "active"}]"#,
+    );
+    assert!(
+        shown(&gitlab.issues(Which::Open).in_milestone(&titled).start())
+            .0
+            .ends_with("&per_page=100&milestone=1.0+beta%26rc")
+    );
+    let forgejo = Api::codeberg().repository("a/b").unwrap();
+    let numbered = milestone(&forgejo, 7, r#"{"id": 7, "title": "1.0", "state": "open"}"#);
+    assert!(
+        shown(&forgejo.issues(Which::Open).in_milestone(&numbered).start())
+            .0
+            .ends_with("&limit=50&milestones=7")
+    );
+}
+
+#[test]
+fn a_gitlab_group_lists_the_issues_of_its_projects() {
+    let group = Api::gitlab().organization("g/sub").unwrap();
+    assert_eq!(
+        shown(&group.issues(Which::Open).unwrap().start()).0,
+        "https://gitlab.com/api/v4/groups/g%2Fsub/issues?state=opened&order_by=updated_at\
+         &sort=desc&per_page=100"
+    );
+    let referenced = GITLAB_ISSUE.replace(
+        r#""iid": 3,"#,
+        r#""iid": 3, "references": {"full": "g/sub/p#3"},"#,
+    );
+    let listed = found(
+        group.issues(Which::All).unwrap(),
+        response(200, &[], format!("[{referenced}]")),
+    )
+    .unwrap()
+    .unwrap();
+    assert_eq!(listed.items()[0].project(), Some("g/sub/p"));
+    for owner in [
+        Api::gitlab().user("root").unwrap(),
+        Api::github().organization("acme").unwrap(),
+        Api::codeberg().organization("acme").unwrap(),
+    ] {
+        assert_eq!(
+            owner.issues(Which::All).unwrap_err().reason(),
+            Kind::Unsupported
+        );
+    }
+}

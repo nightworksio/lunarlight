@@ -1,4 +1,5 @@
-//! A repository's issues: listed, read one at a time, and opened.
+//! A repository's issues, and a GitLab group's: listed, read one at a time,
+//! and opened.
 
 use jiff::Timestamp;
 use lunarlight_http::{Method, Stamped};
@@ -11,6 +12,8 @@ use crate::answer::{at, at_any, json, number};
 use crate::api::Forge;
 use crate::error::{Error, Kind};
 use crate::list::{List, Weighed};
+use crate::milestone::Milestone;
+use crate::owner::Owner;
 use crate::repository::{Repository, numbered};
 use crate::single::{Create, Get};
 use crate::state::{State, Which};
@@ -30,6 +33,7 @@ pub struct Issue {
     pub(crate) closed: Option<Timestamp>,
     pub(crate) confidential: bool,
     pub(crate) reason: Option<String>,
+    pub(crate) project: Option<String>,
 }
 
 impl Issue {
@@ -107,6 +111,16 @@ impl Issue {
     pub fn reason(&self) -> Option<&str> {
         self.reason.as_deref()
     }
+
+    /// The full path of the repository it is in, where the forge names it:
+    /// GitLab's from its full reference, `group/project#12`, and GitHub's
+    /// and Forgejo's from the repository an answer names beside it, as a
+    /// listing of more than one repository's issues does. A caller that
+    /// lists a GitLab group's issues tells by it which project each is in.
+    #[must_use]
+    pub fn project(&self) -> Option<&str> {
+        self.project.as_deref()
+    }
 }
 
 /// What a new issue is opened with.
@@ -174,6 +188,14 @@ pub(crate) struct HubIssue {
     #[serde(default)]
     labels: Vec<HubLabel>,
     pull_request: Option<IgnoredAny>,
+    repository: Option<HubRepository>,
+}
+
+/// The repository an issue is in, as GitHub and Forgejo name it beside an
+/// issue.
+#[derive(Deserialize)]
+struct HubRepository {
+    full_name: Option<String>,
 }
 
 impl HubIssue {
@@ -202,6 +224,7 @@ impl HubIssue {
             closed: at_any(self.closed_at.as_deref())?,
             confidential: false,
             reason: self.state_reason,
+            project: self.repository.and_then(|repository| repository.full_name),
         }))
     }
 }
@@ -223,6 +246,14 @@ struct LabIssue {
     labels: Vec<String>,
     #[serde(default)]
     confidential: bool,
+    references: Option<LabReferences>,
+}
+
+/// How GitLab names an issue from elsewhere.
+#[derive(Deserialize)]
+struct LabReferences {
+    /// Its name from anywhere: its project's full path, `#` and its number.
+    full: Option<String>,
 }
 
 impl LabIssue {
@@ -245,6 +276,10 @@ impl LabIssue {
             closed: at_any(self.closed_at.as_deref())?,
             confidential: self.confidential,
             reason: None,
+            project: self
+                .references
+                .and_then(|references| references.full)
+                .and_then(|full| full.rsplit_once('#').map(|(path, _)| path.to_owned())),
         }))
     }
 }
@@ -319,6 +354,46 @@ impl List<Issue> {
             Forge::GitHub | Forge::Forgejo => self,
         }
     }
+
+    /// The same listing, of the issues in `milestone` alone: GitHub's
+    /// `milestone` by its number, GitLab's by its title, which GitLab
+    /// names a milestone by in a query, and Forgejo's `milestones` by its
+    /// id.
+    #[must_use]
+    pub fn in_milestone(self, milestone: &Milestone) -> Self {
+        match self.forge() {
+            Forge::GitHub => self.asking("milestone", &milestone.number().to_string()),
+            Forge::GitLab => {
+                let title: String =
+                    url::form_urlencoded::byte_serialize(milestone.title().as_bytes()).collect();
+                self.asking("milestone", &title)
+            }
+            Forge::Forgejo => self.asking("milestones", &milestone.id().to_string()),
+        }
+    }
+}
+
+/// The tail of the query of a listing of the issues `which` names on
+/// GitLab, the most recently changed first.
+fn gitlab_listing(which: Which, size: usize) -> String {
+    let state = which.state(true);
+    format!("/issues?state={state}&order_by=updated_at&sort=desc&per_page={size}")
+}
+
+impl Owner {
+    /// The flow that lists the issues `which` names of every project of a
+    /// GitLab group, however deep, the most recently changed first, each
+    /// with the [`project`](Issue::project) it is in. A poll reads them
+    /// back as it does a repository's.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Unsupported`] where it is no GitLab group: a GitHub and a
+    /// Forgejo organization list no issues of their own.
+    pub fn issues(&self, which: Which) -> Result<List<Issue>, Error> {
+        let url = self.group_url(&gitlab_listing(which, self.page_size()))?;
+        Ok(List::of_stamped(self.api(), url, page))
+    }
 }
 
 impl Repository {
@@ -338,9 +413,7 @@ impl Repository {
             Forge::GitHub => {
                 format!("/issues?state={state}&sort=updated&direction=desc&per_page={size}")
             }
-            Forge::GitLab => {
-                format!("/issues?state={state}&order_by=updated_at&sort=desc&per_page={size}")
-            }
+            Forge::GitLab => gitlab_listing(which, size),
             Forge::Forgejo => format!("/issues?state={state}&type=issues&limit={size}"),
         };
         List::stamped(self, &tail, page)
