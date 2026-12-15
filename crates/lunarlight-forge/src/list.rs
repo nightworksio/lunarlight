@@ -31,6 +31,11 @@ pub(crate) type ReadBelow<T> = fn(Forge, &str, &[u8]) -> Result<Page<T>, Error>;
 /// before had not reached.
 pub(crate) type ReadStamped<T> = fn(Forge, &[u8]) -> Result<Vec<Weighed<T>>, Error>;
 
+/// What reads one page of a listing a poll may read back, as a
+/// [`ReadStamped`] does, of what lies below a path, which it is handed: a
+/// package's versions, which name neither the package nor its kind.
+pub(crate) type ReadStampedBelow<T> = fn(Forge, &str, &[u8]) -> Result<Vec<Weighed<T>>, Error>;
+
 /// One item a page lists, as a poll weighs it, and the item where it is
 /// asked for.
 pub(crate) type Weighed<T> = (Stamped, Option<T>);
@@ -88,6 +93,9 @@ enum Reader<T> {
     Below(ReadBelow<T>, String),
     /// By a reader that weighs every item as a poll does.
     Stamped(ReadStamped<T>),
+    /// By a reader that weighs every item as a poll does, of what lies
+    /// below the path it holds.
+    StampedBelow(ReadStampedBelow<T>, String),
     /// By a reader of a GraphQL connection's pages, each asked by `query`
     /// with `variables`, and with the cursor the page before ended at as
     /// their `after`.
@@ -215,6 +223,18 @@ impl<T> List<T> {
     /// read by `read`, which is handed `below`, what the listing is of.
     pub(crate) fn of_below(api: &Api, first: String, read: ReadBelow<T>, below: &str) -> Self {
         Self::at(api, first, Reader::Below(read, below.to_owned()))
+    }
+
+    /// The listing whose first page is at `first`, below `api`, each page
+    /// read by `read`, which weighs every item it lists as a poll does and
+    /// is handed `below`, what the listing is of.
+    pub(crate) fn of_stamped_below(
+        api: &Api,
+        first: String,
+        read: ReadStampedBelow<T>,
+        below: &str,
+    ) -> Self {
+        Self::at(api, first, Reader::StampedBelow(read, below.to_owned()))
     }
 
     /// The listing of a connection of `api`'s GraphQL API, each page asked
@@ -360,6 +380,10 @@ impl<T> List<T> {
             }
             Reader::Stamped(read) => {
                 let weighed = read(forge, checked(forge, response)?)?;
+                Some((paged(Vec::new(), weighed.len()), weighed))
+            }
+            Reader::StampedBelow(read, below) => {
+                let weighed = read(forge, below, checked(forge, response)?)?;
                 Some((paged(Vec::new(), weighed.len()), weighed))
             }
         })
