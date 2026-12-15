@@ -102,12 +102,27 @@ fn a_success_is_read_up_to_its_bound() {
         Ok(MOST_ANSWER_BYTES)
     );
     let over = " ".repeat(MOST_ANSWER_BYTES + 1);
-    assert_eq!(body(&answer(200, &over)), Err(Error::new(Reason::TooLarge)));
+    assert_eq!(
+        body(&answer(200, &over)),
+        Err(Error::too_large(MOST_ANSWER_BYTES))
+    );
     let dropped = Response {
         body: None,
         ..answer(200, "")
     };
-    assert_eq!(body(&dropped), Err(Error::new(Reason::TooLarge)));
+    assert_eq!(body(&dropped), Err(Error::too_large(MOST_ANSWER_BYTES)));
+    // A body dropped below this crate's own limit names the one that held.
+    let cut = answer(200, "{}").within(1);
+    let refused = body(&cut).unwrap_err();
+    assert_eq!(
+        (refused.reason(), refused.most()),
+        (Reason::TooLarge, Some(1))
+    );
+    assert_eq!(
+        refused.to_string(),
+        "the answer is longer than is read, which is 1 bytes"
+    );
+    assert_eq!(Error::new(Reason::TooLarge).most(), None);
 }
 
 #[test]

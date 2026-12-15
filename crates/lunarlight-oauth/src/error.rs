@@ -96,6 +96,7 @@ pub struct Error {
     code: Option<String>,
     number: Option<u64>,
     wait: Option<Duration>,
+    most: Option<usize>,
     crypto: Option<CryptoError>,
 }
 
@@ -108,7 +109,17 @@ impl Error {
             code: None,
             number: None,
             wait: None,
+            most: None,
             crypto: None,
+        }
+    }
+
+    /// An answer longer than is read: [`Reason::TooLarge`], naming `most`,
+    /// the most bytes of it that were read, the limit that held.
+    pub(crate) fn too_large(most: usize) -> Self {
+        Self {
+            most: Some(most),
+            ..Self::new(Reason::TooLarge)
         }
     }
 
@@ -178,6 +189,14 @@ impl Error {
         self.wait
     }
 
+    /// The most bytes of an answer that were read, where it was longer:
+    /// the limit that held, the least of the request's as its client read
+    /// it and the most this crate reads of an answer.
+    #[must_use]
+    pub const fn most(&self) -> Option<usize> {
+        self.most
+    }
+
     /// Why the signer did not sign, where it did not.
     #[must_use]
     pub const fn crypto(&self) -> Option<&CryptoError> {
@@ -200,6 +219,9 @@ impl From<RandomError> for Error {
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.reason.says())?;
+        if let Some(most) = self.most {
+            write!(f, ", which is {most} bytes")?;
+        }
         match (&self.code, self.number) {
             (Some(code), Some(number)) => write!(f, ": {code} ({number})")?,
             (Some(code), None) => write!(f, ": {code}")?,

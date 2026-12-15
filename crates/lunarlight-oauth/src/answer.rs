@@ -26,12 +26,13 @@ pub(crate) const MOST_CODE: usize = 64;
 /// for; [`Reason::Refused`] for any other status that is no success, named
 /// by its error code where the body names one; and [`Reason::TooLarge`]
 /// where the body of a success was dropped or is longer than
-/// [`MOST_ANSWER_BYTES`].
+/// [`MOST_ANSWER_BYTES`], naming the least of the two limits, the one that
+/// held.
 pub(crate) fn body(response: &Response) -> Result<&[u8], Error> {
     if let Some(failure) = failure(response) {
         return Err(failure);
     }
-    within(response).ok_or_else(|| Error::new(Reason::TooLarge))
+    within(response).ok_or_else(|| Error::too_large(response.most.min(MOST_ANSWER_BYTES)))
 }
 
 /// Why `response` is no success, where it is none: [`Reason::Busy`] for

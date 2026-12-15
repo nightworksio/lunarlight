@@ -34,7 +34,9 @@
 //!   text or `null` where it was dropped for its length. `expect` is
 //!   `{ "ok": { "access_token", "token_type", "expires_in",
 //!   "refresh_token", "id_token", "scope", "issued_token_type" } }`, each
-//!   `null` where there is none and `expires_in` in seconds.
+//!   `null` where there is none and `expires_in` in seconds, or the error,
+//!   `too_large` naming `most_bytes` beside it, the most bytes of the
+//!   answer that were read, the least of the request's and the crate's.
 //! - `refusal/…`: `input` as in `token/`. `expect` is `{ "ok": { "kind",
 //!   "status", "code", "number", "retry_after" } }`, what the refusal
 //!   names, each `null` where it names none and `retry_after` in seconds.
@@ -79,7 +81,8 @@
 //!   "interval" } } }`, the complete URI `null` where there is none and
 //!   each time in seconds; or `{ "ok": { "failed": { "kind", "status",
 //!   "code", "number", "retry_after" } } }`, what an answer that gives no
-//!   codes names, as in `refusal/`.
+//!   codes names, as in `refusal/`, with `most_bytes` as in `token/` where
+//!   it is `too_large`.
 //! - `device/poll/…`: `input` is `{ "steps" }`, and `interval`, the
 //!   seconds the polling starts at, where it is not the default, 5. A
 //!   step is an answer of the token endpoint, `{ "status", "headers",
@@ -422,15 +425,30 @@ mod runner {
         (parts.next().unwrap(), parts.next().unwrap())
     }
 
-    /// What an answer that gave nothing names, as a vector writes it.
+    /// What an answer that gave nothing names, as a vector writes it: an
+    /// answer too long names the most bytes of it that were read, too.
     fn failed(error: &Error) -> Value {
-        json!({ "failed": {
+        let mut failed = json!({
             "kind": error.kind(),
             "status": error.status(),
             "code": error.code(),
             "number": error.number(),
             "retry_after": error.retry_after().map(|wait| wait.as_secs()),
-        }})
+        });
+        if let Some(most) = error.most() {
+            failed["most_bytes"] = json!(most);
+        }
+        json!({ "failed": failed })
+    }
+
+    /// A refusal as a vector expects it: its kind, and the most bytes read
+    /// of an answer too long, where it names them.
+    fn refused(error: &Error) -> Value {
+        let mut refused = json!({ "error": error.kind() });
+        if let Some(most) = error.most() {
+            refused["most_bytes"] = json!(most);
+        }
+        refused
     }
 
     fn device_read(input: &Value) -> Value {
@@ -497,8 +515,8 @@ mod runner {
         }
     }
 
-    fn token(input: &Value) -> Result<Value, &'static str> {
-        let token = Token::read(response(input)).map_err(|error| error.kind())?;
+    fn token(input: &Value) -> Result<Value, Value> {
+        let token = Token::read(response(input)).map_err(|error| refused(&error))?;
         let shown = |secret: Option<&Secret<String>>| secret.map(|secret| secret.expose().clone());
         Ok(json!({
             "access_token": token.access_token().expose(),
@@ -684,7 +702,7 @@ mod runner {
         "claims_supported",
     ];
 
-    fn discovery_read(input: &Value) -> Result<Value, &'static str> {
+    fn discovery_read(input: &Value) -> Result<Value, Value> {
         let response = response(&json!({
             "status": input["status"],
             "headers": [],
@@ -695,7 +713,7 @@ mod runner {
         } else {
             Metadata::read
         };
-        let metadata = read(&response, text(&input["issuer"])).map_err(|error| error.kind())?;
+        let metadata = read(&response, text(&input["issuer"])).map_err(|error| refused(&error))?;
         let endpoints: serde_json::Map<String, Value> = ENDPOINTS
             .iter()
             .filter_map(|name| Some(((*name).to_owned(), json!(metadata.endpoint(name)?))))
@@ -757,12 +775,21 @@ mod runner {
         }
     }
 
-    fn answer(case: &str, input: &Value) -> Result<Value, &'static str> {
+    fn answer(case: &str, input: &Value) -> Result<Value, Value> {
         let kind = case.split('/').next().unwrap();
+        let named = |kind: &str| json!({ "error": kind });
+        match kind {
+            "token" => token(input),
+            "discovery" if case.starts_with("discovery/read/") => discovery_read(input),
+            other => answer_named(case, other, input).map_err(named),
+        }
+    }
+
+    /// What a case of `kind` answers, its refusal named by its kind alone.
+    fn answer_named(case: &str, kind: &str, input: &Value) -> Result<Value, &'static str> {
         match kind {
             "request" => request(input),
             "preview" => preview(input),
-            "token" => token(input),
             "refusal" => Ok(refusal(input)),
             "held" => Ok(held(input)),
             "assertion" => assertion(input),
@@ -774,7 +801,6 @@ mod runner {
             "revocation" if case.starts_with("revocation/read/") => Ok(revocation_read(input)),
             "device" | "revocation" => posted(case, input),
             "discovery" if case.starts_with("discovery/url/") => discovery_url(input),
-            "discovery" if case.starts_with("discovery/read/") => discovery_read(input),
             #[cfg(feature = "vendors")]
             "vendors" => vendors(case, input),
             other => panic!("no kind of case {other}"),
@@ -793,7 +819,7 @@ mod runner {
             |vector: Vector| {
                 let given = match answer(&vector.case, &vector.input) {
                     Ok(value) => json!({ "ok": value }),
-                    Err(kind) => json!({ "error": kind }),
+                    Err(refused) => refused,
                 };
                 (vector.expect, given)
             },
