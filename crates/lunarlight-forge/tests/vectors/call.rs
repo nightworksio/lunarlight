@@ -1,28 +1,30 @@
 //! The calls a case names, the flow each makes, and how a flow is driven.
+//!
+//! A call this file does not name is a family's: `core.rs`, `pulls.rs`,
+//! `ci.rs`, `contents.rs` and `admin.rs` are asked in turn, each through
+//! its `flow`, which makes a [`Made`] of the calls it answers, and `None`
+//! of any other. A family writes its flow through the adapters here, each
+//! of which writes what the flow finds as the case's kind expects it:
+//! [`listed`], [`got`], [`made`] and [`acted`], and [`polled`] for a
+//! listing a poll reads back.
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
 use lunarlight_forge::{
-    Acting, Activity, Alert, Branch, Change, Checking, Comment, Commit, Committing, Create,
-    Deployment, DeploymentStatus, Entry, Error, Finding, Flow, Get, InstallationToken, Issue,
-    Keeping, List, Listed, Milestone, Narrowing, NewIssue, NewPull, NewRelease, On,
-    OwnedRepository, Package, PullRequest, QueueEntry, Queueing, ReadFile, Release, Repository,
-    Requiring, Revision, Revoking, Tag, Tagging, Variable, Which,
+    Change, Commit, Cursor, Error, Flow, Issue, Judged, Keeping, List, Listed, NewIssue, NewPull,
+    NewRelease, On, Pollable, Polled, PullRequest, Release, Repository, Revision, Step, Which,
 };
 use lunarlight_http::{Request, Response};
 use lunarlight_testkit::exchange;
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
 
-use crate::app::{Installing, Minting, app_flow, installation, token};
+use crate::app::{Installing, Minting, app_flow};
 use crate::item::{
     branch, check, comment, commit, committed, entry, file, issue, kept, pull, release, required,
 };
-use crate::rest::{
-    Alerted, Deployed, Holding, Owned, Queued, Valued, activity, alert, deployment,
-    deployment_status, milestone, owned_repository, package, queue_entry, rest_flow, tag, variable,
-};
+use crate::rest::{Alerted, Deployed, Holding, Owned, Queued, Valued, rest_flow};
 
 #[derive(Deserialize, Default)]
 #[serde(deny_unknown_fields)]
@@ -70,7 +72,7 @@ pub(crate) struct Placed {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(crate) struct Made {
+pub(crate) struct Branching {
     name: String,
     from: String,
 }
@@ -143,7 +145,7 @@ pub(crate) enum Call {
     File(Placed),
     CommitFiles(Changing),
     Branch(String),
-    CreateBranch(Made),
+    CreateBranch(Branching),
     Tree(Treed),
     Checks(String),
     RequiredChecks(String),
@@ -173,48 +175,175 @@ pub(crate) enum Call {
     PackageVersions(Owned),
     Activity(Owned),
     Repositories(Holding),
+    /// A call none of the above is, `{ "<name>": <value> }`, which a
+    /// family's file answers.
+    #[serde(untagged)]
+    Other(Json),
 }
 
-/// A flow of any call.
-pub(crate) enum Flowing {
-    Issues(List<Issue>),
-    Pulls(List<PullRequest>),
-    Commits(List<Commit>),
-    Releases(List<Release>),
-    Issue(Get<Issue>),
-    Pull(Get<PullRequest>),
-    Commit(Get<Commit>),
-    Release(Get<Release>),
-    Opened(Create<Issue>),
-    Pulled(Create<PullRequest>),
-    Published(Create<Release>),
-    Comment(Create<Comment>),
-    File(ReadFile),
-    Committing(Committing),
-    Branch(Get<Branch>),
-    Branched(Create<Branch>),
-    Tree(List<Entry>),
-    Checks(Checking),
-    Required(Requiring),
-    Kept(Keeping),
-    Installation(Finding),
-    Minted(Create<InstallationToken>, Narrowing),
-    Revoked(Revoking),
-    Tags(List<Tag>),
-    Tag(Tagging),
-    Milestones(List<Milestone>),
-    Milestone(Get<Milestone>),
-    Deployments(List<Deployment>),
-    DeploymentStatuses(List<DeploymentStatus>),
-    Variables(List<Variable>),
-    Variable(Get<Variable>),
-    Acted(Acting),
-    Queued(Queueing),
-    Queue(List<QueueEntry>),
-    Alerts(List<Alert>),
-    Packages(List<Package>),
-    Activity(List<Activity>),
-    Repositories(List<OwnedRepository>),
+
+/// What a case makes of a call: a flow whose found is written as the case's
+/// kind expects it, or a listing a poll may read back, which is driven as a
+/// listing where it is not.
+pub(crate) enum Made {
+    /// A flow, what it finds written.
+    Driven(Box<dyn Driven>),
+    /// A listing a poll may read back.
+    Polled(Box<dyn ReadBackable>),
+}
+
+/// A flow whose found is written as JSON, as the case's kind expects it:
+/// an item, or `null` where there is none, for `answer/…` and `flow/…`, and
+/// `{ "found", "whole" }` for a listing's `pages/…`.
+pub(crate) trait Driven {
+    /// The first request to send.
+    fn start(&mut self) -> Request;
+
+    /// What follows `response`, what was found written.
+    fn answer(&mut self, response: Response) -> Result<Step<Json>, Error>;
+}
+
+/// A listing a poll may read back, which is driven as a listing too.
+pub(crate) trait ReadBackable: Driven {
+    /// The poll that reads it back to where the poll that left `cursor`
+    /// stopped, up to `most` pages, finding what that poll had not read, or
+    /// where `every`, each item listed as `[item, fresh]`, written as the
+    /// `found`, `cut`, `changed` and `cursor` of a `poll/…` case.
+    fn read_back(self: Box<Self>, cursor: Cursor, most: usize, every: bool) -> Box<dyn Driven>;
+}
+
+impl Flow for Box<dyn Driven> {
+    type Output = Json;
+    type Error = Error;
+
+    fn start(&mut self) -> Request {
+        (**self).start()
+    }
+
+    fn answer(&mut self, response: Response) -> Result<Step<Json>, Error> {
+        (**self).answer(response)
+    }
+}
+
+/// A flow whose found `write` writes.
+struct Writing<F, W> {
+    flow: F,
+    write: W,
+}
+
+impl<F, W> Driven for Writing<F, W>
+where
+    F: Flow<Error = Error>,
+    W: Fn(F::Output) -> Json,
+{
+    fn start(&mut self) -> Request {
+        self.flow.start()
+    }
+
+    fn answer(&mut self, response: Response) -> Result<Step<Json>, Error> {
+        Ok(match self.flow.answer(response)? {
+            Step::Send(next) => Step::Send(next),
+            Step::Done(found) => Step::Done((self.write)(found)),
+        })
+    }
+}
+
+/// `flow`, what it finds written by `write`.
+fn writing<F, W>(flow: F, write: W) -> Made
+where
+    F: Flow<Error = Error> + 'static,
+    W: Fn(F::Output) -> Json + 'static,
+{
+    Made::Driven(Box::new(Writing { flow, write }))
+}
+
+/// A listing's flow, each item it finds written by `key`, as `pages/…`
+/// writes them.
+pub(crate) fn listed<F, T>(flow: F, key: impl Fn(&T) -> Json + 'static) -> Made
+where
+    F: Flow<Output = Option<Listed<T>>, Error = Error> + 'static,
+{
+    writing(flow, move |found| written_list(found, &key))
+}
+
+/// A flow that reads one item, written by `write`, or `null` where there is
+/// none.
+pub(crate) fn got<F, T>(flow: F, write: impl Fn(&T) -> Json + 'static) -> Made
+where
+    F: Flow<Output = Option<T>, Error = Error> + 'static,
+{
+    writing(flow, move |found: Option<T>| {
+        found.as_ref().map_or(Json::Null, &write)
+    })
+}
+
+/// A flow that makes an item, or reads what it made, written by `write`.
+pub(crate) fn made<F, T>(flow: F, write: impl Fn(&T) -> Json + 'static) -> Made
+where
+    F: Flow<Output = T, Error = Error> + 'static,
+{
+    writing(flow, move |found: T| write(&found))
+}
+
+/// A flow that reads only whether the forge did it, which finds `null`.
+pub(crate) fn acted<F>(flow: F) -> Made
+where
+    F: Flow<Output = (), Error = Error> + 'static,
+{
+    writing(flow, |()| Json::Null)
+}
+
+/// A listing a poll may read back, each item written by `key`: as
+/// [`listed`] where it is driven as a listing, and as a `poll/…` case
+/// writes it where it is read back.
+pub(crate) fn polled<T>(list: List<T>, key: impl Fn(&T) -> Json + 'static) -> Made
+where
+    T: Pollable + 'static,
+{
+    Made::Polled(Box::new(Polling { list, key }))
+}
+
+/// A listing a poll may read back, each item written by `key`.
+struct Polling<T, K> {
+    list: List<T>,
+    key: K,
+}
+
+impl<T, K: Fn(&T) -> Json> Driven for Polling<T, K> {
+    fn start(&mut self) -> Request {
+        self.list.start()
+    }
+
+    fn answer(&mut self, response: Response) -> Result<Step<Json>, Error> {
+        Ok(match self.list.answer(response)? {
+            Step::Send(next) => Step::Send(next),
+            Step::Done(found) => Step::Done(written_list(found, &self.key)),
+        })
+    }
+}
+
+impl<T, K> ReadBackable for Polling<T, K>
+where
+    T: Pollable + 'static,
+    K: Fn(&T) -> Json + 'static,
+{
+    fn read_back(self: Box<Self>, cursor: Cursor, most: usize, every: bool) -> Box<dyn Driven> {
+        let Self { list, key } = *self;
+        let poll = list.read_back(cursor, most);
+        if every {
+            let judged = move |judged: &Judged<T>| json!([key(judged.item()), judged.fresh()]);
+            return Box::new(Writing {
+                flow: poll.every(),
+                write: move |found: Option<Polled<Judged<T>>>| {
+                    crate::poll::written(found.as_ref(), &judged)
+                },
+            });
+        }
+        Box::new(Writing {
+            flow: poll,
+            write: move |found: Option<Polled<T>>| crate::poll::written(found.as_ref(), &key),
+        })
+    }
 }
 
 pub(crate) fn text(text: Option<&String>) -> &str {
@@ -250,58 +379,86 @@ fn new_release(opened: &Opened) -> NewRelease {
     release
 }
 
-pub(crate) fn flow(repository: &Repository, call: Call) -> Result<Flowing, Error> {
+/// The flow of a call that is a family's, `{ "<name>": <value> }`, made by
+/// the family that answers it.
+fn family(repository: &Repository, call: &Json) -> Result<Made, Error> {
+    type Answers = fn(&Repository, &str, &Json) -> Option<Result<Made, Error>>;
+    let Some((name, value)) = call
+        .as_object()
+        .filter(|call| call.len() == 1)
+        .and_then(|call| call.iter().next())
+    else {
+        panic!("a call is an object of one key: {call}");
+    };
+    let families: [Answers; 5] = [
+        crate::core::flow,
+        crate::pulls::flow,
+        crate::ci::flow,
+        crate::contents::flow,
+        crate::admin::flow,
+    ];
+    families
+        .iter()
+        .find_map(|answers| answers(repository, name, value))
+        .unwrap_or_else(|| panic!("no family answers the call {name}"))
+}
+
+pub(crate) fn flow(repository: &Repository, call: Call) -> Result<Made, Error> {
     Ok(match call {
         Call::Issues(listing) => {
             let mut list = repository.issues(which(&listing));
             if listing.without_confidential {
                 list = list.without_confidential();
             }
-            Flowing::Issues(match &listing.since {
+            let list = match &listing.since {
                 Some(since) => list.since(since.parse::<Timestamp>().unwrap()),
                 None => list,
-            })
+            };
+            polled(list, |i: &Issue| json!(i.number()))
         }
-        Call::Pulls(listing) => Flowing::Pulls(repository.pulls(which(&listing))),
-        Call::Commits(listing) => {
-            Flowing::Commits(repository.commits(listing.reference.as_deref())?)
-        }
-        Call::Releases {} => Flowing::Releases(repository.releases()),
-        Call::Issue(number) => Flowing::Issue(repository.issue(number)?),
-        Call::Pull(number) => Flowing::Pull(repository.pull(number)?),
-        Call::Commit(sha) => Flowing::Commit(repository.commit(&sha)?),
-        Call::Release(tag) => Flowing::Release(repository.release(&tag)?),
+        Call::Pulls(listing) => polled(repository.pulls(which(&listing)), |p: &PullRequest| {
+            json!(p.number())
+        }),
+        Call::Commits(listing) => polled(
+            repository.commits(listing.reference.as_deref())?,
+            |c: &Commit| json!(c.sha()),
+        ),
+        Call::Releases {} => polled(repository.releases(), |r: &Release| json!(r.tag())),
+        Call::Issue(number) => got(repository.issue(number)?, issue),
+        Call::Pull(number) => got(repository.pull(number)?, pull),
+        Call::Commit(sha) => got(repository.commit(&sha)?, commit),
+        Call::Release(tag) => got(repository.release(&tag)?, release),
         Call::OpenIssue(opened) => {
-            let mut issue = NewIssue::new(text(opened.title.as_ref()))
+            let mut issue_asked = NewIssue::new(text(opened.title.as_ref()))
                 .labels(&opened.labels)
                 .label_ids(opened.label_ids.iter().copied());
             if let Some(body) = &opened.body {
-                issue = issue.body(body);
+                issue_asked = issue_asked.body(body);
             }
-            Flowing::Opened(repository.open_issue(&issue)?)
+            made(repository.open_issue(&issue_asked)?, issue)
         }
         Call::OpenPull(opened) => {
-            let mut pull = NewPull::new(
+            let mut pull_asked = NewPull::new(
                 text(opened.title.as_ref()),
                 text(opened.head.as_ref()),
                 text(opened.base.as_ref()),
             );
             if let Some(body) = &opened.body {
-                pull = pull.body(body);
+                pull_asked = pull_asked.body(body);
             }
             if opened.draft {
-                pull = pull.draft();
+                pull_asked = pull_asked.draft();
             }
-            Flowing::Pulled(repository.open_pull(&pull)?)
+            made(repository.open_pull(&pull_asked)?, pull)
         }
-        Call::Publish(opened) => Flowing::Published(repository.publish(&new_release(&opened))?),
+        Call::Publish(opened) => made(repository.publish(&new_release(&opened))?, release),
         Call::CommentOnIssue(said) => {
-            Flowing::Comment(repository.comment_on_issue(said.number, &said.body)?)
+            made(repository.comment_on_issue(said.number, &said.body)?, comment)
         }
         Call::CommentOnPull(said) => {
-            Flowing::Comment(repository.comment_on_pull(said.number, &said.body)?)
+            made(repository.comment_on_pull(said.number, &said.body)?, comment)
         }
-        Call::File(placed) => Flowing::File(repository.file(&placed.branch, &placed.path)?),
+        Call::File(placed) => got(repository.file(&placed.branch, &placed.path)?, file),
         Call::CommitFiles(changing) => {
             let change =
                 changing
@@ -317,18 +474,21 @@ pub(crate) fn flow(repository: &Repository, call: Call) -> Result<Flowing, Error
                             _ => panic!("a file is created, updated or deleted"),
                         }
                     });
-            Flowing::Committing(repository.commit_files(&changing.branch, &change)?)
+            made(repository.commit_files(&changing.branch, &change)?, committed)
         }
-        Call::Branch(name) => Flowing::Branch(repository.branch(&name)?),
-        Call::CreateBranch(made) => {
-            Flowing::Branched(repository.create_branch(&made.name, &made.from)?)
-        }
-        Call::Tree(treed) => {
-            Flowing::Tree(repository.tree(&treed.reference, treed.path.as_deref())?)
-        }
-        Call::Checks(sha) => Flowing::Checks(repository.checks(&sha)?),
-        Call::RequiredChecks(name) => Flowing::Required(repository.required_checks(&name)?),
-        Call::KeepComment(keep) => Flowing::Kept(keeping(repository, &keep)?),
+        Call::Branch(name) => got(repository.branch(&name)?, branch),
+        Call::CreateBranch(branching) => made(
+            repository.create_branch(&branching.name, &branching.from)?,
+            branch,
+        ),
+        Call::Tree(treed) => listed(
+            repository.tree(&treed.reference, treed.path.as_deref())?,
+            entry,
+        ),
+        Call::Checks(sha) => listed(repository.checks(&sha)?, check),
+        Call::RequiredChecks(name) => got(repository.required_checks(&name)?, required),
+        Call::KeepComment(keep) => got(keeping(repository, &keep)?, kept),
+        Call::Other(call) => family(repository, &call)?,
         app @ (Call::Installation(_)
         | Call::InstallationToken(_)
         | Call::RevokeInstallationToken {}) => app_flow(repository.api(), app)?,
@@ -347,13 +507,22 @@ pub(crate) fn url(request: &Request) -> String {
     request.url.expose().to_string()
 }
 
-/// A request as a `flow/…` case writes it.
+/// A request as a `flow/…` case writes it, with its headers, `[name,
+/// value]` pairs in order and the token in full, which the runner keeps
+/// only where the case writes them.
 pub(crate) fn asked_json(request: &Request) -> Json {
     let body: Json = match request.body.as_slice() {
         [] => Json::Null,
         body => serde_json::from_slice(body).unwrap(),
     };
-    json!({ "method": request.method.as_str(), "url": url(request), "body": body })
+    let headers: Vec<Json> = request
+        .headers
+        .iter()
+        .map(|(name, value)| json!([name, value.expose().as_str()]))
+        .collect();
+    json!({
+        "method": request.method.as_str(), "url": url(request), "body": body, "headers": headers,
+    })
 }
 
 /// What `flow` makes of `answers`, written by `write`, and each request
@@ -371,12 +540,10 @@ pub(crate) fn driven<F: Flow<Error = Error>>(
     (came.map(write), ran.sent)
 }
 
-pub(crate) fn one<T>(write: fn(&T) -> Json) -> impl Fn(Option<T>) -> Json {
-    move |found| found.as_ref().map_or(Json::Null, write)
-}
-
-pub(crate) fn listed<T>(key: fn(&T) -> Json) -> impl Fn(Option<Listed<T>>) -> Json {
-    move |found| match found {
+/// What a listing found, each item written by `key`, as `pages/…` writes
+/// it.
+fn written_list<T>(found: Option<Listed<T>>, key: &impl Fn(&T) -> Json) -> Json {
+    match found {
         None => json!({ "found": null, "whole": null }),
         Some(listed) => json!({
             "found": listed.items().iter().map(key).collect::<Vec<_>>(),
@@ -385,92 +552,22 @@ pub(crate) fn listed<T>(key: fn(&T) -> Json) -> impl Fn(Option<Listed<T>>) -> Js
     }
 }
 
-impl Flowing {
+impl Made {
+    /// The first request the call asks for.
     pub(crate) fn first(&mut self) -> Request {
         match self {
-            Self::Issues(flow) => flow.start(),
-            Self::Pulls(flow) => flow.start(),
-            Self::Commits(flow) => flow.start(),
-            Self::Releases(flow) => flow.start(),
-            Self::Issue(flow) => flow.start(),
-            Self::Pull(flow) => flow.start(),
-            Self::Commit(flow) => flow.start(),
-            Self::Release(flow) => flow.start(),
-            Self::Opened(flow) => flow.start(),
-            Self::Pulled(flow) => flow.start(),
-            Self::Published(flow) => flow.start(),
-            Self::Comment(flow) => flow.start(),
-            Self::File(flow) => flow.start(),
-            Self::Committing(flow) => flow.start(),
-            Self::Branch(flow) => flow.start(),
-            Self::Branched(flow) => flow.start(),
-            Self::Tree(flow) => flow.start(),
-            Self::Checks(flow) => flow.start(),
-            Self::Required(flow) => flow.start(),
-            Self::Kept(flow) => flow.start(),
-            Self::Installation(flow) => flow.start(),
-            Self::Minted(flow, _) => flow.start(),
-            Self::Revoked(flow) => flow.start(),
-            Self::Tags(flow) => flow.start(),
-            Self::Tag(flow) => flow.start(),
-            Self::Milestones(flow) => flow.start(),
-            Self::Milestone(flow) => flow.start(),
-            Self::Deployments(flow) => flow.start(),
-            Self::DeploymentStatuses(flow) => flow.start(),
-            Self::Variables(flow) => flow.start(),
-            Self::Variable(flow) => flow.start(),
-            Self::Acted(flow) => flow.start(),
-            Self::Queued(flow) => flow.start(),
-            Self::Queue(flow) => flow.start(),
-            Self::Alerts(flow) => flow.start(),
-            Self::Packages(flow) => flow.start(),
-            Self::Activity(flow) => flow.start(),
-            Self::Repositories(flow) => flow.start(),
+            Self::Driven(flow) => flow.start(),
+            Self::Polled(listing) => listing.start(),
         }
     }
 
+    /// What the call makes of `answers`, as its case writes it, and each
+    /// request it asked for.
     pub(crate) fn driven(self, answers: Vec<Response>) -> (Result<Json, Error>, Vec<Request>) {
-        match self {
-            Self::Issues(flow) => driven(flow, answers, listed(|i: &Issue| json!(i.number()))),
-            Self::Pulls(flow) => driven(flow, answers, listed(|p: &PullRequest| json!(p.number()))),
-            Self::Commits(flow) => driven(flow, answers, listed(|c: &Commit| json!(c.sha()))),
-            Self::Releases(flow) => driven(flow, answers, listed(|r: &Release| json!(r.tag()))),
-            Self::Issue(flow) => driven(flow, answers, one(issue)),
-            Self::Pull(flow) => driven(flow, answers, one(pull)),
-            Self::Commit(flow) => driven(flow, answers, one(commit)),
-            Self::Release(flow) => driven(flow, answers, one(release)),
-            Self::Opened(flow) => driven(flow, answers, |found| issue(&found)),
-            Self::Pulled(flow) => driven(flow, answers, |found| pull(&found)),
-            Self::Published(flow) => driven(flow, answers, |found| release(&found)),
-            Self::Comment(flow) => driven(flow, answers, |found| comment(&found)),
-            Self::File(flow) => driven(flow, answers, one(file)),
-            Self::Committing(flow) => driven(flow, answers, |found| committed(&found)),
-            Self::Branch(flow) => driven(flow, answers, one(branch)),
-            Self::Branched(flow) => driven(flow, answers, |found| branch(&found)),
-            Self::Tree(flow) => driven(flow, answers, listed(entry)),
-            Self::Checks(flow) => driven(flow, answers, listed(check)),
-            Self::Required(flow) => driven(flow, answers, one(required)),
-            Self::Kept(flow) => driven(flow, answers, one(kept)),
-            Self::Installation(flow) => driven(flow, answers, one(installation)),
-            Self::Minted(flow, narrowing) => {
-                driven(flow, answers, move |found| token(&found, &narrowing))
-            }
-            Self::Revoked(flow) => driven(flow, answers, |()| Json::Null),
-            Self::Tags(flow) => driven(flow, answers, listed(tag)),
-            Self::Tag(flow) => driven(flow, answers, one(tag)),
-            Self::Milestones(flow) => driven(flow, answers, listed(milestone)),
-            Self::Milestone(flow) => driven(flow, answers, one(milestone)),
-            Self::Deployments(flow) => driven(flow, answers, listed(deployment)),
-            Self::DeploymentStatuses(flow) => driven(flow, answers, listed(deployment_status)),
-            Self::Variables(flow) => driven(flow, answers, listed(variable)),
-            Self::Variable(flow) => driven(flow, answers, one(variable)),
-            Self::Acted(flow) => driven(flow, answers, |()| Json::Null),
-            Self::Queued(flow) => driven(flow, answers, |()| Json::Null),
-            Self::Queue(flow) => driven(flow, answers, listed(queue_entry)),
-            Self::Alerts(flow) => driven(flow, answers, listed(alert)),
-            Self::Packages(flow) => driven(flow, answers, listed(package)),
-            Self::Activity(flow) => driven(flow, answers, listed(activity)),
-            Self::Repositories(flow) => driven(flow, answers, listed(owned_repository)),
-        }
+        let flow: Box<dyn Driven> = match self {
+            Self::Driven(flow) => flow,
+            Self::Polled(listing) => listing,
+        };
+        driven(flow, answers, |found| found)
     }
 }

@@ -11,7 +11,7 @@ use lunarlight_testkit::FakeRandom;
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
 
-use crate::call::{Call, Flowing};
+use crate::call::{Call, Made, acted, got, made};
 use crate::item::{account, time};
 use crate::runner::Input;
 
@@ -37,7 +37,7 @@ pub(crate) struct Minting {
     permissions: Vec<(String, String)>,
 }
 /// A flow of a GitHub App's call.
-pub(crate) fn app_flow(api: &Api, call: Call) -> Result<Flowing, Error> {
+pub(crate) fn app_flow(api: &Api, call: Call) -> Result<Made, Error> {
     Ok(match call {
         Call::Installation(installing) => {
             let installed = match &installing {
@@ -47,7 +47,7 @@ pub(crate) fn app_flow(api: &Api, call: Call) -> Result<Flowing, Error> {
                 Installing::User(login) => Installed::User(login),
                 Installing::Owner(login) => Installed::Owner(login),
             };
-            Flowing::Installation(api.installation(installed)?)
+            got(api.installation(installed)?, installation)
         }
         Call::InstallationToken(minting) => {
             let mut narrowing = Narrowing::new();
@@ -61,9 +61,9 @@ pub(crate) fn app_flow(api: &Api, call: Call) -> Result<Flowing, Error> {
                 narrowing = narrowing.permission(name, level);
             }
             let flow = api.installation_token(minting.installation, &narrowing)?;
-            Flowing::Minted(flow, narrowing)
+            made(flow, move |found| token(found, &narrowing))
         }
-        Call::RevokeInstallationToken {} => Flowing::Revoked(api.revoke_installation_token()?),
+        Call::RevokeInstallationToken {} => acted(api.revoke_installation_token()?),
         _ => panic!("a call of a repository is not an app's"),
     })
 }

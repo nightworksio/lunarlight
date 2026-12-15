@@ -9,7 +9,7 @@ use lunarlight_forge::{
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
 
-use crate::call::{Call, Flowing};
+use crate::call::{Call, Made, acted, got, listed, polled};
 use crate::item::{account, time};
 
 #[derive(Deserialize)]
@@ -82,35 +82,35 @@ fn named_owner(repository: &Repository, owned: &Owned) -> Result<Owner, Error> {
     Ok(owner(repository, owned)?.unwrap_or_else(|| panic!("the call names no owner")))
 }
 
-pub(crate) fn rest_flow(repository: &Repository, call: Call) -> Result<Flowing, Error> {
+pub(crate) fn rest_flow(repository: &Repository, call: Call) -> Result<Made, Error> {
     Ok(match call {
-        Call::Tags {} => Flowing::Tags(repository.tags()),
-        Call::Tag(name) => Flowing::Tag(repository.tag(&name)?),
+        Call::Tags {} => listed(repository.tags(), tag),
+        Call::Tag(name) => got(repository.tag(&name)?, tag),
         Call::Milestones(listing) => {
-            Flowing::Milestones(repository.milestones(crate::call::which(&listing)))
+            listed(repository.milestones(crate::call::which(&listing)), milestone)
         }
-        Call::Milestone(number) => Flowing::Milestone(repository.milestone(number)?),
+        Call::Milestone(number) => got(repository.milestone(number)?, milestone),
         Call::Deployments(deployed) => {
-            Flowing::Deployments(repository.deployments(deployed.environment.as_deref())?)
+            listed(repository.deployments(deployed.environment.as_deref())?, deployment)
         }
         Call::DeploymentStatuses(id) => {
-            Flowing::DeploymentStatuses(repository.deployment_statuses(id)?)
+            listed(repository.deployment_statuses(id)?, deployment_status)
         }
-        Call::Variables {} => Flowing::Variables(repository.variables()),
-        Call::Variable(name) => Flowing::Variable(repository.variable(&name)?),
+        Call::Variables {} => listed(repository.variables(), variable),
+        Call::Variable(name) => got(repository.variable(&name)?, variable),
         Call::CreateVariable(valued) => {
-            Flowing::Acted(repository.create_variable(&valued.name, &valued.value)?)
+            acted(repository.create_variable(&valued.name, &valued.value)?)
         }
         Call::UpdateVariable(valued) => {
-            Flowing::Acted(repository.update_variable(&valued.name, &valued.value)?)
+            acted(repository.update_variable(&valued.name, &valued.value)?)
         }
-        Call::DeleteVariable(name) => Flowing::Acted(repository.delete_variable(&name)?),
-        Call::Rerun(id) => Flowing::Acted(repository.rerun(id)?),
-        Call::RerunFailed(id) => Flowing::Acted(repository.rerun_failed(id)?),
-        Call::RerunJob(id) => Flowing::Acted(repository.rerun_job(id)?),
-        Call::Enqueue(queued) => Flowing::Queued(repository.enqueue(queued.number, &queued.head)?),
-        Call::Dequeue(number) => Flowing::Queued(repository.dequeue(number)?),
-        Call::Queue(branch) => Flowing::Queue(repository.queue(&branch)?),
+        Call::DeleteVariable(name) => acted(repository.delete_variable(&name)?),
+        Call::Rerun(id) => acted(repository.rerun(id)?),
+        Call::RerunFailed(id) => acted(repository.rerun_failed(id)?),
+        Call::RerunJob(id) => acted(repository.rerun_job(id)?),
+        Call::Enqueue(queued) => acted(repository.enqueue(queued.number, &queued.head)?),
+        Call::Dequeue(number) => acted(repository.dequeue(number)?),
+        Call::Queue(branch) => listed(repository.queue(&branch)?, queue_entry),
         Call::Alerts(alerted) => {
             let tool = alerted.tool.as_deref().map(|named| {
                 AlertTool::ALL
@@ -119,18 +119,21 @@ pub(crate) fn rest_flow(repository: &Repository, call: Call) -> Result<Flowing, 
                     .unwrap_or_else(|| panic!("no such tool: {named}"))
             });
             let which = which_named(alerted.which.as_deref());
-            Flowing::Alerts(repository.alerts(tool, which)?)
+            polled(repository.alerts(tool, which)?, alert)
         }
-        Call::Packages(asked) => Flowing::Packages(match owner(repository, &asked)? {
-            Some(owner) => owner.packages(asked.kind.as_deref())?,
-            None => repository.packages(asked.kind.as_deref())?,
-        }),
+        Call::Packages(asked) => listed(
+            match owner(repository, &asked)? {
+                Some(owner) => owner.packages(asked.kind.as_deref())?,
+                None => repository.packages(asked.kind.as_deref())?,
+            },
+            package,
+        ),
         Call::PackageVersions(owned) => {
             let kind = owned.kind.as_deref().unwrap_or_default();
             let name = owned.name.as_deref().unwrap_or_default();
-            Flowing::Packages(named_owner(repository, &owned)?.package_versions(kind, name)?)
+            listed(named_owner(repository, &owned)?.package_versions(kind, name)?, package)
         }
-        Call::Activity(owned) => Flowing::Activity(named_owner(repository, &owned)?.activity()?),
+        Call::Activity(owned) => polled(named_owner(repository, &owned)?.activity()?, activity),
         Call::Repositories(holding) => {
             let named = Owned {
                 organization: holding.organization,
@@ -138,12 +141,13 @@ pub(crate) fn rest_flow(repository: &Repository, call: Call) -> Result<Flowing, 
                 kind: None,
                 name: None,
             };
-            let listed = named_owner(repository, &named)?.repositories();
-            Flowing::Repositories(if holding.subgroups {
-                listed.with_subgroups()
+            let held = named_owner(repository, &named)?.repositories();
+            let held = if holding.subgroups {
+                held.with_subgroups()
             } else {
-                listed
-            })
+                held
+            };
+            listed(held, owned_repository)
         }
         _ => panic!("a call of the rest of a repository is not this one"),
     })

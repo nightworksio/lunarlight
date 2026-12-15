@@ -3,10 +3,10 @@
 //! # The shape of a vector
 //!
 //! A case's kind is told by its first directory. Every kind's `input` but
-//! `event/…`'s has `forge`, `github`, `gitlab` or `forgejo`, and may have
-//! `api`, the base of its API, which is the forge's public one where it is
-//! left out, and `http`, `true` where the base may be plain `http` to any
-//! host.
+//! `event/…`'s and `host/…`'s has `forge`, `github`, `gitlab` or
+//! `forgejo`, and may have `api`, the base of its API, which is the
+//! forge's public one where it is left out, and `http`, `true` where the
+//! base may be plain `http` to any host.
 //!
 //! - `repository/…`: `input` adds `path`, or `project`, a GitLab project's
 //!   number. `expect` is `{ "ok": { "url" } }`, the URL of the repository's
@@ -61,7 +61,10 @@
 //!   "headers", "body" }`, `headers` as in `answer/…`, handed to the call's
 //!   requests in turn. `expect` is `{ "ok": { "found", "asked" } }`: what
 //!   it found, written as in `answer/…`, and every request it asked for,
-//!   each `{ "method", "url", "body" }` as in `request/…`.
+//!   each `{ "method", "url", "body" }` as in `request/…`. A request may
+//!   add `headers`, every header it was asked with, in order, each `[name,
+//!   value]`, the token in full; a runner writes them where the case does,
+//!   and compares them there, and leaves them out of every other request.
 //! - `event/…`: a webhook delivery. `input` has `headers`, `[name, value]`
 //!   pairs, and `body`, a text, and may have `forge`, which reads the
 //!   headers as that forge's alone, and `bytes`, `commits` and
@@ -69,6 +72,13 @@
 //!   "kind", "event" } }`: the forge and the event's name the headers say,
 //!   the kind it is read as, and the event, or `null` where it is of no
 //!   kind read.
+//! - `host/…`: a forge's host read into its API. `input` has `host`, a
+//!   host's name, which asks the forge it is; `forge` and `host`, which ask
+//!   the API that forge answers at on that host; or `forge` and `api`,
+//!   which ask whether that API is a server of its own rather than the
+//!   forge's public instance. `expect` is `{ "ok": { "forge", "api",
+//!   "server" } }`, each `null` where the input does not ask it, `forge`
+//!   also where the host is of no forge known.
 //!
 //! A `call` is an object of one key:
 //!
@@ -108,6 +118,13 @@
 //!   "subgroups" }`, `subgroups` `true` where a GitLab group's subgroups
 //!   are listed too, which may be left out. An owner is an organization or
 //!   a user, the other left out.
+//!
+//! A call past these is a family's, and the file of its family says its
+//! input and how what it finds is written: `vectors/core.rs` for paging,
+//! GraphQL, hosts and tags, `vectors/pulls.rs` for pull requests and the
+//! merge queue, `vectors/ci.rs` for CI, commits and compares,
+//! `vectors/contents.rs` for a repository's contents, and
+//! `vectors/admin.rs` for administration and owners.
 //!
 //! An item is written as JSON, each time as RFC 3339 in UTC or `null`:
 //!
@@ -210,12 +227,28 @@
 //! An error is its kind, as `Kind::name` writes it.
 
 #[cfg(test)]
+#[path = "vectors/admin.rs"]
+mod admin;
+
+#[cfg(test)]
 #[path = "vectors/app.rs"]
 mod app;
 
 #[cfg(test)]
 #[path = "vectors/call.rs"]
 mod call;
+
+#[cfg(test)]
+#[path = "vectors/ci.rs"]
+mod ci;
+
+#[cfg(test)]
+#[path = "vectors/contents.rs"]
+mod contents;
+
+#[cfg(test)]
+#[path = "vectors/core.rs"]
+mod core;
 
 #[cfg(test)]
 #[path = "vectors/event.rs"]
@@ -228,6 +261,10 @@ mod item;
 #[cfg(test)]
 #[path = "vectors/poll.rs"]
 mod poll;
+
+#[cfg(test)]
+#[path = "vectors/pulls.rs"]
+mod pulls;
 
 #[cfg(test)]
 #[path = "vectors/rest.rs"]
@@ -250,7 +287,8 @@ mod runner {
     #[serde(deny_unknown_fields)]
     pub(crate) struct Input {
         pub(crate) forge: Option<String>,
-        api: Option<String>,
+        pub(crate) api: Option<String>,
+        pub(crate) host: Option<String>,
         #[serde(default)]
         http: bool,
         path: Option<String>,
@@ -446,7 +484,25 @@ mod runner {
                 Ok(crate::poll::answer(&repository, call, &reading, answers)?)
             }
             Some("event") => Ok(event(input)?),
+            Some("host") => Ok(crate::core::host(&input)),
             _ => panic!("{case}: no such kind of case"),
+        }
+    }
+
+    /// Each request a `flow/…` case asked for, kept with its headers where
+    /// the case writes them, and without them where it does not.
+    fn headed(expect: &Json, answer: &mut Json) {
+        let written = expect.pointer("/ok/asked").and_then(Json::as_array);
+        let Some(asked) = answer.pointer_mut("/ok/asked").and_then(Json::as_array_mut) else {
+            return;
+        };
+        for (at, request) in asked.iter_mut().enumerate() {
+            let given = written
+                .and_then(|written| written.get(at))
+                .is_some_and(|written| written.get("headers").is_some());
+            if let Some(request) = request.as_object_mut().filter(|_| !given) {
+                request.remove("headers");
+            }
         }
     }
 
@@ -458,10 +514,11 @@ mod runner {
             |_, text| Some(without_seams(&text)),
             |vector: Vector| {
                 let input: Input = serde_json::from_value(vector.input).unwrap();
-                let answer = match answer(&vector.case, input) {
+                let mut answer = match answer(&vector.case, input) {
                     Ok(answer) => json!({ "ok": answer }),
                     Err(refused) => refused.answer(|error| json!({ "error": error.kind() })),
                 };
+                headed(&vector.expect, &mut answer);
                 (vector.expect, answer)
             },
         )
