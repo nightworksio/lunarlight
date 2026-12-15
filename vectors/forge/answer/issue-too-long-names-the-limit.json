@@ -1,0 +1,18 @@
+{
+  "component": "forge",
+  "case": "answer/issue-too-long-names-the-limit",
+  "input": {
+    "forge": "github",
+    "call": {
+      "issue": 7
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"number\": 7, \"title\": \"Crash\", \"html_url\": \"https://github.com/acme/app/issues/7\", \"state\": \"open\", \"created_at\": \"2026-01-01T00:00:00Z\", \"updated_at\": \"2026-01-01T00:00:00Z\"}",
+    "most_bytes": 175
+  },
+  "expect": {
+    "error": "too_long",
+    "most_bytes": 175
+  }
+}

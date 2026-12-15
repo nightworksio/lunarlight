@@ -225,7 +225,14 @@
 //! none, or a fraction, as `bad_name` (`bad_repository` for a project), and
 //! no vector holds one: this crate cannot be asked for it.
 //!
-//! An error is its kind, as `Kind::name` writes it.
+//! An answer of `answer/…`, and each of `flow/…`'s `answers`, may name
+//! `most_bytes`, the most bytes of its body that are read: a body longer
+//! than that is not kept, as a client that reads within that limit drops
+//! it. A body of `null` is one longer than a limit the case does not name.
+//!
+//! An error is `{ "error" }`, its kind, as `Kind::name` writes it, and for
+//! an answer longer than is read where the limit is named, `most_bytes`
+//! too: the most bytes of it that were read.
 
 #[cfg(test)]
 #[path = "vectors/admin.rs"]
@@ -307,6 +314,7 @@ mod runner {
         #[serde(default)]
         pub(crate) headers: Vec<(String, String)>,
         pub(crate) body: Option<String>,
+        most_bytes: Option<usize>,
         answers: Option<Vec<Page>>,
         cursor: Option<lunarlight_testkit::vectors::PollCursor>,
         most_pages: Option<usize>,
@@ -342,6 +350,28 @@ mod runner {
         #[serde(default)]
         headers: Vec<(String, String)>,
         body: Option<String>,
+        most_bytes: Option<usize>,
+    }
+
+    /// The answer `status` with `headers` and `body`, read within `most`
+    /// bytes where the case names them; one whose body is `null` was
+    /// longer than a limit the case does not name.
+    fn answered(
+        status: u16,
+        headers: Headers,
+        body: Option<String>,
+        most: Option<usize>,
+    ) -> Response {
+        let Some(body) = body else {
+            let mut unkept = Response::new(status, headers, "");
+            unkept.body = None;
+            return unkept;
+        };
+        let whole = Response::new(status, headers, body);
+        match most {
+            Some(most) => whole.within(most),
+            None => whole,
+        }
     }
 
     /// The answers of a listing's pages: each with its `Link`, where it
@@ -442,10 +472,12 @@ mod runner {
             Some("answer") => {
                 let repository = repository(&input)?;
                 let headers = Headers::received(input.headers.clone());
-                let response = match &input.body {
-                    Some(body) => Response::new(input.status.unwrap(), headers, body.as_str()),
-                    None => Response::new(input.status.unwrap(), headers, " ").within(0),
-                };
+                let response = answered(
+                    input.status.unwrap(),
+                    headers,
+                    input.body.clone(),
+                    input.most_bytes,
+                );
                 Ok(flow(&repository, input.call.unwrap())?
                     .driven(vec![response])
                     .0?)
@@ -466,10 +498,7 @@ mod runner {
                     .into_iter()
                     .map(|page| {
                         let headers = Headers::received(page.headers);
-                        match page.body {
-                            Some(body) => Response::new(page.status, headers, body),
-                            None => Response::new(page.status, headers, " ").within(0),
-                        }
+                        answered(page.status, headers, page.body, page.most_bytes)
                     })
                     .collect();
                 let (found, asked) = flow(&repository, input.call.unwrap())?.driven(answers);
@@ -522,7 +551,10 @@ mod runner {
                 let input: Input = serde_json::from_value(vector.input).unwrap();
                 let mut answer = match answer(&vector.case, input) {
                     Ok(answer) => json!({ "ok": answer }),
-                    Err(refused) => refused.answer(|error| json!({ "error": error.kind() })),
+                    Err(refused) => refused.answer(|error| match error.most() {
+                        Some(most) => json!({ "error": error.kind(), "most_bytes": most }),
+                        None => json!({ "error": error.kind() }),
+                    }),
                 };
                 headed(&vector.expect, &mut answer);
                 (vector.expect, answer)

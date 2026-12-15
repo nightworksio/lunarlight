@@ -1,0 +1,30 @@
+{
+  "component": "forge",
+  "case": "flow/github-file-blob-past-what-is-read-names-the-limit",
+  "input": {
+    "forge": "github",
+    "call": {
+      "file": {
+        "branch": "main",
+        "path": "d/a"
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"type\": \"file\", \"sha\": \"b9\", \"size\": 3, \"content\": \"\", \"encoding\": \"none\"}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "abc",
+        "most_bytes": 2
+      }
+    ]
+  },
+  "expect": {
+    "error": "too_long",
+    "most_bytes": 2
+  }
+}

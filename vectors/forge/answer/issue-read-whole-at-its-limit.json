@@ -1,0 +1,30 @@
+{
+  "component": "forge",
+  "case": "answer/issue-read-whole-at-its-limit",
+  "input": {
+    "forge": "github",
+    "call": {
+      "issue": 7
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"number\": 7, \"title\": \"Crash\", \"html_url\": \"https://github.com/acme/app/issues/7\", \"state\": \"open\", \"created_at\": \"2026-01-01T00:00:00Z\", \"updated_at\": \"2026-01-01T00:00:00Z\"}",
+    "most_bytes": 176
+  },
+  "expect": {
+    "ok": {
+      "number": 7,
+      "title": "Crash",
+      "body": null,
+      "state": "open",
+      "author": null,
+      "labels": [],
+      "url": "https://github.com/acme/app/issues/7",
+      "created": "2026-01-01T00:00:00Z",
+      "updated": "2026-01-01T00:00:00Z",
+      "closed": null,
+      "confidential": false,
+      "reason": null
+    }
+  }
+}
