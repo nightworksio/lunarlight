@@ -1,0 +1,24 @@
+{
+  "component": "redact",
+  "case": "known/named-by-the-longest-name-shown",
+  "input": {
+    "rules": {
+      "named_known": true,
+      "known": [
+        {
+          "name": "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN",
+          "value": "hunter2"
+        }
+      ]
+    },
+    "text": "a hunter2"
+  },
+  "expect": {
+    "ok": {
+      "text": "a [REDACTED:NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN]",
+      "report": {
+        "known:NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN": 1
+      }
+    }
+  }
+}

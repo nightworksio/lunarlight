@@ -1,0 +1,28 @@
+{
+  "component": "redact",
+  "case": "marker/named-is-a-wall",
+  "input": {
+    "rules": {
+      "named_known": true,
+      "known": [
+        {
+          "name": "DB",
+          "value": "hunter2"
+        },
+        {
+          "value": "REDACTED:DB"
+        }
+      ]
+    },
+    "taken": "[REDACTED:DB] hunter2 REDACTED:DB [REDACTED:OTHER]"
+  },
+  "expect": {
+    "ok": {
+      "text": "[REDACTED:DB] [REDACTED:DB] [REDACTED] [REDACTED:OTHER]",
+      "taken": [
+        "hunter2",
+        "REDACTED:DB"
+      ]
+    }
+  }
+}

@@ -25,6 +25,7 @@ its keys. What is left out is what the component ships.
 | `keys` | An object. `sets` lists sets that ship: `credentials`, `private_content`, `settings`. `named`, `holding` and `ending` list entries of its own, which match a whole key, a part of one, and its end. They are looked for in text as well as in a `value`. |
 | `shapes` | A list of `name`, `pattern` and, for some, `proof` and `checksum`, which is `iban` or `bsn`; or of `name` and `after`, a prefix, for the segment of a URL's path that follows it. An empty list is no shapes. |
 | `known` | A list of `value` and, for some, `name`. |
+| `named_known` | `true` to write each known value whose name is shown as `[REDACTED:NAME]`, whatever the marker. |
 
 Beside `rules` there is one of these, which says what is redacted:
 
@@ -37,6 +38,16 @@ Beside `rules` there is one of these, which says what is redacted:
 | `repeated` | A value too large to write out, described: see below. | `repeated`, the redacted value described the same way, and the `report`. |
 | `pieces` | A text in the pieces a stream receives. `longest_line` may stand beside it, in bytes. | `text`, all that the stream answers put together, and the `report`. |
 | `lines` | Ordinary lines, each a text of its own. | The lines that came out different: none. |
+
+A name is shown where it is 1 to 64 bytes of ASCII letters, digits, `-`,
+`.` and `_`, which `tables.json` holds as `LONGEST_SHOWN_NAME` and
+`SHOWN_NAME_SIGNS`. A known value of any other name, or of none, is written
+as the marker. Where matches overlap, their one marker names them only where
+every known value among them has the one name that is shown; what a key or a
+shape takes with them does not change that. A line left after the last
+reading is the marker. A named marker already in the text is a wall, as the
+marker is, and where a marker of one's own shares text with one, the two are
+one wall.
 
 A `report` is an object of the rules that fired and how often. Its rules are
 in the order of their names, by their bytes of UTF-8, and a vector writes them

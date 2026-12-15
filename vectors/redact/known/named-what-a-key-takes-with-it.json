@@ -1,0 +1,25 @@
+{
+  "component": "redact",
+  "case": "known/named-what-a-key-takes-with-it",
+  "input": {
+    "rules": {
+      "named_known": true,
+      "known": [
+        {
+          "name": "DB",
+          "value": "hunter2"
+        }
+      ]
+    },
+    "text": "password=hunter2 and secret=s3cr3tvalue"
+  },
+  "expect": {
+    "ok": {
+      "text": "password=[REDACTED:DB] and secret=[REDACTED]",
+      "report": {
+        "key:secret": 1,
+        "known:DB": 1
+      }
+    }
+  }
+}

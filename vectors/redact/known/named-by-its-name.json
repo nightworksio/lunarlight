@@ -1,0 +1,33 @@
+{
+  "component": "redact",
+  "case": "known/named-by-its-name",
+  "input": {
+    "rules": {
+      "named_known": true,
+      "known": [
+        {
+          "name": "SMTP_PASSWORD",
+          "value": "hunter2"
+        },
+        {
+          "name": "db.url-2",
+          "value": "swordfish"
+        },
+        {
+          "value": "opensesame"
+        }
+      ]
+    },
+    "text": "mail hunter2, db swordfish, door opensesame, then hunter2"
+  },
+  "expect": {
+    "ok": {
+      "text": "mail [REDACTED:SMTP_PASSWORD], db [REDACTED:db.url-2], door [REDACTED], then [REDACTED:SMTP_PASSWORD]",
+      "report": {
+        "known": 1,
+        "known:SMTP_PASSWORD": 2,
+        "known:db.url-2": 1
+      }
+    }
+  }
+}

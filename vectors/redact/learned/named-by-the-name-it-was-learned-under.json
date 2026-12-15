@@ -1,0 +1,49 @@
+{
+  "component": "redact",
+  "case": "learned/named-by-the-name-it-was-learned-under",
+  "input": {
+    "rules": {
+      "named_known": true
+    },
+    "learned": {
+      "shortest": 8
+    },
+    "steps": [
+      {
+        "keep": {
+          "name": "app",
+          "value": "tok_aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3"
+        }
+      },
+      {
+        "sent": [
+          {
+            "plain": "Bearer "
+          },
+          {
+            "secret": {
+              "name": "minted",
+              "value": "tok_Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9"
+            }
+          }
+        ]
+      },
+      {
+        "text": "tok_aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3 then tok_Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      null,
+      null,
+      {
+        "text": "[REDACTED:app] then [REDACTED:minted]",
+        "report": {
+          "known:app": 1,
+          "known:minted": 1
+        }
+      }
+    ]
+  }
+}

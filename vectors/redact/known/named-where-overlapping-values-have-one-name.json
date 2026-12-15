@@ -1,0 +1,35 @@
+{
+  "component": "redact",
+  "case": "known/named-where-overlapping-values-have-one-name",
+  "input": {
+    "rules": {
+      "named_known": true,
+      "known": [
+        {
+          "name": "ONE",
+          "value": "abcdef"
+        },
+        {
+          "name": "ONE",
+          "value": "cdefgh"
+        },
+        {
+          "name": "TWO",
+          "value": "ghijkl"
+        },
+        {
+          "value": "mnopqr"
+        }
+      ]
+    },
+    "text": "abcdefgh"
+  },
+  "expect": {
+    "ok": {
+      "text": "[REDACTED:ONE]",
+      "report": {
+        "known:ONE": 1
+      }
+    }
+  }
+}

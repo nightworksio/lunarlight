@@ -1,0 +1,28 @@
+{
+  "component": "redact",
+  "case": "known/named-side-by-side",
+  "input": {
+    "rules": {
+      "named_known": true,
+      "known": [
+        {
+          "name": "ONE",
+          "value": "xyz123"
+        },
+        {
+          "value": "uvw789"
+        }
+      ]
+    },
+    "text": "a xyz123uvw789"
+  },
+  "expect": {
+    "ok": {
+      "text": "a [REDACTED:ONE][REDACTED]",
+      "report": {
+        "known": 1,
+        "known:ONE": 1
+      }
+    }
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "component": "redact",
+  "case": "marker/named-and-of-ones-own-that-share-text",
+  "input": {
+    "rules": {
+      "named_known": true,
+      "known": [
+        {
+          "name": "DB",
+          "value": "hunter2"
+        },
+        {
+          "value": "swordfish"
+        }
+      ],
+      "marker": "DB]"
+    },
+    "text": "a hunter2 b swordfish [REDACTED:DB] DB]"
+  },
+  "expect": {
+    "ok": {
+      "text": "a [REDACTED:DB] b DB] [REDACTED:DB] DB]",
+      "report": {
+        "known": 1,
+        "known:DB": 1
+      }
+    }
+  }
+}

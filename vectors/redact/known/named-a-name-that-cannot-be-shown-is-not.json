@@ -1,0 +1,39 @@
+{
+  "component": "redact",
+  "case": "known/named-a-name-that-cannot-be-shown-is-not",
+  "input": {
+    "rules": {
+      "named_known": true,
+      "known": [
+        {
+          "name": "a name",
+          "value": "hunter2"
+        },
+        {
+          "name": "DB:URL",
+          "value": "swordfish"
+        },
+        {
+          "name": "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN",
+          "value": "opensesame"
+        },
+        {
+          "name": "café",
+          "value": "tr0ub4dor"
+        }
+      ]
+    },
+    "text": "hunter2 swordfish opensesame tr0ub4dor"
+  },
+  "expect": {
+    "ok": {
+      "text": "[REDACTED] [REDACTED] [REDACTED] [REDACTED]",
+      "report": {
+        "known:DB:URL": 1,
+        "known:NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN": 1,
+        "known:a name": 1,
+        "known:café": 1
+      }
+    }
+  }
+}

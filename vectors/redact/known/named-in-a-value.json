@@ -1,0 +1,31 @@
+{
+  "component": "redact",
+  "case": "known/named-in-a-value",
+  "input": {
+    "rules": {
+      "named_known": true,
+      "known": [
+        {
+          "name": "DB",
+          "value": "hunter2"
+        }
+      ]
+    },
+    "value": {
+      "note": "it is hunter2",
+      "password": "hunter2"
+    }
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "note": "it is [REDACTED:DB]",
+        "password": "[REDACTED]"
+      },
+      "report": {
+        "key:password": 1,
+        "known:DB": 1
+      }
+    }
+  }
+}

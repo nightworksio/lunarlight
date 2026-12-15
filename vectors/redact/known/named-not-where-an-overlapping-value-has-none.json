@@ -1,0 +1,27 @@
+{
+  "component": "redact",
+  "case": "known/named-not-where-an-overlapping-value-has-none",
+  "input": {
+    "rules": {
+      "named_known": true,
+      "known": [
+        {
+          "name": "ONE",
+          "value": "abcdef"
+        },
+        {
+          "value": "defghi"
+        }
+      ]
+    },
+    "text": "a abcdefghi b"
+  },
+  "expect": {
+    "ok": {
+      "text": "a [REDACTED] b",
+      "report": {
+        "known:ONE": 1
+      }
+    }
+  }
+}
