@@ -1,0 +1,31 @@
+{
+  "component": "chat",
+  "case": "call/discord/refusal-of-a-press",
+  "input": {
+    "call": "refusal",
+    "inbox": {
+      "vendor": "discord",
+      "application": "1566100000000000001"
+    },
+    "now": "2027-01-15T08:00:00Z",
+    "headers": [
+      [
+        "X-Signature-Ed25519",
+        "6b74a1cee9cdda271543084131b1e49c8310eb49d28b48d9717543fb2483c05a22390a76050f601ca8c324d0b333484411e53e7393f2308a72a9f2effc70060a"
+      ],
+      [
+        "X-Signature-Timestamp",
+        "1800000000"
+      ]
+    ],
+    "body": "{\"application_id\":\"1566100000000000001\",\"channel_id\":\"1566184281406177531\",\"id\":\"1566200000000000102\",\"user\":{\"id\":\"80351110224678912\"},\"token\":\"aW50ZXJhY3Rpb246MTU2NjIwMDAwMDAwMDAwMDEwMQ.dG9rZW4\",\"type\":3,\"version\":1,\"message\":{\"id\":\"1566200000000000021\"},\"data\":{\"custom_id\":\"subscribe:lunar\",\"component_type\":2}}",
+    "keys": [
+      "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a"
+    ],
+    "code": "BadRequest",
+    "message": "This release is no longer offered"
+  },
+  "expect": {
+    "ok": null
+  }
+}

@@ -57,6 +57,11 @@ const MOST_DELIVERY_DEPTH: usize = 64;
 /// message
 /// (<https://learn.microsoft.com/en-us/microsoftteams/platform/task-modules-and-cards/cards/universal-actions-for-adaptive-cards/overview>).
 const TEAMS_SHOWN: &str = "application/vnd.microsoft.activity.message";
+/// The type of an invoke's answer that tells Teams the press was refused,
+/// with a code and a message of the app's
+/// (<https://learn.microsoft.com/en-us/adaptive-cards/authoring-cards/universal-action-model>,
+/// "Response format").
+const TEAMS_REFUSED: &str = "application/vnd.microsoft.error";
 /// Discord's answer to a ping.
 const DISCORD_PONG: &str = "1";
 /// Discord's answer that says the app is working, to be edited once it has
@@ -754,6 +759,37 @@ impl Inbox {
                 .compact(),
             ),
             (Taking::Matrix { .. } | Taking::Teams { .. }, _) => Some("{}".to_owned()),
+        }
+    }
+
+    /// The body the delivery that `read` was read from is answered with at
+    /// once, with `200 OK`, where the app refuses it: for a press of a
+    /// Teams card's button, an invoke, the error Teams shows the presser
+    /// in place of the card's answer, its `code`, such as `BadRequest`, and
+    /// `message` the app's own, with the status `400` it names.
+    ///
+    /// None for every other delivery, whose service takes no refusal in
+    /// its answer: it is answered with its
+    /// [`acknowledgement`](Self::acknowledgement), and the app says why
+    /// in its answer.
+    #[must_use]
+    pub fn refusal(&self, read: &[Interaction], code: &str, message: &str) -> Option<String> {
+        match (&self.taking, read.first()) {
+            (Taking::Teams { .. }, Some(Interaction::Press(_))) => Some(
+                New::Object(vec![
+                    ("statusCode", New::Number("400")),
+                    ("type", New::String(TEAMS_REFUSED)),
+                    (
+                        "value",
+                        New::Object(vec![
+                            ("code", New::String(code)),
+                            ("message", New::String(message)),
+                        ]),
+                    ),
+                ])
+                .compact(),
+            ),
+            _ => None,
         }
     }
 }

@@ -1,0 +1,49 @@
+{
+  "component": "chat",
+  "case": "call/teams/refusal-of-a-message",
+  "input": {
+    "call": "refusal",
+    "inbox": {
+      "vendor": "teams",
+      "app": "b07f0000-1111-2222-3333-444455556666"
+    },
+    "now": "2027-01-15T08:00:00Z",
+    "headers": [
+      [
+        "Authorization",
+        "Bearer eyJhbGciOiJSUzI1NiIsImtpZCI6ImJmLXRlYW1zIiwidHlwIjoiSldUIn0.eyJzZXJ2aWNldXJsIjoiaHR0cHM6Ly9zbWJhLnRyYWZmaWNtYW5hZ2VyLm5ldC9lbWVhLyIsIm5iZiI6MTc5OTk5OTcwMCwiZXhwIjoxODAwMDAzNjAwLCJpc3MiOiJodHRwczovL2FwaS5ib3RmcmFtZXdvcmsuY29tIiwiYXVkIjoiYjA3ZjAwMDAtMTExMS0yMjIyLTMzMzMtNDQ0NDU1NTU2NjY2In0.TJ6mkQ64O4-MvSodaJe8Bj10haoEXMQog9LT8BOA-4SmOQoGomBsHD6flOwb1xQhIJKOPnnvvQBnrRbwIZiSbnsf53FNilxl-zwrrZDjnOnCRwtYTTcuX_IOL66zrtiA80z23f4v-DRsEag13jRR47fWEMmpaZRhoyW5TzrvFGb_eaHcCdD9AZ1ksissT_FYtm023SZymhF8qLlL8GkOq3hYgsd_NeL5W1NeL6l1YR67VfcQrhHQYKf1wzjDU4wDR-gQGJyUiricQh3wcUxj30ElUDpyZWqGMqaIVv7f6z0pun4JEWFBOcuY4NYE1SOzgQQ_fk0nbBg4CvnBZO2ojA"
+      ]
+    ],
+    "body": "{\"type\":\"message\",\"id\":\"1700000000001\",\"timestamp\":\"2027-01-15T07:59:58.000Z\",\"channelId\":\"msteams\",\"serviceUrl\":\"https://smba.trafficmanager.net/emea/\",\"from\":{\"id\":\"29:1member\",\"name\":\"Grace\",\"aadObjectId\":\"6b2b6f1e-0000-4000-8000-000000000001\"},\"conversation\":{\"id\":\"19:abc@thread.tacv2;messageid=1699999999999\",\"conversationType\":\"channel\",\"isGroup\":true},\"recipient\":{\"id\":\"28:b07f0000-1111-2222-3333-444455556666\",\"name\":\"Release bot\"},\"text\":\"<at>Release bot</at> latest lunar\",\"entities\":[{\"type\":\"mention\",\"text\":\"<at>Release bot</at>\",\"mentioned\":{\"id\":\"28:b07f0000-1111-2222-3333-444455556666\",\"name\":\"Release bot\"}}],\"channelData\":{\"tenant\":{\"id\":\"72f988bf-86f1-41af-91ab-2d7cd011db47\"}}}",
+    "key_set": {
+      "keys": [
+        {
+          "kty": "RSA",
+          "use": "sig",
+          "kid": "bf-teams",
+          "n": "ofgWCuLjybRlzo0tZWJjNiuSfb4p4fAkd_wWJcyQoTbji9k0l8W26mPddxHmfHQp-Vaw-4qPCJrcS2mJPMEzP1Pt0Bm4d4QlL-yRT-SFd2lZS-pCgNMsD1W_YpRPEwOWvG6b32690r2jZ47soMZo9wGzjb_7OMg0LOL-bSf63kpaSHSXndS5z5rexMdbBYUsLA9e-KXBdQOS-UTo7WTBEMa2R2CapHg665xsmtdVMTBQY4uDZlxvb3qCo5ZwKh9kG4LT6_I5IhlJH7aGhyxXFvUK-DWNmoudF8NAco9_h9iaGNj8q2ethFkMLs91kzk2PAcDTW9gb54h4FRWyuXpoQ",
+          "e": "AQAB",
+          "endorsements": [
+            "msteams",
+            "skype"
+          ]
+        },
+        {
+          "kty": "RSA",
+          "use": "sig",
+          "kid": "bf-web",
+          "n": "ofgWCuLjybRlzo0tZWJjNiuSfb4p4fAkd_wWJcyQoTbji9k0l8W26mPddxHmfHQp-Vaw-4qPCJrcS2mJPMEzP1Pt0Bm4d4QlL-yRT-SFd2lZS-pCgNMsD1W_YpRPEwOWvG6b32690r2jZ47soMZo9wGzjb_7OMg0LOL-bSf63kpaSHSXndS5z5rexMdbBYUsLA9e-KXBdQOS-UTo7WTBEMa2R2CapHg665xsmtdVMTBQY4uDZlxvb3qCo5ZwKh9kG4LT6_I5IhlJH7aGhyxXFvUK-DWNmoudF8NAco9_h9iaGNj8q2ethFkMLs91kzk2PAcDTW9gb54h4FRWyuXpoQ",
+          "e": "AQAB",
+          "endorsements": [
+            "webchat"
+          ]
+        }
+      ]
+    },
+    "code": "BadRequest",
+    "message": "This release is no longer offered"
+  },
+  "expect": {
+    "ok": null
+  }
+}

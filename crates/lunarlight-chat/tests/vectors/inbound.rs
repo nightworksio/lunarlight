@@ -22,6 +22,9 @@
 //!   callback, written as a `post/` case writes each.
 //! - `completed`: `input` is `{ "inbox", "choices" }`, and `expect` is `{
 //!   "ok": <body> }`, the body a member's typing is answered with at once.
+//! - `refusal`: `input` is a delivery with `code` and `message`, and
+//!   `expect` is `{ "ok": <body> }`, the body that refuses it at once, or
+//!   `null` where its service takes none.
 
 use jiff::Timestamp;
 use lunarlight_chat::{Callback, Cloud, Error, Inbox, Interaction, Reply, Seen, Vouched};
@@ -307,12 +310,24 @@ fn completing(input: &Json) -> Json {
     )
 }
 
+/// A `call/` case of `refusal`.
+fn refusing(input: &Json) -> Json {
+    let (delivered, taken) = delivered_with(input, &["code", "message"]);
+    let (inbox, read) = match received(&delivered) {
+        Ok(received) => received,
+        Err(expected) => return expected,
+    };
+    let text = |key: &str| taken[key].as_str().unwrap().to_owned();
+    json!({ "ok": inbox.refusal(&read, &text("code"), &text("message")) })
+}
+
 /// The answer to the call `name` asked with `input`, where it is one this
 /// module answers.
 pub(crate) fn call(name: &str, input: &Json) -> Option<Json> {
     match name {
         "callback" => Some(calling_back(input)),
         "completed" => Some(completing(input)),
+        "refusal" => Some(refusing(input)),
         _ => None,
     }
 }
