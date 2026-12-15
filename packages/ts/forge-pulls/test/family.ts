@@ -26,6 +26,6 @@ export const pulls: Family = {
         '-queue-',
         '-open-pulls-',
     ],
-    calls: [],
+    calls: ['pull_detailed', 'pulls_into'],
     done: false,
 };

@@ -1,3 +1,385 @@
-// What a pull request's detailed read says beside its fields: the pipeline of its head.
+// What a pull request's read says beside its title, its state and its branches: its id in GitHub's
+// GraphQL API, the repositories its branches are in, who is asked to review it, whether and how it
+// can merge, and the pipeline of its head, each where its forge says it. A merge queue weighs these
+// before it hands a pull request on, and a forge that says nothing of one leaves it none.
 
-export {};
+import { type Forge, PullRequest, type Visibility } from '@nightworksio/lunarlight-forge';
+import {
+    type Members,
+    items,
+    maybe,
+    maybeFlag,
+    maybeNumber,
+    maybeText,
+    members,
+    number,
+    root,
+    text,
+} from '@nightworksio/lunarlight-forge/family';
+
+import { Identified } from './account.ts';
+import type { Node } from './node.ts';
+
+/** GitLab's state of a merge request that is being merged. */
+const LOCKED = 'locked';
+
+/** The pipeline GitLab ran on a merge request's head, as its read names it. */
+export class HeadPipeline {
+    readonly #id: number;
+    readonly #sha: string;
+    readonly #status: string;
+
+    private constructor(id: number, sha: string, status: string) {
+        this.#id = id;
+        this.#sha = sha;
+        this.#status = status;
+    }
+
+    /**
+     * The pipeline `node` describes, as GitLab names a merge request's head pipeline.
+     *
+     * @internal
+     */
+    static read(node: Node): HeadPipeline {
+        const found = members(node);
+        return new HeadPipeline(number(found, 'id'), text(found, 'sha'), text(found, 'status'));
+    }
+
+    /** GitLab's number of the pipeline. */
+    id(): number {
+        return this.#id;
+    }
+
+    /**
+     * The commit it ran on: the head it proves, which may be older than the merge request's head
+     * where a push came after it.
+     */
+    sha(): string {
+        return this.#sha;
+    }
+
+    /** Where it stands, in GitLab's own word, such as `running` or `success`. */
+    status(): string {
+        return this.#status;
+    }
+}
+
+/** What a pull request's read says beside its fields, each nothing where its forge does not say it. */
+interface DetailFields {
+    readonly author: Identified | undefined;
+    readonly mergedBy: Identified | undefined;
+    readonly nodeId: string | undefined;
+    readonly headRepository: string | undefined;
+    readonly sourceProject: number | undefined;
+    readonly targetProject: number | undefined;
+    readonly fork: boolean | undefined;
+    readonly reviewers: readonly Identified[];
+    readonly milestone: string | undefined;
+    readonly association: string | undefined;
+    readonly mergeable: boolean | undefined;
+    readonly mergeState: string | undefined;
+    readonly conflicts: boolean | undefined;
+    readonly autoMerge: boolean | undefined;
+    readonly headPipeline: HeadPipeline | undefined;
+    readonly diverged: number | undefined;
+    readonly mergeBase: string | undefined;
+    readonly repositoryId: number | undefined;
+    readonly baseVisibility: Visibility | undefined;
+    readonly locked: boolean;
+}
+
+/**
+ * A pull request, as the core's `PullRequest` reads one, with what its read says beside: what a
+ * caller decides a merge by.
+ */
+export class Detailed {
+    readonly #pull: PullRequest;
+    readonly #of: DetailFields;
+
+    private constructor(pull: PullRequest, fields: DetailFields) {
+        this.#pull = pull;
+        this.#of = fields;
+    }
+
+    /**
+     * The pull request `node` describes, as `forge` writes one, read in detail.
+     *
+     * @internal
+     */
+    static read(forge: Forge, node: Node): Detailed {
+        const pull = PullRequest.read(forge, node);
+        const found = members(node);
+        return new Detailed(pull, forge === 'gitlab' ? lab(found) : hub(forge, found));
+    }
+
+    /**
+     * The pull request `forge` answered with, read in detail.
+     *
+     * @internal
+     */
+    static one(forge: Forge, body: string): Detailed {
+        return Detailed.read(forge, root(body));
+    }
+
+    /** The pull request, as the core reads it. */
+    pull(): PullRequest {
+        return this.#pull;
+    }
+
+    /** Who opened it, with the forge's number of them, where the forge names them. */
+    author(): Identified | undefined {
+        return this.#of.author;
+    }
+
+    /** Who merged it, with the forge's number of them, where the forge names them. */
+    mergedBy(): Identified | undefined {
+        return this.#of.mergedBy;
+    }
+
+    /**
+     * Its id in GitHub's GraphQL API, which a mutation names it by, such as the one that hands it to
+     * the merge queue; GitLab and Forgejo name none.
+     */
+    nodeId(): string | undefined {
+        return this.#of.nodeId;
+    }
+
+    /**
+     * The full path of the repository its head branch is in, on GitHub and Forgejo: another owner's
+     * fork where it is one, and none where that repository is gone.
+     */
+    headRepository(): string | undefined {
+        return this.#of.headRepository;
+    }
+
+    /** GitLab's number of the project its source branch is in. */
+    sourceProject(): number | undefined {
+        return this.#of.sourceProject;
+    }
+
+    /** GitLab's number of the project it is to be merged into. */
+    targetProject(): number | undefined {
+        return this.#of.targetProject;
+    }
+
+    /**
+     * Whether its head is in a repository other than its base, a fork: told by their paths on
+     * GitHub and Forgejo, in any ASCII case, and by the projects' numbers on GitLab; none where the
+     * forge names either not.
+     */
+    fork(): boolean | undefined {
+        return this.#of.fork;
+    }
+
+    /**
+     * Who is asked to review it and has not yet: GitHub's and Forgejo's requested reviewers, and
+     * GitLab's reviewers.
+     */
+    reviewers(): readonly Identified[] {
+        return this.#of.reviewers;
+    }
+
+    /** The title of the milestone it is in, where it is in one. */
+    milestone(): string | undefined {
+        return this.#of.milestone;
+    }
+
+    /**
+     * How its author is tied to the repository, in GitHub's own word, such as `MEMBER` or
+     * `FIRST_TIME_CONTRIBUTOR`.
+     */
+    association(): string | undefined {
+        return this.#of.association;
+    }
+
+    /**
+     * Whether GitHub or Forgejo can merge it as it stands: none while GitHub works it out, which a
+     * listing never waits for, so a read of it alone says.
+     */
+    mergeable(): boolean | undefined {
+        return this.#of.mergeable;
+    }
+
+    /**
+     * Where its merge stands, in the forge's own word: GitHub's `mergeable_state`, such as `clean`,
+     * `blocked` or `dirty`, and GitLab's `detailed_merge_status`, such as `mergeable` or
+     * `ci_must_pass`.
+     */
+    mergeState(): string | undefined {
+        return this.#of.mergeState;
+    }
+
+    /** Whether it conflicts with its base, as GitLab says it; GitHub says so by the state `dirty`. */
+    conflicts(): boolean | undefined {
+        return this.#of.conflicts;
+    }
+
+    /**
+     * Whether it is set to merge once its checks pass: GitHub's auto-merge, and GitLab's merge when
+     * the pipeline succeeds.
+     */
+    autoMerge(): boolean | undefined {
+        return this.#of.autoMerge;
+    }
+
+    /** The pipeline GitLab ran on its head, where it ran one. */
+    headPipeline(): HeadPipeline | undefined {
+        return this.#of.headPipeline;
+    }
+
+    /**
+     * How many commits its base holds that its head lacks, as GitLab counts them where it is read
+     * in detail by `pullDetailed`.
+     */
+    diverged(): number | undefined {
+        return this.#of.diverged;
+    }
+
+    /** The commit Forgejo merges its head from: its base is up to date where that is its head. */
+    mergeBase(): string | undefined {
+        return this.#of.mergeBase;
+    }
+
+    /**
+     * The forge's number of the repository it is to be merged into: GitHub's and Forgejo's base
+     * repository's, GitLab's project's.
+     */
+    repositoryId(): number | undefined {
+        return this.#of.repositoryId;
+    }
+
+    /** Who may see the repository it is to be merged into, on GitHub and Forgejo. */
+    baseVisibility(): Visibility | undefined {
+        return this.#of.baseVisibility;
+    }
+
+    /**
+     * Whether GitLab is merging it: GitLab's state `locked`, which the core reads as `open` all the
+     * same, as it is open until it is merged.
+     */
+    locked(): boolean {
+        return this.#of.locked;
+    }
+}
+
+/** `written` in lower case, where it is ASCII, as the forges' names are compared. */
+function small(written: string): string {
+    return written.replace(/[A-Z]/gu, (letter) => letter.toLowerCase());
+}
+
+/**
+ * Who may see the repository `found` describes: as GitHub names it, in any ASCII case, any name but
+ * public and internal read as private; or else as GitHub's older servers and Forgejo flag it,
+ * private unless it says it is not.
+ */
+function visibility(found: Members): Visibility | undefined {
+    const said = maybeText(found, 'visibility');
+    if (said !== undefined) {
+        const named = small(said);
+        return named === 'public' || named === 'internal' ? named : 'private';
+    }
+    const flagged = maybeFlag(found, 'private');
+    if (flagged === undefined) {
+        return undefined;
+    }
+    if (flagged) {
+        return 'private';
+    }
+    return maybeFlag(found, 'internal') === true ? 'internal' : 'public';
+}
+
+/** The repository the branch `found` names `name` is in, where it names one. */
+function repositoryOf(found: Members, name: string): Members | undefined {
+    const branch = maybe(found, name);
+    const repository = branch === undefined ? undefined : maybe(members(branch), 'repo');
+    return repository === undefined ? undefined : members(repository);
+}
+
+/** The accounts the list `found` names `name` holds, none where it is not there. */
+function accounts(forge: Forge, found: Members, name: string): readonly Identified[] {
+    const listed = maybe(found, name);
+    return listed === undefined
+        ? []
+        : items(listed).map((account) => Identified.read(forge, account));
+}
+
+/** The title of the milestone `found` names, where it names one. */
+function milestone(found: Members): string | undefined {
+    const named = maybe(found, 'milestone');
+    return named === undefined ? undefined : text(members(named), 'title');
+}
+
+/**
+ * Whether the member `name` is there, `null` or not: so that a forge that names it and says `null`
+ * is told from one that does not name it.
+ */
+function present(found: Members, name: string): boolean | undefined {
+    const member = found.get(name);
+    return member === undefined ? undefined : member.kind !== 'null';
+}
+
+/** What a pull request as GitHub and Forgejo write one says beside its fields. */
+function hub(forge: Forge, found: Members): DetailFields {
+    const base = repositoryOf(found, 'base');
+    const head = repositoryOf(found, 'head');
+    const headRepository = head === undefined ? undefined : maybeText(head, 'full_name');
+    const basePath = base === undefined ? undefined : maybeText(base, 'full_name');
+    return {
+        author: Identified.maybe(forge, maybe(found, 'user')),
+        mergedBy: Identified.maybe(forge, maybe(found, 'merged_by')),
+        nodeId: maybeText(found, 'node_id'),
+        headRepository,
+        sourceProject: undefined,
+        targetProject: undefined,
+        fork:
+            headRepository === undefined || basePath === undefined
+                ? undefined
+                : small(headRepository) !== small(basePath),
+        reviewers: accounts(forge, found, 'requested_reviewers'),
+        milestone: milestone(found),
+        association: maybeText(found, 'author_association'),
+        mergeable: maybeFlag(found, 'mergeable'),
+        mergeState: maybeText(found, 'mergeable_state'),
+        conflicts: undefined,
+        autoMerge: present(found, 'auto_merge'),
+        headPipeline: undefined,
+        diverged: undefined,
+        mergeBase: maybeText(found, 'merge_base'),
+        repositoryId: base === undefined ? undefined : maybeNumber(base, 'id'),
+        baseVisibility: base === undefined ? undefined : visibility(base),
+        locked: false,
+    };
+}
+
+/**
+ * What a merge request as GitLab writes one says beside its fields. `merge_user` is the name GitLab
+ * gives who merged, `merged_by` the one it gave before and still sends.
+ */
+function lab(found: Members): DetailFields {
+    const source = maybeNumber(found, 'source_project_id');
+    const target = maybeNumber(found, 'target_project_id');
+    const pipeline = maybe(found, 'head_pipeline');
+    const mergedBy = Identified.maybe('gitlab', maybe(found, 'merged_by'));
+    return {
+        author: Identified.maybe('gitlab', maybe(found, 'author')),
+        mergedBy: Identified.maybe('gitlab', maybe(found, 'merge_user')) ?? mergedBy,
+        nodeId: undefined,
+        headRepository: undefined,
+        sourceProject: source,
+        targetProject: target,
+        fork: source === undefined || target === undefined ? undefined : source !== target,
+        reviewers: accounts('gitlab', found, 'reviewers'),
+        milestone: milestone(found),
+        association: undefined,
+        mergeable: undefined,
+        mergeState: maybeText(found, 'detailed_merge_status'),
+        conflicts: maybeFlag(found, 'has_conflicts'),
+        autoMerge: maybeFlag(found, 'merge_when_pipeline_succeeds'),
+        headPipeline: pipeline === undefined ? undefined : HeadPipeline.read(pipeline),
+        diverged: maybeNumber(found, 'diverged_commits_count'),
+        mergeBase: undefined,
+        repositoryId: maybeNumber(found, 'project_id') ?? target,
+        baseVisibility: undefined,
+        locked: text(found, 'state') === LOCKED,
+    };
+}

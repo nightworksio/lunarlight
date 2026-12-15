@@ -1,0 +1,83 @@
+import { describe, expect, test } from 'vitest';
+
+import { Api, type Flow, type HttpResponse, Listed } from '@nightworksio/lunarlight-forge';
+
+import { driven } from '../../tools/flows.ts';
+import { Detailed, pullDetailed, pullsInto } from '../src/index.ts';
+
+/** An answer of `status` whose body is `body` written as JSON. */
+function answered(body: unknown, status = 200): HttpResponse {
+    return { status, headers: [], body: JSON.stringify(body) };
+}
+
+/** What `flow` finds over `answers`, or what it threw. */
+function found<T>(flow: Flow<T>, ...answers: HttpResponse[]): unknown {
+    const came = driven(flow, answers[Symbol.iterator]()).came;
+    return came !== undefined && 'found' in came ? came.found : came?.failed;
+}
+
+const PULL = {
+    number: 5,
+    title: 'Fix',
+    state: 'open',
+    html_url: 'https://github.com/acme/app/pull/5',
+    created_at: '2026-01-01T00:00:00Z',
+};
+
+describe('a pull request read in detail', () => {
+    test('names the account by the core as it does with its number', () => {
+        const read = Detailed.one(
+            'github',
+            JSON.stringify({ ...PULL, user: { login: 'ana', id: 7, type: 'User' } }),
+        );
+        expect(read.author()?.account().login()).toBe('ana');
+        expect(read.author()?.id()).toBe(7);
+    });
+
+    test.each([
+        [{ private: true }, 'private'],
+        [{ private: false, internal: true }, 'internal'],
+        [{ private: false }, 'public'],
+        [{ visibility: 'PUBLIC' }, 'public'],
+        [{ visibility: 'secret' }, 'private'],
+        [{}, undefined],
+    ])('says who may see its base, as %j flags it', (repo, visibility) => {
+        const base = { ref: 'main', repo: { full_name: 'acme/app', ...repo } };
+        const read = Detailed.one('forgejo', JSON.stringify({ ...PULL, base }));
+        expect(read.baseVisibility()).toBe(visibility);
+    });
+
+    test('names on GitLab who merged it as GitLab names them, and no fork where no project', () => {
+        const request = {
+            iid: 5,
+            title: 'Fix',
+            state: 'merged',
+            web_url: 'https://gitlab.com/acme/app/-/merge_requests/5',
+            created_at: '2026-01-01T00:00:00Z',
+            merge_user: { username: 'ana', id: 3 },
+            merged_by: { username: 'bo', id: 4 },
+        };
+        const read = Detailed.one('gitlab', JSON.stringify(request));
+        expect(read.mergedBy()?.login()).toBe('ana');
+        expect(read.fork()).toBeUndefined();
+        expect(read.repositoryId()).toBeUndefined();
+    });
+
+    test('is asked of GitLab with its diverged commits counted', () => {
+        const asked = pullDetailed(Api.gitlab().repository('acme/app'), 5).start();
+        expect(asked.url.expose()).toBe(
+            'https://gitlab.com/api/v4/projects/acme%2Fapp/merge_requests/5?include_diverged_commits_count=true',
+        );
+    });
+});
+
+describe('the pull requests into one base', () => {
+    test('are those GitHub and GitLab list, as they are asked by their base', () => {
+        const listed = found(
+            pullsInto(Api.github().repository('acme/app'), 'open', 'main'),
+            answered([{ ...PULL, base: { ref: 'main' } }]),
+        );
+        expect(listed).toBeInstanceOf(Listed);
+        expect((listed as Listed<unknown>).items()).toHaveLength(1);
+    });
+});

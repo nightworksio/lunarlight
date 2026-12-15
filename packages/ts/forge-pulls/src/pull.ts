@@ -1,3 +1,68 @@
-// A pull request read in detail, those into one base, and those open across an owner.
+// A repository's pull requests past those the core reads: one read in detail, and those into one
+// base.
 
-export {};
+import {
+    Get,
+    Listing,
+    PullRequest,
+    type Repository,
+    type Which,
+} from '@nightworksio/lunarlight-forge';
+import { get, numbered, pageSize, queried, stateOf } from '@nightworksio/lunarlight-forge/family';
+
+import { Detailed } from './detail.ts';
+
+/**
+ * The flow that reads `repository`'s pull request `number` in detail: as the core's `pull` does,
+ * and on GitLab with how many commits its base holds that its head lacks, which GitLab counts only
+ * where it is asked, as `Detailed.diverged` says. Nothing where there is none.
+ *
+ * @throws {ForgeError} `bad_name` where `number` is no whole number of none or more up to
+ *   `MOST_NUMBER`
+ */
+export function pullDetailed(repository: Repository, number: number): Get<Detailed> {
+    const named = numbered(number);
+    const tail =
+        repository.forge() === 'gitlab'
+            ? `/merge_requests/${named}?include_diverged_commits_count=true`
+            : `/pulls/${named}`;
+    return new Get(repository.forge(), get(repository, tail), (forge, body) =>
+        Detailed.one(forge, body),
+    );
+}
+
+/**
+ * The flow that lists `repository`'s pull requests `which` names into the branch `base`, the most
+ * recently changed first: asked of GitHub by its `base` and of GitLab by its `target_branch`.
+ * Forgejo names no base to ask for, so every page of its pull requests is read, and those into
+ * another base are passed over: the most pages its limits read count every page, not those that
+ * hold a pull request into the base alone, and a poll weighs the pull requests passed over all the
+ * same, as it weighs GitHub's pull requests among its issues.
+ *
+ * @throws {ForgeError} `bad_name` where `base` is empty or longer than `MOST_NAME`
+ */
+export function pullsInto(
+    repository: Repository,
+    which: Which,
+    base: string,
+): Listing<PullRequest> {
+    const named = queried(base);
+    const forge = repository.forge();
+    const size = String(pageSize(repository.api()));
+    const state = stateOf(which, forge);
+    const tail = {
+        github: `/pulls?state=${state}&base=${named}&sort=updated&direction=desc&per_page=${size}`,
+        gitlab: `/merge_requests?state=${state}&target_branch=${named}&order_by=updated_at&sort=desc&per_page=${size}`,
+        forgejo: `/pulls?state=${state}&sort=recentupdate&limit=${size}`,
+    }[forge];
+    const url = repository.url() + tail;
+    if (forge !== 'forgejo') {
+        return Listing.weighing(repository.api(), url, (on, body) => PullRequest.weighed(on, body));
+    }
+    return Listing.weighing(repository.api(), url, (on, body) =>
+        PullRequest.weighed(on, body).map(([stamp, pull]) => [
+            stamp,
+            pull?.base() === base ? pull : undefined,
+        ]),
+    );
+}

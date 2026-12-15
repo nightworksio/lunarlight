@@ -1,6 +1,6 @@
 {
   "name": "@nightworksio/lunarlight-forge-pulls",
-  "description": "GitHub's, GitLab's and Forgejo's pull requests and merge queues past what @nightworksio/lunarlight-forge reads: a pull request read in detail, those into one base and those open across an owner, its reviews, label events, comments and pushes, merged, brought up to date and approved, and GitLab's merge trains",
+  "description": "GitHub's, GitLab's and Forgejo's pull requests past what @nightworksio/lunarlight-forge reads: a pull request read in detail, with the accounts it names by their numbers, and those into one base",
   "version": "0.0.0",
   "private": true,
   "license": "LicenseRef-Hippocratic-3.0",
