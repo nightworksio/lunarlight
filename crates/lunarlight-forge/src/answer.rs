@@ -192,7 +192,7 @@ pub(crate) fn said(response: &Response) -> Option<Quoted> {
 
 /// At most [`MOST_SAID`] characters of `text`, withheld before they are
 /// cut, where it says anything.
-fn kept(text: &str) -> Option<Quoted> {
+pub(crate) fn kept(text: &str) -> Option<Quoted> {
     let excerpt = Quoted::excerpt(text, MOST_SAID);
     (!excerpt.as_str().trim().is_empty()).then_some(excerpt)
 }

@@ -34,8 +34,13 @@ pub const GRAPHQL_RATE_LIMITED_AT: [&str; 2] = ["errors", "type"];
 /// `https://ghe.example/api/v3` answers GraphQL at
 /// `https://ghe.example/api/graphql`, and api.github.com and a GHE.com
 /// tenant's `https://api.acme.ghe.com` at `/graphql`; a GitLab's
-/// `https://git.example/api/v4` at `https://git.example/api/graphql`.
+/// `https://git.example/api/v4` at `https://git.example/api/graphql`. One
+/// the caller put elsewhere, through [`Api::graphql_at`], is where it put
+/// it.
 pub(crate) fn endpoint(api: &Api) -> String {
+    if let Some(endpoint) = api.graphql_endpoint() {
+        return endpoint.to_owned();
+    }
     let version = match api.forge() {
         Forge::GitLab => "v4",
         Forge::GitHub | Forge::Forgejo => "v3",
@@ -148,7 +153,7 @@ fn not_there(error: &Value) -> bool {
 /// request is left on any answer, and an error that names its kind, as a
 /// field that is not there or a repository the token may not see does,
 /// is that error and not the limit, which would wait for nothing.
-fn limited(forge: Forge, response: &Response, errors: &[Value]) -> bool {
+pub(crate) fn limited(forge: Forge, response: &Response, errors: &[Value]) -> bool {
     let told = errors.iter().any(|error| {
         text(error, "type") == Some(GRAPHQL_RATE_LIMITED)
             || text(error, "message").is_some_and(|message| tells_limit(forge, message))
@@ -163,7 +168,7 @@ fn limited(forge: Forge, response: &Response, errors: &[Value]) -> bool {
 /// The kind an error names itself by: its `type`, as GitHub writes one, or
 /// else the `code` of its `extensions`, as GraphQL's convention has a
 /// server write one and GitHub writes a query it cannot run.
-fn kind(error: &Value) -> Option<&str> {
+pub(crate) fn kind(error: &Value) -> Option<&str> {
     text(error, "type").or_else(|| {
         error
             .get("extensions")

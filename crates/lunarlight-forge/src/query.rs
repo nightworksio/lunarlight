@@ -1,2 +1,377 @@
 //! A query a caller writes, asked of a forge's GraphQL API, and what it
 //! answers: its data, kept beside the errors it lists, and the rate limit.
+//!
+//! A GraphQL API answers what it could of a query and lists what it could
+//! not beside it, a field the token may not see among them, so an answer
+//! with data and errors is an answer: the caller reads what came, and the
+//! errors say what did not. An answer with no data is refused by what its
+//! errors say, and the rate limit refuses a query whatever came with it.
+//!
+//! GitHub counts a query by the nodes it may answer, not as one request:
+//! a query asks for at most [`GRAPHQL_MOST_FIRST`] items of a connection
+//! and [`GRAPHQL_MOST_NODES`] nodes in all, and one that asks
+//! [`GRAPHQL_RATE_LIMIT`] beside its fields is told what it cost and what
+//! is left.
+
+use jiff::Timestamp;
+use lunarlight_http::{Flow, Request, Response, Step};
+use lunarlight_secret::withheld::Quoted;
+use serde::Deserialize;
+use serde_json::Value;
+
+use crate::answer::{Counted, at, checked, declined, json, kept, limited_in_body};
+use crate::api::{Api, Forge};
+use crate::error::{Error, Kind};
+use crate::graphql::{GRAPHQL_RATE_LIMITED, kind, limited, request};
+use crate::repository::MOST_NUMBER;
+
+/// The field a GitHub query asks beside its own to be told its rate
+/// limit, which [`Answered::rate_limit`] reads.
+pub const GRAPHQL_RATE_LIMIT: &str = "rateLimit { limit remaining used resetAt cost }";
+
+/// The most items GitHub answers of one connection in one query: it
+/// refuses a `first` or `last` past it.
+pub const GRAPHQL_MOST_FIRST: u64 = 100;
+
+/// The most nodes one GitHub query may answer, counted as each connection's
+/// `first` times the nodes of the one it is in: GitHub refuses a query that
+/// may answer more before it runs it.
+pub const GRAPHQL_MOST_NODES: u64 = 500_000;
+
+/// The `first` a GitHub query asks of a connection for `wanted` items: at
+/// least one, as GitHub refuses none, and at most
+/// [`GRAPHQL_MOST_FIRST`].
+#[must_use]
+pub fn graphql_first(wanted: usize) -> u64 {
+    u64::try_from(wanted).map_or(GRAPHQL_MOST_FIRST, |wanted| {
+        wanted.clamp(1, GRAPHQL_MOST_FIRST)
+    })
+}
+
+impl Api {
+    /// The flow that asks its GraphQL API `query` with `variables`, a query
+    /// that changes nothing, so its request may be sent again where it
+    /// failed in a way that may pass.
+    #[must_use]
+    pub fn graphql(&self, query: &str, variables: &Value) -> Querying {
+        Querying::new(self.forge(), request(self, query, variables).repeatable())
+    }
+
+    /// The flow that asks its GraphQL API the mutation `query` with
+    /// `variables`: one that changes what it names, so its request is not
+    /// sent again on its own.
+    #[must_use]
+    pub fn graphql_mutation(&self, query: &str, variables: &Value) -> Querying {
+        Querying::new(self.forge(), request(self, query, variables))
+    }
+}
+
+/// The flow of a query a caller wrote, as [`Api::graphql`] and
+/// [`Api::graphql_mutation`] make it: what the forge answered of it.
+#[derive(Debug)]
+pub struct Querying {
+    forge: Forge,
+    request: Request,
+}
+
+impl Querying {
+    const fn new(forge: Forge, request: Request) -> Self {
+        Self { forge, request }
+    }
+}
+
+impl Flow for Querying {
+    type Output = Answered;
+    type Error = Error;
+
+    fn start(&mut self) -> Request {
+        self.request.clone()
+    }
+
+    /// # Errors
+    ///
+    /// As any answer is refused, and [`Kind::Malformed`] where the body is
+    /// no GraphQL answer, an object of a key more than once among them;
+    /// [`Kind::RateLimited`] where an error it lists is of the type
+    /// [`GRAPHQL_RATE_LIMITED`], whatever data came with it, or where it
+    /// answers no data and its errors are the rate limit's, with how long
+    /// until it resets where the forge said; and [`Kind::Declined`] where
+    /// it answers no data and lists other errors. Each says the message of
+    /// every error, as its text, or as its JSON where it is not one, joined
+    /// by `; `.
+    fn answer(&mut self, response: Response) -> Result<Step<Answered>, Error> {
+        answered(self.forge, &response).map(Step::Done)
+    }
+}
+
+/// What a forge answered a query: its data, where it answered any, and
+/// the errors it listed of what it could not answer.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Answered {
+    data: Option<Value>,
+    errors: Vec<GraphError>,
+    rate_limit: Option<RateLimit>,
+}
+
+impl Answered {
+    /// The data, as the query asked for it. It is all of it where no error
+    /// is listed, and else what the forge could answer: a field it could
+    /// not is `null`, and an error says why.
+    #[must_use]
+    pub const fn data(&self) -> Option<&Value> {
+        self.data.as_ref()
+    }
+
+    /// The data, taken.
+    #[must_use]
+    pub fn into_data(self) -> Option<Value> {
+        self.data
+    }
+
+    /// The errors the forge listed beside the data, each of a part of the
+    /// query it could not answer, in the order it listed them.
+    #[must_use]
+    pub fn errors(&self) -> &[GraphError] {
+        &self.errors
+    }
+
+    /// The rate limit the query was counted against, where it asked
+    /// [`GRAPHQL_RATE_LIMIT`] at its root, as GitHub answers it.
+    #[must_use]
+    pub const fn rate_limit(&self) -> Option<RateLimit> {
+        self.rate_limit
+    }
+}
+
+/// GitHub's GraphQL rate limit, as a query that asks [`GRAPHQL_RATE_LIMIT`]
+/// is told it: the points an hour allows, those left, those used, when
+/// they are given back, and what the query cost.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RateLimit {
+    limit: u64,
+    remaining: u64,
+    used: Option<u64>,
+    reset: Timestamp,
+    cost: Option<u64>,
+}
+
+impl RateLimit {
+    /// The points the hour allows.
+    #[must_use]
+    pub const fn limit(&self) -> u64 {
+        self.limit
+    }
+
+    /// The points left until [`reset`](Self::reset).
+    #[must_use]
+    pub const fn remaining(&self) -> u64 {
+        self.remaining
+    }
+
+    /// The points used this hour, where the query asked.
+    #[must_use]
+    pub const fn used(&self) -> Option<u64> {
+        self.used
+    }
+
+    /// When every point is given back.
+    #[must_use]
+    pub const fn reset(&self) -> Timestamp {
+        self.reset
+    }
+
+    /// The points the query cost, where it asked.
+    #[must_use]
+    pub const fn cost(&self) -> Option<u64> {
+        self.cost
+    }
+}
+
+/// GitHub's `rateLimit` node, as it is read.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Told {
+    limit: Counted,
+    remaining: Counted,
+    #[serde(default)]
+    used: Option<Counted>,
+    reset_at: String,
+    #[serde(default)]
+    cost: Option<Counted>,
+}
+
+/// The rate limit `data` names at its root, where it names one.
+///
+/// # Errors
+///
+/// [`Kind::Malformed`] where it names one that is not GitHub's
+/// `rateLimit`: a query that asks for it is told it.
+fn rate_limit(data: &Value) -> Result<Option<RateLimit>, Error> {
+    let Some(node) = data.get("rateLimit").filter(|node| !node.is_null()) else {
+        return Ok(None);
+    };
+    if !node.is_object() {
+        return Err(Error::new(Kind::Malformed));
+    }
+    let read: Told = Told::deserialize(node).map_err(|_| Error::new(Kind::Malformed))?;
+    Ok(Some(RateLimit {
+        limit: read.limit.0,
+        remaining: read.remaining.0,
+        used: read.used.map(|used| used.0),
+        reset: at(&read.reset_at)?,
+        cost: read.cost.map(|cost| cost.0),
+    }))
+}
+
+/// An error a GraphQL answer lists: what it says, the kind it names itself
+/// by, and the path to the field it is of.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GraphError {
+    message: Option<Quoted>,
+    kind: Option<String>,
+    path: Vec<PathPart>,
+}
+
+impl GraphError {
+    /// What it says, as its text, or as its JSON where it is not one, at
+    /// most [`MOST_SAID`](crate::MOST_SAID) characters of it, with anything that reads as a
+    /// credential withheld; none where it says nothing.
+    #[must_use]
+    pub const fn message(&self) -> Option<&Quoted> {
+        self.message.as_ref()
+    }
+
+    /// The kind it names itself by: its `type`, as GitHub writes one, such
+    /// as `NOT_FOUND` or `FORBIDDEN`, or else the `code` of its
+    /// `extensions`, as GraphQL's convention has a server write one.
+    #[must_use]
+    pub fn kind(&self) -> Option<&str> {
+        self.kind.as_deref()
+    }
+
+    /// The path to the field it is of, from the query's own: empty where it
+    /// is of the query as a whole.
+    #[must_use]
+    pub fn path(&self) -> &[PathPart] {
+        &self.path
+    }
+}
+
+/// A step of the path to a field: a field by its name, or the alias it was
+/// asked by, or an item of a list by its index.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PathPart {
+    /// A field, by its name or alias.
+    Field(String),
+    /// An item of a list, by its index from `0`: at most
+    /// [`MOST_NUMBER`](crate::MOST_NUMBER), as no list is longer, and
+    /// JavaScript holds no larger whole number exactly.
+    Index(u64),
+}
+
+/// A GraphQL answer, as it is read: its data as whatever JSON it is, and
+/// each error as it is written.
+#[derive(Deserialize)]
+struct Envelope {
+    #[serde(default)]
+    data: Option<Value>,
+    #[serde(default)]
+    errors: Vec<Value>,
+}
+
+/// What `forge` answered a query in `response`, as [`Querying`] reads it.
+fn answered(forge: Forge, response: &Response) -> Result<Answered, Error> {
+    let body = checked(forge, response)?;
+    once(body)?;
+    let envelope: Envelope = json(body)?;
+    let errors = envelope
+        .errors
+        .iter()
+        .map(graph_error)
+        .collect::<Result<Vec<_>, _>>()?;
+    let said = || {
+        errors
+            .iter()
+            .filter_map(|error| error.message.as_ref().map(Quoted::as_str))
+            .collect::<Vec<_>>()
+            .join("; ")
+    };
+    let typed = errors
+        .iter()
+        .any(|error| error.kind.as_deref() == Some(GRAPHQL_RATE_LIMITED));
+    if typed {
+        return Err(limited_in_body(response, &said()));
+    }
+    match envelope.data {
+        Some(data) => Ok(Answered {
+            rate_limit: rate_limit(&data)?,
+            data: Some(data),
+            errors,
+        }),
+        None if errors.is_empty() => Err(Error::new(Kind::Malformed)),
+        None if limited(forge, response, &envelope.errors) => {
+            Err(limited_in_body(response, &said()))
+        }
+        None => Err(declined(response.status, &said())),
+    }
+}
+
+/// The arrays and objects open at once that the reader of an answer takes,
+/// as serde's reader does: it refuses the 128th.
+const DEPTH: usize = 127;
+
+/// That `body` is JSON with no object of a key more than once: data a
+/// caller reads as whatever JSON it is would be read as one value of the
+/// key by some readers and as the other by others.
+fn once(body: &[u8]) -> Result<(), Error> {
+    let malformed = |_| Error::new(Kind::Malformed);
+    let text = std::str::from_utf8(body).map_err(|_| Error::new(Kind::Malformed))?;
+    let limits = lunarlight_json::Limits::new()
+        .bytes(usize::MAX)
+        .depth(DEPTH);
+    let options = lunarlight_json::Options::new().limits(limits);
+    lunarlight_json::parse_unique(text, &options).map_err(malformed)?;
+    Ok(())
+}
+
+/// `error`, an object as a GraphQL answer lists one, read: its message, its
+/// kind, and its path, each step a name or an index.
+///
+/// # Errors
+///
+/// [`Kind::Malformed`] where it is no object, or its path is no list of
+/// names and indexes.
+fn graph_error(error: &Value) -> Result<GraphError, Error> {
+    if !error.is_object() {
+        return Err(Error::new(Kind::Malformed));
+    }
+    let message = error.get("message").and_then(|message| match message {
+        Value::Null => None,
+        Value::String(text) => kept(text),
+        other => kept(&other.to_string()),
+    });
+    let path = match error.get("path") {
+        None | Some(Value::Null) => Vec::new(),
+        Some(Value::Array(steps)) => steps
+            .iter()
+            .map(|step| match step {
+                Value::String(name) => Ok(PathPart::Field(name.clone())),
+                Value::Number(index) => index
+                    .as_u64()
+                    .filter(|index| *index <= MOST_NUMBER)
+                    .map(PathPart::Index)
+                    .ok_or_else(|| Error::new(Kind::Malformed)),
+                _ => Err(Error::new(Kind::Malformed)),
+            })
+            .collect::<Result<_, _>>()?,
+        Some(_) => return Err(Error::new(Kind::Malformed)),
+    };
+    Ok(GraphError {
+        message,
+        kind: kind(error).map(ToOwned::to_owned),
+        path,
+    })
+}
+
+#[cfg(test)]
+mod tests;

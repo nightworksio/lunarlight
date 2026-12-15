@@ -243,6 +243,7 @@ pub struct Api {
     access: Option<Access>,
     agent: String,
     limits: Limits,
+    graphql: Option<String>,
 }
 
 impl Api {
@@ -271,6 +272,7 @@ impl Api {
             access: None,
             agent: AGENT.to_owned(),
             limits: Limits::new(),
+            graphql: None,
         }
     }
 
@@ -357,6 +359,34 @@ impl Api {
     #[must_use]
     pub fn base(&self) -> &str {
         &self.base
+    }
+
+    /// The same API, its GraphQL API at `endpoint` rather than beside its
+    /// REST API, where its operator put it elsewhere: every query, the
+    /// crate's own and a caller's, is asked there, with the same token.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadUrl`] where `endpoint` is no URL a request is sent to, or
+    /// is at another origin than the API's, where its token would go to
+    /// another server than the one it was given for.
+    pub fn graphql_at(self, endpoint: &str) -> Result<Self, Error> {
+        let refused = |_| Error::new(Kind::BadUrl);
+        let at = Base::endpoint(endpoint, Plain::Allowed).map_err(refused)?;
+        let base = Base::new(&self.base, Plain::Allowed).map_err(refused)?;
+        if at.origin() != base.origin() {
+            return Err(Error::at(Kind::BadUrl, Some(at.origin())));
+        }
+        Ok(Self {
+            graphql: Some(at.as_str().to_owned()),
+            ..self
+        })
+    }
+
+    /// Where its GraphQL API is, where [`graphql_at`](Self::graphql_at) put
+    /// it elsewhere than beside its REST API.
+    pub(crate) fn graphql_endpoint(&self) -> Option<&str> {
+        self.graphql.as_deref()
     }
 
     /// The limits it is read within.
