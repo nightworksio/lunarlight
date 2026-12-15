@@ -40,6 +40,12 @@ impl Answered {
         self.call.as_ref().map(CallError::status)
     }
 
+    /// The most bytes of an answer too long that were read, where the call
+    /// read one: the limit that held as the client read it.
+    pub(crate) fn most(&self) -> Option<usize> {
+        self.call.as_ref().and_then(CallError::most)
+    }
+
     /// What the service said of a refusal, with every credential withheld.
     pub(crate) fn said(&self) -> Option<&str> {
         self.call

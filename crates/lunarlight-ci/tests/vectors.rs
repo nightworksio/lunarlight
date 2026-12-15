@@ -44,8 +44,9 @@
 //!   "variable", "service_connection" }`, each left out where it is not;
 //!   and the CI's answer to the request for the token, `{ "status",
 //!   "headers", "body" }`, `headers` `[name, value]` pairs and `body` a
-//!   text or `null` where it is longer than is read, left out where
-//!   nothing is answered. `expect` is `{ "ok": { "held" } }`, the token a
+//!   text or `null` where it is longer than is read, beside `most_bytes`,
+//!   the most bytes of it that were read, left out where nothing is
+//!   answered. `expect` is `{ "ok": { "held" } }`, the token a
 //!   variable holds, or `{ "ok": { "request", "token" } }`: the request,
 //!   `{ "method", "url", "headers", "body" }` with its headers as `Name:
 //!   value` in order and every secret in full, and the token the answer
@@ -54,7 +55,8 @@
 //!   token as a caller holds them itself, asked with as GitHub Actions is,
 //!   whatever the variables say. An error is `no_ci`, `unsupported`,
 //!   `unnamed`, `not_set`, `not_granted`, `bad_token`, `address`,
-//!   `refused`, `too_long`, `unanswered`, `unreadable` or `audience`.
+//!   `refused`, `too_long`, `unanswered`, `unreadable` or `audience`;
+//!   `too_long` names `most_bytes` beside it, the limit that held.
 //! - `uses/…`: `input` is `{ "text" }`, a `uses:`. `expect` is `{ "ok": {
 //!   "form", "pinned", "owner", "repository", "path", "reference",
 //!   "image", "digest" } }`, `form` `action`, `local` or `docker` and each
@@ -88,7 +90,8 @@
 //!   `taken` or `denied`), `finalized`, `artifact_finalized` or `deleted`
 //!   (an id), `created` or `address` (a signed address), or `listed`
 //!   (each `{ "id", "name", "size", "digest" }`). An error is `address`,
-//!   `refused`, `too_long`, `unanswered` or `not_kept`.
+//!   `refused`, `too_long`, `unanswered` or `not_kept`, `too_long` with
+//!   `most_bytes` as in `id-token/…`.
 //!
 //! The variables of a job hold no credential: every token here is
 //! invented, and so is every JWT, whose signature signs nothing.
@@ -230,8 +233,19 @@ mod runner {
         })
     }
 
+    /// An error as a vector expects it: its kind, and the most bytes read
+    /// of an answer too long, where it names them.
+    fn failed(kind: &str, most: Option<usize>) -> Value {
+        let mut failed = json!({ "error": kind });
+        if let Some(most) = most {
+            failed["most_bytes"] = json!(most);
+        }
+        failed
+    }
+
     /// The answer `answer` writes: `status`, `headers` as `[name, value]`
-    /// pairs, and `body`, or `null` for one longer than is read.
+    /// pairs, and `body`, or `null` for one longer than is read, of which
+    /// `most_bytes` were read.
     fn response(answer: &Value) -> Response {
         let status = u16::try_from(answer["status"].as_u64().unwrap()).unwrap();
         let headers = Headers::received(
@@ -244,7 +258,11 @@ mod runner {
         );
         match answer["body"].as_str() {
             Some(body) => Response::new(status, headers, body),
-            None => Response::new(status, headers, " ").within(0),
+            None => Response {
+                body: None,
+                most: usize::try_from(answer["most_bytes"].as_u64().unwrap()).unwrap(),
+                ..Response::new(status, headers, "")
+            },
         }
     }
 
@@ -258,7 +276,7 @@ mod runner {
     }
 
     fn id_token(input: &Value) -> Result<Value, Value> {
-        let refused = |error: IdTokenError| json!({ "error": error.kind() });
+        let refused = |error: IdTokenError| failed(error.kind(), error.most());
         let mut ask = Ask::new();
         let asked = &input["ask"];
         if let Some(audience) = asked["audience"].as_str() {
@@ -403,7 +421,7 @@ mod runner {
     /// The results service of `results/…`: `request/…` asks for the
     /// request of a `call`, and `answer/…` reads an answer as `read` says.
     fn results(case: &str, input: &Value) -> Result<Value, Value> {
-        let refused = |error: ResultsError| json!({ "error": error.kind() });
+        let refused = |error: ResultsError| failed(error.kind(), error.most());
         let shown =
             |made: Result<Request, ResultsError>| made.map(|made| request(&made)).map_err(refused);
         if case.starts_with("results/request/") {

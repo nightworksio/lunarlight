@@ -736,6 +736,15 @@ impl ResultsError {
     pub const fn http(&self) -> Option<&HttpError> {
         self.answered.http.as_ref()
     }
+
+    /// The most bytes of an answer too long that were read: the limit that
+    /// held as the client read it, which may be less than the request asked
+    /// for where an egress policy reads less. A message names it, or the
+    /// request's own where the answer names none.
+    #[must_use]
+    pub fn most(&self) -> Option<usize> {
+        self.answered.most()
+    }
 }
 
 impl From<HttpError> for ResultsError {
@@ -773,7 +782,8 @@ impl fmt::Display for ResultsError {
             }
             ResultsKind::TooLong => write!(
                 f,
-                "the results service answered with more than {MOST_ANSWER_BYTES} bytes"
+                "the results service answered with more than {} bytes",
+                self.most().unwrap_or(MOST_ANSWER_BYTES)
             ),
             ResultsKind::Unanswered => {
                 f.write_str("the results service answered with what its method does not")

@@ -485,9 +485,14 @@ fn a_refusal_keeps_its_status_and_what_was_said_withheld() {
     );
     assert!(std::error::Error::source(&error).is_some());
     let long = answer(200, &"x".repeat(10)).within(4);
+    let refused = read_finalized(&long).unwrap_err();
     assert_eq!(
-        read_finalized(&long).unwrap_err().reason(),
-        ResultsKind::TooLong
+        (refused.reason(), refused.most()),
+        (ResultsKind::TooLong, Some(4))
+    );
+    assert_eq!(
+        refused.to_string(),
+        "the results service answered with more than 4 bytes"
     );
     let mut html = answer(200, "{}");
     html.headers
