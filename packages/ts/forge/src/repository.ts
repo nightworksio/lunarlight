@@ -38,6 +38,7 @@ import { type Tag, type Tagging, tag, tags } from './tag.ts';
 import {
     type Making,
     type Variable,
+    VariableOptions,
     createVariable,
     deleteVariable,
     updateVariable,
@@ -604,23 +605,34 @@ export class Repository {
     }
 
     /**
-     * The flow that makes the variable `name`, holding `value`, sent as a `Secret` body. One that is
-     * there is refused as `conflict` where the forge answers `409`, as GitHub and Forgejo do.
+     * The flow that makes the variable `name`, holding `value`, sent as a `Secret` body, and kept
+     * as `options` says on GitLab, as each forge keeps one where it says none. One that is there
+     * is refused as `conflict`.
      *
-     * @throws {ForgeError} as {@link Repository.variable} says
+     * @throws {ForgeError} as {@link Repository.variable} says, and `unsupported` where an option
+     *   is asked for of GitHub or Forgejo
      */
-    createVariable(name: string, value: string): Making {
-        return createVariable(this, name, value);
+    createVariable(
+        name: string,
+        value: string,
+        options: VariableOptions = new VariableOptions(),
+    ): Making {
+        return createVariable(this, name, value, options);
     }
 
     /**
      * The flow that sets the variable `name`, which is there, to hold `value`, sent as a `Secret`
-     * body.
+     * body, and on GitLab to be kept as `options` says.
      *
-     * @throws {ForgeError} as {@link Repository.variable} says
+     * @throws {ForgeError} as {@link Repository.variable} says, and `unsupported` where an option
+     *   is asked for of GitHub or Forgejo
      */
-    updateVariable(name: string, value: string): Acting {
-        return updateVariable(this, name, value);
+    updateVariable(
+        name: string,
+        value: string,
+        options: VariableOptions = new VariableOptions(),
+    ): Acting {
+        return updateVariable(this, name, value, options);
     }
 
     /**

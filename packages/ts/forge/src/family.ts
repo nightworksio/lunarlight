@@ -16,7 +16,8 @@
  *   listing asks for; `bodyOf` writes a body as the Rust crate does; `numbered`, `segment`,
  *   `escaped` and `queried` put a number or a name into a path or a query as the core does, and
  *   `fullSha` tells a commit's full id, which a write that names a head is held to; `commentsAt`
- *   is where the comments on an issue or a pull request are listed, as the core lists them.
+ *   is where the comments on an issue or a pull request are listed, and `variablesAt` and
+ *   `variableAt` where a repository's CI variables are, as the core writes them.
  * - Flows: `Get`, `Create` and `Acting` read one item, make one, or ask for one thing; a `Listing`
  *   is made of a page reader, of a weigher a poll reads back (`Listing.weighing`), or of a GraphQL
  *   connection (`Listing.graphed`, its pages read by `connectionIn` and `graphedOf`); `weighed` and
@@ -98,6 +99,7 @@ export { flagged as visibilityFlagged, named as visibilityNamed } from './owned.
 export * from './read.ts';
 export { worded } from './tag.ts';
 export { entries } from './tree.ts';
+export { variableAt, variablesAt } from './variable.ts';
 export { groupVulnerabilities } from './vulnerabilities.ts';
 
 /** Where a request is made below: a repository, or an owner. */

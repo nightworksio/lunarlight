@@ -19,6 +19,7 @@ import {
     type Repository,
     Tag,
     Variable,
+    VariableOptions,
 } from '../src/index.ts';
 import { account, time, whichOf } from './item.ts';
 
@@ -111,10 +112,21 @@ export function restFlow(asked: Repository, name: string, value: unknown): Flow<
             return asked.variable(text(value));
         case 'create_variable':
         case 'update_variable': {
-            const { name: called, value: held } = fields(value, ['name', 'value']);
+            const read = fields(value, ['name', 'value', 'masked', 'raw', 'protected']);
+            const [called, held] = [text(read['name']), text(read['value'])];
+            let options = new VariableOptions();
+            if (read['masked'] === true) {
+                options = options.masked();
+            }
+            if (read['raw'] === true) {
+                options = options.raw();
+            }
+            if (read['protected'] === true) {
+                options = options.protected();
+            }
             return name === 'create_variable'
-                ? asked.createVariable(text(called), text(held))
-                : asked.updateVariable(text(called), text(held));
+                ? asked.createVariable(called, held, options)
+                : asked.updateVariable(called, held, options);
         }
         case 'delete_variable':
             return asked.deleteVariable(text(value));

@@ -19,6 +19,7 @@ import {
     OWNER_KINDS,
     SEVERITIES,
     Variable,
+    VariableOptions,
 } from '../src/index.ts';
 import { data, endpoint, graphqlRequest } from '../src/graphql.ts';
 import { members, text } from '../src/read.ts';
@@ -176,6 +177,51 @@ describe('a variable', () => {
             'DELETE',
             'https://api.github.com/repos/a/b/actions/variables/REGION',
         ]);
+    });
+});
+
+describe("a variable's options", () => {
+    test('are each kept as they are asked, and asked of GitLab alone', () => {
+        const none = new VariableOptions();
+        expect([none.isMasked(), none.isRaw(), none.isProtected()]).toEqual([false, false, false]);
+        const all = none.masked().raw().protected();
+        expect([all.isMasked(), all.isRaw(), all.isProtected()]).toEqual([true, true, true]);
+        const lab = Api.gitlab().repository('g/p');
+        expect(sent(lab.createVariable('A', 'b', new VariableOptions().masked()).start())).toEqual({
+            key: 'A',
+            value: 'b',
+            masked: true,
+            raw: false,
+            protected: false,
+        });
+        for (const api of [Api.github(), Api.codeberg()]) {
+            const repository = api.repository('a/b');
+            expect(kindOf(() => repository.createVariable('A', 'b', all))).toBe('unsupported');
+            expect(kindOf(() => repository.updateVariable('A', 'b', all))).toBe('unsupported');
+        }
+    });
+
+    test("a variable is set by GitHub's PATCH and the others' PUT", () => {
+        const method = (api: Api): string =>
+            api.repository('acme/app').updateVariable('A', 'b').start().method;
+        expect([method(Api.github()), method(Api.gitlab()), method(Api.codeberg())]).toEqual([
+            'PATCH',
+            'PUT',
+            'PUT',
+        ]);
+    });
+
+    test("one that is there is a conflict, GitLab's by what its 400 says", () => {
+        const taken = '{"message": {"key": ["REGION has already been taken"]}}';
+        const made = (api: Api, status: number, body: string): string | undefined => {
+            const flow = api.repository('a/b').createVariable('REGION', 'eu');
+            flow.start();
+            return kindOf(() => flow.answer(response(status, body)));
+        };
+        expect(made(Api.gitlab(), 400, taken)).toBe('conflict');
+        expect(made(Api.gitlab(), 400, '{}')).toBe('answered');
+        expect(made(Api.codeberg(), 400, taken)).toBe('answered');
+        expect(made(Api.github(), 409, '{}')).toBe('conflict');
     });
 });
 
