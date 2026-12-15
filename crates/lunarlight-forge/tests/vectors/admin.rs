@@ -1,19 +1,190 @@
 //! The calls of administration and owners past those `call.rs`,
 //! `rest.rs` and `app.rs` name: a GitHub App's installations and an app by
-//! its slug, CI secrets and variables, webhooks and integrations, a
-//! token's scopes, access levels, teams and their members, a namespace's
-//! kind, workflow and Actions permissions, and an owner's repositories and
-//! custom properties.
+//! its slug, CI secrets and variables kept as GitLab is asked, webhooks and
+//! integrations, a token's scopes, access levels, teams and their members,
+//! a namespace's kind, workflow and Actions permissions, and an owner's
+//! repositories in an order and their custom properties.
 //!
 //! A call here is named by the key of its object and answered by `flow`,
 //! through the adapters of `call.rs`; its input, and how what it finds is
 //! written, are said beside it, as the head of `vectors.rs` says them of
-//! the calls it names.
+//! the calls it names. Where a call takes `{ "organization", "user" }`, it
+//! is the owner's of that login, and where it may leave both out, the
+//! repository's.
+//!
+//! - `installations` `{ "organization", "user" }` and
+//!   `user_installations` `{}` list installations, each written as
+//!   `installation` writes one; `app_by_slug`: an app's slug, written `{
+//!   "id", "slug", "client_id", "name", "permissions" }`, `permissions` as
+//!   an installation's.
+//! - `secret_key` `{}`, written `{ "key_id", "key" }`, `key` in base64;
+//!   `secret`: a name, and `secrets` `{}`, each written `{ "name",
+//!   "created", "updated" }`; `put_sealed_secret` `{ "name", "key_id",
+//!   "sealed" }`, `sealed` in base64, and `put_secret` `{ "name", "value"
+//!   }`, which find `null`.
+//! - `create_variable_with` and `update_variable_with` `{ "name", "value",
+//!   "masked", "raw", "protected" }`, each flag `true` where it is asked,
+//!   which may be left out; they find `null`.
+//! - `hooks` `{ "organization", "user" }`, each hook written `{ "id",
+//!   "url", "events", "active" }`, `url` in full; `integrations` `{}`,
+//!   each written `{ "id", "slug", "title", "active", "events" }`;
+//!   `hook_config`: a hook's id, written `{ "url", "content_type" }`;
+//!   `create_hook` `{ "url", "secret", "events" }`, `events` the names of
+//!   `HookEvent`, finding the hook made.
+//! - `token_self` `{}`, written `{ "name", "scopes", "expires" }`,
+//!   `expires` a day, `YYYY-MM-DD`, or `null`.
+//! - `own_access` `{}` finds a level's name; `permission`: a login, and
+//!   `member_access`: an account's id, each written `{ "level", "said" }`;
+//!   `user_id`: a login, finding its id.
+//! - `teams` `{ "organization", "user" }`, each team written `{ "id",
+//!   "name", "slug" }`; `team_members` `{ "organization", "user", "team",
+//!   "inherited" }`, `team` written as `teams` writes one and `inherited`
+//!   `true` where it is asked, which may be left out; each member is an
+//!   account.
+//! - `namespace`: a GitLab path, finding `user` or `group`.
+//! - `workflow_permissions` `{}`, written `{ "writes", "approves" }`;
+//!   `actions_permissions` `{ "organization", "user" }`, written `{
+//!   "enabled", "selected_repositories", "allowed", "said",
+//!   "sha_pinning_required" }`, `allowed` the name of `AllowedActions` or
+//!   `null`; `selected_actions` `{ "organization", "user" }`, written `{
+//!   "github_owned", "verified", "patterns" }`.
+//! - `ordered_repositories` `{ "organization", "user", "subgroups", "order"
+//!   }`, `order` the name of `RepositoryOrder`, each repository written as
+//!   `repositories` writes one, with `template`, `language` and `pushed`
+//!   beside; `custom_properties` `{ "organization", "user" }`, each written
+//!   `{ "id", "name", "path", "properties" }`, `properties` a list of `{
+//!   "name", "values" }`.
 
-use lunarlight_forge::{Error, Repository};
-use serde_json::Value as Json;
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use lunarlight_forge::{
+    AccessLevel, ActionsPermissions, ActionsSecret, AllowedActions, AppInfo, Error, Hook,
+    HookConfig, HookEvent, Integration, Membership, NamespaceKind, NewHook, OwnedRepository, Owner,
+    Permission, Repository, RepositoryOrder, RepositoryProperties, SelectedActions, Team,
+    TokenInfo, VariableOptions, WorkflowPermissions,
+};
+use lunarlight_secret::Secret;
+use serde::Deserialize;
+use serde::de::DeserializeOwned;
+use serde_json::{Value as Json, json};
 
-use crate::call::Made;
+use crate::app::{installation, levels};
+use crate::call::{Made, acted, got, listed, made};
+use crate::item::{account, time};
+use crate::rest::owned_repository;
+
+/// An owner, where a call names one.
+#[derive(Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+struct Whose {
+    organization: Option<String>,
+    user: Option<String>,
+}
+
+impl Whose {
+    /// The owner it names, or `None` where it names none.
+    fn owner(&self, repository: &Repository) -> Result<Option<Owner>, Error> {
+        let api = repository.api();
+        match (&self.organization, &self.user) {
+            (Some(login), None) => api.organization(login).map(Some),
+            (None, Some(login)) => api.user(login).map(Some),
+            (None, None) => Ok(None),
+            _ => panic!("an owner is an organization or a user"),
+        }
+    }
+
+    /// The owner it names, which it must.
+    fn named(&self, repository: &Repository) -> Result<Owner, Error> {
+        Ok(self
+            .owner(repository)?
+            .unwrap_or_else(|| panic!("the call names no owner")))
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Sealing {
+    name: String,
+    key_id: String,
+    sealed: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Put {
+    name: String,
+    value: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Kept {
+    name: String,
+    value: String,
+    #[serde(default)]
+    masked: bool,
+    #[serde(default)]
+    raw: bool,
+    #[serde(default)]
+    protected: bool,
+}
+
+impl Kept {
+    fn options(&self) -> VariableOptions {
+        let mut options = VariableOptions::new();
+        if self.masked {
+            options = options.masked();
+        }
+        if self.raw {
+            options = options.raw();
+        }
+        if self.protected {
+            options = options.protected();
+        }
+        options
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Hooking {
+    url: String,
+    secret: String,
+    events: Vec<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Named {
+    id: Option<u64>,
+    name: String,
+    slug: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Members {
+    #[serde(flatten)]
+    whose: Whose,
+    team: Named,
+    #[serde(default)]
+    inherited: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Ordered {
+    #[serde(flatten)]
+    whose: Whose,
+    #[serde(default)]
+    subgroups: bool,
+    order: String,
+}
+
+/// `value` as the input of the call `name`.
+fn input<T: DeserializeOwned>(name: &str, value: &Json) -> T {
+    serde_json::from_value(value.clone()).unwrap_or_else(|error| panic!("{name}: {error}"))
+}
 
 /// The flow the call `name` makes of `value` on `repository`, or `None`
 /// where it is none of this family's.
@@ -22,6 +193,267 @@ pub(crate) fn flow(
     name: &str,
     value: &Json,
 ) -> Option<Result<Made, Error>> {
-    let _ = (repository, name, value);
-    None
+    type Area = fn(&Repository, &str, &Json) -> Option<Result<Made, Error>>;
+    let areas: [Area; 4] = [apps_and_secrets, hooks_and_access, owners, settings];
+    areas.iter().find_map(|area| area(repository, name, value))
+}
+
+/// The calls of an app's installations, an app by its slug, secrets and
+/// variables kept as GitLab is asked.
+fn apps_and_secrets(
+    repository: &Repository,
+    name: &str,
+    value: &Json,
+) -> Option<Result<Made, Error>> {
+    let api = repository.api();
+    (|| {
+        Ok(Some(match name {
+            "user_installations" => listed(api.user_installations()?, installation),
+            "app_by_slug" => got(api.app(&input::<String>(name, value))?, app),
+            "secret_key" => got(repository.secret_key()?, |found| {
+                let key = STANDARD.encode(found.key().as_bytes());
+                json!({ "key_id": found.key_id(), "key": key })
+            }),
+            "secret" => got(repository.secret(&input::<String>(name, value))?, secret),
+            "secrets" => listed(repository.secrets()?, secret),
+            "put_sealed_secret" => {
+                let sealing: Sealing = input(name, value);
+                let bytes = STANDARD.decode(&sealing.sealed).unwrap();
+                acted(repository.put_sealed_secret(&sealing.name, &sealing.key_id, &bytes)?)
+            }
+            "put_secret" => {
+                let put: Put = input(name, value);
+                acted(repository.put_secret(&put.name, &Secret::new(put.value))?)
+            }
+            "create_variable_with" => {
+                let kept: Kept = input(name, value);
+                acted(repository.create_variable_with(&kept.name, &kept.value, kept.options())?)
+            }
+            "update_variable_with" => {
+                let kept: Kept = input(name, value);
+                acted(repository.update_variable_with(&kept.name, &kept.value, kept.options())?)
+            }
+            _ => return Ok(None),
+        }))
+    })()
+    .transpose()
+}
+
+/// The calls of webhooks, integrations, a token's scopes and access
+/// levels.
+fn hooks_and_access(
+    repository: &Repository,
+    name: &str,
+    value: &Json,
+) -> Option<Result<Made, Error>> {
+    let api = repository.api();
+    (|| {
+        Ok(Some(match name {
+            "hooks" => match input::<Whose>(name, value).owner(repository)? {
+                Some(owner) => listed(owner.hooks()?, hook),
+                None => listed(repository.hooks(), hook),
+            },
+            "integrations" => listed(repository.integrations()?, integration),
+            "hook_config" => got(repository.hook_config(input(name, value))?, config),
+            "create_hook" => {
+                let hooking: Hooking = input(name, value);
+                let events: Vec<HookEvent> = hooking.events.iter().map(|one| event(one)).collect();
+                let new = NewHook::new(&hooking.url, Secret::new(hooking.secret), &events);
+                made(repository.create_hook(&new)?, hook)
+            }
+            "token_self" => got(api.token_self()?, token),
+            "own_access" => got(repository.own_access(), |level: &AccessLevel| {
+                json!(level.name())
+            }),
+            "member_access" => got(repository.member_access(input(name, value))?, permission),
+            "permission" => got(
+                repository.permission(&input::<String>(name, value))?,
+                permission,
+            ),
+            "user_id" => got(api.user_id(&input::<String>(name, value))?, |id: &u64| {
+                json!(id)
+            }),
+            _ => return Ok(None),
+        }))
+    })()
+    .transpose()
+}
+
+/// The calls of an owner's installations, teams and their members, a
+/// namespace's kind, an owner's repositories in an order and their custom
+/// properties.
+fn owners(repository: &Repository, name: &str, value: &Json) -> Option<Result<Made, Error>> {
+    (|| {
+        Ok(Some(match name {
+            "installations" => {
+                let whose: Whose = input(name, value);
+                listed(whose.named(repository)?.installations()?, installation)
+            }
+            "teams" => listed(
+                input::<Whose>(name, value).named(repository)?.teams()?,
+                team,
+            ),
+            "team_members" => {
+                let members: Members = input(name, value);
+                let named = &members.team;
+                let team = Team::new(named.id, &named.name, &named.slug);
+                let membership = if members.inherited {
+                    Membership::Inherited
+                } else {
+                    Membership::Direct
+                };
+                let owner = members.whose.named(repository)?;
+                listed(owner.team_members(&team, membership)?, |member| {
+                    account(Some(member))
+                })
+            }
+            "namespace" => {
+                let kind = repository.api().namespace(&input::<String>(name, value))?;
+                got(kind, |kind| json!(NamespaceKind::name(*kind)))
+            }
+            "ordered_repositories" => {
+                let ordered: Ordered = input(name, value);
+                let held = ordered.whose.named(repository)?.repositories();
+                let held = if ordered.subgroups {
+                    held.with_subgroups()
+                } else {
+                    held
+                };
+                listed(held.ordered(order(&ordered.order))?, held_repository)
+            }
+            "custom_properties" => {
+                let whose: Whose = input(name, value);
+                listed(whose.named(repository)?.custom_properties()?, properties)
+            }
+            _ => return Ok(None),
+        }))
+    })()
+    .transpose()
+}
+
+/// The calls of GitHub's workflow and Actions permissions.
+fn settings(repository: &Repository, name: &str, value: &Json) -> Option<Result<Made, Error>> {
+    (|| {
+        let owner = || input::<Whose>(name, value).owner(repository);
+        Ok(Some(match name {
+            "workflow_permissions" => got(
+                repository.workflow_permissions()?,
+                |found: &WorkflowPermissions| workflow(*found),
+            ),
+            "actions_permissions" => match owner()? {
+                Some(owner) => got(owner.actions_permissions()?, actions),
+                None => got(repository.actions_permissions()?, actions),
+            },
+            "selected_actions" => match owner()? {
+                Some(owner) => got(owner.selected_actions()?, selected),
+                None => got(repository.selected_actions()?, selected),
+            },
+            _ => return Ok(None),
+        }))
+    })()
+    .transpose()
+}
+
+/// The event of `HookEvent` named `name`.
+fn event(name: &str) -> HookEvent {
+    HookEvent::ALL
+        .into_iter()
+        .find(|one| one.name() == name)
+        .unwrap_or_else(|| panic!("no such hook event: {name}"))
+}
+
+/// The order of `RepositoryOrder` named `name`.
+fn order(name: &str) -> RepositoryOrder {
+    RepositoryOrder::ALL
+        .into_iter()
+        .find(|one| one.name() == name)
+        .unwrap_or_else(|| panic!("no such order: {name}"))
+}
+
+fn app(found: &AppInfo) -> Json {
+    json!({
+        "id": found.id(), "slug": found.slug(), "client_id": found.client_id(),
+        "name": found.name(), "permissions": levels(found.permissions()),
+    })
+}
+
+fn secret(found: &ActionsSecret) -> Json {
+    json!({
+        "name": found.name(), "created": time(found.created()), "updated": time(found.updated()),
+    })
+}
+
+fn hook(found: &Hook) -> Json {
+    json!({
+        "id": found.id(), "url": found.url().map(|url| url.expose().as_str()),
+        "events": found.events(), "active": found.active(),
+    })
+}
+
+fn integration(found: &Integration) -> Json {
+    json!({
+        "id": found.id(), "slug": found.slug(), "title": found.title(),
+        "active": found.active(), "events": found.events(),
+    })
+}
+
+fn config(found: &HookConfig) -> Json {
+    json!({
+        "url": found.url().map(|url| url.expose().as_str()),
+        "content_type": found.content_type(),
+    })
+}
+
+fn token(found: &TokenInfo) -> Json {
+    json!({
+        "name": found.name(), "scopes": found.scopes(),
+        "expires": found.expires().map(|day| day.to_string()),
+    })
+}
+
+fn permission(found: &Permission) -> Json {
+    json!({ "level": found.level().name(), "said": found.said() })
+}
+
+fn team(found: &Team) -> Json {
+    json!({ "id": found.id(), "name": found.name(), "slug": found.slug() })
+}
+
+fn workflow(found: WorkflowPermissions) -> Json {
+    json!({ "writes": found.writes(), "approves": found.approves() })
+}
+
+fn actions(found: &ActionsPermissions) -> Json {
+    json!({
+        "enabled": found.enabled(), "selected_repositories": found.selected_repositories(),
+        "allowed": found.allowed().map(AllowedActions::name), "said": found.said(),
+        "sha_pinning_required": found.sha_pinning_required(),
+    })
+}
+
+fn selected(found: &SelectedActions) -> Json {
+    json!({
+        "github_owned": found.github_owned(), "verified": found.verified(),
+        "patterns": found.patterns(),
+    })
+}
+
+fn held_repository(found: &OwnedRepository) -> Json {
+    let mut written = owned_repository(found);
+    written["template"] = json!(found.template());
+    written["language"] = json!(found.language());
+    written["pushed"] = time(found.pushed());
+    written
+}
+
+fn properties(found: &RepositoryProperties) -> Json {
+    let properties: Vec<Json> = found
+        .properties()
+        .iter()
+        .map(|(name, values)| json!({ "name": name, "values": values }))
+        .collect();
+    json!({
+        "id": found.id(), "name": found.name(), "path": found.path(),
+        "properties": properties,
+    })
 }

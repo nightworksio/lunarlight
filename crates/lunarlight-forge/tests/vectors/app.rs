@@ -80,7 +80,8 @@ pub(crate) fn levels(permissions: &[(String, String)]) -> Json {
 
 pub(crate) fn installation(found: &Installation) -> Json {
     json!({
-        "id": found.id(), "app": found.app(), "account": account(found.account()),
+        "id": found.id(), "app": found.app(), "slug": found.slug(),
+        "client_id": found.client_id(), "account": account(found.account()),
         "target": found.target(), "selection": found.selection(),
         "permissions": levels(found.permissions()), "suspended": time(found.suspended()),
     })
