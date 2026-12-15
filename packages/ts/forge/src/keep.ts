@@ -52,7 +52,8 @@ export function commentsAt(forge: Forge, on: On, number: string, size: string): 
         const notes = on.pull ? 'merge_requests' : 'issues';
         return `/${notes}/${number}/notes?sort=asc&order_by=created_at&per_page=${size}`;
     }
-    return `/issues/${number}/comments${forge === 'github' ? `?per_page=${size}` : ''}`;
+    const paged = forge === 'github' ? `?per_page=${size}` : '';
+    return `/issues/${number}/comments${paged}`;
 }
 
 /**

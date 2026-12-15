@@ -39,6 +39,43 @@ export function entryKindOf(kind: string, mode: string): EntryKind | undefined {
     return kind === 'commit' ? 'submodule' : undefined;
 }
 
+/**
+ * The path below a GitLab project of its tree at `reference`, below `below` where it names a
+ * directory, however deep where `deep` says, `size` entries a page.
+ */
+function labTree(
+    reference: string,
+    below: string | undefined,
+    deep: boolean,
+    size: string,
+): string {
+    const at = below === undefined ? '' : `path=${percentForm(below)}&`;
+    const recursive = deep ? 'recursive=true&' : '';
+    return `/repository/tree?${at}ref=${queried(reference)}&${recursive}per_page=${size}`;
+}
+
+/**
+ * The path below a GitHub or Forgejo repository of its tree at `reference`, below `below` where it
+ * names a directory, however deep where `deep` says: Forgejo pages it `size` entries at a time, and
+ * GitHub answers it whole.
+ */
+function hubTree(
+    forge: Forge,
+    reference: string,
+    below: string | undefined,
+    deep: boolean,
+    size: string,
+): string {
+    const at = below === undefined ? '' : `:${pathSegments(below)}`;
+    let query: string;
+    if (forge === 'github') {
+        query = deep ? '?recursive=1' : '';
+    } else {
+        query = deep ? `?recursive=true&per_page=${size}` : `?per_page=${size}`;
+    }
+    return `/git/trees/${segment(reference)}${at}${query}`;
+}
+
 /** One entry of a tree. */
 export class Entry {
     readonly #path: string;
@@ -126,21 +163,10 @@ export class Entry {
         const below = path === undefined ? undefined : checkedPath(path);
         const forge = repository.forge();
         const size = String(repository.api().readWithin().pageOn(forge));
-        let tail: string;
-        if (forge === 'gitlab') {
-            const at = below === undefined ? '' : `path=${percentForm(below)}&`;
-            const recursive = deep ? 'recursive=true&' : '';
-            tail = `/repository/tree?${at}ref=${queried(reference)}&${recursive}per_page=${size}`;
-        } else {
-            const at = below === undefined ? '' : `:${pathSegments(below)}`;
-            let query: string;
-            if (forge === 'github') {
-                query = deep ? '?recursive=1' : '';
-            } else {
-                query = deep ? `?recursive=true&per_page=${size}` : `?per_page=${size}`;
-            }
-            tail = `/git/trees/${segment(reference)}${at}${query}`;
-        }
+        const tail =
+            forge === 'gitlab'
+                ? labTree(reference, below, deep, size)
+                : hubTree(forge, reference, below, deep, size);
         return new Listing(repository.api(), repository.url() + tail, (on, body) =>
             Entry.page(on, below ?? '', body),
         );

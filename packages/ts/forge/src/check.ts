@@ -55,6 +55,18 @@ export const CHECK_KINDS: readonly CheckKind[] = ['run', 'status'];
 /** The conclusions of a GitHub check run that do not stand in the way. */
 const PASSING_RUN: ReadonlySet<string> = new Set(['success', 'neutral', 'skipped']);
 
+/** What a check is made of, as a page of the forge's lists names it. */
+interface Fields {
+    readonly id: number | undefined;
+    readonly name: string;
+    readonly kind: CheckKind;
+    readonly state: CheckState;
+    readonly said: string;
+    readonly url: string | undefined;
+    readonly description: string | undefined;
+    readonly allowedToFail: boolean;
+}
+
 /** One check of a commit. */
 export class Check {
     readonly #id: number | undefined;
@@ -66,24 +78,15 @@ export class Check {
     readonly #description: string | undefined;
     readonly #allowedToFail: boolean;
 
-    private constructor(
-        id: number | undefined,
-        name: string,
-        kind: CheckKind,
-        state: CheckState,
-        said: string,
-        url: string | undefined,
-        description: string | undefined,
-        allowedToFail: boolean,
-    ) {
-        this.#id = id;
-        this.#name = name;
-        this.#kind = kind;
-        this.#state = state;
-        this.#said = said;
-        this.#url = url;
-        this.#description = description;
-        this.#allowedToFail = allowedToFail;
+    private constructor(fields: Fields) {
+        this.#id = fields.id;
+        this.#name = fields.name;
+        this.#kind = fields.kind;
+        this.#state = fields.state;
+        this.#said = fields.said;
+        this.#url = fields.url;
+        this.#description = fields.description;
+        this.#allowedToFail = fields.allowedToFail;
     }
 
     /**
@@ -103,7 +106,16 @@ export class Check {
             const output = maybe(found, 'output');
             const title = output === undefined ? undefined : maybeText(members(output), 'title');
             const state = runState(status, conclusion);
-            return new Check(id, name, 'run', state, conclusion ?? status, url, title, false);
+            return new Check({
+                id,
+                name,
+                kind: 'run',
+                state,
+                said: conclusion ?? status,
+                url,
+                description: title,
+                allowedToFail: false,
+            });
         });
         return [checks, runs.length];
     }
@@ -132,7 +144,16 @@ export class Check {
             const description = maybeText(found, 'description');
             const url = maybeText(found, 'target_url');
             const state = statusState(forge, said, allowed);
-            return new Check(id, name, 'status', state, said, url, description, allowed);
+            return new Check({
+                id,
+                name,
+                kind: 'status',
+                state,
+                said,
+                url,
+                description,
+                allowedToFail: allowed,
+            });
         });
         return [checks, nodes.length];
     }
@@ -452,6 +473,40 @@ const QUEUED_BY: ReadonlyMap<string, MergeMethod> = new Map([
 /** What one of GitHub's rules of a branch requires, of those read. */
 type Rule = { readonly check: string } | { readonly queue: MergeMethod | undefined };
 
+/**
+ * What one of GitHub's rules of a branch, `node`, requires: the checks a rule of required status
+ * checks names, or the method a merge queue merges by, and nothing of a rule of another type.
+ */
+function ruleIn(node: Node): readonly Rule[] {
+    const found = members(node);
+    const kind = text(found, 'type');
+    // A rule of another type is set with anything, which is not read, but is written once.
+    const parameters = maybe(found, 'parameters');
+    if (kind !== 'required_status_checks' && kind !== 'merge_queue') {
+        return [];
+    }
+    const named = parameters === undefined ? undefined : members(parameters);
+    const checks = named === undefined ? undefined : requiredIn(named);
+    const method = named === undefined ? undefined : maybeText(named, 'merge_method');
+    if (kind === 'merge_queue') {
+        return [{ queue: method === undefined ? undefined : QUEUED_BY.get(method) }];
+    }
+    if (named !== undefined && checks === undefined) {
+        throw malformed();
+    }
+    return (checks ?? []).map((check) => ({ check }));
+}
+
+/** The contexts a rule's parameters, `named`, name as required status checks, if they name any. */
+function requiredIn(named: Members): readonly string[] | undefined {
+    if (maybe(named, 'required_status_checks') === undefined) {
+        return undefined;
+    }
+    return items(needed(named, 'required_status_checks')).map((check) =>
+        text(members(check), 'context'),
+    );
+}
+
 /** Where the flow of what a branch requires stands. */
 type Asking = 'branch' | 'rules' | 'project';
 
@@ -494,32 +549,7 @@ export class Requiring implements Flow<Required | undefined> {
      */
     static rules(body: string): readonly [readonly Rule[], number] {
         const rules = items(root(body));
-        const read: Rule[] = [];
-        for (const node of rules) {
-            const found = members(node);
-            const kind = text(found, 'type');
-            // A rule of another type is set with anything, which is not read, but is written once.
-            const parameters = maybe(found, 'parameters');
-            if (kind !== 'required_status_checks' && kind !== 'merge_queue') {
-                continue;
-            }
-            const named = parameters === undefined ? undefined : members(parameters);
-            const checks =
-                named === undefined || maybe(named, 'required_status_checks') === undefined
-                    ? undefined
-                    : items(needed(named, 'required_status_checks')).map((check) =>
-                          text(members(check), 'context'),
-                      );
-            const method = named === undefined ? undefined : maybeText(named, 'merge_method');
-            if (kind === 'merge_queue') {
-                read.push({ queue: method === undefined ? undefined : QUEUED_BY.get(method) });
-            } else if (named !== undefined && checks === undefined) {
-                throw malformed();
-            } else {
-                read.push(...(checks ?? []).map((check) => ({ check })));
-            }
-        }
-        return [read, rules.length];
+        return [rules.flatMap(ruleIn), rules.length];
     }
 
     start(): HttpRequest {
@@ -596,10 +626,8 @@ export class Requiring implements Flow<Required | undefined> {
     #headed(forge: Forge, node: Node): void {
         const found = members(node);
         const commit = maybe(found, 'commit');
-        const head =
-            commit === undefined
-                ? undefined
-                : text(members(commit), forge === 'github' ? 'sha' : 'id');
+        const named = forge === 'github' ? 'sha' : 'id';
+        const head = commit === undefined ? undefined : text(members(commit), named);
         this.#branched = { ...this.#branched, head, protected: flag(found, 'protected') };
     }
 
