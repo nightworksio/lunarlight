@@ -83,12 +83,17 @@ impl Error {
     }
 }
 
+/// Each count with the words that agree with it: `1 byte`, `2 bytes`, and
+/// `at most 1 is read`.
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
+        let unit = |length: usize| if length == 1 { "byte" } else { "bytes" };
+        match *self {
             Self::TooLong { length, most } => write!(
                 f,
-                "the glob is {length} bytes long, and at most {most} are read"
+                "the glob is {length} {} long, and at most {most} {} read",
+                unit(length),
+                if most == 1 { "is" } else { "are" }
             ),
             Self::Absolute => f.write_str("it starts at the root of a file system, not below it"),
             Self::Parent => f.write_str("a segment of it is `..`, which climbs out of its root"),
@@ -109,7 +114,8 @@ impl fmt::Display for Error {
             Self::Slash => f.write_str("a text given a wildcard within a segment holds a `/`"),
             Self::SlotTooLong { length, most } => write!(
                 f,
-                "a text given a slot is {length} bytes long, and a slot takes at most {most}"
+                "a text given a slot is {length} {} long, and a slot takes at most {most}",
+                unit(length)
             ),
             Self::Untaken => f.write_str("a text given a wildcard of the glob is not one it takes"),
         }
@@ -163,5 +169,29 @@ mod tests {
             most: 4096,
         };
         assert!(long.to_string().contains("at most 4096"));
+        for (error, said) in [
+            (
+                Error::TooLong { length: 1, most: 0 },
+                "the glob is 1 byte long, and at most 0 are read",
+            ),
+            (
+                Error::TooLong { length: 2, most: 1 },
+                "the glob is 2 bytes long, and at most 1 is read",
+            ),
+            (
+                Error::TooLong { length: 3, most: 2 },
+                "the glob is 3 bytes long, and at most 2 are read",
+            ),
+            (
+                Error::SlotTooLong { length: 1, most: 0 },
+                "a text given a slot is 1 byte long, and a slot takes at most 0",
+            ),
+            (
+                Error::SlotTooLong { length: 2, most: 1 },
+                "a text given a slot is 2 bytes long, and a slot takes at most 1",
+            ),
+        ] {
+            assert_eq!(error.to_string(), said);
+        }
     }
 }
