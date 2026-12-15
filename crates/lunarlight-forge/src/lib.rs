@@ -289,6 +289,7 @@ pub use permission::{AccessLevel, GITLAB_ACCESS_LEVELS, Permission, TokenInfo};
 pub use poll::{Every, Judged, Poll, Pollable};
 pub use pull::{NewPull, PullRequest};
 pub use queue::{QueueEntry, QueueState, Queueing};
+pub use raw::{Raw, RawRead, ReadRaw};
 pub use release::{NewRelease, Release};
 pub use relisted::{Relisted, Relisting};
 pub use repository::{MOST_GITLAB_NAMES, MOST_NAME, MOST_NUMBER, MOST_PATH, Repository};
