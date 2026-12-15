@@ -24,6 +24,9 @@
 //!   [`Secret::stand_in`] holds the place of a secret in a request that is
 //!   written and never sent, a dry run's, with a value, [`STAND_IN`], that
 //!   every rule a credential is held to takes and that is no credential.
+//!   [`Secret::matches`] tells whether what a request presented is the
+//!   value, and [`same`] whether any two values are, in time that tells
+//!   neither where they differ nor how long the held one is.
 //! - [`Secrets`], the port a component asks for a secret by name, with
 //!   [`DynSecrets`] for the caller that needs it as a trait object, and
 //!   [`SecretError`] for why a secret could not be read.
@@ -56,5 +59,5 @@ pub use environment::EnvSecrets;
 pub use error::SecretError;
 pub use lunarlight_port::Boxed;
 pub use port::{DynSecrets, Secrets};
-pub use secret::{REDACTED, REDACTED_PREFIX, STAND_IN, Secret, redaction};
+pub use secret::{REDACTED, REDACTED_PREFIX, STAND_IN, Secret, redaction, same};
 pub use text::{SecretText, Segment, without_secrets};

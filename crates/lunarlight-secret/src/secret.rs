@@ -192,12 +192,35 @@ impl<T: Zeroize + AsRef<[u8]>> PartialEq for Secret<T> {
 
 impl<T: Zeroize + AsRef<[u8]>> Eq for Secret<T> {}
 
-/// Whether `presented` is `held`, comparing every byte whatever the first
-/// difference, so the time taken says nothing of where they differ.
-fn same(held: &[u8], presented: &[u8]) -> bool {
-    let differs = held
+impl<T: Zeroize + AsRef<[u8]>> Secret<T> {
+    /// Whether `presented`, such as a token that came with a request, is
+    /// the value, compared as [`same`] compares them: in time that tells
+    /// neither where the two differ nor how long the value is.
+    ///
+    /// The name and the expiry are not asked, since what was presented has
+    /// neither: whether the secret is still good is
+    /// [`expired_at`](Self::expired_at)'s to say.
+    #[must_use]
+    pub fn matches(&self, presented: &[u8]) -> bool {
+        same(self.value.as_ref(), presented)
+    }
+}
+
+/// Whether `presented` is `held`, in time that says nothing of either but
+/// the length presented: a credential that came with a request, compared
+/// with the one kept, or any two values one of which a sender chose.
+///
+/// Every byte presented is compared with a byte held, the held ones taken
+/// in turn and from the first again once they run out, whatever the first
+/// difference. So the time taken follows the length presented, which its
+/// sender knows already, and tells neither where the two differ nor how
+/// long the held one is. [`Secret::matches`] and the equality of two
+/// secrets compare their values with it.
+#[must_use]
+pub fn same(held: &[u8], presented: &[u8]) -> bool {
+    let differs = presented
         .iter()
-        .zip(presented)
+        .zip(held.iter().cycle())
         .fold(0_u8, |differs, (left, right)| differs | (left ^ right));
     std::hint::black_box(differs) == 0 && held.len() == presented.len()
 }

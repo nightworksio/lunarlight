@@ -46,6 +46,35 @@ fn every_byte_counts_whatever_the_bytes_before_it() {
     assert!(!same(b"hunter2", b"hunter"));
     assert!(!same(b"hunter", b"hunter2"));
     assert!(!same(b"", b"h"));
+    assert!(!same(b"h", b""));
+}
+
+#[test]
+fn a_held_value_repeated_or_cut_short_is_not_the_one_held() {
+    // The held bytes are compared again from the first once they run out,
+    // so a value presented as the held one twice over differs by its
+    // length alone.
+    assert!(!same(b"ab", b"abab"));
+    assert!(!same(b"abab", b"ab"));
+    assert!(!same(b"a", b"aaaa"));
+    assert!(!same(b"", b"aaaa"));
+}
+
+#[test]
+fn a_secret_matches_its_value_and_nothing_else_whatever_its_name_or_expiry() {
+    let secret = token().with_expires(Timestamp::UNIX_EPOCH);
+    assert!(secret.matches(b"hunter2"));
+    assert!(Secret::<Vec<u8>>::new([1, 2]).matches(&[1, 2]));
+    for presented in [
+        &b"hunter"[..],
+        b"hunter22",
+        b"hunter2hunter2",
+        b"Hunter2",
+        b"",
+    ] {
+        assert!(!secret.matches(presented), "{presented:?}");
+    }
+    assert!(Secret::<String>::new("").matches(b""));
 }
 
 #[test]
