@@ -5,7 +5,8 @@
 // workflow whose steps Cloudflare's Workflows record, a stream of events and a
 // WebSocket held in the isolate, the same stream answered in its Durable
 // Object, the SQL of the object, and a room of sockets and streams the object
-// holds, each guarded as any request.
+// holds, each guarded as any request; and its health: liveness, readiness
+// over D1, and doctor's report to an operator alone.
 //
 // Miniflare is found in the directory LUNARLIGHT_MINIFLARE names, which is where
 // `npm install miniflare` ran. The wasm-bindgen on the PATH must be the version in
@@ -60,7 +61,7 @@ try {
   const worker = new Miniflare({
     host: "127.0.0.1",
     port,
-    bindings: { PORT: String(port) },
+    bindings: { PORT: String(port), OPERATOR_KEY: "operator-key" },
     modules: [
       { type: "ESModule", path: "worker.js", contents: readFileSync(join(crate, "worker.js"), "utf8") },
       { type: "ESModule", path: "app.js", contents: readFileSync(join(out, "app.js"), "utf8") },
@@ -92,6 +93,36 @@ try {
     let answer = await ask("/hello");
     check("a request is answered by the application", answer.status === 200 && (await answer.text()) === "hello from a Worker");
     check("a request is answered with its id", answer.headers.has("x-request-id"));
+
+    // Liveness and readiness, as a health check answers, which no cache
+    // keeps; doctor's report to the operator's key alone, which it never
+    // prints.
+    const health = async (path, init) => {
+      const answered = await ask(path, init);
+      const type = answered.headers.get("content-type");
+      return { status: answered.status, type, cached: answered.headers.get("cache-control"), body: await answered.text() };
+    };
+    const pass = { status: 200, type: "application/health+json", cached: "no-store", body: '{"status":"pass"}' };
+    for (const path of ["/livez", "/readyz"]) {
+      const answered = await health(path);
+      check(`${path} answers that it passes, not ${JSON.stringify(answered)}`, JSON.stringify(answered) === JSON.stringify(pass));
+    }
+    for (const authorization of [undefined, "Bearer another-key", "Basic b3BlcmF0b3Ita2V5"]) {
+      const headers = authorization === undefined ? {} : { Authorization: authorization };
+      const refused = await health("/doctor", { headers });
+      check(`doctor's report is refused 401 to ${authorization}, not ${refused.status}`, refused.status === 401);
+    }
+    const report = await health("/doctor", { headers: { Authorization: "Bearer operator-key" } });
+    check(`doctor's report is answered to the operator, not ${report.status}`, report.status === 200 && report.type === "application/json");
+    check("doctor's report is kept by no cache", report.cached === "no-store");
+    check(`doctor's report never prints the operator's key: ${report.body}`, !report.body.includes("operator-key"));
+    try {
+      const read = JSON.parse(report.body);
+      const checks = read.checks.map((one) => `${one.id} ${one.status}`).join(", ");
+      check(`doctor's report holds every check, not ${checks}`, read.status === "ok" && checks === "d1.reachable ok, operator.key ok");
+    } catch (error) {
+      check(`doctor's report is JSON: ${error}`, false);
+    }
 
     // The suite of the files port, over the R2 bucket bound as FILES.
     answer = await ask("/files");

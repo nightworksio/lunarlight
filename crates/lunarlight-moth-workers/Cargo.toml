@@ -76,6 +76,8 @@ worker.workspace = true
 # implementation of the files port passes, which the example runs over R2.
 [dev-dependencies]
 jiff.workspace = true
+# The example's health: liveness, readiness over D1 and doctor's report.
+lunarlight-moth = { workspace = true, features = ["health"] }
 # The tests' messages, written as JSON and read back.
 lunarlight-json.workspace = true
 lunarlight-schedule.workspace = true

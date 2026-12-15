@@ -4,7 +4,8 @@
 //! queue whose messages are done, tried again and set aside, a workflow
 //! whose steps Cloudflare's Workflows record, a stream of events and a
 //! WebSocket held in the isolate, the same stream answered in a Durable
-//! Object, and a room of sockets and streams held there.
+//! Object, a room of sockets and streams held there, and its health:
+//! liveness, readiness over D1, and doctor's report past an operator's key.
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod worker {
@@ -15,10 +16,12 @@ mod worker {
     use http::StatusCode;
     use http::request::Parts;
     use jiff::tz::TimeZone;
-    use lunarlight_http::Listening;
+    use lunarlight_http::{Authorization, Headers, Listening};
     use lunarlight_json::{New, Node, Step};
+    use lunarlight_moth::doctor::{Check, Finding};
     use lunarlight_moth::{
-        App, EventStream, Events, Fired, Held, Limits, Path, Refusal, Text, Upgrade, Upgraded,
+        App, EventStream, Events, Extract, Fired, Health, Held, Incoming, Limits, Path, Refusal,
+        RouteError, Text, Upgrade, Upgraded,
     };
     use lunarlight_moth_queue::{
         AppQueues, Consumer, Failure, Message, MessageId, Queue, QueueName, Received, Tries, Unfit,
@@ -36,7 +39,7 @@ mod worker {
     };
     use lunarlight_rand::Undrawn;
     use lunarlight_schedule::{Cron, Schedule};
-    use lunarlight_secret::SecretText;
+    use lunarlight_secret::{Secret, SecretText};
     use lunarlight_socket::{Received as Heard, WebSocket as _};
     use lunarlight_sse::Frame;
     use lunarlight_store::{Answer, Sql, Statement, StoreError, Value};
@@ -46,7 +49,8 @@ mod worker {
 
     /// What the handlers use: the D1 database, the queue it sends to, the
     /// database of the Durable Object `kept`, the workflow of orders with
-    /// the Workflow its instances run in, and the files of an R2 bucket.
+    /// the Workflow its instances run in, the files of an R2 bucket, and
+    /// the key an operator reads doctor's report with.
     struct Notes {
         db: Arc<D1>,
         files: R2Files,
@@ -54,6 +58,7 @@ mod worker {
         kept: Reached,
         orders: Flow<String>,
         flows: WorkersWorkflows,
+        operator: Secret<String>,
     }
 
     /// A word on a queue.
@@ -190,6 +195,70 @@ mod worker {
             .await
             .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
         Ok(joined(Answer::first(answers)))
+    }
+
+    /// Whether D1 answers: what the Worker cannot serve without.
+    struct D1Answers(Arc<D1>);
+
+    impl Check for D1Answers {
+        fn id(&self) -> &'static str {
+            "d1.reachable"
+        }
+
+        fn title(&self) -> &'static str {
+            "The D1 database"
+        }
+
+        fn run(&self) -> impl Future<Output = Finding> + Send {
+            let asked = self
+                .0
+                .transaction(vec![Statement::query("SELECT 1", Vec::new())]);
+            async move {
+                match asked.await {
+                    Ok(_) => Finding::ok("D1 answers."),
+                    Err(_) => Finding::fail(
+                        "D1 does not answer.",
+                        "Nothing the Worker keeps can be read or written.",
+                        "Bind a D1 database as DB.",
+                    ),
+                }
+            }
+        }
+    }
+
+    /// That the operator's key is set, which doctor's report alone says,
+    /// and never the key.
+    struct OperatorKey;
+
+    impl Check for OperatorKey {
+        fn id(&self) -> &'static str {
+            "operator.key"
+        }
+
+        fn title(&self) -> &'static str {
+            "The operator's key"
+        }
+
+        fn run(&self) -> impl Future<Output = Finding> + Send {
+            std::future::ready(Finding::ok("The key is set.").withheld("OPERATOR_KEY"))
+        }
+    }
+
+    /// An operator: a request whose bearer token is the Worker's secret
+    /// `OPERATOR_KEY`, compared in time that says nothing of it, and `401`
+    /// for any other.
+    struct Operator;
+
+    impl Extract<Notes> for Operator {
+        type Refused = StatusCode;
+
+        fn extract(incoming: &Incoming, notes: &Arc<Notes>) -> Result<Self, StatusCode> {
+            let presented = Authorization::read(&Headers::from(incoming.headers()));
+            match presented.as_ref().and_then(Authorization::bearer) {
+                Some(token) if notes.operator.matches(token.expose().as_bytes()) => Ok(Self),
+                _ => Err(StatusCode::UNAUTHORIZED),
+            }
+        }
     }
 
     /// The suite of the files port, run over the R2 bucket: what failed of
@@ -364,6 +433,17 @@ mod worker {
         }
     }
 
+    /// `app`, answering its liveness, its readiness over `db`, and doctor's
+    /// report to its operator.
+    fn checked(app: App<Notes>, db: &Arc<D1>) -> Result<App<Notes>, RouteError> {
+        let health = Health::new("moth worker doctor")
+            .ready(D1Answers(Arc::clone(db)))
+            .reported(OperatorKey);
+        app.liveness("/livez")?
+            .readiness("/readyz", &health)?
+            .doctor::<Operator>("/doctor", &health)
+    }
+
     fn build(env: &Env) -> Result<Worker<Notes, Held>, Box<dyn Error>> {
         let db = Arc::new(env.d1("DB")?);
         let queue = QueueName::new("work")?;
@@ -376,6 +456,7 @@ mod worker {
             kept: env.object_sql("HELD", "kept")?,
             orders: orders_flow.clone(),
             flows: env.workflows("FLOWS")?,
+            operator: env.secret("OPERATOR_KEY")?,
         };
         let tables = Arc::clone(&db);
         let made = async move {
@@ -428,7 +509,7 @@ mod worker {
             ..Tries::STANDARD
         };
         let every_five = Schedule::new(Cron::parse("*/5 * * * *")?, TimeZone::UTC);
-        let app = App::new(context)
+        let app = checked(App::new(context), &db)?
             .log(Console)
             .listening(Listening::here(env.var("PORT")?.parse()?))
             .limits(Limits::new().body(16))
