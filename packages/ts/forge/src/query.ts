@@ -8,7 +8,7 @@
 //
 // GitHub counts a query by the nodes it may answer, not as one request: a query asks for at most
 // `GRAPHQL_MOST_FIRST` items of a connection and `GRAPHQL_MOST_NODES` nodes in all, and one that
-// asks `GRAPHQL_RATE_LIMIT` beside its fields is told what it cost and what is left.
+// asks `GRAPHQL_RATE_LIMIT_FIELD` beside its fields is told what it cost and what is left.
 
 import {
     type Flow,
@@ -43,7 +43,7 @@ import { at, listed, malformed, maybeNumber, members, number, text, textIn } fro
 export type Variables = Members;
 
 /** The field a GitHub query asks beside its own to be told its rate limit. */
-export const GRAPHQL_RATE_LIMIT = 'rateLimit { limit remaining used resetAt cost }';
+export const GRAPHQL_RATE_LIMIT_FIELD = 'rateLimit { limit remaining used resetAt cost }';
 
 /** The most items GitHub answers of one connection in one query: it refuses a `first` past it. */
 export const GRAPHQL_MOST_FIRST = 100;
@@ -122,13 +122,13 @@ export class Querying implements Flow<Answered> {
 /** What a forge answered a query: its data, where it answered any, and the errors it listed. */
 export class Answered {
     readonly #data: Json | undefined;
-    readonly #errors: readonly GraphError[];
+    readonly #errors: readonly Unresolved[];
     readonly #rateLimit: RateLimit | undefined;
 
     /** @internal */
     constructor(
         data: Json | undefined,
-        errors: readonly GraphError[],
+        errors: readonly Unresolved[],
         rateLimit: RateLimit | undefined,
     ) {
         this.#data = data;
@@ -149,11 +149,11 @@ export class Answered {
      * The errors the forge listed beside the data, each of a part of the query it could not answer,
      * in the order it listed them.
      */
-    errors(): readonly GraphError[] {
+    errors(): readonly Unresolved[] {
         return this.#errors;
     }
 
-    /** The rate limit the query was counted against, where it asked {@link GRAPHQL_RATE_LIMIT}. */
+    /** The rate limit the query was counted against, where it asked {@link GRAPHQL_RATE_LIMIT_FIELD}. */
     rateLimit(): RateLimit | undefined {
         return this.#rateLimit;
     }
@@ -162,8 +162,12 @@ export class Answered {
 /** A step of the path to a field: a field by its name or alias, or an item of a list by its index. */
 export type PathPart = string | number;
 
-/** An error a GraphQL answer lists: what it says, the kind it names itself by, and its path. */
-export class GraphError {
+/**
+ * A part of a query the forge could not resolve, as a GraphQL answer lists it among its `errors`:
+ * what it says, the kind it names itself by, and the path to the field it is of. It is no error of
+ * the call, which answered: the rest of the data stands beside it.
+ */
+export class Unresolved {
     readonly #message: string | undefined;
     readonly #kind: string | undefined;
     readonly #path: readonly PathPart[];
@@ -201,7 +205,7 @@ export class GraphError {
 }
 
 /**
- * GitHub's GraphQL rate limit, as a query that asks {@link GRAPHQL_RATE_LIMIT} is told it: the
+ * GitHub's GraphQL rate limit, as a query that asks {@link GRAPHQL_RATE_LIMIT_FIELD} is told it: the
  * points an hour allows, those left, those used, when they are given back, and what the query cost.
  */
 export class RateLimit {
@@ -274,7 +278,7 @@ function answered(forge: Forge, response: HttpResponse): Answered {
             finite(node);
         }
     }
-    const errors = listedErrors.map(graphError);
+    const errors = listedErrors.map(unresolvedIn);
     const said = errors.flatMap((error) => error.message() ?? []).join('; ');
     if (errors.some((error) => error.kind() === GRAPHQL_RATE_LIMITED)) {
         throw limitedInBody(response, said);
@@ -306,7 +310,7 @@ function finite(node: Node): void {
 }
 
 /** `node`, an object as a GraphQL answer lists an error, read. */
-function graphError(node: Node): GraphError {
+function unresolvedIn(node: Node): Unresolved {
     const found = members(node);
     const message = found.get('message');
     const said =
@@ -315,7 +319,7 @@ function graphError(node: Node): GraphError {
             : kept(message.kind === 'string' ? text(found, 'message') : compact(message));
     const path = found.get('path');
     const steps = path === undefined || path.kind === 'null' ? [] : listed(found, 'path');
-    return new GraphError(said, kindOf(node), steps.map(step));
+    return new Unresolved(said, kindOf(node), steps.map(step));
 }
 
 /** A step of an error's path: a name, or an index of no more than 2^53 − 1. */

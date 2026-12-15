@@ -15,7 +15,7 @@ import {
     type Dating,
     type Flow,
     type Get,
-    type GraphError,
+    type Unresolved,
     type HttpResponse,
     type Issue,
     type Listed,
@@ -207,7 +207,7 @@ function plain(json: Json): unknown {
 }
 
 /** An error a GraphQL answer lists, as a `graphql` call writes it. */
-function graphError(error: GraphError): unknown {
+function unresolvedIn(error: Unresolved): unknown {
     return { message: error.message() ?? null, kind: error.kind() ?? null, path: error.path() };
 }
 
@@ -225,7 +225,7 @@ function query(asked: Repository, value: unknown): Flow<unknown> {
         const limit = found.rateLimit();
         return {
             data: found.data() === undefined ? null : plain(found.data() ?? null),
-            errors: found.errors().map(graphError),
+            errors: found.errors().map(unresolvedIn),
             rate_limit:
                 limit === undefined
                     ? null
