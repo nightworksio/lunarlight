@@ -257,6 +257,7 @@ func counted(report Report, written map[string]int) {
 // left out is what ships.
 type rules struct {
 	marker string
+	named  bool
 	keys   *Keys
 	shapes []Shape
 	set    bool
@@ -270,6 +271,18 @@ type Option func(*rules)
 // is set.
 func WithMarker(marker string) Option {
 	return func(r *rules) { r.marker = marker }
+}
+
+// WithNamedKnown writes each known value that has a name as
+// [REDACTED:NAME], the name it was learned under, where named is true, so a
+// log says which secret was withheld without showing it. A name is shown
+// where it is 1 to 64 ASCII letters, digits, "-", "." and "_"; a value of
+// any other name, or of none, is written as the marker, and so is a marker
+// that stands for known values of different names. A named marker is
+// spelled as a secret is shown, whatever the marker, and one already in a
+// text is left as it is, as the marker is.
+func WithNamedKnown(named bool) Option {
+	return func(r *rules) { r.named = named }
 }
 
 // WithKeys is the keys whose values are removed: [Credentials] and
@@ -298,7 +311,7 @@ func written(options []Option) (map[string]any, []secret.Secret) {
 	for _, option := range options {
 		option(&made)
 	}
-	out := map[string]any{"marker": made.marker}
+	out := map[string]any{"marker": made.marker, "named_known": made.named}
 	if made.keys != nil {
 		out["keys"] = made.keys.written()
 	}

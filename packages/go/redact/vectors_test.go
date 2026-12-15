@@ -114,6 +114,9 @@ func rules(given map[string]any) ([]redact.Option, error) {
 		text, _ := marker.(string)
 		made = append(made, redact.WithMarker(text))
 	}
+	if named, ok := held["named_known"].(bool); ok {
+		made = append(made, redact.WithNamedKnown(named))
+	}
 	if written, ok := held["keys"]; ok {
 		keys, err := keys(vectors.Object(written))
 		if err != nil {

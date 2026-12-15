@@ -19,7 +19,8 @@ value, err := redactor.Value(map[string]any{"token": "abc"}, nil)
 
 Three kinds of rule work together in a `Redactor`: by key (`Keys`), by
 shape (`Shape`, with the shapes that ship in `Standard()`) and by known
-value (`WithKnown`, of `secret.Secret`s). Whatever is left out is what
+value (`WithKnown`, of `secret.Secret`s, each written as `[REDACTED:NAME]`
+by its name with `WithNamedKnown(true)`). Whatever is left out is what
 ships: the marker `[REDACTED]`, the keys of the credential and
 private-content sets, and every standard shape. Four promises hold for
 every rule: the rules read the text as it arrived; redacting twice is
@@ -35,7 +36,8 @@ Beside the redactor:
 - `Spellings(secret)` is a known value as a URL, a form, a JSON string and
   Base64 write it, each a secret to hand a redactor.
 - `NewLearned(shortest)` holds the values learned while the process runs,
-  each until it can no longer be valid by the clock `Timed` gives it.
+  each until it can no longer be valid by the clock `Timed` gives it: a
+  value whose expiry is known, however often it is sent, the margin past it.
 - `NewAlike(StandardFresh())` tells whether a recorded value holds what is
   taken again, where a service makes UUIDs, hexadecimal and moments afresh
   on every run.
