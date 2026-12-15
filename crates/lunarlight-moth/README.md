@@ -120,6 +120,10 @@ assert_eq!(response.body(), b"Buy milk");
   answered, which its host asks for with `App::afterwards` where it
   can do work that answers no one, `Then` saying whether it goes on
   once that is done: what a watch kept, sent on.
+- `App::liveness`, `App::readiness` and `App::doctor`: whether
+  the application is up, whether it is ready, as the checks of a
+  `Health` say, and `lunarlight-doctor`'s report of every check, past
+  a guard the application chooses, as Health says.
 - `Unserved`: why a host answers a request in its application's
   place, which every host answers alike, with its status alone.
 - `Failure`: why a piece of work was not done, and whether trying
@@ -133,7 +137,8 @@ With the `problem` feature, on by default, a `Refusal`, a
 `RouteError`, a `CorsError`, a `StartError`, a `JobError` and a
 `Failure` each explain themselves as a `lunarlight_problem::Problem`,
 and a handler answers with one of the application's own. Inbound
-webhooks are the `webhook` feature, jobs the `schedule` feature, rate
+webhooks are the `webhook` feature, the health routes the `health`
+feature, jobs the `schedule` feature, rate
 limits the `limit` feature, streams of events the `sse` feature and
 sockets the `socket` feature, each on by default, for an application
 that takes none to leave out.
@@ -248,6 +253,67 @@ assert_eq!(response.headers().get("x-request-id").ok_or("no id")?, "1");
 let lines: Vec<String> = received.try_iter().collect();
 assert!(lines.iter().all(|line| !line.contains("Abc123Def456")));
 assert_eq!(lines.get(1).map(String::as_str), Some("info 1 GET /hello answered 200"));
+```
+
+## Health
+
+Three routes an application mounts at paths of its own, each a `GET`:
+
+- `App::liveness` answers that the process answers, and asks nothing
+  else, so an orchestrator restarts a process that hung and not one
+  whose database is down.
+- `App::readiness` asks the checks a `Health` holds for readiness,
+  its store and the services it reaches, so a balancer sends nothing to
+  an instance that cannot serve.
+- `App::doctor` answers `lunarlight-doctor`'s report of every check,
+  to a request a guard of the application's lets past, an extractor such
+  as a bearer token's: the report names the application's parts, so
+  there is no form of the route without one.
+
+Liveness and readiness answer as the IETF draft "Health Check Response
+Format for HTTP APIs" has a check answer, `HEALTH_JSON` with a
+`status` of `pass`, `warn` or `fail`, `200` for the first two and `503`
+for the last, and name no check, as they are open. Each check is a
+`lunarlight-doctor` `Check`, re-exported as `doctor`, so one written
+for a command-line doctor serves the routes as well, and its evidence is
+written with every credential withheld. No answer of the three is kept
+by a cache.
+
+```rust
+use std::task::Poll;
+
+use lunarlight_moth::doctor::{Check, Finding};
+use lunarlight_moth::{App, Health};
+
+/// Whether the store answers: here, always.
+struct Store;
+
+impl Check for Store {
+    fn id(&self) -> &str {
+        "store.reachable"
+    }
+
+    fn title(&self) -> &str {
+        "The store"
+    }
+
+    fn run(&self) -> impl Future<Output = Finding> + Send {
+        std::future::ready(Finding::ok("The store answers."))
+    }
+}
+
+let health = Health::new("notes doctor").ready(Store);
+let app = App::new(())
+    .liveness("/livez")?
+    .readiness("/readyz", &health)?;
+
+let request = http::Request::get("/readyz").body(Vec::<u8>::new())?;
+let Poll::Ready(response) = lunarlight_port::poll_once(app.answer(request)) else {
+    return Err("a check that answers at once answers when it is first polled".into());
+};
+assert_eq!(response.status(), 200);
+assert_eq!(response.headers()["content-type"], "application/health+json");
+assert_eq!(response.body(), br#"{"status":"pass"}"#);
 ```
 
 ## Moth

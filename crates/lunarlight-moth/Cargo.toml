@@ -10,7 +10,12 @@ authors.workspace = true
 publish.workspace = true
 
 [features]
-default = ["limit", "problem", "schedule", "socket", "sse", "webhook"]
+default = ["health", "limit", "problem", "schedule", "socket", "sse", "webhook"]
+# Liveness, readiness and doctor's report: routes an application mounts,
+# whose checks are `lunarlight-doctor`'s. On by default, as every part of
+# an application is; an application that mounts none leaves out the
+# doctor and its renderers.
+health = ["dep:lunarlight-doctor"]
 # A refusal, a route that cannot be added, a start that failed and a job
 # that failed convert into a `lunarlight_problem::Problem`, and a handler
 # answers with one. On by default, as an application answers each error as
@@ -50,6 +55,9 @@ lunarlight-clock = { workspace = true, optional = true }
 # The port a webhook's signature is checked through, and the digest and
 # base64 a WebSocket's handshake is answered with.
 lunarlight-crypto = { workspace = true, optional = true }
+# The checks readiness asks and doctor's report runs, and the report
+# written as JSON, every credential in its evidence withheld.
+lunarlight-doctor = { workspace = true, optional = true }
 # The path templates routes are written as, the strict decoder of a path's
 # values and a query's, the headers received a verifier reads, and the
 # answer to a request whose work failed.

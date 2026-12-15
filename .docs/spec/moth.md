@@ -766,9 +766,23 @@ credential is a `Secret`, and nothing prints one.
 
 ## Observing
 
-- **Health and `doctor`.** A liveness and a readiness answer, and
-  `doctor`'s report of the application's config and ports, behind an auth
-  guard.
+- **Health and `doctor`.** Three `GET` routes an application mounts at
+  paths of its own. `App::liveness` answers that the process answers and
+  asks nothing else, so an orchestrator restarts a process that hung and
+  not one whose database is down. `App::readiness` asks the checks a
+  `Health` holds for readiness, its store and the services it reaches.
+  Both answer as the IETF draft "Health Check Response Format for HTTP
+  APIs" has a check answer: `application/health+json`, a `status` of
+  `pass`, `warn` or `fail`, and `200` for the first two and `503` for the
+  last; they name no check, as they are open, and the log names each
+  readiness check that warned or failed. `App::doctor` answers `doctor`'s
+  report of every check, readiness's and those the report alone runs, as
+  `doctor`'s JSON, `503` where one failed, and only to a request a guard
+  the application chooses lets past: an extractor, such as `moth-auth`'s
+  bearer token, and the route has no form without one. Each check is a
+  `doctor` `Check`, so one written for a command-line doctor serves the
+  routes as well, and its evidence is written with every credential
+  withheld. No cache keeps any of the three answers.
 - **Tracing.** `moth-otel`: a span for each request and job, sent over
   OTLP where the host lets it, each attribute through `redact`. The core
   tells each `Watch` an application is given of a request as it is read
