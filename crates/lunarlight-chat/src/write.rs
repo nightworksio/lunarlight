@@ -29,6 +29,10 @@ pub(crate) const MATRIX_HTML: &str = "org.matrix.custom.html";
 /// The relation of a Matrix message in a thread to the message it started
 /// under (<https://spec.matrix.org/latest/client-server-api/#threading>).
 pub(crate) const MATRIX_THREAD: &str = "m.thread";
+/// The kind of Matrix message a note or an answer is: a notice, which no
+/// bot answers, so that two bots never answer each other
+/// (<https://spec.matrix.org/latest/client-server-api/#mnotice>).
+const MATRIX_NOTICE: &str = "m.notice";
 /// How many hexadecimal digits a message's key is.
 const KEY_DIGITS: usize = 32;
 /// How many characters of a message's key a Discord nonce takes.
@@ -638,16 +642,52 @@ fn matrix(
     if let (Some(root), Some(before)) = (&ids.root, &ids.before) {
         members.push((
             "m.relates_to",
-            New::Object(vec![
-                ("rel_type", New::String(MATRIX_THREAD)),
-                ("event_id", New::String(root)),
-                ("is_falling_back", New::Bool(true)),
-                (
-                    "m.in_reply_to",
-                    New::Object(vec![("event_id", New::String(before))]),
-                ),
-            ]),
+            matrix_reply(before, Some((root.as_str(), true))),
         ));
+    }
+    New::Object(members).compact()
+}
+
+/// How a Matrix message replies to the event `event`: in the thread whose
+/// root `thread` names, where the reply is what a client that shows no
+/// threads falls back to if the pair says so
+/// (<https://spec.matrix.org/latest/client-server-api/#fallback-for-unthreaded-clients>),
+/// or outside any thread, a reply alone.
+pub(crate) fn matrix_reply<'a>(event: &'a str, thread: Option<(&'a str, bool)>) -> New<'a> {
+    let replied = New::Object(vec![("event_id", New::String(event))]);
+    match thread {
+        Some((root, falling_back)) => New::Object(vec![
+            ("rel_type", New::String(MATRIX_THREAD)),
+            ("event_id", New::String(root)),
+            ("is_falling_back", New::Bool(falling_back)),
+            ("m.in_reply_to", replied),
+        ]),
+        None => New::Object(vec![("m.in_reply_to", replied)]),
+    }
+}
+
+/// A Matrix notice of `body`, with `html` where its markup writes any,
+/// related to the event it is about as `relation` says, mentioning no one,
+/// and `extra`'s member after, where there is one. A note and an answer
+/// are each one, so that they read alike and no bot answers either.
+pub(crate) fn matrix_notice<'a>(
+    body: &'a str,
+    html: Option<&'a str>,
+    relation: New<'a>,
+    extra: Option<(&'a str, &'a str)>,
+) -> String {
+    let mut members = vec![
+        ("msgtype", New::String(MATRIX_NOTICE)),
+        ("body", New::String(body)),
+    ];
+    if let Some(html) = html {
+        members.push(("format", New::String(MATRIX_HTML)));
+        members.push(("formatted_body", New::String(html)));
+    }
+    members.push(("m.mentions", New::Object(Vec::new())));
+    members.push(("m.relates_to", relation));
+    if let Some((member, value)) = extra {
+        members.push((member, New::String(value)));
     }
     New::Object(members).compact()
 }
@@ -829,25 +869,33 @@ fn gotify(target: &Target, head: &Head, message: &str, first: bool) -> String {
 /// link stands between blank lines and is one address, which Mastodon
 /// counts as the length, or, where it does not read it as one, as its own.
 pub(crate) fn counted(target: &Target, head: &Head, part: &Text, first: bool) -> usize {
-    let statuses = &target.statuses;
-    let url = statuses.url_length();
+    let url = target.statuses.url_length();
     let text = joined(first, head.title.body(), part.body(), None, BREAK);
     let text = parted(&[&text, footer(head, first)], BREAK);
-    let addresses = ["http://", "https://"]
-        .iter()
-        .map(|scheme| text.to_ascii_lowercase().matches(scheme).count())
-        .fold(0_usize, usize::saturating_add);
     let link = head.link.as_ref().filter(|_| first).map_or(0, |(link, _)| {
         Measure::Graphemes
             .count(BREAK)
             .saturating_add(Measure::Graphemes.count(link).max(url))
     });
+    status_counted(target, &text).saturating_add(link)
+}
+
+/// A Mastodon status of `text`, as [`counted`] counts one: the graphemes
+/// of the account's warning and of `text`, with
+/// [`Statuses::url_length`](crate::Statuses::url_length) more for each web
+/// address in it, which is never less than Mastodon's count.
+pub(crate) fn status_counted(target: &Target, text: &str) -> usize {
+    let statuses = &target.statuses;
+    let lower = text.to_ascii_lowercase();
+    let addresses = ["http://", "https://"]
+        .iter()
+        .map(|scheme| lower.matches(scheme).count())
+        .fold(0_usize, usize::saturating_add);
     statuses
         .content_warning()
         .map_or(0, |warning| Measure::Graphemes.count(warning))
-        .saturating_add(Measure::Graphemes.count(&text))
-        .saturating_add(addresses.saturating_mul(url))
-        .saturating_add(link)
+        .saturating_add(Measure::Graphemes.count(text))
+        .saturating_add(addresses.saturating_mul(statuses.url_length()))
 }
 
 #[cfg(test)]

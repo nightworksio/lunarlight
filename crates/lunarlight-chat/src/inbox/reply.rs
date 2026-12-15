@@ -24,7 +24,7 @@ use crate::target::{DISCORD_API, Target, Way};
 use crate::vendor::{
     MOST_DISCORD_CONTENT_CHARS, MOST_MATRIX_CONTENT_BYTES, MOST_SLACK_SECTION_CHARS, Vendor,
 };
-use crate::write::{CARD_VERSION, MATRIX_HTML, MATRIX_THREAD, block, card};
+use crate::write::{CARD_VERSION, block, card, matrix_notice, matrix_reply};
 
 /// The most messages an answer is cut into: the five a Slack response URL
 /// takes in its thirty minutes
@@ -36,10 +36,6 @@ pub const MOST_ANSWER_PARTS: usize = 5;
 /// command's event and the answer's place, so that an answer sent again
 /// is the same message.
 const ANSWER_TXN: &str = "lunarlight-chat/answer/1";
-/// The kind of Matrix message an answer is: a notice, which no bot answers,
-/// so that two bots never answer each other
-/// (<https://spec.matrix.org/latest/client-server-api/#mnotice>).
-const NOTICE: &str = "m.notice";
 
 impl Target {
     /// The requests that answer `reply` with `markdown`, seen as `seen`
@@ -369,34 +365,17 @@ fn matrix(
     seen: Seen,
     pressed: Option<(&str, &str)>,
 ) -> String {
-    let replied = New::Object(vec![("event_id", New::String(event))]);
-    let threaded = |root, falling_back| {
-        New::Object(vec![
-            ("rel_type", New::String(MATRIX_THREAD)),
-            ("event_id", New::String(root)),
-            ("is_falling_back", New::Bool(falling_back)),
-            ("m.in_reply_to", replied.clone()),
-        ])
+    let thread = match (thread, seen) {
+        (Some(root), _) => Some((root, false)),
+        (None, Seen::Asker) => Some((event, true)),
+        (None, Seen::Everyone) => None,
     };
-    let relation = match (thread, seen) {
-        (Some(root), _) => threaded(root, false),
-        (None, Seen::Asker) => threaded(event, true),
-        (None, Seen::Everyone) => New::Object(vec![("m.in_reply_to", replied.clone())]),
-    };
-    let mut members = vec![
-        ("msgtype", New::String(NOTICE)),
-        ("body", New::String(part.body())),
-    ];
-    if let Some(html) = part.html() {
-        members.push(("format", New::String(MATRIX_HTML)));
-        members.push(("formatted_body", New::String(html)));
-    }
-    members.push(("m.mentions", New::Object(Vec::new())));
-    members.push(("m.relates_to", relation));
-    if let Some((member, id)) = pressed {
-        members.push((member, New::String(id)));
-    }
-    New::Object(members).compact()
+    matrix_notice(
+        part.body(),
+        part.html(),
+        matrix_reply(event, thread),
+        pressed,
+    )
 }
 
 /// `markdown` cut by `profile`'s lengths, and where the target is

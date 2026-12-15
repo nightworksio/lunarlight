@@ -19,14 +19,11 @@ use crate::request::{MATRIX_MESSAGE, nonce, room_url};
 use crate::target::{Target, Way};
 use crate::thread::Text;
 use crate::vendor::Vendor;
-use crate::write::{CARD_VERSION, MATRIX_HTML, MATRIX_THREAD, block, card};
+use crate::write::{CARD_VERSION, block, card, matrix_notice, matrix_reply, status_counted};
 
 /// The tag a Matrix note's transaction id is drawn under where the caller
 /// gives no key, from the event it replies to and what it says.
 const NOTE_TXN: &str = "lunarlight-chat/note/1";
-/// The kind of Matrix message a note is: a notice, which no bot answers
-/// (<https://spec.matrix.org/latest/client-server-api/#mnotice>).
-const NOTICE: &str = "m.notice";
 
 /// How a note is said beside the message it is about.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -210,18 +207,7 @@ impl Target {
     /// one.
     fn counted_note(&self, text: &Text, sent: impl Fn(&Text) -> String) -> usize {
         match self.vendor {
-            Vendor::Mastodon => {
-                let statuses = &self.statuses;
-                let addresses = ["http://", "https://"]
-                    .iter()
-                    .map(|scheme| text.body().to_ascii_lowercase().matches(scheme).count())
-                    .fold(0_usize, usize::saturating_add);
-                statuses
-                    .content_warning()
-                    .map_or(0, |warning| Measure::Graphemes.count(warning))
-                    .saturating_add(Measure::Graphemes.count(text.body()))
-                    .saturating_add(addresses.saturating_mul(statuses.url_length()))
-            }
+            Vendor::Mastodon => status_counted(self, text.body()),
             Vendor::Teams => Measure::Utf16.count(&sent(text)).saturating_mul(2),
             _ => sent(text).len(),
         }
@@ -279,27 +265,11 @@ impl Target {
                 New::Object(members).compact()
             }
             (_, Vendor::Matrix) => {
-                let replied = New::Object(vec![("event_id", New::String(id))]);
-                let relation = match noting {
-                    Noting::Quoting => New::Object(vec![("m.in_reply_to", replied)]),
-                    Noting::InThread | Noting::InThreadAndChannel => New::Object(vec![
-                        ("rel_type", New::String(MATRIX_THREAD)),
-                        ("event_id", New::String(id)),
-                        ("is_falling_back", New::Bool(true)),
-                        ("m.in_reply_to", replied),
-                    ]),
+                let thread = match noting {
+                    Noting::Quoting => None,
+                    Noting::InThread | Noting::InThreadAndChannel => Some((id, true)),
                 };
-                let mut members = vec![
-                    ("msgtype", New::String(NOTICE)),
-                    ("body", New::String(body)),
-                ];
-                if let Some(html) = text.html() {
-                    members.push(("format", New::String(MATRIX_HTML)));
-                    members.push(("formatted_body", New::String(html)));
-                }
-                members.push(("m.mentions", New::Object(Vec::new())));
-                members.push(("m.relates_to", relation));
-                New::Object(members).compact()
+                matrix_notice(body, text.html(), matrix_reply(id, thread), None)
             }
             (_, Vendor::Teams) => New::Object(vec![
                 ("type", New::String("message")),
