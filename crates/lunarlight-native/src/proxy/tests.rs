@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 
 use lunarlight_egress::Pin;
+use lunarlight_http::Authorization;
 
 use super::*;
 

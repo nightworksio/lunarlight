@@ -11,8 +11,9 @@
 //! in it, is a secret, written as HTTP Basic once and sent to a proxy
 //! reached over TLS: one reached in the clear whose URL carries a user is
 //! refused, as no policy sends a secret in the clear unasked, unless the
-//! policy's [`ProxyCredentials`] sends them in the clear, and then it is
-//! told them as one reached over TLS is.
+//! policy's [`ProxyCredentials`](lunarlight_egress::ProxyCredentials)
+//! sends them in the clear, and then it is told them as one reached over
+//! TLS is. [`Policy::proxy_at`] reads a URL so, for every adapter alike.
 //!
 //! From the environment, a connection that carries `http:` or `ws:` goes
 //! through `HTTP_PROXY`'s proxy, and any other through `HTTPS_PROXY`'s,
@@ -30,13 +31,11 @@
 
 use std::fmt;
 
-use lunarlight_egress::{Policy, Proxy, ProxyCredentials};
+use lunarlight_egress::{Policy, Proxy};
 use lunarlight_http::base::{host_and_port, unbracketed};
 use lunarlight_http::host::unrooted;
-use lunarlight_http::{Authorization, percent};
 use lunarlight_ip::Range;
 use lunarlight_secret::{Secret, SecretText};
-use zeroize::Zeroizing;
 
 use crate::error::BuildError;
 
@@ -76,11 +75,10 @@ impl Proxies {
         policy: &Policy,
         environment: impl Fn(&str) -> Option<String>,
     ) -> Result<Self, BuildError> {
-        let credentials = policy.proxy_basic;
         match policy.through() {
             Proxy::Direct => Ok(Self::default()),
             Proxy::At(url) => {
-                let proxied = read(url, credentials)?;
+                let proxied = read(policy, url)?;
                 Ok(Self {
                     http: Some(proxied.clone()),
                     https: Some(proxied),
@@ -101,8 +99,7 @@ impl Proxies {
                 };
                 let http = named(http).or_else(|| all.clone());
                 let https = named(&["HTTPS_PROXY", "https_proxy"]).or(all);
-                let proxied =
-                    |url: String| read(&SecretText::secret(Secret::new(url)), credentials);
+                let proxied = |url: String| read(policy, &SecretText::secret(Secret::new(url)));
                 let bypassed = ["NO_PROXY", "no_proxy"]
                     .into_iter()
                     .find_map(&environment)
@@ -236,53 +233,19 @@ impl fmt::Debug for Proxied {
     }
 }
 
-/// The proxy at `url`, which may hold a user and a password, sent where
-/// `credentials` lets them be.
-fn read(url: &SecretText, credentials: ProxyCredentials) -> Result<Proxied, BuildError> {
-    let unusable = |reason: &str| BuildError::Proxy {
-        reason: reason.to_owned(),
-    };
-    let parsed = url::Url::parse(&url.expose()).map_err(|_| unusable("its URL cannot be read"))?;
-    let secured = match parsed.scheme() {
-        "http" => false,
-        "https" => true,
-        _ => {
-            return Err(unusable(
-                "a tunnel is asked of an http or https proxy alone",
-            ));
-        }
-    };
-    // An http or https URL always names a host: the reader refuses one
-    // without.
-    let host = unbracketed(parsed.host_str().unwrap_or_default()).to_owned();
-    let authorization = match parsed.username() {
-        "" => None,
-        _ if !secured && credentials == ProxyCredentials::OverTls => {
-            return Err(unusable(
-                "its user would be sent in the clear, so it is reached over https or told no user",
-            ));
-        }
-        user => {
-            let user = percent_decoded(user);
-            let password = Secret::new(percent_decoded(parsed.password().unwrap_or_default()));
-            let header = Authorization::basic_header(&user, &password);
-            Some(header.ok_or_else(|| unusable("its user cannot be sent"))?)
-        }
-    };
+/// The proxy at `url`, read as `policy` reaches it, which keeps the rule
+/// on who asks.
+fn read(policy: &Policy, url: &SecretText) -> Result<Proxied, BuildError> {
+    let at = policy.proxy_at(url).map_err(|refused| BuildError::Proxy {
+        reason: refused.to_string(),
+    })?;
     Ok(Proxied {
         url: url.clone(),
-        host,
-        port: parsed.port().unwrap_or(if secured { 443 } else { 80 }),
-        secured,
-        authorization,
+        host: at.host().to_owned(),
+        port: at.port(),
+        secured: at.secured(),
+        authorization: at.authorization().cloned(),
     })
-}
-
-/// `text` with its percent-escapes read, as a URL writes a user and a
-/// password. What it was read into is wiped.
-fn percent_decoded(text: &str) -> String {
-    let bytes = Zeroizing::new(percent::decode(text));
-    String::from_utf8_lossy(&bytes).into_owned()
 }
 
 /// An entry of `NO_PROXY`.

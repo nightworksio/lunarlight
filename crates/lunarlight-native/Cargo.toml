@@ -19,7 +19,6 @@ policy = [
   "dep:lunarlight-http",
   "dep:lunarlight-ip",
   "dep:tokio-rustls",
-  "dep:url",
   "dep:zeroize",
   "tokio/io-util",
   "tokio/net",
@@ -43,11 +42,8 @@ rustls.workspace = true
 tokio = { workspace = true, optional = true }
 # TLS with a proxy reached over TLS, and with a host over a link.
 tokio-rustls = { workspace = true, optional = true }
-# A proxy's URL read as every client reads one.
-url = { workspace = true, optional = true }
 webpki-roots.workspace = true
-# What a proxy's password was decoded into, what it is asked and what it
-# answers are wiped.
+# What a proxy is asked and what it answers are wiped.
 zeroize = { workspace = true, optional = true }
 
 [dev-dependencies]
