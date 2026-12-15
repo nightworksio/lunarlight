@@ -1,0 +1,10 @@
+{
+  "component": "ci",
+  "case": "json/a-line-break-between-tokens",
+  "input": {
+    "text": "[1,\n\"::error::x\"]"
+  },
+  "expect": {
+    "ok": "[1,\"::error::x\"]"
+  }
+}

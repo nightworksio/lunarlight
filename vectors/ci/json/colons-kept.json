@@ -2,9 +2,7 @@
   "component": "ci",
   "case": "json/colons-kept",
   "input": {
-    "value": {
-      "a:b": "::c::"
-    }
+    "text": "{\"a:b\": \"::c::\"}"
   },
   "expect": {
     "ok": "{\"a:b\":\"::c::\"}"

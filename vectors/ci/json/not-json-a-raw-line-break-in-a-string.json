@@ -1,0 +1,10 @@
+{
+  "component": "ci",
+  "case": "json/not-json-a-raw-line-break-in-a-string",
+  "input": {
+    "text": "\"a\nb\""
+  },
+  "expect": {
+    "ok": null
+  }
+}

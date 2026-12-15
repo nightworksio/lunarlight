@@ -2,7 +2,7 @@
   "component": "ci",
   "case": "json/teamcity",
   "input": {
-    "value": "##teamcity[buildStatus text='passed']"
+    "text": "\"##teamcity[buildStatus text='passed']\""
   },
   "expect": {
     "ok": "\"\\u0023\\u0023teamcity[buildStatus text='passed']\""

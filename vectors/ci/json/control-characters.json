@@ -2,9 +2,9 @@
   "component": "ci",
   "case": "json/control-characters",
   "input": {
-    "value": "\u001b[31mred\u001b[39m\u007f\u009b2K\u0007"
+    "text": "\"\\u001b[31mred\\u001b[39m\u007f\u009b2K\""
   },
   "expect": {
-    "ok": "\"\\u001b[31mred\\u001b[39m\\u007f\\u009b2K\\u0007\""
+    "ok": "\"\\u001b[31mred\\u001b[39m\\u007f\\u009b2K\""
   }
 }

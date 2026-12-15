@@ -1,0 +1,10 @@
+{
+  "component": "ci",
+  "case": "json/escapes-kept",
+  "input": {
+    "text": "\"a \\\"quoted\\\" \\\\ path\\/to \\u0023 \\u2028\""
+  },
+  "expect": {
+    "ok": "\"a \\\"quoted\\\" \\\\ path\\/to \\u0023 \\u2028\""
+  }
+}

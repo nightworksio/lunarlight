@@ -1,0 +1,10 @@
+{
+  "component": "ci",
+  "case": "json/members-in-their-order",
+  "input": {
+    "text": "{\"b\": 1, \"a\": 2}"
+  },
+  "expect": {
+    "ok": "{\"b\":1,\"a\":2}"
+  }
+}

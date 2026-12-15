@@ -1,0 +1,10 @@
+{
+  "component": "ci",
+  "case": "json/not-json-a-trailing-comma",
+  "input": {
+    "text": "[1, 2,]"
+  },
+  "expect": {
+    "ok": null
+  }
+}

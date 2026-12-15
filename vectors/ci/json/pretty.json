@@ -1,0 +1,10 @@
+{
+  "component": "ci",
+  "case": "json/pretty",
+  "input": {
+    "text": "{\n  \"a\": [\n    1,\n    2\n  ],\r\n\t\"b\": {}\n}\n"
+  },
+  "expect": {
+    "ok": "{\"a\":[1,2],\"b\":{}}"
+  }
+}

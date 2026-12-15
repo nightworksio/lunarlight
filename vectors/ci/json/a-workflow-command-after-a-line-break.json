@@ -2,9 +2,7 @@
   "component": "ci",
   "case": "json/a-workflow-command-after-a-line-break",
   "input": {
-    "value": {
-      "message": "done\r\n::set-output name=x::y\n::error::z"
-    }
+    "text": "{\"message\": \"done\\r\\n::set-output name=x::y\\n::error::z\"}"
   },
   "expect": {
     "ok": "{\"message\":\"done\\r\\n::set-output name=x::y\\n::error::z\"}"

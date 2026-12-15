@@ -2,7 +2,7 @@
   "component": "ci",
   "case": "json/bidi-override",
   "input": {
-    "value": "abc\u202edef\u2066"
+    "text": "\"abc\u202edef\u2066\""
   },
   "expect": {
     "ok": "\"abc\\u202edef\\u2066\""
