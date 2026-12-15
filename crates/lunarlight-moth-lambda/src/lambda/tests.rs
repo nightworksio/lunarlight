@@ -189,14 +189,10 @@ impl lunarlight_moth::doctor::Check for Table {
     }
 }
 
-/// The key the operator's bearer tokens are signed with.
-fn operator_key() -> SharedKey {
-    SharedKey::new(Secret::named("OPERATOR_KEY", vec![7; 32])).unwrap()
-}
-
-/// A bearer token of the operator's for doctor's report, lasting an hour.
-fn operator_token() -> String {
-    let signing = Signing::hmac("ops-1", operator_key()).unwrap();
+/// A bearer token of the operator's for doctor's report, signed with
+/// `key`, lasting an hour.
+fn operator_token(key: SharedKey) -> String {
+    let signing = Signing::hmac("ops-1", key).unwrap();
     let mint = Mint::new("doctor", Duration::from_secs(3600)).subject("operator");
     let crypto = RustCrypto::new(SystemRandom);
     let minted = answered(signing.mint(&crypto, &SystemRandom, &SystemClock, &mint));
@@ -205,6 +201,9 @@ fn operator_token() -> String {
 
 #[test]
 fn health_is_answered_as_payload_2_0() {
+    // The key the operator's bearer tokens are signed with, as an
+    // application reads it from its secrets.
+    let key = SharedKey::new(Secret::named("OPERATOR_KEY", vec![7; 32])).unwrap();
     let health = lunarlight_moth::Health::new("lambda doctor").ready(Table);
     let app = app(&Fires::default())
         .liveness("/livez")
@@ -212,7 +211,7 @@ fn health_is_answered_as_payload_2_0() {
         .readiness("/readyz", &health)
         .unwrap()
         .bearers(
-            Bearers::new(Keys::new().hmac("ops-1", operator_key()).unwrap(), "doctor"),
+            Bearers::new(Keys::new().hmac("ops-1", key.clone()).unwrap(), "doctor"),
             RustCrypto::new(Undrawn),
             SystemClock,
         )
@@ -242,7 +241,7 @@ fn health_is_answered_as_payload_2_0() {
         refused.contains(r#""www-authenticate":"Bearer error=\"invalid_token\"""#),
         "{refused}"
     );
-    let operator = format!("Bearer {}", operator_token());
+    let operator = format!("Bearer {}", operator_token(key));
     let asked = request("GET", "/doctor", "").replace("Bearer t0ken", &operator);
     let report = invoked(&function, &asked).unwrap();
     assert!(report.starts_with(r#"{"statusCode":503,"#), "{report}");
