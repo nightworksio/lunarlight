@@ -6,7 +6,6 @@
 import {
     type Api,
     type Flow,
-    type Forge,
     ForgeError,
     Get,
     type HttpRequest,
@@ -35,8 +34,11 @@ import {
 
 import type { Node } from './node.ts';
 
-/** What reads a GraphQL answer: the one thing asked of, or nothing where it is not there. */
-type Read<T> = (forge: Forge, response: HttpResponse) => T | undefined;
+/**
+ * What reads a GraphQL answer: the one thing asked of, or nothing where it is not there. It is
+ * made for the forge it is asked of, so the flow holds no forge of its own.
+ */
+type Read<T> = (response: HttpResponse) => T | undefined;
 
 /** The type of the error GitHub's GraphQL API lists where what a field names is not there. */
 const NOT_FOUND = 'NOT_FOUND';
@@ -67,13 +69,11 @@ function notThere(response: HttpResponse): boolean {
  * what it asks of is not there, or the forge shows none of it to the token.
  */
 export class Asking<T> implements Flow<T | undefined> {
-    readonly #forge: Forge;
     readonly #request: HttpRequest;
     readonly #read: Read<T>;
 
     /** @internal */
-    constructor(forge: Forge, request: HttpRequest, read: Read<T>) {
-        this.#forge = forge;
+    constructor(request: HttpRequest, read: Read<T>) {
         this.#request = request;
         this.#read = read;
     }
@@ -91,7 +91,7 @@ export class Asking<T> implements Flow<T | undefined> {
         if (response.status === 404 || notThere(response)) {
             return { act: 'done', found: undefined };
         }
-        return { act: 'done', found: this.#read(this.#forge, response) };
+        return { act: 'done', found: this.#read(response) };
     }
 
     /** What the flow finds, each request sent by `send`, as `run` of the http package finds it. */
@@ -144,9 +144,7 @@ export function inMergeQueue(repository: Repository, number: number): Asking<boo
     const slash = path.indexOf('/');
     const variables = { owner: path.slice(0, slash), name: path.slice(slash + 1), number };
     const request = graphqlRequest(repository.api(), IN_QUEUE, variables);
-    return new Asking(repository.forge(), request, (forge, response) =>
-        data(forge, response, inQueue),
-    );
+    return new Asking(request, (response) => data('github', response, inQueue));
 }
 
 /**
@@ -165,8 +163,8 @@ export function graphqlTakes(api: Api, name: string): Asking<boolean> {
         throw new ForgeError('bad_name');
     }
     const request = graphqlRequest(api, MUTATIONS, {});
-    return new Asking(api.forge(), request, (forge, response) =>
-        data(forge, response, (node) => takes(node, name)),
+    return new Asking(request, (response) =>
+        data(api.forge(), response, (node) => takes(node, name)),
     );
 }
 
