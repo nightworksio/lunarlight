@@ -1,0 +1,22 @@
+{
+  "component": "forge",
+  "case": "request/orphan-branch-named-as-a-revision",
+  "input": {
+    "forge": "github",
+    "call": {
+      "create_orphan_branch": {
+        "branch": "x~1",
+        "message": "Start",
+        "files": [
+          {
+            "create": "a",
+            "content": "1"
+          }
+        ]
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

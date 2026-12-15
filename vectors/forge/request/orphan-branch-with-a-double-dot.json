@@ -1,0 +1,22 @@
+{
+  "component": "forge",
+  "case": "request/orphan-branch-with-a-double-dot",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "create_orphan_branch": {
+        "branch": "a..b",
+        "message": "Start",
+        "files": [
+          {
+            "create": "a",
+            "content": "1"
+          }
+        ]
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "request/create-branch-named-as-a-lock",
+  "input": {
+    "forge": "github",
+    "call": {
+      "create_branch": {
+        "name": "state.lock",
+        "from": "0123456789abcdef0123456789abcdef01234567"
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}
