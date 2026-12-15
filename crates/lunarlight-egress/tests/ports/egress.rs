@@ -120,7 +120,7 @@ fn a_body_too_long_for_the_policy_names_the_policy_s_limit() {
         .unwrap()
         .unwrap();
     assert_eq!((answer.body.as_deref(), answer.most), (None, 4));
-    assert_eq!(answer.too_long().map(|long| long.most()), Some(4));
+    assert_eq!(answer.too_long().and_then(|long| long.most()), Some(4));
     assert_eq!(http.finish(), Ok(()));
 }
 

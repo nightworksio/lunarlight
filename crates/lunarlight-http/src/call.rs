@@ -16,6 +16,7 @@ use std::fmt;
 use lunarlight_secret::SecretText;
 use lunarlight_secret::withheld::Quoted;
 
+use crate::capped::TooLong;
 use crate::media::{JSON, MediaReading, MediaType};
 use crate::request::Request;
 use crate::response::Response;
@@ -61,25 +62,25 @@ impl Response {
                 kind: CallKind::Status,
                 status: self.status,
                 said: self.body.as_deref().map(excerpt),
-                most: self.most,
+                long: None,
             });
         }
-        let refused = |kind| CallError {
+        let refused = |kind, long| CallError {
             kind,
             status: self.status,
             said: None,
-            most: self.most,
+            long,
         };
         if let Some(named) = self.headers.get("content-type") {
             let json =
                 MediaType::read(&named.expose(), reading).is_some_and(|media| media.is_json());
             if !json {
-                return Err(refused(CallKind::NotJson));
+                return Err(refused(CallKind::NotJson, None));
             }
         }
         self.body
             .as_deref()
-            .ok_or_else(|| refused(CallKind::TooLong))
+            .ok_or_else(|| refused(CallKind::TooLong, Some(TooLong::new(self.most))))
     }
 }
 
@@ -123,8 +124,9 @@ pub struct CallError {
     kind: CallKind,
     status: u16,
     said: Option<Quoted>,
-    /// The answer's [`Response::most`], which only a body too long names.
-    most: usize,
+    /// The limit a body too long was read within, as the answer's
+    /// [`Response::most`] names it; nothing for another kind.
+    long: Option<TooLong>,
 }
 
 impl CallError {
@@ -157,13 +159,20 @@ impl CallError {
     /// The most bytes of the body that were read, as the answer's
     /// [`Response::most`] names them, for [`CallKind::TooLong`]: the limit
     /// that held, which may be less than the request asked for. Nothing
-    /// for another kind.
+    /// for another kind, or where the answer was read within no limit.
     #[must_use]
     pub const fn most(&self) -> Option<usize> {
-        match self.kind {
-            CallKind::TooLong => Some(self.most),
-            CallKind::Status | CallKind::NotJson => None,
+        match self.long {
+            Some(long) => long.most(),
+            None => None,
         }
+    }
+
+    /// The body too long, and the limit it names, for
+    /// [`CallKind::TooLong`]; nothing for another kind.
+    #[must_use]
+    pub const fn too_long(&self) -> Option<TooLong> {
+        self.long
     }
 }
 
@@ -174,11 +183,13 @@ impl fmt::Display for CallError {
                 write!(f, "the service answered {}: {said}", self.status)
             }
             (CallKind::Status, None) => write!(f, "the service answered {}", self.status),
-            (CallKind::TooLong, _) => write!(
-                f,
-                "the answer is longer than is read, which is {} bytes",
-                self.most
-            ),
+            (CallKind::TooLong, _) => {
+                f.write_str("the answer is longer than is read")?;
+                match self.long {
+                    Some(long) => write!(f, "{}", long.clause()),
+                    None => Ok(()),
+                }
+            }
             (CallKind::NotJson, _) => f.write_str("the answer is not JSON"),
         }
     }

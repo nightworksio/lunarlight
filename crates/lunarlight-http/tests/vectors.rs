@@ -213,14 +213,16 @@
 //! - `call/answer/…`: `input` has `status`, `headers` and `body`, the
 //!   body's text, or `null` where it was longer than was read, and then
 //!   `most_bytes`, the most bytes of it that were read, which the client
-//!   that read it names on the response; and may say `reading`, how its
+//!   that read it names on the response, left out where it was read
+//!   within no limit; and may say `reading`, how its
 //!   `Content-Type` is read, as a case of `media/read/` does.
 //!   `expect` is `{ "ok": { "body" } }`, the body handed to the caller's
 //!   JSON reader, or `{ "ok": { "kind", "status", "said", "most_bytes" } }`
 //!   where it is refused: `status` where the status is no success,
 //!   `too_long` or `not_json`, what a refusal's body said, withheld and at
 //!   most 300 characters, or `null`, and for `too_long` the most bytes that
-//!   were read, the limit that held, or `null` for another kind.
+//!   were read, the limit that held, or `null` for another kind or where
+//!   no limit held.
 //! - `call/request/…`: `input` has `headers`, those the request is given
 //!   in order, and `body`, the JSON it sends. `expect` is `{ "ok": {
 //!   "headers", "body" } }`, the headers it carries once it sends JSON, in

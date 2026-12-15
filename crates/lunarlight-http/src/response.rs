@@ -97,7 +97,7 @@ impl Response {
     ///
     /// let answer = Response::new(200, Headers::new(), "[1,2]").within(4);
     /// let refused = answer.too_long().unwrap();
-    /// assert_eq!(refused.most(), 4);
+    /// assert_eq!(refused.most(), Some(4));
     /// assert_eq!(refused.to_string(), "the body is longer than is read, which is 4 bytes");
     /// assert_eq!(Response::new(200, Headers::new(), "[]").too_long(), None);
     /// ```

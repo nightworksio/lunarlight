@@ -373,8 +373,8 @@ impl fmt::Display for ConversionError {
             Self::Body(refused) => {
                 return write!(
                     f,
-                    "the response's body was longer than was read, which is {} bytes, so it has none",
-                    refused.most()
+                    "the response's body was longer than was read{}, so it has none",
+                    refused.clause()
                 );
             }
         })

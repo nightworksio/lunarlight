@@ -142,22 +142,30 @@ impl fmt::Debug for Capped {
 /// It is no failure of the request: the response is still an answer, without
 /// its body. The limit it names is the one the body was read within, which
 /// may be less than the request asked for, so whoever is told knows how much
-/// was read, and what to raise.
+/// was read, and what to raise. A body read within no limit, as a
+/// [`Response::new`](crate::Response::new) is, names none.
+///
+/// Every component's own error for an answer too long holds one, so each
+/// names the limit, and words it, alike: its own sentence, then
+/// [`clause`](Self::clause).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct TooLong {
-    most: usize,
+    most: Option<usize>,
 }
 
 impl TooLong {
-    /// A body was longer than `most` bytes.
+    /// A body was longer than `most` bytes. `usize::MAX`, the limit of a
+    /// body read within none, names none.
     #[must_use]
     pub const fn new(most: usize) -> Self {
-        Self { most }
+        Self {
+            most: if most == usize::MAX { None } else { Some(most) },
+        }
     }
 
-    /// The most bytes of the body that were read.
+    /// The most bytes of the body that were read, where a limit held.
     #[must_use]
-    pub const fn most(&self) -> usize {
+    pub const fn most(&self) -> Option<usize> {
         self.most
     }
 
@@ -167,15 +175,31 @@ impl TooLong {
     pub const fn kind(&self) -> &'static str {
         "too_long"
     }
+
+    /// What a message says of the limit after its own sentence: `, which is
+    /// 1 byte`, `, which is 4096 bytes`, or nothing where no limit held.
+    #[must_use]
+    pub const fn clause(self) -> impl fmt::Display {
+        Clause(self.most)
+    }
+}
+
+/// The limit of a [`TooLong`], as [`TooLong::clause`] words it.
+struct Clause(Option<usize>);
+
+impl fmt::Display for Clause {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self.0 {
+            None => Ok(()),
+            Some(1) => f.write_str(", which is 1 byte"),
+            Some(most) => write!(f, ", which is {most} bytes"),
+        }
+    }
 }
 
 impl fmt::Display for TooLong {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "the body is longer than is read, which is {} bytes",
-            self.most
-        )
+        write!(f, "the body is longer than is read{}", self.clause())
     }
 }
 

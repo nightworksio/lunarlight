@@ -146,9 +146,22 @@ fn a_refusal_says_the_body_is_too_long_and_names_how_much_was_read() {
         refused.to_string(),
         "the body is longer than is read, which is 1048576 bytes"
     );
-    assert_eq!(refused.most(), 1_048_576);
+    assert_eq!(refused.most(), Some(1_048_576));
     let error: &dyn std::error::Error = &refused;
     assert!(error.source().is_none());
+    let one = TooLong::new(1);
+    assert_eq!(
+        one.to_string(),
+        "the body is longer than is read, which is 1 byte"
+    );
+    assert_eq!(one.clause().to_string(), ", which is 1 byte");
+    assert_eq!(TooLong::new(0).clause().to_string(), ", which is 0 bytes");
+    // A body read within no limit names none.
+    let unbound = TooLong::new(usize::MAX);
+    assert_eq!(unbound.most(), None);
+    assert_eq!(unbound.clause().to_string(), "");
+    assert_eq!(unbound.to_string(), "the body is longer than is read");
+    assert_eq!(unbound.kind(), "too_long");
 }
 
 #[test]
