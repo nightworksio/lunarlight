@@ -174,6 +174,9 @@ impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::TooLong { limit } => write!(f, "the text is longer than {limit} bytes"),
+            Self::Fields { found: 1 } => {
+                f.write_str("the expression has 1 field where it needs five")
+            }
             Self::Fields { found } => {
                 write!(f, "the expression has {found} fields where it needs five")
             }
@@ -248,6 +251,11 @@ mod tests {
                 Error::Fields { found: 4 },
                 "fields",
                 "the expression has 4 fields where it needs five",
+            ),
+            (
+                Error::Fields { found: 1 },
+                "fields",
+                "the expression has 1 field where it needs five",
             ),
             (
                 Error::Shortcut,
