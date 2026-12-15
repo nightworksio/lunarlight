@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "html/markdown/a-nul-is-left-out",
+  "input": {
+    "text": "<pre>a\u0000b&#0;</pre>"
+  },
+  "expect": {
+    "ok": "```\nab\ufffd\n```"
+  }
+}

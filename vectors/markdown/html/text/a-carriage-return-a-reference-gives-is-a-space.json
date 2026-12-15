@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "html/text/a-carriage-return-a-reference-gives-is-a-space",
+  "input": {
+    "text": "<pre>a&#13;b\r\nc</pre><p>d&#13;e\u0000f</p>"
+  },
+  "expect": {
+    "ok": "a b\nc\n\nd ef"
+  }
+}

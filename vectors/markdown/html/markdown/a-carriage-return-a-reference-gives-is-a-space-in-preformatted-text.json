@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "html/markdown/a-carriage-return-a-reference-gives-is-a-space-in-preformatted-text",
+  "input": {
+    "text": "<pre>=\n=&#xd><noembed>\n=\r<H>"
+  },
+  "expect": {
+    "ok": "```\n=\n= >\n=\n<H>\n```"
+  }
+}

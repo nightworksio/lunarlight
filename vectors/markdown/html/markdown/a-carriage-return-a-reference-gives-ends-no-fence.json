@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "html/markdown/a-carriage-return-a-reference-gives-ends-no-fence",
+  "input": {
+    "text": "<pre>a&#x0D;```\n&lt;b&gt;</pre>"
+  },
+  "expect": {
+    "ok": "````\na ```\n<b>\n````"
+  }
+}

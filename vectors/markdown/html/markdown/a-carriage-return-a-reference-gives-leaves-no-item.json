@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "html/markdown/a-carriage-return-a-reference-gives-leaves-no-item",
+  "input": {
+    "text": "<ul><li><pre>a&#13;b\nc</pre></ul>"
+  },
+  "expect": {
+    "ok": "- ```\n  a b\n  c\n  ```"
+  }
+}

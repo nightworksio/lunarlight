@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "html/markdown/a-carriage-return-a-reference-gives-is-a-space-in-a-code-span",
+  "input": {
+    "text": "<pre>-\n---\na&#13;>b\n--</pre>"
+  },
+  "expect": {
+    "ok": "`-`\\\n`---`\\\n`a >b`\\\n`--`"
+  }
+}
