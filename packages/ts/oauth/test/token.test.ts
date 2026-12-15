@@ -127,7 +127,7 @@ describe('a token', () => {
         expect(limited({ status: 200, headers: [], body: null, mostBytes: 1 })).toMatchObject({
             kind: 'too_large',
             mostBytes: 1,
-            message: 'the answer is longer than is read, which is 1 bytes',
+            message: 'the answer is longer than is read, which is 1 byte',
         });
         expect(limited({ status: 200, headers: [], body: null })).toMatchObject({
             mostBytes: MOST_ANSWER_BYTES,

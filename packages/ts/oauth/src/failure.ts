@@ -1,3 +1,4 @@
+import { tooLongClause } from '@nightworksio/lunarlight-http';
 import { wholeSeconds } from '@nightworksio/lunarlight-units';
 
 /** What each reason means, as the end of a sentence, by the name it has in every language. */
@@ -109,7 +110,7 @@ function said(kind: Reason, { status, code, number, retryAfter, mostBytes }: Det
         .join(' ');
     return [
         SAYS[kind],
-        mostBytes === undefined ? '' : `, which is ${String(mostBytes)} bytes`,
+        tooLongClause(mostBytes),
         named === '' ? '' : `: ${named}`,
         status === undefined ? '' : `, status ${status}`,
         retryAfter === undefined ? '' : `, for ${String(wholeSeconds(retryAfter))}s`,
