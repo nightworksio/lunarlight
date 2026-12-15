@@ -286,7 +286,7 @@ impl Target {
 /// The Discord nonce of `key`: the key where Discord takes it as one, and
 /// the first hexadecimal digits of a SHA-256 of it, drawn under
 /// [`NONCE_KEY`], where it is longer.
-fn nonce(key: &IdempotencyKey) -> String {
+pub(crate) fn nonce(key: &IdempotencyKey) -> String {
     let key = key.as_str();
     if key.chars().count() <= MOST_DISCORD_NONCE_CHARS {
         return key.to_owned();

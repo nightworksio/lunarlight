@@ -67,7 +67,7 @@ pub(crate) struct Text {
 
 impl Text {
     /// The text `message` is, pinging no one.
-    fn of(message: &Message) -> Self {
+    pub(crate) fn of(message: &Message) -> Self {
         Self {
             message: message.clone(),
             mentions: Vec::new(),
@@ -106,7 +106,7 @@ impl Text {
     }
 
     /// Its length as `measure` counts it, its HTML with it.
-    fn size(&self, measure: Measure) -> usize {
+    pub(crate) fn size(&self, measure: Measure) -> usize {
         self.message.size(measure)
     }
 
@@ -114,7 +114,7 @@ impl Text {
     /// its last character, or on a line of its own after a code block's
     /// closing fence, which no other character may follow; in the HTML
     /// inside its last paragraph, or as a paragraph of its own.
-    fn ended(&self) -> Self {
+    pub(crate) fn ended(&self) -> Self {
         let fenced = self
             .body()
             .lines()
