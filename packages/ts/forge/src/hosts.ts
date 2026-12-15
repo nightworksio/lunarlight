@@ -1,4 +1,124 @@
 // The API a forge's host answers at, the forge a host is, and whether an API is a server of its own
-// rather than the forge's public instance.
+// rather than the forge's public instance, as the Rust crate's `hosts` reads them.
+//
+// A person names a forge by the host its web pages are at, as a remote's URL or a link to an issue
+// does; a client asks the forge's API. These read one into the other, as each forge places its API:
+// the public instances at their own, a GHE.com tenant at `api.` before its host, and a server of its
+// own below its host, at `/api/v3` (GitHub Enterprise Server), `/api/v4` (GitLab) or `/api/v1`
+// (Forgejo).
 
-export {};
+import { Base } from '@nightworksio/lunarlight-http';
+
+import { ForgeError } from './error.ts';
+import { FORGES, type Forge, publicApi } from './forge.ts';
+
+/** The host of GitHub's public instance, github.com. */
+export const GITHUB_HOST = 'github.com';
+
+/** The host of GitLab's public instance, gitlab.com. */
+export const GITLAB_HOST = 'gitlab.com';
+
+/** The host of Codeberg, the public instance of Forgejo. */
+export const CODEBERG_HOST = 'codeberg.org';
+
+/**
+ * What the host of every GHE.com tenant ends with: GitHub's cloud for a company of its own,
+ * `<tenant>.ghe.com`, whose API is at `api.<tenant>.ghe.com`.
+ */
+export const GHE_COM = '.ghe.com';
+
+/** The host of `forge`'s public instance. */
+function publicHost(forge: Forge): string {
+    switch (forge) {
+        case 'github':
+            return GITHUB_HOST;
+        case 'gitlab':
+            return GITLAB_HOST;
+        case 'forgejo':
+            return CODEBERG_HOST;
+    }
+}
+
+/** The origin of `text` as a base, where it is one `plain` allows. */
+function originOf(text: string, plain: 'refused' | 'allowed'): string | undefined {
+    try {
+        return Base.new(text, plain).origin();
+    } catch {
+        // What is no base has no origin.
+        return undefined;
+    }
+}
+
+/**
+ * `host` as origins compare it, in lower case and without the port where it is `https`'s own,
+ * where it is a host alone, with any port: no scheme, path, query, fragment or login, which a URL
+ * would have and a host has not.
+ */
+function hostAlone(host: string): string | undefined {
+    if (/[/\\?#@]/u.test(host)) {
+        return undefined;
+    }
+    return originOf(`https://${host}`, 'refused')?.slice('https://'.length);
+}
+
+/** Whether `host`, as {@link hostAlone} gives it, is a GHE.com tenant's: a name of its own before {@link GHE_COM}. */
+function tenant(host: string): boolean {
+    return host.endsWith(GHE_COM) && host.length > GHE_COM.length;
+}
+
+/**
+ * The API `forge` answers at on the host `host`, where its web pages are: the public instance's own
+ * API for its host ({@link GITHUB_HOST}, {@link GITLAB_HOST} or {@link CODEBERG_HOST}); a GHE.com
+ * tenant's `https://api.<host>`; and a server of its own's `https://<host>/api/v3` on GitHub,
+ * `/api/v4` on GitLab and `/api/v1` on Forgejo. The host is read in lower case, and with no port
+ * where it names `https`'s own.
+ *
+ * @throws {ForgeError} `bad_url` where `host` is no host, with any port: a URL, a host with a path,
+ *   a query, a fragment or a login, or one no client reads as a host
+ */
+export function apiOf(forge: Forge, host: string): string {
+    const read = hostAlone(host);
+    if (read === undefined) {
+        throw new ForgeError('bad_url');
+    }
+    if (read === publicHost(forge)) {
+        return publicApi(forge);
+    }
+    switch (forge) {
+        case 'github':
+            return tenant(read) ? `https://api.${read}` : `https://${read}/api/v3`;
+        case 'gitlab':
+            return `https://${read}/api/v4`;
+        case 'forgejo':
+            return `https://${read}/api/v1`;
+    }
+}
+
+/**
+ * The forge whose web pages are at `host`, where it is known by its host alone: a public
+ * instance's, and GitHub for a GHE.com tenant's. Nothing for any other host, whose forge only its
+ * owner can say, nor for what is no host.
+ */
+export function forgeOf(host: string): Forge | undefined {
+    const read = hostAlone(host);
+    if (read === undefined) {
+        return undefined;
+    }
+    return tenant(read) ? 'github' : FORGES.find((forge) => publicHost(forge) === read);
+}
+
+/**
+ * Whether the API at `api` is a server of `forge`'s own, run by whoever runs it, rather than the
+ * forge's public instance or, on GitHub, a GHE.com tenant, which GitHub runs: what a caller tells
+ * apart where a server may lag the public instance, as GitHub Enterprise Server does. It is told by
+ * the API's origin, so a path, a `/` at its end or a case of its host does not change it; what is
+ * no API's URL is no server.
+ */
+export function isServer(forge: Forge, api: string): boolean {
+    const origin = originOf(api, 'allowed');
+    if (origin === undefined || origin === originOf(publicApi(forge), 'refused')) {
+        return false;
+    }
+    const host = origin.slice(origin.indexOf('://') + 3);
+    return !(forge === 'github' && host.startsWith('api.') && tenant(host.slice('api.'.length)));
+}

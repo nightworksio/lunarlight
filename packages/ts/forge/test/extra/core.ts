@@ -24,6 +24,10 @@ import {
     type Repository,
     type Tag,
     Validators,
+    apiOf,
+    forgeNamed,
+    forgeOf,
+    isServer,
 } from '../../src/index.ts';
 import type { Calls } from '../calls.ts';
 import { time } from '../item.ts';
@@ -210,10 +214,25 @@ export const core: Calls = {
 };
 
 /**
- * What a `host/…` case finds: the forge, the API and whether it is a server of its own, each `null`
- * where the input does not ask it.
+ * What a `host/…` case finds: the forge `host` is, where the input names a host alone; the API
+ * `forge` answers at on `host`, where it names both; or whether `api` is a server of `forge`'s own,
+ * where it names those. Each is `null` where the input does not ask it, the forge also where the
+ * host is of no forge known.
  */
-export const host: (input: Fields) => unknown = () => ({ forge: null, api: null, server: null });
+export function host(input: Fields): unknown {
+    const forge = input['forge'] === undefined ? undefined : forgeNamed(text(input['forge']));
+    const [named, api] = [input['host'], input['api']];
+    if (forge === undefined && named !== undefined && api === undefined) {
+        return { forge: forgeOf(text(named)) ?? null, api: null, server: null };
+    }
+    if (forge !== undefined && named !== undefined && api === undefined) {
+        return { forge: null, api: apiOf(forge, text(named)), server: null };
+    }
+    if (forge !== undefined && named === undefined && api !== undefined) {
+        return { forge: null, api: null, server: isServer(forge, text(api)) };
+    }
+    throw new TypeError('a host case names a host, a forge and a host, or a forge and an API');
+}
 
 /**
  * The answer `status` with `headers` and `body`, read within `most` bytes where the case names them;
