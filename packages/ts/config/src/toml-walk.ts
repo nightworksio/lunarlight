@@ -108,12 +108,13 @@ export class Document {
         }
         if (held.shape === 'table') {
             const entries: [string, TomlValue][] = [];
-            for (const member of this.members(index)) {
+            // Each member is held by its key, in the order the file first names it.
+            for (const [key, member] of this.tableAt(index).keys) {
                 const value = this.valueOf(text, member, depth + 1);
                 if (value === undefined) {
                     return undefined;
                 }
-                entries.push([this.node(member).key ?? '', value]);
+                entries.push([key, value]);
             }
             return TomlValue.table(entries);
         }
@@ -196,17 +197,17 @@ export class Document {
      */
     runs(index: number): [number, number][] {
         const runs: [number, number][] = [];
-        let open = false;
+        // The run the last section went into, while the sections that follow it are within too.
+        let open: [number, number] | undefined;
         for (const section of this.sections) {
             const table = this.tableAt(section);
-            const run = runs.at(-1);
             if (!this.within(section, index)) {
-                open = false;
-            } else if (open && run !== undefined) {
-                run[1] = table.last;
+                open = undefined;
+            } else if (open === undefined) {
+                open = [table.header ?? table.last, table.last];
+                runs.push(open);
             } else {
-                runs.push([table.header ?? table.last, table.last]);
-                open = true;
+                open[1] = table.last;
             }
         }
         return runs;

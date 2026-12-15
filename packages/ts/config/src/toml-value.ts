@@ -122,12 +122,11 @@ export class TomlValue {
      * list is an array.
      */
     sectioned(): boolean {
+        // Only a list holds items.
         const items = this.items();
         return (
             this.kind === 'table' ||
-            (this.kind === 'list' &&
-                items.length > 0 &&
-                items.every((item) => item.kind === 'table'))
+            (items.length > 0 && items.every((item) => item.kind === 'table'))
         );
     }
 

@@ -417,18 +417,16 @@ export class Toml {
         if (!text.slice(held.value[0], start).includes('\n')) {
             return this.#spliced([end, end], `, ${written}`);
         }
-        const indent = indentAt(text, text.lastIndexOf('\n', start - 1) + 1);
+        // The last item's first character is never a line end, so the search may start on it.
+        const indent = indentAt(text, text.lastIndexOf('\n', start) + 1);
         const ending = lineEnd(text);
         // Where the last item's line holds nothing after it but a `,` and a comment, the new item is
         // a line of its own after that line, and the comment stays with the item it is about. A `,`
         // after the last item follows the new one, as the author ends the array's items.
-        const after = text.slice(end);
-        const rest = (after.split('\n')[0] ?? '').replace(/\r$/u, '');
-        const spaced = rest.replace(/^[ \t]*/u, '');
-        const comma = spaced.startsWith(',');
-        const tail = comma ? spaced.slice(1).replace(/^[ \t]*/u, '') : spaced;
-        if (after.includes('\n') && (tail === '' || tail.startsWith('#'))) {
-            const next = text.indexOf('\n', end + rest.length) + 1;
+        const line = /^[ \t]*(,?)[ \t]*(?:#[^\r\n]*)?\r?\n/u.exec(text.slice(end));
+        if (line !== null) {
+            const comma = line[1] === ',';
+            const next = end + line[0].length;
             return (
                 text.slice(0, end) +
                 (comma ? '' : ',') +
@@ -592,18 +590,19 @@ export class Toml {
     #ordered(source: number, item: boolean): [number, number][] {
         const runs = this.#document.runs(source);
         const { header, last } = this.#document.tableAt(source);
-        if (!item || header === undefined || runs[0]?.[0] === header) {
+        if (!item || header === undefined) {
             return runs;
         }
-        const ordered: [number, number][] = [[header, last]];
-        for (const [start, end] of runs) {
-            if (start <= header && header < end) {
-                ordered.push([start, header], [last, end]);
-            } else {
-                ordered.push([start, end]);
-            }
-        }
-        return ordered.filter(([start, end]) => start < end);
+        // Each run is what comes before the item's own section and what follows it. A run that does
+        // not hold it is one of the two whole, and the other ends before it starts, which takes
+        // nothing.
+        return [
+            [header, last],
+            ...runs.flatMap(([start, end]): [number, number][] => [
+                [start, Math.min(end, header)],
+                [Math.max(start, last), end],
+            ]),
+        ];
     }
 
     /** The table `path` names, the file's own for the empty path. @throws {ConfigError} why it names none */
@@ -640,7 +639,8 @@ export class Toml {
     /**
      * Writes `value` at the node `index`, which `path` names: over its value, into a table where it
      * is a table, or in place of a table, which is taken out and the key added again. An item of an
-     * array of tables can be nothing but a table.
+     * array of tables can be nothing but a table. An inline table cleared and given each key is
+     * written in braces as the value is written whole.
      */
     #written(index: number, path: readonly string[], value: TomlValue): void {
         const document = this.#document;
@@ -649,7 +649,7 @@ export class Toml {
         }
         const held = document.node(index);
         const how = held.table?.how;
-        if (how !== undefined && how !== 'inline' && value.kind === 'table') {
+        if (how !== undefined && value.kind === 'table') {
             const filled = Toml.read(this.#text, this.#limits);
             filled.clear(path);
             for (const [key, item] of value.entries()) {
