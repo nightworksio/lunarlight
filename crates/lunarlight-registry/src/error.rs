@@ -223,10 +223,7 @@ impl Error {
     /// the request asked for where an egress policy reads less.
     #[must_use]
     pub const fn most(&self) -> Option<usize> {
-        match self.long {
-            Some(long) => long.most(),
-            None => None,
-        }
+        TooLong::most_of(self.long)
     }
 
     /// What the registry said of a refusal, with anything that reads as a
