@@ -348,6 +348,9 @@ pub const ALLOWS: &[Allows<Layer>] = &[
             // The `http` crate's request and response, which `http` hands
             // a server built on it through as, behind its `http` feature.
             "http",
+            // HMAC over SHA-1 and SHA-2, which `crypto` computes in place
+            // for a caller with no runtime to sign through.
+            "hmac",
             "jiff",
             "pbkdf2",
             "quick-xml",
