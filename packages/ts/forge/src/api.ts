@@ -10,6 +10,7 @@ import {
     httpRequest,
     isSegmentValue,
 } from '@nightworksio/lunarlight-http';
+import type { Json } from '@nightworksio/lunarlight-json';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
 import {
@@ -33,9 +34,10 @@ import {
     publicApi,
 } from './forge.ts';
 import type { Create } from './flow.ts';
+import type { Listing } from './listing.ts';
 import { MOST_GITLAB_NAMES, MOST_NUMBER, MOST_PATH, escaped } from './names.ts';
 import { type Owner, organization, user } from './owner.ts';
-import { type Querying, type Variables, querying } from './query.ts';
+import { type Querying, type Variables, connection, querying } from './query.ts';
 import { Repository } from './repository.ts';
 
 /** The JSON the forges other than GitHub answer in, and every body is sent as. */
@@ -219,6 +221,25 @@ export class Api {
      */
     graphqlMutation(query: string, variables: Variables): Querying {
         return querying(this, query, variables, false);
+    }
+
+    /**
+     * The listing of a connection a caller's `query` asks for, at the path `at` of the fields of its
+     * data, such as `['repository', 'issues']`, read page by page as the package reads its own:
+     * each page asked with `variables`, `$first` the items a page holds, as `graphqlFirst` holds
+     * it, and `$after` the cursor the page before ended at, `null` on the first. The query declares
+     * both and asks the connection for its `nodes` and its `pageInfo { hasNextPage endCursor }`,
+     * and may ask its `totalCount`. Each node is listed as it was answered.
+     *
+     * The listing finds nothing where the first answer names no such connection, as where a field
+     * on the path is `null`, or GitHub says the thing it asks of is not there; and is `missing`
+     * where a later answer does, so the pages read before it are not taken for all of it.
+     *
+     * @throws {ForgeError} `bad_name` where `at` is empty or names an empty field, or `variables`
+     *   is no object, which `$first` and `$after` are set in
+     */
+    connection(query: string, variables: Variables, at: readonly string[]): Listing<Json> {
+        return connection(this, query, variables, at);
     }
 
     /** The limits it is read within. */

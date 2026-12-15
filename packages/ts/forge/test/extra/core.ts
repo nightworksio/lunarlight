@@ -240,9 +240,19 @@ function query(asked: Repository, value: unknown): Flow<unknown> {
     });
 }
 
+/** The listing of the connection `value` names, each node written as it was answered. */
+function connect(asked: Repository, value: unknown): Flow<unknown> {
+    const read = fields(value, ['query', 'variables', 'at']);
+    const at = list(read['at']).map(text);
+    const listing = asked.api().connection(text(read['query']), read['variables'] as Variables, at);
+    return writing(listing, (found: Listed<Json> | undefined) =>
+        found === undefined ? null : { found: found.items().map(plain), whole: found.whole() },
+    );
+}
+
 /** The calls of the core past those `answer.ts` names, the flow each makes, and what it finds. */
 export const core: Calls = {
-    calls: ['relisted', 'dated', 'counted', 'graphql'],
+    calls: ['relisted', 'dated', 'counted', 'graphql', 'connection'],
     flow: (asked, name, value) => {
         switch (name) {
             case 'relisted':
@@ -253,6 +263,8 @@ export const core: Calls = {
                 return count(asked, value);
             case 'graphql':
                 return query(asked, value);
+            case 'connection':
+                return connect(asked, value);
             default:
                 throw new TypeError('the core names no such call');
         }

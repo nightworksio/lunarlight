@@ -352,3 +352,107 @@ describe("a caller's GraphQL query", () => {
         );
     });
 });
+
+describe("a caller's GraphQL connection", () => {
+    /** The page of `nodes` of the connection at `repository.issues`, a next one after `after`. */
+    const issues = (nodes: string, after?: string): HttpResponse => {
+        const info =
+            after === undefined
+                ? '{"hasNextPage": false, "endCursor": null}'
+                : `{"hasNextPage": true, "endCursor": "${after}"}`;
+        const body = `{"data": {"repository": {"issues": {"nodes": ${nodes}, "pageInfo": ${info}, "totalCount": 3}}}}`;
+        return { status: 200, headers: [], body };
+    };
+    const at = ['repository', 'issues'];
+
+    test('is read page by page by its cursor', () => {
+        const api = Api.github().limits(new Limits().page(2));
+        const listing = api.connection('q', { a: 1 }, at);
+        const first = listing.start();
+        expect([first.repeatable, first.body]).toEqual([
+            true,
+            '{"query":"q","variables":{"a":1,"after":null,"first":2}}',
+        ]);
+        const second = listing.answer(issues('[{"n": 1}, {"n": 2}]', 'Mg'));
+        expect(second.act === 'send' ? second.request.body : undefined).toBe(
+            '{"query":"q","variables":{"a":1,"after":"Mg","first":2}}',
+        );
+        const last = listing.answer(issues('[{"n": 3}]'));
+        const found = last.act === 'done' ? last.found : undefined;
+        expect(
+            found
+                ?.items()
+                .map((node) => (node instanceof JsonObject ? node.members().length : node)),
+        ).toEqual([1, 1, 1]);
+        expect([found?.whole(), found?.total()]).toEqual([true, 3]);
+    });
+
+    test('not there is nothing first and missing later', () => {
+        const api = Api.github();
+        const gone = api.connection('q', {}, at);
+        gone.start();
+        expect(
+            gone.answer({ status: 200, headers: [], body: '{"data": {"repository": null}}' }),
+        ).toEqual({
+            act: 'done',
+            found: undefined,
+        });
+        const hidden = api.connection('q', {}, at);
+        hidden.start();
+        const notFound =
+            '{"data": {"repository": null}, "errors": [{"type": "NOT_FOUND", "path": ["repository"], "message": "gone"}]}';
+        expect(hidden.answer({ status: 200, headers: [], body: notFound })).toEqual({
+            act: 'done',
+            found: undefined,
+        });
+        const odd = api.connection('q', {}, at);
+        odd.start();
+        expect(
+            odd.answer({ status: 200, headers: [], body: '{"data": {"repository": 7}}' }),
+        ).toEqual({
+            act: 'done',
+            found: undefined,
+        });
+        const later = api.connection('q', {}, at);
+        later.start();
+        later.answer(issues('[]', 'x'));
+        expect(
+            kindOf(() =>
+                later.answer({ status: 200, headers: [], body: '{"data": {"repository": {}}}' }),
+            ),
+        ).toBe('missing');
+    });
+
+    test('what is no connection is refused', () => {
+        const api = Api.github();
+        expect(
+            kindOf(() => api.connection('q', [] as unknown as Record<string, never>, ['a'])),
+        ).toBe('bad_name');
+        expect(kindOf(() => api.connection('q', {}, []))).toBe('bad_name');
+        expect(kindOf(() => api.connection('q', {}, ['a', '']))).toBe('bad_name');
+        for (const body of [
+            '{"data": {"a": 1}}',
+            '{"data": {"a": {"nodes": []}}}',
+            '{"data": {"a": {"nodes": [], "pageInfo": {"hasNextPage": true, "endCursor": null}}}}',
+            '{"data": {"a": {"nodes": [], "nodes": []}}}',
+            '{"data": {"a": {"nodes": [1e400], "pageInfo": {"hasNextPage": false}}}}',
+        ]) {
+            const listing = api.connection('q', {}, ['a']);
+            listing.start();
+            expect(kindOf(() => listing.answer({ status: 200, headers: [], body }))).toBe(
+                'malformed',
+            );
+        }
+        const declined = api.connection('q', {}, ['a']);
+        declined.start();
+        expect(
+            kindOf(() =>
+                declined.answer({
+                    status: 200,
+                    headers: [],
+                    body: '{"data": null, "errors": [{"message": "no"}]}',
+                }),
+            ),
+        ).toBe('declined');
+    });
+});

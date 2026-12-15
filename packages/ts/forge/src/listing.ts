@@ -108,6 +108,8 @@ export interface Graphed<T> {
     readonly after: string | undefined;
     /** How many the whole connection holds, where the page says, as its `totalCount` does. */
     readonly total?: number | undefined;
+    /** The items it lists, where they are not weighed, as a caller's connection's are not. */
+    readonly items?: readonly T[] | undefined;
 }
 
 /**
@@ -122,6 +124,8 @@ export interface Graph<T> {
     readonly variables: Members;
     readonly read: (forge: Forge, response: HttpResponse) => Graphed<T> | undefined;
     readonly polled?: boolean;
+    /** Whether each page may be asked again where it failed in a way that may pass. */
+    readonly repeatable?: boolean;
 }
 
 /**
@@ -475,7 +479,7 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
             this.#counted(graphed.total);
             const end: Read<T>['end'] =
                 graphed.after === undefined ? 'last' : { after: graphed.after };
-            const items = weighing ? [] : present(weighed);
+            const items = graphed.items ?? (weighing ? [] : present(weighed));
             return { items, weighed, listed: weighed.length, end };
         }
         if (this.onFirst() && response.status === 404) {
@@ -632,7 +636,11 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
         if (typeof read === 'function') {
             return this.#api.request('GET', url);
         }
-        return graphqlRequest(this.#api, read.query, { ...read.variables, after: after ?? null });
+        const request = graphqlRequest(this.#api, read.query, {
+            ...read.variables,
+            after: after ?? null,
+        });
+        return read.repeatable === true ? { ...request, repeatable: true } : request;
     }
 
     /** The same listing, its first page at `first`, and none of its pages read. */

@@ -10,6 +10,7 @@
 // `GRAPHQL_MOST_FIRST` items of a connection and `GRAPHQL_MOST_NODES` nodes in all, and one that
 // asks `GRAPHQL_RATE_LIMIT_FIELD` beside its fields is told what it cost and what is left.
 
+import { isList } from '@nightworksio/lunarlight-bytes';
 import {
     type Flow,
     type HttpRequest,
@@ -32,9 +33,28 @@ import type { Api } from './api.ts';
 import type { Members } from './body.ts';
 import { compact } from './compact.ts';
 import type { Forge } from './forge.ts';
-import { GRAPHQL_RATE_LIMITED, graphqlRequest, kindOf, limited } from './graphql.ts';
+import { ForgeError } from './error.ts';
+import {
+    GRAPHQL_RATE_LIMITED,
+    connectionIn,
+    found,
+    graphqlRequest,
+    kindOf,
+    limited,
+} from './graphql.ts';
+import { type Graphed, Listing } from './listing.ts';
 import type { Moment } from './moment.ts';
-import { at, listed, malformed, maybeNumber, members, number, text, textIn } from './read.ts';
+import {
+    at,
+    lastIn,
+    listed,
+    malformed,
+    maybeNumber,
+    members,
+    number,
+    text,
+    textIn,
+} from './read.ts';
 
 /**
  * The variables of a query, by their names: each a text, a number, a bool, `null`, or a list or an
@@ -81,6 +101,75 @@ export function querying(
 ): Querying {
     const request = graphqlRequest(api, query, variables);
     return new Querying(api.forge(), repeatable ? { ...request, repeatable } : request);
+}
+
+/**
+ * The listing of the connection at the path `at` of the fields of the data a caller's `query`
+ * answers, each page asked with `variables`, `$first` and `$after`, as `Api.connection` says.
+ *
+ * @internal
+ * @throws {ForgeError} `bad_name` where `at` is empty or names an empty field, or `variables` is no
+ *   object
+ */
+export function connection(
+    api: Api,
+    query: string,
+    variables: Variables,
+    at: readonly string[],
+): Listing<Json> {
+    if (isList(variables) || at.length === 0 || at.includes('')) {
+        throw new ForgeError('bad_name');
+    }
+    const first = graphqlFirst(api.readWithin().pageOn(api.forge()));
+    return Listing.graphed(api, {
+        query,
+        variables: { ...variables, first, after: null },
+        read: (forge, response) => connected(forge, response, at),
+        repeatable: true,
+    });
+}
+
+/**
+ * The page of the connection at the path `at` of the data `forge` answered in `response`, or none
+ * where the answer names no such connection: a field on the path is not there or `null`, or GitHub
+ * says what the query asks of is not there.
+ *
+ * @throws {ForgeError} as any answer is refused, and as a listing's GraphQL answer is where it lists
+ *   other errors; `malformed` where it is no GraphQL answer, an object of a key more than once
+ *   among them, or what is at `at` is no connection
+ */
+function connected(
+    forge: Forge,
+    response: HttpResponse,
+    at: readonly string[],
+): Graphed<Json> | undefined {
+    const document = unique(checked(forge, response));
+    const data = found(forge, response, (node) => node);
+    if (data === undefined) {
+        return undefined;
+    }
+    finite(data);
+    let node = data;
+    let value = (document.value() as JsonObject).member('data');
+    for (const field of at) {
+        const below = node.kind === 'object' ? lastIn(node, field) : undefined;
+        if (below === undefined || below.kind === 'null') {
+            return undefined;
+        }
+        node = below;
+        value = (value as JsonObject).member(field);
+    }
+    const page = connectionIn(node, () => undefined);
+    if (page.next && page.cursor === undefined) {
+        throw malformed();
+    }
+    const nodes = (value as JsonObject).member('nodes') as readonly Json[];
+    return {
+        weighed: [],
+        after: page.next ? page.cursor : undefined,
+        total: page.total,
+        items: nodes,
+    };
 }
 
 /**
@@ -261,14 +350,7 @@ const DEPTH = 127;
 
 /** What `forge` answered a query in `response`, as {@link Querying} reads it. */
 function answered(forge: Forge, response: HttpResponse): Answered {
-    const body = checked(forge, response);
-    let document: Document;
-    try {
-        document = parseUnique(body, new Limits().bytes(Number.MAX_SAFE_INTEGER).depth(DEPTH));
-    } catch {
-        // A `JsonError`, which is all `parseUnique` throws.
-        throw malformed();
-    }
+    const document = unique(checked(forge, response));
     const envelope = members(document.root());
     const given = envelope.get('data');
     const data = given === undefined || given.kind === 'null' ? undefined : given;
@@ -294,6 +376,16 @@ function answered(forge: Forge, response: HttpResponse): Answered {
         throw limitedInBody(response, said);
     }
     throw declined(response.status, said);
+}
+
+/** `body` read whole, refused as `malformed` where it is no JSON or an object has a key twice. */
+function unique(body: string): Document {
+    try {
+        return parseUnique(body, new Limits().bytes(Number.MAX_SAFE_INTEGER).depth(DEPTH));
+    } catch {
+        // A `JsonError`, which is all `parseUnique` throws.
+        throw malformed();
+    }
 }
 
 /**
