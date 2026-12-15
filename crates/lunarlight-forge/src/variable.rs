@@ -118,8 +118,8 @@ const TAKEN: &str = "has already been taken";
 /// The flow that makes something that must not be there yet, a variable,
 /// and reads only whether the forge did: refused as a
 /// [`Kind::Conflict`] where it is there, which GitHub and Forgejo answer
-/// with `409` and GitLab with a `400` that says its key [`TAKEN`]; and as
-/// an [`Acting`] is otherwise.
+/// with `409` and GitLab with a `400` that says its key `has already been
+/// taken`; and as an [`Acting`] is otherwise.
 ///
 /// Its request is not said to be repeatable: sent again after it was
 /// made, it is refused.
