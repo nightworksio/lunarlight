@@ -7,6 +7,15 @@
 //! [`Workspace::read_every`] reads the root's and each one the table lists
 //! as one set of packages, so a rule cannot tell which lockfile a crate is
 //! under, and [`unlisted`] names a workspace on disk the table leaves out.
+//!
+//! What a package reaches is read from the one graph `cargo metadata`
+//! resolves for the whole workspace, where a feature one crate turns on is
+//! on for every crate that shares the dependency. That union holds each
+//! crate to what any of them asks for, which is the stricter reading.
+//! [`Workspace::alone`] reads instead what each crate reaches when it is
+//! built on its own, as an application takes it: a workspace whose binary
+//! turns on a runtime feature of a dependency its core crates share opts in
+//! there, so the rules judge each crate by its own manifest.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsStr;
@@ -96,6 +105,13 @@ pub struct Workspace {
 pub enum ReadError {
     /// `cargo metadata` did not answer.
     Metadata(cargo_metadata::Error),
+    /// `cargo tree` did not answer for one package, built alone.
+    Tree {
+        /// The package.
+        package: String,
+        /// What cargo said.
+        said: String,
+    },
     /// A file or directory the rules read could not be read.
     Io {
         /// What was being read.
@@ -109,6 +125,9 @@ impl fmt::Display for ReadError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Metadata(error) => write!(f, "cargo metadata did not answer: {error}"),
+            Self::Tree { package, said } => {
+                write!(f, "cargo tree did not answer for {package}: {said}")
+            }
             Self::Io { path, source } => {
                 write!(f, "{} could not be read: {source}", path.display())
             }
@@ -241,6 +260,39 @@ impl Workspace {
         }
     }
 
+    /// The workspace with what each package reaches read as it is when the
+    /// package is built alone, with its default features, rather than from
+    /// the graph of the whole workspace.
+    ///
+    /// Cargo turns a dependency's features on for the whole workspace at
+    /// once, so a feature that a binary asks of a dependency is on for each
+    /// core crate that shares it, and the union charges the binary's
+    /// runtime to them. Built alone, a crate has only what its own manifest
+    /// asks for, which is what an application that takes that crate gets.
+    /// The union is a superset of each crate's own reach, so a workspace
+    /// whose crates turn on nothing for each other gains nothing by this,
+    /// and Lunarlight's own rules read the union.
+    ///
+    /// It asks `cargo tree` once for each package, over its normal
+    /// dependencies on every target, against the committed lockfile. A
+    /// package of a workspace that commits no lockfile keeps the empty
+    /// reach it was read with.
+    ///
+    /// # Errors
+    ///
+    /// [`ReadError::Tree`] when `cargo tree` fails for a package, which it
+    /// does when a lockfile is behind its manifests, and [`ReadError::Io`]
+    /// when cargo cannot be started.
+    pub fn alone(mut self) -> Result<Self, ReadError> {
+        for package in &mut self.packages {
+            let manifest = package.workspace.join("Cargo.toml");
+            if package.workspace.join("Cargo.lock").is_file() {
+                package.reaches = tree(&manifest, &package.name)?;
+            }
+        }
+        Ok(self)
+    }
+
     /// The core crates of `table` that declare `feature`, in the
     /// workspace's order.
     ///
@@ -353,6 +405,60 @@ fn reaches(
     found
 }
 
+/// What `name`, a member of the workspace of `manifest`, reaches when it is
+/// built alone, as `cargo tree` resolves it.
+fn tree(manifest: &Path, name: &str) -> Result<BTreeMap<String, Vec<String>>, ReadError> {
+    let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
+    let output = std::process::Command::new(cargo)
+        .arg("tree")
+        .arg("--manifest-path")
+        .arg(manifest)
+        .args(["--locked", "--package", name, "--edges", "normal"])
+        .args(["--target", "all", "--prefix", "depth", "--format", "{p}"])
+        .output()
+        .map_err(|source| ReadError::Io {
+            path: manifest.to_path_buf(),
+            source,
+        })?;
+    if !output.status.success() {
+        return Err(ReadError::Tree {
+            package: name.to_owned(),
+            said: String::from_utf8_lossy(&output.stderr).trim().to_owned(),
+        });
+    }
+    Ok(reaches_in_tree(&String::from_utf8_lossy(&output.stdout)))
+}
+
+/// Every package a tree printed with its depth before each line reaches,
+/// each with the chain that first leads to it.
+///
+/// A line is the depth and then the package, its name first: `0app v0.1.0
+/// (/path)`, `1lib v0.1.0 (/path)`. A crate's name cannot start with a
+/// digit, so the depth ends where the name starts. The root, at depth 0,
+/// reaches itself only through a cycle, which cargo does not resolve, so it
+/// is not one of the packages it reaches.
+fn reaches_in_tree(printed: &str) -> BTreeMap<String, Vec<String>> {
+    let mut found = BTreeMap::new();
+    let mut path: Vec<String> = Vec::new();
+    for line in printed.lines() {
+        let named = line.trim_start_matches(|c: char| c.is_ascii_digit());
+        let depth = line.strip_suffix(named).map(str::parse::<usize>);
+        let (Some(Ok(depth)), Some(name)) = (depth, named.split_whitespace().next()) else {
+            continue;
+        };
+        path.truncate(depth);
+        path.push(name.to_owned());
+        if let Some(chain) = path.get(1..)
+            && !chain.is_empty()
+        {
+            found
+                .entry(name.to_owned())
+                .or_insert_with(|| chain.to_vec());
+        }
+    }
+    found
+}
+
 /// The directories that hold nothing of the repository's own: what a build
 /// writes, and what a package manager fetches.
 pub(crate) const NOT_OURS: &[&str] = &["target", "dist", "node_modules", "vendor"];
@@ -460,7 +566,7 @@ pub(crate) fn entries(directory: &Path) -> Result<Vec<PathBuf>, ReadError> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Kind, Package, Workspace, inherits_lints, opens_workspace};
+    use super::{Kind, Package, Workspace, inherits_lints, opens_workspace, reaches_in_tree};
     use crate::table::TABLE;
 
     #[test]
@@ -494,6 +600,35 @@ mod tests {
             ["lunarlight-http"]
         );
         assert_eq!(workspace.core_with_feature(&TABLE, "json").len(), 0);
+    }
+
+    #[test]
+    fn a_printed_tree_reaches_each_package_by_the_chain_first_printed() {
+        let printed = "0app v0.1.0 (/w/app)\n1lib v0.1.0 (/w/lib)\n2deep v1.0.0\n3leaf v1.0.0\n1derive v1.0.0 (proc-macro)\n2deep v1.0.0 (*)\n\n1other v2.0.0\n";
+        let found = reaches_in_tree(printed);
+        let chain = |name: &str| found.get(name).map(|chain| chain.join(" -> "));
+        assert_eq!(chain("lib").as_deref(), Some("lib"));
+        assert_eq!(chain("deep").as_deref(), Some("lib -> deep"));
+        assert_eq!(chain("leaf").as_deref(), Some("lib -> deep -> leaf"));
+        assert_eq!(chain("derive").as_deref(), Some("derive"));
+        assert_eq!(
+            chain("other").as_deref(),
+            Some("other"),
+            "a blank line is passed over"
+        );
+        assert!(
+            !found.contains_key("app"),
+            "the root is not what it reaches"
+        );
+        assert_eq!(found.len(), 5);
+        assert!(
+            reaches_in_tree("app v0.1.0\n").is_empty(),
+            "a line with no depth is passed over"
+        );
+        assert!(
+            reaches_in_tree("0\n").is_empty(),
+            "a line with no package is passed over"
+        );
     }
 
     #[test]

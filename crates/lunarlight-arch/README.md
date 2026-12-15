@@ -146,6 +146,14 @@ What each field of a row and of the table means is written on it, in
   `Table::workspaces` and reads them all with `Workspace::read_every`, so
   their crates are rows like any other. `workspace::unlisted` names a
   workspace on disk the list leaves out.
+- What a crate reaches, which the runtime rule reads, comes from the graph
+  cargo resolves for the whole workspace, where a feature one crate turns
+  on is on for every crate that shares the dependency. A workspace whose
+  binary turns on a runtime feature of a dependency its core crates share
+  reads `Workspace::read(&root)?.alone()?` instead, which asks
+  `cargo tree` what each crate reaches when it is built alone, with its
+  default features, as an application that takes the crate gets it. The
+  union holds more, so a workspace without such a feature keeps it.
 - A row with `stops_allowed` is a fuzz harness: it keeps every source rule
   but the ban on `unwrap`, `expect`, `panic!` and `todo!`.
 - A crate is tooling by its role, whatever layer its row gives it: it names

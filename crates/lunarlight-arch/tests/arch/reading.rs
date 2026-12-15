@@ -8,7 +8,8 @@ use std::path::Path;
 use lunarlight_arch::table::TABLE;
 use lunarlight_arch::workspace::Kind;
 use lunarlight_arch::{
-    ReadError, Table, Workspace, manifests, source, vectors, versions, workspace,
+    Reach, ReadError, Role, Row, Table, Workspace, graph, manifests, source, vectors, versions,
+    workspace,
 };
 
 /// A directory of this test's own, removed when the test ends however it
@@ -121,6 +122,96 @@ fn a_workspace_is_read_with_each_kind_of_dependency_and_what_it_reaches() {
     assert!(app.publishable, "no list of registries is every registry");
     assert!(package(&workspace, "lib").publishable);
     assert!(!package(&workspace, "tested").publishable);
+}
+
+/// A table whose one core crate, `model`, may reach no `runtime`, which
+/// `shared` turns on for whoever asks.
+const RUNTIMES: Table<u8> = Table {
+    rows: &[
+        Row::new("runtime", 0, Role::Host),
+        Row::new("shared", 1, Role::Host),
+        Row::new("model", 2, Role::Core),
+        Row::new("binary", 3, Role::Host),
+    ],
+    runtimes: &[Reach {
+        name: "runtime",
+        what: "an async runtime",
+    }],
+    ..listing(&[])
+};
+
+#[test]
+fn a_crate_built_alone_reaches_only_what_its_own_manifest_turns_on() {
+    let scratch = Scratch::new("alone");
+    scratch.write("Cargo.toml", WORKSPACE);
+    scratch.member(
+        "model",
+        "[dependencies]\nshared = { path = \"../shared\" }\n",
+    );
+    scratch.member(
+        "binary",
+        "[dependencies]\nshared = { path = \"../shared\", features = [\"run\"] }\n",
+    );
+    scratch.member(
+        "shared",
+        "[dependencies]\nruntime = { path = \"../runtime\", optional = true }\n\n[features]\nrun = [\"dep:runtime\"]\n",
+    );
+    scratch.member("runtime", "");
+    for name in ["model", "binary", "shared", "runtime"] {
+        scratch.write(&format!("crates/{name}/src/lib.rs"), ROOT);
+    }
+    scratch.lock();
+
+    let union = Workspace::read(&scratch.0).expect("the workspace is read");
+    let alone = union.clone().alone().expect("each crate is read alone");
+    let chain = |workspace: &Workspace, name: &str| {
+        package(workspace, name).reaches.get("runtime").cloned()
+    };
+    assert_eq!(
+        chain(&union, "model"),
+        Some(vec!["shared".to_owned(), "runtime".to_owned()]),
+        "in the union, the binary's feature is on for the core crate too"
+    );
+    assert_eq!(
+        chain(&alone, "model"),
+        None,
+        "alone, the core crate asks for none"
+    );
+    assert_eq!(
+        chain(&alone, "binary"),
+        Some(vec!["shared".to_owned(), "runtime".to_owned()])
+    );
+    let runtimes = |workspace: &Workspace| -> Vec<String> {
+        graph::violations(&RUNTIMES, workspace)
+            .iter()
+            .map(ToString::to_string)
+            .collect()
+    };
+    assert_eq!(
+        runtimes(&union),
+        [
+            "model is a core crate and reaches an async runtime through shared -> runtime; move that code into a runtime adapter"
+        ]
+    );
+    assert_eq!(runtimes(&alone), Vec::<String>::new());
+
+    scratch.member(
+        "binary",
+        "[dependencies]\nshared = { path = \"../shared\" }\nruntime = { path = \"../runtime\" }\n",
+    );
+    let error = union
+        .alone()
+        .expect_err("the lockfile does not name what the manifest does");
+    assert!(
+        matches!(error, ReadError::Tree { ref package, .. } if package == "binary"),
+        "{error}"
+    );
+    assert!(
+        error
+            .to_string()
+            .starts_with("cargo tree did not answer for binary: "),
+        "{error}"
+    );
 }
 
 #[test]

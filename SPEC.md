@@ -117,8 +117,12 @@ HTTP fixtures, and `doctor` reports.
    architecture test fails a core crate that reaches one of thirteen crates
    (runtimes, their executors and reactors, `async-trait`, `reqwest`,
    `hyper`) through its normal dependencies, as the committed lockfile
-   resolves them with default features, and one that names an outside crate
-   its layer's list leaves out. ADR-0001 names both lists.
+   resolves them with default features for the whole workspace at once, and
+   one that names an outside crate its layer's list leaves out. ADR-0001
+   names both lists. A workspace that takes the rules and whose binary
+   turns on a runtime feature its core crates share reads each crate's reach
+   as it is built alone instead (`Workspace::alone`); Lunarlight reads the
+   union, which holds each crate to what any of them turns on.
 3. **One async model.** Ports are plain traits whose methods return
    `impl Future<Output = …> + Send`, with no `async-trait`, so they serve
    Workers and Spin as well as tokio. A port is declared with `port!`, which

@@ -68,6 +68,13 @@
 //! the list in the table, and [`workspace::unlisted`] names one that the
 //! list leaves out.
 //!
+//! What a crate reaches is read from the graph cargo resolves for the
+//! whole workspace, where a feature one crate turns on is on for all of
+//! them. A workspace whose binary turns on a runtime feature of a
+//! dependency its core crates share opts in to [`Workspace::alone`], which
+//! reads what each crate reaches when it is built alone, as an application
+//! that takes the crate gets it.
+//!
 //! Every rule takes a [`Table`] and a [`Workspace`] and answers what it
 //! found; none prints. The facts live in the table, whose shape is in
 //! [`layout`]: Lunarlight's is [`table::TABLE`], and another workspace
