@@ -185,8 +185,12 @@ test('a text is held to its size before it is read', () => {
 test('each refusal says what, where and how much, without the file', () => {
     const cases: [string, () => unknown][] = [
         [
-            'the file is larger than is read, which is 1 bytes',
+            'the file is larger than is read, which is 1 byte',
             () => new Reading(new Limits().bytes(1)).read(Uint8Array.of(1, 2)),
+        ],
+        [
+            'the file is larger than is read, which is 2 bytes',
+            () => new Reading(new Limits().bytes(2)).read(Uint8Array.of(1, 2, 3)),
         ],
         [
             'line 2: a byte is not text in an encoding that is read, at byte 2',
@@ -194,12 +198,32 @@ test('each refusal says what, where and how much, without the file', () => {
         ],
         ['line 3: a quoted cell has no closing quote', () => new Reading().text('a\nb\n"c')],
         [
-            'the file has more rows than are read, which is 1 rows',
+            'the file has more rows than are read, which is 1 row',
             () => new Reading(new Limits().rows(1)).text('a\nb'),
         ],
         [
-            'the file has more rows than are read, which is 1 rows',
+            'the file has more rows than are read, which is 1 row',
             () => new Reading(new Limits().rows(1)).text('a\nb\nc'),
+        ],
+        [
+            'the file has more rows than are read, which is 2 rows',
+            () => new Reading(new Limits().rows(2)).text('a\nb\nc'),
+        ],
+        [
+            'line 1: a row has more cells than are read, which is 1 cell',
+            () => new Reading(new Limits().cells(1)).text('a,b'),
+        ],
+        [
+            'line 1: a row has more cells than are read, which is 2 cells',
+            () => new Reading(new Limits().cells(2)).text('a,b,c'),
+        ],
+        [
+            'the file has more cells than are read, which is 1 cell',
+            () => new Reading(new Limits().fileCells(1)).text('a\nb'),
+        ],
+        [
+            'line 1: a row is longer than is read, which is 1 byte',
+            () => new Reading(new Limits().rowBytes(1)).text('ab'),
         ],
         [
             'line 1: a row is longer than is read, which is 2 bytes',

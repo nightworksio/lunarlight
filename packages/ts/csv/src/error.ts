@@ -37,12 +37,21 @@ export function says(reason: Reason): string {
     return WORDS[reason];
 }
 
-/** What a limit a reason names counts, where it is not bytes. */
-const UNITS: Partial<Readonly<Record<Reason, string>>> = {
-    too_many_rows: 'rows',
-    too_many_cells: 'cells',
-    too_many_file_cells: 'cells',
+/** What a limit a reason names counts where it is not bytes, as one and as many: `1 row`, `2 rows`. */
+const UNITS: Partial<Readonly<Record<Reason, readonly [string, string]>>> = {
+    too_many_rows: ['row', 'rows'],
+    too_many_cells: ['cell', 'cells'],
+    too_many_file_cells: ['cell', 'cells'],
 };
+
+/** `, which is 1 row`, `, which is 2 rows`: the limit `kind` names, or nothing. */
+function limit(kind: Reason, most: number | undefined): string {
+    if (most === undefined) {
+        return '';
+    }
+    const [one, many] = UNITS[kind] ?? ['byte', 'bytes'];
+    return `, which is ${String(most)} ${most === 1 ? one : many}`;
+}
 
 /** Where a refusal is, and the limit it passed. */
 export interface Place {
@@ -72,12 +81,11 @@ export class CsvError extends Error {
     /** @internal */
     constructor(kind: Reason, place: Place = {}) {
         const { line, at, most } = place;
-        const unit = UNITS[kind] ?? 'bytes';
         super(
             (line === undefined ? '' : `line ${String(line)}: `) +
                 says(kind) +
                 (at === undefined ? '' : `, at byte ${String(at)}`) +
-                (most === undefined ? '' : `, which is ${String(most)} ${unit}`),
+                limit(kind, most),
         );
         this.kind = kind;
         this.line = line;
