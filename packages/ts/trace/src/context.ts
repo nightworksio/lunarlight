@@ -17,7 +17,7 @@ export const TRACESTATE = 'tracestate';
 export const MOST_MEMBERS = 32;
 
 /** The one version of `traceparent` W3C Trace Context writes, which is the one written here. */
-const VERSION = '00';
+const TRACEPARENT_VERSION = '00';
 
 /** The length of a `traceparent` of version `00`, and the least of any version. */
 const LENGTH = 55;
@@ -237,7 +237,7 @@ export class SpanContext {
      * Context's first level knows the one that says it is sampled.
      */
     traceparent(): string {
-        return `${VERSION}-${this.traceId.toString()}-${this.spanId.toString()}-0${this.flags()}`;
+        return `${TRACEPARENT_VERSION}-${this.traceId.toString()}-${this.spanId.toString()}-0${this.flags()}`;
     }
 
     /**
@@ -321,7 +321,7 @@ export function readTraceparent(text: string): SpanContext {
         throw new TraceparentError('forbidden_version');
     }
     if (read.length > LENGTH) {
-        if (version === VERSION) {
+        if (version === TRACEPARENT_VERSION) {
             throw new TraceparentError('trailing');
         }
         if (read[LENGTH] !== '-') {
