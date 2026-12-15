@@ -4,7 +4,9 @@
 //! as Markdown, holds no HTML and no link but to the web or to mail,
 //! whatever the HTML said. Of text that holds no tag, a reader of the
 //! Markdown finds the words the HTML says, so no `&` written in it reads as
-//! a reference the HTML did not hold, and none is shown escaped.
+//! a reference the HTML did not hold, and none is shown escaped. No form
+//! writes a carriage return or a NUL, which a browser shows as a space and
+//! as nothing, and Markdown reads as a line's end and as U+FFFD.
 
 #![no_main]
 
@@ -23,9 +25,12 @@ fuzz_target!(|data: &[u8]| {
             "{error:?}"
         );
     };
-    if let Err(error) = html::text(text, limits) {
-        within(&error);
-        assert!(error.at() <= text.len(), "{error:?}");
+    match html::text(text, limits) {
+        Ok(shown) => assert!(!shown.contains(['\r', '\0']), "{shown:?}"),
+        Err(error) => {
+            within(&error);
+            assert!(error.at() <= text.len(), "{error:?}");
+        }
     }
     match html::line(text, limits) {
         Ok(line) => {
@@ -38,6 +43,7 @@ fuzz_target!(|data: &[u8]| {
         Ok(markdown) => markdown,
         Err(error) => return within(&error),
     };
+    assert!(!markdown.contains(['\r', '\0']), "{markdown:?}");
     let plain = !text.contains('<')
         && text
             .bytes()
