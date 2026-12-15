@@ -126,7 +126,11 @@ fn a_redirect_to_another_origin_carries_the_trace_on() {
         .header("traceparent", SecretText::plain(parent))
         .header("tracestate", SecretText::plain("vendor=a"));
     let next = next(&traced, &moved(302, "https://cdn.example/")).unwrap();
-    let said = |name: &str| next.headers.get(name).map(|value| value.expose().to_string());
+    let said = |name: &str| {
+        next.headers
+            .get(name)
+            .map(|value| value.expose().to_string())
+    };
     assert_eq!(said("traceparent").as_deref(), Some(parent));
     assert_eq!(said("tracestate").as_deref(), Some("vendor=a"));
     assert_eq!(said("authorization"), None);
