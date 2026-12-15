@@ -26,6 +26,8 @@ mod locale;
 #[cfg(feature = "messageformat")]
 mod messageformat;
 #[cfg(test)]
+mod nulls;
+#[cfg(test)]
 #[cfg(feature = "problem")]
 mod problem;
 #[cfg(test)]
@@ -101,3 +103,24 @@ const NOT_UTF8: &[u8] = b"\xff\xfe";
 /// What a call lent a text that is not UTF-8 is refused with.
 #[cfg(test)]
 const UNREAD: (&str, &str) = ("request", "the text is not UTF-8");
+
+/// Asserts that `call`, whose answer has nowhere to go, is refused for
+/// that before it reads or does anything else: whatever else it is lent.
+#[cfg(test)]
+fn unplaced(call: impl FnOnce(Option<&mut Out<LunarlightFailure>>) -> LunarlightStatus) {
+    assert_eq!(said(&nowhere(call)), ("request", NOWHERE));
+}
+
+/// Asserts that `call`, lent a null where the handle named `what` is
+/// wanted, is refused for that, and names it.
+#[cfg(test)]
+fn unheld<T>(
+    what: &str,
+    call: impl FnOnce(Option<&mut Out<T>>, Option<&mut Out<LunarlightFailure>>) -> LunarlightStatus,
+) {
+    let refused = declined(surface::called(call));
+    assert_eq!(
+        said(&refused),
+        ("request", format!("{what} is null").as_str())
+    );
+}
