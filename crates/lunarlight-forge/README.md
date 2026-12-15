@@ -71,8 +71,9 @@ What is here:
   one at a time by `Tagging`, which follows an annotated tag to its
   commit; `Milestone`s; GitHub's and GitLab's `Deployment`s, and a
   GitHub deployment's `DeploymentStatus`es, each read into one
-  `DeploymentState`; CI `Variable`s, listed, read and written, a
-  value shown by its length alone; a run or a job started again, as an
+  `DeploymentState`; CI `Variable`s, listed, read and written, kept
+  as `VariableOptions` say on GitLab, a value shown by its length
+  alone; a run or a job started again, as an
   `Acting` that reads only whether the forge did it; a pull request
   handed to its merge queue or taken out of it by `Queueing`, and the
   `QueueEntry`s that wait in a branch's queue, each read into one
@@ -90,6 +91,45 @@ What is here:
   that is the rate limit's, which GitHub answers with `200`, is
   `Kind::RateLimited`, told by the error's type
   `GRAPHQL_RATE_LIMITED` where `GRAPHQL_RATE_LIMITED_AT` says.
+- Pull requests past opening one: a `PullRequest` read in detail,
+  with its node id, head repository, reviewers, milestone, merge state
+  and auto-merge, and on GitLab its `HeadPipeline`; one merged by a
+  `Merge` of one `MergeMethod`, brought up to date by an `Update`,
+  or approved, each only at the head the caller saw, a moved head a
+  `Kind::Conflict` and one that cannot be merged `Kind::Declined`;
+  its `Review`s, each of one `ReviewState`, its `LabelEvent`s, its
+  comments, GitLab's system notes kept and marked, and its
+  `PushRecord`s; and an owner's open pull requests across its
+  repositories, each `Located` in its repository.
+- CI past a commit's checks: a repository's `Run`s, asked by a
+  `RunQuery`, a run's `Job`s, GitHub's `CheckSuite`s and every
+  forge's `CommitStatus`es, each read into one `CheckState` beside
+  the forge's own word; a commit's checks asked again by their
+  `CheckValidators`; and two references `Compared` by the commits
+  each holds past the other, of one `CompareStatus`, and a pull
+  request's `ChangedFile`s, each of one `FileStatus`.
+- A repository's contents and how it is kept: its `Details`, who may
+  see it, its topics, its default branch and the `MergeMethods` it
+  lets, with GitLab's `SquashOption` and `MergeTrains`; the
+  `IssueCounts` of a GitLab milestone; the issues in a milestone or
+  across a GitLab group; an organization's or a group's alerts; a GitLab
+  project's container `Image`s and their `ImageTag`s; one directory
+  with each blob's size; and a file at any reference with its ETag, or
+  as its `Raw` bytes alone.
+- Administration: an app's installations and an app by its slug, an
+  `AppInfo`; a GitLab namespace's `NamespaceKind`; an account's
+  access as one `AccessLevel` of a `Permission`; a GitLab token's
+  scopes in its `TokenInfo`; GitHub's `WorkflowPermissions` and
+  `ActionsPermissions`; an owner's `Team`s and their members by
+  `Membership`, and its repositories in a `RepositoryOrder` and
+  their `RepositoryProperties`; `Hook`s, their address and secret
+  held as secrets, and GitLab's `Integration`s; and CI secrets, an
+  `ActionsSecret` read by its name, GitHub's `SecretKey` a value is
+  sealed to, and one written, its value sent in a sealed body.
+- A caller's own GraphQL: `Querying` a query it writes, read as
+  `Answered` with its `RateLimit`, a connection paged by its
+  cursor, and a `Batch` of several repositories' newest releases and
+  tags in one query, each `Watched`.
 - Webhook deliveries: `Delivery` tells which forge sent one and which
   `EventKind` it is from its headers, `X-Forgejo-Event`,
   `X-Gitea-Event`, `X-Gitlab-Event` and `X-GitHub-Event` read in that
@@ -121,23 +161,25 @@ What is here:
 
 A write is refused as a `Kind::Conflict` where the branch does not
 hold what it expects, as each forge tells by its own statuses, and
-nothing is written. A blob sha is the hash of a file's content, so a file written
-back as it was carries the sha it had before: a caller that must tell
-every write from every other writes something new into each, such as a
-count or a random id beside its value. GitLab compares the last commit
-that changed a file in place of its sha, and GitHub takes several files
-only through its Git data API, which compares each at the branch's head
-and moves the branch on from that head alone. A file's content is sent
-as a sealed body, shown by its length alone, and no `Debug` shows it.
+nothing is written. A blob sha is the hash of a file's content, so a
+file written back as it was carries the sha it had before: a caller that
+must tell every write from every other writes something new into each,
+such as a count or a random id beside its value. GitLab compares the
+last commit that changed a file in place of its sha, and GitHub takes
+several files only through its Git data API, which compares each at the
+branch's head and moves the branch on from that head alone. A file's
+content is sent as a sealed body, shown by its length alone, and no
+`Debug` shows it.
 
 A listing follows each page's `Link` to the next, as RFC 8288 writes it,
 only below the API it was asked of, where its token may go; a link
-anywhere else is refused as `Kind::Elsewhere`. A rate limit reached is
-told from a token refused, as GitHub answers both with `403`, and says
-when it resets. A refusal keeps what the forge said of it, with anything
-that reads as a credential withheld, and a token is held as a secret, so
-no `Debug` or error shows one. An error says what went wrong by its
-`Kind`.
+anywhere else is refused as `Kind::Elsewhere`, or ends the listing
+there as one not whole where `Limits::stop_outside` asks. A rate limit
+reached is told from a token refused, as GitHub answers both with `403`,
+and says when it resets. A refusal keeps what the forge said of it, with
+anything that reads as a credential withheld, and a token is held as a
+secret, so no `Debug` or error shows one. An error says what went wrong
+by its `Kind`.
 
 Whether a delivery came from its forge is `lunarlight-webhook`'s to
 verify, and a delivery is read once it is: its headers name the forge,
