@@ -163,7 +163,7 @@ crypto-rustcrypto = [
 ]
 crypto-native = ["dep:lunarlight-crypto-native"]
 crypto-webcrypto = ["dep:lunarlight-crypto-webcrypto"]
-doctor = ["dep:lunarlight-doctor"]
+doctor = ["dep:lunarlight-doctor", "lunarlight-doctor/ci"]
 egress = ["dep:lunarlight-egress"]
 egress-fetch = ["dep:lunarlight-egress-fetch"]
 egress-reqwest = ["dep:lunarlight-egress-reqwest"]
