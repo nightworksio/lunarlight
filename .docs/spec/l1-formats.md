@@ -208,7 +208,7 @@ others are in [L1 values](l1.md).
 - A TypeScript package reads, refuses and edits as the crate does, with
   the same options, and answers `vectors/yaml/`.
 
-## L1 `lunarlight-sse`
+## L1 `lunarlight-sse` (Rust + TS, ext)
 
 - `sse` reads, writes and resumes Server-Sent Events as the HTML standard
   defines them. `Parser` reads one connection fed in chunks, and any split
@@ -225,6 +225,14 @@ others are in [L1 values](l1.md).
   by `Limits`. An event's `Debug` says how long its data is, never what it
   says. Vectors under `vectors/sse/`, which the TypeScript package
   answers with the same parser, writer and reconnect state.
+- The extension's `Lunarlight\Sse\…` answers every kind of
+  `vectors/sse/` over the crate, each stream fed in every split the
+  vectors ask for: `Parser`, whose `feed()` answers the events a chunk
+  completed and, where the chunk is refused, hands the ones before the
+  refusal by `beforeRefusal()`; `Event`, whose data is behind `data()`;
+  `Reconnect`, a wait in milliseconds; `Frame`; and `SseError`, whose
+  `Reason` is the crate's kind and whose `limit` is the one a stream
+  passed.
 
 ## L1 `lunarlight-version` (Rust + TS)
 

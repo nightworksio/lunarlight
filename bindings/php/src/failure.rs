@@ -172,6 +172,7 @@ pub(crate) fn thrown() -> PhpException {
     feature = "messageformat",
     feature = "redact",
     feature = "secret",
+    feature = "sse",
     feature = "statement",
     feature = "units",
     feature = "webhook"
@@ -190,6 +191,7 @@ pub(crate) fn failed(what: &str, why: impl std::fmt::Display) -> PhpException {
     feature = "glob",
     feature = "ip",
     feature = "json",
+    feature = "sse",
     feature = "units"
 ))]
 /// That the crate refused for a reason PHP has no case for yet, named by
@@ -245,6 +247,7 @@ pub(crate) fn type_error(message: impl Into<String>) -> PhpException {
     feature = "named",
     feature = "redact",
     feature = "secret",
+    feature = "sse",
     feature = "statement",
     feature = "units",
     feature = "webhook"

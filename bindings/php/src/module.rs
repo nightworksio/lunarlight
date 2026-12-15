@@ -35,6 +35,8 @@ pub fn get_module(module: ModuleBuilder) -> ModuleBuilder {
     let module = crate::named::register(module);
     #[cfg(feature = "shown")]
     let module = crate::shown::register(module);
+    #[cfg(feature = "sse")]
+    let module = crate::sse::register(module);
     #[cfg(feature = "units")]
     let module = crate::units::register(module);
     #[cfg(feature = "locale")]

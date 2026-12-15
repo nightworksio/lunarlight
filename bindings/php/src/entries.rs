@@ -15,6 +15,7 @@ use ext_php_rs::zend::ClassEntry;
     feature = "json",
     feature = "jsonld",
     feature = "redact",
+    feature = "sse",
     feature = "units",
     feature = "webhook"
 ))]
@@ -95,6 +96,7 @@ unsafe extern "C" {
         feature = "json",
         feature = "jsonld",
         feature = "redact",
+        feature = "sse",
         feature = "units",
         feature = "webhook"
     ))]

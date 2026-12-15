@@ -10,6 +10,7 @@
     feature = "jsonld",
     feature = "named",
     feature = "secret",
+    feature = "sse",
     feature = "units"
 ))]
 use crate::failure;
@@ -21,7 +22,8 @@ use crate::failure;
     feature = "glob",
     feature = "json",
     feature = "jsonld",
-    feature = "named"
+    feature = "named",
+    feature = "sse"
 ))]
 /// `count` as PHP's integer. A count of what PHP holds, a string's bytes or
 /// a bound PHP set, and an instant an engine holds to its bound, are never
@@ -38,6 +40,7 @@ pub(crate) fn whole(count: impl TryInto<i64>) -> i64 {
     feature = "jsonld",
     feature = "named",
     feature = "secret",
+    feature = "sse",
     feature = "units"
 ))]
 /// `given`, a count of `what` PHP set, such as a limit on what is read, as
@@ -61,7 +64,8 @@ pub(crate) fn count<T: TryFrom<i64>>(
     feature = "crawl",
     feature = "glob",
     feature = "json",
-    feature = "jsonld"
+    feature = "jsonld",
+    feature = "sse"
 ))]
 /// `given`, a limit on what is read that PHP set, as the count it is: every
 /// limit is refused below zero in the same words.

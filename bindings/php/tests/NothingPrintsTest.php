@@ -98,6 +98,7 @@ use Lunarlight\Secret\Secret;
 use Lunarlight\Secret\SecretText;
 use Lunarlight\Secret\Withholder;
 use Lunarlight\Shown\Shown;
+use Lunarlight\Sse;
 use Lunarlight\Tests\Support\Files;
 use Lunarlight\Tests\Support\Stopped;
 use Lunarlight\Tests\Support\Vector;
@@ -512,6 +513,30 @@ final class NothingPrintsTest extends TestCase
                 },
                 self::SHOWN,
             ],
+            // sse
+            Sse\SseError::class => [
+                static fn(): object => self::thrown(static fn(): mixed => new Sse\Frame()->id(self::SECRET . "\n")),
+                self::SHOWN,
+            ],
+            Sse\Limits::class => [static fn(): object => new Sse\Limits(), self::SHOWN],
+            Sse\Event::class => [
+                static fn(): object => new Sse\Parser()->feed("id: 1\ndata: " . self::SECRET . "\n\n")[0],
+                self::SHOWN,
+            ],
+            Sse\Reconnect::class => [static fn(): object => Sse\Reconnect::resuming('7'), self::SHOWN],
+            Sse\Parser::class => [
+                static function (): object {
+                    $parser = new Sse\Parser();
+                    $parser->feed("data: " . self::SECRET . "\n");
+
+                    return $parser;
+                },
+                self::SHOWN,
+            ],
+            Sse\Frame::class => [
+                static fn(): object => Sse\Frame::message(self::SECRET)->comment(self::SECRET)->id('7'),
+                self::SHOWN,
+            ],
             // units
             Size::class => [null, self::SHOWN],
             Places::class => [static fn(): object => Places::one(), self::SHOWN],
@@ -707,6 +732,11 @@ final class NothingPrintsTest extends TestCase
             'a count below zero' => [static fn(): mixed => Withholder::standard()->excerpt(self::SECRET, -1)],
             'a statement that cannot be read' => [
                 static fn(): mixed => Reader::read('<' . self::SECRET, new Options(2026), 'camt053'),
+            ],
+            'an event id that breaks its line' => [static fn(): mixed => new Sse\Frame()->id(self::SECRET . "\n")],
+            'an event id no header carries' => [static fn(): mixed => Sse\Reconnect::resuming(self::SECRET . ' ')],
+            'a stream past its limit' => [
+                static fn(): mixed => new Sse\Parser(new Sse\Limits()->line(4))->feed('data: ' . self::SECRET . "\n"),
             ],
             'a size that is no size' => [static fn(): mixed => Size::read(self::SECRET)],
             'a length of time that is no length' => [static fn(): mixed => Duration::read(self::SECRET)],

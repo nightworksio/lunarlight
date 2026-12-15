@@ -27,6 +27,7 @@ use std::ptr;
     feature = "json",
     feature = "jsonld",
     feature = "redact",
+    feature = "sse",
     feature = "units"
 ))]
 use ext_php_rs::builders::{ClassBuilder, FunctionBuilder};
@@ -42,6 +43,7 @@ use ext_php_rs::exception::{PhpException, PhpResult};
     feature = "json",
     feature = "jsonld",
     feature = "redact",
+    feature = "sse",
     feature = "units"
 ))]
 use ext_php_rs::flags::MethodFlags;
@@ -78,6 +80,7 @@ impl<T: RegisteredClass> Made<T> {
     feature = "jsonld",
     feature = "locale",
     feature = "redact",
+    feature = "sse",
     feature = "units",
     feature = "webhook"
 ))]
@@ -177,6 +180,7 @@ fn said(exception: &mut ZendObject, message: &str, previous: Option<Zval>) -> Ph
     feature = "json",
     feature = "jsonld",
     feature = "redact",
+    feature = "sse",
     feature = "units"
 ))]
 /// Adds the constructor of a class only the extension makes: a private one,
@@ -199,6 +203,7 @@ pub(crate) fn made_by_factories(class: ClassBuilder) -> ClassBuilder {
     feature = "json",
     feature = "jsonld",
     feature = "redact",
+    feature = "sse",
     feature = "units"
 ))]
 extern "C" fn unmade(_: &mut ExecuteData, _: &mut Zval) {

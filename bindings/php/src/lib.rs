@@ -26,6 +26,9 @@
 //! - `secret`: a secret, with when it expires where it is issued for a
 //!   time, a text with secrets in it, and the withholder that keeps
 //!   credentials out of another service's words;
+//! - `sse`: Server-Sent Events read from a connection's chunks within
+//!   bounds, written so that nothing in an event starts a field, and the
+//!   state a reconnection resumes from;
 //! - `units`: sizes in bytes in decimal and binary units, and lengths of
 //!   time and rates in words, each unit by its own symbol;
 //! - `redact`: keys, shapes, a redactor, its stream and its report;
@@ -47,7 +50,7 @@
 //! question loop, and answered by the callable or the object PHP handed
 //! over. A component the extension alone carries, as `secret`, `backoff`,
 //! `cbor`, `clock`, `crawl`, `glob`, `ip`, `json`, `jsonld`, `named`,
-//! `shown` or `units`, is glue over its crate, which calls what PHP handed
+//! `shown`, `sse` or `units`, is glue over its crate, which calls what PHP handed
 //! over as it calls its own port.
 //!
 //! The classes of `redact`, `webhook`, `statement`, `locale`,
@@ -115,6 +118,7 @@ mod crawl;
     feature = "locale",
     feature = "redact",
     feature = "secret",
+    feature = "sse",
     feature = "units",
     feature = "webhook"
 ))]
@@ -135,6 +139,7 @@ mod enumeration;
     feature = "named",
     feature = "redact",
     feature = "secret",
+    feature = "sse",
     feature = "statement",
     feature = "units",
     feature = "webhook"
@@ -167,6 +172,7 @@ mod named;
     feature = "jsonld",
     feature = "named",
     feature = "secret",
+    feature = "sse",
     feature = "units"
 ))]
 mod number;
@@ -188,6 +194,8 @@ mod says;
 mod secret;
 #[cfg(feature = "shown")]
 mod shown;
+#[cfg(feature = "sse")]
+mod sse;
 #[cfg(feature = "statement")]
 mod statement;
 #[cfg(any(
@@ -201,6 +209,7 @@ mod statement;
     feature = "locale",
     feature = "messageformat",
     feature = "redact",
+    feature = "sse",
     feature = "units",
     feature = "webhook"
 ))]

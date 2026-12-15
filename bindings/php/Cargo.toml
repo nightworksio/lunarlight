@@ -32,6 +32,7 @@ lunarlight-jsonld = { path = "../../crates/lunarlight-jsonld" }
 lunarlight-named = { path = "../../crates/lunarlight-named" }
 lunarlight-secret = { path = "../../crates/lunarlight-secret" }
 lunarlight-shown = { path = "../../crates/lunarlight-shown" }
+lunarlight-sse = { path = "../../crates/lunarlight-sse" }
 lunarlight-units = { path = "../../crates/lunarlight-units" }
 
 # Without default features: `runtime` loads libclang at build time through
@@ -78,7 +79,7 @@ doctest = false
 [features]
 default = ["base", "engines", "values", "webhook-sign"]
 base = ["backoff", "cbor", "clock", "glob", "ip", "named", "secret", "shown", "units"]
-values = ["json", "locale", "trace"]
+values = ["json", "locale", "sse", "trace"]
 engines = ["crawl", "jsonld", "messageformat", "redact", "statement", "webhook"]
 # A breaker and a bucket told the time as PHP's dates, and kept as the JSON
 # the crate writes.
@@ -123,6 +124,9 @@ redact = ["lunarlight-bridge/redact", "dep:serde", "dep:serde_json", "secret"]
 # A secret's expiry, read and written as PHP's dates.
 secret = ["dep:lunarlight-secret", "dep:jiff"]
 shown = ["dep:lunarlight-shown"]
+# Server-Sent Events read, written and resumed as the crate does, within
+# its bounds.
+sse = ["dep:lunarlight-sse"]
 statement = ["lunarlight-bridge/statement", "dep:serde", "dep:serde_json"]
 # Traces, metrics and logs over the bridge, each text through a redactor
 # of `redact`.
@@ -165,6 +169,7 @@ lunarlight-jsonld = { workspace = true, optional = true }
 lunarlight-named = { workspace = true, optional = true }
 lunarlight-secret = { workspace = true, optional = true }
 lunarlight-shown = { workspace = true, optional = true }
+lunarlight-sse = { workspace = true, optional = true }
 lunarlight-units = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }

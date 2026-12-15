@@ -1353,6 +1353,7 @@ dependencies = [
  "lunarlight-named",
  "lunarlight-secret",
  "lunarlight-shown",
+ "lunarlight-sse",
  "lunarlight-units",
  "serde",
  "serde_json",
@@ -1403,6 +1404,13 @@ name = "lunarlight-shown"
 version = "0.0.0"
 dependencies = [
  "lunarlight-lines",
+]
+
+[[package]]
+name = "lunarlight-sse"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-http",
 ]
 
 [[package]]
