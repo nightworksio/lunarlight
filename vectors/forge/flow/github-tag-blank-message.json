@@ -25,7 +25,9 @@
         "name": "v1",
         "commit": "0123456789abcdef0123456789abcdef01234567",
         "message": null,
-        "created": "2026-03-01T00:00:00Z"
+        "created": "2026-03-01T00:00:00Z",
+        "committed": null,
+        "object": "7a90000000000000000000000000000000000002"
       },
       "asked": [
         {

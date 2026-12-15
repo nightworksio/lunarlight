@@ -1,0 +1,67 @@
+{
+  "component": "forge",
+  "case": "poll/gitlab-tags-asked-last-changed-first-read-to-a-name-seen",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "tags": {}
+    },
+    "cursor": {
+      "etag": "\"1\"",
+      "last_modified": null,
+      "mark": null,
+      "seen": [
+        "v2",
+        "v1"
+      ]
+    },
+    "most_pages": 4,
+    "answers": [
+      {
+        "status": 200,
+        "headers": [
+          [
+            "ETag",
+            "\"2\""
+          ]
+        ],
+        "body": "[{\"name\": \"v3\", \"message\": \"\", \"target\": \"7a90000000000000000000000000000000000002\", \"commit\": {\"id\": \"0123456789abcdef0123456789abcdef01234567\", \"committed_date\": \"2026-01-01T00:00:00Z\"}, \"created_at\": null}, {\"name\": \"v2\", \"message\": \"\", \"target\": \"0123456789abcdef0123456789abcdef01234567\", \"commit\": {\"id\": \"0123456789abcdef0123456789abcdef01234567\", \"committed_date\": \"2026-01-01T00:00:00Z\"}, \"created_at\": null}, {\"name\": \"v1\", \"message\": \"\", \"target\": \"0123456789abcdef0123456789abcdef01234567\", \"commit\": {\"id\": \"0123456789abcdef0123456789abcdef01234567\", \"committed_date\": \"2026-01-01T00:00:00Z\"}, \"created_at\": null}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "name": "v3",
+          "commit": "0123456789abcdef0123456789abcdef01234567",
+          "message": null,
+          "created": null,
+          "committed": "2026-01-01T00:00:00Z",
+          "object": "7a90000000000000000000000000000000000002"
+        }
+      ],
+      "cut": false,
+      "changed": true,
+      "cursor": {
+        "etag": "\"2\"",
+        "last_modified": null,
+        "mark": null,
+        "seen": [
+          "v3",
+          "v2",
+          "v1"
+        ]
+      },
+      "asked": [
+        "https://gitlab.com/api/v4/projects/acme%2Fapp/repository/tags?per_page=100&order_by=updated&sort=desc"
+      ],
+      "conditional": [
+        [
+          "If-None-Match",
+          "\"1\""
+        ]
+      ]
+    }
+  }
+}

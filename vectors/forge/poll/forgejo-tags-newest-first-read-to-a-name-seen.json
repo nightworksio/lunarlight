@@ -1,0 +1,55 @@
+{
+  "component": "forge",
+  "case": "poll/forgejo-tags-newest-first-read-to-a-name-seen",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "tags": {}
+    },
+    "cursor": {
+      "etag": null,
+      "last_modified": null,
+      "mark": null,
+      "seen": [
+        "v1"
+      ]
+    },
+    "most_pages": 4,
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "[{\"name\": \"v2\", \"message\": \"m\", \"id\": \"7a90000000000000000000000000000000000002\", \"commit\": {\"sha\": \"0123456789abcdef0123456789abcdef01234567\", \"created\": \"2026-01-01T00:00:00Z\"}}, {\"name\": \"v1\", \"message\": \"m\", \"id\": \"0123456789abcdef0123456789abcdef01234567\", \"commit\": {\"sha\": \"0123456789abcdef0123456789abcdef01234567\", \"created\": \"2026-01-01T00:00:00Z\"}}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "name": "v2",
+          "commit": "0123456789abcdef0123456789abcdef01234567",
+          "message": "m",
+          "created": null,
+          "committed": "2026-01-01T00:00:00Z",
+          "object": "7a90000000000000000000000000000000000002"
+        }
+      ],
+      "cut": false,
+      "changed": true,
+      "cursor": {
+        "etag": null,
+        "last_modified": null,
+        "mark": null,
+        "seen": [
+          "v2",
+          "v1"
+        ]
+      },
+      "asked": [
+        "https://codeberg.org/api/v1/repos/acme/app/tags?limit=50"
+      ],
+      "conditional": []
+    }
+  }
+}

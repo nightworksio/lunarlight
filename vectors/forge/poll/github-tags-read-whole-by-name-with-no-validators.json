@@ -1,0 +1,72 @@
+{
+  "component": "forge",
+  "case": "poll/github-tags-read-whole-by-name-with-no-validators",
+  "input": {
+    "forge": "github",
+    "call": {
+      "tags": {}
+    },
+    "cursor": {
+      "etag": "\"1\"",
+      "last_modified": null,
+      "mark": null,
+      "seen": [
+        "v1",
+        "v3"
+      ]
+    },
+    "most_pages": 2,
+    "answers": [
+      {
+        "status": 200,
+        "headers": [
+          [
+            "ETag",
+            "\"2\""
+          ],
+          [
+            "Link",
+            "<https://api.github.com/repositories/1/tags?per_page=100&page=2>; rel=\"next\""
+          ]
+        ],
+        "body": "[{\"name\": \"v1\", \"commit\": {\"sha\": \"0123456789abcdef0123456789abcdef01234567\", \"url\": \"u\"}, \"zipball_url\": \"z\", \"tarball_url\": \"t\", \"node_id\": \"n\"}, {\"name\": \"v2\", \"commit\": {\"sha\": \"0123456789abcdef0123456789abcdef01234567\", \"url\": \"u\"}, \"zipball_url\": \"z\", \"tarball_url\": \"t\", \"node_id\": \"n\"}]"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "[{\"name\": \"v3\", \"commit\": {\"sha\": \"0123456789abcdef0123456789abcdef01234567\", \"url\": \"u\"}, \"zipball_url\": \"z\", \"tarball_url\": \"t\", \"node_id\": \"n\"}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "name": "v2",
+          "commit": "0123456789abcdef0123456789abcdef01234567",
+          "message": null,
+          "created": null,
+          "committed": null,
+          "object": null
+        }
+      ],
+      "cut": false,
+      "changed": true,
+      "cursor": {
+        "etag": "\"2\"",
+        "last_modified": null,
+        "mark": null,
+        "seen": [
+          "v1",
+          "v2",
+          "v3"
+        ]
+      },
+      "asked": [
+        "https://api.github.com/repos/acme/app/tags?per_page=100",
+        "https://api.github.com/repositories/1/tags?per_page=100&page=2"
+      ],
+      "conditional": []
+    }
+  }
+}

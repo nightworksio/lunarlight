@@ -1,0 +1,55 @@
+{
+  "component": "forge",
+  "case": "poll/gitlab-tags-unchanged",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "tags": {}
+    },
+    "cursor": {
+      "etag": "\"1\"",
+      "last_modified": null,
+      "mark": null,
+      "seen": [
+        "v1"
+      ]
+    },
+    "most_pages": 4,
+    "answers": [
+      {
+        "status": 304,
+        "headers": [
+          [
+            "ETag",
+            "\"1\""
+          ]
+        ],
+        "body": ""
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [],
+      "cut": false,
+      "changed": false,
+      "cursor": {
+        "etag": "\"1\"",
+        "last_modified": null,
+        "mark": null,
+        "seen": [
+          "v1"
+        ]
+      },
+      "asked": [
+        "https://gitlab.com/api/v4/projects/acme%2Fapp/repository/tags?per_page=100&order_by=updated&sort=desc"
+      ],
+      "conditional": [
+        [
+          "If-None-Match",
+          "\"1\""
+        ]
+      ]
+    }
+  }
+}

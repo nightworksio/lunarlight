@@ -1,0 +1,25 @@
+{
+  "component": "forge",
+  "case": "flow/github-tag-lightweight-commit-gone",
+  "input": {
+    "forge": "github",
+    "call": {
+      "tag": "v1"
+    },
+    "answers": [
+      {
+        "headers": [],
+        "status": 200,
+        "body": "{\"ref\": \"refs/tags/v1\", \"object\": {\"type\": \"commit\", \"sha\": \"0123456789abcdef0123456789abcdef01234567\"}}"
+      },
+      {
+        "headers": [],
+        "status": 404,
+        "body": "{\"message\": \"Not Found\"}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "answered"
+  }
+}

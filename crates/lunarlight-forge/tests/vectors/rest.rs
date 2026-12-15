@@ -85,7 +85,7 @@ fn named_owner(repository: &Repository, owned: &Owned) -> Result<Owner, Error> {
 
 pub(crate) fn rest_flow(repository: &Repository, call: Call) -> Result<Made, Error> {
     Ok(match call {
-        Call::Tags {} => listed(repository.tags(), tag),
+        Call::Tags {} => polled(repository.tags(), tag),
         Call::Tag(name) => got(repository.tag(&name)?, tag),
         Call::Milestones(listing) => {
             listed(repository.milestones(crate::call::which(&listing)), milestone)
@@ -157,7 +157,8 @@ pub(crate) fn rest_flow(repository: &Repository, call: Call) -> Result<Made, Err
 pub(crate) fn tag(tag: &Tag) -> Json {
     json!({
         "name": tag.name(), "commit": tag.commit(), "message": tag.message(),
-        "created": time(tag.created()),
+        "created": time(tag.created()), "committed": time(tag.committed()),
+        "object": tag.object(),
     })
 }
 

@@ -20,13 +20,17 @@
           "name": "v2",
           "commit": "0123456789abcdef0123456789abcdef01234567",
           "message": "Second\n",
-          "created": "2026-01-02T00:00:00Z"
+          "created": "2026-01-02T00:00:00Z",
+          "committed": "2026-01-01T00:00:00Z",
+          "object": "7a90000000000000000000000000000000000002"
         },
         {
           "name": "v1",
           "commit": "0123456789abcdef0123456789abcdef01234567",
           "message": null,
-          "created": null
+          "created": null,
+          "committed": null,
+          "object": null
         }
       ],
       "whole": true,

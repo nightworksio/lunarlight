@@ -20,13 +20,17 @@
           "name": "v1.1.0",
           "commit": "0123456789abcdef0123456789abcdef01234567",
           "message": null,
-          "created": null
+          "created": null,
+          "committed": null,
+          "object": null
         },
         {
           "name": "v1.0.0",
           "commit": "7a90000000000000000000000000000000000002",
           "message": null,
-          "created": null
+          "created": null,
+          "committed": null,
+          "object": null
         }
       ],
       "whole": true,

@@ -1,0 +1,46 @@
+{
+  "component": "forge",
+  "case": "flow/github-tag-lightweight-read-with-its-commit",
+  "input": {
+    "forge": "github",
+    "call": {
+      "tag": "v1"
+    },
+    "answers": [
+      {
+        "headers": [],
+        "status": 200,
+        "body": "{\"ref\": \"refs/tags/v1\", \"object\": {\"type\": \"commit\", \"sha\": \"0123456789abcdef0123456789abcdef01234567\"}}"
+      },
+      {
+        "headers": [],
+        "status": 200,
+        "body": "{\"sha\": \"0123456789abcdef0123456789abcdef01234567\", \"committer\": {\"name\": \"n\", \"email\": \"n@example.com\", \"date\": \"2026-02-01T10:00:00+01:00\"}, \"message\": \"m\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "name": "v1",
+        "commit": "0123456789abcdef0123456789abcdef01234567",
+        "message": null,
+        "created": null,
+        "committed": "2026-02-01T09:00:00Z",
+        "object": null
+      },
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://api.github.com/repos/acme/app/git/ref/tags/v1",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "https://api.github.com/repos/acme/app/git/commits/0123456789abcdef0123456789abcdef01234567",
+          "body": null
+        }
+      ]
+    }
+  }
+}

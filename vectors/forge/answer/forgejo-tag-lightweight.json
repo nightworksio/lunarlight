@@ -15,7 +15,9 @@
       "name": "v1",
       "commit": "0123456789abcdef0123456789abcdef01234567",
       "message": null,
-      "created": null
+      "created": null,
+      "committed": null,
+      "object": null
     }
   }
 }
