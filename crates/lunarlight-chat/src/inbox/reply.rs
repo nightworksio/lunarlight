@@ -7,7 +7,7 @@ use lunarlight_crypto::{Framing, Parts};
 use lunarlight_http::base::{led, origin_of};
 use lunarlight_http::{Method, Request};
 use lunarlight_json::New;
-use lunarlight_markdown::chat::{Measure, Message, Part, Profile};
+use lunarlight_markdown::chat::{Measure, Message, Part};
 use lunarlight_markdown::escaped;
 use lunarlight_secret::{Secret, SecretText};
 
@@ -123,24 +123,25 @@ impl Target {
         let member = format!("{}.button", self.marking);
         let pressed = action.map(|id| (member.as_str(), id));
         let profile = vendor.profile().limits(self.limits.markdown_limits());
-        let lenient = self.limits.is_lenient();
-        let parts = match &reply.to {
-            To::Slack { .. } => chunked(
-                &profile.length(Measure::Chars, MOST_SLACK_SECTION_CHARS),
-                markdown,
-                lenient,
-            ),
-            To::Discord { .. } => chunked(
-                &profile.length(Measure::Chars, MOST_DISCORD_CONTENT_CHARS),
-                markdown,
-                lenient,
-            ),
+        let (parts, _) = match &reply.to {
+            To::Slack { .. } => {
+                let profile = profile.length(Measure::Chars, MOST_SLACK_SECTION_CHARS);
+                self.chunked(&profile, markdown, |message, part| {
+                    profile.fits(message, part)
+                })
+            }
+            To::Discord { .. } => {
+                let profile = profile.length(Measure::Chars, MOST_DISCORD_CONTENT_CHARS);
+                self.chunked(&profile, markdown, |message, part| {
+                    profile.fits(message, part)
+                })
+            }
             To::Matrix { event, thread, .. } => {
                 let most = self
                     .limits
                     .most_message()
                     .unwrap_or(MOST_MATRIX_CONTENT_BYTES);
-                chunked_fitting(&profile, markdown, lenient, |message: &Message, _: Part| {
+                self.chunked(&profile, markdown, |message: &Message, _: Part| {
                     matrix(message, event, thread.as_deref(), seen, pressed).len() <= most
                 })
             }
@@ -148,15 +149,14 @@ impl Target {
             // each unit, as a post's is counted.
             To::Teams { activity, .. } => {
                 let most = self.limits.most_message().unwrap_or(MOST_TEAMS_BOT_BYTES);
-                chunked_fitting(&profile, markdown, lenient, |message: &Message, _: Part| {
+                self.chunked(&profile, markdown, |message: &Message, _: Part| {
                     Measure::Utf16
                         .count(&teams(message, activity, &buttons))
                         .saturating_mul(2)
                         <= most
                 })
             }
-        }
-        .map_err(|error| Error::unreadable(&error, vendor))?;
+        }?;
         if parts.len() > MOST_ANSWER_PARTS {
             return Err(Error::of(Kind::TooManyParts, vendor).sized(parts.len(), MOST_ANSWER_PARTS));
         }
@@ -376,35 +376,6 @@ fn matrix(
         matrix_reply(event, thread),
         pressed,
     )
-}
-
-/// `markdown` cut by `profile`'s lengths, and where the target is
-/// `lenient`, cut however it reads, as a post's text is.
-fn chunked(
-    profile: &Profile,
-    markdown: &str,
-    lenient: bool,
-) -> Result<Vec<Message>, lunarlight_markdown::Error> {
-    if lenient {
-        return Ok(profile.chunk_or_literal(markdown).into_written());
-    }
-    profile.chunk(markdown)
-}
-
-/// `markdown` cut into the parts `fits` holds for, as
-/// [`chunked`] cuts it by the profile's lengths.
-fn chunked_fitting(
-    profile: &Profile,
-    markdown: &str,
-    lenient: bool,
-    fits: impl Fn(&Message, Part) -> bool,
-) -> Result<Vec<Message>, lunarlight_markdown::Error> {
-    if lenient {
-        return Ok(profile
-            .chunk_fitting_or_literal(markdown, fits)
-            .into_written());
-    }
-    profile.chunk_fitting(markdown, fits)
 }
 
 /// A Teams answer, `part`, as a message in reply to the activity

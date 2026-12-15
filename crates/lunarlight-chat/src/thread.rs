@@ -394,13 +394,14 @@ impl Target {
 
     /// `markdown` cut by `profile` into the parts `fits` holds for, and,
     /// where the limits are [`lenient`](crate::Limits::lenient) and the
-    /// Markdown was not read, why the text was cut as itself.
+    /// Markdown was not read, why the text was cut as itself: a post's
+    /// text and an answer are cut alike.
     ///
     /// # Errors
     ///
     /// As [`cut`](Self::cut), for the text, where the limits are not
     /// lenient.
-    fn chunked(
+    pub(crate) fn chunked(
         &self,
         profile: &Profile,
         markdown: &str,
