@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use lunarlight_http::HttpError;
+use lunarlight_http::{HttpError, TooLong};
 
 /// Why where the runtime API is, or an invocation it handed over, could not
 /// be read.
@@ -17,8 +17,10 @@ pub enum RuntimeError {
     /// The invocation's deadline is not a number of milliseconds since the
     /// epoch that an instant can be.
     Deadline,
-    /// The invocation's event is longer than is read.
-    TooLarge,
+    /// The invocation's event is longer than is read, as the limit that
+    /// held as the client read it names it, which may be less than the
+    /// runtime asked for where what sent the request on reads less.
+    TooLarge(TooLong),
 }
 
 impl RuntimeError {
@@ -30,21 +32,44 @@ impl RuntimeError {
             Self::Unset => "unset",
             Self::NotAnAddress => "not_an_address",
             Self::Deadline => "bad_deadline",
-            Self::TooLarge => "too_large",
+            Self::TooLarge(_) => "too_large",
+        }
+    }
+
+    /// The most bytes of an event that were read, where it was longer: the
+    /// limit that held.
+    #[must_use]
+    pub const fn most(self) -> Option<usize> {
+        match self {
+            Self::TooLarge(long) => long.most(),
+            _ => None,
         }
     }
 }
 
 impl fmt::Display for RuntimeError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::Unset => {
-                "AWS_LAMBDA_RUNTIME_API is not set, so this is not running as a Lambda function's runtime"
+        match self {
+            Self::Unset => f.write_str(
+                "AWS_LAMBDA_RUNTIME_API is not set, so this is not running as a Lambda function's runtime",
+            ),
+            Self::NotAnAddress => f.write_str("AWS_LAMBDA_RUNTIME_API names no host and port"),
+            Self::Deadline => {
+                f.write_str("the invocation's deadline is not a moment in milliseconds")
             }
-            Self::NotAnAddress => "AWS_LAMBDA_RUNTIME_API names no host and port",
-            Self::Deadline => "the invocation's deadline is not a moment in milliseconds",
-            Self::TooLarge => "the invocation's event is longer than is read",
-        })
+            Self::TooLarge(long) => write!(
+                f,
+                "the invocation's event is longer than is read{}",
+                long.clause()
+            ),
+        }
+    }
+}
+
+/// An event longer than is read, named by the limit that held.
+impl From<TooLong> for RuntimeError {
+    fn from(long: TooLong) -> Self {
+        Self::TooLarge(long)
     }
 }
 

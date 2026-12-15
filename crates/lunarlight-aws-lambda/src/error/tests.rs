@@ -22,14 +22,27 @@ fn each_runtime_error_names_its_kind_and_reads_as_a_sentence() {
             "the invocation's deadline is not a moment in milliseconds",
         ),
         (
-            RuntimeError::TooLarge,
+            RuntimeError::TooLarge(TooLong::new(10)),
             "too_large",
-            "the invocation's event is longer than is read",
+            "the invocation's event is longer than is read, which is 10 bytes",
         ),
     ] {
         assert_eq!(error.kind(), kind);
         assert_eq!(error.to_string(), said);
     }
+    assert_eq!(RuntimeError::TooLarge(TooLong::new(10)).most(), Some(10));
+    assert_eq!(
+        RuntimeError::from(TooLong::new(1)).to_string(),
+        "the invocation's event is longer than is read, which is 1 byte"
+    );
+    // An event read within no limit names none.
+    let unbound = RuntimeError::from(TooLong::new(usize::MAX));
+    assert_eq!(unbound.most(), None);
+    assert_eq!(
+        unbound.to_string(),
+        "the invocation's event is longer than is read"
+    );
+    assert_eq!(RuntimeError::Deadline.most(), None);
 }
 
 #[test]

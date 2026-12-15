@@ -1,3 +1,5 @@
+use lunarlight_http::TooLong;
+
 use super::*;
 
 #[test]
@@ -19,11 +21,11 @@ fn a_failure_is_written_as_the_object_lambda_takes() {
 
 #[test]
 fn the_runtime_s_own_failures_say_what_went_wrong() {
-    let unreadable = Failure::unreadable(RuntimeError::TooLarge);
+    let unreadable = Failure::unreadable(RuntimeError::TooLarge(TooLong::new(10)));
     assert_eq!(unreadable.kind(), "Runtime.UnreadableInvocation");
     assert_eq!(
         unreadable.message(),
-        "the invocation's event is longer than is read"
+        "the invocation's event is longer than is read, which is 10 bytes"
     );
     let refused = Failure::refused(413);
     assert_eq!(refused.kind(), "Runtime.RefusedAnswer");

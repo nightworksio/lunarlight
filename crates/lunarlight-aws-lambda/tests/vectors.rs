@@ -25,8 +25,9 @@
 //!   instead, as `http` names it. `expect.ok` is what comes next:
 //!   `{ "next": "invoked", "id", "deadline", "function_arn", "trace_id",
 //!   "event" }`, the deadline in RFC 3339 and each `null` where its header
-//!   was not sent; `{ "next": "unanswerable", "id", "failure" }`, an
-//!   invocation answered with a failure of that kind; or `{ "next":
+//!   was not sent; `{ "next": "unanswerable", "id", "failure", "message"
+//!   }`, an invocation answered with a failure of that kind, saying that,
+//!   an event too long naming the most bytes of it that were read; or `{ "next":
 //!   "again" }`, where the wait timed out. The kinds are `unreachable`,
 //!   for any other failure, `refused`, with the `status`, for an answer
 //!   that is not a success, and `unidentified`, for one without an id
@@ -195,6 +196,7 @@ mod runner {
                 "next": "unanswerable",
                 "id": id.as_str(),
                 "failure": failure.kind(),
+                "message": failure.message(),
             } }),
             Next::Again => json!({ "ok": { "next": "again" } }),
             Next::Stop(stop) => stopped(&stop),

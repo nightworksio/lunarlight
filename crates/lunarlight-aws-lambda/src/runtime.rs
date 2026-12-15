@@ -5,7 +5,7 @@
 //! names it: <https://docs.aws.amazon.com/lambda/latest/dg/runtimes-api.html>.
 
 use jiff::Timestamp;
-use lunarlight_http::{Headers, HttpError, Method, Request, Response, UnansweredKind};
+use lunarlight_http::{Headers, HttpError, Method, Request, Response, TooLong, UnansweredKind};
 use lunarlight_secret::SecretText;
 
 use crate::error::{RuntimeError, Stopped};
@@ -77,7 +77,8 @@ impl Runtime {
     }
 
     /// The runtime, reading events of up to `most` bytes: an invocation
-    /// with a longer one fails as [`RuntimeError::TooLarge`].
+    /// with a longer one fails as [`RuntimeError::TooLarge`], which names
+    /// the limit that held.
     #[must_use]
     pub const fn reading(mut self, most: usize) -> Self {
         self.most = most;
@@ -131,10 +132,11 @@ impl Runtime {
             trace_id: header(&response.headers, TRACE_ID),
             id,
         };
-        match response.body {
-            Some(event) => Next::Invoked(Invocation::new(context, event)),
-            None => Next::Unanswerable(context.id, Failure::unreadable(RuntimeError::TooLarge)),
-        }
+        let Some(event) = response.body else {
+            let too_large = TooLong::new(response.most).into();
+            return Next::Unanswerable(context.id, Failure::unreadable(too_large));
+        };
+        Next::Invoked(Invocation::new(context, event))
     }
 
     /// The request that answers the invocation `id` with `answer`. Where

@@ -190,10 +190,26 @@ fn an_invocation_that_cannot_be_read_further_is_answered_with_why() {
     let headers = [("Lambda-Runtime-Aws-Request-Id", "request-1")];
     let long = "a".repeat(11);
     assert_eq!(
+        runtime().reading(10).invoked(Ok(Response::new(
+            200,
+            Headers::received(headers),
+            long.clone()
+        )
+        .within(10))),
+        Next::Unanswerable(
+            id("request-1"),
+            Failure::unreadable(RuntimeError::TooLarge(TooLong::new(10)))
+        )
+    );
+    // The limit that held is the client's, where it read less than asked.
+    assert_eq!(
         runtime().reading(10).invoked(Ok(
-            Response::new(200, Headers::received(headers), long).within(10)
+            Response::new(200, Headers::received(headers), long).within(4)
         )),
-        Next::Unanswerable(id("request-1"), Failure::unreadable(RuntimeError::TooLarge))
+        Next::Unanswerable(
+            id("request-1"),
+            Failure::unreadable(RuntimeError::TooLarge(TooLong::new(4)))
+        )
     );
 }
 
