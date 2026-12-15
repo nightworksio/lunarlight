@@ -271,6 +271,7 @@ pub use file::{
 };
 pub use gesture::{LabelEvent, PushRecord};
 pub use graphql::{GRAPHQL_RATE_LIMITED, GRAPHQL_RATE_LIMITED_AT};
+pub use hook::{Hook, HookConfig, HookEvent, Integration, NewHook};
 pub use issue::{Issue, NewIssue};
 pub use keep::{Keeping, Kept, On};
 pub use list::{List, Listed};
