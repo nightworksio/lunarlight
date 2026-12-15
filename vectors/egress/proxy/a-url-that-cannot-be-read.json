@@ -1,0 +1,11 @@
+{
+  "component": "egress",
+  "case": "proxy/a-url-that-cannot-be-read",
+  "input": {
+    "url": "http://proxy example:3128",
+    "proxy_basic": "over_tls"
+  },
+  "expect": {
+    "error": "unreadable"
+  }
+}

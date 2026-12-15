@@ -1,0 +1,11 @@
+{
+  "component": "egress",
+  "case": "proxy/a-user-in-the-clear-is-refused-by-default",
+  "input": {
+    "url": "http://user:hunter2@proxy.example:3128",
+    "proxy_basic": "over_tls"
+  },
+  "expect": {
+    "error": "in_the_clear"
+  }
+}

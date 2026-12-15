@@ -3,7 +3,8 @@
 //! They hold how a policy judges a connection before it is made: a stream's
 //! dial, a WebSocket's handshake and a tunnel a proxy is asked for with
 //! `CONNECT`, each held to the addresses its host was checked against or
-//! refused, and why.
+//! refused, and why; and how a proxy's URL is reached, and whether who asks
+//! is told it.
 //!
 //! # The shapes
 //!
@@ -38,13 +39,22 @@
 //!   answered with: `{ "error": <kind>, "status": <status> }`, the kind
 //!   one of a dial's or `head`, `too_long`, `version`, `method`, `target`,
 //!   `port`, `host`, `host_header`, `content` or `unlisted_port`.
+//! - `proxy/…`: `input` is `{ "url", "proxy_basic" }`: a proxy's URL, which
+//!   may carry a user and a password, and where the policy lets them be
+//!   sent, `over_tls`, the standard, or `in_the_clear`. `expect` is
+//!   `{ "ok": { "host", "port", "tls", "authorization" } }`: where the proxy
+//!   is, whether it is reached over TLS, and the `Proxy-Authorization` value
+//!   of HTTP Basic it is told, or `null` where the URL carries no user; or
+//!   `{ "error": <fault> }`, the fault `unreadable`, `scheme`,
+//!   `in_the_clear` or `user`. Whatever is answered, its `Debug` shows
+//!   neither the password nor the value it is told.
 
 #[cfg(test)]
 mod runner {
     use std::collections::BTreeMap;
     use std::net::IpAddr;
 
-    use lunarlight_egress::{Egress, Hosts, Outward, Policy, SpecialUse, Tunnels};
+    use lunarlight_egress::{Egress, Hosts, Outward, Policy, Proxy, SpecialUse, Tunnels};
     use lunarlight_secret::{Secret, SecretText};
     use lunarlight_socket::{Dial, Handshake};
     use lunarlight_testkit::vectors::Vector;
@@ -100,6 +110,13 @@ mod runner {
         most: Option<usize>,
         policy: Judged,
         names: BTreeMap<String, Answer>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Proxied {
+        url: String,
+        proxy_basic: String,
     }
 
     fn policy(judged: Judged) -> Policy {
@@ -200,11 +217,54 @@ mod runner {
         }
     }
 
+    fn proxy(given: Json) -> Json {
+        let given: Proxied = serde_json::from_value(given).unwrap();
+        let url = SecretText::secret(Secret::new(given.url.clone()));
+        let policy = Policy {
+            proxy: Proxy::At(url.clone()),
+            ..Policy::STANDARD
+        };
+        let policy = match given.proxy_basic.as_str() {
+            "over_tls" => policy,
+            "in_the_clear" => policy.proxy_credentials_in_the_clear(),
+            other => panic!("no policy sends a proxy's user {other:?}"),
+        };
+        let password = given
+            .url
+            .split_once("://")
+            .and_then(|(_, rest)| rest.split_once('@'))
+            .and_then(|(login, _)| login.split_once(':'))
+            .map(|(_, password)| password.to_owned());
+        let shown = format!("{policy:?}");
+        let answer = policy.proxy_at(&url);
+        let shown = format!("{shown} {answer:?}");
+        if let Some(password) = password {
+            assert!(!shown.contains(&password), "{shown} shows {password}");
+        }
+        match answer {
+            Ok(at) => {
+                let told = at.authorization().map(|told| told.expose().to_string());
+                if let Some(told) = &told {
+                    let value = told.trim_start_matches("Basic ");
+                    assert!(!shown.contains(value), "{shown} shows who asks");
+                }
+                json!({ "ok": {
+                    "host": at.host(),
+                    "port": at.port(),
+                    "tls": at.secured(),
+                    "authorization": told,
+                } })
+            }
+            Err(why) => json!({ "error": why.reason().name() }),
+        }
+    }
+
     fn answer_case(case: &str, input: Json) -> Json {
         match case.split_once('/') {
             Some(("dial", _)) => dial(input),
             Some(("handshake", _)) => handshake(input),
             Some(("tunnel", _)) => tunnel(input),
+            Some(("proxy", _)) => proxy(input),
             _ => panic!("{case} is no kind of case egress answers"),
         }
     }

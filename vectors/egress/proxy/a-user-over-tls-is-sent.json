@@ -1,0 +1,16 @@
+{
+  "component": "egress",
+  "case": "proxy/a-user-over-tls-is-sent",
+  "input": {
+    "url": "https://user:hunter2@proxy.example",
+    "proxy_basic": "over_tls"
+  },
+  "expect": {
+    "ok": {
+      "host": "proxy.example",
+      "port": 443,
+      "tls": true,
+      "authorization": "Basic dXNlcjpodW50ZXIy"
+    }
+  }
+}

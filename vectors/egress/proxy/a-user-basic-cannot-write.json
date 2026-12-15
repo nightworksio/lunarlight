@@ -1,0 +1,11 @@
+{
+  "component": "egress",
+  "case": "proxy/a-user-basic-cannot-write",
+  "input": {
+    "url": "https://us%3Aer:hunter2@proxy.example",
+    "proxy_basic": "in_the_clear"
+  },
+  "expect": {
+    "error": "user"
+  }
+}

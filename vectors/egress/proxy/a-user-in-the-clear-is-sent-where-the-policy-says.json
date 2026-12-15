@@ -1,0 +1,16 @@
+{
+  "component": "egress",
+  "case": "proxy/a-user-in-the-clear-is-sent-where-the-policy-says",
+  "input": {
+    "url": "http://user:hunter2@proxy.example:3128",
+    "proxy_basic": "in_the_clear"
+  },
+  "expect": {
+    "ok": {
+      "host": "proxy.example",
+      "port": 3128,
+      "tls": false,
+      "authorization": "Basic dXNlcjpodW50ZXIy"
+    }
+  }
+}

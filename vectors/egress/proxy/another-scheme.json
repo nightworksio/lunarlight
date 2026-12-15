@@ -1,0 +1,11 @@
+{
+  "component": "egress",
+  "case": "proxy/another-scheme",
+  "input": {
+    "url": "socks5://user:hunter2@proxy.example:1080",
+    "proxy_basic": "in_the_clear"
+  },
+  "expect": {
+    "error": "scheme"
+  }
+}
