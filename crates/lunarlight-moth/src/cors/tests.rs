@@ -227,25 +227,23 @@ fn what_an_answer_carries_takes_the_place_of_a_handlers_and_varies_beside_its_ow
 }
 
 #[test]
-fn an_origin_is_let_in_where_it_is_sent_once_as_a_browser_writes_it() {
+fn an_origin_is_listed_where_it_is_sent_once_as_a_browser_writes_it() {
     let cors = listed();
-    let lets_in = |values: &[&str]| {
+    let lists = |cors: &Cors, values: &[&str]| {
         let mut headers = HeaderMap::new();
         for value in values {
             headers.append(ORIGIN, HeaderValue::from_str(value).unwrap());
         }
-        cors.lets_in(&headers)
+        cors.lists(&headers)
     };
-    assert!(lets_in(&["https://app.example"]));
-    assert!(lets_in(&["https://APP.example"]));
-    assert!(!lets_in(&["https://app.example:443"]));
-    assert!(!lets_in(&["https://app.example/"]));
-    assert!(!lets_in(&["http://app.example"]));
-    assert!(!lets_in(&[]));
-    assert!(!lets_in(&["https://app.example", "https://app.example"]));
-    assert!(Cors::any().lets_in(&{
-        let mut headers = HeaderMap::new();
-        headers.insert(ORIGIN, HeaderValue::from_static("null"));
-        headers
-    }));
+    assert!(lists(&cors, &["https://app.example"]));
+    assert!(lists(&cors, &["https://APP.example"]));
+    assert!(!lists(&cors, &["https://app.example:443"]));
+    assert!(!lists(&cors, &["https://app.example/"]));
+    assert!(!lists(&cors, &["http://app.example"]));
+    assert!(!lists(&cors, &[]));
+    assert!(!lists(&cors, &["https://app.example", "https://app.example"]));
+    // Every origin may read what any may, and none is listed.
+    assert!(!lists(&Cors::any(), &["https://app.example"]));
+    assert!(!lists(&Cors::any(), &["null"]));
 }

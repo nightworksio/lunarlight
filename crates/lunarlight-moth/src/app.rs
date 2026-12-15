@@ -312,15 +312,17 @@ impl<C: Send + Sync + 'static> App<C> {
 
     /// The application, answering only a request sent to where `listening`
     /// says it listens, from a page of its own or of an origin its CORS
-    /// lets in: the guard against a page of another site, and against a
+    /// lists: the guard against a page of another site, and against a
     /// name rebound to the application's address.
     ///
     /// A request whose `Host` is missing, sent twice or names a host it
     /// does not answer as is refused [`Refusal::Misdirected`], and one
     /// whose `Origin` is sent twice, cannot be read or names an origin
-    /// that is neither one it answers at nor one [`App::cors`] lets in is
+    /// that is neither one it answers at nor one [`App::cors`] lists is
     /// refused [`Refusal::CrossOrigin`], each before its body is held to
-    /// the limit and before any route sees it. A request with no `Origin`,
+    /// the limit and before any route sees it. A CORS of every origin
+    /// lists none, as it says only what any page may read, so a page of
+    /// another site is refused all the same. A request with no `Origin`,
     /// which a script or a command-line client sends, is let through: a
     /// browser always names it.
     ///

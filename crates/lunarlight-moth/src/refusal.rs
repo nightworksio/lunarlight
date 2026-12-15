@@ -114,7 +114,7 @@ pub enum Refusal {
     /// address, or a request meant for another. `421`.
     Misdirected,
     /// The request's `Origin` is neither the application's own nor one its
-    /// CORS lets in, is `null`, or is sent twice: a page of another site
+    /// CORS lists, is `null`, or is sent twice: a page of another site
     /// sent it. `403`.
     CrossOrigin,
     /// A browser's preflight asks for what the application's CORS does not

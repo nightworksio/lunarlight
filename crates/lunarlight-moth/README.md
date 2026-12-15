@@ -167,7 +167,7 @@ sees it:
 - `App::listening`: a request is answered only where its `Host` names
   where the application listens, as `lunarlight-http`'s `Listening`
   says, and its `Origin`, where it has one, its own or one its CORS
-  lets in: the guard against a name rebound to the application's
+  lists: the guard against a name rebound to the application's
   address, and against a page of another site.
 - `App::cors`: which pages of other origins a browser lets read the
   answers, as a `Cors` says, and the preflight a browser asks first,

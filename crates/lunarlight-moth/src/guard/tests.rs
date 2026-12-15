@@ -128,6 +128,24 @@ fn a_request_from_a_page_of_another_origin_is_refused_unless_its_cors_lets_it_in
 }
 
 #[test]
+fn a_cors_of_every_origin_lets_no_page_of_another_site_past_where_the_application_listens() {
+    let ran = Arc::new(AtomicUsize::new(0));
+    let host = ("host", "notes.example");
+    let app = notes(&ran).listening(listening()).cors(Cors::any());
+    for origin in ["https://evil.example", "null"] {
+        let crossed = request(Method::PUT, &[host, ("origin", origin)]);
+        let answer = answered(&app, crossed);
+        assert_eq!(answer.status(), StatusCode::FORBIDDEN, "{origin}");
+        assert_eq!(kind(&answer), "cross_origin");
+    }
+    assert_eq!(ran.load(Ordering::SeqCst), 0);
+    let own = request(Method::GET, &[host, ("origin", "https://notes.example")]);
+    let answer = answered(&app, own);
+    assert_eq!(answer.status(), StatusCode::OK);
+    assert_eq!(answer.headers()["access-control-allow-origin"], "*");
+}
+
+#[test]
 fn a_preflight_is_answered_before_any_route_and_refused_where_it_asks_too_much() {
     let ran = Arc::new(AtomicUsize::new(0));
     let app = notes(&ran).listening(listening()).cors(cors());

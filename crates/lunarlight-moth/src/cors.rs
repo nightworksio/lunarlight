@@ -177,11 +177,14 @@ impl Cors {
         self
     }
 
-    /// Whether the one `Origin` of `headers` is one whose pages it lets
-    /// read the answers: written as a browser writes an origin, where the
-    /// origins are listed.
-    pub(crate) fn lets_in(&self, headers: &HeaderMap) -> bool {
-        once(headers, &ORIGIN).is_some_and(|origin| self.lets_in_origin(origin))
+    /// Whether the one `Origin` of `headers` is one of the origins it
+    /// lists, written as a browser writes an origin. A CORS of every
+    /// origin lists none: it lets any page read what any page may, and
+    /// says nothing of where a request may be sent from, so the guard of
+    /// where a request was sent still refuses a page of another site.
+    pub(crate) fn lists(&self, headers: &HeaderMap) -> bool {
+        matches!(self.origins, Origins::Listed(_))
+            && once(headers, &ORIGIN).is_some_and(|origin| self.lets_in_origin(origin))
     }
 
     /// Whether `origin`, as a browser's `Origin` writes it, is one it lets
