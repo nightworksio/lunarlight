@@ -222,7 +222,7 @@ mod tests {
             "https://gitlab.com/api/v4/projects/group%2Fsub%2Fapp"
         );
         assert_eq!(gitlab.below("/issues"), format!("{}/issues", gitlab.url()));
-        let deepest = vec!["g"; MOST_GITLAB_NAMES].join("/");
+        let deepest = ["g"].repeat(MOST_GITLAB_NAMES).join("/");
         assert!(Api::gitlab().repository(&deepest).is_ok());
         let longest = format!("a/{}", "b".repeat(MOST_PATH - 2));
         assert!(Api::github().repository(&longest).is_ok());
@@ -241,7 +241,7 @@ mod tests {
 
     #[test]
     fn a_path_that_names_nothing_or_another_path_is_refused() {
-        let deeper = vec!["g"; MOST_GITLAB_NAMES + 1].join("/");
+        let deeper = ["g"].repeat(MOST_GITLAB_NAMES + 1).join("/");
         let long = format!("a/{}", "b".repeat(MOST_PATH));
         for (api, path) in [
             (Api::github(), "acme"),

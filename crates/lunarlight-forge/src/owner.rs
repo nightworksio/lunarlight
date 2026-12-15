@@ -203,7 +203,7 @@ mod tests {
         }
         assert_eq!(OwnerKind::Organization.name(), "organization");
         assert_eq!(OwnerKind::User.name(), "user");
-        let deepest = vec!["g"; MOST_GITLAB_NAMES - 1].join("/");
+        let deepest = ["g"].repeat(MOST_GITLAB_NAMES - 1).join("/");
         assert!(Api::gitlab().organization(&deepest).is_ok());
         assert_eq!(
             Api::codeberg().organization("acme").unwrap().page_size(),
@@ -213,7 +213,7 @@ mod tests {
 
     #[test]
     fn a_login_that_names_nothing_or_another_path_is_refused() {
-        let deeper = vec!["g"; MOST_GITLAB_NAMES].join("/");
+        let deeper = ["g"].repeat(MOST_GITLAB_NAMES).join("/");
         let long = "a".repeat(MOST_PATH + 1);
         for refused in [
             Api::github().organization("acme/app"),
