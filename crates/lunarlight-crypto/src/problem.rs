@@ -52,6 +52,14 @@ impl Explain for CryptoError {
                 "Nothing was signed or checked.",
                 "Choose another algorithm, or an implementation that supports this one.",
             ),
+            Self::UnsupportedKey { .. } => (
+                "The kind of key is not supported here.",
+                "No public key was given for it.",
+                "Give a key of another kind, or choose an implementation built with this one.",
+            ),
+            // The key was never used: what to do is what a key that
+            // cannot be read asks.
+            Self::Unread(error) => return error.explain(code),
             Self::Unsealable { .. } => (
                 "Nothing can be sealed here.",
                 "The value was not sealed, and nothing was stored.",
@@ -406,6 +414,14 @@ mod tests {
                 "The body cannot be coded as asked.",
                 "at least 18 bytes",
             ),
+            (
+                CryptoError::UnsupportedKey {
+                    kind: crate::KeyKind::Ed25519,
+                    name: None,
+                },
+                "The kind of key is not supported here.",
+                "built with this one",
+            ),
         ];
         for (error, what, todo) in cases {
             let problem = error.explain(NO_KEY);
@@ -488,6 +504,15 @@ mod tests {
         let refused = CryptoError::Refused { name: None };
         let problem = MadeError::Signing(refused.clone()).explain(NO_KEY);
         assert_eq!(problem, refused.explain(NO_KEY));
+    }
+
+    #[test]
+    fn a_key_unread_says_what_its_key_error_says() {
+        let unread = KeyError::new(Reason::Invalid).named(Some("SIGNING_KEY"));
+        assert_eq!(
+            CryptoError::Unread(unread.clone()).explain(NO_KEY),
+            unread.explain(NO_KEY)
+        );
     }
 
     #[test]

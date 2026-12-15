@@ -89,7 +89,8 @@
 //!   ([`x509::SelfSigned`]), for a party that pins it rather than trusting
 //!   a root.
 //! - [`KeyError`] and [`CryptoError`], why a key cannot be read and why a
-//!   port could not do what it was asked.
+//!   port could not do what it was asked. A key error is a crypto error
+//!   too, so that a key read and used in one step answers one error.
 //! - [`encode_base64url`] and [`decode_base64url`], base64url without
 //!   padding written and read in the one spelling an encoder writes, as a
 //!   JWS and Web Authentication write bytes, so that no value is taken

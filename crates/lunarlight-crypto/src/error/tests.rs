@@ -1,4 +1,8 @@
+use lunarlight_secret::Secret;
+
 use super::*;
+use crate::algorithm::Curve;
+use crate::private::{PrivateKey, SharedKey};
 
 #[test]
 fn a_key_that_cannot_be_read_says_why_and_names_its_secret() {
@@ -96,6 +100,45 @@ fn each_crypto_error_reads_as_a_sentence() {
         CryptoError::Uncodable.to_string(),
         "a body is coded in records of at least 18 bytes, under a key id of at most 255 bytes"
     );
+    assert_eq!(
+        CryptoError::UnsupportedKey {
+            kind: KeyKind::Ec(Curve::P256),
+            name: None
+        }
+        .to_string(),
+        "no public key of an EC key on P-256 is given here"
+    );
+    assert_eq!(
+        CryptoError::UnsupportedKey {
+            kind: KeyKind::Ed25519,
+            name: name()
+        }
+        .to_string(),
+        "no public key of the key APP_KEY, an Ed25519 key, is given here"
+    );
+}
+
+/// A key that cannot be read is a crypto error that says what the key
+/// error says, by the secret's name, and nothing the key holds.
+#[test]
+fn a_key_that_cannot_be_read_is_a_crypto_error() {
+    let secret = Secret::named(
+        "SIGNING_KEY",
+        "-----BEGIN PRIVATE KEY-----\nhunter2".to_owned(),
+    );
+    let unread = PrivateKey::from_pem(&secret).unwrap_err();
+    let error = CryptoError::from(unread.clone());
+    assert_eq!(error, CryptoError::Unread(unread.clone()));
+    assert_eq!(error.to_string(), unread.to_string());
+    assert_eq!(
+        error.to_string(),
+        "the key SIGNING_KEY cannot be read: it is not one PEM block of a key, with nothing around it but whitespace"
+    );
+    assert!(!format!("{error:?}").contains("hunter2"));
+    let read = || -> Result<SharedKey, CryptoError> {
+        Ok(SharedKey::from_text(&Secret::new(String::new()))?)
+    };
+    assert_eq!(read().unwrap_err().kind(), "unread");
 }
 
 #[test]
@@ -114,6 +157,11 @@ fn each_crypto_error_names_its_kind() {
             CryptoError::Unsealed { name: name() },
             CryptoError::TooLong { limit: 1 },
             CryptoError::Uncodable,
+            CryptoError::UnsupportedKey {
+                kind: KeyKind::Rsa,
+                name: name(),
+            },
+            CryptoError::Unread(KeyError::from(Reason::Armour)),
         ]
         .map(|error| error.kind()),
         [
@@ -123,7 +171,9 @@ fn each_crypto_error_names_its_kind() {
             "unsealable",
             "unsealed",
             "too_long",
-            "uncodable"
+            "uncodable",
+            "unsupported_key",
+            "unread"
         ]
     );
 }

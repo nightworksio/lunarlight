@@ -3,7 +3,7 @@
 
 use std::fmt;
 
-use crate::algorithm::Algorithm;
+use crate::algorithm::{Algorithm, KeyKind};
 
 /// Why a key could not be read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -143,6 +143,23 @@ pub enum CryptoError {
         /// The algorithm.
         algorithm: Algorithm,
     },
+    /// The implementation gives no public half of a key of this kind: it
+    /// was built without the kind, or its host's library does not read it.
+    /// It names the kind, where [`CryptoError::Refused`] is a key of a kind
+    /// it takes that it refuses, so that a caller knows to give another
+    /// kind of key, or to choose another implementation, rather than to
+    /// make a new key of the same kind.
+    UnsupportedKey {
+        /// The kind of the key.
+        kind: KeyKind,
+        /// The name of the secret the key was read from, where it has one.
+        name: Option<String>,
+    },
+    /// The key could not be read from the secret it was handed in, which a
+    /// caller that reads a key and uses it in one step is answered with.
+    /// It says why as the [`KeyError`] does, by the secret's name and never
+    /// by anything the key holds.
+    Unread(KeyError),
     /// Nothing can be sealed under the key here: the host has no source of
     /// random bytes for a nonce, or no cipher.
     Unsealable {
@@ -179,6 +196,8 @@ impl CryptoError {
             Self::WrongKey { .. } => "wrong_key",
             Self::Refused { .. } => "refused",
             Self::Unsupported { .. } => "unsupported",
+            Self::UnsupportedKey { .. } => "unsupported_key",
+            Self::Unread(_) => "unread",
             Self::Unsealable { .. } => "unsealable",
             Self::Unsealed { .. } => "unsealed",
             Self::TooLong { .. } => "too_long",
@@ -208,6 +227,14 @@ impl fmt::Display for CryptoError {
             Self::Unsupported { algorithm } => {
                 write!(f, "no signature of {algorithm} is made or checked here")
             }
+            Self::UnsupportedKey { kind, name: None } => {
+                write!(f, "no public key of {kind} is given here")
+            }
+            Self::UnsupportedKey {
+                kind,
+                name: Some(name),
+            } => write!(f, "no public key of the key {name}, {kind}, is given here"),
+            Self::Unread(error) => fmt::Display::fmt(error, f),
             Self::Unsealable { name } => {
                 write!(f, "nothing can be sealed under {} here", key(name))
             }
@@ -230,6 +257,14 @@ impl fmt::Display for CryptoError {
 }
 
 impl std::error::Error for CryptoError {}
+
+/// A key that cannot be read is why nothing was done with it, so that one
+/// `?` reads a key and signs with it.
+impl From<KeyError> for CryptoError {
+    fn from(error: KeyError) -> Self {
+        Self::Unread(error)
+    }
+}
 
 #[cfg(test)]
 mod tests;
