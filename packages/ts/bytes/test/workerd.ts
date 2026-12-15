@@ -1,7 +1,7 @@
 // The cases `tools/workerd.ts` runs inside workerd: the vectors of `vectors/bytes/`, which are the
-// reader's, and beside them, since `vectors/` holds none for the other helpers, a text and bytes
-// that every reading agrees on, ones only the lenient readings take, and JSON whose integers are
-// told by the engine's own source of each number.
+// reader's and `isLowerHex`'s, and beside them, since `vectors/` holds none for the other helpers,
+// a text and bytes that every reading agrees on, ones only the lenient readings take, and JSON
+// whose integers are told by the engine's own source of each number.
 import { vectorsOf } from '../../tools/files.ts';
 import type { Vector } from '../../tools/vectors.ts';
 

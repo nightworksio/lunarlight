@@ -29,7 +29,9 @@ the Rust crates do:
   digest is waited for. `hex` writes bytes as lower-case hexadecimal, and
   `fromHex` reads them back in either case, or answers `undefined` for an
   odd digit, a space, a `0x` or any other character, as the crates'
-  `base16ct` refuses them.
+  `base16ct` refuses them. `isLowerHex` says whether a text is
+  hexadecimal digits in lower case alone, as a digest's name and a
+  trace's ids are written.
   `upperHex` writes a number in hexadecimal with capitals, as wide as it is
   asked at least, as a percent-encoding, a Q-encoding and an escape write a
   byte or a character's code.

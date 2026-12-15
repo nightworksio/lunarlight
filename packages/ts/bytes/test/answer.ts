@@ -8,6 +8,7 @@ import {
     fromBase64,
     fromLenientBase64,
     hex,
+    isLowerHex,
     joined,
     jsonTree,
     lossy,
@@ -87,11 +88,14 @@ function read(written: string, reads: readonly unknown[]): unknown[] {
 }
 
 /**
- * Every reading of the `text`, the `bytes` and the `base64` of an input, the `json` read exact, or
- * the `reads` of the bytes its `hex` writes.
+ * Every reading of the `text`, the `bytes` and the `base64` of an input, the `json` read exact,
+ * the `reads` of the bytes its `hex` writes, or whether its `lower_hex` is hexadecimal in lower case.
  */
 export function answer(input: Fields): unknown {
-    const given = fields(input, ['text', 'bytes', 'base64', 'json', 'hex', 'reads']);
+    const given = fields(input, ['text', 'bytes', 'base64', 'json', 'hex', 'reads', 'lower_hex']);
+    if (given['lower_hex'] !== undefined) {
+        return isLowerHex(text(given['lower_hex']));
+    }
     if (given['reads'] !== undefined) {
         return read(text(given['hex']), list(given['reads']));
     }

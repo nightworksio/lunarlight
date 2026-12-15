@@ -1,4 +1,5 @@
-// The vectors of `vectors/bytes/`, a structure's bytes read in turn with `ByteReader`.
+// The vectors of `vectors/bytes/`: a structure's bytes read in turn with `ByteReader`, and whether a
+// text is hexadecimal in lower case.
 import { expect, test } from 'vitest';
 
 import { vectorsOf } from '../../tools/files.ts';

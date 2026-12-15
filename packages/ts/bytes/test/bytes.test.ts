@@ -14,6 +14,7 @@ import {
     first,
     fromBase64,
     fromHex,
+    isLowerHex,
     fromLenientBase64,
     halves,
     hex,
@@ -409,6 +410,14 @@ test('hexadecimal with an odd digit or any other character is no bytes', () => {
         'zz',
     ]) {
         expect(fromHex(text), text).toBeUndefined();
+    }
+});
+
+test('lower hexadecimal is its sixteen digits alone', () => {
+    expect(isLowerHex('0123456789abcdef')).toBe(true);
+    expect(isLowerHex('')).toBe(true);
+    for (const text of ['A', 'g', '-', '0x1', ' 1', '1 ', '1\n', 'é', '٣']) {
+        expect(isLowerHex(text), text).toBe(false);
     }
 });
 

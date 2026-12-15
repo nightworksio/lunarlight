@@ -23,3 +23,13 @@ export function fromHex(text: string): Bytes | undefined {
         Number.parseInt(text.slice(2 * at, 2 * at + 2), 16),
     );
 }
+
+/**
+ * Whether every character of `text` is a hexadecimal digit in lower case, as {@link hex} writes
+ * them, a digest's and a commit's names are written and W3C Trace Context writes a `traceparent`'s
+ * fields: where a value has one spelling, a digit in upper case is another value's, or none. An
+ * empty text is, as it holds no other; a caller that wants a length asks for it beside.
+ */
+export function isLowerHex(text: string): boolean {
+    return /^[0-9a-f]*$/u.test(text);
+}
