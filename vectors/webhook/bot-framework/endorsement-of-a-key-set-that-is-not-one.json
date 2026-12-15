@@ -1,0 +1,13 @@
+{
+  "component": "webhook",
+  "case": "bot-framework/endorsement-of-a-key-set-that-is-not-one",
+  "input": {
+    "endorsement": {
+      "channel": "msteams",
+      "jwks": []
+    }
+  },
+  "expect": {
+    "error": "unusable_key"
+  }
+}

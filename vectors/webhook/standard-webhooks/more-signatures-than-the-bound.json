@@ -1,0 +1,32 @@
+{
+  "component": "webhook",
+  "case": "standard-webhooks/more-signatures-than-the-bound",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "vendor": "standard_webhooks",
+    "most_signatures": 4,
+    "headers": [
+      [
+        "webhook-id",
+        "msg_1"
+      ],
+      [
+        "webhook-timestamp",
+        "1800000000"
+      ],
+      [
+        "webhook-signature",
+        "v1,LuLx2RMylu085rNvDsImaafM3iT2YdKeV6p2XAhnTaY= v1,LIEfPKeEMOgTLrtNUf+q7Yo+JVSXRhn9ZdqYGUZ48Mk= v1,av/weTiBMJTzlPv543jrOwNmFTaec201EG9VO6G9x4o= v1,1KI2huDwy+s1yuSpifg8Jm5U52vLB9AwuyDfv0Ex6AI= v1,iGnRt2Gy8HoG/be515ehrbOBjaHBV55CR1a03bDGk9U="
+      ]
+    ],
+    "body": "{\"event\":\"order.paid\",\"id\":42,\"name\":\"Zoë\"}",
+    "keys": [
+      {
+        "secret": "whsec_YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFh"
+      }
+    ]
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

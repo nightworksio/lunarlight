@@ -1,0 +1,25 @@
+{
+  "component": "webhook",
+  "case": "stripe/expired-past-a-tolerance-of-one-minute",
+  "input": {
+    "now": "2027-01-15T08:01:01Z",
+    "vendor": "stripe",
+    "tolerance": 60,
+    "headers": [
+      [
+        "Stripe-Signature",
+        "t=1800000000,v1=f4832d0910d5115e8a8550dd3dbbc2d0b89ba7bcf644a03e2f51a6af95fe3548"
+      ]
+    ],
+    "body": "{\"event\":\"order.paid\",\"id\":42,\"name\":\"Zoë\"}",
+    "keys": [
+      {
+        "secret": "an invented signing secret"
+      }
+    ]
+  },
+  "expect": {
+    "error": "outside_tolerance",
+    "timing": "expired"
+  }
+}

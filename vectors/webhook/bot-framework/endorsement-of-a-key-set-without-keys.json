@@ -1,0 +1,15 @@
+{
+  "component": "webhook",
+  "case": "bot-framework/endorsement-of-a-key-set-without-keys",
+  "input": {
+    "endorsement": {
+      "channel": "msteams",
+      "jwks": {
+        "keys": {}
+      }
+    }
+  },
+  "expect": {
+    "error": "unusable_key"
+  }
+}

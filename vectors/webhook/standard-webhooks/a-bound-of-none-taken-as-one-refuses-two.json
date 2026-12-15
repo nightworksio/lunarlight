@@ -1,0 +1,32 @@
+{
+  "component": "webhook",
+  "case": "standard-webhooks/a-bound-of-none-taken-as-one-refuses-two",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "vendor": "standard_webhooks",
+    "most_signatures": 0,
+    "headers": [
+      [
+        "webhook-id",
+        "msg_1"
+      ],
+      [
+        "webhook-timestamp",
+        "1800000000"
+      ],
+      [
+        "webhook-signature",
+        "v1,iGnRt2Gy8HoG/be515ehrbOBjaHBV55CR1a03bDGk9U= v1,LuLx2RMylu085rNvDsImaafM3iT2YdKeV6p2XAhnTaY="
+      ]
+    ],
+    "body": "{\"event\":\"order.paid\",\"id\":42,\"name\":\"Zoë\"}",
+    "keys": [
+      {
+        "secret": "whsec_YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFh"
+      }
+    ]
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

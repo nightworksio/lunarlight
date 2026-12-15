@@ -1,0 +1,27 @@
+{
+  "component": "webhook",
+  "case": "github/a-tolerance-changes-nothing-where-no-time-is-signed",
+  "input": {
+    "now": "2030-01-01T00:00:00Z",
+    "vendor": "github",
+    "tolerance": 0,
+    "headers": [
+      [
+        "X-Hub-Signature-256",
+        "sha256=012a55989c6df6778fcdf572e598235a58dfc1b1d0e03a6f466e7bf0da2bdce4"
+      ]
+    ],
+    "body": "{\"event\":\"order.paid\",\"id\":42,\"name\":\"Zoë\"}",
+    "keys": [
+      {
+        "secret": "an invented signing secret"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "proof": "signed",
+      "id": "github:e1b96b4feca9e6993b9115fca050bc6516154dfde886bec54e440462f779e90c"
+    }
+  }
+}

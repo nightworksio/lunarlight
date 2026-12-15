@@ -1,0 +1,35 @@
+{
+  "component": "webhook",
+  "case": "standard-webhooks/signatures-of-another-version-not-counted-against-the-bound",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "vendor": "standard_webhooks",
+    "most_signatures": 2,
+    "headers": [
+      [
+        "webhook-id",
+        "msg_1"
+      ],
+      [
+        "webhook-timestamp",
+        "1800000000"
+      ],
+      [
+        "webhook-signature",
+        "v1a,zzQczl7LQRnQZeqQj/3t4INf1Eswc5vbcm/FvLKNfZU= v2,AAAA v1,LuLx2RMylu085rNvDsImaafM3iT2YdKeV6p2XAhnTaY= v1,iGnRt2Gy8HoG/be515ehrbOBjaHBV55CR1a03bDGk9U="
+      ]
+    ],
+    "body": "{\"event\":\"order.paid\",\"id\":42,\"name\":\"Zoë\"}",
+    "keys": [
+      {
+        "secret": "whsec_YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFh"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "proof": "signed",
+      "id": "standard_webhooks:msg_1"
+    }
+  }
+}
