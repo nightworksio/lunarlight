@@ -1,7 +1,7 @@
 //! The queues of a Moth application: a consumer added for each, kept in
 //! the application for its host to hand each delivery to.
 
-use lunarlight_moth::App;
+use lunarlight_moth::{App, Hold};
 use lunarlight_rand::Random;
 
 use crate::consumer::{Consumer, Handler};
@@ -66,7 +66,7 @@ pub trait AppQueues: Sized {
     fn queues(&self) -> Option<&Queues>;
 }
 
-impl<C: Send + Sync + 'static> AppQueues for App<C> {
+impl<C: Send + Sync + 'static, K: Hold> AppQueues for App<C, K> {
     fn queue<M, H, R>(mut self, consumer: Consumer<M, H, R>) -> Result<Self, Doubled>
     where
         M: Message + 'static,
