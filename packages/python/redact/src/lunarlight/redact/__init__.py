@@ -573,7 +573,7 @@ class Learned:
     """How many seconds a value is held past its expiry, by default."""
     RETAINED_SECONDS: Final = 24 * 60 * 60
     """How many seconds a value that was only sent is held, by default."""
-    MANY: Final = 4096
+    CROWDED: Final = 4096
     """How many values are many, by default."""
 
     def __init__(
