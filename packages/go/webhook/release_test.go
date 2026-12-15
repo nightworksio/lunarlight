@@ -16,8 +16,8 @@ import (
 // nothing, and a store that fails to forget refuses as Unkept, which
 // unwraps to what the store said.
 
-// unreachable is what a store that cannot forget says.
-var unreachable = errors.New("the store is not reachable")
+// errUnreachable is what a store that cannot forget says.
+var errUnreachable = errors.New("the store is not reachable")
 
 // forgetting is a store of the deliveries that were accepted, which keeps
 // the ids it was asked to forget, and fails to forget where it is broken.
@@ -39,7 +39,7 @@ func (s *forgetting) Insert(id string, _ time.Time) (bool, error) {
 // Release forgets id, where the store is not broken.
 func (s *forgetting) Release(id string) error {
 	if s.broken {
-		return unreachable
+		return errUnreachable
 	}
 	s.released = append(s.released, id)
 	delete(s.held, id)
@@ -94,7 +94,7 @@ func TestAStoreThatFailsToForgetRefusesAsUnkept(t *testing.T) {
 	if !errors.As(err, &refused) || refused.Reason != webhook.Unkept {
 		t.Fatalf("a store that fails to forget is %v", err)
 	}
-	if !errors.Is(err, unreachable) {
+	if !errors.Is(err, errUnreachable) {
 		t.Fatalf("the refusal %v does not unwrap to what the store said", err)
 	}
 }
