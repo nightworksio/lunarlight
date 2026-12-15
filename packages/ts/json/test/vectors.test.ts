@@ -4,7 +4,7 @@ import { failures } from '../../tools/vectors.ts';
 import { answer } from './answer.ts';
 import { cases } from './workerd.ts';
 
-test('every vector of parse/, edit/, session/, quoted/, pointer/, compact/, indented/, where/, duration/ and rpc/ is answered', async () => {
+test('every vector of parse/, edit/, session/, number/, quoted/, pointer/, compact/, indented/, where/, duration/ and rpc/ is answered', async () => {
     const vectors = cases();
     expect(vectors.length).toBeGreaterThanOrEqual(257);
     expect(vectors.filter(({ path }) => path.startsWith('rpc/'))).toHaveLength(72);

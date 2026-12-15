@@ -11,6 +11,7 @@ import {
     Limits,
     parse,
     parseObject,
+    number,
     parseUnique,
     quoted,
     read,
@@ -263,6 +264,20 @@ describe('a string', () => {
             '"\\b\\f\\n\\r\\t\\u0001\\u001f \u007f /é\\"\\\\"',
         );
         expect(quoted('\ud800')).toBe('"\\ud800"');
+    });
+});
+
+describe('a double', () => {
+    test('is written as ECMAScript writes it, and one with no number is nothing', () => {
+        expect(number(0)).toBe('0');
+        expect(number(-0)).toBe('0');
+        expect(number(-2.5)).toBe('-2.5');
+        expect(number(1e21)).toBe('1e+21');
+        expect(number(1.5e-7)).toBe('1.5e-7');
+        expect(number(Number.MAX_VALUE)).toBe('1.7976931348623157e+308');
+        for (const value of [Number.NaN, Infinity, -Infinity]) {
+            expect(number(value), String(value)).toBeUndefined();
+        }
     });
 });
 

@@ -25,6 +25,9 @@
  *   says where it shows none. An edit that would pass the limits is refused.
  * - {@link Session} makes several edits on one text, each planned on the text as the ones before
  *   it left it, and answers them as changes to the text it was given.
+ * - {@link number} writes a double as ECMAScript writes it, and nothing for one JSON has no number
+ *   for, as the Rust crate's `number` does, for a format beside JSON that every language must
+ *   write the same digits in.
  * - {@link Pointer} reads a JSON Pointer (RFC 6901) within the same limits and writes it back
  *   escaped; {@link pointed} resolves one and {@link pointerOf} names any value.
  * - {@link Node.nanoseconds} reads a number as a span of time in a {@link TimeUnit}, the unit of
@@ -83,4 +86,4 @@ export {
 } from './rpc.ts';
 export { Session } from './session.ts';
 export type { Layout } from './style.ts';
-export { quoted } from './write.ts';
+export { number, quoted } from './write.ts';

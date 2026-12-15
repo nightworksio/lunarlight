@@ -63,7 +63,9 @@ settings.text(); // "editor" made, then filled, each line indented by four as "t
   own positions.
 - `quoted` writes a string as JSON, as `JSON.stringify` and the Rust crate's
   canonical form write one: the quote, the backslash and the control
-  characters escaped, the rest as it is.
+  characters escaped, the rest as it is. `number` writes a double as
+  ECMAScript writes it, as the Rust crate's `number` does, and `undefined`
+  for one that is no number or is infinite.
 - `NewValue` is a value a caller writes, as the Rust crate's `New` is, and
   `compact` writes it as compact JSON: no space, an object's members in the
   order given, strings as `quoted` writes them, and a number and a raw value
@@ -95,8 +97,8 @@ own. Only JSON is read: no comments, no comma after the last member, no quotes
 but `"`.
 
 The answers are those of `vectors/json/parse/`, `edit/`, `session/`,
-`quoted/`, `pointer/`, `compact/`, `indented/`, `where/`, `duration/` and
-`rpc/`. A document's canonical form is the Rust crate's alone.
+`number/`, `quoted/`, `pointer/`, `compact/`, `indented/`, `where/`,
+`duration/` and `rpc/`. A document's canonical form is the Rust crate's alone.
 
 ## Lunarlight
 

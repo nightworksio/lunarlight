@@ -1,8 +1,8 @@
-// What this package answers for a vector of `vectors/json/parse/`, `edit/`, `session/`, `quoted/`,
-// `pointer/`, `compact/`, `indented/`, `where/`, `duration/` and `rpc/`, here and inside workerd,
-// as the Rust crate's `tests/vectors.rs` describes them. A `where/` case reads as a `parse/` one
-// does, or its bytes as one object where it asks so, and an `rpc/requests/` or `rpc/answers/` case holds a text alone, so `workerd.ts` hands
-// each over with its kind.
+// What this package answers for a vector of `vectors/json/parse/`, `edit/`, `session/`, `number/`,
+// `quoted/`, `pointer/`, `compact/`, `indented/`, `where/`, `duration/` and `rpc/`, here and inside
+// workerd, as the Rust crate's `tests/vectors.rs` describes them. A `where/` case reads as a
+// `parse/` one does, or its bytes as one object where it asks so, and an `rpc/requests/` or
+// `rpc/answers/` case holds a text alone, so `workerd.ts` hands each over with its kind.
 
 import { fromBase64, utf8 } from '@nightworksio/lunarlight-bytes';
 import { readTimeUnit } from '@nightworksio/lunarlight-units';
@@ -18,6 +18,7 @@ import {
     Limits,
     NewValue,
     type Node,
+    number as doubleWritten,
     Pointer,
     PointerError,
     parse,
@@ -112,6 +113,12 @@ export function answer(input: Fields): unknown {
     if ('value' in input) {
         fields(input, ['value']);
         return written(input['value']).compact();
+    }
+    if ('bits' in input) {
+        fields(input, ['bits']);
+        const double = new DataView(new ArrayBuffer(8));
+        double.setBigUint64(0, BigInt(`0x${text(input['bits'])}`));
+        return doubleWritten(double.getFloat64(0)) ?? null;
     }
     if ('quote' in input) {
         fields(input, ['quote']);

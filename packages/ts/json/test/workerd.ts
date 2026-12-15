@@ -1,6 +1,6 @@
 // The cases `tools/workerd.ts` runs inside workerd: the vectors of `vectors/json/parse/`, `edit/`,
-// `session/`, `quoted/`, `pointer/`, `compact/`, `indented/`, `where/`, `duration/` and `rpc/`. A
-// document's canonical form is the Rust crate's alone.
+// `session/`, `number/`, `quoted/`, `pointer/`, `compact/`, `indented/`, `where/`, `duration/` and
+// `rpc/`. A document's canonical form is the Rust crate's alone.
 import { vectorsOf } from '../../tools/files.ts';
 import type { Vector } from '../../tools/vectors.ts';
 
@@ -9,6 +9,7 @@ const ANSWERED = [
     'parse/',
     'edit/',
     'session/',
+    'number/',
     'quoted/',
     'pointer/',
     'compact/',
