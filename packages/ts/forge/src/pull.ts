@@ -20,6 +20,7 @@ import {
     root,
     text,
     texts,
+    type Members,
 } from './read.ts';
 
 /** What a pull request holds. */
@@ -175,12 +176,38 @@ export class PullRequest {
     }
 }
 
-/** A pull request as GitHub and Forgejo write one, as a poll weighs it. */
-function hub(forge: Forge, node: Node): readonly [Stamped, PullRequest] {
-    const found = members(node);
-    const base = branch(maybe(found, 'base'));
-    const head = branch(maybe(found, 'head'));
-    const read = {
+/**
+ * A pull request as GitHub and Forgejo write one, each member read as what it is and nothing of
+ * what it says held to more: the shape the crate reads a search's item in before it asks whether it
+ * is a pull request.
+ */
+export interface HubRead {
+    readonly number: number;
+    readonly title: string;
+    readonly body: string | undefined;
+    readonly url: string;
+    readonly state: string;
+    readonly author: Account | undefined;
+    readonly draft: boolean;
+    readonly merged: boolean;
+    readonly mergedAt: string | undefined;
+    readonly mergedBy: Account | undefined;
+    readonly closed: string | undefined;
+    readonly created: string;
+    readonly updated: string | undefined;
+    readonly labels: string[];
+    readonly base: readonly [string, string | undefined] | undefined;
+    readonly head: readonly [string, string | undefined] | undefined;
+}
+
+/**
+ * The pull request `found` describes, as GitHub and Forgejo write one, each member read as what it
+ * is.
+ *
+ * @internal
+ */
+export function hubRead(forge: Forge, found: Members): HubRead {
+    return {
         number: number(found, 'number'),
         title: text(found, 'title'),
         body: maybeText(found, 'body'),
@@ -195,7 +222,15 @@ function hub(forge: Forge, node: Node): readonly [Stamped, PullRequest] {
         created: text(found, 'created_at'),
         updated: maybeText(found, 'updated_at'),
         labels: labels(found),
+        base: branch(maybe(found, 'base')),
+        head: branch(maybe(found, 'head')),
     };
+}
+
+/** A pull request as GitHub and Forgejo write one, as a poll weighs it. */
+function hub(forge: Forge, node: Node): readonly [Stamped, PullRequest] {
+    const read = hubRead(forge, members(node));
+    const { base, head } = read;
     // GitHub's listing says no `merged`, only when it was merged.
     const merged = read.merged || read.mergedAt !== undefined;
     let state: State;

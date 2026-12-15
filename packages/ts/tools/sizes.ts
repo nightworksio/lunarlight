@@ -134,8 +134,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     'forge/family/graphql': 4_700,
     // How a listing asks for a page, and an item weighed as a poll weighs it.
     'forge/family/listing': 2_800,
-    // The readers of an answer's JSON, an app's permissions, a day and who may see a repository.
-    'forge/family/read': 3_700,
+    // The readers of an answer's JSON, an app's permissions, a day, who may see a repository, and
+    // each member of a pull request as GitHub and Forgejo write one, read with its accounts.
+    'forge/family/read': 4_100,
     // Each family of the forge's calls, a package of its own: its calls, each a free function of the
     // core's repository, owner or API, and what each finds; the flows, the readers and the core's
     // items are `forge`'s.
