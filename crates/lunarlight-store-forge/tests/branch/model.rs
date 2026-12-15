@@ -52,6 +52,18 @@ struct File {
 /// holds nothing.
 type Changes = Vec<(String, Option<Vec<u8>>)>;
 
+/// What the repository holds of the branch.
+#[derive(Default, Clone, Copy, PartialEq, Eq)]
+enum Held {
+    /// The branch, at its head.
+    #[default]
+    Branch,
+    /// Other branches, and not this one.
+    Elsewhere,
+    /// No commit at all.
+    Empty,
+}
+
 /// What the model holds, and what it was asked.
 #[derive(Default)]
 struct State {
@@ -61,7 +73,10 @@ struct State {
     /// How many commits behind the branch's head a read of the branch is
     /// answered, as GitHub may answer one after a write it took.
     lag: u64,
-    branchless: bool,
+    branch: Held,
+    /// Whether the next branch GitHub's Git data API makes is refused as
+    /// there, as though another made it, while a read says it is not.
+    taken: bool,
     commits: u64,
     /// How many writes to come are refused as though the branch moved on.
     busy: usize,
@@ -75,8 +90,8 @@ struct State {
     /// nothing where it is removed.
     trees: BTreeMap<String, Changes>,
     /// The commits it made that no branch is at yet, by their sha: the
-    /// tree, the parent and the message.
-    pending: BTreeMap<String, (String, String, String)>,
+    /// tree, the parent, where it has one, and the message.
+    pending: BTreeMap<String, (String, Option<String>, String)>,
     /// How many trees and commits it made.
     made: u64,
     /// The status each query of a GraphQL API is refused with.
@@ -122,8 +137,20 @@ impl Model {
 
     /// The same, with no branch [`BRANCH`].
     pub fn branchless(self) -> Self {
-        self.state().branchless = true;
+        self.state().branch = Held::Elsewhere;
         self
+    }
+
+    /// The same, in a repository that holds no commit at all.
+    pub fn empty(self) -> Self {
+        self.state().branch = Held::Empty;
+        self
+    }
+
+    /// Refuses the next branch GitHub's Git data API makes as there, as
+    /// though another made it, while a read of it says it is not.
+    pub fn taken(&self) {
+        self.state().taken = true;
     }
 
     /// Answers each read of the branch, its files and its tree, as the
@@ -321,6 +348,9 @@ impl State {
         query: &BTreeMap<String, String>,
         body: &Value,
     ) -> Option<Response> {
+        if path.is_empty() && method == Method::Get {
+            return Some(self.repository(forge));
+        }
         if let Some(branch) = path.strip_prefix("/branches/") {
             return Some(self.branch(forge, &decoded(branch)));
         }
@@ -345,7 +375,7 @@ impl State {
 
     /// The branch, as `forge` describes it.
     fn branch(&self, forge: Forge, name: &str) -> Response {
-        if self.branchless || name != BRANCH {
+        if self.branch != Held::Branch || name != BRANCH {
             return answer(404, &json!({"message": "Branch not found"}));
         }
         let commit = if forge == Forge::GitHub {
@@ -359,9 +389,27 @@ impl State {
         )
     }
 
+    /// The repository, as `forge` describes it: whether it holds no commit.
+    fn repository(&self, forge: Forge) -> Response {
+        let empty = if forge == Forge::GitLab {
+            "empty_repo"
+        } else {
+            "empty"
+        };
+        let mut repository = json!({"id": 1});
+        repository[empty] = Value::Bool(self.branch == Held::Empty);
+        answer(200, &repository)
+    }
+
+    /// Whether a write may name `branch`: it is the branch, and it is there
+    /// or the repository holds no commit, where the write makes it.
+    fn writes_on(&self, branch: &str) -> bool {
+        branch == BRANCH && self.branch != Held::Elsewhere
+    }
+
     /// Whether `reference` is the branch, and it is there.
     fn on_branch(&self, reference: &str) -> bool {
-        !self.branchless && reference == BRANCH
+        self.branch == Held::Branch && reference == BRANCH
     }
 
     /// The files at `reference`: the branch, as late as it is answered, or
@@ -415,7 +463,7 @@ impl State {
         if let Some(refused) = self.before_write() {
             return refused;
         }
-        if !self.on_branch(&written.branch) {
+        if !self.writes_on(&written.branch) {
             return answer(404, &json!({"message": "Branch not found"}));
         }
         if self.busy > 0 {
@@ -505,6 +553,9 @@ impl State {
         query: &BTreeMap<String, String>,
         body: &Value,
     ) -> Option<Response> {
+        if path.is_empty() && method == Method::Get {
+            return Some(self.repository(Forge::GitLab));
+        }
         if let Some(branch) = path.strip_prefix("/repository/branches/") {
             return Some(self.branch(Forge::GitLab, &decoded(branch)));
         }
@@ -594,7 +645,7 @@ impl State {
             }
             actions.push((word, path, content, revision));
         }
-        if !self.on_branch(&branch) {
+        if !self.writes_on(&branch) {
             return answer(
                 400,
                 &json!({"message": "You can only create or edit files when you are on a branch"}),
@@ -639,6 +690,8 @@ impl State {
     /// nothing, as one commit, and answers its id.
     fn commit_files(&mut self, changes: Changes) -> String {
         let commit = self.commit();
+        // A commit is made on the branch, which is there from then on.
+        self.branch = Held::Branch;
         for (path, content) in changes {
             match content {
                 Some(content) => {

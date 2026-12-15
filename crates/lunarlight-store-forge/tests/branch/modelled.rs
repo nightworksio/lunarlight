@@ -11,7 +11,7 @@ use lunarlight_testkit::conformance::{kv_conformance, lease_conformance, limit_c
 use crate::model::{BRANCH, Failing, Model};
 
 /// The repository on `forge`, its token given and its pages of `page` items.
-fn repository(forge: Forge, page: usize) -> Repository {
+pub(crate) fn repository(forge: Forge, page: usize) -> Repository {
     let api = Api::at(forge, public_api(forge)).unwrap();
     let token = Token::Access(Secret::new("the token".to_owned()));
     api.token(token)
@@ -30,7 +30,7 @@ fn store(model: &Model, repository: Repository) -> BranchKv<&Model, FakeRandom> 
 }
 
 /// The key of the one part `name`.
-fn at(name: &str) -> Vec<String> {
+pub(crate) fn at(name: &str) -> Vec<String> {
     vec![name.to_owned()]
 }
 

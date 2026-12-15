@@ -1,0 +1,172 @@
+//! A store that makes its branch where a write finds it not there, with no
+//! history, against the model of the forges in `model.rs`.
+
+use lunarlight_forge::{Change, Forge, Repository, Revision};
+use lunarlight_store::{FailedKind, Kv as _};
+use lunarlight_store_forge::BranchKv;
+use lunarlight_testkit::FakeRandom;
+use lunarlight_testkit::conformance::kv_conformance;
+
+use crate::model::{BRANCH, Model};
+use crate::modelled::{at, repository};
+
+/// The first commit of the branch: a README beside the store's directory.
+fn first() -> Change {
+    Change::new("Start the store").create("README.md", "What the branch holds.\n")
+}
+
+/// The store below `state/kv` of the model's branch, which makes the
+/// branch where it is not there.
+fn store(model: &Model, repository: Repository, seed: u64) -> BranchKv<&Model, FakeRandom> {
+    BranchKv::new(repository, BRANCH, model, FakeRandom::seeded(seed))
+        .unwrap()
+        .below("state/kv")
+        .unwrap()
+        .making_branch(first())
+        .unwrap()
+}
+
+/// The model of a repository on `forge` with no branch [`BRANCH`] that the
+/// forge makes one in: on GitHub one that holds a commit, and on GitLab and
+/// Forgejo one that holds none.
+fn unbranched(repository: &Repository) -> Model {
+    let model = Model::new(repository);
+    if repository.forge() == Forge::GitHub {
+        model.branchless()
+    } else {
+        model.empty()
+    }
+}
+
+const FORGES: [Forge; 3] = [Forge::GitHub, Forge::GitLab, Forge::Forgejo];
+
+#[tokio::test]
+async fn a_store_makes_its_branch_with_its_first_commit_and_then_writes() {
+    for forge in FORGES {
+        let repository = repository(forge, 100);
+        let model = unbranched(&repository);
+        let kv = store(&model, repository, 7);
+        assert_eq!(kv.get(&at("a")).await.unwrap(), None, "{forge:?}");
+        let made = kv.set_if(&at("a"), b"1".to_vec(), None).await.unwrap();
+        assert!(made.is_some(), "{forge:?}");
+        assert_eq!(kv.get(&at("a")).await.unwrap().unwrap().value, b"1");
+        assert_eq!(
+            model.file("README.md").as_deref(),
+            Some(&b"What the branch holds.\n"[..]),
+            "{forge:?}"
+        );
+        assert_eq!(
+            model.messages(),
+            ["Start the store", "Write the stored values"],
+            "{forge:?}"
+        );
+        assert_eq!(model.strays(), Vec::<String>::new(), "{forge:?}");
+        // The branch is made once, and found from then on.
+        kv.set_if(&at("b"), b"2".to_vec(), None).await.unwrap();
+        assert_eq!(model.messages().len(), 3, "{forge:?}");
+    }
+}
+
+#[tokio::test]
+async fn a_store_that_makes_its_branch_passes_the_suite() {
+    for forge in FORGES {
+        let repository = repository(forge, 100);
+        let model = unbranched(&repository);
+        let kv = store(&model, repository, 7);
+        kv_conformance().run(&kv).await.unwrap();
+        assert_eq!(model.strays(), Vec::<String>::new(), "{forge:?}");
+        let made = model.messages();
+        let first = made.iter().filter(|made| *made == "Start the store");
+        assert_eq!(first.count(), 1, "{forge:?}");
+    }
+}
+
+#[tokio::test]
+async fn of_two_stores_that_make_one_branch_one_makes_it_and_both_write() {
+    for forge in FORGES {
+        let repository = repository(forge, 100);
+        let model = unbranched(&repository);
+        let one = store(&model, repository.clone(), 1);
+        let other = store(&model, repository, 2);
+        let (a, b) = (at("a"), at("b"));
+        let (a, b) = tokio::join!(
+            one.set_if(&a, b"1".to_vec(), None),
+            other.set_if(&b, b"2".to_vec(), None),
+        );
+        assert!(a.unwrap().is_some(), "{forge:?}");
+        assert!(b.unwrap().is_some(), "{forge:?}");
+        let made = model.messages();
+        let first = made.iter().filter(|made| *made == "Start the store");
+        assert_eq!(first.count(), 1, "{forge:?}: {made:?}");
+        assert_eq!(one.get(&at("b")).await.unwrap().unwrap().value, b"2");
+        assert_eq!(other.get(&at("a")).await.unwrap().unwrap().value, b"1");
+        assert_eq!(model.strays(), Vec::<String>::new(), "{forge:?}");
+    }
+}
+
+#[tokio::test]
+async fn a_branch_another_made_that_is_not_read_yet_is_unavailable() {
+    let repository = repository(Forge::GitHub, 100);
+    let model = Model::new(&repository).branchless();
+    let kv = store(&model, repository, 7);
+    model.taken();
+    let refused = kv.set_if(&at("a"), b"1".to_vec(), None).await.unwrap_err();
+    assert_eq!(refused.failed(), FailedKind::Unavailable);
+    assert!(
+        refused.reason().contains("not read there yet"),
+        "{}",
+        refused.reason()
+    );
+    // The next write makes it.
+    assert!(
+        kv.set_if(&at("a"), b"1".to_vec(), None)
+            .await
+            .unwrap()
+            .is_some()
+    );
+    assert_eq!(
+        model.messages(),
+        ["Start the store", "Write the stored values"]
+    );
+}
+
+#[tokio::test]
+async fn a_branch_the_forge_does_not_make_there_is_refused() {
+    // GitLab and Forgejo make no branch with no history where a commit is,
+    // and GitHub none where none is.
+    let cases = [
+        (Forge::GitLab, false),
+        (Forge::Forgejo, false),
+        (Forge::GitHub, true),
+    ];
+    for (forge, empty) in cases {
+        let repository = repository(forge, 100);
+        let model = Model::new(&repository);
+        let model = if empty {
+            model.empty()
+        } else {
+            model.branchless()
+        };
+        let kv = store(&model, repository, 7);
+        let refused = kv.set_if(&at("a"), b"1".to_vec(), None).await.unwrap_err();
+        assert_eq!(refused.failed(), FailedKind::Refused, "{forge:?}");
+        assert_eq!(model.messages(), Vec::<String>::new(), "{forge:?}");
+        assert_eq!(model.strays(), Vec::<String>::new(), "{forge:?}");
+    }
+}
+
+#[test]
+fn a_first_commit_no_branch_can_begin_with_is_refused() {
+    let repository = repository(Forge::GitHub, 100);
+    let model = Model::new(&repository);
+    let kv = || BranchKv::new(repository.clone(), BRANCH, &model, FakeRandom::seeded(7)).unwrap();
+    let replacing = Change::new("m").update("README.md", "x", Revision::new("r"));
+    for change in [
+        replacing,
+        Change::new("m"),
+        Change::new(" ").create("a", "1"),
+    ] {
+        let refused = kv().making_branch(change).unwrap_err();
+        assert_eq!(refused.failed(), FailedKind::Refused);
+    }
+}

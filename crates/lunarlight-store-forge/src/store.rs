@@ -75,6 +75,9 @@ pub struct BranchKv<H, R> {
     // Whether the branch was found, so each write does not ask again; one
     // refused as a conflict asks again, in case the branch went away.
     found: AtomicBool,
+    // The first commit of the branch, where the store makes it where it is
+    // not there.
+    making: Option<Change>,
     // What the store wrote on GitHub, so it reads its own writes back.
     remembered: Remembered,
 }
@@ -84,7 +87,8 @@ impl<H: Http, R: Random> BranchKv<H, R> {
     /// sent through `http` with the token `repository`'s API holds. `random`
     /// draws each write's stamp.
     ///
-    /// The branch must be there before a write: each store's first write
+    /// The branch must be there before a write, or the store make it, as
+    /// [`making_branch`](Self::making_branch) says: each store's first write
     /// reads it, and is refused where it is not, as a forge that is asked to
     /// write on no branch answers as if the file had changed.
     ///
@@ -107,8 +111,38 @@ impl<H: Http, R: Random> BranchKv<H, R> {
             http,
             random,
             found: AtomicBool::new(false),
+            making: None,
             remembered: Remembered::default(),
         })
+    }
+
+    /// The same store, which makes its branch where a write finds it not
+    /// there, with no history, its first commit `change`, of files each
+    /// made where none is, such as a README that says what the branch
+    /// holds: the branch is kept apart from the repository's other files
+    /// and workflows, none of which ride on it. Keep its files beside the
+    /// store's directory, not below it.
+    ///
+    /// Of two stores that make one branch, one alone makes it; the other
+    /// reads the branch the first made, and writes on it. GitHub makes the
+    /// branch in a repository that holds a commit, and GitLab and Forgejo
+    /// in one that holds none, where the first write makes the repository's
+    /// first commit; a write on another of theirs is refused, as neither
+    /// makes a branch with no history there, until the branch is made by
+    /// hand, such as with `git switch --orphan`.
+    ///
+    /// # Errors
+    ///
+    /// Where `change` is no first commit of a branch: it writes no file,
+    /// has a blank message, writes more than
+    /// [`MOST_CHANGED`] files or one twice, names a path that is not a
+    /// file's, or replaces or removes a file.
+    pub fn making_branch(mut self, change: Change) -> Result<Self, StoreError> {
+        self.repository
+            .create_orphan_branch(&self.branch, &change)
+            .map_err(failed)?;
+        self.making = Some(change);
+        Ok(self)
     }
 
     /// The same store, kept below `directory` of the branch, a path such as
@@ -174,23 +208,64 @@ impl<H: Http, R: Random> BranchKv<H, R> {
         Ok(Some((read(file.into_content())?, revision)))
     }
 
-    /// Reads the branch where it was not found yet.
+    /// Reads the branch where it was not found yet, and makes it where it
+    /// is not there and the store makes it.
     ///
     /// # Errors
     ///
-    /// Where it is not there, or the forge does not answer.
+    /// Where it is not there and the store does not make it, it cannot be
+    /// made, or the forge does not answer.
     async fn found(&self) -> Result<(), StoreError> {
         if self.found.load(Ordering::Acquire) {
             return Ok(());
         }
-        let flow = self.repository.branch(&self.branch).map_err(failed)?;
-        if run(flow, &self.http).await.map_err(failed)?.is_none() {
-            return Err(StoreError::refused(
-                "the store's branch is not there, or the token is not shown it",
-            ));
+        if !self.branched().await? {
+            let Some(change) = &self.making else {
+                return Err(StoreError::refused(
+                    "the store's branch is not there, or the token is not shown it",
+                ));
+            };
+            self.made(change).await?;
         }
         self.found.store(true, Ordering::Release);
         Ok(())
+    }
+
+    /// Whether the branch is there, as the forge shows it to the token.
+    async fn branched(&self) -> Result<bool, StoreError> {
+        let flow = self.repository.branch(&self.branch).map_err(failed)?;
+        Ok(run(flow, &self.http).await.map_err(failed)?.is_some())
+    }
+
+    /// Makes the branch with no history, its first commit `change`, where
+    /// another store did not make it first: one refused as a conflict, as
+    /// GitHub refuses a branch that is there and GitLab and Forgejo a file
+    /// made where one is, is taken as made where the branch is read there.
+    ///
+    /// # Errors
+    ///
+    /// Where the forge refuses it otherwise, or does not answer; and where
+    /// it is refused as a conflict and the branch is not read there, which
+    /// is unavailable, as GitHub may answer a read of a branch just made
+    /// as though it were not there.
+    async fn made(&self, change: &Change) -> Result<(), StoreError> {
+        let flow = self
+            .repository
+            .create_orphan_branch(&self.branch, change)
+            .map_err(failed)?;
+        match run(flow, &self.http).await {
+            Ok(_) => Ok(()),
+            Err(error) if matches!(error.reason(), Kind::Conflict) => {
+                if self.branched().await? {
+                    Ok(())
+                } else {
+                    Err(StoreError::unavailable(format_args!(
+                        "another made the store's branch, which is not read there yet: {error}"
+                    )))
+                }
+            }
+            Err(error) => Err(failed(error)),
+        }
     }
 
     /// `change`, which writes the value at `path`, with the marks it

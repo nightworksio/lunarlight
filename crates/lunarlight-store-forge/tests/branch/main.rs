@@ -3,6 +3,8 @@
 //! refuses, fails or holds what the store did not write.
 
 #[cfg(test)]
+mod making;
+#[cfg(test)]
 mod model;
 #[cfg(test)]
 mod modelled;

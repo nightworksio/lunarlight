@@ -11,7 +11,7 @@ use lunarlight_forge::Forge;
 use lunarlight_http::{Method, Response};
 use serde_json::{Value, json};
 
-use super::{File, State, answer, blob};
+use super::{File, Held, State, answer, blob};
 
 impl State {
     /// GitHub's or GitLab's answer to a query of its GraphQL API, as much
@@ -95,7 +95,8 @@ impl State {
     /// Git data API: a blob made, a tree of them made on the branch's, a
     /// commit of the tree made on the head it names, and the branch moved
     /// on to it only where it is still at that head, which is a fast
-    /// forward.
+    /// forward; or a commit with no parent, and the branch made at it only
+    /// where it is not there.
     pub(super) fn git_data(
         &mut self,
         method: Method,
@@ -103,6 +104,11 @@ impl State {
         body: &Value,
     ) -> Option<Response> {
         let made = |sha: &str| answer(201, &json!({ "sha": sha }));
+        // GitHub's Git data API reads and makes nothing in a repository
+        // that holds no commit.
+        if self.branch == Held::Empty {
+            return Some(answer(409, &json!({"message": "Git Repository is empty."})));
+        }
         match (method, path) {
             (Method::Post, "/git/blobs") => {
                 if body.get("encoding")?.as_str()? != "base64" {
@@ -131,10 +137,11 @@ impl State {
             (Method::Post, "/git/commits") => {
                 let tree = body.get("tree")?.as_str()?.to_owned();
                 let message = body.get("message")?.as_str()?.to_owned();
-                let [parent] = body.get("parents")?.as_array()?.as_slice() else {
-                    return None;
+                let parent = match body.get("parents")?.as_array()?.as_slice() {
+                    [] => None,
+                    [parent] => Some(parent.as_str()?.to_owned()),
+                    _ => return None,
                 };
-                let parent = parent.as_str()?.to_owned();
                 self.made += 1;
                 let sha = format!("{:040x}", u64::MAX - self.made);
                 self.pending.insert(sha.clone(), (tree, parent, message));
@@ -150,7 +157,7 @@ impl State {
                     self.busy -= 1;
                     return Some(answer(422, &json!({"message": "the branch moved on"})));
                 }
-                if parent != self.head() {
+                if parent != Some(self.head()) {
                     return Some(answer(
                         422,
                         &json!({"message": "Update is not a fast forward"}),
@@ -166,6 +173,28 @@ impl State {
                     &json!({"ref": "refs/heads/state", "object": {"sha": sha}}),
                 ))
             }
+            (Method::Post, "/git/refs") => {
+                if body.get("ref")?.as_str()? != "refs/heads/state" {
+                    return None;
+                }
+                let sha = body.get("sha")?.as_str()?.to_owned();
+                let (tree, parent, message) = self.pending.remove(&sha)?;
+                if parent.is_some() {
+                    return None;
+                }
+                if self.branch == Held::Branch || std::mem::take(&mut self.taken) {
+                    return Some(answer(422, &json!({"message": "Reference already exists"})));
+                }
+                let changes = self.trees.remove(&tree)?;
+                self.messages.push(message);
+                let commit = self.commit_files(changes);
+                let files = self.history.get(&commit)?.clone();
+                self.history.insert(sha.clone(), files);
+                Some(answer(
+                    201,
+                    &json!({"ref": "refs/heads/state", "object": {"sha": sha}}),
+                ))
+            }
             _ => None,
         }
     }
@@ -177,7 +206,7 @@ impl State {
         let text = |of: &Value, name: &str| of.get(name).and_then(Value::as_str).map(str::to_owned);
         let branch = text(body, "branch")?;
         let message = text(body, "message")?;
-        if !self.on_branch(&branch) {
+        if !self.writes_on(&branch) {
             return Some(answer(404, &json!({"message": "Branch not found"})));
         }
         if self.busy > 0 {

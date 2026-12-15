@@ -45,6 +45,15 @@
 //! files of one value to a change the caller commits, beside the removal
 //! of its old file, so each commit leaves each value in one place alone.
 //!
+//! A store given the first commit of its branch,
+//! [`BranchKv::making_branch`], makes the branch where a write finds it not
+//! there, with no history, through `lunarlight-forge`'s
+//! [`create_orphan_branch`](lunarlight_forge::Repository::create_orphan_branch),
+//! so none of the repository's files or workflows ride on it: GitHub in any
+//! repository that holds a commit, and GitLab and Forgejo in one that holds
+//! none. Of two stores that make one branch, one makes it, and the other
+//! reads it and writes on it.
+//!
 //! A write is a commit, so a branch keeps what is written seldom: settings, a
 //! cursor, a lease, the state of a scheduled job. Every write is a request or
 //! two and a commit, a forge limits how often a token may ask, and a branch
