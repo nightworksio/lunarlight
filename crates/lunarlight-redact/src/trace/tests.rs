@@ -15,7 +15,10 @@ fn an_attribute_passes_through_a_redactor_as_a_member_of_an_object() {
     assert_eq!(known.value(), &Value::Text(format!("a {REDACTED} b")));
     let kept = Attribute::scrubbed(&redactor, "note.size", 12_i64, 64);
     assert_eq!(kept.value(), &Value::Int(12));
-    assert_eq!(Scrub::text(&redactor, "GET s3cr3t-value"), format!("GET {REDACTED}"));
+    assert_eq!(
+        Scrub::text(&redactor, "GET s3cr3t-value"),
+        format!("GET {REDACTED}")
+    );
 }
 
 #[test]
