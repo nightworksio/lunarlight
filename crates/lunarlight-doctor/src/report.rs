@@ -89,10 +89,21 @@ impl ExitCodes {
 /// for code scanning ([`sarif`](Self::sarif)) and as GitLab's Code Quality
 /// report ([`code_quality`](Self::code_quality)). No renderer prints: each is a
 /// `Display`, and where its output goes is the application's choice.
+///
+/// # An application's own section
+///
+/// An application keeps a section of its own in the one report, such as
+/// the state of a federation it belongs to, as a JSON object beside the
+/// checks ([`set_extension`](Self::set_extension)). The JSON report carries
+/// it as `extension`, and the SARIF log as its run's `properties.extension`.
+/// The text, the annotations and the step's summary are for a person, who
+/// reads the checks; and GitLab's Code Quality report is a list of issues
+/// with no place for anything beside them. So none of those four writes it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Report {
     name: String,
     checks: Vec<Checked>,
+    extension: Option<String>,
 }
 
 impl Report {
@@ -104,6 +115,7 @@ impl Report {
         Self {
             name: name.into(),
             checks: Vec::new(),
+            extension: None,
         }
     }
 
@@ -145,6 +157,40 @@ impl Report {
             title: title.into(),
             finding,
         });
+    }
+
+    /// Keeps `object`, the JSON text of an application's own object, as the
+    /// report's extension, in place of any it held.
+    ///
+    /// The object is written as the application wrote it, with the space
+    /// between its tokens taken out: its keys in their order, each number
+    /// and each escape as it is spelt. The report does not read what it
+    /// says, so it writes the same bytes in every language, which a writer
+    /// that builds values and prints them again would not. It is read as
+    /// `lunarlight-json` reads a stranger's object, within its default
+    /// limits and with each key once, since a reader that meets a key twice
+    /// may take either value.
+    ///
+    /// The object is the application's to word, as the sentences of a
+    /// finding are a check's: nothing in it is redacted, so an application
+    /// writes no credential into it.
+    ///
+    /// # Errors
+    ///
+    /// The `lunarlight_json::Error` of the text, where it is not one JSON
+    /// object, has a key twice in an object, or is larger or deeper than the
+    /// default limits. The report is then as it was.
+    pub fn set_extension(&mut self, object: &str) -> Result<(), lunarlight_json::Error> {
+        lunarlight_json::parse_object(object.as_bytes(), &lunarlight_json::Options::new())?;
+        self.extension = Some(compacted(object));
+        Ok(())
+    }
+
+    /// The application's own object, as the reports write it, where it
+    /// keeps one.
+    #[must_use]
+    pub fn extension(&self) -> Option<&str> {
+        self.extension.as_deref()
     }
 
     /// The doctor's name.
@@ -238,6 +284,30 @@ impl Report {
     pub const fn code_quality(&self) -> CodeQuality<'_> {
         CodeQuality::of(self)
     }
+}
+
+/// `json`, which is JSON, with the space between its tokens taken out and
+/// every other character kept: inside a string a space is part of the
+/// value, and a quote that a backslash escapes does not end it.
+fn compacted(json: &str) -> String {
+    let mut out = String::with_capacity(json.len());
+    let (mut quoted, mut escaped) = (false, false);
+    for character in json.chars() {
+        if quoted {
+            if escaped {
+                escaped = false;
+            } else if character == '\\' {
+                escaped = true;
+            } else if character == '"' {
+                quoted = false;
+            }
+            out.push(character);
+        } else if !matches!(character, ' ' | '\t' | '\n' | '\r') {
+            quoted = character == '"';
+            out.push(character);
+        }
+    }
+    out
 }
 
 #[cfg(test)]
@@ -426,5 +496,44 @@ mod tests {
         assert_eq!(codes(&ran(&[held(), skipped()])), (0, 0, 0));
         assert_eq!(codes(&ran(&[held(), warned()])), (0, 1, 7));
         assert_eq!(codes(&ran(&[warned(), failed()])), (1, 2, 9));
+    }
+
+    #[test]
+    fn an_application_s_object_is_kept_as_it_was_written_without_its_space() {
+        let mut report = ran(&[held()]);
+        assert_eq!(report.extension(), None);
+        report
+            .set_extension(
+                "{\n  \"zone\": \"eu west\",\r\n\t\"peers\": [ 2 , 1.50, 1e3 ],\n  \"said\": \"a \\\" b\\\\\" , \"none\" : {} }",
+            )
+            .unwrap();
+        assert_eq!(
+            report.extension(),
+            Some(r#"{"zone":"eu west","peers":[2,1.50,1e3],"said":"a \" b\\","none":{}}"#)
+        );
+        report.set_extension("{}").unwrap();
+        assert_eq!(report.extension(), Some("{}"));
+        assert_eq!(report.checks().len(), 1);
+    }
+
+    #[test]
+    fn what_is_no_object_or_says_a_key_twice_is_refused_and_the_report_kept() {
+        let mut report = Report::new("doctor");
+        report.set_extension(r#"{"kept":true}"#).unwrap();
+        for (text, kind) in [
+            ("[]", "not_an_object"),
+            ("\"text\"", "not_an_object"),
+            (r#"{"a":1,"a":2}"#, "repeated"),
+            (r#"{"a":{"b":1,"b":1}}"#, "repeated"),
+            ("{", "end"),
+            (r#"{"a":1} {}"#, "trailing"),
+            ("", "end"),
+        ] {
+            let refused = report.set_extension(text).unwrap_err();
+            assert_eq!(refused.kind(), kind, "{text}");
+            assert_eq!(report.extension(), Some(r#"{"kept":true}"#), "{text}");
+        }
+        let deep = format!("{}1{}", "{\"a\":".repeat(200), "}".repeat(200));
+        assert_eq!(report.set_extension(&deep).unwrap_err().kind(), "too_deep");
     }
 }

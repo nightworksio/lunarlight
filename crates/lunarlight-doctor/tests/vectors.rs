@@ -18,12 +18,17 @@
 //!                 "what": "…", "means": "…" | null, "todo": "…" | null,
 //!                 "location": { "file": "app.toml", "line": 9 | null, "column": 1 | null } | null,
 //!                 "evidence": [ { "name": "cache.url", "value": [ segment, … ] | null } ] } ],
+//!   "extension": "{ \"zone\": \"eu west\" }" | null,
 //!   "within": 1048576,
 //!   "unplaced": "doctor.toml" | null,
 //!   "root": "/home/someone/acme" | null }
 //! ```
 //!
-//! `within`, `unplaced` and `root` may be left out. `within` is the most
+//! `extension` is the JSON text of the application's own object, as the
+//! application hands it over, none where it is `null` or left out; the
+//! JSON report and the SARIF log write it with the space between its
+//! tokens taken out and nothing else changed. `extension`, `within`,
+//! `unplaced` and `root` may be left out. `within` is the most
 //! bytes the Markdown may take, 1048576 where it is left out; `unplaced` is
 //! the file the SARIF log and the Code Quality report put a finding that
 //! points at no file at, none where it is `null` or left out; and `root` is
@@ -69,6 +74,8 @@ const VECTORS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/doctor
 struct Input {
     name: String,
     checks: Vec<Checked>,
+    #[serde(default)]
+    extension: Option<String>,
     #[serde(default = "step_summary")]
     within: usize,
     #[serde(default)]
@@ -184,11 +191,15 @@ fn finding(checked: &Checked) -> Option<Finding> {
     Some(finding)
 }
 
-/// The report `input` describes, where each of its findings can be made.
+/// The report `input` describes, where each of its findings can be made
+/// and its extension is one JSON object.
 fn report(input: &Input) -> Option<Report> {
     let mut report = Report::new(&input.name);
     for checked in &input.checks {
         report.push(&checked.id, &checked.title, finding(checked)?);
+    }
+    if let Some(object) = &input.extension {
+        report.set_extension(object).ok()?;
     }
     Some(report)
 }
@@ -305,6 +316,8 @@ fn the_directory_holds_vectors_and_each_is_read_by_its_case() {
         "ci/unplaced",
         "ci/fingerprints",
         "ci/rooted",
+        "extension",
+        "extension-with-no-check",
     ] {
         assert!(cases.iter().any(|read| read == case), "{case}");
     }
@@ -324,6 +337,20 @@ fn no_answer_holds_a_secret_its_vector_handed_over() {
 }
 
 #[test]
+fn an_extension_that_is_no_object_is_no_vector() {
+    let input = |extension: &str| {
+        serde_json::from_value::<Input>(
+            json!({ "name": "doctor", "checks": [], "extension": extension }),
+        )
+        .unwrap()
+    };
+    assert!(answers(&input("{}")).is_some());
+    for refused in ["[]", r#"{"a":1,"a":1}"#, "{"] {
+        assert!(answers(&input(refused)).is_none(), "{refused}");
+    }
+}
+
+#[test]
 fn the_json_of_every_vector_is_a_document_that_names_what_the_text_counts() {
     for (case, input, expect) in reports() {
         let document: Value = serde_json::from_str(expect["ok"]["json"].as_str().unwrap()).unwrap();
@@ -331,6 +358,14 @@ fn the_json_of_every_vector_is_a_document_that_names_what_the_text_counts() {
         assert_eq!(document["name"], input.name.as_str(), "{case}");
         let checks = document["checks"].as_array().unwrap();
         assert_eq!(checks.len(), input.checks.len(), "{case}");
+        assert_eq!(
+            document.get("extension").map(Value::to_string),
+            input
+                .extension
+                .as_deref()
+                .map(|object| { serde_json::from_str::<Value>(object).unwrap().to_string() }),
+            "{case}"
+        );
         let last = expect["ok"]["text"]
             .as_str()
             .unwrap()

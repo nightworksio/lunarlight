@@ -57,6 +57,15 @@ pub(crate) fn every_key(schema: &mut schemars::Schema) {
     schema.insert("required".to_owned(), Value::Array(keys));
 }
 
+/// Makes every key of the report's schema required but `extension`, the
+/// application's own object, which a report without one leaves out.
+pub(crate) fn every_key_but_the_extension(schema: &mut schemars::Schema) {
+    every_key(schema);
+    if let Some(Value::Array(keys)) = schema.get_mut("required") {
+        keys.retain(|key| key != "extension");
+    }
+}
+
 /// The published schema, as JSON.
 fn published() -> Value {
     serde_json::from_str(PUBLISHED).unwrap()
@@ -153,7 +162,17 @@ fn every_report_this_crate_writes_is_valid() {
                 SecretText::plain("Bearer ").and_secret(Secret::new("hunter2-hunter2")),
             ),
     );
-    for report in [Report::new("doctor"), Report::new(""), specimen(), each] {
+    let mut extended = specimen();
+    extended
+        .set_extension(r#"{"zone":"eu-west","peers":[{"name":"b","up":true}],"since":null}"#)
+        .unwrap();
+    for report in [
+        Report::new("doctor"),
+        Report::new(""),
+        specimen(),
+        each,
+        extended,
+    ] {
         let line: Value = serde_json::from_str(&report.json().to_string()).unwrap();
         assert_eq!(refused(&line), None, "{line}");
         let indented: Value = serde_json::from_str(&format!("{:#}", report.json())).unwrap();
@@ -161,6 +180,21 @@ fn every_report_this_crate_writes_is_valid() {
         assert_eq!(serde_json::to_value(&report).unwrap(), line);
     }
     assert_eq!(refused(&valid()), None);
+}
+
+#[test]
+fn an_application_s_own_object_may_be_left_out_and_is_an_object_where_it_is_there() {
+    let mut document = valid();
+    document["extension"] = json!({ "zone": "eu-west", "peers": [] });
+    assert_eq!(refused(&document), None);
+    for value in [json!([]), json!("eu-west"), Value::Null] {
+        document["extension"] = value;
+        assert_eq!(
+            refused(&document),
+            Some(off("type", "/properties/extension/type")),
+            "{document}"
+        );
+    }
 }
 
 #[test]

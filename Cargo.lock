@@ -2175,6 +2175,7 @@ dependencies = [
  "lunarlight-ci",
  "lunarlight-crypto",
  "lunarlight-http",
+ "lunarlight-json",
  "lunarlight-lines",
  "lunarlight-port",
  "lunarlight-problem",

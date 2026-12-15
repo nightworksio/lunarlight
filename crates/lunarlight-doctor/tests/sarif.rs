@@ -90,7 +90,12 @@ fn the_schema_is_the_one_oasis_publishes() {
 #[test]
 fn every_log_is_valid_sarif() {
     let report = every_shape();
+    let mut extended = every_shape();
+    extended
+        .set_extension(r#"{"zone":"eu-west","tags":[1],"peers":{"b":true}}"#)
+        .unwrap();
     for log in [
+        extended.sarif().to_string(),
         report.sarif().to_string(),
         format!("{:#}", report.sarif()),
         report.sarif().unplaced_at("doctor.toml").to_string(),

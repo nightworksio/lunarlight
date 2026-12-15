@@ -11,6 +11,11 @@
         "$ref": "#/$defs/Checked"
       }
     },
+    "extension": {
+      "description": "The application's own object, a section it keeps beside the checks\nin a shape of its own, written as the application wrote it. A report\nwithout one has no `extension`.",
+      "type": "object",
+      "additionalProperties": true
+    },
     "name": {
       "description": "The doctor that wrote the report, such as `acme doctor`.",
       "type": "string"

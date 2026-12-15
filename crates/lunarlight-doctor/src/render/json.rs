@@ -3,6 +3,7 @@
 use std::fmt;
 
 use serde::{Serialize, Serializer};
+use serde_json::value::RawValue;
 
 use crate::report::{Checked, Report};
 use crate::status::Status;
@@ -21,7 +22,7 @@ pub const VERSION: u32 = 1;
 #[cfg_attr(test, derive(schemars::JsonSchema))]
 #[cfg_attr(
     test,
-    schemars(title = "doctor report", transform = crate::schema::every_key)
+    schemars(title = "doctor report", transform = crate::schema::every_key_but_the_extension)
 )]
 pub(crate) struct Document<'a> {
     /// The version of this format the report is written in. A reader that
@@ -36,25 +37,56 @@ pub(crate) struct Document<'a> {
     status: Status,
     /// Every check and what it found, in the order they ran.
     checks: &'a [Checked],
+    /// The application's own object, a section it keeps beside the checks
+    /// in a shape of its own, written as the application wrote it. A report
+    /// without one has no `extension`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, schemars(with = "serde_json::Map<String, serde_json::Value>"))]
+    extension: Option<Box<RawValue>>,
 }
 
 impl<'a> Document<'a> {
-    fn of(report: &'a Report) -> Self {
-        Self {
+    /// The document of `report`.
+    ///
+    /// # Errors
+    ///
+    /// Where the report's extension is not JSON, which it always is, as
+    /// [`Report::set_extension`] read it: the error is passed on rather
+    /// than given a variant no caller could ever see.
+    fn of(report: &'a Report) -> Result<Self, serde_json::Error> {
+        Ok(Self {
             version: VERSION,
             name: report.name(),
             status: report.status(),
             checks: report.checks(),
-        }
+            extension: extension(report)?,
+        })
     }
+}
+
+/// The application's own object of `report`, as serde writes it: as the
+/// text it is, which no value is turned back into.
+///
+/// # Errors
+///
+/// As [`Document::of`].
+pub(crate) fn extension(report: &Report) -> Result<Option<Box<RawValue>>, serde_json::Error> {
+    report
+        .extension()
+        .map(|object| RawValue::from_string(object.to_owned()))
+        .transpose()
 }
 
 /// A report is written by serde as the document [`Json`] renders, so an
 /// application that answers with a report inside a document of its own
-/// embeds the same format and not one that resembles it.
+/// embeds the same format and not one that resembles it. Its extension is
+/// written as JSON text, which `serde_json` writes as it is, so this is for
+/// a JSON document.
 impl Serialize for Report {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        Document::of(self).serialize(serializer)
+        Document::of(self)
+            .map_err(serde::ser::Error::custom)?
+            .serialize(serializer)
     }
 }
 
@@ -70,7 +102,11 @@ impl Serialize for Report {
 /// under version control.
 ///
 /// Every key is always there, and a value that is not known is `null`, so
-/// a reader never has to tell a missing key from an empty one. Evidence
+/// a reader never has to tell a missing key from an empty one. The one key
+/// that may be missing is `extension`, the application's own object
+/// ([`Report::set_extension`]): a reader that looks for it knows the
+/// application, and one that does not never meets it. It is written on one
+/// line in the indented document too, as the application wrote it. Evidence
 /// whose whole value is a credential has a `null` value, and a value with a
 /// credential inside it is written with the credential redacted.
 #[derive(Debug, Clone, Copy)]
@@ -86,10 +122,11 @@ impl<'a> Json<'a> {
 
 impl fmt::Display for Json<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let document = Document::of(self.report);
-        // Writing a document made of strings, a number and lists to a
-        // `String` has nothing in it that can fail, so the error is mapped
-        // rather than given a variant no caller could ever see.
+        // Writing a document made of strings, a number, lists and JSON
+        // already read to a `String` has nothing in it that can fail, so
+        // the error is mapped rather than given a variant no caller could
+        // ever see.
+        let document = Document::of(self.report).map_err(|_| fmt::Error)?;
         let written = if f.alternate() {
             serde_json::to_string_pretty(&document)
         } else {
@@ -241,5 +278,41 @@ mod tests {
         assert!(line.contains(r#"{"name":"\"","value":"\"}]}"}"#), "{line}");
         let read: Value = serde_json::from_str(&line).unwrap();
         assert_eq!(read["checks"][0]["what"], "line\nbreak\ttab \\ \u{1b} é");
+    }
+
+    #[test]
+    fn an_application_s_object_is_the_last_key_written_as_the_application_wrote_it() {
+        let mut report = Report::new("doctor");
+        report
+            .set_extension("{ \"peers\": [ 2, 1.50 ], \"zone\": \"eu west\" }")
+            .unwrap();
+        let object = r#"{"peers":[2,1.50],"zone":"eu west"}"#;
+        assert_eq!(
+            report.json().to_string(),
+            format!(
+                r#"{{"version":1,"name":"doctor","status":"skip","checks":[],"extension":{object}}}"#
+            )
+        );
+        assert_eq!(
+            format!("{:#}", report.json()),
+            format!(
+                "{{\n  \"version\": 1,\n  \"name\": \"doctor\",\n  \"status\": \"skip\",\n  \"checks\": [],\n  \"extension\": {object}\n}}"
+            )
+        );
+        assert_eq!(
+            serde_json::to_string(&report).unwrap(),
+            report.json().to_string()
+        );
+        let read: Value = serde_json::from_str(&report.json().to_string()).unwrap();
+        assert_eq!(
+            read["extension"],
+            json!({ "peers": [2, 1.5], "zone": "eu west" })
+        );
+        assert!(
+            !Report::new("doctor")
+                .json()
+                .to_string()
+                .contains("extension")
+        );
     }
 }

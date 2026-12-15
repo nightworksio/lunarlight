@@ -43,6 +43,10 @@ use crate::status::Status;
 /// file is no issue, unless [`unplaced_at`](Self::unplaced_at) names a file
 /// to put it at.
 ///
+/// The report is a list of issues and nothing beside them, so the
+/// application's own object ([`Report::set_extension`]) has no place in it
+/// and is not written.
+///
 /// Written with `{}` the report is one line, and with `{:#}` it is
 /// indented.
 #[derive(Debug, Clone, Copy)]

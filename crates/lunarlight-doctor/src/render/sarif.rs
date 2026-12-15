@@ -5,9 +5,10 @@ use std::fmt;
 
 use lunarlight_http::percent::{Kept, encode};
 use serde::Serialize;
+use serde_json::value::RawValue;
 
 use super::fingerprint::fingerprints;
-use super::message;
+use super::{extension, message};
 use crate::report::{Checked, Report};
 use crate::status::Status;
 
@@ -79,6 +80,15 @@ const ROOT: &str = "%SRCROOT%";
 /// there. That URI names a machine and often a person, so a log that is
 /// published names none.
 ///
+/// # The application's own object
+///
+/// Where the report keeps an application's own object
+/// ([`Report::set_extension`]), the run carries it in its property bag, as
+/// `properties.extension`, written as the application wrote it. A property
+/// bag is where SARIF lets a producer add what the format does not name,
+/// and the object is a member of it, not the bag itself, so none of its
+/// keys can be read as the bag's own `tags`.
+///
 /// Written with `{}` the log is one line, and with `{:#}` it is indented.
 #[derive(Debug, Clone, Copy)]
 pub struct Sarif<'a> {
@@ -126,10 +136,14 @@ impl<'a> Sarif<'a> {
 
 impl fmt::Display for Sarif<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let log = Log::of(self.report, self.unplaced, self.root);
-        // Writing a log made of strings, numbers and lists to a `String`
-        // has nothing in it that can fail, so the error is mapped rather
-        // than given a variant no caller could ever see.
+        // Writing a log made of strings, numbers, lists and JSON already
+        // read to a `String` has nothing in it that can fail, so the error
+        // is mapped rather than given a variant no caller could ever see.
+        let mut log = Log::of(self.report, self.unplaced, self.root);
+        let [run] = &mut log.runs;
+        run.properties = extension(self.report)
+            .map_err(|_| fmt::Error)?
+            .map(|extension| Properties { extension });
         let written = if f.alternate() {
             serde_json::to_string_pretty(&log)
         } else {
@@ -155,6 +169,14 @@ struct Run<'a> {
     original_uri_base_ids: Bases,
     column_kind: &'static str,
     results: Vec<Outcome<'a>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    properties: Option<Properties>,
+}
+
+/// The run's property bag, which holds the application's own object.
+#[derive(Serialize)]
+struct Properties {
+    extension: Box<RawValue>,
 }
 
 #[derive(Serialize)]
@@ -295,6 +317,7 @@ impl<'a> Log<'a> {
                 },
                 column_kind: "unicodeCodePoints",
                 results,
+                properties: None,
             }],
         }
     }
@@ -628,5 +651,27 @@ mod tests {
         let whole = report.sarif().to_string().len();
         assert!(!fits(&report.sarif(), whole - 1));
         assert!(fits(&report.sarif(), whole));
+    }
+
+    #[test]
+    fn an_application_s_object_is_a_member_of_the_run_s_property_bag() {
+        let mut report = specimen();
+        assert_eq!(read(report.sarif())["runs"][0].get("properties"), None);
+        report
+            .set_extension(r#"{ "tags": "not the bag's", "peers": [1.0] }"#)
+            .unwrap();
+        let line = report.sarif().to_string();
+        assert!(
+            line.ends_with(
+                r#","properties":{"extension":{"tags":"not the bag's","peers":[1.0]}}}]}"#
+            ),
+            "{line}"
+        );
+        assert_eq!(
+            read(report.sarif())["runs"][0]["properties"],
+            json!({ "extension": { "tags": "not the bag's", "peers": [1.0] } })
+        );
+        let indented: Value = serde_json::from_str(&format!("{:#}", report.sarif())).unwrap();
+        assert_eq!(indented, read(report.sarif()));
     }
 }

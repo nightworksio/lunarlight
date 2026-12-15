@@ -27,7 +27,11 @@ std::process::exit(report.exit_code(ExitCodes::FAILURES).into());
 - `Finding`, `Status`, `Evidence` and `Location`: what one check
   found, what it saw and where it points.
 - `Report`, which runs checks and holds what they found, with its own
-  status and the exit code a caller's `ExitCodes` give it.
+  status and the exit code a caller's `ExitCodes` give it, and an
+  application's own JSON object beside them
+  (`Report::set_extension`), which the JSON report and the SARIF log
+  write as the application wrote it, so an application keeps a section
+  of its own in the one report.
 - Six renderers, each a `Display`: `Text` for a person, `Json` for
   a program, and for a CI `Github` (annotations), `Markdown` (a
   step's summary, within the size a runner takes), `Sarif` (SARIF

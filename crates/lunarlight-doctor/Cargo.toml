@@ -35,6 +35,9 @@ lunarlight-crypto = { workspace = true, optional = true }
 # A file's URI and the directory it is resolved against are percent-encoded
 # by http's one encoder, as every other part of a URL is.
 lunarlight-http = { workspace = true, optional = true }
+# An application's own object is read as a stranger's object is, one JSON
+# object with each key once, within bounds, before a report keeps it.
+lunarlight-json.workspace = true
 # A check that knows the byte a finding is about turns it into the line and
 # the column of a `Location` with the same count every component keeps.
 lunarlight-lines.workspace = true
@@ -51,7 +54,9 @@ lunarlight-shown.workspace = true
 # names are declared once. `std` is named because the workspace takes serde
 # without it, and a report is made of `String` and `Vec`.
 serde = { workspace = true, features = ["derive", "std"] }
-serde_json.workspace = true
+# `raw_value` writes an application's own object as the text it is, with
+# no value built from it and printed again.
+serde_json = { workspace = true, features = ["raw_value"] }
 
 [dev-dependencies]
 # The SARIF log is held to the schema OASIS publishes for it, a draft-4
