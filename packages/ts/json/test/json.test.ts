@@ -365,6 +365,7 @@ describe('a text at its edges', () => {
         expect(says('control')).toBe('line 1: a string holds a control character unescaped');
         expect(says('trailing')).toBe('line 1: something follows the value');
         expect(says('too_large', 7)).toBe('line 1: the text is longer than 7 bytes');
+        expect(says('too_large', 1)).toBe('line 1: the text is longer than 1 byte');
         expect(says('too_deep', 7)).toBe('line 1: the text nests deeper than 7');
         expect(says('repeated')).toBe('line 1: an object has a key more than once');
         expect(says('not_an_object')).toBe('line 1: the value is no object');

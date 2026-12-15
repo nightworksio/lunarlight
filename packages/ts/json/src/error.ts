@@ -37,7 +37,7 @@ const SAYS: Readonly<Record<Reason, (limit: number) => string>> = {
     surrogate: () => 'an escape names half of a character',
     control: () => 'a string holds a control character unescaped',
     trailing: () => 'something follows the value',
-    too_large: (limit) => `the text is longer than ${limit} bytes`,
+    too_large: (limit) => `the text is longer than ${limit} ${limit === 1 ? 'byte' : 'bytes'}`,
     too_deep: (limit) => `the text nests deeper than ${limit}`,
     repeated: () => 'an object has a key more than once',
     not_an_object: () => 'the value is no object',
