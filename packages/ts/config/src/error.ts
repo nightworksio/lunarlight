@@ -199,6 +199,14 @@ export class ConfigError extends Error {
     }
 
     /**
+     * @internal An edit of a TOML file refused for `kind`, at `place`, about the setting at `steps`,
+     * as `Toml` refuses a table that holds a key twice.
+     */
+    static tomlEdit(kind: TomlReason, place: Place, steps: readonly string[]): ConfigError {
+        return told(kind, place, steps);
+    }
+
+    /**
      * The message with the key path of the setting it is about, for a caller that shows it to the
      * file's author: `line 3, column 5, setting server.port: …`, or `setting server.port: …` where no
      * place in the file is the reason. The path is written as `dotted` reads it back, a `.` or a `\`

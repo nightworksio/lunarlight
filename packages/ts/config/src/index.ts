@@ -7,9 +7,10 @@
  * - {@link Ini} reads an INI file as Qt's settings do, each value an {@link IniValue} of the type Qt
  *   reads, and sets a value as Qt writes it.
  * - {@link Toml} reads a TOML file's structure as a TOML reader does, a table or a key defined twice
- *   refused among it, and sets a value at a key path, adds one where the file has none, and takes
- *   one out, a {@link TomlValue} of the types every language reads alike, with every other
- *   character as it was.
+ *   refused among it, and sets a value at a key path, adds one where the file has none, takes one
+ *   out, pushes an item onto an array or an array of tables and clears a table, a
+ *   {@link TomlValue} of the types every language reads alike, a whole table among them, with
+ *   every other character as it was.
  * - {@link get} and {@link set} reach a value by a dotted path, which {@link dotted} reads, in a
  *   YAML, an INI, a `.env` or a TOML file alike.
  * - {@link Regions} are blocks of another program's file the caller writes and owns.

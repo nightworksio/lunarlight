@@ -4,11 +4,16 @@
 import { LEAST_I64, MOST_I64, upperHex } from '@nightworksio/lunarlight-bytes';
 
 /** The kinds of a {@link TomlValue}, by the names every language gives them. */
-export type TomlKind = 'text' | 'integer' | 'bool' | 'list';
+export type TomlKind = 'text' | 'integer' | 'bool' | 'list' | 'table';
 
 /**
  * A value a TOML file holds, of a type every language reads the same way: text, an integer that
- * fits in 64 bits, a boolean, or a list of them.
+ * fits in 64 bits, a boolean, a list of them, or a table of them, each key with its value in the
+ * order they are written.
+ *
+ * Where a header can open it, a table set into a file is written as a section of its own, `[a.b]`
+ * and its keys' lines, and a list of tables as an array of tables, `[[a.b]]` for each item;
+ * anywhere else, in an inline table or an array, in braces.
  *
  * A float has no one spelling in every language, and a date or a time is held differently by each
  * reader, so neither is one: reading one answers nothing, and a caller that sets one writes it as
@@ -16,14 +21,21 @@ export type TomlKind = 'text' | 'integer' | 'bool' | 'list';
  * serialisation shows it.
  */
 export class TomlValue {
-    /** `text`, `integer`, `bool` or `list`. */
+    /** `text`, `integer`, `bool`, `list` or `table`. */
     readonly kind: TomlKind;
     /** What it holds: a list's items, each of which keeps what it holds to itself. */
     readonly #held: string | bigint | boolean | readonly TomlValue[];
+    /** A table's keys, each with its value, in their order; none for any other value. */
+    readonly #entries: readonly (readonly [string, TomlValue])[];
 
-    private constructor(kind: TomlKind, held: string | bigint | boolean | readonly TomlValue[]) {
+    private constructor(
+        kind: TomlKind,
+        held: string | bigint | boolean | readonly TomlValue[],
+        entries: readonly (readonly [string, TomlValue])[] = [],
+    ) {
         this.kind = kind;
         this.#held = held;
+        this.#entries = entries;
     }
 
     /** Text, of any of TOML's four kinds of string. */
@@ -53,6 +65,15 @@ export class TomlValue {
         return new TomlValue('list', [...items]);
     }
 
+    /** A table, each key with its value, in the order they are written. */
+    static table(entries: readonly (readonly [string, TomlValue])[]): TomlValue {
+        return new TomlValue(
+            'table',
+            [],
+            entries.map(([key, value]) => [key, value] as const),
+        );
+    }
+
     /** The text of a `text` value; `undefined` for any other. */
     said(): string | undefined {
         return typeof this.#held === 'string' ? this.#held : undefined;
@@ -73,21 +94,91 @@ export class TomlValue {
         return typeof this.#held === 'object' ? [...this.#held] : [];
     }
 
-    /** Whether `other` is the same value: of the same kind, holding the same. */
+    /** The keys of a table, each with its value, in their order; none for any other value. */
+    entries(): [string, TomlValue][] {
+        return this.#entries.map(([key, value]) => [key, value]);
+    }
+
+    /** Whether `other` is the same value: of the same kind, holding the same, a table's keys in the same order. */
     equals(other: TomlValue): boolean {
         const [mine, theirs] = [this.items(), other.items()];
+        const [keys, others] = [this.#entries, other.#entries];
         return (
             this.kind === other.kind &&
-            (this.kind === 'list' || this.#held === other.#held) &&
+            (this.kind === 'list' || this.kind === 'table' || this.#held === other.#held) &&
             mine.length === theirs.length &&
-            mine.every((item, index) => theirs[index]?.equals(item) === true)
+            mine.every((item, index) => theirs[index]?.equals(item) === true) &&
+            keys.length === others.length &&
+            keys.every(([key, value], index) => {
+                const theirs = others[index];
+                return theirs?.[0] === key && theirs[1].equals(value);
+            })
         );
     }
 
     /**
-     * @internal The value as TOML writes it: text in double quotes with its escapes, or in single
-     * quotes where `literal` and nothing in it needs one, an integer in decimal, and an array's
-     * items parted by `, `.
+     * @internal Whether the value is written as sections of its own where a header can open it: a
+     * table, or a list that holds tables and nothing else, which is an array of tables. An empty
+     * list is an array.
+     */
+    sectioned(): boolean {
+        const items = this.items();
+        return (
+            this.kind === 'table' ||
+            (this.kind === 'list' &&
+                items.length > 0 &&
+                items.every((item) => item.kind === 'table'))
+        );
+    }
+
+    /**
+     * @internal The value at the key path `keys` written as sections, each line ended by `end`: a
+     * table its header and the lines of its keys, an array of tables a `[[…]]` header and its item's
+     * lines for each item. A table's own tables and arrays of tables follow its lines, each after a
+     * blank line, as TOML has every line of a section before the next header. A value that is not
+     * {@link TomlValue.sectioned} writes nothing.
+     */
+    sections(keys: readonly string[], end: string): string {
+        if (this.kind === 'table') {
+            return `[${dottedKey(keys)}]${end}${body(this.#entries, keys, end)}`;
+        }
+        if (!this.sectioned()) {
+            return '';
+        }
+        return this.items()
+            .map((item) => `[[${dottedKey(keys)}]]${end}${body(item.#entries, keys, end)}`)
+            .join(end);
+    }
+
+    /**
+     * @internal The key path within the value of the first key a table of it holds twice, which no
+     * TOML reader takes; an item of a list is the step of its index. Nothing where every table
+     * holds each key once.
+     */
+    repeated(): string[] | undefined {
+        const seen = new Set<string>();
+        const twice = this.#entries.find(([key]) => seen.size === seen.add(key).size);
+        if (twice !== undefined) {
+            return [twice[0]];
+        }
+        const within: [string, TomlValue][] =
+            this.kind === 'table'
+                ? this.entries()
+                : this.items().map((item, index) => [String(index), item]);
+        for (const [step, item] of within) {
+            const steps = item.repeated();
+            if (steps !== undefined) {
+                return [step, ...steps];
+            }
+        }
+        return undefined;
+    }
+
+    /**
+     * @internal The value as TOML writes it in one line: text in double quotes with its escapes, or
+     * in single quotes where `literal` and nothing in it needs one, an integer in decimal, an
+     * array's items parted by `, `, and a table in braces, `{ key = value }`, or `{}` where it is
+     * empty.
      *
      * A text written over one in single quotes keeps them where it can, as the author chose them,
      * which is why `literal` is asked. An item of a list is always in double quotes: a list is
@@ -98,11 +189,35 @@ export class TomlValue {
         if (typeof held === 'string') {
             return literal && !/['\0-\b\n-\u001F\u007F]/u.test(held) ? `'${held}'` : quoted(held);
         }
+        if (this.kind === 'table') {
+            const entries = this.#entries.map(
+                ([step, item]) => `${key(step)} = ${item.written(false)}`,
+            );
+            return entries.length === 0 ? '{}' : `{ ${entries.join(', ')} }`;
+        }
         if (typeof held === 'object') {
             return `[${held.map((item) => item.written(false)).join(', ')}]`;
         }
         return String(held);
     }
+}
+
+/**
+ * The lines of the keys of a table's `entries` at the key path `keys`, and after them the sections
+ * of its own tables and arrays of tables.
+ */
+function body(
+    entries: readonly (readonly [string, TomlValue])[],
+    keys: readonly string[],
+    end: string,
+): string {
+    const lines = entries
+        .filter(([, item]) => !item.sectioned())
+        .map(([step, item]) => `${key(step)} = ${item.written(false)}${end}`);
+    const sections = entries
+        .filter(([, item]) => item.sectioned())
+        .map(([step, item]) => `${end}${item.sections([...keys, step], end)}`);
+    return [...lines, ...sections].join('');
 }
 
 /** Whether `character` is a control character no TOML string or comment holds as it is. */

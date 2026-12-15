@@ -62,8 +62,11 @@ marker.check(written.replace('value', 'mine')).standing; // 'changed'
 - `Toml` reads a TOML file's structure as a TOML reader does, a table or a
   key defined twice refused among it, and keeps the text it was read from
   as `original`. A value is a `TomlValue`: text, an integer within 64 bits
-  as a `bigint`, a boolean, or a list of them; a float, a date and a time
-  read as none. A key added goes where a person would write it: after the
+  as a `bigint`, a boolean, a list of them, or a table of them, its keys
+  in their order; a float, a date and a time read as none. A table is
+  written as a section of its own where a header can open it, `[a.b]`, a
+  list of tables as an array of tables, `[[a.b]]`, and in braces anywhere
+  else. A key added goes where a person would write it: after the
   last line of its table, as a dotted key from the table that makes it, as
   an entry of an inline table, or under a header of its own within the same
   item of every array of tables on its way. Arrays and inline tables nest
@@ -72,8 +75,10 @@ marker.check(written.replace('value', 'mine')).standing; // 'changed'
 Each of the three is edited with the edits of the json package's
 `Session`, which mean what they mean there: `set` a value the file has,
 `put` one with what is missing on the way added, `insert` a key the file
-or its table lacks, `remove` and `rename`, and for a TOML table `insertAt`
-an index among its members. A key that is missing is refused as
+or its table lacks, `remove` and `rename`; and in TOML `insertAt` an
+index among a table's members, `push` an item onto an array or an array
+of tables, and `clear` a table so that it is filled again in its place.
+A key that is missing is refused as
 `no_path`, a step into a value of another kind as `mismatch`, and a key
 added that is there as `key_exists`. Every other character stays as it
 was.

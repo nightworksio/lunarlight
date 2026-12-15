@@ -7,7 +7,7 @@ import { ConfigError, placed } from './error.ts';
 import { Limits } from './limits.ts';
 import { indentAt, lineEnd, linesOf, taken } from './lines.ts';
 import { read, Refusal } from './toml-document.ts';
-import { dottedKey, type TomlValue } from './toml-value.ts';
+import { dottedKey, TomlValue } from './toml-value.ts';
 import type { Document } from './toml-walk.ts';
 
 /** How many bytes of UTF-8 the first `at` UTF-16 units of `text` are. */
@@ -22,14 +22,20 @@ function bytes(text: string, at: number): number {
  * The edits are those of the json package's `Session` and mean what they mean there:
  * {@link Toml.set} a value the file has, {@link Toml.put} one with the keys on the way added,
  * {@link Toml.insert} a key a table lacks, or {@link Toml.insertAt} an index among its members,
- * {@link Toml.remove} and {@link Toml.rename}, and a path that names nothing is refused as there. A
- * refused edit leaves the file as it was.
+ * {@link Toml.remove} and {@link Toml.rename}, and a path that names nothing is refused as there.
+ * Two are TOML's own: {@link Toml.push} an item onto an array or an array of tables, and
+ * {@link Toml.clear} a table of every key it holds. A refused edit leaves the file as it was.
  *
  * A key path names a value as a `ConfigError`'s `path` holds one: each step a key of a table, the
  * empty key `""` among them, or the index of an item of an array or of an array of tables, from
  * `0`. A value set over one the file has is written in its place, and every other character stays:
  * its key, the spaces around its `=`, a comment after it, and every other line. A value that
  * already says what the new one says, however it is written, is left as it is.
+ *
+ * A `table` {@link TomlValue} is a table, and a list of tables an array of tables: where a header
+ * can open it, set or added as a section of its own, and in braces anywhere else, as
+ * {@link TomlValue} says. A table set over one the file has keeps its header and its place, and its
+ * keys are written into it one after another, as {@link Toml.insert} writes a key.
  *
  * A key the file does not have is added where a person would write it:
  *
@@ -43,7 +49,8 @@ function bytes(text: string, at: number): number {
  *   a header of its own, `[a.b]`, and the key's line under it, after a blank line: at the end of the
  *   file for one within the file's own table, and otherwise after the last of the run of sections
  *   the table and the tables within it have, so that the header opens a table within the same item
- *   of every array of tables on its way.
+ *   of every array of tables on its way. A table, or an array of tables, added where a header can
+ *   open it is a section of its own in the same place.
  *
  * A line added takes the line end of the file's first line. What it holds is kept where no
  * inspection or serialisation shows it: a setting may be a credential.
@@ -96,8 +103,10 @@ export class Toml {
 
     /**
      * The value at `path`, where the file holds one this package reads there: text, a boolean, an
-     * integer within 64 bits, or an array of them. Nothing for a table, a float, a date or a time, an
-     * array that holds one, and a path that names nothing.
+     * integer within 64 bits, an array of them, or a table of them, its keys in the order the file
+     * names them, the file's own for the empty path; an array of tables is a list of its tables.
+     * Nothing for a float, a date or a time, an array or a table that holds one, tables and arrays
+     * nested more than `TOML_MOST_DEPTH` deep, and a path that names nothing.
      */
     get(path: readonly string[]): TomlValue | undefined {
         const walk = this.#document.walk(path);
@@ -118,16 +127,25 @@ export class Toml {
      * A value is written in place of the one there, its key, its spacing and its comment kept. A
      * text written over one in single quotes stays in them where it holds no `'` and no control
      * character but the tab; any other text is written in double quotes, with TOML's escapes. A
-     * table, which no value is written over, is taken out as {@link Toml.remove} takes it, and the
-     * key added as {@link Toml.put} adds it.
+     * table value set over a table a header, an item of an array of tables or dotted keys write is
+     * written into it: the table is cleared as {@link Toml.clear} clears it, its header and its
+     * place kept, and each key of the value inserted in its order. Any other value set over such a
+     * table, which no value is written over, takes it out as {@link Toml.remove} does, and adds the
+     * key as {@link Toml.put} adds it. An inline table is a value like any other, written over in
+     * braces.
      *
      * @throws {ConfigError} `no_path` where the file has no value at `path`, and for the empty path,
      * the file's own table; `mismatch` where it steps into a value of another kind, or names an item
-     * of an array of tables, which only a table can be. The bounds of the limits it was read within
-     * over the file it would make.
+     * of an array of tables with a value that is no table, which only a table can be;
+     * `duplicate_key` for a value with a table that holds a key twice, about that key's path within
+     * the value at `path`, at the first character that names what the path reaches in the file. The
+     * bounds of the limits it was read within over the file it would make, and a refusal of what it
+     * would make as {@link Toml.read} refuses a file, at its place in that text.
      */
     set(path: readonly string[], value: TomlValue): void {
-        this.#written(this.#found(path), path, value);
+        const index = this.#found(path);
+        this.#unique(path, value);
+        this.#written(index, path, value);
     }
 
     /**
@@ -138,6 +156,7 @@ export class Toml {
      * added to an array.
      */
     put(path: readonly string[], value: TomlValue): void {
+        this.#unique(path, value);
         const walk = this.#document.walk(path);
         if ('missing' in walk) {
             this.#become(this.#added(walk.missing, path.slice(walk.depth), value));
@@ -187,6 +206,7 @@ export class Toml {
         const document = this.#document;
         const table = this.#tableNamed(path);
         const steps = [...path, key];
+        this.#unique(steps, value);
         const keys = document.table(table)?.keys;
         if (keys === undefined) {
             throw this.#refusal('mismatch', table, steps);
@@ -313,6 +333,128 @@ export class Toml {
         this.#become(text + this.#text.slice(kept));
     }
 
+    /**
+     * Takes every key out of the table at `path`, the file's own for the empty path, and leaves the
+     * table, empty, where it is: a header's table and an item of an array of tables keep their
+     * header's line, and an inline table its braces, `{}`. What is taken is what
+     * {@link Toml.remove} takes for each key, and every other character stays, a comment between
+     * the lines among them.
+     *
+     * A table that only dotted keys or the headers of the tables within it write has nothing to keep
+     * once its keys are gone: it is taken out and written again empty, as {@link Toml.put} writes an
+     * empty table, so that what is inserted next goes into it.
+     *
+     * @throws {ConfigError} `no_path` and `mismatch` as for {@link Toml.set} where the file has no
+     * value at `path`, and `mismatch` where what it names is no table.
+     */
+    clear(path: readonly string[]): void {
+        const document = this.#document;
+        const index = this.#tableNamed(path);
+        const how = document.table(index)?.how;
+        if (how === undefined) {
+            throw this.#refusal('mismatch', index, path);
+        }
+        if (how === 'dotted' || how === 'implicit') {
+            const emptied = Toml.read(this.#text, this.#limits);
+            emptied.#cut(index);
+            emptied.put(path, TomlValue.table([]));
+            this.#become(emptied.#text);
+            return;
+        }
+        // What is left is shorter and has fewer lines, so it reads within the limits the file was
+        // read within.
+        this.#become(taken(this.#text, document.removal(document.members(index))));
+    }
+
+    /**
+     * Adds `value` as the last item of the array or the array of tables at `path`, or, where the
+     * file has no value at `path`, puts a list of that one item there as {@link Toml.put} does.
+     *
+     * An item of an array of tables is a table, written as a section of its own, `[[a.b]]` and its
+     * keys' lines, after the last of the run of sections the array's last item and the tables within
+     * it have. An item of an array is written after its last item, on a line of its own with that
+     * item's indentation where the array runs over several lines, so that a `,` after the last item
+     * follows the new one; into an empty array it is the only one, `[item]`.
+     *
+     * @throws {ConfigError} as {@link Toml.set} where the path steps into a value of another kind,
+     * and `mismatch` where it names a value that is no array, or an array of tables and `value` is
+     * no table.
+     */
+    push(path: readonly string[], value: TomlValue): void {
+        const document = this.#document;
+        if ('missing' in document.walk(path)) {
+            this.put(path, TomlValue.list([value]));
+            return;
+        }
+        const index = this.#found(path);
+        const held = document.node(index);
+        const steps = [...path, String(held.items.length)];
+        this.#unique(steps, value);
+        if (held.shape === 'tables' && value.kind === 'table') {
+            const keys = document.headerPath(index);
+            this.#become(
+                this.#sectionsAdded(document.regionEnd(index), keys, TomlValue.list([value])),
+            );
+        } else if (held.shape === 'array') {
+            this.#become(this.#itemAdded(index, value.written(false)));
+        } else {
+            throw this.#refusal('mismatch', index, steps);
+        }
+    }
+
+    /** The text with the item `written` after the last item of the array `index`, as {@link Toml.push} says. */
+    #itemAdded(index: number, written: string): string {
+        const text = this.#text;
+        const held = this.#document.node(index);
+        const last = held.members.at(-1);
+        if (last === undefined) {
+            // An array is `[` and `]` at least, so what is between them is within its value.
+            const within: [number, number] = [held.value[0] + 1, held.value[1] - 1];
+            const blank = /^[ \t]*$/u.test(text.slice(...within));
+            return this.#spliced(blank ? within : [within[0], within[0]], written);
+        }
+        const [start, end] = last;
+        if (!text.slice(held.value[0], start).includes('\n')) {
+            return this.#spliced([end, end], `, ${written}`);
+        }
+        const indent = indentAt(text, text.lastIndexOf('\n', start - 1) + 1);
+        const ending = lineEnd(text);
+        // Where the last item's line holds nothing after it but a `,` and a comment, the new item is
+        // a line of its own after that line, and the comment stays with the item it is about. A `,`
+        // after the last item follows the new one, as the author ends the array's items.
+        const after = text.slice(end);
+        const rest = (after.split('\n')[0] ?? '').replace(/\r$/u, '');
+        const spaced = rest.replace(/^[ \t]*/u, '');
+        const comma = spaced.startsWith(',');
+        const tail = comma ? spaced.slice(1).replace(/^[ \t]*/u, '') : spaced;
+        if (after.includes('\n') && (tail === '' || tail.startsWith('#'))) {
+            const next = text.indexOf('\n', end + rest.length) + 1;
+            return (
+                text.slice(0, end) +
+                (comma ? '' : ',') +
+                text.slice(end, next) +
+                `${indent}${written}${comma ? ',' : ''}${ending}` +
+                text.slice(next)
+            );
+        }
+        return this.#spliced([end, end], `,${ending}${indent}${written}`);
+    }
+
+    /**
+     * Refuses `value`, to be written at `path`, where a table of it holds a key twice, as
+     * {@link Toml.set} says. @throws {ConfigError} `duplicate_key`
+     */
+    #unique(path: readonly string[], value: TomlValue): void {
+        const within = value.repeated();
+        if (within === undefined) {
+            return;
+        }
+        const walk = this.#document.walk(path);
+        const index =
+            'found' in walk ? walk.found : 'missing' in walk ? walk.missing : walk.blocked;
+        throw this.#refusal('duplicate_key', index, [...path, ...within]);
+    }
+
     /** The table `path` names, the file's own for the empty path. @throws {ConfigError} why it names none */
     #tableNamed(path: readonly string[]): number {
         return path.length === 0 ? 0 : this.#found(path);
@@ -332,33 +474,45 @@ export class Toml {
 
     /** The refusal of `reason`, at the first character that names the node `index`, about `path`. */
     #refusal(
-        reason: 'no_path' | 'mismatch' | 'key_exists',
+        reason: 'no_path' | 'mismatch' | 'key_exists' | 'duplicate_key',
         index: number,
         path: readonly string[],
     ) {
         const { at } = this.#document.node(index);
         const place = placed(utf8(this.#text), bytes(this.#text, at));
+        if (reason === 'duplicate_key') {
+            return ConfigError.tomlEdit(reason, place, path);
+        }
         return new ConfigError(reason, place, path.length === 0 ? undefined : path);
     }
 
     /**
-     * Writes `value` at the node `index`, which `path` names: over its value, or in place of a
-     * table, which is taken out and the key added again. An item of an array of tables can be
-     * nothing but a table.
+     * Writes `value` at the node `index`, which `path` names: over its value, into a table where it
+     * is a table, or in place of a table, which is taken out and the key added again. An item of an
+     * array of tables can be nothing but a table.
      */
     #written(index: number, path: readonly string[], value: TomlValue): void {
         const document = this.#document;
+        if (document.valueOf(this.#text, index)?.equals(value) === true) {
+            return;
+        }
         const held = document.node(index);
         const how = held.table?.how;
-        if (how === 'item') {
+        if (how !== undefined && how !== 'inline' && value.kind === 'table') {
+            const filled = Toml.read(this.#text, this.#limits);
+            filled.clear(path);
+            for (const [key, item] of value.entries()) {
+                filled.insert(path, key, item);
+            }
+            this.#become(filled.#text);
+        } else if (how === 'item') {
             throw this.#refusal('mismatch', index, path);
-        }
-        if (held.shape === 'tables' || (how !== undefined && how !== 'inline')) {
+        } else if (held.shape === 'tables' || (how !== undefined && how !== 'inline')) {
             const taken = Toml.read(this.#text, this.#limits);
             taken.#cut(index);
             taken.put(path, value);
             this.#become(taken.#text);
-        } else if (document.valueOf(this.#text, index)?.equals(value) !== true) {
+        } else {
             this.#become(this.#spliced(held.value, value.written(held.shape === 'literal')));
         }
     }
@@ -367,7 +521,7 @@ export class Toml {
     #cut(index: number): void {
         // What is left is shorter and has fewer lines, so it reads within the limits the file was
         // read within.
-        this.#become(taken(this.#text, this.#document.removal(index)));
+        this.#become(taken(this.#text, this.#document.removal([index])));
     }
 
     /** This file made `text`, read within its limits, as it was read in the first place. */
@@ -382,7 +536,10 @@ export class Toml {
         return this.#text.slice(0, start) + written + this.#text.slice(end);
     }
 
-    /** The text with the keys `rest` set to `value` within the table `index`, which holds none of the first. */
+    /**
+     * The text with the keys `rest` set to `value` within the table `index`, which holds none of the
+     * first: a table or an array of tables as sections of its own where a header can open it.
+     */
     #added(index: number, rest: readonly string[], value: TomlValue): string {
         const document = this.#document;
         const held = document.tableAt(index);
@@ -395,6 +552,11 @@ export class Toml {
             return document.table(held.owner)?.how === 'inline'
                 ? this.#entryAdded(held.owner, keys, written)
                 : this.#lineAdded(index, keys, written);
+        }
+        if (value.sectioned()) {
+            // Every other table is one a header can open, and so can one within it.
+            const keys = [...document.headerPath(index), ...rest];
+            return this.#sectionsAdded(this.#headerAt(index), keys, value);
         }
         return held.how !== 'implicit' && rest.length === 1
             ? this.#lineAdded(index, dottedKey(rest), written)
@@ -417,17 +579,36 @@ export class Toml {
      * step, and the line of that step under it.
      */
     #headerAdded(index: number, rest: readonly string[], written: string): string {
-        const document = this.#document;
-        const keys = dottedKey([...document.headerPath(index), ...rest.slice(0, -1)]);
-        const at = index === 0 ? this.#text.length : document.regionEnd(index);
+        const keys = dottedKey([...this.#document.headerPath(index), ...rest.slice(0, -1)]);
         const end = lineEnd(this.#text);
-        const before = this.#text.slice(0, at);
-        const blank = at <= document.start || before.endsWith('\n\n') || before.endsWith('\n\r\n');
         const line = `${dottedKey(rest.slice(-1))} = ${written}`;
-        return this.#spliced(
-            [at, at],
-            `${this.#ended(at)}${blank ? '' : end}[${keys}]${end}${line}${end}`,
-        );
+        return this.#headed(this.#headerAt(index), `[${keys}]${end}${line}${end}`);
+    }
+
+    /**
+     * Where a header written for a table within the table `index` goes: at the end of the file for
+     * one within the file's own table, and otherwise after the last of the run of sections the table
+     * and the tables within it have.
+     */
+    #headerAt(index: number): number {
+        return index === 0 ? this.#text.length : this.#document.regionEnd(index);
+    }
+
+    /** The text with `value` written at `at` as the sections of the key path `keys`. */
+    #sectionsAdded(at: number, keys: readonly string[], value: TomlValue): string {
+        return this.#headed(at, value.sections(keys, lineEnd(this.#text)));
+    }
+
+    /**
+     * The text with `sections`, which start with a header, at `at`: after a blank line, and after a
+     * line end where the line before has none.
+     */
+    #headed(at: number, sections: string): string {
+        const before = this.#text.slice(0, at);
+        const blank =
+            at <= this.#document.start || before.endsWith('\n\n') || before.endsWith('\n\r\n');
+        const gap = blank ? '' : lineEnd(this.#text);
+        return this.#spliced([at, at], `${this.#ended(at)}${gap}${sections}`);
     }
 
     /** The text with the entry `key = written` in the inline table `index`: after its last, or alone. */

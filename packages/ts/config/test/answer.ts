@@ -242,6 +242,10 @@ function tomlShown(value: TomlValue): unknown {
             return { integer: number >= -SAFE && number <= SAFE ? Number(number) : String(number) };
         case 'bool':
             return { bool: value.flag() };
+        case 'table':
+            return {
+                table: value.entries().map(([key, item]) => ({ key, value: tomlShown(item) })),
+            };
         default:
             return { list: value.items().map(tomlShown) };
     }
@@ -249,7 +253,8 @@ function tomlShown(value: TomlValue): unknown {
 
 /** The TOML value a vector writes. */
 function tomlTyped(json: unknown): TomlValue {
-    const [kind, held] = Object.entries(fields(json, ['text', 'integer', 'bool', 'list']))[0] ?? [];
+    const [kind, held] =
+        Object.entries(fields(json, ['text', 'integer', 'bool', 'list', 'table']))[0] ?? [];
     switch (kind) {
         case 'text':
             return TomlValue.text(text(held));
@@ -259,6 +264,13 @@ function tomlTyped(json: unknown): TomlValue {
             return TomlValue.bool(held === true);
         case 'list':
             return TomlValue.list(list(held).map(tomlTyped));
+        case 'table':
+            return TomlValue.table(
+                list(held).map((entry) => {
+                    const { key, value } = fields(entry, ['key', 'value']);
+                    return [text(key), tomlTyped(value)] as const;
+                }),
+            );
         default:
             throw new TypeError(`no TOML value ${String(kind)}`);
     }
@@ -301,11 +313,22 @@ function ours(how: string | undefined, input: Fields): unknown {
 }
 
 /** The kinds of TOML case that read a file and ask it something. */
-const EDITS = new Set(['read', 'get', 'set', 'put', 'insert', 'insert_at', 'remove', 'rename']);
+const EDITS = new Set([
+    'read',
+    'get',
+    'set',
+    'put',
+    'push',
+    'insert',
+    'insert_at',
+    'remove',
+    'rename',
+    'clear',
+]);
 
 /**
- * A TOML file read, a value of it got, set, put, inserted, inserted at an index, taken out or
- * renamed; or a TOML reader's refusal, or a program's of a setting, which is always answered as
+ * A TOML file read, a value of it got, set, put, pushed, inserted, inserted at an index, taken out,
+ * renamed or cleared; or a TOML reader's refusal, or a program's of a setting, which is always answered as
  * one.
  */
 function toml(how: string | undefined, input: Fields, limits: Limits): unknown {
@@ -336,6 +359,12 @@ function toml(how: string | undefined, input: Fields, limits: Limits): unknown {
                 break;
             case 'put':
                 file.put(named(), tomlTyped(typed));
+                break;
+            case 'push':
+                file.push(named(), tomlTyped(typed));
+                break;
+            case 'clear':
+                file.clear(named());
                 break;
             case 'insert':
                 file.insert(named(), text(key), tomlTyped(typed));

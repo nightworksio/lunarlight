@@ -160,14 +160,21 @@ describe('a TOML file', () => {
         expect(said('t', 'inline', 'b', 'c')).toBe('x');
         expect(said('aot', '0', 'k')).toBe(1000n);
         expect(said('aot', '1', 'k')).toBe(2n);
+        // A table is its keys, and an array of tables a list of its tables.
+        const inline = TomlValue.table([
+            ['a', int(-1)],
+            ['b', TomlValue.table([['c', txt('x')]])],
+        ]);
+        expect(file.get(['t'])?.equals(TomlValue.table([['inline', inline]]))).toBe(true);
+        expect(file.get(['t', 'inline'])?.equals(inline)).toBe(true);
+        const item = (k: number): TomlValue => TomlValue.table([['k', int(k)]]);
+        expect(file.get(['aot'])?.equals(TomlValue.list([item(1000), item(2)]))).toBe(true);
+        expect(file.get(['aot', '0'])?.equals(item(1000))).toBe(true);
+        // The file's own table holds a float, and what names nothing holds no value.
         for (const nothing of [
             ['f'],
             ['d'],
             ['mixed'],
-            ['t'],
-            ['t', 'inline'],
-            ['aot'],
-            ['aot', '0'],
             ['aot', '2', 'k'],
             ['aot', '01', 'k'],
             ['aot', 'x'],

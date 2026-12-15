@@ -2,7 +2,15 @@
 // characters go with it when it is taken out, as the Rust crate's document walks it.
 
 import { unescaped } from './toml.ts';
-import { type Node, type Scalar, type Table, type Walk, nodeAt, tableAt } from './toml-document.ts';
+import {
+    MOST_DEPTH,
+    type Node,
+    type Scalar,
+    type Table,
+    type Walk,
+    nodeAt,
+    tableAt,
+} from './toml-document.ts';
 import { integer, TomlValue } from './toml-value.ts';
 
 /** A TOML file's structure, read. */
@@ -84,18 +92,33 @@ export class Document {
 
     /**
      * The value the node `index` of `text` holds, where it is one this package reads: a string, a
-     * boolean, an integer within 64 bits, or an array of them.
+     * boolean, an integer within 64 bits, an array of them, or a table of them, its keys in the
+     * order the file names them; an array of tables is a list of its items. Nothing where it holds
+     * a value of another type anywhere within it, or where its tables and arrays nest more than
+     * `MOST_DEPTH` deep: a value is held as deep as it nests, and a header may name a table as many
+     * keys deep as the file has characters.
      */
-    valueOf(text: string, index: number): TomlValue | undefined {
+    valueOf(text: string, index: number, depth = 0): TomlValue | undefined {
         const held = this.node(index);
-        if (held.shape === 'table' || held.shape === 'tables') {
+        if (held.shape !== 'table' && held.shape !== 'tables' && held.shape !== 'array') {
+            return scalar(held.shape, text.slice(...held.value));
+        }
+        if (depth >= MOST_DEPTH) {
             return undefined;
         }
-        if (held.shape === 'array') {
-            const items = held.items.map((item) => this.valueOf(text, item));
-            return items.every((item) => item !== undefined) ? TomlValue.list(items) : undefined;
+        if (held.shape === 'table') {
+            const entries: [string, TomlValue][] = [];
+            for (const member of this.members(index)) {
+                const value = this.valueOf(text, member, depth + 1);
+                if (value === undefined) {
+                    return undefined;
+                }
+                entries.push([this.node(member).key ?? '', value]);
+            }
+            return TomlValue.table(entries);
         }
-        return scalar(held.shape, text.slice(...held.value));
+        const items = held.items.map((item) => this.valueOf(text, item, depth + 1));
+        return items.every((item) => item !== undefined) ? TomlValue.list(items) : undefined;
     }
 
     /** The key path of the node `index`, from the file's own table. */
@@ -182,15 +205,18 @@ export class Document {
     }
 
     /**
-     * The ranges taking out the node `index` takes out: a setting's lines, a member of an array or
-     * an inline table with what parts it from the next, or from the one before where it is the
-     * last, and a table's section with every line and section of what it holds. In order, and none
-     * touching another.
+     * The ranges taking out the nodes `indices` takes out: a setting's lines, a member of an array
+     * or an inline table with what parts it from the next, or from the one before where it is the
+     * last, and a table's section with every line and section of what it holds. In the order they
+     * start.
+     *
+     * The nodes are taken out together, so that the members of one array or inline table taken all
+     * at once leave its brackets with what was between them gone.
      */
-    removal(index: number): [number, number][] {
+    removal(indices: readonly number[]): [number, number][] {
         const ranges: [number, number][] = [];
         const members = new Map<number, Set<number>>();
-        const stack = [index];
+        const stack = [...indices];
         for (let at = stack.pop(); at !== undefined; at = stack.pop()) {
             const held = this.node(at);
             if (held.line !== undefined) {
