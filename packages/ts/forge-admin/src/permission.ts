@@ -7,6 +7,7 @@
 //
 // What a GitLab token itself may do is its scopes, which `tokenSelf` reads with the day it expires.
 
+import { lower } from '@nightworksio/lunarlight-bytes';
 import {
     type Api,
     type Forge,
@@ -76,8 +77,7 @@ export function gitlabAccess(level: number): AccessLevel {
  * role a forge adds is never read as more than it is.
  */
 function roleNamed(said: string): AccessLevel {
-    const small = said.replaceAll(/[A-Z]/gu, (letter) => letter.toLowerCase());
-    switch (small) {
+    switch (lower(said)) {
         case 'admin':
         case 'owner':
             return 'admin';
