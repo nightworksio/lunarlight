@@ -316,11 +316,13 @@ export class Checking implements Flow<Listed<Check> | undefined> {
 export class Required {
     readonly #checks: readonly string[];
     readonly #pipeline: boolean;
+    readonly #branch: Branched;
 
     /** @internal */
-    constructor(checks: readonly string[] = [], pipeline = false) {
+    constructor(checks: readonly string[] = [], pipeline = false, branch: Branched = UNBRANCHED) {
         this.#checks = checks;
         this.#pipeline = pipeline;
+        this.#branch = branch;
     }
 
     /**
@@ -340,7 +342,63 @@ export class Required {
     pipeline(): boolean {
         return this.#pipeline;
     }
+
+    /**
+     * The commit the branch's head was at when it was read, where the forge names it, so that a
+     * caller that merges after it can tell the branch moved on.
+     */
+    head(): string | undefined {
+        return this.#branch.head;
+    }
+
+    /** Whether the forge says the branch is protected, as it says with the branch. */
+    protected(): boolean {
+        return this.#branch.protected;
+    }
+
+    /**
+     * Whether a pull request into the branch is merged through a queue: GitHub's where a ruleset's
+     * `merge_queue` rule applies to it, GitLab's where its project runs merge trains. Forgejo has
+     * no merge queue.
+     */
+    mergeQueue(): boolean {
+        return this.#branch.mergeQueue;
+    }
+
+    /** How GitHub's merge queue merges what it holds, where its rule says so in a way read here. */
+    mergeQueueMethod(): QueueMethod | undefined {
+        return this.#branch.mergeQueueMethod;
+    }
 }
+
+/** How GitHub's merge queue merges what it holds: the names forge's `MergeMethod` gives them. */
+export type QueueMethod = 'merge' | 'squash' | 'rebase';
+
+/** What a branch is when read, beside the checks it requires. */
+interface Branched {
+    readonly head: string | undefined;
+    readonly protected: boolean;
+    readonly mergeQueue: boolean;
+    readonly mergeQueueMethod: QueueMethod | undefined;
+}
+
+/** A branch of no head, unprotected, merged through no queue. */
+const UNBRANCHED: Branched = {
+    head: undefined,
+    protected: false,
+    mergeQueue: false,
+    mergeQueueMethod: undefined,
+};
+
+/** The method GitHub's merge queue names `said`, where it is one of those it names. */
+const QUEUED_BY: ReadonlyMap<string, QueueMethod> = new Map([
+    ['MERGE', 'merge'],
+    ['SQUASH', 'squash'],
+    ['REBASE', 'rebase'],
+]);
+
+/** What one of GitHub's rules of a branch requires, of those read. */
+type Rule = { readonly check: string } | { readonly queue: QueueMethod | undefined };
 
 /** Where the flow of what a branch requires stands. */
 type Asking = 'branch' | 'rules' | 'project';
@@ -357,8 +415,10 @@ type Asking = 'branch' | 'rules' | 'project';
 export class Requiring implements Flow<Required | undefined> {
     readonly #repository: Repository;
     readonly #branch: HttpRequest;
-    readonly #rules: Listing<string>;
+    readonly #rules: Listing<Rule>;
     #stage: Asking = 'branch';
+    /** What the branch is, as read so far. `start` sets it as every run begins. */
+    #branched!: Branched;
     /**
      * The names of the checks required, in the order they were first named, each once: a set, so
      * that a name is looked up in time that does not grow with how many a forge lists. `start`
@@ -367,42 +427,53 @@ export class Requiring implements Flow<Required | undefined> {
     #checks!: Set<string>;
 
     /** @internal */
-    constructor(repository: Repository, branch: HttpRequest, rules: Listing<string>) {
+    constructor(repository: Repository, branch: HttpRequest, rules: Listing<Rule>) {
         this.#repository = repository;
         this.#branch = branch;
         this.#rules = rules;
     }
 
     /**
-     * The checks one page of GitHub's rules of a branch requires, and how many rules it lists.
+     * What one page of GitHub's rules of a branch requires, and how many rules it lists. A rule of
+     * required status checks that names no parameters requires no check; one of a merge queue that
+     * names none merges by a method it does not say.
      *
      * @internal
      */
-    static rules(body: string): readonly [readonly string[], number] {
+    static rules(body: string): readonly [readonly Rule[], number] {
         const rules = items(root(body));
-        const checks: string[] = [];
+        const read: Rule[] = [];
         for (const node of rules) {
             const found = members(node);
             const kind = text(found, 'type');
             // A rule of another type is set with anything, which is not read, but is written once.
             const parameters = maybe(found, 'parameters');
-            if (kind !== 'required_status_checks') {
+            if (kind !== 'required_status_checks' && kind !== 'merge_queue') {
                 continue;
             }
-            if (parameters === undefined) {
+            const named = parameters === undefined ? undefined : members(parameters);
+            const checks =
+                named === undefined || maybe(named, 'required_status_checks') === undefined
+                    ? undefined
+                    : items(needed(named, 'required_status_checks')).map((check) =>
+                          text(members(check), 'context'),
+                      );
+            const method = named === undefined ? undefined : maybeText(named, 'merge_method');
+            if (kind === 'merge_queue') {
+                read.push({ queue: method === undefined ? undefined : QUEUED_BY.get(method) });
+            } else if (named !== undefined && checks === undefined) {
                 throw malformed();
-            }
-            const named = needed(members(parameters), 'required_status_checks');
-            for (const check of items(named)) {
-                checks.push(text(members(check), 'context'));
+            } else {
+                read.push(...(checks ?? []).map((check) => ({ check })));
             }
         }
-        return [checks, rules.length];
+        return [read, rules.length];
     }
 
     start(): HttpRequest {
         this.#stage = 'branch';
         this.#checks = new Set();
+        this.#branched = UNBRANCHED;
         return this.#branch;
     }
 
@@ -421,17 +492,29 @@ export class Requiring implements Flow<Required | undefined> {
                 return step;
             }
             // A GitHub that keeps no rulesets has no such listing.
-            this.#add(step.found?.items() ?? []);
+            for (const rule of step.found?.items() ?? []) {
+                if ('check' in rule) {
+                    this.#add([rule.check]);
+                } else {
+                    this.#branched = {
+                        ...this.#branched,
+                        mergeQueue: true,
+                        mergeQueueMethod: this.#branched.mergeQueueMethod ?? rule.queue,
+                    };
+                }
+            }
             return this.#done(false);
         }
         if (stage === 'project') {
             const found = members(root(checked(forge, response)));
+            this.#branched = { ...this.#branched, mergeQueue: flag(found, 'merge_trains_enabled') };
             return this.#done(flag(found, 'only_allow_merge_if_pipeline_succeeds'));
         }
         if (response.status === 404) {
             return { act: 'done', found: undefined };
         }
         const body = checked(forge, response);
+        this.#headed(forge, root(body));
         if (forge === 'github') {
             this.#protected(root(body));
             this.#stage = 'rules';
@@ -457,6 +540,17 @@ export class Requiring implements Flow<Required | undefined> {
         return run(this, send);
     }
 
+    /** The head and the protection of the branch `node` describes, as `forge` writes one. */
+    #headed(forge: Forge, node: Node): void {
+        const found = members(node);
+        const commit = maybe(found, 'commit');
+        const head =
+            commit === undefined
+                ? undefined
+                : text(members(commit), forge === 'github' ? 'sha' : 'id');
+        this.#branched = { ...this.#branched, head, protected: flag(found, 'protected') };
+    }
+
     /** The checks GitHub's branch protection of the branch `node` describes requires. */
     #protected(node: Node): void {
         const protection = maybe(members(node), 'protection');
@@ -480,6 +574,6 @@ export class Requiring implements Flow<Required | undefined> {
 
     /** What was found, every pipeline required to succeed where `pipeline`. */
     #done(pipeline: boolean): Step<Required | undefined> {
-        return { act: 'done', found: new Required([...this.#checks], pipeline) };
+        return { act: 'done', found: new Required([...this.#checks], pipeline, this.#branched) };
     }
 }

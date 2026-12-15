@@ -40,7 +40,7 @@ test("the account GitHub matched a commit's author to is read whole, its kind to
     }
 });
 
-test('a rule of another type is set with anything, its parameters written once', () => {
+test('a rule of another type is set with anything, its parameters written once, and one of required checks named without them requires none', () => {
     expect(Requiring.rules('[{"type":"deletion","parameters":[1,{"a":1,"a":2}]}]')).toEqual([
         [],
         1,
@@ -53,9 +53,10 @@ test('a rule of another type is set with anything, its parameters written once',
         kindOf(() => Requiring.rules('[{"type":"deletion","parameters":{},"parameters":{}}]')),
     ).toBe('malformed');
     for (const parameters of ['', ',"parameters":null']) {
-        expect(
-            kindOf(() => Requiring.rules(`[{"type":"required_status_checks"${parameters}}]`)),
-        ).toBe('malformed');
+        expect(Requiring.rules(`[{"type":"required_status_checks"${parameters}}]`)).toEqual([
+            [],
+            1,
+        ]);
     }
 });
 

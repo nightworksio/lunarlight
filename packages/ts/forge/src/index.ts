@@ -108,6 +108,7 @@ export {
     type CheckKind,
     type CheckState,
     Checking,
+    type QueueMethod,
     Required,
     Requiring,
 } from './check.ts';

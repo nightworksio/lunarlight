@@ -95,6 +95,75 @@ describe('what CI said', () => {
         }
     });
 
+    test('a branch names its head, its protection and its merge queue', async () => {
+        const required = await Api.github()
+            .repository('a/b')
+            .requiredChecks('main')
+            .run(
+                answering(
+                    '{"name":"main","commit":{"sha":"c1"},"protected":true}',
+                    `[{"type":"required_status_checks"},
+                      {"type":"merge_queue","parameters":{"merge_method":"SQUASH","grouping_strategy":"ALLGREEN"}},
+                      {"type":"merge_queue","parameters":{"merge_method":"MERGE"}},
+                      {"type":"pull_request","parameters":[1]}]`,
+                ),
+            );
+        expect([
+            required?.checks(),
+            required?.head(),
+            required?.protected(),
+            required?.mergeQueue(),
+            required?.mergeQueueMethod(),
+        ]).toEqual([[], 'c1', true, true, 'squash']);
+        const queued = async (rules: string) =>
+            Api.github().repository('a/b').requiredChecks('main').run(answering('{}', rules));
+        for (const [rules, method] of [
+            ['[{"type":"merge_queue"}]', undefined],
+            ['[{"type":"merge_queue","parameters":{"merge_method":"REBASE"}}]', 'rebase'],
+            ['[{"type":"merge_queue","parameters":{"merge_method":"FAST_FORWARD"}}]', undefined],
+        ] as const) {
+            const found = await queued(rules);
+            expect([found?.mergeQueue(), found?.mergeQueueMethod(), found?.head()], rules).toEqual([
+                true,
+                method,
+                undefined,
+            ]);
+        }
+        for (const rules of [
+            '[{"type":"merge_queue","parameters":[]}]',
+            '[{"type":"merge_queue","parameters":{"merge_method":1}}]',
+            '[{"type":"merge_queue","parameters":{"required_status_checks":1}}]',
+            '[{"type":"required_status_checks","parameters":{}}]',
+            '[{"type":"required_status_checks","parameters":{"required_status_checks":[],"merge_method":1}}]',
+        ]) {
+            await expect(queued(rules), rules).rejects.toMatchObject({ kind: 'malformed' });
+        }
+        const gitlab = await Api.gitlab()
+            .repository('a/b')
+            .requiredChecks('main')
+            .run(
+                answering(
+                    '{"name":"main","commit":{"id":"c2"},"protected":true}',
+                    '{"merge_trains_enabled":true}',
+                ),
+            );
+        expect([gitlab?.head(), gitlab?.protected(), gitlab?.mergeQueue()]).toEqual([
+            'c2',
+            true,
+            true,
+        ]);
+        const forgejo = await Api.codeberg()
+            .repository('a/b')
+            .requiredChecks('main')
+            .run(answering('{"commit":{"id":"c3"},"protected":false}'));
+        expect([forgejo?.head(), forgejo?.protected(), forgejo?.mergeQueue()]).toEqual([
+            'c3',
+            false,
+            false,
+        ]);
+        expect(new Required().mergeQueueMethod()).toBeUndefined();
+    });
+
     test('every flow is run with any client', async () => {
         const checks = await Api.github()
             .repository('a/b')
