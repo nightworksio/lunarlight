@@ -31,10 +31,12 @@ pub struct Policy {
     pub body_most: usize,
     /// The proxy requests and connections go through.
     pub proxy: Proxy,
-    /// Where the user and the password in a proxy's URL may be sent: to a
-    /// proxy reached over TLS alone, the standard, or to one reached in the
-    /// clear as well. [`ProxyCredentials`] says what each costs.
-    pub proxy_credentials: ProxyCredentials,
+    /// Where the user and the password in a proxy's URL, which HTTP Basic
+    /// writes, may be sent: to a proxy reached over TLS alone, the standard,
+    /// or to one reached in the clear as well. [`ProxyCredentials`] says
+    /// what each costs. The field is named for the scheme rather than for
+    /// what it guards, as it holds a choice and no credential.
+    pub proxy_basic: ProxyCredentials,
     /// The certificate authorities trusted beside the public ones.
     pub roots: Option<Roots>,
     /// Where a request may lead.
@@ -103,7 +105,7 @@ impl Policy {
         total: Timeout::seconds::<30>(),
         body_most: Self::BODY,
         proxy: Proxy::Direct,
-        proxy_credentials: ProxyCredentials::OverTls,
+        proxy_basic: ProxyCredentials::OverTls,
         roots: None,
         outward: Outward::Only,
         pins: None,
@@ -166,7 +168,7 @@ impl Policy {
     #[must_use]
     pub fn proxy_credentials_in_the_clear(self) -> Self {
         Self {
-            proxy_credentials: ProxyCredentials::InTheClear,
+            proxy_basic: ProxyCredentials::InTheClear,
             ..self
         }
     }
@@ -404,7 +406,7 @@ mod tests {
                 total: Timeout::new(Duration::from_secs(30)).unwrap(),
                 body_most: 33_554_432,
                 proxy: Proxy::Direct,
-                proxy_credentials: ProxyCredentials::OverTls,
+                proxy_basic: ProxyCredentials::OverTls,
                 roots: None,
                 outward: Outward::Only,
                 pins: None,
@@ -496,7 +498,7 @@ mod tests {
         assert_eq!(
             policy.clone().proxy_credentials_in_the_clear(),
             Policy {
-                proxy_credentials: ProxyCredentials::InTheClear,
+                proxy_basic: ProxyCredentials::InTheClear,
                 ..policy
             }
         );

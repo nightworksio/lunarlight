@@ -76,7 +76,7 @@ impl Proxies {
         policy: &Policy,
         environment: impl Fn(&str) -> Option<String>,
     ) -> Result<Self, BuildError> {
-        let credentials = policy.proxy_credentials;
+        let credentials = policy.proxy_basic;
         match policy.through() {
             Proxy::Direct => Ok(Self::default()),
             Proxy::At(url) => {
