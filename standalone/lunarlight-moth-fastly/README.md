@@ -16,7 +16,7 @@ through the `fastly` crate; anywhere else this crate holds what it hands
 an application, and nothing a program can call.
 
 ```rust
-use lunarlight_egress::{Egress, NoResolver, Policy};
+use lunarlight_egress::{Egress, NoResolver, Outward, Policy};
 use lunarlight_moth::App;
 use lunarlight_moth_fastly::egress::FastlyHttp;
 use lunarlight_moth_fastly::kv::{Fastly, FastlyKv};
@@ -36,7 +36,7 @@ async fn home() -> &'static str {
 fn application() -> Result<App<Context>, Box<dyn std::error::Error>> {
     let store = Fastly::open("sessions")?;
     let sessions = FastlyKv::overwrite_protection_unproven(store, SystemRandom);
-    let http = egress::client(Policy::STANDARD.names_unchecked())?;
+    let http = egress::client(Policy::STANDARD.outward(Outward::NamesUnchecked))?;
     let context = Context { sessions, http, clock: SystemClock };
     Ok(App::new(context).get("/", home)?)
 }
