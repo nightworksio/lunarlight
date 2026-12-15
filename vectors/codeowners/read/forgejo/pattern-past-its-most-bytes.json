@@ -1,0 +1,38 @@
+{
+  "component": "codeowners",
+  "case": "read/forgejo/pattern-past-its-most-bytes",
+  "input": {
+    "forge": "forgejo",
+    "file": "!a\\.rs @a\nab\\.rs @b\n",
+    "limits": {
+      "pattern_bytes": 4
+    }
+  },
+  "expect": {
+    "ok": {
+      "rules": [
+        {
+          "approvals": 0,
+          "line": 1,
+          "negated": true,
+          "optional": false,
+          "owners": [
+            {
+              "kind": "user",
+              "owner": "@a"
+            }
+          ],
+          "pattern": "a.rs",
+          "section": null
+        }
+      ],
+      "sections": [],
+      "skipped": [
+        {
+          "line": 2,
+          "reason": "pattern_too_long"
+        }
+      ]
+    }
+  }
+}

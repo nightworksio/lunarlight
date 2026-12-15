@@ -1,0 +1,56 @@
+{
+  "component": "codeowners",
+  "case": "read/gitlab/pattern-past-its-most-bytes",
+  "input": {
+    "forge": "gitlab",
+    "file": "!*.rs\n!*.rst\n*.md @a\n*.mdx @b\n",
+    "limits": {
+      "pattern_bytes": 4
+    }
+  },
+  "expect": {
+    "ok": {
+      "rules": [
+        {
+          "approvals": 0,
+          "line": 1,
+          "negated": true,
+          "optional": false,
+          "owners": [],
+          "pattern": "*.rs",
+          "section": "codeowners"
+        },
+        {
+          "approvals": 0,
+          "line": 3,
+          "negated": false,
+          "optional": false,
+          "owners": [
+            {
+              "kind": "name",
+              "owner": "@a"
+            }
+          ],
+          "pattern": "*.md",
+          "section": "codeowners"
+        }
+      ],
+      "sections": [
+        {
+          "name": "codeowners",
+          "optional": false
+        }
+      ],
+      "skipped": [
+        {
+          "line": 2,
+          "reason": "pattern_too_long"
+        },
+        {
+          "line": 4,
+          "reason": "pattern_too_long"
+        }
+      ]
+    }
+  }
+}
