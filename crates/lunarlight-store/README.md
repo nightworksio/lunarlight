@@ -81,10 +81,11 @@ through `lunarlight-clock`.
 
 With the `limit` feature, off by default too, `Limiter` holds requests
 coming in to chained `Limit`s, each a token bucket of
-`lunarlight-backoff`'s per subject kept at a key of a `Kv`, so the
-isolates of one service that share no memory share each count. A
-request goes where every limit lets it, and one refused costs nothing;
-the `Verdict` says how many are left and how long to wait.
+`lunarlight-backoff`'s or a fixed `Window` per subject kept at a key of
+a `Kv`, so the isolates of one service that share no memory share each
+count. A request goes where every limit lets it, and one refused costs
+nothing; the `Verdict` says how many are left, how long to wait, and
+whether a window's refusal is its first, so a caller logs once a window.
 
 With the `pieces` feature, off by default as well, `Pieced` is a `Kv`
 over another whose values are small: each value is kept over numbered

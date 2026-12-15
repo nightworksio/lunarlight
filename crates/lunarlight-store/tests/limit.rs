@@ -1,6 +1,8 @@
 //! Limits on requests coming in over the key-value store in memory, on a
 //! clock the test moves: a burst and then one each interval, a chain that
-//! gives back what it took where a later limit refuses, and what is swept.
+//! gives back what it took where a later limit refuses, and what is swept;
+//! a window that counts from none at each start and says its first refusal
+//! once.
 
 #[cfg(test)]
 mod limit {
@@ -11,7 +13,7 @@ mod limit {
     use jiff::Timestamp;
     use lunarlight_store::{
         Attempts, FailedKind, Kv, Limit, Limiter, Pair, Rate, RecordError, Stamped, StoreError,
-        Verdict, Versionstamp,
+        Verdict, Versionstamp, Window,
     };
     use lunarlight_testkit::{FakeClock, FakeKv, answered};
 
@@ -41,6 +43,13 @@ mod limit {
     /// Five at once, then one a second.
     fn five() -> Limit {
         Limit::new("five", Rate::every(SECOND).burst(5))
+    }
+
+    const MINUTE: Duration = Duration::from_secs(60);
+
+    /// Two in each minute.
+    fn minute() -> Limit {
+        Limit::new("minute", Window::of(MINUTE).holds(2))
     }
 
     fn kept<K: Kv>(kv: &K, key: &[String]) -> Option<String> {
@@ -140,7 +149,7 @@ mod limit {
         // Of two that hold as many, the first is named.
         let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
         let limiter = Limiter::new(&kv, &clock, prefix());
-        let twin = Limit::new("twin", pair.rate());
+        let twin = Limit::new("twin", pair.mode());
         let tied = admit(&limiter, &[(&pair, "a"), (&twin, "a")]);
         assert_eq!((tied.limit(), tied.remaining()), (Some(0), 1));
     }
@@ -280,6 +289,7 @@ mod limit {
         let raced = Raced {
             kv: &kv,
             races: Mutex::new(1),
+            other: format!(r#"{{"full_at_ms":{}}}"#, start().as_millisecond() + 1_000),
         };
         let pair = pair();
         // One race: the second try goes, at what the other wrote.
@@ -347,6 +357,292 @@ mod limit {
         assert_eq!(shown, "Limiter { .. }");
     }
 
+    #[test]
+    fn a_window_lets_what_it_holds_through_and_says_its_first_refusal_once() {
+        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let limiter = Limiter::new(&kv, &clock, prefix());
+        let minute = minute();
+        let chain = [(&minute, "account-7")];
+        // The start is a whole number of minutes since 1970.
+        clock.advance(Duration::from_secs(15));
+        let first = admit(&limiter, &chain);
+        assert_eq!(
+            (
+                first.admitted(),
+                first.limit(),
+                first.remaining(),
+                first.first()
+            ),
+            (true, Some(0), 1, false)
+        );
+        assert_eq!(first.full_in(), Duration::from_secs(45));
+        assert!(admit(&limiter, &chain).admitted());
+        let start_ms = start().as_millisecond();
+        assert_eq!(
+            kept(&kv, &key("minute", "account-7")),
+            Some(format!(
+                r#"{{"start_ms":{start_ms},"count":2,"refused":false}}"#
+            ))
+        );
+        let refused = admit(&limiter, &chain);
+        assert_eq!(
+            (refused.admitted(), refused.remaining(), refused.first()),
+            (false, 0, true)
+        );
+        assert_eq!(refused.wait(), Some(Duration::from_secs(45)));
+        assert_eq!(refused.full_in(), Duration::from_secs(45));
+        assert_eq!(
+            kept(&kv, &key("minute", "account-7")),
+            Some(format!(
+                r#"{{"start_ms":{start_ms},"count":2,"refused":true}}"#
+            ))
+        );
+        let again = admit(&limiter, &chain);
+        assert_eq!((again.admitted(), again.first()), (false, false));
+        // Another subject has a window of its own.
+        assert!(admit(&limiter, &[(&minute, "account-8")]).admitted());
+        // The next window counts from none, and says its own first refusal.
+        clock.advance(Duration::from_secs(45));
+        assert!(admit(&limiter, &chain).admitted());
+        assert!(admit(&limiter, &chain).admitted());
+        assert!(admit(&limiter, &chain).first());
+        assert!(!admit(&limiter, &chain).first());
+    }
+
+    #[test]
+    fn a_window_refuses_a_cost_it_never_holds_and_marks_it_first() {
+        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let limiter = Limiter::new(&kv, &clock, prefix());
+        let minute = minute();
+        let never = done(limiter.admit(&[(&minute, "a")], 3)).unwrap();
+        assert_eq!(
+            (
+                never.admitted(),
+                never.wait(),
+                never.remaining(),
+                never.first()
+            ),
+            (false, None, 2, true)
+        );
+        assert_eq!(never.full_in(), Duration::ZERO);
+        let start_ms = start().as_millisecond();
+        assert_eq!(
+            kept(&kv, &key("minute", "a")),
+            Some(format!(
+                r#"{{"start_ms":{start_ms},"count":0,"refused":true}}"#
+            ))
+        );
+        // A request it holds still goes.
+        assert!(admit(&limiter, &[(&minute, "a")]).admitted());
+    }
+
+    #[test]
+    fn a_window_of_no_length_lets_everything_through_and_keeps_nothing() {
+        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let limiter = Limiter::new(&kv, &clock, prefix());
+        let open = Limit::new("open", Window::of(Duration::ZERO).holds(3));
+        for _ in 0..10 {
+            let verdict = done(limiter.admit(&[(&open, "a")], 100)).unwrap();
+            assert_eq!((verdict.admitted(), verdict.remaining()), (true, 3));
+        }
+        assert_eq!(done(kv.list(&prefix())).unwrap(), []);
+    }
+
+    #[test]
+    fn a_bucket_that_refuses_is_never_first() {
+        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let limiter = Limiter::new(&kv, &clock, prefix());
+        let pair = pair();
+        assert!(admit(&limiter, &[(&pair, "a")]).admitted());
+        assert!(admit(&limiter, &[(&pair, "a")]).admitted());
+        let refused = admit(&limiter, &[(&pair, "a")]);
+        assert_eq!((refused.admitted(), refused.first()), (false, false));
+    }
+
+    #[test]
+    fn a_window_and_a_bucket_chained_give_back_what_they_took() {
+        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let limiter = Limiter::new(&kv, &clock, prefix());
+        let (minute, five) = (Limit::new("minute", Window::of(MINUTE).holds(5)), five());
+        let pair = pair();
+        let chain = [(&minute, "a"), (&five, "a"), (&pair, "a")];
+        assert!(admit(&limiter, &chain).admitted());
+        let named = admit(&limiter, &chain);
+        assert_eq!((named.limit(), named.remaining()), (Some(2), 0));
+        let (window, bucket) = (kept(&kv, &key("minute", "a")), kept(&kv, &key("five", "a")));
+        let refused = admit(&limiter, &chain);
+        assert_eq!((refused.limit(), refused.first()), (Some(2), false));
+        assert_eq!(kept(&kv, &key("minute", "a")), window, "given back");
+        assert_eq!(kept(&kv, &key("five", "a")), bucket, "given back");
+    }
+
+    #[test]
+    fn a_window_later_in_a_refused_chain_is_named_and_marked_where_it_waits_longest() {
+        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let limiter = Limiter::new(&kv, &clock, prefix());
+        let one = Limit::new("one", Rate::every(SECOND));
+        let minute = minute();
+        let chain = [(&one, "a"), (&minute, "a")];
+        assert!(admit(&limiter, &chain).admitted());
+        clock.advance(SECOND);
+        assert!(admit(&limiter, &chain).admitted());
+        // The bucket refuses first; the window after it refuses longer.
+        let refused = admit(&limiter, &chain);
+        assert_eq!(
+            (refused.limit(), refused.wait(), refused.first()),
+            (Some(1), Some(Duration::from_secs(59)), true)
+        );
+        let again = admit(&limiter, &chain);
+        assert_eq!((again.limit(), again.first()), (Some(1), false));
+        // A window that waits no longer than the bucket is not named, nor marked.
+        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let limiter = Limiter::new(&kv, &clock, prefix());
+        let slow = Limit::new("slow", Rate::every(MINUTE * 10));
+        let chain = [(&slow, "a"), (&minute, "a")];
+        assert!(admit(&limiter, &chain).admitted());
+        assert!(admit(&limiter, &[(&minute, "a")]).admitted());
+        let refused = admit(&limiter, &chain);
+        assert_eq!((refused.limit(), refused.first()), (Some(0), false));
+        assert!(
+            !kept(&kv, &key("minute", "a"))
+                .unwrap()
+                .contains(r#""refused":true"#)
+        );
+    }
+
+    #[test]
+    fn a_window_that_ended_is_given_nothing_back() {
+        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let minute = minute();
+        let pair = pair();
+        let limiter = Limiter::new(&kv, &clock, prefix());
+        assert!(admit(&limiter, &[(&pair, "a")]).admitted());
+        assert!(admit(&limiter, &[(&pair, "a")]).admitted());
+        // The window is taken from, and before the bucket refuses another
+        // isolate counts a request in the next window, so the giving back
+        // finds the next window's tally and leaves it.
+        let next = Advancing {
+            kv: &kv,
+            clock: &clock,
+            by: MINUTE,
+            on: Mutex::new(Some(2)),
+        };
+        let limiter = Limiter::new(&next, &clock, prefix());
+        assert!(!admit(&limiter, &[(&minute, "a"), (&pair, "a")]).admitted());
+        let limiter = Limiter::new(&kv, &clock, prefix());
+        assert!(admit(&limiter, &[(&minute, "a")]).admitted());
+        let start_ms = start().as_millisecond() + 60_000;
+        assert_eq!(
+            kept(&kv, &key("minute", "a")),
+            Some(format!(
+                r#"{{"start_ms":{start_ms},"count":2,"refused":false}}"#
+            ))
+        );
+    }
+
+    #[test]
+    fn a_mark_the_store_fails_is_not_first_and_the_next_refusal_is() {
+        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let minute = minute();
+        let limiter = Limiter::new(&kv, &clock, prefix());
+        assert!(admit(&limiter, &[(&minute, "a")]).admitted());
+        assert!(admit(&limiter, &[(&minute, "a")]).admitted());
+        // The refusing read goes; the mark's read fails.
+        let failing = Failing::at(&kv, 1);
+        let limiter = Limiter::new(&failing, &clock, prefix());
+        let refused = admit(&limiter, &[(&minute, "a")]);
+        assert_eq!((refused.admitted(), refused.first()), (false, false));
+        let limiter = Limiter::new(&kv, &clock, prefix());
+        assert!(admit(&limiter, &[(&minute, "a")]).first());
+    }
+
+    #[test]
+    fn of_isolates_refused_at_once_one_is_told_it_was_first() {
+        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let minute = minute();
+        let limiter = Limiter::new(&kv, &clock, prefix());
+        assert!(admit(&limiter, &[(&minute, "a")]).admitted());
+        assert!(admit(&limiter, &[(&minute, "a")]).admitted());
+        // Another isolate marks the window between this one's read and its
+        // mark's write: its mark is tried again, and finds it marked.
+        let marking = Marking {
+            kv: &kv,
+            clock: &clock,
+            limit: &minute,
+            marks: Mutex::new(1),
+        };
+        let limiter = Limiter::new(&marking, &clock, prefix());
+        let refused = admit(&limiter, &[(&minute, "a")]);
+        assert_eq!((refused.admitted(), refused.first()), (false, false));
+        assert_eq!(
+            *marking.marks.lock().unwrap(),
+            0,
+            "the other isolate marked it"
+        );
+    }
+
+    #[test]
+    fn of_isolates_that_take_a_window_s_last_request_at_once_one_goes() {
+        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let minute = minute();
+        let limiter = Limiter::new(&kv, &clock, prefix());
+        assert!(admit(&limiter, &[(&minute, "a")]).admitted());
+        let start_ms = start().as_millisecond();
+        let raced = Raced {
+            kv: &kv,
+            races: Mutex::new(1),
+            other: format!(r#"{{"start_ms":{start_ms},"count":2,"refused":false}}"#),
+        };
+        let limiter = Limiter::new(&raced, &clock, prefix());
+        let refused = admit(&limiter, &[(&minute, "a")]);
+        assert_eq!((refused.admitted(), refused.first()), (false, true));
+        *raced.races.lock().unwrap() = 1;
+        let once = Limiter::new(&raced, &clock, prefix()).trying(Attempts::new(1).unwrap());
+        let failed = done(once.admit(&[(&minute, "b")], 1)).unwrap_err();
+        assert_eq!(failed.kind(), "contended");
+    }
+
+    #[test]
+    fn a_key_that_holds_no_window_is_refused_and_left_alone() {
+        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let limiter = Limiter::new(&kv, &clock, prefix());
+        let minute = minute();
+        // A bucket kept under a limit renamed to a window's mode.
+        done(kv.set_if(&key("minute", "a"), br#"{"full_at_ms":1}"#.to_vec(), None))
+            .unwrap()
+            .unwrap();
+        let refused = done(limiter.admit(&[(&minute, "a")], 1)).unwrap_err();
+        assert_eq!(refused.kind(), "unreadable");
+        assert_eq!(
+            kept(&kv, &key("minute", "a")).as_deref(),
+            Some(r#"{"full_at_ms":1}"#)
+        );
+    }
+
+    #[test]
+    fn a_sweep_removes_the_windows_that_ended_and_nothing_else() {
+        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let limiter = Limiter::new(&kv, &clock, prefix());
+        let minute = minute();
+        assert!(admit(&limiter, &[(&minute, "a")]).admitted());
+        clock.advance(MINUTE);
+        assert!(admit(&limiter, &[(&minute, "b")]).admitted());
+        done(kv.set_if(&key("minute", "c"), b"a record of its own".to_vec(), None))
+            .unwrap()
+            .unwrap();
+        assert_eq!(done(limiter.sweep(&minute)).unwrap(), 1);
+        assert_eq!(kept(&kv, &key("minute", "a")), None);
+        assert!(kept(&kv, &key("minute", "b")).is_some(), "not ended yet");
+        assert!(kept(&kv, &key("minute", "c")).is_some(), "no window");
+        // A window has ended at the instant the next starts.
+        clock.advance(Duration::from_millis(59_999));
+        assert_eq!(done(limiter.sweep(&minute)).unwrap(), 0);
+        clock.advance(Duration::from_millis(1));
+        assert_eq!(done(limiter.sweep(&minute)).unwrap(), 1);
+        kv.fail_next(StoreError::unavailable("gone"));
+        assert!(done(limiter.sweep(&minute)).is_err());
+    }
+
     /// A store that fails the call numbered `failing`, the first being 0,
     /// and answers every other.
     struct Failing<'a> {
@@ -406,11 +702,12 @@ mod limit {
         }
     }
 
-    /// A store in memory where another isolate takes a request from the
-    /// bucket between a read and a write, as often as `races` says.
+    /// A store in memory where another isolate writes `other` between a
+    /// read and a write, as often as `races` says.
     struct Raced<'a> {
         kv: &'a FakeKv,
         races: Mutex<usize>,
+        other: String,
     }
 
     impl Kv for Raced<'_> {
@@ -432,8 +729,9 @@ mod limit {
             };
             if race {
                 let current = self.kv.get(key).await?.map(|stamped| stamped.versionstamp);
-                let other = format!(r#"{{"full_at_ms":{}}}"#, start().as_millisecond() + 1_000);
-                self.kv.set_if(key, other.into_bytes(), current).await?;
+                self.kv
+                    .set_if(key, self.other.clone().into_bytes(), current)
+                    .await?;
             }
             self.kv.set_if(key, value, expected).await
         }
@@ -486,6 +784,112 @@ mod limit {
             let other = Limiter::new(self.kv, self.clock, vec!["limits".to_owned()]);
             other.admit(&[(self.limit, "a")], 1).await.unwrap();
             listed
+        }
+    }
+
+    /// A store in memory where another isolate is refused by `limit` and
+    /// marks its window between a read and a write, as often as `marks`
+    /// says.
+    struct Marking<'a> {
+        kv: &'a FakeKv,
+        clock: &'a FakeClock,
+        limit: &'a Limit,
+        marks: Mutex<usize>,
+    }
+
+    impl Kv for Marking<'_> {
+        async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
+            self.kv.get(key).await
+        }
+
+        async fn set_if(
+            &self,
+            key: &[String],
+            value: Vec<u8>,
+            expected: Option<Versionstamp>,
+        ) -> Result<Option<Versionstamp>, StoreError> {
+            let mark = {
+                let mut marks = self.marks.lock().unwrap();
+                let mark = *marks > 0;
+                *marks = marks.saturating_sub(1);
+                mark
+            };
+            if mark {
+                let other = Limiter::new(self.kv, self.clock, vec!["limits".to_owned()]);
+                let refused = other.admit(&[(self.limit, "a")], 1).await.unwrap();
+                assert!(refused.first(), "the other isolate is first");
+            }
+            self.kv.set_if(key, value, expected).await
+        }
+
+        async fn delete_if(
+            &self,
+            key: &[String],
+            expected: Versionstamp,
+        ) -> Result<bool, StoreError> {
+            self.kv.delete_if(key, expected).await
+        }
+
+        async fn list(&self, prefix: &[String]) -> Result<Vec<Pair>, StoreError> {
+            self.kv.list(prefix).await
+        }
+    }
+
+    /// A store in memory whose clock moves on by `by` before the call
+    /// numbered `on`, the first being 0.
+    struct Advancing<'a> {
+        kv: &'a FakeKv,
+        clock: &'a FakeClock,
+        by: Duration,
+        on: Mutex<Option<usize>>,
+    }
+
+    impl Advancing<'_> {
+        fn call(&self) {
+            let mut on = self.on.lock().unwrap();
+            match *on {
+                Some(0) => {
+                    self.clock.advance(self.by);
+                    let other = Limiter::new(self.kv, self.clock, vec!["limits".to_owned()]);
+                    let window = Limit::new("minute", Window::of(MINUTE).holds(2));
+                    // Another isolate, already in the next window.
+                    drop(answered(other.admit(&[(&window, "a")], 1)));
+                    *on = None;
+                }
+                Some(left) => *on = Some(left - 1),
+                None => {}
+            }
+        }
+    }
+
+    impl Kv for Advancing<'_> {
+        async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
+            self.call();
+            self.kv.get(key).await
+        }
+
+        async fn set_if(
+            &self,
+            key: &[String],
+            value: Vec<u8>,
+            expected: Option<Versionstamp>,
+        ) -> Result<Option<Versionstamp>, StoreError> {
+            self.call();
+            self.kv.set_if(key, value, expected).await
+        }
+
+        async fn delete_if(
+            &self,
+            key: &[String],
+            expected: Versionstamp,
+        ) -> Result<bool, StoreError> {
+            self.call();
+            self.kv.delete_if(key, expected).await
+        }
+
+        async fn list(&self, prefix: &[String]) -> Result<Vec<Pair>, StoreError> {
+            self.call();
+            self.kv.list(prefix).await
         }
     }
 }

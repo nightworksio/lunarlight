@@ -31,11 +31,17 @@ fn no_limits_let_a_request_go_and_name_none() {
     assert_eq!(none.remaining(), u32::MAX);
     assert_eq!(none.wait(), Some(Duration::ZERO));
     assert_eq!(none.full_in(), Duration::ZERO);
+    assert!(!none.first());
 }
 
 #[test]
-fn a_limit_names_itself_and_its_rate() {
+fn a_limit_names_itself_and_its_mode() {
     let rate = Rate::every(Duration::from_secs(1)).burst(3);
     let limit = Limit::new("per-key", rate);
-    assert_eq!((limit.name(), limit.rate()), ("per-key", rate));
+    assert_eq!(
+        (limit.name(), limit.mode()),
+        ("per-key", Mode::Bucket(rate))
+    );
+    let window = Window::of(Duration::from_secs(60)).holds(5);
+    assert_eq!(Limit::new("per-key", window).mode(), Mode::Window(window));
 }

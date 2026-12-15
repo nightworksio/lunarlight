@@ -21,9 +21,10 @@ seal = ["dep:lunarlight-crypto"]
 # read through the `Clock` port. Off by default, so that a store that leases
 # nothing builds no clock.
 lease = ["dep:jiff", "dep:lunarlight-clock"]
-# `Limiter`, limits on requests coming in, each a token bucket per subject
-# kept through `Kv`'s conditional write, its time read through the `Clock`
-# port. Off by default, so that a store that limits nothing builds no bucket.
+# `Limiter`, limits on requests coming in, each a token bucket or a fixed
+# window per subject kept through `Kv`'s conditional write, its time read
+# through the `Clock` port. Off by default, so that a store that limits
+# nothing builds no bucket.
 limit = ["dep:jiff", "dep:lunarlight-backoff", "dep:lunarlight-clock", "dep:serde_json"]
 # `Pieced`, a key-value store whose values are kept over numbered keys of
 # another whose values are small, each generation of pieces drawn through
@@ -44,7 +45,7 @@ lunarlight-port.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 lunarlight-rand = { workspace = true, optional = true }
 lunarlight-secret.workspace = true
-# A bucket kept as the JSON every language keeps it as.
+# A bucket and a window kept as the JSON every language keeps them as.
 serde_json = { workspace = true, optional = true }
 
 [dev-dependencies]
