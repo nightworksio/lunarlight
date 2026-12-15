@@ -2,7 +2,7 @@
 
 use lunarlight_http::{Flow, Request, Response, Step, status};
 
-use crate::answer::{checked, written};
+use crate::answer::{checked, said, written};
 use crate::api::Forge;
 use crate::error::{Error, Kind};
 
@@ -135,12 +135,44 @@ impl Flow for Acting {
     /// # Errors
     ///
     /// [`Kind::Missing`] where what it names is not there, or the token may
-    /// not see it, as each forge answers both with `404`; and as the forge
-    /// refuses otherwise.
+    /// not see it, as each forge answers both with `404`, with what the
+    /// forge said of it, where it said anything, which may tell a caller
+    /// more than the status does of why; and as the forge refuses
+    /// otherwise.
     fn answer(&mut self, response: Response) -> Result<Step<Self::Output>, Error> {
         if response.status == status::NOT_FOUND {
-            return Err(Error::answered(Kind::Missing, response.status, None));
+            return Err(Error::answered(
+                Kind::Missing,
+                response.status,
+                said(&response),
+            ));
         }
         checked(self.forge, &response).map(|_| Step::Done(()))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use lunarlight_testkit::exchange::response;
+
+    use super::*;
+    use crate::api::Limits;
+    use crate::testing::github;
+
+    #[test]
+    fn an_act_on_what_is_not_there_keeps_what_the_forge_said() {
+        let mut rerun = github(Limits::default()).rerun_job(5).unwrap();
+        rerun.start();
+        let mut said = |body: &str| {
+            let error = rerun.answer(response(404, &[], body)).unwrap_err();
+            assert_eq!((error.reason(), error.status()), (Kind::Missing, Some(404)));
+            error.said().map(|said| said.as_str().to_owned())
+        };
+        assert_eq!(
+            said(r#"{"message":"Not Found"}"#).as_deref(),
+            Some("Not Found")
+        );
+        assert_eq!(said("{}"), None);
+        assert_eq!(said("not json"), None);
     }
 }

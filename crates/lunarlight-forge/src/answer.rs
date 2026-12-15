@@ -180,7 +180,7 @@ struct Said {
 /// message that is not a text, such as GitLab's fields and what is wrong
 /// with each, written as its JSON. At most [`MOST_SAID`] characters of it
 /// are kept, withheld before they are cut.
-fn said(response: &Response) -> Option<Quoted> {
+pub(crate) fn said(response: &Response) -> Option<Quoted> {
     let said: Said = strict::from_slice(response.body.as_deref()?).ok()?;
     let value = said.message.or(said.error)?;
     let text = match value {
