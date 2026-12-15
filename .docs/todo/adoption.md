@@ -276,3 +276,34 @@ which is taken when; each box earns its place by P8's rule.
       only `&` and `<`, leaving quotes and `>` as they are, beside the
       escape that writes all five, in the crate and its twins, with
       vectors. Decided with the owner on 2026-12-15.
+- [ ] **P9.112 `crypto`: an RSA key drawn.** (agent:
+      `lunarlight-extractor`, M) `drawn(KeyKind::Rsa { bits })` in
+      `crypto-native`, with the platform, and in `RustCrypto`, so wasm
+      targets draw one too; RustCrypto's doc says its RSA signing carries
+      the Marvin timing advisory (RUSTSEC-2023-0071), so a caller signs
+      with the native backend where it can. Written as PKCS#8 and held in
+      a `Secret`, with vectors that check a drawn key's shape, not its
+      bytes. Decided with the owner on 2026-12-15: both backends, native
+      first.
+- [ ] **P9.113 `crypto`: HMAC computed in place.** (agent:
+      `lunarlight-extractor`, S) A public synchronous
+      `hmac(&SharedKey, Hash, &[u8])` that builds for every target,
+      beside the async `Signer` port, for a caller that seals a record
+      where no runtime runs; vectors from RFC 4231.
+- [ ] **P9.114 `url`: a URL read as WHATWG reads one.** (agent:
+      `lunarlight-extractor`, L) A layer-1 crate `lunarlight-url`: the
+      WHATWG URL parser, a host as a name, IPv4 or IPv6, userinfo held
+      redacted, each part sliced by position, joined against a base;
+      the web-platform-tests URL cases as vectors, and the TS twin over
+      the platform's `URL`. The crates that read URLs on their own take
+      it where they read one the WHATWG way. Decided with the owner on
+      2026-12-15: a crate of its own.
+- [ ] **P9.115 `markdown`: a document written as HTML.** (agent:
+      `lunarlight-extractor`, M) `html::render(markdown, Options)` writing
+      CommonMark (and the GFM extensions the crate reads) as HTML, text
+      escaped through `xml`, checked against the CommonMark spec's cases
+      as vectors.
+- [ ] **P9.116 `store`: a fixed window's limit.** (agent:
+      `lunarlight-extractor`, S) A fixed-window mode of `Limiter` beside
+      the token bucket, whose `Verdict` says when a refusal is the first
+      in its window, so a caller logs once a window.
