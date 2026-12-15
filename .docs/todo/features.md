@@ -489,7 +489,8 @@ the architecture table lands with the crate.
       clear; and `egress-tokio` frames WebSocket messages with a codec of
       its own that wipes what it held, so no secret stays in a buffer.
       Confirmed after that: a proxy's credentials are sent only to a proxy
-      reached over TLS, by every egress adapter alike; the frames live in
+      reached over TLS, unless the caller opts in to sending them in the
+      clear, by every egress adapter alike; the frames live in
       `socket` and the handshake in `egress-tokio`; and a frame a peer
       breaks reaches the caller as an error with its reason. As built in
       the third batch, on the recommendations: `QUIT` waits a minute, and
