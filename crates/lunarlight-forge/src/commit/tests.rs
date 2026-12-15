@@ -50,6 +50,27 @@ fn a_commit_is_read_as_github_and_forgejo_describe_it() {
 }
 
 #[test]
+fn a_commit_says_whether_its_signature_was_verified_where_the_forge_says() {
+    let signed = r#"{"sha": "s", "commit": {"message": "m", "verification": {"verified": true, "reason": "valid"}}}"#;
+    let unsigned = r#"{"sha": "s", "commit": {"message": "m", "verification": {"verified": false, "reason": "unsigned"}}}"#;
+    let unsaid = r#"{"sha": "s", "commit": {"message": "m", "verification": null}}"#;
+    for forge in [Forge::GitHub, Forge::Forgejo] {
+        let read = |body: &str| one(forge, body.as_bytes()).unwrap().unwrap().verified();
+        assert_eq!(read(signed), Some(true));
+        assert_eq!(read(unsigned), Some(false));
+        assert_eq!(read(unsaid), None);
+        assert_eq!(read(GITHUB_COMMIT), None);
+    }
+    let gitlab = one(Forge::GitLab, GITLAB_COMMIT.as_bytes())
+        .unwrap()
+        .unwrap();
+    assert_eq!(gitlab.verified(), None);
+    let unread = r#"{"sha": "s", "commit": {"message": "m", "verification": {"verified": "yes"}}}"#;
+    let refused = one(Forge::GitHub, unread.as_bytes()).unwrap_err();
+    assert_eq!(refused.reason(), Kind::Malformed);
+}
+
+#[test]
 fn a_commit_is_read_as_gitlab_describes_it() {
     let commit = one(Forge::GitLab, GITLAB_COMMIT.as_bytes())
         .unwrap()

@@ -50,6 +50,7 @@ pub struct Commit {
     pub(crate) login: Option<String>,
     pub(crate) parents: Vec<String>,
     pub(crate) url: Option<String>,
+    pub(crate) verified: Option<bool>,
 }
 
 impl Commit {
@@ -95,6 +96,17 @@ impl Commit {
     pub fn url(&self) -> Option<&str> {
         self.url.as_deref()
     }
+
+    /// Whether the forge verified its signature, as GitHub and Forgejo say
+    /// where they read it: `false` where it is unsigned, or signed by a key
+    /// the forge does not tie to its author, as a commit GitHub made through
+    /// its own API is signed by GitHub's. GitLab says nothing of it in a
+    /// commit, nor Forgejo in a listing of commits, which is asked not to
+    /// work it out for each, nor any forge in a push's commits.
+    #[must_use]
+    pub const fn verified(&self) -> Option<bool> {
+        self.verified
+    }
 }
 
 /// Someone git recorded, as GitHub and Forgejo write them.
@@ -115,12 +127,20 @@ impl HubPerson {
     }
 }
 
+/// Whether a commit's signature was verified, as GitHub and Forgejo write
+/// it within the commit git holds.
+#[derive(Deserialize)]
+struct HubVerification {
+    verified: bool,
+}
+
 /// The commit git holds, as GitHub and Forgejo write it within theirs.
 #[derive(Deserialize)]
 struct HubGit {
     message: String,
     author: Option<HubPerson>,
     committer: Option<HubPerson>,
+    verification: Option<HubVerification>,
 }
 
 /// A parent, as GitHub and Forgejo name one.
@@ -150,6 +170,10 @@ impl HubCommit {
             login: self.author.map(HubUser::into_login),
             parents: self.parents.into_iter().map(|parent| parent.sha).collect(),
             url: self.html_url,
+            verified: self
+                .commit
+                .verification
+                .map(|verification| verification.verified),
         })
     }
 }
@@ -205,6 +229,7 @@ impl LabCommit {
             login: None,
             parents: self.parent_ids,
             url: self.web_url,
+            verified: None,
         })
     }
 }

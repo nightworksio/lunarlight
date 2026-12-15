@@ -213,6 +213,7 @@ impl WireCommit {
                 login,
                 parents: Vec::new(),
                 url: self.url,
+                verified: None,
             },
             added: self.added.unwrap_or_default(),
             modified: self.modified.unwrap_or_default(),
