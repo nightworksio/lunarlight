@@ -209,26 +209,38 @@ impl Error {
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::TooLarge { limit: 1 } => f.write_str("the file is larger than 1 byte"),
             Self::TooLarge { limit } => write!(f, "the file is larger than {limit} bytes"),
+            Self::LineTooLong { line, limit: 1 } => write!(f, "line {line} is longer than 1 byte"),
             Self::LineTooLong { line, limit } => {
                 write!(f, "line {line} is longer than {limit} bytes")
             }
+            Self::TooManyLines { limit: 1 } => f.write_str("the file has more than 1 line"),
             Self::TooManyLines { limit } => write!(f, "the file has more than {limit} lines"),
+            Self::FieldTooLong { line, limit: 1 } => {
+                write!(f, "the field ending on line {line} is longer than 1 byte")
+            }
             Self::FieldTooLong { line, limit } => {
                 write!(
                     f,
                     "the field ending on line {line} is longer than {limit} bytes"
                 )
             }
+            Self::TooManyCells { line, limit: 1 } => {
+                write!(f, "the row on line {line} has more than 1 cell")
+            }
             Self::TooManyCells { line, limit } => {
                 write!(f, "the row on line {line} has more than {limit} cells")
             }
+            Self::TooManyFileCells { limit: 1 } => f.write_str("the file has more than 1 cell"),
             Self::TooManyFileCells { limit } => {
                 write!(f, "the file has more than {limit} cells")
             }
+            Self::TooManyEntries { limit: 1 } => f.write_str("the file holds more than 1 entry"),
             Self::TooManyEntries { limit } => {
                 write!(f, "the file holds more than {limit} entries")
             }
+            Self::TooDeep { limit: 1 } => f.write_str("the XML nests deeper than 1 element"),
             Self::TooDeep { limit } => write!(f, "the XML nests deeper than {limit} elements"),
             Self::Unreadable(kind) => write!(f, "the file could not be read ({kind})"),
             Self::NotText => f.write_str("the file is not text in the encoding its format uses"),
@@ -325,6 +337,56 @@ mod tests {
     use super::*;
 
     type Case = (Error, &'static str, &'static str);
+
+    #[test]
+    fn a_limit_of_one_is_said_in_the_singular() {
+        let ones: [Case; 8] = [
+            (
+                Error::TooLarge { limit: 1 },
+                "too_large",
+                "the file is larger than 1 byte",
+            ),
+            (
+                Error::LineTooLong { line: 3, limit: 1 },
+                "line_too_long",
+                "line 3 is longer than 1 byte",
+            ),
+            (
+                Error::TooManyLines { limit: 1 },
+                "too_many_lines",
+                "the file has more than 1 line",
+            ),
+            (
+                Error::FieldTooLong { line: 3, limit: 1 },
+                "field_too_long",
+                "the field ending on line 3 is longer than 1 byte",
+            ),
+            (
+                Error::TooManyCells { line: 3, limit: 1 },
+                "too_many_cells",
+                "the row on line 3 has more than 1 cell",
+            ),
+            (
+                Error::TooManyFileCells { limit: 1 },
+                "too_many_file_cells",
+                "the file has more than 1 cell",
+            ),
+            (
+                Error::TooManyEntries { limit: 1 },
+                "too_many_entries",
+                "the file holds more than 1 entry",
+            ),
+            (
+                Error::TooDeep { limit: 1 },
+                "too_deep",
+                "the XML nests deeper than 1 element",
+            ),
+        ];
+        for (error, kind, sentence) in ones {
+            assert_eq!(error.kind(), kind);
+            assert_eq!(error.to_string(), sentence);
+        }
+    }
 
     fn of_the_input() -> Vec<Case> {
         vec![
