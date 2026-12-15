@@ -220,13 +220,13 @@ L0 base      secret · clock · rand · lines · glob · port · shown · backof
              named · ip · cbor · units · slack · bytes · calendar · idna
 L1 values    http · socket · problem · locale · xml · json · yaml · sse
              version · codegen · schedule · csv · ident · gitconfig · url
-             schema · crypto (+ crypto-rustcrypto, crypto-native, crypto-webcrypto)
+             schema · trace · crypto (+ crypto-rustcrypto, crypto-native, crypto-webcrypto)
 L2 engines   redact · webhook · statement · messageformat · facts · markdown
              aws (+ aws-lambda) · feed · signature · oauth · codeowners · hls · ci · oci
              mail · gateway · forge · config · llm · token · webpush
              ical · webauthn · registry · crawl · jsonld
 L3 edges     egress (+ egress-reqwest, egress-tokio, egress-fetch, egress-spin, egress-workers, egress-fastly)
-             native · pace
+             native · trace-grpc · pace
              store (+ store-js, store-<backend>, store-fastly-kv)
              files (+ files-std, files-s3, files-r2)
              activitypub · chat
@@ -243,15 +243,16 @@ tools        check
 ```
 
 A component may use anything in a lower layer, and nothing in its own layer
-or a higher one, with ten exceptions:
+or a higher one, with eleven exceptions:
 
 1. An adapter (`crypto-rustcrypto`, `crypto-native`, `crypto-webcrypto`, `aws-lambda`, `egress-reqwest`, `egress-tokio`,
    `egress-fetch`, `egress-spin`, `egress-workers`, `store-js`, `store-<backend>`, `egress-fastly` and `store-fastly-kv` each in a
    workspace of its own, `files-std`, `files-s3`, `files-r2`) uses the component it adapts, `crypto`,
    `aws`, `egress`, `store` or `files`, in its own layer, and `store-d1`, `store-deno-kv` and
    `store-durable-object` use `store-js`, the glue they share, and
-   `egress-reqwest`, `egress-tokio` and `store-postgres` use `native`,
-   what the native adapters share. `crypto-native` uses
+   `egress-reqwest`, `egress-tokio`, `store-postgres` and `trace-grpc`,
+   the native client `trace` sends gRPC through, use `native`, what the
+   native adapters share. `crypto-native` uses
    `crypto-rustcrypto` for what neither of its libraries carries out, and
    `crypto-webcrypto` uses it for what the host's WebCrypto does not.
    `crypto` uses `crypto-rustcrypto` as a dev-dependency, to answer its
@@ -263,9 +264,9 @@ or a higher one, with ten exceptions:
    `store-spin` feature, and `aws-lambda`, whose `Function` and `Serve`
    its fakes are written against, behind its `aws-lambda` feature.
 2. `http`, `socket`, `locale`, `xml`, `json`, `yaml`, `sse`, `version`,
-   `codegen`, `schedule`, `csv`, `ident`, `gitconfig`, `schema`, `url` and
-   `crypto` use `problem`, in their own layer, behind their `problem`
-   feature.
+   `codegen`, `schedule`, `csv`, `ident`, `gitconfig`, `schema`, `url`,
+   `trace` and `crypto` use `problem`, in their own layer, behind their
+   `problem` feature.
 3. `secret`, `clock` and `rand` may use `port`, in their own layer, to
    write their ports, and `clock` and `rand` do: `port` names nothing, so
    no circle can close through it.
@@ -297,6 +298,12 @@ or a higher one, with ten exceptions:
     from the model `schema` reads a schema into. `schema` names `json`,
     `http` and `problem`, none of which names `codegen`, so no circle can
     close through it.
+11. `trace` uses `http` and `json`, in its own layer: an export is a
+    request of `http`'s, sent through its port, and a trace is read from a
+    request's headers and carried on in them; and it quotes a string and
+    writes a double in OTLP's JSON as `json` does. Neither names a
+    component of its layer but `problem`, which names none, so no circle
+    can close through them.
 
 What several components count alike is one component's, which each uses
 from below. `backoff` holds the token bucket (`Rate`, `Bucket`) that
@@ -339,7 +346,7 @@ Each layer's components are described in a file of their own:
 - [L1 values](.docs/spec/l1.md), and [those that read and write a written
   form](.docs/spec/l1-formats.md): `http`, `socket`, `problem`, `locale`,
   `xml`, `json`, `yaml`, `sse`, `version`, `codegen`, `schedule`, `csv`,
-  `ident`, `gitconfig`, `schema`, `url`, `crypto`, `crypto-rustcrypto`,
+  `ident`, `gitconfig`, `schema`, `url`, `trace`, `crypto`, `crypto-rustcrypto`,
   `crypto-native` and `crypto-webcrypto`.
 - [L2 engines](.docs/spec/l2.md), [those that speak to
   services](.docs/spec/l2-services.md), [those that read the
@@ -349,7 +356,7 @@ Each layer's components are described in a file of their own:
   `oauth`, `codeowners`, `hls`, `ci`, `oci`, `mail`, `gateway`, `forge`,
   `config`, `llm`, `token`, `webpush`, `ical`, `webauthn`, `registry`,
   `crawl` and `jsonld`.
-- [L3 edges](.docs/spec/l3.md): `egress`, `native`, `pace`, `store`,
+- [L3 edges](.docs/spec/l3.md): `egress`, `native`, `trace-grpc`, `pace`, `store`,
   `store-js`, `files`, `files-std`, `files-s3`, `files-r2`, `activitypub`, which stands above the
   engines because it checks a signature through `signature`, and `chat`,
   which writes a post through `markdown`'s chat profiles and reads what a
