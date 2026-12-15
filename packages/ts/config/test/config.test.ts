@@ -41,7 +41,10 @@ describe('an error', () => {
             2,
             1,
         ]);
-        expect(lines.message).toBe('line 2, column 1: the file has more than 1 lines');
+        expect(lines.message).toBe('line 2, column 1: the file has more than 1 line');
+        expect(refusal(() => Dotenv.read('a=1\nb=2\nc=3\n', new Limits().lines(2))).message).toBe(
+            'line 3, column 1: the file has more than 2 lines',
+        );
         expect([lines.column, lines.path]).toEqual([1, undefined]);
         const large = refusal(() => Ini.read('a\nbc', new Limits().bytes(3)));
         expect([large.kind, large.at, large.line]).toEqual(['too_large', 3, 2]);
@@ -51,6 +54,9 @@ describe('an error', () => {
         const inside = refusal(() => Ini.read('a\u00e9\n', new Limits().bytes(2)));
         expect([inside.at, inside.column]).toEqual([2, 2]);
         expect(large.message).toBe('line 2, column 2: the file is longer than 3 bytes');
+        expect(refusal(() => Ini.read('ab', new Limits().bytes(1))).message).toBe(
+            'line 1, column 2: the file is longer than 1 byte',
+        );
         const asked = refusal(() => new Marker(''));
         expect([asked.kind, asked.reason, asked.at, asked.line, asked.column, asked.path]).toEqual([
             'marks',
