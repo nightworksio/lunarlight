@@ -475,8 +475,10 @@ export class Rules {
     ): void {
         let written = found.from;
         for (const mark of found.marks) {
-            out.push(text.subarray(written, mark.start));
-            out.push(mark.taken ? this.#written(mark.shown) : text.subarray(mark.start, mark.end));
+            out.push(
+                text.subarray(written, mark.start),
+                mark.taken ? this.#written(mark.shown) : text.subarray(mark.start, mark.end),
+            );
             this.#count(mark.order, report);
             written = mark.end;
         }
