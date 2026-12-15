@@ -152,6 +152,21 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   the default feature `parse`: a build without the default features that
   takes `html` alone, wasm among them, brings neither `markdown-rs` nor
   YAML nor TOML, and reads the lines it writes without the parser.
+- `html::render`, with `html` and `parse` both, writes Markdown as an HTML
+  fragment as CommonMark's reference renderer does, with GFM's tables,
+  task lists, strikethrough, bare links and footnotes (numbered by their
+  first reference, in a section after the rest, as GitHub writes them)
+  where `Options::gfm` reads them. The document is read by `parse`, with
+  every guard and limit it holds. Text is escaped by `lunarlight-xml`'s
+  `HtmlEscape::text`, a value by `HtmlEscape::escape`, and a target is
+  percent-encoded as CommonMark writes it. Safe by default: raw HTML is
+  shown as its text (`Raw::Shown`) and a link or an image whose scheme is
+  not `http`, `https` or `mailto` is its text alone (`Schemes::Safe`);
+  `Raw::Kept` keeps the HTML, through GFM's tag filter where GFM is read,
+  and `Schemes::Any` every target. Its vectors hold the CommonMark spec's
+  examples at a pinned version, each section a file, compared as an HTML
+  reader reads them; an example the parser's tree cannot give the answer
+  to is left out by the converter with its reason.
 - An error is a kind, a byte offset and a line, never a part of the
   document. Behind the `problem` feature it explains itself as a `Problem`.
 - Rust only, as `facts` is: the tools that change documents are Rust. Its
