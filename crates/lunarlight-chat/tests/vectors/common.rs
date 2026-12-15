@@ -1,0 +1,271 @@
+//! What every kind of case reads alike: the `target` an `input` names, the
+//! `post` it says, and a request written as a vector expects it.
+//!
+//! A `target` and a `post` are read here as the head of `vectors.rs` says
+//! them, for every module that answers a kind or a call.
+
+use jiff::Timestamp;
+use lunarlight_chat::{Error, Limits, Mention, Post, Statuses, Target, Vendor, Visibility};
+use lunarlight_http::{Headers, IdempotencyKey, Request, Response};
+use lunarlight_secret::Secret;
+use serde::Deserialize;
+use serde_json::{Value as Json, json};
+
+/// A case's `target`.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Aimed {
+    vendor: String,
+    webhook: Option<String>,
+    token: Option<String>,
+    place: Option<String>,
+    base: Option<String>,
+    agent: Option<String>,
+    priority: Option<u8>,
+    marking: Option<String>,
+    statuses: Option<Written>,
+    limits: Option<Bounds>,
+    #[serde(default)]
+    single: bool,
+}
+
+/// A mention a `post` names.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Named {
+    user: Option<String>,
+    role: Option<String>,
+    name: Option<String>,
+}
+
+/// How a Mastodon target writes each status.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Written {
+    visibility: Option<String>,
+    language: Option<String>,
+    warning: Option<String>,
+    url_length: Option<usize>,
+}
+
+/// A target's `limits`.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Bounds {
+    title: Option<usize>,
+    first: Option<usize>,
+    rest: Option<usize>,
+    message: Option<usize>,
+    parts: Option<usize>,
+    markdown_bytes: Option<usize>,
+}
+
+/// A case's `post`.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Said {
+    title: String,
+    markdown: String,
+    link: Option<String>,
+    color: Option<[u8; 3]>,
+    time: Option<String>,
+    key: Option<String>,
+    marker: Option<String>,
+    #[serde(default)]
+    mentions: Vec<Named>,
+}
+
+/// The vendor `name` names.
+pub(crate) fn vendor(name: &str) -> Vendor {
+    match name {
+        "slack" => Vendor::Slack,
+        "discord" => Vendor::Discord,
+        "teams" => Vendor::Teams,
+        "matrix" => Vendor::Matrix,
+        "mastodon" => Vendor::Mastodon,
+        "ntfy" => Vendor::Ntfy,
+        "gotify" => Vendor::Gotify,
+        other => panic!("no vendor {other}"),
+    }
+}
+
+fn statuses(written: Option<Written>) -> Result<Statuses, Error> {
+    let Some(written) = written else {
+        return Ok(Statuses::new());
+    };
+    let mut statuses = Statuses::new();
+    if let Some(visibility) = written.visibility {
+        statuses = statuses.visibility(match visibility.as_str() {
+            "public" => Visibility::Public,
+            "unlisted" => Visibility::Unlisted,
+            "private" => Visibility::Private,
+            other => panic!("no visibility {other}"),
+        });
+    }
+    if let Some(language) = written.language {
+        statuses = statuses.language(&language)?;
+    }
+    if let Some(warning) = written.warning {
+        statuses = statuses.warning(&warning);
+    }
+    if let Some(length) = written.url_length {
+        statuses = statuses.counting_urls_as(length);
+    }
+    Ok(statuses)
+}
+
+fn limits(bounds: Option<Bounds>) -> Limits {
+    let Some(bounds) = bounds else {
+        return Limits::new();
+    };
+    let mut limits = Limits::new();
+    let set = [
+        (bounds.title, Limits::title as fn(Limits, usize) -> Limits),
+        (bounds.first, Limits::first),
+        (bounds.rest, Limits::rest),
+        (bounds.message, Limits::message),
+        (bounds.parts, Limits::parts),
+    ];
+    for (bound, setter) in set {
+        if let Some(bound) = bound {
+            limits = setter(limits, bound);
+        }
+    }
+    if let Some(bytes) = bounds.markdown_bytes {
+        limits = limits.markdown(lunarlight_markdown::Limits::default().bytes(bytes));
+    }
+    limits
+}
+
+/// The target `aimed` names.
+pub(crate) fn target(aimed: Aimed) -> Result<Target, Error> {
+    let vendor = vendor(&aimed.vendor);
+    let mut target = match (vendor, aimed.webhook) {
+        (Vendor::Slack, Some(url)) => Target::slack_webhook(secret(Some(url)))?,
+        (Vendor::Discord, Some(url)) => Target::discord_webhook(secret(Some(url)))?,
+        (Vendor::Teams, Some(url)) => Target::teams_webhook(secret(Some(url)))?,
+        (Vendor::Slack, None) => Target::slack(
+            secret(aimed.token),
+            aimed.place.as_deref().unwrap_or_default(),
+        )?,
+        (Vendor::Discord, None) => Target::discord(
+            secret(aimed.token),
+            aimed.place.as_deref().unwrap_or_default(),
+        )?,
+        (Vendor::Matrix, _) => Target::matrix(
+            aimed.base.as_deref().unwrap_or_default(),
+            secret(aimed.token),
+            aimed.place.as_deref().unwrap_or_default(),
+        )?,
+        (Vendor::Mastodon, _) => Target::mastodon(
+            aimed.base.as_deref().unwrap_or_default(),
+            secret(aimed.token),
+            statuses(aimed.statuses)?,
+        )?,
+        (Vendor::Teams, None) => Target::teams_bot(
+            aimed.base.as_deref().unwrap_or_default(),
+            secret(aimed.token),
+            aimed.place.as_deref().unwrap_or_default(),
+        )?,
+        (Vendor::Ntfy, None) => Target::ntfy(
+            aimed.base.as_deref().unwrap_or_default(),
+            secret(aimed.place),
+            aimed.token.map(Secret::new),
+        )?,
+        (Vendor::Gotify, None) => Target::gotify(
+            aimed.base.as_deref().unwrap_or_default(),
+            secret(aimed.token),
+        )?,
+        (other, None) => panic!("{other:?} is reached through a webhook alone"),
+        (other, Some(_)) => panic!("{other:?} has no webhook"),
+    };
+    if let (Some(base), Vendor::Slack | Vendor::Discord) = (&aimed.base, vendor) {
+        target = target.at(base)?;
+    }
+    if let Some(agent) = &aimed.agent {
+        target = target.identified(agent);
+    }
+    if let Some(level) = aimed.priority {
+        target = target.priority(level)?;
+    }
+    if let Some(name) = &aimed.marking {
+        target = target.marking(name)?;
+    }
+    if aimed.single {
+        target = target.single();
+    }
+    Ok(target.limits(limits(aimed.limits)))
+}
+
+/// `text` as a secret, empty where the case gives none.
+pub(crate) fn secret(text: Option<String>) -> Secret<String> {
+    Secret::new(text.unwrap_or_default())
+}
+
+/// The post `said` names.
+pub(crate) fn post(said: &Said) -> Result<Post, Error> {
+    let mut post = Post::new(&said.title, &said.markdown)?;
+    if let Some(link) = &said.link {
+        post = post.link(link)?;
+    }
+    if let Some([red, green, blue]) = said.color {
+        post = post.color(red, green, blue);
+    }
+    if let Some(time) = &said.time {
+        post = post.time(time.parse::<Timestamp>().unwrap());
+    }
+    if let Some(key) = &said.key {
+        post = post.key(&IdempotencyKey::new(key).unwrap());
+    }
+    if let Some(marker) = &said.marker {
+        post = post.marker(marker)?;
+    }
+    for named in &said.mentions {
+        let mention = match (&named.user, &named.role) {
+            (Some(user), None) => Mention::user(user),
+            (None, Some(role)) => Mention::role(role),
+            _ => panic!("a mention names a user or a role"),
+        };
+        post = post.mention(match &named.name {
+            Some(name) => mention.named(name),
+            None => mention,
+        });
+    }
+    Ok(post)
+}
+
+/// The answer a case gives: its `status`, its `headers` as pairs, and its
+/// `body`, `null` where it is longer than a request reads.
+pub(crate) fn response(
+    status: u16,
+    headers: Vec<(String, String)>,
+    body: Option<String>,
+) -> Response {
+    Response {
+        status,
+        headers: Headers::received(headers),
+        body: body.map(String::into_bytes),
+        most: Request::MOST,
+    }
+}
+
+/// `request` as a vector expects it.
+pub(crate) fn written(request: &Request) -> Json {
+    let headers: Vec<String> = request
+        .headers
+        .iter()
+        .map(|(name, value)| format!("{name}: {}", value.expose().as_str()))
+        .collect();
+    let body: Json = if request.body.is_empty() {
+        Json::Null
+    } else {
+        serde_json::from_slice(&request.body).unwrap()
+    };
+    json!({
+        "method": request.method.as_str(),
+        "url": request.url.expose().as_str(),
+        "headers": headers,
+        "body": body,
+        "repeatable": request.repeatable,
+    })
+}
