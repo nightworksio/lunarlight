@@ -233,3 +233,22 @@ fn an_answer_comes_with_the_work_the_application_does_once_it_has_answered() {
     let alone = respond(app(), SystemRandom, received(&Method::GET, url, &[], NONE)).unwrap();
     assert!(alone.after.is_none());
 }
+
+#[test]
+fn an_answer_shows_its_response_and_whether_work_comes_after_it() {
+    let url = "https://notes.example/started";
+    let built = app().map(|app| app.after(Done(Arc::new(AtomicBool::new(false)))));
+    let answered = respond(built, SystemRandom, received(&Method::GET, url, &[], NONE)).unwrap();
+    let shown = format!("{answered:?}");
+    let response = format!("{:?}", answered.response);
+    assert_eq!(
+        shown,
+        format!("Answered {{ response: {response}, after: true }}")
+    );
+    let alone = respond(app(), SystemRandom, received(&Method::GET, url, &[], NONE)).unwrap();
+    let response = format!("{:?}", alone.response);
+    assert_eq!(
+        format!("{alone:?}"),
+        format!("Answered {{ response: {response}, after: false }}")
+    );
+}
