@@ -4,7 +4,8 @@
 // in a CODEOWNERS file, may be either; one request of its namespace says which.
 
 import { type Api, type Forge, ForgeError, Get } from '@nightworksio/lunarlight-forge';
-import { escaped, malformed, members, root, text } from '@nightworksio/lunarlight-forge/family';
+import { escaped } from '@nightworksio/lunarlight-forge/family/ask';
+import { malformed, members, root, text } from '@nightworksio/lunarlight-forge/family/read';
 
 /** Which kind of account a GitLab namespace is: a user's, or a group's or a subgroup's. */
 export type NamespaceKind = 'user' | 'group';
