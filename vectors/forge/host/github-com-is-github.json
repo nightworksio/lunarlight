@@ -1,0 +1,14 @@
+{
+  "component": "forge",
+  "case": "host/github-com-is-github",
+  "input": {
+    "host": "github.com"
+  },
+  "expect": {
+    "ok": {
+      "forge": "github",
+      "api": null,
+      "server": null
+    }
+  }
+}

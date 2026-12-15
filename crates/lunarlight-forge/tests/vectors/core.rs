@@ -30,8 +30,8 @@
 //!   where it did not say.
 
 use lunarlight_forge::{
-    Commit, Dated, Dating, Error, Issue, Listed, Milestone, PullRequest, Release, Relisted,
-    Relisting, Repository, Tag, Validators, Which,
+    Commit, Dated, Dating, Error, Forge, Issue, Listed, Milestone, PullRequest, Release, Relisted,
+    Relisting, Repository, Tag, Validators, Which, api_of, forge_of, is_server,
 };
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
@@ -203,9 +203,21 @@ pub(crate) fn relisted<T: 'static>(
     })
 }
 
-/// What a `host/…` case finds: the forge, the API and whether it is a
-/// server of its own, each `null` where the input does not ask it.
-pub(crate) fn host(input: &Input) -> Json {
-    let _ = (&input.forge, &input.host, &input.api);
-    json!({ "forge": null, "api": null, "server": null })
+/// What a `host/…` case finds: the forge `host` is, where the input names
+/// a host alone; the API `forge` answers at on `host`, where it names both;
+/// or whether `api` is a server of `forge`'s own, where it names those.
+/// Each is `null` where the input does not ask it, the forge also where
+/// the host is of no forge known.
+pub(crate) fn host(input: &Input) -> Result<Json, Error> {
+    let forge = input
+        .forge
+        .as_deref()
+        .map(|name| Forge::named(name).unwrap());
+    let (forge, api, server) = match (forge, &input.host, &input.api) {
+        (None, Some(host), None) => (forge_of(host).map(Forge::name), None, None),
+        (Some(forge), Some(host), None) => (None, Some(api_of(forge, host)?), None),
+        (Some(forge), None, Some(api)) => (None, None, Some(is_server(forge, api))),
+        _ => panic!("a host case names a host, a forge and a host, or a forge and an API"),
+    };
+    Ok(json!({ "forge": forge, "api": api, "server": server }))
 }

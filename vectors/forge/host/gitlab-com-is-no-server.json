@@ -1,0 +1,15 @@
+{
+  "component": "forge",
+  "case": "host/gitlab-com-is-no-server",
+  "input": {
+    "forge": "gitlab",
+    "api": "https://GitLab.com/api/v4"
+  },
+  "expect": {
+    "ok": {
+      "forge": null,
+      "api": null,
+      "server": false
+    }
+  }
+}

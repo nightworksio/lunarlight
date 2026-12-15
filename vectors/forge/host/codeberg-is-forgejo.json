@@ -1,0 +1,14 @@
+{
+  "component": "forge",
+  "case": "host/codeberg-is-forgejo",
+  "input": {
+    "host": "codeberg.org"
+  },
+  "expect": {
+    "ok": {
+      "forge": "forgejo",
+      "api": null,
+      "server": null
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "forge",
+  "case": "host/host-with-a-login-is-refused",
+  "input": {
+    "forge": "forgejo",
+    "host": "me@git.example"
+  },
+  "expect": {
+    "error": "bad_url"
+  }
+}

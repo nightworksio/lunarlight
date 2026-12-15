@@ -1,0 +1,11 @@
+{
+  "component": "forge",
+  "case": "host/host-with-a-path-is-refused",
+  "input": {
+    "forge": "gitlab",
+    "host": "git.example/acme"
+  },
+  "expect": {
+    "error": "bad_url"
+  }
+}

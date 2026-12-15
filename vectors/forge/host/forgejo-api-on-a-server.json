@@ -1,0 +1,15 @@
+{
+  "component": "forge",
+  "case": "host/forgejo-api-on-a-server",
+  "input": {
+    "forge": "forgejo",
+    "host": "git.example"
+  },
+  "expect": {
+    "ok": {
+      "forge": null,
+      "api": "https://git.example/api/v1",
+      "server": null
+    }
+  }
+}

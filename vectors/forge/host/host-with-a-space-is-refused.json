@@ -1,0 +1,11 @@
+{
+  "component": "forge",
+  "case": "host/host-with-a-space-is-refused",
+  "input": {
+    "forge": "github",
+    "host": "git example"
+  },
+  "expect": {
+    "error": "bad_url"
+  }
+}

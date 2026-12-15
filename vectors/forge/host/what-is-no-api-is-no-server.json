@@ -1,0 +1,15 @@
+{
+  "component": "forge",
+  "case": "host/what-is-no-api-is-no-server",
+  "input": {
+    "forge": "github",
+    "api": "ghes.example"
+  },
+  "expect": {
+    "ok": {
+      "forge": null,
+      "api": null,
+      "server": false
+    }
+  }
+}

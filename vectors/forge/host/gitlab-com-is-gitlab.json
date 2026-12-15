@@ -1,0 +1,14 @@
+{
+  "component": "forge",
+  "case": "host/gitlab-com-is-gitlab",
+  "input": {
+    "host": "gitlab.com"
+  },
+  "expect": {
+    "ok": {
+      "forge": "gitlab",
+      "api": null,
+      "server": null
+    }
+  }
+}

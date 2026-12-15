@@ -519,7 +519,7 @@ mod runner {
                 Ok(crate::poll::answer(&repository, call, &reading, answers)?)
             }
             Some("event") => Ok(event(input)?),
-            Some("host") => Ok(crate::core::host(&input)),
+            Some("host") => Ok(crate::core::host(&input)?),
             _ => panic!("{case}: no such kind of case"),
         }
     }

@@ -1,0 +1,15 @@
+{
+  "component": "forge",
+  "case": "host/forgejo-ghe-com-host-is-a-server",
+  "input": {
+    "forge": "forgejo",
+    "api": "https://api.acme.ghe.com/api/v1"
+  },
+  "expect": {
+    "ok": {
+      "forge": null,
+      "api": null,
+      "server": true
+    }
+  }
+}

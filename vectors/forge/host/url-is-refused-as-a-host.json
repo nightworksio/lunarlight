@@ -1,0 +1,11 @@
+{
+  "component": "forge",
+  "case": "host/url-is-refused-as-a-host",
+  "input": {
+    "forge": "github",
+    "host": "https://github.com"
+  },
+  "expect": {
+    "error": "bad_url"
+  }
+}

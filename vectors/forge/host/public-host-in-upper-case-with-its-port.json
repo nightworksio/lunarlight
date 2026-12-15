@@ -1,0 +1,14 @@
+{
+  "component": "forge",
+  "case": "host/public-host-in-upper-case-with-its-port",
+  "input": {
+    "host": "GitHub.com:443"
+  },
+  "expect": {
+    "ok": {
+      "forge": "github",
+      "api": null,
+      "server": null
+    }
+  }
+}
