@@ -349,7 +349,7 @@ fn a_bundle_without_a_name_or_a_password_carries_the_hash_alone() {
     let key = key();
     let certificate = certificate(&key);
     let password = Secret::new(String::new());
-    let bundling = Bundling::new(&password).iterated(1);
+    let bundling = Bundling::new(&password).iterated(1).below_floor();
     let bundle = of(drawn()).bundled(&certificate, &key, &bundling).unwrap();
     let taken = parts(bundle.expose());
     // A MAC of one iteration leaves them out, as DER leaves out a value
@@ -392,6 +392,19 @@ fn what_a_bundle_cannot_hold_is_refused_in_its_order() {
         let bundling = Bundling::new(&password).iterated(iterations).named("");
         assert_eq!(bundled(bundling, drawn()), Err(BundleError::Iterations));
     }
+    // Fewer iterations than the floor, refused where the bundling does not
+    // ask for them by name and before the name is, and none still refused
+    // where it does.
+    for iterations in [1, FLOOR_PKCS12_ITERATIONS - 1] {
+        let bundling = Bundling::new(&password).iterated(iterations).named("");
+        assert_eq!(bundled(bundling, drawn()), Err(BundleError::BelowFloor));
+        let below = Bundling::new(&password).iterated(iterations).below_floor();
+        assert!(bundled(below, drawn()).is_ok());
+    }
+    let none = Bundling::new(&password).iterated(0).below_floor();
+    assert_eq!(bundled(none, drawn()), Err(BundleError::Iterations));
+    let floor = Bundling::new(&password).iterated(FLOOR_PKCS12_ITERATIONS);
+    assert!(bundled(floor, drawn()).is_ok());
     for name in ["", "\u{1f600}", "a\u{10000}"] {
         let bundling = Bundling::new(&password).named(name);
         assert_eq!(bundled(bundling, drawn()), Err(BundleError::Name));
@@ -429,6 +442,7 @@ fn what_a_bundle_cannot_hold_is_refused_in_its_order() {
 fn a_refusal_is_named_and_says_why() {
     let refusals = [
         (BundleError::Iterations, "iterations"),
+        (BundleError::BelowFloor, "below_floor"),
         (BundleError::Name, "name"),
         (BundleError::Unpaired, "unpaired"),
         (
@@ -439,6 +453,9 @@ fn a_refusal_is_named_and_says_why() {
     for (refusal, kind) in refusals {
         assert_eq!(refusal.kind(), kind);
         assert_ne!(refusal.to_string(), "");
+        if refusal == BundleError::BelowFloor {
+            assert!(refusal.to_string().contains("10000"), "{refusal}");
+        }
         assert_eq!(
             std::error::Error::source(&refusal).is_some(),
             matches!(refusal, BundleError::Crypto(_))

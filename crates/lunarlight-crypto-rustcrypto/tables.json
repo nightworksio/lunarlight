@@ -10,6 +10,7 @@
     "rsa_exponent": 65537
   },
   "PKCS12": {
+    "floor_iterations": 10000,
     "iterations": 10000,
     "most_iterations": 100000,
     "salt_length": 16

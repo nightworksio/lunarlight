@@ -21,6 +21,12 @@ use crate::RustCrypto;
 /// names no other.
 pub const PKCS12_ITERATIONS: u32 = 10_000;
 
+/// The fewest iterations a key of a bundle is derived with, unless the
+/// caller asks for fewer by name with [`Bundling::below_floor`]: OpenSSL's
+/// and .NET's default too, so that a password on a bundle costs a guess as
+/// much as their bundles do.
+pub const FLOOR_PKCS12_ITERATIONS: u32 = 10_000;
+
 /// The most iterations a key of a bundle is derived with. .NET reads a
 /// bundle whose derivations take at most 1,000,000 iterations in all, and
 /// a bundle here derives three keys; and Cloudflare Workers' WebCrypto
@@ -98,7 +104,8 @@ const BMP_STRING: Tag = Tag::new(der::Class::Universal, false, 30);
 ///   one by default.
 ///
 /// Each derivation takes [`PKCS12_ITERATIONS`] unless the caller names
-/// another, from 1 to [`MOST_PKCS12_ITERATIONS`]. The bytes are drawn from
+/// another, from [`FLOOR_PKCS12_ITERATIONS`] to [`MOST_PKCS12_ITERATIONS`],
+/// or from 1 where it asks with [`Bundling::below_floor`]. The bytes are drawn from
 /// the [`Random`] the implementation is made with, sixteen at a time and in
 /// this order: the certificate's salt and IV, the key's salt and IV, and
 /// the MAC's salt, so that bytes a test chose make the same bundle in every
@@ -110,6 +117,7 @@ pub struct Bundling<'a> {
     password: &'a Secret<String>,
     name: Option<&'a str>,
     iterations: u32,
+    floored: bool,
 }
 
 impl<'a> Bundling<'a> {
@@ -121,6 +129,7 @@ impl<'a> Bundling<'a> {
             password,
             name: None,
             iterations: PKCS12_ITERATIONS,
+            floored: true,
         }
     }
 
@@ -137,6 +146,19 @@ impl<'a> Bundling<'a> {
         self.iterations = iterations;
         self
     }
+
+    /// The same bundle, written even where its iterations are fewer than
+    /// [`FLOOR_PKCS12_ITERATIONS`].
+    ///
+    /// It is for a test, which writes bundles by the hundred, and for a
+    /// reader that takes fewer iterations and cannot be changed. A bundle
+    /// written so is as cheap to guess the password of as its iterations
+    /// say.
+    #[must_use]
+    pub const fn below_floor(mut self) -> Self {
+        self.floored = false;
+        self
+    }
 }
 
 /// Why a bundle is not written.
@@ -145,6 +167,9 @@ impl<'a> Bundling<'a> {
 pub enum BundleError {
     /// The iterations are none, or more than [`MOST_PKCS12_ITERATIONS`].
     Iterations,
+    /// The iterations are fewer than [`FLOOR_PKCS12_ITERATIONS`], and the
+    /// bundling did not ask for that with [`Bundling::below_floor`].
+    BelowFloor,
     /// The name is empty, or holds a character a `BMPString` does not.
     Name,
     /// The key is not the one the certificate is for.
@@ -162,6 +187,7 @@ impl BundleError {
     pub const fn kind(&self) -> &'static str {
         match self {
             Self::Iterations => "iterations",
+            Self::BelowFloor => "below_floor",
             Self::Name => "name",
             Self::Unpaired => "unpaired",
             Self::Crypto(error) => error.kind(),
@@ -175,6 +201,10 @@ impl fmt::Display for BundleError {
             Self::Iterations => write!(
                 f,
                 "a bundle's keys are derived with 1 to {MOST_PKCS12_ITERATIONS} iterations"
+            ),
+            Self::BelowFloor => write!(
+                f,
+                "a bundle's keys are derived with at least {FLOOR_PKCS12_ITERATIONS} iterations, unless it is written below the floor"
             ),
             Self::Name => f.write_str(
                 "a bundle's name is of at least one character, each of Unicode's first plane",
@@ -202,8 +232,9 @@ impl<R: Random> RustCrypto<R> {
     ///
     /// # Errors
     ///
-    /// [`BundleError::Iterations`] and [`BundleError::Name`] where
-    /// `bundling` asks for what is not written, [`BundleError::Unpaired`]
+    /// [`BundleError::Iterations`], [`BundleError::BelowFloor`] and
+    /// [`BundleError::Name`] where `bundling` asks for what is not written,
+    /// [`BundleError::Unpaired`]
     /// where `key` is not the key `certificate` is for, and
     /// [`BundleError::Crypto`] where its public half cannot be worked out
     /// here, or no random bytes can be drawn, asked in that order.
@@ -215,6 +246,9 @@ impl<R: Random> RustCrypto<R> {
     ) -> Result<Secret<Vec<u8>>, BundleError> {
         if !(1..=MOST_PKCS12_ITERATIONS).contains(&bundling.iterations) {
             return Err(BundleError::Iterations);
+        }
+        if bundling.floored && bundling.iterations < FLOOR_PKCS12_ITERATIONS {
+            return Err(BundleError::BelowFloor);
         }
         let name = bundling.name.map(bmp).transpose()?;
         if &self.public_half(key).map_err(BundleError::Crypto)? != certificate.key() {

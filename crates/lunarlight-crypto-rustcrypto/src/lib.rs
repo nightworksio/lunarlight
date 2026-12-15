@@ -25,7 +25,9 @@
 //! as one file reads it: encrypted under PBES2, with AES-256-CBC under
 //! keys PBKDF2-HMAC-SHA256 derives from a password that may be empty, and
 //! held to an HMAC-SHA256, its salts and IVs drawn from the same
-//! [`Random`](lunarlight_rand::Random).
+//! [`Random`](lunarlight_rand::Random). Its keys are derived with at
+//! least [`FLOOR_PKCS12_ITERATIONS`] iterations unless the caller asks for
+//! fewer by name with [`Bundling::below_floor`].
 //!
 //! It draws a private key from that source too ([`RustCrypto::drawn`]), so
 //! that a certificate made for a server
@@ -137,7 +139,8 @@ pub use drawing::{DrawError, MOST_SCALAR_DRAWS, RSA_DRAWN_BITS, RSA_DRAWN_EXPONE
 pub use keys::{FEWEST_RSA_BITS, KEPT, MOST_RSA_BITS};
 #[cfg(feature = "pkcs12")]
 pub use pkcs12::{
-    BundleError, Bundling, MOST_PKCS12_ITERATIONS, PKCS12_ITERATIONS, PKCS12_SALT_LENGTH,
+    BundleError, Bundling, FLOOR_PKCS12_ITERATIONS, MOST_PKCS12_ITERATIONS, PKCS12_ITERATIONS,
+    PKCS12_SALT_LENGTH,
 };
 
 /// Signs, verifies and seals in pure Rust.
