@@ -79,11 +79,6 @@ export function isDigit(code: number): boolean {
     return code >= 0x30 && code <= 0x39;
 }
 
-/** The code points of `text`. */
-export function points(text: string): number[] {
-    return Array.from(text, (character) => Number(character.codePointAt(0)));
-}
-
 /** `text` in NFC, the one form of the texts that only differ in how their characters are put together. */
 export function nfc(text: string): string {
     return text.normalize('NFC');

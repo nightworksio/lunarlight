@@ -1,5 +1,7 @@
 // Reading MF2.
-import { inName, isBidi, isSpace, item, nfc, point, points, startsName, width } from './chars.ts';
+import { points } from '@nightworksio/lunarlight-bytes';
+
+import { inName, isBidi, isSpace, item, nfc, point, startsName, width } from './chars.ts';
 import { MessageError, Mistake } from './error.ts';
 import { Reader } from './reader.ts';
 import type {
