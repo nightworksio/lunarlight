@@ -116,6 +116,25 @@ pub(crate) fn mark(path: &str, stamp: &str) -> String {
     format!("{directory}{MARK}{stamp}")
 }
 
+/// Whether a file at `path` is at one the store kept below `root` takes for
+/// its own: `root` itself or a directory it is below, which the store keeps
+/// as directories, or below `root` in the directory of a part, whose name
+/// starts with `_`. A file another writes there is one the store reads as
+/// a key's, or keeps it from writing; one anywhere else it passes over.
+pub(crate) fn taken(root: &str, path: &str) -> bool {
+    if root.is_empty() {
+        return path.starts_with('_');
+    }
+    let above = root
+        .strip_prefix(path)
+        .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'));
+    let below = path
+        .strip_prefix(root)
+        .and_then(|rest| rest.strip_prefix('/'))
+        .is_some_and(|below| below.starts_with('_'));
+    above || below
+}
+
 /// The key whose value is kept in the file at `path`, where the file is one
 /// this store keeps below `root`.
 pub(crate) fn key_of(root: &str, path: &str) -> Option<Vec<String>> {

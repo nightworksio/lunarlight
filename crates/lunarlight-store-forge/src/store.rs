@@ -13,7 +13,7 @@ use lunarlight_store::{FailedKind, Kv, Pair, Stamped, StoreError, Versionstamp};
 use serde_json::Value;
 
 use crate::graphql::{self, Asked, MOST_AT_ONCE};
-use crate::key::{directory, key_of, mark, path};
+use crate::key::{directory, key_of, mark, path, taken};
 use crate::remembered::Remembered;
 use crate::stored::{drawn, read, written};
 
@@ -120,8 +120,12 @@ impl<H: Http, R: Random> BranchKv<H, R> {
     /// there, with no history, its first commit `change`, of files each
     /// made where none is, such as a README that says what the branch
     /// holds: the branch is kept apart from the repository's other files
-    /// and workflows, none of which ride on it. Keep its files beside the
-    /// store's directory, not below it.
+    /// and workflows, none of which ride on it. Its files are kept out of
+    /// the store's paths, so that what the store lists is what it wrote:
+    /// none is the store's directory or one it is below, and none is below
+    /// the store's directory in a directory whose name starts with `_`, as
+    /// a key's does. A file beside the directory, or below it by another
+    /// name, such as `README.md`, the store passes over.
     ///
     /// Of two stores that make one branch, one alone makes it; the other
     /// reads the branch the first made, and writes on it. GitHub makes the
@@ -136,12 +140,13 @@ impl<H: Http, R: Random> BranchKv<H, R> {
     /// Where `change` is no first commit of a branch: it writes no file,
     /// has a blank message, writes more than
     /// [`MOST_CHANGED`] files or one twice, names a path that is not a
-    /// file's, or replaces or removes a file; and where the branch's name
-    /// is no name git gives a branch.
+    /// file's or one of the store's, or replaces or removes a file; and
+    /// where the branch's name is no name git gives a branch.
     pub fn making_branch(mut self, change: Change) -> Result<Self, StoreError> {
         self.repository
             .create_orphan_branch(&self.branch, &change)
             .map_err(failed)?;
+        apart(&self.root, &change)?;
         self.making = Some(change);
         Ok(self)
     }
@@ -152,11 +157,17 @@ impl<H: Http, R: Random> BranchKv<H, R> {
     /// # Errors
     ///
     /// Where `directory` is not a path the forge names a file by: empty,
-    /// starting or ending with `/`, or holding an empty, `.` or `..` name.
+    /// starting or ending with `/`, or holding an empty, `.` or `..` name;
+    /// and where the store makes its branch with a first commit of a file
+    /// at one of the store's paths below `directory`, as
+    /// [`making_branch`](Self::making_branch) says.
     pub fn below(mut self, directory: &str) -> Result<Self, StoreError> {
         self.repository
             .tree(&self.branch, Some(directory))
             .map_err(failed)?;
+        if let Some(change) = &self.making {
+            apart(directory, change)?;
+        }
         directory.clone_into(&mut self.root);
         Ok(self)
     }
@@ -611,6 +622,21 @@ impl<H: Http, R: Random> BranchKv<H, R> {
             })
             .collect())
     }
+}
+
+/// Whether `change`, a branch's first commit, keeps out of the paths the
+/// store kept below `root` takes for its own.
+///
+/// # Errors
+///
+/// Where it writes a file at one of them.
+fn apart(root: &str, change: &Change) -> Result<(), StoreError> {
+    if change.paths().any(|written| taken(root, written)) {
+        return Err(StoreError::refused(
+            "the branch's first commit writes a file at a path the store keeps for its own",
+        ));
+    }
+    Ok(())
 }
 
 /// The file of a value a tree lists, and the commit it is read at where it

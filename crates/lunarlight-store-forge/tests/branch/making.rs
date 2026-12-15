@@ -210,3 +210,53 @@ fn a_branch_named_as_git_names_none_is_refused_before_anything_is_asked() {
     }
     assert_eq!(model.asked(), Vec::<String>::new());
 }
+
+#[test]
+fn a_first_commit_of_a_file_at_the_store_s_paths_is_refused() {
+    let repository = repository(Forge::GitHub, 100);
+    let model = Model::new(&repository);
+    let kv = || BranchKv::new(repository.clone(), BRANCH, &model, FakeRandom::seeded(7)).unwrap();
+    for path in ["state/kv/_readme/value", "state/kv/_a", "state/kv", "state"] {
+        let change = Change::new("m").create(path, "x");
+        // Whichever is said first.
+        let made = kv()
+            .below("state/kv")
+            .unwrap()
+            .making_branch(change.clone());
+        assert_eq!(made.unwrap_err().failed(), FailedKind::Refused, "{path}");
+        let below = kv().making_branch(change).unwrap().below("state/kv");
+        assert_eq!(below.unwrap_err().failed(), FailedKind::Refused, "{path}");
+    }
+    // At the branch's root, the directory of a part is the store's alone.
+    let rooted = kv().making_branch(Change::new("m").create("_readme/value", "x"));
+    assert_eq!(rooted.unwrap_err().failed(), FailedKind::Refused);
+    assert!(
+        kv().making_branch(Change::new("m").create("README.md", "x"))
+            .is_ok()
+    );
+}
+
+#[tokio::test]
+async fn a_file_below_the_store_s_directory_by_another_name_is_passed_over() {
+    let repository = repository(Forge::GitHub, 100);
+    let model = Model::new(&repository).branchless();
+    let change = Change::new("Start the store")
+        .create("state/kv/README.md", "What the store holds.\n")
+        .create("state/README.md", "What the directory holds.\n");
+    let kv = BranchKv::new(repository, BRANCH, &model, FakeRandom::seeded(7))
+        .unwrap()
+        .below("state/kv")
+        .unwrap()
+        .making_branch(change)
+        .unwrap();
+    kv.set_if(&at("a"), b"1".to_vec(), None).await.unwrap();
+    let listed: Vec<_> = kv
+        .list(&[])
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|pair| pair.key)
+        .collect();
+    assert_eq!(listed, [at("a")]);
+    assert_eq!(kv.keys(&[]).await.unwrap(), [at("a")]);
+}

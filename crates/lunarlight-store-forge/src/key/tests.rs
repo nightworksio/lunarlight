@@ -83,3 +83,26 @@ fn a_stamp_s_mark_is_beside_the_value_and_no_key_s() {
     assert_eq!(key_of("s", &marked), None);
     assert_eq!(mark("value", "0f"), "stamp-0f");
 }
+
+#[test]
+fn a_path_the_store_takes_is_its_directory_one_above_it_and_a_part_s() {
+    for (root, path, held) in [
+        ("", "_a", true),
+        ("", "_a/value", true),
+        ("", "README.md", false),
+        ("", "a/_b", false),
+        ("s/kv", "s", true),
+        ("s/kv", "s/kv", true),
+        ("s/kv", "s/kv/_a/value", true),
+        ("s/kv", "s/kv/_", true),
+        ("s/kv", "s/kv/README.md", false),
+        ("s/kv", "s/README.md", false),
+        ("s/kv", "README.md", false),
+        ("s/kv", "s/k", false),
+        ("s/kv", "s/kva/_a", false),
+        ("s/kv", "s/kv2", false),
+        ("s/kv", "_a", false),
+    ] {
+        assert_eq!(taken(root, path), held, "{root} {path}");
+    }
+}
