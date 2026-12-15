@@ -514,6 +514,14 @@ fn a_check_of_nothing_fails() {
             .to_string(),
         "there was nothing to copy: every input is longer than 2 bytes: a, b"
     );
+    assert_eq!(
+        Mutator::new(21)
+            .longest(1)
+            .check([("a", b"ab".as_slice())], |_| Ok(()))
+            .unwrap_err()
+            .to_string(),
+        "there was nothing to copy: every input is longer than 1 byte: a"
+    );
 }
 
 #[test]
@@ -579,6 +587,17 @@ fn a_failure_shows_the_start_of_a_long_copy() {
         !Failure::of(1, "fits", 2, &fits, "why")
             .to_string()
             .contains('…')
+    );
+    let one = Mutant {
+        bytes: vec![b'a'],
+        edits: vec![],
+    };
+    assert!(
+        Failure::of(1, "one", 2, &one, "why")
+            .to_string()
+            .contains("copy (1 byte): \"a\"\n"),
+        "{}",
+        Failure::of(1, "one", 2, &one, "why")
     );
 }
 

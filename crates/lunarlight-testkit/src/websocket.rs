@@ -37,6 +37,9 @@ impl Shown for Step {
             Self::Receive(received, _) => format!("S: {received:?}"),
             Self::Silence => "silence".to_owned(),
             Self::Expect(text) => format!("a message of {text}"),
+            Self::ExpectBinary(bytes) if bytes.len() == 1 => {
+                "a binary message of 1 byte".to_owned()
+            }
             Self::ExpectBinary(bytes) => format!("a binary message of {} bytes", bytes.len()),
             Self::Ping(_) => "a ping".to_owned(),
             Self::Break(unanswered) => format!("a socket that is {}", unanswered.name()),
@@ -214,7 +217,10 @@ impl WebSocket for ScriptedWebSocket {
     }
 
     async fn send_binary(&mut self, bytes: Vec<u8>) -> Result<(), HttpError> {
-        let asked = format!("B: {} bytes", bytes.len());
+        let asked = match bytes.len() {
+            1 => "B: 1 byte".to_owned(),
+            length => format!("B: {length} bytes"),
+        };
         let expected = |step: &Step| match step {
             Step::ExpectBinary(expected) => (*expected == bytes).then_some(true),
             _ => None,

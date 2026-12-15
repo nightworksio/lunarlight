@@ -285,8 +285,9 @@ impl Mutator {
             "there was nothing to copy: no input was given".to_owned()
         } else {
             format!(
-                "there was nothing to copy: every input is longer than {} bytes: {}",
+                "there was nothing to copy: every input is longer than {} {}: {}",
                 self.longest,
+                if self.longest == 1 { "byte" } else { "bytes" },
                 tried.skipped.join(", ")
             )
         }))
@@ -519,10 +520,11 @@ impl Failure {
         Self(format!(
             "a copy of `{name}`, seed {seed:#x}, round {round}: {why}\n  \
              edits: {}\n  \
-             copy ({} bytes): {:?}{more}\n  \
+             copy ({} {}): {:?}{more}\n  \
              made again by the same Mutator's `mutant(input, {round})`",
             mutant.edits().join("; "),
             bytes.len(),
+            if bytes.len() == 1 { "byte" } else { "bytes" },
             String::from_utf8_lossy(shown),
         ))
     }

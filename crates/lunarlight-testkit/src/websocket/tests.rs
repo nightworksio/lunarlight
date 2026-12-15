@@ -91,7 +91,7 @@ fn what_strays_from_the_script_fails_and_is_named() {
         sockets.finish().unwrap_err().to_string(),
         "what was asked is not what was scripted\n\
          - asked, and not scripted: T: goodbye, where the script has a message of hello\n\
-         - asked, and not scripted: B: 1 bytes, where the script has a message of hello\n\
+         - asked, and not scripted: B: 1 byte, where the script has a message of hello\n\
          - asked, and not scripted: open wss://third.example/\n\
          - scripted, and not asked: open wss://other.example/\n\
          - scripted, and not asked: a message of hello\n\
@@ -134,6 +134,19 @@ fn each_step_strayed_from_is_named_with_the_place_opened() {
          - asked, and not scripted: a receive, where the script has nothing more\n\
          - scripted, and not asked: silence\n\
          - scripted, and not asked: a socket that is broken"
+    );
+}
+
+#[test]
+fn a_binary_message_of_one_byte_is_named_in_the_singular() {
+    let sockets = ScriptedWebSockets::default()
+        .opening(GATEWAY, ScriptedWebSocket::default().expects_binary([1]));
+    let mut socket = finished(sockets.open(Handshake::new(GATEWAY))).unwrap();
+    assert!(finished(socket.send("hello".into())).is_err());
+    let failed = sockets.finish().unwrap_err().to_string();
+    assert!(
+        failed.contains("where the script has a binary message of 1 byte\n"),
+        "{failed}"
     );
 }
 

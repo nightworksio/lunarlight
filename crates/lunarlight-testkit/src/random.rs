@@ -38,9 +38,11 @@ impl Random for FakeRandom {
         match &mut *self.0.lock() {
             Source::Chosen(left) if left.len() < bytes.len() => Err(RandomError::Unavailable {
                 detail: format!(
-                    "the test has {} bytes left, and {} were asked for",
+                    "the test has {} {} left, and {} {} asked for",
                     left.len(),
-                    bytes.len()
+                    if left.len() == 1 { "byte" } else { "bytes" },
+                    bytes.len(),
+                    if bytes.len() == 1 { "was" } else { "were" }
                 ),
             }),
             Source::Chosen(left) => {
@@ -72,11 +74,14 @@ mod tests {
         assert_eq!(random.bytes(2), Ok(vec![1, 2]));
         assert_eq!(
             random.bytes(2).unwrap_err().to_string(),
-            "the host gave no random bytes: the test has 1 bytes left, and 2 were asked for"
+            "the host gave no random bytes: the test has 1 byte left, and 2 were asked for"
         );
         assert_eq!(random.bytes(1), Ok(vec![3]), "nothing was lost on the way");
         assert_eq!(random.bytes(0), Ok(vec![]));
-        assert!(random.bytes(1).is_err());
+        assert_eq!(
+            random.bytes(1).unwrap_err().to_string(),
+            "the host gave no random bytes: the test has 0 bytes left, and 1 was asked for"
+        );
     }
 
     /// The first numbers of the generator as its author published them.
