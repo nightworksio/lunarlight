@@ -290,8 +290,11 @@ export function restWritten(found: unknown): unknown {
             fork: found.fork(),
             default_branch: found.defaultBranch() ?? null,
             topics: found.topics(),
+            template: found.template(),
+            language: found.language() ?? null,
             created: time(found.created()),
             updated: time(found.updated()),
+            pushed: time(found.pushed()),
         };
     }
     if (found instanceof QueueEntry) {
