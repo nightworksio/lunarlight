@@ -7,8 +7,8 @@ use super::{Failure, ensure, together};
 crate::suite! {
     /// What every [`Kv`] does: it keeps each value at its versionstamp, writes and
     /// deletes only against the versionstamp it was given, never gives one out
-    /// again, lets one of several writers win, and lists what lies under a prefix
-    /// and nothing else.
+    /// again, lets one of several writers win, lists what lies under a prefix
+    /// and nothing else, and reads the keys it lists apart from their values.
     ///
     /// Each case keeps to keys under `lunarlight-conformance` and clears them
     /// first, so a store that outlives the run is run again as it is.
@@ -20,6 +20,7 @@ crate::suite! {
         a_key_is_deleted_only_at_its_versionstamp,
         a_versionstamp_is_never_given_out_again,
         a_prefix_lists_what_lies_under_it_and_nothing_else,
+        the_keys_under_a_prefix_are_those_it_lists,
         a_key_is_the_list_of_its_parts,
         of_writers_making_one_key_one_wins,
         of_writers_replacing_one_value_one_wins,
@@ -56,6 +57,12 @@ pub(super) async fn cleared<K: Kv>(kv: &K, name: &str) -> Result<Vec<String>, St
         }
     }
     Ok(root)
+}
+
+/// The key of `parts` under `root`.
+fn under(root: &[String], parts: &[&str]) -> Vec<String> {
+    let parts = parts.iter().map(|part| (*part).to_owned());
+    root.iter().cloned().chain(parts).collect()
 }
 
 /// Makes `key`, which is absent.
@@ -183,35 +190,74 @@ async fn a_versionstamp_is_never_given_out_again<K: Kv>(kv: &K) -> Result<(), Fa
 
 async fn a_prefix_lists_what_lies_under_it_and_nothing_else<K: Kv>(kv: &K) -> Result<(), Failure> {
     let root = cleared(kv, "listed").await?;
-    let under = |parts: &[&str]| -> Vec<String> {
-        let parts = parts.iter().map(|part| (*part).to_owned());
-        root.iter().cloned().chain(parts).collect()
-    };
     let expected = [
         Pair {
-            key: under(&["a", "1"]),
+            key: under(&root, &["a", "1"]),
             value: b"1".to_vec(),
         },
         Pair {
-            key: under(&["a", "2", "b"]),
+            key: under(&root, &["a", "2", "b"]),
             value: VALUE.to_vec(),
         },
     ];
     for pair in &expected {
         made(kv, &pair.key, &pair.value).await?;
     }
-    for beside in [under(&["a"]), under(&["ab", "1"]), under(&["b", "a", "1"])] {
+    for beside in [
+        under(&root, &["a"]),
+        under(&root, &["ab", "1"]),
+        under(&root, &["b", "a", "1"]),
+    ] {
         made(kv, &beside, b"beside").await?;
     }
-    let mut listed = kv.list(&under(&["a"])).await?;
+    let mut listed = kv.list(&under(&root, &["a"])).await?;
     listed.sort_by(|one, other| one.key.cmp(&other.key));
     ensure(
         listed == expected,
         "what was listed is not every key under the prefix, with its value",
     )?;
     ensure(
-        kv.list(&under(&["nowhere"])).await?.is_empty(),
+        kv.list(&under(&root, &["nowhere"])).await?.is_empty(),
         "a prefix with nothing under it listed a key",
+    )
+}
+
+/// A store that reads its keys apart from their values reads the ones it lists,
+/// in the order it lists them, and no other.
+async fn the_keys_under_a_prefix_are_those_it_lists<K: Kv>(kv: &K) -> Result<(), Failure> {
+    let root = cleared(kv, "keys").await?;
+    let mut expected: Vec<Vec<String>> = [&["a", "1"][..], &["a", "2", "b"], &["a", "3"]]
+        .iter()
+        .map(|parts| under(&root, parts))
+        .collect();
+    for key in &expected {
+        made(kv, key, &VALUE).await?;
+    }
+    for beside in [&["a"][..], &["ab", "1"], &["b", "a", "1"]] {
+        made(kv, &under(&root, beside), b"beside").await?;
+    }
+    for prefix in [
+        under(&root, &["a"]),
+        root.clone(),
+        under(&root, &["nowhere"]),
+    ] {
+        let listed: Vec<Vec<String>> = kv
+            .list(&prefix)
+            .await?
+            .into_iter()
+            .map(|pair| pair.key)
+            .collect();
+        ensure(
+            kv.keys(&prefix).await? == listed,
+            "the keys under a prefix are not those it lists, in the order it lists them",
+        )?;
+    }
+    let mut keys = kv.keys(&under(&root, &["a"])).await?;
+    keys.sort();
+    expected.sort();
+    ensure(
+        keys == expected,
+        "the keys under a prefix are not every key under it and nothing else",
     )
 }
 
@@ -232,10 +278,7 @@ async fn a_key_is_the_list_of_its_parts<K: Kv>(kv: &K) -> Result<(), Failure> {
         &["\u{e9}"],
     ]
     .iter()
-    .map(|parts| {
-        let parts = parts.iter().map(|part| (*part).to_owned());
-        root.iter().cloned().chain(parts).collect()
-    })
+    .map(|parts| under(&root, parts))
     .collect();
     for key in &keys {
         ensure(

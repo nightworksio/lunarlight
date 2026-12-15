@@ -31,6 +31,10 @@ enum Flaw {
     ListsByText,
     /// It joins the parts of a key.
     Joins,
+    /// It reads the keys of the whole store, whatever the prefix.
+    KeysEverything,
+    /// It reads the keys it lists in another order.
+    KeysBackwards,
     /// It looks first and writes later.
     LooksFirst,
 }
@@ -160,6 +164,20 @@ impl Kv for Flawed {
         }
         Ok(pairs)
     }
+
+    async fn keys(&self, prefix: &[String]) -> Result<Vec<Vec<String>>, StoreError> {
+        let read: &[String] = if self.is(Flaw::KeysEverything) {
+            &[]
+        } else {
+            prefix
+        };
+        let pairs = self.list(read).await?;
+        let keys = pairs.into_iter().map(|pair| pair.key);
+        if self.is(Flaw::KeysBackwards) {
+            return Ok(keys.rev().collect());
+        }
+        Ok(keys.collect())
+    }
 }
 
 /// A store that outlives the run is run again as it is, and a store in use keeps
@@ -239,6 +257,14 @@ fn each_flaw_fails_the_case_that_is_about_it() {
             &["a prefix lists what lies under it and nothing else"],
         ),
         (Flaw::Joins, &["a key is the list of its parts"]),
+        (
+            Flaw::KeysEverything,
+            &["the keys under a prefix are those it lists"],
+        ),
+        (
+            Flaw::KeysBackwards,
+            &["the keys under a prefix are those it lists"],
+        ),
         (
             Flaw::LooksFirst,
             &[
