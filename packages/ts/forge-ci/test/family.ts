@@ -1,0 +1,29 @@
+// The family of calls this package answers among the vectors of `vectors/forge/`, as the core's
+// `test/families.ts` reads it: the calls of CI, commits and compares.
+
+import type { Family } from '../../forge/test/families.ts';
+
+/**
+ * The calls of CI, commits and compares: the calls this package answers, and the words its
+ * vectors' names hold.
+ */
+export const ci: Family = {
+    name: 'ci',
+    words: [
+        '-runs-',
+        '-run-',
+        '-jobs-',
+        '-job-',
+        '-tasks-',
+        '-check-suites-',
+        '-statuses-',
+        '-pipeline-checks-',
+        '-required-',
+        '-checks-',
+        '-verified-',
+        '-compare-',
+        '-changed-files-',
+    ],
+    calls: [],
+    done: false,
+};

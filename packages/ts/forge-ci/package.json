@@ -1,0 +1,31 @@
+{
+  "name": "@nightworksio/lunarlight-forge-ci",
+  "description": "GitHub's, GitLab's and Forgejo's CI runs, pipelines and tasks past what @nightworksio/lunarlight-forge reads: their jobs, check suites and commit statuses, listed, read and polled, two references compared, and the files a pull request changes",
+  "version": "0.0.0",
+  "private": true,
+  "license": "LicenseRef-Hippocratic-3.0",
+  "author": "NightWorksIO",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nightworksio/lunarlight.git",
+    "directory": "packages/ts/forge-ci"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p .",
+    "vectors": "vitest run --root .. forge-ci/test/vectors.test.ts"
+  },
+  "dependencies": {
+    "@nightworksio/lunarlight-forge": "workspace:^"
+  }
+}

@@ -112,6 +112,7 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // Each family of the forge's calls, a package of its own: its calls, each a free function of the
     // core's repository, owner or API, and what each finds; the flows, the readers and the core's
     // items are `forge`'s.
+    'forge-ci': 100,
     'forge-pulls': 100,
     // Discord's and Slack's sessions, the WebSocket addresses and Retry-After.
     gateway: 7_200,
