@@ -235,10 +235,13 @@ on for each part below):
   sent twice or names another host is `misdirected` (421): a name rebound
   to the application's address carries the name it was rebound from. One
   whose `Origin` is sent twice, cannot be read, is `null` or names an
-  origin that is neither the application's nor one its CORS lets in is
-  `cross_origin` (403). A request with no `Origin` is let through, as a
+  origin that is neither the application's nor one its CORS lists is
+  `cross_origin` (403); a CORS of every origin lists none, as it says only
+  what any page may read. A request with no `Origin` is let through, as a
   script sends none and a browser always does. Both are refused before
-  the body limit, so a rebound request costs nothing to read.
+  the body limit, so a rebound request costs nothing to read. A host
+  gives a request in HTTP/2, which names where it was sent in its
+  `:authority`, the `Host` of it.
 - **CORS.** `App::cors` takes a `Cors`: every origin, answered `*`, or a
   list of origins, each an origin alone, compared as a browser writes
   one; the methods and the headers a page may send besides those every
@@ -259,16 +262,24 @@ on for each part below):
   request, the client's `Peer` or an account or nothing, and a limit that
   makes none does not hold it, which is how a limit guards one route. A
   request is held to every limit that holds it, after the guards above,
-  the body limit and a preflight, which cost a limit nothing; one past a
-  limit is `rate_limited` (429), named by the limit, with a `Retry-After`
-  of the wait in whole seconds, rounded up, and reaches no handler.
-  Whether a limit lets a request through where its store does not answer
-  is the application's to say of each, `Fails::Open` or `Fails::Closed`:
-  closed for one that guards a sign-in, open for a courtesy; `store`
-  stays neutral. A closed limit that cannot be kept refuses the request
-  as `limit_unkept` (503); an open one lets it through, and the log says
-  the store failed. The chain is asked once, and where the store fails,
-  the closed limits are asked again alone.
+  the body limit and a preflight, which cost a limit nothing; a preflight
+  is the browser's own, sent before the request it means to send, which
+  is counted. One past a limit is `rate_limited` (429), named by the
+  limit, with a `Retry-After` of the wait in whole seconds, rounded up,
+  and reaches no handler. Whether a limit lets a request through where
+  its store does not answer is the application's to say of each,
+  `Fails::Open` or `Fails::Closed`: closed for one that guards a sign-in,
+  open for a courtesy; `store` stays neutral. A closed limit that cannot
+  be kept refuses the request as `limit_unkept` (503); an open one lets
+  it through, and the log says the store failed. The chain is asked once,
+  and where the store fails, the closed limits are asked again alone.
+  The store's not answering is the only failure `Fails` decides: a
+  bucket every try at which lost to other writers, as a flood's requests
+  race it, refuses the request `rate_limited` with no `Retry-After`, and
+  one that cannot be read or written refuses it `limit_unkept`. What the
+  store said is the log's, and no answer's. A request a limit holds to no
+  subject where its host put no `Peer` beside it is let through by that
+  limit, and the log warns of it once for the request.
 - **The client.** Each host puts a `Peer` beside each request, the
   address its client came from, which a limit holds a client by, an IPv6
   address by its `/64`, and a handler takes as `Option<Peer>`: a native
@@ -276,6 +287,8 @@ on for each part below):
   Fastly the client's address, and Workers and Spin the header their
   platform writes over the client's, `CF-Connecting-IP` and
   `spin-client-addr`, which each platform replaces where a client sends
+  it. Cloudflare's edge writes `CF-Connecting-IP`, so a request another
+  Worker sends over a service binding carries what that Worker put in
   it. No host reads a header a client may write, such as
   `X-Forwarded-For`. A host's `Peer` is the address that connected to it,
   so an application behind a proxy of its own limits by the proxy's
