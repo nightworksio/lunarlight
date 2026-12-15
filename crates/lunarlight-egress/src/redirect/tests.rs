@@ -120,6 +120,19 @@ fn a_redirect_to_another_origin_takes_no_credential_along() {
 }
 
 #[test]
+fn a_redirect_to_another_origin_carries_the_trace_on() {
+    let parent = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01";
+    let traced = get(HERE)
+        .header("traceparent", SecretText::plain(parent))
+        .header("tracestate", SecretText::plain("vendor=a"));
+    let next = next(&traced, &moved(302, "https://cdn.example/")).unwrap();
+    let said = |name: &str| next.headers.get(name).map(|value| value.expose().to_string());
+    assert_eq!(said("traceparent").as_deref(), Some(parent));
+    assert_eq!(said("tracestate").as_deref(), Some("vendor=a"));
+    assert_eq!(said("authorization"), None);
+}
+
+#[test]
 fn where_a_redirect_led_is_shown_without_what_it_was_signed_with() {
     let shown = |location| {
         let next = next(&get(HERE), &moved(302, location)).unwrap();

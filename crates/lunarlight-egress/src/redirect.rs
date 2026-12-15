@@ -9,8 +9,19 @@ use crate::destination::Destination;
 /// The headers taken to another origin.
 ///
 /// A list of what may go, because what must not cannot be listed: a service
-/// authenticates by `X-Api-Key` as readily as by `Authorization`.
-const TAKEN: &[&str] = &["accept", "accept-language", "user-agent"];
+/// authenticates by `X-Api-Key` as readily as by `Authorization`. The trace
+/// a request is a part of goes along, so the service it is led to carries
+/// the same trace on: W3C Trace Context's `traceparent` and `tracestate`
+/// hold ids and what each service kept of its own, written to be passed on.
+/// Their names are written here rather than taken from `trace`, which a
+/// policy would otherwise carry for two words.
+const TAKEN: &[&str] = &[
+    "accept",
+    "accept-language",
+    "user-agent",
+    "traceparent",
+    "tracestate",
+];
 
 /// The request `response` redirects `request` to, or nothing where the
 /// response is the answer.
