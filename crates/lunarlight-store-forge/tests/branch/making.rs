@@ -195,3 +195,18 @@ fn a_first_commit_no_branch_can_begin_with_is_refused() {
         assert_eq!(refused.failed(), FailedKind::Refused);
     }
 }
+
+#[test]
+fn a_branch_named_as_git_names_none_is_refused_before_anything_is_asked() {
+    // GitHub refuses such a name as it refuses a branch that is there,
+    // which the store would take for another's having made it, on every
+    // write.
+    let repository = repository(Forge::GitHub, 100);
+    let model = Model::new(&repository);
+    for name in ["state.lock", "a..b", "x~1", "a b"] {
+        let kv = BranchKv::new(repository.clone(), name, &model, FakeRandom::seeded(7)).unwrap();
+        let refused = kv.making_branch(first()).unwrap_err();
+        assert_eq!(refused.failed(), FailedKind::Refused, "{name}");
+    }
+    assert_eq!(model.asked(), Vec::<String>::new());
+}

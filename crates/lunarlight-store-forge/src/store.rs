@@ -136,7 +136,8 @@ impl<H: Http, R: Random> BranchKv<H, R> {
     /// Where `change` is no first commit of a branch: it writes no file,
     /// has a blank message, writes more than
     /// [`MOST_CHANGED`] files or one twice, names a path that is not a
-    /// file's, or replaces or removes a file.
+    /// file's, or replaces or removes a file; and where the branch's name
+    /// is no name git gives a branch.
     pub fn making_branch(mut self, change: Change) -> Result<Self, StoreError> {
         self.repository
             .create_orphan_branch(&self.branch, &change)
