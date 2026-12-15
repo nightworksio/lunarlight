@@ -95,16 +95,23 @@ run "bindings/bridge" cargo nextest run --locked -p lunarlight-bridge --all-feat
 # request lent and each answer read back as a C caller does.
 run "bindings/c" cargo nextest run --locked -p lunarlight-c --all-features --test vectors
 
+# A package that holds one family of a component's calls, `<component>-<family>`,
+# has no vectors of its own: where it defines a `vectors` script, it runs its
+# share of its component's, which its component's package passes over.
 for manifest in packages/ts/*/package.json; do
   [[ -f "$manifest" ]] || continue
   package="$(dirname "$manifest")"
   component="$(basename "$package")"
-  [[ "$(count "$component")" -gt 0 ]] || continue
-  if ! grep -q '"vectors"' "$manifest"; then
-    refuse "vectors/${component} holds vectors, and ${manifest} defines no \`vectors\` script"
+  port="$(answers "$component")"
+  if [[ "$(count "$component")" -gt 0 ]]; then
+    if ! grep -q '"vectors"' "$manifest"; then
+      refuse "vectors/${component} holds vectors, and ${manifest} defines no \`vectors\` script"
+      continue
+    fi
+  elif [[ "$(count "$port")" -eq 0 ]] || ! grep -q '"vectors"' "$manifest"; then
     continue
   fi
-  chosen "$component" || continue
+  chosen "$component" || chosen "$port" || continue
   run "ts ${component}" pnpm --dir "$package" run vectors
 done
 
