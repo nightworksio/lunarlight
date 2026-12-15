@@ -57,8 +57,6 @@ export const admin: Family = {
         'secrets',
         'put_sealed_secret',
         'put_secret',
-        'create_variable_with',
-        'update_variable_with',
         'counted_variables',
         'dated_variable',
     ],

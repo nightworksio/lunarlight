@@ -4,7 +4,6 @@ import { Api, type Flow, ForgeError, run } from '../../forge/src/index.ts';
 import { Secret } from '../../secret/src/index.ts';
 import {
     NewHook,
-    VariableOptions,
     createHook,
     hookConfig,
     hooks,
@@ -12,7 +11,6 @@ import {
     permission,
     putSecret,
     teams,
-    updateVariableWith,
 } from '../src/index.ts';
 
 /** What `flow` finds in the one answer `body`. */
@@ -52,15 +50,6 @@ describe('a flow of this family', () => {
             }),
         );
         expect(listed?.items().map((team) => team.slug())).toEqual(['a']);
-    });
-});
-
-describe("a variable's options", () => {
-    test('are each kept as they are asked', () => {
-        const none = new VariableOptions();
-        expect([none.isMasked(), none.isRaw(), none.isProtected()]).toEqual([false, false, false]);
-        const all = none.masked().raw().protected();
-        expect([all.isMasked(), all.isRaw(), all.isProtected()]).toEqual([true, true, true]);
     });
 });
 
@@ -161,16 +150,5 @@ describe('what a forge leaves out', () => {
         const config = await answered(hookConfig(repository(Api.github()), 1), '{}');
         expect([config?.url(), config?.contentType()]).toEqual([undefined, undefined]);
         expect(await answered(ownAccess(repository(Api.gitlab())), '{}')).toBe('none');
-    });
-
-    test("a variable is set by GitHub's PATCH and the others' PUT", () => {
-        const method = (api: Api): string =>
-            updateVariableWith(api.repository('acme/app'), 'A', 'b', new VariableOptions()).start()
-                .method;
-        expect([method(Api.github()), method(Api.gitlab()), method(Api.codeberg())]).toEqual([
-            'PATCH',
-            'PUT',
-            'PUT',
-        ]);
     });
 });

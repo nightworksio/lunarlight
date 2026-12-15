@@ -7,8 +7,7 @@ repository, an account's id, a GitLab token's scopes, GitHub's workflow and
 Actions permissions, an owner's teams and their members, an owner's
 repositories in an order and their custom properties, webhooks, their secret
 and address held as secrets, and GitLab's integrations, and CI secrets read by
-name and written, and variables kept as GitLab is asked, each value in a sealed
-body. Each call is a free function of the `Repository`, `Owner` or `Api` of
+name and written, each value in a sealed body. Each call is a free function of the `Repository`, `Owner` or `Api` of
 `@nightworksio/lunarlight-forge`, and a flow of that package's kind: nothing
 here sends a request, so any HTTP client sends them. It reads every answer as
 the Rust crate `lunarlight-forge` does, and the shared vectors in

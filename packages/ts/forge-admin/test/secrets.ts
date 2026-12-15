@@ -1,4 +1,4 @@
-// The calls of CI secrets, and of variables kept as GitLab is asked, counted and dated.
+// The calls of CI secrets, and of variables counted and dated.
 
 import { base64, fromBase64 } from '../../bytes/src/index.ts';
 import type { Flow, Repository, Variable } from '../../forge/src/index.ts';
@@ -9,36 +9,17 @@ import { Secret } from '../../secret/src/index.ts';
 import { fields, text } from '../../tools/vectors.ts';
 import {
     type ActionsSecret,
-    VariableOptions,
-    createVariableWith,
     putSealedSecret,
     putSecret,
     secret,
     secretKey,
     secrets,
-    updateVariableWith,
 } from '../src/index.ts';
 import { got, listed, written } from './shown.ts';
 
 /** A secret, as a vector writes one. */
 function secretWritten(found: ActionsSecret): unknown {
     return { name: found.name(), created: time(found.created()), updated: time(found.updated()) };
-}
-
-/** The name, value and options `value` writes of a variable. */
-function kept(value: unknown): readonly [string, string, VariableOptions] {
-    const read = fields(value, ['name', 'value', 'masked', 'raw', 'protected']);
-    let options = new VariableOptions();
-    if (read['masked'] === true) {
-        options = options.masked();
-    }
-    if (read['raw'] === true) {
-        options = options.raw();
-    }
-    if (read['protected'] === true) {
-        options = options.protected();
-    }
-    return [text(read['name']), text(read['value']), options];
 }
 
 /** A variable, as a vector writes one: by its name. */
@@ -67,10 +48,6 @@ function flow(asked: Repository, name: string, value: unknown): Flow<unknown> {
             const read = fields(value, ['name', 'value']);
             return putSecret(asked, text(read['name']), Secret.of(text(read['value'])));
         }
-        case 'create_variable_with':
-            return createVariableWith(asked, ...kept(value));
-        case 'update_variable_with':
-            return updateVariableWith(asked, ...kept(value));
         case 'counted_variables':
             return counted(asked.variables(), variableName);
         default:
@@ -86,8 +63,6 @@ export const secretCalls: Calls = {
         'secrets',
         'put_sealed_secret',
         'put_secret',
-        'create_variable_with',
-        'update_variable_with',
         'counted_variables',
         'dated_variable',
     ],
