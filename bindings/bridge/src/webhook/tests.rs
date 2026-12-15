@@ -340,6 +340,12 @@ fn a_tolerance_and_a_bound_on_the_signatures_are_handed_on() {
 }
 
 #[test]
+fn the_bounds_are_the_engine_s() {
+    assert_eq!(MOST_TOLERANCE, 1200);
+    assert_eq!(MOST_SIGNATURES, 16);
+}
+
+#[test]
 fn a_bound_is_taken_whole_and_outside_its_range_as_the_nearer_end() {
     assert_eq!(counted(f64::MAX), 16);
     assert_eq!(counted(16.5), 16);

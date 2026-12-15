@@ -243,6 +243,14 @@ pub fn verify(request: &str, body: &[u8], secrets: &[&Secret]) -> Result<Verifie
     verified.map(Verified)
 }
 
+/// The most seconds a caller may let a signed time be from now: the
+/// engine's `MOST_TOLERANCE`, for a binding that names it.
+pub const MOST_TOLERANCE: i64 = lunarlight_webhook::MOST_TOLERANCE.as_secs();
+
+/// The most signatures of one delivery that are tried, and the most a
+/// caller may let one carry: the engine's, for a binding that names it.
+pub const MOST_SIGNATURES: usize = lunarlight_webhook::MOST_SIGNATURES;
+
 /// `seconds`, a tolerance, as a duration the engine takes in whole
 /// seconds: one past what a duration holds as the longest or the shortest
 /// there is, which the engine takes as its bound or as none.
