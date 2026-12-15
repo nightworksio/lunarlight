@@ -22,8 +22,6 @@ skip = [
   { crate = "sha2@0.9.9", reason = "fastly requires 0.9 and lunarlight-crypto requires 0.11" },
   { crate = "syn@1.0.109", reason = "fastly-macros requires 1 and serde_derive requires 3" },
   { crate = "syn@2.0.119", reason = "thiserror 1, beneath fastly, requires 2 and serde_derive requires 3" },
-  { crate = "thiserror@1.0.69", reason = "fastly requires 1 and saphyr-parser, beneath lunarlight-doctor, requires 2" },
-  { crate = "thiserror-impl@1.0.69", reason = "thiserror 1, beneath fastly, requires 1 and thiserror 2 requires 2" },
   { crate = "wit-bindgen@0.63.0", reason = "fastly-sys requires 0.63 and wasip2, beneath it, requires 0.64" },
 ]
 deny = [
