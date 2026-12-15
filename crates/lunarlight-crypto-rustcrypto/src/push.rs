@@ -24,9 +24,8 @@ use std::future::{Future, ready};
 use aes_gcm::aead::inout::InOutBuf;
 use aes_gcm::{AeadInOut as _, Aes128Gcm, KeyInit as _};
 use hkdf::Hkdf;
-use lunarlight_bytes::Reader;
 use lunarlight_crypto::{
-    AGREEMENT_PRIVATE_LENGTH, AgreementPrivateKey, AgreementPublicKey, AuthSecret, Coding,
+    AGREEMENT_PRIVATE_LENGTH, AgreementPrivateKey, AgreementPublicKey, AuthSecret, Coded, Coding,
     CryptoError, FEWEST_RECORD_BYTES, MOST_PUSH_BYTES, PUSH_RECORD_SIZE, PushSealer, SALT_LENGTH,
     SharedKey, Subscription,
 };
@@ -100,38 +99,6 @@ impl Keys {
     }
 }
 
-/// A coded body's header, and the records after it.
-struct Header<'a> {
-    /// The salt its keys are derived under.
-    salt: [u8; SALT_LENGTH],
-    /// The bytes of each record.
-    record_size: usize,
-    /// What the key is named by.
-    key_id: &'a [u8],
-    /// The records.
-    body: &'a [u8],
-}
-
-impl<'a> Header<'a> {
-    /// The header `sealed` starts with, or nothing where it is cut short or
-    /// names a record size below the least.
-    fn read(sealed: &'a [u8]) -> Option<Self> {
-        let mut reader = Reader::new(sealed);
-        let salt = reader.array().ok()?;
-        let record_size = reader.u32().ok()?;
-        let key_id = reader.counted_u8().ok()?;
-        if record_size < FEWEST_RECORD_BYTES {
-            return None;
-        }
-        Some(Self {
-            salt,
-            record_size: usize::try_from(record_size).ok()?,
-            key_id,
-            body: reader.left(),
-        })
-    }
-}
-
 /// `plain` coded under `keys`: the header, then as few records of
 /// `record_size` bytes as hold it, each full but the last, and `padding`
 /// zero bytes after the last record's delimiter. Nothing where the record
@@ -186,16 +153,17 @@ fn coded(
     Some(out)
 }
 
-/// What the records of `header` hold under `keys`, or nothing where a tag
+/// What the records of `coded` hold under `keys`, or nothing where a tag
 /// does not hold, a record holds no delimiter or the wrong one, or there is
 /// no record.
-fn opened(keys: &Keys, header: &Header<'_>) -> Option<Secret<Vec<u8>>> {
-    if header.body.is_empty() {
+fn opened(keys: &Keys, coded: &Coded<'_>) -> Option<Secret<Vec<u8>>> {
+    if coded.records.is_empty() {
         return None;
     }
-    let records: Vec<&[u8]> = header.body.chunks(header.record_size).collect();
+    let record_size = usize::try_from(coded.coding.record_size).ok()?;
+    let records: Vec<&[u8]> = coded.records.chunks(record_size).collect();
     let last = records.len().checked_sub(1)?;
-    let mut plain = Zeroizing::new(Vec::with_capacity(header.body.len()));
+    let mut plain = Zeroizing::new(Vec::with_capacity(coded.records.len()));
     for (number, record) in records.into_iter().enumerate() {
         let (text, tag) = record.split_at_checked(record.len().checked_sub(TAG_LENGTH)?)?;
         let mut text = Zeroizing::new(text.to_vec());
@@ -344,11 +312,11 @@ impl<R> RustCrypto<R> {
         let name = || key.name().map(str::to_owned);
         let ours = scalar(key).ok_or_else(|| CryptoError::Refused { name: name() })?;
         let browser = uncompressed(&ours).ok_or_else(|| CryptoError::Refused { name: name() })?;
-        let opened = Header::read(sealed).and_then(|header| {
-            let message = AgreementPublicKey::new(header.key_id).ok()?;
+        let opened = Coded::read(sealed).and_then(|coded| {
+            let message = AgreementPublicKey::new(coded.coding.key_id).ok()?;
             let secret = agreed(&ours, &point(&message)?)?;
             let keying = push_keying(auth, secret.as_slice(), &browser, &message)?;
-            opened(&Keys::derived(&header.salt, keying.as_slice())?, &header)
+            opened(&Keys::derived(&coded.salt, keying.as_slice())?, &coded)
         });
         opened.ok_or_else(|| CryptoError::Unsealed { name: name() })
     }
@@ -364,13 +332,8 @@ impl<R> RustCrypto<R> {
         key: &SharedKey,
         sealed: &[u8],
     ) -> Result<Secret<Vec<u8>>, CryptoError> {
-        Header::read(sealed)
-            .and_then(|header| {
-                opened(
-                    &Keys::derived(&header.salt, key.secret().expose())?,
-                    &header,
-                )
-            })
+        Coded::read(sealed)
+            .and_then(|coded| opened(&Keys::derived(&coded.salt, key.secret().expose())?, &coded))
             .ok_or_else(|| CryptoError::Unsealed {
                 name: key.name().map(str::to_owned),
             })
