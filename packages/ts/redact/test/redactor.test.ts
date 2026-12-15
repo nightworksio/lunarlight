@@ -561,6 +561,38 @@ test('a named known value is written by its name where the rules name them', () 
     expect(redacted({ known: [empty], namedKnown: true }, 'hunter2')[0]).toBe('[X]');
 });
 
+test('a name of one sign is shown', () => {
+    const known = [{ value: 'hunter2', name: 'K' }];
+    expect(redacted({ known, namedKnown: true }, 'hunter2')).toEqual([
+        '[REDACTED:K]',
+        { 'known:K': 1 },
+    ]);
+});
+
+test('a marker of its own that shares text with a named one is one wall with it, in whatever order they were found', () => {
+    // `DB]` ends where the named marker does and is found first, as the shorter of the two.
+    const ending = {
+        known: [{ value: 'hunter2', name: 'DB' }, { value: 'ACTED' }],
+        namedKnown: true,
+        marker: 'DB]',
+    };
+    expect(redacted(ending, '[REDACTED:DB] ACTED')).toEqual(['[REDACTED:DB] DB]', { known: 1 }]);
+    // `B]x` starts within the named marker and ends past it, and the wall ends where it does.
+    const past = {
+        known: [{ value: 'hunter2', name: 'DB' }, { value: 'x' }],
+        namedKnown: true,
+        marker: 'B]x',
+    };
+    expect(redacted(past, '[REDACTED:DB]x x')).toEqual(['[REDACTED:DB]x B]x', { known: 1 }]);
+    // `ACTED` ends within the named marker, and is found before it, which starts first.
+    const within = {
+        known: [{ value: 'hunter2', name: 'DB' }, { value: 'RED' }],
+        namedKnown: true,
+        marker: 'ACTED',
+    };
+    expect(redacted(within, '[REDACTED:DB] RED')).toEqual(['[REDACTED:DB] ACTED', { known: 1 }]);
+});
+
 test('a named marker already there is a wall, and one of a marker of its own is one wall with it', () => {
     const options = { known: [{ value: 'hunter2', name: 'DB' }], namedKnown: true, marker: 'DB]' };
     const text = 'a hunter2 [REDACTED:DB] DB] [REDACTED:OTHER]';

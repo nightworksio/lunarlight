@@ -135,6 +135,7 @@ test('the text with a marker for each range taken is the redacted text', () => {
         known('hunter2', '[X]a'),
         listed({ sets: ['credentials'] }),
         shapes.map((shape) => new Compiled(shape)),
+        false,
     );
     const firsts = ['', ...parts()];
     for (const first of firsts) {

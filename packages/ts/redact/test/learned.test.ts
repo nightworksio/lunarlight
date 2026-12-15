@@ -153,3 +153,26 @@ test('a value sent before its expiry was known keeps the day it was given', () =
     clock.set(new Date('1970-01-02T00:00:01Z'));
     expect(learned.redactor().text(SECRET)).toBe(SECRET);
 });
+
+test('a value sent with no expiry known takes none of another value', () => {
+    const clock = new StoppedClock(new Date('1970-01-01T00:00:00Z'));
+    const learned = new Learned(8).timed(clock);
+    learned.keepUntil(new Secret(SECRET, 'app'), new Date('1970-01-01T01:00:00Z'));
+    learned.sent(SecretText.of('Bearer ').andSecret(new Secret('swordfish1')));
+    clock.set(new Date('1970-01-01T02:00:00Z'));
+    expect(learned.redactor().text(`${SECRET} swordfish1`)).toBe(`${SECRET} [REDACTED]`);
+});
+
+test('the expiry a value is remembered by is the latest it was kept with', () => {
+    const clock = new StoppedClock(new Date('1970-01-01T00:00:00Z'));
+    const learned = new Learned(8).timed(clock);
+    learned.keepUntil(new Secret(SECRET, 'app'), new Date('1970-01-01T02:00:00Z'));
+    learned.keepUntil(new Secret(SECRET, 'app'), new Date('1970-01-01T01:00:00Z'));
+    // Held five hours past its expiry from now on, a value sent again is held past the latest.
+    learned.margin(5 * 60 * 60);
+    learned.sent(SecretText.of('Bearer ').andSecret(new Secret(SECRET, 'minted')));
+    clock.set(new Date('1970-01-01T06:30:00Z'));
+    expect(learned.redactor().text(SECRET)).toBe('[REDACTED]');
+    clock.set(new Date('1970-01-01T07:00:01Z'));
+    expect(learned.redactor().text(SECRET)).toBe(SECRET);
+});

@@ -154,6 +154,7 @@ test('a stream holds back the lines of a body an end could run back over, and no
         [],
         [],
         shapes.map((shape) => new Compiled(shape)),
+        false,
     );
     const full = 'QUJD'.repeat(16);
     const held = (text: string, open?: { before: number }) =>
@@ -169,7 +170,7 @@ test('a stream holds back the lines of a body an end could run back over, and no
     expect(held(`${full}\n${full}\n1 ${full}\n${full}\n`, { before: 0 })).toBe(130);
     expect(held(`${full}\n${full}\n`, { before: 0 })).toBe(130);
     expect(held(`${full}\n${full}\n`, undefined)).toBe(0);
-    const none = new Rules('[X]', [], [], []);
+    const none = new Rules('[X]', [], [], [], false);
     expect(none.heldBack(utf8(`${full}\n`), 65, undefined)).toBe(65);
 });
 
@@ -246,6 +247,7 @@ test('the last reading takes each line in which something starts, wherever it is
         known('hunter2', '\nfoo'),
         [],
         shapes.map((shape) => new Compiled(shape)),
+        false,
     );
     const last = (text: string) =>
         together([rules.reading(utf8(text), READINGS, {}, new Map()) ?? new Uint8Array()]);
@@ -255,7 +257,7 @@ test('the last reading takes each line in which something starts, wherever it is
 });
 
 test('a reading that finds nothing but markers answers nothing', () => {
-    const rules = new Rules('[X]', [], [], []);
+    const rules = new Rules('[X]', [], [], [], false);
     expect(rules.reading(utf8('a [X] b'), 0, {}, new Map())).toBeUndefined();
     expect(rules.reading(utf8(''), 0, {}, new Map())).toBeUndefined();
 });
@@ -313,4 +315,35 @@ test('where nothing is settled, nothing is held back or answered for', () => {
     expect([heldBack.mock.calls.length, spans.mock.calls.length]).toEqual([0, 0]);
     heldBack.mockRestore();
     spans.mockRestore();
+});
+
+test('a named marker longer than the marker is held back whole, however the text is cut', () => {
+    const name = `hunter2_${'Z'.repeat(40)}`;
+    const redactor = new Redactor({
+        marker: '[X]',
+        shapes: [],
+        keys: {},
+        known: [{ value: 'hunter2', name }],
+        namedKnown: true,
+    });
+    const wall = `[REDACTED:${name}]`;
+    const text = `a ${wall} b hunter2`;
+    const expected = whole(redactor, text);
+    expect(expected).toEqual([`a ${wall} b ${wall}`, { [`known:${name}`]: 1 }]);
+    for (let size = 1; size < text.length; size++) {
+        expect(streamed(redactor.stream(), chunks(utf8(text), size)), `by ${size}`).toEqual(
+            expected,
+        );
+    }
+});
+
+test('markers side by side share no text, and each is let go of as soon as it is whole', () => {
+    const stream = new Redactor({
+        marker: '[X]',
+        shapes: [],
+        keys: {},
+        known: known('abcd'),
+    }).stream();
+    const pushed = chunks(utf8('[X][X]abcd[X]'), 4).map((piece) => together([stream.push(piece)]));
+    expect([...pushed, together([stream.finish()])]).toEqual(['', '[X]', '[X]', '', '[X][X]']);
 });

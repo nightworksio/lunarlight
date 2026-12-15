@@ -59,6 +59,9 @@ export const LONGEST_SHOWN_NAME = 64;
  */
 export const SHOWN_NAME_SIGNS = '-._';
 
+/** The ASCII letters and digits, each of which a shown name may hold. */
+const ALPHANUMERIC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+
 /**
  * Whether a known value of `name` is shown by it in its marker: a name of one to
  * {@link LONGEST_SHOWN_NAME} ASCII letters, digits and {@link SHOWN_NAME_SIGNS}. Any other is written
@@ -69,7 +72,7 @@ function isShown(name: string): boolean {
         name.length >= 1 &&
         name.length <= LONGEST_SHOWN_NAME &&
         Array.from(name).every(
-            (sign) => /^[A-Za-z0-9]$/.test(sign) || SHOWN_NAME_SIGNS.includes(sign),
+            (sign) => ALPHANUMERIC.includes(sign) || SHOWN_NAME_SIGNS.includes(sign),
         )
     );
 }
@@ -178,7 +181,7 @@ export class Rules {
         known: readonly Known[],
         keys: readonly Entry[],
         shapes: readonly Compiled[],
-        named = false,
+        named: boolean,
     ) {
         if (!standsAlone(marker)) {
             throw new RuleError(
@@ -750,12 +753,13 @@ function shownBy(known: readonly Known[]): { walls: Uint8Array[]; shown: Shown[]
 function together(markers: readonly Range[]): Range[] {
     const sorted = markers.toSorted(([one], [other]) => one - other);
     const apart: [number, number][] = [];
+    let last: [number, number] | undefined;
     for (const [start, end] of sorted) {
-        const last = apart.at(-1);
         if (last !== undefined && start < last[1]) {
             last[1] = Math.max(last[1], end);
         } else {
-            apart.push([start, end]);
+            last = [start, end];
+            apart.push(last);
         }
     }
     return apart;
