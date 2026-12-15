@@ -12,7 +12,7 @@ use clap::builder::PossibleValuesParser;
 use clap::{Arg, ArgMatches, Command};
 use jiff::Timestamp;
 use lunarlight_clock::Clock;
-use lunarlight_moth::{App, Level, host_line};
+use lunarlight_moth::{App, Hold, Level, Unheld, host_line};
 #[cfg(feature = "sql")]
 use lunarlight_moth_sql::Migrating;
 use lunarlight_port::Boxed;
@@ -25,7 +25,7 @@ use crate::outcome::Outcome;
 pub(crate) type Fault = Box<dyn Error + Send + Sync + 'static>;
 
 /// What serves the application, its types forgotten: the host's.
-type Serving<C> = Box<dyn FnOnce(App<C>) -> Boxed<'static, Result<(), Fault>> + Send>;
+type Serving<C, K> = Box<dyn FnOnce(App<C, K>) -> Boxed<'static, Result<(), Fault>> + Send>;
 
 /// What a command of the application's does, its types forgotten.
 type Running<C> =
@@ -75,20 +75,24 @@ struct Own<C> {
 /// reads what the application declares, its routes and its jobs, starts
 /// nothing, and neither does `migrate`, which runs the migrations the
 /// start would.
-pub struct Cli<C> {
+///
+/// It drives an application that holds a connection open, an
+/// `App<C, Held>`, as it drives any other; its `serve` is then a host's
+/// that holds one.
+pub struct Cli<C, K: Hold = Unheld> {
     name: String,
     about: Option<String>,
     version: Option<String>,
-    app: App<C>,
+    app: App<C, K>,
     clock: Box<dyn Clock + Send>,
     redactor: Option<Redactor>,
-    serving: Option<Serving<C>>,
+    serving: Option<Serving<C, K>>,
     own: Vec<Own<C>>,
 }
 
 /// Its name and its commands' names: the application, its host and its
 /// migrations are theirs to show.
-impl<C> fmt::Debug for Cli<C> {
+impl<C, K: Hold> fmt::Debug for Cli<C, K> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Cli")
             .field("name", &self.name)
@@ -105,7 +109,7 @@ impl<C> fmt::Debug for Cli<C> {
     }
 }
 
-impl<C: Send + Sync + 'static> Cli<C> {
+impl<C: Send + Sync + 'static, K: Hold> Cli<C, K> {
     /// The program `name`, which drives `app`, reading the time from
     /// `clock`: what a job is run for where no instant is given, and what
     /// `jobs` counts the next instants from.
@@ -113,7 +117,11 @@ impl<C: Send + Sync + 'static> Cli<C> {
     /// Its lines of failure pass through a redactor of every rule that
     /// ships until it is given the application's with [`Cli::redactor`].
     #[must_use]
-    pub fn new(name: impl Into<String>, app: App<C>, clock: impl Clock + Send + 'static) -> Self {
+    pub fn new(
+        name: impl Into<String>,
+        app: App<C, K>,
+        clock: impl Clock + Send + 'static,
+    ) -> Self {
         Self {
             name: name.into(),
             about: None,
@@ -163,7 +171,7 @@ impl<C: Send + Sync + 'static> Cli<C> {
     #[must_use]
     pub fn serve<F, S, E>(mut self, serve: F) -> Self
     where
-        F: FnOnce(App<C>) -> S + Send + 'static,
+        F: FnOnce(App<C, K>) -> S + Send + 'static,
         S: Future<Output = Result<(), E>> + Send + 'static,
         E: Error + Send + Sync + 'static,
     {
@@ -374,9 +382,10 @@ fn failure(redactor: Option<&Redactor>, said: &str) -> Outcome {
 /// `app` served by `serving` until it stops, and why it failed where it
 /// did, through a redactor of the rules that ship: the program holds the
 /// application no more.
-fn served<C>(serving: Serving<C>, app: App<C>) -> Boxed<'static, Outcome>
+fn served<C, K>(serving: Serving<C, K>, app: App<C, K>) -> Boxed<'static, Outcome>
 where
     C: Send + Sync + 'static,
+    K: Hold,
 {
     Box::pin(async move {
         match serving(app).await {
@@ -390,7 +399,7 @@ where
 }
 
 /// Each of `app`'s routes, its method and its path template.
-fn routes<C: Send + Sync + 'static>(app: &App<C>) -> Outcome {
+fn routes<C: Send + Sync + 'static, K: Hold>(app: &App<C, K>) -> Outcome {
     Outcome::done(
         app.routes()
             .map(|(method, template)| format!("{method} {template}")),
@@ -399,7 +408,7 @@ fn routes<C: Send + Sync + 'static>(app: &App<C>) -> Outcome {
 
 /// Each of `app`'s jobs, with the next instant it is due at after `clock`'s
 /// now, or that it is due at none.
-fn jobs<C: Send + Sync + 'static>(app: &App<C>, clock: &dyn Clock) -> Outcome {
+fn jobs<C: Send + Sync + 'static, K: Hold>(app: &App<C, K>, clock: &dyn Clock) -> Outcome {
     let now = clock.now();
     Outcome::done(
         app.jobs()
@@ -412,8 +421,8 @@ fn jobs<C: Send + Sync + 'static>(app: &App<C>, clock: &dyn Clock) -> Outcome {
 
 /// `app` started, and the job `matches` name run once, for the instant
 /// they give or for `clock`'s now.
-fn job<C: Send + Sync + 'static>(
-    app: App<C>,
+fn job<C: Send + Sync + 'static, K: Hold>(
+    app: App<C, K>,
     matches: &ArgMatches,
     clock: &dyn Clock,
     redactor: Option<Redactor>,
@@ -438,8 +447,8 @@ fn job<C: Send + Sync + 'static>(
 
 /// `app` started, and its command's `run` handed its context and
 /// `matches`.
-fn owned<C: Send + Sync + 'static>(
-    app: App<C>,
+fn owned<C: Send + Sync + 'static, K: Hold>(
+    app: App<C, K>,
     run: Running<C>,
     matches: ArgMatches,
     redactor: Option<Redactor>,
