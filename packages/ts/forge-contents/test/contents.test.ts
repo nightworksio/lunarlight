@@ -114,6 +114,24 @@ test('GitLab says nothing of a merge method or a squash option it does not name'
     ).toBe(false);
 });
 
+test('GitLab names each merge method it knows, and a train its owner may override is enforced', () => {
+    const asked = Api.gitlab().repository('acme/app');
+    const methods = ['merge', 'rebase_merge', 'ff'].map((method) => {
+        const merge = read(asked, lab({ merge_method: method }))?.merge();
+        return [merge?.merge(), merge?.rebase(), merge?.fastForward()];
+    });
+    expect(methods).toEqual([
+        [true, false, false],
+        [false, true, false],
+        [false, false, true],
+    ]);
+    const trains = read(
+        asked,
+        lab({ merge_trains_enabled: true, merge_train_enforcement: 'enforce_with_owner_override' }),
+    )?.mergeTrains();
+    expect([trains?.enabled(), trains?.enforced()]).toEqual([true, true]);
+});
+
 test("a file's bytes are shown by their length alone, and run as any flow", async () => {
     const reading = raw(Api.gitlab().repository('acme/app'), 'a.txt');
     const answered: HttpResponse = { status: 200, headers: [['ETag', '"7"']], body: 'token = x' };
