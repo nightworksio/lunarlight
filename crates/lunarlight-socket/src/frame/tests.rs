@@ -428,7 +428,10 @@ fn what_arrived_and_what_is_held_are_shown_by_length_alone() {
     let shown = [
         (Arrived::Text("tok-4f9a".to_owned()), "Text(8 bytes)"),
         (Arrived::Binary(vec![1, 2]), "Binary(2 bytes)"),
-        (Arrived::Ping(Zeroizing::new(vec![1])), "Ping(1 bytes)"),
+        (Arrived::Ping(Zeroizing::new(vec![1])), "Ping(1 byte)"),
+        (Arrived::Ping(Zeroizing::new(vec![1, 2])), "Ping(2 bytes)"),
+        (Arrived::Text("a".to_owned()), "Text(1 byte)"),
+        (Arrived::Binary(vec![1]), "Binary(1 byte)"),
         (Arrived::Pong, "Pong"),
         (Arrived::Close(Some(1000)), "Close(1000)"),
         (Arrived::Close(None), "Close"),

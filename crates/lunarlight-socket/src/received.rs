@@ -2,6 +2,8 @@
 
 use std::fmt;
 
+use crate::frame::by_length;
+
 /// What a WebSocket received next.
 ///
 /// Its `Debug` shows a message's length alone: a message can carry another
@@ -24,8 +26,8 @@ pub enum Received {
 impl fmt::Debug for Received {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Text(text) => write!(f, "Text({} bytes)", text.len()),
-            Self::Binary(bytes) => write!(f, "Binary({} bytes)", bytes.len()),
+            Self::Text(text) => by_length(f, "Text", text.len()),
+            Self::Binary(bytes) => by_length(f, "Binary", bytes.len()),
             Self::Heard => f.write_str("Heard"),
             Self::Closed(Some(code)) => write!(f, "Closed({code})"),
             Self::Closed(None) => f.write_str("Closed"),
@@ -48,6 +50,11 @@ mod tests {
             format!("{:?}", Received::Binary(vec![1, 2])),
             "Binary(2 bytes)"
         );
+        assert_eq!(
+            format!("{:?}", Received::Text("a".to_owned())),
+            "Text(1 byte)"
+        );
+        assert_eq!(format!("{:?}", Received::Binary(vec![1])), "Binary(1 byte)");
         assert_eq!(format!("{:?}", Received::Heard), "Heard");
         assert_eq!(
             format!("{:?}", Received::Closed(Some(1009))),

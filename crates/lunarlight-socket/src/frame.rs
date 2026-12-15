@@ -193,14 +193,21 @@ pub enum Arrived {
 impl fmt::Debug for Arrived {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Text(text) => write!(f, "Text({} bytes)", text.len()),
-            Self::Binary(bytes) => write!(f, "Binary({} bytes)", bytes.len()),
-            Self::Ping(bytes) => write!(f, "Ping({} bytes)", bytes.len()),
+            Self::Text(text) => by_length(f, "Text", text.len()),
+            Self::Binary(bytes) => by_length(f, "Binary", bytes.len()),
+            Self::Ping(bytes) => by_length(f, "Ping", bytes.len()),
             Self::Pong => f.write_str("Pong"),
             Self::Close(Some(code)) => write!(f, "Close({code})"),
             Self::Close(None) => f.write_str("Close"),
         }
     }
+}
+
+/// A message of `kind` shown by its length alone, in words that agree with
+/// it: `Text(1 byte)`, `Text(2 bytes)`.
+pub(crate) fn by_length(f: &mut fmt::Formatter<'_>, kind: &str, length: usize) -> fmt::Result {
+    let unit = if length == 1 { "byte" } else { "bytes" };
+    write!(f, "{kind}({length} {unit})")
 }
 
 /// Why what the other side sent cannot be read, which ends the socket: it is
