@@ -8,7 +8,14 @@ import type { Node } from '@nightworksio/lunarlight-json';
 
 import type { Page, Weighed } from './account.ts';
 import type { Forge } from './forge.ts';
-import { type Connection, connectionIn, found, globalNumber, graphedOf } from './graphql.ts';
+import {
+    type Connection,
+    GITLAB_PROJECT,
+    connectionIn,
+    found,
+    globalNumber,
+    graphedOf,
+} from './graphql.ts';
 import { type Graphed, Listing } from './listing.ts';
 import type { Moment } from './moment.ts';
 import type { Owner } from './owner.ts';
@@ -214,9 +221,6 @@ const GITLAB_QUERY =
  */
 const BY_NAME = { field: 'NAME', direction: 'ASC' };
 
-/** What a GitLab project's global id is written after. */
-const GLOBAL_ID = 'gid://gitlab/Project/';
-
 /**
  * What a forge writes of a repository, each member read as what it should be, and made a
  * repository once the forge is known to list no error: its id GitHub's number or GitLab's global
@@ -302,7 +306,7 @@ function labWritten(node: Node): Written {
  *   time it names is not one
  */
 function made(read: Written): OwnedRepository {
-    const id = typeof read.id === 'string' ? globalNumber(read.id, GLOBAL_ID) : read.id;
+    const id = typeof read.id === 'string' ? globalNumber(read.id, GITLAB_PROJECT) : read.id;
     if (read.url === undefined) {
         throw malformed();
     }
