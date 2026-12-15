@@ -2388,6 +2388,7 @@ dependencies = [
  "lunarlight-gitconfig",
  "lunarlight-http",
  "lunarlight-json",
+ "lunarlight-named",
  "lunarlight-problem",
  "lunarlight-secret",
  "lunarlight-testkit",

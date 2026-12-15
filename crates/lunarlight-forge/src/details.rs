@@ -42,14 +42,11 @@ impl SquashOption {
             Self::DefaultOff => "default_off",
         }
     }
-
-    /// The option GitLab names `said`, where it is one read here: one
-    /// GitLab adds is none, so it is never read as allowing a squash it
-    /// may not.
-    fn named(said: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|option| option.name() == said)
-    }
 }
+
+// The option GitLab names, where it is one read here: one GitLab adds is
+// none, so it is never read as allowing a squash it may not.
+lunarlight_named::named!(SquashOption);
 
 /// The ways a repository lets a pull request be merged, each where the
 /// forge says: GitHub says them only to a token that may push to it.

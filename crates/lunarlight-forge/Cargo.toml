@@ -30,6 +30,8 @@ lunarlight-http.workspace = true
 # Every answer read through serde, each struct from an object alone, as the
 # TypeScript package reads one.
 lunarlight-json = { workspace = true, features = ["serde"] }
+# A closed set read by its name, as every component reads one.
+lunarlight-named.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 lunarlight-secret.workspace = true
 # Every answer, and every body sent, is JSON. A number in what a forge said

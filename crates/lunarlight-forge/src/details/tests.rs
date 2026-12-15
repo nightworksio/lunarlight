@@ -151,6 +151,11 @@ fn each_option_is_named_as_gitlab_writes_it() {
     for option in SquashOption::ALL {
         assert_eq!(SquashOption::named(option.name()), Some(option));
     }
+    assert_eq!(SquashOption::named("Never"), None);
+    assert_eq!(
+        SquashOption::nearest("default_onn"),
+        Some(SquashOption::DefaultOn)
+    );
 }
 
 #[test]
