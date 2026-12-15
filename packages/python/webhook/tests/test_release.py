@@ -5,6 +5,7 @@ raised."""
 
 from __future__ import annotations
 
+import base64
 from datetime import datetime
 
 import pytest
@@ -12,7 +13,9 @@ import pytest
 from lunarlight.secret import Secret
 from lunarlight.webhook import Key, Refused, Verified, sign, verify
 
-KEY = Key(Secret("whsec_YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFh"))
+# Standard Webhooks' prefix before a key made up for these tests, which
+# reads as what it is.
+KEY = Key(Secret("whsec_" + base64.b64encode(b"not a real key, made for these tests").decode()))
 AT = "2027-01-15T08:00:00Z"
 BODY = b'{"event":"order.paid"}'
 
@@ -70,8 +73,10 @@ def test_a_delivery_never_remembered_is_released_all_the_same() -> None:
 
 
 def test_a_store_that_fails_to_forget_refuses_as_unkept() -> None:
+    verified = delivered("msg_3")
+    store = Failing()
     with pytest.raises(Refused) as refused:
-        delivered("msg_3").release(Failing())
+        verified.release(store)
     assert refused.value.kind == "unkept"
     assert isinstance(refused.value.__cause__, OSError)
 
