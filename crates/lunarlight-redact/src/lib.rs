@@ -121,7 +121,10 @@
 //!
 //! With the `problem` feature, which is off by default, a [`RuleError`], a
 //! [`TooMany`] and a [`Leak`] each explain themselves as a
-//! `lunarlight_problem::Problem`.
+//! `lunarlight_problem::Problem`. With the `trace` feature, also off by
+//! default, a [`Redactor`] is a `lunarlight_trace::Scrub`: what every
+//! attribute of a span, a log record and a metric passes through before it
+//! is kept.
 
 #![forbid(unsafe_code)]
 // An overflow panics in a debug build and wraps in a release one, so each
@@ -146,6 +149,8 @@ mod shape;
 mod spelling;
 mod stream;
 mod taken;
+#[cfg(feature = "trace")]
+mod trace;
 
 #[cfg(test)]
 mod tables;

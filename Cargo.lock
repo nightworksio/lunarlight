@@ -3062,6 +3062,7 @@ dependencies = [
  "lunarlight-problem",
  "lunarlight-secret",
  "lunarlight-testkit",
+ "lunarlight-trace",
  "regex",
  "regex-automata",
  "serde",
