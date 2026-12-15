@@ -5,13 +5,16 @@
 // workflow whose steps Cloudflare's Workflows record, a stream of events and a
 // WebSocket held in the isolate, the same stream answered in its Durable
 // Object, the SQL of the object, and a room of sockets and streams the object
-// holds, each guarded as any request; and its health: liveness, readiness
-// over D1, and doctor's report to an operator alone.
+// holds, each guarded as any request, a room whose socket opens to a bearer
+// token alone, a session kept in D1 until its lifetime is up; and its health:
+// liveness, readiness over D1, and doctor's report to an operator's bearer
+// token alone.
 //
 // Miniflare is found in the directory LUNARLIGHT_MINIFLARE names, which is where
 // `npm install miniflare` ran. The wasm-bindgen on the PATH must be the version in
 // Cargo.lock, and says so where it is not.
 import { execFileSync } from "node:child_process";
+import { createHmac, randomBytes } from "node:crypto";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { createServer } from "node:net";
@@ -33,6 +36,23 @@ const wasm = built.match(/"[^"]*moth_worker\.wasm"/)[0];
 const failed = [];
 const check = (what, held) => {
   if (!held) failed.push(what);
+};
+
+// The key the Worker's bearer tokens are signed with, its secret TOKEN_KEY,
+// and how long a session it begins lasts, its variable SESSION_SECONDS.
+const tokenKey = "the operator's key of the tests, 32 bytes or more";
+const sessionSeconds = 2;
+
+// A bearer token of lunarlight-token's, made as the application's keys read
+// one: its parts, and an HMAC-SHA256 under `key` of them after the token's
+// label. It is for `purpose`, of `subject`, issued `ago` seconds before now
+// and lasting `lasts`.
+const minted = ({ key = tokenKey, purpose = "operator", subject = "operator", ago = 0, lasts = 3600 } = {}) => {
+  const issued = Math.floor(Date.now() / 1000) - ago;
+  const parts = ["llt1", "ops-1", purpose, issued, issued + lasts, randomBytes(16).toString("base64url")];
+  const unsigned = `${parts.join(".")}.${Buffer.from(subject).toString("base64url")}`;
+  const signature = createHmac("sha256", key).update(`lunarlight-token\n${unsigned}`).digest("base64url");
+  return `${unsigned}.${signature}`;
 };
 
 // What `promise` comes to, or `undefined` where it takes longer than five
@@ -61,7 +81,7 @@ try {
   const worker = new Miniflare({
     host: "127.0.0.1",
     port,
-    bindings: { PORT: String(port), OPERATOR_KEY: "operator-key" },
+    bindings: { PORT: String(port), TOKEN_KEY: tokenKey, SESSION_SECONDS: String(sessionSeconds) },
     modules: [
       { type: "ESModule", path: "worker.js", contents: readFileSync(join(crate, "worker.js"), "utf8") },
       { type: "ESModule", path: "app.js", contents: readFileSync(join(out, "app.js"), "utf8") },
@@ -95,8 +115,8 @@ try {
     check("a request is answered with its id", answer.headers.has("x-request-id"));
 
     // Liveness and readiness, as a health check answers, which no cache
-    // keeps; doctor's report to the operator's key alone, which it never
-    // prints.
+    // keeps; doctor's report to a bearer token of the operator's alone,
+    // whose key it never prints.
     const health = async (path, init) => {
       const answered = await ask(path, init);
       const type = answered.headers.get("content-type");
@@ -107,22 +127,53 @@ try {
       const answered = await health(path);
       check(`${path} answers that it passes, not ${JSON.stringify(answered)}`, JSON.stringify(answered) === JSON.stringify(pass));
     }
-    for (const authorization of [undefined, "Bearer another-key", "Basic b3BlcmF0b3Ita2V5"]) {
+    const operator = `Bearer ${minted()}`;
+    const refusals = [
+      [undefined, "Bearer"],
+      ["Basic b3BlcmF0b3Ita2V5", "Bearer"],
+      ["Bearer another-key", 'Bearer error="invalid_token"'],
+      [`Bearer ${minted({ key: "another key" })}`, 'Bearer error="invalid_token"'],
+      [`Bearer ${minted({ purpose: "magic-link" })}`, 'Bearer error="invalid_token"'],
+      [`Bearer ${minted({ ago: 7200 })}`, 'Bearer error="invalid_token"'],
+    ];
+    for (const [authorization, challenge] of refusals) {
       const headers = authorization === undefined ? {} : { Authorization: authorization };
-      const refused = await health("/doctor", { headers });
-      check(`doctor's report is refused 401 to ${authorization}, not ${refused.status}`, refused.status === 401);
+      const refused = await ask("/doctor", { headers });
+      const said = `${refused.status} ${refused.headers.get("www-authenticate")}`;
+      check(`doctor's report is refused 401 to ${authorization}, not ${said}`, said === `401 ${challenge}`);
+      await refused.arrayBuffer();
     }
-    const report = await health("/doctor", { headers: { Authorization: "Bearer operator-key" } });
+    const report = await health("/doctor", { headers: { Authorization: operator } });
     check(`doctor's report is answered to the operator, not ${report.status}`, report.status === 200 && report.type === "application/json");
     check("doctor's report is kept by no cache", report.cached === "no-store");
-    check(`doctor's report never prints the operator's key: ${report.body}`, !report.body.includes("operator-key"));
+    check(`doctor's report never prints the token's key: ${report.body}`, !report.body.includes(tokenKey));
     try {
       const read = JSON.parse(report.body);
       const checks = read.checks.map((one) => `${one.id} ${one.status}`).join(", ");
-      check(`doctor's report holds every check, not ${checks}`, read.status === "ok" && checks === "d1.reachable ok, operator.key ok");
+      check(`doctor's report holds every check, not ${checks}`, read.status === "ok" && checks === "d1.reachable ok, token.key ok");
     } catch (error) {
       check(`doctor's report is JSON: ${error}`, false);
     }
+
+    // Who a bearer token is of, admitted before the handler runs.
+    answer = await ask("/whoami", { headers: { Authorization: operator } });
+    check("a handler takes the bearer token its request was admitted with", (await answer.text()) === "operator");
+
+    // A session begun at a sign-in, kept in D1, found by its cookie, and
+    // refused once its lifetime is up, however much it is used.
+    answer = await ask("/sign-in/ada", { method: "POST" });
+    const cookie = (answer.headers.get("set-cookie") ?? "").split(";")[0];
+    check(`a sign-in sets the session's cookie, not ${cookie}`, answer.status === 200 && cookie.startsWith("__Host-session="));
+    await answer.arrayBuffer();
+    answer = await ask("/me", { headers: { Cookie: cookie } });
+    check("a handler takes the session its request was admitted with", (await answer.text()) === "ada");
+    answer = await ask("/me");
+    check(`a request with no session is refused 401, not ${answer.status}`, answer.status === 401);
+    await answer.arrayBuffer();
+    await sleep((sessionSeconds + 1) * 1000);
+    answer = await ask("/me", { headers: { Cookie: cookie } });
+    check(`a session past its lifetime is refused 401, not ${answer.status}`, answer.status === 401);
+    await answer.arrayBuffer();
 
     // The suite of the files port, over the R2 bucket bound as FILES.
     answer = await ask("/files");
@@ -266,6 +317,19 @@ try {
       socket.close(1000, "done");
     }
     await events.cancel();
+
+    // A room whose socket the connections open to a bearer token alone,
+    // which the application admitted beside its request.
+    answer = await ask("/rooms/private/socket", { headers: { Upgrade: "websocket" } });
+    const challenged = `${answer.status} ${answer.headers.get("www-authenticate")}`;
+    check(`a private room's socket is refused 401 with no token, not ${challenged}`, challenged === "401 Bearer");
+    await answer.arrayBuffer();
+    const admitted = await ask("/rooms/private/socket", { headers: { Upgrade: "websocket", Authorization: operator } });
+    check(`a private room's socket opens to the operator's token, not ${admitted.status}`, admitted.status === 101 && admitted.webSocket);
+    if (admitted.webSocket) {
+      admitted.webSocket.accept();
+      admitted.webSocket.close(1000, "done");
+    }
   } finally {
     await worker.dispose();
   }

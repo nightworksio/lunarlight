@@ -4,8 +4,10 @@
 //! queue whose messages are done, tried again and set aside, a workflow
 //! whose steps Cloudflare's Workflows record, a stream of events and a
 //! WebSocket held in the isolate, the same stream answered in a Durable
-//! Object, a room of sockets and streams held there, and its health:
-//! liveness, readiness over D1, and doctor's report past an operator's key.
+//! Object, a room of sockets and streams held there, a private room whose
+//! socket opens to a bearer token alone, a session kept in D1, and its
+//! health: liveness, readiness over D1, and doctor's report past an
+//! operator's bearer token.
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod worker {
@@ -16,13 +18,17 @@ mod worker {
     use http::StatusCode;
     use http::request::Parts;
     use jiff::tz::TimeZone;
-    use lunarlight_http::{Authorization, Headers, Listening};
+    use lunarlight_clock::SystemClock;
+    use lunarlight_crypto::SharedKey;
+    use lunarlight_crypto_rustcrypto::RustCrypto;
+    use lunarlight_http::Listening;
     use lunarlight_json::{New, Node, Step};
     use lunarlight_moth::doctor::{Check, Finding};
     use lunarlight_moth::{
-        App, EventStream, Events, Extract, Fired, Health, Held, Incoming, Limits, Path, Refusal,
-        RouteError, Text, Upgrade, Upgraded,
+        App, EventStream, Events, Fired, Health, Held, Limits, Path, Refusal, Response, RouteError,
+        Text, Upgrade, Upgraded,
     };
+    use lunarlight_moth_auth::{AppAuth, Bearer, Bearers, Session, Sessions};
     use lunarlight_moth_queue::{
         AppQueues, Consumer, Failure, Message, MessageId, Queue, QueueName, Received, Tries, Unfit,
     };
@@ -37,20 +43,21 @@ mod worker {
         self as workflow, AppWorkflows, Attempt, Flow, InstanceId, Started, Steps, Stop, Workflow,
         WorkflowName, Workflows,
     };
-    use lunarlight_rand::Undrawn;
+    use lunarlight_rand::{SystemRandom, Undrawn};
     use lunarlight_schedule::{Cron, Schedule};
-    use lunarlight_secret::{Secret, SecretText};
+    use lunarlight_secret::SecretText;
     use lunarlight_socket::{Received as Heard, WebSocket as _};
     use lunarlight_sse::Frame;
-    use lunarlight_store::{Answer, Sql, Statement, StoreError, Value};
+    use lunarlight_store::{Answer, Sql, SqlKv, Statement, StoreError, Value};
     use lunarlight_testkit::conformance::files_conformance;
     use lunarlight_testkit::hosted::said;
+    use lunarlight_token::Keys;
     use send_wrapper::SendWrapper;
 
     /// What the handlers use: the D1 database, the queue it sends to, the
     /// database of the Durable Object `kept`, the workflow of orders with
     /// the Workflow its instances run in, the files of an R2 bucket, and
-    /// the key an operator reads doctor's report with.
+    /// the sessions it begins, kept in D1.
     struct Notes {
         db: Arc<D1>,
         files: R2Files,
@@ -58,7 +65,8 @@ mod worker {
         kept: Reached,
         orders: Flow<String>,
         flows: WorkersWorkflows,
-        operator: Secret<String>,
+        sessions: Sessions,
+        kv: SessionKv,
     }
 
     /// A word on a queue.
@@ -226,39 +234,48 @@ mod worker {
         }
     }
 
-    /// That the operator's key is set, which doctor's report alone says,
-    /// and never the key.
-    struct OperatorKey;
+    /// That the key bearer tokens are signed with is set, which doctor's
+    /// report alone says, and never the key.
+    struct TokenKey;
 
-    impl Check for OperatorKey {
+    impl Check for TokenKey {
         fn id(&self) -> &'static str {
-            "operator.key"
+            "token.key"
         }
 
         fn title(&self) -> &'static str {
-            "The operator's key"
+            "The key of bearer tokens"
         }
 
         fn run(&self) -> impl Future<Output = Finding> + Send {
-            std::future::ready(Finding::ok("The key is set.").withheld("OPERATOR_KEY"))
+            std::future::ready(Finding::ok("The key is set.").withheld("TOKEN_KEY"))
         }
     }
 
-    /// An operator: a request whose bearer token is the Worker's secret
-    /// `OPERATOR_KEY`, compared in time that says nothing of it, and `401`
-    /// for any other.
-    struct Operator;
+    /// A session begun for the subject the path names, as a sign-in that
+    /// proved who they are begins one, and the cookie that carries it.
+    async fn sign_in(notes: Arc<Notes>, path: Path) -> Result<Response, Refusal> {
+        let subject: String = path.parse("subject")?;
+        let (kv, headers) = (&*notes.kv, http::HeaderMap::new());
+        let random = SystemRandom;
+        let started = notes
+            .sessions
+            .start(kv, &random, &SystemClock, &headers, &subject)
+            .await
+            .map_err(Refusal::from)?;
+        let mut response = Response::new(subject.into_bytes());
+        started.set(&mut response).map_err(Refusal::from)?;
+        Ok(response)
+    }
 
-    impl Extract<Notes> for Operator {
-        type Refused = StatusCode;
+    /// Whose session the request carries.
+    async fn me(session: Session) -> String {
+        session.subject().to_owned()
+    }
 
-        fn extract(incoming: &Incoming, notes: &Arc<Notes>) -> Result<Self, StatusCode> {
-            let presented = Authorization::read(&Headers::from(incoming.headers()));
-            match presented.as_ref().and_then(Authorization::bearer) {
-                Some(token) if notes.operator.matches(token.expose().as_bytes()) => Ok(Self),
-                _ => Err(StatusCode::UNAUTHORIZED),
-            }
-        }
+    /// Whose bearer token the request carries.
+    async fn whoami(bearer: Bearer) -> String {
+        bearer.subject().unwrap_or_default().to_owned()
     }
 
     /// The suite of the files port, run over the R2 bucket: what failed of
@@ -406,6 +423,17 @@ mod worker {
             }
         }
 
+        /// The room `private` opens its socket to a bearer token alone,
+        /// which the application admitted beside the request.
+        fn admits(&self, head: &Parts) -> Result<(), Refusal> {
+            if room_of(head).as_deref() != Some("private") {
+                return Ok(());
+            }
+            Bearer::admitted(&head.extensions)
+                .map(drop)
+                .map_err(Refusal::from)
+        }
+
         fn said<'a>(&'a self, object: &'a Object, socket: Socket, said: Said) -> Handled<'a> {
             Box::pin(async move {
                 let Said::Text(text) = said else {
@@ -434,14 +462,47 @@ mod worker {
     }
 
     /// `app`, answering its liveness, its readiness over `db`, and doctor's
-    /// report to its operator.
+    /// report to a bearer token of its operator's.
     fn checked(app: App<Notes>, db: &Arc<D1>) -> Result<App<Notes>, RouteError> {
         let health = Health::new("moth worker doctor")
             .ready(D1Answers(Arc::clone(db)))
-            .reported(OperatorKey);
+            .reported(TokenKey);
         app.liveness("/livez")?
             .readiness("/readyz", &health)?
-            .doctor::<Operator>("/doctor", &health)
+            .doctor::<Bearer>("/doctor", &health)
+    }
+
+    /// The store sessions are kept in, in `db`.
+    type SessionKv = Arc<SqlKv<Arc<D1>>>;
+
+    /// How the Worker's bearer tokens and sessions are checked: tokens
+    /// made for an operator under its secret `TOKEN_KEY`, and sessions
+    /// kept in `db` as long as its variable `SESSION_SECONDS` says, at
+    /// most.
+    fn signing(env: &Env, db: &Arc<D1>) -> Result<(Bearers, Sessions, SessionKv), Box<dyn Error>> {
+        let key = SharedKey::from_text(&env.secret("TOKEN_KEY")?)?;
+        let bearers = Bearers::new(Keys::new().hmac("ops-1", key)?, "operator");
+        let lasting = Duration::from_secs(env.var("SESSION_SECONDS")?.parse()?);
+        let kv = Arc::new(SqlKv::new(Arc::clone(db), "sessions"));
+        Ok((bearers, Sessions::new().absolute(lasting), kv))
+    }
+
+    /// `app`, admitting each request's bearer token and its session, kept
+    /// in `kv`, whose table it lays out as it starts, and its routes that
+    /// begin a session and read who is signed in.
+    fn signed_in(
+        app: App<Notes>,
+        bearers: Bearers,
+        sessions: Sessions,
+        kv: &SessionKv,
+    ) -> Result<App<Notes>, RouteError> {
+        let laid = Arc::clone(kv);
+        app.bearers(bearers, RustCrypto::new(Undrawn), SystemClock)
+            .sessions(sessions, Arc::clone(kv), SystemClock)
+            .starting("sessions", async move { laid.lay_out().await })
+            .post("/sign-in/{subject}", sign_in)?
+            .get("/me", me)?
+            .get("/whoami", whoami)
     }
 
     fn build(env: &Env) -> Result<Worker<Notes, Held>, Box<dyn Error>> {
@@ -449,6 +510,7 @@ mod worker {
         let queue = QueueName::new("work")?;
         let dead = QueueName::new("dead")?;
         let orders_flow = Flow::new(WorkflowName::new("orders")?);
+        let (bearers, sessions, kv) = signing(env, &db)?;
         let context = Notes {
             db: Arc::clone(&db),
             files: env.r2("FILES")?,
@@ -456,7 +518,8 @@ mod worker {
             kept: env.object_sql("HELD", "kept")?,
             orders: orders_flow.clone(),
             flows: env.workflows("FLOWS")?,
-            operator: env.secret("OPERATOR_KEY")?,
+            sessions: sessions.clone(),
+            kv: Arc::clone(&kv),
         };
         let tables = Arc::clone(&db);
         let made = async move {
@@ -509,7 +572,7 @@ mod worker {
             ..Tries::STANDARD
         };
         let every_five = Schedule::new(Cron::parse("*/5 * * * *")?, TimeZone::UTC);
-        let app = checked(App::new(context), &db)?
+        let app = checked(signed_in(App::new(context), bearers, sessions, &kv)?, &db)?
             .log(Console)
             .listening(Listening::here(env.var("PORT")?.parse()?))
             .limits(Limits::new().body(16))

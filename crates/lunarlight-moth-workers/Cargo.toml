@@ -78,6 +78,12 @@ worker.workspace = true
 jiff.workspace = true
 # The example's health: liveness, readiness over D1 and doctor's report.
 lunarlight-moth = { workspace = true, features = ["health"] }
+# The example's bearer tokens and sessions: doctor's report and a private
+# room past an operator's token, checked in HMAC, and a session kept in D1.
+lunarlight-crypto.workspace = true
+lunarlight-crypto-rustcrypto.workspace = true
+lunarlight-moth-auth.workspace = true
+lunarlight-token.workspace = true
 # The tests' messages, written as JSON and read back.
 lunarlight-json.workspace = true
 lunarlight-schedule.workspace = true
