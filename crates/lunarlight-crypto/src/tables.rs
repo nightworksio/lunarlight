@@ -5,8 +5,9 @@
 //! refuses; the length of an ML-DSA key of each parameter set, and the
 //! largest DER tag number read, so that every reader takes the same keys
 //! and the same tags; and the lengths, the defaults and the bounds of a
-//! password's hash, so that every implementation makes and reads the same
-//! hashes; the dates and the common name a certificate is made with, so
+//! password's hash and the floor of cost one is made at, so that every
+//! implementation makes and reads the same hashes; the dates and the
+//! common name a certificate is made with, so
 //! that every implementation makes the same certificates; and the PKCS#8 a
 //! key's seed or scalar is written into for a host to import, in hex, so
 //! that every implementation hands a host the same bytes.
@@ -16,8 +17,9 @@ use serde_json::json;
 
 use crate::der::MOST_TAG_NUMBER;
 use crate::password::{
-    FEWEST_HASH_BYTES, FEWEST_SALT_BYTES, Hashing, MOST_BCRYPT_BYTES, MOST_HASH_BYTES,
-    MOST_SALT_BYTES, MOST_WRITTEN_BYTES,
+    FEWEST_HASH_BYTES, FEWEST_SALT_BYTES, FLOOR_ARGON2_WORK, FLOOR_BCRYPT_COST,
+    FLOOR_QT_ITERATIONS, Hashing, MOST_BCRYPT_BYTES, MOST_HASH_BYTES, MOST_SALT_BYTES,
+    MOST_WRITTEN_BYTES,
 };
 use crate::vapid::{LIFETIME, MOST_AUDIENCE_BYTES, MOST_LIFETIME, MOST_SUBJECT_BYTES};
 use crate::x509::{FIRST_SECOND, LAST_SECOND, MOST_COMMON_NAME};
@@ -49,6 +51,11 @@ fn password() -> serde_json::Value {
         "bcrypt_cost": parameters(Hashing::BCRYPT),
         "fewest_hash_bytes": FEWEST_HASH_BYTES,
         "fewest_salt_bytes": FEWEST_SALT_BYTES,
+        "floor": {
+            "argon2id_work": FLOOR_ARGON2_WORK,
+            "bcrypt_cost": FLOOR_BCRYPT_COST,
+            "qt_iterations": FLOOR_QT_ITERATIONS,
+        },
         "limits": {
             "cost": limits.most_cost(),
             "lanes": limits.most_lanes(),

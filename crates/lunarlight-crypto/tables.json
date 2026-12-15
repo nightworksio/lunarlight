@@ -21,6 +21,11 @@
     "bcrypt_cost": 10,
     "fewest_hash_bytes": 16,
     "fewest_salt_bytes": 8,
+    "floor": {
+      "argon2id_work": 35840,
+      "bcrypt_cost": 10,
+      "qt_iterations": 10000
+    },
     "limits": {
       "cost": 16,
       "lanes": 16,

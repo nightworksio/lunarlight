@@ -135,8 +135,10 @@
 //!   Argon2id in the PHC string format, bcrypt in its modular crypt form,
 //!   and PBKDF2-SHA512 in Qt's, each read within bounds and written back
 //!   byte for byte, and made and checked behind the `password` feature. A
-//!   password's hash has one answer for its salt and its cost, as a hash
-//!   has, so it is computed here too.
+//!   hash is made at no less than a floor of cost, OWASP's least, unless
+//!   the caller asks for less by name, and a hash that is read is not held
+//!   to it. A password's hash has one answer for its salt and its cost, as
+//!   a hash has, so it is computed here too.
 //!
 //! Every reader is bounded: a key is read from at most [`MOST_KEY_BYTES`]
 //! of DER or [`MOST_TEXT_BYTES`] of text,

@@ -32,6 +32,16 @@
 //!   gives [`PasswordHash::read_within`], [`QT_ITERATIONS`] where it gives
 //!   none, which is the count such a program checks with.
 //!
+//! A hash that is made is held to a floor of cost, below which a guess is
+//! cheap enough to try every common password: Argon2id of
+//! [`FLOOR_ARGON2_WORK`] KiB-passes, OWASP's lowest setting of 7 MiB and
+//! five passes, bcrypt at [`FLOOR_BCRYPT_COST`], and Qt's form at
+//! [`FLOOR_QT_ITERATIONS`]. A hash below it is made only where the caller
+//! says so by name, with `Hashing::below_floor`, for a test or to match a
+//! system whose hashes are cheaper. A hash that is read is not held to the
+//! floor: a password set long ago still checks, and
+//! [`Hashing::meets_floor`] tells the caller to make it again.
+//!
 //! A hash is no password, but whoever holds it can guess against it with
 //! no one watching, so it is kept as a secret: [`PasswordHash`] shows its
 //! form and its cost and never its bytes, and its written form leaves it
@@ -161,6 +171,42 @@ impl Hashing {
         }
     }
 
+    /// Whether a hash made this way costs at least the floor:
+    /// [`FLOOR_ARGON2_WORK`] KiB-passes of Argon2id, bcrypt at
+    /// [`FLOOR_BCRYPT_COST`], or Qt's form at [`FLOOR_QT_ITERATIONS`].
+    ///
+    /// A hash that is read is not held to the floor, so that a password set
+    /// long ago still checks; a caller that asks this of
+    /// [`PasswordHash::hashing`] after the password checks knows to make
+    /// the hash again at today's cost.
+    #[must_use]
+    pub fn meets_floor(self) -> bool {
+        match self {
+            Self::Argon2id { memory, passes, .. } => {
+                u64::from(memory).saturating_mul(u64::from(passes)) >= FLOOR_ARGON2_WORK
+            }
+            Self::Bcrypt { cost } => cost >= FLOOR_BCRYPT_COST,
+            Self::QtPbkdf2Sha512 { iterations } => iterations >= FLOOR_QT_ITERATIONS,
+        }
+    }
+
+    /// The same way of hashing, made even where it costs less than the
+    /// floor ([`FLOOR_ARGON2_WORK`], [`FLOOR_BCRYPT_COST`] and
+    /// [`FLOOR_QT_ITERATIONS`]).
+    ///
+    /// It is for a test, which makes hashes by the hundred, and for a
+    /// program that writes hashes another system checks at a lower cost it
+    /// cannot change. A hash made so is as cheap to guess against as its
+    /// cost says.
+    #[cfg(feature = "password")]
+    #[must_use]
+    pub const fn below_floor(self) -> Making {
+        Making {
+            hashing: self,
+            floored: false,
+        }
+    }
+
     /// Whether a hash is made with its parameters at all.
     fn valid(self) -> bool {
         match self {
@@ -199,6 +245,59 @@ const MOST_LANES: u32 = 0x00FF_FFFF;
 const FEWEST_COST: u32 = 4;
 /// See [`FEWEST_COST`].
 const MOST_COST: u32 = 31;
+
+/// The least work of an Argon2id hash that is made, its memory in KiB times
+/// its passes: OWASP's lowest setting, 7 MiB (7,168 KiB) and five passes,
+/// and each of the others it lists, more memory for fewer passes.
+pub const FLOOR_ARGON2_WORK: u64 = 35_840;
+
+/// The least cost of a bcrypt hash that is made, the one OWASP gives and
+/// most programs make it at.
+pub const FLOOR_BCRYPT_COST: u32 = 10;
+
+/// The fewest iterations of a Qt hash that is made, a tenth of the
+/// [`QT_ITERATIONS`] such a program checks with by default.
+pub const FLOOR_QT_ITERATIONS: u32 = 10_000;
+
+/// How a hash is made: a [`Hashing`], held to the floor of cost unless
+/// [`Hashing::below_floor`] says otherwise.
+///
+/// A [`Hashing`] is a `Making` held to the floor, so a caller hands either
+/// to [`PasswordHash::make`] and [`PasswordHash::salted`].
+#[cfg(feature = "password")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Making {
+    /// How the hash is made.
+    hashing: Hashing,
+    /// Whether it is refused below the floor.
+    floored: bool,
+}
+
+#[cfg(feature = "password")]
+impl Making {
+    /// How the hash is made.
+    #[must_use]
+    pub const fn hashing(self) -> Hashing {
+        self.hashing
+    }
+
+    /// Whether it is refused where it costs less than the floor.
+    #[must_use]
+    pub const fn floored(self) -> bool {
+        self.floored
+    }
+}
+
+/// `hashing`, held to the floor.
+#[cfg(feature = "password")]
+impl From<Hashing> for Making {
+    fn from(hashing: Hashing) -> Self {
+        Self {
+            hashing,
+            floored: true,
+        }
+    }
+}
 
 /// The bounds a hash is read within.
 ///
@@ -309,6 +408,10 @@ pub enum PasswordError {
     /// 31, no iterations, or a salt or a hash of a length the form does not
     /// take.
     Invalid,
+    /// The hash would cost less than the floor ([`FLOOR_ARGON2_WORK`],
+    /// [`FLOOR_BCRYPT_COST`] or [`FLOOR_QT_ITERATIONS`]), and the caller did
+    /// not make it with `Hashing::below_floor`.
+    BelowFloor,
     /// The password is longer than the [`MOST_BCRYPT_BYTES`] bcrypt reads.
     TooLong,
     /// The password holds a NUL, where bcrypt stops reading it.
@@ -327,6 +430,7 @@ impl PasswordError {
             Self::Unsupported => "unsupported",
             Self::TooCostly => "too_costly",
             Self::Invalid => "invalid",
+            Self::BelowFloor => "below_floor",
             Self::TooLong => "too_long",
             Self::NulByte => "nul_byte",
             Self::Unsalted => "unsalted",
@@ -343,6 +447,9 @@ impl fmt::Display for PasswordError {
             }
             Self::TooCostly => "the hash costs more to check than is allowed here",
             Self::Invalid => "no hash is made with these parameters or this salt",
+            Self::BelowFloor => {
+                "the hash would cost less than the floor: Argon2id of 35840 KiB times its passes, such as 7 MiB and five passes, bcrypt at cost 10, or Qt's form at 10000 iterations"
+            }
             Self::TooLong => "the password is longer than the 72 bytes bcrypt reads",
             Self::NulByte => "the password holds a NUL, where bcrypt stops reading",
             Self::Unsalted => "no random bytes could be drawn for the salt",

@@ -167,6 +167,7 @@ fn each_hashing_and_each_refusal_has_its_name() {
         (PasswordError::Unsupported, "unsupported"),
         (PasswordError::TooCostly, "too_costly"),
         (PasswordError::Invalid, "invalid"),
+        (PasswordError::BelowFloor, "below_floor"),
         (PasswordError::TooLong, "too_long"),
         (PasswordError::NulByte, "nul_byte"),
         (PasswordError::Unsalted, "unsalted"),
@@ -215,14 +216,14 @@ mod made {
             (Hashing::QtPbkdf2Sha512 { iterations: 1 }, QT),
         ];
         for (hashing, written) in cases {
-            let made = PasswordHash::salted(hashing, &password(), &salt).unwrap();
+            let made = PasswordHash::salted(hashing.below_floor(), &password(), &salt).unwrap();
             assert_eq!(made.written().expose(), written);
         }
     }
 
     #[test]
     fn a_hash_is_salted_with_what_the_source_draws_and_none_without_it() {
-        let hashing = Hashing::QtPbkdf2Sha512 { iterations: 1 };
+        let hashing = Hashing::QtPbkdf2Sha512 { iterations: 1 }.below_floor();
         let drawn = FakeRandom::of((0..16).collect::<Vec<u8>>());
         let made = PasswordHash::make(hashing, &password(), &drawn).unwrap();
         assert_eq!(made.written().expose(), QT);
@@ -272,6 +273,110 @@ mod made {
                 Err(PasswordError::Invalid),
                 "{hashing:?} with {salt}"
             );
+        }
+    }
+
+    #[test]
+    fn a_hash_is_made_at_the_floor_and_refused_below_it() {
+        let salt = [0; SALT_LENGTH];
+        let at = Hashing::QtPbkdf2Sha512 {
+            iterations: FLOOR_QT_ITERATIONS,
+        };
+        assert!(PasswordHash::salted(at, &password(), &salt).is_ok());
+        let below = [
+            Hashing::Argon2id {
+                memory: 7_167,
+                passes: 5,
+                lanes: 1,
+            },
+            Hashing::Bcrypt {
+                cost: FLOOR_BCRYPT_COST - 1,
+            },
+            Hashing::QtPbkdf2Sha512 {
+                iterations: FLOOR_QT_ITERATIONS - 1,
+            },
+        ];
+        for hashing in below {
+            assert_eq!(
+                PasswordHash::salted(hashing, &password(), &salt),
+                Err(PasswordError::BelowFloor),
+                "{hashing:?}"
+            );
+            assert_eq!(
+                PasswordHash::make(hashing, &password(), &FakeRandom::of(vec![0; 16])),
+                Err(PasswordError::BelowFloor),
+                "{hashing:?}"
+            );
+        }
+        let cheap = Hashing::QtPbkdf2Sha512 { iterations: 1 };
+        assert!(PasswordHash::salted(cheap.below_floor(), &password(), &salt).is_ok());
+    }
+
+    #[test]
+    fn what_no_hash_is_made_with_is_refused_before_the_floor() {
+        let long = Secret::new("a".repeat(MOST_BCRYPT_BYTES + 1));
+        let bcrypt = Hashing::Bcrypt { cost: 4 };
+        assert_eq!(
+            PasswordHash::salted(bcrypt, &long, &[0; SALT_LENGTH]),
+            Err(PasswordError::TooLong)
+        );
+        assert_eq!(
+            PasswordHash::salted(bcrypt, &password(), &[0; 15]),
+            Err(PasswordError::Invalid)
+        );
+        assert_eq!(
+            PasswordHash::salted(
+                Hashing::Bcrypt { cost: 3 }.below_floor(),
+                &password(),
+                &[0; 16]
+            ),
+            Err(PasswordError::Invalid)
+        );
+    }
+
+    #[test]
+    fn the_floor_is_the_work_of_argon2id_the_cost_of_bcrypt_and_the_iterations_of_qt() {
+        let argon2id = |memory, passes| Hashing::Argon2id {
+            memory,
+            passes,
+            lanes: 1,
+        };
+        let cases = [
+            (argon2id(7_168, 5), true),
+            (argon2id(7_167, 5), false),
+            (argon2id(7_168, 4), false),
+            (argon2id(35_840, 1), true),
+            (argon2id(35_839, 1), false),
+            (argon2id(19_456, 2), true),
+            (argon2id(u32::MAX, u32::MAX), true),
+            (Hashing::BCRYPT, true),
+            (Hashing::Bcrypt { cost: 9 }, false),
+            (Hashing::Bcrypt { cost: 31 }, true),
+            (Hashing::QT_PBKDF2_SHA512, true),
+            (Hashing::QtPbkdf2Sha512 { iterations: 10_000 }, true),
+            (Hashing::QtPbkdf2Sha512 { iterations: 9_999 }, false),
+        ];
+        for (hashing, meets) in cases {
+            assert_eq!(hashing.meets_floor(), meets, "{hashing:?}");
+        }
+        assert!(Hashing::ARGON2ID.meets_floor());
+    }
+
+    #[test]
+    fn a_hashing_is_held_to_the_floor_unless_it_is_made_below_it() {
+        let making = Making::from(Hashing::BCRYPT);
+        assert!(making.floored());
+        assert_eq!(making.hashing(), Hashing::BCRYPT);
+        let below = Hashing::BCRYPT.below_floor();
+        assert!(!below.floored());
+        assert_eq!(below.hashing(), Hashing::BCRYPT);
+        let says = PasswordError::BelowFloor.to_string();
+        for floor in [
+            FLOOR_ARGON2_WORK.to_string(),
+            FLOOR_BCRYPT_COST.to_string(),
+            FLOOR_QT_ITERATIONS.to_string(),
+        ] {
+            assert!(says.contains(&floor), "{says}");
         }
     }
 }

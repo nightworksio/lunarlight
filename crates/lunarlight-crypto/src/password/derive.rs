@@ -9,7 +9,7 @@ use zeroize::Zeroizing;
 
 use super::{
     ARGON2_HASH_BYTES, BCRYPT_HASH_BYTES, FEWEST_SALT_BYTES, Hashing, MOST_BCRYPT_BYTES,
-    MOST_SALT_BYTES, PasswordError, PasswordHash, QT_HASH_BYTES, SALT_LENGTH,
+    MOST_SALT_BYTES, Making, PasswordError, PasswordHash, QT_HASH_BYTES, SALT_LENGTH,
 };
 
 /// The text bcrypt encrypts 64 times under the key it has set up,
@@ -24,15 +24,16 @@ const ORPHEAN: [u32; 6] = [
 ];
 
 impl PasswordHash {
-    /// `password` hashed as `hashing` says, salted with
-    /// [`SALT_LENGTH`] bytes drawn from `random`.
+    /// `password` hashed as `making` says, salted with
+    /// [`SALT_LENGTH`] bytes drawn from `random`: a [`Hashing`], held to
+    /// the floor of cost, or one made with [`Hashing::below_floor`].
     ///
     /// # Errors
     ///
     /// [`PasswordError::Unsalted`] where `random` has no bytes for the salt,
     /// and otherwise as [`PasswordHash::salted`].
     pub fn make(
-        hashing: Hashing,
+        making: impl Into<Making>,
         password: &Secret<String>,
         random: &impl Random,
     ) -> Result<Self, PasswordError> {
@@ -40,25 +41,29 @@ impl PasswordHash {
         random
             .fill(&mut salt)
             .map_err(|_| PasswordError::Unsalted)?;
-        Self::salted(hashing, password, &salt)
+        Self::salted(making, password, &salt)
     }
 
-    /// `password` hashed as `hashing` says with the `salt` given: the same
+    /// `password` hashed as `making` says with the `salt` given: the same
     /// hash every time, for a caller that keeps its own source of salt, and
     /// for a test.
     ///
     /// # Errors
     ///
-    /// [`PasswordError::Invalid`] where no hash is made with `hashing`'s
-    /// parameters, or with a salt of this length: bcrypt takes 16 bytes, and
-    /// the others 8 to 64. For bcrypt, [`PasswordError::TooLong`] where the
-    /// password is longer than the 72 bytes it reads, and
-    /// [`PasswordError::NulByte`] where it holds a NUL.
+    /// For bcrypt, [`PasswordError::TooLong`] where the password is longer
+    /// than the 72 bytes it reads, and [`PasswordError::NulByte`] where it
+    /// holds a NUL. [`PasswordError::Invalid`] where no hash is made with
+    /// the parameters, or with a salt of this length: bcrypt takes 16 bytes,
+    /// and the others 8 to 64. [`PasswordError::BelowFloor`] where the hash
+    /// would cost less than the floor and `making` holds it there. They are
+    /// asked in that order.
     pub fn salted(
-        hashing: Hashing,
+        making: impl Into<Making>,
         password: &Secret<String>,
         salt: &[u8],
     ) -> Result<Self, PasswordError> {
+        let making = making.into();
+        let hashing = making.hashing();
         let password = password.expose().as_bytes();
         let (salt_fits, length) = match hashing {
             Hashing::Argon2id { .. } => (salt_between(salt), ARGON2_HASH_BYTES),
@@ -75,6 +80,9 @@ impl PasswordHash {
         };
         if !hashing.valid() || !salt_fits {
             return Err(PasswordError::Invalid);
+        }
+        if making.floored() && !hashing.meets_floor() {
+            return Err(PasswordError::BelowFloor);
         }
         let hash = derived(hashing, password, salt, length).ok_or(PasswordError::Invalid)?;
         Ok(Self {

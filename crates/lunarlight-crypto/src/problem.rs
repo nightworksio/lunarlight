@@ -204,6 +204,10 @@ impl Explain for PasswordError {
                 "No hash is made with these parameters.",
                 "Give Argon2id at least 8 KiB a lane, one pass and one lane, bcrypt a cost of 4 to 31, and a salt of the length the form takes.",
             ),
+            Self::BelowFloor => (
+                "The hash would be cheap to guess against.",
+                "Make it at the floor or above: Argon2id of at least 7 MiB and five passes, or 19 MiB and two, bcrypt at cost 10 or more, or Qt's form at 10000 iterations or more. A test, or a system that checks cheaper hashes it cannot change, makes it with `below_floor`.",
+            ),
             Self::TooLong => (
                 "The password is longer than bcrypt reads.",
                 "Choose a password of at most 72 bytes, or a form that reads all of it, such as Argon2id.",
@@ -522,6 +526,7 @@ mod tests {
             (PasswordError::Unsupported, "version 19"),
             (PasswordError::TooCostly, "lower cost"),
             (PasswordError::Invalid, "a cost of 4 to 31"),
+            (PasswordError::BelowFloor, "bcrypt at cost 10 or more"),
             (PasswordError::TooLong, "at most 72 bytes"),
             (PasswordError::NulByte, "without a NUL"),
             (PasswordError::Unsalted, "source of random bytes"),
