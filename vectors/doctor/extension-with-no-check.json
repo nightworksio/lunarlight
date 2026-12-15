@@ -1,0 +1,19 @@
+{
+  "component": "doctor",
+  "case": "extension-with-no-check",
+  "input": {
+    "name": "acme doctor",
+    "checks": [],
+    "extension": "{}"
+  },
+  "expect": {
+    "ok": {
+      "code_quality": "[]",
+      "github": "",
+      "json": "{\"version\":1,\"name\":\"acme doctor\",\"status\":\"skip\",\"checks\":[],\"extension\":{}}",
+      "markdown": "## acme doctor: skip\n\n0 failed, 0 warned, 0 ok, 0 skipped\n",
+      "sarif": "{\"$schema\":\"https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json\",\"version\":\"2.1.0\",\"runs\":[{\"tool\":{\"driver\":{\"name\":\"acme doctor\",\"rules\":[]}},\"originalUriBaseIds\":{\"%SRCROOT%\":{\"description\":{\"text\":\"The root of what the doctor looks at, which every file is written from.\"}}},\"columnKind\":\"unicodeCodePoints\",\"results\":[],\"properties\":{\"extension\":{}}}]}",
+      "text": "[skip] acme doctor: 0 failed, 0 warned, 0 ok, 0 skipped\n"
+    }
+  }
+}
