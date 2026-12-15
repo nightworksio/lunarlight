@@ -31,6 +31,7 @@ import {
     HEADS,
     PLAIN,
     blobRequest,
+    branchNamed,
     checkedChange,
     committed,
     shaOf,
@@ -71,13 +72,16 @@ export class Orphaning implements Flow<Committed> {
     #entries: SentMembers[] = [];
 
     /**
-     * @throws {ForgeError} as `Repository.commitFiles` does, and `conflict` where `change` replaces
-     *   or removes a file, which a branch with no history holds none of
+     * @throws {ForgeError} as `Repository.commitFiles` does; `bad_name` where `branch` is no name
+     *   git gives a branch, as `git check-ref-format --branch` holds one, which GitHub would refuse
+     *   as it refuses a branch that is there; and `conflict` where `change` replaces or removes a
+     *   file, which a branch with no history holds none of
      *
      * @internal
      */
     constructor(repository: Repository, branch: string, change: Change) {
         checkedChange(branch, change);
+        branchNamed(branch);
         if (change.files().some(({ word }) => word !== 'create')) {
             throw new ForgeError('conflict');
         }
@@ -194,8 +198,10 @@ export class Orphaning implements Flow<Committed> {
  * repository is read first to know it holds none; in one that holds a commit, neither API makes a
  * branch with no history.
  *
- * @throws {ForgeError} as `Repository.commitFiles` does, and `conflict` where the change replaces
- *   or removes a file, which a branch with no history holds none of
+ * @throws {ForgeError} as `Repository.commitFiles` does; `bad_name` where `name` is no name git
+ *   gives a branch, as `git check-ref-format --branch` holds one, which GitHub would refuse as it
+ *   refuses a branch that is there; and `conflict` where the change replaces or removes a file,
+ *   which a branch with no history holds none of
  */
 export function createOrphanBranch(
     repository: Repository,

@@ -90,5 +90,14 @@ describe('a branch made with no history', () => {
         expect(kindOf(() => createOrphanBranch(repository, 'state', twice))).toBe('too_many');
         const bad = Change.new('m').create('a', '1').update('b', '2', new Revision(''));
         expect(kindOf(() => createOrphanBranch(repository, 'state', bad))).toBe('bad_name');
+        // GitHub refuses a name git gives no branch as it refuses a branch that is there, so it is
+        // refused before.
+        const one = Change.new('m').create('a', '1');
+        for (const name of ['state.lock', 'a..b', 'x~1', 'a b', 'a//b']) {
+            expect(
+                kindOf(() => createOrphanBranch(repository, name, one)),
+                name,
+            ).toBe('bad_name');
+        }
     });
 });
