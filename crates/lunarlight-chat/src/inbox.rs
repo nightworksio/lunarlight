@@ -69,6 +69,9 @@ const DISCORD_PONG: &str = "1";
 /// Discord's answer that says the app is working, to be edited once it has
 /// worked: a message the asker sees "thinking" until then.
 const DISCORD_DEFERRED: &str = "5";
+/// The name of the Gateway event that carries a Discord interaction
+/// (<https://discord.com/developers/docs/events/gateway-events#interaction-create>).
+const INTERACTION_CREATE: &str = "INTERACTION_CREATE";
 /// The flag of a Discord message the asker alone sees.
 const DISCORD_EPHEMERAL: &str = "64";
 
@@ -95,11 +98,6 @@ pub enum Vouched<'a> {
     /// A Teams bot's delivery, vouched for by the bearer token the Bot
     /// Framework issued, checked under its rules.
     Bot(&'a IdToken),
-    /// The data of a Discord `INTERACTION_CREATE` that the bot's own
-    /// Gateway session received, vouched for by the session its token
-    /// opened. Never a body posted to an endpoint, which Discord signs and
-    /// [`Vouched::Delivery`] vouches for.
-    Gateway,
 }
 
 /// Where an answer goes: a Slack command's response URL, a Discord
@@ -670,14 +668,14 @@ impl Inbox {
     ///
     /// Slack, Discord and Teams send one in each delivery; a Matrix
     /// transaction carries the commands of many events, and none where it
-    /// carries no command. A Discord interaction the bot's Gateway session
-    /// received is read as one posted is, [`Vouched::Gateway`].
+    /// carries no command. A Discord interaction the bot's own Gateway
+    /// session received is read by [`read_dispatch`](Self::read_dispatch).
     ///
     /// # Errors
     ///
     /// [`Kind::Unvouched`] where `vouched` is not for this service: a
-    /// delivery verified under another scheme, a Gateway's for a service
-    /// other than Discord, a token for a service other than Teams, one another issuer issued or one for another bot, or one
+    /// delivery verified under another scheme, a token for a service other
+    /// than Teams, one another issuer issued or one for another bot, or one
     /// that vouches for another service URL than the activity names, or
     /// one off the service's origin; [`Kind::Unread`]
     /// where the body is longer than [`MOST_DELIVERY_BYTES`], is not what
@@ -704,9 +702,6 @@ impl Inbox {
                     .map(|read| vec![read])
                     .ok_or_else(unread)
             }
-            (Taking::Discord { application }, Vouched::Gateway) => discord::read(application, body)
-                .map(|read| vec![read])
-                .ok_or_else(unread),
             (Taking::Matrix { prefix, own }, Vouched::Delivery(verified)) => {
                 if !checked_under(verified, &vendors::MATRIX_APPSERVICE) {
                     return Err(unvouched());
@@ -727,6 +722,33 @@ impl Inbox {
             }
             _ => Err(unvouched()),
         }
+    }
+
+    /// What a Discord `INTERACTION_CREATE` asks, which the bot's own
+    /// Gateway session received: `name`, the event's name, and `data`, the
+    /// JSON Discord wrote as its `d`, as `lunarlight-gateway`'s `Dispatch`
+    /// hands them over. The session its token opened vouches for it, so it
+    /// is read with no signature, and only by this call: a body posted to
+    /// an endpoint, which Discord signs, is read by [`read`](Self::read)
+    /// alone, so that no unsigned post is ever taken for a dispatch.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Unsupported`] for every service but Discord;
+    /// [`Kind::Unread`] where `name` is not `INTERACTION_CREATE`, or
+    /// `data` is not an interaction of the inbox's application, as
+    /// [`read`](Self::read) refuses one posted.
+    pub fn read_dispatch(&self, name: &str, data: &[u8]) -> Result<Vec<Interaction>, Error> {
+        let vendor = self.vendor();
+        let Taking::Discord { application } = &self.taking else {
+            return Err(Error::of(Kind::Unsupported, vendor));
+        };
+        if name != INTERACTION_CREATE {
+            return Err(Error::of(Kind::Unread, vendor));
+        }
+        discord::read(application, data)
+            .map(|read| vec![read])
+            .ok_or_else(|| Error::of(Kind::Unread, vendor))
     }
 
     /// The body the delivery that `read` was read from is answered with at

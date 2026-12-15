@@ -20,6 +20,6 @@
     }
   },
   "expect": {
-    "error": "unvouched"
+    "error": "unsupported"
   }
 }

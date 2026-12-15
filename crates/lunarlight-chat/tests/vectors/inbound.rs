@@ -10,7 +10,8 @@
 //! answer carries.
 //!
 //! A delivery may name `gateway`, `true` where the bot's own Discord
-//! Gateway session received it, and is then read with no signature.
+//! Gateway session received it, and is then read with no signature, as
+//! the data of an `INTERACTION_CREATE` dispatch.
 //!
 //! A member typing into a Discord option that completes is read as `{
 //! "kind": "completing", "name", "focused", "typed", "place", "user",
@@ -131,7 +132,7 @@ fn received(delivered: &Delivered) -> Result<(Inbox, Vec<Interaction>), Json> {
     let body = delivered.body.as_bytes();
     let verifier = RustCrypto::verifying().taking_rsa_from(openid::FEWEST_RSA_BITS);
     let read = if delivered.gateway {
-        inbox.read(Vouched::Gateway, body)
+        inbox.read_dispatch("INTERACTION_CREATE", body)
     } else if let Some(scheme) = inbox.scheme() {
         let keys: Keys = delivered
             .keys

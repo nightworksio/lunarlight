@@ -11,8 +11,9 @@
 //! a body nobody checked meets the reader. What a delivery asks is read,
 //! or refused for a reason; the answer it is given at once is written for
 //! what was read, and each is shown, with no stop. A delivery vouched for
-//! as another service's is refused as `unvouched`, whatever it says, and so
-//! is one vouched for by a Gateway session, but Discord's.
+//! as another service's is refused as `unvouched`, whatever it says; a
+//! Gateway's dispatch is read as a post is by Discord's inbox alone, and
+//! refused as `unsupported` by every other.
 //!
 //! A Matrix inbox reads the body as a sync's answer too, as the first
 //! sync's and as a later one's: the first gives no command, and both name
@@ -218,7 +219,7 @@ fuzz_target!(|body: &[u8]| {
             .map(|_| ())
             .map_err(|error| error.reason());
         assert_eq!(refused, Err(Kind::Unvouched), "{inbox:?}");
-        let gateway = inbox.read(Vouched::Gateway, body);
+        let gateway = inbox.read_dispatch("INTERACTION_CREATE", body);
         if inbox.vendor() == Vendor::Discord {
             let posted = inbox.read(own, body).map_err(|error| error.reason());
             assert_eq!(
@@ -230,7 +231,7 @@ fuzz_target!(|body: &[u8]| {
             );
         } else {
             let refused = gateway.map(|_| ()).map_err(|error| error.reason());
-            assert_eq!(refused, Err(Kind::Unvouched), "{inbox:?}");
+            assert_eq!(refused, Err(Kind::Unsupported), "{inbox:?}");
         }
         if inbox.vendor() == Vendor::Matrix {
             synced(inbox, body);

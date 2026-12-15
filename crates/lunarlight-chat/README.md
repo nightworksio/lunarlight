@@ -101,7 +101,8 @@ them:
   member they came from. A Discord member typing into an option that
   completes is answered with choices (`Inbox::completed`, or
   `Target::callback` for an interaction the bot's own Gateway session
-  received), a press of a Teams card may be refused with Teams' own
+  received, which `Inbox::read_dispatch` reads from its dispatch
+  alone), a press of a Teams card may be refused with Teams' own
   error (`Inbox::refusal`), and an answer may carry buttons
   (`Target::answer_with`). A Matrix room that no homeserver pushes
   from is read through the bot's own sync (`Target::sync`,
