@@ -1,0 +1,17 @@
+{
+  "component": "schema",
+  "case": "check/format/a-format-of-another-name-asserts-nothing",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"format\": \"colour\"}"
+      ]
+    ],
+    "value": "\"not one\"",
+    "formats": true
+  },
+  "expect": {
+    "ok": null
+  }
+}

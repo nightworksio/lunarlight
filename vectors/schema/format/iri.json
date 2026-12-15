@@ -1,0 +1,45 @@
+{
+  "component": "schema",
+  "case": "format/iri",
+  "input": {
+    "format": "iri",
+    "texts": [
+      "http://\u0192\u00f8\u00f8.\u00df\u00e5r/?\u2202\u00e9\u0153=\u03c0\u00eex#\u03c0\u00ee\u00fcx",
+      "http://\u0192\u00f8\u00f8.com/blah_(w\u00eek\u00efp\u00e9di\u00e5)_blah#\u00dfit\u00e9-1",
+      "http://\u27a1.ws/\u4a39",
+      "http://[2001:0db8:85a3:0000:0000:8a2e:0370:7334]",
+      "http://2001:0db8:85a3:0000:0000:8a2e:0370:7334",
+      "/abc",
+      "\\\\WINDOWS\\fil\u00eb\u00df\u00e5r\u00e9",
+      "\u00e2\u03c0\u03c0",
+      "http://example.com/?\ue000",
+      "http://example.com/\ue000",
+      "http://example.com/#\ue000",
+      "http://example.com/\ufdd0",
+      "http://example.com/\ud83d\ude00",
+      "http://example.com/\ud83f\udffe",
+      "http://example.com/?\udb80\udc00",
+      "http://example.com/\udb44\udc00"
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true,
+      false,
+      true,
+      true
+    ]
+  }
+}

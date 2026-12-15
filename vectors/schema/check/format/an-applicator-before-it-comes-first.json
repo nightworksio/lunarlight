@@ -1,0 +1,25 @@
+{
+  "component": "schema",
+  "case": "check/format/an-applicator-before-it-comes-first",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"format\": \"ipv4\", \"not\": {\"const\": \"x\"}}"
+      ]
+    ],
+    "value": "\"x\"",
+    "formats": true
+  },
+  "expect": {
+    "ok": {
+      "keyword": "not",
+      "document": "",
+      "at": "/not",
+      "span": [
+        0,
+        3
+      ]
+    }
+  }
+}

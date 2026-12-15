@@ -230,7 +230,7 @@ validator, and is written from the row.
 | `redact` | [`redact/README.md`](redact/README.md) | the key beside `rules`: `text`, `taken`, `value`, `nested`, `repeated`, `pieces`, `lines`, `spell`, `gate`, `alike` or `learned` |
 | `registry` | the head of `crates/lunarlight-registry/tests/vectors.rs` | the directory: `normalized/`, `package/`, `request/`, `versions/` or `namespace/` |
 | `schedule` | the head of `crates/lunarlight-schedule/tests/vectors.rs` | the directory: `cron/`, `fires/`, `quiet/`, `weekly/` or `instant/` |
-| `schema` | the head of `crates/lunarlight-schema/tests/vectors.rs` | the directory: `suite/`, `read/`, `check/`, `model/` or `compare/` |
+| `schema` | the head of `crates/lunarlight-schema/tests/vectors.rs` | the directory: `suite/`, `read/`, `check/`, `format/`, `model/` or `compare/` |
 | `secret` | the head of `crates/lunarlight-secret/tests/vectors.rs` | the directory: `setting/`, `withheld/`, `excerpt/`, `without-secrets/`, `redaction/` or `expired/` |
 | `shown` | the head of `crates/lunarlight-shown/tests/vectors.rs` | the directory: `value/` or `lines/` |
 | `signature` | the head of `crates/lunarlight-signature/tests/vectors.rs` | the directories: `message/base/`, `message/presented/`, `message/sign/`, `message/verify/`, `cavage/header/`, `cavage/presented/`, `cavage/sign/`, `cavage/verify/`, `cavage/digest/`, `digest/check/`, `digest/write/`, `multibase/decode/`, `multibase/encode/`, `proof/shown/`, `proof/unproved/`, `proof/sign/` or `proof/verify/` |

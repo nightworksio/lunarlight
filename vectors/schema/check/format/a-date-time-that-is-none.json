@@ -1,0 +1,25 @@
+{
+  "component": "schema",
+  "case": "check/format/a-date-time-that-is-none",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"type\": \"object\", \"properties\": {\"occurred\": {\"type\": \"string\", \"format\": \"date-time\"}}}"
+      ]
+    ],
+    "value": "{\"occurred\": \"yesterday\"}",
+    "formats": true
+  },
+  "expect": {
+    "ok": {
+      "keyword": "format",
+      "document": "",
+      "at": "/properties/occurred/format",
+      "span": [
+        13,
+        24
+      ]
+    }
+  }
+}

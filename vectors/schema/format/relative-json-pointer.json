@@ -1,0 +1,51 @@
+{
+  "component": "schema",
+  "case": "format/relative-json-pointer",
+  "input": {
+    "format": "relative-json-pointer",
+    "texts": [
+      "1",
+      "0/foo/bar",
+      "2/0/baz/1/zip",
+      "0#",
+      "/foo/bar",
+      "-1/foo/bar",
+      "+1/foo/bar",
+      "0##",
+      "01/a",
+      "01#",
+      "",
+      "120/foo/bar",
+      "0+1/a",
+      "1-1#",
+      "0+0",
+      "0-01",
+      "0+",
+      "0/a~2",
+      "#"
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  }
+}

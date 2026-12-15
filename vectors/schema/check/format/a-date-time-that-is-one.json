@@ -1,0 +1,17 @@
+{
+  "component": "schema",
+  "case": "check/format/a-date-time-that-is-one",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"properties\": {\"occurred\": {\"format\": \"date-time\"}}}"
+      ]
+    ],
+    "value": "{\"occurred\": \"2026-12-15T09:30:00Z\"}",
+    "formats": true
+  },
+  "expect": {
+    "ok": null
+  }
+}

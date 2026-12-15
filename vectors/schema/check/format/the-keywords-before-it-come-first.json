@@ -1,0 +1,25 @@
+{
+  "component": "schema",
+  "case": "check/format/the-keywords-before-it-come-first",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"format\": \"email\", \"maxLength\": 3}"
+      ]
+    ],
+    "value": "\"not an email\"",
+    "formats": true
+  },
+  "expect": {
+    "ok": {
+      "keyword": "maxLength",
+      "document": "",
+      "at": "/maxLength",
+      "span": [
+        0,
+        14
+      ]
+    }
+  }
+}

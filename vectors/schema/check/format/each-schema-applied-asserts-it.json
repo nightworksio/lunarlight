@@ -1,0 +1,25 @@
+{
+  "component": "schema",
+  "case": "check/format/each-schema-applied-asserts-it",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"allOf\": [{\"format\": \"uuid\"}], \"format\": \"ipv4\"}"
+      ]
+    ],
+    "value": "\"10.0.0.1\"",
+    "formats": true
+  },
+  "expect": {
+    "ok": {
+      "keyword": "format",
+      "document": "",
+      "at": "/allOf/0/format",
+      "span": [
+        0,
+        10
+      ]
+    }
+  }
+}

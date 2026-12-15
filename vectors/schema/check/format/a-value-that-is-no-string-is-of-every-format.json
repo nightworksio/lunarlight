@@ -1,0 +1,17 @@
+{
+  "component": "schema",
+  "case": "check/format/a-value-that-is-no-string-is-of-every-format",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"format\": \"email\"}"
+      ]
+    ],
+    "value": "12",
+    "formats": true
+  },
+  "expect": {
+    "ok": null
+  }
+}

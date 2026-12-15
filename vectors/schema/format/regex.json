@@ -1,0 +1,27 @@
+{
+  "component": "schema",
+  "case": "format/regex",
+  "input": {
+    "format": "regex",
+    "texts": [
+      "([abc])+\\s+$",
+      "^(abc]",
+      "[a-z]+",
+      "a{2,1}",
+      "(?=a)",
+      "\\p{L}",
+      ""
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true
+    ]
+  }
+}

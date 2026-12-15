@@ -1,0 +1,41 @@
+{
+  "component": "schema",
+  "case": "format/ipv4",
+  "input": {
+    "format": "ipv4",
+    "texts": [
+      "192.168.0.1",
+      "127.0.0.0.1",
+      "256.256.256.256",
+      "127.0",
+      "0x7f000001",
+      "2130706433",
+      "087.10.0.1",
+      "87.10.0.1",
+      "0.0.0.0",
+      "1.2.3.4.",
+      "192.168.0.0/24",
+      "1\u09e8.0.0.1",
+      "::1",
+      ""
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  }
+}

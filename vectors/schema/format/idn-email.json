@@ -1,0 +1,35 @@
+{
+  "component": "schema",
+  "case": "format/idn-email",
+  "input": {
+    "format": "idn-email",
+    "texts": [
+      "\uc2e4\ub840@\uc2e4\ub840.\ud14c\uc2a4\ud2b8",
+      "2962",
+      "joe.bloggs@example.com",
+      "j\u00f6e@example.com",
+      "joe@ex\u00e4mple.com",
+      "joe@ex\u00c4mple.com",
+      "\"j\u00f6e b\"@example.com",
+      "joe@\u0628\u0660.example",
+      "joe@\u0628\u0660\u06f0.example",
+      "joe@1abc.\u05d0\u05d1",
+      "te..st@example.com"
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false,
+      true,
+      true,
+      true,
+      false,
+      true,
+      true,
+      false,
+      false,
+      false
+    ]
+  }
+}

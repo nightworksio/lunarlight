@@ -1,0 +1,39 @@
+{
+  "component": "schema",
+  "case": "format/uri-reference",
+  "input": {
+    "format": "uri-reference",
+    "texts": [
+      "http://foo.bar/?baz=qux#quux",
+      "//foo.bar/?baz=qux#quux",
+      "/abc",
+      "abc",
+      "\\\\WINDOWS\\fileshare",
+      "#fragment",
+      "#frag\\ment",
+      "",
+      ":abc",
+      "a/b:c",
+      "?q",
+      "./a:b",
+      "1a:b"
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      true,
+      true,
+      true,
+      false,
+      true,
+      false,
+      true,
+      false,
+      true,
+      true,
+      true,
+      false
+    ]
+  }
+}
