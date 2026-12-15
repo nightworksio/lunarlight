@@ -1,0 +1,250 @@
+use lunarlight_testkit::exchange::{driven, response};
+
+use super::*;
+use crate::api::{Api, Limits};
+use crate::release::Release;
+use crate::testing::github;
+
+fn released(tags: &[&str]) -> String {
+    let releases: Vec<String> = tags
+        .iter()
+        .map(|tag| format!(r#"{{"tag_name":"{tag}","html_url":"https://example/{tag}"}}"#))
+        .collect();
+    format!("[{}]", releases.join(","))
+}
+
+fn etag(tag: &str) -> Validators {
+    Validators::given(Some(tag), None)
+}
+
+fn page(tag: &str, body: String) -> Response {
+    response(200, &[("ETag", tag)], body)
+}
+
+fn unchanged() -> Response {
+    response(304, &[], "")
+}
+
+/// What `relisting` finds over `answers`, written as the tags of what it
+/// lists, and each request it asked: its URL and its `If-None-Match`.
+fn read(
+    mut relisting: Relisting<Release>,
+    answers: Vec<Response>,
+) -> (
+    Result<Option<Relisted<String>>, Error>,
+    Vec<(String, Option<String>)>,
+) {
+    let ran = driven(&mut relisting, &mut answers.into_iter());
+    let asked = ran
+        .sent
+        .iter()
+        .map(|request| {
+            let condition = request.headers.get("If-None-Match");
+            (
+                request.url.expose().to_string(),
+                condition.map(|value| value.expose().to_string()),
+            )
+        })
+        .collect();
+    let Some(came) = ran.came else {
+        panic!("the relisting asked for more pages than were given: {asked:?}");
+    };
+    let found = came.map(|found| {
+        found.map(|relisted| match relisted {
+            Relisted::Unchanged => Relisted::Unchanged,
+            Relisted::Listed { listed, validators } => {
+                let whole = listed.whole();
+                let tags = listed
+                    .into_items()
+                    .iter()
+                    .map(|release| release.tag().to_owned())
+                    .collect();
+                Relisted::Listed {
+                    listed: Listed::new(tags, whole),
+                    validators,
+                }
+            }
+        })
+    });
+    (found, asked)
+}
+
+const FIRST: &str = "https://api.github.com/repos/a/b/releases?per_page=2";
+
+fn at(number: usize) -> String {
+    format!("{FIRST}&page={number}")
+}
+
+fn listed(tags: &[&str], whole: bool, validators: &[&str]) -> Option<Relisted<String>> {
+    Some(Relisted::Listed {
+        listed: Listed::new(tags.iter().map(|tag| (*tag).to_owned()).collect(), whole),
+        validators: validators.iter().map(|tag| etag(tag)).collect(),
+    })
+}
+
+#[test]
+fn pages_that_did_not_change_and_none_added_are_unchanged() {
+    let releases = github(Limits::default().page(2)).releases();
+    let relisting = releases
+        .relisted(vec![etag("\"1\""), etag("\"2\"")])
+        .unwrap();
+    let (found, asked) = read(
+        relisting,
+        vec![unchanged(), unchanged(), page("\"3\"", released(&[]))],
+    );
+    assert_eq!(found.unwrap(), Some(Relisted::Unchanged));
+    assert_eq!(
+        asked,
+        [
+            (FIRST.to_owned(), Some("\"1\"".to_owned())),
+            (at(2), Some("\"2\"".to_owned())),
+            (at(3), None),
+        ]
+    );
+}
+
+#[test]
+fn the_pages_before_one_that_changed_are_asked_again_and_the_rest_whatever_they_hold() {
+    let releases = github(Limits::default().page(2)).releases();
+    let relisting = releases
+        .relisted(vec![etag("\"1\""), etag("\"2\"")])
+        .unwrap();
+    let (found, asked) = read(
+        relisting,
+        vec![
+            unchanged(),
+            page("\"5\"", released(&["v3", "v2"])),
+            page("\"4\"", released(&["v5", "v4"])),
+            page("\"6\"", released(&["v1"])),
+        ],
+    );
+    assert_eq!(
+        found.unwrap(),
+        listed(
+            &["v5", "v4", "v3", "v2", "v1"],
+            true,
+            &["\"4\"", "\"5\"", "\"6\""]
+        )
+    );
+    assert_eq!(
+        asked,
+        [
+            (FIRST.to_owned(), Some("\"1\"".to_owned())),
+            (at(2), Some("\"2\"".to_owned())),
+            (FIRST.to_owned(), None),
+            (at(3), None),
+        ]
+    );
+}
+
+#[test]
+fn a_page_added_past_those_named_reads_them_again() {
+    let releases = github(Limits::default().page(2)).releases();
+    let relisting = releases.relisted(vec![etag("\"1\"")]).unwrap();
+    let (found, asked) = read(
+        relisting,
+        vec![
+            unchanged(),
+            page("\"2\"", released(&["v1"])),
+            page("\"1\"", released(&["v3", "v2"])),
+        ],
+    );
+    assert_eq!(
+        found.unwrap(),
+        listed(&["v3", "v2", "v1"], true, &["\"1\"", "\"2\""])
+    );
+    assert_eq!(
+        asked,
+        [
+            (FIRST.to_owned(), Some("\"1\"".to_owned())),
+            (at(2), None),
+            (FIRST.to_owned(), None),
+        ]
+    );
+}
+
+#[test]
+fn given_no_validators_it_is_listed_whole() {
+    let releases = github(Limits::default().page(2)).releases();
+    let (found, asked) = read(
+        releases.relisted(Vec::new()).unwrap(),
+        vec![
+            page("\"1\"", released(&["v2", "v1"])),
+            page("\"2\"", released(&[])),
+        ],
+    );
+    assert_eq!(
+        found.unwrap(),
+        listed(&["v2", "v1"], true, &["\"1\"", "\"2\""])
+    );
+    assert_eq!(asked, [(FIRST.to_owned(), None), (at(2), None)]);
+}
+
+#[test]
+fn forgejo_reads_on_past_any_page_that_lists_something() {
+    let releases = Api::codeberg().repository("a/b").unwrap().releases();
+    let (found, asked) = read(
+        releases.relisted(vec![etag("\"1\"")]).unwrap(),
+        vec![
+            page("\"2\"", released(&["v1"])),
+            page("\"3\"", released(&[])),
+        ],
+    );
+    assert_eq!(found.unwrap(), listed(&["v1"], true, &["\"2\"", "\"3\""]));
+    assert_eq!(asked.len(), 2);
+}
+
+#[test]
+fn a_listing_not_there_finds_nothing_and_its_limits_stop_it() {
+    let releases = github(Limits::default().page(2)).releases();
+    let (found, _) = read(
+        releases.relisted(vec![etag("\"1\"")]).unwrap(),
+        vec![response(404, &[], "{}")],
+    );
+    assert_eq!(found.unwrap(), None);
+    let releases = github(Limits::default().page(2).pages(1)).releases();
+    let (found, asked) = read(
+        releases.relisted(vec![etag("\"1\"")]).unwrap(),
+        vec![page("\"2\"", released(&["v2", "v1"]))],
+    );
+    assert_eq!(found.unwrap(), listed(&["v2", "v1"], false, &["\"2\""]));
+    assert_eq!(asked.len(), 1);
+    // The pages the limits read did not change, and none past them is read.
+    let releases = github(Limits::default().page(2).pages(1)).releases();
+    let (found, asked) = read(
+        releases.relisted(vec![etag("\"1\"")]).unwrap(),
+        vec![unchanged()],
+    );
+    assert_eq!(found.unwrap(), Some(Relisted::Unchanged));
+    assert_eq!(asked.len(), 1);
+    let releases = github(Limits::default().page(2).items(1)).releases();
+    let (found, _) = read(
+        releases.relisted(Vec::new()).unwrap(),
+        vec![page("\"2\"", released(&["v2", "v1"]))],
+    );
+    assert_eq!(found.unwrap(), listed(&["v2"], false, &["\"2\""]));
+}
+
+#[test]
+fn a_page_asked_whatever_it_holds_that_did_not_change_is_refused() {
+    let releases = github(Limits::default().page(2)).releases();
+    let (found, _) = read(
+        releases.relisted(vec![etag("\"1\"")]).unwrap(),
+        vec![page("\"2\"", released(&["v2", "v1"])), unchanged()],
+    );
+    assert_eq!(found.unwrap_err().reason(), Kind::Answered);
+}
+
+#[test]
+fn a_graphql_listing_is_not_relisted_and_starting_again_starts_afresh() {
+    let owned = Api::github().organization("acme").unwrap().repositories();
+    assert_eq!(
+        owned.relisted(Vec::new()).unwrap_err().reason(),
+        Kind::Unsupported
+    );
+    let releases = github(Limits::default().page(2)).releases();
+    let mut relisting = releases.relisted(vec![etag("\"1\"")]).unwrap();
+    let _ = relisting.start();
+    let again = relisting.start();
+    assert_eq!(again.url.expose().as_str(), FIRST);
+}

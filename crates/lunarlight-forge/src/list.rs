@@ -10,7 +10,7 @@ use lunarlight_secret::SecretText;
 use serde_json::Value;
 
 use crate::answer::checked;
-use crate::api::{Api, Forge};
+use crate::api::{Api, Forge, Limits};
 use crate::error::{Error, Kind};
 use crate::graphql;
 use crate::repository::Repository;
@@ -304,6 +304,11 @@ impl<T> List<T> {
         self.pages == 1
     }
 
+    /// The limits the listing is read within.
+    pub(crate) const fn limits(&self) -> Limits {
+        *self.api.read_within()
+    }
+
     /// How many items a page asks for.
     pub(crate) fn page_size(&self) -> usize {
         self.api.read_within().page_on(self.forge())
@@ -450,18 +455,46 @@ impl<T> List<T> {
         }
         // The links were read whole to find no next page among them.
         let unlinked = response.links().is_ok_and(|links| links.is_empty());
-        let forge = self.api.forge();
-        let page = self.api.read_within().page_on(forge);
-        let full = match forge {
-            Forge::Forgejo => true,
-            Forge::GitHub | Forge::GitLab => listed >= page,
-        };
-        Ok(if unlinked && full {
+        Ok(if unlinked && self.full(listed) {
             let number = self.pages.saturating_add(1);
             After::Page(SecretText::plain(format!("{}&page={number}", self.first)))
         } else {
             After::End
         })
+    }
+
+    /// Whether a page that lists `listed` items in all may have a page
+    /// after it, where no `Link` says: on GitHub and GitLab a full page,
+    /// and on Forgejo any page that lists anything, as Forgejo lists no
+    /// more than its operator allows, which may be fewer than were asked
+    /// for.
+    pub(crate) fn full(&self, listed: usize) -> bool {
+        match self.forge() {
+            Forge::Forgejo => listed > 0,
+            Forge::GitHub | Forge::GitLab => listed >= self.page_size(),
+        }
+    }
+
+    /// Whether the listing is of a GraphQL connection, which is asked by
+    /// the cursor each page ends at and has no numbered pages.
+    pub(crate) const fn of_graph(&self) -> bool {
+        matches!(self.read, Reader::Graph { .. })
+    }
+
+    /// The request for the page numbered `number`, the first where it is
+    /// one, asked by its number as a page with no `Link` is, and the
+    /// listing held at that page: what the page's answer is read as, as
+    /// [`read`](Self::read) reads it, a first page not there finding
+    /// nothing.
+    pub(crate) fn numbered(&mut self, number: usize) -> Request {
+        self.pages = number;
+        let url = if number <= 1 {
+            self.first.clone()
+        } else {
+            format!("{}&page={number}", self.first)
+        };
+        self.url = SecretText::plain(url);
+        self.page(self.url.clone(), None)
     }
 
     /// What was found, `whole` where it is every item the forge lists.
