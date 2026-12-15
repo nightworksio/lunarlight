@@ -14,11 +14,15 @@ use crate::problem::{Explain, Problem};
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
         let todo = match self {
-            Self::Punycode => "Write the label in its own script, or as the `xn--` its registry gave it.",
+            Self::Punycode => {
+                "Write the label in its own script, or as the `xn--` its registry gave it."
+            }
             Self::Length | Self::TooLong => {
                 "Write each label in 1 to 63 bytes once it is in ASCII, and the name in at most 253."
             }
-            _ => "Write the name as it is registered, in letters, digits and hyphens of one script a label.",
+            _ => {
+                "Write the name as it is registered, in letters, digits and hyphens of one script a label."
+            }
         };
         Problem::new(
             code,
@@ -41,8 +45,7 @@ mod tests {
 
     #[test]
     fn each_name_refused_says_why_and_what_to_do() {
-        let written =
-            "Write the name as it is registered, in letters, digits and hyphens of one script a label.";
+        let written = "Write the name as it is registered, in letters, digits and hyphens of one script a label.";
         let lengths =
             "Write each label in 1 to 63 bytes once it is in ASCII, and the name in at most 253.";
         for (error, todo) in [
