@@ -421,10 +421,10 @@ function finite(node: Node): void {
 function unresolvedIn(node: Node): Unresolved {
     const found = members(node);
     const message = found.get('message');
-    const said =
-        message === undefined || message.kind === 'null'
-            ? undefined
-            : kept(message.kind === 'string' ? text(found, 'message') : compact(message));
+    let said: string | undefined;
+    if (message !== undefined && message.kind !== 'null') {
+        said = kept(message.kind === 'string' ? text(found, 'message') : compact(message));
+    }
     const path = found.get('path');
     const steps = path === undefined || path.kind === 'null' ? [] : listed(found, 'path');
     return new Unresolved(said, kindOf(node), steps.map(step));

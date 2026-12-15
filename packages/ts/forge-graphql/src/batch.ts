@@ -266,14 +266,16 @@ export class Batch implements Flow<(Watched | undefined)[]> {
      */
     #hubQuery(named: readonly (readonly [string, string])[]): [string, Variables] {
         const full = this.#fields === 'full';
+        const release = full ? HUB_RELEASE_FULL : HUB_RELEASE_LIGHT;
+        const tag = full ? HUB_TAG_FULL : HUB_TAG_LIGHT;
         const releases =
             this.#releases === 0
                 ? ''
-                : ` releases(first: ${String(this.#releases)}, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { ${full ? HUB_RELEASE_FULL : HUB_RELEASE_LIGHT} } }`;
+                : ` releases(first: ${String(this.#releases)}, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { ${release} } }`;
         const tags =
             this.#tags === 0
                 ? ''
-                : ` refs(refPrefix: "refs/tags/", first: ${String(this.#tags)}, orderBy: {field: TAG_COMMIT_DATE, direction: DESC}) { nodes { ${full ? HUB_TAG_FULL : HUB_TAG_LIGHT} } }`;
+                : ` refs(refPrefix: "refs/tags/", first: ${String(this.#tags)}, orderBy: {field: TAG_COMMIT_DATE, direction: DESC}) { nodes { ${tag} } }`;
         const declared: string[] = [];
         const fields: string[] = [];
         const variables: Record<string, string> = {};
