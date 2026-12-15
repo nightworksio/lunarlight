@@ -4,6 +4,7 @@ use std::fmt;
 use std::future::{Future, poll_fn};
 use std::task::Poll;
 
+use lunarlight_store::postgres::Quoting;
 use lunarlight_store::{
     Answer, Answers, Column, Dialect, Said, Sql, Statement, StoreError, Unreadable, Value, postgres,
 };
@@ -36,13 +37,27 @@ const OF_ANOTHER_TYPE: &str = "kind: ToSql(";
 /// [crate's documentation](crate) says how.
 pub struct SpinPostgresSql<S> {
     server: S,
+    quoting: Quoting,
 }
 
 impl<S: Server> SpinPostgresSql<S> {
-    /// The SQL port over `server`.
+    /// The SQL port over `server`, which tells the server's errors by their
+    /// code alone, [`Quoting::Codes`].
     #[must_use]
     pub const fn new(server: S) -> Self {
-        Self { server }
+        Self {
+            server,
+            quoting: Quoting::Codes,
+        }
+    }
+
+    /// The same, telling the server's errors as `quoting` words them:
+    /// [`Quoting::Messages`] writes the server's message before the code
+    /// where it names no row's data. All that the server said is kept in
+    /// the error's [`said`](StoreError::said) either way.
+    #[must_use]
+    pub fn quoting(self, quoting: Quoting) -> Self {
+        Self { quoting, ..self }
     }
 
     /// Runs `statements` in one transaction, on a connection of its own.
@@ -53,10 +68,11 @@ impl<S: Server> SpinPostgresSql<S> {
         let connection = self
             .server
             .open()
-            .map_err(|unserved| told(unserved, None))?;
+            .map_err(|unserved| told(unserved, None, self.quoting))?;
         let simple = |sql: &str| {
             let ran = self.server.execute(&connection, sql, &[]);
-            ran.map(drop).map_err(|unserved| told(unserved, None))
+            ran.map(drop)
+                .map_err(|unserved| told(unserved, None, self.quoting))
         };
         // The host keeps its connections in a pool, and one may come back to
         // it from a component that stopped inside a transaction. So whatever
@@ -90,7 +106,7 @@ impl<S: Server> SpinPostgresSql<S> {
         place: usize,
     ) -> Result<Answer, StoreError> {
         let (sql, params) = (statement.sql.as_str(), statement.params.as_slice());
-        let failed = |unserved| told(unserved, Some(place));
+        let failed = |unserved| told(unserved, Some(place), self.quoting);
         match statement.answers {
             Answers::Changes => self
                 .server
@@ -170,12 +186,13 @@ fn not_utf8(index: usize, name: &str) -> StoreError {
 /// where it was one of the transaction's.
 ///
 /// The server's errors are told by their SQLSTATE, as every backend over
-/// Postgres tells them. The host's own words may quote the address or a
-/// value, so they are told only where they quote neither, and are kept in
-/// the error's [`Said`].
-fn told(unserved: Unserved, place: Option<usize>) -> StoreError {
+/// Postgres tells them, with the message before it where `quoting` asks for
+/// it and it names no row's data. The host's own words may quote the
+/// address or a value, so they are told only where they quote neither, and
+/// are kept in the error's [`Said`].
+fn told(unserved: Unserved, place: Option<usize>, quoting: Quoting) -> StoreError {
     let told = match unserved {
-        Unserved::Server(server) => server.told(server.named()),
+        Unserved::Server(server) => server.told(server.worded(quoting)),
         Unserved::Unconnected(words) => unconnected(&words).with_said(Said::new(words)),
         Unserved::Unconverted(words) => {
             let refused = StoreError::refused("the host could not bind or read a value");

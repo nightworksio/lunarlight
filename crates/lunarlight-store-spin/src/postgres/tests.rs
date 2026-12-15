@@ -252,6 +252,44 @@ fn a_statement_the_server_refused_is_told_by_its_code_and_rolled_back() {
 }
 
 #[test]
+fn a_message_that_names_no_row_s_data_is_written_beside_its_code_where_asked() {
+    let ended = Reported {
+        severity: "FATAL".to_owned(),
+        sqlstate: "57P01".to_owned(),
+        message: "terminating connection due to administrator command".to_owned(),
+        detail: Some("ada@example.com".to_owned()),
+        hint: Some("ada@example.com".to_owned()),
+        constraint: None,
+    };
+    let script = move |sql: &str| match sql {
+        "INSERT INTO notes (id) VALUES (1)" => Err(Unserved::Server(Box::new(duplicate()))),
+        "SELECT 1" => Err(Unserved::Server(Box::new(ended.clone()))),
+        _ => Ok(Returned::default()),
+    };
+    let coded = SpinPostgresSql::new(Scripted::new(script.clone()));
+    let quoting = SpinPostgresSql::new(Scripted::new(script)).quoting(Quoting::Messages);
+    for (sql, statement, reason) in [
+        (&coded, "SELECT 1", "statement 1: error 57P01"),
+        (
+            &quoting,
+            "SELECT 1",
+            "statement 1: terminating connection due to administrator command (error 57P01)",
+        ),
+        (
+            &quoting,
+            "INSERT INTO notes (id) VALUES (1)",
+            "statement 1: error 23505 of the constraint notes_pkey",
+        ),
+    ] {
+        let error = ran(sql, vec![Statement::change(statement, vec![])]).unwrap_err();
+        assert_eq!(error.reason(), reason);
+        let shown = format!("{error} {error:?}");
+        assert!(!shown.contains("ada@example.com"), "{shown}");
+        assert!(!shown.contains("duplicate key"), "{shown}");
+    }
+}
+
+#[test]
 fn a_transaction_refused_as_it_ends_is_rolled_back_and_names_no_statement() {
     let orphan = Reported {
         sqlstate: "23503".to_owned(),

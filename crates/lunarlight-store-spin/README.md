@@ -155,9 +155,11 @@ server, and lets several requests at once change one row.
   that the statement was refused nor which one it was.
 - **An error is told by its SQLSTATE**, as `lunarlight-store-postgres`
   tells one: of a class about the moment, unavailable, and otherwise
-  refused, in words that name the code and the constraint alone. All
-  that the server said is kept in the error's `said`. So are the host's
-  own words, which may quote the address or a value, and are told only
+  refused, in words that name the code and the constraint alone, or
+  with the server's message before them where it names no row's data
+  and the port is made with `SpinPostgresSql::quoting`. All that the
+  server said is kept in the error's `said`. So are the host's own
+  words, which may quote the address or a value, and are told only
   where they quote neither.
 - **Values are read as `lunarlight-store-postgres` reads them**: `int2`,
   `int4` and `int8` as integers, `text`, `varchar`, `bpchar` and `name`
