@@ -155,6 +155,7 @@ export {
     rateLimited,
     retryAfterOf,
     succeeded,
+    tooLongClause,
 } from './response.ts';
 export { type Headers, header, headerValues, retryAfter } from './retry.ts';
 export {

@@ -37,6 +37,18 @@ export interface HttpResponse {
     readonly mostBytes?: number;
 }
 
+/**
+ * What a message says of the limit a body too long was read within, after its own sentence: `,
+ * which is 1 byte`, `, which is 4096 bytes`, or nothing where the response names no limit. Every
+ * package's error for an answer too long words it so, as the Rust crate's `TooLong::clause` does.
+ */
+export function tooLongClause(mostBytes: number | undefined): string {
+    if (mostBytes === undefined) {
+        return '';
+    }
+    return `, which is ${mostBytes} ${mostBytes === 1 ? 'byte' : 'bytes'}`;
+}
+
 /** Whether the status of `response` is a success, `2xx`. */
 export function succeeded(response: HttpResponse): boolean {
     return response.status >= 200 && response.status < 300;

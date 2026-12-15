@@ -276,7 +276,10 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // 1767222000500000000n
   throws a `CallError` for a refusal, one too long or one that is not JSON,
   its `Content-Type` read strictly unless told to read it leniently. A
   refusal quotes at most 300 characters of its body, withheld whole before
-  it is cut, and one too long names the response's `mostBytes`.
+  it is cut, and one too long names the response's `mostBytes`, worded by
+  `tooLongClause` as every package's error for an answer too long words
+  it: `, which is 1 byte`, `, which is N bytes`, or nothing where the
+  response names no limit.
 - `HttpError` is nothing answering a request, by the way it went unanswered:
   `unsent` says the request never left, `refusedBeforeSending` that it was
   refused before it left, which asking again does not mend, `connected`

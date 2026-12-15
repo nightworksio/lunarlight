@@ -7,7 +7,7 @@ import { SecretText, excerpt } from '@nightworksio/lunarlight-secret';
 
 import { type HttpRequest, replacing } from './flow.ts';
 import { JSON_TYPE, type MediaReading, MediaType } from './media.ts';
-import { type HttpResponse, headerOf, succeeded } from './response.ts';
+import { type HttpResponse, headerOf, succeeded, tooLongClause } from './response.ts';
 
 /** The most characters of a refusal's body that its error quotes. */
 export const MOST_SAID = 300;
@@ -59,11 +59,10 @@ export class CallError extends Error {
         const said = body === undefined || body === null ? undefined : excerptOf(body);
         const detail = said === undefined ? '' : `: ${said}`;
         const most = kind === 'too_long' ? mostBytes : undefined;
-        const read = most === undefined ? '' : `, which is ${most} bytes`;
         super(
             kind === 'status'
                 ? `the service answered ${status}${detail}`
-                : `${CALL_SAYS[kind]}${read}`,
+                : `${CALL_SAYS[kind]}${tooLongClause(most)}`,
         );
         this.kind = kind;
         this.status = status;

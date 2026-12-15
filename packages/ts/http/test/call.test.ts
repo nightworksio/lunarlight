@@ -1,7 +1,7 @@
 import { SecretText } from '@nightworksio/lunarlight-secret';
 import { expect, test } from 'vitest';
 
-import { CallError, jsonBodyOf, withJson } from '../src/index.ts';
+import { CallError, jsonBodyOf, tooLongClause, withJson } from '../src/index.ts';
 
 test('a JSON request keeps what else it was', () => {
     const request = withJson(
@@ -68,8 +68,18 @@ test('a refusal says what it is, and what the service said where it said somethi
     expect(new CallError('too_long', 200, null, 1_048_576).message).toBe(
         'the answer is longer than is read, which is 1048576 bytes',
     );
+    expect(new CallError('too_long', 200, null, 1).message).toBe(
+        'the answer is longer than is read, which is 1 byte',
+    );
     expect(new CallError('not_json', 200).message).toBe('the answer is not JSON');
     expect(new CallError('not_json', 200).name).toBe('CallError');
+});
+
+test('a limit is worded with its unit agreeing, and no limit is worded at all', () => {
+    expect(tooLongClause(1)).toBe(', which is 1 byte');
+    expect(tooLongClause(0)).toBe(', which is 0 bytes');
+    expect(tooLongClause(4096)).toBe(', which is 4096 bytes');
+    expect(tooLongClause(undefined)).toBe('');
 });
 
 test('an answer too long names the limit its client read it within, not the one asked for', () => {
