@@ -27,11 +27,17 @@ except Refused as refused:
 with the `Key`s it may be signed with, at the instant you read from your
 own clock, and answers what is `Verified`: the `scheme` it was checked
 under, what proved it, the delivery's `id` and `until` when its signed
-time is accepted. `Verified.once(seen,
-until)` accepts it once, asking your store, anything with
-`insert(id, until) -> bool` that looks and remembers in one step, such as
-an insert a unique key refuses. A store that raises refuses the delivery as
-`unkept`, with what it raised as the cause.
+time is accepted. `tolerance` narrows or widens how many seconds its
+signed time is accepted from `now`, to at most `MOST_TOLERANCE` (1200),
+and `most_signatures` refuses one that carries more signatures than it as
+`malformed`, to at most `MOST_SIGNATURES` (16); without it the first 16
+are tried and the rest passed over. `Verified.once(seen, until)` accepts
+it once, asking your store, anything with `insert(id, until) -> bool`
+that looks and remembers in one step, such as an insert a unique key
+refuses, and `release(id)`, which forgets one. `Verified.release(seen)`
+forgets a delivery whose handling failed, so its sender's retry is
+accepted. A store that raises refuses the delivery as `unkept`, with what
+it raised as the cause.
 
 `verify_token` checks a token pushed to you, such as Google's, with the
 issuer's published keys. `check_id_token` checks an ID token against the
@@ -41,7 +47,11 @@ and claims, with the access token and the code issued with it held as
 caller that fetches the issuer's keys for each token. `check_bot_framework` checks
 the token Microsoft's Bot Framework sends with an activity to your bot,
 under the rules of its cloud, with the keys of the framework's set
-endorsed for the channel, such as `msteams`. `sign` writes the headers
+endorsed for the channel, such as `msteams`, and
+`bot_framework_endorsement` names those keys and the ones passed over,
+so `passes_over(key_id)` tells a token signed by a key published for
+another channel from one signed by a key not published at all. `sign`
+writes the headers
 that sign a delivery as its vendor would, with a `Key` or a `PrivateKey`.
 
 A refusal raises `Refused`, by a `Reason` every language shares, with

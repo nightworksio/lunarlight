@@ -8,11 +8,16 @@ the engine of the Rust crate ``lunarlight-webhook``, reached through
 it is signed with, at the instant ``now`` the caller reads from its own
 clock, and answers what is :class:`Verified`; :meth:`Verified.once`
 accepts it once, asking the caller's :class:`Seen` store whether it has
-seen it. :func:`verify_token` checks a token pushed to the caller, such as
-Google's, :func:`check_id_token` an ID token against the
-:class:`IdTokenRules` the caller states, :func:`check_bot_framework` the token Microsoft's Bot Framework
-sends with an activity under the framework's rules, and :func:`sign`
-writes the headers that sign a delivery. A
+seen it, and :meth:`Verified.release` forgets one whose handling failed.
+How far its signed time may be from ``now``, and how many signatures it
+may carry, are the caller's to narrow, within :data:`MOST_TOLERANCE` and
+:data:`MOST_SIGNATURES`. :func:`verify_token` checks a token pushed to the
+caller, such as Google's, :func:`check_id_token` an ID token against the
+:class:`IdTokenRules` the caller states, :func:`check_bot_framework` the
+token Microsoft's Bot Framework sends with an activity under the
+framework's rules, :func:`bot_framework_endorsement` names the keys of the
+framework's set endorsed for a channel and those passed over, and
+:func:`sign` writes the headers that sign a delivery. A
 refusal is :class:`Refused`, by a :class:`Reason` every language shares.
 
 A key is held as a :class:`~lunarlight.secret.Secret`, so nothing prints
@@ -34,8 +39,11 @@ from lunarlight_native import Failed, Failure, Fault
 from lunarlight_native import _native as native
 
 __all__ = [
+    "MOST_SIGNATURES",
+    "MOST_TOLERANCE",
     "VENDORS",
     "VERSION",
+    "Endorsement",
     "IdToken",
     "IdTokenRules",
     "Key",
@@ -48,6 +56,7 @@ __all__ = [
     "Timing",
     "Unsigned",
     "Verified",
+    "bot_framework_endorsement",
     "check_bot_framework",
     "check_id_token",
     "check_jwks",
@@ -97,6 +106,14 @@ VENDORS: Final = (
     "zapier",
 )
 """The vendors whose schemes the engine knows, by name."""
+
+MOST_SIGNATURES: Final = 16
+"""The most signatures of one delivery that are tried, and the most a
+caller may let one carry."""
+
+MOST_TOLERANCE: Final = 1200
+"""The most seconds a caller may let a signed time differ from now, to
+either side: twenty minutes."""
 
 
 class Reason(StrEnum):
@@ -338,6 +355,12 @@ class Seen(Protocol):
         and the delivery is refused as ``unkept``."""
         ...
 
+    def release(self, id: str) -> None:
+        """Forgets ``id``, so that the next delivery that carries it is new:
+        one whose handling failed, which its sender sends again. An id it
+        does not hold is forgotten already. A store that fails raises."""
+        ...
+
 
 @final
 class Verified:
@@ -415,6 +438,30 @@ class Verified:
         assert isinstance(done, native.Verified)
         return Verified._of(done)
 
+    def release(self, seen: Seen) -> None:
+        """Forgets the delivery in ``seen``, which :meth:`once` remembered,
+        so that its sender's next attempt is accepted: for a delivery whose
+        handling failed before anything it did was kept. One that names no
+        id was never remembered, and ``seen`` is asked nothing.
+
+        :raises Refused: ``unkept`` where the store failed, from what it
+            raised. The delivery may still be remembered.
+        """
+        failed: list[BaseException] = []
+
+        def answer(question: dict[str, Any]) -> dict[str, Any]:
+            try:
+                seen.release(str(question["id"]))
+            except Exception as error:  # noqa: BLE001 - what a store says of its failure is never quoted
+                failed.append(error)
+                return {"error": "unkept"}
+            return {"ok": None}
+
+        try:
+            lunarlight_native.asked(self._native.release(), answer)
+        except Failure as failure:
+            raise _refused(failure) from (failed[0] if failed else None)
+
 
 def _lent(value: str, secrets: list[str]) -> int:
     """The place of ``value`` in ``secrets``, to which it is added: how a
@@ -446,11 +493,21 @@ def verify(
     scheme: Scheme | None = None,
     method: str | None = None,
     url: str | None = None,
+    tolerance: int | None = None,
+    most_signatures: int | None = None,
 ) -> Verified:
     """The delivery whose ``body`` and ``headers`` arrived, verified by the
     scheme of ``vendor`` or ``scheme`` with one of ``keys`` at ``now``.
     ``method`` and ``url`` are what the delivery was sent to, for a vendor
     that signs them too.
+
+    ``tolerance`` is how many whole seconds a signed time is accepted from
+    ``now`` in place of the scheme's own, from none to
+    :data:`MOST_TOLERANCE`: one below none is none and one past the bound
+    is the bound. ``most_signatures`` refuses a delivery that carries more
+    signatures than it as ``malformed``, before any is checked, from one to
+    :data:`MOST_SIGNATURES`; without it the first sixteen are tried and the
+    rest passed over.
 
     :raises Refused: where the delivery is not its vendor's.
     """
@@ -468,6 +525,10 @@ def verify(
         request["method"] = method
     if url is not None:
         request["url"] = url
+    if tolerance is not None:
+        request["tolerance"] = tolerance
+    if most_signatures is not None:
+        request["most_signatures"] = most_signatures
     try:
         return Verified._of(native.webhook_verify(json.dumps(request), bytes(body), secrets))
     except Failure as failure:
@@ -733,6 +794,46 @@ def check_bot_framework(
         return IdToken._of(_carried("webhook_check_bot_framework")(json.dumps(request), secrets))
     except Failure as failure:
         raise _refused(failure) from None
+
+
+class Endorsement(NamedTuple):
+    """The keys of the Bot Framework's set endorsed for a channel, by their
+    ids as they were read, ``None`` for one that names none, and the ids of
+    the keys it publishes for other channels alone, each once and none that
+    an endorsed key names too."""
+
+    endorsed: tuple[str | None, ...]
+    passed_over: tuple[str, ...]
+
+    def passes_over(self, key_id: str) -> bool:
+        """Whether ``key_id`` names a key the set publishes for other
+        channels alone: a token that names one, as :func:`screen_id_token`
+        reads its ``key_id``, is refused as ``unknown_key`` for the channel,
+        and is not the sign to fetch the set again."""
+        return key_id in self.passed_over
+
+
+def bot_framework_endorsement(jwks: Mapping[str, Any] | str | bytes, channel: str) -> Endorsement:
+    """The keys of the Bot Framework's set ``jwks``, as it publishes them,
+    endorsed for ``channel``, such as ``msteams``, which
+    :func:`check_bot_framework` checks a token with, and the ids of those it
+    passes over, so a caller tells a token signed by a key the framework
+    does not publish from one signed by a key it publishes for another
+    channel.
+
+    :raises Refused: ``unusable_key`` where the set is not one.
+    """
+    if isinstance(jwks, bytes):
+        written = jwks
+    elif isinstance(jwks, str):
+        written = jwks.encode()
+    else:
+        written = json.dumps(dict(jwks)).encode()
+    try:
+        named = json.loads(_carried("webhook_bot_framework_endorsement")(written, channel))
+    except Failure as failure:
+        raise _refused(failure) from None
+    return Endorsement(tuple(named["endorsed"]), tuple(named["passed_over"]))
 
 
 def sign(

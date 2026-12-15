@@ -4,12 +4,13 @@ bridge's own runner answers it, and the constants of the crate's
 
 A delivery is verified as the package is handed one. Where a vector lists
 what was seen, the delivery is accepted once, of a store this test keeps.
-A token whose vector says ``screen`` is screened first, with no keys. The
-vectors under ``sign/`` are signed and answer their headers, or the kind of
-the refusal; and every delivery a vector accepts as signed is signed again,
-with each of its keys at the time it carries, and verified back to the
-same answer, the two schemes signed with Ed25519 with the key of the first
-example of RFC 8032."""
+A token whose vector says ``screen`` is screened first, with no keys, and
+the Bot Framework's key set of an ``endorsement`` vector is sorted by the
+channel its keys are endorsed for. The vectors under ``sign/`` are signed
+and answer their headers, or the kind of the refusal; and every delivery a
+vector accepts as signed is signed again, with each of its keys at the time
+it carries, and verified back to the same answer, the two schemes signed
+with Ed25519 with the key of the first example of RFC 8032."""
 
 from __future__ import annotations
 
@@ -21,6 +22,8 @@ from typing import Any
 
 from lunarlight.secret import Secret
 from lunarlight.webhook import (
+    MOST_SIGNATURES,
+    MOST_TOLERANCE,
     VENDORS,
     IdTokenRules,
     Key,
@@ -31,6 +34,7 @@ from lunarlight.webhook import (
     Timing,
     Unsigned,
     Verified,
+    bot_framework_endorsement,
     check_bot_framework,
     check_id_token,
     screen_id_token,
@@ -65,6 +69,9 @@ class Store:
             return False
         self.held.add(id)
         return True
+
+    def release(self, id: str) -> None:
+        self.held.discard(id)
 
 
 def scheme(given: dict[str, Any]) -> Scheme:
@@ -136,6 +143,8 @@ def delivered(given: dict[str, Any]) -> Verified:
             scheme=scheme(given["scheme"]) if "scheme" in given else None,
             method=given.get("method"),
             url=given.get("url"),
+            tolerance=given.get("tolerance"),
+            most_signatures=given.get("most_signatures"),
         ),
     )
 
@@ -166,7 +175,22 @@ def signing(given: dict[str, Any]) -> list[tuple[str, str]]:
     )
 
 
+def endorsement(given: dict[str, Any]) -> Any:
+    """The keys of an ``endorsement`` vector's set, endorsed for its channel
+    and passed over, or the kind of the refusal."""
+    try:
+        sorted_out = bot_framework_endorsement(jwks(given["jwks"]), given["channel"])
+    except Refused as refused:
+        return {"error": refused.kind}
+    for passed in sorted_out.passed_over:
+        assert sorted_out.passes_over(passed)
+    assert not any(key is not None and sorted_out.passes_over(key) for key in sorted_out.endorsed)
+    return {"ok": {"endorsed": list(sorted_out.endorsed), "passed_over": list(sorted_out.passed_over)}}
+
+
 def answer(given: dict[str, Any]) -> Any:
+    if "endorsement" in given:
+        return endorsement(given["endorsement"])
     if "sign" in given:
         try:
             return {"ok": [[name, value] for name, value in signing(given["sign"])]}
@@ -279,7 +303,7 @@ def test_every_signed_delivery_is_signed_again_to_the_same_answer() -> None:
 def signs_again(given: dict[str, Any], expected: dict[str, Any]) -> bool:
     """Whether a vector is a delivery its keys verify as signed, which is
     signed again."""
-    by_key = "openid" not in given and "id_token" not in given and "sign" not in given
+    by_key = all(field not in given for field in ("openid", "id_token", "sign", "endorsement"))
     return by_key and expected.get("ok", {}).get("proof") == "signed"
 
 
@@ -322,3 +346,5 @@ def test_the_constants_are_the_crates() -> None:
     assert list(VENDORS) == held["VENDORS"]
     assert [reason.value for reason in Reason] == [row[0] for row in held["REFUSALS"]]
     assert [timing.value for timing in Timing] == [row[0] for row in held["TIMINGS"]]
+    assert held["MOST_SIGNATURES"] == MOST_SIGNATURES
+    assert held["MOST_TOLERANCE"] == MOST_TOLERANCE
