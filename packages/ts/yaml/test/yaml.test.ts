@@ -193,7 +193,16 @@ describe('a refusal', () => {
             'line 1: the text nests deeper than 1 once its aliases are expanded',
         );
         expect(said('[1]', new Options({ values: 1 }))).toBe(
-            'line 1: the text holds more than 1 values once its aliases are expanded',
+            'line 1: the text holds more than 1 value once its aliases are expanded',
+        );
+        expect(said('[1, 2, 3]', new Options({ values: 2 }))).toBe(
+            'line 1: the text holds more than 2 values once its aliases are expanded',
+        );
+        expect(said('ab', new Options({ limits: new Limits().bytes(1) }))).toBe(
+            'line 1: the text is longer than 1 byte',
+        );
+        expect(new YamlError('too_long', new Uint8Array(), 0, 1).message).toBe(
+            'line 1: the values say more than 1 byte once the aliases are expanded',
         );
         expect(said('[&a abcdefgh, *a, *a]', new Options({ limits: new Limits().bytes(21) }))).toBe(
             'line 1: the values say more than 21 bytes once the aliases are expanded',

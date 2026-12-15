@@ -39,10 +39,12 @@ const SAYS: Readonly<Record<Reason, (limit: number | undefined) => string>> = {
     duplicate_key: () => 'a mapping has a key twice',
     alias: () => 'an alias names the value it is inside',
     overflow: () => 'an integer is larger than 64 bits hold',
-    too_large: (limit) => `the text is longer than ${limit} bytes`,
+    too_large: (limit) => `the text is longer than ${limit} ${limit === 1 ? 'byte' : 'bytes'}`,
     too_deep: (limit) => `the text nests deeper than ${limit} once its aliases are expanded`,
-    too_many: (limit) => `the text holds more than ${limit} values once its aliases are expanded`,
-    too_long: (limit) => `the values say more than ${limit} bytes once the aliases are expanded`,
+    too_many: (limit) =>
+        `the text holds more than ${limit} ${limit === 1 ? 'value' : 'values'} once its aliases are expanded`,
+    too_long: (limit) =>
+        `the values say more than ${limit} ${limit === 1 ? 'byte' : 'bytes'} once the aliases are expanded`,
     no_path: () => 'the path names no value',
     mismatch: () => 'the path steps into a value of another kind',
     not_scalar: () => 'the path names a sequence or a mapping',
