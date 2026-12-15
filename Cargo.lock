@@ -2689,7 +2689,6 @@ dependencies = [
  "lunarlight-redact",
  "lunarlight-schedule",
  "lunarlight-secret",
- "lunarlight-store",
  "lunarlight-store-sqlite",
  "lunarlight-testkit",
  "tokio",
