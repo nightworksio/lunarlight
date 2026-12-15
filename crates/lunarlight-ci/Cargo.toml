@@ -15,6 +15,8 @@ publish.workspace = true
 problem = ["dep:lunarlight-problem"]
 
 [dependencies]
+# Whether an action's pinned commit is written in lower-case hexadecimal.
+lunarlight-bytes.workspace = true
 # The claims of the run's ID token are read as every JWS is, without its
 # signature checked, to check it is a JWT and names the audience asked, and
 # so are those of the runtime token, to find the run it is for.

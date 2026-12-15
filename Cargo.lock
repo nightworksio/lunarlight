@@ -1991,6 +1991,7 @@ name = "lunarlight-ci"
 version = "0.0.0"
 dependencies = [
  "base64 0.23.1",
+ "lunarlight-bytes",
  "lunarlight-crypto",
  "lunarlight-gitconfig",
  "lunarlight-http",

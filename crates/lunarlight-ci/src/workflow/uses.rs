@@ -13,7 +13,7 @@
 
 use std::fmt;
 
-use lunarlight_crypto::is_lower_hex;
+use lunarlight_bytes::is_lower_hex;
 
 /// The schemes Forgejo's runner reads an action's whole URL by.
 const SCHEMES: [&str; 2] = ["https://", "http://"];
