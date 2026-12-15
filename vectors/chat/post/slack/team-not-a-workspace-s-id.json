@@ -1,0 +1,19 @@
+{
+  "component": "chat",
+  "case": "post/slack/team-not-a-workspace-s-id",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123456789",
+      "team": "E0123ABCD"
+    },
+    "post": {
+      "title": "Release 2",
+      "markdown": "Now ready"
+    }
+  },
+  "expect": {
+    "error": "bad_place"
+  }
+}

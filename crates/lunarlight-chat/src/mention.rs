@@ -174,7 +174,7 @@ pub(crate) fn held(mentions: &[Mention], vendor: Vendor) -> Result<Vec<Mention>,
 
 /// Whether `id` is a Slack id that starts with one of `first`, then at
 /// least two upper-case ASCII letters or digits.
-fn slack_id(id: &str, first: &[char]) -> bool {
+pub(crate) fn slack_id(id: &str, first: &[char]) -> bool {
     id.strip_prefix(first).is_some_and(|rest| {
         rest.len() >= 2
             && rest

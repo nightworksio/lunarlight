@@ -4,8 +4,10 @@
 use lunarlight_http::{Base, Credential, Plain};
 use lunarlight_secret::Secret;
 
+use crate::act::segment;
 use crate::error::{Error, Kind};
 use crate::limits::Limits;
+use crate::mention::slack_id;
 use crate::vendor::Vendor;
 
 /// Slack's Web API, where `chat.postMessage` is: `slack`'s one spelling
@@ -230,6 +232,9 @@ pub struct Target {
     /// Whether it posts into a Discord forum, where each post opens a
     /// thread of its own and every message after the first is in it.
     pub(crate) forum: bool,
+    /// The Slack workspace every Web API call names, where the app is
+    /// installed across an organization.
+    pub(crate) team: Option<String>,
 }
 
 impl Target {
@@ -245,6 +250,7 @@ impl Target {
             marking: crate::history::MARKING.to_owned(),
             single: false,
             forum: false,
+            team: None,
         }
     }
 
@@ -516,6 +522,50 @@ impl Target {
             },
         };
         Ok(Self { way, ..self })
+    }
+
+    /// The same target, as an app installed across a Slack Enterprise Grid
+    /// organization, posting in its workspace `team`. A token the
+    /// organization grants reaches each of its workspaces, so Slack asks
+    /// every Web API call to name the one it is for as `team_id`
+    /// (<https://docs.slack.dev/reference/methods/chat.postMessage/>), and
+    /// every request this target writes to Slack's Web API names it: a
+    /// message posted, edited, deleted, pinned or unpinned, who the target
+    /// posts as, a page of history and a message's permalink.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Unsupported`] for any target but Slack's Web API: a webhook
+    /// posts to the one channel it was made for; [`Kind::BadPlace`] where
+    /// `team` is not written as a workspace's id: `T`, then at least two
+    /// upper-case ASCII letters or digits, at most [`MOST_PLACE_BYTES`].
+    pub fn in_team(self, team: &str) -> Result<Self, Error> {
+        if self.vendor != Vendor::Slack || !matches!(self.way, Way::Api { .. }) {
+            return Err(Error::of(Kind::Unsupported, self.vendor));
+        }
+        if team.len() > MOST_PLACE_BYTES || !slack_id(team, &['T']) {
+            return Err(Error::of(Kind::BadPlace, self.vendor));
+        }
+        Ok(Self {
+            team: Some(team.to_owned()),
+            ..self
+        })
+    }
+
+    /// The Slack workspace every Web API call names, where the target is
+    /// [`in_team`](Self::in_team).
+    #[must_use]
+    pub fn team(&self) -> Option<&str> {
+        self.team.as_deref()
+    }
+
+    /// The `team_id` a query names, after `joint`, where the target is in
+    /// a team; nothing otherwise.
+    pub(crate) fn team_query(&self, joint: char) -> String {
+        self.team
+            .as_deref()
+            .map(|team| format!("{joint}team_id={}", segment(team)))
+            .unwrap_or_default()
     }
 
     /// The same, each request saying it is sent by `agent` in its

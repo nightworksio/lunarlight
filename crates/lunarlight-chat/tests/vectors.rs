@@ -13,7 +13,8 @@
 //!   Mastodon, ntfy and Gotify need and Slack and Discord take in place of
 //!   their own. It may have `agent`, the
 //!   `User-Agent`; `priority`, each ntfy or Gotify notice's; `marking`,
-//!   the name each post is marked under;
+//!   the name each post is marked under; `team`, the workspace a Slack
+//!   app installed across an organization names on every Web API call;
 //!   `statuses`, Mastodon's `{ "visibility", "language",
 //!   "warning", "url_length" }`, each of which may be left out;
 //!   `limits`, `{ "title", "first", "rest", "message", "parts",
@@ -118,16 +119,16 @@ mod reading;
 #[cfg(test)]
 mod runner {
     use lunarlight_testkit::vectors::Vector;
-    use serde_json::{Value as Json, json};
+    use serde_json::Value as Json;
 
-    use crate::acting::{acting, answering, done, refused};
+    use crate::acting::{acting, answering, done, outcome};
     use crate::inbound::{interaction, replying};
     use crate::posting::posting;
     use crate::reading::{history, pinning, whoami};
 
     /// The answer to the case `case`, as its vector expects it.
     fn answer(case: &str, input: Json) -> Json {
-        let answer = match case.split('/').next() {
+        outcome(match case.split('/').next() {
             Some("interaction") => return interaction(input),
             Some("reply") => return replying(input),
             Some("call") => return crate::call::answer(&input),
@@ -139,11 +140,7 @@ mod runner {
             Some("whoami") => whoami(input),
             Some("history") => history(input),
             _ => panic!("{case}: no such kind of case"),
-        };
-        match answer {
-            Ok(answer) => json!({ "ok": answer }),
-            Err(error) => refused(&error),
-        }
+        })
     }
 
     #[test]

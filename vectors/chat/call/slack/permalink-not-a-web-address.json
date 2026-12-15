@@ -1,0 +1,19 @@
+{
+  "component": "chat",
+  "case": "call/slack/permalink-not-a-web-address",
+  "input": {
+    "call": "permalink",
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123456789"
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"ok\":true,\"channel\":\"C0123456789\",\"permalink\":\"javascript:alert(1)\"}"
+  },
+  "expect": {
+    "error": "bad_id",
+    "status": 200
+  }
+}

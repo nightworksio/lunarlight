@@ -217,7 +217,9 @@ impl Target {
     /// a Teams bot, ntfy, Gotify.
     pub fn whoami(&self) -> Result<Request, Error> {
         let url = match (&self.way, self.vendor) {
-            (Way::Api { base, .. }, Vendor::Slack) => format!("{base}/auth.test"),
+            (Way::Api { base, .. }, Vendor::Slack) => {
+                format!("{base}/auth.test{}", self.team_query('?'))
+            }
             (Way::Api { base, .. }, Vendor::Discord) => format!("{base}/users/@me"),
             (Way::Api { base, .. }, Vendor::Matrix) => {
                 format!("{base}/_matrix/client/v3/account/whoami")
@@ -285,9 +287,10 @@ impl Target {
         };
         let url = match (&self.way, vendor) {
             (Way::Api { base, place, .. }, Vendor::Slack) => format!(
-                "{base}/conversations.history?channel={}&limit={PAGE_MESSAGES}&include_all_metadata=true{}",
+                "{base}/conversations.history?channel={}&limit={PAGE_MESSAGES}&include_all_metadata=true{}{}",
                 segment(place),
-                after("cursor")
+                after("cursor"),
+                self.team_query('&'),
             ),
             (Way::Api { base, place, .. }, Vendor::Discord) => format!(
                 "{base}/channels/{place}/messages?limit={PAGE_MESSAGES}{}",
@@ -378,7 +381,7 @@ impl Target {
 
     /// A `GET` of `url` with the target's credential and agent, reading at
     /// most `most` bytes of its answer.
-    fn reading(&self, url: String, most: usize) -> Request {
+    pub(crate) fn reading(&self, url: String, most: usize) -> Request {
         let request = self.authorized(Request::new(Method::Get, SecretText::plain(url)));
         self.identify(request).at_most(most)
     }

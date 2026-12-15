@@ -16,7 +16,11 @@ asks for a page of the channel's history and reads the account's own
 messages on it, each with the marker a post carried. `interaction/<vendor>/…`
 checks a command or a press a chat sends in as `lunarlight-webhook` checks
 a delivery, reads it and writes the body it is answered with at once, and
-`reply/<vendor>/…` writes the requests its answer is. A case named
+`reply/<vendor>/…` writes the requests its answer is. `call/<vendor>/…`
+is each request past these, its `input` naming its `call`, as the head of
+the module of `crates/lunarlight-chat/tests/vectors/` that answers it
+says: `permalink` asks Slack for the link to a message posted, and reads
+it. A case named
 `documented-…`, or `published-…`, is
 the example the vendor's own page gives. The others are the answers the
 vendors were seen to give, and posts that hold each limit, written so that
@@ -29,6 +33,7 @@ truth, and the vectors and every implementation follow it together.
 | Slack | an incoming webhook, its `ok`, and the words it refuses with | [Sending messages using incoming webhooks](https://docs.slack.dev/messaging/sending-messages-using-incoming-webhooks/) |
 | Slack | `chat.postMessage`, its answer, `thread_ts`, the unfurling turned off, and its errors | [chat.postMessage](https://docs.slack.dev/reference/methods/chat.postMessage/) |
 | Slack | 150 characters of a header, 3000 of a section, 50 blocks | [Header block](https://docs.slack.dev/reference/block-kit/blocks/header-block/); [Section block](https://docs.slack.dev/reference/block-kit/blocks/section-block/); [Blocks](https://docs.slack.dev/reference/block-kit/blocks/) |
+| Slack | `team_id` on every Web API call of an app installed across an Enterprise Grid organization, and `chat.getPermalink` | [chat.postMessage](https://docs.slack.dev/reference/methods/chat.postMessage/); [chat.getPermalink](https://docs.slack.dev/reference/methods/chat.getPermalink/) |
 | Discord | executing a webhook with `wait=true`, and a bot's message with its nonce | [Execute Webhook](https://discord.com/developers/docs/resources/webhook#execute-webhook); [Create Message](https://discord.com/developers/docs/resources/message#create-message) |
 | Discord | 256 characters of an embed's title, 4096 of its description, 6000 together, 2000 of a message's content | [Embed limits](https://discord.com/developers/docs/resources/message#embed-object-embed-limits) |
 | Discord | `allowed_mentions` with `parse` empty | [Allowed mentions](https://discord.com/developers/docs/resources/message#allowed-mentions-object) |

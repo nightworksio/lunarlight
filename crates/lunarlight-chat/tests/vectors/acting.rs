@@ -87,6 +87,14 @@ pub(crate) fn done(input: Json) -> Result<Json, Error> {
     Ok(json!({}))
 }
 
+/// What a case expects of `answer`: `{ "ok": … }`, or the error.
+pub(crate) fn outcome(answer: Result<Json, Error>) -> Json {
+    match answer {
+        Ok(answer) => json!({ "ok": answer }),
+        Err(error) => refused(&error),
+    }
+}
+
 /// An error as a vector expects it: its kind, and the places it names.
 pub(crate) fn refused(error: &Error) -> Json {
     let mut expected = json!({ "error": error.kind() });

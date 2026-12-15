@@ -1,13 +1,18 @@
 //! The `whoami/<vendor>/…`, `history/<vendor>/…` and `pins/<vendor>/…`
-//! cases, as the head of `vectors.rs` says them.
+//! cases, as the head of `vectors.rs` says them, and the calls that read a
+//! message back, each a case under `call/<vendor>/…` named by its file's
+//! first word:
 //!
-//! No call is answered here yet: [`call`] answers none, and a call this
-//! module answers has its `input` and what it expects written here.
+//! - `permalink`: `input` is `{ "call", "target", "message" }`, the id
+//!   the vendor gave the message, and `expect` the request for its link;
+//!   or `{ "call", "target", "status", "headers", "body" }`, its answer,
+//!   and `expect` `{ "ok": { "permalink" } }`.
 
 use lunarlight_chat::{Account, Cursor, Error, Pins, Posted, Vendor};
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
 
+use crate::acting::outcome;
 use crate::common::{Aimed, response, target, written};
 
 #[derive(Deserialize)]
@@ -91,8 +96,38 @@ pub(crate) fn pinning(input: Json) -> Result<Json, Error> {
     Ok(json!({ "pinned": pins.events() }))
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Linking {
+    #[serde(rename = "call")]
+    _call: String,
+    target: Aimed,
+    message: Option<String>,
+    status: Option<u16>,
+    #[serde(default)]
+    headers: Vec<(String, String)>,
+    body: Option<String>,
+}
+
+/// A `permalink` call's answer.
+fn permalink(input: &Json) -> Result<Json, Error> {
+    let input = Linking::deserialize(input).unwrap();
+    let target = target(input.target)?;
+    let Some(status) = input.status else {
+        let id = input.message.expect("a permalink names its message");
+        return Ok(written(
+            &target.permalink(&Posted::kept(target.vendor(), &id)?)?,
+        ));
+    };
+    let link = target.read_permalink(&response(status, input.headers, input.body))?;
+    Ok(json!({ "permalink": link }))
+}
+
 /// The answer to the call `name` asked with `input`, where it is one this
 /// module answers.
-pub(crate) fn call(_name: &str, _input: &Json) -> Option<Json> {
-    None
+pub(crate) fn call(name: &str, input: &Json) -> Option<Json> {
+    match name {
+        "permalink" => Some(outcome(permalink(input))),
+        _ => None,
+    }
 }

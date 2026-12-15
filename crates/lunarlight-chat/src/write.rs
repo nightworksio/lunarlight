@@ -133,7 +133,7 @@ fn written(target: &Target, head: &Head, part: &Text, first: bool, writing: Writ
             slack(
                 head,
                 (text, link),
-                place,
+                place.map(|channel| (channel, target.team.as_deref())),
                 writing,
                 (&fallback, marker),
                 first,
@@ -275,6 +275,9 @@ fn section(text: &str) -> New<'_> {
 /// unfurled, so that it shows nothing it does not say
 /// (<https://docs.slack.dev/reference/methods/chat.postMessage/>).
 ///
+/// A message of an app installed across an organization names the
+/// workspace it is posted in as `team_id`, after its channel.
+///
 /// Its edit names the message by its channel and its `ts`, and says what
 /// the message says now; the unfurling stays as the message was posted
 /// (<https://docs.slack.dev/reference/methods/chat.update/>).
@@ -286,7 +289,7 @@ fn section(text: &str) -> New<'_> {
 fn slack(
     head: &Head,
     (text, link): (&str, Option<&Message>),
-    channel: Option<&str>,
+    channel: Option<(&str, Option<&str>)>,
     writing: Writing<'_>,
     (fallback, marker): (&str, Option<(&str, &str)>),
     first: bool,
@@ -316,8 +319,11 @@ fn slack(
         blocks.push(section(&mentioned));
     }
     let mut members = Vec::new();
-    if let Some(channel) = channel {
+    if let Some((channel, team)) = channel {
         members.push(("channel", New::String(channel)));
+        if let Some(team) = team {
+            members.push(("team_id", New::String(team)));
+        }
         match writing {
             Writing::Post(Ids {
                 root: Some(root), ..

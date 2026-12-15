@@ -186,7 +186,7 @@ impl Target {
                 .map(ToOwned::to_owned);
             return Ok(Posted {
                 vendor,
-                permalink: self.permalink(document.as_ref(), id.as_deref()),
+                permalink: self.answered_link(document.as_ref(), id.as_deref()),
                 id,
                 thread: None,
             });
@@ -206,7 +206,7 @@ impl Target {
     /// Where the message `id` can be read: a Matrix message's `matrix.to`
     /// link, of its room and its event, or the page a Mastodon status
     /// names, where it is a web address.
-    fn permalink(&self, read: Option<&Document<'_>>, id: Option<&str>) -> Option<String> {
+    fn answered_link(&self, read: Option<&Document<'_>>, id: Option<&str>) -> Option<String> {
         match (&self.way, self.vendor) {
             (Way::Api { place, .. }, Vendor::Matrix) => id.map(|id| matrix_to(place, id)),
             (_, Vendor::Mastodon) => read

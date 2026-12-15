@@ -394,3 +394,112 @@ fn a_teams_bot_names_its_service_and_its_conversation() {
         Kind::BadToken
     );
 }
+
+/// A Slack channel by a bot's token, in the workspace `T0123ABCD`.
+fn in_team() -> Target {
+    Target::slack(secret("xoxb-hidden"), "C0123")
+        .unwrap()
+        .in_team("T0123ABCD")
+        .unwrap()
+}
+
+#[test]
+fn a_slack_app_installed_across_an_organization_names_its_workspace() {
+    assert_eq!(in_team().team(), Some("T0123ABCD"));
+    assert_eq!(
+        Target::slack(secret("xoxb-hidden"), "C0123")
+            .unwrap()
+            .team(),
+        None
+    );
+    let most = format!("T{}", "A".repeat(MOST_PLACE_BYTES - 1));
+    for team in ["TAB", "T0123ABCD", most.as_str()] {
+        let target = Target::slack(secret("xoxb-hidden"), "C0123")
+            .unwrap()
+            .in_team(team)
+            .unwrap();
+        assert_eq!(target.team(), Some(team));
+    }
+    let longer = format!("T{}", "A".repeat(MOST_PLACE_BYTES));
+    for team in [
+        "",
+        "T",
+        "T1",
+        "E0123ABCD",
+        "t0123abcd",
+        "T0123 ABCD",
+        "T0123&x=1",
+        longer.as_str(),
+    ] {
+        let refused = Target::slack(secret("xoxb-hidden"), "C0123")
+            .unwrap()
+            .in_team(team)
+            .unwrap_err();
+        assert_eq!(refused.reason(), Kind::BadPlace, "{team}");
+    }
+}
+
+#[test]
+fn a_team_is_named_on_slack_s_web_api_alone() {
+    for target in [
+        Target::slack_webhook(secret("https://hooks.slack.com/services/T0/B0/x")).unwrap(),
+        Target::discord(secret("hidden"), "222").unwrap(),
+        Target::matrix("https://m.example", secret("hidden"), "!room:m.example").unwrap(),
+    ] {
+        assert_eq!(
+            target.in_team("T0123ABCD").unwrap_err().reason(),
+            Kind::Unsupported
+        );
+    }
+}
+
+#[test]
+fn every_web_api_call_in_a_team_names_its_workspace() {
+    use crate::{Account, Act, Post, Posted};
+
+    let target = in_team();
+    let post = Post::new("Release 2", "Now ready").unwrap();
+    let thread = target.cut(&post).unwrap();
+    let message = Posted::kept(Vendor::Slack, "1512085950.000216").unwrap();
+    let body =
+        |request: lunarlight_http::Request| -> String { String::from_utf8(request.body).unwrap() };
+    let posted = body(target.request(&thread, 0, &[]).unwrap());
+    assert!(
+        posted.starts_with(r#"{"channel":"C0123","team_id":"T0123ABCD","text":"#),
+        "{posted}"
+    );
+    let edited = body(target.edit(&thread, 0, &message).unwrap());
+    assert!(
+        edited.starts_with(r#"{"channel":"C0123","team_id":"T0123ABCD","ts":"1512085950.000216","#),
+        "{edited}"
+    );
+    assert_eq!(
+        body(target.delete(&message).unwrap()),
+        r#"{"channel":"C0123","team_id":"T0123ABCD","ts":"1512085950.000216"}"#
+    );
+    for act in [Act::Pin, Act::Unpin] {
+        let request = if act == Act::Pin {
+            target.pin(&message)
+        } else {
+            target.unpin(&message)
+        };
+        assert_eq!(
+            body(request.unwrap()),
+            r#"{"channel":"C0123","team_id":"T0123ABCD","timestamp":"1512085950.000216"}"#
+        );
+    }
+    assert_eq!(
+        target.whoami().unwrap().url.expose().as_str(),
+        "https://slack.com/api/auth.test?team_id=T0123ABCD"
+    );
+    let account = Account::kept(Vendor::Slack, "B0123ABCD").unwrap();
+    assert_eq!(
+        target
+            .history(&account, None)
+            .unwrap()
+            .url
+            .expose()
+            .as_str(),
+        "https://slack.com/api/conversations.history?channel=C0123&limit=100&include_all_metadata=true&team_id=T0123ABCD"
+    );
+}

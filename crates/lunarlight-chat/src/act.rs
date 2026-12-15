@@ -242,7 +242,7 @@ impl Target {
             }
             (Way::Api { base, place, .. }, Vendor::Slack) => (
                 under(Method::Post, base, "chat.delete"),
-                Some(slack_message(place, "ts", id)),
+                Some(slack_message((place, self.team.as_deref()), "ts", id)),
             ),
             (Way::Api { base, place, .. }, Vendor::Discord) => (
                 under(
@@ -327,7 +327,11 @@ impl Target {
                     base,
                     if pin { "pins.add" } else { "pins.remove" },
                 ),
-                Some(slack_message(place, "timestamp", id)),
+                Some(slack_message(
+                    (place, self.team.as_deref()),
+                    "timestamp",
+                    id,
+                )),
             ),
             (Way::Api { base, place, .. }, Vendor::Discord) => (
                 under(
@@ -463,7 +467,7 @@ impl Target {
     }
 
     /// The id of `message`, where it is this target's vendor's and has one.
-    fn aimed<'p>(&self, message: &'p Posted) -> Result<&'p str, Error> {
+    pub(crate) fn aimed<'p>(&self, message: &'p Posted) -> Result<&'p str, Error> {
         message
             .id()
             .filter(|_| message.vendor() == self.vendor)
@@ -507,14 +511,15 @@ fn under(method: Method, base: &str, path: &str) -> Request {
     Request::new(method, SecretText::plain(format!("{base}/{path}")))
 }
 
-/// A Slack message named by its channel and its timestamp, the member
-/// `name` holds.
-fn slack_message(channel: &str, name: &str, ts: &str) -> String {
-    New::Object(vec![
-        ("channel", New::String(channel)),
-        (name, New::String(ts)),
-    ])
-    .compact()
+/// A Slack message named by its channel, the workspace it is in where the
+/// target names one, and its timestamp, the member `name` holds.
+fn slack_message((channel, team): (&str, Option<&str>), name: &str, ts: &str) -> String {
+    let mut members = vec![("channel", New::String(channel))];
+    if let Some(team) = team {
+        members.push(("team_id", New::String(team)));
+    }
+    members.push((name, New::String(ts)));
+    New::Object(members).compact()
 }
 
 /// `id` as one segment of a path.

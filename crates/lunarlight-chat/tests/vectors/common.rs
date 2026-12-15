@@ -23,6 +23,7 @@ pub(crate) struct Aimed {
     agent: Option<String>,
     priority: Option<u8>,
     marking: Option<String>,
+    team: Option<String>,
     statuses: Option<Written>,
     limits: Option<Bounds>,
     #[serde(default)]
@@ -181,6 +182,9 @@ pub(crate) fn target(aimed: Aimed) -> Result<Target, Error> {
     };
     if let (Some(base), Vendor::Slack | Vendor::Discord) = (&aimed.base, vendor) {
         target = target.at(base)?;
+    }
+    if let Some(team) = &aimed.team {
+        target = target.in_team(team)?;
     }
     if let Some(agent) = &aimed.agent {
         target = target.identified(agent);

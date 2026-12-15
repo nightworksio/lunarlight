@@ -1,0 +1,95 @@
+{
+  "component": "chat",
+  "case": "post/slack/web-api-in-team",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123456789",
+      "team": "T0123ABCD",
+      "limits": {
+        "first": 15
+      }
+    },
+    "post": {
+      "title": "Release 2",
+      "markdown": "First part.\n\nSecond part.",
+      "marker": "release-2"
+    },
+    "posted": [
+      "1503435956.000247"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "title": "Release 2",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://slack.com/api/chat.postMessage",
+          "headers": [
+            "Authorization: Bearer xoxb-test-token",
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "body": {
+            "channel": "C0123456789",
+            "team_id": "T0123ABCD",
+            "text": "Release 2\n\nFirst part.",
+            "blocks": [
+              {
+                "type": "header",
+                "text": {
+                  "type": "plain_text",
+                  "text": "Release 2",
+                  "emoji": true
+                }
+              },
+              {
+                "type": "section",
+                "text": {
+                  "type": "mrkdwn",
+                  "text": "First part."
+                }
+              }
+            ],
+            "metadata": {
+              "event_type": "lunarlight",
+              "event_payload": {
+                "marker": "release-2"
+              }
+            },
+            "unfurl_links": false,
+            "unfurl_media": false
+          },
+          "repeatable": false
+        },
+        {
+          "method": "POST",
+          "url": "https://slack.com/api/chat.postMessage",
+          "headers": [
+            "Authorization: Bearer xoxb-test-token",
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "body": {
+            "channel": "C0123456789",
+            "team_id": "T0123ABCD",
+            "thread_ts": "1503435956.000247",
+            "text": "Second part.",
+            "blocks": [
+              {
+                "type": "section",
+                "text": {
+                  "type": "mrkdwn",
+                  "text": "Second part."
+                }
+              }
+            ],
+            "unfurl_links": false,
+            "unfurl_media": false
+          },
+          "repeatable": false
+        }
+      ]
+    }
+  }
+}

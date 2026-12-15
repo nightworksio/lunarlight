@@ -1,0 +1,25 @@
+{
+  "component": "chat",
+  "case": "call/slack/permalink",
+  "input": {
+    "call": "permalink",
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123456789"
+    },
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json; charset=utf-8"
+      ]
+    ],
+    "body": "{\"ok\":true,\"channel\":\"C123ABC456\",\"permalink\":\"https://ghostbusters.slack.com/archives/C1H9RESGA/p135854651500008\"}"
+  },
+  "expect": {
+    "ok": {
+      "permalink": "https://ghostbusters.slack.com/archives/C1H9RESGA/p135854651500008"
+    }
+  }
+}

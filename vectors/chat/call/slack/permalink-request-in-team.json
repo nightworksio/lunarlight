@@ -1,0 +1,25 @@
+{
+  "component": "chat",
+  "case": "call/slack/permalink-request-in-team",
+  "input": {
+    "call": "permalink",
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123456789",
+      "team": "T0123ABCD"
+    },
+    "message": "1503435956.000247"
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://slack.com/api/chat.getPermalink?channel=C0123456789&message_ts=1503435956.000247&team_id=T0123ABCD",
+      "headers": [
+        "Authorization: Bearer xoxb-test-token"
+      ],
+      "body": null,
+      "repeatable": false
+    }
+  }
+}

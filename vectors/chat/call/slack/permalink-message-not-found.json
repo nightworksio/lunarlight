@@ -1,0 +1,25 @@
+{
+  "component": "chat",
+  "case": "call/slack/permalink-message-not-found",
+  "input": {
+    "call": "permalink",
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123456789"
+    },
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json; charset=utf-8"
+      ]
+    ],
+    "body": "{\"ok\":false,\"error\":\"message_not_found\"}"
+  },
+  "expect": {
+    "error": "refused",
+    "status": 200,
+    "code": "message_not_found"
+  }
+}
