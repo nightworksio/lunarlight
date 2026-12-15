@@ -1,0 +1,13 @@
+{
+  "component": "codeowners",
+  "case": "write/gitlab/sections",
+  "input": {
+    "forge": "gitlab",
+    "file": "* @default\n[Docs][2] @docs-team\ndocs/\nREADME.md @readme\n^[Optional]\n*.md @md\n[docs]\nguide/ @guide\n!docs/internal/\n[Empty]\n"
+  },
+  "expect": {
+    "ok": {
+      "written": "* @default\n[Docs][2]\ndocs/ @docs-team\nREADME.md @readme\n^[Optional]\n*.md @md\n[Docs]\nguide/ @guide\n!docs/internal/\n[Empty]\n"
+    }
+  }
+}

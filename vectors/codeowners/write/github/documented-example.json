@@ -1,0 +1,13 @@
+{
+  "component": "codeowners",
+  "case": "write/github/documented-example",
+  "input": {
+    "forge": "github",
+    "file": "# This is a comment.\n*       @global-owner1 @global-owner2\n*.js    @js-owner #This is an inline comment.\n*.go docs@example.com\n*.txt @octo-org/octocats\n/build/logs/ @doctocat\ndocs/*  docs@example.com\napps/ @octocat\n/docs/ @doctocat\n/scripts/ @doctocat @octocat\n**/logs @octocat\n/apps/ @octocat\n/apps/github\n"
+  },
+  "expect": {
+    "ok": {
+      "written": "* @global-owner1 @global-owner2\n*.js @js-owner\n*.go docs@example.com\n*.txt @octo-org/octocats\n/build/logs/ @doctocat\ndocs/* docs@example.com\napps/ @octocat\n/docs/ @doctocat\n/scripts/ @doctocat @octocat\n**/logs @octocat\n/apps/ @octocat\n/apps/github\n"
+    }
+  }
+}

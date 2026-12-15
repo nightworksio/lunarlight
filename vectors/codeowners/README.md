@@ -100,6 +100,32 @@ asked, in order, the `lines` of the rules that decide its owners and its
 A rule that decides may name no owners, so that the path has none, such as
 GitHub's `/apps/github` after `/apps/ @octocat`.
 
+### `write/`
+
+`expect.ok.written` is the file written again as the forge read it, each
+line ending in `\n`:
+
+- each rule on a line of its own, in the order of the rules: a `!` where
+  it is negated, its pattern as `read/` gives it, and each owner after a
+  space, as the owner is written above;
+- on Forgejo, a `\` before each `\`, `#` and space of a pattern or an
+  owner, and on GitLab a pattern as the file wrote it, escapes and all;
+- on GitLab, a heading, `[Name]`, `^[Name]` for an optional section,
+  `[Name][2]` for two approvals, before each entry under another than the
+  entry before it, the section named as the forge keeps it, and the
+  sections no entry is left in opened in their place: each before the
+  first entry of a later section, and the rest after the last entry. The
+  first heading of a section says what its first entry is under. A
+  heading names no default owners, but for the one before an entry whose
+  pattern ends in `\`, which names the entry's owners, as none can follow
+  it on its line;
+- ` #` after the last word where the forge would trim the end of the line
+  away: on Forgejo a word that ends in a space, on GitLab a pattern that
+  ends in a space or a NUL and names no owner.
+
+Every case's file, of every kind, read again as written gives the same
+rules, sections and owners of each path, and skips no line.
+
 ## Where the cases come from
 
 The cases named `documented-example`, `syntax-examples`, `sections-readme`,

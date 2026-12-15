@@ -1,0 +1,13 @@
+{
+  "component": "codeowners",
+  "case": "write/gitlab/escapes",
+  "input": {
+    "forge": "gitlab",
+    "file": "[Src] @lead\n\\#hash @a\nwith\\ space @b\nends\\\ntrail\\  x\n"
+  },
+  "expect": {
+    "ok": {
+      "written": "[Src]\n\\#hash @a\nwith\\ space @b\n[Src] @lead\nends\\\n[Src]\ntrail\\  #\n"
+    }
+  }
+}

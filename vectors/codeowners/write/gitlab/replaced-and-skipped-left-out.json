@@ -1,0 +1,13 @@
+{
+  "component": "codeowners",
+  "case": "write/gitlab/replaced-and-skipped-left-out",
+  "input": {
+    "forge": "gitlab",
+    "file": "a @x\n[Broken\nb @y\na @z\n[A] @p @q @r\nc\n"
+  },
+  "expect": {
+    "ok": {
+      "written": "b @y\na @z\n[A]\nc @p @q @r\n"
+    }
+  }
+}

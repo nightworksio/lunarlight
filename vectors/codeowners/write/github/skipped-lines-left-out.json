@@ -1,0 +1,13 @@
+{
+  "component": "codeowners",
+  "case": "write/github/skipped-lines-left-out",
+  "input": {
+    "forge": "github",
+    "file": "* @a\n!negated @b\n\\#escaped @c\n[class] @d\na\\b @e\n/ @f\nx @not an owner\n  \n\n/kept   @g   # a comment\n"
+  },
+  "expect": {
+    "ok": {
+      "written": "* @a\n/kept @g\n"
+    }
+  }
+}

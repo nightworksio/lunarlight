@@ -1,0 +1,13 @@
+{
+  "component": "codeowners",
+  "case": "write/forgejo/escapes",
+  "input": {
+    "forge": "forgejo",
+    "file": "a\\ b\\#c @x\nback\\\\\\\\slash y\nowner @with\\ space\\  # an owner ending in a space\n!!bang z\nalone\n"
+  },
+  "expect": {
+    "ok": {
+      "written": "a\\ b\\#c @x\nback\\\\\\\\slash @y\nowner @with\\ space\\  #\n!!bang @z\n"
+    }
+  }
+}

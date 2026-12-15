@@ -1,0 +1,13 @@
+{
+  "component": "codeowners",
+  "case": "write/forgejo/documented-example",
+  "input": {
+    "forge": "forgejo",
+    "file": ".*\\\\.go @user1 @user2 # This is a comment\n\n# Everything in the docs folder\ndocs/.* @org1/team1\n\n!README\\.md User002\n"
+  },
+  "expect": {
+    "ok": {
+      "written": ".*\\\\.go @user1 @user2\ndocs/.* @org1/team1\n!README.md @User002\n"
+    }
+  }
+}

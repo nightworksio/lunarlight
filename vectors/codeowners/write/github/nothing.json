@@ -1,0 +1,13 @@
+{
+  "component": "codeowners",
+  "case": "write/github/nothing",
+  "input": {
+    "forge": "github",
+    "file": "# a comment\n\n"
+  },
+  "expect": {
+    "ok": {
+      "written": ""
+    }
+  }
+}

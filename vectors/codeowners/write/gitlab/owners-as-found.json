@@ -1,0 +1,13 @@
+{
+  "component": "codeowners",
+  "case": "write/gitlab/owners-as-found",
+  "input": {
+    "forge": "gitlab",
+    "file": "* see @a/@b and x@example.com, @@Maintainers @a\n"
+  },
+  "expect": {
+    "ok": {
+      "written": "* @a @b @@Maintainers a/@b x@example.com\n"
+    }
+  }
+}

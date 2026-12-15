@@ -1,0 +1,13 @@
+{
+  "component": "codeowners",
+  "case": "write/gitlab/first-heading-of-the-default-name",
+  "input": {
+    "forge": "gitlab",
+    "file": "x @a\n^[CODEOWNERS][2]\ny @b\n[Other]\n[codeowners]\nz @c\n"
+  },
+  "expect": {
+    "ok": {
+      "written": "x @a\n^[CODEOWNERS][2]\ny @b\n[codeowners]\nz @c\n[Other]\n"
+    }
+  }
+}
