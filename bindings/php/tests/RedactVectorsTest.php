@@ -318,8 +318,8 @@ final class RedactVectorsTest extends VectorsTestCase
     }
 
     /**
-     * A redactor of its marker, keys, shapes and known values, each left to what ships where the
-     * rules leave it out.
+     * A redactor of its marker, keys, shapes and known values, named where the rules say so, each
+     * left to what ships where the rules leave it out.
      *
      * @throws InvalidRule
      */
@@ -333,7 +333,7 @@ final class RedactVectorsTest extends VectorsTestCase
             if ($name === null) {
                 $known[] = $each->text('value');
             } else {
-                $known[$name] = $each->text('value');
+                $known[$name][] = $each->text('value');
             }
         }
         $shapes = array_map(
@@ -348,7 +348,13 @@ final class RedactVectorsTest extends VectorsTestCase
             $rules->objects('shapes'),
         );
 
-        return new Redactor($marker, $keys, $rules->has('shapes') ? $shapes : null, $known);
+        return new Redactor(
+            $marker,
+            $keys,
+            $rules->has('shapes') ? $shapes : null,
+            $known,
+            $rules->any('named_known') === true,
+        );
     }
 
     private static function keys(Input $given): Keys

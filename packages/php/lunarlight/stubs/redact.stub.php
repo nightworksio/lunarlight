@@ -125,6 +125,7 @@ namespace Lunarlight\Native\Redact {
             ?array $shapes = null,
             #[\SensitiveParameter]
             ?array $known = null,
+            bool $named_known = false,
         ) {}
 
         public function text(#[\SensitiveParameter] string $text, ?Report $report = null): string {}

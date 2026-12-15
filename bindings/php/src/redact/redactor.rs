@@ -50,22 +50,25 @@ impl Redactor {
     /// A redactor of the rules given, and of everything that ships where a
     /// rule is left out. A known value is named by its key where that is
     /// text, a list of them is named by its key whatever that is, and an
-    /// empty one is left out.
+    /// empty one is left out. With `named_known`, each known value is
+    /// written as `[REDACTED:NAME]` where its name can be shown.
     ///
     /// # Errors
     ///
     /// An `InvalidRule` where a rule cannot be made, and a
     /// `TypeError` where a shape or a known value is not one, or where a
     /// known value or its name is not UTF-8.
-    #[php(defaults(marker = MARKER), sensitive(known))]
+    #[php(defaults(marker = MARKER, named_known = false), sensitive(known))]
     pub fn __construct(
         marker: String,
         keys: Option<&Keys>,
         shapes: Option<&ZendHashTable>,
         known: Option<&ZendHashTable>,
+        named_known: bool,
     ) -> PhpResult<Self> {
         let mut rules = serde_json::Map::new();
         rules.insert("marker".to_owned(), json!(marker));
+        rules.insert("named_known".to_owned(), json!(named_known));
         if let Some(keys) = keys {
             rules.insert("keys".to_owned(), json!(keys.0));
         }

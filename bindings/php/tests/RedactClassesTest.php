@@ -50,6 +50,17 @@ final class RedactClassesTest extends TestCase
         self::assertSame(new Redactor('[X]')->text($text), new Redactor('[X]', null, $standard)->text($text));
     }
 
+    public function testAKnownValueIsWrittenByItsNameWhereTheRedactorIsAskedTo(): void
+    {
+        $known = ['DB' => 'hunter2', 'VAULT' => ['swordfish'], 'opensesame'];
+        $text = 'hunter2 swordfish opensesame';
+        self::assertSame(
+            '[REDACTED:DB] [REDACTED:VAULT] [REDACTED]',
+            new Redactor(known: $known, named_known: true)->text($text),
+        );
+        self::assertSame('[REDACTED] [REDACTED] [REDACTED]', new Redactor(known: $known)->text($text));
+    }
+
     public function testAReportCountsEachRuleAndAllOfThem(): void
     {
         $report = new Report();
