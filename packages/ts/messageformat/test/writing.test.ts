@@ -3,7 +3,14 @@
 // findings of a check and a comparison in their order.
 import { expect, test } from 'vitest';
 
-import { type Call, Formatter, type Functions, Message, PluralForms } from '../src/index.ts';
+import {
+    type Answer,
+    type Call,
+    Formatter,
+    type Functions,
+    Message,
+    PluralForms,
+} from '../src/index.ts';
 
 const LRI = '\u2066';
 const FSI = '\u2068';
@@ -43,7 +50,7 @@ test('a value read from left to right is isolated in a message that is not, or t
 
 test('a function is given its options in the order of their names, without u:id and u:dir', () => {
     const asked: Call[] = [];
-    const answer = (call: Call): { value: string; text: string; options: object } => {
+    const answer = (call: Call): Answer => {
         asked.push(call);
         return { value: 'v', text: 'v', options: { b: { value: '1' }, a: { value: 2 } } };
     };
