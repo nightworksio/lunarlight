@@ -98,9 +98,31 @@ impl<R: Random> RustCrypto<R> {
     pub fn public_half(&self, key: &PrivateKey) -> Result<PublicKey, CryptoError> {
         #[cfg(any(feature = "ecdsa", feature = "ed25519", feature = "rsa"))]
         if let Some(scheme) = scheme::reading(key.kind()) {
-            return self
-                .half_by(scheme, key)
-                .ok_or_else(|| refused(SigningKey::Private(key)));
+            #[cfg(feature = "ecdsa")]
+            use lunarlight_crypto::Curve;
+            // The public half, worked out under `scheme`, a scheme of the
+            // key's kind, or nothing where the library refuses the key.
+            let half = || -> Option<PublicKey> {
+                #[cfg(any(feature = "ecdsa", feature = "ed25519"))]
+                let der = key.pkcs8_der().expose();
+                match scheme {
+                    #[cfg(feature = "rsa")]
+                    Scheme::Rsa(..) => crate::keys::half(&*self.rsa.private(key)?),
+                    #[cfg(feature = "ecdsa")]
+                    Scheme::EcdsaP256(_) => {
+                        PublicKey::ec(Curve::P256, &crate::ecdsa::p256::half(der)?).ok()
+                    }
+                    #[cfg(feature = "ecdsa")]
+                    Scheme::EcdsaP384(_) => {
+                        PublicKey::ec(Curve::P384, &crate::ecdsa::p384::half(der)?).ok()
+                    }
+                    #[cfg(feature = "ed25519")]
+                    Scheme::Ed25519 => {
+                        PublicKey::ed25519(ed25519(der)?.verifying_key().as_bytes()).ok()
+                    }
+                }
+            };
+            return half().ok_or_else(|| refused(SigningKey::Private(key)));
         }
         // Nothing here reads a key of the kind: that is no refusal of the
         // key, which another build or implementation would take.
@@ -108,30 +130,6 @@ impl<R: Random> RustCrypto<R> {
             kind: key.kind(),
             name: key.name().map(str::to_owned),
         })
-    }
-
-    /// The public half of `key`, worked out under `scheme`, a scheme of its
-    /// kind, or nothing where the library refuses the key.
-    #[cfg(any(feature = "ecdsa", feature = "ed25519", feature = "rsa"))]
-    fn half_by(&self, scheme: Scheme, key: &PrivateKey) -> Option<PublicKey> {
-        #[cfg(feature = "ecdsa")]
-        use lunarlight_crypto::Curve;
-        #[cfg(any(feature = "ecdsa", feature = "ed25519"))]
-        let der = key.pkcs8_der().expose();
-        match scheme {
-            #[cfg(feature = "rsa")]
-            Scheme::Rsa(..) => crate::keys::half(&*self.rsa.private(key)?),
-            #[cfg(feature = "ecdsa")]
-            Scheme::EcdsaP256(_) => {
-                PublicKey::ec(Curve::P256, &crate::ecdsa::p256::half(der)?).ok()
-            }
-            #[cfg(feature = "ecdsa")]
-            Scheme::EcdsaP384(_) => {
-                PublicKey::ec(Curve::P384, &crate::ecdsa::p384::half(der)?).ok()
-            }
-            #[cfg(feature = "ed25519")]
-            Scheme::Ed25519 => PublicKey::ed25519(ed25519(der)?.verifying_key().as_bytes()).ok(),
-        }
     }
 }
 
