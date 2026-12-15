@@ -36,8 +36,11 @@
             "rust",
             "web"
           ],
+          "template": false,
+          "language": null,
           "created": "2026-01-01T00:00:00Z",
-          "updated": "2026-01-02T00:00:00Z"
+          "updated": "2026-01-02T00:00:00Z",
+          "pushed": null
         },
         {
           "id": 2,
@@ -50,8 +53,11 @@
           "fork": true,
           "default_branch": null,
           "topics": [],
+          "template": false,
+          "language": null,
           "created": "2026-01-01T00:00:00Z",
-          "updated": "2026-01-02T00:00:00Z"
+          "updated": "2026-01-02T00:00:00Z",
+          "pushed": null
         },
         {
           "id": 3,
@@ -67,8 +73,11 @@
             "rust",
             "web"
           ],
+          "template": false,
+          "language": null,
           "created": "2026-01-01T00:00:00Z",
-          "updated": "2026-01-02T00:00:00Z"
+          "updated": "2026-01-02T00:00:00Z",
+          "pushed": null
         }
       ],
       "whole": true,

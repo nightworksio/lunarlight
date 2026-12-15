@@ -37,8 +37,11 @@
             "ops",
             "infra"
           ],
+          "template": false,
+          "language": null,
           "created": "2026-01-01T00:00:00Z",
-          "updated": "2026-01-02T00:00:00Z"
+          "updated": "2026-01-02T00:00:00Z",
+          "pushed": null
         },
         {
           "id": 8,
@@ -51,8 +54,11 @@
           "fork": false,
           "default_branch": null,
           "topics": [],
+          "template": false,
+          "language": null,
           "created": null,
-          "updated": null
+          "updated": null,
+          "pushed": null
         },
         {
           "id": 9,
@@ -67,8 +73,11 @@
           "topics": [
             "ops"
           ],
+          "template": false,
+          "language": null,
           "created": "2026-01-01T00:00:00Z",
-          "updated": "2026-01-02T00:00:00Z"
+          "updated": "2026-01-02T00:00:00Z",
+          "pushed": null
         }
       ],
       "whole": true,
