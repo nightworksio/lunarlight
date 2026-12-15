@@ -1,10 +1,12 @@
 //! The calls to the host's Postgres. This file compiles only for a component.
 
 use std::fmt;
+use std::time::Duration;
 
+use lunarlight_clock::{NoTimeout, Timeout};
 use lunarlight_secret::Secret;
 use lunarlight_store::Value;
-use lunarlight_store::postgres::Reported;
+use lunarlight_store::postgres::{MOST_TIMEOUT, Reported};
 
 use crate::address;
 use crate::server::{Field, Held, Returned, Server, Unserved};
@@ -46,6 +48,32 @@ impl SpinPostgres {
             address,
             roots: None,
         }
+    }
+
+    /// The same, with a connection made within `connect` and each statement
+    /// cancelled by the server at `statement`, written into the address as
+    /// a caller would write them: `connect_timeout`, which the host reads in
+    /// whole seconds, so `connect` is rounded up to one, and
+    /// `options=-c statement_timeout=…` in whole milliseconds, rounded up,
+    /// as a timeout of no milliseconds is read as none.
+    ///
+    /// What the address sets itself wins, as it is the operator's: its own
+    /// `connect_timeout` is kept, and a `statement_timeout` among its own
+    /// `options` is set after this one. Its other options are kept.
+    ///
+    /// # Errors
+    ///
+    /// [`NoTimeout`] where either is no time, or longer than
+    /// [`MOST_TIMEOUT`], the most Postgres holds, which it names.
+    pub fn within(self, connect: Duration, statement: Duration) -> Result<Self, NoTimeout> {
+        let connect = Timeout::within(connect, MOST_TIMEOUT)?;
+        let statement = Timeout::within(statement, MOST_TIMEOUT)?;
+        let seconds = connect.ceil_millis().div_ceil(1000);
+        let address = address::within(self.address.expose(), seconds, statement.ceil_millis());
+        Ok(Self {
+            address: Secret::named_if(self.address.name(), address),
+            ..self
+        })
     }
 
     /// The same, trusting the certificate authority `roots`, in PEM, beside

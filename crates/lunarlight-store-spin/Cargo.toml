@@ -16,7 +16,10 @@ crate-type = ["cdylib"]
 
 [dependencies]
 base16ct.workspace = true
-# Percent-decoding, which reads a Postgres address's query as the host does.
+# The timeouts a Postgres address is given, held to what Postgres holds.
+lunarlight-clock.workspace = true
+# Percent-coding, which reads and writes a Postgres address's query as the
+# host does.
 lunarlight-http.workspace = true
 lunarlight-rand.workspace = true
 # The marker a value of the database shows in its place.

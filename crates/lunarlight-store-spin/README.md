@@ -176,6 +176,15 @@ server, and lets several requests at once change one row.
   to anyone who answers that they know no TLS, is given `require`. A
   server whose certificate its own company signed is trusted with
   `SpinPostgres::trusting`.
+- **Timeouts are written into the address**, as the host takes none but
+  there: `SpinPostgres::within(connect, statement)` writes
+  `connect_timeout`, in whole seconds rounded up, and
+  `options=-c statement_timeout=…`, in whole milliseconds rounded up,
+  after what the address says, each held to what Postgres holds. What
+  the address sets itself wins: its own `connect_timeout` is kept, and
+  its own `options` come after the statement timeout, so one among them
+  is set after it. `spin:postgres` takes no other setting of time, so
+  how long an answer is waited for is the host's.
 
 ## Lunarlight
 
