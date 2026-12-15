@@ -160,6 +160,23 @@ fn a_cors_of_every_origin_lets_a_page_of_another_site_past_but_with_its_browser_
 }
 
 #[test]
+fn a_host_that_names_another_than_the_target_s_authority_is_misdirected() {
+    let ran = Arc::new(AtomicUsize::new(0));
+    let app = notes(&ran).listening(listening());
+    let sent = |target: &str, host: &str| {
+        let request = Request::get(target).header("host", host).body(Vec::new()).unwrap();
+        answered(&app, request).status()
+    };
+    assert_eq!(sent("https://attacker.example/notes", "notes.example"), StatusCode::MISDIRECTED_REQUEST);
+    assert_eq!(sent("https://notes.example:8443/notes", "notes.example"), StatusCode::MISDIRECTED_REQUEST);
+    assert_eq!(ran.load(Ordering::SeqCst), 0);
+    assert_eq!(sent("https://notes.example/notes", "notes.example:443"), StatusCode::OK);
+    assert_eq!(sent("https://NOTES.example:443/notes", "notes.example"), StatusCode::OK);
+    assert_eq!(sent("/notes", "notes.example"), StatusCode::OK);
+    assert_eq!(ran.load(Ordering::SeqCst), 3);
+}
+
+#[test]
 fn a_preflight_is_answered_before_any_route_and_refused_where_it_asks_too_much() {
     let ran = Arc::new(AtomicUsize::new(0));
     let app = notes(&ran).listening(listening()).cors(cors());

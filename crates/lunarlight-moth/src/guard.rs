@@ -2,8 +2,10 @@
 //! route sees it: where it was sent, what a page of another origin may
 //! read of its answer, and how many a client may send.
 
-use http::HeaderMap;
+use http::header::HOST;
 use http::request::Parts;
+use http::uri::Authority;
+use http::{HeaderMap, Uri};
 use lunarlight_http::{Headers, Listening, NotHereKind};
 
 use crate::cors::{Cors, Crossing};
@@ -29,18 +31,23 @@ pub(crate) struct Guards {
 }
 
 impl Guards {
-    /// Whether a request with `headers` was sent to where the application
+    /// Whether `request` was sent to where the application
     /// listens, from its own pages or from a page its CORS lets past, as
     /// [`Cors`] says.
     ///
     /// # Errors
     ///
-    /// [`Refusal::Misdirected`] where its `Host` names elsewhere, and
-    /// [`Refusal::CrossOrigin`] where its `Origin` does.
-    pub(crate) fn here(&self, headers: &HeaderMap) -> Result<(), Refusal> {
+    /// [`Refusal::Misdirected`] where its `Host` names elsewhere, or
+    /// another than the authority its target names, and
+    /// [`Refusal::CrossOrigin`] where its `Origin` names elsewhere.
+    pub(crate) fn here(&self, request: &Parts) -> Result<(), Refusal> {
         let Some(listening) = &self.listening else {
             return Ok(());
         };
+        let headers = &request.headers;
+        if !agrees(headers, &request.uri) {
+            return Err(Refusal::Misdirected);
+        }
         let Err(elsewhere) = listening.admits(&Headers::from(headers)) else {
             return Ok(());
         };
@@ -83,6 +90,35 @@ impl Guards {
             None => Ok(()),
         }
     }
+}
+
+/// Whether the one `Host` of `headers` names what the authority of `uri`
+/// does, where it names one: the same host, in any case, and the same
+/// port, the scheme's own where either names none. A request in HTTP/2
+/// names where it was sent in its `:authority`, and one in HTTP/1.1 may in
+/// an absolute target; a `Host` that names another is a request that says
+/// two things of where it was sent, which RFC 9113 calls malformed and
+/// RFC 9112 settles for the target, so it is answered as sent elsewhere.
+/// A `Host` missing or sent twice is the guard of where a request was
+/// sent's to refuse.
+fn agrees(headers: &HeaderMap, uri: &Uri) -> bool {
+    let Some(target) = uri.authority() else {
+        return true;
+    };
+    let mut hosts = headers.get_all(HOST).iter();
+    let (Some(host), None) = (hosts.next(), hosts.next()) else {
+        return true;
+    };
+    let Some(host) = host.to_str().ok().and_then(|host| host.parse::<Authority>().ok()) else {
+        return false;
+    };
+    let default = match uri.scheme_str() {
+        Some("https") => Some(443),
+        Some("http") => Some(80),
+        _ => None,
+    };
+    let port = |authority: &Authority| authority.port_u16().or(default);
+    host.host().eq_ignore_ascii_case(target.host()) && port(&host) == port(target)
 }
 
 #[cfg(test)]

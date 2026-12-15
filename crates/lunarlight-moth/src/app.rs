@@ -315,16 +315,18 @@ impl<C: Send + Sync + 'static> App<C> {
     /// the guard against a page of another site, and against a name
     /// rebound to the application's address.
     ///
-    /// A request whose `Host` is missing, sent twice or names a host it
-    /// does not answer as is refused [`Refusal::Misdirected`]; and one
-    /// whose `Origin` is sent twice, cannot be read or names an origin
-    /// that is not one it answers at is refused [`Refusal::CrossOrigin`],
-    /// unless [`App::cors`] lets it past: an origin it lists, or, where it
-    /// lets in every origin, a request with no credential its browser
-    /// added of its own, as [`Cors`] says. Each is refused before its body
-    /// is held to the limit and before any route sees it. A request with
-    /// no `Origin`, which a script or a command-line client sends, is let
-    /// through: a browser always names it.
+    /// A request whose `Host` is missing, sent twice, names a host it does
+    /// not answer as, or names another than the authority its target
+    /// names, as one in HTTP/2 or of an absolute target may, is refused
+    /// [`Refusal::Misdirected`]; and one whose `Origin` is sent twice,
+    /// cannot be read or names an origin that is not one it answers at is
+    /// refused [`Refusal::CrossOrigin`], unless [`App::cors`] lets it past:
+    /// an origin it lists, or, where it lets in every origin, a request
+    /// with no credential its browser added of its own, as [`Cors`] says.
+    /// Each is refused before its body is held to the limit and before any
+    /// route sees it. A request with no `Origin`, which a script or a
+    /// command-line client sends, is let through: a browser always names
+    /// it.
     ///
     /// `listening` is `lunarlight-http`'s: the port a request names,
     /// whether the application is served over TLS, which a `Host` with no
@@ -671,7 +673,7 @@ impl<C: Send + Sync + 'static> App<C> {
         let path = parts.uri.path().to_owned();
         let mut crossing = self.guards.crossing(&parts);
         let preflight = crossing.as_mut().and_then(|crossing| crossing.preflight.take());
-        let stopped = self.stopped(&parts.headers, body.len(), preflight);
+        let stopped = self.stopped(&parts, body.len(), preflight);
         #[cfg(feature = "limit")]
         let asked = self.guards.asked(&parts);
         async move {
@@ -716,21 +718,21 @@ impl<C: Send + Sync + 'static> App<C> {
         }
     }
 
-    /// The answer to a request with `headers` and a body of `length` bytes
-    /// that its guards give before any route or rate limit is asked, where
-    /// they give one: its refusal where it was sent elsewhere or its body
-    /// is past the limit, and else the answer to its `preflight`, where it
-    /// is a browser's.
+    /// The answer to the request of `request` with a body of `length`
+    /// bytes that its guards give before any route or rate limit is asked,
+    /// where they give one: its refusal where it was sent elsewhere or its
+    /// body is past the limit, and else the answer to its `preflight`,
+    /// where it is a browser's.
     fn stopped(
         &self,
-        headers: &http::HeaderMap,
+        request: &http::request::Parts,
         length: usize,
         preflight: Option<Result<http::HeaderMap, crate::CorsRefused>>,
     ) -> Option<Answered> {
-        if let Err(refusal) = self.guards.here(headers) {
+        if let Err(refusal) = self.guards.here(request) {
             return Some(refusal.answer());
         }
-        if let Some(refusal) = self.pipeline.oversized(headers, length) {
+        if let Some(refusal) = self.pipeline.oversized(&request.headers, length) {
             return Some(refusal.answer());
         }
         match preflight? {
