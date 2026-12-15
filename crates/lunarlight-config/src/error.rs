@@ -101,7 +101,9 @@ impl Kind {
 impl fmt::Display for Kind {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::TooLarge { limit: 1 } => f.write_str("the file is longer than 1 byte"),
             Self::TooLarge { limit } => write!(f, "the file is longer than {limit} bytes"),
+            Self::TooManyLines { limit: 1 } => f.write_str("the file has more than 1 line"),
             Self::TooManyLines { limit } => write!(f, "the file has more than {limit} lines"),
             Self::LineBreak => f.write_str("what is written into one line holds a line end"),
             Self::Key => f.write_str("the format cannot write the key or the section"),
@@ -354,6 +356,16 @@ mod tests {
                 "the file has more than 2 lines",
             ),
             (
+                Kind::TooLarge { limit: 1 },
+                "too_large",
+                "the file is longer than 1 byte",
+            ),
+            (
+                Kind::TooManyLines { limit: 1 },
+                "too_many_lines",
+                "the file has more than 1 line",
+            ),
+            (
                 Kind::LineBreak,
                 "line_break",
                 "what is written into one line holds a line end",
@@ -416,7 +428,7 @@ mod tests {
         );
         assert_eq!(
             placed.to_string(),
-            "line 2, column 1: the file has more than 1 lines"
+            "line 2, column 1: the file has more than 1 line"
         );
         assert_eq!(placed.reason(), Kind::TooManyLines { limit: 1 });
         assert_eq!(
