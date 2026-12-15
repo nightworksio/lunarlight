@@ -102,50 +102,71 @@ export type State = 'open' | 'closed' | 'merged';
 
 /**
  * What a forge's answers are read within: how many items a page of a listing asks for, how many
- * items and pages of a listing are read, and how many bytes of an answer.
+ * items and pages of a listing are read, how many bytes of an answer, and whether a listing ends at
+ * a next page outside the API.
  */
 export class Limits {
     readonly #page: number | undefined;
     readonly #items: number;
     readonly #pages: number;
     readonly #answer: number;
+    readonly #outside: boolean;
 
     /**
      * Limits of `page` items asked for on each page of a listing, at least one and at most
      * {@link MOST_PAGE}, or the forge's own number where it is left out; at most `items` of a
-     * listing and `pages` of its pages read, each at least one; and at most `answer` bytes of an
-     * answer read.
+     * listing and `pages` of its pages read, each at least one; at most `answer` bytes of an answer
+     * read; and a listing ended at a next page outside the API where `outside` says, as
+     * {@link Limits.stopOutside} does.
      */
     constructor(
         page?: number,
         items: number = MOST_ITEMS,
         pages: number = MOST_PAGES,
         answer: number = MOST_ANSWER_BYTES,
+        outside = false,
     ) {
         this.#page = page === undefined ? undefined : Math.min(Math.max(page, 1), MOST_PAGE);
         this.#items = Math.max(items, 1);
         this.#pages = Math.max(pages, 1);
         this.#answer = Math.max(answer, 0);
+        this.#outside = outside;
     }
 
     /** The same limits, asking for `items` on each page of a listing: at least one, and at most {@link MOST_PAGE}. */
     page(items: number): Limits {
-        return new Limits(items, this.#items, this.#pages, this.#answer);
+        return new Limits(items, this.#items, this.#pages, this.#answer, this.#outside);
     }
 
     /** The same limits, reading at most `items` of a listing, and at least one. */
     items(items: number): Limits {
-        return new Limits(this.#page, items, this.#pages, this.#answer);
+        return new Limits(this.#page, items, this.#pages, this.#answer, this.#outside);
     }
 
     /** The same limits, reading at most `pages` of a listing, and at least one. */
     pages(pages: number): Limits {
-        return new Limits(this.#page, this.#items, pages, this.#answer);
+        return new Limits(this.#page, this.#items, pages, this.#answer, this.#outside);
     }
 
     /** The same limits, reading at most `bytes` of an answer. */
     answer(bytes: number): Limits {
-        return new Limits(this.#page, this.#items, this.#pages, bytes);
+        return new Limits(this.#page, this.#items, this.#pages, bytes, this.#outside);
+    }
+
+    /**
+     * The same limits, a listing ending at a page whose next page is outside the API, as one that is
+     * not whole, in place of refusing it as `elsewhere`: for a caller that reads what a forge lists
+     * below its API and takes a listing cut there for one cut at its limits. Nothing is asked of
+     * that page, as the token would go with it. A `Link` that cannot be read is refused all the
+     * same, as `bad_link`: it says nothing of where the next page is.
+     */
+    stopOutside(): Limits {
+        return new Limits(this.#page, this.#items, this.#pages, this.#answer, true);
+    }
+
+    /** Whether a listing ends at a next page outside the API, as {@link Limits.stopOutside} says. */
+    stopsOutside(): boolean {
+        return this.#outside;
     }
 
     /** How many items a page of `forge`'s asks for. */

@@ -142,7 +142,8 @@ export type Next = { readonly at: SecretText } | { readonly after: string };
  *
  * The next page is the one the page's `Link` names as `next`, read as RFC 8288 writes it, wherever
  * among its links and in whatever case, and only below the API it was asked of, where its token
- * may go. Where a page has no `Link` at all, as some of Forgejo's listings do not, the next is
+ * may go: one anywhere else is refused, or ends the listing as one not whole where the limits stop
+ * there (`Limits.stopOutside`). Where a page has no `Link` at all, as some of Forgejo's listings do not, the next is
  * asked for by its number: on GitHub and GitLab after a full page, and on Forgejo after any page
  * that lists anything, since Forgejo lists no more than its operator allows, which may be fewer
  * than were asked for. A page that lists nothing ends the listing.
@@ -420,11 +421,12 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
     /**
      * Where the listing goes after the page `response` answered, which its reader read to `end`
      * and `listed` items in all: on to the page after it; to its end; or nowhere it can follow,
-     * where the forge listed only part of it and lists no more.
+     * where the forge listed only part of it and lists no more, or where its next page is outside
+     * the API and the limits stop there, as `Limits.stopOutside` says.
      *
      * @internal
-     * @throws {ForgeError} where the page names a next page that cannot be read or is outside its
-     *   API
+     * @throws {ForgeError} where the page names a next page that cannot be read, or one outside its
+     *   API where the limits do not stop there
      */
     after(response: HttpResponse, end: Read<T>['end'], listed: number): After<Next> {
         if (end === 'cut') {
@@ -437,6 +439,9 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
             return { page: { after: end.after } };
         }
         const next = this.#next(response, listed);
+        if (next === 'unfollowed') {
+            return next;
+        }
         return next === undefined ? 'end' : { page: { at: next } };
     }
 
@@ -451,26 +456,31 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
 
     /**
      * The page after the one `response` answered, which listed `listed` items in all: none after a
-     * page that listed none.
+     * page that listed none, and one `unfollowed` where it is outside the API and the limits stop
+     * there.
      */
-    #next(response: HttpResponse, listed: number): SecretText | undefined {
+    #next(response: HttpResponse, listed: number): SecretText | 'unfollowed' | undefined {
         if (listed === 0) {
             return undefined;
         }
+        const outside = (origin: string | undefined): 'unfollowed' => {
+            if (this.#api.readWithin().stopsOutside()) {
+                return 'unfollowed';
+            }
+            throw new ForgeError('elsewhere', { origin });
+        };
         let named: SecretText | undefined;
         try {
             named = nextPageOf(response, this.#url.expose());
         } catch (error) {
-            throw error instanceof NextPageError
-                ? new ForgeError('elsewhere', { origin: error.origin })
-                : new ForgeError('bad_link');
+            if (error instanceof NextPageError) {
+                return outside(error.origin);
+            }
+            throw new ForgeError('bad_link');
         }
         if (named !== undefined) {
             const url = named.expose();
-            if (!this.#below(url)) {
-                throw new ForgeError('elsewhere', { origin: originOf(url) });
-            }
-            return named;
+            return this.#below(url) ? named : outside(originOf(url));
         }
         const full = this.#api.forge() === 'forgejo' || listed >= this.pageSize();
         // The links were read whole to find no next page among them.

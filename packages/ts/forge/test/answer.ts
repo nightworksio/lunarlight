@@ -128,6 +128,7 @@ const INPUTS = [
     'page',
     'items',
     'pages',
+    'stop_outside',
     'call',
     'status',
     'headers',
@@ -390,6 +391,9 @@ function api(input: Fields): Api {
     }
     if (input['pages'] !== undefined) {
         limits = limits.pages(number(input['pages']));
+    }
+    if (input['stop_outside'] === true) {
+        limits = limits.stopOutside();
     }
     chosen = chosen.limits(limits);
     const agent = optional(input['agent']);
