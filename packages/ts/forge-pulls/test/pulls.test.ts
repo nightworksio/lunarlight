@@ -18,9 +18,11 @@ import {
     approve,
     graphqlTakes,
     inMergeQueue,
-    merge,
-    updateBranch,
+    type Located,
     labelEvents,
+    merge,
+    openPulls,
+    updateBranch,
     pullDetailed,
     pullsInto,
     pushes,
@@ -207,5 +209,65 @@ describe("a question of GitHub's GraphQL API", () => {
                 Promise.resolve({ status: 200, headers: [], body }),
             ),
         ).resolves.toBe(true);
+    });
+});
+
+describe('the pull requests open across an owner', () => {
+    /** Where each pull request `listing` found is, and the whole listing's total. */
+    function where(listing: unknown): unknown {
+        const listed = listing as Listed<Located<Detailed>>;
+        return {
+            found: listed
+                .items()
+                .map((one) => [one.repository(), one.repositoryId(), one.item().pull().draft()]),
+            total: listed.total(),
+        };
+    }
+
+    test.each([
+        ['https://api.github.com/repos/acme/app', 'acme/app'],
+        ['https://api.github.com/repos/acme/app/forks', undefined],
+        ['https://api.github.com/repos/acme/', undefined],
+        ['https://api.github.com/acme/app', undefined],
+    ])('name a repository GitHub names %s as %s', (url, path) => {
+        const item = { ...PULL, repository_url: url, pull_request: {} };
+        const listing = found(openPulls(Api.github().user('ana')), answered({ items: [item] }));
+        expect(where(listing)).toEqual({ found: [[path, undefined, false]], total: undefined });
+    });
+
+    test("keep a draft Forgejo's pull request says it is, and a repository it names no path of", () => {
+        const item = {
+            ...PULL,
+            title: 'WIP: fix',
+            repository: { id: 3 },
+            pull_request: { draft: true },
+        };
+        const listing = found(
+            openPulls(Api.codeberg().organization('acme')),
+            answered([item]),
+            answered([]),
+        );
+        expect(where(listing)).toEqual({ found: [[undefined, 3, true]], total: undefined });
+    });
+
+    test('name no project where GitLab writes no full reference of one', () => {
+        const request = {
+            iid: 5,
+            title: 'Fix',
+            state: 'opened',
+            web_url: 'https://gitlab.com/acme/app/-/merge_requests/5',
+            created_at: '2026-01-01T00:00:00Z',
+        };
+        const listing = found(
+            openPulls(Api.gitlab().organization('acme')),
+            answered([request, { ...request, references: { full: 'acme/app#5' } }]),
+        );
+        expect(where(listing)).toEqual({
+            found: [
+                [undefined, undefined, false],
+                [undefined, undefined, false],
+            ],
+            total: undefined,
+        });
     });
 });

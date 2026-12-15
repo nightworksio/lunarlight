@@ -25,6 +25,7 @@ import {
     UPDATES,
     type Identified,
     LabelEvent,
+    type Located,
     Note,
     PushRecord,
     Review,
@@ -36,6 +37,7 @@ import {
     labelEvents,
     merge,
     mergeTrains,
+    openPulls,
     pullDetailed,
     pullsInto,
     pushes,
@@ -216,6 +218,19 @@ function flow(asked: Repository, name: string, value: unknown): Flow<unknown> {
             return writing(inMergeQueue(asked, number(value)), (found) => found ?? null);
         case 'graphql_takes':
             return writing(graphqlTakes(asked.api(), text(value)), (found) => found ?? null);
+        case 'open_pulls': {
+            const { organization, user } = fields(value, ['organization', 'user']);
+            const api = asked.api();
+            const owner =
+                organization === undefined
+                    ? api.user(text(user))
+                    : api.organization(text(organization));
+            return counted(openPulls(owner), (found: Located<Detailed>) => ({
+                repository: found.repository() ?? null,
+                repository_id: found.repositoryId() ?? null,
+                pull: detailed(found.item()),
+            }));
+        }
         default:
             throw new TypeError('the family names no such call');
     }

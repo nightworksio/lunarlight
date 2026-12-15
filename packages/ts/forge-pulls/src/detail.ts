@@ -64,7 +64,7 @@ export class HeadPipeline {
     }
 }
 
-/** What a pull request's read says beside its fields, each nothing where its forge does not say it. */
+/** What a pull request's read says beside its fields, each none where its forge does not say it. */
 interface DetailFields {
     readonly author: Identified | undefined;
     readonly mergedBy: Identified | undefined;
@@ -126,6 +126,16 @@ export class Detailed {
         return this.#pull;
     }
 
+    /**
+     * The same read of `pull` in place of the pull request, as a listing that says more of it than
+     * its item does, such as Forgejo's search of a draft, reads it.
+     *
+     * @internal
+     */
+    with(pull: PullRequest): Detailed {
+        return new Detailed(pull, this.#of);
+    }
+
     /** Who opened it, with the forge's number of them, where the forge names them. */
     author(): Identified | undefined {
         return this.#of.author;
@@ -137,8 +147,8 @@ export class Detailed {
     }
 
     /**
-     * Its id in GitHub's GraphQL API, which a mutation names it by, such as the one that hands it to
-     * the merge queue; GitLab and Forgejo name none.
+     * Its id in GitHub's GraphQL API, which a mutation names it by, such as the one that hands it
+     * to the merge queue; GitLab and Forgejo name none.
      */
     nodeId(): string | undefined {
         return this.#of.nodeId;
@@ -209,7 +219,7 @@ export class Detailed {
         return this.#of.mergeState;
     }
 
-    /** Whether it conflicts with its base, as GitLab says it; GitHub says so by the state `dirty`. */
+    /** Whether it conflicts with its base, as GitLab says it; GitHub tells it by `dirty`. */
     conflicts(): boolean | undefined {
         return this.#of.conflicts;
     }

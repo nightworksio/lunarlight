@@ -43,6 +43,7 @@ export const pulls: Family = {
         'counted_queue',
         'in_merge_queue',
         'graphql_takes',
+        'open_pulls',
     ],
-    done: false,
+    done: true,
 };
