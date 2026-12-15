@@ -2,6 +2,8 @@
 # The advisories against every lockfile git tracks, each read by its own
 # ecosystem's tool. A lockfile of a kind no reader here knows fails the run,
 # so a new one is read without being added to a list, and none is passed over.
+# The components' vectors are data, and a vector may be named as a lockfile
+# is, so nothing under vectors/ is one.
 #
 # A Cargo.lock is read twice, by cargo deny and by cargo audit's own reading
 # of the lockfile, both by the deny.toml nearest above it, so one list says
@@ -93,7 +95,7 @@ read_one() {
 lockfiles=()
 while IFS= read -r -d '' lockfile; do
   lockfiles+=("$lockfile")
-done < <(git ls-files -z -- '*.lock' '*-lock.json' '*-lock.yaml' '*.lockb')
+done < <(git ls-files -z -- '*.lock' '*-lock.json' '*-lock.yaml' '*.lockb' ':(exclude)vectors/')
 
 unknown=0
 for lockfile in "${lockfiles[@]}"; do

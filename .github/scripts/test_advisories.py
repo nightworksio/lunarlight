@@ -34,7 +34,8 @@ class Lockfiles(unittest.TestCase):
         lines = [line.split(" ") for line in run.stdout.splitlines()]
         read = {path: reader for reader, path, _ in lines}
         purposes = {path: purpose for _, path, purpose in lines}
-        self.assertEqual(sorted(read), sorted(path for path in tracked() if LOCKFILE.search(path)))
+        self.assertEqual(sorted(read), sorted(path for path in tracked()
+                                              if LOCKFILE.search(path) and not path.startswith("vectors/")))
         for path in ["Cargo.lock", "bindings/php/Cargo.lock", "bindings/python/Cargo.lock", "fuzz/Cargo.lock",
                      "standalone/lunarlight-egress-fastly/Cargo.lock",
                      "standalone/lunarlight-moth-fastly/Cargo.lock",
@@ -67,11 +68,15 @@ class Lockfiles(unittest.TestCase):
             (root / "Cargo.lock").write_text("")
             (root / "web").mkdir()
             (root / "web/yarn.lock").write_text("")
+            # A vector is data, whatever it is named.
+            (root / "vectors/forge").mkdir(parents=True)
+            (root / "vectors/forge/a-branch-named-as-a-lock.json").write_text("{}")
             subprocess.run(["git", "init", "-q"], cwd=root, check=True)
             subprocess.run(["git", "add", "."], cwd=root, check=True)
             run = listed(root)
         self.assertEqual(run.returncode, 1)
         self.assertIn("web/yarn.lock", run.stdout)
+        self.assertNotIn("vectors/", run.stdout)
 
 
 class OnlyHere(unittest.TestCase):
