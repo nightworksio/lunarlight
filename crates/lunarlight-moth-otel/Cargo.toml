@@ -36,8 +36,6 @@ lunarlight-trace.workspace = true
 [dev-dependencies]
 # The instants the tests' spans begin and end at.
 jiff.workspace = true
-# A collector's key, which no span may show.
-lunarlight-secret.workspace = true
 # The fakes: a clock, random bytes, and a collector that answers what a
 # test scripted.
 lunarlight-testkit = { workspace = true, features = ["clock", "http", "rand"] }

@@ -2768,7 +2768,6 @@ dependencies = [
  "lunarlight-http",
  "lunarlight-moth",
  "lunarlight-redact",
- "lunarlight-secret",
  "lunarlight-testkit",
  "lunarlight-trace",
  "serde_json",
