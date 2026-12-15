@@ -897,12 +897,12 @@ in follow-ups, it adds to that item and does not replace it.
       `trimmedEnd` and `cut` three times each, `shownAsJson` in json and
       oauth, gateway's `counted`, and the tests' `number`, `kind`, `thrown`
       and `canonical`. Each removed copy takes its line out of the list.
-- [ ] **Q13.16 Alike, and kept apart on purpose.** (S) The two `Forge`
-      enums, `codeowners`' and `forge`'s, stay (both are L2), with a note
-      on each that `named(other.name())` converts, as the owner chose;
-      xml's and HTML's spaces, the escapes of ci, markdown, xml, yaml,
-      TOML, codegen and shown, cassette's credential headers and arch's
-      word list each follow their own definition.
+- [x] **Q13.16 Alike, and kept apart on purpose.** (S) One `Forge`, in
+      `gitconfig`, which `codeowners` and `forge` re-export, in place of
+      the two enums with a note each (133253ab2; the owner agreed on
+      2026-12-15); xml's and HTML's spaces, the escapes of ci, markdown,
+      xml, yaml, TOML, codegen and shown, cassette's credential headers
+      and arch's word list each follow their own definition.
 
 ## Q14 CI, measured on 2026-12-09
 
