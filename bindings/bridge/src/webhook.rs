@@ -22,7 +22,9 @@
 //! seconds, a signed time is accepted from `now` in place of the scheme's
 //! own, from none to the crate's `MOST_TOLERANCE`, and `most_signatures`
 //! the most signatures the delivery may carry, from one to the crate's
-//! `MOST_SIGNATURES`; each may be left out. `method` and `url` are what the
+//! `MOST_SIGNATURES`; each may be left out. Each is a number, taken whole
+//! with its fraction dropped, and one outside its bounds, however far, as
+//! the nearer end, so every binding hands on what its caller was given. `method` and `url` are what the
 //! delivery was sent to, for a vendor that signs them too. A pushed token
 //! is described as `{ "headers", "jwks", "audience", "email", "issuers",
 //! "now" }`, with the issuer's keys as it publishes them, and `issuers` the
@@ -129,8 +131,8 @@ struct Delivery {
     #[serde(default)]
     keys: Vec<Given>,
     now: Timestamp,
-    tolerance: Option<i64>,
-    most_signatures: Option<usize>,
+    tolerance: Option<f64>,
+    most_signatures: Option<f64>,
     method: Option<String>,
     url: Option<String>,
 }
@@ -207,10 +209,10 @@ pub fn verify(request: &str, body: &[u8], secrets: &[&Secret]) -> Result<Verifie
     let delivery: Delivery = read(request)?;
     let mut scheme = chosen(delivery.vendor.as_deref(), delivery.scheme.as_ref())?;
     if let Some(seconds) = delivery.tolerance {
-        scheme = scheme.tolerance(SignedDuration::from_secs(seconds));
+        scheme = scheme.tolerance(lasting(seconds));
     }
     if let Some(most) = delivery.most_signatures {
-        scheme = scheme.most_signatures(most);
+        scheme = scheme.most_signatures(counted(most));
     }
     let headers = arrived(delivery.headers, secrets)?;
     let keys: Keys = delivery
@@ -239,6 +241,27 @@ pub fn verify(request: &str, body: &[u8], secrets: &[&Secret]) -> Result<Verifie
         ),
     };
     verified.map(Verified)
+}
+
+/// `seconds`, a tolerance, as a duration the engine takes in whole
+/// seconds: one past what a duration holds as the longest or the shortest
+/// there is, which the engine takes as its bound or as none.
+fn lasting(seconds: f64) -> SignedDuration {
+    SignedDuration::try_from_secs_f64(seconds).unwrap_or(if seconds < 0.0 {
+        SignedDuration::MIN
+    } else {
+        SignedDuration::MAX
+    })
+}
+
+/// `most`, a bound on the signatures, as the whole number the engine
+/// takes: its fraction dropped, none below none, and the engine's bound
+/// past it, however far.
+fn counted(most: f64) -> usize {
+    (1..=lunarlight_webhook::MOST_SIGNATURES)
+        .rev()
+        .find(|&count| u32::try_from(count).is_ok_and(|count| most >= f64::from(count)))
+        .unwrap_or(0)
 }
 
 /// The scheme a request names, as `vendor`, or describes, as `scheme`.

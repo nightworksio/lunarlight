@@ -280,8 +280,31 @@ fn a_tolerance_and_a_bound_on_the_signatures_are_handed_on() {
         at(NOW, &json!({ "tolerance": "long" })).unwrap_err().kind,
         "request"
     );
+    // A number is taken whole, and one outside the bounds as the nearer
+    // end, however far.
+    for (tolerance, until) in [
+        (json!(600.9), "2026-01-01T00:10:00Z"),
+        (json!(1e30), "2026-01-01T00:20:00Z"),
+    ] {
+        let proven = at(later, &json!({ "tolerance": tolerance })).unwrap();
+        assert!(proven.contains(until), "{tolerance}: {proven}");
+    }
+    for tolerance in [json!(-1), json!(-0.5), json!(-1e30)] {
+        assert!(at(NOW, &json!({ "tolerance": tolerance })).is_ok());
+        let second = "2026-01-01T00:00:01Z";
+        let refused = at(second, &json!({ "tolerance": tolerance })).unwrap_err();
+        assert_eq!(refused.kind, "outside_tolerance", "{tolerance}");
+    }
+    for most in [json!(-1), json!(-1e30), json!(0.5), json!(1.9), json!(2.5)] {
+        assert!(
+            at(NOW, &json!({ "most_signatures": most })).is_ok(),
+            "{most}"
+        );
+    }
     assert_eq!(
-        at(NOW, &json!({ "most_signatures": -1 })).unwrap_err().kind,
+        at(NOW, &json!({ "most_signatures": "two" }))
+            .unwrap_err()
+            .kind,
         "request"
     );
     // Two signatures, one more than the bound, are refused unchecked.
@@ -297,6 +320,35 @@ fn a_tolerance_and_a_bound_on_the_signatures_are_handed_on() {
         verified(&two.to_string(), b"a").unwrap_err().kind,
         "malformed"
     );
+    for most in [json!(-1), json!(1.9), json!(0)] {
+        two["most_signatures"] = most.clone();
+        let refused = verified(&two.to_string(), b"a").unwrap_err();
+        assert_eq!(refused.kind, "malformed", "{most}");
+    }
+    for most in [json!(2), json!(2.9), json!(1e30)] {
+        two["most_signatures"] = most.clone();
+        assert!(verified(&two.to_string(), b"a").is_ok(), "{most}");
+    }
+    // A whole number past every integer is read as one too.
+    two["most_signatures"] = json!(2);
+    let written = two.to_string().replace(
+        r#""most_signatures":2"#,
+        r#""most_signatures":1180591620717411303424"#,
+    );
+    assert!(written.contains("1180591620717411303424"));
+    assert!(verified(&written, b"a").is_ok());
+}
+
+#[test]
+fn a_bound_is_taken_whole_and_outside_its_range_as_the_nearer_end() {
+    assert_eq!(counted(f64::MAX), 16);
+    assert_eq!(counted(16.5), 16);
+    assert_eq!(counted(15.99), 15);
+    assert_eq!(counted(0.99), 0);
+    assert_eq!(counted(-0.5), 0);
+    assert_eq!(lasting(-1e300), SignedDuration::MIN);
+    assert_eq!(lasting(1e300), SignedDuration::MAX);
+    assert_eq!(lasting(1.5), SignedDuration::from_millis(1500));
 }
 
 #[test]
