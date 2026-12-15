@@ -277,13 +277,11 @@ impl Outward {
             Self::InternalAllowed => "internal_allowed",
         }
     }
-
-    /// The place [`name`](Self::name) names so, or `None`.
-    #[must_use]
-    pub fn named(name: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|outward| outward.name() == name)
-    }
 }
+
+// `Outward::named`, the place a policy written as text names, and
+// `Outward::nearest`, the one a misspelt name most likely meant.
+lunarlight_named::named!(Outward);
 
 /// Whether a request may lead to a special-use name, where internal
 /// addresses are not allowed.
