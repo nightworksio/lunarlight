@@ -443,7 +443,7 @@ fn what_arrived_and_what_is_held_are_shown_by_length_alone() {
     assert_eq!(frames.arrived(), None);
     assert_eq!(
         format!("{frames:?}"),
-        "Frames { waiting: 0, message: 8, most: 16, over: false, .. }"
+        "Frames { waiting: 0, message: 8, most: 16, over: false, from_client: false, .. }"
     );
 }
 
@@ -456,19 +456,19 @@ fn each_fault_says_its_code_its_kind_and_why() {
             },
             1002,
             "protocol",
-            "the server broke the WebSocket protocol: a frame from the server is masked",
+            "the other side broke the WebSocket protocol: a frame from the server is masked",
         ),
         (
             Fault::NotText,
             1007,
             "not_text",
-            "the server sent text that is not UTF-8",
+            "the other side sent text that is not UTF-8",
         ),
         (
             Fault::TooLong,
             1009,
             "too_long",
-            "the server sent a message longer than is taken",
+            "the other side sent a message longer than is taken",
         ),
     ] {
         assert_eq!(fault.code(), code);
@@ -490,4 +490,103 @@ fn what_was_received_is_wiped_as_soon_as_all_of_it_is_read() {
         "what was read waits for the next read to be wiped"
     );
     assert_eq!((frames.start, frames.end), (0, 0));
+}
+
+/// What `bytes`, sent by a client, read as, whole and a byte at a time
+/// alike, as a server reads them.
+fn heard(bytes: &[u8], most: usize) -> Vec<Result<Arrived, Fault>> {
+    let read_in = |chunk: usize| {
+        let mut frames = Frames::from_client(most);
+        let mut arrived = Vec::new();
+        let mut rest = bytes;
+        loop {
+            while let Some(next) = frames.arrived() {
+                arrived.push(next);
+            }
+            if rest.is_empty() {
+                return arrived;
+            }
+            let space = frames.space();
+            let count = chunk.min(space.len()).min(rest.len());
+            assert_ne!(count, 0, "no space is left once all that arrived is taken");
+            space[..count].copy_from_slice(&rest[..count]);
+            frames.filled(count);
+            rest = &rest[count..];
+        }
+    };
+    let whole = read_in(usize::MAX);
+    assert_eq!(whole, read_in(1), "cut anywhere, it reads the same");
+    whole
+}
+
+/// The key the tests' clients mask with, which RFC 6455's own example uses.
+const KEY: [u8; 4] = [0x37, 0xFA, 0x21, 0x3D];
+
+#[test]
+fn a_server_reads_what_a_client_masked_as_rfc_6455_writes_it() {
+    // RFC 6455 §5.7: a masked text frame of "Hello".
+    let hello = [
+        0x81, 0x85, 0x37, 0xFA, 0x21, 0x3D, 0x7F, 0x9F, 0x4D, 0x51, 0x58,
+    ];
+    assert_eq!(heard(&hello, MOST), [Ok(text("Hello"))]);
+    assert_eq!(&*frame(Opcode::Text, b"Hello", KEY).unwrap(), &hello);
+}
+
+#[test]
+fn a_server_reads_every_length_and_fragment_a_client_masked() {
+    for length in [0, 1, 125, 126, 0xFFFF, 0x1_0000] {
+        let payload: Vec<u8> = (0..length).map(|at: usize| at.to_le_bytes()[0]).collect();
+        let sent = frame(Opcode::Binary, &payload, KEY).unwrap();
+        assert_eq!(
+            heard(&sent, MOST),
+            [Ok(Arrived::Binary(payload))],
+            "{length}"
+        );
+    }
+    let mut cut = frame(Opcode::Text, b"Hel", KEY).unwrap().to_vec();
+    cut[0] &= !FIN;
+    let mut rest = frame(Opcode::Text, b"lo", [1, 2, 3, 4]).unwrap().to_vec();
+    rest[0] = FIN | CONTINUATION;
+    let ping = frame(Opcode::Ping, b"there?", [9, 8, 7, 6]).unwrap();
+    let bytes = [cut, ping.to_vec(), rest].concat();
+    let pinged = Arrived::Ping(Zeroizing::new(b"there?".to_vec()));
+    assert_eq!(heard(&bytes, MOST), [Ok(pinged), Ok(text("Hello"))]);
+}
+
+#[test]
+fn a_server_refuses_a_frame_the_client_did_not_mask() {
+    assert_eq!(
+        heard(&served(0x81, b"hi"), MOST),
+        [protocol("a frame from the client is not masked")]
+    );
+}
+
+#[test]
+fn a_server_holds_a_client_to_the_same_rules_as_a_client_holds_a_server() {
+    let long = frame(Opcode::Binary, &[0; 17], KEY).unwrap();
+    assert_eq!(heard(&long, 16), [Err(Fault::TooLong)]);
+    let close = frame(Opcode::Close, &1005_u16.to_be_bytes(), KEY).unwrap();
+    assert_eq!(
+        heard(&close, MOST),
+        [protocol("a close carries a code that is never sent")]
+    );
+    let broken = frame(Opcode::Text, &[0xFF], KEY).unwrap();
+    assert_eq!(heard(&broken, MOST), [Err(Fault::NotText)]);
+    let closed = frame(Opcode::Close, &closing(1001), KEY).unwrap();
+    assert_eq!(heard(&closed, MOST), [Ok(Arrived::Close(Some(1001)))]);
+}
+
+#[test]
+fn a_client_reads_what_a_server_wrote_unmasked() {
+    for length in [0, 125, 126, 0x1_0000] {
+        let payload = vec![b'a'; length];
+        let written = unmasked(Opcode::Binary, &payload).unwrap();
+        assert_eq!(&*written, &served(0x82, &payload), "{length}");
+        assert_eq!(read(&written, MOST), [Ok(Arrived::Binary(payload))]);
+    }
+    assert_eq!(unmasked(Opcode::Pong, &[0; CONTROL + 1]), None);
+    assert_eq!(
+        &*unmasked(Opcode::Close, &closing(1000)).unwrap(),
+        &[0x88, 0x02, 0x03, 0xE8]
+    );
 }

@@ -23,12 +23,12 @@
 //! - [`Guarded`], a stream that writes no secret before it is secured
 //!   unless its dial allowed that, for whatever stands in front of an
 //!   adapter.
-//! - [`frame`], a WebSocket's frames read and written as RFC 6455 has them
-//!   for a client, with no connection of their own, so every adapter that
-//!   speaks WebSocket over bytes it reads itself keeps the same rules: a
-//!   message no longer than the handshake allows, text that is UTF-8, a
-//!   close with a code that is sent, and every buffer that held a message
-//!   wiped.
+//! - [`frame`], a WebSocket's frames read and written as RFC 6455 has them,
+//!   by a client or by a server, with no connection of their own, so every
+//!   adapter that speaks WebSocket over bytes it reads itself keeps the
+//!   same rules: a message no longer than its side takes, text that is
+//!   UTF-8, a close with a code that is sent, a client's frames masked and
+//!   a server's not, and every buffer that held a message wiped.
 //! - The `Dyn…` twin of each port, for the caller that chooses one at run
 //!   time.
 //!

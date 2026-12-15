@@ -1,11 +1,18 @@
 //! A WebSocket's frames, read and written as RFC 6455 has them, by a client
-//! and with no connection of their own.
+//! or by a server, and with no connection of their own.
 //!
 //! An adapter that speaks WebSocket over bytes it reads and writes itself
-//! frames them here, so every such adapter keeps the same rules: what a
-//! server may send, how long a message may be, which text is text, and
-//! which close codes are sent. Nothing here reads or waits: the adapter
+//! frames them here, so every such adapter keeps the same rules: what each
+//! side may send the other, how long a message may be, which text is text,
+//! and which close codes are sent. Nothing here reads or waits: the adapter
 //! hands over the bytes it received and writes the bytes it is given.
+//!
+//! The two sides differ in one thing alone: a client masks every frame it
+//! sends with a key drawn afresh for it, and a server masks none, so that a
+//! page's script cannot write bytes a proxy between them reads as a request
+//! of its own (RFC 6455 §10.3). A client reads with [`Frames::new`] and
+//! writes with [`frame`]; a server reads with [`Frames::from_client`] and
+//! writes with [`unmasked`].
 //!
 //! Every buffer here that held a message is wiped when it is done with, and
 //! a frame written is handed over in a buffer that is wiped when it is
@@ -21,9 +28,9 @@ use zeroize::{Zeroize, Zeroizing};
 /// ping and a pong carry no more.
 pub const CONTROL: usize = 125;
 
-/// The most bytes of a frame's head from a server: two, and eight of
-/// length. A server masks nothing, so no key follows.
-const HEAD: usize = 10;
+/// The most bytes of a frame's head: two, eight of length, and the four of
+/// the key a client masks its frame with, which a server's frame has not.
+const HEAD: usize = 14;
 
 /// How many bytes received are held at once before they are framed.
 const INBOX: usize = 16 << 10;
@@ -113,31 +120,52 @@ pub fn closing(code: u16) -> Vec<u8> {
 /// Nothing where a control frame's payload is longer than [`CONTROL`].
 #[must_use]
 pub fn frame(opcode: Opcode, payload: &[u8], key: [u8; 4]) -> Option<Zeroizing<Vec<u8>>> {
+    written(opcode, payload, Some(key))
+}
+
+/// `payload` as one whole frame a server sends, which it masks with no key
+/// (RFC 6455 §5.1).
+///
+/// Nothing where a control frame's payload is longer than [`CONTROL`].
+#[must_use]
+pub fn unmasked(opcode: Opcode, payload: &[u8]) -> Option<Zeroizing<Vec<u8>>> {
+    written(opcode, payload, None)
+}
+
+/// `payload` as one whole frame, masked with `key` where there is one, its
+/// length written in as few bytes as hold it.
+fn written(opcode: Opcode, payload: &[u8], key: Option<[u8; 4]>) -> Option<Zeroizing<Vec<u8>>> {
     if opcode.controls() && payload.len() > CONTROL {
         return None;
     }
     let length = payload.len();
-    let mut framed = Zeroizing::new(Vec::with_capacity(length.saturating_add(14)));
+    let masked = if key.is_some() { MASKED } else { 0 };
+    let mut framed = Zeroizing::new(Vec::with_capacity(length.saturating_add(HEAD)));
     framed.push(FIN | opcode.bits());
     if let Ok(short) = u8::try_from(length)
         && short < 126
     {
-        framed.push(MASKED | short);
+        framed.push(masked | short);
     } else if let Ok(medium) = u16::try_from(length) {
-        framed.push(MASKED | 0x7E);
+        framed.push(masked | 0x7E);
         framed.extend_from_slice(&medium.to_be_bytes());
     } else {
         // A length beyond 64 bits is no length this machine could hold.
         let long = u64::try_from(length).unwrap_or(u64::MAX);
-        framed.push(MASKED | 0x7F);
+        framed.push(masked | 0x7F);
         framed.extend_from_slice(&long.to_be_bytes());
     }
-    framed.extend_from_slice(&key);
-    let masked = payload
-        .iter()
-        .zip(key.iter().cycle())
-        .map(|(byte, mask)| byte ^ mask);
-    framed.extend(masked);
+    match key {
+        Some(key) => {
+            framed.extend_from_slice(&key);
+            let masked = payload
+                .iter()
+                .zip(key.iter().cycle())
+                .map(|(byte, mask)| byte ^ mask);
+            framed.extend(masked);
+        }
+        None => framed.extend_from_slice(payload),
+    }
     Some(framed)
 }
 
@@ -175,8 +203,8 @@ impl fmt::Debug for Arrived {
     }
 }
 
-/// Why what a server sent cannot be read, which ends the socket: the client
-/// closes it with [`code`](Self::code).
+/// Why what the other side sent cannot be read, which ends the socket: it is
+/// closed with [`code`](Self::code).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Fault {
@@ -219,9 +247,11 @@ impl Fault {
 impl fmt::Display for Fault {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Protocol { why } => write!(f, "the server broke the WebSocket protocol: {why}"),
-            Self::NotText => f.write_str("the server sent text that is not UTF-8"),
-            Self::TooLong => f.write_str("the server sent a message longer than is taken"),
+            Self::Protocol { why } => {
+                write!(f, "the other side broke the WebSocket protocol: {why}")
+            }
+            Self::NotText => f.write_str("the other side sent text that is not UTF-8"),
+            Self::TooLong => f.write_str("the other side sent a message longer than is taken"),
         }
     }
 }
@@ -233,6 +263,11 @@ struct Frame {
     opcode: Opcode,
     fin: bool,
     left: usize,
+    /// The key the client masked it with, where it is a client's.
+    key: Option<[u8; 4]>,
+    /// How many bytes of its payload were read before, which says where in
+    /// the key the next one is masked from.
+    read: usize,
 }
 
 /// What one step of reading came to.
@@ -245,7 +280,8 @@ enum Step {
     Arrived(Arrived),
 }
 
-/// The frames a server sends, read from the bytes a client receives.
+/// The frames the other side sends: a server's, read from the bytes a
+/// client receives, or a client's, read from the bytes a server receives.
 ///
 /// The adapter reads into [`space`](Self::space), says how much with
 /// [`filled`](Self::filled), and takes what [`arrived`](Self::arrived) until
@@ -253,9 +289,10 @@ enum Step {
 /// that is given up on loses nothing: the bytes it never read are still in
 /// the connection.
 ///
-/// It takes what a client may: frames a server did not mask, with no
-/// extension's bit set, control frames whole and short, a message begun only
-/// where none is going on, and a close's code one that is sent. A message
+/// It takes what its side may: frames a server did not mask, or frames a
+/// client masked, with no extension's bit set, control frames whole and
+/// short, a message begun only where none is going on, and a close's code
+/// one that is sent. A message
 /// longer than `most` bytes is refused as its frame's head says so, before
 /// its bytes are held, and a text message is checked for UTF-8 as its bytes
 /// arrive. After a close, or a fault, nothing more is read.
@@ -275,13 +312,27 @@ pub struct Frames {
     control: Zeroizing<Vec<u8>>,
     most: usize,
     over: bool,
+    /// Whether it reads the frames a client sends, each masked.
+    from_client: bool,
 }
 
 impl Frames {
-    /// Frames read from nothing yet, taking messages of up to `most`
-    /// bytes.
+    /// The frames a server sends, which a client reads, read from nothing
+    /// yet, taking messages of up to `most` bytes.
     #[must_use]
     pub fn new(most: usize) -> Self {
+        Self::read(most, false)
+    }
+
+    /// The frames a client sends, each masked, which a server reads, read
+    /// from nothing yet, taking messages of up to `most` bytes.
+    #[must_use]
+    pub fn from_client(most: usize) -> Self {
+        Self::read(most, true)
+    }
+
+    /// Frames read from nothing yet, a client's where `from_client`.
+    fn read(most: usize, from_client: bool) -> Self {
         Self {
             inbox: Zeroizing::new(vec![0; INBOX].into_boxed_slice()),
             start: 0,
@@ -295,6 +346,7 @@ impl Frames {
             control: Zeroizing::new(Vec::with_capacity(CONTROL)),
             most,
             over: false,
+            from_client,
         }
     }
 
@@ -397,17 +449,24 @@ impl Frames {
             return self.headed();
         };
         if frame.left > 0 {
-            let opcode = frame.opcode;
-            let wanted = frame.left;
+            let (opcode, wanted, key, before) = (frame.opcode, frame.left, frame.key, frame.read);
             let start = self.start;
             let taken = self.take(wanted);
             if taken == 0 {
                 return Ok(Step::More);
             }
-            let read = self
-                .inbox
-                .get(start..start.saturating_add(taken))
-                .unwrap_or_default();
+            let end = start.saturating_add(taken);
+            if let Some(key) = key
+                && let Some(masked) = self.inbox.get_mut(start..end)
+            {
+                // Where the next byte is in the key is where the frame's
+                // payload has got to: a key of four bytes repeats.
+                let mask = key.iter().cycle().skip(before & 3);
+                for (byte, mask) in masked.iter_mut().zip(mask) {
+                    *byte ^= mask;
+                }
+            }
+            let read = self.inbox.get(start..end).unwrap_or_default();
             if opcode.controls() {
                 held(&mut self.control, read, CONTROL);
             } else {
@@ -418,6 +477,7 @@ impl Frames {
             }
             if let Some(frame) = &mut self.frame {
                 frame.left = frame.left.saturating_sub(taken);
+                frame.read = frame.read.wrapping_add(taken);
             }
             return Ok(Step::Read);
         }
@@ -429,15 +489,11 @@ impl Frames {
     /// A frame's head read, as far as the bytes waiting go.
     fn headed(&mut self) -> Result<Step, Fault> {
         // The second byte says how many bytes of length follow it, once it
-        // is read.
+        // is read, and a client's frame has its key after them.
         let needed = if self.heard < 2 {
             2
         } else {
-            match self.pair().1 & 0x7F {
-                126 => 4,
-                127 => HEAD,
-                _ => 2,
-            }
+            self.lengthy().saturating_add(self.keyed())
         };
         if self.heard < needed {
             let Some(&byte) = self.waiting().first() else {
@@ -472,6 +528,12 @@ impl Frames {
                 self.text = Some(opcode == Opcode::Text);
             }
         }
+        let key = (self.keyed() > 0).then(|| {
+            let mut key = [0; 4];
+            let at = self.lengthy();
+            key.copy_from_slice(self.head.get(at..at.saturating_add(4)).unwrap_or(&[0; 4]));
+            key
+        });
         self.head.zeroize();
         self.heard = 0;
         self.frame = Some(Frame {
@@ -479,8 +541,26 @@ impl Frames {
             fin,
             // Within `most`, or within `CONTROL`, so within a `usize`.
             left: usize::try_from(length).unwrap_or(usize::MAX),
+            key,
+            read: 0,
         });
         Ok(Step::Read)
+    }
+
+    /// How many bytes of the head come before the key: two, and as many of
+    /// length as its second byte says.
+    fn lengthy(&self) -> usize {
+        match self.pair().1 & 0x7F {
+            126 => 4,
+            127 => 10,
+            _ => 2,
+        }
+    }
+
+    /// How many bytes of key the head ends with: four where it is a
+    /// client's, which is masked, and none where it is a server's.
+    const fn keyed(&self) -> usize {
+        if self.from_client { 4 } else { 0 }
     }
 
     /// The first two bytes of the head being read.
@@ -489,15 +569,19 @@ impl Frames {
         (at(0), at(1))
     }
 
-    /// The first two bytes of a frame's head, held to what a server may
-    /// send a client that agreed no extension, as soon as they are read.
+    /// The first two bytes of a frame's head, held to what each side may
+    /// send the other where they agreed no extension, as soon as they are
+    /// read.
     fn judged(&self) -> Result<(), Fault> {
         let refused = |why: &'static str| Err(Fault::Protocol { why });
         let (first, second) = self.pair();
         if first & RESERVED != 0 {
             return refused("a frame has a bit set that no extension agreed on");
         }
-        if second & MASKED != 0 {
+        if self.from_client && second & MASKED == 0 {
+            return refused("a frame from the client is not masked");
+        }
+        if !self.from_client && second & MASKED != 0 {
             return refused("a frame from the server is masked");
         }
         let fin = first & FIN != 0;
@@ -539,7 +623,7 @@ impl Frames {
             }
             127 => {
                 let mut bytes = [0; 8];
-                bytes.copy_from_slice(self.head.get(2..HEAD).unwrap_or(&[0; 8]));
+                bytes.copy_from_slice(self.head.get(2..10).unwrap_or(&[0; 8]));
                 let length = u64::from_be_bytes(bytes);
                 if length >> 63 != 0 {
                     return refused("a frame's length has its highest bit set");
@@ -654,6 +738,7 @@ impl fmt::Debug for Frames {
             .field("message", &self.message.len())
             .field("most", &self.most)
             .field("over", &self.over)
+            .field("from_client", &self.from_client)
             .finish_non_exhaustive()
     }
 }
