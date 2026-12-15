@@ -55,11 +55,17 @@ struct Guarded {
 /// application keeps it.
 trait Limiting: Send + Sync {
     /// What holding a request of a cost of one to `chain` came to.
-    fn limit<'a>(&'a self, chain: &'a [(&'a Limit, &'a str)]) -> Boxed<'a, Result<Verdict, RecordError>>;
+    fn limit<'a>(
+        &'a self,
+        chain: &'a [(&'a Limit, &'a str)],
+    ) -> Boxed<'a, Result<Verdict, RecordError>>;
 }
 
 impl<K: Kv + Send, C: Clock + Send> Limiting for Limiter<K, C> {
-    fn limit<'a>(&'a self, chain: &'a [(&'a Limit, &'a str)]) -> Boxed<'a, Result<Verdict, RecordError>> {
+    fn limit<'a>(
+        &'a self,
+        chain: &'a [(&'a Limit, &'a str)],
+    ) -> Boxed<'a, Result<Verdict, RecordError>> {
         Box::pin(self.admit(chain, 1))
     }
 }
@@ -165,7 +171,9 @@ impl RateLimits {
             .limits
             .iter()
             .enumerate()
-            .filter_map(|(place, guarded)| (guarded.subject)(request).map(|subject| (place, subject)))
+            .filter_map(|(place, guarded)| {
+                (guarded.subject)(request).map(|subject| (place, subject))
+            })
             .collect();
         let peerless = subjects.len() < self.limits.len() && Peer::of(request).is_none();
         Asked { subjects, peerless }
@@ -211,7 +219,11 @@ impl RateLimits {
         let holding: Vec<(&Guarded, &str)> = asked
             .subjects
             .iter()
-            .filter_map(|(place, subject)| self.limits.get(*place).map(|guarded| (guarded, subject.as_str())))
+            .filter_map(|(place, subject)| {
+                self.limits
+                    .get(*place)
+                    .map(|guarded| (guarded, subject.as_str()))
+            })
             .collect();
         if holding.is_empty() {
             return Ok(());
@@ -292,10 +304,13 @@ fn unkept(fault: RecordError) -> Refusal {
 /// application's to show.
 impl fmt::Debug for RateLimits {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let names: Vec<&str> = self.limits.iter().map(|guarded| guarded.limit.name()).collect();
+        let names: Vec<&str> = self
+            .limits
+            .iter()
+            .map(|guarded| guarded.limit.name())
+            .collect();
         f.debug_struct("RateLimits")
             .field("limits", &names)
             .finish_non_exhaustive()
     }
 }
-

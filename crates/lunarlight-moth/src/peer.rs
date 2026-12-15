@@ -131,7 +131,10 @@ mod tests {
         assert_eq!(read(&[" 192.0.2.7 "]), Some(seven));
         assert_eq!(read(&["192.0.2.7:443"]), Some(seven));
         assert_eq!(read(&["::ffff:192.0.2.7"]), Some(seven));
-        assert_eq!(read(&["[2001:db8::1]:80"]), Some("2001:db8::1".parse().unwrap()));
+        assert_eq!(
+            read(&["[2001:db8::1]:80"]),
+            Some("2001:db8::1".parse().unwrap())
+        );
         assert_eq!(read(&[]), None);
         assert_eq!(read(&["192.0.2.7", "192.0.2.8"]), None);
         assert_eq!(read(&["192.0.2.7, 192.0.2.8"]), None);
@@ -142,7 +145,11 @@ mod tests {
     fn a_subject_is_an_ipv4_address_whole_and_an_ipv6_address_by_its_network() {
         let four = Peer::new(IpAddr::V4(Ipv4Addr::new(192, 0, 2, 7)));
         assert_eq!(four.subject(), "192.0.2.7");
-        let six = |last| Peer::new(IpAddr::V6(Ipv6Addr::new(0x2001, 0xdb8, 0xa, 0xb, 1, 2, 3, last)));
+        let six = |last| {
+            Peer::new(IpAddr::V6(Ipv6Addr::new(
+                0x2001, 0xdb8, 0xa, 0xb, 1, 2, 3, last,
+            )))
+        };
         assert_eq!(six(1).subject(), "2001:db8:a:b::/64");
         assert_eq!(six(1).subject(), six(2).subject());
         let mapped = Peer::new(IpAddr::V6(Ipv4Addr::new(192, 0, 2, 7).to_ipv6_mapped()));

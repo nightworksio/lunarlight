@@ -7,8 +7,8 @@ use std::time::Duration;
 use http::header::{
     ACCESS_CONTROL_ALLOW_CREDENTIALS, ACCESS_CONTROL_ALLOW_HEADERS, ACCESS_CONTROL_ALLOW_METHODS,
     ACCESS_CONTROL_ALLOW_ORIGIN, ACCESS_CONTROL_EXPOSE_HEADERS, ACCESS_CONTROL_MAX_AGE,
-    ACCESS_CONTROL_REQUEST_HEADERS, ACCESS_CONTROL_REQUEST_METHOD, AUTHORIZATION, AsHeaderName, COOKIE,
-    ORIGIN, VARY,
+    ACCESS_CONTROL_REQUEST_HEADERS, ACCESS_CONTROL_REQUEST_METHOD, AUTHORIZATION, AsHeaderName,
+    COOKIE, ORIGIN, VARY,
 };
 use http::request::Parts;
 use http::{HeaderMap, HeaderName, HeaderValue, Method};
@@ -18,7 +18,8 @@ use lunarlight_http::{Base, Plain};
 /// What an answer to a preflight varies by: the origin it is asked from,
 /// and the method and the headers it asks for, each of which may turn a
 /// yes into a no.
-const PREFLIGHT_VARIES: &str = "origin, access-control-request-method, access-control-request-headers";
+const PREFLIGHT_VARIES: &str =
+    "origin, access-control-request-method, access-control-request-headers";
 
 /// What an answer to any other request varies by, where the origins are
 /// listed: whether it lets the page read it depends on the page's origin.
@@ -198,7 +199,9 @@ impl Cors {
     pub(crate) fn lets_past(&self, headers: &HeaderMap) -> bool {
         match &self.origins {
             Origins::Any => !ambient(headers),
-            Origins::Listed(_) => once(headers, &ORIGIN).is_some_and(|origin| self.lets_in_origin(origin)),
+            Origins::Listed(_) => {
+                once(headers, &ORIGIN).is_some_and(|origin| self.lets_in_origin(origin))
+            }
         }
     }
 
@@ -263,7 +266,8 @@ impl Cors {
                 if name.is_empty() {
                     continue;
                 }
-                let name = HeaderName::from_bytes(name.as_bytes()).map_err(|_| CorsRefused::Headers)?;
+                let name =
+                    HeaderName::from_bytes(name.as_bytes()).map_err(|_| CorsRefused::Headers)?;
                 if !self.headers.contains(&name) {
                     return Err(CorsRefused::Headers);
                 }
@@ -354,7 +358,9 @@ fn ambient(headers: &HeaderMap) -> bool {
         || headers.get_all(AUTHORIZATION).iter().any(|value| {
             value.to_str().map_or(true, |value| {
                 let scheme = value.trim_start().split(' ').next().unwrap_or_default();
-                BROWSER_SCHEMES.iter().any(|kept| kept.eq_ignore_ascii_case(scheme))
+                BROWSER_SCHEMES
+                    .iter()
+                    .any(|kept| kept.eq_ignore_ascii_case(scheme))
             })
         })
 }

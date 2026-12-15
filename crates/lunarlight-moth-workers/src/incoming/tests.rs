@@ -30,7 +30,10 @@ fn the_client_cloudflare_names_is_put_beside_the_request() {
         headers(&[("cf-connecting-ip", "2001:db8::7")]),
     )
     .unwrap();
-    assert_eq!(Peer::subject_of(&parts).as_deref(), Some("2001:db8:0:0::/64"));
+    assert_eq!(
+        Peer::subject_of(&parts).as_deref(),
+        Some("2001:db8:0:0::/64")
+    );
     let parts = head("GET", "https://notes.example/", headers(&[])).unwrap();
     assert_eq!(Peer::of(&parts), None);
 }

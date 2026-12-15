@@ -53,7 +53,13 @@ impl Guards {
         };
         match elsewhere.reason() {
             NotHereKind::Host => Err(Refusal::Misdirected),
-            _ if self.cors.as_ref().is_some_and(|cors| cors.lets_past(headers)) => Ok(()),
+            _ if self
+                .cors
+                .as_ref()
+                .is_some_and(|cors| cors.lets_past(headers)) =>
+            {
+                Ok(())
+            }
             _ => Err(Refusal::CrossOrigin),
         }
     }
@@ -109,7 +115,11 @@ fn agrees(headers: &HeaderMap, uri: &Uri) -> bool {
     let (Some(host), None) = (hosts.next(), hosts.next()) else {
         return true;
     };
-    let Some(host) = host.to_str().ok().and_then(|host| host.parse::<Authority>().ok()) else {
+    let Some(host) = host
+        .to_str()
+        .ok()
+        .and_then(|host| host.parse::<Authority>().ok())
+    else {
         return false;
     };
     let default = match uri.scheme_str() {

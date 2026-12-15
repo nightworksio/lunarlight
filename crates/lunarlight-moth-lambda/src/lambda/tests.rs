@@ -127,7 +127,11 @@ fn a_client_past_its_limit_is_refused_by_the_address_lambda_names() {
     use lunarlight_store::{Limit, Limiter, Rate};
     use lunarlight_testkit::{FakeClock, FakeKv};
 
-    let limiter = Limiter::new(FakeKv::default(), FakeClock::default(), vec!["limits".to_owned()]);
+    let limiter = Limiter::new(
+        FakeKv::default(),
+        FakeClock::default(),
+        vec!["limits".to_owned()],
+    );
     let per_client = Limit::new("per-client", Rate::every(Duration::from_secs(60)).burst(1));
     let limits = RateLimits::new(limiter).limit(per_client, Fails::Closed, Peer::subject_of);
     let function = Lambda::new(app(&Fires::default()).rate_limits(limits))

@@ -101,7 +101,9 @@ mod runner {
     fn policy(policy: &Policy) -> Result<Cors, CorsError> {
         let cors = match &policy.origins {
             Json::String(any) if any == "*" => Cors::any(),
-            Json::Array(origins) => Cors::origins(origins.iter().map(|origin| origin.as_str().unwrap()))?,
+            Json::Array(origins) => {
+                Cors::origins(origins.iter().map(|origin| origin.as_str().unwrap()))?
+            }
             other => panic!("no origins: {other}"),
         };
         let methods = policy

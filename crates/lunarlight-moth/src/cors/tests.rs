@@ -64,13 +64,19 @@ fn credentials_are_let_in_from_listed_origins_alone() {
 
 #[test]
 fn a_preflight_that_asks_for_what_is_let_in_is_answered_with_it() {
-    let cors = listed().credentials().unwrap().max_age(Duration::from_millis(600_900));
+    let cors = listed()
+        .credentials()
+        .unwrap()
+        .max_age(Duration::from_millis(600_900));
     let crossing = cors.crossing(&head(
         Method::OPTIONS,
         &[
             ("origin", "https://app.example"),
             ("access-control-request-method", "PUT"),
-            ("access-control-request-headers", "Content-Type, authorization"),
+            (
+                "access-control-request-headers",
+                "Content-Type, authorization",
+            ),
         ],
     ));
     let answer = crossing.preflight.unwrap().unwrap();
@@ -80,7 +86,10 @@ fn a_preflight_that_asks_for_what_is_let_in_is_answered_with_it() {
             ("access-control-allow-origin", "https://app.example"),
             ("access-control-allow-credentials", "true"),
             ("access-control-allow-methods", "PUT, DELETE"),
-            ("access-control-allow-headers", "content-type, authorization"),
+            (
+                "access-control-allow-headers",
+                "content-type, authorization"
+            ),
             ("access-control-max-age", "600"),
         ]
         .map(|(name, value)| (name.to_owned(), value.to_owned()))
@@ -148,11 +157,19 @@ fn a_preflight_is_refused_for_what_it_asks_that_is_not_let_in() {
     );
     assert_eq!(refused(&[origin, put, put]), CorsRefused::Method);
     assert_eq!(
-        refused(&[origin, put, ("access-control-request-headers", "content-type, x-secret")]),
+        refused(&[
+            origin,
+            put,
+            ("access-control-request-headers", "content-type, x-secret")
+        ]),
         CorsRefused::Headers
     );
     assert_eq!(
-        refused(&[origin, put, ("access-control-request-headers", "content type")]),
+        refused(&[
+            origin,
+            put,
+            ("access-control-request-headers", "content type")
+        ]),
         CorsRefused::Headers
     );
     for (refusal, kind) in [
@@ -171,7 +188,11 @@ fn an_options_that_asks_for_no_method_or_names_no_origin_is_no_preflight() {
         &[("origin", "https://app.example")][..],
         &[("access-control-request-method", "PUT")][..],
     ] {
-        assert!(cors.crossing(&head(Method::OPTIONS, headers)).preflight.is_none());
+        assert!(
+            cors.crossing(&head(Method::OPTIONS, headers))
+                .preflight
+                .is_none()
+        );
     }
     let get = head(
         Method::GET,
@@ -186,7 +207,8 @@ fn an_options_that_asks_for_no_method_or_names_no_origin_is_no_preflight() {
 #[test]
 fn an_answer_to_a_page_let_in_says_it_may_read_it_and_every_answer_varies_by_origin() {
     let cors = listed().credentials().unwrap();
-    let carried = |headers: &[(&str, &str)]| pairs(&cors.crossing(&head(Method::GET, headers)).carried);
+    let carried =
+        |headers: &[(&str, &str)]| pairs(&cors.crossing(&head(Method::GET, headers)).carried);
     let own = |pairs: &[(&str, &str)]| -> Vec<(String, String)> {
         pairs
             .iter()
@@ -202,11 +224,22 @@ fn an_answer_to_a_page_let_in_says_it_may_read_it_and_every_answer_varies_by_ori
             ("access-control-expose-headers", "retry-after"),
         ])
     );
-    assert_eq!(carried(&[("origin", "https://evil.example")]), own(&[("vary", "origin")]));
+    assert_eq!(
+        carried(&[("origin", "https://evil.example")]),
+        own(&[("vary", "origin")])
+    );
     assert_eq!(carried(&[]), own(&[("vary", "origin")]));
     let any = Cors::any().crossing(&head(Method::GET, &[("origin", "null")]));
-    assert_eq!(pairs(&any.carried), own(&[("access-control-allow-origin", "*")]));
-    assert!(Cors::any().crossing(&head(Method::GET, &[])).carried.is_empty());
+    assert_eq!(
+        pairs(&any.carried),
+        own(&[("access-control-allow-origin", "*")])
+    );
+    assert!(
+        Cors::any()
+            .crossing(&head(Method::GET, &[]))
+            .carried
+            .is_empty()
+    );
 }
 
 #[test]
@@ -222,7 +255,10 @@ fn what_an_answer_carries_takes_the_place_of_a_handlers_and_varies_beside_its_ow
         .map(|value| value.to_str().unwrap())
         .collect();
     assert_eq!(varies, ["accept-encoding", "origin"]);
-    assert_eq!(answer.get_all(ACCESS_CONTROL_ALLOW_ORIGIN).iter().count(), 1);
+    assert_eq!(
+        answer.get_all(ACCESS_CONTROL_ALLOW_ORIGIN).iter().count(),
+        1
+    );
     assert_eq!(answer[ACCESS_CONTROL_ALLOW_ORIGIN], "https://app.example");
 }
 
@@ -251,7 +287,10 @@ fn every_origin_is_let_past_but_with_a_credential_its_browser_added() {
         let mut headers = HeaderMap::new();
         headers.insert(ORIGIN, HeaderValue::from_static("https://anyone.example"));
         for (name, value) in sent {
-            headers.append(HeaderName::from_bytes(name.as_bytes()).unwrap(), HeaderValue::from_bytes(value).unwrap());
+            headers.append(
+                HeaderName::from_bytes(name.as_bytes()).unwrap(),
+                HeaderValue::from_bytes(value).unwrap(),
+            );
         }
         Cors::any().lets_past(&headers)
     };
@@ -264,6 +303,9 @@ fn every_origin_is_let_past_but_with_a_credential_its_browser_added() {
     assert!(!past(&[("authorization", b"  digest username=\"a\"")]));
     assert!(!past(&[("authorization", b"Negotiate abc")]));
     assert!(!past(&[("authorization", b"NTLM abc")]));
-    assert!(!past(&[("authorization", b"Bearer abc"), ("authorization", b"Basic YTpi")]));
+    assert!(!past(&[
+        ("authorization", b"Bearer abc"),
+        ("authorization", b"Basic YTpi")
+    ]));
     assert!(!past(&[("authorization", b"\xffabc")]));
 }
