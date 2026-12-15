@@ -3,7 +3,6 @@
 use std::fmt;
 
 use lunarlight_crypto::{DIGEST_LENGTH, Digest};
-use lunarlight_secret::Secret;
 
 use crate::error::{Error, Kind};
 
@@ -81,9 +80,9 @@ impl Hash {
 }
 
 /// Whether `held` and `presented` are the same digest, comparing every byte
-/// whatever the first difference, as a secret's equality does.
+/// whatever the first difference, as `secret` compares a credential.
 fn same(held: &Digest, presented: &Digest) -> bool {
-    Secret::<Vec<u8>>::new(held.as_bytes().to_vec()) == Secret::new(presented.as_bytes().to_vec())
+    lunarlight_secret::same(held.as_bytes(), presented.as_bytes())
 }
 
 impl PartialEq for Hash {
