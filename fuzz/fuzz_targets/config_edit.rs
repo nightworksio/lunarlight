@@ -155,8 +155,8 @@ fn ini(text: &str, limits: Limits, which: u8, value: &str) {
 
 /// A TOML file read as its text, and a value of it, or a new one, put,
 /// renamed and taken out, with every setting not within it as it was; its
-/// table set to a table and cleared, and an item pushed where it is an
-/// array.
+/// table set to a table, cleared and spliced into the file again, and an
+/// item pushed where it is an array.
 fn toml_file(text: &str, limits: Limits, which: u8, value: &str) {
     let Ok(file) = Toml::read(text, limits) else {
         return;
@@ -206,6 +206,23 @@ fn toml_file(text: &str, limits: Limits, which: u8, value: &str) {
             Some(toml::Value::Table(Vec::new())),
             "a table cleared holds no key"
         );
+    }
+    // The file spliced into itself: each table a header opens taken over
+    // at a new key, and read back as it was.
+    let mut spliced = file.clone();
+    let mut target = within.to_vec();
+    target.push("spliced by the fuzzer".to_owned());
+    if !within.is_empty() && spliced.splice(&target, &file, within).is_ok() {
+        // One nested a step deeper may pass the bound it is read within.
+        if let Some(taken) = spliced.get(&target) {
+            assert_eq!(
+                Some(taken),
+                file.get(within),
+                "a table spliced in reads as it did"
+            );
+        }
+    } else {
+        assert_eq!(spliced.text(), text, "a refused splice leaves the file");
     }
     let mut pushed = file.clone();
     // An array that holds a float reads as none, before and after.
