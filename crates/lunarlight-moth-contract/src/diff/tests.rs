@@ -8,8 +8,8 @@ macro_rules! typed {
         struct $ty;
 
         impl Typed for $ty {
-            const NAME: &'static str = $name;
-            const SCHEMA: &'static str = $schema;
+            const NAME: &str = $name;
+            const SCHEMA: &str = $schema;
         }
     };
 }
@@ -217,8 +217,8 @@ fn a_type_reached_through_another_is_judged_as_the_one_that_names_it() {
     );
     struct NoteOfLess;
     impl Typed for NoteOfLess {
-        const NAME: &'static str = "Note";
-        const SCHEMA: &'static str = NoteOfOwner::SCHEMA;
+        const NAME: &str = "Note";
+        const SCHEMA: &str = NoteOfOwner::SCHEMA;
         fn uses(types: &mut crate::Types) {
             types.add::<OwnerLess>();
         }

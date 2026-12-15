@@ -7,8 +7,8 @@ use crate::{Contract, Operation};
 pub(crate) struct Note;
 
 impl Typed for Note {
-    const NAME: &'static str = "Note";
-    const SCHEMA: &'static str = r##"{
+    const NAME: &str = "Note";
+    const SCHEMA: &str = r##"{
         "description": "A note.",
         "type": "object",
         "properties": {
@@ -29,8 +29,8 @@ impl Typed for Note {
 pub(crate) struct Owner;
 
 impl Typed for Owner {
-    const NAME: &'static str = "Owner";
-    const SCHEMA: &'static str = r##"{
+    const NAME: &str = "Owner";
+    const SCHEMA: &str = r##"{
         "type": "object",
         "properties": {"id": {"type": "string"}, "pinned": {"$ref": "#/$defs/Note"}},
         "required": ["id"]
@@ -45,8 +45,8 @@ impl Typed for Owner {
 pub(crate) struct NewNote;
 
 impl Typed for NewNote {
-    const NAME: &'static str = "NewNote";
-    const SCHEMA: &'static str = r#"{
+    const NAME: &str = "NewNote";
+    const SCHEMA: &str = r#"{
         "type": "object",
         "properties": {"text": {"type": "string"}},
         "required": ["text"],
@@ -58,8 +58,8 @@ impl Typed for NewNote {
 pub(crate) struct Shape;
 
 impl Typed for Shape {
-    const NAME: &'static str = "Shape";
-    const SCHEMA: &'static str = r#"{
+    const NAME: &str = "Shape";
+    const SCHEMA: &str = r#"{
         "oneOf": [
             {"type": "object", "properties": {"kind": {"const": "circle"}, "radius": {"type": "number"}}, "required": ["kind", "radius"]},
             {"type": "object", "properties": {"kind": {"const": "square"}, "side": {"type": "number"}}, "required": ["kind", "side"]}
@@ -71,8 +71,8 @@ impl Typed for Shape {
 pub(crate) struct Notes;
 
 impl Typed for Notes {
-    const NAME: &'static str = "Notes";
-    const SCHEMA: &'static str = r##"{"type": "array", "items": {"$ref": "#/$defs/Note"}}"##;
+    const NAME: &str = "Notes";
+    const SCHEMA: &str = r##"{"type": "array", "items": {"$ref": "#/$defs/Note"}}"##;
 
     fn uses(types: &mut Types) {
         types.add::<Note>();

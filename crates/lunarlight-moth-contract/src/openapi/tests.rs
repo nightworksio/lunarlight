@@ -134,8 +134,8 @@ fn a_reference_to_a_type_names_its_component() {
 struct Exemplified;
 
 impl crate::Typed for Exemplified {
-    const NAME: &'static str = "Exemplified";
-    const SCHEMA: &'static str = r##"{"type": "object", "examples": [{"$ref": "#/$defs/Note"}], "properties": {"a": {"default": {"$ref": "#/components/schemas/Note"}}}}"##;
+    const NAME: &str = "Exemplified";
+    const SCHEMA: &str = r##"{"type": "object", "examples": [{"$ref": "#/$defs/Note"}], "properties": {"a": {"default": {"$ref": "#/components/schemas/Note"}}}}"##;
 }
 
 #[test]

@@ -18,15 +18,15 @@
 /// struct Owner;
 ///
 /// impl Typed for Owner {
-///     const NAME: &'static str = "Owner";
-///     const SCHEMA: &'static str = r#"{"type": "object", "properties": {"id": {"type": "string"}}, "required": ["id"]}"#;
+///     const NAME: &str = "Owner";
+///     const SCHEMA: &str = r#"{"type": "object", "properties": {"id": {"type": "string"}}, "required": ["id"]}"#;
 /// }
 ///
 /// struct Note;
 ///
 /// impl Typed for Note {
-///     const NAME: &'static str = "Note";
-///     const SCHEMA: &'static str = r##"{
+///     const NAME: &str = "Note";
+///     const SCHEMA: &str = r##"{
 ///         "type": "object",
 ///         "properties": {"text": {"type": "string"}, "owner": {"$ref": "#/$defs/Owner"}},
 ///         "required": ["text"]
@@ -40,10 +40,10 @@
 pub trait Typed {
     /// Its name in the contract: the type's name in every client, written
     /// as each language writes a type's name, `Note` or `NewNote`.
-    const NAME: &'static str;
+    const NAME: &str;
 
     /// What its values are, as a JSON Schema.
-    const SCHEMA: &'static str;
+    const SCHEMA: &str;
 
     /// Adds each type its schema names, with [`Types::add`]. A type that
     /// names none adds nothing.

@@ -5,8 +5,8 @@ use crate::testing::{NewNote, Note, Owner};
 struct OtherNote;
 
 impl Typed for OtherNote {
-    const NAME: &'static str = "Note";
-    const SCHEMA: &'static str = r#"{"type": "object"}"#;
+    const NAME: &str = "Note";
+    const SCHEMA: &str = r#"{"type": "object"}"#;
 }
 
 #[test]
