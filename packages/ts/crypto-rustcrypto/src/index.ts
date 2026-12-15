@@ -7,7 +7,8 @@
  * - {@link sign} and {@link verify} are the `Signer` and `Verifier` ports: every algorithm the
  *   crate names, refused as `wrong_key`, `refused` or `unsupported` as the crate refuses it, with a
  *   `CryptoError`. {@link publicOf} is a private key's public half, and {@link mac} and
- *   {@link macHolds} an HMAC over the bytes of a key, SHA-1 among its hashes.
+ *   {@link macHolds} an HMAC over the bytes of a key, SHA-1 among its hashes; {@link hmac} and
+ *   {@link hmacHolds} the same under a `SharedKey`, as the crate computes one in place.
  * - ML-DSA is checked here rather than by WebCrypto, which in a Worker checks none, with SHAKE of
  *   its own, so that every runtime gives the same answer.
  * - {@link ed25519Verifies} refuses what a strict verifier refuses before WebCrypto is asked, the
@@ -56,4 +57,4 @@ export {
     bundled,
 } from './pkcs12.ts';
 export { open, seal } from './sealing.ts';
-export { type MacHash, mac, macHolds, publicOf, sign, verify } from './signing.ts';
+export { type MacHash, hmac, hmacHolds, mac, macHolds, publicOf, sign, verify } from './signing.ts';

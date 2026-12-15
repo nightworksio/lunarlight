@@ -11,7 +11,7 @@ import { Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
 import { describe, expect, test, vi } from 'vitest';
 
 import { source, vectorsOf } from '../../tools/files.ts';
-import { mac, macHolds, publicOf, sign, verify } from '../src/index.ts';
+import { hmac, hmacHolds, mac, macHolds, publicOf, sign, verify } from '../src/index.ts';
 import { handed, wiped } from './handed.ts';
 
 /** The JWK the vector `path` of `vectors/crypto/` signs or verifies with, as JSON. */
@@ -66,6 +66,27 @@ describe('an HMAC', () => {
         expect(await macHolds('SHA-256', key, data, sha256)).toBe(true);
         expect(await macHolds('SHA-256', key, data, sha256.subarray(1))).toBe(false);
         expect(await macHolds('SHA-256', utf8('other'), data, sha256)).toBe(false);
+    });
+
+    test('is made under a shared key over each hash, as the crate computes one in place', async () => {
+        const key = SharedKey.of(SecretBytes.of(utf8('Jefe')));
+        const data = utf8('what do ya want for nothing?');
+        const tag = await hmac(key, 'SHA-256', data);
+        expect(hex(tag)).toBe('5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843');
+        expect(hex(await hmac(key, 'SHA-1', data))).toBe(
+            'effcdf6ae5eb2fa2d27416d5f184df9c259a7c79',
+        );
+        expect(await hmacHolds(key, 'SHA-256', data, tag)).toBe(true);
+        expect(await hmacHolds(key, 'SHA-512', data, tag)).toBe(false);
+        expect(await hmacHolds(key, 'SHA-256', data, tag.subarray(1))).toBe(false);
+        const other = SharedKey.of(SecretBytes.of(utf8('Jeff')));
+        expect(await hmacHolds(other, 'SHA-256', data, tag)).toBe(false);
+        // A name the crate does not give, in another case or WebCrypto's own, is refused.
+        for (const name of ['sha-256', 'SHA256']) {
+            const hash = name as 'SHA-256';
+            await expect(hmac(key, hash, data)).rejects.toThrow(TypeError);
+            await expect(hmacHolds(key, hash, data, tag)).rejects.toThrow(TypeError);
+        }
     });
 
     test('is made under a key of no bytes, as the crate makes it', async () => {

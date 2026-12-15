@@ -7,6 +7,7 @@ import { type Bytes, fromLenientBase64 } from '@nightworksio/lunarlight-bytes';
 import {
     type Algorithm,
     CryptoError,
+    type DigestHash,
     FEWEST_RSA_BITS,
     type Hash,
     type KeyKind,
@@ -15,6 +16,7 @@ import {
     SharedKey,
     curveLength,
     curveOf,
+    digestHashNamed,
     fits,
     hashOf,
     keyOf,
@@ -53,6 +55,40 @@ export async function macHolds(
     signature: Bytes,
 ): Promise<boolean> {
     return crypto.subtle.verify('HMAC', await hmacKey(hash, key), signature, message);
+}
+
+/**
+ * The HMAC of `message` under `key`, over `hash`, as the Rust crate's `lunarlight_crypto::hmac`
+ * computes it in place: as many bytes as the hash's digest. The name is held to
+ * `digestHashNamed` first, so a name in another case, or one of WebCrypto's own, is refused with a
+ * `TypeError`, as the crate holds none but its own. WebCrypto answers no HMAC at once, so the
+ * answer is a promise here where the crate's is not.
+ */
+export async function hmac(key: SharedKey, hash: DigestHash, message: Bytes): Promise<Bytes> {
+    return withBytes(key.exposeBytes(), (bytes) => mac(named(hash), bytes, message));
+}
+
+/**
+ * Whether `tag` is the HMAC of `message` under `key` over `hash`, compared by WebCrypto in time
+ * that says nothing of where the two differ, as the Rust crate's `lunarlight_crypto::hmac_holds`
+ * compares it. A tag of another length is not the HMAC.
+ */
+export async function hmacHolds(
+    key: SharedKey,
+    hash: DigestHash,
+    message: Bytes,
+    tag: Bytes,
+): Promise<boolean> {
+    return withBytes(key.exposeBytes(), (bytes) => macHolds(named(hash), bytes, message, tag));
+}
+
+/** `hash`, where it is one of the crate's by the name it gives it, or a `TypeError`. */
+function named(hash: DigestHash): DigestHash {
+    const found = digestHashNamed(hash);
+    if (found === undefined) {
+        throw new TypeError(`no hash is named ${JSON.stringify(hash)}`);
+    }
+    return found;
 }
 
 /**

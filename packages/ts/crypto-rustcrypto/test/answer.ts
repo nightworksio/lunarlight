@@ -6,9 +6,9 @@
 // chains of `x509/chain/` and the tokens of `x5c/`, whose signatures are checked here; the
 // certificates of `x509/make/`, signed here; the bundles of `pkcs12/`, written here; and the keys of
 // `drawn/`, drawn here, each of which signs what its public half then checks, an RSA key held to
-// its shape.
+// its shape; and the HMACs of `hmac/` and `hmac-holds/`, computed here.
 
-import { type Bytes, base64, fromBase64, hex, utf8 } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, base64, fromBase64, fromHex, hex, utf8 } from '@nightworksio/lunarlight-bytes';
 import {
     AgreementPrivateKey,
     AgreementPublicKey,
@@ -28,9 +28,11 @@ import {
     fromBase64url,
     ALGORITHMS,
     type Algorithm,
+    type DigestHash,
     type KeyKind,
     curveOf,
     der,
+    digestHashNamed,
     fromJws,
     signatureFromDer,
     vapidAuthorization,
@@ -47,6 +49,8 @@ import {
     bundled,
     drawn,
     drawnRsa,
+    hmac,
+    hmacHolds,
     open,
     openCoded,
     openPush,
@@ -144,6 +148,20 @@ export async function answer(input: Fields): Promise<unknown> {
             return drawnRsaKey(fields(input, ['case', 'kind', 'bits']));
         }
         return drawnKey(fields(input, ['case', 'kind', 'drawn']));
+    }
+    if (path.startsWith('hmac/')) {
+        const [hash, key, message] = keyed(
+            fields(input, ['case', 'hash', 'key', 'text', 'hex', 'length']),
+        );
+        const tag = await hmac(key, hash, message);
+        const length = input['length'];
+        return hex(length === undefined ? tag : tag.subarray(0, Number(length)));
+    }
+    if (path.startsWith('hmac-holds/')) {
+        const [hash, key, message] = keyed(
+            fields(input, ['case', 'hash', 'key', 'text', 'hex', 'tag']),
+        );
+        return hmacHolds(key, hash, message, unhex(text(input['tag'])));
     }
     if (path.startsWith('vapid/token/')) {
         return vapid(fields(input, ['case', 'key', 'audience', 'subject', 'now', 'lifetime']));
@@ -406,6 +424,19 @@ async function drawnRsaKey(input: Fields): Promise<unknown> {
         throw new TypeError('a key drawn as RSA has an RSA public half');
     }
     return { bits: half.bits(), exponent: hex(material.exponent) };
+}
+
+/** The hash, the key and the message of `hmac/` and `hmac-holds/`. */
+function keyed(input: Fields): [DigestHash, SharedKey, Bytes] {
+    const hash = digestHashNamed(text(input['hash'])) ?? never();
+    const key = SharedKey.of(SecretBytes.of(unhex(text(input['key']))));
+    const message = 'hex' in input ? unhex(text(input['hex'])) : utf8(text(input['text']));
+    return [hash, key, message];
+}
+
+/** The bytes the hex `written` holds. */
+function unhex(written: string): Bytes {
+    return fromHex(written) ?? never();
 }
 
 /** The certificates `value` lists, each in base64. */
