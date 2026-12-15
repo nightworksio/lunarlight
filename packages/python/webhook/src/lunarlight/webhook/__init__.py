@@ -29,7 +29,7 @@ from enum import StrEnum
 from typing import Any, Final, NamedTuple, Protocol, final
 
 import lunarlight_native
-from lunarlight.secret import HoldsSecret, Secret
+from lunarlight.secret import HoldsSecret, Secret, instant
 from lunarlight_native import Failed, Failure, Fault
 from lunarlight_native import _native as native
 
@@ -222,13 +222,12 @@ def _unsigned(failure: Failure) -> Unsigned | Fault | ValueError:
 
 def _instant(moment: datetime | str) -> str:
     """An instant as the engine reads one, RFC 3339: a ``datetime`` with
-    its zone, or the text of one, which keeps a precision past the
-    microsecond."""
+    its offset from UTC, refused without one as
+    :func:`~lunarlight.secret.instant` refuses it, or the text of one,
+    which keeps a precision past the microsecond."""
     if isinstance(moment, str):
         return moment
-    if moment.tzinfo is None:
-        raise ValueError("a moment without a time zone is no instant")
-    return moment.isoformat()
+    return instant(moment).isoformat()
 
 
 def _read_instant(text: str | None) -> datetime | None:
