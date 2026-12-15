@@ -349,6 +349,15 @@ impl Learned {
         }
     }
 
+    /// How many values are many: [`Learned::CROWDED`], or what
+    /// [`Learned::crowded_past`] set. A caller that reads its own count of
+    /// what it handed over warns as it nears this, before
+    /// [`Learned::crowded`] says it is past.
+    #[must_use]
+    pub fn many(&self) -> NonZeroUsize {
+        self.held().many
+    }
+
     /// How many values are held, where more are held than are many, told
     /// once each time it becomes so.
     #[must_use]

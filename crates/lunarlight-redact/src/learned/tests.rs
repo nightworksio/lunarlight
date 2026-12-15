@@ -429,6 +429,15 @@ fn the_default_count_of_many_is_four_thousand_and_ninety_six() {
 }
 
 #[test]
+fn a_learner_says_how_many_are_many_and_every_clone_says_the_same() {
+    assert_eq!(learned(8).many(), Learned::CROWDED);
+    let learned = learned(8).crowded_past(shortest(3));
+    assert_eq!(learned.many(), shortest(3));
+    learned.keep(&Secret::new(token("Mn1")));
+    assert_eq!(learned.clone().many(), shortest(3), "held, not counted");
+}
+
+#[test]
 fn a_redactor_is_built_again_only_where_the_values_changed() {
     let clock = FakeClock::default();
     let learned = learned(8).timed(clock.clone());
