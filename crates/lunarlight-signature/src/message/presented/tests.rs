@@ -314,6 +314,14 @@ fn every_refusal_has_a_name_and_a_sentence() {
             "the signature field holds more than the 10 bytes read",
         ),
         (
+            Refused::TooLong {
+                field: SIGNATURE,
+                most: 1,
+            },
+            "too_long",
+            "the signature field holds more than the 1 byte read",
+        ),
+        (
             Refused::Malformed {
                 field: SIGNATURE_INPUT,
             },

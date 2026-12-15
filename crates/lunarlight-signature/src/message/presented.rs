@@ -307,6 +307,9 @@ impl fmt::Display for Refused {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Unsigned => f.write_str("the message carries no such signature"),
+            Self::TooLong { field, most: 1 } => {
+                write!(f, "the {field} field holds more than the 1 byte read")
+            }
             Self::TooLong { field, most } => {
                 write!(f, "the {field} field holds more than the {most} bytes read")
             }

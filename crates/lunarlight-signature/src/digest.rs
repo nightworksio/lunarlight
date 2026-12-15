@@ -104,6 +104,7 @@ impl Unnamed {
 impl fmt::Display for Unnamed {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::TooLong { most: 1 } => f.write_str("the digest field is longer than 1 byte"),
             Self::TooLong { most } => write!(f, "the digest field is longer than {most} bytes"),
             Self::Malformed => f.write_str("the digest field is not a dictionary of digests"),
             Self::Unknown => f.write_str("the digest field names no algorithm that is checked"),

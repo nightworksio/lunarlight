@@ -82,6 +82,11 @@ fn every_reason_has_a_name_and_a_sentence() {
             "the digest field is longer than 9 bytes",
         ),
         (
+            Unnamed::TooLong { most: 1 },
+            "too_long",
+            "the digest field is longer than 1 byte",
+        ),
+        (
             Unnamed::Malformed,
             "malformed",
             "the digest field is not a dictionary of digests",

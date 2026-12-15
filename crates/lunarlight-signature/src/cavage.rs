@@ -602,11 +602,17 @@ impl fmt::Display for Refused {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Unsigned => f.write_str("the request carries no Signature header"),
+            Self::TooLong { most: 1 } => {
+                f.write_str("the Signature header holds more than the 1 byte read")
+            }
             Self::TooLong { most } => {
                 write!(f, "the Signature header holds more than the {most} bytes read")
             }
             Self::Malformed { field } => write!(f, "the {field} header is not in its form"),
             Self::Algorithm => f.write_str("the signature names an algorithm that is not read"),
+            Self::TooMany { most: 1 } => {
+                f.write_str("the signature covers more than the 1 name read")
+            }
             Self::TooMany { most } => {
                 write!(f, "the signature covers more than the {most} names read")
             }

@@ -514,6 +514,11 @@ fn every_refusal_has_a_name_and_reads_as_a_sentence() {
             "the Signature header holds more than the 8 bytes read",
         ),
         (
+            Refused::TooLong { most: 1 },
+            "too_long",
+            "the Signature header holds more than the 1 byte read",
+        ),
+        (
             Refused::Malformed { field: DATE },
             "malformed",
             "the date header is not in its form",
@@ -527,6 +532,11 @@ fn every_refusal_has_a_name_and_reads_as_a_sentence() {
             Refused::TooMany { most: 4 },
             "too_many",
             "the signature covers more than the 4 names read",
+        ),
+        (
+            Refused::TooMany { most: 1 },
+            "too_many",
+            "the signature covers more than the 1 name read",
         ),
         (
             Refused::Component,
