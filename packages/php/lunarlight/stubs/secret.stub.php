@@ -95,6 +95,12 @@ namespace Lunarlight\Secret {
         /** Whether `other` has the same name, expiry and value, the value compared in constant time. */
         public function sameAs(Secret $other): bool {}
 
+        /**
+         * Whether `$presented`, such as a token that came with a request, is the value, compared in time
+         * that tells neither where they differ nor how long the value is. Name and expiry are not asked.
+         */
+        public function matches(#[SensitiveParameter] string $presented): bool {}
+
         public function __toString(): string {}
 
         public function jsonSerialize(): string {}

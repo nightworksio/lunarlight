@@ -75,6 +75,20 @@ final class SecretClassesTest extends TestCase
         self::assertTrue(Secret::of('')->sameAs(Secret::of('')));
     }
 
+    /** What a request presented matches the value alone, whatever the secret is named or when it expires. */
+    public function testWhatWasPresentedMatchesTheWholeValue(): void
+    {
+        $token = Secret::named('TOKEN', 'hunter2')->withExpires(new DateTimeImmutable('2000-01-01T00:00:00Z'));
+        self::assertTrue($token->matches('hunter2'));
+        self::assertFalse($token->matches('hunter3'));
+        self::assertFalse($token->matches('hunter'));
+        self::assertFalse($token->matches('hunter22'));
+        self::assertFalse($token->matches(''));
+        self::assertTrue(Secret::of('')->matches(''));
+        self::assertTrue(Secret::of("\x00\xFF")->matches("\x00\xFF"));
+        self::assertFalse(Secret::of("\x00\xFF")->matches("\x00\xFE"));
+    }
+
     public function testARedactionByANameIsWhatASecretOfThatNameShows(): void
     {
         self::assertSame(Secret::named('A', self::VALUE)->redacted(), Secret::redaction('A'));

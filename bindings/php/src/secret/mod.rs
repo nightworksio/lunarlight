@@ -199,6 +199,15 @@ impl Secret {
         self.0 == other.0
     }
 
+    /// Whether `presented`, such as a token that came with a request, is
+    /// the value, in time that tells neither where the two differ nor how
+    /// long the value is. The name and the expiry are not asked: what was
+    /// presented has neither.
+    #[php(sensitive(presented))]
+    pub fn matches(&self, presented: BinarySlice<u8>) -> bool {
+        self.0.matches(presented.into())
+    }
+
     /// The redaction.
     pub fn __to_string(&self) -> String {
         self.0.redacted()
