@@ -271,3 +271,8 @@ which is taken when; each box earns its place by P8's rule.
       with their reasons in `convert.py`. Left: the checks listed in
       `.planning/internal/handoff/agent-schema-suite.md`; ticked once CI
       passes.
+- [ ] **P9.111 `xml`: text escaped as element text needs.** (agent:
+      `lunarlight-extractor`, S) An escape for element text that writes
+      only `&` and `<`, leaving quotes and `>` as they are, beside the
+      escape that writes all five, in the crate and its twins, with
+      vectors. Decided with the owner on 2026-12-15.
