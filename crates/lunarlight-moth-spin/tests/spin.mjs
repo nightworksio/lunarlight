@@ -7,16 +7,31 @@
 // does, refuses a body past its limit, consumes from its queue at a tick what a
 // request sent to it, and runs its job of each minute once a minute, however many
 // instances tick. It answers its liveness and its readiness as health checks, and
-// doctor's report to the operator's key alone, which it never prints. With `postgres` after the directory, the database is the
+// doctor's report to a bearer token of the operator's alone, whose key it never prints. With `postgres` after the directory, the database is the
 // Postgres server at the address `LUNARLIGHT_TEST_POSTGRES` holds, which the
 // component is given as its `DATABASE_URL`; otherwise it is Spin's SQLite, which
 // both instances open in the one directory.
 import { execFileSync, spawn } from "node:child_process";
+import { createHmac, randomBytes } from "node:crypto";
 import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { join } from "node:path";
 
 const MODE = process.argv[3] ?? "";
+
+// The key the component's bearer tokens are signed with, its secret TOKEN_KEY.
+const tokenKey = "the operator's key of the tests, 32 bytes or more";
+
+// A bearer token of lunarlight-token's, made as the application's keys read one:
+// its parts, and an HMAC-SHA256 under `key` of them after the token's label. It is
+// for `purpose`, issued `ago` seconds before now and lasting an hour.
+const minted = ({ key = tokenKey, purpose = "operator", ago = 0 } = {}) => {
+  const issued = Math.floor(Date.now() / 1000) - ago;
+  const parts = ["llt1", "ops-1", purpose, issued, issued + 3600, randomBytes(16).toString("base64url")];
+  const unsigned = `${parts.join(".")}.${Buffer.from("operator").toString("base64url")}`;
+  const signature = createHmac("sha256", key).update(`lunarlight-token\n${unsigned}`).digest("base64url");
+  return `${unsigned}.${signature}`;
+};
 
 // What the manifest gives the component of the Postgres server: its address, and
 // leave to reach it at its host and port, 5432 unless the address says another.
@@ -86,7 +101,7 @@ try {
   const ports = [await free(), await free()];
   const gone = new Promise((_, failed) => {
     for (const port of ports) {
-      const up = ["up", "--listen", `127.0.0.1:${port}`, "--env", "OPERATOR_KEY=operator-key"];
+      const up = ["up", "--listen", `127.0.0.1:${port}`, "--env", `TOKEN_KEY=${tokenKey}`];
       const host = spawn("spin", up, { cwd: home, stdio: ["ignore", "ignore", "inherit"] });
       host.on("error", failed);
       host.on("exit", (code) => failed(new Error(`spin ended with ${code}`)));
@@ -134,7 +149,7 @@ try {
   checkEqual("the status of a path of no route", (await ask("/nowhere")).status, 404);
 
   // Liveness and readiness, as a health check answers, which no cache keeps;
-  // doctor's report to the operator's key alone.
+  // doctor's report to a bearer token of the operator's alone.
   for (const path of ["/livez", "/readyz"]) {
     const answer = await ask(path);
     checkEqual(`${path}'s status`, answer.status, 200);
@@ -142,14 +157,20 @@ try {
     checkEqual(`${path}'s caching`, answer.headers.get("cache-control"), "no-store");
     checkEqual(`${path}'s body`, await answer.text(), '{"status":"pass"}');
   }
-  checkEqual("doctor's report without the key", (await ask("/doctor")).status, 401);
-  const wrong = await ask("/doctor", { headers: { "x-operator-key": "another-key" } });
-  checkEqual("doctor's report to another key", wrong.status, 401);
-  const report = await ask("/doctor", { headers: { "x-operator-key": "operator-key" } });
+  const bearing = (token) => ({ headers: { authorization: `Bearer ${token}` } });
+  checkEqual("doctor's report without a token", (await ask("/doctor")).status, 401);
+  for (const [what, token] of [
+    ["another key", minted({ key: "another key" })],
+    ["another purpose", minted({ purpose: "magic-link" })],
+    ["a token past its time", minted({ ago: 7200 })],
+  ]) {
+    checkEqual(`doctor's report to ${what}`, (await ask("/doctor", bearing(token))).status, 401);
+  }
+  const report = await ask("/doctor", bearing(minted()));
   checkEqual("doctor's report's status", report.status, 200);
   checkEqual("doctor's report's type", report.headers.get("content-type"), "application/json");
   const read = await report.text();
-  if (read.includes("operator-key")) failures.push(`doctor's report prints the operator's key: ${read}`);
+  if (read.includes(tokenKey)) failures.push(`doctor's report prints the token's key: ${read}`);
   try {
     const checks = JSON.parse(read).checks.map((one) => `${one.id} ${one.status}`).join(", ");
     checkEqual("doctor's report's checks", checks, "database.reachable ok");

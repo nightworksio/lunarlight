@@ -3,7 +3,8 @@
 //! held to a body limit, a queue a request sends to and a tick consumes,
 //! and a job each tick runs once a minute. Each of the last two adds to a
 //! mark in a table, which a request reads back. Its health: liveness,
-//! readiness over its database, and doctor's report to an operator alone.
+//! readiness over its database, and doctor's report to a bearer token of
+//! an operator's alone.
 
 #[cfg(all(target_os = "wasi", target_env = "p2"))]
 mod component {
@@ -13,28 +14,31 @@ mod component {
     use std::task::{self, Poll, Waker};
 
     use http::StatusCode;
+    use lunarlight_clock::SystemClock;
+    use lunarlight_crypto::SharedKey;
+    use lunarlight_crypto_rustcrypto::RustCrypto;
     use lunarlight_json::{New, Node};
     use lunarlight_moth::doctor::{Check, Finding};
-    use lunarlight_moth::{App, Body, Extract, Fired, Health, Incoming, Limits, Path};
+    use lunarlight_moth::{App, Body, Fired, Health, Limits, Path};
+    use lunarlight_moth_auth::{AppAuth, Bearer, Bearers};
     use lunarlight_moth_queue::{
         AppQueues, Consumer, Failure, Message, MessageId, Queue, QueueName, Received, Unfit,
     };
     use lunarlight_moth_spin::{Host, HostQueue, HostSql};
-    use lunarlight_rand::SystemRandom;
+    use lunarlight_rand::{SystemRandom, Undrawn};
     use lunarlight_schedule::{Cron, Schedule};
     use lunarlight_secret::{Secret, Secrets as _};
     use lunarlight_store::{Answer, Migration, Sql, Statement, StoreError, Value, migrate};
+    use lunarlight_token::Keys;
 
     /// The table of the marks, by name.
     const MARKS: &str =
         "CREATE TABLE example_marks (name TEXT NOT NULL PRIMARY KEY, count BIGINT NOT NULL)";
 
-    /// What the handlers, the consumer and the job reach, and the key an
-    /// operator reads doctor's report with, where its secrets hold one.
+    /// What the handlers, the consumer and the job reach.
     struct Context {
         sql: HostSql,
         queue: HostQueue,
-        operator: Option<Secret<String>>,
     }
 
     /// Whether the database answers: what the component cannot serve
@@ -63,23 +67,6 @@ mod component {
                         "Correct DATABASE_URL, or give the component Spin's SQLite.",
                     ),
                 }
-            }
-        }
-    }
-
-    /// An operator: a request whose `x-operator-key` is the secret
-    /// `OPERATOR_KEY`, compared in time that says nothing of it, and `401`
-    /// for any other, every request where the secrets hold no key.
-    struct Operator;
-
-    impl Extract<Context> for Operator {
-        type Refused = StatusCode;
-
-        fn extract(incoming: &Incoming, context: &Arc<Context>) -> Result<Self, StatusCode> {
-            let presented = incoming.headers().get("x-operator-key");
-            match (&context.operator, presented) {
-                (Some(key), Some(presented)) if key.matches(presented.as_bytes()) => Ok(Self),
-                _ => Err(StatusCode::UNAUTHORIZED),
             }
         }
     }
@@ -172,11 +159,12 @@ mod component {
         }
     }
 
-    /// The operator's key, `OPERATOR_KEY` of the component's secrets,
-    /// where they hold one. The environment is read as the secret is asked
-    /// for, so it answers when it is first polled.
-    fn operator_key(host: &Host) -> Option<Secret<String>> {
-        let asked = pin!(host.secrets().get("OPERATOR_KEY"));
+    /// The key an operator's bearer tokens are signed with, `TOKEN_KEY` of
+    /// the component's secrets, where they hold one. The environment is
+    /// read as the secret is asked for, so it answers when it is first
+    /// polled.
+    fn token_key(host: &Host) -> Option<Secret<String>> {
+        let asked = pin!(host.secrets().get("TOKEN_KEY"));
         match asked.poll(&mut task::Context::from_waker(Waker::noop())) {
             Poll::Ready(Ok(key)) => Some(key),
             Poll::Ready(Err(_)) | Poll::Pending => None,
@@ -195,14 +183,26 @@ mod component {
         let every = Schedule::new(every, jiff::tz::TimeZone::UTC);
         let laid = sql.clone();
         let health = Health::new("moth spin doctor").ready(Database(sql.clone()));
-        let operator = operator_key(host);
-        let context = Context {
-            sql,
-            queue,
-            operator,
+        let context = Context { sql, queue };
+        let app = App::new(context);
+        // Doctor's report opens to a bearer token of an operator's, made
+        // under the key the secrets hold. Where they hold none, nothing
+        // admits a token, and the report is the component's setting's
+        // fault: `500`, with a line in the log that says so.
+        let app = match token_key(host) {
+            Some(key) => {
+                let key = SharedKey::from_text(&key).map_err(|_| Unbuilt("the token's key"))?;
+                let keys = Keys::new().hmac("ops-1", key);
+                let keys = keys.map_err(|_| Unbuilt("the token's key"))?;
+                app.bearers(
+                    Bearers::new(keys, "operator"),
+                    RustCrypto::new(Undrawn),
+                    SystemClock,
+                )
+            }
+            None => app,
         };
-        App::new(context)
-            .log(host.log())
+        app.log(host.log())
             .limits(Limits::new().body(1024))
             .starting("the table of the marks", async move {
                 let layout = Migration::new("the marks", [MARKS]);
@@ -218,7 +218,7 @@ mod component {
             .and_then(|app| app.get("/marks/{name}", read))
             .and_then(|app| app.liveness("/livez"))
             .and_then(|app| app.readiness("/readyz", &health))
-            .and_then(|app| app.doctor::<Operator>("/doctor", &health))
+            .and_then(|app| app.doctor::<Bearer>("/doctor", &health))
             .map_err(|_| Unbuilt("a route"))
     }
 
