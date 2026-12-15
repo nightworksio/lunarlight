@@ -10,7 +10,7 @@ import {
     run,
 } from '@nightworksio/lunarlight-http';
 
-import { checked, checkedBody, written } from './answer.ts';
+import { checked, checkedBody, saidIn, written } from './answer.ts';
 import { Dating } from './dated.ts';
 import { ForgeError } from './error.ts';
 import type { Forge } from './forge.ts';
@@ -136,12 +136,14 @@ export class Acting implements Flow<undefined> {
 
     /**
      * @throws {ForgeError} `missing` where what it names is not there, or the token may not see
-     *   it, as each forge answers both with `404`; and where the forge refuses otherwise, as any
-     *   answer is refused. What the forge answered beside a success is not read.
+     *   it, as each forge answers both with `404`, with what the forge said of it, where it said
+     *   anything, which may tell a caller more than the status does of why; and where the forge
+     *   refuses otherwise, as any answer is refused. What the forge answered beside a success is
+     *   not read.
      */
     answer(response: HttpResponse): Step<undefined> {
         if (response.status === 404) {
-            throw new ForgeError('missing', { status: response.status });
+            throw new ForgeError('missing', { status: response.status, said: saidIn(response) });
         }
         checkedBody(this.#forge, response);
         return { act: 'done', found: undefined };

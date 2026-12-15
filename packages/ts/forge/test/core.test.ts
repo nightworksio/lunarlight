@@ -6,6 +6,7 @@ import { driven } from '../../tools/flows.ts';
 import { connectionIn, graphedOf } from '../src/graphql.ts';
 import {
     Api,
+    type ForgeError,
     type HttpResponse,
     Limits,
     type Relisted,
@@ -133,4 +134,21 @@ describe('how many a listing holds', () => {
         expect(total(`{${page}, "totalCount": null}`)).toBeUndefined();
         expect(total(`{${page}, "totalCount": 7}`)).toBe(7);
     });
+});
+
+test('an act on what is not there keeps what the forge said', () => {
+    const said = (body: string): readonly [unknown, unknown, unknown] => {
+        const rerun = Api.github().repository('a/b').rerunJob(5);
+        rerun.start();
+        try {
+            rerun.answer({ status: 404, headers: [], body });
+        } catch (error) {
+            const refused = error as ForgeError;
+            return [refused.kind, refused.status, refused.said];
+        }
+        throw new Error('a 404 is refused');
+    };
+    expect(said('{"message":"Not Found"}')).toEqual(['missing', 404, 'Not Found']);
+    expect(said('{}')).toEqual(['missing', 404, undefined]);
+    expect(said('not json')).toEqual(['missing', 404, undefined]);
 });
