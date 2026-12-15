@@ -6,11 +6,11 @@ use lunarlight_http::{Flow, Request, Response, Step, status};
 use serde::Deserialize;
 use serde::de::IgnoredAny;
 
-use crate::answer::{Object, checked, json};
+use crate::answer::{Counted, Object, checked, json};
 use crate::api::Forge;
 use crate::error::Error;
 use crate::list::{List, Listed};
-use crate::repository::{Repository, segment};
+use crate::repository::{Repository, numbered, segment};
 
 /// Where a check stands, as every forge's states are read into one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -67,6 +67,7 @@ impl CheckKind {
 /// One check of a commit.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Check {
+    id: Option<u64>,
     name: String,
     kind: CheckKind,
     state: CheckState,
@@ -77,6 +78,15 @@ pub struct Check {
 }
 
 impl Check {
+    /// Its id on the forge, where it names one: a check run's, a status's,
+    /// a GitLab job's, which a caller tells one of a commit's checks from
+    /// another of the same name by, such as a pipeline's own from those of
+    /// another pipeline on the commit.
+    #[must_use]
+    pub const fn id(&self) -> Option<u64> {
+        self.id
+    }
+
     /// Its name: a check run's, a status's context, a GitLab job's name. A
     /// branch requires a check by this name.
     #[must_use]
@@ -131,6 +141,7 @@ const PASSING_RUN: [&str; 3] = ["success", "neutral", "skipped"];
 /// A check run, as GitHub describes one.
 #[derive(Deserialize)]
 struct HubRun {
+    id: Option<Counted>,
     name: String,
     status: String,
     conclusion: Option<String>,
@@ -153,6 +164,7 @@ struct HubRuns {
 /// of its state.
 #[derive(Deserialize)]
 struct HubStatus {
+    id: Option<Counted>,
     context: String,
     #[serde(alias = "status")]
     state: String,
@@ -170,6 +182,7 @@ struct HubCombined {
 /// set from outside.
 #[derive(Deserialize)]
 struct LabStatus {
+    id: Option<Counted>,
     name: String,
     status: String,
     #[serde(default)]
@@ -212,6 +225,7 @@ fn runs(_forge: Forge, body: &[u8]) -> Result<(Vec<Check>, usize), Error> {
         .map(|run| {
             let state = run_state(&run.status, run.conclusion.as_deref());
             Check {
+                id: run.id.map(|id| id.0),
                 name: run.name,
                 kind: CheckKind::Run,
                 state,
@@ -225,16 +239,17 @@ fn runs(_forge: Forge, body: &[u8]) -> Result<(Vec<Check>, usize), Error> {
     Ok((checks, listed))
 }
 
-/// A status `forge` names `name`, which says `said` and may fail where
-/// `allowed_to_fail`.
+/// A status `forge` names `name`, numbered `id`, which says `said` and may
+/// fail where `allowed_to_fail`.
 fn status(
     forge: Forge,
-    name: String,
+    (id, name): (Option<Counted>, String),
     said: String,
     allowed_to_fail: bool,
     (description, url): (Option<String>, Option<String>),
 ) -> Check {
     Check {
+        id: id.map(|id| id.0),
         name,
         kind: CheckKind::Status,
         state: status_state(forge, &said, allowed_to_fail),
@@ -252,7 +267,8 @@ fn statuses(forge: Forge, body: &[u8]) -> Result<(Vec<Check>, usize), Error> {
             .into_iter()
             .map(|job| {
                 let about = (job.description, job.target_url);
-                status(forge, job.name, job.status, job.allow_failure, about)
+                let named = (job.id, job.name);
+                status(forge, named, job.status, job.allow_failure, about)
             })
             .collect(),
         Forge::GitHub | Forge::Forgejo => json::<HubCombined>(body)?
@@ -261,7 +277,7 @@ fn statuses(forge: Forge, body: &[u8]) -> Result<(Vec<Check>, usize), Error> {
             .into_iter()
             .map(|set| {
                 let about = (set.description, set.target_url);
-                status(forge, set.context, set.state, false, about)
+                status(forge, (set.id, set.context), set.state, false, about)
             })
             .collect(),
     };
@@ -595,6 +611,38 @@ impl Repository {
         };
         Ok(Checking {
             runs,
+            statuses: List::new(self, &tail, statuses),
+            on_runs: false,
+            found: Vec::new(),
+            whole: true,
+        })
+    }
+
+    /// The flow that reads the checks of the commit `sha` that the GitLab
+    /// pipeline `pipeline` ran: its jobs and the statuses set on it from
+    /// outside, the latest of each job, as [`checks`](Self::checks) reads
+    /// them of every pipeline on the commit. A caller tells a pipeline's own
+    /// checks from those of the commit's other pipelines so, as a merge
+    /// request's pipeline and a branch's both run on its head.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Unsupported`](crate::Kind::Unsupported) on GitHub and
+    /// Forgejo, which run no pipelines; and
+    /// [`Kind::BadName`](crate::Kind::BadName) where `sha` is empty, `.` or
+    /// `..`, or longer than is read, or `pipeline` is larger than
+    /// [`MOST_NUMBER`](crate::MOST_NUMBER).
+    pub fn pipeline_checks(&self, sha: &str, pipeline: u64) -> Result<Checking, Error> {
+        if self.forge() != Forge::GitLab {
+            return Err(Error::new(crate::Kind::Unsupported));
+        }
+        let sha = segment(sha)?;
+        let pipeline = numbered(pipeline)?;
+        let size = self.api().read_within().page_on(self.forge());
+        let tail =
+            format!("/repository/commits/{sha}/statuses?pipeline_id={pipeline}&per_page={size}");
+        Ok(Checking {
+            runs: None,
             statuses: List::new(self, &tail, statuses),
             on_runs: false,
             found: Vec::new(),

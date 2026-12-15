@@ -173,6 +173,65 @@ fn gitlab_and_forgejo_list_statuses_alone() {
 }
 
 #[test]
+fn a_check_is_numbered_by_the_id_its_forge_gives_it() {
+    let github = Api::github().repository("a/b").unwrap();
+    let runs = r#"{"check_runs":[{"id":4,"name":"build","status":"queued"},
+        {"name":"lint","status":"queued"}]}"#;
+    let status = r#"{"statuses":[{"id":9,"context":"ci","state":"pending"}]}"#;
+    let (_, found) = asked(github.checks("c1").unwrap(), &[(200, runs), (200, status)]);
+    let ids: Vec<_> = found
+        .unwrap()
+        .unwrap()
+        .items()
+        .iter()
+        .map(Check::id)
+        .collect();
+    assert_eq!(ids, [Some(4), None, Some(9)]);
+    let past = format!(
+        r#"{{"check_runs":[{{"id":{},"name":"a","status":"queued"}}]}}"#,
+        crate::MOST_NUMBER + 1
+    );
+    let (_, refused) = asked(github.checks("c1").unwrap(), &[(200, &past)]);
+    assert_eq!(refused.unwrap_err().reason(), Kind::Malformed);
+}
+
+#[test]
+fn a_gitlab_pipeline_s_own_checks_are_asked_by_its_id() {
+    let gitlab = Api::gitlab().project(7).unwrap();
+    let jobs = r#"[{"id":31,"name":"test","status":"success"}]"#;
+    let (urls, found) = asked(gitlab.pipeline_checks("c1", 12).unwrap(), &[(200, jobs)]);
+    assert_eq!(
+        urls,
+        [
+            "GET https://gitlab.com/api/v4/projects/7/repository/commits/c1/statuses?pipeline_id=12&per_page=100"
+        ]
+    );
+    let listed = found.unwrap().unwrap();
+    assert_eq!(listed.items()[0].id(), Some(31));
+    assert_eq!(listed.items()[0].state(), CheckState::Passed);
+    let (_, gone) = asked(gitlab.pipeline_checks("c1", 12).unwrap(), &[(404, "")]);
+    assert_eq!(gone.unwrap(), None);
+    for refused in [
+        Api::github()
+            .repository("a/b")
+            .unwrap()
+            .pipeline_checks("c1", 1),
+        Api::codeberg()
+            .repository("a/b")
+            .unwrap()
+            .pipeline_checks("c1", 1),
+    ] {
+        assert_eq!(refused.unwrap_err().reason(), Kind::Unsupported);
+    }
+    let past = gitlab.pipeline_checks("c1", crate::MOST_NUMBER + 1);
+    assert_eq!(past.unwrap_err().reason(), Kind::BadName);
+    assert_eq!(
+        gitlab.pipeline_checks("..", 1).unwrap_err().reason(),
+        Kind::BadName
+    );
+}
+
+#[test]
 fn a_flow_of_checks_starts_over() {
     let mut flow = Api::github()
         .repository("a/b")
