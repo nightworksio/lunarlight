@@ -3,7 +3,7 @@
 //! 5893) writes it.
 
 use lunarlight_http::HostName;
-use lunarlight_http::host::MOST_LABEL_BYTES;
+use lunarlight_http::host::{MOST_BYTES, MOST_LABEL_BYTES};
 
 use super::punycode;
 use super::table::{Bidi, Joining, Tables};
@@ -54,7 +54,15 @@ pub(crate) fn hostname(text: &str) -> bool {
 /// `idn-hostname`: labels parted by a dot or a full stop RFC 3490 reads as
 /// one, each a U-label or written in ASCII, and the whole a host name once
 /// each U-label is written as its A-label, within the lengths DNS takes.
+///
+/// A label's A-label is at least as long as it is in characters, so a text
+/// of more characters than a name holds, or a label of more than a label
+/// holds, is refused before any label is read, and reading one never takes
+/// more than the few characters DNS takes.
 pub(crate) fn idn_hostname(text: &str) -> bool {
+    if text.chars().nth(MOST_BYTES).is_some() {
+        return false;
+    }
     let mut written = Vec::new();
     for label in text.split(DOTS) {
         if label.is_ascii() {
@@ -62,7 +70,7 @@ pub(crate) fn idn_hostname(text: &str) -> bool {
             continue;
         }
         let characters: Vec<char> = label.chars().collect();
-        if !u_label(&characters) {
+        if characters.len() > MOST_LABEL_BYTES || !u_label(&characters) {
             return false;
         }
         match punycode::encode(&characters) {
@@ -82,7 +90,8 @@ pub(crate) fn idn_domain(domain: &str) -> bool {
     for label in domain.split('.') {
         let characters: Vec<char> = label.chars().collect();
         if !label.is_ascii() {
-            let encoded = u_label(&characters)
+            // A label longer than DNS takes is refused before it is read.
+            let encoded = (characters.len() <= MOST_LABEL_BYTES && u_label(&characters))
                 .then(|| punycode::encode(&characters))
                 .flatten();
             if encoded
@@ -123,17 +132,42 @@ pub(crate) fn u_label(label: &[char]) -> bool {
     if tables.marks.contains(*first) {
         return false;
     }
+    let holds = Holds::of(tables, label);
     let taken = (0..label.len()).all(|at| {
         label.get(at).is_some_and(|character| {
-            tables.pvalid.contains(*character) || contextual(tables, label, at, *character)
+            tables.pvalid.contains(*character) || contextual(tables, &holds, label, at, *character)
         })
     });
     taken && normalized(tables, label)
 }
 
+/// What the rules of a few characters ask of the whole label they are in,
+/// read once for the label rather than once for each such character.
+struct Holds {
+    /// Whether it holds an Arabic-Indic digit, and an extended one.
+    arabic_indic: bool,
+    extended: bool,
+    /// Whether it holds a character of Hiragana, Katakana or Han.
+    kana: bool,
+}
+
+impl Holds {
+    fn of(tables: &Tables, label: &[char]) -> Self {
+        Self {
+            arabic_indic: label.iter().any(|c| ('\u{660}'..='\u{669}').contains(c)),
+            extended: label.iter().any(|c| ('\u{6f0}'..='\u{6f9}').contains(c)),
+            kana: label.iter().any(|c| {
+                ["Hiragana", "Katakana", "Han"]
+                    .iter()
+                    .any(|script| tables.script(*c, script))
+            }),
+        }
+    }
+}
+
 /// Whether the character at `at` of `label`, which is not PVALID, is taken
 /// by its rule (RFC 5892, appendix A).
-fn contextual(tables: &Tables, label: &[char], at: usize, character: char) -> bool {
+fn contextual(tables: &Tables, holds: &Holds, label: &[char], at: usize, character: char) -> bool {
     let before = at.checked_sub(1).and_then(|at| label.get(at)).copied();
     let after = label.get(at.saturating_add(1)).copied();
     match character {
@@ -144,17 +178,9 @@ fn contextual(tables: &Tables, label: &[char], at: usize, character: char) -> bo
         '\u{b7}' => before == Some('l') && after == Some('l'),
         '\u{375}' => after.is_some_and(|after| tables.script(after, "Greek")),
         '\u{5f3}' | '\u{5f4}' => before.is_some_and(|before| tables.script(before, "Hebrew")),
-        '\u{30fb}' => label.iter().any(|other| {
-            ["Hiragana", "Katakana", "Han"]
-                .iter()
-                .any(|script| tables.script(*other, script))
-        }),
-        '\u{660}'..='\u{669}' => !label
-            .iter()
-            .any(|other| ('\u{6f0}'..='\u{6f9}').contains(other)),
-        '\u{6f0}'..='\u{6f9}' => !label
-            .iter()
-            .any(|other| ('\u{660}'..='\u{669}').contains(other)),
+        '\u{30fb}' => holds.kana,
+        '\u{660}'..='\u{669}' => !holds.extended,
+        '\u{6f0}'..='\u{6f9}' => !holds.arabic_indic,
         _ => false,
     }
 }
