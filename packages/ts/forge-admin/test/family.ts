@@ -43,6 +43,8 @@ export const admin: Family = {
         'workflow_permissions',
         'actions_permissions',
         'selected_actions',
+        'teams',
+        'team_members',
     ],
     done: false,
 };

@@ -45,14 +45,15 @@ export function got<T>(flow: Flow<T | undefined>, key: (item: T) => unknown): Fl
     return shown(flow, (found) => (found === undefined ? null : key(found)));
 }
 
-/** A listing, each item written by `key`, or `null` where there is none. */
+/** A listing, each item written by `key`, and each `null` where there is none. */
 export function listed<T>(
     flow: Flow<Listed<T> | undefined>,
     key: (item: T) => unknown,
 ): Flow<unknown> {
-    return shown(flow, (found) =>
-        found === undefined ? null : { found: found.items().map(key), whole: found.whole() },
-    );
+    return shown(flow, (found) => ({
+        found: found?.items().map(key) ?? null,
+        whole: found?.whole() ?? null,
+    }));
 }
 
 /**
