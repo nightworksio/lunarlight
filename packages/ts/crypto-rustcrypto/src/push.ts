@@ -1,14 +1,7 @@
 // Bodies sealed in RFC 8188's `aes128gcm` content coding, and Web Push's messages in it as RFC 8291
 // has them, with WebCrypto, byte for byte as the Rust implementation of the ports writes them.
 
-import {
-    ByteReader,
-    type Bytes,
-    HOST_RANDOM,
-    joined,
-    type Random,
-    utf8,
-} from '@nightworksio/lunarlight-bytes';
+import { type Bytes, HOST_RANDOM, joined, type Random, utf8 } from '@nightworksio/lunarlight-bytes';
 import {
     type AgreementPrivateKey,
     AGREEMENT_PUBLIC_LENGTH,
@@ -21,6 +14,7 @@ import {
     SALT_LENGTH,
     type SharedKey,
     type Subscription,
+    readCoded,
 } from '@nightworksio/lunarlight-crypto';
 
 import { agree, half, imported, privateKey, publicKey, takes, throwing } from './agreement.ts';
@@ -146,22 +140,6 @@ async function coded(
     return joined([salt, size, Uint8Array.of(keyId.length), keyId, ...records]);
 }
 
-/**
- * The salt, the record size, the key id and the records of `sealed`, each read from the front and
- * the record size big-endian; `refused` throws where it is no header. They are read from a copy, so
- * a caller that changes `sealed` while it is opened changes nothing that was read.
- */
-function header(sealed: Bytes, refused: () => never): readonly [Bytes, number, Bytes, Bytes] {
-    const reader = new ByteReader(sealed.slice(), refused);
-    const salt = reader.take(SALT);
-    const recordSize = reader.u32();
-    const keyId = reader.countedU8();
-    if (recordSize < FEWEST_RECORD_BYTES) {
-        reader.refuse();
-    }
-    return [salt, recordSize, keyId, reader.left()];
-}
-
 /** What the records `body` hold under `keying`, or nothing where a tag or a delimiter does not hold. */
 async function opened(
     keying: Bytes,
@@ -249,15 +227,17 @@ export async function openPush(
         (await privateKey(key.exposeBytes())) ?? throwing(new CryptoError('refused', key.name()));
     const browser = await half(ours);
     const unsealed = (): never => throwing(new CryptoError('unsealed', key.name()));
-    const [salt, recordSize, point, body] = header(sealed, unsealed);
+    // The header is read from a copy, so a caller that changes `sealed` while it is opened changes
+    // nothing that was read.
+    const { salt, coding, records } = readCoded(sealed) ?? unsealed();
     // A key id that is no uncompressed point is a body sealed for nobody, as Rust reads it.
     const message =
-        point.length === AGREEMENT_PUBLIC_LENGTH && point[0] === 4
-            ? AgreementPublicKey.of(point)
+        coding.keyId.length === AGREEMENT_PUBLIC_LENGTH && coding.keyId[0] === 4
+            ? AgreementPublicKey.of(coding.keyId)
             : unsealed();
     const theirs = (await publicKey(message.bytes())) ?? unsealed();
     const material = await keying(auth, await agree(ours, theirs), browser, message);
-    return (await opened(material, salt, recordSize, body)) ?? unsealed();
+    return (await opened(material, salt, coding.recordSize, records)) ?? unsealed();
 }
 
 /**
@@ -292,6 +272,6 @@ export async function sealCoded(
  */
 export async function openCoded(key: SharedKey, sealed: Bytes): Promise<Bytes> {
     const unsealed = (): never => throwing(new CryptoError('unsealed', key.name()));
-    const [salt, recordSize, , body] = header(sealed, unsealed);
-    return (await opened(key.exposeBytes(), salt, recordSize, body)) ?? unsealed();
+    const { salt, coding, records } = readCoded(sealed) ?? unsealed();
+    return (await opened(key.exposeBytes(), salt, coding.recordSize, records)) ?? unsealed();
 }
