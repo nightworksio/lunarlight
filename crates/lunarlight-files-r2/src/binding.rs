@@ -145,7 +145,10 @@ impl Objects for R2Objects {
         let (bucket, key) = (self.bucket.clone(), key.to_owned());
         SendWrapper::new(async move {
             let value = Uint8Array::from(contents.as_slice());
-            bucket.put(&key, &value).await.map_err(|threw| thrown(&threw))?;
+            bucket
+                .put(&key, &value)
+                .await
+                .map_err(|threw| thrown(&threw))?;
             Ok(())
         })
     }

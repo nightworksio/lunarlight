@@ -18,4 +18,3 @@ mod worker {
         said([first, again])
     }
 }
-
