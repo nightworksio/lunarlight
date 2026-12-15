@@ -2,6 +2,7 @@ package doctor_test
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/nightworksio/lunarlight-go/doctor"
@@ -88,7 +89,7 @@ func answer(given map[string]any) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	report, err := doctor.NewReport(text(given, "name"), made)
+	report, err := doctor.NewReport(text(given, "name"), made, text(given, "extension"))
 	if err != nil {
 		return nil, err
 	}
@@ -128,7 +129,7 @@ func TestEveryVectorIsAnsweredAsItExpects(t *testing.T) {
 func TestTheStatusAndTheExitCodeAreTheWorstFindings(t *testing.T) {
 	report, err := doctor.NewReport("doctor", []doctor.Check{{
 		ID: "a", Title: "A", Status: doctor.Warn, What: "w", Means: "m", Todo: "t",
-	}})
+	}}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -136,5 +137,20 @@ func TestTheStatusAndTheExitCodeAreTheWorstFindings(t *testing.T) {
 	code, errCode := report.ExitCode(3, 4)
 	if errStatus != nil || errCode != nil || status != doctor.Warn || code != 3 {
 		t.Fatalf("a warning is %s and exits with %d: %v %v", status, code, errStatus, errCode)
+	}
+}
+
+func TestAnApplicationsObjectIsKeptAndOneThatIsNoObjectRefused(t *testing.T) {
+	report, err := doctor.NewReport("doctor", nil, `{ "zone": "eu west" }`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer report.Close()
+	written, err := report.JSON()
+	if err != nil || !strings.HasSuffix(written, `,"extension":{"zone":"eu west"}}`) {
+		t.Fatalf("the object is its last key: %s %v", written, err)
+	}
+	if _, err := doctor.NewReport("doctor", nil, `{"a":1,"a":2}`); err == nil {
+		t.Fatal("an object that says a key twice is refused")
 	}
 }

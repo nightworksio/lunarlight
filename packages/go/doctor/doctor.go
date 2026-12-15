@@ -60,10 +60,15 @@ type Report struct {
 	handle *native.Handle
 }
 
-// NewReport is the report of the doctor name, of checks. It refuses, with
-// an error of kind `request`, a finding that warns or fails without saying
-// what it means and what to do, and quotes nothing of what it was handed.
-func NewReport(name string, checks []Check) (*Report, error) {
+// NewReport is the report of the doctor name, of checks, beside
+// extension, the JSON text of the application's own object, none where it
+// is empty. The JSON and the SARIF renderings write the object as the
+// application wrote it, with the space between its tokens taken out. It
+// refuses, with an error of kind `request`, a finding that warns or fails
+// without saying what it means and what to do, and an extension that is
+// not one JSON object with each key once, and quotes nothing of what it
+// was handed.
+func NewReport(name string, checks []Check, extension string) (*Report, error) {
 	var secrets []secret.Secret
 	written := make([]map[string]any, 0, len(checks))
 	for _, check := range checks {
@@ -89,6 +94,9 @@ func NewReport(name string, checks []Check) (*Report, error) {
 		written = append(written, one)
 	}
 	report := map[string]any{"name": name, "checks": written}
+	if extension != "" {
+		report["extension"] = extension
+	}
 	handle, err := native.Run(component, func(f *native.Frame) (*native.Handle, error) {
 		if _, err := f.Call("lunarlight_report_new", f.JSON(report), f.Secrets(secrets), f.OutHandle()); err != nil {
 			return nil, err
