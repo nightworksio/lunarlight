@@ -35,12 +35,12 @@ export class HeaderError extends RefusedAt<HeaderKind> {
      * text, in a secret with no name, or in a header's name, and nothing from {@link unwritable},
      * which is given the value as text.
      */
-    readonly secret: string | undefined;
+    readonly secretName: string | undefined;
 
     /** @internal */
     constructor(kind: HeaderKind, at: number, secret?: string) {
         super(kind, SAYS[kind], at);
-        this.secret = secret;
+        this.secretName = secret;
         if (secret !== undefined) {
             this.message = `${this.message}, in the secret ${secret}`;
         }

@@ -506,7 +506,7 @@ function unsendableCall(input: Fields): unknown {
         return {
             kind: fault.kind,
             at: fault.at,
-            secret: fault.secret ?? null,
+            secret: fault.secretName ?? null,
             says: fault.message,
             reason: error.reason,
         };

@@ -243,7 +243,7 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // 1767222000500000000n
   that is a field-value of RFC 9110 (no control character but a tab, and no
   space or tab at either end), as `unwritable` says, or a `HeaderError`
   names the byte of its fault and neither the name nor the value, and its
-  `secret` names the secret the fault is in, where that has a name;
+  `secretName` names the secret the fault is in, where that has a name;
   `unsendable` says why a request written as a value cannot be sent, and
   `run` sends none it answers for.
 - A `Session` keeps a session with one service, and its `signed` wraps a
