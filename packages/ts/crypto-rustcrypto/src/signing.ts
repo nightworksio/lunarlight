@@ -142,8 +142,10 @@ export async function verify(
 
 /**
  * The public half of `key`, as the `Signer` port works it out: what is published so that others
- * can check what it signs. It throws a `CryptoError` of `refused` where WebCrypto does not import
- * the key, and for an RSA key the crypto package's key does not take.
+ * can check what it signs. It throws a `CryptoError` of `unsupported_key`, naming the kind, where
+ * the runtime's WebCrypto carries no key of the kind, as one without Ed25519 throws
+ * `NotSupportedError`; and of `refused` where WebCrypto refuses the key itself, and for an RSA key
+ * the crypto package's key does not take.
  */
 export async function publicOf(key: PrivateKey): Promise<PublicKey> {
     const kind = key.kind();
@@ -165,8 +167,12 @@ export async function publicOf(key: PrivateKey): Promise<PublicKey> {
         } else {
             half = PublicKey.ec(curve, Uint8Array.from([0x04, ...number('x'), ...number('y')]));
         }
-    } catch {
-        throw refused;
+    } catch (error) {
+        // A runtime that carries nothing of the kind refuses no key: another one takes it.
+        const unsupported = error instanceof DOMException && error.name === 'NotSupportedError';
+        throw unsupported
+            ? new CryptoError('unsupported_key', key.name(), undefined, kind)
+            : refused;
     }
     return half.takes() ? half : reject(refused);
 }

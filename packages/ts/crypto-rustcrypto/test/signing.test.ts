@@ -183,6 +183,24 @@ describe('the ports', () => {
         expect(await verify('RsaPkcs1Sha256', rsa, message, signature)).toBe(true);
     });
 
+    test('name the kind of a key whose public half a runtime without it does not give', async () => {
+        const imported = vi
+            .spyOn(crypto.subtle, 'importKey')
+            .mockRejectedValueOnce(new DOMException('no Ed25519', 'NotSupportedError'));
+        const ed = PrivateKey.fromPkcs8(new SecretBytes(signing(ED).exposePkcs8(), 'APP_KEY'));
+        const unsupported = await publicOf(ed).catch((error: unknown) => error);
+        imported.mockRestore();
+        expect(unsupported).toBeInstanceOf(CryptoError);
+        const { kind, keyKind, secretName, message } = unsupported as CryptoError;
+        expect([kind, keyKind, secretName, message]).toEqual([
+            'unsupported_key',
+            'ed25519',
+            'APP_KEY',
+            'no public key of the key APP_KEY, an Ed25519 key, is given here',
+        ]);
+        await expect(publicOf(ed)).resolves.toBeDefined();
+    });
+
     test('find that a point off its curve signed nothing', async () => {
         const off = verifying(keyOf('verify/es256-by-a-point-off-the-curve'));
         expect(await verify('EcdsaP256Sha256', off, message, new Uint8Array(64))).toBe(false);
