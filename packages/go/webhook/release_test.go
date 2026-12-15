@@ -1,6 +1,7 @@
 package webhook_test
 
 import (
+	"encoding/base64"
 	"errors"
 	"slices"
 	"strings"
@@ -49,11 +50,15 @@ func (s *forgetting) Release(id string) error {
 // at is when each delivery of these tests is signed and received.
 var at = time.Date(2027, 1, 15, 8, 0, 0, 0, time.UTC)
 
+// madeUpKey is Standard Webhooks' prefix before a key made up for these
+// tests, which reads as what it is.
+var madeUpKey = "whsec_" + base64.StdEncoding.EncodeToString([]byte("not a real key, made for these tests"))
+
 // signedAndVerified is a delivery of Standard Webhooks signed with the id
 // given, and verified.
 func signedAndVerified(t *testing.T, id string) *webhook.Verified {
 	t.Helper()
-	key := webhook.NewKey(secret.New("whsec_YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFh"))
+	key := webhook.NewKey(secret.New(madeUpKey))
 	body := []byte(`{"event":"order.paid"}`)
 	written, err := webhook.Sign(webhook.Signing{Body: body, Key: key, At: at, Vendor: "standard_webhooks", ID: id})
 	if err != nil {
