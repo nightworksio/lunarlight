@@ -110,7 +110,24 @@
 //! # What is not here
 //!
 //! A response streamed as it is written, and a connection held: Lambda
-//! answers an invocation whole. An HTTP API's stage other than `$default`
+//! answers an invocation whole. So [`Lambda::new`] takes an `App<C>`,
+//! which holds none, and an application with a route of `App::events` or
+//! `App::socket`, an `App<C, Held>`, fails to build for it, as it is
+//! compiled, and not at its first request:
+//!
+//! ```compile_fail
+//! use lunarlight_moth::{App, EventStream, Events};
+//! use lunarlight_moth_lambda::Lambda;
+//!
+//! async fn feed(stream: EventStream) -> Events {
+//!     stream.channel(4).1
+//! }
+//!
+//! let app = App::new(()).events("/feed", feed).unwrap();
+//! let function = Lambda::new(app);
+//! ```
+//!
+//! An HTTP API's stage other than `$default`
 //! is not taken off the path, as payload 2.0 does not say it apart from
 //! the path, so an application served under a named stage routes its
 //! name. A schedule of `EventBridge` Scheduler, whose event is whatever its

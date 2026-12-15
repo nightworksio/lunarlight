@@ -54,8 +54,9 @@ lunarlight-store-dynamodb.workspace = true
 tokio = { workspace = true, features = ["rt"] }
 
 [dev-dependencies]
-# The rate limits of the guards' test, held to the address Lambda names.
-lunarlight-moth = { workspace = true, features = ["limit"] }
+# The rate limits of the guards' test, held to the address Lambda names,
+# and the stream of events whose application does not build for Lambda.
+lunarlight-moth = { workspace = true, features = ["limit", "sse"] }
 # The schedules of the tests' jobs.
 lunarlight-schedule.workspace = true
 # The rate limits' buckets, kept in the store in memory.
