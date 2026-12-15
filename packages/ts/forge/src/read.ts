@@ -203,6 +203,12 @@ export function texts(found: Members, name: string): string[] {
     return listed(found, name).map(textIn);
 }
 
+/** The member `name`, a list of texts, and none where it is not written or is `null`. */
+export function maybeTexts(found: Members, name: string): string[] {
+    const member = maybe(found, name);
+    return member === undefined ? [] : items(member).map(textIn);
+}
+
 /** The names of the labels GitHub and Forgejo list as `labels`, each an object that names one. */
 export function labels(found: Members): string[] {
     return listed(found, 'labels').map((label) => text(members(label), 'name'));

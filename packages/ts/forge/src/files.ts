@@ -20,7 +20,7 @@ import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
 import type { Repository } from './repository.ts';
 import { checked, checkedBody, written } from './answer.ts';
-import { type Sent, bodyOf } from './body.ts';
+import { type Members, type Sent, bodyOf } from './body.ts';
 import { ForgeError } from './error.ts';
 import type { Forge } from './forge.ts';
 import { MOST_NAME, blank, escaped, queried, segment } from './names.ts';
@@ -779,12 +779,17 @@ export function blobRequest(repository: Repository, content: Uint8Array): HttpRe
     });
 }
 
-/** A request sending `body` as JSON with `method` to `tail` below `repository`, sealed, as it holds what a file holds. */
-function sealed(
+/**
+ * A request sending `body` as JSON with `method` to `tail` below `repository`, sealed: shown by its
+ * length alone where bodies are shown, since it holds what a file or a secret holds.
+ *
+ * @internal
+ */
+export function sealed(
     repository: Repository,
-    method: 'POST' | 'PUT' | 'DELETE',
+    method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
     tail: string,
-    body: Readonly<Record<string, Sent>>,
+    body: Members,
 ): HttpRequest {
     return repository.api().request(method, repository.url() + tail, Secret.of(bodyOf(body)));
 }

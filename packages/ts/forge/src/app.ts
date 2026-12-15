@@ -30,6 +30,7 @@ import { checked } from './answer.ts';
 import type { Api } from './api.ts';
 import { ForgeError } from './error.ts';
 import { Create } from './flow.ts';
+import { githubAlone } from './forge.ts';
 import type { Moment } from './moment.ts';
 import { MOST_NAME, numbered, segment } from './names.ts';
 import { permissions, permissionsIn, permissionsOf } from './permissions.ts';
@@ -597,24 +598,13 @@ export class Revoking implements Flow<undefined> {
 }
 
 /**
- * Whether `api` is GitHub's, which alone has apps.
- *
- * @throws {ForgeError} `unsupported` where it is not
- */
-function apps(api: Api): void {
-    if (api.forge() !== 'github') {
-        throw new ForgeError('unsupported');
-    }
-}
-
-/**
  * The flow that looks up the app's installation where `installed` says, through `api`, which
  * carries the app's JWT as its token.
  *
  * @internal
  */
 export function finding(api: Api, installed: Installed): Finding {
-    apps(api);
+    githubAlone(api.forge());
     const base = api.base();
     const get = (url: string): HttpRequest => api.request('GET', url);
     if ('id' in installed) {
@@ -649,7 +639,7 @@ export function finding(api: Api, installed: Installed): Finding {
  * @internal
  */
 export function minting(api: Api, id: number, narrowing: Narrowing): Create<InstallationToken> {
-    apps(api);
+    githubAlone(api.forge());
     const url = `${api.base()}/app/installations/${numbered(id)}/access_tokens`;
     return new Create('github', api.request('POST', url, narrowing.body()), token);
 }
@@ -660,6 +650,6 @@ export function minting(api: Api, id: number, narrowing: Narrowing): Create<Inst
  * @internal
  */
 export function revoking(api: Api): Revoking {
-    apps(api);
+    githubAlone(api.forge());
     return new Revoking(api.request('DELETE', `${api.base()}/installation/token`));
 }

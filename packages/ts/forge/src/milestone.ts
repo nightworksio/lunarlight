@@ -60,6 +60,17 @@ export class Milestone {
     }
 
     /**
+     * The milestones one page of `forge`'s lists, and how many: a listing's reader of its pages,
+     * which it is handed alone.
+     *
+     * @internal
+     */
+    static readonly page: (forge: Forge, body: string) => Page<Milestone> = (forge, body) => {
+        const listed = items(root(body));
+        return [listed.map((node) => Milestone.read(forge, node)), listed.length];
+    };
+
+    /**
      * The number it is read by: GitHub's `number`, GitLab's `iid` and Forgejo's `id`, which is the
      * one each shows on its page.
      */
@@ -246,17 +257,13 @@ export function day(written: string): string {
     return written;
 }
 
-/** The milestones one page of `forge`'s lists, and how many. */
-function page(forge: Forge, body: string): Page<Milestone> {
-    const listed = items(root(body));
-    return [listed.map((node) => Milestone.read(forge, node)), listed.length];
-}
-
 /**
  * The milestone `forge` answered with: on GitLab, the first its listing holds, where it holds any.
  */
 function one(forge: Forge, body: string): Milestone | undefined {
-    return forge === 'gitlab' ? page(forge, body)[0][0] : Milestone.read(forge, root(body));
+    return forge === 'gitlab'
+        ? Milestone.page(forge, body)[0][0]
+        : Milestone.read(forge, root(body));
 }
 
 /**
@@ -274,7 +281,7 @@ export function milestones(repository: Repository, which: Which): Listing<Milest
                 ? `/milestones?state=active&per_page=${size}`
                 : `/milestones?per_page=${size}`;
     }
-    return new Listing(repository.api(), repository.url() + tail, page);
+    return new Listing(repository.api(), repository.url() + tail, Milestone.page);
 }
 
 /**

@@ -5,12 +5,13 @@
  *
  * `get`, `send`, `put`, `patch` and `remove` make a request below a repository or an owner, as the
  * core's own calls make them, and `accepting` asks for another media type; `bodyOf` writes a body
- * as the Rust crate does; `numbered`, `segment`, `escaped` and `queried` put a number or a name into
- * a path or a query as the core does, `blank` tells a text of white space alone and `marked` a
- * marker an HTML comment may hold, and `fullSha` tells a commit's full id, which a write that
- * names a head is held to; `commentsAt` is where the comments on an issue or a pull request are
- * listed, and `variablesAt` and `variableAt` where a repository's CI variables are, as the core
- * writes them.
+ * as the Rust crate does, and `sealed` sends one that holds what a file or a secret holds, shown by
+ * its length alone; `githubAlone` refuses a call that GitHub alone takes on any other forge;
+ * `numbered`, `segment`, `escaped` and `queried` put a number or a name into a path or a query as
+ * the core does, `blank` tells a text of white space alone and `marked` a marker an HTML comment
+ * may hold, and `fullSha` tells a commit's full id, which a write that names a head is held to;
+ * `commentsAt` is where the comments on an issue or a pull request are listed, and `variablesAt`
+ * and `variableAt` where a repository's CI variables are, as the core writes them.
  */
 
 import { type HttpRequest, replacing } from '@nightworksio/lunarlight-http';
@@ -22,6 +23,8 @@ import type { Repository } from '../repository.ts';
 
 export { bodyOf, type Members as SentMembers, type Sent } from '../body.ts';
 export { fullSha } from '../branch.ts';
+export { sealed } from '../files.ts';
+export { githubAlone } from '../forge.ts';
 export { commentsAt } from '../keep.ts';
 export { blank, escaped, marked, numbered, queried, segment } from '../names.ts';
 export { variableAt, variablesAt } from '../variable.ts';

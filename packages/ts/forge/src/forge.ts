@@ -2,6 +2,8 @@
 
 import { inspectedAs, type Secret } from '@nightworksio/lunarlight-secret';
 
+import { ForgeError } from './error.ts';
+
 /**
  * GitHub's own REST API. A GitHub Enterprise Server's is at `https://<host>/api/v3`, and a GHE.com
  * tenant's at `https://api.<tenant>.ghe.com`.
@@ -83,6 +85,20 @@ export function pageOf(forge: Forge): number {
 /** The query parameter that sizes a page on `forge`. */
 export function sizedBy(forge: Forge): string {
     return forge === 'forgejo' ? 'limit' : 'per_page';
+}
+
+/**
+ * Refuses a call that GitHub alone takes, where `forge` is another: its apps, its secrets sealed by
+ * the caller and the rest the other forges have no word for.
+ *
+ * @throws {ForgeError} `unsupported` where it is not
+ *
+ * @internal
+ */
+export function githubAlone(forge: Forge): void {
+    if (forge !== 'github') {
+        throw new ForgeError('unsupported');
+    }
 }
 
 /** Which items a listing asks for: the open ones, or every one, open or not. */

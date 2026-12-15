@@ -20,7 +20,6 @@ import { type Graphed, Listing } from './listing.ts';
 import type { Moment } from './moment.ts';
 import type { Owner } from './owner.ts';
 import {
-    type Members,
     atAny,
     flag,
     given,
@@ -29,13 +28,13 @@ import {
     maybe,
     maybeFlag,
     maybeText,
+    maybeTexts,
     members,
     needFlag,
     needed,
     number,
     root,
     text,
-    textIn,
 } from './read.ts';
 
 /**
@@ -244,12 +243,6 @@ interface Written {
     readonly pushed: string | undefined;
 }
 
-/** The texts the list `name` holds, none where it is not written or is `null`. */
-function textsIn(found: Members, name: string): string[] {
-    const held = maybe(found, name);
-    return held === undefined ? [] : items(held).map(textIn);
-}
-
 /** A repository, as GitHub's GraphQL API describes it. */
 function hubWritten(node: Node): Written {
     const found = members(node);
@@ -290,7 +283,7 @@ function labWritten(node: Node): Written {
         fork: maybe(found, 'forkedFrom') !== undefined,
         defaultBranch:
             repository === undefined ? undefined : maybeText(members(repository), 'rootRef'),
-        topics: textsIn(found, 'topics'),
+        topics: maybeTexts(found, 'topics'),
         template: false,
         language: undefined,
         created: maybeText(found, 'createdAt'),
@@ -374,7 +367,7 @@ function joRepository(node: Node): OwnedRepository {
         archived: flag(found, 'archived'),
         fork: flag(found, 'fork'),
         defaultBranch: given(maybeText(found, 'default_branch')),
-        topics: textsIn(found, 'topics'),
+        topics: maybeTexts(found, 'topics'),
         template: maybeFlag(found, 'template') ?? false,
         language: given(maybeText(found, 'language')),
         created: maybeText(found, 'created_at'),
