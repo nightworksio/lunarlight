@@ -167,6 +167,17 @@ export class Check {
         return statusState(forge, said, allowed);
     }
 
+    /**
+     * The state of a run, a pipeline, a job or a task that `forge` says is `said`, which may fail
+     * where `allowed`: a GitLab pipeline's or job's as a status's is read, and Forgejo's by the
+     * words it names a run's states by. For the forge's families.
+     *
+     * @internal
+     */
+    static stateOfRan(forge: Forge, said: string, allowed: boolean): CheckState {
+        return ranState(forge, said, allowed);
+    }
+
     /** Its name: a check run's, a status's context, a GitLab job's name. A branch requires a check by this name. */
     name(): string {
         return this.#name;
@@ -261,6 +272,23 @@ export function statusState(forge: Forge, said: string, allowed: boolean): Check
         return 'failed';
     }
     return 'pending';
+}
+
+/**
+ * The state of a GitLab pipeline or job that says `said`, which may fail where `allowed`, or of a
+ * Forgejo run, job or task that says it: Forgejo names a run's states as no status of its commits
+ * is named.
+ *
+ * @internal
+ */
+export function ranState(forge: Forge, said: string, allowed: boolean): CheckState {
+    if (forge !== 'forgejo') {
+        return statusState(forge, said, allowed);
+    }
+    if (said === 'success' || said === 'skipped') {
+        return 'passed';
+    }
+    return said === 'failure' || said === 'cancelled' ? 'failed' : 'pending';
 }
 
 /**

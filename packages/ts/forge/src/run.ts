@@ -4,7 +4,7 @@
 
 import type { Node } from '@nightworksio/lunarlight-json';
 
-import { type CheckState, runState, statusState } from './check.ts';
+import { type CheckState, ranState, runState, statusState } from './check.ts';
 import type { Forge } from './forge.ts';
 import {
     hubRepository,
@@ -35,14 +35,6 @@ interface RunFields {
     readonly said: string;
     readonly url: string | undefined;
     readonly title: string | undefined;
-}
-
-/** Where a Forgejo run whose status is `status` stands. */
-function forgejoState(status: string): CheckState {
-    if (status === 'success' || status === 'skipped') {
-        return 'passed';
-    }
-    return status === 'failure' || status === 'cancelled' ? 'failed' : 'pending';
 }
 
 /** A CI run, as any of the forges describes it: a GitHub Actions workflow run, a GitLab pipeline, a Forgejo Actions run. */
@@ -100,7 +92,7 @@ export class WorkflowRun {
                 ...fields,
                 repository: hubRepository(run),
                 attempt: undefined,
-                state: forgejoState(fields.said),
+                state: ranState('forgejo', fields.said, false),
             });
         }
         const found = members(node);
