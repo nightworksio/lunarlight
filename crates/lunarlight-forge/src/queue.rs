@@ -16,6 +16,7 @@ use crate::api::Forge;
 use crate::branch::full_sha;
 use crate::error::{Error, Kind};
 use crate::graphql;
+use crate::merging::reasoned;
 use crate::repository::{Repository, numbered};
 
 /// The mutation handing a pull request to GitHub's merge queue, naming the
@@ -64,6 +65,7 @@ pub struct Queueing {
     repository: Repository,
     number: u64,
     head: Option<String>,
+    node: Option<String>,
     first: Stage,
     stage: Stage,
 }
@@ -109,9 +111,24 @@ impl Queueing {
             repository: repository.clone(),
             number,
             head,
+            node: None,
             first,
             stage: first,
         }
+    }
+
+    /// The same flow, of the pull request GitHub's GraphQL API names `id`,
+    /// as [`PullRequest::node_id`](crate::PullRequest::node_id) reads it:
+    /// GitHub's is sent its mutation at once, with no read of the pull
+    /// request first. GitLab's is the same flow, as GitLab names a merge
+    /// request by its number alone.
+    #[must_use]
+    pub fn with_node(mut self, id: &str) -> Self {
+        if self.repository.forge() == Forge::GitHub {
+            self.node = Some(id.to_owned());
+            self.first = Stage::Mutation;
+        }
+        self
     }
 
     /// The request GitLab cancels the merge request's automatic merge
@@ -151,6 +168,7 @@ impl Flow for Queueing {
                 )
             }
             Stage::Cancel => self.cancel(CANCEL),
+            Stage::Mutation => self.mutation(self.node.as_deref().unwrap_or_default()),
             _ => self.repository.get(&format!("/pulls/{}", self.number)),
         }
     }
@@ -163,7 +181,7 @@ impl Flow for Queueing {
     /// saying why; and as the forge refuses otherwise.
     fn answer(&mut self, response: Response) -> Result<Step<Self::Output>, Error> {
         let forge = self.repository.forge();
-        let missing = || Err(Error::answered(Kind::Missing, response.status, None));
+        let missing = || Err(reasoned(Kind::Missing, forge, &response));
         match self.stage {
             Stage::Cancel if UNROUTED.contains(&response.status) => {
                 self.stage = Stage::OlderCancel;

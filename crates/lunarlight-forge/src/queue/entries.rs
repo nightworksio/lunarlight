@@ -1,7 +1,8 @@
 //! What waits in a branch's merge queue: GitHub's merge queue's entries,
 //! which its GraphQL API alone lists, a page at a time by the cursor each
 //! ends at, and the merge requests on GitLab's merge train, which its REST
-//! API lists. Forgejo has no queue.
+//! API lists, a branch's train, every branch's, or the car of one merge
+//! request. Forgejo has no queue.
 
 use std::time::Duration;
 
@@ -16,7 +17,8 @@ use crate::api::Forge;
 use crate::error::{Error, Kind};
 use crate::graphql::{self, Connection};
 use crate::list::{Graphed, List, Weighed};
-use crate::repository::{Repository, segment};
+use crate::repository::{Repository, numbered, segment};
+use crate::single::Get;
 
 /// Where an entry of a merge queue stands, read into one whichever forge
 /// said it.
@@ -96,6 +98,7 @@ pub struct QueueEntry {
     by: Option<Account>,
     head: Option<String>,
     url: Option<String>,
+    branch: Option<String>,
 }
 
 impl QueueEntry {
@@ -155,6 +158,13 @@ impl QueueEntry {
     #[must_use]
     pub fn url(&self) -> Option<&str> {
         self.url.as_deref()
+    }
+
+    /// The branch whose queue it is in, where the forge names it: GitLab
+    /// does, as it lists every branch's train at once.
+    #[must_use]
+    pub fn branch(&self) -> Option<&str> {
+        self.branch.as_deref()
     }
 }
 
@@ -234,6 +244,7 @@ struct LabCar {
     user: Option<LabUser>,
     status: String,
     created_at: String,
+    target_branch: Option<String>,
 }
 
 impl HubEntry {
@@ -257,6 +268,7 @@ impl HubEntry {
             by: self.enqueuer.map(Account::from),
             head: self.head_commit.map(|commit| commit.oid),
             url: pull.url,
+            branch: None,
         };
         Ok((Stamped::new(entry.number.to_string(), None), Some(entry)))
     }
@@ -274,6 +286,7 @@ impl LabCar {
             by: self.user.map(Account::from),
             head: None,
             url: self.merge_request.web_url,
+            branch: self.target_branch,
         })
     }
 }
@@ -309,7 +322,47 @@ fn train(_forge: Forge, body: &[u8]) -> Result<(Vec<QueueEntry>, usize), Error> 
     Ok((read, count))
 }
 
+/// The car of one merge request on GitLab's train.
+fn car(_forge: Forge, body: &[u8]) -> Result<Option<QueueEntry>, Error> {
+    json::<LabCar>(body)?.read().map(Some)
+}
+
 impl Repository {
+    /// The flow that lists the merge requests on every one of GitLab's
+    /// merge trains of the project, those still on them, the first to have
+    /// joined ahead: each names its branch, and none its place, which is
+    /// among those of its branch alone.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Unsupported`] on GitHub, whose merge queue is listed a
+    /// branch at a time by [`queue`](Self::queue), and on Forgejo, which
+    /// has none.
+    pub fn merge_trains(&self) -> Result<List<QueueEntry>, Error> {
+        if self.forge() != Forge::GitLab {
+            return Err(Error::new(Kind::Unsupported));
+        }
+        let size = self.api().read_within().page_on(self.forge());
+        let tail = format!("/merge_trains?scope=active&sort=asc&per_page={size}");
+        Ok(List::new(self, &tail, train))
+    }
+
+    /// The flow that reads the car of the merge request `number` on its
+    /// GitLab merge train: nothing where it is on none.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Unsupported`] but on GitLab, and [`Kind::BadName`] where
+    /// `number` is larger than [`MOST_NUMBER`](crate::MOST_NUMBER).
+    pub fn car(&self, number: u64) -> Result<Get<QueueEntry>, Error> {
+        if self.forge() != Forge::GitLab {
+            return Err(Error::new(Kind::Unsupported));
+        }
+        let number = numbered(number)?;
+        let tail = format!("/merge_trains/merge_requests/{number}");
+        Ok(Get::new(self.forge(), self.get(&tail), car))
+    }
+
     /// The flow that lists what waits in the merge queue of `branch`, its
     /// first ahead: GitHub's merge queue's entries, each page asked of its
     /// GraphQL API, and nothing where the branch has no queue; and the

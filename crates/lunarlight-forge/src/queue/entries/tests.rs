@@ -174,6 +174,7 @@ fn gitlab_lists_its_merge_train_and_forgejo_has_none() {
         (QueueState::Queued, None, None)
     );
     assert_eq!(merging.state(), QueueState::Merging);
+    assert_eq!((fresh.branch(), idle.branch()), (Some("release/1"), None));
     let (_, gone) = asked(project.queue("main").unwrap(), &[(404, "{}")]);
     assert!(gone.unwrap().is_none());
     let (_, unread) = asked(
@@ -233,4 +234,51 @@ fn each_forge_s_word_is_read_into_one_state() {
             "other"
         ]
     );
+}
+
+#[test]
+fn gitlab_lists_every_train_of_a_project_and_reads_one_car() {
+    let project = Api::gitlab().repository("g/p").unwrap();
+    let body = json!([
+        {"id": 110, "merge_request": {"iid": 59}, "status": "idle",
+         "created_at": "2026-02-06T08:39:14Z", "target_branch": "main"},
+        {"id": 111, "merge_request": {"iid": 60}, "status": "fresh",
+         "created_at": "2026-02-06T08:40:00Z", "target_branch": "release/1"},
+    ])
+    .to_string();
+    let (urls, found) = asked(project.merge_trains().unwrap(), &[(200, &body)]);
+    assert_eq!(
+        urls,
+        [
+            "GET https://gitlab.com/api/v4/projects/g%2Fp/merge_trains?scope=active&sort=asc&per_page=100"
+        ]
+    );
+    let listed = found.unwrap().unwrap();
+    let branches: Vec<_> = listed.items().iter().map(QueueEntry::branch).collect();
+    assert_eq!(branches, [Some("main"), Some("release/1")]);
+    let car = r#"{"id": 110, "merge_request": {"iid": 59}, "status": "merged",
+      "created_at": "2026-02-06T08:39:14Z", "target_branch": "main"}"#;
+    let (urls, found) = asked(project.car(59).unwrap(), &[(200, car)]);
+    assert_eq!(
+        urls,
+        ["GET https://gitlab.com/api/v4/projects/g%2Fp/merge_trains/merge_requests/59"]
+    );
+    let read = found.unwrap().unwrap();
+    assert_eq!((read.number(), read.state()), (59, QueueState::Merged));
+    let (_, none) = asked(project.car(59).unwrap(), &[(404, "{}")]);
+    assert!(none.unwrap().is_none());
+    let (_, unread) = asked(project.car(59).unwrap(), &[(200, "[]")]);
+    assert_eq!(unread.unwrap_err().reason(), Kind::Malformed);
+    assert_eq!(
+        project.car(crate::MOST_NUMBER + 1).unwrap_err().reason(),
+        Kind::BadName
+    );
+    for api in [Api::github(), Api::codeberg()] {
+        let other = api.repository("a/b").unwrap();
+        assert_eq!(
+            other.merge_trains().unwrap_err().reason(),
+            Kind::Unsupported
+        );
+        assert_eq!(other.car(1).unwrap_err().reason(), Kind::Unsupported);
+    }
 }
