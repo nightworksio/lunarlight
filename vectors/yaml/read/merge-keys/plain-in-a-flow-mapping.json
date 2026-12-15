@@ -1,0 +1,16 @@
+{
+  "component": "yaml",
+  "case": "read/merge-keys/plain-in-a-flow-mapping",
+  "input": {
+    "text": "{<<: {a: 1}, b: 2}\n",
+    "merge_keys": "plain"
+  },
+  "expect": {
+    "ok": {
+      "<<": {
+        "a": 1
+      },
+      "b": 2
+    }
+  }
+}

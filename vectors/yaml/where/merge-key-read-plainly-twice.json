@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "where/merge-key-read-plainly-twice",
+  "input": {
+    "text": "a: 1\n<<: 2\n<<: 3\n",
+    "merge_keys": "plain"
+  },
+  "expect": {
+    "ok": {
+      "error": "duplicate_key",
+      "at": 11,
+      "line": 3
+    }
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "component": "yaml",
+  "case": "read/merge-keys/plain-of-a-list-merges-nothing",
+  "input": {
+    "text": "- &a {x: 1}\n- &b {y: 2}\n- <<: [*a, *b]\n  x: 3\n",
+    "merge_keys": "plain"
+  },
+  "expect": {
+    "ok": [
+      {
+        "x": 1
+      },
+      {
+        "y": 2
+      },
+      {
+        "<<": [
+          {
+            "x": 1
+          },
+          {
+            "y": 2
+          }
+        ],
+        "x": 3
+      }
+    ]
+  }
+}

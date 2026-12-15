@@ -1,0 +1,11 @@
+{
+  "component": "yaml",
+  "case": "read/merge-keys/refused-by-name",
+  "input": {
+    "text": "a:\n  <<: 1\n",
+    "merge_keys": "refused"
+  },
+  "expect": {
+    "error": "merge_key"
+  }
+}

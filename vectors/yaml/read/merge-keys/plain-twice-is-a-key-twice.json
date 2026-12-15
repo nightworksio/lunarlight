@@ -1,0 +1,11 @@
+{
+  "component": "yaml",
+  "case": "read/merge-keys/plain-twice-is-a-key-twice",
+  "input": {
+    "text": "<<: 1\n<<: 2\n",
+    "merge_keys": "plain"
+  },
+  "expect": {
+    "error": "duplicate_key"
+  }
+}

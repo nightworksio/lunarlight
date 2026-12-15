@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/set/through-a-merge-key-refused",
+  "input": {
+    "text": "env:\n  <<: a\n",
+    "path": [
+      "env",
+      "<<"
+    ],
+    "value": "b"
+  },
+  "expect": {
+    "error": "merge_key"
+  }
+}

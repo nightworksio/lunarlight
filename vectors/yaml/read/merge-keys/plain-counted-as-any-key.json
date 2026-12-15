@@ -1,0 +1,16 @@
+{
+  "component": "yaml",
+  "case": "read/merge-keys/plain-counted-as-any-key",
+  "input": {
+    "text": "{<<: 1}\n",
+    "limits": {
+      "bytes": 1048576,
+      "depth": 64,
+      "values": 2
+    },
+    "merge_keys": "plain"
+  },
+  "expect": {
+    "error": "too_many"
+  }
+}

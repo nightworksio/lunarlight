@@ -1,0 +1,17 @@
+{
+  "component": "yaml",
+  "case": "read/merge-keys/plain-among-loose-keys",
+  "input": {
+    "text": "on: push\nenv:\n  <<: here\n  REGION: eu\n",
+    "merge_keys": "plain"
+  },
+  "expect": {
+    "ok": {
+      "on": "push",
+      "env": {
+        "<<": "here",
+        "REGION": "eu"
+      }
+    }
+  }
+}

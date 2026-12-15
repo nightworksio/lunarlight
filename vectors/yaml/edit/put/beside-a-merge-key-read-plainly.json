@@ -1,0 +1,16 @@
+{
+  "component": "yaml",
+  "case": "edit/put/beside-a-merge-key-read-plainly",
+  "input": {
+    "text": "env:\n  <<: a\n",
+    "path": [
+      "env",
+      "B"
+    ],
+    "value": 1,
+    "merge_keys": "plain"
+  },
+  "expect": {
+    "ok": "env:\n  <<: a\n  B: 1\n"
+  }
+}

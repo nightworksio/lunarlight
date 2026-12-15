@@ -1,0 +1,13 @@
+{
+  "component": "yaml",
+  "case": "read/merge-keys/quoted-is-a-key-read-plainly-too",
+  "input": {
+    "text": "\"<<\": 1\n",
+    "merge_keys": "plain"
+  },
+  "expect": {
+    "ok": {
+      "<<": 1
+    }
+  }
+}

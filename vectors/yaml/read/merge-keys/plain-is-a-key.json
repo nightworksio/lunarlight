@@ -1,0 +1,21 @@
+{
+  "component": "yaml",
+  "case": "read/merge-keys/plain-is-a-key",
+  "input": {
+    "text": "base: &base {a: 1}\nmore:\n  <<: *base\n  b: 2\n",
+    "merge_keys": "plain"
+  },
+  "expect": {
+    "ok": {
+      "base": {
+        "a": 1
+      },
+      "more": {
+        "<<": {
+          "a": 1
+        },
+        "b": 2
+      }
+    }
+  }
+}

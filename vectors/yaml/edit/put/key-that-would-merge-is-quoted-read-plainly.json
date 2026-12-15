@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/put/key-that-would-merge-is-quoted-read-plainly",
+  "input": {
+    "text": "a: 1\n",
+    "path": [
+      "<<"
+    ],
+    "value": 2,
+    "merge_keys": "plain"
+  },
+  "expect": {
+    "ok": "a: 1\n'<<': 2\n"
+  }
+}
