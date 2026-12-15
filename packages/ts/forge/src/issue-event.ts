@@ -133,6 +133,7 @@ export class IssueEvent {
             closed: hookAtAny(read.closed),
             confidential: read.confidential,
             reason: undefined,
+            project: read.repository,
         });
         return new IssueEvent(read.repository, said, actionOf('gitlab', said), issue);
     }

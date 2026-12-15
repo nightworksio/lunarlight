@@ -13,6 +13,7 @@ import {
     Commit,
     Delivery,
     EventLimits,
+    Issue,
     Limits,
     NewIssue,
     NewRelease,
@@ -103,7 +104,7 @@ test('a deployment in a state GitLab does not name is in another', () => {
 });
 
 test('a milestone GitLab gives no due date is due on no day', () => {
-    const body = JSON.stringify([{ iid: 3, title: '1.0', state: 'closed' }]);
+    const body = JSON.stringify([{ id: 30, iid: 3, title: '1.0', state: 'closed' }]);
     const [milestone] = found('gitlab', { milestones: {} }, body);
     expect([milestone?.['due'], milestone?.['state']]).toEqual([null, 'closed']);
 });
@@ -118,6 +119,43 @@ test("a package's version that says nothing of its type is of the kind it was as
     expect(versions.map((version) => [version['kind'], version['tags']])).toEqual([
         ['npm', []],
         ['npm', []],
+    ]);
+});
+
+test('an issue is in the repository GitLab names before the last # of its full reference, and GitHub beside it', () => {
+    const project = (references: object | undefined) => {
+        const issue = {
+            iid: 3,
+            title: 't',
+            web_url: 'https://gitlab.com/acme/app/-/issues/3',
+            state: 'opened',
+            created_at: '2026-01-01T00:00:00Z',
+            labels: [],
+            references,
+        };
+        return Issue.weigh('gitlab', root(JSON.stringify(issue)))[1]?.project();
+    };
+    expect(project({ full: 'acme/sub/app#3' })).toBe('acme/sub/app');
+    expect(project({ full: 'acme#app#3' })).toBe('acme#app');
+    expect(project({ full: 'acme/app' })).toBeUndefined();
+    expect(project({ short: '#3' })).toBeUndefined();
+    expect(project(undefined)).toBeUndefined();
+    const hub = (repository: object | undefined) => {
+        const issue = {
+            number: 3,
+            title: 't',
+            html_url: 'https://github.com/acme/app/issues/3',
+            state: 'open',
+            created_at: '2026-01-01T00:00:00Z',
+            labels: [],
+            repository,
+        };
+        return Issue.weigh('github', root(JSON.stringify(issue)))[1]?.project();
+    };
+    expect([hub({ full_name: 'acme/app' }), hub({}), hub(undefined)]).toEqual([
+        'acme/app',
+        undefined,
+        undefined,
     ]);
 });
 
@@ -255,7 +293,7 @@ test("a GitLab milestone's due date is a day of a month that has it", () => {
             'gitlab',
             { milestones: {} },
             JSON.stringify([
-                { iid: 3, title: '1.0', description: 'd', state: 'active', due_date: day },
+                { id: 30, iid: 3, title: '1.0', description: 'd', state: 'active', due_date: day },
             ]),
         )[0];
     for (const day of ['2026-01-01', '2026-01-15', '2026-12-31', '2024-02-29']) {

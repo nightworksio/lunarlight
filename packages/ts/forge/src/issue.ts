@@ -34,6 +34,7 @@ interface IssueFields {
     readonly closed: Moment | undefined;
     readonly confidential: boolean;
     readonly reason: string | undefined;
+    readonly project: string | undefined;
 }
 
 /** An issue, as any of the forges describes it. */
@@ -66,6 +67,7 @@ export class Issue {
                 updated: maybeText(found, 'updated_at'),
                 labels: texts(found, 'labels'),
                 confidential: flag(found, 'confidential'),
+                references: maybe(found, 'references'),
             };
             const issue = new Issue({
                 ...fields,
@@ -74,6 +76,7 @@ export class Issue {
                 updated: atAny(fields.updated),
                 closed: atAny(fields.closed),
                 reason: undefined,
+                project: projectOf(fields.references),
             });
             return [changed(fields.number, fields.created, fields.updated), issue];
         }
@@ -90,6 +93,7 @@ export class Issue {
             created: text(found, 'created_at'),
             updated: maybeText(found, 'updated_at'),
             labels: labels(found),
+            repository: maybe(found, 'repository'),
         };
         const stamp = changed(fields.number, fields.created, fields.updated);
         if (maybe(found, 'pull_request') !== undefined) {
@@ -102,6 +106,10 @@ export class Issue {
             updated: atAny(fields.updated),
             closed: atAny(fields.closed),
             confidential: false,
+            project:
+                fields.repository === undefined
+                    ? undefined
+                    : maybeText(members(fields.repository), 'full_name'),
         });
         return [stamp, issue];
     }
@@ -193,6 +201,23 @@ export class Issue {
     reason(): string | undefined {
         return this.#of.reason;
     }
+
+    /**
+     * The full path of the repository it is in, where the forge names it: GitLab's from its full
+     * reference, `group/project#12`, and GitHub's and Forgejo's from the repository an answer names
+     * beside it, as a listing of more than one repository's issues does. A caller that lists a GitLab
+     * group's issues tells by it which project each is in.
+     */
+    project(): string | undefined {
+        return this.#of.project;
+    }
+}
+
+/** The full path of the project GitLab's `references` name, before the last `#` of the full one. */
+function projectOf(references: Node | undefined): string | undefined {
+    const full = references === undefined ? undefined : maybeText(members(references), 'full');
+    const hash = full?.lastIndexOf('#') ?? -1;
+    return full === undefined || hash < 0 ? undefined : full.slice(0, hash);
 }
 
 /** The state an issue's `state` names, where `open` is how the forge writes an open one. */

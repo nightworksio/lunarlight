@@ -1,4 +1,6 @@
 // A repository's milestones: listed, and read by their number.
+//
+// A GitLab group's own milestones, and one read by its id, are the `forge-contents` family's.
 
 import { daysIn } from '@nightworksio/lunarlight-calendar';
 import type { Node } from '@nightworksio/lunarlight-json';
@@ -26,6 +28,8 @@ import type { Repository } from './repository.ts';
 /** What a milestone holds. */
 interface MilestoneFields {
     readonly number: number;
+    readonly id: number;
+    readonly group: number | undefined;
     readonly title: string;
     readonly description: string | undefined;
     readonly state: State;
@@ -61,6 +65,19 @@ export class Milestone {
      */
     number(): number {
         return this.#of.number;
+    }
+
+    /**
+     * Its id: GitLab's, which it gives each milestone apart from its number and which a milestone
+     * is read by; elsewhere its number, which is its id.
+     */
+    id(): number {
+        return this.#of.id;
+    }
+
+    /** The id of the GitLab group it is of, where it is a group's and not a project's. */
+    group(): number | undefined {
+        return this.#of.group;
     }
 
     /** Its title. */
@@ -145,6 +162,8 @@ function hubMilestone(forge: Forge, node: Node): MilestoneFields {
     }
     return {
         number: counted,
+        id: counted,
+        group: undefined,
         title: read.title,
         description: read.description,
         state: opened(read.state, 'open'),
@@ -162,7 +181,10 @@ function hubMilestone(forge: Forge, node: Node): MilestoneFields {
 function labMilestone(node: Node): MilestoneFields {
     const found = members(node);
     const read = {
+        id: number(found, 'id'),
         number: number(found, 'iid'),
+        project: maybeNumber(found, 'project_id'),
+        group: maybeNumber(found, 'group_id'),
         title: text(found, 'title'),
         description: maybeText(found, 'description'),
         state: text(found, 'state'),
@@ -173,6 +195,9 @@ function labMilestone(node: Node): MilestoneFields {
     };
     return {
         number: read.number,
+        id: read.id,
+        // GitLab names the group of a group's milestone, and the project of a project's.
+        group: read.project === undefined ? read.group : undefined,
         title: read.title,
         description: read.description,
         state: opened(read.state, 'active'),

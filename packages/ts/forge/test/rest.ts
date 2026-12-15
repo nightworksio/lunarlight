@@ -176,6 +176,8 @@ export function restWritten(found: unknown): unknown {
     if (found instanceof Milestone) {
         return {
             number: found.number(),
+            id: found.id(),
+            group: found.group() ?? null,
             title: found.title(),
             description: found.description() ?? null,
             state: found.state(),
