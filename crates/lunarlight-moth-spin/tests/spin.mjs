@@ -6,7 +6,8 @@
 // trigger, which ticks each second. The application answers a request as Moth
 // does, refuses a body past its limit, consumes from its queue at a tick what a
 // request sent to it, and runs its job of each minute once a minute, however many
-// instances tick. With `postgres` after the directory, the database is the
+// instances tick. It answers its liveness and its readiness as health checks, and
+// doctor's report to the operator's key alone, which it never prints. With `postgres` after the directory, the database is the
 // Postgres server at the address `LUNARLIGHT_TEST_POSTGRES` holds, which the
 // component is given as its `DATABASE_URL`; otherwise it is Spin's SQLite, which
 // both instances open in the one directory.
@@ -85,7 +86,8 @@ try {
   const ports = [await free(), await free()];
   const gone = new Promise((_, failed) => {
     for (const port of ports) {
-      const host = spawn("spin", ["up", "--listen", `127.0.0.1:${port}`], { cwd: home, stdio: ["ignore", "ignore", "inherit"] });
+      const up = ["up", "--listen", `127.0.0.1:${port}`, "--env", "OPERATOR_KEY=operator-key"];
+      const host = spawn("spin", up, { cwd: home, stdio: ["ignore", "ignore", "inherit"] });
       host.on("error", failed);
       host.on("exit", (code) => failed(new Error(`spin ended with ${code}`)));
       hosts.push(host);
@@ -130,6 +132,30 @@ try {
   const over = await ask("/echo", { method: "POST", body: "x".repeat(2048) });
   checkEqual("the status of a body past the limit", over.status, 413);
   checkEqual("the status of a path of no route", (await ask("/nowhere")).status, 404);
+
+  // Liveness and readiness, as a health check answers, which no cache keeps;
+  // doctor's report to the operator's key alone.
+  for (const path of ["/livez", "/readyz"]) {
+    const answer = await ask(path);
+    checkEqual(`${path}'s status`, answer.status, 200);
+    checkEqual(`${path}'s type`, answer.headers.get("content-type"), "application/health+json");
+    checkEqual(`${path}'s caching`, answer.headers.get("cache-control"), "no-store");
+    checkEqual(`${path}'s body`, await answer.text(), '{"status":"pass"}');
+  }
+  checkEqual("doctor's report without the key", (await ask("/doctor")).status, 401);
+  const wrong = await ask("/doctor", { headers: { "x-operator-key": "another-key" } });
+  checkEqual("doctor's report to another key", wrong.status, 401);
+  const report = await ask("/doctor", { headers: { "x-operator-key": "operator-key" } });
+  checkEqual("doctor's report's status", report.status, 200);
+  checkEqual("doctor's report's type", report.headers.get("content-type"), "application/json");
+  const read = await report.text();
+  if (read.includes("operator-key")) failures.push(`doctor's report prints the operator's key: ${read}`);
+  try {
+    const checks = JSON.parse(read).checks.map((one) => `${one.id} ${one.status}`).join(", ");
+    checkEqual("doctor's report's checks", checks, "database.reachable ok");
+  } catch (error) {
+    failures.push(`doctor's report is no JSON: ${error}`);
+  }
 
   // A message sent is consumed at a tick. Its name is the run's own, so that a
   // server that holds the marks of an earlier run still says what this one did.

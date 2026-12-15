@@ -52,6 +52,9 @@ crate-type = ["cdylib"]
 [dev-dependencies]
 # The instants the tests tick at, and the zone their schedules are read in.
 jiff.workspace = true
+# The example's health: liveness, readiness over its database and doctor's
+# report.
+lunarlight-moth = { workspace = true, features = ["health"] }
 # The message the tests and the component of the test send.
 lunarlight-json.workspace = true
 # The consumer of the tests' queue, which draws nothing.
