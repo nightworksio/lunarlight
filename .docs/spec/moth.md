@@ -166,8 +166,11 @@ answered; `moth-queue` keeps the consumers of its queues so, and
   that is not of the application's type, `unverified` (as below),
   `unnamed` (500), a handler that asks for a parameter its route does
   not name, `unwritten` (500), an answer that cannot be written as JSON,
-  and `unhooked` (500), a handler that asks for a webhook's delivery on a
-  route that verifies none. Each names a parameter and never a value the
+  `unhooked` (500), a handler that asks for a webhook's delivery on a
+  route that verifies none, `unheld` (500), a handler that asks for a
+  stream of events or a socket on a route that holds neither,
+  `unupgraded` (426), a socket's request that asks for no WebSocket, and
+  `handshake` (400), one whose handshake is broken. Each names a parameter and never a value the
   request wrote, and explains itself as a problem.
 - A feature crate's refusal, `moth-auth`'s among them, passes through the
   same: the crate hands the core a refusal of its own kind and status,
@@ -224,7 +227,8 @@ on for each part below):
   any route sees it, as the section below says.
 - **Streams and connections.** A response streamed as server-sent events
   through `sse`, and a connection upgraded to a WebSocket through
-  `socket`, on a host that holds a connection.
+  `socket`, on a host that holds a connection, as the section below
+  says.
 
 ### Guards
 
@@ -306,6 +310,62 @@ on for each part below):
   so an application behind a proxy of its own limits by the proxy's
   address unless its subject names the client by the header that proxy
   writes, as `Peer::from_header` reads one.
+
+### Streams and connections
+
+- **Held routes.** `App::events` adds a `GET` route whose handler answers
+  a stream of server-sent events, and `App::socket` one whose handler
+  answers a WebSocket. Either turns the application into an
+  `App<C, Held>`, and only a host that holds a connection takes one: the
+  Workers and the native hosts are generic over it, and Spin, Fastly and
+  Lambda take an `App<C>` alone, so an application that holds a
+  connection fails to build for a host that cannot, as it is compiled,
+  and never at its first request. Every other part of the application,
+  its feature crates and its commands among them, takes either.
+- **Guarded as any request.** A held route's request passes the same
+  pipeline before its handler: its `Host` and its `Origin` are checked,
+  a preflight is answered, its rate limits are counted, and its answer
+  carries its id and what its CORS says. A page of another site that
+  opens a socket is refused `cross_origin` before the upgrade, as a
+  browser sends the page's `Origin` with a WebSocket's handshake and no
+  preflight. A host that hands a request past the router, to a Durable
+  Object, runs the guards first with `App::admit`, which answers the
+  headers its answer carries or the refusal in its place. A `HEAD` of a
+  held route holds nothing open.
+- **Server-sent events.** The handler takes an `EventStream`, which reads
+  the one `Last-Event-ID` the client sent back (`unreadable` where it
+  sent two or one that is no text), and answers the `Events` of a
+  bounded channel, whose `Publisher` sends frames of `sse`'s. A send
+  waits while as many frames as the channel holds are unwritten, so a
+  client that reads slowly slows its publisher and nothing is buffered
+  without bound; `try_send` says the channel is full instead. A channel
+  holds `MOST_WAITING` (64) frames at most, and a frame past `MOST_EVENT`
+  (1 MiB) written is refused as too long. The stream is answered
+  `text/event-stream`, uncached, with `X-Accel-Buffering: no`, writes its
+  `retry:` first where it sets one, and a comment line, `:`, after each
+  `HEARTBEAT` (15 s unless it sets another, and no less than a second)
+  without a frame, so that a proxy keeps an idle stream open. The host
+  gives the timer. The stream ends where its publishers are all dropped,
+  and its publisher is told the client is gone where the host drops it.
+- **WebSockets.** The handler takes an `Upgrade`, which is a `GET` with
+  `Upgrade: websocket`, `Connection: upgrade`, a version of 13 and a key
+  of sixteen bytes in base64; one that asks for no upgrade is refused
+  `unupgraded`, which answers the version it speaks, and one whose
+  handshake is broken `handshake`. It chooses the first sub-protocol the
+  client offers of those the handler speaks, and answers with the work
+  run on the socket once the host upgraded the connection: `101` with
+  the accept key RFC 6455 derives through `crypto`'s SHA-1. A message
+  past `MOST_MESSAGE` (1 MiB, unless the handler sets its own) closes
+  the socket `1009`. The host pings a socket silent for `PING` (30 s) and
+  lets go of one that answers no ping by the next; it answers a client's
+  ping and its close, closes with `close::DONE` (1000) once the work
+  ends, and with `close::GOING_AWAY` (1001) when it stops, and waits
+  `CLOSING` (5 s) for the client's close before it lets go. The socket
+  reads only as fast as the work receives, so a client that sends faster
+  than the work reads is held back by its own connection. The handshake's
+  answers and refusals are the shared vectors of `vectors/moth/upgrade/`;
+  a stream's framing is `sse`'s, and a socket's frames are `socket`'s,
+  each with its own vectors.
 
 ### Starting
 

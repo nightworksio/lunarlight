@@ -6,8 +6,8 @@ is made of; this part says each host it runs on, and what each gives it.
 | Host | Crate | A request arrives through | Store | SQL | Queue | Scheduled job | Connection held |
 |------|-------|---------------------------|-------|-----|-------|---------------|-----------------|
 | A native process | `moth-tokio` | `hyper` | `store-postgres`, `store-sqlite` | postgres, sqlite | a table in the SQL store | a timer | yes |
-| Cloudflare Workers | `moth-workers` | `worker` | `store-d1`, `store-durable-object` | D1 | Workers Queues | a cron trigger | in a Durable Object |
-| Spin | `moth-spin` | `wasip2`'s wasi-http | `store-spin` | Spin's SQLite, or a Postgres server Spin reaches | a table in the SQL store, polled at each tick of the cron trigger | Spin's cron trigger | where Spin holds one |
+| Cloudflare Workers | `moth-workers` | `worker` | `store-d1`, `store-durable-object` | D1 | Workers Queues | a cron trigger | in the isolate, and in a Durable Object |
+| Spin | `moth-spin` | `wasip2`'s wasi-http | `store-spin` | Spin's SQLite, or a Postgres server Spin reaches | a table in the SQL store, polled at each tick of the cron trigger | Spin's cron trigger | no |
 | Fastly Compute | `moth-fastly` | `fastly` | `store-fastly-kv` | none | none | none | no |
 | AWS Lambda | `moth-lambda` | `aws-lambda`'s runtime | `store-dynamodb` | none | SQS | an EventBridge rule | no |
 
@@ -19,7 +19,9 @@ where its start or its answer waited for what nothing on the host wakes.
 
 A host gives the application what it has and says what it has not: an
 application that asks for a queue on Fastly fails to build, by a missing
-implementation of the port, not at its first message. Each host turns its
+implementation of the port, not at its first message. So does one that
+holds a connection, an `App<C, Held>`, on a host that holds none, which
+takes an `App<C>` alone. Each host turns its
 own request into an `http` crate `Request` and a `Response` back into its
 own, through `lunarlight-http`'s conversion (P9.94), and does nothing else
 to it.
@@ -60,6 +62,14 @@ over `hyper` on `tokio`.
   `Content-Length` announces more than the limit, and one byte past the
   limit otherwise. A body that breaks off is answered `400` and reaches
   no handler.
+- **Held connections.** A stream of events is written as it is
+  published, chunked, its heartbeat on `tokio`'s timer, and ends when the
+  process stops. A WebSocket is upgraded to in HTTP/1.1, as RFC 8441's
+  over HTTP/2 is not offered, and served by the host on the upgraded
+  connection: it reads a frame only when the work asks for one, so the
+  client's own connection holds it back, pings a socket gone silent and
+  lets go of one that answers none, and closes each `1001` when the
+  process stops, within its grace.
 - **Jobs.** Each of the application's jobs is fired by a timer at each
   instant its schedule fires, the wall clock read again once a minute at
   least, so that a clock set right or a machine that slept moves a run by
@@ -135,8 +145,18 @@ runtime and the kit's Workers adapters.
   stopped by a `step.do` or a `step.sleep` that threw throws the
   platform's own error again, which the platform deals with as it deals
   with any of its own.
-- **Connections.** A request the Worker names a Durable Object for is
-  sent on to that object of the class `Held`, where the application's
+- **Held routes.** A route of `App::events` or `App::socket` is held in
+  the isolate that answered it, for as long as the runtime keeps the
+  request: a stream through a `TransformStream` whose writer is fed as
+  the events are published, its heartbeat on the runtime's timer, and a
+  socket through a `WebSocketPair` whose server end the work is handed,
+  its messages held in an inbox of the route's most bytes in all, which
+  closes it `1009` where more than that waits for the work. The isolate holds no hibernation for them; a room
+  that outlives a request is a Durable Object's.
+- **Connections.** A request the Worker names a Durable Object for runs
+  the application's guards first, through `App::admit`, and is answered
+  by the refusal where one refuses it; otherwise it is sent on to that
+  object of the class `Held`, where the application's
   connections open a WebSocket, held through the runtime's hibernation
   API and found again by its tags, or a stream written to over time, or
   leave it to the application to answer. A socket's messages and its
@@ -159,12 +179,14 @@ runtime and the kit's Workers adapters.
   `400` where the request is no `http` request or its body broke off;
   `426` where a WebSocket is opened for a request that asks for no
   upgrade; and `500` where a binding the request is sent on through is
-  missing.
+  missing, or where the application answered with a connection the host
+  was not handed to hold.
 
 Its mappings are tested off the target. CI builds an example Worker,
 serves it in workerd under Miniflare over D1, two queues and a Durable
 Object, fires its cron trigger, and asks it over HTTP and over a
-WebSocket.
+WebSocket: a stream and a socket in the isolate, a socket's page of
+another site refused, and a room of the object's.
 
 ## Spin
 
@@ -184,6 +206,8 @@ WebSocket.
   its `Content-Length` announces more than the limit, and one byte past
   the limit otherwise. The answer to a `HEAD` leaves out the length its
   `GET` announces, which Spin would hold its empty body to.
+- **No connection held.** The instance ends when its entry returns and
+  `wasi:http` upgrades no request, so `export!` takes an `App<C>`.
 - **No executor.** Spin answers each call of the component before it
   runs on, so the start, the answer and a tick are each polled until they
   are done, and one that waits for what nothing in the component wakes is
@@ -242,7 +266,8 @@ under `standalone/` (ADR-0006), beside the two adapters it names by path.
   application refuses it as `too_large`, as it refuses every body too
   long.
 - **No executor.** Fastly answers each call before the program runs on,
-  so nothing waits: the start and the answer are each polled once.
+  so nothing waits: the start and the answer are each polled once. For
+  the same reason it holds no connection, and `serve` takes an `App<C>`.
 - **What it gives.** `store-fastly-kv`'s store over a KV store the service
   is linked to, `egress-fastly`'s client, the files port in a bucket of
   S3's, such as Fastly's Object Storage, over that client through
@@ -279,7 +304,9 @@ Lambda's runtime API as values over any client.
   becomes an `http` crate `Request`, its cookies joined into its `cookie`
   header and each value that is a secret marked sensitive, and the
   response goes back as payload 2.0, each `Set-Cookie` in `cookies`. A
-  request the `http` crate cannot hold is answered `400`.
+  request the `http` crate cannot hold is answered `400`. Lambda answers
+  an invocation whole, so `Lambda::new` takes an `App<C>`, and no
+  connection is held.
 - **Queues.** A Moth queue is the SQS queue of its name, after a prefix,
   and a message is sent as `moth-queue`'s envelope; on a FIFO queue its
   id is its deduplication id and its group. A batch's messages are handed
