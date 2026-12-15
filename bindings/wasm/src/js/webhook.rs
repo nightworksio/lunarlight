@@ -24,7 +24,7 @@ pub fn vendors() -> String {
 /// An `Error` of the kind of the refusal, or of kind `request`.
 #[wasm_bindgen]
 pub fn verify(request: &str, body: &[u8], secrets: Vec<String>) -> Result<Verified, JsValue> {
-    let secrets = held(secrets, &[]);
+    let secrets = held(secrets, Vec::new());
     let verified = webhook::verify(request, body, &lent(&secrets));
     Ok(Verified(verified.map_err(thrown)?))
 }
@@ -40,7 +40,7 @@ pub fn verify(request: &str, body: &[u8], secrets: Vec<String>) -> Result<Verifi
 #[cfg(feature = "webhook-sign")]
 #[wasm_bindgen]
 pub fn sign(request: &str, body: &[u8], secrets: Vec<String>) -> Result<String, JsValue> {
-    let secrets = held(secrets, &[]);
+    let secrets = held(secrets, Vec::new());
     let signed = webhook::sign(request, body, &lent(&secrets));
     signed.map_err(thrown)
 }
@@ -53,7 +53,7 @@ pub fn sign(request: &str, body: &[u8], secrets: Vec<String>) -> Result<String, 
 /// An `Error` of the kind of the refusal, or of kind `request`.
 #[wasm_bindgen(js_name = verifyToken)]
 pub fn verify_token(request: &str, secrets: Vec<String>) -> Result<Verified, JsValue> {
-    let secrets = held(secrets, &[]);
+    let secrets = held(secrets, Vec::new());
     let verified = webhook::verify_token(request, &lent(&secrets));
     Ok(Verified(verified.map_err(thrown)?))
 }
@@ -70,7 +70,7 @@ pub fn verify_token(request: &str, secrets: Vec<String>) -> Result<Verified, JsV
 #[cfg(feature = "webhook-id-token")]
 #[wasm_bindgen(js_name = checkIdToken)]
 pub fn check_id_token(request: &str, secrets: Vec<String>) -> Result<IdToken, JsValue> {
-    let secrets = held(secrets, &[]);
+    let secrets = held(secrets, Vec::new());
     let token = webhook::check_id_token(request, &lent(&secrets));
     Ok(IdToken(token.map_err(thrown)?))
 }
@@ -86,7 +86,7 @@ pub fn check_id_token(request: &str, secrets: Vec<String>) -> Result<IdToken, Js
 #[cfg(feature = "webhook-id-token")]
 #[wasm_bindgen(js_name = screenIdToken)]
 pub fn screen_id_token(request: &str, secrets: Vec<String>) -> Result<String, JsValue> {
-    let secrets = held(secrets, &[]);
+    let secrets = held(secrets, Vec::new());
     let screened = webhook::screen_id_token(request, &lent(&secrets));
     screened.map_err(thrown)
 }
@@ -103,7 +103,7 @@ pub fn screen_id_token(request: &str, secrets: Vec<String>) -> Result<String, Js
 #[cfg(feature = "webhook-id-token")]
 #[wasm_bindgen(js_name = checkBotFramework)]
 pub fn check_bot_framework(request: &str, secrets: Vec<String>) -> Result<IdToken, JsValue> {
-    let secrets = held(secrets, &[]);
+    let secrets = held(secrets, Vec::new());
     let token = webhook::check_bot_framework(request, &lent(&secrets));
     Ok(IdToken(token.map_err(thrown)?))
 }

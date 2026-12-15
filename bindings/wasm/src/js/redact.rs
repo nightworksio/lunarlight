@@ -6,7 +6,7 @@ use lunarlight_bridge::redact;
 use send_wrapper::SendWrapper;
 use wasm_bindgen::prelude::*;
 
-use super::{Secret, held, lent, thrown};
+use super::{Secret, held, lent, named, thrown};
 
 /// A redactor, made once from its rules and used for every text.
 #[wasm_bindgen]
@@ -23,7 +23,7 @@ impl Redactor {
     /// An `Error` of kind `marker`, `pattern`, `known` or `request`.
     #[wasm_bindgen(constructor)]
     pub fn new(rules: &str, values: Vec<String>, names: Vec<JsValue>) -> Result<Self, JsValue> {
-        let secrets = held(values, &names);
+        let secrets = held(values, names);
         let made = redact::Redactor::new(rules, &lent(&secrets));
         Ok(Self(made.map_err(thrown)?))
     }
@@ -95,7 +95,7 @@ impl Gate {
     /// An `Error` of kind `known`.
     #[wasm_bindgen(constructor)]
     pub fn new(values: Vec<String>) -> Result<Self, JsValue> {
-        let secrets = held(values, &[]);
+        let secrets = held(values, Vec::new());
         let made = redact::Gate::new(&lent(&secrets));
         Ok(Self(made.map_err(thrown)?))
     }
@@ -155,7 +155,7 @@ impl Learned {
         values: Vec<String>,
         names: Vec<JsValue>,
     ) -> Result<Self, JsValue> {
-        let secrets = held(values, &names);
+        let secrets = held(values, names);
         let made = redact::Learned::new(rules, shortest, &lent(&secrets));
         Ok(Self(made.map_err(thrown)?))
     }
@@ -217,7 +217,7 @@ impl Learned {
         name: Option<String>,
         expires: Option<f64>,
     ) -> Result<(), JsValue> {
-        let secret = Secret::of_text(value, name.as_deref()).with_expires_if(expires);
+        let secret = named(value, name).with_expires_if(expires);
         self.0.keep(&secret).map_err(thrown)
     }
 
@@ -236,7 +236,7 @@ impl Learned {
         name: Option<String>,
         expires: f64,
     ) -> Result<(), JsValue> {
-        let secret = Secret::of_text(value, name.as_deref());
+        let secret = named(value, name);
         self.0.keep_until(&secret, expires).map_err(thrown)
     }
 
@@ -258,7 +258,7 @@ impl Learned {
         expires: Option<Vec<JsValue>>,
     ) -> Result<(), JsValue> {
         let expires = expires.unwrap_or_default();
-        let secrets: Vec<Secret> = held(values, &names)
+        let secrets: Vec<Secret> = held(values, names)
             .into_iter()
             .enumerate()
             .map(|(place, secret)| {

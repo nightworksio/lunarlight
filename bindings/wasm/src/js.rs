@@ -48,11 +48,25 @@ fn thrown(
 /// which wipe each when dropped: a JavaScript host holds no handle of the
 /// module's, so a value crosses as a text, never written into the JSON.
 #[cfg(any(feature = "redact", feature = "webhook"))]
-fn held(values: Vec<String>, names: &[JsValue]) -> Vec<Secret> {
+fn held(values: Vec<String>, names: Vec<JsValue>) -> Vec<Secret> {
     secret::held(
         values,
-        &names.iter().map(JsValue::as_string).collect::<Vec<_>>(),
+        &names
+            .into_iter()
+            .map(|name| name.as_string())
+            .collect::<Vec<_>>(),
     )
+}
+
+/// The secret `value`, under `name` where it is given one: what a
+/// JavaScript host hands over is taken whole, as no part of it is the
+/// host's once it crosses.
+#[cfg(feature = "redact")]
+fn named(value: String, name: Option<String>) -> Secret {
+    match name {
+        Some(name) => Secret::of_text(value, Some(&name)),
+        None => Secret::of_text(value, None),
+    }
 }
 
 #[cfg(feature = "redact")]
