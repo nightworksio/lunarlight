@@ -30,18 +30,37 @@ impl Limits {
             total_ms: counted(policy.total.ceil_millis(), u32::MAX),
         }
     }
+
+    /// How long a backend may take to open a connection.
+    pub(crate) fn connect(self) -> Duration {
+        Duration::from_millis(u64::from(self.connect_ms))
+    }
+
+    /// How long a backend may wait for the head of an answer, and between
+    /// two parts of its body: the whole's limit, as no part of an answer
+    /// may take longer than all of it.
+    pub(crate) fn total(self) -> Duration {
+        Duration::from_millis(u64::from(self.total_ms))
+    }
 }
 
-/// Where a backend leads and how long it waits, as Fastly tells it of one.
+/// Where a backend leads, as Fastly tells it of one.
 ///
 /// A backend found under its name is asked for this before it is used: the
 /// service's own settings, or another part of the service, may have made
 /// one under that name that leads to another origin, sends another `Host`,
-/// or checks certificates otherwise. Fastly tells all that this client sets
-/// of a backend but how it checks a certificate and what it names in the
-/// handshake, so a backend is used only where it is dynamic, made by the
-/// program and not by the service's settings, and everything Fastly tells
-/// of it is what this client would have set.
+/// or checks certificates otherwise. Fastly does not tell how a backend
+/// checks a certificate or what it names in the handshake, so a backend is
+/// used only where it is dynamic, made by the program and not by the
+/// service's settings, and where it leads is where this client would have
+/// sent it.
+///
+/// How long a backend waits is not asked. Fastly's local runtime, Viceroy,
+/// does not tell a backend's timeouts, and Fastly's SDK ends the program
+/// where a host does not, with no way to ask that fails instead. The limits
+/// lead a backend's name and are never cut from it, so one found by the
+/// name was made with them, and the client holds an answer to its whole
+/// limit whatever the backend waits for.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Reach {
     /// Whether the program made it, rather than the service's settings.
@@ -55,12 +74,6 @@ pub(crate) struct Reach {
     /// The `Host` it sends in place of the request's, where it has one, as
     /// the bytes Fastly gives back.
     pub(crate) host_override: Option<Vec<u8>>,
-    /// How long a connection may take to open.
-    pub(crate) connect: Duration,
-    /// How long the head of an answer may take.
-    pub(crate) first_byte: Duration,
-    /// How long may pass between two parts of an answer's body.
-    pub(crate) between_bytes: Duration,
 }
 
 /// A request in the parts a backend and Fastly's request take. It holds
@@ -157,22 +170,15 @@ impl Asked {
         cut.unwrap_or(name)
     }
 
-    /// Where the backend this goes through leads, and how long it waits,
-    /// as this client makes it: dynamic, to the host and the port, sending
-    /// them as `Host`, with the connection's limit to open it, and the
-    /// whole's for the head of the answer and between two parts of its
-    /// body, as no part of an answer may take longer than all of it.
-    pub(crate) fn reach(&self, limits: Limits) -> Reach {
-        let total = Duration::from_millis(u64::from(limits.total_ms));
+    /// Where the backend this goes through leads, as this client makes it:
+    /// dynamic, to the host and the port, sending them as `Host`.
+    pub(crate) fn reach(&self) -> Reach {
         Reach {
             dynamic: true,
             host: self.host.clone(),
             port: self.port,
             secure: self.secure,
             host_override: Some(self.authority.as_bytes().to_vec()),
-            connect: Duration::from_millis(u64::from(limits.connect_ms)),
-            first_byte: total,
-            between_bytes: total,
         }
     }
 }
@@ -181,10 +187,10 @@ impl Asked {
 /// which reaches as `found` does, is not used, or nothing where it is the
 /// one this client would have made: a backend of the service's settings is
 /// not, as Fastly does not tell how it checks a certificate.
-pub(crate) fn unusable(asked: &Asked, limits: Limits, found: &Reach) -> Option<&'static str> {
+pub(crate) fn unusable(asked: &Asked, found: &Reach) -> Option<&'static str> {
     if !found.dynamic {
         Some("a backend of its name is one of the service's settings")
-    } else if *found != asked.reach(limits) {
+    } else if *found != asked.reach() {
         Some("a backend of its name leads elsewhere")
     } else {
         None

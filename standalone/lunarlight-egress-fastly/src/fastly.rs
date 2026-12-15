@@ -143,15 +143,13 @@ impl FastlyHttp {
     /// The backend `asked` goes through: the one made for its origin and
     /// these limits earlier in the service's run, or one made now.
     ///
-    /// A backend found by its name is asked where it leads, what it sends
-    /// as `Host` and how long it waits, whether the name was cut or not, and
-    /// one that is not the one this client would have made is not used:
-    /// the service's settings or another part of it may have made one under
-    /// the name. One of the service's settings is never used, as Fastly
+    /// A backend found by its name is asked where it leads and what it
+    /// sends as `Host`, whether the name was cut or not, and one that is
+    /// not the one this client would have made is not used: the service's
+    /// settings or another part of it may have made one under the name. One of the service's settings is never used, as Fastly
     /// does not tell how it checks a certificate.
     fn backend(&self, asked: &Asked) -> Result<Backend, Failed> {
         let name = asked.backend(self.limits);
-        let reach = asked.reach(self.limits);
         if let Ok(found) = Backend::from_name(&name)
             && found.exists()
         {
@@ -163,20 +161,17 @@ impl FastlyHttp {
                 host_override: found
                     .get_host_override()
                     .map(|header| header.as_bytes().to_vec()),
-                connect: found.get_connect_timeout(),
-                first_byte: found.get_first_byte_timeout(),
-                between_bytes: found.get_between_bytes_timeout(),
             };
-            if let Some(why) = unusable(asked, self.limits, &leads) {
+            if let Some(why) = unusable(asked, &leads) {
                 return Err(Failed::refused(why));
             }
             return Ok(found);
         }
         let mut made = Backend::builder(&name, asked.target())
             .override_host(&asked.authority)
-            .connect_timeout(reach.connect)
-            .first_byte_timeout(reach.first_byte)
-            .between_bytes_timeout(reach.between_bytes);
+            .connect_timeout(self.limits.connect())
+            .first_byte_timeout(self.limits.total())
+            .between_bytes_timeout(self.limits.total());
         if asked.secure {
             made = made.enable_ssl().check_certificate(&asked.host);
             // A name is told to the service in the handshake; an address

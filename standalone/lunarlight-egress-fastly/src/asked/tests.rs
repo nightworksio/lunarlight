@@ -189,8 +189,8 @@ fn a_name_longer_than_fastly_takes_is_cut_at_the_end_of_the_host() {
 }
 
 #[test]
-fn a_backend_reaches_the_origin_with_the_limits_it_is_named_by() {
-    let reach = asked("https://api.example/a").reach(LIMITS);
+fn a_backend_reaches_the_origin() {
+    let reach = asked("https://api.example/a").reach();
     assert_eq!(
         reach,
         Reach {
@@ -199,20 +199,17 @@ fn a_backend_reaches_the_origin_with_the_limits_it_is_named_by() {
             port: 443,
             secure: true,
             host_override: Some(b"api.example".to_vec()),
-            connect: Duration::from_secs(1),
-            first_byte: Duration::from_secs(30),
-            between_bytes: Duration::from_secs(30),
         }
     );
-    let reach = asked("http://[2000::7]:8080/").reach(LIMITS);
+    let reach = asked("http://[2000::7]:8080/").reach();
     assert_eq!(reach.host, "[2000::7]");
     assert_eq!(reach.host_override.as_deref(), Some(&b"[2000::7]:8080"[..]));
 }
 
 #[test]
 fn a_backend_under_the_origin_s_name_that_reaches_elsewhere_is_refused() {
-    // What a backend found under the name of `https://api.example/` with
-    // these limits may lead to, send or wait for: each is refused, as only
+    // Where a backend found under the name of `https://api.example/` with
+    // these limits may lead, or what it may send: each is refused, as only
     // the one this client would have made is used. The name is whole here,
     // and is no proof of where a backend found by it leads.
     let asked = asked("https://api.example/");
@@ -220,8 +217,8 @@ fn a_backend_under_the_origin_s_name_that_reaches_elsewhere_is_refused() {
         asked.backend(LIMITS),
         "1000ms 30000ms https://api.example:443"
     );
-    let reach = asked.reach(LIMITS);
-    assert_eq!(unusable(&asked, LIMITS, &reach), None);
+    let reach = asked.reach();
+    assert_eq!(unusable(&asked, &reach), None);
     let elsewhere = [
         Reach {
             host: "elsewhere.example".to_owned(),
@@ -247,22 +244,10 @@ fn a_backend_under_the_origin_s_name_that_reaches_elsewhere_is_refused() {
             host_override: None,
             ..reach.clone()
         },
-        Reach {
-            connect: Duration::from_secs(2),
-            ..reach.clone()
-        },
-        Reach {
-            first_byte: Duration::from_secs(60),
-            ..reach.clone()
-        },
-        Reach {
-            between_bytes: Duration::from_secs(60),
-            ..reach.clone()
-        },
     ];
     for found in elsewhere {
         assert_eq!(
-            unusable(&asked, LIMITS, &found),
+            unusable(&asked, &found),
             Some("a backend of its name leads elsewhere"),
             "{found:?}"
         );
@@ -277,10 +262,10 @@ fn a_backend_of_the_service_s_settings_under_the_origin_s_name_is_refused() {
     let asked = asked("https://api.example/");
     let settled = Reach {
         dynamic: false,
-        ..asked.reach(LIMITS)
+        ..asked.reach()
     };
     assert_eq!(
-        unusable(&asked, LIMITS, &settled),
+        unusable(&asked, &settled),
         Some("a backend of its name is one of the service's settings")
     );
 }
@@ -308,4 +293,19 @@ fn the_limits_are_a_policy_s_rounded_up_and_held_to_what_fastly_counts() {
         total_ms: u32::MAX,
     };
     assert_eq!(limits, expected);
+}
+
+#[test]
+fn a_backend_waits_to_connect_and_for_each_part_of_an_answer_as_the_limits_say() {
+    assert_eq!(LIMITS.connect(), Duration::from_secs(1));
+    assert_eq!(LIMITS.total(), Duration::from_secs(30));
+    let longest = Limits {
+        connect_ms: u32::MAX,
+        total_ms: 7,
+    };
+    assert_eq!(
+        longest.connect(),
+        Duration::from_millis(u64::from(u32::MAX))
+    );
+    assert_eq!(longest.total(), Duration::from_millis(7));
 }
