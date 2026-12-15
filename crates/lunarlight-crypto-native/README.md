@@ -17,6 +17,11 @@ Every future either answers with is ready at once, so each port has a
 plain method beside it, for the caller that is not asynchronous:
 `signed`, `public_half`, `verified`, `sealed` and `opened`.
 
+Each draws a private key too: `drawn`, on a curve or of Ed25519, as
+`lunarlight-crypto-rustcrypto` draws it from the bytes of the source,
+and `AwsLc::drawn_rsa`, an RSA key of 2048, 3072, 4096 or 8192 bits
+that AWS-LC draws from the system's source. ring draws no RSA key.
+
 ## What it takes, and what it refuses
 
 - HMAC over SHA-256, SHA-384 and SHA-512, compared in time that says

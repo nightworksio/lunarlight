@@ -21,7 +21,7 @@ use lunarlight_crypto::{
     PrivateKey, PublicKey, Sealer, Sealing, SharedKey, Signer, SigningKey, TAG_LENGTH, Verifier,
     VerifyingKey, ed25519_weak,
 };
-use lunarlight_crypto_rustcrypto::RustCrypto;
+use lunarlight_crypto_rustcrypto::{DrawError, RustCrypto};
 use lunarlight_rand::Random;
 use lunarlight_secret::Secret;
 use zeroize::Zeroizing;
@@ -420,6 +420,22 @@ impl<R: Random> Native<R> {
         half.ok_or_else(|| CryptoError::Refused {
             name: key.name().map(str::to_owned),
         })
+    }
+
+    /// A private key of `kind` drawn from the source, on a curve or of
+    /// Ed25519, as `lunarlight-crypto-rustcrypto` draws one: the key is the
+    /// bytes drawn, byte for byte the same in every implementation, so it
+    /// is drawn there. An RSA key is drawn by its size, where the library
+    /// draws one.
+    ///
+    /// # Errors
+    ///
+    /// As `RustCrypto::drawn`: [`DrawError::Unsupported`] for a key of
+    /// another kind, [`DrawError::Random`] where the source gives no
+    /// bytes, and [`DrawError::OutOfRange`] where no draw is a scalar of
+    /// the curve.
+    pub fn drawn(&self, kind: KeyKind) -> Result<PrivateKey, DrawError> {
+        self.rest.drawn(kind)
     }
 
     /// `plain` sealed under `key` as `sealing` says, as [`Sealer::seal`]
