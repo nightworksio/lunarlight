@@ -640,3 +640,49 @@ others are in [L1 values](l1.md).
   subsection is often a URL.
   The error explains itself behind `problem`. Vectors under
   `vectors/gitconfig/`, those named `git-…` answered by git itself.
+
+## L1 `lunarlight-url` (Rust + TS)
+
+- A URL read as the WHATWG URL Standard reads one, state for state, so
+  that a service judges a URL by the reading a browser, a Worker's
+  `fetch` and Node send it by. `Url::parse` reads a URL on its own and
+  `Url::join` against a base; a text that is no URL is refused as an
+  `Error` of one kind (`no_base`, `host_missing`, `empty_host`,
+  `forbidden_code_point`, `ipv4`, `ipv6`, `domain`, `port`) that quotes
+  nothing of it. `SPECIAL_SCHEMES` lists the six special schemes and
+  their default ports, which `default_port` reads, and which the
+  crate's `tables.json` writes for the TypeScript package.
+- `Host` is a domain, an IPv4 address, an IPv6 address, an opaque host
+  or the empty host. A special URL's host is percent-decoded and read
+  through `idna`'s UTS #46 as a browser reads it (`Options::new()`); a
+  host of ASCII alone is lowered in case and read by nothing else, as
+  the standard reads one. A name whose last label is a number is an IPv4
+  address in any of the forms a browser takes, hexadecimal and octal
+  parts and fewer than four parts among them, and refused where it is
+  none. An IPv6 address is written with its first longest run of two or
+  more zero pieces as `::`. `Host::parse` and `Host::parse_opaque` read
+  a host alone.
+- Each part is a run of the one text the URL is: `Position` names the
+  places between the parts, and `slice` takes the text between two,
+  refused where the run holds the login. `scheme`, `host`, `port`,
+  `path`, `path_segments`, `query` and `fragment` read the parts, an
+  empty query or fragment told apart from none, and `origin` is the
+  scheme, host and port a browser keeps apart, or opaque.
+- A URL's login may be a credential, as `https://<token>@host/` holds
+  one: the parsed password is a `Secret`, and a URL's `Debug` and
+  `Display` write the whole login as `[REDACTED]`. It is read by
+  `expose_href`, `expose_slice` and `Userinfo`'s `expose_username` and
+  `expose_password` alone, and `Userinfo`'s own `Debug` and `Display`
+  redact it as well. `problem` explains the error behind its `problem`
+  feature.
+- A URL's setters are not written: a URL is read whole and joined, and a
+  part is changed by writing the text again.
+- Vectors under `vectors/url/`: `wpt/parse/` and `wpt/host/`, the
+  web-platform-tests' `urltestdata.json`, `toascii.json` and
+  `IdnaTestV2.json` converted by `wpt/convert.py` at a pinned commit
+  under their BSD-3 licence, and `shown/`, a URL as its `Display`
+  writes it. The TypeScript package `@nightworksio/lunarlight-url` reads
+  through the platform's own `URL` and answers the same vectors, but
+  where the platform still reads an ASCII host with an `xn--` label
+  through UTS #46, which the standard does not: there it passes the case
+  over and says why.

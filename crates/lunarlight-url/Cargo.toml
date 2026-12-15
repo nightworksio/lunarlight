@@ -1,0 +1,31 @@
+[package]
+name = "lunarlight-url"
+description = "A URL read as the WHATWG URL Standard reads one: parsed and joined against a base, its host a domain through UTS 46 or an address, each part sliced by position, its login redacted"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[features]
+# `Error` converts into a `lunarlight_problem::Problem`. Off by default, so
+# that taking this crate never brings in the error model.
+problem = ["dep:lunarlight-problem"]
+
+[dependencies]
+# A host's name mapped and checked as UTS 46 reads it, as a browser does.
+lunarlight-idna.workspace = true
+lunarlight-problem = { workspace = true, optional = true }
+# The one word a login is written as where it is shown.
+lunarlight-secret.workspace = true
+
+[dev-dependencies]
+# Every vector answered, every wrong answer named at once, and the tables the
+# twin reads, written.
+lunarlight-testkit = { workspace = true, features = ["tables", "vectors"] }
+serde_json.workspace = true
+
+[lints]
+workspace = true

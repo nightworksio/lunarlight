@@ -146,6 +146,9 @@ pub use lunarlight_sse as sse;
 #[cfg(feature = "trace")]
 pub use lunarlight_trace as trace;
 
+#[cfg(feature = "url")]
+pub use lunarlight_url as url;
+
 #[cfg(feature = "version")]
 pub use lunarlight_version as version;
 

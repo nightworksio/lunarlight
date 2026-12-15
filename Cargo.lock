@@ -1775,6 +1775,7 @@ dependencies = [
  "lunarlight-token",
  "lunarlight-trace",
  "lunarlight-units",
+ "lunarlight-url",
  "lunarlight-version",
  "lunarlight-webauthn",
  "lunarlight-webhook",
@@ -3423,6 +3424,17 @@ dependencies = [
  "lunarlight-named",
  "lunarlight-testkit",
  "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "lunarlight-url"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-idna",
+ "lunarlight-problem",
+ "lunarlight-secret",
+ "lunarlight-testkit",
  "serde_json",
 ]
 

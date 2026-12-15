@@ -219,7 +219,7 @@ Every editor of a structured text names its edits and refusals as
 L0 base      secret · clock · rand · lines · glob · port · shown · backoff
              named · ip · cbor · units · slack · bytes · calendar · idna
 L1 values    http · socket · problem · locale · xml · json · yaml · sse
-             version · codegen · schedule · csv · ident · gitconfig
+             version · codegen · schedule · csv · ident · gitconfig · url
              schema · crypto (+ crypto-rustcrypto, crypto-native, crypto-webcrypto)
 L2 engines   redact · webhook · statement · messageformat · facts · markdown
              aws (+ aws-lambda) · feed · signature · oauth · codeowners · hls · ci · oci
@@ -263,7 +263,7 @@ or a higher one, with ten exceptions:
    `store-spin` feature, and `aws-lambda`, whose `Function` and `Serve`
    its fakes are written against, behind its `aws-lambda` feature.
 2. `http`, `socket`, `locale`, `xml`, `json`, `yaml`, `sse`, `version`,
-   `codegen`, `schedule`, `csv`, `ident`, `gitconfig`, `schema` and
+   `codegen`, `schedule`, `csv`, `ident`, `gitconfig`, `schema`, `url` and
    `crypto` use `problem`, in their own layer, behind their `problem`
    feature.
 3. `secret`, `clock` and `rand` may use `port`, in their own layer, to
@@ -339,7 +339,7 @@ Each layer's components are described in a file of their own:
 - [L1 values](.docs/spec/l1.md), and [those that read and write a written
   form](.docs/spec/l1-formats.md): `http`, `socket`, `problem`, `locale`,
   `xml`, `json`, `yaml`, `sse`, `version`, `codegen`, `schedule`, `csv`,
-  `ident`, `gitconfig`, `schema`, `crypto`, `crypto-rustcrypto`,
+  `ident`, `gitconfig`, `schema`, `url`, `crypto`, `crypto-rustcrypto`,
   `crypto-native` and `crypto-webcrypto`.
 - [L2 engines](.docs/spec/l2.md), [those that speak to
   services](.docs/spec/l2-services.md), [those that read the
@@ -407,6 +407,7 @@ there, so no credential is written into the JSON either way.
 | `units` | package | yes | no | no | no | no | A size, a length of time or a rate is a number and a unit, a few bytes read or written for each limit or each figure shown, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. |
 | `csv` | package | no | no | no | no | no | A file a person uploads or downloads, read once or written a row at a time, which crossing into a binding costs more than. |
 | `schema` | package | no | no | no | no | no | A contract read once and many values checked against it, each a few kilobytes, which crossing into a binding costs more than; a generator reads the types in its own language. |
+| `url` | package | no | no | no | no | no | A URL is read once for each request or link, a few hundred bytes, which crossing into a binding costs more than; and the platform's own `URL` reads by the same standard, so the package reads through it and carries no parser. |
 | `ident` | package | no | no | no | no | no | An identifier is a few dozen characters a form or a file hands over, read once for each field, which crossing into a binding costs more than. |
 | `token` | package | no | no | no | no | no | A token is a few hundred bytes, made or read once for each request, which crossing into a binding costs more than; the package signs and checks with its `crypto`, as the crate does. |
 | `webpush` | package | no | no | no | no | no | A push is one request, written once for each message, which crossing into a binding costs more than; the package signs and seals with its `crypto-rustcrypto`, as the crate does through its ports. |
@@ -682,7 +683,7 @@ lunarlight/
     lunarlight-bytes/ -ident/ -calendar/ -gitconfig/ -crawl/ -jsonld/
     lunarlight-slack/ -socket/ -schema/ -llm/ -token/ -webpush/ -ical/ -idna/
     lunarlight-webauthn/ -registry/ -native/ -egress-tokio/
-    lunarlight-egress-workers/ -chat/
+    lunarlight-egress-workers/ -chat/ -url/
     lunarlight-check/     `check`, the quality baseline a project's CI runs
     lunarlight-moth/      Moth's core (2.4), and its feature crates and hosts:
     lunarlight-moth-sql/ -moth-queue/ -moth-workflow/ -moth-auth/

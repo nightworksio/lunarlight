@@ -134,6 +134,14 @@ pub(super) const ROWS: &[Component] = &[
         siblings: &[PROBLEM],
         ..core("lunarlight-csv", Layer::Values)
     },
+    // A URL read as the WHATWG URL Standard reads one, its host through
+    // `idna`, in the layer below, and its login held as `secret` holds a
+    // credential. It converts its error behind the same feature, and names
+    // nothing else.
+    Component {
+        siblings: &[PROBLEM],
+        ..core("lunarlight-url", Layer::Values)
+    },
     Component {
         // `json` converts its error in the same way, behind the same feature.
         siblings: &[PROBLEM],
