@@ -43,7 +43,8 @@ const SAYS: Readonly<
     Record<Reason, (field: string, low: number, high: number, found: number) => string>
 > = {
     too_long: () => 'the text is longer than 1024 bytes',
-    fields: (_, __, ___, found) => `the expression has ${String(found)} fields where it needs five`,
+    fields: (_, __, ___, found) =>
+        `the expression has ${String(found)} ${found === 1 ? 'field' : 'fields'} where it needs five`,
     shortcut: () => 'the shortcut is none of @hourly, @daily, @weekly and @monthly',
     name: (field) => `the ${field} field names a word where it needs a number`,
     special: (field) => `the ${field} field holds L, W, # or ?, which this cron does not read`,

@@ -103,6 +103,9 @@ describe('Cron', () => {
         expect(refusal(() => Cron.parse('1  2\t\t3 4')).message).toBe(
             'the expression has 4 fields where it needs five',
         );
+        expect(refusal(() => Cron.parse('1')).message).toBe(
+            'the expression has 1 field where it needs five',
+        );
     });
 
     test('each reason says what it means as the crate says it', () => {
