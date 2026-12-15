@@ -291,6 +291,24 @@ pub enum SpecialUse {
     LookedUp,
 }
 
+impl SpecialUse {
+    /// Every way a policy may take a special-use name.
+    pub const ALL: [Self; 2] = [Self::Refused, Self::LookedUp];
+
+    /// Its name, in `snake_case`, as a vector and every language write it.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Refused => "refused",
+            Self::LookedUp => "looked_up",
+        }
+    }
+}
+
+// `SpecialUse::named`, the way a policy written as text takes a special-use
+// name, and `SpecialUse::nearest`, the one a misspelt name most likely meant.
+lunarlight_named::named!(SpecialUse);
+
 /// The proxy requests and connections go through.
 ///
 /// A proxy asked for a name resolves it itself, so the addresses a request
@@ -458,6 +476,18 @@ mod tests {
         }
         assert_eq!(Outward::named("Only"), None);
         assert_eq!(Outward::named(""), None);
+    }
+
+    #[test]
+    fn each_way_of_taking_a_special_use_name_is_named_once() {
+        let names = SpecialUse::ALL.map(SpecialUse::name);
+        assert_eq!(names, ["refused", "looked_up"]);
+        for special_use in SpecialUse::ALL {
+            assert_eq!(SpecialUse::named(special_use.name()), Some(special_use));
+        }
+        assert_eq!(SpecialUse::named("Refused"), None);
+        assert_eq!(SpecialUse::named(""), None);
+        assert_eq!(SpecialUse::nearest("looked-up"), Some(SpecialUse::LookedUp));
     }
 
     #[test]

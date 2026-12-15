@@ -105,11 +105,9 @@ mod runner {
     fn policy(judged: Judged) -> Policy {
         let outward = Outward::named(&judged.outward)
             .unwrap_or_else(|| panic!("no policy lets {:?} out", judged.outward));
-        let special_use = match judged.special_use.as_str() {
-            "refused" => SpecialUse::Refused,
-            "looked_up" => SpecialUse::LookedUp,
-            other => panic!("no policy has special-use names {other:?}"),
-        };
+        let special_use = SpecialUse::named(&judged.special_use).unwrap_or_else(|| {
+            panic!("no policy takes special-use names {:?}", judged.special_use)
+        });
         Policy {
             outward,
             special_use,

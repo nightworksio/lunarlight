@@ -3,5 +3,9 @@
     "only",
     "names_unchecked",
     "internal_allowed"
+  ],
+  "SPECIAL_USE": [
+    "refused",
+    "looked_up"
   ]
 }
