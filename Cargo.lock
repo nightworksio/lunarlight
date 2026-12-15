@@ -2810,6 +2810,7 @@ dependencies = [
  "lunarlight-moth",
  "lunarlight-moth-auth",
  "lunarlight-moth-queue",
+ "lunarlight-port",
  "lunarlight-rand",
  "lunarlight-redact",
  "lunarlight-schedule",

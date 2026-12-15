@@ -9,9 +9,8 @@
 #[cfg(all(target_os = "wasi", target_env = "p2"))]
 mod component {
     use std::fmt;
-    use std::pin::pin;
     use std::sync::Arc;
-    use std::task::{self, Poll, Waker};
+    use std::task::Poll;
 
     use http::StatusCode;
     use lunarlight_clock::SystemClock;
@@ -164,8 +163,7 @@ mod component {
     /// read as the secret is asked for, so it answers when it is first
     /// polled.
     fn token_key(host: &Host) -> Option<Secret<String>> {
-        let asked = pin!(host.secrets().get("TOKEN_KEY"));
-        match asked.poll(&mut task::Context::from_waker(Waker::noop())) {
+        match lunarlight_port::poll_once(host.secrets().get("TOKEN_KEY")) {
             Poll::Ready(Ok(key)) => Some(key),
             Poll::Ready(Err(_)) | Poll::Pending => None,
         }

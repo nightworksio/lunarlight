@@ -60,6 +60,9 @@ lunarlight-crypto.workspace = true
 lunarlight-crypto-rustcrypto.workspace = true
 lunarlight-moth-auth.workspace = true
 lunarlight-token.workspace = true
+# The secret the example asks for as it starts, polled once, as Spin's
+# host answers it at once.
+lunarlight-port.workspace = true
 # The message the tests and the component of the test send.
 lunarlight-json.workspace = true
 # The consumer of the tests' queue, which draws nothing.
