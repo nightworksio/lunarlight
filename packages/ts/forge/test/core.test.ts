@@ -1,0 +1,99 @@
+import { describe, expect, test } from 'vitest';
+
+import { driven } from '../../tools/flows.ts';
+import {
+    Api,
+    type HttpResponse,
+    Limits,
+    type Relisted,
+    type Release,
+    Validators,
+} from '../src/index.ts';
+import { kindOf } from './thrown.ts';
+
+/** A page of releases tagged `tags`, answered with the ETag `etag`. */
+function released(etag: string, ...tags: string[]): HttpResponse {
+    const body = tags.map((tag) => ({ tag_name: tag, html_url: `https://example/${tag}` }));
+    return { status: 200, headers: [['ETag', etag]], body: JSON.stringify(body) };
+}
+
+const UNCHANGED: HttpResponse = { status: 304, headers: [], body: '' };
+
+/**
+ * What the relisting of `limits`' releases by `known` finds over `answers`: `unchanged`, or the
+ * tags it lists, whether they are whole, and the ETag of each page.
+ */
+function relisted(
+    limits: Limits,
+    known: readonly string[],
+    answers: readonly HttpResponse[],
+): unknown {
+    const releases = Api.github().limits(limits).repository('a/b').releases();
+    const validators = known.map((etag) => new Validators(etag));
+    const ran = driven(releases.relisted(validators), answers[Symbol.iterator]());
+    if (ran.came === undefined || 'failed' in ran.came) {
+        if (ran.came === undefined) {
+            throw new Error('it asked for more than was answered');
+        }
+        throw ran.came.failed as Error;
+    }
+    const found: Relisted<Release> | undefined = ran.came.found;
+    if (found === undefined || found === 'unchanged') {
+        return found;
+    }
+    const tags = found.listed.items().map((one) => one.tag());
+    return [tags, found.listed.whole(), found.validators.map((one) => one.etag)];
+}
+
+describe('a listing asked again by its validators', () => {
+    test('its limits stop it, and the pages they read unchanged are unchanged', () => {
+        const two = new Limits().page(2);
+        expect(relisted(two.pages(1), ['"1"'], [released('"2"', 'v2', 'v1')])).toEqual([
+            ['v2', 'v1'],
+            false,
+            ['"2"'],
+        ]);
+        expect(relisted(two.pages(1), ['"1"'], [UNCHANGED])).toBe('unchanged');
+        expect(relisted(two.items(1), [], [released('"2"', 'v2', 'v1')])).toEqual([
+            ['v2'],
+            false,
+            ['"2"'],
+        ]);
+    });
+
+    test('a page asked whatever it holds that did not change is refused', () => {
+        const two = new Limits().page(2);
+        expect(kindOf(() => relisted(two, ['"1"'], [released('"2"', 'v2', 'v1'), UNCHANGED]))).toBe(
+            'answered',
+        );
+    });
+
+    test('a GraphQL listing is not relisted, and starting again starts afresh', () => {
+        const owned = Api.github().organization('acme').repositories();
+        expect(kindOf(() => owned.relisted([]))).toBe('unsupported');
+        const relisting = Api.github()
+            .repository('a/b')
+            .releases()
+            .relisted([new Validators('"1"')]);
+        relisting.start();
+        expect(relisting.start().url.expose()).toBe(
+            'https://api.github.com/repos/a/b/releases?per_page=100',
+        );
+    });
+
+    test('a tree GitHub cut short is not whole', () => {
+        const tree = Api.github().repository('a/b').tree('main');
+        const ran = driven(
+            tree.relisted([]),
+            [
+                {
+                    status: 200,
+                    headers: [],
+                    body: JSON.stringify({ sha: 's', truncated: true, tree: [] }),
+                } satisfies HttpResponse,
+            ][Symbol.iterator](),
+        );
+        const came = ran.came as { readonly found: Relisted<unknown> };
+        expect(came.found !== 'unchanged' && came.found.listed.whole()).toBe(false);
+    });
+});

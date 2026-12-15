@@ -1,4 +1,156 @@
 // A listing asked again a page at a time with the validators each page was answered with, which
 // reads every page again only where one changed.
 
-export {};
+import {
+    type Flow,
+    type HttpRequest,
+    type HttpResponse,
+    type Send,
+    type Step,
+    Validators,
+    run,
+} from '@nightworksio/lunarlight-http';
+
+import { type End, Listed, type Listing, type Read } from './listing.ts';
+
+/**
+ * What a listing asked again by its pages' validators found: `unchanged` where no page changed
+ * since the validators were given and none was added past them, so what the caller kept of the
+ * listing is what it lists; or every item it lists, read again, with the validators each page it
+ * read was answered with, the first page's first, for the next time it is asked.
+ */
+export type Relisted<T> =
+    'unchanged' | { readonly listed: Listed<T>; readonly validators: readonly Validators[] };
+
+/** One page a relisting read. */
+interface Paged<T> {
+    readonly items: readonly T[];
+    readonly validators: Validators;
+    readonly listed: number;
+    readonly end: Read<T>['end'];
+}
+
+/**
+ * The flow of a listing asked again by the validators each of its pages was answered with, as
+ * {@link Listing.relisted} makes it: that nothing changed, or every item, or nothing where the
+ * forge has no such repository or owner, or shows none to the token.
+ *
+ * Its pages are asked by their numbers, the first page asking only for a change since the first
+ * validators, and while a page answers that it did not change, the next is asked with its own.
+ * Past the last page the validators name, the next page is asked whatever it holds, as a page may
+ * have been added: where it lists nothing, nothing changed. At the first page that changed, or was
+ * added, the pages before it, which did not change, are asked again whatever they hold, as their
+ * items are needed, and every page after it the same way, until a page that is not full on GitHub
+ * and GitLab, or one that lists nothing on Forgejo, ends the listing. The most items and pages of
+ * the API's limits bound it as they bound any listing, and one stopped by them is not whole.
+ */
+export class Relisting<T> implements Flow<Relisted<T> | undefined> {
+    readonly #listing: Listing<T>;
+    readonly #known: readonly Validators[];
+    /** Each page read, by its number less one: none for a page that did not change, until it is asked again. */
+    #read: (Paged<T> | undefined)[] = [];
+    /** The page last asked for, by its number. */
+    #asking = 0;
+    /** The first page that changed, or was added, by its number, once one did. */
+    #changed: number | undefined;
+
+    /** @internal */
+    constructor(listing: Listing<T>, known: readonly Validators[]) {
+        this.#listing = listing;
+        this.#known = [...known];
+    }
+
+    start(): HttpRequest {
+        this.#read = [];
+        this.#changed = undefined;
+        return this.#ask(1);
+    }
+
+    /**
+     * @throws {ForgeError} where the forge refuses a page, answers one that is too long or not a
+     *   listing, or answers that a page asked whatever it holds did not change
+     */
+    answer(response: HttpResponse): Step<Relisted<T> | undefined> {
+        const number = this.#asking;
+        const known = this.#known.length;
+        const unchanging = this.#changed === undefined;
+        if (unchanging && number <= known && response.status === 304) {
+            this.#read.push(undefined);
+            if (number >= known && number >= this.#listing.limits().mostPages()) {
+                // The pages the limits read did not change, and none past them is read.
+                return { act: 'done', found: 'unchanged' };
+            }
+            return { act: 'send', request: this.#ask(number + 1) };
+        }
+        const page = this.#listing.read(response, false);
+        if (page === undefined) {
+            return { act: 'done', found: undefined };
+        }
+        if (unchanging && number > known && known > 0 && page.listed === 0) {
+            // Every page the validators name did not change, and none was added past them.
+            return { act: 'done', found: 'unchanged' };
+        }
+        const paged: Paged<T> = {
+            items: page.items,
+            validators: Validators.of(response),
+            listed: page.listed,
+            end: page.end,
+        };
+        if (number - 1 < this.#read.length) {
+            this.#read[number - 1] = paged;
+        } else {
+            this.#read.push(paged);
+        }
+        this.#changed ??= number;
+        // The pages before the one that changed did not, and are asked again for their items, the
+        // first first.
+        const unread = this.#read.slice(0, this.#changed).indexOf(undefined);
+        if (unread >= 0) {
+            return { act: 'send', request: this.#ask(unread + 1) };
+        }
+        this.#asking = this.#read.length;
+        return this.#onward();
+    }
+
+    /** What the flow finds, each request sent by `send`, as `run` of the http package finds it. */
+    run(send: Send): Promise<Relisted<T> | undefined> {
+        return run(this, send);
+    }
+
+    /**
+     * The request for the page numbered `number`, asked only for a change since its validators
+     * where no page has changed yet and the validators name it.
+     */
+    #ask(number: number): HttpRequest {
+        this.#asking = number;
+        const request = this.#listing.numbered(number);
+        const known = this.#changed === undefined ? this.#known[number - 1] : undefined;
+        return known === undefined ? request : known.asked(request);
+    }
+
+    /** The page after the changed one and those read past it, or what was found. */
+    #onward(): Step<Relisted<T> | undefined> {
+        const limits = this.#listing.limits();
+        const last = this.#read.at(-1);
+        const end: End | { readonly after: string } | undefined = last?.end;
+        const goesOn = end === 'paged' && last !== undefined && this.#listing.full(last.listed);
+        if (!goesOn) {
+            return this.#done(end !== 'cut');
+        }
+        const items = this.#read.reduce((sum, page) => sum + (page?.items.length ?? 0), 0);
+        if (items >= limits.mostItems() || this.#asking >= limits.mostPages()) {
+            return this.#done(false);
+        }
+        return { act: 'send', request: this.#ask(this.#asking + 1) };
+    }
+
+    /** Every page read, its items in order, whole where they are every item the listing lists. */
+    #done(whole: boolean): Step<Relisted<T> | undefined> {
+        const most = this.#listing.limits().mostItems();
+        const pages = this.#read.flatMap((page) => (page === undefined ? [] : [page]));
+        this.#read = [];
+        const items = pages.flatMap((page) => page.items);
+        const listed = new Listed(items.slice(0, most), whole && items.length <= most);
+        return { act: 'done', found: { listed, validators: pages.map((page) => page.validators) } };
+    }
+}

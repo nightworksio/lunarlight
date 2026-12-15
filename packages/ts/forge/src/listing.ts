@@ -15,6 +15,7 @@ import {
     nextPageOf,
     originOf,
     run,
+    type Validators,
 } from '@nightworksio/lunarlight-http';
 import { SecretText } from '@nightworksio/lunarlight-secret';
 
@@ -22,12 +23,13 @@ import type { Api } from './api.ts';
 import { checked } from './answer.ts';
 import type { Members } from './body.ts';
 import { ForgeError } from './error.ts';
-import type { Forge } from './forge.ts';
+import type { Forge, Limits } from './forge.ts';
 import type { Page, Weighed } from './account.ts';
 import { endpoint, graphqlRequest } from './graphql.ts';
 import { Moment } from './moment.ts';
 import type { OwnedRepository } from './owned.ts';
 import { Poll } from './poll.ts';
+import { Relisting } from './relisted.ts';
 
 /** What a listing found: its items, and whether they are all the forge lists. */
 export class Listed<T> {
@@ -255,6 +257,22 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
     }
 
     /**
+     * The same listing, asked again by `validators`, those each of its pages was answered with when
+     * it was last listed, the first page's first, as a relisting hands them back: a poll of a
+     * listing that is not by when each item last changed, which reads every page again only where
+     * one changed. Given none, it is listed whole as any listing is.
+     *
+     * @throws {ForgeError} `unsupported` where the listing is of a GraphQL connection, which is
+     *   asked by `POST` and carries no validators
+     */
+    relisted(validators: readonly Validators[]): Relisting<T> {
+        if (this.ofGraph()) {
+            throw new ForgeError('unsupported');
+        }
+        return new Relisting(this.#with(this.#first), validators);
+    }
+
+    /**
      * The same listing, of the issues changed at `moment` or since alone: GitHub's and Forgejo's
      * `since`, GitLab's `updated_after`, each of which lists an issue changed at the moment itself.
      *
@@ -455,6 +473,51 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
     }
 
     /**
+     * Whether a page that lists `listed` items in all may have a page after it, where no `Link`
+     * says: on GitHub and GitLab a full page, and on Forgejo any page that lists anything, as
+     * Forgejo lists no more than its operator allows, which may be fewer than were asked for.
+     *
+     * @internal
+     */
+    full(listed: number): boolean {
+        return this.#api.forge() === 'forgejo' ? listed > 0 : listed >= this.pageSize();
+    }
+
+    /**
+     * Whether the listing is of a GraphQL connection, which is asked by the cursor each page ends at
+     * and has no numbered pages.
+     *
+     * @internal
+     */
+    ofGraph(): boolean {
+        return typeof this.#read !== 'function';
+    }
+
+    /**
+     * The request for the page numbered `number`, the first where it is one, asked by its number as
+     * a page with no `Link` is, and the listing held at that page: what the page's answer is read
+     * as, as {@link Listing.read} reads it, a first page not there finding nothing.
+     *
+     * @internal
+     */
+    numbered(number: number): HttpRequest {
+        this.#pages = number;
+        this.#url = SecretText.of(
+            number <= 1 ? this.#first : `${this.#first}&page=${String(number)}`,
+        );
+        return this.#request(this.#url, undefined);
+    }
+
+    /**
+     * The limits the listing is read within.
+     *
+     * @internal
+     */
+    limits(): Limits {
+        return this.#api.readWithin();
+    }
+
+    /**
      * The page after the one `response` answered, which listed `listed` items in all: none after a
      * page that listed none, and one `unfollowed` where it is outside the API and the limits stop
      * there.
@@ -482,9 +545,8 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
             const url = named.expose();
             return this.#below(url) ? named : outside(originOf(url));
         }
-        const full = this.#api.forge() === 'forgejo' || listed >= this.pageSize();
         // The links were read whole to find no next page among them.
-        return linksOf(response).length === 0 && full
+        return linksOf(response).length === 0 && this.full(listed)
             ? SecretText.of(`${this.#first}&page=${String(this.#pages + 1)}`)
             : undefined;
     }
