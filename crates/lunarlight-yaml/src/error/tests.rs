@@ -48,6 +48,21 @@ fn each_kind_has_a_name_and_a_message() {
             "too_long",
             "the values say more than 7 bytes once the aliases are expanded",
         ),
+        (
+            Kind::TooLarge { limit: 1 },
+            "too_large",
+            "the text is longer than 1 byte",
+        ),
+        (
+            Kind::TooMany { limit: 1 },
+            "too_many",
+            "the text holds more than 1 value once its aliases are expanded",
+        ),
+        (
+            Kind::TooLong { limit: 1 },
+            "too_long",
+            "the values say more than 1 byte once the aliases are expanded",
+        ),
     ];
     for (kind, name, message) in kinds {
         assert_eq!(kind.name(), name);

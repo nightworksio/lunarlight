@@ -121,15 +121,22 @@ impl fmt::Display for Kind {
             Self::DuplicateKey => f.write_str("a mapping has a key twice"),
             Self::Alias => f.write_str("an alias names the value it is inside"),
             Self::Overflow => f.write_str("an integer is larger than 64 bits hold"),
+            Self::TooLarge { limit: 1 } => f.write_str("the text is longer than 1 byte"),
             Self::TooLarge { limit } => write!(f, "the text is longer than {limit} bytes"),
             Self::TooDeep { limit } => write!(
                 f,
                 "the text nests deeper than {limit} once its aliases are expanded"
             ),
+            Self::TooMany { limit: 1 } => {
+                f.write_str("the text holds more than 1 value once its aliases are expanded")
+            }
             Self::TooMany { limit } => write!(
                 f,
                 "the text holds more than {limit} values once its aliases are expanded"
             ),
+            Self::TooLong { limit: 1 } => {
+                f.write_str("the values say more than 1 byte once the aliases are expanded")
+            }
             Self::TooLong { limit } => write!(
                 f,
                 "the values say more than {limit} bytes once the aliases are expanded"
