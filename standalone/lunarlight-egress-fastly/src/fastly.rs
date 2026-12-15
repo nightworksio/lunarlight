@@ -32,8 +32,8 @@ pub struct FastlyHttp {
 
 /// A client that sends what `policy` allows, as far as Fastly can keep it.
 ///
-/// `Policy::STANDARD.names_unchecked()` is the one for URLs that anybody else
-/// may choose. A name that leads inward is not caught under it.
+/// `Policy::STANDARD.outward(Outward::NamesUnchecked)` is the one for URLs
+/// that anybody else may choose. A name that leads inward is not caught under it.
 ///
 /// # Errors
 ///

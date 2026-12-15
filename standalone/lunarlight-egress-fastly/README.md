@@ -21,7 +21,7 @@ So:
 
 - **A name that leads inward is not caught.** Only the host a URL spells is
   judged, and a policy has to say that this is enough, with
-  `names_unchecked`.
+  `Outward::NamesUnchecked`.
 - A policy with pins, further roots, an identity or a proxy is refused,
   and so is a request held to addresses.
 - The time a request may take is kept by Fastly up to the head of the
