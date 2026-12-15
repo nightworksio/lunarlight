@@ -181,7 +181,9 @@ pub enum Piece {
 impl fmt::Debug for Piece {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::Text(text) if text.len() == 1 => formatter.write_str("Text(1 byte)"),
             Self::Text(text) => write!(formatter, "Text({} bytes)", text.len()),
+            Self::Bytes(bytes) if bytes.len() == 1 => formatter.write_str("Bytes(1 byte)"),
             Self::Bytes(bytes) => write!(formatter, "Bytes({} bytes)", bytes.len()),
             Self::Expression(at) => formatter.debug_tuple("Expression").field(at).finish(),
         }
@@ -269,5 +271,10 @@ mod tests {
         let written = format!("{:?}", text(pieces));
         assert!(!written.contains("hunter"), "{written}");
         assert!(written.contains("Text(7 bytes), Bytes(7 bytes), Expression(Location {"));
+        let one = format!(
+            "{:?}",
+            text(vec![Piece::Text("a".to_owned()), Piece::Bytes(vec![0xff])])
+        );
+        assert!(one.contains("Text(1 byte), Bytes(1 byte)"), "{one}");
     }
 }
