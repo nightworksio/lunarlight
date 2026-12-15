@@ -1,0 +1,50 @@
+{
+  "component": "forge",
+  "case": "flow/github-graphql-query-answered",
+  "input": {
+    "forge": "github",
+    "call": {
+      "graphql": {
+        "query": "query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { id isArchived } }",
+        "variables": {
+          "owner": "acme",
+          "name": "app"
+        }
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"data\": {\"repository\": {\"id\": \"R_1\", \"isArchived\": false}}}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "data": {
+          "repository": {
+            "id": "R_1",
+            "isArchived": false
+          }
+        },
+        "errors": [],
+        "rate_limit": null
+      },
+      "asked": [
+        {
+          "method": "POST",
+          "url": "https://api.github.com/graphql",
+          "body": {
+            "query": "query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { id isArchived } }",
+            "variables": {
+              "owner": "acme",
+              "name": "app"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

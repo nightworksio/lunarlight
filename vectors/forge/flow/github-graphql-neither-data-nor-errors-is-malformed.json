@@ -1,0 +1,23 @@
+{
+  "component": "forge",
+  "case": "flow/github-graphql-neither-data-nor-errors-is-malformed",
+  "input": {
+    "forge": "github",
+    "call": {
+      "graphql": {
+        "query": "{ a }",
+        "variables": {}
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"data\": null}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

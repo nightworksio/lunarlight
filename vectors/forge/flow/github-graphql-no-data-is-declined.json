@@ -1,0 +1,23 @@
+{
+  "component": "forge",
+  "case": "flow/github-graphql-no-data-is-declined",
+  "input": {
+    "forge": "github",
+    "call": {
+      "graphql": {
+        "query": "{ nope }",
+        "variables": {}
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"errors\": [{\"message\": \"Field 'nope' doesn't exist on type 'Query'\", \"extensions\": {\"code\": \"undefinedField\"}}]}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "declined"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "component": "forge",
+  "case": "flow/github-graphql-at-another-origin-is-refused",
+  "input": {
+    "forge": "github",
+    "call": {
+      "graphql": {
+        "query": "{ a }",
+        "variables": {},
+        "at": "https://evil.example/graphql"
+      }
+    },
+    "answers": []
+  },
+  "expect": {
+    "error": "bad_url"
+  }
+}

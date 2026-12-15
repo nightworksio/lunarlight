@@ -1,0 +1,32 @@
+{
+  "component": "forge",
+  "case": "flow/github-graphql-no-data-and-no-request-left-is-rate-limited",
+  "input": {
+    "forge": "github",
+    "call": {
+      "graphql": {
+        "query": "{ a }",
+        "variables": {}
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [
+          [
+            "X-RateLimit-Remaining",
+            "0"
+          ],
+          [
+            "X-RateLimit-Reset",
+            "1767225600"
+          ]
+        ],
+        "body": "{\"errors\": [{\"message\": \"try later\"}]}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "rate_limited"
+  }
+}

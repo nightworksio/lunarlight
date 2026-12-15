@@ -1,0 +1,23 @@
+{
+  "component": "forge",
+  "case": "flow/github-graphql-a-key-twice-is-malformed",
+  "input": {
+    "forge": "github",
+    "call": {
+      "graphql": {
+        "query": "{ a }",
+        "variables": {}
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"data\": {\"a\": 1, \"a\": 2}}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

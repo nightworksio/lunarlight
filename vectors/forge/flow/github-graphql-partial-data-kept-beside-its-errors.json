@@ -1,0 +1,61 @@
+{
+  "component": "forge",
+  "case": "flow/github-graphql-partial-data-kept-beside-its-errors",
+  "input": {
+    "forge": "github",
+    "call": {
+      "graphql": {
+        "query": "{ a: repository(owner: \"acme\", name: \"app\") { id } b: repository(owner: \"acme\", name: \"gone\") { id } }",
+        "variables": {}
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"data\": {\"a\": {\"id\": \"R_1\"}, \"b\": null}, \"errors\": [{\"type\": \"NOT_FOUND\", \"path\": [\"b\"], \"locations\": [{\"line\": 1, \"column\": 50}], \"message\": \"Could not resolve to a Repository with the name 'acme/gone'.\"}, {\"message\": {\"detail\": \"odd\"}, \"extensions\": {\"code\": \"ODD\"}, \"path\": [\"a\", \"items\", 2]}]}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "data": {
+          "a": {
+            "id": "R_1"
+          },
+          "b": null
+        },
+        "errors": [
+          {
+            "message": "Could not resolve to a Repository with the name 'acme/gone'.",
+            "kind": "NOT_FOUND",
+            "path": [
+              "b"
+            ]
+          },
+          {
+            "message": "{\"detail\":\"odd\"}",
+            "kind": "ODD",
+            "path": [
+              "a",
+              "items",
+              2
+            ]
+          }
+        ],
+        "rate_limit": null
+      },
+      "asked": [
+        {
+          "method": "POST",
+          "url": "https://api.github.com/graphql",
+          "body": {
+            "query": "{ a: repository(owner: \"acme\", name: \"app\") { id } b: repository(owner: \"acme\", name: \"gone\") { id } }",
+            "variables": {}
+          }
+        }
+      ]
+    }
+  }
+}

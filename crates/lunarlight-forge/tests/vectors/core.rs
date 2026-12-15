@@ -28,11 +28,22 @@
 //!   What it finds is written `{ "found", "whole", "total" }`, as in
 //!   `pages/…` with how many the forge said the listing holds, or `null`
 //!   where it did not say.
+//! - `graphql` `{ "query", "variables", "mutation", "at" }`: the query a
+//!   caller writes, with its variables, a mutation where `mutation` is
+//!   `true`, asked of the GraphQL API at `at` where it is given, as
+//!   `Api::graphql_at` puts it. What it finds is written `{ "data",
+//!   "errors", "rate_limit" }`, `data` as it was answered, or `null`; each
+//!   error `{ "message", "kind", "path" }`, `null` where it has none, and
+//!   its path of names and indexes; and the rate limit `{ "limit",
+//!   "remaining", "used", "reset", "cost" }`, `reset` as RFC 3339 writes
+//!   it, or `null` where the query did not ask it.
 
 use lunarlight_forge::{
-    Commit, Dated, Dating, Error, Forge, Issue, Listed, Milestone, PullRequest, Release, Relisted,
-    Relisting, Repository, Tag, Validators, Which, api_of, forge_of, is_server,
+    Answered, Commit, Dated, Dating, Error, Forge, GraphError, Issue, Listed, Milestone, PathPart,
+    PullRequest, Release, Relisted, Relisting, Repository, Tag, Validators, Which, api_of,
+    forge_of, is_server,
 };
+use lunarlight_secret::withheld::Quoted;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value as Json, json};
@@ -64,9 +75,10 @@ pub(crate) fn flow(
     value: &Json,
 ) -> Option<Result<Made, Error>> {
     Some(match name {
-        "relisted" => relist(repository, read(value)),
+        "relisted" => relist(repository, &read(value)),
         "dated" => date(repository, value),
-        "counted" => count(repository, read(value)),
+        "counted" => Ok(count(repository, &read(value))),
+        "graphql" => query(repository, &read(value)),
         _ => return None,
     })
 }
@@ -77,7 +89,7 @@ fn read<T: DeserializeOwned>(value: &Json) -> T {
 }
 
 /// The listing `asked` names, asked again by its validators.
-fn relist(repository: &Repository, asked: Relist) -> Result<Made, Error> {
+fn relist(repository: &Repository, asked: &Relist) -> Result<Made, Error> {
     let validators: Vec<Validators> = asked
         .validators
         .iter()
@@ -151,8 +163,8 @@ struct Count {
 }
 
 /// The listing `asked` names, with how many the forge says it holds.
-fn count(repository: &Repository, asked: Count) -> Result<Made, Error> {
-    Ok(match asked.of.as_str() {
+fn count(repository: &Repository, asked: &Count) -> Made {
+    match asked.of.as_str() {
         "issues" => counted(repository.issues(Which::All), |i: &Issue| json!(i.number())),
         "pulls" => counted(repository.pulls(Which::All), |p: &PullRequest| {
             json!(p.number())
@@ -163,7 +175,7 @@ fn count(repository: &Repository, asked: Count) -> Result<Made, Error> {
             json!(m.number())
         }),
         other => panic!("no listing is counted as {other}"),
-    })
+    }
 }
 
 /// A listing, what it finds written as a `counted` call writes it, each
@@ -200,6 +212,59 @@ pub(crate) fn relisted<T: 'static>(
                 .map(|given| json!({ "etag": given.etag(), "last_modified": given.last_modified() }))
                 .collect::<Vec<_>>(),
         }),
+    })
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Asked {
+    query: String,
+    variables: Json,
+    #[serde(default)]
+    mutation: bool,
+    at: Option<String>,
+}
+
+/// The query `asked` names, asked of the repository's forge.
+fn query(repository: &Repository, asked: &Asked) -> Result<Made, Error> {
+    let mut api = repository.api().clone();
+    if let Some(at) = &asked.at {
+        api = api.graphql_at(at)?;
+    }
+    let querying = if asked.mutation {
+        api.graphql_mutation(&asked.query, &asked.variables)
+    } else {
+        api.graphql(&asked.query, &asked.variables)
+    };
+    Ok(made(querying, |answered: &Answered| {
+        let errors: Vec<Json> = answered.errors().iter().map(graph_error).collect();
+        let rate_limit = answered.rate_limit().map(|limit| {
+            json!({
+                "limit": limit.limit(),
+                "remaining": limit.remaining(),
+                "used": limit.used(),
+                "reset": limit.reset().to_string(),
+                "cost": limit.cost(),
+            })
+        });
+        json!({ "data": answered.data(), "errors": errors, "rate_limit": rate_limit })
+    }))
+}
+
+/// An error a GraphQL answer lists, as a `graphql` call writes it.
+fn graph_error(error: &GraphError) -> Json {
+    let path: Vec<Json> = error
+        .path()
+        .iter()
+        .map(|part| match part {
+            PathPart::Field(name) => json!(name),
+            PathPart::Index(index) => json!(index),
+        })
+        .collect();
+    json!({
+        "message": error.message().map(Quoted::as_str),
+        "kind": error.kind(),
+        "path": path,
     })
 }
 

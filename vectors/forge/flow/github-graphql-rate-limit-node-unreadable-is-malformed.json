@@ -1,0 +1,23 @@
+{
+  "component": "forge",
+  "case": "flow/github-graphql-rate-limit-node-unreadable-is-malformed",
+  "input": {
+    "forge": "github",
+    "call": {
+      "graphql": {
+        "query": "{ viewer { login } rateLimit { limit remaining used resetAt cost } }",
+        "variables": {}
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"data\": {\"rateLimit\": {\"limit\": 5000, \"remaining\": 4999, \"resetAt\": \"soon\"}}}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

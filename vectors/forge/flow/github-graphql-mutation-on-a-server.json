@@ -1,0 +1,49 @@
+{
+  "component": "forge",
+  "case": "flow/github-graphql-mutation-on-a-server",
+  "input": {
+    "forge": "github",
+    "api": "https://ghes.example/api/v3",
+    "call": {
+      "graphql": {
+        "query": "mutation($id: ID!) { enablePullRequestAutoMerge(input: {pullRequestId: $id}) { clientMutationId } }",
+        "variables": {
+          "id": "PR_1"
+        },
+        "mutation": true
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"data\": {\"enablePullRequestAutoMerge\": {\"clientMutationId\": null}}}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "data": {
+          "enablePullRequestAutoMerge": {
+            "clientMutationId": null
+          }
+        },
+        "errors": [],
+        "rate_limit": null
+      },
+      "asked": [
+        {
+          "method": "POST",
+          "url": "https://ghes.example/api/graphql",
+          "body": {
+            "query": "mutation($id: ID!) { enablePullRequestAutoMerge(input: {pullRequestId: $id}) { clientMutationId } }",
+            "variables": {
+              "id": "PR_1"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

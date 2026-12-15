@@ -1,0 +1,23 @@
+{
+  "component": "forge",
+  "case": "flow/github-graphql-rate-limited-beside-its-data",
+  "input": {
+    "forge": "github",
+    "call": {
+      "graphql": {
+        "query": "{ a }",
+        "variables": {}
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"data\": {\"a\": 1}, \"errors\": [{\"type\": \"RATE_LIMITED\", \"message\": \"API rate limit exceeded\"}]}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "rate_limited"
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "component": "forge",
+  "case": "flow/gitlab-graphql-query-answered",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "graphql": {
+        "query": "query($path: ID!) { project(fullPath: $path) { id } }",
+        "variables": {
+          "path": "acme/app"
+        }
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"data\": {\"project\": {\"id\": \"gid://gitlab/Project/7\"}}}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "data": {
+          "project": {
+            "id": "gid://gitlab/Project/7"
+          }
+        },
+        "errors": [],
+        "rate_limit": null
+      },
+      "asked": [
+        {
+          "method": "POST",
+          "url": "https://gitlab.com/api/graphql",
+          "body": {
+            "query": "query($path: ID!) { project(fullPath: $path) { id } }",
+            "variables": {
+              "path": "acme/app"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

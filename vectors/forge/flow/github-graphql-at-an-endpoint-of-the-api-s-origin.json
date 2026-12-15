@@ -1,0 +1,43 @@
+{
+  "component": "forge",
+  "case": "flow/github-graphql-at-an-endpoint-of-the-api-s-origin",
+  "input": {
+    "forge": "github",
+    "api": "https://ghes.example/api/v3",
+    "call": {
+      "graphql": {
+        "query": "{ a }",
+        "variables": {},
+        "at": "https://ghes.example/graphql-proxy"
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"data\": {\"a\": 1}}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "data": {
+          "a": 1
+        },
+        "errors": [],
+        "rate_limit": null
+      },
+      "asked": [
+        {
+          "method": "POST",
+          "url": "https://ghes.example/graphql-proxy",
+          "body": {
+            "query": "{ a }",
+            "variables": {}
+          }
+        }
+      ]
+    }
+  }
+}
