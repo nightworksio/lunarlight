@@ -8,6 +8,7 @@ import { codes } from '@nightworksio/lunarlight-problem';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 import { expect, test } from 'vitest';
 
+import { tables } from '../../tools/files.ts';
 import {
     Asking,
     CIS,
@@ -106,6 +107,31 @@ test('an answer whose token is empty or no text holds no token', () => {
         }
         expect((thrown as IdTokenError).kind, body).toBe('unanswered');
     }
+});
+
+test('an answer too long names the limit that held, or the request asked where it names none', () => {
+    const refused = (mostBytes?: number): IdTokenError => {
+        try {
+            asked().read({
+                status: 200,
+                headers: [],
+                body: null,
+                ...(mostBytes === undefined ? {} : { mostBytes }),
+            });
+        } catch (error) {
+            return error as IdTokenError;
+        }
+        throw new Error('read');
+    };
+    expect(refused(1)).toMatchObject({
+        kind: 'too_long',
+        mostBytes: 1,
+        message: 'GitHub Actions answered the request for an ID token with more than 1 bytes',
+    });
+    expect(refused().mostBytes).toBeUndefined();
+    expect(refused().message).toBe(
+        `GitHub Actions answered the request for an ID token with more than ${String(tables('ci')['MOST_ID_TOKEN_ANSWER_BYTES'])} bytes`,
+    );
 });
 
 test('a refusal that said nothing is said without a colon', () => {

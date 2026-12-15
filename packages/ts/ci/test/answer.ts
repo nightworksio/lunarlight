@@ -30,7 +30,9 @@ export function answer(input: Fields): unknown {
     }
     return {
         request: shown,
-        token: found.read(response(fields(read['answer'], ['status', 'headers', 'body']))).expose(),
+        token: found
+            .read(response(fields(read['answer'], ['status', 'headers', 'body', 'most_bytes'])))
+            .expose(),
     };
 }
 
@@ -67,5 +69,14 @@ function response(answer: Fields): HttpResponse {
         return [text(name), text(value)] as const;
     });
     const body = answer['body'];
-    return { status: answer['status'] as number, headers, body: body === null ? null : text(body) };
+    const status = answer['status'] as number;
+    return body === null
+        ? { status, headers, body: null, mostBytes: answer['most_bytes'] as number }
+        : { status, headers, body: text(body) };
+}
+
+/** The places a refusal names beside its kind: the most bytes read of an answer too long. */
+export function places(error: unknown): Readonly<Record<string, unknown>> {
+    const { mostBytes } = error as { readonly mostBytes?: number };
+    return mostBytes === undefined ? {} : { most_bytes: mostBytes };
 }

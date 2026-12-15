@@ -62,15 +62,21 @@ export class IdTokenError extends Error implements Explain {
     readonly status: number | undefined;
     /** What the CI said of a refusal, with every credential withheld. */
     readonly said: string | undefined;
+    /**
+     * The most bytes of an answer too long that were read, where the answer named them: the limit
+     * that held, which may be less than the request asked for where a policy reads less.
+     */
+    readonly mostBytes: number | undefined;
 
     /** @internal */
     constructor(kind: IdTokenKind, ci?: Ci, cause?: CallError | HttpError) {
         const call = cause !== undefined && 'status' in cause ? cause : undefined;
-        super(says(kind, ci, call?.status, call?.said, cause), { cause });
+        super(says(kind, ci, call, cause), { cause });
         this.kind = kind;
         this.ci = ci;
         this.status = call?.status;
         this.said = call?.said;
+        this.mostBytes = call?.mostBytes;
     }
 
     explain(code: Code): Problem {
@@ -108,14 +114,18 @@ function todo(kind: IdTokenKind): string {
     }
 }
 
-/** What went wrong, as the Rust crate's `Display` writes it. */
+/**
+ * What went wrong, as the Rust crate's `Display` writes it: an answer too long names the limit that
+ * held, or the request's own where the answer names none.
+ */
 function says(
     kind: IdTokenKind,
     ci: Ci | undefined,
-    status: number | undefined,
-    said: string | undefined,
+    call: CallError | undefined,
     cause: Error | undefined,
 ): string {
+    const status = call?.status;
+    const said = call?.said;
     const named = ci === undefined ? 'the CI' : title(ci);
     const azure = ci === 'azure_pipelines';
     switch (kind) {
@@ -148,7 +158,7 @@ function says(
             return refused;
         }
         case 'too_long':
-            return `${named} answered the request for an ID token with more than ${MOST_ID_TOKEN_ANSWER_BYTES} bytes`;
+            return `${named} answered the request for an ID token with more than ${call?.mostBytes ?? MOST_ID_TOKEN_ANSWER_BYTES} bytes`;
         case 'unanswered':
             return `${named} answered the request for an ID token with no token`;
         case 'unreadable':
