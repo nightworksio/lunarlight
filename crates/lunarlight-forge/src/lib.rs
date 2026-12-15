@@ -280,6 +280,7 @@ pub use namespace::NamespaceKind;
 pub use owned::{OwnedRepository, Visibility};
 pub use owner::{Owner, OwnerKind};
 pub use package::Package;
+pub use permission::{AccessLevel, GITLAB_ACCESS_LEVELS, Permission, TokenInfo};
 pub use poll::{Every, Judged, Poll, Pollable};
 pub use pull::{NewPull, PullRequest};
 pub use queue::{QueueEntry, QueueState, Queueing};
