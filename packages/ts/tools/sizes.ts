@@ -281,10 +281,11 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // machine with its reader and classes, the model of types and its comparison. JSON, the pointer
     // and the reference's resolution are `json`'s and `http`'s.
     schema: 13_600,
-    // The formats asserted where a caller asks: IDNA2008's tables, near 12,600 of it, Punycode,
-    // the grammars of dates, mailboxes, references and templates, and the pattern machine again
-    // for `regex`; the addresses are `ip`'s.
-    'schema/formats': 21_800,
+    // The formats asserted where a caller asks: IDNA's tables, near 14,100 of it, as `idna` writes
+    // them for every character a label may hold under IDNA2008 or once UTS #46 has mapped it,
+    // Punycode, the grammars of dates, mailboxes, references and templates, and the pattern machine
+    // again for `regex`; the addresses are `ip`'s.
+    'schema/formats': 22_600,
     // With the withholder, which takes credentials and JWTs out of another service's words, the
     // JWT by the one rule the crate writes, and cuts an excerpt of them once they are withheld, and
     // known secrets taken out of a text, the longest first; its count is held to be one by `bytes`.
