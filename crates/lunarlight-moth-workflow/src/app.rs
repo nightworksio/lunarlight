@@ -2,7 +2,7 @@
 //! store by a scheduled job where the host has no workflows of its own.
 
 use lunarlight_clock::Clock;
-use lunarlight_moth::{App, JobError};
+use lunarlight_moth::{App, Hold, JobError};
 use lunarlight_rand::Random;
 use lunarlight_schedule::Schedule;
 use lunarlight_store::Kv;
@@ -91,7 +91,7 @@ pub trait AppWorkflows: Sized {
     fn workflows(&self) -> Option<&Workflows>;
 }
 
-impl<A: Send + Sync + 'static> AppWorkflows for App<A> {
+impl<A: Send + Sync + 'static, Holding: Hold> AppWorkflows for App<A, Holding> {
     fn keep_workflows(self, workflows: Workflows) -> Self {
         self.extend(workflows)
     }
