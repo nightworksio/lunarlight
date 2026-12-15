@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-token-self-expiring-on-a-day-no-month-has",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "token_self": {}
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"name\": \"ci\", \"scopes\": [], \"expires_at\": \"2027-02-30\"}"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}
