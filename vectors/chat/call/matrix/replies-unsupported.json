@@ -1,0 +1,18 @@
+{
+  "component": "chat",
+  "case": "call/matrix/replies-unsupported",
+  "input": {
+    "call": "replies",
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example"
+    },
+    "account": "@bot:matrix.example",
+    "message": "$root:matrix.example"
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

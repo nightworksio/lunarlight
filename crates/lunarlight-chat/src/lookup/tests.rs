@@ -285,3 +285,104 @@ fn a_message_is_gone_as_each_vendor_says_it_is() {
         Kind::BadId
     );
 }
+
+#[test]
+fn a_thread_s_replies_are_asked_for_page_by_page() {
+    let cursor = Cursor::new("a b");
+    for (target, posted, urls) in [
+        (
+            slack(),
+            message(Vendor::Slack, "1.2"),
+            [
+                "https://slack.com/api/conversations.replies?channel=C0123&ts=1.2&limit=100&include_all_metadata=true",
+                "https://slack.com/api/conversations.replies?channel=C0123&ts=1.2&limit=100&include_all_metadata=true&cursor=a%20b",
+            ],
+        ),
+        (
+            discord(),
+            message(Vendor::Discord, "30"),
+            [
+                "https://discord.com/api/v10/channels/30/messages?limit=100",
+                "https://discord.com/api/v10/channels/30/messages?limit=100&before=a%20b",
+            ],
+        ),
+    ] {
+        let account = account(target.vendor(), "B1");
+        for (cursor, url) in [None, Some(&cursor)].into_iter().zip(urls) {
+            let request = target.replies(&account, &posted, cursor).unwrap();
+            assert_eq!(request.url.expose().as_str(), url);
+            assert_eq!(request.most, Some(MOST_PAGE_BYTES));
+        }
+    }
+    for (target, id) in [(matrix(), "$e:m.example"), (mastodon(), "109")] {
+        let vendor = target.vendor();
+        assert_eq!(
+            target
+                .replies(&account(vendor, "a"), &message(vendor, id), None)
+                .unwrap_err()
+                .reason(),
+            Kind::Unsupported
+        );
+        assert_eq!(
+            target
+                .read_replies(
+                    &account(vendor, "a"),
+                    &message(vendor, id),
+                    &response(200, &[], "[]")
+                )
+                .unwrap_err()
+                .reason(),
+            Kind::Unsupported
+        );
+    }
+}
+
+#[test]
+fn a_thread_s_replies_leave_its_first_message_out_and_reply_to_it() {
+    let page = slack()
+        .read_replies(
+            &account(Vendor::Slack, "B1"),
+            &message(Vendor::Slack, "1.2"),
+            &response(
+                200,
+                &[],
+                r#"{"ok":true,"messages":[{"bot_id":"B1","ts":"1.2","thread_ts":"1.2"},{"bot_id":"B1","ts":"1.3","thread_ts":"1.2"},{"bot_id":"B2","ts":"1.4","thread_ts":"1.2"}],"response_metadata":{"next_cursor":"n"}}"#,
+            ),
+        )
+        .unwrap();
+    let read: Vec<_> = page
+        .found()
+        .iter()
+        .map(|found| (found.posted().id(), found.replies_to()))
+        .collect();
+    assert_eq!(read, [(Some("1.3"), Some("1.2"))]);
+    assert_eq!(page.next().map(Cursor::as_str), Some("n"));
+    let full: Vec<String> = (0..100)
+        .map(|n| format!(r#"{{"id":"{}","author":{{"id":"9"}}}}"#, 200 - n))
+        .collect();
+    let page = discord()
+        .read_replies(
+            &account(Vendor::Discord, "9"),
+            &message(Vendor::Discord, "200"),
+            &response(200, &[], format!("[{}]", full.join(","))),
+        )
+        .unwrap();
+    assert_eq!(page.found().len(), 99);
+    assert!(
+        page.found()
+            .iter()
+            .all(|found| found.replies_to() == Some("200"))
+    );
+    assert_eq!(page.next().map(Cursor::as_str), Some("101"));
+    assert_eq!(
+        discord()
+            .read_replies(
+                &account(Vendor::Discord, "9"),
+                &message(Vendor::Discord, "200"),
+                &response(200, &[], "{}"),
+            )
+            .unwrap_err()
+            .reason(),
+        Kind::Refused
+    );
+}

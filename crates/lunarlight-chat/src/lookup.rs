@@ -6,7 +6,8 @@
 //! someone where to read a post links to the message itself. An
 //! application that kept a message's id and wants to know whether it is
 //! still there, and what it carries, reads it back by that id, with no
-//! page of history to search.
+//! page of history to search, and reads the replies posted in its thread,
+//! which a Slack channel's history leaves out.
 
 use lunarlight_http::status::NOT_FOUND;
 use lunarlight_http::{Request, Response};
@@ -15,7 +16,9 @@ use lunarlight_json::Value;
 use crate::act::segment;
 use crate::answer::{MOST_ANSWER_BYTES, Posted, member, object};
 use crate::error::{Error, Kind};
-use crate::history::{Account, Found, MOST_PAGE_BYTES, at};
+use crate::history::{
+    Account, Cursor, Found, MOST_PAGE_BYTES, PAGE_MESSAGES, Page, at, oldest, slack_next,
+};
 use crate::post::web;
 use crate::request::room_url;
 use crate::target::{Target, Way};
@@ -173,6 +176,101 @@ impl Target {
             };
             Some(found.filter(|found| found.posted().id() == Some(id)))
         })
+    }
+
+    /// The request for a page of the replies in the thread of `message`,
+    /// one `account` posted, oldest first: the first page, or the one
+    /// `cursor` names. Each reads at most [`MOST_PAGE_BYTES`].
+    ///
+    /// Slack's `conversations.replies` of the message's timestamp, with
+    /// each reply's metadata
+    /// (<https://docs.slack.dev/reference/methods/conversations.replies/>);
+    /// Discord's messages of the thread opened from the message, whose id
+    /// is the message's, a forum post's among them
+    /// (<https://discord.com/developers/docs/resources/channel#start-thread-from-message>),
+    /// newest first, before the oldest of the page before.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Unsupported`] for a target that reads no history, as
+    /// [`whoami`](Self::whoami) says, and for Matrix and Mastodon, whose
+    /// replies [`history`](Self::history) finds with the rest;
+    /// [`Kind::BadId`] where `account` or `message` is another vendor's,
+    /// or `message` has no id.
+    pub fn replies(
+        &self,
+        account: &Account,
+        message: &Posted,
+        cursor: Option<&Cursor>,
+    ) -> Result<Request, Error> {
+        self.reading_back(account)?;
+        let id = self.aimed(message)?;
+        let after = |name: &str| {
+            cursor
+                .map(|cursor| format!("&{name}={}", segment(cursor.as_str())))
+                .unwrap_or_default()
+        };
+        let url = match (&self.way, self.vendor) {
+            (Way::Api { base, place, .. }, Vendor::Slack) => format!(
+                "{base}/conversations.replies?channel={}&ts={}&limit={PAGE_MESSAGES}&include_all_metadata=true{}{}",
+                segment(place),
+                segment(id),
+                after("cursor"),
+                self.team_query('&'),
+            ),
+            (Way::Api { base, .. }, Vendor::Discord) => format!(
+                "{base}/channels/{id}/messages?limit={PAGE_MESSAGES}{}",
+                after("before")
+            ),
+            _ => return Err(Error::of(Kind::Unsupported, self.vendor)),
+        };
+        Ok(self.reading(url, MOST_PAGE_BYTES))
+    }
+
+    /// What `response`, the answer to the request
+    /// [`replies`](Self::replies) wrote for `message`, holds: the replies
+    /// `account` posted in the message's thread, each replying to it, and
+    /// where the next page begins. The message itself is left out.
+    ///
+    /// Slack names the next page by its cursor; Discord's begins before
+    /// the oldest message of a page that is full.
+    ///
+    /// # Errors
+    ///
+    /// As [`read_history`](Self::read_history), and as
+    /// [`replies`](Self::replies).
+    pub fn read_replies(
+        &self,
+        account: &Account,
+        message: &Posted,
+        response: &Response,
+    ) -> Result<Page, Error> {
+        self.reading_back(account)?;
+        let root = self.aimed(message)?;
+        let replying =
+            |found: Found| (found.posted().id() != Some(root)).then(|| found.replying_to(root));
+        match self.vendor {
+            Vendor::Slack => self.listing(response, |page| {
+                let found = self
+                    .listed(account, at(page, "messages")?)
+                    .into_iter()
+                    .filter_map(replying)
+                    .collect();
+                Some(Page::of(found, slack_next(page)))
+            }),
+            Vendor::Discord => self.listing(response, |page| {
+                if !matches!(page.value(), Value::Array(_)) {
+                    return None;
+                }
+                let found = self
+                    .listed(account, *page)
+                    .into_iter()
+                    .filter_map(replying)
+                    .collect();
+                Some(Page::of(found, oldest(page, PAGE_MESSAGES, self.vendor)))
+            }),
+            _ => Err(Error::of(Kind::Unsupported, self.vendor)),
+        }
     }
 
     /// Whether `refused` says the message asked for is not there, as the

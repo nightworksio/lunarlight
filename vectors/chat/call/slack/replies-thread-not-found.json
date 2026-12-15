@@ -1,0 +1,22 @@
+{
+  "component": "chat",
+  "case": "call/slack/replies-thread-not-found",
+  "input": {
+    "call": "replies",
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123456789"
+    },
+    "account": "B0123ABCD",
+    "message": "1512085950.000216",
+    "status": 200,
+    "headers": [],
+    "body": "{\"ok\":false,\"error\":\"thread_not_found\"}"
+  },
+  "expect": {
+    "error": "refused",
+    "status": 200,
+    "code": "thread_not_found"
+  }
+}

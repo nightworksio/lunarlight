@@ -19,6 +19,12 @@
 //!   "account", "message", "status", "headers", "body" }`, its answer,
 //!   and `expect` `{ "ok": { "found" } }`, the message as a `history/`
 //!   case finds one, or `null` where it is gone or another's.
+//! - `replies`: `input` is `{ "call", "target", "account", "message" }`,
+//!   with `cursor` where the page is a later one, and `expect` the request
+//!   for a page of the replies in the message's thread; or `{ "call",
+//!   "target", "account", "message", "status", "headers", "body" }`, its
+//!   answer, and `expect` `{ "ok": { "found", "next" } }`, as a
+//!   `history/` case expects a page.
 
 use lunarlight_chat::{Account, Cursor, Error, Found, Page, Pins, Posted, Vendor};
 use serde::Deserialize;
@@ -157,6 +163,7 @@ struct Looking {
     account: Option<String>,
     message: String,
     thread: Option<String>,
+    cursor: Option<String>,
     status: Option<u16>,
     #[serde(default)]
     headers: Vec<(String, String)>,
@@ -195,12 +202,41 @@ fn message(input: &Json) -> Result<Json, Error> {
     Ok(json!({ "found": read.as_ref().map(found) }))
 }
 
+/// A `replies` call's answer.
+fn replies(input: &Json) -> Result<Json, Error> {
+    let input = Looking::deserialize(input).unwrap();
+    let target = target(input.target)?;
+    let posted = kept(target.vendor(), &input.message, input.thread.as_deref())?;
+    let account = Account::kept(
+        target.vendor(),
+        input
+            .account
+            .as_deref()
+            .expect("replies name their account"),
+    )?;
+    let Some(status) = input.status else {
+        let cursor = input.cursor.as_deref().map(Cursor::new);
+        return Ok(written(&target.replies(
+            &account,
+            &posted,
+            cursor.as_ref(),
+        )?));
+    };
+    let page = target.read_replies(
+        &account,
+        &posted,
+        &response(status, input.headers, input.body),
+    )?;
+    Ok(paged(&page))
+}
+
 /// The answer to the call `name` asked with `input`, where it is one this
 /// module answers.
 pub(crate) fn call(name: &str, input: &Json) -> Option<Json> {
     match name {
         "permalink" => Some(outcome(permalink(input))),
         "message" => Some(outcome(message(input))),
+        "replies" => Some(outcome(replies(input))),
         _ => None,
     }
 }

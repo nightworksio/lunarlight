@@ -1,0 +1,28 @@
+{
+  "component": "chat",
+  "case": "call/discord/replies-request",
+  "input": {
+    "call": "replies",
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177531",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)"
+    },
+    "account": "80351110224678912",
+    "message": "1566200000000000021",
+    "cursor": "1566200000000000030"
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://discord.com/api/v10/channels/1566200000000000021/messages?limit=100&before=1566200000000000030",
+      "headers": [
+        "Authorization: Bot bot-test-token",
+        "User-Agent: DiscordBot (https://example.org/bot, 1.0)"
+      ],
+      "body": null,
+      "repeatable": false
+    }
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "component": "chat",
+  "case": "call/slack/replies",
+  "input": {
+    "call": "replies",
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123456789"
+    },
+    "account": "B0123ABCD",
+    "message": "1512085950.000216",
+    "status": 200,
+    "headers": [],
+    "body": "{\"ok\":true,\"messages\":[{\"type\":\"message\",\"user\":\"U0123ABCD\",\"bot_id\":\"B0123ABCD\",\"text\":\"Release 2\",\"ts\":\"1512085950.000216\",\"thread_ts\":\"1512085950.000216\",\"reply_count\":3,\"metadata\":{\"event_type\":\"lunarlight\",\"event_payload\":{\"marker\":\"release-2\"}}},{\"type\":\"message\",\"user\":\"U0123ABCD\",\"bot_id\":\"B0123ABCD\",\"text\":\"two\",\"ts\":\"1512085951.000217\",\"thread_ts\":\"1512085950.000216\"},{\"type\":\"message\",\"user\":\"U061F7AUR\",\"text\":\"thanks\",\"ts\":\"1512085952.000218\",\"thread_ts\":\"1512085950.000216\"},{\"type\":\"message\",\"subtype\":\"thread_broadcast\",\"user\":\"U0123ABCD\",\"bot_id\":\"B0123ABCD\",\"text\":\"three\",\"ts\":\"1512085953.000219\",\"thread_ts\":\"1512085950.000216\"}],\"has_more\":true,\"response_metadata\":{\"next_cursor\":\"bmV4dF90czoxNDg0Njc4MjkwNTE3MDkx\"}}"
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": "1512085951.000217",
+          "permalink": null,
+          "marker": null,
+          "route": null,
+          "pinned": false,
+          "replies_to": "1512085950.000216",
+          "crossposted": null,
+          "system": false,
+          "thread": null
+        },
+        {
+          "id": "1512085953.000219",
+          "permalink": null,
+          "marker": null,
+          "route": null,
+          "pinned": false,
+          "replies_to": "1512085950.000216",
+          "crossposted": null,
+          "system": false,
+          "thread": null
+        }
+      ],
+      "next": "bmV4dF90czoxNDg0Njc4MjkwNTE3MDkx"
+    }
+  }
+}

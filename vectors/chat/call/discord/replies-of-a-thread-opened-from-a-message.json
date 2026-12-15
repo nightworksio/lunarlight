@@ -1,0 +1,47 @@
+{
+  "component": "chat",
+  "case": "call/discord/replies-of-a-thread-opened-from-a-message",
+  "input": {
+    "call": "replies",
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177531",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)"
+    },
+    "account": "80351110224678912",
+    "message": "1566200000000000021",
+    "status": 200,
+    "headers": [],
+    "body": "[{\"id\":\"1566200000000000026\",\"type\":0,\"channel_id\":\"1566200000000000021\",\"author\":{\"id\":\"80351110224678912\",\"bot\":true},\"pinned\":false,\"flags\":0,\"content\":\"two\"},{\"id\":\"1566200000000000025\",\"type\":21,\"channel_id\":\"1566200000000000021\",\"author\":{\"id\":\"80351110224678912\",\"bot\":true},\"pinned\":false,\"flags\":0,\"content\":\"\",\"message_reference\":{\"message_id\":\"1566200000000000021\",\"channel_id\":\"1566184281406177531\"}}]"
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": "1566200000000000026",
+          "permalink": null,
+          "marker": null,
+          "route": null,
+          "pinned": false,
+          "replies_to": "1566200000000000021",
+          "crossposted": false,
+          "system": false,
+          "thread": null
+        },
+        {
+          "id": "1566200000000000025",
+          "permalink": null,
+          "marker": null,
+          "route": null,
+          "pinned": false,
+          "replies_to": "1566200000000000021",
+          "crossposted": false,
+          "system": true,
+          "thread": null
+        }
+      ],
+      "next": null
+    }
+  }
+}

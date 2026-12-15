@@ -232,6 +232,14 @@ impl Found {
     pub const fn thread(&self) -> Option<&FoundThread> {
         self.thread.as_ref()
     }
+
+    /// The same, a reply in the thread of the message `root`.
+    pub(crate) fn replying_to(self, root: &str) -> Self {
+        Self {
+            replies_to: Some(root.to_owned()),
+            ..self
+        }
+    }
 }
 
 /// A thread opened from a message found, as the vendor describes it.
@@ -301,6 +309,11 @@ impl Page {
     #[must_use]
     pub const fn next(&self) -> Option<&Cursor> {
         self.next.as_ref()
+    }
+
+    /// The page of `found`, whose next begins where `next` says.
+    pub(crate) const fn of(found: Vec<Found>, next: Option<Cursor>) -> Self {
+        Self { found, next }
     }
 }
 
@@ -821,7 +834,7 @@ pub(crate) fn found_thread(thread: &Node<'_>, written: Option<&str>) -> Option<F
 
 /// Where the page after `page` begins, where `page` is full: before its
 /// last, oldest, message, whose id is written as `vendor` writes one.
-fn oldest(page: &Node<'_>, full: usize, vendor: Vendor) -> Option<Cursor> {
+pub(crate) fn oldest(page: &Node<'_>, full: usize, vendor: Vendor) -> Option<Cursor> {
     let (count, last) = page
         .children()
         .fold((0_usize, None), |(count, _), message| {

@@ -1,0 +1,25 @@
+{
+  "component": "chat",
+  "case": "call/slack/replies-request",
+  "input": {
+    "call": "replies",
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123456789"
+    },
+    "account": "B0123ABCD",
+    "message": "1512085950.000216"
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://slack.com/api/conversations.replies?channel=C0123456789&ts=1512085950.000216&limit=100&include_all_metadata=true",
+      "headers": [
+        "Authorization: Bearer xoxb-test-token"
+      ],
+      "body": null,
+      "repeatable": false
+    }
+  }
+}
