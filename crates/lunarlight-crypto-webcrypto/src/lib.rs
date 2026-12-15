@@ -5,9 +5,10 @@
 //! messages as every implementation of the ports does, byte for byte where
 //! the port writes out its bytes: the same signature where an algorithm
 //! draws nothing, and the same sealed value for the same nonce. The work is
-//! the host's, done in its own native code, so a Worker carries no curve,
-//! no big numbers and no AES of its own, and its module stays small. It
-//! exists on `wasm32-unknown-unknown`, beside the JavaScript host whose
+//! the host's, done in its own native code, so a Worker carries no AES, no
+//! RSA and no ECDSA of its own, and its module stays small: what it does
+//! carry, in Rust, is what WebCrypto lacks, which the section below names.
+//! It exists on `wasm32-unknown-unknown`, beside the JavaScript host whose
 //! WebCrypto it calls: anywhere else this crate is empty, and
 //! `lunarlight-crypto-native` or `lunarlight-crypto-rustcrypto` carries the
 //! ports there.
@@ -62,7 +63,8 @@
 //!   carried out with both of its ciphers by every implementation, so a
 //!   value sealed with it is sealed and opened by
 //!   `lunarlight-crypto-rustcrypto`, in Rust, with the same source of
-//!   random bytes.
+//!   random bytes. Its `chacha20-poly1305` feature carries that cipher and
+//!   HKDF-SHA256 and leaves its AES out.
 //! - ML-DSA, which a Worker's WebCrypto does not check: its signatures are
 //!   checked by `lunarlight-crypto-rustcrypto` too, and made by none.
 //! - RSA over SHA-1 is checked, where a build turns on `sha1`, and never
