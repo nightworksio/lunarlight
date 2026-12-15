@@ -356,7 +356,8 @@ Each layer's components are described in a file of their own:
   `oauth`, `codeowners`, `hls`, `ci`, `oci`, `mail`, `gateway`, `forge`,
   `config`, `llm`, `token`, `webpush`, `ical`, `webauthn`, `registry`,
   `crawl` and `jsonld`.
-- [L3 edges](.docs/spec/l3.md): `egress`, `native`, `trace-grpc`, `pace`, `store`,
+- [L3 edges](.docs/spec/l3.md), and [those that keep
+  data](.docs/spec/l3-storage.md): `egress`, `native`, `trace-grpc`, `pace`, `store`,
   `store-js`, `files`, `files-std`, `files-s3`, `files-r2`, `activitypub`, which stands above the
   engines because it checks a signature through `signature`, and `chat`,
   which writes a post through `markdown`'s chat profiles and reads what a
