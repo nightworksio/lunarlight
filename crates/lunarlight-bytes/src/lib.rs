@@ -32,6 +32,9 @@
 //!   refuses where anything is: nothing may follow a structure.
 //! - [`Error`], why a read was refused, which holds nothing of the bytes,
 //!   so it may be shown wherever they may not.
+//! - [`is_lower_hex`], whether a text is written as hexadecimal digits in
+//!   lower case alone, as a digest's name and a trace's ids are: the one
+//!   test every layer above asks of such a value, so it is written once.
 //!
 //! The reader holds no bound of its own: it never allocates, and a length
 //! is held to what is left before anything is taken. It names nothing. The
@@ -44,7 +47,9 @@
 #![deny(clippy::arithmetic_side_effects)]
 
 mod error;
+mod hex;
 mod reader;
 
 pub use error::Error;
+pub use hex::is_lower_hex;
 pub use reader::Reader;
