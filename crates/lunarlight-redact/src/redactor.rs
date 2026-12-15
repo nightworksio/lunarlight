@@ -4,6 +4,8 @@ use std::borrow::Cow;
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
+#[cfg(doc)]
+use lunarlight_secret::REDACTED_PREFIX;
 use lunarlight_secret::{REDACTED, Secret};
 use serde_json::{Map, Value};
 
@@ -26,6 +28,7 @@ use crate::stream::Stream;
 #[derive(Debug, Clone)]
 pub struct Builder {
     marker: String,
+    named_known: bool,
     keys: Keys,
     shapes: Option<Vec<Shape>>,
     known: Vec<Secret<String>>,
@@ -45,6 +48,27 @@ impl Builder {
     #[must_use]
     pub fn marker(mut self, marker: &str) -> Self {
         marker.clone_into(&mut self.marker);
+        self
+    }
+
+    /// Writes each known value that has a name as `[REDACTED:NAME]`, where
+    /// `named` is so, the name it was learned under, so a log says which
+    /// secret was withheld without showing it.
+    ///
+    /// A name is shown where it is one to 64 ASCII letters, digits, `-`, `.`
+    /// and `_`. A value of any other name, or of none, is written as the
+    /// marker, and so is a marker that stands for known values of different
+    /// names: a name that could hold anything could hold a secret, or the end
+    /// of a marker. What a key or a shape takes is written as the marker,
+    /// unless it is a named value as well.
+    ///
+    /// A named marker is spelled as a secret is shown, whatever the marker,
+    /// and opens with [`REDACTED_PREFIX`] as the marker that ships does, so
+    /// one search finds them all. A named marker already in a text is left
+    /// as it is, as the marker is.
+    #[must_use]
+    pub fn named_known(mut self, named: bool) -> Self {
+        self.named_known = named;
         self
     }
 
@@ -91,6 +115,7 @@ impl Builder {
             rules: Arc::new(Rules::new(
                 &self.marker,
                 &self.known,
+                self.named_known,
                 self.keys.clone(),
                 shapes,
             )?),
@@ -113,6 +138,7 @@ impl Redactor {
     pub fn builder() -> Builder {
         Builder {
             marker: REDACTED.to_owned(),
+            named_known: false,
             keys: Keys::credentials().and(Keys::private_content()),
             shapes: None,
             known: Vec::new(),

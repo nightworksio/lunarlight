@@ -18,7 +18,9 @@ kinds of rule that work together in a `Redactor`:
   `Shape::segment_after` names the segment after a prefix the caller
   knows;
 - **by value** (`Builder::known`): the exact secrets this process holds,
-  which need no shape at all.
+  which need no shape at all. With `Builder::named_known` each is
+  written as `[REDACTED:NAME]`, by the name it was learned under, so a
+  log says which secret was withheld without showing it.
 
 It is tested in both directions, against what must be removed and against
 ordinary lines that must be left alone, because a redactor that eats a
@@ -30,7 +32,8 @@ Four promises hold for every one of them:
   removed, and where matches overlap the whole of them becomes one marker.
   No rule's replacement hides the rest of a credential from another rule.
 - **Redacting twice is redacting once.** A marker that is already in the
-  text is a wall no rule reads into or across.
+  text, or one that names a known value, is a wall no rule reads into or
+  across.
 - **A `Stream` answers as `Redactor::text` does**, wherever its input
   was cut.
 - **Twice the text is twice the work**, whatever is in it. A log line is

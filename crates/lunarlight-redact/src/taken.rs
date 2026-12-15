@@ -15,6 +15,36 @@ pub(crate) struct Mark {
     pub(crate) range: Range<usize>,
     pub(crate) order: usize,
     pub(crate) taken: bool,
+    pub(crate) shown: Shown,
+}
+
+/// Which marker a mark is written as, by the known values it stands for,
+/// where the redactor names them.
+///
+/// A name says which secret was withheld, so a marker is named only where
+/// every known value it stands for has that one name. What a key or a shape
+/// takes beside them changes nothing: the value is still the named one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Shown {
+    /// No known value of a name is in it: the marker.
+    Open,
+    /// Every known value in it has the name of the named marker at this
+    /// place.
+    Named(usize),
+    /// Known values of different names are in it, or one of none: the
+    /// marker, as a name would say less than is so.
+    Plain,
+}
+
+impl Shown {
+    /// How a mark of `self` is written once `other` is in it as well.
+    pub(crate) fn and(self, other: Self) -> Self {
+        match (self, other) {
+            (Self::Open, other) | (other, Self::Open) => other,
+            (Self::Named(one), Self::Named(another)) if one == another => self,
+            _ => Self::Plain,
+        }
+    }
 }
 
 /// A run of the text as it reads now, and where it came from in the text as
@@ -41,9 +71,10 @@ impl Places {
     }
 
     /// The places after a reading of the text as it reads now, `length`
-    /// bytes, wrote `marks`, each a marker of `marker` bytes. A mark that was
-    /// a marker already is the same bytes again.
-    pub(crate) fn read(&mut self, marks: &[Mark], length: usize, marker: usize) {
+    /// bytes, wrote `marks`, each a marker as many bytes long as `marker`
+    /// answers for it. A mark that was a marker already is the same bytes
+    /// again.
+    pub(crate) fn read(&mut self, marks: &[Mark], length: usize, marker: impl Fn(&Mark) -> usize) {
         let mut pieces = Vec::with_capacity(self.0.len().saturating_add(marks.len()));
         let mut at = 0;
         // Where the next piece starts in what the reading writes: each sum is
@@ -52,7 +83,7 @@ impl Places {
         for mark in marks {
             written = self.copied(at..mark.range.start, written, &mut pieces);
             if mark.taken {
-                let end = written.saturating_add(marker);
+                let end = written.saturating_add(marker(mark));
                 pieces.push(Piece {
                     now: written..end,
                     given: self.start(mark.range.start)..self.end(mark.range.end),

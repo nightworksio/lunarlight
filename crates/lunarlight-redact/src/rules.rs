@@ -4,7 +4,7 @@ use std::fmt;
 use std::ops::Range;
 
 use aho_corasick::AhoCorasick;
-use lunarlight_secret::Secret;
+use lunarlight_secret::{Secret, redaction};
 
 use crate::block::{FULL, LONGEST_EDGE, Line, Lines, Open, RUN, count};
 use crate::error::RuleError;
@@ -13,7 +13,7 @@ use crate::keys::Keys;
 use crate::report::Report;
 use crate::scan;
 use crate::shape::Shape;
-use crate::taken::{Mark, Places};
+use crate::taken::{Mark, Places, Shown};
 
 /// The order of the rule for a line too long to be read whole. Before every
 /// other, so that where such a line begins nothing else is counted for it.
@@ -22,6 +22,26 @@ pub(crate) const OVERLONG: usize = 0;
 /// The order of the marker, which is found like a known value and written back
 /// as it was. The known values follow it, then the keys, then the shapes.
 const MARKER: usize = 1;
+
+/// The longest name, in bytes, a known value is shown by in its marker.
+/// A name is a configuration's word for a secret, and a longer one is more
+/// likely a value than a name, and makes a log line hard to read.
+pub(crate) const LONGEST_SHOWN_NAME: usize = 64;
+
+/// The signs a name shown in a marker may hold beside the ASCII letters and
+/// digits: none that ends a marker, begins another, or breaks a line.
+pub(crate) const SHOWN_NAME_SIGNS: &str = "-._";
+
+/// Whether a known value of `name` is shown by it in its marker: a name of
+/// one to [`LONGEST_SHOWN_NAME`] ASCII letters, digits and
+/// [`SHOWN_NAME_SIGNS`]. Any other is written as no name, since a name that
+/// could hold anything could hold a secret, or a marker's end.
+fn is_shown(name: &str) -> bool {
+    (1..=LONGEST_SHOWN_NAME).contains(&name.len())
+        && name
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || SHOWN_NAME_SIGNS.as_bytes().contains(&byte))
+}
 
 /// The bytes a line ends with. No shape matches across one, which is what lets
 /// a stream let go of a line.
@@ -113,11 +133,17 @@ pub(crate) const READINGS: usize = 8;
 /// The rules: the marker, the known values, the keys and the shapes.
 pub(crate) struct Rules {
     marker: String,
+    /// The markers that name a known value, each once, where they are
+    /// written.
+    named: Vec<String>,
+    /// How each known value is shown, by its place among them.
+    shown: Vec<Shown>,
     keys: Keys,
     fields: Fields,
     shapes: Vec<Shape>,
     key_lines: Lines,
-    /// The marker and the known values, as one automaton.
+    /// The marker, the known values and the named markers, as one
+    /// automaton.
     exact: AhoCorasick,
     /// What a report calls each rule, by its order.
     names: Vec<String>,
@@ -137,13 +163,16 @@ impl fmt::Debug for Rules {
 }
 
 impl Rules {
-    /// The rules over `known`, `keys` and `shapes`, writing `marker`.
+    /// The rules over `known`, `keys` and `shapes`, writing `marker`, and
+    /// for a known value of a name that is shown, where they are known
+    /// `by_name`, the marker that names it.
     ///
     /// A blank value is left out, as a credential that was never set: looked
     /// for, it would be found between every two letters.
     pub(crate) fn new(
         marker: &str,
         known: &[Secret<String>],
+        by_name: bool,
         keys: Keys,
         shapes: Vec<Shape>,
     ) -> Result<Self, RuleError> {
@@ -157,6 +186,11 @@ impl Rules {
             .filter(|secret| !secret.expose().trim().is_empty())
             .collect();
         let values = || known.iter().map(|secret| secret.expose().as_bytes());
+        let (walls, shown) = if by_name {
+            shown(&known)
+        } else {
+            (Vec::new(), Vec::new())
+        };
         let names = ["overlong".to_owned(), String::new()]
             .into_iter()
             .chain(known.iter().map(|secret| {
@@ -168,16 +202,22 @@ impl Rules {
             .chain(shapes.iter().map(|shape| format!("shape:{}", shape.name())))
             .collect();
         // With shapes or keys, a stream lets go at the end of a line, and only a value
-        // of several lines can lie across one.
+        // of several lines can lie across one. A named marker is as much a wall
+        // as the marker is.
+        let longest = walls.iter().map(String::len).fold(marker.len(), usize::max);
         let reach = values()
             .filter(|value| (shapes.is_empty() && keys.is_empty()) || line_end(value).is_some())
-            .map(|value| value.len().saturating_add(marker.len()))
+            .map(|value| value.len().saturating_add(longest))
             .max()
             .unwrap_or_default();
+        let patterns = std::iter::once(marker.as_bytes())
+            .chain(values())
+            .chain(walls.iter().map(String::as_bytes));
         Ok(Self {
-            exact: AhoCorasick::new(std::iter::once(marker.as_bytes()).chain(values()))
-                .or(Err(RuleError::Known))?,
+            exact: AhoCorasick::new(patterns).or(Err(RuleError::Known))?,
             marker: marker.to_owned(),
+            named: walls,
+            shown,
             fields: Fields::new()?,
             key_lines: Lines::new()?,
             keys,
@@ -189,6 +229,41 @@ impl Rules {
 
     pub(crate) fn marker(&self) -> &str {
         &self.marker
+    }
+
+    /// The order of the rule the pattern at `pattern` of the automaton is
+    /// of: the marker and each named marker are walls alike, and each known
+    /// value has its own.
+    fn order(&self, pattern: usize) -> usize {
+        if pattern > self.known() {
+            MARKER
+        } else {
+            MARKER.saturating_add(pattern)
+        }
+    }
+
+    /// How many known values there are: the names of the rules hold the
+    /// two before them, and the keys and the shapes after.
+    fn known(&self) -> usize {
+        self.first_key().saturating_sub(MARKER.saturating_add(1))
+    }
+
+    /// How a span of the rule of `order` shows in its marker: by its name
+    /// where it is a known value that is shown so.
+    fn shown(&self, order: usize) -> Shown {
+        order
+            .checked_sub(MARKER.saturating_add(1))
+            .and_then(|known| self.shown.get(known))
+            .copied()
+            .unwrap_or(Shown::Open)
+    }
+
+    /// The marker a mark that is `shown` so is written as.
+    fn written(&self, shown: Shown) -> &str {
+        match shown {
+            Shown::Named(at) => self.named.get(at).map_or(&self.marker, String::as_str),
+            Shown::Open | Shown::Plain => &self.marker,
+        }
     }
 
     /// The name of the rule for what is under `key`, if there is one.
@@ -277,13 +352,11 @@ impl Rules {
             .try_find_overlapping_iter(text)
             .into_iter()
             .flatten()
-            .map(|found| {
-                Span::new(
-                    found.range(),
-                    MARKER.saturating_add(found.pattern().as_usize()),
-                )
-            })
+            .map(|found| Span::new(found.range(), self.order(found.pattern().as_usize())))
             .partition(|span| span.order == MARKER);
+        // A marker of one's own may share text with a named one. Where two
+        // walls do, they are one.
+        markers = apart(markers);
         spans.retain(|span| span.range.start < until && !overlaps(&markers, &span.range));
         // What starts at `until` or later is answered for with what follows it.
         let later = until..;
@@ -538,13 +611,14 @@ impl Rules {
         out: &mut Vec<u8>,
         report: &mut Report,
     ) -> usize {
-        let marked = Marked::new(spans, part.start);
+        let marked = Marked::new(spans, part.start, |order| self.shown(order));
         self.write_marks(text, part.end, &marked, out, report);
         marked.covered.saturating_sub(part.end)
     }
 
     /// Writes `text` up to `end` to `out`, from where what is `marked` starts
-    /// to be written, with a marker in place of each of its marks.
+    /// to be written, with a marker in place of each of its marks, and a
+    /// marker that was there already written back as it was.
     fn write_marks(
         &self,
         text: &[u8],
@@ -556,7 +630,12 @@ impl Rules {
         let mut written = marked.from;
         for mark in &marked.marks {
             out.extend(text.get(written..mark.range.start).unwrap_or_default());
-            self.mark(mark.order, out, report);
+            if mark.taken {
+                out.extend(self.written(mark.shown).as_bytes());
+                self.count(mark.order, report);
+            } else {
+                out.extend(text.get(mark.range.clone()).unwrap_or_default());
+            }
             written = mark.range.end;
         }
         out.extend(text.get(written..end).unwrap_or_default());
@@ -631,7 +710,7 @@ impl Rules {
         let (out, marks) =
             self.reading_marked(text, before, &mut Carried::reading(before), report)?;
         if let Some(places) = places {
-            places.read(&marks, text.len(), self.marker.len());
+            places.read(&marks, text.len(), |mark| self.written(mark.shown).len());
         }
         Some(out)
     }
@@ -662,10 +741,13 @@ impl Rules {
         if spans.iter().all(|span| span.order == MARKER) {
             return None;
         }
-        if before == READINGS {
+        // A whole line holds more than a name could say.
+        let marked = if before == READINGS {
             spans = whole_lines(text, spans);
-        }
-        let marked = Marked::new(spans, 0);
+            Marked::new(spans, 0, |_| Shown::Plain)
+        } else {
+            Marked::new(spans, 0, |order| self.shown(order))
+        };
         let mut out = Vec::with_capacity(text.len());
         self.write_marks(text, text.len(), &marked, &mut out, report);
         Some((out, marked.marks))
@@ -684,8 +766,9 @@ struct Marked {
 
 impl Marked {
     /// The markers `spans` are written as, in a part that starts at `from`.
-    /// Spans that overlap, or that join the one before, are one marker.
-    fn new(mut spans: Vec<Span>, from: usize) -> Self {
+    /// Spans that overlap, or that join the one before, are one marker,
+    /// shown as each span of it is by `shown`, the order of its rule.
+    fn new(mut spans: Vec<Span>, from: usize, shown: impl Fn(usize) -> Shown) -> Self {
         spans.sort_by_key(|span| (span.range.start, span.order));
         let mut marked = Self {
             from,
@@ -708,11 +791,13 @@ impl Marked {
                 Some(last) if !starts => {
                     last.range.end = marked.covered;
                     last.taken |= taken;
+                    last.shown = last.shown.and(shown(order));
                 }
                 _ if starts => marked.marks.push(Mark {
                     range: range.start..marked.covered,
                     order,
                     taken,
+                    shown: shown(order),
                 }),
                 _ => {}
             }
@@ -722,6 +807,48 @@ impl Marked {
         }
         marked
     }
+}
+
+/// How each of `known` is shown, where the known values are named, and the
+/// named markers that shows them, each once: a value of a name that is shown
+/// by the marker that names it, and one of none, or of a name that is not,
+/// as the marker.
+fn shown(known: &[&Secret<String>]) -> (Vec<String>, Vec<Shown>) {
+    let mut walls: Vec<String> = Vec::new();
+    let shown = known
+        .iter()
+        .map(|secret| match secret.name().filter(|name| is_shown(name)) {
+            Some(name) => {
+                let wall = redaction(Some(name));
+                Shown::Named(
+                    walls
+                        .iter()
+                        .position(|held| *held == wall)
+                        .unwrap_or_else(|| {
+                            walls.push(wall);
+                            walls.len().saturating_sub(1)
+                        }),
+                )
+            }
+            None => Shown::Plain,
+        })
+        .collect();
+    (walls, shown)
+}
+
+/// `markers`, in the order they start, those that share text made one.
+fn apart(mut markers: Vec<Span>) -> Vec<Span> {
+    markers.sort_by_key(|marker| marker.range.start);
+    let mut apart: Vec<Span> = Vec::with_capacity(markers.len());
+    for marker in markers {
+        match apart.last_mut() {
+            Some(last) if marker.range.start < last.range.end => {
+                last.range.end = last.range.end.max(marker.range.end);
+            }
+            _ => apart.push(marker),
+        }
+    }
+    apart
 }
 
 /// The lines of `text` in which one of `spans` starts, and the markers of the

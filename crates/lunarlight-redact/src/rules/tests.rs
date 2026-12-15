@@ -2,7 +2,7 @@ use super::*;
 use crate::testing::{joined, known, pairs};
 
 fn rules(values: &[&str], shapes: Vec<Shape>) -> Rules {
-    Rules::new("[X]", &known(values), Keys::none(), shapes).unwrap()
+    Rules::new("[X]", &known(values), false, Keys::none(), shapes).unwrap()
 }
 
 fn redacted(rules: &Rules, text: &str) -> (String, Report) {
@@ -22,7 +22,7 @@ fn shape(name: &str, pattern: &str) -> Shape {
 fn a_marker_must_be_told_from_what_is_around_it() {
     for marker in ["", " ", "***", "a\nb", "a\rb", "xyx", "abcab"] {
         assert_eq!(
-            Rules::new(marker, &[], Keys::none(), Vec::new()).unwrap_err(),
+            Rules::new(marker, &[], false, Keys::none(), Vec::new()).unwrap_err(),
             RuleError::Marker {
                 marker: marker.to_owned()
             }
@@ -30,7 +30,7 @@ fn a_marker_must_be_told_from_what_is_around_it() {
     }
     for marker in ["[REDACTED]", "(set, not shown)", "*", "aab"] {
         assert_eq!(
-            Rules::new(marker, &[], Keys::none(), Vec::new())
+            Rules::new(marker, &[], false, Keys::none(), Vec::new())
                 .unwrap()
                 .marker(),
             marker
@@ -75,6 +75,7 @@ fn a_known_value_is_reported_by_its_name() {
     let rules = Rules::new(
         "[X]",
         &[Secret::named("SMTP", "abc")],
+        false,
         Keys::none(),
         Vec::new(),
     )
@@ -253,6 +254,7 @@ fn the_text_with_a_marker_for_each_range_taken_is_the_redacted_text() {
     let rules = Rules::new(
         "[X]",
         &known(&["hunter2", "[X]a"]),
+        false,
         Keys::credentials(),
         Shape::standard().unwrap(),
     )

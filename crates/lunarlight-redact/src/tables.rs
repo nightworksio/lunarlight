@@ -3,7 +3,8 @@
 //! under the name of its constant: the words of a key, the shapes that ship,
 //! what a segment of a URL's path is written with, the parts of a private
 //! key's block, the bounds of a line, what a line is made of to slow a
-//! rule down, and how long values learned are held and how many are many.
+//! rule down, how long values learned are held and how many are many, and
+//! which names a marker shows.
 
 use std::str;
 
@@ -21,7 +22,7 @@ use crate::keys::{
     ACCOUNTS, CREDENTIAL_ENDINGS, CREDENTIAL_LAST_WORDS, CREDENTIALS, PRIVATE_CONTENT, RESULTS,
     UNITS,
 };
-use crate::rules::READINGS;
+use crate::rules::{LONGEST_SHOWN_NAME, READINGS, SHOWN_NAME_SIGNS};
 use crate::scan::LOOK;
 use crate::shape::{ESCAPED, RANDOM, SEGMENT, SHAPES, SLASH};
 use crate::stream::LONGEST;
@@ -56,6 +57,7 @@ fn the_tables_are_the_constants() {
         "MOST_LAYERS": MOST_LAYERS,
     });
     let more = json!({
+        "LONGEST_SHOWN_NAME": LONGEST_SHOWN_NAME,
         "NAME": NAME,
         "NESTED": NESTED,
         "NEXT": NEXT,
@@ -81,6 +83,7 @@ fn the_tables_are_the_constants() {
             .collect::<Vec<_>>(),
         "SHORTEST_KEY": SHORTEST_KEY,
         "SHORTEST_PASSWORD": SHORTEST_PASSWORD,
+        "SHOWN_NAME_SIGNS": SHOWN_NAME_SIGNS,
         "SLASH": SLASH,
         "SOURCE": str::from_utf8(SOURCE).unwrap(),
         "SOURCE_ENDS": str::from_utf8(SOURCE_ENDS).unwrap(),

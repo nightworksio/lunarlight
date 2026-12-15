@@ -81,6 +81,7 @@ mod runner {
             let each = || given.as_array().unwrap().iter();
             builder = match rule.as_str() {
                 "marker" => builder.marker(given.as_str().unwrap()),
+                "named_known" => builder.named_known(given.as_bool().unwrap()),
                 "keys" => builder.keys(keys(given)),
                 "shapes" => builder.shapes(each().map(shape).collect::<Result<_, _>>()?),
                 "known" => builder.known(each().map(known).collect()),
