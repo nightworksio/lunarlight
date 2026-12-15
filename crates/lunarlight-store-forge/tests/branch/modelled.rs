@@ -1,9 +1,9 @@
 //! The store against the model of the forges in `model.rs`.
 
-use lunarlight_forge::{Api, Forge, Limits, Repository, Token, public_api};
+use lunarlight_forge::{Api, Change, Forge, Limits, Repository, Revision, Token, public_api, run};
 use lunarlight_http::UnansweredKind;
 use lunarlight_secret::Secret;
-use lunarlight_store::{FailedKind, Kv as _, StoreError, Versionstamp};
+use lunarlight_store::{FailedKind, Kv as _, Pair, StoreError, Versionstamp};
 use lunarlight_store_forge::BranchKv;
 use lunarlight_testkit::FakeRandom;
 use lunarlight_testkit::conformance::{kv_conformance, lease_conformance, limit_conformance};
@@ -643,4 +643,107 @@ async fn a_gitlab_project_named_by_its_number_is_listed_through_rest() {
     assert_eq!(kv.list(&[]).await.unwrap().len(), 2);
     assert_eq!(model.asked().len() - asked, 3);
     assert_eq!(model.strays(), Vec::<String>::new());
+}
+
+#[tokio::test]
+async fn an_import_writes_many_values_a_commit_and_leaves_those_held() {
+    for forge in FORGES {
+        let repository = repository(forge, 100);
+        let model = Model::new(&repository);
+        let kv = store(&model, repository);
+        let held = kv
+            .set_if(&at("held"), b"kept".to_vec(), None)
+            .await
+            .unwrap()
+            .unwrap();
+        let mut pairs: Vec<Pair> = (0..150)
+            .map(|at| Pair {
+                key: vec!["k".to_owned(), at.to_string()],
+                value: at.to_string().into_bytes(),
+            })
+            .collect();
+        pairs.insert(
+            1,
+            Pair {
+                key: at("held"),
+                value: b"new".to_vec(),
+            },
+        );
+        let commits = model.messages().len();
+        let stamps = kv.import(pairs.clone()).await.unwrap();
+        assert_eq!(stamps.len(), 151);
+        assert_eq!(stamps[1], None);
+        // A hundred files a commit: a value each, and on GitLab its mark.
+        let made = if forge == Forge::GitLab { 3 } else { 2 };
+        assert_eq!(model.messages().len() - commits, made, "{forge:?}");
+        let stamped = kv.get(&pairs[2].key).await.unwrap().unwrap();
+        assert_eq!(stamped.value, b"1");
+        assert_eq!(Some(stamped.versionstamp.clone()), stamps[2]);
+        let kept = kv.get(&at("held")).await.unwrap().unwrap();
+        assert_eq!((kept.value, kept.versionstamp), (b"kept".to_vec(), held));
+        // The imported value is written over as any other.
+        let replaced = kv
+            .set_if(&pairs[2].key, b"2".to_vec(), Some(stamped.versionstamp))
+            .await
+            .unwrap();
+        assert!(replaced.is_some(), "{forge:?}");
+        // Run again, it leaves every key, as each holds a value.
+        let again = kv.import(pairs).await.unwrap();
+        assert!(again.iter().all(Option::is_none), "{forge:?}");
+        assert_eq!(model.strays(), Vec::<String>::new(), "{forge:?}");
+    }
+}
+
+#[tokio::test]
+async fn a_value_is_made_beside_another_s_change_in_one_commit() {
+    for forge in FORGES {
+        let repository = repository(forge, 100);
+        let model = Model::new(&repository);
+        let kv = store(&model, repository.clone());
+        model.put("ledger/a.json", b"{}");
+        let change = Change::new("Move the ledger into the store");
+        let (change, stamp) = kv.creating(change, &at("a"), b"{}").unwrap();
+        let old = model.revision("ledger/a.json").unwrap();
+        let change = change.delete("ledger/a.json", Revision::new(old));
+        assert_eq!(change.len(), if forge == Forge::GitLab { 3 } else { 2 });
+        let flow = repository.commit_files(BRANCH, &change).unwrap();
+        run(flow, &model).await.unwrap();
+        let stamped = kv.get(&at("a")).await.unwrap().unwrap();
+        assert_eq!(
+            (stamped.value, stamped.versionstamp),
+            (b"{}".to_vec(), stamp)
+        );
+        assert_eq!(model.file("ledger/a.json"), None);
+        assert_eq!(model.strays(), Vec::<String>::new(), "{forge:?}");
+    }
+}
+
+#[tokio::test]
+async fn an_import_of_a_key_twice_or_refused_midway_is_told() {
+    let repository = repository(Forge::Forgejo, 100);
+    let model = Model::new(&repository);
+    let kv = store(&model, repository);
+    let pair = |name: &str| Pair {
+        key: at(name),
+        value: b"1".to_vec(),
+    };
+    let refused = kv.import(vec![pair("a"), pair("a")]).await.unwrap_err();
+    assert_eq!(refused.failed(), FailedKind::Refused);
+    assert!(refused.reason().contains("twice"));
+    assert_eq!(model.asked(), Vec::<String>::new());
+    let refused = kv
+        .import(vec![Pair {
+            key: Vec::new(),
+            value: Vec::new(),
+        }])
+        .await;
+    assert_eq!(refused.unwrap_err().failed(), FailedKind::Refused);
+    let pairs: Vec<Pair> = (0..150).map(|at| pair(&at.to_string())).collect();
+    model.busy(1);
+    let refused = kv.import(pairs.clone()).await.unwrap_err();
+    assert_eq!(refused.failed(), FailedKind::Unavailable);
+    assert!(refused.reason().contains("run again"));
+    assert_eq!(kv.import(pairs).await.unwrap().len(), 150);
+    assert_eq!(kv.keys(&[]).await.unwrap().len(), 150);
+    assert_eq!(kv.import(Vec::new()).await.unwrap(), Vec::new());
 }

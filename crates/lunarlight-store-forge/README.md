@@ -39,6 +39,14 @@ a query of GitHub's or GitLab's GraphQL API, where the forge has one that
 reads them, so it asks a few requests for many values; `BranchKv::keys`
 reads the tree alone.
 
+A caller that moves values it kept in files of its own into the store
+writes many a commit: `BranchKv::import` writes each value whose key
+holds none, as few commits of at most `lunarlight-forge`'s
+`MOST_CHANGED` files as it takes, and
+is run again to finish where it stopped; `BranchKv::creating` adds the
+files of one value to a change the caller commits, beside the removal
+of its old file, so each commit leaves each value in one place alone.
+
 A write is a commit, so a branch keeps what is written seldom: settings, a
 cursor, a lease, the state of a scheduled job. Every write is a request or
 two and a commit, a forge limits how often a token may ask, and a branch

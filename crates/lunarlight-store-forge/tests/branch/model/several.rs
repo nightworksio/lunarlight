@@ -1,0 +1,225 @@
+//! What the model answers of the APIs that read or write several files at
+//! once: GitHub's and GitLab's GraphQL APIs, which read many blobs a query,
+//! GitHub's Git data API and Forgejo's API of changed files, which write
+//! several files a commit.
+
+use std::collections::BTreeMap;
+
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use lunarlight_forge::Forge;
+use lunarlight_http::{Method, Response};
+use serde_json::{Value, json};
+
+use super::{File, State, answer, blob};
+
+impl State {
+    /// GitHub's or GitLab's answer to a query of its GraphQL API, as much
+    /// of it as the store asks: GitHub's blobs, each by an expression under
+    /// an alias, and GitLab's blobs of many paths at one reference.
+    pub(super) fn graphql(&mut self, forge: Forge, body: &Value) -> Option<Response> {
+        if let Some(status) = self.refusing_graphql {
+            return Some(answer(
+                status,
+                &json!({"message": "Resource not accessible by integration"}),
+            ));
+        }
+        let query = body.get("query")?.as_str()?;
+        let variables = body.get("variables")?;
+        let text = |name: &str| variables.get(name).and_then(Value::as_str);
+        // A file's text, where it is UTF-8, and its size.
+        let blob = |files: &BTreeMap<String, File>, path: &str| {
+            let file = files.get(path)?;
+            Some((
+                String::from_utf8(file.content.clone()).ok(),
+                file.content.len(),
+            ))
+        };
+        let data = match forge {
+            Forge::GitHub => {
+                if (text("owner"), text("name")) != (Some("acme"), Some("app")) {
+                    return None;
+                }
+                let mut repository = serde_json::Map::new();
+                for at in 0.. {
+                    let alias = format!("f{at}");
+                    let Some(expression) = text(&alias) else {
+                        break;
+                    };
+                    let asked = format!(
+                        "{alias}: object(expression: ${alias}) {{ ... on Blob {{ text isBinary isTruncated byteSize }} }}"
+                    );
+                    if !query.contains(&asked) {
+                        return None;
+                    }
+                    let (reference, path) = expression.split_once(':')?;
+                    let read = self.files_at(reference).and_then(|files| blob(files, path));
+                    let node = match read {
+                        Some((text, size)) => json!({
+                            "isBinary": text.is_none(),
+                            "text": text,
+                            "isTruncated": false,
+                            "byteSize": size,
+                        }),
+                        None => Value::Null,
+                    };
+                    repository.insert(alias, node);
+                }
+                json!({"repository": repository})
+            }
+            Forge::GitLab => {
+                let asked = "blobs(ref: $ref, paths: $paths, first: 100) { nodes { path rawTextBlob size } }";
+                if text("path") != Some("acme/app") || !query.contains(asked) {
+                    return None;
+                }
+                let files = self.files_at(text("ref")?);
+                let nodes: Vec<Value> = variables
+                    .get("paths")?
+                    .as_array()?
+                    .iter()
+                    .filter_map(|path| {
+                        let path = path.as_str()?;
+                        let (text, size) = blob(files?, path)?;
+                        // GitLab writes a large number as its decimal text.
+                        Some(json!({"path": path, "rawTextBlob": text, "size": size.to_string()}))
+                    })
+                    .collect();
+                json!({"project": {"repository": {"blobs": {"nodes": nodes}}}})
+            }
+            Forge::Forgejo => return None,
+        };
+        Some(answer(200, &json!({ "data": data })))
+    }
+
+    /// GitHub's answer to a step of a write of several files through its
+    /// Git data API: a blob made, a tree of them made on the branch's, a
+    /// commit of the tree made on the head it names, and the branch moved
+    /// on to it only where it is still at that head, which is a fast
+    /// forward.
+    pub(super) fn git_data(
+        &mut self,
+        method: Method,
+        path: &str,
+        body: &Value,
+    ) -> Option<Response> {
+        let made = |sha: &str| answer(201, &json!({ "sha": sha }));
+        match (method, path) {
+            (Method::Post, "/git/blobs") => {
+                if body.get("encoding")?.as_str()? != "base64" {
+                    return None;
+                }
+                let content = STANDARD.decode(body.get("content")?.as_str()?).ok()?;
+                let sha = blob(&content);
+                self.blobs.insert(sha.clone(), content);
+                Some(made(&sha))
+            }
+            (Method::Post, "/git/trees") => {
+                let mut changes = Vec::new();
+                for entry in body.get("tree")?.as_array()? {
+                    let path = entry.get("path")?.as_str()?.to_owned();
+                    let content = match entry.get("sha")? {
+                        Value::Null => None,
+                        sha => Some(self.blobs.get(sha.as_str()?)?.clone()),
+                    };
+                    changes.push((path, content));
+                }
+                self.made += 1;
+                let sha = format!("tree-{}", self.made);
+                self.trees.insert(sha.clone(), changes);
+                Some(made(&sha))
+            }
+            (Method::Post, "/git/commits") => {
+                let tree = body.get("tree")?.as_str()?.to_owned();
+                let message = body.get("message")?.as_str()?.to_owned();
+                let [parent] = body.get("parents")?.as_array()?.as_slice() else {
+                    return None;
+                };
+                let parent = parent.as_str()?.to_owned();
+                self.made += 1;
+                let sha = format!("{:040x}", u64::MAX - self.made);
+                self.pending.insert(sha.clone(), (tree, parent, message));
+                Some(made(&sha))
+            }
+            (Method::Patch, "/git/refs/heads/state") => {
+                if body.get("force")? != &Value::Bool(false) {
+                    return None;
+                }
+                let sha = body.get("sha")?.as_str()?.to_owned();
+                let (tree, parent, message) = self.pending.remove(&sha)?;
+                if self.busy > 0 {
+                    self.busy -= 1;
+                    return Some(answer(422, &json!({"message": "the branch moved on"})));
+                }
+                if parent != self.head() {
+                    return Some(answer(
+                        422,
+                        &json!({"message": "Update is not a fast forward"}),
+                    ));
+                }
+                let changes = self.trees.remove(&tree)?;
+                self.messages.push(message);
+                let commit = self.commit_files(changes);
+                let files = self.history.get(&commit)?.clone();
+                self.history.insert(sha.clone(), files);
+                Some(answer(
+                    200,
+                    &json!({"ref": "refs/heads/state", "object": {"sha": sha}}),
+                ))
+            }
+            _ => None,
+        }
+    }
+
+    /// Forgejo's answer to a write of several files through its API of
+    /// changed files: each made only where none is, and replaced or
+    /// removed only at the blob sha it names.
+    pub(super) fn forgejo_files(&mut self, body: &Value) -> Option<Response> {
+        let text = |of: &Value, name: &str| of.get(name).and_then(Value::as_str).map(str::to_owned);
+        let branch = text(body, "branch")?;
+        let message = text(body, "message")?;
+        if !self.on_branch(&branch) {
+            return Some(answer(404, &json!({"message": "Branch not found"})));
+        }
+        if self.busy > 0 {
+            self.busy -= 1;
+            return Some(answer(409, &json!({"message": "the branch moved on"})));
+        }
+        let mut changes = Vec::new();
+        for file in body.get("files")?.as_array()? {
+            let (operation, path) = (text(file, "operation")?, text(file, "path")?);
+            let content = match text(file, "content") {
+                Some(content) => Some(STANDARD.decode(content).ok()?),
+                None => None,
+            };
+            let held = self.files.get(&path).map(|file| blob(&file.content));
+            let status = match (operation.as_str(), held, text(file, "sha"), &content) {
+                ("create", None, None, Some(_)) => None,
+                ("create", Some(_), None, Some(_)) => Some(422),
+                ("update" | "delete", None, Some(_), _) => Some(404),
+                ("update", Some(held), Some(sha), Some(_))
+                | ("delete", Some(held), Some(sha), None)
+                    if held == sha =>
+                {
+                    None
+                }
+                ("update", Some(_), Some(_), Some(_)) | ("delete", Some(_), Some(_), None) => {
+                    Some(422)
+                }
+                _ => return None,
+            };
+            if let Some(status) = status {
+                return Some(answer(
+                    status,
+                    &json!({"message": "the file is not what the write expects"}),
+                ));
+            }
+            changes.push((path, content));
+        }
+        self.messages.push(message);
+        let commit = self.commit_files(changes);
+        Some(answer(
+            201,
+            &json!({"files": [], "commit": {"sha": commit}}),
+        ))
+    }
+}

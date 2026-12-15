@@ -1,10 +1,12 @@
 //! A branch, as a key-value store.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use lunarlight_forge::{Change, Committing, EntryKind, Error, Forge, Kind, Repository, Revision};
+use lunarlight_forge::{
+    Change, Committing, EntryKind, Error, Forge, Kind, MOST_CHANGED, Repository, Revision,
+};
 use lunarlight_http::{Http, run};
 use lunarlight_rand::Random;
 use lunarlight_store::{FailedKind, Kv, Pair, Stamped, StoreError, Versionstamp};
@@ -293,6 +295,104 @@ impl<H: Http, R: Random> BranchKv<H, R> {
 }
 
 impl<H: Http, R: Random> BranchKv<H, R> {
+    /// `change`, which also makes the files that hold `value` at `key`,
+    /// each only where no file is: the value's, stamped as each write's
+    /// is, and on GitLab the mark of its stamp. A caller that moves values
+    /// into the store from files of its own commits each with the change
+    /// that removes its old file, so every commit leaves each value in one
+    /// place alone. Answers the change and the value's versionstamp.
+    ///
+    /// # Errors
+    ///
+    /// Where `key` has no part, or a part longer than a file's name may be,
+    /// and where the host has no randomness to give, which may pass.
+    pub fn creating(
+        &self,
+        change: Change,
+        key: &[String],
+        value: &[u8],
+    ) -> Result<(Change, Versionstamp), StoreError> {
+        let path = path(&self.root, key)?;
+        let stamp = drawn(&self.random)?;
+        let change = change.create(&path, written(&stamp, value));
+        let change = self.marked(change, &path, None, Some(stamp.as_str()));
+        Ok((change, Versionstamp(stamp)))
+    }
+
+    /// Writes each of `pairs` whose key holds no value, in as few commits
+    /// as the forge takes, each of at most [`MOST_CHANGED`] files: a file
+    /// for each value, and on GitLab the mark of its stamp beside it. A key
+    /// that holds a value, or a file another wrote at its path, is left as
+    /// it is, so an import that stopped part of the way is run again to
+    /// finish. Answers the versionstamp of each value written, in the
+    /// order of `pairs`, and nothing for each key left.
+    ///
+    /// # Errors
+    ///
+    /// Before anything is written, where a key is given twice, has no part
+    /// or a part longer than a file's name may be, or the store holds more
+    /// than a tree is read of, as [`keys`](Self::keys) is refused. Where
+    /// the forge refuses a commit, as where another wrote a key the import
+    /// makes while it ran, it is unavailable, and the commits before it
+    /// stand.
+    pub async fn import(&self, pairs: Vec<Pair>) -> Result<Vec<Option<Versionstamp>>, StoreError> {
+        let mut paths = BTreeSet::new();
+        for pair in &pairs {
+            if !paths.insert(path(&self.root, &pair.key)?) {
+                return Err(StoreError::refused("a key is imported twice"));
+            }
+        }
+        self.found().await?;
+        let held: BTreeSet<Vec<String>> = self.keys(&[]).await?.into_iter().collect();
+        let files = if self.repository.forge() == Forge::GitLab {
+            2
+        } else {
+            1
+        };
+        let mut stamps = Vec::with_capacity(pairs.len());
+        let mut change = Change::new(&self.message);
+        let mut made = Vec::new();
+        for pair in pairs {
+            if held.contains(&pair.key) {
+                stamps.push(None);
+                continue;
+            }
+            if change.len().saturating_add(files) > MOST_CHANGED {
+                let full = std::mem::replace(&mut change, Change::new(&self.message));
+                self.imported(&full, &mut made).await?;
+            }
+            let (more, stamp) = self.creating(change, &pair.key, &pair.value)?;
+            change = more;
+            made.push(path(&self.root, &pair.key)?);
+            stamps.push(Some(stamp));
+        }
+        if !change.is_empty() {
+            self.imported(&change, &mut made).await?;
+        }
+        Ok(stamps)
+    }
+
+    /// Commits `change`, which makes the values whose files are at `made`,
+    /// and keeps that the store made them.
+    ///
+    /// # Errors
+    ///
+    /// Where the forge refuses it, which is unavailable, as an import run
+    /// again finishes, or does not answer.
+    async fn imported(&self, change: &Change, made: &mut Vec<String>) -> Result<(), StoreError> {
+        let Some(commit) = self.wrote(change).await? else {
+            return Err(StoreError::unavailable(
+                "the forge refused a commit of the import, as a key it makes was written \
+                 while it ran or the branch moved on: the commits before it stand, and \
+                 the import run again finishes",
+            ));
+        };
+        for path in made.drain(..) {
+            self.remember(&path, &commit, None, false);
+        }
+        Ok(())
+    }
+
     /// The keys below `prefix`, each longer than it, as one read of the
     /// tree of the prefix's directory lists them, with none of their values
     /// read: a list that reads the tree and then every value, for a caller
