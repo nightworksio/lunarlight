@@ -307,3 +307,20 @@ which is taken when; each box earns its place by P8's rule.
       `lunarlight-extractor`, S) A fixed-window mode of `Limiter` beside
       the token bucket, whose `Verdict` says when a refusal is the first
       in its window, so a caller logs once a window.
+- [ ] **P9.117 `trace`: traces, metrics and logs as OpenTelemetry
+      carries them.** (agent: `lunarlight-extractor`, XL) A layer-1 crate
+      `lunarlight-trace`, with no runtime: W3C Trace Context (`traceparent`,
+      `tracestate`) read and written, the span model, counters and
+      histograms, and log records that carry their trace and span ids;
+      every attribute through `redact`. Each is written as OTLP/HTTP in
+      JSON and in binary protobuf (an encoder of its own, no codegen
+      runtime), and metrics also as Prometheus text for a native process
+      that is scraped. OTLP/gRPC is sent by a native crate of its own
+      over HTTP/2, so the core crate stays runtime-free. `moth-otel` is
+      built on it, `http`'s and `egress`'s clients carry a trace on to the
+      requests they send, and P10.23's metrics are its metrics (Analytics
+      Engine on Workers stays Moth's). Twins in TypeScript, the PHP
+      extension, Python and Go, with vectors (OTLP JSON and protobuf bytes,
+      Trace Context headers, Prometheus text). Decided with the owner on
+      2026-12-15: traces, metrics and logs; OTLP and Prometheus; JSON,
+      protobuf and gRPC; all four twins.
