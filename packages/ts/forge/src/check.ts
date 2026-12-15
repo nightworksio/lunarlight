@@ -15,7 +15,6 @@ import type { Repository } from './repository.ts';
 import { checked } from './answer.ts';
 import type { Forge } from './forge.ts';
 import { Listed, type Listing } from './listing.ts';
-import { type CheckValidators, Rechecking } from './rechecking.ts';
 import {
     type Members,
     flag,
@@ -357,16 +356,6 @@ export class Checking implements Flow<Listed<Check> | undefined> {
      */
     listings(): readonly [Listing<Check> | undefined, Listing<Check>] {
         return [this.#runs, this.#statuses];
-    }
-
-    /**
-     * The same checks, asked again by `validators`, those each page of their listings was answered
-     * with when they were last read, as a `Rechecked` listing hands them back: a poll of a
-     * commit's checks, which reads them again only where a page changed. Given none, they are read
-     * whole, as this reads them.
-     */
-    relisted(validators: CheckValidators): Rechecking {
-        return new Rechecking(this.#runs, this.#statuses, validators);
     }
 }
 
