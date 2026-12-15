@@ -1,0 +1,25 @@
+{
+  "component": "forge",
+  "case": "flow/github-required-merge-queue-parameters-as-an-array",
+  "input": {
+    "forge": "github",
+    "call": {
+      "required": "main"
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"name\": \"main\"}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "[{\"type\": \"merge_queue\", \"parameters\": []}]"
+      }
+    ]
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

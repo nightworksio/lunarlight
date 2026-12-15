@@ -20,6 +20,23 @@
     ]
   },
   "expect": {
-    "error": "malformed"
+    "ok": {
+      "found": {
+        "checks": [],
+        "pipeline": false
+      },
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://api.github.com/repos/acme/app/branches/main",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "https://api.github.com/repos/acme/app/rules/branches/main?per_page=100",
+          "body": null
+        }
+      ]
+    }
   }
 }

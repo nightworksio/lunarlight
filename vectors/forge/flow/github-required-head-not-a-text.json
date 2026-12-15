@@ -1,0 +1,20 @@
+{
+  "component": "forge",
+  "case": "flow/github-required-head-not-a-text",
+  "input": {
+    "forge": "github",
+    "call": {
+      "required": "main"
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"name\": \"main\", \"commit\": {\"sha\": 1}}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

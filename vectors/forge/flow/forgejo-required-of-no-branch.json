@@ -1,0 +1,29 @@
+{
+  "component": "forge",
+  "case": "flow/forgejo-required-of-no-branch",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "required": "gone"
+    },
+    "answers": [
+      {
+        "status": 404,
+        "headers": [],
+        "body": "{\"message\": \"not found\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": null,
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://codeberg.org/api/v1/repos/acme/app/branches/gone",
+          "body": null
+        }
+      ]
+    }
+  }
+}

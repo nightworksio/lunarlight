@@ -1,0 +1,46 @@
+{
+  "component": "forge",
+  "case": "flow/gitlab-required-head-protection-and-merge-trains",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "required": "main"
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"name\": \"main\", \"merged\": false, \"protected\": true, \"default\": true, \"commit\": {\"id\": \"c2\", \"short_id\": \"c2\"}}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"id\": 3, \"only_allow_merge_if_pipeline_succeeds\": true, \"merge_trains_enabled\": true}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "checks": [],
+        "pipeline": true,
+        "head": "c2",
+        "protected": true,
+        "merge_queue": true,
+        "merge_queue_method": null
+      },
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/repository/branches/main",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "https://gitlab.com/api/v4/projects/acme%2Fapp",
+          "body": null
+        }
+      ]
+    }
+  }
+}

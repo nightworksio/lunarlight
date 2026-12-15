@@ -1,0 +1,46 @@
+{
+  "component": "forge",
+  "case": "flow/github-required-merge-queue-of-a-method-not-read",
+  "input": {
+    "forge": "github",
+    "call": {
+      "required": "main"
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"name\": \"main\"}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "[{\"type\": \"merge_queue\", \"parameters\": {\"merge_method\": \"FAST_FORWARD\"}}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "checks": [],
+        "pipeline": false,
+        "head": null,
+        "protected": false,
+        "merge_queue": true,
+        "merge_queue_method": null
+      },
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://api.github.com/repos/acme/app/branches/main",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "https://api.github.com/repos/acme/app/rules/branches/main?per_page=100",
+          "body": null
+        }
+      ]
+    }
+  }
+}

@@ -43,10 +43,13 @@
 //!   `null` where the forge counts no commits behind.
 //! - `changed_files`: a pull request's number. A file is written `{
 //!   "path", "previous", "status", "said" }`.
+//! - `required`: a branch, read as `required_checks` reads it; what it
+//!   finds is written `{ "checks", "pipeline", "head", "protected",
+//!   "merge_queue", "merge_queue_method" }`.
 
 use lunarlight_forge::{
     ChangedFile, Check, CheckSuite, CheckValidators, Commit, CommitStatus, CompareStatus, Compared,
-    Error, Job, JobQuery, Rechecked, Repository, Run, RunQuery, Validators,
+    Error, Job, JobQuery, MergeMethod, Rechecked, Repository, Required, Run, RunQuery, Validators,
 };
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
@@ -156,6 +159,12 @@ pub(crate) fn flow(
         "changed_files" => repository
             .changed_files(read(value))
             .map(|list| listed(list, changed)),
+        "required" => {
+            let branch: String = read(value);
+            repository
+                .required_checks(&branch)
+                .map(|flow| got(flow, required))
+        }
         _ => return None,
     })
 }
@@ -286,5 +295,13 @@ fn changed(file: &ChangedFile) -> Json {
     json!({
         "path": file.path(), "previous": file.previous(), "status": file.status().name(),
         "said": file.said(),
+    })
+}
+
+fn required(required: &Required) -> Json {
+    json!({
+        "checks": required.checks(), "pipeline": required.pipeline(), "head": required.head(),
+        "protected": required.protected(), "merge_queue": required.merge_queue(),
+        "merge_queue_method": required.merge_queue_method().map(MergeMethod::name),
     })
 }

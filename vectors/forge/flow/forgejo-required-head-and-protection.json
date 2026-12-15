@@ -1,0 +1,38 @@
+{
+  "component": "forge",
+  "case": "flow/forgejo-required-head-and-protection",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "required": "main"
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"name\": \"main\", \"commit\": {\"id\": \"c3\", \"message\": \"m\"}, \"protected\": true, \"enable_status_check\": true, \"status_check_contexts\": [\"ci/*\"]}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "checks": [
+          "ci/*"
+        ],
+        "pipeline": false,
+        "head": "c3",
+        "protected": true,
+        "merge_queue": false,
+        "merge_queue_method": null
+      },
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://codeberg.org/api/v1/repos/acme/app/branches/main",
+          "body": null
+        }
+      ]
+    }
+  }
+}
