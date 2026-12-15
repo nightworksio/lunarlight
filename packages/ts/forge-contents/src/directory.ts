@@ -1,7 +1,6 @@
 // The entries of one directory of a repository, each with its size where the forge says.
 
-import type { Entry, Listing, Repository } from '@nightworksio/lunarlight-forge';
-import { entries } from '@nightworksio/lunarlight-forge/family';
+import { Entry, type Listing, type Repository } from '@nightworksio/lunarlight-forge';
 
 /**
  * The flow that lists the entries of the directory at `path` of `repository`, or of its root where
@@ -17,5 +16,5 @@ export function directory(
     reference: string,
     path?: string,
 ): Listing<Entry> {
-    return entries(repository, reference, path, false);
+    return Entry.listing(repository, reference, path, false);
 }

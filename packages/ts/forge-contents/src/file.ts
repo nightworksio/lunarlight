@@ -1,7 +1,6 @@
 // A file read at any reference, or on the default branch, with the `ETag` it was answered with.
 
-import type { ReadFile, Repository } from '@nightworksio/lunarlight-forge';
-import { fileAt as readAt } from '@nightworksio/lunarlight-forge/family';
+import { ReadFile, type Repository } from '@nightworksio/lunarlight-forge';
 
 /**
  * The flow that reads the file at `path` of `repository` at `reference`, a branch, a tag or a
@@ -13,5 +12,5 @@ import { fileAt as readAt } from '@nightworksio/lunarlight-forge/family';
  *   `reference` is empty or longer than is read
  */
 export function fileAt(repository: Repository, path: string, reference?: string): ReadFile {
-    return readAt(repository, path, reference);
+    return ReadFile.at(repository, path, reference);
 }

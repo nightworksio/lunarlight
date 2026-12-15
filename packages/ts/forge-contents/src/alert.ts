@@ -5,11 +5,15 @@ import {
     type Alert,
     type AlertTool,
     ForgeError,
-    type Listing,
+    Listing,
     type Owner,
     type Which,
 } from '@nightworksio/lunarlight-forge';
-import { githubAlertsBelow, groupVulnerabilities } from '@nightworksio/lunarlight-forge/family';
+import {
+    GITHUB_BY_CHANGE,
+    githubAlertsAt,
+    groupVulnerabilityGraph,
+} from '@nightworksio/lunarlight-forge/family/alerts';
 
 /**
  * The flow that lists the security alerts raised by `tool` in every repository of the GitHub
@@ -29,7 +33,10 @@ export function ownerAlerts(
     if (owner.kind() !== 'organization' || owner.forge() === 'forgejo') {
         throw new ForgeError('unsupported');
     }
-    return owner.forge() === 'github'
-        ? githubAlertsBelow(owner.api(), owner.url(), tool, which)
-        : groupVulnerabilities(owner, tool, which);
+    const api = owner.api();
+    if (owner.forge() === 'gitlab') {
+        return Listing.graphed(api, groupVulnerabilityGraph(owner, tool, which));
+    }
+    const [first, weigh] = githubAlertsAt(api, owner.url(), tool, which);
+    return Listing.weighing(api, first, weigh, undefined, GITHUB_BY_CHANGE);
 }

@@ -16,7 +16,7 @@ import {
     type Repository,
     Validators,
 } from '@nightworksio/lunarlight-forge';
-import { root } from '@nightworksio/lunarlight-forge/family';
+import { root } from '@nightworksio/lunarlight-forge/family/read';
 
 import { answerWith, written } from '../../forge/test/answer.ts';
 import { relisted, writing } from '../../forge/test/extra/core.ts';

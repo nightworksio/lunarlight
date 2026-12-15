@@ -1,7 +1,8 @@
 // How many issues are open, closed and in all, of a GitLab project or group, in a milestone.
 
 import { ForgeError, Get, Owner, type Repository } from '@nightworksio/lunarlight-forge';
-import { get, members, needed, number, queried, root } from '@nightworksio/lunarlight-forge/family';
+import { get, queried } from '@nightworksio/lunarlight-forge/family/ask';
+import { members, needed, number, root } from '@nightworksio/lunarlight-forge/family/read';
 
 import { groupUrl } from './group.ts';
 
