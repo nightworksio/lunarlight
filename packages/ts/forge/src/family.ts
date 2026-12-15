@@ -1,7 +1,7 @@
 /**
  * The building blocks of the forge's calls, for the packages of the forge's families of calls
- * (`@nightworksio/lunarlight-forge-pulls`, `-ci`, `-contents` and `-admin`), each of which reads
- * and asks as the core does, and answers the shared vectors alike. It is no entry for an
+ * (`@nightworksio/lunarlight-forge-pulls`, `-ci`, `-contents`, `-admin` and `-graphql`), each of
+ * which reads and asks as the core does, and answers the shared vectors alike. It is no entry for an
  * application: what it holds may change with the core, and an application reaches the forge
  * through `@nightworksio/lunarlight-forge` and the families' packages alone.
  *
@@ -27,6 +27,12 @@
  *   and `HEAD` names GitLab's default branch; `githubAlertsBelow` and `groupVulnerabilities` list
  *   the alerts below any URL of GitHub's or any group of GitLab's; `visibilityNamed` and
  *   `visibilityFlagged` read who may see something as the core reads a repository's.
+ * - GraphQL: `graphqlRequest` asks a query at the API's GraphQL endpoint, `data`, `found` and
+ *   `aliased` read its data as the core's own queries do, an error that says a thing is not there
+ *   read as none, `kindOf` names an error's kind and `limited` tells the rate limit's errors from
+ *   others; `kept` keeps what a forge said as a refusal keeps it, `compact` writes a node as its
+ *   JSON, `worded` reads a tag's message, and `GITLAB_PROJECT` and `globalNumber` read GitLab's
+ *   global id of a project.
  */
 
 import { type HttpRequest, replacing } from '@nightworksio/lunarlight-http';
@@ -47,6 +53,7 @@ export {
     checked,
     checkedBody,
     declined,
+    kept,
     limitedInBody,
     refused,
     saidIn,
@@ -55,12 +62,15 @@ export {
 } from './answer.ts';
 export { bodyOf, type Members as SentMembers, type Sent } from './body.ts';
 export { fullSha } from './branch.ts';
+export { compact } from './compact.ts';
 export { permissions } from './app.ts';
 export { GITHUB_RAW, HEAD, checkedPath, fileAt, pathSegments } from './files.ts';
 export { type Reader } from './flow.ts';
 export { pageOf, sizedBy, stateOf } from './forge.ts';
 export {
     type Connection,
+    GITLAB_PROJECT,
+    aliased,
     connectionIn,
     data,
     endpoint,
@@ -68,6 +78,8 @@ export {
     globalNumber,
     graphedOf,
     graphqlRequest,
+    kindOf,
+    limited,
 } from './graphql.ts';
 export {
     type End,
@@ -82,6 +94,7 @@ export { day } from './milestone.ts';
 export { blank, escaped, marked, numbered, queried, segment } from './names.ts';
 export { flagged as visibilityFlagged, named as visibilityNamed } from './owned.ts';
 export * from './read.ts';
+export { worded } from './tag.ts';
 export { entries } from './tree.ts';
 export { groupVulnerabilities } from './vulnerabilities.ts';
 
