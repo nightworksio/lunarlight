@@ -1,6 +1,6 @@
 {
   "component": "http",
-  "case": "percent/encode/kept-percent-ignored",
+  "case": "percent/encode/kept-percent-alone-escaped",
   "input": {
     "text": "100%",
     "kept": "%"
