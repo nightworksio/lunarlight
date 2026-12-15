@@ -31,7 +31,16 @@ What is here:
   from a scalar and its point or from an Ed25519 seed, and held as
   PKCS#8 in a `Secret`, and `SharedKey`,
   the secret an HMAC is keyed with and a value is sealed under. Neither
-  prints its key, and both are zeroed when dropped.
+  prints its key, and both are zeroed when dropped. `Key` owns either,
+  read once from a secret's text by the algorithm it signs under, and
+  `PublicKey::raw` reads a public key from the bytes a peer hands over
+  beside its kind.
+- `Ed25519Pkcs8`, an Ed25519 key's seed and the public key it carries,
+  read out of whatever PKCS#8 it came in, and `ED25519_PKCS8_PREFIX`
+  and `P256_UNPAIRED_PKCS8_PREFIX`, the PKCS#8 a seed or a P-256
+  scalar is written into for a host to import, so that every
+  implementation whose library takes the private value alone reads the
+  same key out of the same bytes.
 - `Jwk` and `JwkSet`, the keys of RFC 7517, bounded by `Limits`. A
   set passes over a member it cannot use, as RFC 7517 allows, so one
   key of a kind not read here does not stop the others from being found.
@@ -91,7 +100,8 @@ What is here:
   (`x509::SelfSigned`), for a party that pins it rather than trusting
   a root.
 - `KeyError` and `CryptoError`, why a key cannot be read and why a
-  port could not do what it was asked.
+  port could not do what it was asked. A key error is a crypto error
+  too, so that a key read and used in one step answers one error.
 - `encode_base64url` and `decode_base64url`, base64url without
   padding written and read in the one spelling an encoder writes, as a
   JWS and Web Authentication write bytes, so that no value is taken
