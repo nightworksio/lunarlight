@@ -1,6 +1,6 @@
 //! The glue of the bindings kept thin. The wasm module's `js.rs` with its
-//! modules under `js/`, and every file of the PHP extension's `src` and of
-//! the Python extension's, turn a host's values into what
+//! modules under `js/`, and every file of the PHP extension's `src`, of the
+//! Python extension's and of the C ABI's, turn a host's values into what
 //! `lunarlight-bridge` takes and back, and the bridge holds every branch,
 //! under the workspace's suite, coverage floor and mutants. The wasm glue
 //! compiles for wasm32 alone, so the host's suite never runs it and
@@ -9,7 +9,9 @@
 //! extension's glue is a workspace of its own, whose suite, floor and
 //! mutants (`.github/scripts/php-ext.sh`) hold it besides, and the Python
 //! extension's is held by the tests of the packages over it
-//! (`packages/python`). A cap per file says how short, so a decision that
+//! (`packages/python`). The C ABI's is held by its calls tests, which Miri
+//! runs besides, and by the bridge's runners answering every vector through
+//! it. A cap per file says how short, so a decision that
 //! grows in the glue shows as a file past its cap, and moves into the
 //! bridge.
 
@@ -25,6 +27,26 @@ use crate::held::held;
 /// and a file past its cap is split, or gives its decisions to the bridge,
 /// before its cap is raised.
 const CAPS: &[(&str, usize)] = &[
+    ("bindings/c/src/abi.rs", 700),
+    ("bindings/c/src/abi/tests.rs", 350),
+    ("bindings/c/src/cassette.rs", 350),
+    ("bindings/c/src/doctor.rs", 250),
+    ("bindings/c/src/egress.rs", 200),
+    ("bindings/c/src/lib.rs", 300),
+    ("bindings/c/src/locale.rs", 650),
+    ("bindings/c/src/messageformat.rs", 500),
+    ("bindings/c/src/problem.rs", 150),
+    ("bindings/c/src/redact.rs", 500),
+    ("bindings/c/src/redact/learned.rs", 500),
+    ("bindings/c/src/secret.rs", 250),
+    ("bindings/c/src/statement.rs", 200),
+    ("bindings/c/src/task.rs", 150),
+    ("bindings/c/src/trace.rs", 700),
+    ("bindings/c/src/trace/logger.rs", 250),
+    ("bindings/c/src/trace/meter.rs", 350),
+    ("bindings/c/src/webhook.rs", 300),
+    ("bindings/c/src/webhook/id_token.rs", 300),
+    ("bindings/c/src/webhook/sign.rs", 150),
     ("bindings/php/src/asked.rs", 150),
     ("bindings/php/src/backoff/breaker.rs", 500),
     ("bindings/php/src/backoff/bucket.rs", 350),
@@ -163,6 +185,9 @@ const PHP_GLUE: &str = "bindings/php/src";
 /// The directory every file of which is the Python extension's glue.
 const PYTHON_GLUE: &str = "bindings/python/src";
 
+/// The directory every file of which is the C ABI's glue.
+const C_GLUE: &str = "bindings/c/src";
+
 /// Every Rust file under `directory`, by its path from `root`.
 fn rust_files(root: &Path, directory: &Path, into: &mut Vec<String>) {
     let entries = fs::read_dir(directory).expect("the glue's directory can be read");
@@ -216,6 +241,7 @@ fn every_glue_file_is_within_its_cap() {
     rust_files(&root, &root.join(WASM_MODULES), &mut files);
     rust_files(&root, &root.join(PHP_GLUE), &mut files);
     rust_files(&root, &root.join(PYTHON_GLUE), &mut files);
+    rust_files(&root, &root.join(C_GLUE), &mut files);
     let found: Vec<(String, usize)> = files
         .into_iter()
         .map(|file| {
