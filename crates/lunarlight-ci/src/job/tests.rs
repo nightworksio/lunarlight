@@ -1,6 +1,6 @@
 use super::*;
 
-fn variables(pairs: &[(&str, &str)]) -> Variables {
+fn variables<'a>(pairs: &[(&'a str, &'a str)]) -> Variables<'a> {
     pairs.iter().copied().collect()
 }
 
@@ -17,6 +17,28 @@ fn a_variable_set_to_nothing_is_not_set() {
     assert!(variables.says("T"));
     assert!(!variables.says("F"));
     assert!(!variables.says("B"));
+}
+
+#[test]
+fn variables_lent_by_a_map_are_read_where_they_are() {
+    let environment: std::collections::HashMap<String, String> =
+        [("GITLAB_CI", "true"), ("CI_JOB_ID", "12"), ("EMPTY", "")]
+            .into_iter()
+            .map(|(name, value)| (name.to_owned(), value.to_owned()))
+            .collect();
+    let lent: Variables<'_> = environment.iter().collect();
+    let held = &environment["CI_JOB_ID"];
+    assert_eq!(lent.get("CI_JOB_ID").map(str::as_ptr), Some(held.as_ptr()));
+    assert_eq!(lent.get("EMPTY"), None);
+    let given: Variables<'static> = environment.clone().into_iter().collect();
+    let pairs: Variables<'_> = environment
+        .iter()
+        .map(|(name, value)| (name.as_str(), value.as_str()))
+        .collect();
+    assert_eq!(lent, given);
+    assert_eq!(lent, pairs);
+    assert_eq!(Job::read(&lent), Job::read(&given));
+    assert_eq!(format!("{lent:?}"), format!("{given:?}"));
 }
 
 #[test]

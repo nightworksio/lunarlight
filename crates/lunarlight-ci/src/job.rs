@@ -1,6 +1,7 @@
 //! Which CI a job runs in, and what it says of the run, read from the
 //! job's variables.
 
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::fmt;
 
@@ -21,18 +22,33 @@ const MOST_NUMBER: u64 = (1 << 53) - 1;
 /// is not set, as every CI here writes an empty value for one that does
 /// not apply.
 ///
+/// They are collected from pairs of names and values, each owned or
+/// borrowed. A caller that already holds the environment as a map lends
+/// its text, and none of it is copied:
+///
+/// ```
+/// use std::collections::HashMap;
+///
+/// use lunarlight_ci::{Ci, Variables};
+///
+/// let environment: HashMap<String, String> =
+///     HashMap::from([("GITLAB_CI".to_owned(), "true".to_owned())]);
+/// let variables: Variables<'_> = environment.iter().collect();
+/// assert_eq!(Ci::detect(&variables), Some(Ci::GitlabCi));
+/// ```
+///
 /// A job's variables hold its tokens, so `Debug` shows their names and
 /// none of their values.
 #[derive(Clone, Default, PartialEq, Eq)]
-pub struct Variables(BTreeMap<String, String>);
+pub struct Variables<'a>(BTreeMap<Cow<'a, str>, Cow<'a, str>>);
 
-impl Variables {
+impl Variables<'_> {
     /// The value of the variable `name`, where it is set to something.
     #[must_use]
     pub fn get(&self, name: &str) -> Option<&str> {
         self.0
             .get(name)
-            .map(String::as_str)
+            .map(|value| &**value)
             .filter(|value| !value.is_empty())
     }
 
@@ -65,7 +81,9 @@ impl Variables {
     }
 }
 
-impl<K: Into<String>, V: Into<String>> FromIterator<(K, V)> for Variables {
+/// Takes each name and value as it is handed over: a `String` is kept, and
+/// a `&str` or a `&String` is borrowed for as long as the variables are.
+impl<'a, K: Into<Cow<'a, str>>, V: Into<Cow<'a, str>>> FromIterator<(K, V)> for Variables<'a> {
     fn from_iter<I: IntoIterator<Item = (K, V)>>(variables: I) -> Self {
         Self(
             variables
@@ -77,7 +95,7 @@ impl<K: Into<String>, V: Into<String>> FromIterator<(K, V)> for Variables {
 }
 
 /// Shows the names of the variables and none of their values.
-impl fmt::Debug for Variables {
+impl fmt::Debug for Variables<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_tuple("Variables")
             .field(&self.0.keys().collect::<Vec<_>>())
@@ -193,7 +211,7 @@ impl Ci {
     /// The CI the job runs in, by the variable each sets in every job it
     /// runs; nothing where it is none of these.
     #[must_use]
-    pub fn detect(variables: &Variables) -> Option<Self> {
+    pub fn detect(variables: &Variables<'_>) -> Option<Self> {
         Self::ALL.into_iter().find(|ci| ci.marked(variables))
     }
 
@@ -207,7 +225,7 @@ impl Ci {
         )
     }
 
-    fn marked(self, variables: &Variables) -> bool {
+    fn marked(self, variables: &Variables<'_>) -> bool {
         match self {
             Self::GithubActions => variables.says("GITHUB_ACTIONS"),
             Self::ForgejoActions => variables.says("FORGEJO_ACTIONS"),
@@ -356,7 +374,7 @@ impl Job {
     /// What the job's variables say of its run; nothing where no CI here
     /// runs it.
     #[must_use]
-    pub fn read(variables: &Variables) -> Option<Self> {
+    pub fn read(variables: &Variables<'_>) -> Option<Self> {
         Ci::detect(variables).map(|ci| Self::of(ci, variables))
     }
 
@@ -365,7 +383,7 @@ impl Job {
     /// or a runner that sets another CI's variables, as a self-hosted one
     /// may, or a test.
     #[must_use]
-    pub fn of(ci: Ci, variables: &Variables) -> Self {
+    pub fn of(ci: Ci, variables: &Variables<'_>) -> Self {
         let get = |name: &str| variables.get(name).map(str::to_owned);
         let mut job = Self {
             ci,
@@ -631,7 +649,7 @@ impl Job {
 }
 
 /// GitHub Actions, and Forgejo and Gitea, which set its variables.
-fn github(job: &mut Job, variables: &Variables) {
+fn github(job: &mut Job, variables: &Variables<'_>) {
     let get = |name: &str| variables.get(name).map(str::to_owned);
     let reference = variables.get("GITHUB_REF");
     // A `pull_request` event runs on the merge ref of its pull request,
@@ -672,7 +690,7 @@ fn github(job: &mut Job, variables: &Variables) {
 
 /// GitLab CI, which names a merge request's projects, a fork where they
 /// differ, and counts a job's retries from 0.
-fn gitlab(job: &mut Job, variables: &Variables) {
+fn gitlab(job: &mut Job, variables: &Variables<'_>) {
     let get = |name: &str| variables.get(name).map(str::to_owned);
     let fork = variables
         .get("CI_MERGE_REQUEST_SOURCE_PROJECT_ID")
@@ -695,7 +713,7 @@ fn gitlab(job: &mut Job, variables: &Variables) {
     job.event_name = get("CI_PIPELINE_SOURCE");
 }
 
-fn azure(job: &mut Job, variables: &Variables) {
+fn azure(job: &mut Job, variables: &Variables<'_>) {
     let get = |name: &str| variables.get(name).map(str::to_owned);
     // Azure sets the number of a GitHub pull request where it differs from
     // the id it gives the pull request itself.
@@ -747,7 +765,7 @@ fn azure(job: &mut Job, variables: &Variables) {
 /// names holds an `@`, a `?` or a `#`, as a token there would; the ref is the
 /// tag a build builds, else the branch a pull request comes from, else the
 /// branch; the pipeline is the job.
-fn jenkins(job: &mut Job, variables: &Variables) {
+fn jenkins(job: &mut Job, variables: &Variables<'_>) {
     let get = |name: &str| variables.get(name).map(str::to_owned);
     let branch = variables
         .get("CHANGE_BRANCH")
@@ -781,7 +799,7 @@ fn jenkins(job: &mut Job, variables: &Variables) {
 }
 
 /// The ref of the tag `tag` names, or else of the branch `branch` names.
-fn reference(variables: &Variables, tag: &str, branch: &str) -> Option<String> {
+fn reference(variables: &Variables<'_>, tag: &str, branch: &str) -> Option<String> {
     match (variables.get(tag), variables.get(branch)) {
         (Some(tag), _) => Some(format!("refs/tags/{tag}")),
         (None, Some(branch)) => Some(format!("refs/heads/{branch}")),
@@ -790,7 +808,7 @@ fn reference(variables: &Variables, tag: &str, branch: &str) -> Option<String> {
 }
 
 /// `<first>/<second>`, where both are set.
-fn joined(variables: &Variables, first: &str, second: &str) -> Option<String> {
+fn joined(variables: &Variables<'_>, first: &str, second: &str) -> Option<String> {
     variables
         .get(first)
         .zip(variables.get(second))

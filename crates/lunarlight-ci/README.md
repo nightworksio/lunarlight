@@ -24,8 +24,8 @@ set an output or stop every command after it. Here both are values:
   caller that knows its CI reads the variables as that CI's
   (`Job::of`), and `Variables::required` names a variable it
   cannot go on without. Nothing here reads the environment or a file:
-  the caller hands over the variables, and the event a GitHub-style
-  runner names (`Job::with_event`).
+  the caller hands over the variables, its own text lent or given, and
+  the event a GitHub-style runner names (`Job::with_event`).
 - Workflow commands written as the runner reads them: an
   `Annotation`, the `masks` of a secret, and an `output` between
   delimiters, each of which nothing it holds can end early.

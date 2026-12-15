@@ -204,9 +204,10 @@ fn a_token_that_names_no_run_makes_no_artifact_but_reaches_the_cache() {
 
 #[test]
 fn the_service_is_named_by_the_job_s_variables() {
+    let runtime = token(RUN);
     let variables: Variables = [
         (RESULTS_URL, "https://results.example/"),
-        (RUNTIME_TOKEN, token(RUN).as_str()),
+        (RUNTIME_TOKEN, runtime.as_str()),
     ]
     .into_iter()
     .collect();

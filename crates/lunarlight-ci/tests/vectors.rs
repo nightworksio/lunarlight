@@ -154,12 +154,7 @@ mod runner {
     }
 
     fn job(input: &Value) -> Value {
-        let variables: Variables = input["variables"]
-            .as_object()
-            .unwrap()
-            .iter()
-            .map(|(name, value)| (name.clone(), value.as_str().unwrap().to_owned()))
-            .collect();
+        let variables = variables(input);
         let in_ci = variables.in_ci();
         let read = match input["as"].as_str() {
             Some(name) => {
@@ -315,12 +310,13 @@ mod runner {
         }
     }
 
-    fn variables(input: &Value) -> Variables {
+    /// The job's variables, lent by the vector's own text.
+    fn variables(input: &Value) -> Variables<'_> {
         input["variables"]
             .as_object()
             .unwrap()
             .iter()
-            .map(|(name, value)| (name.clone(), value.as_str().unwrap().to_owned()))
+            .map(|(name, value)| (name.as_str(), value.as_str().unwrap()))
             .collect()
     }
 

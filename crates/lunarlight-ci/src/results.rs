@@ -91,7 +91,7 @@ impl Results {
     ///
     /// [`ResultsKind::NotSet`] where either is not set, and as
     /// [`new`](Self::new) refuses them.
-    pub fn from_variables(variables: &Variables) -> Result<Self, ResultsError> {
+    pub fn from_variables(variables: &Variables<'_>) -> Result<Self, ResultsError> {
         let (url, token) = variables
             .get(RESULTS_URL)
             .zip(variables.get(RUNTIME_TOKEN))

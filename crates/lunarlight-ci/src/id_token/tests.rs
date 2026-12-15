@@ -17,11 +17,11 @@ fn jwt(claims: &str) -> String {
     )
 }
 
-fn variables(pairs: &[(&str, &str)]) -> Variables {
+fn variables<'a>(pairs: &[(&'a str, &'a str)]) -> Variables<'a> {
     pairs.iter().copied().collect()
 }
 
-fn github(more: &[(&str, &str)]) -> Variables {
+fn github<'a>(more: &[(&'a str, &'a str)]) -> Variables<'a> {
     let mut pairs = vec![
         ("GITHUB_ACTIONS", "true"),
         (
@@ -34,7 +34,7 @@ fn github(more: &[(&str, &str)]) -> Variables {
     variables(&pairs)
 }
 
-fn azure(more: &[(&str, &str)]) -> Variables {
+fn azure<'a>(more: &[(&'a str, &'a str)]) -> Variables<'a> {
     let mut pairs = vec![
         ("TF_BUILD", "True"),
         (

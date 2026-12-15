@@ -175,7 +175,7 @@ pub enum Found {
 /// plain `http` to this machine; [`IdTokenKind::BadToken`] where the token
 /// a request is made with holds a character its header cannot carry as it
 /// is written; and, for a token held, as [`Asking::read`] checks one.
-pub fn id_token(variables: &Variables, ask: &Ask) -> Result<Found, IdTokenError> {
+pub fn id_token(variables: &Variables<'_>, ask: &Ask) -> Result<Found, IdTokenError> {
     let ci = Ci::detect(variables).ok_or_else(|| IdTokenError::new(IdTokenKind::NoCi, None))?;
     let error = |kind| IdTokenError::new(kind, Some(ci));
     if let Some(name) = &ask.variable {
@@ -192,7 +192,12 @@ pub fn id_token(variables: &Variables, ask: &Ask) -> Result<Found, IdTokenError>
 }
 
 /// The token the first of `names` that is set holds.
-fn held(variables: &Variables, names: &[&str], ask: &Ask, ci: Ci) -> Result<Found, IdTokenError> {
+fn held(
+    variables: &Variables<'_>,
+    names: &[&str],
+    ask: &Ask,
+    ci: Ci,
+) -> Result<Found, IdTokenError> {
     let token = names
         .iter()
         .find_map(|name| variables.get(name))
@@ -203,7 +208,7 @@ fn held(variables: &Variables, names: &[&str], ask: &Ask, ci: Ci) -> Result<Foun
 /// GitHub's request: a `GET` of its URL, with the audience as the next
 /// parameter of its query, carrying the request token as a bearer token,
 /// as the runner's toolkit asks.
-fn github(variables: &Variables, ask: &Ask, ci: Ci) -> Result<Found, IdTokenError> {
+fn github(variables: &Variables<'_>, ask: &Ask, ci: Ci) -> Result<Found, IdTokenError> {
     let (url, token) = variables
         .get(GITHUB_REQUEST_URL)
         .zip(variables.get(GITHUB_REQUEST_TOKEN))
@@ -241,7 +246,7 @@ fn asked_of_github(
 /// federated credential the token is for, carrying the job's access token.
 /// Azure makes every token for the audience its federation takes, which
 /// the token read is checked to name where one is asked.
-fn azure(variables: &Variables, ask: &Ask) -> Result<Found, IdTokenError> {
+fn azure(variables: &Variables<'_>, ask: &Ask) -> Result<Found, IdTokenError> {
     let ci = Ci::AzurePipelines;
     let (url, token) = variables
         .get(AZURE_REQUEST_URL)
