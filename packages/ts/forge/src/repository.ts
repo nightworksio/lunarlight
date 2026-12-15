@@ -17,7 +17,7 @@ import {
     deploymentStatuses,
     deployments,
 } from './deployment.ts';
-import { Acting, Create, Get } from './flow.ts';
+import { type Acting, Create, Get } from './flow.ts';
 import { Comment, Commit, Issue, Release } from './items.ts';
 import { PullRequest } from './pull.ts';
 import { Keeping, type On, commentsAt } from './keep.ts';
@@ -619,59 +619,6 @@ export class Repository {
     }
 
     /**
-     * The flow that starts every job of the run `id` again: GitHub's workflow run, or Forgejo's,
-     * once it has ended.
-     *
-     * @throws {ForgeError} `unsupported` on GitLab, which starts a pipeline's failed and cancelled
-     *   jobs again but not those that passed, as {@link Repository.rerunFailed} asks, and
-     *   `bad_name` where `id` is no whole number of none or more up to `MOST_NUMBER`
-     */
-    rerun(id: number): Acting {
-        const named = numbered(id);
-        if (this.forge() === 'gitlab') {
-            throw new ForgeError('unsupported');
-        }
-        return this.#act(`/actions/runs/${named}/rerun`);
-    }
-
-    /**
-     * The flow that starts the jobs of the run `id` that failed again, with the jobs that depend on
-     * them: GitHub's `rerun-failed-jobs`, and GitLab's retry of a pipeline, which starts its
-     * cancelled jobs again too.
-     *
-     * @throws {ForgeError} `unsupported` on Forgejo, which starts a whole run again or one job, and
-     *   `bad_name` where `id` is no whole number of none or more up to `MOST_NUMBER`
-     */
-    rerunFailed(id: number): Acting {
-        const named = numbered(id);
-        const forge = this.forge();
-        if (forge === 'forgejo') {
-            throw new ForgeError('unsupported');
-        }
-        return this.#act(
-            forge === 'gitlab'
-                ? `/pipelines/${named}/retry`
-                : `/actions/runs/${named}/rerun-failed-jobs`,
-        );
-    }
-
-    /**
-     * The flow that starts the job `id` again, with the jobs that depend on it on GitHub and
-     * Forgejo: a job is named by its id in the repository on each, as GitHub's
-     * `actions/jobs/{id}/rerun`, GitLab's `jobs/{id}/retry` and Forgejo's `actions/jobs/{id}/rerun`
-     * name it. A Gitea names a job below its run, and answers this one as not there.
-     *
-     * @throws {ForgeError} `bad_name` where `id` is no whole number of none or more up to
-     *   `MOST_NUMBER`
-     */
-    rerunJob(id: number): Acting {
-        const named = numbered(id);
-        return this.#act(
-            this.forge() === 'gitlab' ? `/jobs/${named}/retry` : `/actions/jobs/${named}/rerun`,
-        );
-    }
-
-    /**
      * The flow that hands the pull request `number` to the merge queue of its base, on the
      * condition that its head is `head`, a full sha: the forge refuses it where the branch has
      * moved on. GitHub's merge queue takes it through GitHub's GraphQL API, the pull request read
@@ -737,11 +684,6 @@ export class Repository {
      */
     packages(kind?: string): Listing<Package> {
         return projectPackages(this, kind);
-    }
-
-    /** The flow that posts to `tail` below it, with no body. */
-    #act(tail: string): Acting {
-        return new Acting(this.forge(), this.#api.request('POST', this.#url + tail));
     }
 
     /** How many items a page of its listings asks for. */

@@ -33,6 +33,9 @@ import {
     job,
     jobs,
     pipelineChecks,
+    rerun,
+    rerunFailed,
+    rerunJob,
     run,
     runs,
     statuses,
@@ -204,6 +207,12 @@ function flow(asked: Repository, name: string, value: unknown): Flow<unknown> {
         }
         case 'changed_files':
             return changedFiles(asked, number(value));
+        case 'rerun':
+            return rerun(asked, number(value));
+        case 'rerun_failed':
+            return rerunFailed(asked, number(value));
+        case 'rerun_job':
+            return rerunJob(asked, number(value));
         default:
             throw new TypeError(`no call of this family is named ${name}`);
     }

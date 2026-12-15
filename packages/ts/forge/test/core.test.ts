@@ -144,10 +144,10 @@ describe('how many a listing holds', () => {
 
 test('an act on what is not there keeps what the forge said', () => {
     const said = (body: string): readonly [unknown, unknown, unknown] => {
-        const rerun = Api.github().repository('a/b').rerunJob(5);
-        rerun.start();
+        const removal = Api.github().repository('a/b').deleteVariable('X');
+        removal.start();
         try {
-            rerun.answer({ status: 404, headers: [], body });
+            removal.answer({ status: 404, headers: [], body });
         } catch (error) {
             const refused = error as ForgeError;
             return [refused.kind, refused.status, refused.said];

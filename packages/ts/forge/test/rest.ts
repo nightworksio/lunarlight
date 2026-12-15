@@ -36,9 +36,6 @@ export const REST_CALLS: readonly string[] = [
     'create_variable',
     'update_variable',
     'delete_variable',
-    'rerun',
-    'rerun_failed',
-    'rerun_job',
     'enqueue',
     'dequeue',
     'queue',
@@ -130,12 +127,6 @@ export function restFlow(asked: Repository, name: string, value: unknown): Flow<
         }
         case 'delete_variable':
             return asked.deleteVariable(text(value));
-        case 'rerun':
-            return asked.rerun(number(value));
-        case 'rerun_failed':
-            return asked.rerunFailed(number(value));
-        case 'rerun_job':
-            return asked.rerunJob(number(value));
         case 'enqueue': {
             const { number: pull, head } = fields(value, ['number', 'head']);
             return asked.enqueue(number(pull), text(head));

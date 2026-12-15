@@ -23,6 +23,7 @@ export const ci: Family = {
         '-verified-',
         '-compare-',
         '-changed-files-',
+        '-rerun',
     ],
     calls: [
         'runs',
@@ -38,6 +39,9 @@ export const ci: Family = {
         'required',
         'compare',
         'changed_files',
+        'rerun',
+        'rerun_failed',
+        'rerun_job',
     ],
     done: true,
 };

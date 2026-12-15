@@ -15,16 +15,16 @@ to that. It needs `@nightworksio/lunarlight-bytes`, `-calendar`, `-crypto`,
 `-http`, `-json`, `-problem`, `-secret` and `-units`, and nothing of Node's:
 it runs in a Worker as it does in Node.
 
-The families of calls past these are packages of their own, each a set of
-free functions over this package's `Repository`, `Owner` or `Api`:
+The families of calls past these are packages of their own, each a set of free
+functions over this package's `Repository`, `Owner` or `Api`:
 `@nightworksio/lunarlight-forge-pulls` (pull requests in detail, merging,
-reviews and the merge queue), `-ci` (runs, jobs, statuses, compares and a
-commit's checks asked again), `-contents` (a repository's contents and how
-it is kept), `-admin` (administration and owners), `-graphql` (a caller's
-own GraphQL queries and batches) and `-events` (webhook deliveries). Each
-reads as this package does, through its `./family/…` entries, each of which
-a family imports for what it needs, and which are theirs and no
-application's.
+reviews and the merge queue), `-ci` (runs, jobs, statuses, compares, a commit's
+checks asked again and runs started again), `-contents` (a repository's
+contents and how it is kept, and a branch made with no history), `-admin`
+(administration and owners), `-graphql` (a caller's own GraphQL queries and
+batches) and `-events` (webhook deliveries). Each reads as this package does,
+through its `./family/…` entries, each of which a family imports for what it
+needs, and which are theirs and no application's.
 
 ```ts
 import { Api, NewIssue, type Send, Token } from '@nightworksio/lunarlight-forge';
@@ -124,10 +124,9 @@ const made = await repository.openIssue(new NewIssue('It broke').body('Here is h
   lists, reads, makes, sets and removes its CI `Variable`s, a value shown by
   its length alone in its JSON and sent as a `Secret` body, made and set
   as the `VariableOptions` given say GitLab keeps it, and one made where
-  its key is there refused as `conflict`; and starts a run,
-  its failed jobs or one job again, an `Acting` that reads only whether the
-  forge did it. Forgejo has no deployments, and refuses them as
-  `unsupported`.
+  its key is there refused as `conflict`, and one set or removed by an
+  `Acting` that reads only whether the forge did it. Forgejo has no
+  deployments, and refuses them as `unsupported`.
 - `enqueue` hands a pull request to the merge queue of its base on the
   condition that its head is the full sha given, and `dequeue` takes it
   out, a `Queueing`: GitHub's through its GraphQL API, the pull request read

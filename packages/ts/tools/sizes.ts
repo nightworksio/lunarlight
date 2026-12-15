@@ -108,12 +108,10 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // asked without the confidential; its links, its flows, its timestamps and the poll's reading
     // are `http`'s, base64 `bytes`', a JWS `crypto`'s, and a moment's date `calendar`'s.
     // Raised for a repository's tags followed to their commits, its milestones, deployments and
-    // their statuses, CI variables, runs started again, merge queue and security alerts, GitHub's
-    // GraphQL mutations and GitLab's query of vulnerabilities written out whole, an owner's
-    // packages and activity, and a webhook's issue event, each read as the Rust crate reads it.
-    // Raised for a branch made with no history, its first commit through GitHub's Git data API or
-    // in an empty repository through GitLab's and Forgejo's.
-    forge: 31_000,
+    // their statuses, CI variables, merge queue and security alerts, GitHub's GraphQL mutations
+    // and GitLab's query of vulnerabilities written out whole, an owner's packages and activity,
+    // and a webhook's issue event, each read as the Rust crate reads it.
+    forge: 30_600,
     // The building blocks of the families' packages, each an entry a family imports alone for what
     // it needs. Built alone, each holds what it re-exports of the core, which the families share
     // with `forge` in a bundle, and the error the core refuses with, near 2,100 of it, is in each.
@@ -143,7 +141,8 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // core's repository, owner or API, and what each finds; the flows, the readers and the core's
     // items are `forge`'s.
     'forge-admin': 6_000,
-    // Raised for a commit's checks asked again by the validators of each page of their listings.
+    // Raised for a commit's checks asked again by the validators of each page of their listings,
+    // and for a run, its failed jobs or one job started again.
     'forge-ci': 4_200,
     // Raised for a branch made with no history, its first commit through GitHub's Git data API or
     // in an empty repository through GitLab's and Forgejo's.

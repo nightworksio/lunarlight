@@ -14,7 +14,6 @@ import {
     type HttpRequest,
     type HttpResponse,
     MOST_GITLAB_NAMES,
-    MOST_NUMBER,
     MOST_PATH,
     OWNER_KINDS,
     SEVERITIES,
@@ -91,60 +90,6 @@ describe('GraphQL', () => {
         expect(kindOf(() => read('[]'))).toBe('malformed');
         expect(kindOf(() => read('{"errors": null}'))).toBe('malformed');
         expect(kindOf(() => data('github', response(401, '{}'), login))).toBe('unauthorized');
-    });
-});
-
-describe('a run started again', () => {
-    test('is asked of each forge its own way', () => {
-        const github = Api.github().repository('a/b');
-        const gitlab = Api.gitlab().project(7);
-        const forgejo = Api.codeberg().repository('a/b');
-        expect(url(github.rerun(5).start())).toBe(
-            'https://api.github.com/repos/a/b/actions/runs/5/rerun',
-        );
-        expect(url(forgejo.rerun(5).start())).toBe(
-            'https://codeberg.org/api/v1/repos/a/b/actions/runs/5/rerun',
-        );
-        expect(url(github.rerunFailed(5).start())).toBe(
-            'https://api.github.com/repos/a/b/actions/runs/5/rerun-failed-jobs',
-        );
-        expect(url(gitlab.rerunFailed(5).start())).toBe(
-            'https://gitlab.com/api/v4/projects/7/pipelines/5/retry',
-        );
-        expect(url(github.rerunJob(9).start())).toBe(
-            'https://api.github.com/repos/a/b/actions/jobs/9/rerun',
-        );
-        expect(url(gitlab.rerunJob(9).start())).toBe(
-            'https://gitlab.com/api/v4/projects/7/jobs/9/retry',
-        );
-        expect(url(forgejo.rerunJob(9).start())).toBe(
-            'https://codeberg.org/api/v1/repos/a/b/actions/jobs/9/rerun',
-        );
-        const request = github.rerun(5).start();
-        expect([request.method, exposedBody(request)]).toEqual(['POST', undefined]);
-        expect(kindOf(() => gitlab.rerun(5))).toBe('unsupported');
-        expect(kindOf(() => forgejo.rerunFailed(5))).toBe('unsupported');
-        for (const past of [
-            () => github.rerun(MOST_NUMBER + 1),
-            () => github.rerunFailed(-1),
-            () => github.rerunJob(1.5),
-        ]) {
-            expect(kindOf(past)).toBe('bad_name');
-        }
-    });
-
-    test('is done or refused as the forge answers, whatever its body holds', () => {
-        const acting = (): Acting => Api.github().repository('a/b').rerun(5);
-        expect(acting().answer(response(201))).toEqual({ act: 'done', found: undefined });
-        expect(acting().answer(response(204, new Uint8Array([0xff])))).toEqual({
-            act: 'done',
-            found: undefined,
-        });
-        const missing = refused(() => acting().answer(response(404, '{}')));
-        expect([missing.kind, missing.status]).toEqual(['missing', 404]);
-        expect(kindOf(() => acting().answer(response(403, '{}')))).toBe('forbidden');
-        expect(kindOf(() => acting().answer(response(409, '{}')))).toBe('answered');
-        expect(kindOf(() => acting().answer(response(200, null)))).toBe('too_long');
     });
 });
 
@@ -324,4 +269,20 @@ test('the names of each set are those every language holds', () => {
     expect(ALERT_TOOLS).toContain('secret_scanning');
     expect(SEVERITIES).toContain('note');
     expect(DEPLOYMENT_STATES).toContain('in_progress');
+});
+
+describe('an act', () => {
+    test('is done or refused as the forge answers, whatever its body holds', () => {
+        const acting = (): Acting => Api.github().repository('a/b').deleteVariable('X');
+        expect(acting().answer(response(201))).toEqual({ act: 'done', found: undefined });
+        expect(acting().answer(response(204, new Uint8Array([0xff])))).toEqual({
+            act: 'done',
+            found: undefined,
+        });
+        const missing = refused(() => acting().answer(response(404, '{}')));
+        expect([missing.kind, missing.status]).toEqual(['missing', 404]);
+        expect(kindOf(() => acting().answer(response(403, '{}')))).toBe('forbidden');
+        expect(kindOf(() => acting().answer(response(409, '{}')))).toBe('answered');
+        expect(kindOf(() => acting().answer(response(200, null)))).toBe('too_long');
+    });
 });
