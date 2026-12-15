@@ -5,7 +5,7 @@
 //! so send it through a client that reaches only public addresses, such as
 //! `lunarlight-egress`'s.
 
-use lunarlight_http::{Method, Request, Response};
+use lunarlight_http::{Method, Request, Response, TooLong};
 use lunarlight_secret::SecretText;
 
 use crate::error::{Error, Kind};
@@ -54,7 +54,7 @@ pub fn answered<'r>(response: &'r Response, rules: &Rules) -> Result<&'r [u8], E
     response
         .body
         .as_deref()
-        .ok_or_else(|| Error::too_large(response.most))
+        .ok_or_else(|| TooLong::new(response.most).into())
 }
 
 #[cfg(test)]
@@ -120,8 +120,16 @@ mod tests {
         assert_eq!((error.kind(), error.most()), ("too_large", Some(1)));
         assert_eq!(
             error.to_string(),
-            "the document is longer than is read, which is 1 bytes"
+            "the document is longer than is read, which is 1 byte"
         );
+        // A document read within no limit names none.
+        let unbound = Response {
+            body: None,
+            ..Response::new(200, typed("application/activity+json"), "{}")
+        };
+        let error = answered(&unbound, &Rules::new()).unwrap_err();
+        assert_eq!((error.kind(), error.most()), ("too_large", None));
+        assert_eq!(error.to_string(), "the document is longer than is read");
         assert_eq!(Error::from(Kind::TooLarge).most(), None);
         let unquoted = Response::new(
             200,

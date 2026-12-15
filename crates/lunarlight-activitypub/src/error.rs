@@ -2,6 +2,7 @@
 
 use std::fmt;
 
+use lunarlight_http::TooLong;
 use lunarlight_signature::cavage::{Refused, SignatureError};
 use lunarlight_signature::digest::Unnamed;
 
@@ -169,7 +170,7 @@ impl fmt::Display for Kind {
 pub struct Error {
     kind: Kind,
     status: Option<u16>,
-    most: Option<usize>,
+    long: Option<TooLong>,
     signature: Option<SignatureError>,
 }
 
@@ -179,17 +180,8 @@ impl Error {
         Self {
             kind,
             status: None,
-            most: None,
+            long: None,
             signature: None,
-        }
-    }
-
-    /// A server's answer longer than was read: [`Kind::TooLarge`], naming
-    /// `most`, the most bytes of it that were read, the limit that held.
-    pub(crate) fn too_large(most: usize) -> Self {
-        Self {
-            most: Some(most),
-            ..Self::new(Kind::TooLarge)
         }
     }
 
@@ -230,7 +222,10 @@ impl Error {
     /// than the request asked for where an egress policy reads less.
     #[must_use]
     pub const fn most(&self) -> Option<usize> {
-        self.most
+        match self.long {
+            Some(long) => long.most(),
+            None => None,
+        }
     }
 
     /// Why the signature was refused, or could not be made or checked,
@@ -262,6 +257,16 @@ impl From<Refused> for Error {
     }
 }
 
+/// An answer longer than is read, named by the limit that held.
+impl From<TooLong> for Error {
+    fn from(long: TooLong) -> Self {
+        Self {
+            long: Some(long),
+            ..Self::new(Kind::TooLarge)
+        }
+    }
+}
+
 /// The reason, then the most bytes read of an answer too long, the status
 /// or the signature's refusal where there is one.
 impl fmt::Display for Error {
@@ -270,8 +275,8 @@ impl fmt::Display for Error {
             return write!(f, "{}: {signature}", self.kind);
         }
         fmt::Display::fmt(&self.kind, f)?;
-        if let Some(most) = self.most {
-            write!(f, ", which is {most} bytes")?;
+        if let Some(long) = self.long {
+            write!(f, "{}", long.clause())?;
         }
         if let Some(status) = self.status {
             write!(f, " ({status})")?;
