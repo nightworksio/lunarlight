@@ -3,6 +3,7 @@ redaction wherever Python would show a value."""
 
 from __future__ import annotations
 
+import hashlib
 import hmac
 from collections.abc import Callable, Iterable, Sequence
 from datetime import datetime
@@ -193,6 +194,18 @@ class Secret(_Redacted):
             and self._expires == other._expires
             and hmac.compare_digest(self._value().encode(), other._value().encode())
         )
+
+    def matches(self, presented: str | bytes) -> bool:
+        """Whether ``presented``, such as a token that came with a request,
+        is the value, text compared as its UTF-8. The SHA-256 of each is
+        compared, every byte whatever the first difference, so the time
+        taken tells neither where the two differ nor how long the value is.
+
+        The name and the expiry are not asked, since what was presented has
+        neither: whether the secret is still good is :meth:`expired_at`'s
+        to say."""
+        given = presented.encode() if isinstance(presented, str) else bytes(presented)
+        return hmac.compare_digest(hashlib.sha256(self._value().encode()).digest(), hashlib.sha256(given).digest())
 
 
 Segment = str | Secret

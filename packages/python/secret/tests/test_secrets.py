@@ -163,6 +163,16 @@ def test_two_secrets_are_the_same_by_name_and_value() -> None:
     assert Secret(VALUE) != Secret(VALUE)
 
 
+def test_a_secret_matches_its_value_and_nothing_else_whatever_its_name_or_expiry() -> None:
+    secret = Secret.named("TOKEN", "hunter2").with_expires(UNTIL)
+    assert secret.matches("hunter2")
+    assert secret.matches(b"hunter2")
+    for presented in ("hunter", "hunter22", "hunter2hunter2", "Hunter2", "", b"hunter"):
+        assert not secret.matches(presented), presented
+    assert Secret("").matches(b"")
+    assert Secret("Zoë").matches("Zoë".encode())
+
+
 def test_a_redaction_by_a_name_is_what_a_secret_of_that_name_shows() -> None:
     assert redaction("STRIPE") == Secret.named("STRIPE", VALUE).redacted()
     assert redaction(None) == REDACTED

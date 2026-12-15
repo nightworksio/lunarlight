@@ -19,7 +19,9 @@ show a value: their `repr`, their `str`, `format` and an f-string, and so a
 log line, a traceback's locals and `pprint`. They refuse to be pickled and
 are not JSON. The value leaves only through a method whose name starts with
 `expose`, so every place it does is found by that name. `same_as` compares
-two secrets in constant time.
+two secrets in constant time, and `matches(presented)` whether what a
+request presented, such as a token, is the value, in time that tells
+neither where the two differ nor how long the value is.
 
 A class of your own that is made from a secret, such as a key read from one,
 extends `HoldsSecret`: it is shown as the secret's redaction, is not
