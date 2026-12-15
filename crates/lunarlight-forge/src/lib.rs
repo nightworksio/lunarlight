@@ -238,6 +238,7 @@ mod variable;
 
 pub use account::Account;
 pub use activity::Activity;
+pub use admin::{ActionsPermissions, AllowedActions, SelectedActions, WorkflowPermissions};
 pub use alert::{Alert, AlertState, AlertTool, Severity};
 pub use answer::MOST_SAID;
 pub use api::{
