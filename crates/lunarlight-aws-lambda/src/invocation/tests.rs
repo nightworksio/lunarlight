@@ -59,6 +59,8 @@ fn an_invocation_shows_its_event_by_its_length_alone() {
     let invocation = Invocation::new(Context::new(id("request-1")), r#"{"token":"hunter2"}"#);
     let shown = format!("{invocation:?}");
     assert!(shown.contains("19 bytes"), "{shown}");
+    let one = Invocation::new(Context::new(id("request-1")), "1");
+    assert!(format!("{one:?}").contains("event: 1 byte }"), "{one:?}");
     assert!(shown.contains("request-1"), "{shown}");
     assert!(!shown.contains("hunter2"), "{shown}");
     assert_eq!(invocation.event(), br#"{"token":"hunter2"}"#);

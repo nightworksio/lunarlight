@@ -141,7 +141,18 @@ impl fmt::Debug for Invocation {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Invocation")
             .field("context", &self.context)
-            .field("event", &format_args!("{} bytes", self.event.len()))
+            .field(
+                "event",
+                &format_args!(
+                    "{} {}",
+                    self.event.len(),
+                    if self.event.len() == 1 {
+                        "byte"
+                    } else {
+                        "bytes"
+                    }
+                ),
+            )
             .finish()
     }
 }
