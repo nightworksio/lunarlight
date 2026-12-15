@@ -3,6 +3,7 @@
 
 use std::fmt;
 
+use lunarlight_bytes::is_lower_hex;
 use lunarlight_rand::{Random, RandomError};
 
 /// The id of a trace: sixteen bytes, not all of them zero, written as 32
@@ -112,13 +113,6 @@ impl fmt::Debug for SpanId {
 /// The digits of each byte of `bytes`, two to a byte, in lower case.
 fn write_hex(f: &mut fmt::Formatter<'_>, bytes: &[u8]) -> fmt::Result {
     bytes.iter().try_for_each(|byte| write!(f, "{byte:02x}"))
-}
-
-/// Whether `text` is hexadecimal digits in lower case and nothing else, as
-/// W3C Trace Context writes every field of a `traceparent`.
-pub(crate) fn is_lower_hex(text: &str) -> bool {
-    text.bytes()
-        .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
 }
 
 /// The `N` bytes `text` writes in hexadecimal digits in lower case, two to

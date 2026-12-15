@@ -4,9 +4,10 @@
 
 use std::fmt;
 
+use lunarlight_bytes::is_lower_hex;
 use lunarlight_secret::SecretText;
 
-use crate::id::{SpanId, TraceId, is_lower_hex};
+use crate::id::{SpanId, TraceId};
 
 /// The header a span's trace and its place in it are carried in.
 pub const TRACEPARENT: &str = "traceparent";
