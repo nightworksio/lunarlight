@@ -169,7 +169,12 @@ whose work is another service's requests and answers; the others are in
   1.0, RFC 8414), read only for exactly the issuer asked. `WellKnown`
   asks for it at the issuer with every `/` at its end removed, as both
   specifications remove "any terminating `/`"; the issuer the document
-  must name is still the one written.
+  must name is still the one written. Every endpoint it names is held to
+  the rule below, or only those the caller names
+  (`Metadata::read_endpoints`), which are the only ones it then holds: an
+  endpoint nothing is sent to is no danger. A refusal names the endpoint
+  and what is wrong with its URL, as `http`'s `Base` names the fault of
+  every URL refused here.
 - Every URL a credential is sent to is held to `http`'s `Base`: `https`,
   or `http` to this machine alone, unless the caller allows plain
   `http` to any host (`Grant::allowing_http`,

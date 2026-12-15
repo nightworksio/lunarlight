@@ -1,3 +1,5 @@
+use lunarlight_http::base::Fault;
+
 use super::*;
 
 fn secret(text: &str) -> Secret<String> {
@@ -68,7 +70,7 @@ fn an_authorization_that_cannot_be_sent_is_refused() {
         Authorization::new("app", &state(), &verifier())
             .url("http://server.example.com/authorize")
             .map(|_| ()),
-        Err(Error::new(Reason::Url))
+        Err(Error::url(Fault::Plain))
     );
 }
 
@@ -165,7 +167,7 @@ fn plain_http_elsewhere_is_sent_to_only_where_it_is_allowed() {
     let authorization = Authorization::new("app", &state(), &verifier());
     assert_eq!(
         authorization.url(endpoint).map(|_| ()),
-        Err(Error::new(Reason::Url))
+        Err(Error::url(Fault::Plain))
     );
     let url = authorization.allowing_http().url(endpoint).unwrap();
     assert!(

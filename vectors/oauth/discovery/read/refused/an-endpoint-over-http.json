@@ -7,6 +7,8 @@
     "body": "{\"issuer\":\"https://server.example.com\",\"token_endpoint\":\"http://server.example.com/token\"}"
   },
   "expect": {
-    "error": "bad_url"
+    "error": "bad_url",
+    "endpoint": "token_endpoint",
+    "fault": "plain"
   }
 }

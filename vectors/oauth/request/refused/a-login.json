@@ -13,6 +13,7 @@
     "params": []
   },
   "expect": {
-    "error": "bad_url"
+    "error": "bad_url",
+    "fault": "login"
   }
 }

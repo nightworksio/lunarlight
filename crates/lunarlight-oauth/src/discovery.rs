@@ -141,11 +141,19 @@ impl WellKnown {
 ///
 /// Only an answer that names the issuer that was asked for is read (RFC
 /// 8414, section 3.3; `OpenID` Connect Discovery 1.0, section 4.3), and
-/// only one whose endpoints are each a URL a credential may be sent to.
+/// only one whose endpoints that are read are each a URL a credential may
+/// be sent to: every endpoint it may name, with [`read`](Self::read), or
+/// those the caller names alone, with
+/// [`read_endpoints`](Self::read_endpoints). An endpoint the caller does
+/// not send to is no danger, however it is written, so a caller that asks
+/// one endpoint of a service, its keys most often, reads that one and
+/// leaves the rest unread rather than be refused for them. A refusal names
+/// the endpoint, [`Error::endpoint`], and what is wrong with its URL,
+/// [`Error::fault`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Metadata {
     issuer: String,
-    endpoints: Vec<(&'static str, String)>,
+    endpoints: Vec<(String, String)>,
     lists: Vec<(&'static str, Vec<String>)>,
     iss_parameter: bool,
 }
@@ -162,9 +170,28 @@ impl Metadata {
     /// once, whose endpoints are strings and whose lists are lists of
     /// strings; [`Reason::Issuer`] where it names no issuer or another; and
     /// [`Reason::Url`] where an endpoint is not one a credential may be
-    /// sent to.
+    /// sent to. Either of the last two names the endpoint and, for a URL,
+    /// its fault.
     pub fn read(response: &Response, issuer: &str) -> Result<Self, Error> {
-        Self::read_over(response, issuer, Plain::Loopback)
+        Self::read_over(response, issuer, Plain::Loopback, &ENDPOINTS)
+    }
+
+    /// The metadata `response` gives for `issuer`, as [`read`](Self::read)
+    /// reads it, with only the members `endpoints` names read as
+    /// endpoints: `&["jwks_uri"]` for a caller that wants the service's
+    /// keys alone. Any member may be named, one this crate does not list
+    /// among them, and an endpoint that is not named is not read, so
+    /// [`endpoint`](Self::endpoint) answers nothing for it.
+    ///
+    /// # Errors
+    ///
+    /// As [`read`](Self::read) says, of the endpoints named alone.
+    pub fn read_endpoints(
+        response: &Response,
+        issuer: &str,
+        endpoints: &[&str],
+    ) -> Result<Self, Error> {
+        Self::read_over(response, issuer, Plain::Loopback, endpoints)
     }
 
     /// The same, taking endpoints that are plain `http` to any host, and
@@ -182,21 +209,47 @@ impl Metadata {
     ///
     /// As [`read`](Self::read) says, but for plain `http`.
     pub fn read_allowing_http(response: &Response, issuer: &str) -> Result<Self, Error> {
-        Self::read_over(response, issuer, Plain::Allowed)
+        Self::read_over(response, issuer, Plain::Allowed, &ENDPOINTS)
     }
 
-    /// The metadata `response` gives for `issuer`, its endpoints plain
-    /// `http` where `http` says.
-    fn read_over(response: &Response, issuer: &str, http: Plain) -> Result<Self, Error> {
+    /// The same as [`read_endpoints`](Self::read_endpoints), taking
+    /// endpoints that are plain `http` to any host, as
+    /// [`read_allowing_http`](Self::read_allowing_http) takes them.
+    ///
+    /// # Errors
+    ///
+    /// As [`read_endpoints`](Self::read_endpoints) says, but for plain
+    /// `http`.
+    pub fn read_endpoints_allowing_http(
+        response: &Response,
+        issuer: &str,
+        endpoints: &[&str],
+    ) -> Result<Self, Error> {
+        Self::read_over(response, issuer, Plain::Allowed, endpoints)
+    }
+
+    /// The metadata `response` gives for `issuer`, the members `named`
+    /// read as its endpoints, plain `http` where `http` says.
+    fn read_over(
+        response: &Response,
+        issuer: &str,
+        http: Plain,
+        named: &[&str],
+    ) -> Result<Self, Error> {
         let document = answer::object(answer::body(response)?)?;
         let root = document.root();
         if text(&root, "issuer")? != Some(issuer) {
             return Err(Error::new(Reason::Issuer));
         }
-        let mut endpoints = Vec::new();
-        for name in ENDPOINTS {
-            if let Some(url) = text(&root, name)? {
-                endpoints.push((name, secure(url, Tail::Query, http)?.to_owned()));
+        let mut endpoints: Vec<(String, String)> = Vec::new();
+        for &name in named {
+            if endpoints.iter().any(|(read, _)| read == name) {
+                continue;
+            }
+            let at = |error: Error| error.at_endpoint(name);
+            if let Some(url) = text(&root, name).map_err(at)? {
+                let url = secure(url, Tail::Query, http).map_err(at)?;
+                endpoints.push((name.to_owned(), url.to_owned()));
             }
         }
         let mut lists = Vec::new();
@@ -227,9 +280,11 @@ impl Metadata {
     }
 
     /// The endpoint `name`, such as `token_endpoint` or `jwks_uri`, where
-    /// it is named. Those read are the authorization, token, userinfo,
-    /// registration, revocation, introspection, device authorization and
-    /// end session endpoints, and `jwks_uri`.
+    /// it is named and was read. [`read`](Self::read) reads the
+    /// authorization, token, userinfo, registration, revocation,
+    /// introspection, device authorization and end session endpoints, and
+    /// `jwks_uri`; [`read_endpoints`](Self::read_endpoints) those its
+    /// caller names.
     #[must_use]
     pub fn endpoint(&self, name: &str) -> Option<&str> {
         self.endpoints

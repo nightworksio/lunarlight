@@ -15,6 +15,7 @@
     "allowing_http": true
   },
   "expect": {
-    "error": "bad_url"
+    "error": "bad_url",
+    "fault": "scheme"
   }
 }

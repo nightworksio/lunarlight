@@ -8,6 +8,8 @@
     "allowing_http": true
   },
   "expect": {
-    "error": "bad_url"
+    "error": "bad_url",
+    "endpoint": "token_endpoint",
+    "fault": "login"
   }
 }

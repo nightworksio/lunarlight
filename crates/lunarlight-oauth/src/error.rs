@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use lunarlight_crypto::CryptoError;
 use lunarlight_http::TooLong;
+use lunarlight_http::base::Fault;
 use lunarlight_rand::RandomError;
 
 /// Why a request cannot be written, or an answer gives nothing to use.
@@ -98,7 +99,9 @@ pub struct Error {
     number: Option<u64>,
     wait: Option<Duration>,
     long: Option<TooLong>,
-    crypto: Option<CryptoError>,
+    crypto: Option<Box<CryptoError>>,
+    fault: Option<Fault>,
+    endpoint: Option<Box<str>>,
 }
 
 impl Error {
@@ -112,6 +115,25 @@ impl Error {
             wait: None,
             long: None,
             crypto: None,
+            fault: None,
+            endpoint: None,
+        }
+    }
+
+    /// A URL refused for `fault`.
+    pub(crate) fn url(fault: Fault) -> Self {
+        Self {
+            fault: Some(fault),
+            ..Self::new(Reason::Url)
+        }
+    }
+
+    /// The same error, about the endpoint `name` of a service's metadata.
+    #[must_use]
+    pub(crate) fn at_endpoint(self, name: &str) -> Self {
+        Self {
+            endpoint: Some(name.into()),
+            ..self
         }
     }
 
@@ -138,7 +160,7 @@ impl Error {
     /// Why the signer did not sign.
     pub(crate) fn unsigned(crypto: CryptoError) -> Self {
         Self {
-            crypto: Some(crypto),
+            crypto: Some(Box::new(crypto)),
             ..Self::new(Reason::Unsigned)
         }
     }
@@ -194,8 +216,25 @@ impl Error {
 
     /// Why the signer did not sign, where it did not.
     #[must_use]
-    pub const fn crypto(&self) -> Option<&CryptoError> {
-        self.crypto.as_ref()
+    pub fn crypto(&self) -> Option<&CryptoError> {
+        self.crypto.as_deref()
+    }
+
+    /// What is wrong with a URL that was refused, as `lunarlight_http`'s
+    /// [`Base`](lunarlight_http::Base) reads one: where the reason is
+    /// [`Reason::Url`], and never the URL, which may hold a login.
+    #[must_use]
+    pub const fn fault(&self) -> Option<Fault> {
+        self.fault
+    }
+
+    /// The member of a service's metadata the error is about, such as
+    /// `jwks_uri`, where it is one: the endpoint whose URL was refused, or
+    /// whose value is no string. It is a name the caller or this crate
+    /// gave, never a word of the answer.
+    #[must_use]
+    pub fn endpoint(&self) -> Option<&str> {
+        self.endpoint.as_deref()
     }
 }
 
@@ -242,6 +281,12 @@ impl fmt::Display for Error {
         if let Some(crypto) = &self.crypto {
             write!(f, ": {crypto}")?;
         }
+        if let Some(endpoint) = &self.endpoint {
+            write!(f, ", {endpoint}")?;
+        }
+        if let Some(fault) = self.fault {
+            write!(f, ": {fault}")?;
+        }
         Ok(())
     }
 }
@@ -249,7 +294,7 @@ impl fmt::Display for Error {
 impl std::error::Error for Error {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         self.crypto
-            .as_ref()
+            .as_deref()
             .map(|crypto| crypto as &(dyn std::error::Error + 'static))
     }
 }

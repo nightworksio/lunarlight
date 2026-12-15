@@ -64,10 +64,12 @@
 //! - `discovery/url/…`: `input` is `{ "issuer", "well_known" }`, the
 //!   latter `openid-configuration` or `oauth-authorization-server`.
 //!   `expect` is `{ "ok": "<the URL>" }`.
-//! - `discovery/read/…`: `input` is `{ "issuer", "status", "body" }`.
-//!   `expect` is `{ "ok": { "issuer", "endpoints", "supported", "pkce",
-//!   "iss_parameter" } }`, the endpoints and lists named as the metadata
-//!   names them.
+//! - `discovery/read/…`: `input` is `{ "issuer", "status", "body" }`, and
+//!   `endpoints`, the members read as endpoints, where only those are
+//!   read. `expect` is `{ "ok": { "issuer", "endpoints", "supported",
+//!   "pkce", "iss_parameter" } }`, the endpoints and lists named as the
+//!   metadata names them. A refusal adds `endpoint`, the member it is
+//!   about, where it is about one.
 //!
 //! - `device/request/…` and `device/preview/…`: `input` is `{ "endpoint",
 //!   "client", "params" }`, `client` as in `request/` and `params` each
@@ -129,7 +131,9 @@
 //! endpoint, an issuer or a verification URI that is plain `http` to any
 //! host, and not to this machine's alone.
 //!
-//! A time is RFC 3339. An error is its kind's name. The keys are those of
+//! A time is RFC 3339. An error is its kind's name, and an error
+//! `{ "error": "bad_url" }` adds `fault`, what is wrong with the URL as
+//! `http`'s base names the fault. The keys are those of
 //! RFC 7515's appendices A.1 and A.2 and of RFC 8037's appendix A.1; each
 //! signature a vector expects was made by OpenSSL or Python's `hmac`, so no
 //! vector expects what the library under test made itself.
@@ -255,10 +259,10 @@ mod runner {
         set(grant, input)
     }
 
-    fn request(input: &Value) -> Result<Value, &'static str> {
+    fn request(input: &Value) -> Result<Value, Value> {
         let request = given(input)
             .request(text(&input["endpoint"]), &client(&input["client"]))
-            .map_err(|error| error.kind())?;
+            .map_err(|error| refused(&error))?;
         Ok(sent(request, input))
     }
 
@@ -281,10 +285,10 @@ mod runner {
         answer
     }
 
-    fn preview(input: &Value) -> Result<Value, &'static str> {
+    fn preview(input: &Value) -> Result<Value, Value> {
         let preview = given(input)
             .preview(text(&input["endpoint"]), &client(&input["client"]))
-            .map_err(|error| error.kind())?;
+            .map_err(|error| refused(&error))?;
         Ok(shown(&preview))
     }
 
@@ -394,10 +398,10 @@ mod runner {
 
     /// What `input` asks of the device authorization or the revocation its
     /// `case` names.
-    fn posted(case: &str, input: &Value) -> Result<Value, &'static str> {
+    fn posted(case: &str, input: &Value) -> Result<Value, Value> {
         let endpoint = text(&input["endpoint"]);
         let client = client(&input["client"]);
-        let kind = |error: Error| error.kind();
+        let kind = |error: Error| refused(&error);
         match kind_of(case) {
             ("device", "request") => device_authorization(input)
                 .request(endpoint, &client)
@@ -447,6 +451,12 @@ mod runner {
         let mut refused = json!({ "error": error.kind() });
         if let Some(most) = error.most() {
             refused["most_bytes"] = json!(most);
+        }
+        if let Some(endpoint) = error.endpoint() {
+            refused["endpoint"] = json!(endpoint);
+        }
+        if let Some(fault) = error.fault() {
+            refused["fault"] = json!(fault.kind());
         }
         refused
     }
@@ -631,7 +641,7 @@ mod runner {
         State::new(secret(&input["state"])).unwrap()
     }
 
-    fn authorization(input: &Value) -> Result<Value, &'static str> {
+    fn authorization(input: &Value) -> Result<Value, Value> {
         let verifier = Verifier::new(secret(&input["verifier"])).unwrap();
         let mut authorization =
             Authorization::new(text(&input["client_id"]), &state(input), &verifier);
@@ -649,7 +659,7 @@ mod runner {
         }
         let url = authorization
             .url(text(&input["endpoint"]))
-            .map_err(|error| error.kind())?;
+            .map_err(|error| refused(&error))?;
         Ok(json!(url.expose()))
     }
 
@@ -663,7 +673,7 @@ mod runner {
         Ok(json!(code.expose()))
     }
 
-    fn discovery_url(input: &Value) -> Result<Value, &'static str> {
+    fn discovery_url(input: &Value) -> Result<Value, Value> {
         let well_known = match text(&input["well_known"]) {
             "openid-configuration" => WellKnown::OpenIdConfiguration,
             "oauth-authorization-server" => WellKnown::OAuthAuthorizationServer,
@@ -675,7 +685,7 @@ mod runner {
         } else {
             well_known.url(issuer)
         };
-        Ok(json!(url.map_err(|error| error.kind())?))
+        Ok(json!(url.map_err(|error| refused(&error))?))
     }
 
     const ENDPOINTS: [&str; 9] = [
@@ -708,13 +718,19 @@ mod runner {
             "headers": [],
             "body": input["body"],
         }));
-        let read = if allowing_http(input) {
-            Metadata::read_allowing_http
-        } else {
-            Metadata::read
+        let issuer = text(&input["issuer"]);
+        let named: Option<Vec<&str>> = input
+            .get("endpoints")
+            .map(|named| named.as_array().unwrap().iter().map(text).collect());
+        let read = match (&named, allowing_http(input)) {
+            (None, false) => Metadata::read(&response, issuer),
+            (None, true) => Metadata::read_allowing_http(&response, issuer),
+            (Some(named), false) => Metadata::read_endpoints(&response, issuer, named),
+            (Some(named), true) => Metadata::read_endpoints_allowing_http(&response, issuer, named),
         };
-        let metadata = read(&response, text(&input["issuer"])).map_err(|error| refused(&error))?;
-        let endpoints: serde_json::Map<String, Value> = ENDPOINTS
+        let metadata = read.map_err(|error| refused(&error))?;
+        let endpoints: serde_json::Map<String, Value> = named
+            .unwrap_or_else(|| ENDPOINTS.to_vec())
             .iter()
             .filter_map(|name| Some(((*name).to_owned(), json!(metadata.endpoint(name)?))))
             .collect();
@@ -781,6 +797,17 @@ mod runner {
         match kind {
             "token" => token(input),
             "discovery" if case.starts_with("discovery/read/") => discovery_read(input),
+            "discovery" if case.starts_with("discovery/url/") => discovery_url(input),
+            "request" => request(input),
+            "preview" => preview(input),
+            "authorization" => authorization(input),
+            "device" | "revocation"
+                if !case.starts_with("device/read/")
+                    && !case.starts_with("device/poll/")
+                    && !case.starts_with("revocation/read/") =>
+            {
+                posted(case, input)
+            }
             other => answer_named(case, other, input).map_err(named),
         }
     }
@@ -788,19 +815,14 @@ mod runner {
     /// What a case of `kind` answers, its refusal named by its kind alone.
     fn answer_named(case: &str, kind: &str, input: &Value) -> Result<Value, &'static str> {
         match kind {
-            "request" => request(input),
-            "preview" => preview(input),
             "refusal" => Ok(refusal(input)),
             "held" => Ok(held(input)),
             "assertion" => assertion(input),
             "pkce" => pkce(input),
-            "authorization" => authorization(input),
             "callback" => returned(input),
             "device" if case.starts_with("device/read/") => Ok(device_read(input)),
             "device" if case.starts_with("device/poll/") => Ok(poll(input)),
             "revocation" if case.starts_with("revocation/read/") => Ok(revocation_read(input)),
-            "device" | "revocation" => posted(case, input),
-            "discovery" if case.starts_with("discovery/url/") => discovery_url(input),
             #[cfg(feature = "vendors")]
             "vendors" => vendors(case, input),
             other => panic!("no kind of case {other}"),

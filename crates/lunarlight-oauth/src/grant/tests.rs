@@ -1,6 +1,7 @@
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use lunarlight_http::Method;
+use lunarlight_http::base::Fault;
 use lunarlight_testkit::exchange::header;
 
 use super::*;
@@ -311,8 +312,9 @@ fn a_request_goes_to_no_endpoint_a_credential_may_not_be_sent_to() {
         assert_eq!(
             Grant::client_credentials()
                 .request(endpoint, &rfc_client())
-                .map(|_| ()),
-            Err(Error::new(Reason::Url)),
+                .map(|_| ())
+                .map_err(|error| error.reason()),
+            Err(Reason::Url),
             "{endpoint}"
         );
     }
@@ -330,7 +332,7 @@ fn plain_http_elsewhere_is_written_for_only_where_it_is_allowed() {
         Grant::client_credentials()
             .request(endpoint, &rfc_client())
             .map(|_| ()),
-        Err(Error::new(Reason::Url))
+        Err(Error::url(Fault::Plain))
     );
     let request = Grant::client_credentials()
         .scope("read")
@@ -644,5 +646,5 @@ fn a_preview_is_refused_what_its_request_is_refused_but_an_empty_credential() {
     let unnamed = Grant::client_credentials().preview(endpoint, &basic);
     assert_eq!(unnamed, Err(Error::new(Reason::Setting)));
     let plain = Grant::client_credentials().preview("http://server.example.com/token", &client);
-    assert_eq!(plain.map(|_| ()), Err(Error::new(Reason::Url)));
+    assert_eq!(plain.map(|_| ()), Err(Error::url(Fault::Plain)));
 }

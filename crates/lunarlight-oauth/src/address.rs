@@ -15,7 +15,7 @@
 
 use lunarlight_http::{Base, Plain};
 
-use crate::error::{Error, Reason};
+use crate::error::Error;
 
 /// What a URL may have after its host.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -35,7 +35,8 @@ pub(crate) fn secure(url: &str, tail: Tail, plain: Plain) -> Result<&str, Error>
         Tail::Query => Base::endpoint(url, plain),
         Tail::Path => Base::new(url, plain),
     };
-    read.map(|_| url).map_err(|_| Error::new(Reason::Url))
+    read.map(|_| url)
+        .map_err(|refused| Error::url(refused.reason()))
 }
 
 /// `base` with `pairs` added to its query, which it keeps.
@@ -50,7 +51,10 @@ pub(crate) fn with_query(base: &str, pairs: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use lunarlight_http::base::Fault;
+
     use super::*;
+    use crate::error::Reason;
 
     #[test]
     fn https_is_sent_to_and_http_only_on_this_machine() {
@@ -86,11 +90,9 @@ mod tests {
             "https://[::1]x/token",
             "server.example.com/token",
         ] {
-            assert_eq!(
-                secure(url, Tail::Query, Plain::Loopback),
-                Err(Error::new(Reason::Url)),
-                "{url}"
-            );
+            let refused = secure(url, Tail::Query, Plain::Loopback).unwrap_err();
+            assert_eq!(refused.reason(), Reason::Url, "{url}");
+            assert!(refused.fault().is_some(), "{url}");
         }
     }
 
@@ -112,11 +114,9 @@ mod tests {
             "http://server.example.com:80a/token",
             "http:///token",
         ] {
-            assert_eq!(
-                secure(url, Tail::Query, Plain::Allowed),
-                Err(Error::new(Reason::Url)),
-                "{url}"
-            );
+            let refused = secure(url, Tail::Query, Plain::Allowed).unwrap_err();
+            assert_eq!(refused.reason(), Reason::Url, "{url}");
+            assert_ne!(refused.fault(), Some(Fault::Plain), "{url}");
         }
         assert_eq!(
             secure(
@@ -124,8 +124,26 @@ mod tests {
                 Tail::Path,
                 Plain::Allowed
             ),
-            Err(Error::new(Reason::Url))
+            Err(Error::url(Fault::Query))
         );
+    }
+
+    #[test]
+    fn a_refused_url_names_its_fault() {
+        for (url, fault) in [
+            ("http://server.example.com/token", Fault::Plain),
+            ("ftp://server.example.com/token", Fault::Scheme),
+            ("https://user:pass@server.example.com/token", Fault::Login),
+            ("https://server.example.com/token#top", Fault::Fragment),
+            ("https://server.example.com/to ken", Fault::Character),
+            ("https:///token", Fault::Host),
+        ] {
+            assert_eq!(
+                secure(url, Tail::Query, Plain::Loopback),
+                Err(Error::url(fault)),
+                "{url}"
+            );
+        }
     }
 
     #[test]
@@ -134,7 +152,7 @@ mod tests {
         assert!(secure("https://server.example.com/issuer1", Tail::Path, http).is_ok());
         assert_eq!(
             secure("https://server.example.com/?tenant=a", Tail::Path, http),
-            Err(Error::new(Reason::Url))
+            Err(Error::url(Fault::Query))
         );
         assert!(secure("https://server.example.com/?tenant=a", Tail::Query, http).is_ok());
     }

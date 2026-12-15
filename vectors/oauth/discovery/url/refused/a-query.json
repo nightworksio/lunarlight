@@ -6,6 +6,7 @@
     "well_known": "openid-configuration"
   },
   "expect": {
-    "error": "bad_url"
+    "error": "bad_url",
+    "fault": "query"
   }
 }

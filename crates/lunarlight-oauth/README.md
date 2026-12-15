@@ -50,10 +50,11 @@ What is here:
   the client has no more use for it, and the answer read (RFC 7009).
 - `WellKnown` and `Metadata`: where a service publishes what it
   is, and that read for the issuer that was asked (`OpenID` Connect
-  Discovery 1.0, RFC 8414).
+  Discovery 1.0, RFC 8414): every endpoint it names, or only those the
+  caller names (`Metadata::read_endpoints`).
 - `Error`, why a request cannot be written or an answer gives nothing,
   with the `Reason` and, for a refusal, the code the service named it
-  by.
+  by; for a URL refused, its fault, and for metadata, the endpoint.
 
 Every URL a credential is sent to is `https`, or `http` to this machine
 alone, unless the caller allows plain `http` to any host:

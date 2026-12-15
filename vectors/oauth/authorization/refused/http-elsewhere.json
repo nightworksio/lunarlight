@@ -8,6 +8,7 @@
     "verifier": "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
   },
   "expect": {
-    "error": "bad_url"
+    "error": "bad_url",
+    "fault": "plain"
   }
 }
