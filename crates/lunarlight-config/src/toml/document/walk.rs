@@ -192,6 +192,29 @@ impl Document {
             .map_or(self.start, |table| table.last)
     }
 
+    /// The bytes of every section of a table within the table `index`, a
+    /// header's or an item, its own among them: each run of them the file
+    /// writes one after another, from the first header's line to the last
+    /// line that writes in the last, with the comments and the blank lines
+    /// between them. In the order the file writes them.
+    pub(in crate::toml) fn runs(&self, index: usize) -> Vec<Range<usize>> {
+        let mut runs: Vec<Range<usize>> = Vec::new();
+        let mut open = false;
+        for &section in &self.sections {
+            let inside = self.within(section, index);
+            let table = self.table(section).filter(|_| inside);
+            match (table, runs.last_mut()) {
+                (Some(table), Some(run)) if open => run.end = table.last,
+                (Some(table), _) => {
+                    runs.push(table.header.unwrap_or(table.last)..table.last);
+                    open = true;
+                }
+                (None, _) => open = false,
+            }
+        }
+        runs
+    }
+
     /// Every value set in the file that is no table and no item of an
     /// array, in the order the file sets them: its key path, and its value
     /// where it is one this crate reads.

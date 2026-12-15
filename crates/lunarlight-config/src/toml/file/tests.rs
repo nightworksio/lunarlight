@@ -5,6 +5,7 @@ use super::*;
 
 mod reader;
 mod removal;
+mod splice;
 mod tables;
 
 fn read(text: &str) -> Toml {

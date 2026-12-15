@@ -29,10 +29,11 @@
 //! `put` one with what is missing on the way added, `insert` a key the
 //! file or its table lacks, `remove` and `rename`; and in TOML,
 //! `insert_at` an index among a table's members, `push` an item onto an
-//! array or an array of tables, `[[…]]`, and `clear` a table so that it
-//! is filled again in its place. A key that is missing is
-//! refused as [`Kind::NoPath`], a step into a value of another kind as
-//! [`Kind::Mismatch`], and a key added that is there as
+//! array or an array of tables, `[[…]]`, `clear` a table so that it is
+//! filled again in its place, and `splice` in another file's table or item
+//! of an array of tables with its own bytes, as a preset is taken over. A
+//! key that is missing is refused as [`Kind::NoPath`], a step into a value
+//! of another kind as [`Kind::Mismatch`], and a key added that is there as
 //! [`Kind::KeyExists`]. Every other byte stays as it was.
 //!
 //! - [`path`] reaches a value by a dotted path, `server.auth.token`, in a

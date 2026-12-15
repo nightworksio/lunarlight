@@ -74,6 +74,9 @@
 //!   as its last item.
 //! - `toml/clear/…`: `{ "text", "path" }`, and the text the file is once
 //!   the table at the path holds no key.
+//! - `toml/splice/…`: `{ "text", "path", "from", "from_path" }`, and the
+//!   text the file is once the table at `from_path` of the TOML file
+//!   `from`, read within the default limits, is spliced in at the path.
 //! - `toml/refused/…`: `{ "text", "span", "message" }`, what a TOML reader
 //!   refused `text` for: `span` is `{ "start", "end" }`, the bytes it
 //!   names, or `null` where it names none, and `message` its words. It is
@@ -153,6 +156,10 @@ mod runner {
         span: Option<Span>,
         /// What a TOML reader said.
         message: Option<String>,
+        /// The TOML file a table is spliced from.
+        from: Option<String>,
+        /// The path of the table spliced from it.
+        from_path: Option<Json>,
     }
 
     /// The bytes a TOML reader's refusal names.
@@ -531,6 +538,12 @@ mod runner {
             }
             "clear" => {
                 file.clear(&path())?;
+                Ok(json!(file.text()))
+            }
+            "splice" => {
+                let from = Toml::read(&Input::given(input.from.as_ref(), "from"), Limits::new())?;
+                let from_path = steps(input.from_path.as_ref().expect("the case has a from_path"));
+                file.splice(&path(), &from, &from_path)?;
                 Ok(json!(file.text()))
             }
             _ => {

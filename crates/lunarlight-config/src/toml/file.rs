@@ -9,6 +9,8 @@ use super::value::{Value, dotted};
 use crate::lined::{line_end, lines, taken};
 use crate::{Error, Kind, Limits};
 
+mod splice;
+
 /// A TOML file: its text, and the tables, keys and values in it, edited
 /// one edit after another, each made on the file as the ones before it
 /// left it.
