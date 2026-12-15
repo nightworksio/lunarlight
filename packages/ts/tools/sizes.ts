@@ -305,6 +305,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // digit at a time, and nanoseconds turned into milliseconds and seconds and written without an
     // exponent.
     units: 3_300,
+    // A URL read through the platform's own `URL`, its host's kind, an empty query and fragment
+    // told apart from none, and its login redacted through `secret`.
+    url: 1_100,
     // A bot's title read into its package and its two versions, and a bot's commit message into
     // every package it bumps and which of its text and its metadata block says so, each form as the
     // Rust crate reads it; a pattern a configuration writes for a title, with its five refusals'

@@ -858,6 +858,12 @@ importers:
         specifier: workspace:^
         version: link:../named
 
+  url:
+    dependencies:
+      '@nightworksio/lunarlight-secret':
+        specifier: workspace:^
+        version: link:../secret
+
   version:
     dependencies:
       '@nightworksio/lunarlight-bytes':

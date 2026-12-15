@@ -1,0 +1,31 @@
+{
+  "name": "@nightworksio/lunarlight-url",
+  "description": "A URL read as the WHATWG URL Standard reads one, through the platform's URL: parsed and joined against a base, its host a domain or an address, its login redacted wherever it is shown, as the Rust crate answers it",
+  "version": "0.0.0",
+  "private": true,
+  "license": "LicenseRef-Hippocratic-3.0",
+  "author": "NightWorksIO",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nightworksio/lunarlight.git",
+    "directory": "packages/ts/url"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p .",
+    "vectors": "vitest run --root .. url/test/vectors.test.ts"
+  },
+  "dependencies": {
+    "@nightworksio/lunarlight-secret": "workspace:^"
+  }
+}
