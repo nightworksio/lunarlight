@@ -200,16 +200,17 @@
 //!
 //! A route of `App::events` or `App::socket` is held by the isolate that
 //! answered it, for as long as the runtime keeps the request, so a
-//! [`Worker`] takes an `App<C, Held>` as it takes an `App<C>`. A stream of
+//! `Worker` takes an `App<C, Held>` as it takes an `App<C>`. A stream of
 //! events is the readable end of a `TransformStream` whose writer is fed
-//! each piece the stream writes, paced by [`WorkersTimer`], and a write
+//! each piece the stream writes, paced by `WorkersTimer`, and a write
 //! waits until the client took the one before, so a client that reads
 //! slowly holds its publishers back. A socket is answered `101` with the
 //! client's end of a `WebSocketPair`, and its work is run on the server's
 //! end, held as `lunarlight-egress-workers` holds a socket it opened: its
 //! messages in an inbox of the route's most bytes in all, which closes
-//! the socket `1009` where more than that waits for the work. The runtime writes the handshake's own headers, and
-//! every other header of the application's `101` is answered.
+//! the socket `1009` where more than that waits for the work. The runtime
+//! writes the handshake's own headers, and every other header of the
+//! application's `101` is answered.
 //!
 //! # Connections held in a Durable Object
 //!
@@ -231,7 +232,7 @@
 //! as any handler publishes its own. The stream stays open while the
 //! object keeps it, until its client goes or `Object::let_go` lets go of
 //! it, and is written as the isolate writes one, paced by
-//! [`WorkersTimer`].
+//! `WorkersTimer`.
 //!
 //! A socket is opened past the application's router, so the object holds
 //! its request to the application's guards first, through `App::admit`:
