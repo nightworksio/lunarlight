@@ -304,3 +304,50 @@ fn a_gitlab_group_lists_and_reads_its_own_milestones() {
 fn listed(list: List<Milestone>) -> String {
     shown(&first(list)).0
 }
+
+#[test]
+fn a_gitlab_group_s_milestones_are_relisted_by_their_pages_validators() {
+    use lunarlight_http::{Flow, Step, Validators};
+    use lunarlight_testkit::exchange::response;
+
+    use crate::relisted::Relisted;
+
+    let group = Api::gitlab().organization("g").unwrap();
+    let known = vec![Validators::given(Some("\"1\""), None)];
+    let mut relisting = group
+        .milestones(Which::All)
+        .unwrap()
+        .relisted(known)
+        .unwrap();
+    let asked = relisting.start();
+    assert_eq!(
+        (
+            asked.url.expose().as_str(),
+            asked
+                .headers
+                .get("if-none-match")
+                .map(|tag| tag.expose().to_string())
+        ),
+        (
+            "https://gitlab.com/api/v4/groups/g/milestones?per_page=100",
+            Some("\"1\"".to_owned())
+        )
+    );
+    let Step::Send(past) = relisting.answer(response(304, &[], "")).unwrap() else {
+        panic!("no page past those known is asked");
+    };
+    assert_eq!(
+        (
+            past.url.expose().as_str(),
+            past.headers.get("if-none-match")
+        ),
+        (
+            "https://gitlab.com/api/v4/groups/g/milestones?per_page=100&page=2",
+            None
+        )
+    );
+    let Step::Done(Some(Relisted::Unchanged)) = relisting.answer(response(200, &[], "[]")).unwrap()
+    else {
+        panic!("the milestones are not as they were");
+    };
+}
