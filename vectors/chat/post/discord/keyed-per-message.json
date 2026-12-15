@@ -1,0 +1,73 @@
+{
+  "component": "chat",
+  "case": "post/discord/keyed-per-message",
+  "input": {
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177531",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)",
+      "limits": {
+        "first": 10,
+        "rest": 60
+      }
+    },
+    "post": {
+      "title": "t",
+      "markdown": "## Added\n\n- the gate",
+      "key": "7c4a8d09-ca37-4f8e-9d1c-6b1f0e2a3b4c"
+    },
+    "keys": [
+      "release-2.0/1",
+      "a key longer than the twenty-five characters of a nonce"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "requests": [
+        {
+          "body": {
+            "allowed_mentions": {
+              "parse": []
+            },
+            "embeds": [
+              {
+                "description": "## Added",
+                "title": "t"
+              }
+            ],
+            "enforce_nonce": true,
+            "nonce": "release-2.0/1"
+          },
+          "headers": [
+            "Authorization: Bot bot-test-token",
+            "Content-Type: application/json; charset=utf-8",
+            "User-Agent: DiscordBot (https://example.org/bot, 1.0)"
+          ],
+          "method": "POST",
+          "repeatable": true,
+          "url": "https://discord.com/api/v10/channels/1566184281406177531/messages"
+        },
+        {
+          "body": {
+            "allowed_mentions": {
+              "parse": []
+            },
+            "content": "- the gate",
+            "enforce_nonce": true,
+            "nonce": "ef08b1558784e99cd2115ae75"
+          },
+          "headers": [
+            "Authorization: Bot bot-test-token",
+            "Content-Type: application/json; charset=utf-8",
+            "User-Agent: DiscordBot (https://example.org/bot, 1.0)"
+          ],
+          "method": "POST",
+          "repeatable": true,
+          "url": "https://discord.com/api/v10/channels/1566184281406177531/messages"
+        }
+      ],
+      "title": "t"
+    }
+  }
+}

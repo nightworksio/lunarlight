@@ -357,3 +357,67 @@ fn a_forum_thread_no_grapheme_names_is_too_narrow() {
     let error = target.cut(&Post::new(&wide, "x").unwrap()).unwrap_err();
     assert_eq!(error.reason(), Kind::TooNarrow);
 }
+
+#[test]
+fn a_message_is_sent_under_the_key_its_caller_chose() {
+    let key = IdempotencyKey::new("release 2.0/part-1").unwrap();
+    let matrix = crate::testing::matrix();
+    let thread = matrix.cut(&post()).unwrap();
+    let request = matrix.request_keyed(&thread, 0, &[], &key).unwrap();
+    assert!(
+        request
+            .url
+            .expose()
+            .as_str()
+            .ends_with("/send/m.room.message/release%202.0%2Fpart-1")
+    );
+    assert!(request.repeatable);
+    let mastodon = split(crate::testing::mastodon());
+    let thread = mastodon.cut(&post()).unwrap();
+    let request = mastodon.request_keyed(&thread, 0, &[], &key).unwrap();
+    assert_eq!(
+        header(&request, "idempotency-key").as_deref(),
+        Some("release 2.0/part-1")
+    );
+    let discord = split(crate::testing::discord());
+    let thread = discord.cut(&post()).unwrap();
+    let request = discord.request_keyed(&thread, 0, &[], &key).unwrap();
+    let body: Json = serde_json::from_slice(&request.body).unwrap();
+    assert_eq!(body["nonce"], "release 2.0/part-1");
+    assert!(request.repeatable);
+}
+
+#[test]
+fn a_key_too_long_for_a_nonce_is_drawn_into_one() {
+    let long = IdempotencyKey::new(&"k".repeat(MOST_DISCORD_NONCE_CHARS + 1)).unwrap();
+    let longest = IdempotencyKey::new(&"k".repeat(MOST_DISCORD_NONCE_CHARS)).unwrap();
+    assert_eq!(nonce(&longest), longest.as_str());
+    let drawn = nonce(&long);
+    assert_eq!(drawn.len(), MOST_DISCORD_NONCE_CHARS);
+    assert!(drawn.bytes().all(|byte| byte.is_ascii_hexdigit()));
+    assert_ne!(drawn, nonce(&IdempotencyKey::new(&"k".repeat(30)).unwrap()));
+}
+
+#[test]
+fn a_target_that_sends_under_no_key_refuses_one() {
+    let key = IdempotencyKey::new("k").unwrap();
+    let forum = Target::discord_forum(secret("hidden"), "222").unwrap();
+    let hook = Target::discord_webhook(secret("https://discord.com/api/webhooks/1/x")).unwrap();
+    for target in [
+        crate::testing::slack(),
+        hook,
+        Target::gotify("https://g.example", secret("t")).unwrap(),
+    ] {
+        let thread = target.cut(&post()).unwrap();
+        let error = target.request_keyed(&thread, 0, &[], &key).unwrap_err();
+        assert_eq!(error.reason(), Kind::Unsupported);
+    }
+    let thread = split(forum.clone()).cut(&post()).unwrap();
+    let error = forum.request_keyed(&thread, 0, &[], &key).unwrap_err();
+    assert_eq!(error.reason(), Kind::Unsupported);
+    let posted = [Posted::kept(Vendor::Discord, "333").unwrap()];
+    let later = split(forum)
+        .request_keyed(&thread, 1, &posted, &key)
+        .unwrap();
+    assert!(later.repeatable);
+}

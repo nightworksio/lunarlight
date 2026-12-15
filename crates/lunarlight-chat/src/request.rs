@@ -1,5 +1,6 @@
 //! The request for one message of a thread.
 
+use lunarlight_crypto::{Framing, Parts};
 use lunarlight_http::base::{LED, led};
 use lunarlight_http::percent::{Kept, encode};
 use lunarlight_http::{IdempotencyKey, Method, Request};
@@ -10,7 +11,7 @@ use crate::answer::{MOST_ANSWER_BYTES, Posted};
 use crate::error::{Error, Kind};
 use crate::target::{Target, Way};
 use crate::thread::Thread;
-use crate::vendor::Vendor;
+use crate::vendor::{MOST_DISCORD_NONCE_CHARS, Vendor};
 use crate::write::{self, Ids};
 
 /// The content type of every body: JSON, in UTF-8, as Slack and Teams ask
@@ -22,6 +23,8 @@ const GOTIFY_KEY: &str = "X-Gotify-Key";
 /// The event every Matrix message is
 /// (<https://spec.matrix.org/latest/client-server-api/#mroommessage>).
 pub(crate) const MATRIX_MESSAGE: &str = "m.room.message";
+/// The tag a Discord nonce is drawn under from a key too long to be one.
+const NONCE_KEY: &str = "lunarlight-chat/nonce/1";
 
 impl Target {
     /// The request for message `index` of `thread`, which this target cut,
@@ -56,6 +59,53 @@ impl Target {
         index: usize,
         posted: &[Posted],
     ) -> Result<Request, Error> {
+        self.requested(thread, index, posted, thread.part_key(index))
+    }
+
+    /// The request for message `index` of `thread`, as
+    /// [`request`](Self::request) writes it, sent under `key`, which the
+    /// caller chose for this message alone in place of one drawn from the
+    /// post's [`key`](crate::Post::key): a caller that keeps a key of its
+    /// own for each message sends it again under the same one. A Matrix
+    /// message's transaction id is `key`, a Mastodon status's
+    /// `Idempotency-Key` is `key`, and a Discord bot's nonce is `key` where
+    /// it is at most [`MOST_DISCORD_NONCE_CHARS`] characters, and otherwise
+    /// the first [`MOST_DISCORD_NONCE_CHARS`] hexadecimal digits of a
+    /// SHA-256 of it, which Discord takes as a nonce
+    /// (<https://discord.com/developers/docs/resources/message#create-message>).
+    ///
+    /// # Errors
+    ///
+    /// As [`request`](Self::request), and [`Kind::Unsupported`] where the
+    /// target sends no message under a key: a webhook, Slack, a Teams bot,
+    /// ntfy, Gotify, and the first message of a Discord forum post, which
+    /// opens its thread and takes no nonce.
+    pub fn request_keyed(
+        &self,
+        thread: &Thread,
+        index: usize,
+        posted: &[Posted],
+        key: &IdempotencyKey,
+    ) -> Result<Request, Error> {
+        let keyed = match (&self.way, self.vendor) {
+            (Way::Api { .. }, Vendor::Matrix) | (Way::Server { .. }, Vendor::Mastodon) => {
+                key.as_str().to_owned()
+            }
+            (Way::Api { .. }, Vendor::Discord) if index != 0 || !self.forum => nonce(key),
+            _ => return Err(Error::of(Kind::Unsupported, self.vendor)),
+        };
+        self.requested(thread, index, posted, Some(keyed))
+    }
+
+    /// The request for message `index` of `thread`, sent under `key` where
+    /// there is one.
+    fn requested(
+        &self,
+        thread: &Thread,
+        index: usize,
+        posted: &[Posted],
+        key: Option<String>,
+    ) -> Result<Request, Error> {
         let vendor = self.vendor;
         if thread.vendor() != vendor {
             return Err(Error::of(Kind::Unsupported, vendor));
@@ -65,9 +115,8 @@ impl Target {
             .get(index)
             .ok_or_else(|| Error::of(Kind::NoPart, vendor))?;
         let first = index == 0;
-        let ids = self.ids(thread, index, posted)?;
+        let ids = self.ids(index, posted, key.clone())?;
         let body = write::body(self, &thread.head, part, first, &ids);
-        let key = thread.part_key(index);
         let json = |method: Method, url: String| {
             self.authorized(Request::new(method, SecretText::plain(url)))
                 .header("Content-Type", SecretText::plain(JSON))
@@ -176,11 +225,10 @@ impl Target {
         }
     }
 
-    /// What message `index` of `thread` names beside its words: the ids of
-    /// the messages it replies to, where the vendor threads, and its key.
-    fn ids(&self, thread: &Thread, index: usize, posted: &[Posted]) -> Result<Ids, Error> {
+    /// What message `index` of a thread names beside its words: the ids of
+    /// the messages it replies to, where the vendor threads, and `key`.
+    fn ids(&self, index: usize, posted: &[Posted], key: Option<String>) -> Result<Ids, Error> {
         let vendor = self.vendor;
-        let key = thread.part_key(index);
         let Some(earlier) = index.checked_sub(1) else {
             return Ok(Ids {
                 key,
@@ -205,6 +253,23 @@ impl Target {
         };
         Ok(Ids { root, before, key })
     }
+}
+
+/// The Discord nonce of `key`: the key where Discord takes it as one, and
+/// the first hexadecimal digits of a SHA-256 of it, drawn under
+/// [`NONCE_KEY`], where it is longer.
+fn nonce(key: &IdempotencyKey) -> String {
+    let key = key.as_str();
+    if key.chars().count() <= MOST_DISCORD_NONCE_CHARS {
+        return key.to_owned();
+    }
+    Parts::new(Framing::BigEndian, NONCE_KEY)
+        .part(key)
+        .digest()
+        .hex()
+        .chars()
+        .take(MOST_DISCORD_NONCE_CHARS)
+        .collect()
 }
 
 /// The URL of the Matrix room `room` on the homeserver at `base`.

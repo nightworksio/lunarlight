@@ -1,0 +1,74 @@
+{
+  "component": "chat",
+  "case": "post/matrix/keyed-per-message",
+  "input": {
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example",
+      "limits": {
+        "first": 40,
+        "rest": 40
+      }
+    },
+    "post": {
+      "title": "t",
+      "markdown": "## Added\n\n- the gate"
+    },
+    "posted": [
+      "$root-event:matrix.example"
+    ],
+    "keys": [
+      "release-2.0/part 1",
+      "release-2.0/part-2"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "requests": [
+        {
+          "body": {
+            "body": "t\n\nAdded",
+            "format": "org.matrix.custom.html",
+            "formatted_body": "<h4>t</h4>\n<h2>Added</h2>",
+            "m.mentions": {},
+            "msgtype": "m.text"
+          },
+          "headers": [
+            "Authorization: Bearer syt_test_token",
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "method": "PUT",
+          "repeatable": true,
+          "url": "https://matrix.example/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.example/send/m.room.message/release-2.0%2Fpart%201"
+        },
+        {
+          "body": {
+            "body": "- the gate",
+            "format": "org.matrix.custom.html",
+            "formatted_body": "<ul>\n<li>the gate</li>\n</ul>",
+            "m.mentions": {},
+            "m.relates_to": {
+              "event_id": "$root-event:matrix.example",
+              "is_falling_back": true,
+              "m.in_reply_to": {
+                "event_id": "$root-event:matrix.example"
+              },
+              "rel_type": "m.thread"
+            },
+            "msgtype": "m.text"
+          },
+          "headers": [
+            "Authorization: Bearer syt_test_token",
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "method": "PUT",
+          "repeatable": true,
+          "url": "https://matrix.example/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.example/send/m.room.message/release-2.0%2Fpart-2"
+        }
+      ],
+      "title": "t"
+    }
+  }
+}

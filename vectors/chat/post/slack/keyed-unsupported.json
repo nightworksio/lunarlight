@@ -1,0 +1,21 @@
+{
+  "component": "chat",
+  "case": "post/slack/keyed-unsupported",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123ABC"
+    },
+    "post": {
+      "title": "t",
+      "markdown": "x"
+    },
+    "keys": [
+      "release-2.0/1"
+    ]
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

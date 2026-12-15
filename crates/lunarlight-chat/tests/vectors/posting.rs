@@ -1,10 +1,14 @@
 //! The `post/<vendor>/…` cases, a post cut and each of its messages
-//! written as a request, as the head of `vectors.rs` says them.
+//! written as a request, as the head of `vectors.rs` says them. A case may
+//! also have `keys`, the key the caller chose for each message, in order,
+//! each written with `Target::request_keyed`; a message past them is
+//! written with `Target::request`.
 //!
 //! No call is answered here yet: [`call`] answers none, and a call this
 //! module answers has its `input` and what it expects written here.
 
 use lunarlight_chat::{Error, Posted, Thread};
+use lunarlight_http::IdempotencyKey;
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
 
@@ -17,6 +21,8 @@ struct Posting {
     post: Said,
     #[serde(default)]
     posted: Vec<Option<String>>,
+    #[serde(default)]
+    keys: Vec<String>,
 }
 
 /// A `post/` case's answer.
@@ -29,7 +35,14 @@ pub(crate) fn posting(input: Json) -> Result<Json, Error> {
     let mut posted = Vec::new();
     let mut requests = Vec::new();
     for index in 0..thread.len() {
-        requests.push(written(&target.request(&thread, index, &posted)?));
+        let request = match input.keys.get(index) {
+            Some(key) => {
+                let key = IdempotencyKey::new(key).unwrap();
+                target.request_keyed(&thread, index, &posted, &key)?
+            }
+            None => target.request(&thread, index, &posted)?,
+        };
+        requests.push(written(&request));
         if let Some(Some(id)) = input.posted.get(index) {
             posted.push(Posted::kept(vendor, id)?);
         }
