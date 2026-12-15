@@ -1,0 +1,65 @@
+{
+  "component": "chat",
+  "case": "history/discord/crossposted-and-threaded",
+  "input": {
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177531"
+    },
+    "account": "80351110224678912",
+    "status": 200,
+    "headers": [],
+    "body": "[{\"id\":\"1566200000000000031\",\"type\":0,\"channel_id\":\"1566184281406177531\",\"author\":{\"id\":\"80351110224678912\",\"bot\":true},\"pinned\":false,\"flags\":1,\"timestamp\":\"2026-10-31T12:00:02.000000+00:00\",\"embeds\":[{\"url\":\"https://example.org/r/3#lunarlight-release-3\"}],\"thread\":{\"id\":\"1566200000000000031\",\"type\":11,\"parent_id\":\"1566184281406177531\",\"name\":\"Release 3\",\"thread_metadata\":{\"archived\":true,\"auto_archive_duration\":10080,\"archive_timestamp\":\"2026-11-07T12:00:02.000000+00:00\",\"locked\":true,\"create_timestamp\":\"2026-10-31T12:00:05.000000+00:00\"}}},{\"id\":\"1566200000000000030\",\"type\":0,\"channel_id\":\"1566184281406177531\",\"author\":{\"id\":\"80351110224678912\",\"bot\":true},\"pinned\":false,\"flags\":0,\"timestamp\":\"2021-10-31T12:00:02.000000+00:00\",\"embeds\":[{\"url\":\"https://example.org/r/2#lunarlight-release-2\"}],\"thread\":{\"id\":\"1566200000000000030\",\"type\":11,\"thread_metadata\":{\"archived\":false,\"auto_archive_duration\":1440,\"archive_timestamp\":\"2021-10-31T12:00:02.000000+00:00\",\"locked\":false}}},{\"id\":\"1566200000000000029\",\"type\":0,\"channel_id\":\"1566184281406177531\",\"author\":{\"id\":\"80351110224678912\",\"bot\":true},\"pinned\":false,\"flags\":0,\"embeds\":[{\"url\":\"https://example.org/r/1#lunarlight-release-1\"}]}]"
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": "1566200000000000031",
+          "permalink": null,
+          "marker": "release-3",
+          "route": null,
+          "pinned": false,
+          "replies_to": null,
+          "crossposted": true,
+          "system": false,
+          "thread": {
+            "id": "1566200000000000031",
+            "opened": "2026-10-31T12:00:05Z",
+            "archived": true,
+            "locked": true
+          }
+        },
+        {
+          "id": "1566200000000000030",
+          "permalink": null,
+          "marker": "release-2",
+          "route": null,
+          "pinned": false,
+          "replies_to": null,
+          "crossposted": false,
+          "system": false,
+          "thread": {
+            "id": "1566200000000000030",
+            "opened": "2021-10-31T12:00:02Z",
+            "archived": false,
+            "locked": false
+          }
+        },
+        {
+          "id": "1566200000000000029",
+          "permalink": null,
+          "marker": "release-1",
+          "route": null,
+          "pinned": false,
+          "replies_to": null,
+          "crossposted": false,
+          "system": false,
+          "thread": null
+        }
+      ],
+      "next": null
+    }
+  }
+}

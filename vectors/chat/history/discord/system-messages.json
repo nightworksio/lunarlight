@@ -1,0 +1,66 @@
+{
+  "component": "chat",
+  "case": "history/discord/system-messages",
+  "input": {
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177531"
+    },
+    "account": "80351110224678912",
+    "status": 200,
+    "headers": [],
+    "body": "[{\"id\":\"1566200000000000043\",\"type\":6,\"channel_id\":\"1566184281406177531\",\"author\":{\"id\":\"80351110224678912\",\"bot\":true},\"pinned\":false,\"flags\":0,\"content\":\"\",\"message_reference\":{\"message_id\":\"1566200000000000040\"}},{\"id\":\"1566200000000000042\",\"type\":18,\"channel_id\":\"1566184281406177531\",\"author\":{\"id\":\"80351110224678912\",\"bot\":true},\"pinned\":false,\"flags\":0,\"content\":\"Release 2\"},{\"id\":\"1566200000000000041\",\"type\":19,\"channel_id\":\"1566184281406177531\",\"author\":{\"id\":\"80351110224678912\",\"bot\":true},\"pinned\":false,\"flags\":0,\"content\":\"more besides\"},{\"id\":\"1566200000000000040\",\"type\":0,\"channel_id\":\"1566184281406177531\",\"author\":{\"id\":\"80351110224678912\",\"bot\":true},\"pinned\":true,\"flags\":0,\"embeds\":[{\"url\":\"https://example.org/r/2#lunarlight-release-2\"}]}]"
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": "1566200000000000043",
+          "permalink": null,
+          "marker": null,
+          "route": null,
+          "pinned": false,
+          "replies_to": null,
+          "crossposted": false,
+          "system": true,
+          "thread": null
+        },
+        {
+          "id": "1566200000000000042",
+          "permalink": null,
+          "marker": null,
+          "route": null,
+          "pinned": false,
+          "replies_to": null,
+          "crossposted": false,
+          "system": true,
+          "thread": null
+        },
+        {
+          "id": "1566200000000000041",
+          "permalink": null,
+          "marker": null,
+          "route": null,
+          "pinned": false,
+          "replies_to": null,
+          "crossposted": false,
+          "system": false,
+          "thread": null
+        },
+        {
+          "id": "1566200000000000040",
+          "permalink": null,
+          "marker": "release-2",
+          "route": null,
+          "pinned": true,
+          "replies_to": null,
+          "crossposted": false,
+          "system": false,
+          "thread": null
+        }
+      ],
+      "next": null
+    }
+  }
+}

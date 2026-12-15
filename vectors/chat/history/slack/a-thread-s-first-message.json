@@ -21,7 +21,10 @@
           "marker": "release-3",
           "route": null,
           "pinned": false,
-          "replies_to": null
+          "replies_to": null,
+          "crossposted": null,
+          "system": false,
+          "thread": null
         }
       ],
       "next": null

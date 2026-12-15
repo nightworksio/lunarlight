@@ -23,7 +23,10 @@
           "marker": "release-2",
           "route": "stable",
           "pinned": null,
-          "replies_to": null
+          "replies_to": null,
+          "crossposted": null,
+          "system": false,
+          "thread": null
         },
         {
           "id": "$one:matrix.example",
@@ -31,7 +34,10 @@
           "marker": null,
           "route": null,
           "pinned": null,
-          "replies_to": null
+          "replies_to": null,
+          "crossposted": null,
+          "system": false,
+          "thread": null
         },
         {
           "id": "$zero:matrix.example",
@@ -39,7 +45,10 @@
           "marker": null,
           "route": null,
           "pinned": null,
-          "replies_to": null
+          "replies_to": null,
+          "crossposted": null,
+          "system": false,
+          "thread": null
         }
       ],
       "next": "t1"

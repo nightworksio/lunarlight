@@ -21,7 +21,10 @@
           "marker": null,
           "route": null,
           "pinned": false,
-          "replies_to": null
+          "replies_to": null,
+          "crossposted": null,
+          "system": false,
+          "thread": null
         },
         {
           "id": "1512085960.000300",
@@ -29,7 +32,10 @@
           "marker": null,
           "route": null,
           "pinned": true,
-          "replies_to": null
+          "replies_to": null,
+          "crossposted": null,
+          "system": false,
+          "thread": null
         },
         {
           "id": "1512085950.000216",
@@ -37,7 +43,10 @@
           "marker": null,
           "route": null,
           "pinned": false,
-          "replies_to": null
+          "replies_to": null,
+          "crossposted": null,
+          "system": false,
+          "thread": null
         }
       ],
       "next": null

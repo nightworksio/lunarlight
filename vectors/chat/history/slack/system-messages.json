@@ -1,0 +1,66 @@
+{
+  "component": "chat",
+  "case": "history/slack/system-messages",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123456789"
+    },
+    "account": "B0123ABCD",
+    "status": 200,
+    "headers": [],
+    "body": "{\"ok\":true,\"messages\":[{\"type\":\"message\",\"subtype\":\"pinned_item\",\"user\":\"U0123ABCD\",\"bot_id\":\"B0123ABCD\",\"text\":\"pinned a message to this channel.\",\"ts\":\"1512085980.000500\",\"item_type\":\"C\"},{\"type\":\"message\",\"subtype\":\"thread_broadcast\",\"user\":\"U0123ABCD\",\"bot_id\":\"B0123ABCD\",\"text\":\"more besides\",\"ts\":\"1512085970.000400\",\"thread_ts\":\"1512085950.000216\"},{\"type\":\"message\",\"subtype\":\"bot_message\",\"bot_id\":\"B0123ABCD\",\"text\":\"Release 1\",\"ts\":\"1512085960.000300\"},{\"type\":\"message\",\"subtype\":\"channel_join\",\"user\":\"U0123ABCD\",\"text\":\"<@U0123ABCD> has joined the channel\",\"ts\":\"1512085955.000250\"},{\"type\":\"message\",\"user\":\"U0123ABCD\",\"bot_id\":\"B0123ABCD\",\"text\":\"Release 2\",\"ts\":\"1512085950.000216\",\"metadata\":{\"event_type\":\"lunarlight\",\"event_payload\":{\"marker\":\"release-2\"}}}],\"has_more\":false}"
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": "1512085980.000500",
+          "permalink": null,
+          "marker": null,
+          "route": null,
+          "pinned": false,
+          "replies_to": null,
+          "crossposted": null,
+          "system": true,
+          "thread": null
+        },
+        {
+          "id": "1512085970.000400",
+          "permalink": null,
+          "marker": null,
+          "route": null,
+          "pinned": false,
+          "replies_to": "1512085950.000216",
+          "crossposted": null,
+          "system": false,
+          "thread": null
+        },
+        {
+          "id": "1512085960.000300",
+          "permalink": null,
+          "marker": null,
+          "route": null,
+          "pinned": false,
+          "replies_to": null,
+          "crossposted": null,
+          "system": false,
+          "thread": null
+        },
+        {
+          "id": "1512085950.000216",
+          "permalink": null,
+          "marker": "release-2",
+          "route": null,
+          "pinned": false,
+          "replies_to": null,
+          "crossposted": null,
+          "system": false,
+          "thread": null
+        }
+      ],
+      "next": null
+    }
+  }
+}

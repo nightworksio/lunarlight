@@ -1,16 +1,20 @@
 //! The `whoami/<vendor>/…`, `history/<vendor>/…` and `pins/<vendor>/…`
 //! cases, as the head of `vectors.rs` says them, each message a
 //! `history/` case finds naming also `route`, the route its marker is
-//! written beside, `null` where there is none; and the calls that read a
-//! message back, each a case under `call/<vendor>/…` named by its file's
-//! first word:
+//! written beside, `crossposted`, whether it was published to the
+//! channels that follow its own, each `null` where the vendor says
+//! nothing, `system`, whether the vendor wrote it of what the account did,
+//! and `thread`, the thread opened from it as `{ "id", "opened",
+//! "archived", "locked" }`, `opened` in RFC 3339 or `null`, and `null`
+//! where none was; and the calls that read a message back, each a case
+//! under `call/<vendor>/…` named by its file's first word:
 //!
 //! - `permalink`: `input` is `{ "call", "target", "message" }`, the id
 //!   the vendor gave the message, and `expect` the request for its link;
 //!   or `{ "call", "target", "status", "headers", "body" }`, its answer,
 //!   and `expect` `{ "ok": { "permalink" } }`.
 
-use lunarlight_chat::{Account, Cursor, Error, Pins, Posted, Vendor};
+use lunarlight_chat::{Account, Cursor, Error, Found, Page, Pins, Posted, Vendor};
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
 
@@ -64,21 +68,33 @@ pub(crate) fn history(input: Json) -> Result<Json, Error> {
         return Ok(written(&target.history(&account, cursor.as_ref())?));
     };
     let page = target.read_history(&account, &response(status, input.headers, input.body))?;
-    let found: Vec<Json> = page
-        .found()
-        .iter()
-        .map(|found| {
-            json!({
-                "id": found.posted().id(),
-                "permalink": found.posted().permalink(),
-                "marker": found.marker(),
-                "route": found.route(),
-                "pinned": found.pinned(),
-                "replies_to": found.replies_to(),
-            })
-        })
-        .collect();
-    Ok(json!({ "found": found, "next": page.next().map(Cursor::as_str) }))
+    Ok(paged(&page))
+}
+
+/// A page as a case expects it: `{ "found", "next" }`.
+fn paged(page: &Page) -> Json {
+    let found: Vec<Json> = page.found().iter().map(found).collect();
+    json!({ "found": found, "next": page.next().map(Cursor::as_str) })
+}
+
+/// A message found as a case expects it.
+fn found(found: &Found) -> Json {
+    json!({
+        "id": found.posted().id(),
+        "permalink": found.posted().permalink(),
+        "marker": found.marker(),
+        "route": found.route(),
+        "pinned": found.pinned(),
+        "replies_to": found.replies_to(),
+        "crossposted": found.crossposted(),
+        "system": found.system(),
+        "thread": found.thread().map(|thread| json!({
+            "id": thread.id(),
+            "opened": thread.opened().map(|opened| opened.to_string()),
+            "archived": thread.archived(),
+            "locked": thread.locked(),
+        })),
+    })
 }
 
 /// A `pins/` case's answer.

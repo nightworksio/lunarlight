@@ -22,7 +22,10 @@
           "marker": "release-2",
           "route": null,
           "pinned": true,
-          "replies_to": null
+          "replies_to": null,
+          "crossposted": null,
+          "system": false,
+          "thread": null
         }
       ],
       "next": null

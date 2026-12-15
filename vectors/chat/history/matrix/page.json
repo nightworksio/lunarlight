@@ -22,7 +22,10 @@
           "marker": null,
           "route": null,
           "pinned": null,
-          "replies_to": "$root:matrix.example"
+          "replies_to": "$root:matrix.example",
+          "crossposted": null,
+          "system": false,
+          "thread": null
         },
         {
           "id": "$root:matrix.example",
@@ -30,7 +33,10 @@
           "marker": "release-2",
           "route": null,
           "pinned": null,
-          "replies_to": null
+          "replies_to": null,
+          "crossposted": null,
+          "system": false,
+          "thread": null
         }
       ],
       "next": "t47409-4357353_219380_26003_2265"

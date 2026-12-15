@@ -21,7 +21,10 @@
           "marker": null,
           "route": null,
           "pinned": false,
-          "replies_to": "109372843234"
+          "replies_to": "109372843234",
+          "crossposted": null,
+          "system": false,
+          "thread": null
         },
         {
           "id": "109372843234",
@@ -29,7 +32,10 @@
           "marker": "release-2",
           "route": null,
           "pinned": true,
-          "replies_to": null
+          "replies_to": null,
+          "crossposted": null,
+          "system": false,
+          "thread": null
         }
       ],
       "next": null

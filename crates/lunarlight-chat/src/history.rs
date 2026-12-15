@@ -12,6 +12,7 @@
 //! written beside its marker and read back with it, so that one thing told
 //! along several routes to one channel is found once for each.
 
+use jiff::Timestamp;
 use lunarlight_http::{Method, Request, Response};
 use lunarlight_json::{Limits, Node, Options, Step, Value, parse_unique};
 use lunarlight_secret::SecretText;
@@ -46,6 +47,21 @@ pub const PAGE_MESSAGES: usize = 100;
 /// How many statuses a page of a Mastodon account's asks for: the most it
 /// gives (<https://docs.joinmastodon.org/methods/accounts/#statuses>).
 pub const PAGE_STATUSES: usize = 40;
+
+/// The flag of a Discord message published to the channels that follow
+/// its own, `CROSSPOSTED`
+/// (<https://discord.com/developers/docs/resources/message#message-object-message-flags>).
+const DISCORD_CROSSPOSTED: u64 = 1;
+/// The types of a Discord message someone wrote, `DEFAULT` and `REPLY`;
+/// every other type is one Discord writes of what was done, such as a
+/// pin or a thread opened
+/// (<https://discord.com/developers/docs/resources/message#message-object-message-types>).
+const DISCORD_WRITTEN: [u64; 2] = [0, 19];
+/// The subtypes of a Slack message an app wrote, `bot_message` and
+/// `thread_broadcast`, a reply sent to its channel too; every other
+/// subtype is one Slack writes of what was done, such as a pin or a
+/// member who joined (<https://docs.slack.dev/reference/events/message/>).
+const SLACK_WRITTEN: [&str; 2] = ["bot_message", "thread_broadcast"];
 
 /// How deep a page is read: a Slack message's blocks nest their elements,
 /// and no member read is deeper than five objects below the top.
@@ -147,6 +163,9 @@ pub struct Found {
     route: Option<String>,
     pinned: Option<bool>,
     replies_to: Option<String>,
+    crossposted: Option<bool>,
+    system: bool,
+    thread: Option<FoundThread>,
 }
 
 impl Found {
@@ -187,6 +206,71 @@ impl Found {
     #[must_use]
     pub fn replies_to(&self) -> Option<&str> {
         self.replies_to.as_deref()
+    }
+
+    /// Whether it was published to the channels that follow its own,
+    /// where the vendor says: a Discord message in an announcement
+    /// channel.
+    #[must_use]
+    pub const fn crossposted(&self) -> Option<bool> {
+        self.crossposted
+    }
+
+    /// Whether it is one the vendor wrote of what the account did, and
+    /// not one the account wrote: a Discord message of a type other than
+    /// a message or a reply, such as the one that says a message was
+    /// pinned or a thread opened, or a Slack message of a subtype other
+    /// than an app's message or its reply sent to the channel too.
+    #[must_use]
+    pub const fn system(&self) -> bool {
+        self.system
+    }
+
+    /// The thread opened from it, where one was: a Discord thread, whose
+    /// id is the message's.
+    #[must_use]
+    pub const fn thread(&self) -> Option<&FoundThread> {
+        self.thread.as_ref()
+    }
+}
+
+/// A thread opened from a message found, as the vendor describes it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FoundThread {
+    id: String,
+    opened: Option<Timestamp>,
+    archived: bool,
+    locked: bool,
+}
+
+impl FoundThread {
+    /// The thread's id: a Discord channel's.
+    #[must_use]
+    pub fn id(&self) -> &str {
+        &self.id
+    }
+
+    /// When it was opened, where the vendor says: Discord's
+    /// `create_timestamp`, which a thread opened before 2022 does not
+    /// have, and else the time of the message it was opened from, where
+    /// that is given, as the earliest it can have been opened
+    /// (<https://discord.com/developers/docs/resources/channel#thread-metadata-object>).
+    #[must_use]
+    pub const fn opened(&self) -> Option<Timestamp> {
+        self.opened
+    }
+
+    /// Whether it is archived: out of the channel's list until someone
+    /// writes in it.
+    #[must_use]
+    pub const fn archived(&self) -> bool {
+        self.archived
+    }
+
+    /// Whether it is locked: only who may manage threads opens it again.
+    #[must_use]
+    pub const fn locked(&self) -> bool {
+        self.locked
     }
 }
 
@@ -530,12 +614,16 @@ impl Target {
         let replies_to = text_at(message, "thread_ts")
             .filter(|root| *root != ts && shaped(Vendor::Slack, root))
             .map(ToOwned::to_owned);
+        let system = text_at(message, "subtype").is_some_and(|kind| !SLACK_WRITTEN.contains(&kind));
         Some(Found {
             posted: Posted::found(Vendor::Slack, ts.to_owned(), None),
             marker,
             route,
             pinned: Some(pinned),
             replies_to,
+            crossposted: None,
+            system,
+            thread: None,
         })
     }
 
@@ -558,6 +646,10 @@ impl Target {
             route,
             pinned: flag(message, "pinned"),
             replies_to: None,
+            crossposted: number(message, "flags").map(|flags| flags & DISCORD_CROSSPOSTED != 0),
+            system: number(message, "type").is_some_and(|kind| !DISCORD_WRITTEN.contains(&kind)),
+            thread: at(message, "thread")
+                .and_then(|thread| found_thread(&thread, text_at(message, "timestamp"))),
         })
     }
 
@@ -597,6 +689,9 @@ impl Target {
             route,
             pinned: None,
             replies_to,
+            crossposted: None,
+            system: false,
+            thread: None,
         })
     }
 
@@ -626,6 +721,9 @@ impl Target {
             route,
             pinned: flag(status, "pinned"),
             replies_to,
+            crossposted: None,
+            system: false,
+            thread: None,
         })
     }
 }
@@ -675,6 +773,39 @@ fn flag(node: &Node<'_>, name: &str) -> Option<bool> {
         Value::Bool(flag) => Some(flag),
         _ => None,
     }
+}
+
+/// The member `name` of the object `node`, where it is a whole number
+/// that is not negative.
+fn number(node: &Node<'_>, name: &str) -> Option<u64> {
+    match at(node, name)?.value() {
+        Value::Number(number) => number.parse().ok(),
+        _ => None,
+    }
+}
+
+/// The Discord thread `thread`, a channel, as a message that opened it
+/// describes it, the message written at `written` where that is given.
+pub(crate) fn found_thread(thread: &Node<'_>, written: Option<&str>) -> Option<FoundThread> {
+    let id = text_at(thread, "id").filter(|id| shaped(Vendor::Discord, id))?;
+    let metadata = at(thread, "thread_metadata");
+    let said = |name: &str| {
+        metadata
+            .as_ref()
+            .and_then(|metadata| flag(metadata, name))
+            .unwrap_or(false)
+    };
+    let opened = metadata
+        .as_ref()
+        .and_then(|metadata| text_at(metadata, "create_timestamp"))
+        .or(written)
+        .and_then(|at| at.parse::<Timestamp>().ok());
+    Some(FoundThread {
+        id: id.to_owned(),
+        opened,
+        archived: said("archived"),
+        locked: said("locked"),
+    })
 }
 
 /// Where the page after `page` begins, where `page` is full: before its

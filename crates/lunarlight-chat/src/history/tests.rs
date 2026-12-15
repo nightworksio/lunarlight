@@ -647,7 +647,7 @@ fn a_slack_message_is_pinned_only_where_it_is_pinned_to_the_target_s_channel() {
         (r#"["C9","C0123"]"#, true),
         (r#"["C9"]"#, false),
         ("[]", false),
-        (r#"[7]"#, false),
+        ("[7]", false),
     ] {
         let body = format!(
             r#"{{"ok":true,"messages":[{{"bot_id":"B1","ts":"1.2","pinned_to":{pinned_to}}}]}}"#
@@ -656,5 +656,88 @@ fn a_slack_message_is_pinned_only_where_it_is_pinned_to_the_target_s_channel() {
             .read_history(&account(Vendor::Slack, "B1"), &answer(200, &[], body))
             .unwrap();
         assert_eq!(page.found()[0].pinned(), Some(pinned), "{pinned_to}");
+    }
+}
+
+#[test]
+fn a_discord_message_says_whether_it_is_crossposted_a_system_one_and_its_thread() {
+    let body = json!([
+        {
+            "id": "30", "type": 0, "author": { "id": "9" }, "flags": 3,
+            "timestamp": "2021-01-01T00:00:00+00:00",
+            "thread": { "id": "30", "thread_metadata": { "archived": true, "locked": false } },
+        },
+        {
+            "id": "29", "type": 6, "author": { "id": "9" }, "flags": 2,
+            "thread": { "id": "29", "thread_metadata": { "locked": true, "create_timestamp": "2022-02-02T02:02:02Z" } },
+        },
+        { "id": "28", "type": 19, "author": { "id": "9" }, "thread": { "id": "x" } },
+        { "id": "27", "type": "0", "author": { "id": "9" }, "flags": -1 },
+    ]);
+    let page = discord()
+        .read_history(
+            &account(Vendor::Discord, "9"),
+            &answer(200, &[], body.to_string()),
+        )
+        .unwrap();
+    let read: Vec<_> = page
+        .found()
+        .iter()
+        .map(|found| (found.crossposted(), found.system(), found.thread().cloned()))
+        .collect();
+    let thread = |id: &str, opened: Option<&str>, archived, locked| FoundThread {
+        id: id.to_owned(),
+        opened: opened.map(|opened| opened.parse().unwrap()),
+        archived,
+        locked,
+    };
+    assert_eq!(
+        read,
+        [
+            (
+                Some(true),
+                false,
+                Some(thread("30", Some("2021-01-01T00:00:00Z"), true, false))
+            ),
+            (
+                Some(false),
+                true,
+                Some(thread("29", Some("2022-02-02T02:02:02Z"), false, true))
+            ),
+            (None, false, None),
+            (None, false, None),
+        ]
+    );
+    let opened = page.found()[0].thread().unwrap();
+    assert_eq!(
+        (opened.id(), opened.archived(), opened.locked()),
+        ("30", true, false)
+    );
+    assert_eq!(
+        opened.opened(),
+        Some("2021-01-01T00:00:00Z".parse().unwrap())
+    );
+}
+
+#[test]
+fn a_slack_message_of_a_subtype_slack_writes_is_a_system_one() {
+    for (subtype, system) in [
+        (None, false),
+        (Some("bot_message"), false),
+        (Some("thread_broadcast"), false),
+        (Some("pinned_item"), true),
+        (Some("channel_join"), true),
+    ] {
+        let message = match subtype {
+            Some(subtype) => json!({ "bot_id": "B1", "ts": "1.2", "subtype": subtype }),
+            None => json!({ "bot_id": "B1", "ts": "1.2" }),
+        };
+        let body = json!({ "ok": true, "messages": [message] }).to_string();
+        let page = slack()
+            .read_history(&account(Vendor::Slack, "B1"), &answer(200, &[], body))
+            .unwrap();
+        let found = &page.found()[0];
+        assert_eq!(found.system(), system, "{subtype:?}");
+        assert_eq!((found.crossposted(), found.thread()), (None, None));
     }
 }

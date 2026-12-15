@@ -118,8 +118,8 @@ pub use button::{
 };
 pub use error::{Error, Kind};
 pub use history::{
-    Account, Cursor, Found, MARKING, MOST_MARKER_BYTES, MOST_MARKING_BYTES, MOST_PAGE_BYTES,
-    PAGE_MESSAGES, PAGE_STATUSES, Page,
+    Account, Cursor, Found, FoundThread, MARKING, MOST_MARKER_BYTES, MOST_MARKING_BYTES,
+    MOST_PAGE_BYTES, PAGE_MESSAGES, PAGE_STATUSES, Page,
 };
 pub use inbox::{
     Callback, Command, Completing, Inbox, Interaction, MOST_ANSWER_PARTS, MOST_CHOICE_CHARS,

@@ -21,7 +21,10 @@
           "marker": "release-2",
           "route": "stable",
           "pinned": false,
-          "replies_to": null
+          "replies_to": null,
+          "crossposted": null,
+          "system": false,
+          "thread": null
         },
         {
           "id": "1566200000000000021",
@@ -29,7 +32,10 @@
           "marker": "release-2",
           "route": null,
           "pinned": false,
-          "replies_to": null
+          "replies_to": null,
+          "crossposted": null,
+          "system": false,
+          "thread": null
         },
         {
           "id": "1566200000000000020",
@@ -37,7 +43,10 @@
           "marker": null,
           "route": null,
           "pinned": false,
-          "replies_to": null
+          "replies_to": null,
+          "crossposted": null,
+          "system": false,
+          "thread": null
         },
         {
           "id": "1566200000000000019",
@@ -45,7 +54,10 @@
           "marker": null,
           "route": null,
           "pinned": false,
-          "replies_to": null
+          "replies_to": null,
+          "crossposted": null,
+          "system": false,
+          "thread": null
         }
       ],
       "next": null
