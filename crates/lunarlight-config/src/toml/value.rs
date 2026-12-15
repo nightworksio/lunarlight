@@ -293,4 +293,4 @@ pub(crate) fn integer(word: &str) -> Option<i64> {
 }
 
 #[cfg(test)]
-mod tests;
+pub(in crate::toml) mod tests;

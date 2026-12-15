@@ -2,15 +2,7 @@
 //! cleared, with every other byte as it was.
 
 use super::*;
-
-fn table(entries: &[(&str, Value)]) -> Value {
-    Value::Table(
-        entries
-            .iter()
-            .map(|(key, value)| ((*key).to_owned(), value.clone()))
-            .collect(),
-    )
-}
+use crate::toml::value::tests::table;
 
 fn int(number: i64) -> Value {
     Value::Integer(number)

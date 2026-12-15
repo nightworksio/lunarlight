@@ -137,7 +137,9 @@ fn debug_names_the_kind_and_not_the_value() {
     assert_eq!(shown, ["Text", "Integer", "Bool", "List", "Table"]);
 }
 
-fn table(entries: &[(&str, Value)]) -> Value {
+/// A table of `entries`, in their order, for the tests of this module and
+/// of the file the tables are written into.
+pub(in crate::toml) fn table(entries: &[(&str, Value)]) -> Value {
     Value::Table(
         entries
             .iter()
