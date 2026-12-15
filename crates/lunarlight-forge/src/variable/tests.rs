@@ -1,11 +1,13 @@
+use lunarlight_http::{Flow, Step};
 use lunarlight_secret::withheld::Quoted;
+use lunarlight_testkit::exchange::response;
 use serde_json::json;
 
 use super::*;
 use crate::api::Api;
 use crate::error::Kind;
 use crate::repository::MOST_NAME;
-use crate::testing::{answered, first, shown};
+use crate::testing::{answered, asked, first, shown};
 
 fn github() -> Repository {
     Api::github().repository("a/b").unwrap()
@@ -25,8 +27,8 @@ const GITHUB_VARIABLES: &str = r#"{"total_count": 1, "variables": [
 
 #[test]
 fn a_variable_is_read_as_each_forge_describes_it() {
-    let (read, listed) = page(Forge::GitHub, GITHUB_VARIABLES.as_bytes()).unwrap();
-    assert_eq!(listed, 1);
+    let (read, listed, total) = page(Forge::GitHub, GITHUB_VARIABLES.as_bytes()).unwrap();
+    assert_eq!((listed, total), (1, Some(1)));
     let region = &read[0];
     assert_eq!((region.name(), region.value()), ("REGION", Some("eu")));
     assert_eq!(
@@ -38,13 +40,13 @@ fn a_variable_is_read_as_each_forge_describes_it() {
         Some("2026-02-01T00:00:00Z")
     );
     let gitlab = r#"[{"key": "REGION", "value": "eu", "masked": false}, {"key": "TOKEN", "value": null, "hidden": true}]"#;
-    let (read, listed) = page(Forge::GitLab, gitlab.as_bytes()).unwrap();
-    assert_eq!(listed, 2);
+    let (read, listed, total) = page(Forge::GitLab, gitlab.as_bytes()).unwrap();
+    assert_eq!((listed, total), (2, None));
     assert_eq!((read[0].name(), read[0].value()), ("REGION", Some("eu")));
     assert_eq!((read[1].name(), read[1].value()), ("TOKEN", None));
     assert_eq!((read[0].created(), read[0].updated()), (None, None));
     let forgejo = r#"[{"owner_id": 0, "repo_id": 1, "name": "REGION", "data": "eu"}]"#;
-    let (read, _) = page(Forge::Forgejo, forgejo.as_bytes()).unwrap();
+    let (read, _, _) = page(Forge::Forgejo, forgejo.as_bytes()).unwrap();
     assert_eq!((read[0].name(), read[0].value()), ("REGION", Some("eu")));
     assert_eq!((read[0].created(), read[0].updated()), (None, None));
     let one_of = |forge, body: &str| one(forge, body.as_bytes()).unwrap().unwrap();
@@ -86,7 +88,7 @@ fn a_variable_that_is_not_as_described_is_refused() {
 
 #[test]
 fn a_variable_shows_its_value_by_its_length_alone() {
-    let (read, _) = page(Forge::GitHub, GITHUB_VARIABLES.as_bytes()).unwrap();
+    let (read, _, _) = page(Forge::GitHub, GITHUB_VARIABLES.as_bytes()).unwrap();
     let shown = format!("{:?}", read[0]);
     assert!(!shown.contains("\"eu\""), "{shown}");
     assert!(shown.contains("value: Some(2)"), "{shown}");
@@ -317,4 +319,38 @@ fn gitlab_keeps_a_variable_as_its_options_say() {
             Kind::Unsupported
         );
     }
+}
+
+#[test]
+fn a_listing_of_variables_says_how_many_there_are_where_the_forge_does() {
+    let (_, found) = asked(github().variables(), &[(200, GITHUB_VARIABLES)]);
+    assert_eq!(found.unwrap().unwrap().total(), Some(1));
+    let mut flow = gitlab().variables();
+    let _ = flow.start();
+    let counted = response(200, &[("X-Total", "7")], r#"[{"key": "A", "value": "b"}]"#);
+    let Step::Done(found) = flow.answer(counted).unwrap() else {
+        panic!("one page is the whole listing");
+    };
+    assert_eq!(found.unwrap().total(), Some(7));
+    let (_, found) = asked(forgejo().variables(), &[(200, "[]")]);
+    assert_eq!(found.unwrap().unwrap().total(), None);
+}
+
+#[test]
+fn a_variable_held_as_a_lease_is_read_with_the_date_its_answer_names() {
+    let mut flow = github().variable("LEASE").unwrap().dated();
+    let _ = flow.start();
+    let answer = response(
+        200,
+        &[("Date", "Sat, 03 Jan 2026 00:00:00 GMT")],
+        r#"{"name": "LEASE", "value": "held"}"#,
+    );
+    let Step::Done(Some(dated)) = flow.answer(answer).unwrap() else {
+        panic!("the variable is there");
+    };
+    assert_eq!(dated.item().value(), Some("held"));
+    assert_eq!(
+        dated.date().map(|at| at.to_string()).as_deref(),
+        Some("2026-01-03T00:00:00Z")
+    );
 }

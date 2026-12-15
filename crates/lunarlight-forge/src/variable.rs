@@ -10,7 +10,7 @@ use lunarlight_http::{Flow, Method, Request, Response, Step, status};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::answer::{at_any, json, written};
+use crate::answer::{Counted, at_any, json, written};
 use crate::api::{Forge, sized};
 use crate::error::{Error, Kind};
 use crate::list::List;
@@ -215,9 +215,10 @@ impl HubVariable {
     }
 }
 
-/// A page of GitHub's variables.
+/// A page of GitHub's variables, with how many it lists in all.
 #[derive(Deserialize)]
 struct HubVariables {
+    total_count: Option<Counted>,
     variables: Vec<HubVariable>,
 }
 
@@ -257,25 +258,37 @@ impl From<JoVariable> for Variable {
     }
 }
 
-/// The variables one page of `forge`'s lists, and how many.
-fn page(forge: Forge, body: &[u8]) -> Result<(Vec<Variable>, usize), Error> {
-    let read: Vec<Variable> = match forge {
-        Forge::GitHub => json::<HubVariables>(body)?
-            .variables
-            .into_iter()
-            .map(HubVariable::read)
-            .collect::<Result<_, _>>()?,
-        Forge::GitLab => json::<Vec<LabVariable>>(body)?
-            .into_iter()
-            .map(Variable::from)
-            .collect(),
-        Forge::Forgejo => json::<Vec<JoVariable>>(body)?
-            .into_iter()
-            .map(Variable::from)
-            .collect(),
+/// The variables one page of `forge`'s lists, how many, and how many it
+/// lists in all where the page says: GitHub's `total_count`. GitLab says
+/// it in its `X-Total`, which the listing reads.
+fn page(forge: Forge, body: &[u8]) -> Result<(Vec<Variable>, usize, Option<u64>), Error> {
+    let (read, total): (Vec<Variable>, _) = match forge {
+        Forge::GitHub => {
+            let page = json::<HubVariables>(body)?;
+            let read = page
+                .variables
+                .into_iter()
+                .map(HubVariable::read)
+                .collect::<Result<_, _>>()?;
+            (read, page.total_count.map(|Counted(total)| total))
+        }
+        Forge::GitLab => (
+            json::<Vec<LabVariable>>(body)?
+                .into_iter()
+                .map(Variable::from)
+                .collect(),
+            None,
+        ),
+        Forge::Forgejo => (
+            json::<Vec<JoVariable>>(body)?
+                .into_iter()
+                .map(Variable::from)
+                .collect(),
+            None,
+        ),
     };
     let listed = read.len();
-    Ok((read, listed))
+    Ok((read, listed, total))
 }
 
 /// The variable `forge` answered with.
@@ -306,7 +319,8 @@ impl Repository {
         Ok(format!("{}/{}", self.variables_at(), segment(name)?))
     }
 
-    /// The flow that lists its variables. GitHub lists at most
+    /// The flow that lists its variables, with how many there are where
+    /// the forge says, as GitHub and GitLab do. GitHub lists at most
     /// [`GITHUB_VARIABLES_PAGE`] of them on a page, whatever a page asks
     /// for, so its pages ask for no more.
     #[must_use]
@@ -321,7 +335,7 @@ impl Repository {
             Forge::GitLab | Forge::Forgejo => self.api().read_within().page_on(forge),
         };
         let tail = format!("{}?{}={size}", self.variables_at(), sized(forge));
-        List::new(self, &tail, page)
+        List::counted(self, &tail, page)
     }
 
     /// The flow that reads the variable `name`: it, or nothing where there
