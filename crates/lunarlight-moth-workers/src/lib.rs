@@ -243,7 +243,10 @@
 //! socket: one it refuses is answered through the application's
 //! pipeline, by `App::refuse`. The `101` carries the headers the guards
 //! answer with, its id and what its CORS says. A stream, routed, passes
-//! the guards and the admissions as any request does.
+//! the guards and the admissions as any request does, and is asked
+//! `Connections::admits` before its handler runs, through
+//! `App::answer_admitting`, so a room is held alike over a socket and a
+//! stream.
 //!
 //! The class's `transaction` answers the SQL of `Env::object_sql`, so a
 //! Worker reaches the object's database through it.

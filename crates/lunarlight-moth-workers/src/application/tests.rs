@@ -160,3 +160,26 @@ fn the_work_after_an_answer_is_the_application_s() {
     answered(app.afterwards(Then::Stops).unwrap()).unwrap();
     assert_eq!(counted.load(Ordering::SeqCst), 1);
 }
+
+#[test]
+fn a_held_connection_s_route_answers_once_the_connections_let_it_in() {
+    let app: Box<dyn Application> =
+        Box::new(App::new(()).get("/rooms/private/stream", hello).unwrap());
+    let refused = |_: &Parts| {
+        Err(Refusal::Unnamed {
+            name: "bearer".to_owned(),
+        })
+    };
+    let request = || {
+        Request::get("/rooms/private/stream")
+            .body(Vec::new())
+            .unwrap()
+    };
+    let shut = answered(app.answer_admitting(request(), &refused)).unwrap();
+    assert_eq!(shut.status(), 500, "refused in the handler's place");
+    let open = answered(app.answer_admitting(request(), &|_: &Parts| Ok(()))).unwrap();
+    assert_eq!(
+        (open.status().as_u16(), open.body().as_slice()),
+        (200, &b"hello"[..])
+    );
+}

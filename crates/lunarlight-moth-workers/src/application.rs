@@ -30,6 +30,14 @@ pub(crate) trait Application {
     /// The application's answer to `request`.
     fn answer(&self, request: Request<Vec<u8>>) -> Boxed<'_, Response>;
 
+    /// The application's answer to `request`, which opens a connection
+    /// the host holds, once `admits` let in what its admissions found.
+    fn answer_admitting<'a>(
+        &'a self,
+        request: Request<Vec<u8>>,
+        admits: &'a (dyn Fn(&Parts) -> Result<(), Refusal> + Sync),
+    ) -> Boxed<'a, Response>;
+
     /// What its guards make of the request of `head`, which the host
     /// hands to a connection it holds past the router, with what its
     /// admissions found put beside it: the headers that carry on, or the
@@ -69,6 +77,14 @@ impl<C: Send + Sync + 'static, K: Hold> Application for App<C, K> {
 
     fn answer(&self, request: Request<Vec<u8>>) -> Boxed<'_, Response> {
         Box::pin(App::answer(self, request))
+    }
+
+    fn answer_admitting<'a>(
+        &'a self,
+        request: Request<Vec<u8>>,
+        admits: &'a (dyn Fn(&Parts) -> Result<(), Refusal> + Sync),
+    ) -> Boxed<'a, Response> {
+        Box::pin(App::answer_admitting(self, request, admits))
     }
 
     fn admit<'a>(&'a self, head: &'a mut Parts) -> Boxed<'a, Result<HeaderMap, Response>> {

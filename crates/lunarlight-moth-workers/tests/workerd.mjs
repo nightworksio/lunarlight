@@ -5,8 +5,8 @@
 // workflow whose steps Cloudflare's Workflows record, a stream of events and a
 // WebSocket held in the isolate, the same stream answered in its Durable
 // Object, the SQL of the object, and a room of sockets and streams the object
-// holds, each guarded as any request, a room whose socket opens to a bearer
-// token alone, a session kept in D1 until its lifetime is up; and its health:
+// holds, each guarded as any request, a room whose socket and stream open to a
+// bearer token alone, a session kept in D1 until its lifetime is up; and its health:
 // liveness, readiness over D1, and doctor's report to an operator's bearer
 // token alone.
 //
@@ -318,8 +318,18 @@ try {
     }
     await events.cancel();
 
-    // A room whose socket the connections open to a bearer token alone,
-    // which the application admitted beside its request.
+    // A room whose socket and stream the connections open to a bearer
+    // token alone, which the application admitted beside its request.
+    answer = await ask("/rooms/private/stream");
+    const unread = `${answer.status} ${answer.headers.get("www-authenticate")}`;
+    check(`a private room's stream is refused 401 with no token, not ${unread}`, unread === "401 Bearer");
+    await answer.arrayBuffer();
+    const read = await ask("/rooms/private/stream", { headers: { Authorization: operator } });
+    check(
+      `a private room's stream opens to the operator's token, not ${read.status}`,
+      read.status === 200 && read.headers.get("content-type") === "text/event-stream",
+    );
+    await read.body?.cancel();
     answer = await ask("/rooms/private/socket", { headers: { Upgrade: "websocket" } });
     const challenged = `${answer.status} ${answer.headers.get("www-authenticate")}`;
     check(`a private room's socket is refused 401 with no token, not ${challenged}`, challenged === "401 Bearer");

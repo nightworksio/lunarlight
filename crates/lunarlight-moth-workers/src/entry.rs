@@ -10,12 +10,15 @@ use http::header::{CONNECTION, SEC_WEBSOCKET_ACCEPT, UPGRADE};
 use http::request::Parts;
 use js_sys::{Array, ArrayBuffer, JSON, Object as Dictionary, Promise, Reflect, Uint8Array};
 use lunarlight_http::{isomorphic, isomorphic_bytes};
-use lunarlight_moth::{Accepted, Connection, Events, Hold, Response as Answer, Taken, Then};
+use lunarlight_moth::{
+    Accepted, Connection, Events, Hold, Refusal, Response as Answer, Taken, Then,
+};
 use lunarlight_moth_workflow::{InstanceId, WorkflowName};
 use lunarlight_rand::SystemRandom;
 use lunarlight_secret::SecretText;
 use lunarlight_secret::withheld::Quoted;
 use lunarlight_store_js::{member, message as thrown_message};
+use send_wrapper::SendWrapper;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::{JsFuture, future_to_promise, spawn_local};
 use worker::web_sys::{
@@ -75,7 +78,7 @@ where
         let app = host.app.as_ref();
         return forwarded(app, &env, &forward.binding, &object, request).await;
     }
-    let answer = answered(host.app.as_ref(), head, request, |_| {}).await;
+    let answer = answered(host.app.as_ref(), head, request, None, |_| {}).await;
     afterwards(host.app.as_ref(), ctx);
     answer
 }
@@ -381,13 +384,19 @@ fn head_of(request: &Request) -> Result<Parts, Unread> {
     head(&request.method(), &request.url(), headers)
 }
 
+/// What lets a request open a connection the host holds, once the
+/// application's admissions put who sent it beside it.
+type Admits<'a> = &'a (dyn Fn(&Parts) -> Result<(), Refusal> + Sync);
+
 /// `app`'s answer to the request of `head`, its body read from `request`
-/// as far as the application reads one; a stream of events it answers with
+/// as far as the application reads one, and let in by `admits` where it
+/// opens a connection the host holds; a stream of events it answers with
 /// is handed to `keep` before it is written.
 async fn answered(
     app: &dyn Application,
     head: Parts,
     request: &Request,
+    admits: Option<Admits<'_>>,
     keep: impl FnOnce(&Events),
 ) -> Answered {
     let mut taken = app.taken(&head.headers);
@@ -398,9 +407,11 @@ async fn answered(
         return unserved(Some(app), &Unserved::Body);
     }
     let place = SecretText::plain(head.uri.path());
-    let mut response = app
-        .answer(http::Request::from_parts(head, taken.into_body()))
-        .await;
+    let asked = http::Request::from_parts(head, taken.into_body());
+    let mut response = match admits {
+        Some(admits) => app.answer_admitting(asked, admits).await,
+        None => app.answer(asked).await,
+    };
     match Connection::taken(&mut response) {
         Some(Connection::Events(events)) => {
             keep(&events);
@@ -704,6 +715,12 @@ async fn held_fetch(env: &Env, object: &Object, build: &Build, request: &Request
     };
     let connections = host.connections.as_ref();
     let opened = connections.map_or(Opened::Answer, |connections| connections.opening(&head));
+    // Every connection the object holds, a socket or a stream, opens only
+    // where the connections let in who its admissions found, so a room
+    // is held alike over both. An object holds one thread, which the
+    // check is never sent from.
+    let asked = SendWrapper::new(connections);
+    let check = move |head: &Parts| asked.map_or(Ok(()), |connections| connections.admits(head));
     let answer = match opened {
         Opened::Socket { tags } => {
             // A socket the object holds is opened past the application's
@@ -716,20 +733,21 @@ async fn held_fetch(env: &Env, object: &Object, build: &Build, request: &Request
                 Err(refused) => return respond(&Outgoing::from(refused)),
                 Ok(carried) => carried,
             };
-            let admits = connections.map_or(Ok(()), |connections| connections.admits(&head));
-            return match admits {
+            return match check(&head) {
                 Err(refusal) => respond(&Outgoing::from(app.refuse(&head, refusal))),
                 Ok(()) if upgrades(&head) => accepted(object, tags, &carried),
                 Ok(()) => unserved(Some(app), &Unserved::Unupgraded),
             };
         }
         // A stream is the application's route's, answered through its
-        // router as anywhere, and the object keeps a publisher of it.
+        // router as anywhere, its guards and admissions among it, and let
+        // in by the connections before its handler runs; the object keeps
+        // a publisher of it.
         Opened::Stream { tags } => {
             let keep = |events: &Events| object.hold(tags, events.publisher());
-            answered(app, head, request, keep).await
+            answered(app, head, request, Some(&check), keep).await
         }
-        Opened::Answer => answered(app, head, request, |_| {}).await,
+        Opened::Answer => answered(app, head, request, None, |_| {}).await,
     };
     // An object runs until the work it began is done, so the work after
     // the answer is begun beside it.

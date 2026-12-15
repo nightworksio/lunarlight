@@ -210,8 +210,9 @@ slowly holds its publishers back. A socket is answered `101` with the
 client's end of a `WebSocketPair`, and its work is run on the server's
 end, held as `lunarlight-egress-workers` holds a socket it opened: its
 messages in an inbox of the route's most bytes in all, which closes
-the socket `1009` where more than that waits for the work. The runtime writes the handshake's own headers, and
-every other header of the application's `101` is answered.
+the socket `1009` where more than that waits for the work. The runtime
+writes the handshake's own headers, and every other header of the
+application's `101` is answered.
 
 ## Connections held in a Durable Object
 
@@ -244,7 +245,10 @@ session says, and `Connections::admits` says whether it may open the
 socket: one it refuses is answered through the application's
 pipeline, by `App::refuse`. The `101` carries the headers the guards
 answer with, its id and what its CORS says. A stream, routed, passes
-the guards and the admissions as any request does.
+the guards and the admissions as any request does, and is asked
+`Connections::admits` before its handler runs, through
+`App::answer_admitting`, so a room is held alike over a socket and a
+stream.
 
 The class's `transaction` answers the SQL of `Env::object_sql`, so a
 Worker reaches the object's database through it.

@@ -5,7 +5,7 @@
 //! whose steps Cloudflare's Workflows record, a stream of events and a
 //! WebSocket held in the isolate, the same stream answered in a Durable
 //! Object, a room of sockets and streams held there, a private room whose
-//! socket opens to a bearer token alone, a session kept in D1, and its
+//! socket and stream open to a bearer token alone, a session kept in D1, and its
 //! health: liveness, readiness over D1, and doctor's report past an
 //! operator's bearer token.
 
@@ -423,8 +423,8 @@ mod worker {
             }
         }
 
-        /// The room `private` opens its socket to a bearer token alone,
-        /// which the application admitted beside the request.
+        /// The room `private` opens its socket and its stream to a bearer
+        /// token alone, which the application admitted beside the request.
         fn admits(&self, head: &Parts) -> Result<(), Refusal> {
             if room_of(head).as_deref() != Some("private") {
                 return Ok(());
