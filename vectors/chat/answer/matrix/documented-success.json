@@ -20,7 +20,8 @@
   "expect": {
     "ok": {
       "id": "$YUwRidLecu:example.com",
-      "permalink": "https://matrix.to/#/%21abcdefg%3Amatrix.example/%24YUwRidLecu%3Aexample.com"
+      "permalink": "https://matrix.to/#/%21abcdefg%3Amatrix.example/%24YUwRidLecu%3Aexample.com",
+      "thread": null
     }
   }
 }

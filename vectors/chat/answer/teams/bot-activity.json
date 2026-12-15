@@ -20,7 +20,8 @@
   "expect": {
     "ok": {
       "id": "1:1fJ-x_Yz0aBcD",
-      "permalink": null
+      "permalink": null,
+      "thread": null
     }
   }
 }

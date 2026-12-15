@@ -14,7 +14,8 @@
   "expect": {
     "ok": {
       "id": null,
-      "permalink": null
+      "permalink": null,
+      "thread": null
     }
   }
 }

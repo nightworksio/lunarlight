@@ -1,0 +1,27 @@
+{
+  "component": "chat",
+  "case": "answer/discord/bot-message-in-a-thread",
+  "input": {
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177531",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)"
+    },
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"id\": \"1566200000000000021\", \"channel_id\": \"1566200000000000020\", \"type\": 0, \"content\": \"the rest\", \"flags\": 0, \"pinned\": false}"
+  },
+  "expect": {
+    "ok": {
+      "id": "1566200000000000021",
+      "permalink": null,
+      "thread": "1566200000000000020"
+    }
+  }
+}

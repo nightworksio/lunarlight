@@ -19,7 +19,8 @@
   "expect": {
     "ok": {
       "id": "103704874086360371",
-      "permalink": "https://mastodon.example/@trwnh/103704874086360371"
+      "permalink": "https://mastodon.example/@trwnh/103704874086360371",
+      "thread": null
     }
   }
 }

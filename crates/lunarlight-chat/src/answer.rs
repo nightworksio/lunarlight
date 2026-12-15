@@ -74,7 +74,8 @@ pub struct Posted {
     id: Option<String>,
     permalink: Option<String>,
     /// The thread the message is in, where the vendor names one apart from
-    /// the channel it was posted to: a Discord forum post's thread.
+    /// the channel it was posted to: a Discord forum post's thread, or the
+    /// thread a Discord message was posted into.
     thread: Option<String>,
 }
 
@@ -95,6 +96,26 @@ impl Posted {
             id: Some(id.to_owned()),
             permalink: None,
             thread: None,
+        })
+    }
+
+    /// The Discord message whose id is `id`, in the thread `thread`, as an
+    /// earlier answer gave them and the caller kept them: a forum post, or
+    /// a message posted into a thread, which is edited, deleted and
+    /// answered in that thread and not in the channel it was posted to.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadId`] where `vendor` is not Discord, the one vendor whose
+    /// message is named by its thread apart from its channel, or where
+    /// `id` or `thread` is not written as Discord writes an id.
+    pub fn kept_in_thread(vendor: Vendor, id: &str, thread: &str) -> Result<Self, Error> {
+        if vendor != Vendor::Discord || !snowflake(thread) {
+            return Err(Error::of(Kind::BadId, vendor));
+        }
+        Ok(Self {
+            thread: Some(thread.to_owned()),
+            ..Self::kept(vendor, id)?
         })
     }
 
@@ -130,6 +151,16 @@ impl Posted {
     #[must_use]
     pub fn permalink(&self) -> Option<&str> {
         self.permalink.as_deref()
+    }
+
+    /// The thread the message is in, where it is not the channel the
+    /// message was posted to: the thread a Discord forum post opened, whose
+    /// id is its first message's, and the thread a Discord message was
+    /// posted into, by a bot or through a webhook. A later message, an
+    /// edit, a deletion and a note go to that thread.
+    #[must_use]
+    pub fn thread(&self) -> Option<&str> {
+        self.thread.as_deref()
     }
 }
 
@@ -183,9 +214,12 @@ impl Target {
                 .and_then(|read| member(read, "ok"))
                 .is_some_and(|ok| matches!(ok.value(), Value::Bool(true)));
         if response.succeeded() && !refused_ok {
-            let id = document
-                .as_ref()
-                .and_then(|read| given_id(read, vendor))
+            let (given, thread) = match document.as_ref() {
+                Some(read) if vendor == Vendor::Discord => discord_posted(self, read),
+                Some(read) => (given_id(read, vendor), None),
+                None => (None, None),
+            };
+            let id = given
                 .filter(|id| shaped(vendor, id))
                 .filter(|_| !self.is_webhook() || vendor == Vendor::Discord)
                 .map(ToOwned::to_owned);
@@ -193,7 +227,9 @@ impl Target {
                 vendor,
                 permalink: self.answered_link(document.as_ref(), id.as_deref()),
                 id,
-                thread: None,
+                thread: thread
+                    .filter(|thread| snowflake(thread))
+                    .map(ToOwned::to_owned),
             });
         }
         let code = coded(self, document.as_ref(), response);
@@ -257,6 +293,47 @@ fn given_id<'d>(read: &'d Document<'_>, vendor: Vendor) -> Option<&'d str> {
         (Vendor::Gotify, _) => None,
         _ => named.as_str(),
     }
+}
+
+/// The id of the message a Discord answer `read` names, and the thread it
+/// is in, where it is in one.
+///
+/// A bot's first message of a forum post opens a thread, and Discord
+/// answers with the thread, a channel, whose `message` is the message
+/// posted
+/// (<https://discord.com/developers/docs/resources/channel#start-thread-in-forum-or-media-channel>):
+/// the thread is that channel. Any other answer is the message, whose
+/// `channel_id` is the channel it is in
+/// (<https://discord.com/developers/docs/resources/message#message-object>),
+/// a thread where it is not the bot's channel. A webhook is not told its
+/// channel, so the channel a webhook's message is in is a thread where the
+/// webhook posts into a forum or names a thread as `thread_id`, or where
+/// the message opened it: a forum post's thread has its first message's id
+/// (<https://discord.com/developers/docs/topics/threads#forums>).
+fn discord_posted<'d>(
+    target: &Target,
+    read: &'d Document<'_>,
+) -> (Option<&'d str>, Option<&'d str>) {
+    let id = text(read, "id");
+    if let Way::Api { place, .. } = &target.way {
+        if let Some(Value::Object(message)) = member(read, "message").map(|node| node.value()) {
+            return (message.get("id").and_then(|posted| posted.as_str()), id);
+        }
+        let channel = text(read, "channel_id").filter(|channel| *channel != place.as_str());
+        return (id, channel);
+    }
+    let channel = text(read, "channel_id");
+    let named = matches!(&target.way, Way::Webhook { url } if names_thread(url.expose()));
+    let threaded = target.forum || channel == id || named;
+    (id, channel.filter(|_| threaded))
+}
+
+/// Whether the Discord webhook URL `url` names the thread it posts into as
+/// `thread_id`
+/// (<https://discord.com/developers/docs/resources/webhook#execute-webhook>).
+pub(crate) fn names_thread(url: &str) -> bool {
+    url.split_once('?')
+        .is_some_and(|(_, query)| query.split('&').any(|pair| pair.starts_with("thread_id=")))
 }
 
 /// Whether `id` is written as `vendor` writes a message's id, at most

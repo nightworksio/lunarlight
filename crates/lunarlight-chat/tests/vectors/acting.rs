@@ -1,6 +1,8 @@
 //! The `answer/<vendor>/…`, `act/<vendor>/…` and `done/<vendor>/…` cases,
 //! as the head of `vectors.rs` says them, and an error as every case
-//! expects it.
+//! expects it. An `answer/` case's `ok` names `thread` beside `id` and
+//! `permalink`: the thread the message is in, apart from the channel it
+//! was posted to, `null` where there is none.
 //!
 //! No call is answered here yet: [`call`] answers none, and a call this
 //! module answers has its `input` and what it expects written here.
@@ -54,7 +56,11 @@ pub(crate) fn answering(input: Json) -> Result<Json, Error> {
     let input: Answered = serde_json::from_value(input).unwrap();
     let target = target(input.target)?;
     let posted = target.read(&response(input.status, input.headers, input.body))?;
-    Ok(json!({ "id": posted.id(), "permalink": posted.permalink() }))
+    Ok(json!({
+        "id": posted.id(),
+        "permalink": posted.permalink(),
+        "thread": posted.thread(),
+    }))
 }
 
 /// An `act/` case's answer.
