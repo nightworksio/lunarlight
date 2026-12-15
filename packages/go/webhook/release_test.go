@@ -1,0 +1,118 @@
+package webhook_test
+
+import (
+	"errors"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/nightworksio/lunarlight-go/secret"
+	"github.com/nightworksio/lunarlight-go/webhook"
+)
+
+// A delivery whose handling failed is released: the store forgets it, and
+// its sender's next attempt is accepted. One that names no id asks
+// nothing, and a store that fails to forget refuses as Unkept, which
+// unwraps to what the store said.
+
+// unreachable is what a store that cannot forget says.
+var unreachable = errors.New("the store is not reachable")
+
+// forgetting is a store of the deliveries that were accepted, which keeps
+// the ids it was asked to forget, and fails to forget where it is broken.
+type forgetting struct {
+	held     map[string]bool
+	released []string
+	broken   bool
+}
+
+// Insert remembers id, and answers whether it is new.
+func (s *forgetting) Insert(id string, _ time.Time) (bool, error) {
+	if s.held[id] {
+		return false, nil
+	}
+	s.held[id] = true
+	return true, nil
+}
+
+// Release forgets id, where the store is not broken.
+func (s *forgetting) Release(id string) error {
+	if s.broken {
+		return unreachable
+	}
+	s.released = append(s.released, id)
+	delete(s.held, id)
+	return nil
+}
+
+// at is when each delivery of these tests is signed and received.
+var at = time.Date(2027, 1, 15, 8, 0, 0, 0, time.UTC)
+
+// signedAndVerified is a delivery of Standard Webhooks signed with the id
+// given, and verified.
+func signedAndVerified(t *testing.T, id string) *webhook.Verified {
+	t.Helper()
+	key := webhook.NewKey(secret.New("whsec_YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFh"))
+	body := []byte(`{"event":"order.paid"}`)
+	written, err := webhook.Sign(webhook.Signing{Body: body, Key: key, At: at, Vendor: "standard_webhooks", ID: id})
+	if err != nil {
+		t.Fatal(err)
+	}
+	verified, err := webhook.Verify(webhook.Delivery{Body: body, Headers: written, Keys: []webhook.Key{key}, Now: at, Vendor: "standard_webhooks"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return verified
+}
+
+func TestAReleasedDeliveryIsAcceptedAgain(t *testing.T) {
+	store := &forgetting{held: map[string]bool{}}
+	verified := signedAndVerified(t, "msg_1")
+	if _, err := verified.Once(store, at); err != nil {
+		t.Fatal(err)
+	}
+	var refused *webhook.RefusedError
+	if _, err := verified.Once(store, at); !errors.As(err, &refused) || refused.Reason != webhook.Replayed {
+		t.Fatalf("a delivery accepted already is %v", err)
+	}
+	if err := verified.Release(store); err != nil {
+		t.Fatal(err)
+	}
+	id, _ := verified.ID()
+	if !strings.HasSuffix(id, "msg_1") || !slices.Equal(store.released, []string{id}) {
+		t.Fatalf("the store was asked to forget %v", store.released)
+	}
+	if _, err := verified.Once(store, at); err != nil {
+		t.Fatalf("a released delivery is %v", err)
+	}
+}
+
+func TestAStoreThatFailsToForgetRefusesAsUnkept(t *testing.T) {
+	err := signedAndVerified(t, "msg_2").Release(&forgetting{held: map[string]bool{}, broken: true})
+	var refused *webhook.RefusedError
+	if !errors.As(err, &refused) || refused.Reason != webhook.Unkept {
+		t.Fatalf("a store that fails to forget is %v", err)
+	}
+	if !errors.Is(err, unreachable) {
+		t.Fatalf("the refusal %v does not unwrap to what the store said", err)
+	}
+}
+
+func TestADeliveryThatNamesNoIDAsksTheStoreNothing(t *testing.T) {
+	token := "a-token-made-for-this-test"
+	verified, err := webhook.Verify(webhook.Delivery{
+		Body: []byte(`{}`), Headers: []webhook.Header{{Name: "X-Gitlab-Token", Value: token}},
+		Keys: []webhook.Key{webhook.NewKey(secret.New(token))}, Now: at, Vendor: "gitlab_token",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := verified.ID(); ok {
+		t.Fatal("a presented token names an id")
+	}
+	store := &forgetting{held: map[string]bool{}, broken: true}
+	if err := verified.Release(store); err != nil {
+		t.Fatalf("a delivery that names no id is %v", err)
+	}
+}

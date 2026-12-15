@@ -25,11 +25,13 @@ import (
 // A delivery is verified as the package is handed one. Where a vector
 // lists what was seen, the delivery is accepted once, of a store this test
 // keeps. A token whose vector says `screen` is screened first, with no
-// keys. The vectors under sign/ are signed and answer their headers, or
-// the kind of the refusal; and every delivery a vector accepts as signed
-// is signed again, with each of its keys at the time it carries, and
-// verified back to the same answer, the two schemes signed with Ed25519
-// with the key of the first example of RFC 8032.
+// keys, and the Bot Framework's key set of an `endorsement` vector is
+// sorted by the channel its keys are endorsed for. The vectors under sign/
+// are signed and answer their headers, or the kind of the refusal; and
+// every delivery a vector accepts as signed is signed again, with each of
+// its keys at the time it carries, and verified back to the same answer,
+// the two schemes signed with Ed25519 with the key of the first example of
+// RFC 8032.
 
 // public is the public half of RFC 8032's first key.
 const public = "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a"
@@ -58,6 +60,12 @@ func (s store) Insert(id string, _ time.Time) (bool, error) {
 	}
 	s[id] = true
 	return true, nil
+}
+
+// Release forgets id.
+func (s store) Release(id string) error {
+	delete(s, id)
+	return nil
 }
 
 // text is what given holds under name, as a text.
@@ -258,6 +266,11 @@ func delivered(given map[string]any) (*webhook.Verified, error) {
 	delivery := webhook.Delivery{
 		Body: body, Headers: headers(given["headers"]), Keys: keys, Now: now,
 		Vendor: text(given, "vendor"), Method: text(given, "method"), URL: text(given, "url"),
+		Tolerance: seconds(given["tolerance"]),
+	}
+	if most, ok := vectors.Int(given["most_signatures"]); ok {
+		bound := int(most)
+		delivery.MostSignatures = &bound
 	}
 	if written, ok := given["scheme"]; ok {
 		if delivery.Scheme, err = scheme(written); err != nil {
@@ -321,8 +334,47 @@ func pairs(headers []webhook.Header) [][]string {
 	return written
 }
 
+// endorsement is the keys of the set an `endorsement` vector writes,
+// endorsed for its channel and passed over, or the kind of the refusal.
+func endorsement(given map[string]any) (any, error) {
+	keys, err := jwks(given["jwks"])
+	if err != nil {
+		return nil, err
+	}
+	sorted, err := webhook.BotFrameworkEndorsement(keys, text(given, "channel"))
+	var refused *webhook.RefusedError
+	if errors.As(err, &refused) {
+		return map[string]any{"error": refused.Kind()}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	endorsed := make([]any, 0, len(sorted.Endorsed))
+	for _, id := range sorted.Endorsed {
+		if id == nil {
+			endorsed = append(endorsed, nil)
+			continue
+		}
+		if sorted.PassesOver(*id) {
+			return nil, fmt.Errorf("the key %q is endorsed and passed over", *id)
+		}
+		endorsed = append(endorsed, *id)
+	}
+	passed := make([]any, 0, len(sorted.PassedOver))
+	for _, id := range sorted.PassedOver {
+		if !sorted.PassesOver(id) {
+			return nil, fmt.Errorf("the key %q is passed over, and not said to be", id)
+		}
+		passed = append(passed, id)
+	}
+	return map[string]any{"ok": map[string]any{"endorsed": endorsed, "passed_over": passed}}, nil
+}
+
 // answer is what this package answers for given.
 func answer(given map[string]any) (any, error) {
+	if held, ok := given["endorsement"].(map[string]any); ok {
+		return endorsement(held)
+	}
 	if held, ok := given["sign"].(map[string]any); ok {
 		signed, err := signing(held)
 		var refused *webhook.UnsignedError
@@ -539,7 +591,7 @@ func TestEverySignedDeliveryIsSignedAgainToTheSameAnswer(t *testing.T) {
 // signsAgain answers whether a vector is a delivery that its keys verify
 // as signed, which is signed again.
 func signsAgain(given map[string]any, expected any) bool {
-	for _, field := range []string{"openid", "id_token", "bot_framework", "sign"} {
+	for _, field := range []string{"openid", "id_token", "bot_framework", "sign", "endorsement"} {
 		if _, ok := given[field]; ok {
 			return false
 		}
@@ -641,5 +693,11 @@ func TestTheConstantsAreTheCrates(t *testing.T) {
 	}
 	if !slices.Equal(timings, first("TIMINGS")) {
 		t.Fatalf("the timings are %v, and the crate's %v", timings, first("TIMINGS"))
+	}
+	if most, ok := vectors.Int(tables["MOST_SIGNATURES"]); !ok || most != webhook.MostSignatures {
+		t.Fatalf("the most signatures are %d, and the crate's %v", webhook.MostSignatures, tables["MOST_SIGNATURES"])
+	}
+	if most, ok := vectors.Int(tables["MOST_TOLERANCE"]); !ok || time.Duration(most)*time.Second != webhook.MostTolerance {
+		t.Fatalf("the most tolerance is %v, and the crate's %v seconds", webhook.MostTolerance, tables["MOST_TOLERANCE"])
 	}
 }

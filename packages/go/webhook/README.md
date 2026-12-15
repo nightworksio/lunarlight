@@ -25,11 +25,20 @@ verified, err = verified.Once(store, time.Now().Add(24*time.Hour))
 `Scheme` of your own (`BodyScheme`, `StampedScheme`, `TokenScheme`), with
 the key it is signed with, at the instant you read from your own clock, and
 answers what is `Verified`; `Verified.Once` accepts it once, asking your
-`Seen` store whether it has seen it, in one step. `VerifyToken` checks a
-token pushed to you, such as Google's, `CheckIDToken` an ID token against
-the `IDTokenRules` you state, with `ScreenIDToken` to read which key it
-names before you fetch the issuer's keys, `CheckBotFramework` the token
-Microsoft's Bot Framework sends with an activity, and `Sign` writes the
+`Seen` store whether it has seen it, in one step, and `Verified.Release`
+asks it to forget one whose handling failed, so its sender's retry is
+accepted. A `Delivery`'s `Tolerance` narrows or widens how far its signed
+time is accepted from `Now`, to at most `MostTolerance` (20 minutes), and
+its `MostSignatures` refuses one that carries more signatures than it as
+`Malformed`, to at most `MostSignatures` (16); without it the first 16 are
+tried and the rest passed over. `VerifyToken` checks a token pushed to
+you, such as Google's, `CheckIDToken` an ID token against the
+`IDTokenRules` you state, with `ScreenIDToken` to read which key it names
+before you fetch the issuer's keys, `CheckBotFramework` the token
+Microsoft's Bot Framework sends with an activity, `BotFrameworkEndorsement`
+the keys of its set endorsed for a channel and those passed over, whose
+`PassesOver` tells a token signed by a key published for another channel
+from one signed by a key not published at all, and `Sign` writes the
 headers that sign a delivery as its vendor would.
 
 A refusal is a `*RefusedError`, by a `Reason` every language shares, with

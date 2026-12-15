@@ -28,6 +28,14 @@ var vendors = []string{
 // Vendors is the vendors whose schemes the engine knows, by name.
 func Vendors() []string { return slices.Clone(vendors) }
 
+// MostSignatures is the most signatures of one delivery that are tried,
+// and the most a caller may let one carry.
+const MostSignatures = 16
+
+// MostTolerance is the most a caller may let a signed time differ from
+// now, to either side.
+const MostTolerance = 20 * time.Minute
+
 // Reason is why a delivery or a token is refused, by the name every
 // language shares.
 type Reason string
@@ -345,6 +353,11 @@ type Seen interface {
 	// that arrive together are both new. A store that fails answers an
 	// error, and the delivery is refused as [Unkept].
 	Insert(id string, until time.Time) (bool, error)
+	// Release forgets id, so that the next delivery that carries it is
+	// new: one whose handling failed, which its sender sends again. An id
+	// it does not hold is forgotten already. A store that fails answers an
+	// error.
+	Release(id string) error
 }
 
 // Verified is a delivery that is its vendor's: the scheme it was checked
@@ -481,19 +494,67 @@ func (v *Verified) Once(seen Seen, until time.Time) (*Verified, error) {
 	return once, nil
 }
 
+// Release forgets the delivery in seen, which [Verified.Once] remembered,
+// so that its sender's next attempt is accepted: for a delivery whose
+// handling failed before anything it did was kept. One that names no id
+// was never remembered, and seen is asked nothing.
+//
+// It refuses, with a [*RefusedError], a release the store failed as
+// [Unkept], which unwraps to what the store said; the delivery may still
+// be remembered.
+func (v *Verified) Release(seen Seen) error {
+	var failed error
+	ask := func(question []byte) ([]byte, error) {
+		var asked struct {
+			ID string `json:"id"`
+		}
+		if err := native.Unmarshal(question, &asked); err != nil {
+			return nil, err
+		}
+		if err := seen.Release(asked.ID); err != nil {
+			// What a store says of its failure is never quoted.
+			failed = err
+			return native.Marshal(map[string]string{"error": string(Unkept)})
+		}
+		return native.Marshal(map[string]any{"ok": nil})
+	}
+	_, err := native.Run(component, func(f *native.Frame) (struct{}, error) {
+		status, err := f.Call("lunarlight_verified_release", f.Handle(v.handle), f.OutBuffer(), f.OutTask())
+		if err != nil {
+			return struct{}{}, err
+		}
+		if _, err := f.Asked(status, f.OutBuffer(), ask); err != nil {
+			return struct{}{}, err
+		}
+		var released any
+		return struct{}{}, f.TakeJSON(&released)
+	})
+	return refused(err, failed)
+}
+
 // Delivery is a delivery as it arrived: its Body and Headers, verified by
 // the scheme of Vendor or Scheme, one of them set, with one of Keys at Now.
 // Method and URL are what it was sent to, for a vendor that signs them
 // too.
+//
+// Tolerance, where it is set, is how far a signed time is accepted from
+// Now in place of the scheme's own, counted in whole seconds, from none to
+// [MostTolerance]: one below none is none, and one past the bound the
+// bound. MostSignatures, where it is set, refuses a delivery that carries
+// more signatures than it as [Malformed], before any is checked, from one
+// to [MostSignatures]; where it is nil, the first [MostSignatures] are
+// tried and the rest passed over.
 type Delivery struct {
-	Body    []byte
-	Headers []Header
-	Keys    []Key
-	Now     time.Time
-	Vendor  string
-	Scheme  *Scheme
-	Method  string
-	URL     string
+	Body           []byte
+	Headers        []Header
+	Keys           []Key
+	Now            time.Time
+	Vendor         string
+	Scheme         *Scheme
+	Method         string
+	URL            string
+	Tolerance      *time.Duration
+	MostSignatures *int
 }
 
 // Verify is the delivery, verified. It refuses one that is not its
@@ -516,6 +577,12 @@ func Verify(delivery Delivery) (*Verified, error) {
 	}
 	if delivery.URL != "" {
 		request["url"] = delivery.URL
+	}
+	if delivery.Tolerance != nil {
+		request["tolerance"] = int64(*delivery.Tolerance / time.Second)
+	}
+	if delivery.MostSignatures != nil {
+		request["most_signatures"] = *delivery.MostSignatures
 	}
 	made, err := native.Run(component, func(f *native.Frame) (*Verified, error) {
 		if _, err := f.Call("lunarlight_webhook_verify", f.JSON(request), f.Bytes(delivery.Body), f.Secrets(secrets), f.OutHandle()); err != nil {

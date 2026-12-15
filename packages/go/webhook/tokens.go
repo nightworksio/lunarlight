@@ -2,6 +2,7 @@ package webhook
 
 import (
 	"encoding/json"
+	"slices"
 	"time"
 
 	"github.com/nightworksio/lunarlight-go/internal/native"
@@ -321,4 +322,44 @@ func CheckBotFramework(activity Activity) (*IDToken, error) {
 		request["cloud"] = activity.Cloud
 	}
 	return checkedBy("lunarlight_webhook_check_bot_framework", request, secrets)
+}
+
+// Endorsement is the keys of the Bot Framework's set endorsed for a
+// channel, by their ids as they were read, nil for one that names none,
+// and the ids of the keys it publishes for other channels alone, each once
+// and none that an endorsed key names too.
+type Endorsement struct {
+	Endorsed   []*string
+	PassedOver []string
+}
+
+// PassesOver answers whether keyID names a key the set publishes for other
+// channels alone: a token that names one, as [ScreenIDToken] reads its
+// KeyID, is refused as [UnknownKey] for the channel, and is not the sign
+// to fetch the set again.
+func (e Endorsement) PassesOver(keyID string) bool {
+	return slices.Contains(e.PassedOver, keyID)
+}
+
+// BotFrameworkEndorsement is the keys of the Bot Framework's set jwks, as
+// it publishes them, endorsed for channel, such as `msteams`, which
+// [CheckBotFramework] checks a token with, and the ids of those it passes
+// over, so a caller tells a token signed by a key the framework does not
+// publish from one signed by a key it publishes for another channel. It
+// refuses a set that is not one as [UnusableKey], with a [*RefusedError].
+func BotFrameworkEndorsement(jwks []byte, channel string) (Endorsement, error) {
+	endorsement, err := native.Run(component, func(f *native.Frame) (Endorsement, error) {
+		if _, err := f.Call("lunarlight_webhook_bot_framework_endorsement", f.Bytes(jwks), f.Text(channel), f.OutBuffer()); err != nil {
+			return Endorsement{}, err
+		}
+		var said struct {
+			Endorsed   []*string `json:"endorsed"`
+			PassedOver []string  `json:"passed_over"`
+		}
+		if err := f.TakeJSON(&said); err != nil {
+			return Endorsement{}, err
+		}
+		return Endorsement{Endorsed: said.Endorsed, PassedOver: said.PassedOver}, nil
+	})
+	return endorsement, refused(err, nil)
 }
