@@ -334,3 +334,73 @@ fn text_is_read_back_as_it_was_given_or_refused() {
         }
     }
 }
+
+#[test]
+fn html_text_and_values_are_written_in_one_pass_with_both_quotes() {
+    let escape = HtmlEscape::new();
+    for (text, written) in [
+        ("", ""),
+        ("plain", "plain"),
+        ("a & b < c > d", "a &amp; b &lt; c &gt; d"),
+        (r#"it's "quoted""#, "it&#39;s &quot;quoted&quot;"),
+        ("&amp;", "&amp;amp;"),
+        (
+            "line\nline\r\nline\rline\ttab\u{c}feed",
+            "line\nline\r\nline\rline\ttab\u{c}feed",
+        ),
+        ("\u{e9}\u{263a}\u{1f600}", "\u{e9}\u{263a}\u{1f600}"),
+        ("]]>", "]]&gt;"),
+    ] {
+        assert_eq!(escape.escape(text), written, "{text:?}");
+    }
+    assert!(matches!(escape.escape("plain"), Cow::Borrowed("plain")));
+    assert!(matches!(escape.escape("a\u{1}b"), Cow::Borrowed(_)));
+    assert_eq!(HtmlEscape::default(), HtmlEscape::new());
+}
+
+#[test]
+fn html_text_alone_may_keep_its_quotes() {
+    let text = HtmlEscape::new().quotes(false);
+    assert_eq!(text.escape(r#"it's "a" <b>"#), r#"it's "a" &lt;b&gt;"#);
+    assert!(matches!(text.escape(r#"it's "a""#), Cow::Borrowed(_)));
+}
+
+#[test]
+fn a_control_character_html_takes_in_no_spelling_is_kept_or_dropped_as_asked() {
+    let controls = "a\u{0}b\u{1}c\u{8}d\u{b}e\u{e}f\u{1f}g\u{7f}h\u{80}i\u{9f}j";
+    assert_eq!(HtmlEscape::new().escape(controls), controls);
+    assert_eq!(
+        HtmlEscape::new().controls(Controls::Kept).escape(controls),
+        controls
+    );
+    let dropped = HtmlEscape::new().controls(Controls::Dropped);
+    assert_eq!(dropped.escape(controls), "abcdefghij");
+    assert_eq!(dropped.escape("\u{0}<\u{1}'"), "&lt;&#39;");
+    assert_eq!(dropped.escape("\t\n\u{c}\r \u{a0}"), "\t\n\u{c}\r \u{a0}");
+    assert!(matches!(dropped.escape("\t\n\r"), Cow::Borrowed(_)));
+    assert_eq!(Controls::default(), Controls::Kept);
+}
+
+#[cfg(feature = "html")]
+#[test]
+fn what_html_escape_writes_an_html_reader_reads_back() {
+    let escape = HtmlEscape::new().controls(Controls::Dropped);
+    for text in [
+        "a & b < c > d",
+        r#"it's "quoted""#,
+        "&amp; written out",
+        "<b>not a tag</b>",
+        "&copy &notit; &#x41",
+        "line\nline\ttab",
+        "\u{e9}\u{263a}\u{1f600}",
+    ] {
+        let value = escape.escape(text);
+        for quote in ['"', '\''] {
+            let written = format!("<a b={quote}{value}{quote}>{value}</a>");
+            let document = parse(&written, Options::new(8).html()).expect("it is HTML");
+            let root = document.root();
+            assert_eq!(root.value("b"), Some(text), "{written}");
+            assert_eq!(root.own_text(), text, "{written}");
+        }
+    }
+}

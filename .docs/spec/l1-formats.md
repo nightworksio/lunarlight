@@ -13,6 +13,12 @@ others are in [L1 values](l1.md).
   name, value and quote; each text, CDATA section, comment and instruction.
   A caller edits a file by replacing one range, and every other byte stays
   as it was.
+- `HtmlEscape` writes text and values for HTML, as WHATWG's HTML reads
+  them, in one pass: `&`, `<`, `>`, `"` and `'` (as `&#39;`), so one
+  escape serves text and a value between either quote (`quotes(false)`
+  for text alone); the tab and line ends as they are; and a control
+  character, which HTML takes in no spelling, kept (the default) or
+  dropped (`Controls::Dropped`).
 - `parse` reads a whole `Document`. `Reader` reads an event at a time and
   reads one element into a tree on request, so a large file is never held
   whole.

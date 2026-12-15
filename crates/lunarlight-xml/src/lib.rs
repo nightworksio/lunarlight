@@ -13,6 +13,9 @@
 //! - [`Escape`] writes text and attribute values, with the file's line ends,
 //!   and refuses a character no spelling makes XML, which [`is_char`] names,
 //!   rather than write what no reader accepts.
+//! - [`HtmlEscape`] writes text and values for HTML in one pass, both
+//!   quotes escaped and `'` as `&#39;`, and keeps or drops a control
+//!   character, which HTML takes in no spelling, as [`Controls`] says.
 //! - [`decoding`] reads a document's bytes as its text, as XML tells its
 //!   encoding: UTF-8 or UTF-16, with or without a byte order mark, within
 //!   a bound of bytes counted before they are decoded.
@@ -79,7 +82,7 @@ pub use decode::{Chars, is_char};
 pub use document::{Document, parse};
 pub use encoding::decoding;
 pub use error::{Error, Kind};
-pub use escape::{Escape, LineEnd, Unwritable};
+pub use escape::{Controls, Escape, HtmlEscape, LineEnd, Unwritable};
 pub use node::{Attribute, Element, Markup, Node, Quote, Text, Written};
 pub use options::{Doctype, Entities, Options};
 pub use reader::{Event, Reader};

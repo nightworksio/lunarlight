@@ -218,6 +218,117 @@ impl Escape {
     }
 }
 
+/// What an [`HtmlEscape`] writes for a control character: a C0 control
+/// other than the tab, the line feed, the form feed and the carriage
+/// return, or one of `U+007F` to `U+009F`.
+///
+/// HTML has no spelling for one that a reader takes without complaint:
+/// written as it is, WHATWG's HTML Living Standard calls it a parse error
+/// (control-character-in-input-stream), and written as a reference it is
+/// one as well (control-character-reference), the C1 ones read as the
+/// characters windows-1252 gives them. A browser reads one written as it
+/// is as itself, but for NUL, which it drops from text and reads as
+/// `U+FFFD` in a value.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
+pub enum Controls {
+    /// Written as it is, so the bytes of the text are the bytes it was
+    /// given, as a browser reads them.
+    #[default]
+    Kept,
+    /// Left out, so what is written is HTML with no parse error in it.
+    Dropped,
+}
+
+/// How text and values are escaped for HTML, as WHATWG's HTML Living
+/// Standard reads them: `&` as `&amp;`, `<` as `&lt;`, `>` as `&gt;`, and,
+/// unless told not to, `"` as `&quot;` and `'` as `&#39;`.
+///
+/// One escape serves text between tags and a value between either quote,
+/// so a template that writes the same value in both, or does not know which
+/// quote it is in, writes it once. `'` is written `&#39;` rather than
+/// `&apos;`, which HTML 4 does not know and every HTML reader knows by its
+/// number. The tab, the line feed and the carriage return are written as
+/// they are: HTML reads them so in text and in a value between quotes,
+/// a carriage return as a line's end, as it reads every line's end.
+///
+/// What [`Escape`] writes is XML and reads the same as HTML; what this
+/// writes is HTML, which a control character kept makes no XML. The raw
+/// text of a `script` or a `style` reads no references, so it is not
+/// written with either.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct HtmlEscape {
+    controls: Controls,
+    quotes: bool,
+}
+
+/// Both quotes escaped and control characters kept.
+impl Default for HtmlEscape {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl HtmlEscape {
+    /// Both quotes escaped, so what it writes is text or a value between
+    /// either quote, and control characters kept.
+    #[must_use]
+    pub const fn new() -> Self {
+        Self {
+            controls: Controls::Kept,
+            quotes: true,
+        }
+    }
+
+    /// The same escape, writing a control character as `controls` says.
+    #[must_use]
+    pub const fn controls(self, controls: Controls) -> Self {
+        Self { controls, ..self }
+    }
+
+    /// The same escape, writing `"` and `'` as they are where `quotes` is
+    /// `false`: for text between tags alone, which no quote ends. A value
+    /// between quotes is written with them escaped.
+    #[must_use]
+    pub const fn quotes(self, quotes: bool) -> Self {
+        Self { quotes, ..self }
+    }
+
+    /// `text` written as HTML: as the text of an element and, with the
+    /// quotes escaped, as a value between either quote. It is borrowed
+    /// where nothing in it needs escaping.
+    #[must_use]
+    pub fn escape(self, text: &str) -> Cow<'_, str> {
+        let special = |char: char| match char {
+            '&' | '<' | '>' => true,
+            '"' | '\'' => self.quotes,
+            _ => self.controls == Controls::Dropped && control(char),
+        };
+        if !text.contains(special) {
+            return Cow::Borrowed(text);
+        }
+        let mut written = String::with_capacity(text.len());
+        for char in text.chars() {
+            match char {
+                '&' => written.push_str("&amp;"),
+                '<' => written.push_str("&lt;"),
+                '>' => written.push_str("&gt;"),
+                '"' if self.quotes => written.push_str("&quot;"),
+                '\'' if self.quotes => written.push_str("&#39;"),
+                _ if control(char) && self.controls == Controls::Dropped => {}
+                _ => written.push(char),
+            }
+        }
+        Cow::Owned(written)
+    }
+}
+
+/// Whether HTML calls `char` a control character it takes in no spelling:
+/// a control that is no ASCII whitespace.
+const fn control(char: char) -> bool {
+    matches!(char, '\0'..='\u{8}' | '\u{b}' | '\u{e}'..='\u{1f}' | '\u{7f}'..='\u{9f}')
+}
+
 /// How long the comment, instruction or tag at the start of `text` is. A
 /// `>` inside a quoted value does not end a tag.
 fn markup(text: &str) -> Option<usize> {
