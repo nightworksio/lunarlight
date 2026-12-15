@@ -3,6 +3,7 @@
 // can merge, and the pipeline of its head, each where its forge says it. A merge queue weighs these
 // before it hands a pull request on, and a forge that says nothing of one leaves it none.
 
+import { lower } from '@nightworksio/lunarlight-bytes';
 import { type Forge, PullRequest, type Visibility } from '@nightworksio/lunarlight-forge';
 import {
     type Members,
@@ -289,11 +290,6 @@ export class Detailed {
     }
 }
 
-/** `written` in lower case, where it is ASCII, as the forges' names are compared. */
-function small(written: string): string {
-    return written.replace(/[A-Z]/gu, (letter) => letter.toLowerCase());
-}
-
 /**
  * Who may see the repository `found` describes: as GitHub names it, or else as GitHub's older
  * servers and Forgejo flag it, each read as the core reads a repository's.
@@ -355,7 +351,7 @@ function hub(forge: Forge, found: Members): DetailFields {
         fork:
             headRepository === undefined || basePath === undefined
                 ? undefined
-                : small(headRepository) !== small(basePath),
+                : lower(headRepository) !== lower(basePath),
         reviewers: accounts(forge, found, 'requested_reviewers'),
         milestone: milestone(found),
         association: maybeText(found, 'author_association'),

@@ -508,6 +508,9 @@ importers:
 
   forge-pulls:
     dependencies:
+      '@nightworksio/lunarlight-bytes':
+        specifier: workspace:^
+        version: link:../bytes
       '@nightworksio/lunarlight-forge':
         specifier: workspace:^
         version: link:../forge

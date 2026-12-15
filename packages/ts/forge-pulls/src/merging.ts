@@ -1,6 +1,7 @@
 // A pull request merged by the method a caller names, at the head it saw, and its branch brought up
 // to date with its base.
 
+import { lower } from '@nightworksio/lunarlight-bytes';
 import {
     type Flow,
     type Forge,
@@ -234,7 +235,7 @@ export class Updating implements Flow<undefined> {
             (forge === 'forgejo' && status === CONFLICT) ||
             (forge === 'github' &&
                 status === UNPROCESSABLE &&
-                (refused(forge, response).said ?? '').toLowerCase().includes(CONFLICTING));
+                lower(refused(forge, response).said ?? '').includes(CONFLICTING));
         if (conflict) {
             throw reasoned('conflict', forge, response);
         }
