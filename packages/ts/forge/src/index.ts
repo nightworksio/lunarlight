@@ -20,7 +20,8 @@
  *   test. Its `run`, or {@link run}, drives one with a function that sends a request.
  * - A listing reads page after page, by the `Link` each page names its next by, or by the cursor a
  *   GraphQL connection's page ends at, and refuses a next page outside the API it was asked of,
- *   where its token would go along, as `elsewhere`.
+ *   where its token would go along, as `elsewhere`, or ends there as a listing not whole where
+ *   {@link Limits.stopOutside} asks.
  * - A listing a service polls: {@link Listing.readBack} makes a {@link Poll} of a listing of
  *   issues, pull requests, commits, releases, an owner's activity or a repository's alerts, which
  *   reads it back to where the poll that left a {@link Cursor} stopped, through the http
@@ -69,7 +70,9 @@
  *   {@link Narrowing}, which {@link InstallationToken.within} holds GitHub's answer to; and
  *   {@link Api.revokeInstallationToken} revokes the token with itself.
  * - A webhook delivery, named by its headers and read from its body into these items, is
- *   `@nightworksio/lunarlight-forge-events`'s.
+ *   `@nightworksio/lunarlight-forge-events`'s; the other families of calls are packages of their
+ *   own too, `-pulls`, `-ci`, `-contents`, `-admin` and `-graphql`, each free functions over a
+ *   {@link Repository}, an {@link Owner} or an {@link Api}.
  *
  * Every answer is read as strictly as the Rust crate reads it, and every time is a {@link Moment}
  * to the nanosecond. A refusal is a {@link ForgeError} of the kind it has in every language: a

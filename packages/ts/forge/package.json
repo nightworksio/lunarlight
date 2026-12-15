@@ -1,6 +1,6 @@
 {
   "name": "@nightworksio/lunarlight-forge",
-  "description": "GitHub's, GitLab's and Forgejo's REST APIs as requests and answers: issues, pull requests, commits and releases read page by page, the ones a caller opens, the files on a branch, written by compare-and-set, and a repository's tags, milestones, deployments, CI variables, runs, merge queue and security alerts",
+  "description": "GitHub's, GitLab's and Forgejo's REST APIs as requests and answers: issues, pull requests, commits and releases read page by page, the ones a caller opens, the files on a branch, written by compare-and-set, what CI said of a commit, a repository's tags, milestones, deployments, CI variables, merge queue and security alerts, an owner's repositories, packages and activity, and a GitHub App's installation tokens",
   "version": "0.0.0",
   "private": true,
   "license": "LicenseRef-Hippocratic-3.0",

@@ -15,6 +15,16 @@ to that. It needs `@nightworksio/lunarlight-bytes`, `-calendar`, `-crypto`,
 `-http`, `-json`, `-problem`, `-secret` and `-units`, and nothing of Node's:
 it runs in a Worker as it does in Node.
 
+The families of calls past these are packages of their own, each a set of
+free functions over this package's `Repository`, `Owner` or `Api`:
+`@nightworksio/lunarlight-forge-pulls` (pull requests in detail, merging,
+reviews and the merge queue), `-ci` (runs, jobs, statuses, compares and a
+commit's checks asked again), `-contents` (a repository's contents and how
+it is kept), `-admin` (administration and owners), `-graphql` (a caller's
+own GraphQL queries and batches) and `-events` (webhook deliveries). Each
+reads as this package does, through its `./family` entry, which is theirs
+and no application's.
+
 ```ts
 import { Api, NewIssue, type Send, Token } from '@nightworksio/lunarlight-forge';
 import { Secret } from '@nightworksio/lunarlight-secret';
@@ -53,7 +63,8 @@ const made = await repository.openIssue(new NewIssue('It broke').body('Here is h
   by, and by the page's number where a forge sends none, up to its `Limits`;
   `Listed.whole()` says whether it read every item. A next page outside the
   API it was asked of, where the token would go along, is refused as
-  `elsewhere`. GitHub's and Forgejo's pull requests are left out of their
+  `elsewhere`, or ends the listing there as one not whole where
+  `Limits.stopOutside` asks. GitHub's and Forgejo's pull requests are left out of their
   issues, and `withoutConfidential()` asks GitLab to leave out the issues it
   keeps confidential; GitHub and Forgejo keep none, and are asked what
   they are asked without it. A single item the forge has not, or does not
@@ -110,7 +121,9 @@ const made = await repository.openIssue(new NewIssue('It broke').body('Here is h
   GitLab's `Deployment`s and a GitHub deployment's `DeploymentStatus`es,
   each state read into one `DeploymentState` with the forge's own word kept;
   lists, reads, makes, sets and removes its CI `Variable`s, a value shown by
-  its length alone in its JSON and sent as a `Secret` body; and starts a run,
+  its length alone in its JSON and sent as a `Secret` body, made and set
+  as the `VariableOptions` given say GitLab keeps it, and one made where
+  its key is there refused as `conflict`; and starts a run,
   its failed jobs or one job again, an `Acting` that reads only whether the
   forge did it. Forgejo has no deployments, and refuses them as
   `unsupported`.
@@ -146,24 +159,6 @@ const made = await repository.openIssue(new NewIssue('It broke').body('Here is h
   `Package`s, GitHub's one type at a time with each package's versions
   apart; and its `Activity`, as each forge lists them; what a forge lists
   not of an owner is refused as `unsupported`.
-- `Delivery.fromHeaders` tells which forge sent a webhook delivery and
-  which `EventKind` it is, by `X-Forgejo-Event`, `X-Gitea-Event`,
-  `X-Gitlab-Event` and `X-GitHub-Event` in that order, as Forgejo and Gitea
-  send GitHub's header too and Forgejo Gitea's; `Delivery.fromForge` reads
-  one forge's alone. GitLab's `Push Hook` and `Tag Push Hook` are both a
-  push. `read` reads its body within `EventLimits` into a `Push`, with its
-  reference, the commits before and after, its `PushedCommit`s, every path
-  they changed and whether the forge cut the list short (GitHub lists at
-  most `GITHUB_PUSHED` and says nothing of the rest; GitLab and Forgejo
-  say how many were pushed), a `ReleaseEvent`, a `PullEvent`, a
-  `WorkflowRun` or an `IssueEvent`, GitLab's `Issue Hook` and
-  `Confidential Issue Hook` alike, each action read into one with the
-  forge's own word kept in `said()`; an event of no kind read is
-  `undefined`, its body unread.
-  Whether the delivery came from its forge is the webhook package's to
-  verify, by the scheme of the forge its headers name (`github`, `gitlab`
-  or `forgejo_gitea`), before its body is read; a header names a forge
-  only once that holds.
 - A GitHub App reaches what it is installed on with an installation token.
   `App.of(clientId).sign(sign, key, moment)` signs the app's JWT under
   RS256 with `sign` of `@nightworksio/lunarlight-crypto-rustcrypto`, or any
