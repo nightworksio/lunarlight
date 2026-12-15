@@ -222,10 +222,7 @@ impl Error {
     /// than the request asked for where an egress policy reads less.
     #[must_use]
     pub const fn most(&self) -> Option<usize> {
-        match self.long {
-            Some(long) => long.most(),
-            None => None,
-        }
+        TooLong::most_of(self.long)
     }
 
     /// Why the signature was refused, or could not be made or checked,
