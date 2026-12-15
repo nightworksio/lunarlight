@@ -204,6 +204,11 @@ describe('a Discord session', () => {
         expect(String(new discord.Dispatch('A"\u0001\u00e9', 5, 'null'))).toBe(
             'Dispatch { name: "A\\"\\u{1}é", sequence: Some(5), data: 4 bytes }',
         );
+        const one = new discord.Dispatch('X', undefined, '0');
+        expect([String(one), JSON.stringify(one)]).toEqual([
+            'Dispatch { name: "X", sequence: None, data: 1 byte }',
+            '{"name":"X","sequence":null,"data":"1 byte"}',
+        ]);
         const [ready] = held().received(at(20), '{"op":0,"s":5,"t":"READY"}');
         expect(ready?.act === 'dispatch' && JSON.stringify(ready.dispatch)).toBe(
             '{"name":"READY","sequence":5,"data":"4 bytes"}',
@@ -539,6 +544,9 @@ describe('a Slack session', () => {
         expect(String(new slack.Envelope('e\u0001', 'k\u200b', '', false, 0, 'r\u00a0'))).toBe(
             'Envelope { id: "e\\u{1}", kind: "k\\u{200b}", payload: 0 bytes, accepts_response_payload: false, retry_attempt: 0, retry_reason: Some("r\\u{a0}") }',
         );
+        const one = new slack.Envelope('e', 'k', '0', false, 0, undefined);
+        expect(String(one)).toContain('payload: 1 byte,');
+        expect(JSON.stringify(one)).toContain('"payload":"1 byte"');
         expect(
             kindOf(() =>
                 session.received(

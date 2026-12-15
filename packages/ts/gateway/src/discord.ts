@@ -381,7 +381,7 @@ export class Dispatch {
     /** It with its data shown by its length, as the crate's `Debug` writes it. */
     redacted(): string {
         const sequence = this.#sequence === undefined ? 'None' : `Some(${this.#sequence})`;
-        return `Dispatch { name: ${debugQuoted(this.#name)}, sequence: ${sequence}, data: ${utf8(this.#data).length} bytes }`;
+        return `Dispatch { name: ${debugQuoted(this.#name)}, sequence: ${sequence}, data: ${this.#length()} }`;
     }
 
     /** It with its data shown by its length. */
@@ -394,8 +394,14 @@ export class Dispatch {
         return {
             name: this.#name,
             sequence: this.#sequence ?? null,
-            data: `${utf8(this.#data).length} bytes`,
+            data: this.#length(),
         };
+    }
+
+    /** How long its data is, in words that agree with the number: `1 byte`, `2 bytes`. */
+    #length(): string {
+        const length = utf8(this.#data).length;
+        return `${length} ${length === 1 ? 'byte' : 'bytes'}`;
     }
 }
 

@@ -257,7 +257,7 @@ export class Envelope {
         const reason = this.#reason === undefined ? 'None' : `Some(${debugQuoted(this.#reason)})`;
         return (
             `Envelope { id: ${debugQuoted(this.#id)}, kind: ${debugQuoted(this.#kind)}, ` +
-            `payload: ${utf8(this.#payload).length} bytes, accepts_response_payload: ${this.#accepts}, ` +
+            `payload: ${this.#length()}, accepts_response_payload: ${this.#accepts}, ` +
             `retry_attempt: ${this.#attempt}, retry_reason: ${reason} }`
         );
     }
@@ -272,11 +272,17 @@ export class Envelope {
         return {
             id: this.#id,
             kind: this.#kind,
-            payload: `${utf8(this.#payload).length} bytes`,
+            payload: this.#length(),
             acceptsResponsePayload: this.#accepts,
             retryAttempt: this.#attempt,
             retryReason: this.#reason ?? null,
         };
+    }
+
+    /** How long its payload is, in words that agree with the number: `1 byte`, `2 bytes`. */
+    #length(): string {
+        const length = utf8(this.#payload).length;
+        return `${length} ${length === 1 ? 'byte' : 'bytes'}`;
     }
 }
 
