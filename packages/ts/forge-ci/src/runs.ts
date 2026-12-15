@@ -40,21 +40,6 @@ import {
     text,
 } from '@nightworksio/lunarlight-forge/family';
 
-/**
- * Where a GitLab pipeline or job that says `said`, which may fail where `allowed`, or a Forgejo
- * run, job or task that says it, stands: Forgejo names a run's states as no status of its commits
- * is named.
- */
-function ranState(forge: Forge, said: string, allowed: boolean): CheckState {
-    if (forge !== 'forgejo') {
-        return Check.stateOfStatus(forge, said, allowed);
-    }
-    if (said === 'success' || said === 'skipped') {
-        return 'passed';
-    }
-    return said === 'failure' || said === 'cancelled' ? 'failed' : 'pending';
-}
-
 /** The moment `found` writes as `name`, where it writes one. */
 function momentOf(found: Members, name: string): Moment | undefined {
     return atAny(maybeText(found, name));
@@ -205,7 +190,7 @@ export class Run {
         }
         if (forge === 'gitlab') {
             const said = text(found, 'status');
-            const state = ranState(forge, said, false);
+            const state = Check.stateOfRan(forge, said, false);
             const stopped = momentOf(found, 'finished_at');
             return new Run({
                 id: number(found, 'id'),
@@ -226,7 +211,7 @@ export class Run {
             });
         }
         const said = text(found, 'status');
-        const state = ranState(forge, said, false);
+        const state = Check.stateOfRan(forge, said, false);
         const stopped = momentOf(found, 'stopped');
         return new Run({
             id: number(found, 'id'),
@@ -264,7 +249,7 @@ export class Run {
             event: maybeText(found, 'event'),
             reference: maybeText(found, 'head_branch'),
             sha: maybeText(found, 'head_sha'),
-            state: ranState('forgejo', said, false),
+            state: Check.stateOfRan('forgejo', said, false),
             said,
             actor: undefined,
             url: maybeText(found, 'url'),
@@ -543,7 +528,7 @@ export class Job {
             return new Job({
                 id,
                 name,
-                state: ranState(forge, said, allowed),
+                state: Check.stateOfRan(forge, said, allowed),
                 said,
                 run: of === undefined ? undefined : maybeNumber(of, 'id'),
                 sha: of === undefined ? undefined : maybeText(of, 'sha'),
@@ -556,7 +541,7 @@ export class Job {
         return new Job({
             id,
             name,
-            state: ranState(forge, said, false),
+            state: Check.stateOfRan(forge, said, false),
             said,
             run: maybeNumber(found, 'run_id'),
             sha: undefined,
@@ -839,7 +824,7 @@ export class CommitStatus {
             return new CommitStatus({
                 id,
                 context: text(found, 'name'),
-                state: ranState(forge, said, allowed),
+                state: Check.stateOfRan(forge, said, allowed),
                 said,
                 description: maybeText(found, 'description'),
                 url: maybeText(found, 'target_url'),
