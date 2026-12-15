@@ -5,7 +5,7 @@ use std::time::SystemTime;
 
 use http::request::Parts;
 use http::{HeaderMap, Request};
-use lunarlight_moth::{App, Hold, JobError, Level, Line, Response, Taken, Then};
+use lunarlight_moth::{App, Hold, JobError, Level, Line, Refusal, Response, Taken, Then};
 use lunarlight_moth_queue::{AppQueues, Queues};
 use lunarlight_moth_workflow::{AppWorkflows, Workflows};
 use lunarlight_port::Boxed;
@@ -31,9 +31,14 @@ pub(crate) trait Application {
     fn answer(&self, request: Request<Vec<u8>>) -> Boxed<'_, Response>;
 
     /// What its guards make of the request of `head`, which the host
-    /// hands to a connection it holds past the router: the headers that
-    /// carry on, or the answer in the connection's place.
-    fn admit<'a>(&'a self, head: &'a Parts) -> Boxed<'a, Result<HeaderMap, Response>>;
+    /// hands to a connection it holds past the router, with what its
+    /// admissions found put beside it: the headers that carry on, or the
+    /// answer in the connection's place.
+    fn admit<'a>(&'a self, head: &'a mut Parts) -> Boxed<'a, Result<HeaderMap, Response>>;
+
+    /// The answer to the request of `head`, admitted, that the connection
+    /// it opens refused.
+    fn refuse(&self, head: &Parts, refusal: Refusal) -> Response;
 
     /// The consumers of its queues, where it consumes any.
     fn queues(&self) -> Option<&Queues>;
@@ -66,8 +71,12 @@ impl<C: Send + Sync + 'static, K: Hold> Application for App<C, K> {
         Box::pin(App::answer(self, request))
     }
 
-    fn admit<'a>(&'a self, head: &'a Parts) -> Boxed<'a, Result<HeaderMap, Response>> {
+    fn admit<'a>(&'a self, head: &'a mut Parts) -> Boxed<'a, Result<HeaderMap, Response>> {
         Box::pin(App::admit(self, head))
+    }
+
+    fn refuse(&self, head: &Parts, refusal: Refusal) -> Response {
+        App::refuse(self, head, refusal)
     }
 
     fn queues(&self) -> Option<&Queues> {

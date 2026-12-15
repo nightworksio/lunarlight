@@ -8,6 +8,7 @@ use lunarlight_port::poll_once;
 use super::*;
 use crate::answer::Response;
 use crate::extract::Extract;
+use crate::ids::RequestId;
 use crate::incoming::Incoming;
 
 /// Who a request was found to be sent by, as the tests' admission puts it
@@ -145,4 +146,64 @@ impl<C> Extract<C> for Seen {
             .map(|seen| Self(*seen))
             .ok_or(StatusCode::INTERNAL_SERVER_ERROR)
     }
+}
+
+/// What `app` admits of a `GET` of `path` from `origin`, handed past its
+/// router, and the request as it was admitted.
+fn admitted(app: &App<()>, origin: &str) -> (Result<http::HeaderMap, Response>, Parts) {
+    let request = Request::get("/rooms/lobby")
+        .header("host", "notes.example")
+        .header("origin", origin)
+        .header("x-request-id", "ask-1")
+        .body(())
+        .unwrap();
+    let (mut head, ()) = request.into_parts();
+    let Poll::Ready(carried) = poll_once(app.admit(&mut head)) else {
+        panic!("the tests' admissions answer at once");
+    };
+    (carried, head)
+}
+
+/// An application that listens at `notes.example` and admits `ada`.
+fn guarded(admitted: &Arc<AtomicUsize>) -> App<()> {
+    let listening = lunarlight_http::Listening::here(443)
+        .encrypted()
+        .named(lunarlight_http::HostName::new("notes.example").unwrap());
+    App::new(()).listening(listening).admitting(Named {
+        name: "ada",
+        admitted: Arc::clone(admitted),
+    })
+}
+
+#[test]
+fn a_request_handed_past_the_router_is_admitted_once_its_guards_let_it_past() {
+    let count = Arc::new(AtomicUsize::new(0));
+    let app = guarded(&count);
+    let (carried, head) = admitted(&app, "https://notes.example");
+    assert_eq!(carried.unwrap()["x-request-id"], "ask-1");
+    assert_eq!(head.extensions.get::<Sender>(), Some(&Sender("ada")));
+    assert_eq!(
+        head.extensions.get::<RequestId>().map(RequestId::as_str),
+        Some("ask-1")
+    );
+    let (refused, head) = admitted(&app, "https://evil.example");
+    assert_eq!(refused.unwrap_err().status(), StatusCode::FORBIDDEN);
+    assert!(head.extensions.get::<Sender>().is_none());
+    assert_eq!(count.load(Ordering::SeqCst), 1);
+}
+
+#[test]
+fn a_request_admitted_past_the_router_is_refused_as_any_refusal_is_answered() {
+    let app = guarded(&Arc::new(AtomicUsize::new(0)));
+    let (_, head) = admitted(&app, "https://notes.example");
+    let refused = app.refuse(&head, crate::Refusal::NotFound);
+    assert_eq!(refused.status(), StatusCode::NOT_FOUND);
+    assert_eq!(refused.headers()["x-request-id"], "ask-1");
+    assert_eq!(
+        refused.headers()[http::header::CONTENT_TYPE],
+        "application/problem+json"
+    );
+    let (unadmitted, ()) = Request::get("/rooms/lobby").body(()).unwrap().into_parts();
+    let unnamed = app.refuse(&unadmitted, crate::Refusal::NotFound);
+    assert!(!unnamed.headers().contains_key("x-request-id"));
 }

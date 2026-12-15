@@ -196,8 +196,9 @@
 //! beside it.
 //!
 //! A host that hands a request to a connection it holds by means of its
-//! own, past the router, holds it to the same guards first, with
-//! [`App::admit`].
+//! own, past the router, holds it to the same guards and admissions
+//! first, with [`App::admit`], and answers a refusal of its own with
+//! [`App::refuse`].
 //!
 //! # Connections
 //!

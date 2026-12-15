@@ -10,7 +10,7 @@ use std::pin::Pin;
 
 use http::request::Parts;
 use js_sys::Uint8Array;
-use lunarlight_moth::Publisher;
+use lunarlight_moth::{Publisher, Refusal};
 use lunarlight_secret::withheld::Quoted;
 use lunarlight_store_durable_object::DurableObject;
 use lunarlight_store_js::message;
@@ -33,6 +33,22 @@ pub trait Connections: 'static {
     /// a stream, or neither, when the application answers it as it answers
     /// any request.
     fn opening(&self, head: &Parts) -> Opened;
+
+    /// Whether the request `head` may open the WebSocket that
+    /// [`Connections::opening`] says it opens, once the application's
+    /// guards and admissions let it past: who opened it is beside it in its
+    /// extensions, as a bearer token or a session an admission found, and
+    /// a socket open to anyone answers `Ok`, as it is unless the
+    /// application says.
+    ///
+    /// # Errors
+    ///
+    /// The refusal the request is answered with in the socket's place,
+    /// through the application's pipeline, as a refusal of a route's is.
+    fn admits(&self, head: &Parts) -> Result<(), Refusal> {
+        let _ = head;
+        Ok(())
+    }
 
     /// What is done with `said`, which `socket` sent.
     fn said<'a>(&'a self, object: &'a Object, socket: Socket, said: Said) -> Handled<'a>;

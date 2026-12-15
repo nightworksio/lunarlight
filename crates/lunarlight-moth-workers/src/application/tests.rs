@@ -60,11 +60,13 @@ fn a_request_handed_past_the_router_is_held_to_the_application_s_guards() {
             .unwrap();
         request.into_parts().0
     };
-    let carried = answered(app.admit(&head("http://localhost")))
-        .unwrap()
-        .unwrap();
+    let mut admitted = head("http://localhost");
+    let carried = answered(app.admit(&mut admitted)).unwrap().unwrap();
     assert!(carried.contains_key("x-request-id"));
-    let refused = answered(app.admit(&head("https://evil.example")))
+    let refused = app.refuse(&admitted, Refusal::NotFound);
+    assert_eq!(refused.status(), 404);
+    assert_eq!(refused.headers()["x-request-id"], carried["x-request-id"]);
+    let refused = answered(app.admit(&mut head("https://evil.example")))
         .unwrap()
         .unwrap_err();
     assert_eq!(refused.status(), 403);

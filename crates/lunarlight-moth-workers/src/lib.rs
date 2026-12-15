@@ -236,9 +236,13 @@
 //! A socket is opened past the application's router, so the object holds
 //! its request to the application's guards first, through `App::admit`:
 //! one sent elsewhere, or one opened from a page of another site, is
-//! answered with its refusal, and the rate limits are asked. The `101`
-//! carries the headers the guards answer with, its id and what its CORS
-//! says. A stream, routed, passes the guards as any request does.
+//! answered with its refusal, and the rate limits are asked. Its
+//! admissions then put who opened it beside it, as a bearer token or a
+//! session says, and `Connections::admits` says whether it may open the
+//! socket: one it refuses is answered through the application's
+//! pipeline, by `App::refuse`. The `101` carries the headers the guards
+//! answer with, its id and what its CORS says. A stream, routed, passes
+//! the guards and the admissions as any request does.
 //!
 //! The class's `transaction` answers the SQL of `Env::object_sql`, so a
 //! Worker reaches the object's database through it.

@@ -218,8 +218,8 @@ fn a_connection_a_host_holds_past_the_router_is_held_to_the_guards_by_admit() {
     let cors = Cors::origins(["https://app.example"]).unwrap();
     let app = held(&ran).listening(listening()).cors(cors);
     let admitted = |method: Method, headers: &[(&str, &str)]| {
-        let (parts, _) = request(method, "/rooms/lobby", headers).into_parts();
-        let Poll::Ready(admitted) = poll_once(app.admit(&parts)) else {
+        let (mut parts, _) = request(method, "/rooms/lobby", headers).into_parts();
+        let Poll::Ready(admitted) = poll_once(app.admit(&mut parts)) else {
             panic!("guards that ask no store answer at once");
         };
         admitted

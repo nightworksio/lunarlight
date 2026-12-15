@@ -698,25 +698,29 @@ async fn held_fetch(env: &Env, object: &Object, build: &Build, request: &Request
         return unserved(None, &Unserved::Unstarted);
     };
     let app = host.app.as_ref();
-    let head = match head_of(request) {
+    let mut head = match head_of(request) {
         Ok(head) => head,
         Err(unread) => return unserved(Some(app), &Unserved::Head(unread)),
     };
-    let opened = host
-        .connections
-        .as_ref()
-        .map_or(Opened::Answer, |connections| connections.opening(&head));
+    let connections = host.connections.as_ref();
+    let opened = connections.map_or(Opened::Answer, |connections| connections.opening(&head));
     let answer = match opened {
         Opened::Socket { tags } => {
             // A socket the object holds is opened past the application's
             // router, so the application's guards hold its request first,
             // as they hold any: one sent elsewhere, or one opened from a
             // page of another site, is refused, and the rate limits are
-            // asked.
-            return match app.admit(&head).await {
-                Err(refused) => respond(&Outgoing::from(refused)),
-                Ok(carried) if upgrades(&head) => accepted(object, tags, &carried),
-                Ok(_) => unserved(Some(app), &Unserved::Unupgraded),
+            // asked. Its admissions then put who opened it beside it, for
+            // the connections to say whether they let it open.
+            let carried = match app.admit(&mut head).await {
+                Err(refused) => return respond(&Outgoing::from(refused)),
+                Ok(carried) => carried,
+            };
+            let admits = connections.map_or(Ok(()), |connections| connections.admits(&head));
+            return match admits {
+                Err(refusal) => respond(&Outgoing::from(app.refuse(&head, refusal))),
+                Ok(()) if upgrades(&head) => accepted(object, tags, &carried),
+                Ok(()) => unserved(Some(app), &Unserved::Unupgraded),
             };
         }
         // A stream is the application's route's, answered through its

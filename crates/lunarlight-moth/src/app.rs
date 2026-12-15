@@ -767,19 +767,23 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// would see it: one sent elsewhere or from a page of another site is
     /// refused, a browser's preflight is answered, and the rate limits are
     /// asked, so that a connection opened past the router is guarded as
-    /// any request is. Where it passes, the answer is the headers that
+    /// any request is. Where it passes, each admission the application
+    /// took puts beside it what it found, as [`App::admitting`] says, and
+    /// its id is put beside it too, for [`App::refuse`]: so whatever holds
+    /// the connection reads who opened it from its extensions, as a
+    /// handler's extractors do. The answer is then the headers that
     /// whatever answers it carries, its id and what its CORS says of it;
-    /// where it does not, the response that answers it in its place, its
-    /// line written to the log.
+    /// where it does not pass, the response that answers it in its place,
+    /// its line written to the log.
     ///
     /// # Errors
     ///
     /// The response a guard answers the request with in place of whatever
     /// the host would hand it to.
-    pub fn admit(
-        &self,
-        request: &Parts,
-    ) -> impl Future<Output = Result<http::HeaderMap, Response>> + Send + '_ {
+    pub fn admit<'a>(
+        &'a self,
+        request: &'a mut Parts,
+    ) -> impl Future<Output = Result<http::HeaderMap, Response>> + Send + 'a {
         let pipeline = &self.pipeline;
         let id = pipeline.id(&request.headers);
         let method = request.method.clone();
@@ -817,12 +821,37 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
                 }
                 None => http::HeaderMap::new(),
             };
+            self.admissions.admit(request).await;
             pipeline.identify(&mut headers, id.as_ref());
             if let Some(crossing) = crossing {
                 crossing.carry(&mut headers);
             }
+            if let Some(id) = id {
+                request.extensions.insert(id);
+            }
             Ok(headers)
         }
+    }
+
+    /// The answer to the request of `request`, which [`App::admit`] let
+    /// past, refused by whatever its host handed it to, as a connection's
+    /// own check refuses one whose bearer token does not hold.
+    ///
+    /// It is answered as [`App::answer`] answers a refusal: as a problem
+    /// document, with the request's id that [`App::admit`] put beside it
+    /// and what its CORS says of it, and with its line in the log.
+    #[must_use]
+    pub fn refuse(&self, request: &Parts, refusal: Refusal) -> Response {
+        let said = Said {
+            method: &request.method,
+            routed: request.uri.path(),
+            id: request.extensions.get::<RequestId>(),
+        };
+        let mut response = self.pipeline.finish(refusal.answer(), &said);
+        if let Some(crossing) = self.guards.crossing(request) {
+            crossing.carry(response.headers_mut());
+        }
+        response
     }
 
     /// The answer to the request of `request` with a body of `length`
