@@ -1,0 +1,54 @@
+{
+  "component": "markdown",
+  "case": "html/render/spec/raw-html",
+  "input": {
+    "raw": "kept",
+    "schemes": "any",
+    "examples": [
+      {"example": 613, "text": "<a><bab><c2c>\n"},
+      {"example": 614, "text": "<a/><b2/>\n"},
+      {"example": 615, "text": "<a  /><b2\ndata=\"foo\" >\n"},
+      {"example": 616, "text": "<a foo=\"bar\" bam = 'baz <em>\"</em>'\n_boolean zoop:33=zoop:33 />\n"},
+      {"example": 617, "text": "Foo <responsive-image src=\"foo.jpg\" />\n"},
+      {"example": 618, "text": "<33> <__>\n"},
+      {"example": 619, "text": "<a h*#ref=\"hi\">\n"},
+      {"example": 620, "text": "<a href=\"hi'> <a href=hi'>\n"},
+      {"example": 621, "text": "< a><\nfoo><bar/ >\n<foo bar=baz\nbim!bop />\n"},
+      {"example": 622, "text": "<a href='bar'title=title>\n"},
+      {"example": 623, "text": "</a></foo >\n"},
+      {"example": 624, "text": "</a href=\"foo\">\n"},
+      {"example": 625, "text": "foo <!-- this is a --\ncomment - with hyphens -->\n"},
+      {"example": 626, "text": "foo <!--> foo -->\n\nfoo <!---> foo -->\n"},
+      {"example": 627, "text": "foo <?php echo $a; ?>\n"},
+      {"example": 628, "text": "foo <!ELEMENT br EMPTY>\n"},
+      {"example": 629, "text": "foo <![CDATA[>&<]]>\n"},
+      {"example": 630, "text": "foo <a href=\"&ouml;\">\n"},
+      {"example": 631, "text": "foo <a href=\"\\*\">\n"},
+      {"example": 632, "text": "<a href=\"\\\"\">\n"}
+    ]
+  },
+  "expect": {
+    "ok": [
+      "<p><a><bab><c2c></p>\n",
+      "<p><a/><b2/></p>\n",
+      "<p><a  /><b2\ndata=\"foo\" ></p>\n",
+      "<p><a foo=\"bar\" bam = 'baz <em>\"</em>'\n_boolean zoop:33=zoop:33 /></p>\n",
+      "<p>Foo <responsive-image src=\"foo.jpg\" /></p>\n",
+      "<p>&lt;33&gt; &lt;__&gt;</p>\n",
+      "<p>&lt;a h*#ref=&quot;hi&quot;&gt;</p>\n",
+      "<p>&lt;a href=&quot;hi'&gt; &lt;a href=hi'&gt;</p>\n",
+      "<p>&lt; a&gt;&lt;\nfoo&gt;&lt;bar/ &gt;\n&lt;foo bar=baz\nbim!bop /&gt;</p>\n",
+      "<p>&lt;a href='bar'title=title&gt;</p>\n",
+      "<p></a></foo ></p>\n",
+      "<p>&lt;/a href=&quot;foo&quot;&gt;</p>\n",
+      "<p>foo <!-- this is a --\ncomment - with hyphens --></p>\n",
+      "<p>foo <!--> foo --&gt;</p>\n<p>foo <!---> foo --&gt;</p>\n",
+      "<p>foo <?php echo $a; ?></p>\n",
+      "<p>foo <!ELEMENT br EMPTY></p>\n",
+      "<p>foo <![CDATA[>&<]]></p>\n",
+      "<p>foo <a href=\"&ouml;\"></p>\n",
+      "<p>foo <a href=\"\\*\"></p>\n",
+      "<p>&lt;a href=&quot;&quot;&quot;&gt;</p>\n"
+    ]
+  }
+}

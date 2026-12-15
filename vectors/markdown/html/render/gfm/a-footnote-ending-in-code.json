@@ -1,0 +1,13 @@
+{
+  "component": "markdown",
+  "case": "html/render/gfm/a-footnote-ending-in-code",
+  "input": {
+    "text": "a[^n]\n\n[^n]:\n    ```\n    code\n    ```\n",
+    "syntax": [
+      "gfm"
+    ]
+  },
+  "expect": {
+    "ok": "<p>a<sup><a href=\"#user-content-fn-n\" id=\"user-content-fnref-n\" data-footnote-ref=\"\" aria-describedby=\"footnote-label\">1</a></sup></p>\n<section data-footnotes=\"\" class=\"footnotes\"><h2 id=\"footnote-label\" class=\"sr-only\">Footnotes</h2>\n<ol>\n<li id=\"user-content-fn-n\">\n<pre><code>code\n</code></pre>\n<a href=\"#user-content-fnref-n\" data-footnote-backref=\"\" aria-label=\"Back to content\" class=\"data-footnote-backref\">↩</a>\n</li>\n</ol>\n</section>\n"
+  }
+}

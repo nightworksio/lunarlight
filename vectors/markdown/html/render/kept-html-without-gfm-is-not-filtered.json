@@ -1,0 +1,11 @@
+{
+  "component": "markdown",
+  "case": "html/render/kept-html-without-gfm-is-not-filtered",
+  "input": {
+    "text": "<script>x</script>",
+    "raw": "kept"
+  },
+  "expect": {
+    "ok": "<script>x</script>\n"
+  }
+}

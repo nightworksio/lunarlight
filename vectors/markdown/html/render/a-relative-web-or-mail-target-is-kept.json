@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "html/render/a-relative-web-or-mail-target-is-kept",
+  "input": {
+    "text": "[a](/a:b) [b](?c:d) [c](#e:f) [d](g) [e](HTTPS://x) [f](mailto:a@x.example) [g](localhost:5001)"
+  },
+  "expect": {
+    "ok": "<p><a href=\"/a:b\">a</a> <a href=\"?c:d\">b</a> <a href=\"#e:f\">c</a> <a href=\"g\">d</a> <a href=\"HTTPS://x\">e</a> <a href=\"mailto:a@x.example\">f</a> g</p>\n"
+  }
+}

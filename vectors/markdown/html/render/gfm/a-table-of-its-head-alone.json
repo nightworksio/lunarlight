@@ -1,0 +1,13 @@
+{
+  "component": "markdown",
+  "case": "html/render/gfm/a-table-of-its-head-alone",
+  "input": {
+    "text": "| a |\n| - |\n",
+    "syntax": [
+      "gfm"
+    ]
+  },
+  "expect": {
+    "ok": "<table>\n<thead>\n<tr>\n<th>a</th>\n</tr>\n</thead>\n</table>\n"
+  }
+}

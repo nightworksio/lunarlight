@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "html/render/a-code-span-reads-line-ends-as-spaces",
+  "input": {
+    "text": "``\nfoo\n`` and `` \nfoo\n `` and `a\r\nb`"
+  },
+  "expect": {
+    "ok": "<p><code>foo</code> and <code> foo </code> and <code>a b</code></p>\n"
+  }
+}

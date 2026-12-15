@@ -1,0 +1,30 @@
+{
+  "component": "markdown",
+  "case": "html/render/spec/paragraphs",
+  "input": {
+    "raw": "kept",
+    "schemes": "any",
+    "examples": [
+      {"example": 219, "text": "aaa\n\nbbb\n"},
+      {"example": 220, "text": "aaa\nbbb\n\nccc\nddd\n"},
+      {"example": 221, "text": "aaa\n\n\nbbb\n"},
+      {"example": 222, "text": "  aaa\n bbb\n"},
+      {"example": 223, "text": "aaa\n             bbb\n                                       ccc\n"},
+      {"example": 224, "text": "   aaa\nbbb\n"},
+      {"example": 225, "text": "    aaa\nbbb\n"},
+      {"example": 226, "text": "aaa     \nbbb     \n"}
+    ]
+  },
+  "expect": {
+    "ok": [
+      "<p>aaa</p>\n<p>bbb</p>\n",
+      "<p>aaa\nbbb</p>\n<p>ccc\nddd</p>\n",
+      "<p>aaa</p>\n<p>bbb</p>\n",
+      "<p>aaa\nbbb</p>\n",
+      "<p>aaa\nbbb\nccc</p>\n",
+      "<p>aaa\nbbb</p>\n",
+      "<pre><code>aaa\n</code></pre>\n<p>bbb</p>\n",
+      "<p>aaa<br />\nbbb</p>\n"
+    ]
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "markdown",
+  "case": "html/render/errors/larger-than-allowed",
+  "input": {
+    "text": "abcd",
+    "limits": {
+      "bytes": 3,
+      "depth": 128
+    }
+  },
+  "expect": {
+    "error": "too_large"
+  }
+}

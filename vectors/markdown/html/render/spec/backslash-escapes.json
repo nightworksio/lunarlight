@@ -1,0 +1,40 @@
+{
+  "component": "markdown",
+  "case": "html/render/spec/backslash-escapes",
+  "input": {
+    "raw": "kept",
+    "schemes": "any",
+    "examples": [
+      {"example": 12, "text": "\\!\\\"\\#\\$\\%\\&\\'\\(\\)\\*\\+\\,\\-\\.\\/\\:\\;\\<\\=\\>\\?\\@\\[\\\\\\]\\^\\_\\`\\{\\|\\}\\~\n"},
+      {"example": 13, "text": "\\\t\\A\\a\\ \\3\\φ\\«\n"},
+      {"example": 14, "text": "\\*not emphasized*\n\\<br/> not a tag\n\\[not a link](/foo)\n\\`not code`\n1\\. not a list\n\\* not a list\n\\# not a heading\n\\[foo]: /url \"not a reference\"\n\\&ouml; not a character entity\n"},
+      {"example": 15, "text": "\\\\*emphasis*\n"},
+      {"example": 16, "text": "foo\\\nbar\n"},
+      {"example": 17, "text": "`` \\[\\` ``\n"},
+      {"example": 18, "text": "    \\[\\]\n"},
+      {"example": 19, "text": "~~~\n\\[\\]\n~~~\n"},
+      {"example": 20, "text": "<https://example.com?find=\\*>\n"},
+      {"example": 21, "text": "<a href=\"/bar\\/)\">\n"},
+      {"example": 22, "text": "[foo](/bar\\* \"ti\\*tle\")\n"},
+      {"example": 23, "text": "[foo]\n\n[foo]: /bar\\* \"ti\\*tle\"\n"},
+      {"example": 24, "text": "``` foo\\+bar\nfoo\n```\n"}
+    ]
+  },
+  "expect": {
+    "ok": [
+      "<p>!&quot;#$%&amp;'()*+,-./:;&lt;=&gt;?@[\\]^_`{|}~</p>\n",
+      "<p>\\\t\\A\\a\\ \\3\\φ\\«</p>\n",
+      "<p>*not emphasized*\n&lt;br/&gt; not a tag\n[not a link](/foo)\n`not code`\n1. not a list\n* not a list\n# not a heading\n[foo]: /url &quot;not a reference&quot;\n&amp;ouml; not a character entity</p>\n",
+      "<p>\\<em>emphasis</em></p>\n",
+      "<p>foo<br />\nbar</p>\n",
+      "<p><code>\\[\\`</code></p>\n",
+      "<pre><code>\\[\\]\n</code></pre>\n",
+      "<pre><code>\\[\\]\n</code></pre>\n",
+      "<p><a href=\"https://example.com?find=%5C*\">https://example.com?find=\\*</a></p>\n",
+      "<a href=\"/bar\\/)\">\n",
+      "<p><a href=\"/bar*\" title=\"ti*tle\">foo</a></p>\n",
+      "<p><a href=\"/bar*\" title=\"ti*tle\">foo</a></p>\n",
+      "<pre><code class=\"language-foo+bar\">foo\n</code></pre>\n"
+    ]
+  }
+}

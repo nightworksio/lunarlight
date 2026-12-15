@@ -1,0 +1,11 @@
+{
+  "component": "markdown",
+  "case": "html/render/every-target-is-kept-where-asked",
+  "input": {
+    "text": "[a](javascript:alert(1)) ![b](data:x)",
+    "schemes": "any"
+  },
+  "expect": {
+    "ok": "<p><a href=\"javascript:alert(1)\">a</a> <img src=\"data:x\" alt=\"b\" /></p>\n"
+  }
+}

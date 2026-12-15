@@ -1,0 +1,13 @@
+{
+  "component": "markdown",
+  "case": "html/render/gfm/tasks-in-a-tight-list",
+  "input": {
+    "text": "- [x] done\n- [ ] to do\n",
+    "syntax": [
+      "gfm"
+    ]
+  },
+  "expect": {
+    "ok": "<ul>\n<li><input type=\"checkbox\" disabled=\"\" checked=\"\" /> done</li>\n<li><input type=\"checkbox\" disabled=\"\" /> to do</li>\n</ul>\n"
+  }
+}

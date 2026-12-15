@@ -1,0 +1,52 @@
+{
+  "component": "markdown",
+  "case": "html/render/spec/autolinks",
+  "input": {
+    "raw": "kept",
+    "schemes": "any",
+    "examples": [
+      {"example": 594, "text": "<http://foo.bar.baz>\n"},
+      {"example": 595, "text": "<https://foo.bar.baz/test?q=hello&id=22&boolean>\n"},
+      {"example": 596, "text": "<irc://foo.bar:2233/baz>\n"},
+      {"example": 597, "text": "<MAILTO:FOO@BAR.BAZ>\n"},
+      {"example": 598, "text": "<a+b+c:d>\n"},
+      {"example": 599, "text": "<made-up-scheme://foo,bar>\n"},
+      {"example": 600, "text": "<https://../>\n"},
+      {"example": 601, "text": "<localhost:5001/foo>\n"},
+      {"example": 602, "text": "<https://foo.bar/baz bim>\n"},
+      {"example": 603, "text": "<https://example.com/\\[\\>\n"},
+      {"example": 604, "text": "<foo@bar.example.com>\n"},
+      {"example": 605, "text": "<foo+special@Bar.baz-bar0.com>\n"},
+      {"example": 606, "text": "<foo\\+@bar.example.com>\n"},
+      {"example": 607, "text": "<>\n"},
+      {"example": 608, "text": "< https://foo.bar >\n"},
+      {"example": 609, "text": "<m:abc>\n"},
+      {"example": 610, "text": "<foo.bar.baz>\n"},
+      {"example": 611, "text": "https://example.com\n"},
+      {"example": 612, "text": "foo@bar.example.com\n"}
+    ]
+  },
+  "expect": {
+    "ok": [
+      "<p><a href=\"http://foo.bar.baz\">http://foo.bar.baz</a></p>\n",
+      "<p><a href=\"https://foo.bar.baz/test?q=hello&amp;id=22&amp;boolean\">https://foo.bar.baz/test?q=hello&amp;id=22&amp;boolean</a></p>\n",
+      "<p><a href=\"irc://foo.bar:2233/baz\">irc://foo.bar:2233/baz</a></p>\n",
+      "<p><a href=\"MAILTO:FOO@BAR.BAZ\">MAILTO:FOO@BAR.BAZ</a></p>\n",
+      "<p><a href=\"a+b+c:d\">a+b+c:d</a></p>\n",
+      "<p><a href=\"made-up-scheme://foo,bar\">made-up-scheme://foo,bar</a></p>\n",
+      "<p><a href=\"https://../\">https://../</a></p>\n",
+      "<p><a href=\"localhost:5001/foo\">localhost:5001/foo</a></p>\n",
+      "<p>&lt;https://foo.bar/baz bim&gt;</p>\n",
+      "<p><a href=\"https://example.com/%5C%5B%5C\">https://example.com/\\[\\</a></p>\n",
+      "<p><a href=\"mailto:foo@bar.example.com\">foo@bar.example.com</a></p>\n",
+      "<p><a href=\"mailto:foo+special@Bar.baz-bar0.com\">foo+special@Bar.baz-bar0.com</a></p>\n",
+      "<p>&lt;foo+@bar.example.com&gt;</p>\n",
+      "<p>&lt;&gt;</p>\n",
+      "<p>&lt; https://foo.bar &gt;</p>\n",
+      "<p>&lt;m:abc&gt;</p>\n",
+      "<p>&lt;foo.bar.baz&gt;</p>\n",
+      "<p>https://example.com</p>\n",
+      "<p>foo@bar.example.com</p>\n"
+    ]
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "html/render/an-image-of-data-is-its-description",
+  "input": {
+    "text": "![shown](data:image/png;base64,AAAA) ![kept](https://x.example/i.png)"
+  },
+  "expect": {
+    "ok": "<p>shown <img src=\"https://x.example/i.png\" alt=\"kept\" /></p>\n"
+  }
+}

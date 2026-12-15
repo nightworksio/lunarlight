@@ -1,0 +1,30 @@
+{
+  "component": "markdown",
+  "case": "html/render/spec/tabs",
+  "input": {
+    "raw": "kept",
+    "schemes": "any",
+    "examples": [
+      {"example": 1, "text": "\tfoo\tbaz\t\tbim\n"},
+      {"example": 2, "text": "  \tfoo\tbaz\t\tbim\n"},
+      {"example": 3, "text": "    a\ta\n    ὐ\ta\n"},
+      {"example": 4, "text": "  - foo\n\n\tbar\n"},
+      {"example": 8, "text": "    foo\n\tbar\n"},
+      {"example": 9, "text": " - foo\n   - bar\n\t - baz\n"},
+      {"example": 10, "text": "#\tFoo\n"},
+      {"example": 11, "text": "*\t*\t*\t\n"}
+    ]
+  },
+  "expect": {
+    "ok": [
+      "<pre><code>foo\tbaz\t\tbim\n</code></pre>\n",
+      "<pre><code>foo\tbaz\t\tbim\n</code></pre>\n",
+      "<pre><code>a\ta\nὐ\ta\n</code></pre>\n",
+      "<ul>\n<li>\n<p>foo</p>\n<p>bar</p>\n</li>\n</ul>\n",
+      "<pre><code>foo\nbar\n</code></pre>\n",
+      "<ul>\n<li>foo\n<ul>\n<li>bar\n<ul>\n<li>baz</li>\n</ul>\n</li>\n</ul>\n</li>\n</ul>\n",
+      "<h1>Foo</h1>\n",
+      "<hr />\n"
+    ]
+  }
+}

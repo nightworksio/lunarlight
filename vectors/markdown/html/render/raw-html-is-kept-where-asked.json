@@ -1,0 +1,11 @@
+{
+  "component": "markdown",
+  "case": "html/render/raw-html-is-kept-where-asked",
+  "input": {
+    "text": "<div onclick=\"x()\">\n*a*\n</div>\n\nb <span>c</span>\n",
+    "raw": "kept"
+  },
+  "expect": {
+    "ok": "<div onclick=\"x()\">\n*a*\n</div>\n<p>b <span>c</span></p>\n"
+  }
+}

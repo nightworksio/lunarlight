@@ -1,0 +1,20 @@
+{
+  "component": "markdown",
+  "case": "html/render/spec/textual-content",
+  "input": {
+    "raw": "kept",
+    "schemes": "any",
+    "examples": [
+      {"example": 650, "text": "hello $.;'there\n"},
+      {"example": 651, "text": "Foo χρῆν\n"},
+      {"example": 652, "text": "Multiple     spaces\n"}
+    ]
+  },
+  "expect": {
+    "ok": [
+      "<p>hello $.;'there</p>\n",
+      "<p>Foo χρῆν</p>\n",
+      "<p>Multiple     spaces</p>\n"
+    ]
+  }
+}

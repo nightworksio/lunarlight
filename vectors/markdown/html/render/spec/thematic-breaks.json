@@ -1,0 +1,52 @@
+{
+  "component": "markdown",
+  "case": "html/render/spec/thematic-breaks",
+  "input": {
+    "raw": "kept",
+    "schemes": "any",
+    "examples": [
+      {"example": 43, "text": "***\n---\n___\n"},
+      {"example": 44, "text": "+++\n"},
+      {"example": 45, "text": "===\n"},
+      {"example": 46, "text": "--\n**\n__\n"},
+      {"example": 47, "text": " ***\n  ***\n   ***\n"},
+      {"example": 48, "text": "    ***\n"},
+      {"example": 49, "text": "Foo\n    ***\n"},
+      {"example": 50, "text": "_____________________________________\n"},
+      {"example": 51, "text": " - - -\n"},
+      {"example": 52, "text": " **  * ** * ** * **\n"},
+      {"example": 53, "text": "-     -      -      -\n"},
+      {"example": 54, "text": "- - - -    \n"},
+      {"example": 55, "text": "_ _ _ _ a\n\na------\n\n---a---\n"},
+      {"example": 56, "text": " *-*\n"},
+      {"example": 57, "text": "- foo\n***\n- bar\n"},
+      {"example": 58, "text": "Foo\n***\nbar\n"},
+      {"example": 59, "text": "Foo\n---\nbar\n"},
+      {"example": 60, "text": "* Foo\n* * *\n* Bar\n"},
+      {"example": 61, "text": "- Foo\n- * * *\n"}
+    ]
+  },
+  "expect": {
+    "ok": [
+      "<hr />\n<hr />\n<hr />\n",
+      "<p>+++</p>\n",
+      "<p>===</p>\n",
+      "<p>--\n**\n__</p>\n",
+      "<hr />\n<hr />\n<hr />\n",
+      "<pre><code>***\n</code></pre>\n",
+      "<p>Foo\n***</p>\n",
+      "<hr />\n",
+      "<hr />\n",
+      "<hr />\n",
+      "<hr />\n",
+      "<hr />\n",
+      "<p>_ _ _ _ a</p>\n<p>a------</p>\n<p>---a---</p>\n",
+      "<p><em>-</em></p>\n",
+      "<ul>\n<li>foo</li>\n</ul>\n<hr />\n<ul>\n<li>bar</li>\n</ul>\n",
+      "<p>Foo</p>\n<hr />\n<p>bar</p>\n",
+      "<h2>Foo</h2>\n<p>bar</p>\n",
+      "<ul>\n<li>Foo</li>\n</ul>\n<hr />\n<ul>\n<li>Bar</li>\n</ul>\n",
+      "<ul>\n<li>Foo</li>\n<li>\n<hr />\n</li>\n</ul>\n"
+    ]
+  }
+}

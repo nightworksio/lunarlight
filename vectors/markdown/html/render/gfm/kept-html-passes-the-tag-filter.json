@@ -1,0 +1,14 @@
+{
+  "component": "markdown",
+  "case": "html/render/gfm/kept-html-passes-the-tag-filter",
+  "input": {
+    "text": "a <script>x</script> <Title> <style/> <b> <scripts> </textarea>",
+    "syntax": [
+      "gfm"
+    ],
+    "raw": "kept"
+  },
+  "expect": {
+    "ok": "<p>a &lt;script>x&lt;/script> &lt;Title> &lt;style/> <b> <scripts> &lt;/textarea></p>\n"
+  }
+}

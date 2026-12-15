@@ -1,0 +1,56 @@
+{
+  "component": "markdown",
+  "case": "html/render/spec/images",
+  "input": {
+    "raw": "kept",
+    "schemes": "any",
+    "examples": [
+      {"example": 572, "text": "![foo](/url \"title\")\n"},
+      {"example": 573, "text": "![foo *bar*]\n\n[foo *bar*]: train.jpg \"train & tracks\"\n"},
+      {"example": 575, "text": "![foo [bar](/url)](/url2)\n"},
+      {"example": 576, "text": "![foo *bar*][]\n\n[foo *bar*]: train.jpg \"train & tracks\"\n"},
+      {"example": 577, "text": "![foo *bar*][foobar]\n\n[FOOBAR]: train.jpg \"train & tracks\"\n"},
+      {"example": 578, "text": "![foo](train.jpg)\n"},
+      {"example": 579, "text": "My ![foo bar](/path/to/train.jpg  \"title\"   )\n"},
+      {"example": 580, "text": "![foo](<url>)\n"},
+      {"example": 581, "text": "![](/url)\n"},
+      {"example": 582, "text": "![foo][bar]\n\n[bar]: /url\n"},
+      {"example": 583, "text": "![foo][bar]\n\n[BAR]: /url\n"},
+      {"example": 584, "text": "![foo][]\n\n[foo]: /url \"title\"\n"},
+      {"example": 585, "text": "![*foo* bar][]\n\n[*foo* bar]: /url \"title\"\n"},
+      {"example": 586, "text": "![Foo][]\n\n[foo]: /url \"title\"\n"},
+      {"example": 587, "text": "![foo] \n[]\n\n[foo]: /url \"title\"\n"},
+      {"example": 588, "text": "![foo]\n\n[foo]: /url \"title\"\n"},
+      {"example": 589, "text": "![*foo* bar]\n\n[*foo* bar]: /url \"title\"\n"},
+      {"example": 590, "text": "![[foo]]\n\n[[foo]]: /url \"title\"\n"},
+      {"example": 591, "text": "![Foo]\n\n[foo]: /url \"title\"\n"},
+      {"example": 592, "text": "!\\[foo]\n\n[foo]: /url \"title\"\n"},
+      {"example": 593, "text": "\\![foo]\n\n[foo]: /url \"title\"\n"}
+    ]
+  },
+  "expect": {
+    "ok": [
+      "<p><img src=\"/url\" alt=\"foo\" title=\"title\" /></p>\n",
+      "<p><img src=\"train.jpg\" alt=\"foo bar\" title=\"train &amp; tracks\" /></p>\n",
+      "<p><img src=\"/url2\" alt=\"foo bar\" /></p>\n",
+      "<p><img src=\"train.jpg\" alt=\"foo bar\" title=\"train &amp; tracks\" /></p>\n",
+      "<p><img src=\"train.jpg\" alt=\"foo bar\" title=\"train &amp; tracks\" /></p>\n",
+      "<p><img src=\"train.jpg\" alt=\"foo\" /></p>\n",
+      "<p>My <img src=\"/path/to/train.jpg\" alt=\"foo bar\" title=\"title\" /></p>\n",
+      "<p><img src=\"url\" alt=\"foo\" /></p>\n",
+      "<p><img src=\"/url\" alt=\"\" /></p>\n",
+      "<p><img src=\"/url\" alt=\"foo\" /></p>\n",
+      "<p><img src=\"/url\" alt=\"foo\" /></p>\n",
+      "<p><img src=\"/url\" alt=\"foo\" title=\"title\" /></p>\n",
+      "<p><img src=\"/url\" alt=\"foo bar\" title=\"title\" /></p>\n",
+      "<p><img src=\"/url\" alt=\"Foo\" title=\"title\" /></p>\n",
+      "<p><img src=\"/url\" alt=\"foo\" title=\"title\" />\n[]</p>\n",
+      "<p><img src=\"/url\" alt=\"foo\" title=\"title\" /></p>\n",
+      "<p><img src=\"/url\" alt=\"foo bar\" title=\"title\" /></p>\n",
+      "<p>![[foo]]</p>\n<p>[[foo]]: /url &quot;title&quot;</p>\n",
+      "<p><img src=\"/url\" alt=\"Foo\" title=\"title\" /></p>\n",
+      "<p>![foo]</p>\n",
+      "<p>!<a href=\"/url\" title=\"title\">foo</a></p>\n"
+    ]
+  }
+}

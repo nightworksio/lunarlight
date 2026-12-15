@@ -1,0 +1,13 @@
+{
+  "component": "markdown",
+  "case": "html/render/gfm/struck-text-and-a-bare-link",
+  "input": {
+    "text": "~~gone~~ www.example.com",
+    "syntax": [
+      "gfm"
+    ]
+  },
+  "expect": {
+    "ok": "<p><del>gone</del> <a href=\"http://www.example.com\">www.example.com</a></p>\n"
+  }
+}

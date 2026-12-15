@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "html/render/raw-html-is-shown-as-its-text",
+  "input": {
+    "text": "<div onclick=\"x()\">\n*a*\n</div>\n\nb <span>c</span>\n"
+  },
+  "expect": {
+    "ok": "&lt;div onclick=\"x()\">\n*a*\n&lt;/div>\n<p>b &lt;span>c&lt;/span></p>\n"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "component": "markdown",
+  "case": "html/render/spec/soft-line-breaks",
+  "input": {
+    "raw": "kept",
+    "schemes": "any",
+    "examples": [
+      {"example": 648, "text": "foo\nbaz\n"},
+      {"example": 649, "text": "foo \n baz\n"}
+    ]
+  },
+  "expect": {
+    "ok": [
+      "<p>foo\nbaz</p>\n",
+      "<p>foo\nbaz</p>\n"
+    ]
+  }
+}

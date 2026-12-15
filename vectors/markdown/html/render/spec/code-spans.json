@@ -1,0 +1,58 @@
+{
+  "component": "markdown",
+  "case": "html/render/spec/code-spans",
+  "input": {
+    "raw": "kept",
+    "schemes": "any",
+    "examples": [
+      {"example": 328, "text": "`foo`\n"},
+      {"example": 329, "text": "`` foo ` bar ``\n"},
+      {"example": 330, "text": "` `` `\n"},
+      {"example": 331, "text": "`  ``  `\n"},
+      {"example": 332, "text": "` a`\n"},
+      {"example": 333, "text": "` b `\n"},
+      {"example": 334, "text": "` `\n`  `\n"},
+      {"example": 335, "text": "``\nfoo\nbar  \nbaz\n``\n"},
+      {"example": 336, "text": "``\nfoo \n``\n"},
+      {"example": 337, "text": "`foo   bar \nbaz`\n"},
+      {"example": 338, "text": "`foo\\`bar`\n"},
+      {"example": 339, "text": "``foo`bar``\n"},
+      {"example": 340, "text": "` foo `` bar `\n"},
+      {"example": 341, "text": "*foo`*`\n"},
+      {"example": 342, "text": "[not a `link](/foo`)\n"},
+      {"example": 343, "text": "`<a href=\"`\">`\n"},
+      {"example": 344, "text": "<a href=\"`\">`\n"},
+      {"example": 345, "text": "`<https://foo.bar.`baz>`\n"},
+      {"example": 346, "text": "<https://foo.bar.`baz>`\n"},
+      {"example": 347, "text": "```foo``\n"},
+      {"example": 348, "text": "`foo\n"},
+      {"example": 349, "text": "`foo``bar``\n"}
+    ]
+  },
+  "expect": {
+    "ok": [
+      "<p><code>foo</code></p>\n",
+      "<p><code>foo ` bar</code></p>\n",
+      "<p><code>``</code></p>\n",
+      "<p><code> `` </code></p>\n",
+      "<p><code> a</code></p>\n",
+      "<p><code> b </code></p>\n",
+      "<p><code> </code>\n<code>  </code></p>\n",
+      "<p><code>foo bar   baz</code></p>\n",
+      "<p><code>foo </code></p>\n",
+      "<p><code>foo   bar  baz</code></p>\n",
+      "<p><code>foo\\</code>bar`</p>\n",
+      "<p><code>foo`bar</code></p>\n",
+      "<p><code>foo `` bar</code></p>\n",
+      "<p>*foo<code>*</code></p>\n",
+      "<p>[not a <code>link](/foo</code>)</p>\n",
+      "<p><code>&lt;a href=&quot;</code>&quot;&gt;`</p>\n",
+      "<p><a href=\"`\">`</p>\n",
+      "<p><code>&lt;https://foo.bar.</code>baz&gt;`</p>\n",
+      "<p><a href=\"https://foo.bar.%60baz\">https://foo.bar.`baz</a>`</p>\n",
+      "<p>```foo``</p>\n",
+      "<p>`foo</p>\n",
+      "<p>`foo<code>bar</code></p>\n"
+    ]
+  }
+}

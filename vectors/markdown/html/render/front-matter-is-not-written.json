@@ -1,0 +1,11 @@
+{
+  "component": "markdown",
+  "case": "html/render/front-matter-is-not-written",
+  "input": {
+    "text": "---\ntitle: x\n---\n# A\n",
+    "front_matter": true
+  },
+  "expect": {
+    "ok": "<h1>A</h1>\n"
+  }
+}

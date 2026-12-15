@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "html/render/no-struck-text-or-bare-link-without-gfm",
+  "input": {
+    "text": "~~kept~~ www.example.com"
+  },
+  "expect": {
+    "ok": "<p>~~kept~~ www.example.com</p>\n"
+  }
+}

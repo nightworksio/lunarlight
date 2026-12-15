@@ -1,0 +1,50 @@
+{
+  "component": "markdown",
+  "case": "html/render/spec/atx-headings",
+  "input": {
+    "raw": "kept",
+    "schemes": "any",
+    "examples": [
+      {"example": 62, "text": "# foo\n## foo\n### foo\n#### foo\n##### foo\n###### foo\n"},
+      {"example": 63, "text": "####### foo\n"},
+      {"example": 64, "text": "#5 bolt\n\n#hashtag\n"},
+      {"example": 65, "text": "\\## foo\n"},
+      {"example": 66, "text": "# foo *bar* \\*baz\\*\n"},
+      {"example": 67, "text": "#                  foo                     \n"},
+      {"example": 68, "text": " ### foo\n  ## foo\n   # foo\n"},
+      {"example": 69, "text": "    # foo\n"},
+      {"example": 70, "text": "foo\n    # bar\n"},
+      {"example": 71, "text": "## foo ##\n  ###   bar    ###\n"},
+      {"example": 72, "text": "# foo ##################################\n##### foo ##\n"},
+      {"example": 73, "text": "### foo ###     \n"},
+      {"example": 74, "text": "### foo ### b\n"},
+      {"example": 75, "text": "# foo#\n"},
+      {"example": 76, "text": "### foo \\###\n## foo #\\##\n# foo \\#\n"},
+      {"example": 77, "text": "****\n## foo\n****\n"},
+      {"example": 78, "text": "Foo bar\n# baz\nBar foo\n"},
+      {"example": 79, "text": "## \n#\n### ###\n"}
+    ]
+  },
+  "expect": {
+    "ok": [
+      "<h1>foo</h1>\n<h2>foo</h2>\n<h3>foo</h3>\n<h4>foo</h4>\n<h5>foo</h5>\n<h6>foo</h6>\n",
+      "<p>####### foo</p>\n",
+      "<p>#5 bolt</p>\n<p>#hashtag</p>\n",
+      "<p>## foo</p>\n",
+      "<h1>foo <em>bar</em> *baz*</h1>\n",
+      "<h1>foo</h1>\n",
+      "<h3>foo</h3>\n<h2>foo</h2>\n<h1>foo</h1>\n",
+      "<pre><code># foo\n</code></pre>\n",
+      "<p>foo\n# bar</p>\n",
+      "<h2>foo</h2>\n<h3>bar</h3>\n",
+      "<h1>foo</h1>\n<h5>foo</h5>\n",
+      "<h3>foo</h3>\n",
+      "<h3>foo ### b</h3>\n",
+      "<h1>foo#</h1>\n",
+      "<h3>foo ###</h3>\n<h2>foo ###</h2>\n<h1>foo #</h1>\n",
+      "<hr />\n<h2>foo</h2>\n<hr />\n",
+      "<p>Foo bar</p>\n<h1>baz</h1>\n<p>Bar foo</p>\n",
+      "<h2></h2>\n<h1></h1>\n<h3></h3>\n"
+    ]
+  }
+}

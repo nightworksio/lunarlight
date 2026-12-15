@@ -44,6 +44,24 @@
 //! - `html/markdown/…`, `html/text/…` and `html/line/…`: `input` is
 //!   `{ "text", "limits" }`, the HTML, and `expect` is `{ "ok": "<what it
 //!   is read into>" }`.
+//! - `html/render/…`: `input` is `{ "text", "syntax", "front_matter",
+//!   "limits", "raw", "schemes" }`, the Markdown and what it is read as, as
+//!   for `parse/`, with `raw` `"shown"` or `"kept"` and `schemes` `"safe"`
+//!   or `"any"`, the first of each where it is left out. `expect` is
+//!   `{ "ok": "<the HTML it is written as>" }`.
+//! - `html/render/spec/…`: the examples of one section of the `CommonMark`
+//!   spec, at the version `html/render/spec/convert.py` names and under
+//!   the licence in `html/render/spec/LICENSE.txt`. `input` is `{ "raw",
+//!   "schemes", "examples" }`, each example `{ "example", "text" }`, its
+//!   number in the spec and its Markdown, and `expect` is `{ "ok": [ … ] }`,
+//!   the HTML the spec shows for each. An answer meets it where it and the
+//!   spec's HTML read as the same HTML, as WHATWG's tokenizer reads them:
+//!   the same tags, each with the same attributes in the same order and
+//!   their values as they read, each element ended by a tag where the
+//!   other's is and implied where the other's is, and the same text,
+//!   comments and document types as they read, every character of the
+//!   text, white space and line ends included. So `&quot;` and `"` in text
+//!   are one answer, and `<p>a</p>` and `<p>a` are not.
 //!
 //! A range is `[start, end]`, in bytes from 0. `limits` is
 //! `{ "bytes", "depth" }`; without it, the default limits hold. An error
@@ -88,6 +106,7 @@ mod runner {
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     struct Input {
+        #[serde(default)]
         text: String,
         #[serde(default)]
         syntax: Vec<Syntax>,
@@ -100,6 +119,33 @@ mod runner {
         value: Option<String>,
         profile: Option<Shape>,
         fits: Option<Fitting>,
+        raw: Option<Rawness>,
+        schemes: Option<Targets>,
+        examples: Option<Vec<Example>>,
+    }
+
+    /// An example of the `CommonMark` spec: its number, and its Markdown.
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Example {
+        /// Its number, which names it to a reader of the vector.
+        #[serde(rename = "example")]
+        _number: u32,
+        text: String,
+    }
+
+    #[derive(Deserialize, Clone, Copy)]
+    #[serde(rename_all = "lowercase")]
+    enum Rawness {
+        Shown,
+        Kept,
+    }
+
+    #[derive(Deserialize, Clone, Copy)]
+    #[serde(rename_all = "lowercase")]
+    enum Targets {
+        Safe,
+        Any,
     }
 
     /// A caller's own test of what fits, as a vector describes it.
@@ -312,6 +358,28 @@ mod runner {
             }
         }
 
+        /// What a vector of `html/render/` writes the Markdown with.
+        fn rendering(&self) -> html::Options {
+            let mut options = html::Options::new().limits(self.limits());
+            for syntax in &self.syntax {
+                options = match syntax {
+                    Syntax::Gfm => options.gfm(),
+                    Syntax::Mdx => panic!("HTML is not written of MDX"),
+                };
+            }
+            if self.front_matter {
+                options = options.front_matter();
+            }
+            options = match self.raw {
+                Some(Rawness::Kept) => options.raw(html::Raw::Kept),
+                Some(Rawness::Shown) | None => options.raw(html::Raw::Shown),
+            };
+            match self.schemes {
+                Some(Targets::Any) => options.schemes(html::Schemes::Any),
+                Some(Targets::Safe) | None => options.schemes(html::Schemes::Safe),
+            }
+        }
+
         /// The profile a vector of `chat/` writes for.
         fn profile(&self) -> Profile {
             self.profile
@@ -367,6 +435,20 @@ mod runner {
             html::text(&input.text, input.limits()).map(Json::from)
         } else if case.starts_with("html/line/") {
             html::line(&input.text, input.limits()).map(Json::from)
+        } else if case.starts_with("html/render/spec/") {
+            let examples = input
+                .examples
+                .as_deref()
+                .expect("a spec's vector has examples");
+            let written = examples.iter().map(|example| {
+                match html::render(&example.text, input.rendering()) {
+                    Ok(written) => as_read(&written),
+                    Err(error) => json!({ "error": error.kind() }),
+                }
+            });
+            Ok(written.collect())
+        } else if case.starts_with("html/render/") {
+            html::render(&input.text, input.rendering()).map(Json::from)
         } else {
             panic!("{case} is no kind of case this runner knows");
         };
@@ -526,6 +608,66 @@ mod runner {
         }
     }
 
+    /// `html` as WHATWG's tokenizer reads it, each token a line: what
+    /// two spellings of the same HTML read alike.
+    fn as_read(html: &str) -> Json {
+        use std::fmt::Write as _;
+
+        use lunarlight_xml::{Event, Options, Reader};
+
+        let mut read: Vec<String> = Vec::new();
+        let mut reader = Reader::new(html, Options::new(usize::MAX).html());
+        loop {
+            let token = match reader.read() {
+                Ok(Event::Start(element)) => {
+                    let mut tag = format!("<{}", element.name());
+                    for attribute in element.attributes() {
+                        let _ = write!(tag, " {}={:?}", attribute.name(), attribute.value());
+                    }
+                    tag + ">"
+                }
+                Ok(Event::End(at)) if at.is_empty() => "</> implied".to_owned(),
+                Ok(Event::End(_)) => "</>".to_owned(),
+                Ok(Event::Text(text) | Event::CData(text)) => {
+                    let text = text.as_str();
+                    match read.last_mut() {
+                        Some(last) if last.starts_with("text ") => {
+                            last.push_str(text);
+                            continue;
+                        }
+                        _ => format!("text {text}"),
+                    }
+                }
+                Ok(Event::Comment(comment)) => format!("comment {}", comment.as_str()),
+                Ok(Event::Instruction(markup)) => format!("instruction {}", markup.as_str()),
+                Ok(Event::Doctype(doctype)) => format!("doctype {}", doctype.as_str()),
+                Ok(Event::Stray(at)) => format!("stray {}", &html[at]),
+                Ok(Event::Eof) => break,
+                Err(error) => {
+                    read.push(format!("refused {:?}", error.reason()));
+                    break;
+                }
+            };
+            read.push(token);
+        }
+        Json::from(read)
+    }
+
+    /// `expect` as it is compared: the HTML of a spec's examples as it
+    /// reads, and every other as it is.
+    fn compared(case: &str, expect: Json) -> Json {
+        if !case.starts_with("html/render/spec/") {
+            return expect;
+        }
+        let read = expect["ok"]
+            .as_array()
+            .expect("a spec's vector expects a list")
+            .iter()
+            .map(|html| as_read(html.as_str().expect("each answer is HTML")))
+            .collect::<Vec<_>>();
+        json!({ "ok": read })
+    }
+
     #[test]
     fn every_vector_is_answered_as_it_expects() {
         lunarlight_testkit::vectors::answer_vectors(
@@ -533,7 +675,7 @@ mod runner {
             "markdown",
             |vector: Vector<Input>| {
                 let answer = answer(&vector.case, &vector.input);
-                (vector.expect, answer)
+                (compared(&vector.case, vector.expect), answer)
             },
         )
         .unwrap();

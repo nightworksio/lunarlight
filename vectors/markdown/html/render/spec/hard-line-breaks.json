@@ -1,0 +1,44 @@
+{
+  "component": "markdown",
+  "case": "html/render/spec/hard-line-breaks",
+  "input": {
+    "raw": "kept",
+    "schemes": "any",
+    "examples": [
+      {"example": 633, "text": "foo  \nbaz\n"},
+      {"example": 634, "text": "foo\\\nbaz\n"},
+      {"example": 635, "text": "foo       \nbaz\n"},
+      {"example": 636, "text": "foo  \n     bar\n"},
+      {"example": 637, "text": "foo\\\n     bar\n"},
+      {"example": 638, "text": "*foo  \nbar*\n"},
+      {"example": 639, "text": "*foo\\\nbar*\n"},
+      {"example": 640, "text": "`code  \nspan`\n"},
+      {"example": 641, "text": "`code\\\nspan`\n"},
+      {"example": 642, "text": "<a href=\"foo  \nbar\">\n"},
+      {"example": 643, "text": "<a href=\"foo\\\nbar\">\n"},
+      {"example": 644, "text": "foo\\\n"},
+      {"example": 645, "text": "foo  \n"},
+      {"example": 646, "text": "### foo\\\n"},
+      {"example": 647, "text": "### foo  \n"}
+    ]
+  },
+  "expect": {
+    "ok": [
+      "<p>foo<br />\nbaz</p>\n",
+      "<p>foo<br />\nbaz</p>\n",
+      "<p>foo<br />\nbaz</p>\n",
+      "<p>foo<br />\nbar</p>\n",
+      "<p>foo<br />\nbar</p>\n",
+      "<p><em>foo<br />\nbar</em></p>\n",
+      "<p><em>foo<br />\nbar</em></p>\n",
+      "<p><code>code   span</code></p>\n",
+      "<p><code>code\\ span</code></p>\n",
+      "<p><a href=\"foo  \nbar\"></p>\n",
+      "<p><a href=\"foo\\\nbar\"></p>\n",
+      "<p>foo\\</p>\n",
+      "<p>foo</p>\n",
+      "<h3>foo\\</h3>\n",
+      "<h3>foo</h3>\n"
+    ]
+  }
+}

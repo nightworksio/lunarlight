@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "html/render/a-target-is-percent-encoded",
+  "input": {
+    "text": "<https://x/é%20%zz>"
+  },
+  "expect": {
+    "ok": "<p><a href=\"https://x/%C3%A9%20%25zz\">https://x/é%20%zz</a></p>\n"
+  }
+}

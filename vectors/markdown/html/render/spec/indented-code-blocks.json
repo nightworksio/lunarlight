@@ -1,0 +1,38 @@
+{
+  "component": "markdown",
+  "case": "html/render/spec/indented-code-blocks",
+  "input": {
+    "raw": "kept",
+    "schemes": "any",
+    "examples": [
+      {"example": 107, "text": "    a simple\n      indented code block\n"},
+      {"example": 108, "text": "  - foo\n\n    bar\n"},
+      {"example": 109, "text": "1.  foo\n\n    - bar\n"},
+      {"example": 110, "text": "    <a/>\n    *hi*\n\n    - one\n"},
+      {"example": 111, "text": "    chunk1\n\n    chunk2\n  \n \n \n    chunk3\n"},
+      {"example": 112, "text": "    chunk1\n      \n      chunk2\n"},
+      {"example": 113, "text": "Foo\n    bar\n\n"},
+      {"example": 114, "text": "    foo\nbar\n"},
+      {"example": 115, "text": "# Heading\n    foo\nHeading\n------\n    foo\n----\n"},
+      {"example": 116, "text": "        foo\n    bar\n"},
+      {"example": 117, "text": "\n    \n    foo\n    \n\n"},
+      {"example": 118, "text": "    foo  \n"}
+    ]
+  },
+  "expect": {
+    "ok": [
+      "<pre><code>a simple\n  indented code block\n</code></pre>\n",
+      "<ul>\n<li>\n<p>foo</p>\n<p>bar</p>\n</li>\n</ul>\n",
+      "<ol>\n<li>\n<p>foo</p>\n<ul>\n<li>bar</li>\n</ul>\n</li>\n</ol>\n",
+      "<pre><code>&lt;a/&gt;\n*hi*\n\n- one\n</code></pre>\n",
+      "<pre><code>chunk1\n\nchunk2\n\n\n\nchunk3\n</code></pre>\n",
+      "<pre><code>chunk1\n  \n  chunk2\n</code></pre>\n",
+      "<p>Foo\nbar</p>\n",
+      "<pre><code>foo\n</code></pre>\n<p>bar</p>\n",
+      "<h1>Heading</h1>\n<pre><code>foo\n</code></pre>\n<h2>Heading</h2>\n<pre><code>foo\n</code></pre>\n<hr />\n",
+      "<pre><code>    foo\nbar\n</code></pre>\n",
+      "<pre><code>foo\n</code></pre>\n",
+      "<pre><code>foo  \n</code></pre>\n"
+    ]
+  }
+}

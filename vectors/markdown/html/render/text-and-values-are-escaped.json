@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "html/render/text-and-values-are-escaped",
+  "input": {
+    "text": "a & b < c > d \"e\" 'f' &amp; &copy;\n\n[x](</a?b=1&c=\"2\"> \"it's\") ![a \"b\" & c](/i.png)"
+  },
+  "expect": {
+    "ok": "<p>a &amp; b &lt; c > d \"e\" 'f' &amp; ©</p>\n<p><a href=\"/a?b=1&amp;c=%222%22\" title=\"it&#39;s\">x</a> <img src=\"/i.png\" alt=\"a &quot;b&quot; &amp; c\" /></p>\n"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "markdown",
+  "case": "html/render/spec/blank-lines",
+  "input": {
+    "raw": "kept",
+    "schemes": "any",
+    "examples": [
+      {"example": 227, "text": "  \n\naaa\n  \n\n# aaa\n\n  \n"}
+    ]
+  },
+  "expect": {
+    "ok": [
+      "<p>aaa</p>\n<h1>aaa</h1>\n"
+    ]
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "html/render/a-link-to-a-script-is-its-text",
+  "input": {
+    "text": "[a](javascript:alert(1)) [b](JavaScript:x) <vbscript:y>"
+  },
+  "expect": {
+    "ok": "<p>a b vbscript:y</p>\n"
+  }
+}

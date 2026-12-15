@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "html/render/a-list-tight-and-loose",
+  "input": {
+    "text": "- a\n  - b\n\n7) c\n\n   d\n8) e\n"
+  },
+  "expect": {
+    "ok": "<ul>\n<li>a\n<ul>\n<li>b</li>\n</ul>\n</li>\n</ul>\n<ol start=\"7\">\n<li>\n<p>c</p>\n<p>d</p>\n</li>\n<li>\n<p>e</p>\n</li>\n</ol>\n"
+  }
+}

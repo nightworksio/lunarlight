@@ -1,0 +1,16 @@
+{
+  "component": "markdown",
+  "case": "html/render/spec/inlines",
+  "input": {
+    "raw": "kept",
+    "schemes": "any",
+    "examples": [
+      {"example": 327, "text": "`hi`lo`\n"}
+    ]
+  },
+  "expect": {
+    "ok": [
+      "<p><code>hi</code>lo`</p>\n"
+    ]
+  }
+}

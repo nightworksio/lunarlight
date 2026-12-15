@@ -1,0 +1,16 @@
+{
+  "component": "markdown",
+  "case": "html/render/spec/precedence",
+  "input": {
+    "raw": "kept",
+    "schemes": "any",
+    "examples": [
+      {"example": 42, "text": "- `one\n- two`\n"}
+    ]
+  },
+  "expect": {
+    "ok": [
+      "<ul>\n<li>`one</li>\n<li>two`</li>\n</ul>\n"
+    ]
+  }
+}
