@@ -2081,6 +2081,7 @@ dependencies = [
  "blowfish",
  "hmac",
  "jiff",
+ "lunarlight-bytes",
  "lunarlight-cbor",
  "lunarlight-clock",
  "lunarlight-crypto-rustcrypto",
