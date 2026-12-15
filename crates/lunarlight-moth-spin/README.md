@@ -48,6 +48,14 @@ work the application does once it has answered, through
 `lunarlight_moth::App::afterwards`, as all that is held: the instance
 ends when the entry returns, so nothing is kept for the next.
 
+For the same reason it holds no connection: no stream of events is
+written after the answer, as nothing in the instance is left to publish
+to it, and `wasi:http` upgrades no request to a WebSocket. The function
+`export!` is handed answers an `App<C>`, which holds none, so an
+application with a route of `App::events` or `App::socket`, an
+`App<C, Held>`, fails to build as a component, as it is compiled, and
+not at its first request.
+
 ## What the host hands the application
 
 `Host`, which exists only on `wasm32-wasip2`, holds the component's
