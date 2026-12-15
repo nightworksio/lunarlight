@@ -135,6 +135,66 @@ async fn a_value_written_back_as_it_was_has_another_stamp() {
 }
 
 #[tokio::test]
+async fn a_value_on_gitlab_is_kept_beside_the_mark_of_its_stamp() {
+    let repository = repository(Forge::GitLab, 100);
+    let model = Model::new(&repository);
+    let kv = store(&model, repository);
+    let key = at("a");
+    let mark = |stamp: &Versionstamp| format!("state/kv/_a/stamp-{}", stamp.0);
+    let made = kv.set_if(&key, b"1".to_vec(), None).await.unwrap().unwrap();
+    assert_eq!(model.file(&mark(&made)).unwrap(), made.0.as_bytes());
+    let replaced = kv
+        .set_if(&key, b"2".to_vec(), Some(made.clone()))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(model.file(&mark(&made)), None);
+    assert!(model.file(&mark(&replaced)).is_some());
+    assert_eq!(kv.list(&[]).await.unwrap().len(), 1);
+    assert!(kv.delete_if(&key, replaced.clone()).await.unwrap());
+    assert_eq!(model.file(&mark(&replaced)), None);
+    assert_eq!(model.file("state/kv/_a/value"), None);
+    assert_eq!(model.strays(), Vec::<String>::new());
+}
+
+#[tokio::test]
+async fn a_write_on_gitlab_another_landed_before_after_its_check_is_refused() {
+    let repository = repository(Forge::GitLab, 100);
+    let model = Model::new(&repository);
+    let kv = store(&model, repository);
+    let key = at("a");
+    let path = "state/kv/_a/value";
+    let mark = |stamp: &str| format!("state/kv/_a/stamp-{stamp}");
+    let made = kv.set_if(&key, b"1".to_vec(), None).await.unwrap().unwrap();
+    // Another store's write of the key, which read the same stamp, lands
+    // once GitLab checked this write's `last_commit_id`s.
+    let theirs = "ffffffffffffffffffffffffffffffff";
+    model.landing(vec![
+        (
+            path.to_owned(),
+            Some(format!("{theirs}\ntheirs").into_bytes()),
+        ),
+        (mark(&made.0), None),
+        (mark(theirs), Some(theirs.as_bytes().to_vec())),
+    ]);
+    let lost = kv.set_if(&key, b"2".to_vec(), Some(made.clone())).await;
+    assert_eq!(lost.unwrap(), None);
+    assert_eq!(
+        model.file(path).unwrap(),
+        format!("{theirs}\ntheirs").as_bytes()
+    );
+    let theirs = Versionstamp(theirs.to_owned());
+    assert!(!kv.delete_if(&key, made).await.unwrap());
+    // A commit of another file alone between the check and the commit
+    // leaves the write to be made on the head it moved the branch to.
+    model.landing(vec![("state/kv/_b/value".to_owned(), Some(b"x".to_vec()))]);
+    let written = kv.set_if(&key, b"3".to_vec(), Some(theirs)).await.unwrap();
+    assert!(written.is_some());
+    assert_eq!(kv.get(&key).await.unwrap().unwrap().value, b"3");
+    assert_eq!(model.strays(), Vec::<String>::new());
+}
+
+#[tokio::test]
 async fn the_branch_is_read_before_the_first_write_and_after_a_conflict_alone() {
     for forge in FORGES {
         let repository = repository(forge, 100);

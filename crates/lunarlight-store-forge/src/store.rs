@@ -3,12 +3,12 @@
 use std::fmt;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use lunarlight_forge::{Change, Committing, EntryKind, Error, Kind, Repository, Revision};
+use lunarlight_forge::{Change, Committing, EntryKind, Error, Forge, Kind, Repository, Revision};
 use lunarlight_http::{Http, run};
 use lunarlight_rand::Random;
 use lunarlight_store::{Kv, Pair, Stamped, StoreError, Versionstamp};
 
-use crate::key::{directory, key_of, path};
+use crate::key::{directory, key_of, mark, path};
 use crate::stored::{drawn, read, written};
 
 /// How many times a write is tried where the forge refuses it as a conflict
@@ -42,8 +42,14 @@ struct Held {
 ///
 /// A write reads the file, compares its stamp, and writes it with a new one,
 /// naming the revision it read, so the forge refuses it where another write
-/// came between. Where the branch moved on but the file did not, the write
-/// is tried again, up to five times in all. A list reads the tree of the
+/// came between. GitLab checks that revision apart from the commit it then
+/// makes, so on GitLab each value's directory holds a mark of its stamp
+/// beside it, the file `stamp-` and the stamp, and a write deletes the mark
+/// of the stamp it read and makes its own in the same commit: GitLab makes
+/// that commit on the branch's head, refusing it where the mark is gone, so
+/// of two writes that read one stamp one alone is taken. Where the branch
+/// moved on but the file did not, the write is tried again, up to five
+/// times in all. A list reads the tree of the
 /// prefix's directory and then each file in it, one request each, and is
 /// refused where the tree is longer than the API's [`Limits`] read or than
 /// GitHub answers whole; a file another wrote at a key's path is refused,
@@ -152,6 +158,36 @@ impl<H: Http, R: Random> BranchKv<H, R> {
         Ok(())
     }
 
+    /// `change`, which writes the value at `path`, with the marks it
+    /// writes on GitLab beside it: the mark of the stamp `held` deleted
+    /// where the value was held, and the mark of `made` made where the
+    /// write stamps a value. GitLab compares the revision of each file
+    /// apart from the commit it makes, and refuses a commit that deletes a
+    /// file not there on the head it makes it on, so the mark makes the
+    /// write a compare-and-set; GitHub and Forgejo compare in the commit
+    /// itself, and take the value's file alone.
+    fn marked(
+        &self,
+        change: Change,
+        path: &str,
+        held: Option<&Held>,
+        made: Option<&str>,
+    ) -> Change {
+        if self.repository.forge() != Forge::GitLab {
+            return change;
+        }
+        // The mark was made by the commit that wrote the value as it was
+        // read, which is the last commit that changed either.
+        let change = match held {
+            Some(held) => change.delete(&mark(path, &held.stamp.0), held.revision.clone()),
+            None => change,
+        };
+        match made {
+            Some(stamp) => change.create(&mark(path, stamp), stamp.as_bytes().to_vec()),
+            None => change,
+        }
+    }
+
     /// Writes `change`, which names the revision each file was read at.
     /// Answers whether the forge took it: not where it refused it as a
     /// conflict, or as naming what is not there, which a file deleted since
@@ -232,12 +268,20 @@ impl<H: Http, R: Random> Kv for BranchKv<H, R> {
                     // Drawn for each try, so no two files a write made are
                     // the same.
                     let stamp = drawn(&self.random)?;
-                    (change.create(&path, written(&stamp, &value)), stamp)
+                    let change = change.create(&path, written(&stamp, &value));
+                    (
+                        self.marked(change, &path, None, Some(stamp.as_str())),
+                        stamp,
+                    )
                 }
                 (Some(held), Some(expected)) if held.stamp == *expected => {
                     let stamp = drawn(&self.random)?;
                     let content = written(&stamp, &value);
-                    (change.update(&path, content, held.revision), stamp)
+                    let change = change.update(&path, content, held.revision.clone());
+                    (
+                        self.marked(change, &path, Some(&held), Some(stamp.as_str())),
+                        stamp,
+                    )
                 }
                 _ => return Ok(None),
             };
@@ -252,7 +296,10 @@ impl<H: Http, R: Random> Kv for BranchKv<H, R> {
         let deleted = self
             .tried(&path, |held| {
                 let held = held.filter(|held| held.stamp == expected);
-                Ok(held.map(|held| (Change::new(message).delete(&path, held.revision), ())))
+                Ok(held.map(|held| {
+                    let change = Change::new(message).delete(&path, held.revision.clone());
+                    (self.marked(change, &path, Some(&held), None), ())
+                }))
             })
             .await?;
         Ok(deleted.is_some())

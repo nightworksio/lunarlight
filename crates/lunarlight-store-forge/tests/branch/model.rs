@@ -65,6 +65,9 @@ struct State {
     vanishing_before_write: Option<String>,
     /// The status the next write is refused with.
     failing_write: Option<u16>,
+    /// The files another write changes on GitLab once the next commit's
+    /// `last_commit_id`s are checked and before it is made.
+    landing: Option<Vec<(String, Option<Vec<u8>>)>>,
     /// Each request, as its method and its URL below the repository.
     asked: Vec<String>,
     /// The message of each commit made.
@@ -130,6 +133,14 @@ impl Model {
     /// Refuses the next write with `status`.
     pub fn failing_write(&self, status: u16) {
         self.state().failing_write = Some(status);
+    }
+
+    /// Changes `files` on GitLab, each to what it holds or away where it
+    /// holds nothing, as one commit of another writer's that lands once the
+    /// next commit's `last_commit_id`s are checked and before it is made,
+    /// as GitLab checks them apart from the commit.
+    pub fn landing(&self, files: Vec<(String, Option<Vec<u8>>)>) {
+        self.state().landing = Some(files);
     }
 
     /// Puts `content` at `path`, as another writer would.
@@ -473,30 +484,49 @@ impl State {
         ))
     }
 
-    /// GitLab's answer to a commit of the store's one action.
+    /// GitLab's answer to a commit of the store's actions: each
+    /// `last_commit_id` checked first, as GitLab's own service checks them,
+    /// and then the actions made one commit on the branch's head, as
+    /// Gitaly makes it, refusing a file made where one is and one changed
+    /// or deleted where none is.
     fn lab_commit(&mut self, body: &Value) -> Response {
         if let Some(refused) = self.before_write() {
             return refused;
         }
-        let actions = body
-            .get("actions")
-            .and_then(Value::as_array)
-            .map(Vec::as_slice);
-        let Some([action]) = actions else {
-            return self.stray();
-        };
-        let named = |name: &str| action.get(name).and_then(Value::as_str);
-        let (Some(written), Some(word), Some(path)) = (
-            Written::of(body, "commit_message", action, "last_commit_id"),
-            named("action"),
-            named("file_path"),
+        let text = |of: &Value, name: &str| of.get(name).and_then(Value::as_str).map(str::to_owned);
+        let (Some(branch), Some(message), Some(listed)) = (
+            text(body, "branch"),
+            text(body, "commit_message"),
+            body.get("actions").and_then(Value::as_array),
         ) else {
             return self.stray();
         };
-        if written.content.is_some() && named("encoding") != Some("base64") {
-            return self.stray();
+        let mut actions = Vec::new();
+        for action in listed {
+            let (Some(word), Some(path)) = (text(action, "action"), text(action, "file_path"))
+            else {
+                return self.stray();
+            };
+            let content = match (text(action, "content"), text(action, "encoding")) {
+                (Some(content), Some(encoding)) if encoding == "base64" => {
+                    Some(STANDARD.decode(content).unwrap())
+                }
+                (None, None) => None,
+                _ => return self.stray(),
+            };
+            let revision = text(action, "last_commit_id");
+            let known = match word.as_str() {
+                "create" => content.is_some() && revision.is_none(),
+                "update" => content.is_some() && revision.is_some(),
+                "delete" => content.is_none() && revision.is_some(),
+                _ => false,
+            };
+            if !known {
+                return self.stray();
+            }
+            actions.push((word, path, content, revision));
         }
-        if !self.on_branch(&written.branch) {
+        if !self.on_branch(&branch) {
             return answer(
                 400,
                 &json!({"message": "You can only create or edit files when you are on a branch"}),
@@ -506,51 +536,62 @@ impl State {
             self.busy -= 1;
             return answer(409, &json!({"message": "the branch moved on"}));
         }
-        let held = self.files.get(path).map(|file| file.commit.clone());
-        let message = match (
-            word,
-            held.as_deref(),
-            written.revision.as_deref(),
-            &written.content,
-        ) {
-            ("create", None, None, Some(_)) => None,
-            ("create", Some(_), None, Some(_)) => Some("A file with this name already exists"),
-            ("update" | "delete", None, Some(_), _) => Some("A file with this name doesn't exist"),
-            ("update", Some(held), Some(revision), Some(_))
-            | ("delete", Some(held), Some(revision), None)
-                if held == revision =>
+        for (_, path, _, revision) in &actions {
+            let held = self.files.get(path).map(|file| file.commit.as_str());
+            if let (Some(held), Some(revision)) = (held, revision)
+                && held != revision
             {
-                None
+                return answer(
+                    400,
+                    &json!({"message": "You are attempting to update a file that has changed since you started editing it."}),
+                );
             }
-            ("update", Some(_), Some(_), Some(_)) | ("delete", Some(_), Some(_), None) => Some(
-                "You are attempting to update a file that has changed since you started editing it.",
-            ),
-            _ => return self.stray(),
-        };
-        if let Some(message) = message {
+        }
+        if let Some(landing) = self.landing.take() {
+            self.commit_files("another's write", landing);
+        }
+        for (word, path, _, _) in &actions {
+            let message = match (word.as_str(), self.files.contains_key(path)) {
+                ("create", true) => "A file with this name already exists",
+                ("update" | "delete", false) => "A file with this name doesn't exist",
+                _ => continue,
+            };
             return answer(400, &json!({"message": message}));
         }
-        let commit = self.wrote(path, &written);
+        let changes = actions
+            .into_iter()
+            .map(|(_, path, content, _)| (path, content))
+            .collect();
+        let commit = self.commit_files(&message, changes);
         answer(201, &json!({"id": commit, "short_id": &commit[..8]}))
+    }
+
+    /// Writes `changes`, each file to what it holds or away where it holds
+    /// nothing, as one commit made with `message`, and answers its id.
+    fn commit_files(&mut self, message: &str, changes: Vec<(String, Option<Vec<u8>>)>) -> String {
+        let commit = self.commit();
+        self.messages.push(message.to_owned());
+        for (path, content) in changes {
+            match content {
+                Some(content) => {
+                    let file = File {
+                        content,
+                        commit: commit.clone(),
+                    };
+                    self.files.insert(path, file);
+                }
+                None => {
+                    self.files.remove(&path);
+                }
+            }
+        }
+        commit
     }
 
     /// Writes `written` at `path`, as one commit, and answers its id.
     fn wrote(&mut self, path: &str, written: &Written) -> String {
-        let commit = self.commit();
-        self.messages.push(written.message.clone());
-        match &written.content {
-            Some(content) => {
-                let file = File {
-                    content: content.clone(),
-                    commit: commit.clone(),
-                };
-                self.files.insert(path.to_owned(), file);
-            }
-            None => {
-                self.files.remove(path);
-            }
-        }
-        commit
+        let message = written.message.clone();
+        self.commit_files(&message, vec![(path.to_owned(), written.content.clone())])
     }
 
     /// Every entry below `below` at `reference`, however deep, by its path

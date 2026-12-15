@@ -13,6 +13,11 @@ use lunarlight_store::StoreError;
 /// directory of a part has it, as each of theirs starts with `_`.
 pub(crate) const VALUE: &str = "value";
 
+/// What the name of a write stamp's mark starts with, in a key's directory
+/// on GitLab, before the stamp: no directory of a part has it, as each of
+/// theirs starts with `_`, and it is not [`VALUE`].
+const MARK: &str = "stamp-";
+
 /// The most bytes of one name in a path: as long a name as the file systems a
 /// branch is checked out to take.
 const MOST_NAME: usize = 255;
@@ -100,6 +105,15 @@ pub(crate) fn path(root: &str, key: &[String]) -> Result<String, StoreError> {
         return Err(StoreError::refused("a key has at least one part"));
     }
     Ok(format!("{}/{VALUE}", directory(root, key)?))
+}
+
+/// The path of the mark of `stamp` beside the file at `path`, a value's,
+/// which a write on GitLab deletes and makes in the same commit as the
+/// value: GitLab refuses to delete a file that is not there in the commit
+/// it makes, so a write of a mark another write took away is refused.
+pub(crate) fn mark(path: &str, stamp: &str) -> String {
+    let directory = path.strip_suffix(VALUE).unwrap_or(path);
+    format!("{directory}{MARK}{stamp}")
 }
 
 /// The key whose value is kept in the file at `path`, where the file is one

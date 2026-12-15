@@ -74,3 +74,12 @@ fn a_file_another_wrote_is_no_key() {
     }
     assert_eq!(key_of("s", "s/_a/value"), Some(vec!["a".to_owned()]));
 }
+
+#[test]
+fn a_stamp_s_mark_is_beside_the_value_and_no_key_s() {
+    let at = path("s", &["a".to_owned()]).unwrap();
+    let marked = mark(&at, "0f");
+    assert_eq!(marked, "s/_a/stamp-0f");
+    assert_eq!(key_of("s", &marked), None);
+    assert_eq!(mark("value", "0f"), "stamp-0f");
+}

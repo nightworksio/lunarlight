@@ -14,7 +14,12 @@
 //! first value would be taken over one it never saw. The stamp makes every
 //! write's file one no earlier write made, so the blob sha the forge compares
 //! changes with each write, and the versionstamp the store answers is the
-//! stamp.
+//! stamp. GitLab compares the revision a write names apart from the commit
+//! it makes, so a write landing between the two would be taken over: there
+//! each value is kept beside a mark of its stamp, which a write deletes as
+//! it makes its own, in one commit, and GitLab, which refuses a commit that
+//! deletes a file not on the head it is made on, takes one write of a stamp
+//! alone.
 //!
 //! A write is a commit, so a branch keeps what is written seldom: settings, a
 //! cursor, a lease, the state of a scheduled job. Every write is a request or
