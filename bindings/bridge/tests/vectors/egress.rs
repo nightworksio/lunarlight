@@ -1,7 +1,8 @@
 //! `vectors/egress/`, through the surface's `egress` module: the dials and
 //! the WebSocket handshakes a policy judges, with every name it looks up
 //! answered from the vector's `names`. A tunnel's vectors read a proxy's
-//! request head, which the bridge does not carry.
+//! request head, and a proxy's vectors read a proxy's URL under the policy's
+//! `proxy_basic`, neither of which the bridge carries.
 
 #![cfg(feature = "egress")]
 
@@ -100,7 +101,7 @@ fn every_dial_and_handshake_vector_is_answered_through_the_bridge() {
     let ran = answer_vectors_with(
         VECTORS,
         "egress",
-        |case, text| (!case.starts_with("tunnel/")).then_some(text),
+        |case, text| (!case.starts_with("tunnel/") && !case.starts_with("proxy/")).then_some(text),
         |vector: Vector| {
             let (kind, _) = vector.case.split_once('/').unwrap();
             let answer = answer(kind, &vector.input);
