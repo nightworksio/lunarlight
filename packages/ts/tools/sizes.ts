@@ -121,7 +121,7 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // items are `forge`'s.
     'forge-admin': 3_700,
     'forge-ci': 100,
-    'forge-contents': 100,
+    'forge-contents': 3_700,
     'forge-pulls': 4_200,
     // Discord's and Slack's sessions, the WebSocket addresses and Retry-After.
     gateway: 7_200,

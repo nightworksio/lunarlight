@@ -1,0 +1,131 @@
+// What each forge writes of a repository's contents past what the vectors show: what a repository
+// read whole leaves out or names that is none of those known, and a file's bytes shown and run.
+import { inspect } from 'node:util';
+
+import { Api, type HttpResponse, type Repository } from '@nightworksio/lunarlight-forge';
+import { expect, test } from 'vitest';
+
+import { kindOf } from '../../forge/test/thrown.ts';
+import { type Details, details, raw } from '../src/index.ts';
+
+/** `repository` read whole from `body`, as its forge answers it. */
+function read(repository: Repository, body: object): Details | undefined {
+    const reading = details(repository);
+    reading.start();
+    const step = reading.answer({ status: 200, headers: [], body: JSON.stringify(body) });
+    return step.act === 'done' ? step.found : undefined;
+}
+
+/** What GitHub writes of every repository, with `more`. */
+function hub(more: object): object {
+    return { id: 1, name: 'app', full_name: 'acme/app', html_url: 'https://x', ...more };
+}
+
+/** What GitLab writes of every project, with `more`. */
+function lab(more: object): object {
+    const named = { id: 9, path: 'app', path_with_namespace: 'acme/app', web_url: 'https://x' };
+    return { ...named, ...more };
+}
+
+test('custom properties are ordered by their names, a shorter before one it starts', () => {
+    const found = read(
+        Api.github().repository('acme/app'),
+        hub({ custom_properties: { ab: 'x', a: ['y', 'z'], é: 'e', z: 'w' } }),
+    );
+    expect(found?.properties()).toEqual([
+        ['a', ['y', 'z']],
+        ['ab', ['x']],
+        ['z', ['w']],
+        ['é', ['e']],
+    ]);
+});
+
+test('a custom property of neither a text nor a list of them is malformed', () => {
+    const asked = Api.github().repository('acme/app');
+    expect(kindOf(() => read(asked, hub({ custom_properties: { a: 1 } })))).toBe('malformed');
+});
+
+test('GitHub names who holds it and how it is seen, and flags it where it names nothing', () => {
+    const asked = Api.github().repository('acme/app');
+    const user = read(asked, hub({ owner: { type: 'User' }, private: false, template: true }));
+    expect([user?.ownerKind(), user?.visibility(), user?.template()]).toEqual([
+        'user',
+        'public',
+        true,
+    ]);
+    const bot = read(asked, hub({ owner: { type: 'Bot' } }));
+    expect([bot?.ownerKind(), bot?.visibility(), bot?.properties(), bot?.topics()]).toEqual([
+        undefined,
+        'private',
+        [],
+        [],
+    ]);
+    expect(read(asked, hub({ owner: {} }))?.ownerKind()).toBeUndefined();
+});
+
+test('Forgejo says no kind of owner, and flags who may see it', () => {
+    const asked = Api.codeberg().repository('acme/app');
+    const found = read(
+        asked,
+        hub({
+            owner: { type: 'Organization' },
+            visibility: 'public',
+            private: false,
+            internal: true,
+            allow_merge_commits: true,
+            allow_rebase: false,
+            allow_fast_forward_only_merge: true,
+        }),
+    );
+    const merge = found?.merge();
+    expect([found?.ownerKind(), found?.visibility()]).toEqual([undefined, 'internal']);
+    expect([merge?.merge(), merge?.rebase(), merge?.fastForward(), merge?.squashOption()]).toEqual([
+        true,
+        false,
+        true,
+        undefined,
+    ]);
+});
+
+test('GitLab says nothing of a merge method or a squash option it does not name', () => {
+    const asked = Api.gitlab().repository('acme/app');
+    const found = read(
+        asked,
+        lab({ merge_method: 'other', squash_option: 'sometimes', namespace: { kind: 'robot' } }),
+    );
+    const merge = found?.merge();
+    expect([merge?.merge(), merge?.rebase(), merge?.fastForward(), merge?.squash()]).toEqual([
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+    ]);
+    expect([found?.ownerKind(), found?.visibility(), found?.mergeTrains()]).toEqual([
+        undefined,
+        'private',
+        undefined,
+    ]);
+    const plain = read(asked, lab({ namespace: {}, merge_trains_enabled: false }));
+    expect([plain?.ownerKind(), plain?.mergeTrains()?.enabled()]).toEqual([undefined, false]);
+    expect(
+        read(asked, lab({ squash_option: 'never' }))
+            ?.merge()
+            .squash(),
+    ).toBe(false);
+});
+
+test("a file's bytes are shown by their length alone, and run as any flow", async () => {
+    const reading = raw(Api.gitlab().repository('acme/app'), 'a.txt');
+    const answered: HttpResponse = { status: 200, headers: [['ETag', '"7"']], body: 'token = x' };
+    const found = await reading.run(() => Promise.resolve(answered));
+    expect(JSON.stringify(found)).toBe('{"content":"9 bytes","etag":"\\"7\\""}');
+    expect(inspect(found)).not.toContain('token');
+});
+
+test("a file's bytes answered as bytes are read as they are", () => {
+    const reading = raw(Api.codeberg().repository('acme/app'), 'a.bin');
+    reading.start();
+    const step = reading.answer({ status: 200, headers: [], body: new Uint8Array([0, 255]) });
+    const found = step.act === 'done' ? step.found : undefined;
+    expect(found === 'unchanged' ? undefined : found?.content()).toEqual(new Uint8Array([0, 255]));
+});

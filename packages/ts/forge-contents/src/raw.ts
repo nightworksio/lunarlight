@@ -1,4 +1,148 @@
-// A file read as the bytes it holds, at a reference or the default branch, asked again only for a
-// change by its entity tag.
+// A file's bytes as they are, read with no more of it than them, and read again only where they
+// changed: the forge is asked with the `ETag` it answered them with, and answers `304` where they
+// are as they were.
 
-export {};
+import {
+    type Flow,
+    type Forge,
+    type HttpRequest,
+    type HttpResponse,
+    type Repository,
+    type Send,
+    type Step,
+    Validators,
+    run,
+} from '@nightworksio/lunarlight-forge';
+import {
+    GITHUB_RAW,
+    HEAD,
+    accepting,
+    checkedBody,
+    checkedPath,
+    escaped,
+    get,
+    pathSegments,
+    queried,
+    utf8,
+} from '@nightworksio/lunarlight-forge/family';
+
+/**
+ * A file's bytes as they are, and the `ETag` the forge answered them with.
+ *
+ * Its JSON shows its content by its length alone: a file may hold anything, a credential among it.
+ */
+export class Raw {
+    readonly #content: Uint8Array;
+    readonly #etag: string | undefined;
+
+    /** @internal */
+    constructor(content: Uint8Array, etag: string | undefined) {
+        this.#content = content;
+        this.#etag = etag;
+    }
+
+    /** Its bytes, a copy: what a caller changes in it is not the file's. */
+    content(): Uint8Array {
+        return this.#content.slice();
+    }
+
+    /**
+     * The `ETag` the forge answered them with, where it answered one a request can carry back: what
+     * a later read is {@link ReadRaw.conditional} on.
+     */
+    etag(): string | undefined {
+        return this.#etag;
+    }
+
+    /** Its content by its length alone, and its `ETag`. */
+    toJSON(): { content: string; etag: string | undefined } {
+        return { content: `${String(this.#content.length)} bytes`, etag: this.#etag };
+    }
+}
+
+/**
+ * What a read of a file's bytes found: them, or `unchanged` where they are as they were when the
+ * forge answered the `ETag` the read was conditional on.
+ */
+export type RawRead = Raw | 'unchanged';
+
+/**
+ * The flow that reads a file's bytes as they are: them, or nothing where there is no such file,
+ * reference or repository, or none the token is shown.
+ */
+export class ReadRaw implements Flow<RawRead | undefined> {
+    readonly #forge: Forge;
+    readonly #request: HttpRequest;
+
+    /** @internal */
+    constructor(forge: Forge, request: HttpRequest) {
+        this.#forge = forge;
+        this.#request = request;
+    }
+
+    /**
+     * The same read, of the bytes alone where they are not those the forge answered `etag` with: an
+     * `If-None-Match`, which every forge answers `304` where they are, and which is left out where
+     * no header can carry it.
+     */
+    conditional(etag: string): ReadRaw {
+        return new ReadRaw(this.#forge, new Validators(etag).asked(this.#request));
+    }
+
+    start(): HttpRequest {
+        return this.#request;
+    }
+
+    /** @throws {ForgeError} where the forge refuses, or answers more than the request reads: `too_long` */
+    answer(response: HttpResponse): Step<RawRead | undefined> {
+        if (response.status === 404) {
+            return { act: 'done', found: undefined };
+        }
+        if (response.status === 304) {
+            return { act: 'done', found: 'unchanged' };
+        }
+        const body = checkedBody(this.#forge, response);
+        const content = typeof body === 'string' ? utf8(body) : body.slice();
+        return { act: 'done', found: new Raw(content, Validators.of(response).etag) };
+    }
+
+    /** What the flow finds, each request sent by `send`, as `run` of the http package finds it. */
+    run(send: Send): Promise<RawRead | undefined> {
+        return run(this, send);
+    }
+}
+
+/**
+ * The flow that reads the bytes of the file at `path` of `repository` at `reference`, a branch, a
+ * tag or a commit, or on the default branch where it names none: them alone, as they are, with no
+ * sha or revision, which `Repository.file` reads. A caller that reads a file again and again asks
+ * {@link ReadRaw.conditional} on what it read before.
+ *
+ * GitHub answers the bytes of a file of up to 100 MB so, Forgejo and GitLab of any.
+ *
+ * @throws {ForgeError} `bad_name` where `reference` is empty or longer than is read, and `bad_path`
+ *   where `path` is not a file's path
+ */
+export function raw(repository: Repository, path: string, reference?: string): ReadRaw {
+    const checked = checkedPath(path);
+    const named = reference === undefined ? undefined : queried(reference);
+    const asked = named === undefined ? '' : `?ref=${named}`;
+    let request: HttpRequest;
+    switch (repository.forge()) {
+        case 'github':
+            request = accepting(
+                get(repository, `/contents/${pathSegments(checked)}${asked}`),
+                GITHUB_RAW,
+            );
+            break;
+        case 'gitlab':
+            request = get(
+                repository,
+                `/repository/files/${escaped(checked)}/raw?ref=${named ?? HEAD}`,
+            );
+            break;
+        default:
+            request = get(repository, `/raw/${pathSegments(checked)}${asked}`);
+    }
+    return new ReadRaw(repository.forge(), request);
+}

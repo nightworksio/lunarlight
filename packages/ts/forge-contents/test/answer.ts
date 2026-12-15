@@ -2,18 +2,279 @@
 // the core's runner: the shapes are written at the head of `crates/lunarlight-forge/tests/vectors.rs`,
 // and each call's in `crates/lunarlight-forge/tests/vectors/contents.rs`.
 
-import { answerWith } from '../../forge/test/answer.ts';
+import { base64 } from '@nightworksio/lunarlight-bytes';
+import {
+    ALERT_TOOLS,
+    type Entry,
+    type File,
+    type Flow,
+    type Issue,
+    type Listed,
+    type Listing,
+    Milestone,
+    type Owner,
+    type Repository,
+    Validators,
+} from '@nightworksio/lunarlight-forge';
+import { root } from '@nightworksio/lunarlight-forge/family';
+
+import { answerWith, written } from '../../forge/test/answer.ts';
+import { relisted, writing } from '../../forge/test/extra/core.ts';
+import { time, whichOf } from '../../forge/test/item.ts';
+import { type Fields, fields, list, number, text } from '../../tools/vectors.ts';
 import type { Answer } from '../../tools/vectors.ts';
+import {
+    Details,
+    Image,
+    ImageTag,
+    IssueCounts,
+    type RawRead,
+    details,
+    directory,
+    fileAt,
+    groupIssues,
+    groupMilestone,
+    groupMilestones,
+    imageTag,
+    imageTags,
+    images,
+    inMilestone,
+    issueCounts,
+    milestoneById,
+    ownerAlerts,
+    raw,
+} from '../src/index.ts';
 import { contents } from './family.ts';
 
 /** The places a refusal names beside its kind: http's, of a header. */
 export { places } from '../../forge/test/answer.ts';
 
+/** `value` as a text, where it was not left out nor written `null`, as the Rust runner reads one. */
+function nullable(value: unknown): string | undefined {
+    return value === undefined || value === null ? undefined : text(value);
+}
+
+/** What names an owner: an organization or a user, by its login. */
+const OWNED = ['organization', 'user'];
+
+/** The owner `read` names on `asked`'s API, where it names one. */
+function ownerOf(asked: Repository, read: Fields): Owner | undefined {
+    const organization = nullable(read['organization']);
+    const user = nullable(read['user']);
+    if (organization !== undefined && user === undefined) {
+        return asked.api().organization(organization);
+    }
+    if (user !== undefined && organization === undefined) {
+        return asked.api().user(user);
+    }
+    if (organization === undefined && user === undefined) {
+        return undefined;
+    }
+    throw new TypeError('an owner is an organization or a user');
+}
+
+/** The owner `read` names, which the call needs. */
+function named(asked: Repository, read: Fields): Owner {
+    const owner = ownerOf(asked, read);
+    if (owner === undefined) {
+        throw new TypeError('the call names no owner');
+    }
+    return owner;
+}
+
+/** `listing`, what it finds written as a page of `pages/…` writes it, each item by `key`. */
+function listedBy<T>(listing: Listing<T>, key: (item: T) => unknown): Flow<unknown> {
+    return writing(listing, (found: Listed<T> | undefined) =>
+        found === undefined ? null : { found: found.items().map(key), whole: found.whole() },
+    );
+}
+
+/** An issue, as the core writes one, with its project beside. */
+function projected(found: Issue): unknown {
+    return { ...(written(found) as Fields), project: found.project() ?? null };
+}
+
+/** An entry, as `tree` writes one, with its size beside. */
+function sized(found: Entry): unknown {
+    return { path: found.path(), sha: found.sha(), kind: found.kind(), size: found.size() ?? null };
+}
+
+/** A file, as `file` writes one, with its etag beside. */
+function tagged(found: File | undefined): unknown {
+    return found === undefined
+        ? null
+        : { ...(written(found) as Fields), etag: found.etag() ?? null };
+}
+
+/** What a read of a file's bytes found. */
+function rawWritten(found: RawRead | undefined): unknown {
+    if (found === undefined) {
+        return null;
+    }
+    return found === 'unchanged'
+        ? found
+        : { base64: base64(found.content()), etag: found.etag() ?? null };
+}
+
+/** The flow the call `name` of this family makes of `value` on `asked`. */
+function flow(asked: Repository, name: string, value: unknown): Flow<unknown> {
+    switch (name) {
+        case 'details':
+            fields(value, []);
+            return details(asked);
+        case 'milestone_by_id':
+            return milestoneById(asked, number(value));
+        case 'group_milestones': {
+            const read = fields(value, [...OWNED, 'which']);
+            return groupMilestones(named(asked, read), whichOf(read['which']));
+        }
+        case 'group_milestone': {
+            const read = fields(value, [...OWNED, 'id']);
+            return groupMilestone(named(asked, read), number(read['id']));
+        }
+        case 'group_milestones_relisted': {
+            const read = fields(value, [...OWNED, 'validators']);
+            const validators = list(read['validators']).map((one) => {
+                const { etag, last_modified } = fields(one, ['etag', 'last_modified']);
+                return new Validators(nullable(etag), nullable(last_modified));
+            });
+            const listing = groupMilestones(named(asked, read), 'all');
+            return relisted(listing.relisted(validators), (one: Milestone) => one.number());
+        }
+        case 'issue_counts': {
+            const read = fields(value, ['title', ...OWNED]);
+            return issueCounts(ownerOf(asked, read) ?? asked, nullable(read['title']) ?? '');
+        }
+        case 'group_issues': {
+            const read = fields(value, [...OWNED, 'which']);
+            return listedBy(groupIssues(named(asked, read), whichOf(read['which'])), projected);
+        }
+        case 'in_milestone':
+            return issuesIn(asked, fields(value, ['which', 'milestone']));
+        case 'owner_alerts': {
+            const read = fields(value, [...OWNED, 'tool', 'which']);
+            const said = nullable(read['tool']);
+            const tool = ALERT_TOOLS.find((one) => one === said);
+            if (said !== undefined && tool === undefined) {
+                throw new TypeError(`no such tool: ${said}`);
+            }
+            return ownerAlerts(named(asked, read), tool, whichOf(read['which']));
+        }
+        case 'images':
+            fields(value, []);
+            return images(asked);
+        case 'image_tags':
+            return imageTags(asked, number(value));
+        case 'image_tag': {
+            const read = fields(value, ['image', 'name']);
+            return imageTag(asked, number(read['image']), text(read['name']));
+        }
+        case 'directory': {
+            const read = fields(value, ['reference', 'path']);
+            const listing = directory(
+                asked,
+                nullable(read['reference']) ?? '',
+                nullable(read['path']),
+            );
+            return listedBy(listing, sized);
+        }
+        case 'raw': {
+            const read = fields(value, ['path', 'reference', 'etag']);
+            const reading = raw(asked, nullable(read['path']) ?? '', nullable(read['reference']));
+            const etag = nullable(read['etag']);
+            return writing(etag === undefined ? reading : reading.conditional(etag), rawWritten);
+        }
+        case 'file_at': {
+            const read = fields(value, ['path', 'reference']);
+            const reading = fileAt(
+                asked,
+                nullable(read['path']) ?? '',
+                nullable(read['reference']),
+            );
+            return writing(reading, tagged);
+        }
+        default:
+            throw new TypeError('the family names no such call');
+    }
+}
+
+/**
+ * The issues in the milestone whose answer `read` gives, as the forge answers one read by its id,
+ * which `which` names.
+ */
+function issuesIn(asked: Repository, read: Fields): Flow<unknown> {
+    const milestone = Milestone.read(asked.forge(), root(text(read['milestone'])));
+    const listing = inMilestone(asked.issues(whichOf(read['which'])), milestone);
+    return listedBy(listing, projected);
+}
+
+/** What this family's calls found, as a vector writes it, or nothing where it is none of theirs. */
+function familyWritten(found: unknown): unknown {
+    if (found instanceof Details) {
+        return detailsWritten(found);
+    }
+    if (found instanceof IssueCounts) {
+        return { open: found.open(), closed: found.closed(), all: found.all() };
+    }
+    if (found instanceof Image) {
+        return {
+            id: found.id(),
+            name: found.name(),
+            path: found.path(),
+            location: found.location(),
+            tags: found.tags() ?? null,
+            created: time(found.created()),
+        };
+    }
+    if (found instanceof ImageTag) {
+        return {
+            name: found.name(),
+            path: found.path(),
+            location: found.location(),
+            digest: found.digest() ?? null,
+            revision: found.revision() ?? null,
+            size: found.size() ?? null,
+            created: time(found.created()),
+        };
+    }
+    return undefined;
+}
+
+/** A repository read whole, as `details` writes it. */
+function detailsWritten(found: Details): unknown {
+    const merge = found.merge();
+    const trains = found.mergeTrains();
+    return {
+        id: found.id(),
+        name: found.name(),
+        path: found.path(),
+        url: found.url(),
+        visibility: found.visibility(),
+        topics: found.topics(),
+        properties: Object.fromEntries(found.properties()),
+        archived: found.archived(),
+        fork: found.fork(),
+        template: found.template(),
+        default_branch: found.defaultBranch() ?? null,
+        owner_kind: found.ownerKind() ?? null,
+        merge: {
+            merge: merge.merge() ?? null,
+            squash: merge.squash() ?? null,
+            rebase: merge.rebase() ?? null,
+            fast_forward: merge.fastForward() ?? null,
+            squash_option: merge.squashOption() ?? null,
+        },
+        merge_trains:
+            trains === undefined
+                ? null
+                : { enabled: trains.enabled(), enforced: trains.enforced() },
+        pipeline_must_succeed: found.pipelineMustSucceed() ?? null,
+    };
+}
+
 /** What this package answers for `input`, by what it does. */
 export const answer: Answer = answerWith({
     calls: contents.calls,
-    flow: () => {
-        throw new TypeError('the family names no call');
-    },
-    written: () => undefined,
+    flow,
+    written: familyWritten,
 });
