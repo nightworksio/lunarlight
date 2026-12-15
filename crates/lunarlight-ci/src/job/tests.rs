@@ -472,7 +472,7 @@ fn a_required_variable_is_its_value_or_an_error_that_names_it() {
     assert_eq!(variables.required("A"), Ok("x"));
     for name in ["B", "C"] {
         let unset = variables.required(name).unwrap_err();
-        assert_eq!(unset.name(), name);
+        assert_eq!((unset.kind(), unset.name()), ("not_set", name));
         assert_eq!(unset.to_string(), format!("{name} is not set"));
     }
 }

@@ -93,6 +93,13 @@ pub struct Unset {
 }
 
 impl Unset {
+    /// Its kind in every language, in `snake_case`: `not_set`, the word
+    /// the crate's other errors say of a variable that is not set.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        "not_set"
+    }
+
     /// The name of the variable.
     #[must_use]
     pub fn name(&self) -> &str {
