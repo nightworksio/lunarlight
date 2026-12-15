@@ -188,7 +188,7 @@ fn a_text_encoding_writes_no_signature() {
 
 #[test]
 fn a_key_of_the_wrong_kind_is_refused() {
-    let private = PrivateKey::from_pkcs8(Secret::new(seed(7))).unwrap();
+    let private = PrivateKey::from_ed25519(&Secret::new(vec![7; 32])).unwrap();
     let outgoing = Outgoing::new(b"", at());
     assert_eq!(
         sign_with(
@@ -484,7 +484,7 @@ impl Signer for Refusing {
 
 #[test]
 fn a_key_the_signer_refuses_signs_nothing_and_a_shared_key_never_asks_it() {
-    let private = PrivateKey::from_pkcs8(Secret::new(seed(7))).unwrap();
+    let private = PrivateKey::from_ed25519(&Secret::new(vec![7; 32])).unwrap();
     let outgoing = Outgoing::new(b"{}", at());
     let refused = sign(
         &Refusing,
@@ -502,16 +502,4 @@ fn a_key_the_signer_refuses_signs_nothing_and_a_shared_key_never_asks_it() {
         &outgoing,
     );
     assert!(answered(shared).unwrap().is_ok());
-}
-
-/// The PKCS#8 of RFC 8410 of the Ed25519 key whose seed is 32 times
-/// `byte`.
-fn seed(byte: u8) -> Vec<u8> {
-    [
-        0x30, 0x2e, 0x02, 0x01, 0x00, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x04, 0x22, 0x04,
-        0x20,
-    ]
-    .into_iter()
-    .chain([byte; 32])
-    .collect()
 }

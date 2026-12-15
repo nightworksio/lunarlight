@@ -349,11 +349,9 @@ mod runner {
             answered(lunarlight_webhook::sign(&signer, scheme, key, outgoing)).unwrap()
         }
 
-        /// RFC 8032's first key, as PKCS#8.
+        /// RFC 8032's first key, made from its seed.
         fn private() -> PrivateKey {
-            let mut der = unhex("302e020100300506032b657004220420").unwrap();
-            der.extend(unhex(SEED).unwrap());
-            PrivateKey::from_pkcs8(Secret::new(der)).unwrap()
+            PrivateKey::from_ed25519(&Secret::new(unhex(SEED).unwrap())).unwrap()
         }
 
         /// The time a delivery's headers carry, as Unix seconds or, where
