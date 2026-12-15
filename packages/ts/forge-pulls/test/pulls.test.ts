@@ -16,6 +16,8 @@ import {
     Merge,
     Merged,
     approve,
+    graphqlTakes,
+    inMergeQueue,
     merge,
     updateBranch,
     labelEvents,
@@ -163,5 +165,47 @@ describe('a merge and an update', () => {
             body: '',
         });
         expect((refused as ForgeError).kind).toBe('answered');
+    });
+});
+
+describe("a question of GitHub's GraphQL API", () => {
+    const repository = Api.github().repository('acme/app');
+
+    test.each([
+        [{ data: { repository: null } }, undefined],
+        [{ data: { repository: { pullRequest: null } } }, undefined],
+        [{ data: { repository: { pullRequest: { isInMergeQueue: true } } } }, true],
+    ])('reads whether a pull request waits from %j', (body, waits) => {
+        expect(found(inMergeQueue(repository, 5), answered(body))).toBe(waits);
+    });
+
+    test('is refused as the forge refuses it, whatever its body says, or one too long', () => {
+        const body = { errors: [{ type: 'NOT_FOUND' }] };
+        const refused = found(inMergeQueue(repository, 5), answered(body, 500));
+        expect((refused as ForgeError).kind).toBe('answered');
+        const empty = found(inMergeQueue(repository, 5), { status: 200, headers: [], body: null });
+        expect((empty as ForgeError).kind).toBe('too_long');
+    });
+
+    test('reads errors that are no list of types as declined', () => {
+        const body = { data: null, errors: [{ type: 'NOT_FOUND' }, 'gone'] };
+        const refused = found(graphqlTakes(Api.github(), 'x'), answered(body));
+        expect((refused as ForgeError).kind).toBe('declined');
+    });
+
+    test.each([
+        [{ data: { __type: null } }, false],
+        [{ data: { __type: { fields: null } } }, false],
+    ])('takes no mutation where the schema says %j', (body, taken) => {
+        expect(found(graphqlTakes(Api.gitlab(), 'x'), answered(body))).toBe(taken);
+    });
+
+    test('is run by any client', async () => {
+        const body = JSON.stringify({ data: { __type: { fields: [{ name: 'x' }] } } });
+        await expect(
+            graphqlTakes(Api.github(), 'x').run(() =>
+                Promise.resolve({ status: 200, headers: [], body }),
+            ),
+        ).resolves.toBe(true);
     });
 });

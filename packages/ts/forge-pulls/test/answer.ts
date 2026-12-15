@@ -2,10 +2,19 @@
 // the core's runner: the shapes are written at the head of `crates/lunarlight-forge/tests/vectors.rs`,
 // and each call's in `crates/lunarlight-forge/tests/vectors/pulls.rs`.
 
-import { type Flow, On, type PullRequest, type Repository } from '@nightworksio/lunarlight-forge';
+import {
+    type Flow,
+    type Listed,
+    On,
+    type PullRequest,
+    type QueueEntry,
+    type Repository,
+} from '@nightworksio/lunarlight-forge';
 
 import { answerWith } from '../../forge/test/answer.ts';
+import { counted } from '../../forge/test/extra/core.ts';
 import { time, whichOf } from '../../forge/test/item.ts';
+import { restWritten } from '../../forge/test/rest.ts';
 import { type Answer, fields, number, text } from '../../tools/vectors.ts';
 import {
     Approval,
@@ -20,9 +29,13 @@ import {
     PushRecord,
     Review,
     approve,
+    car,
     comments,
+    graphqlTakes,
+    inMergeQueue,
     labelEvents,
     merge,
+    mergeTrains,
     pullDetailed,
     pullsInto,
     pushes,
@@ -98,6 +111,40 @@ function on(value: unknown): On {
     return issue === undefined ? On.pull(number(pull)) : On.issue(number(issue));
 }
 
+/** What a flow found, written as this family's vectors write it, which the runner hands back. */
+class Written {
+    readonly write: () => unknown;
+
+    constructor(write: () => unknown) {
+        this.write = write;
+    }
+}
+
+/** `flow`, what it finds written by `write`. */
+function writing<F>(flow: Flow<F>, write: (found: F) => unknown): Flow<unknown> {
+    return {
+        start: () => flow.start(),
+        answer: (response) => {
+            const step = flow.answer(response);
+            return step.act === 'done'
+                ? { act: 'done', found: new Written(() => write(step.found)) }
+                : step;
+        },
+    };
+}
+
+/** A listing, what it finds written `{ "found", "whole" }`, each item by `key`. */
+function listing<T>(flow: Flow<Listed<T> | undefined>, key: (item: T) => unknown): Flow<unknown> {
+    return writing(flow, (found) =>
+        found === undefined ? null : { found: found.items().map(key), whole: found.whole() },
+    );
+}
+
+/** An entry of a merge queue, written as the core writes one, with its branch beside. */
+function entry(found: QueueEntry): unknown {
+    return { ...(restWritten(found) as object), branch: found.branch() ?? null };
+}
+
 /** What a `merge` call may hold. */
 const MERGING = ['number', 'method', 'head', 'title', 'message'];
 
@@ -148,6 +195,27 @@ function flow(asked: Repository, name: string, value: unknown): Flow<unknown> {
             }
             return updateBranch(asked, number(pull), way, text(head));
         }
+        case 'enqueue_with_node': {
+            const { number: pull, head, node } = fields(value, ['number', 'head', 'node']);
+            return asked.enqueue(number(pull), text(head)).withNode(text(node));
+        }
+        case 'dequeue_with_node': {
+            const { number: pull, node } = fields(value, ['number', 'node']);
+            return asked.dequeue(number(pull)).withNode(text(node));
+        }
+        case 'merge_trains':
+            fields(value, []);
+            return listing(mergeTrains(asked), entry);
+        case 'car':
+            return writing(car(asked, number(value)), (found) =>
+                found === undefined ? null : entry(found),
+            );
+        case 'counted_queue':
+            return counted(asked.queue(text(value)), entry);
+        case 'in_merge_queue':
+            return writing(inMergeQueue(asked, number(value)), (found) => found ?? null);
+        case 'graphql_takes':
+            return writing(graphqlTakes(asked.api(), text(value)), (found) => found ?? null);
         default:
             throw new TypeError('the family names no such call');
     }
@@ -155,6 +223,9 @@ function flow(asked: Repository, name: string, value: unknown): Flow<unknown> {
 
 /** What a flow of this family found, as its vectors write it, or nothing where it is none of its. */
 function written(found: unknown): unknown {
+    if (found instanceof Written) {
+        return found.write();
+    }
     if (found instanceof Detailed) {
         return detailed(found);
     }

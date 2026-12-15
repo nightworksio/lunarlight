@@ -36,6 +36,13 @@ export const pulls: Family = {
         'approve',
         'merge',
         'update_branch',
+        'enqueue_with_node',
+        'dequeue_with_node',
+        'merge_trains',
+        'car',
+        'counted_queue',
+        'in_merge_queue',
+        'graphql_takes',
     ],
     done: false,
 };
