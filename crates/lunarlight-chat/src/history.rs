@@ -475,11 +475,22 @@ impl Target {
         if account.vendor != vendor {
             return Err(Error::of(Kind::BadId, vendor));
         }
-        match (&self.way, vendor) {
-            (Way::Api { .. }, Vendor::Slack | Vendor::Discord | Vendor::Matrix)
-            | (Way::Server { .. }, Vendor::Mastodon) => Ok(()),
-            _ => Err(Error::of(Kind::Unsupported, vendor)),
+        if !self.reads_back() {
+            return Err(Error::of(Kind::Unsupported, vendor));
         }
+        Ok(())
+    }
+
+    /// Whether the target reads its messages back: Slack's Web API, a
+    /// Discord bot, a Matrix room and a Mastodon account do.
+    pub(crate) const fn reads_back(&self) -> bool {
+        matches!(
+            (&self.way, self.vendor),
+            (
+                Way::Api { .. },
+                Vendor::Slack | Vendor::Discord | Vendor::Matrix
+            ) | (Way::Server { .. }, Vendor::Mastodon)
+        )
     }
 
     /// What `response`, an answer this target asked to read back, holds,

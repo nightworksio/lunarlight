@@ -1,0 +1,24 @@
+{
+  "component": "chat",
+  "case": "call/slack/message-request",
+  "input": {
+    "call": "message",
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123456789"
+    },
+    "message": "1512085950.000216"
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://slack.com/api/conversations.history?channel=C0123456789&latest=1512085950.000216&inclusive=true&limit=1&include_all_metadata=true",
+      "headers": [
+        "Authorization: Bearer xoxb-test-token"
+      ],
+      "body": null,
+      "repeatable": false
+    }
+  }
+}

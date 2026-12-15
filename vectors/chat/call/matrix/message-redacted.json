@@ -1,0 +1,23 @@
+{
+  "component": "chat",
+  "case": "call/matrix/message-redacted",
+  "input": {
+    "call": "message",
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example"
+    },
+    "account": "@bot:matrix.example",
+    "message": "$root:matrix.example",
+    "status": 200,
+    "headers": [],
+    "body": "{\"type\":\"m.room.message\",\"event_id\":\"$root:matrix.example\",\"sender\":\"@bot:matrix.example\",\"content\":{},\"unsigned\":{\"redacted_because\":{\"type\":\"m.room.redaction\"}}}"
+  },
+  "expect": {
+    "ok": {
+      "found": null
+    }
+  }
+}

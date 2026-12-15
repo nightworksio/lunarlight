@@ -1,0 +1,17 @@
+{
+  "component": "chat",
+  "case": "call/teams/message-of-a-bot",
+  "input": {
+    "call": "message",
+    "target": {
+      "vendor": "teams",
+      "base": "https://smba.trafficmanager.net/teams/",
+      "token": "test-token",
+      "place": "19:abc@thread.tacv2"
+    },
+    "message": "1:abc"
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

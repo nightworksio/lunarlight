@@ -1,0 +1,22 @@
+{
+  "component": "chat",
+  "case": "call/slack/message-gone",
+  "input": {
+    "call": "message",
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123456789"
+    },
+    "account": "B0123ABCD",
+    "message": "1512085950.000216",
+    "status": 200,
+    "headers": [],
+    "body": "{\"ok\":true,\"messages\":[{\"type\":\"message\",\"user\":\"U0123ABCD\",\"bot_id\":\"B0123ABCD\",\"text\":\"Release 1\",\"ts\":\"1512085940.000100\"}],\"has_more\":true}"
+  },
+  "expect": {
+    "ok": {
+      "found": null
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "chat",
+  "case": "call/slack/message-of-a-webhook",
+  "input": {
+    "call": "message",
+    "target": {
+      "vendor": "slack",
+      "webhook": "https://hooks.slack.com/services/T000/B000/XXXX"
+    },
+    "message": "1512085950.000216"
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

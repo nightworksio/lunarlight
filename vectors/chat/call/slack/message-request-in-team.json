@@ -1,0 +1,25 @@
+{
+  "component": "chat",
+  "case": "call/slack/message-request-in-team",
+  "input": {
+    "call": "message",
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123456789",
+      "team": "T0123ABCD"
+    },
+    "message": "1512085950.000216"
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://slack.com/api/conversations.history?channel=C0123456789&latest=1512085950.000216&inclusive=true&limit=1&include_all_metadata=true&team_id=T0123ABCD",
+      "headers": [
+        "Authorization: Bearer xoxb-test-token"
+      ],
+      "body": null,
+      "repeatable": false
+    }
+  }
+}

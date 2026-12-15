@@ -1,0 +1,22 @@
+{
+  "component": "chat",
+  "case": "call/slack/message-none-before",
+  "input": {
+    "call": "message",
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123456789"
+    },
+    "account": "B0123ABCD",
+    "message": "1512085950.000216",
+    "status": 200,
+    "headers": [],
+    "body": "{\"ok\":true,\"messages\":[],\"has_more\":false}"
+  },
+  "expect": {
+    "ok": {
+      "found": null
+    }
+  }
+}

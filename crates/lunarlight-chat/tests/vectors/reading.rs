@@ -13,6 +13,12 @@
 //!   the vendor gave the message, and `expect` the request for its link;
 //!   or `{ "call", "target", "status", "headers", "body" }`, its answer,
 //!   and `expect` `{ "ok": { "permalink" } }`.
+//! - `message`: `input` is `{ "call", "target", "message" }`, with
+//!   `thread`, the Discord thread the message is in, where it is in one,
+//!   and `expect` the request that reads it back; or `{ "call", "target",
+//!   "account", "message", "status", "headers", "body" }`, its answer,
+//!   and `expect` `{ "ok": { "found" } }`, the message as a `history/`
+//!   case finds one, or `null` where it is gone or another's.
 
 use lunarlight_chat::{Account, Cursor, Error, Found, Page, Pins, Posted, Vendor};
 use serde::Deserialize;
@@ -142,11 +148,59 @@ fn permalink(input: &Json) -> Result<Json, Error> {
     Ok(json!({ "permalink": link }))
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Looking {
+    #[serde(rename = "call")]
+    _call: String,
+    target: Aimed,
+    account: Option<String>,
+    message: String,
+    thread: Option<String>,
+    status: Option<u16>,
+    #[serde(default)]
+    headers: Vec<(String, String)>,
+    body: Option<String>,
+}
+
+/// The message `id` of `vendor`, in the Discord thread `thread` where one
+/// is named.
+fn kept(vendor: Vendor, id: &str, thread: Option<&str>) -> Result<Posted, Error> {
+    match thread {
+        Some(thread) => Posted::kept_in_thread(vendor, id, thread),
+        None => Posted::kept(vendor, id),
+    }
+}
+
+/// A `message` call's answer.
+fn message(input: &Json) -> Result<Json, Error> {
+    let input = Looking::deserialize(input).unwrap();
+    let target = target(input.target)?;
+    let posted = kept(target.vendor(), &input.message, input.thread.as_deref())?;
+    let Some(status) = input.status else {
+        return Ok(written(&target.message(&posted)?));
+    };
+    let account = Account::kept(
+        target.vendor(),
+        input
+            .account
+            .as_deref()
+            .expect("a message read names its account"),
+    )?;
+    let read = target.read_message(
+        &account,
+        &posted,
+        &response(status, input.headers, input.body),
+    )?;
+    Ok(json!({ "found": read.as_ref().map(found) }))
+}
+
 /// The answer to the call `name` asked with `input`, where it is one this
 /// module answers.
 pub(crate) fn call(name: &str, input: &Json) -> Option<Json> {
     match name {
         "permalink" => Some(outcome(permalink(input))),
+        "message" => Some(outcome(message(input))),
         _ => None,
     }
 }

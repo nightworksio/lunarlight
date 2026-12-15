@@ -1,0 +1,23 @@
+{
+  "component": "chat",
+  "case": "call/matrix/message-gone",
+  "input": {
+    "call": "message",
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example"
+    },
+    "account": "@bot:matrix.example",
+    "message": "$root:matrix.example",
+    "status": 404,
+    "headers": [],
+    "body": "{\"errcode\":\"M_NOT_FOUND\",\"error\":\"Event not found.\"}"
+  },
+  "expect": {
+    "ok": {
+      "found": null
+    }
+  }
+}

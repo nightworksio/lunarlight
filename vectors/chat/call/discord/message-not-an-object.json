@@ -1,0 +1,22 @@
+{
+  "component": "chat",
+  "case": "call/discord/message-not-an-object",
+  "input": {
+    "call": "message",
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177531",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)"
+    },
+    "account": "80351110224678912",
+    "message": "1566200000000000021",
+    "status": 200,
+    "headers": [],
+    "body": "[{\"id\":\"1566200000000000021\"}]"
+  },
+  "expect": {
+    "error": "refused",
+    "status": 200
+  }
+}

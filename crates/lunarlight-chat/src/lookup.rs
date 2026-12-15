@@ -1,17 +1,34 @@
-//! One message posted, looked up by its id: where it can be read.
+//! One message posted, looked up by its id: where it can be read, and
+//! the message itself, read back as a page of history finds it.
 //!
 //! Slack answers a message posted with its timestamp alone, and a link to
 //! the message is asked of it apart, so that an application that tells
-//! someone where to read a post links to the message itself.
+//! someone where to read a post links to the message itself. An
+//! application that kept a message's id and wants to know whether it is
+//! still there, and what it carries, reads it back by that id, with no
+//! page of history to search.
 
+use lunarlight_http::status::NOT_FOUND;
 use lunarlight_http::{Request, Response};
+use lunarlight_json::Value;
 
 use crate::act::segment;
 use crate::answer::{MOST_ANSWER_BYTES, Posted, member, object};
 use crate::error::{Error, Kind};
+use crate::history::{Account, Found, MOST_PAGE_BYTES, at};
 use crate::post::web;
+use crate::request::room_url;
 use crate::target::{Target, Way};
 use crate::vendor::Vendor;
+
+/// Discord's code of a message that is not there, `10008`, `Unknown
+/// Message`
+/// (<https://discord.com/developers/docs/topics/opcodes-and-status-codes#json-json-error-codes>).
+const DISCORD_UNKNOWN_MESSAGE: &str = "10008";
+/// Matrix's code of an event that is not there, or that the account may
+/// not see
+/// (<https://spec.matrix.org/latest/client-server-api/#get_matrixclientv3roomsroomideventeventid>).
+const MATRIX_NOT_FOUND: &str = "M_NOT_FOUND";
 
 impl Target {
     /// The request for the link to `message`, which this target posted:
@@ -66,6 +83,108 @@ impl Target {
             .ok_or_else(|| {
                 Error::of(Kind::BadId, vendor).answered(response.status, None, None, None)
             })
+    }
+
+    /// The request for `message`, one this target posted, read back by its
+    /// id, at most [`MOST_PAGE_BYTES`] of it: Slack's
+    /// `conversations.history` of the target's channel up to and with the
+    /// message's timestamp, one message long, with its metadata
+    /// (<https://docs.slack.dev/reference/methods/conversations.history/>);
+    /// Discord's message, in the thread the message is in where it is in
+    /// one (<https://discord.com/developers/docs/resources/message#get-channel-message>);
+    /// the Matrix room's event
+    /// (<https://spec.matrix.org/latest/client-server-api/#get_matrixclientv3roomsroomideventeventid>);
+    /// the Mastodon status
+    /// (<https://docs.joinmastodon.org/methods/statuses/#get>).
+    ///
+    /// A reply in a Slack thread is not in its channel's history, and is
+    /// read among its thread's [`replies`](Self::replies).
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Unsupported`] where the target reads no history, as
+    /// [`whoami`](Self::whoami) says; [`Kind::BadId`] where `message` is
+    /// another vendor's or has no id.
+    pub fn message(&self, message: &Posted) -> Result<Request, Error> {
+        if !self.reads_back() {
+            return Err(Error::of(Kind::Unsupported, self.vendor));
+        }
+        let id = self.aimed(message)?;
+        let url = match (&self.way, self.vendor) {
+            (Way::Api { base, place, .. }, Vendor::Slack) => format!(
+                "{base}/conversations.history?channel={}&latest={}&inclusive=true&limit=1&include_all_metadata=true{}",
+                segment(place),
+                segment(id),
+                self.team_query('&'),
+            ),
+            (Way::Api { base, place, .. }, Vendor::Discord) => format!(
+                "{base}/channels/{}/messages/{id}",
+                message.thread().unwrap_or(place)
+            ),
+            (Way::Api { base, place, .. }, Vendor::Matrix) => {
+                format!("{}/event/{}", room_url(base, place), segment(id))
+            }
+            (Way::Server { base, .. }, Vendor::Mastodon) => {
+                format!("{base}/api/v1/statuses/{}", segment(id))
+            }
+            _ => return Err(Error::of(Kind::Unsupported, self.vendor)),
+        };
+        Ok(self.reading(url, MOST_PAGE_BYTES))
+    }
+
+    /// What `response`, the answer to the request
+    /// [`message`](Self::message) wrote for `message`, says: the message,
+    /// as a page of history finds it, where it is there and the account's
+    /// own; nothing where it is gone, redacted, or another's.
+    ///
+    /// A message is gone where Discord answers `404` with `10008`,
+    /// `Unknown Message`
+    /// (<https://discord.com/developers/docs/topics/opcodes-and-status-codes#json-json-error-codes>),
+    /// Matrix `404` with `M_NOT_FOUND`, Mastodon `404`, and where Slack's
+    /// history holds no message of its timestamp.
+    ///
+    /// # Errors
+    ///
+    /// As [`read_history`](Self::read_history); and [`Kind::BadId`] where
+    /// `message` is another vendor's or has no id.
+    pub fn read_message(
+        &self,
+        account: &Account,
+        message: &Posted,
+        response: &Response,
+    ) -> Result<Option<Found>, Error> {
+        self.reading_back(account)?;
+        let id = self.aimed(message)?;
+        if !response.succeeded()
+            && self
+                .refusal(response)
+                .is_some_and(|refused| self.gone(&refused))
+        {
+            return Ok(None);
+        }
+        self.listing(response, |root| {
+            let found = match self.vendor {
+                Vendor::Slack => at(root, "messages")?
+                    .children()
+                    .next()
+                    .and_then(|first| self.found(account, &first)),
+                _ if matches!(root.value(), Value::Object(_)) => self.found(account, root),
+                _ => return None,
+            };
+            Some(found.filter(|found| found.posted().id() == Some(id)))
+        })
+    }
+
+    /// Whether `refused` says the message asked for is not there, as the
+    /// target's vendor says it.
+    fn gone(&self, refused: &Error) -> bool {
+        refused.status() == Some(NOT_FOUND)
+            && match self.vendor {
+                Vendor::Discord => refused.code() == Some(DISCORD_UNKNOWN_MESSAGE),
+                Vendor::Matrix => refused.code() == Some(MATRIX_NOT_FOUND),
+                Vendor::Mastodon => true,
+                Vendor::Slack | Vendor::Teams | Vendor::Ntfy | Vendor::Gotify => false,
+            }
     }
 }
 
