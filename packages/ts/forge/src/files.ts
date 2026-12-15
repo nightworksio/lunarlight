@@ -373,8 +373,14 @@ export class ReadFile implements Flow<File | undefined> {
             return { act: 'done', found: read };
         }
         const [sha, size] = read;
-        if (forge !== 'github' || size > this.#repository.api().readWithin().mostAnswer()) {
+        // Forgejo leaves out what its operator's limit holds back, and no limit of ours held;
+        // GitHub's blob is past the most this reads, which held.
+        if (forge !== 'github') {
             throw new ForgeError('too_long');
+        }
+        const most = this.#repository.api().readWithin().mostAnswer();
+        if (size > most) {
+            throw new ForgeError('too_long', { mostBytes: most });
         }
         this.#blob = [sha, size, etag];
         const asked = this.#repository

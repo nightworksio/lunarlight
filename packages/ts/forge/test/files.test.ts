@@ -19,7 +19,7 @@ import {
 } from '../src/index.ts';
 import { exposedBody } from '@nightworksio/lunarlight-http';
 import { entryKindOf } from '../src/tree.ts';
-import { kindOf } from './thrown.ts';
+import { kindOf, refused } from './thrown.ts';
 
 const SHA = '0123456789abcdef0123456789abcdef01234567';
 
@@ -160,7 +160,8 @@ describe('files on a branch', () => {
                 response(200, `{"type":"file","sha":"s","size":${String(size)},"content":""}`),
             );
         };
-        expect(kindOf(() => read(11))).toBe('too_long');
+        const tooLong = refused(() => read(11));
+        expect([tooLong.kind, tooLong.mostBytes]).toEqual(['too_long', 10]);
         expect(
             sent(read(10))
                 .headers.find(([name]) => name === 'Accept')?.[1]
