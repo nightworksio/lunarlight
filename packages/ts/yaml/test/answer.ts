@@ -4,6 +4,7 @@
 import { type Fields, fields, text } from '../../tools/vectors.ts';
 import {
     Limits,
+    type MergeKeys,
     type Node,
     Options,
     put,
@@ -29,7 +30,8 @@ export function answer(input: Fields): unknown {
         path,
         value: given,
         tags,
-    } = fields(input, ['kind', 'how', 'text', 'limits', 'path', 'value', 'tags']);
+        merge_keys: mergeKeys,
+    } = fields(input, ['kind', 'how', 'text', 'limits', 'path', 'value', 'tags', 'merge_keys']);
     const bounds = (limits === undefined ? {} : fields(limits, ['bytes', 'depth', 'values'])) as {
         readonly bytes?: number;
         readonly depth?: number;
@@ -46,6 +48,7 @@ export function answer(input: Fields): unknown {
         limits: within,
         ...(bounds.values === undefined ? {} : { values: bounds.values }),
         tags: tags === true,
+        ...(mergeKeys === undefined ? {} : { mergeKeys: text(mergeKeys) as MergeKeys }),
     });
     const yaml = text(written);
     switch (kind) {

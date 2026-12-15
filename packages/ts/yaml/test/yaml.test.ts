@@ -8,6 +8,8 @@ import {
     Key,
     Limits,
     Mapping,
+    MERGE_KEYS,
+    type MergeKeys,
     type Node,
     Options,
     read,
@@ -270,6 +272,32 @@ describe('the options', () => {
         expect(() => new Limits().bytes(-1)).toThrow(RangeError);
         expect(() => new Limits().depth(1.5)).toThrow('a limit is a count, not 1.5');
         expect(() => readAll('a', new Options({ values: Number.NaN }))).toThrow(RangeError);
+    });
+
+    test('refuse a merge key unless they read it plainly, as the key it is written as', () => {
+        expect(MERGE_KEYS).toEqual(['refused', 'plain']);
+        expect([new Options().mergeKeys(), new Options({ tags: true }).mergeKeys()]).toEqual([
+            'refused',
+            'refused',
+        ]);
+        const plain = new Options({ mergeKeys: 'plain', tags: true });
+        expect([plain.mergeKeys(), plain.tags(), plain.values()]).toEqual(['plain', true, VALUES]);
+        const text = 'a: &a {x: 1}\nb:\n  <<: *a\n  x: 2\n';
+        const refused = refusal(text);
+        expect([refused.kind, refused.at, refused.line]).toEqual(['merge_key', 18, 3]);
+        expect(refusal(text, new Options({ mergeKeys: 'refused' })).kind).toBe('merge_key');
+        const b = read(text, plain).root().get('b');
+        expect(b?.get('<<')?.get('x')?.asInteger()).toBe(1n);
+        expect(b?.get('x')?.asInteger()).toBe(2n);
+        const twice = refusal("'<<': 1\n<<: 2\n", plain);
+        expect([twice.kind, twice.at, twice.line]).toEqual(['duplicate_key', 8, 2]);
+    });
+
+    test('refuse a way of reading merge keys that is none', () => {
+        expect(() => new Options({ mergeKeys: 'merged' as MergeKeys })).toThrow(
+            '`mergeKeys` is `refused` or `plain`',
+        );
+        expect(() => new Options({ mergeKeys: 'Plain' as MergeKeys })).toThrow(RangeError);
     });
 });
 

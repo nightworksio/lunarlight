@@ -9,7 +9,7 @@
  *   {@link Mapping}. Text is written in a {@link Style}, and {@link Node.textAt} finds where its
  *   own text starts, past its anchor and its tag.
  * - {@link Options} hold the bounds: the {@link Limits} on the bytes and the depth, and the number
- *   of values.
+ *   of values; and whether a tag is taken, and what a plain `<<` key is, as {@link MergeKeys} says.
  * - {@link set} writes a scalar at a path with every other byte of the text as it was, comments and
  *   blank lines among them, and {@link put} adds the keys on the way that a block mapping does not
  *   have.
@@ -29,4 +29,14 @@ export {
     type Value,
 } from './document.ts';
 export { type Reason, YamlError } from './error.ts';
-export { BYTES, DEPTH, Limits, Options, read, readAll, VALUES } from './read.ts';
+export {
+    BYTES,
+    DEPTH,
+    Limits,
+    MERGE_KEYS,
+    type MergeKeys,
+    Options,
+    read,
+    readAll,
+    VALUES,
+} from './read.ts';

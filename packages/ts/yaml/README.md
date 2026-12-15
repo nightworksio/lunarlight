@@ -50,6 +50,11 @@ try {
   followed, so `!!int 5` is the text `5`, and a tag on a sequence or a
   mapping is refused still. A value set over a tagged scalar takes the place
   of its tag, since the tag would make the new value say something else.
+- A merge key, `<<` written plainly, is refused, but with
+  `new Options({ mergeKeys: 'plain' })` it is the key `<<` it is written as,
+  as a reader of YAML 1.2's core schema alone reads it and GitHub reads a
+  workflow. Nothing is merged, and a key twice is refused still. `MERGE_KEYS`
+  names the ways, `refused` and `plain`, as the Rust crate's `MergeKeys` does.
 - A `YamlError` names its reason, `kind`, by the word every language uses:
   `syntax`, `empty`, `documents`, `tag`, `merge_key`, `key`,
   `duplicate_key`, `alias` or `overflow`, and `too_large`, `too_deep`,

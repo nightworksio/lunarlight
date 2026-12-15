@@ -47,8 +47,22 @@ export class Limits extends BytesLimits {
 }
 
 /**
- * What a text is read within: its {@link Limits}, how many values, and whether a tagged scalar is
- * read.
+ * What a plain `<<` key is: `refused`, as `merge_key`, or `plain`, the key `<<` it is written as.
+ *
+ * In YAML 1.1 a key `<<` merges the members of the mappings its value names into the mapping it is
+ * a key of. The core schema of YAML 1.2 has no such type, so to a reader of it alone `<<` is a key
+ * like any other, as it is to GitHub's reader of workflows. Nothing here merges: the readers that
+ * do disagree on what a merge says. Written in quotes, `"<<"` is the key `<<` whichever is set,
+ * and with `plain` a key twice is refused still.
+ */
+export type MergeKeys = 'refused' | 'plain';
+
+/** Every way a plain `<<` key is read, the default first, by the names the Rust crate gives them. */
+export const MERGE_KEYS: readonly MergeKeys[] = Object.freeze(['refused', 'plain']);
+
+/**
+ * What a text is read within: its {@link Limits}, how many values, whether a tagged scalar is read,
+ * and what a plain `<<` key is.
  *
  * The values are every scalar, sequence, mapping and key, each alias counted as the value it
  * names. By default the default limits and a hundred thousand values. The count is held to be one
@@ -58,6 +72,7 @@ export class Options {
     readonly #limits: Limits;
     readonly #values: number;
     readonly #tags: boolean;
+    readonly #mergeKeys: MergeKeys;
 
     /**
      * Options of `given`, each left out its default. `tags` says whether a tagged scalar is read,
@@ -65,15 +80,27 @@ export class Options {
      * program reads, as `password: !secret db_password` does; with tags taken such a scalar is read
      * as text, kept with its tag as written, which {@link Node.tag} answers. A tag is not followed,
      * so `!!int 5` is the text `5`, and a tag on a sequence or a mapping is refused still.
+     * `mergeKeys` says what a plain `<<` key is, as {@link MergeKeys} says, `refused` by default.
      *
-     * @throws {RangeError} where `values` is no count: a whole number, and not negative
+     * @throws {RangeError} where `values` is no count: a whole number, and not negative; or where
+     * `mergeKeys` is none of {@link MERGE_KEYS}
      */
     constructor(
-        given: { readonly limits?: Limits; readonly values?: number; readonly tags?: boolean } = {},
+        given: {
+            readonly limits?: Limits;
+            readonly values?: number;
+            readonly tags?: boolean;
+            readonly mergeKeys?: MergeKeys;
+        } = {},
     ) {
         this.#limits = given.limits ?? new Limits();
         [this.#values] = counts(given.values ?? VALUES);
         this.#tags = given.tags === true;
+        const mergeKeys = given.mergeKeys ?? 'refused';
+        if (!MERGE_KEYS.includes(mergeKeys)) {
+            throw new RangeError('`mergeKeys` is `refused` or `plain`');
+        }
+        this.#mergeKeys = mergeKeys;
     }
 
     /** The bytes and the depth read. */
@@ -90,6 +117,11 @@ export class Options {
     tags(): boolean {
         return this.#tags;
     }
+
+    /** What a plain `<<` key is. */
+    mergeKeys(): MergeKeys {
+        return this.#mergeKeys;
+    }
 }
 
 /**
@@ -97,8 +129,9 @@ export class Options {
  *
  * @throws {YamlError} `too_large` for a text longer in UTF-8 than the options allow, before any
  * of its characters is looked at; `syntax` for a text that is not YAML, `empty` for one that holds no document and
- * `documents` at the second document of one that holds more; `tag`, `merge_key`, `key`,
- * `duplicate_key`, `alias` and `overflow` at the first value or key the reader does not take;
+ * `documents` at the second document of one that holds more; `tag`, `merge_key` where the options
+ * refuse a merge key, `key`, `duplicate_key`, `alias` and `overflow` at the first value or key the
+ * reader does not take;
  * `too_many`, `too_long` and `too_deep` at the first value that passes a bound, each alias counted
  * as the value it names
  */
@@ -241,6 +274,7 @@ class Reading {
     readonly #depth: number;
     readonly #values: number;
     readonly #tags: boolean;
+    readonly #mergeKeys: MergeKeys;
     #spent: Spread = NOTHING;
     #document = new Building();
 
@@ -250,6 +284,7 @@ class Reading {
         this.#depth = limits.mostDepth();
         this.#values = options.values();
         this.#tags = options.tags();
+        this.#mergeKeys = options.mergeKeys();
         // A text is read as its UTF-8, where an unpaired surrogate is U+FFFD, and is held to the
         // bound before any of its characters is looked at. Each UTF-16 code unit is at least one
         // byte, so no more than one unit past the bound is encoded: a text with more is too large
@@ -413,7 +448,10 @@ class Reading {
         return deepest > this.#depth ? 'too_deep' : undefined;
     }
 
-    /** A scalar that is a key of `last`: the text it says, however it is written. */
+    /**
+     * A scalar that is a key of `last`: the text it says, however it is written, but for a plain
+     * `<<` that the options refuse.
+     */
     #key(
         last: Open,
         text: string,
@@ -422,7 +460,7 @@ class Reading {
         at: number,
         index: number,
     ): Reason | undefined {
-        if (style === 'plain' && text === '<<') {
+        if (style === 'plain' && text === '<<' && this.#mergeKeys === 'refused') {
             return 'merge_key';
         }
         const document = this.#document;
