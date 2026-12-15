@@ -110,7 +110,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // their statuses, CI variables, runs started again, merge queue and security alerts, GitHub's
     // GraphQL mutations and GitLab's query of vulnerabilities written out whole, an owner's
     // packages and activity, and a webhook's issue event, each read as the Rust crate reads it.
-    forge: 30_600,
+    // Raised for a branch made with no history, its first commit through GitHub's Git data API or
+    // in an empty repository through GitLab's and Forgejo's.
+    forge: 31_000,
     // The building blocks the families' packages make their calls of: the readers of an answer,
     // the requests below a repository or an owner, a body written as the Rust crate writes it, a
     // listing's pages, a poll's weighing and a GraphQL connection's pages. Built alone it holds

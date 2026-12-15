@@ -1,6 +1,5 @@
 // A repository on a forge, and the flows that read and write it.
 
-import { longerThan } from '@nightworksio/lunarlight-bytes';
 import type { HttpRequest } from '@nightworksio/lunarlight-http';
 
 import { type Alert, type AlertTool, githubAlerts } from './alert.ts';
@@ -8,14 +7,8 @@ import type { Api, NewIssue, NewPull, NewRelease } from './api.ts';
 import { type Sent, bodyOf } from './body.ts';
 import { Branch, HEADS, fullSha } from './branch.ts';
 import { Check, Checking, Requiring } from './check.ts';
-import {
-    type Change,
-    Committing,
-    MOST_CHANGED,
-    type ReadFile,
-    checkedPath,
-    fileAt,
-} from './files.ts';
+import { type Change, Committing, type ReadFile, checkedChange, fileAt } from './files.ts';
+import { Orphaning } from './orphan.ts';
 import { type Entry, entries } from './tree.ts';
 import { ForgeError } from './error.ts';
 import { type Forge, type Which, sizedBy, stateOf } from './forge.ts';
@@ -46,7 +39,7 @@ import {
     variables,
 } from './variable.ts';
 import { vulnerabilities } from './vulnerabilities.ts';
-import { MOST_NAME, blank, escaped, marked, numbered, queried, segment } from './names.ts';
+import { blank, escaped, marked, numbered, queried, segment } from './names.ts';
 
 /** What a GitLab merge request's title of a draft starts with, which is how one is opened as a draft. */
 const GITLAB_DRAFT = 'Draft: ';
@@ -373,25 +366,30 @@ export class Repository {
      *   {@link MOST_CHANGED} files or one twice
      */
     commitFiles(branch: string, change: Change): Committing {
-        segment(branch);
-        if (change.isEmpty() || blank(change.message())) {
-            throw new ForgeError('empty');
+        return new Committing(this, branch, checkedChange(branch, change));
+    }
+
+    /**
+     * The flow that makes the branch `name` with no history, its first commit `change`, each of
+     * whose files is made where none is: for a caller that keeps what it writes on a branch of its
+     * own, apart from the repository's files and workflows.
+     *
+     * GitHub makes it through its Git data API: a blob of each file, a tree of them alone, a commit
+     * with no parent, and the branch made at it, which GitHub refuses where it is there, so of two
+     * flows that make one branch one alone makes it. GitLab and Forgejo make a branch with its
+     * first commit only in a repository that holds none, through GitLab's commits API and
+     * Forgejo's contents API, and the repository is read first to know it holds none; in one that
+     * holds a commit, neither API makes a branch with no history.
+     *
+     * @throws {ForgeError} as {@link Repository.commitFiles} does, and `conflict` where the change
+     *   replaces or removes a file, which a branch with no history holds none of
+     */
+    createOrphanBranch(name: string, change: Change): Orphaning {
+        checkedChange(name, change);
+        if (change.files().some(({ word }) => word !== 'create')) {
+            throw new ForgeError('conflict');
         }
-        if (change.len() > MOST_CHANGED) {
-            throw new ForgeError('too_many');
-        }
-        const paths = new Set<string>();
-        for (const { path, revision } of change.files()) {
-            if (paths.has(checkedPath(path))) {
-                throw new ForgeError('too_many');
-            }
-            paths.add(path);
-            const named = revision?.asStr();
-            if (named !== undefined && (named === '' || longerThan(named, MOST_NAME))) {
-                throw new ForgeError('bad_name');
-            }
-        }
-        return new Committing(this, branch, change);
+        return new Orphaning(this, name, change);
     }
 
     /**

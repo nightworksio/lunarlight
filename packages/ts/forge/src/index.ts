@@ -37,7 +37,8 @@
  *   expects, as each forge tells by its own statuses, and nothing is written. A blob sha is the
  *   hash of what a file holds, so a file written back as it was has the sha it had: a caller that
  *   must tell each write from every other writes something new into each. A {@link Branch} is
- *   read or made from a commit's full sha, and a tree's {@link Entry}s are listed however deep. A
+ *   read or made from a commit's full sha, or made with no history by
+ *   {@link Repository.createOrphanBranch}, and a tree's {@link Entry}s are listed however deep. A
  *   file's content is sent as a `Secret` body, and no JSON of a file or a change shows it.
  * - {@link Repository.checks} lists a commit's {@link Check}s, GitHub's check runs and then its
  *   statuses, each read into one {@link CheckState} with the forge's own word kept beside it;
@@ -121,6 +122,7 @@ export {
     ReadFile,
     Revision,
 } from './files.ts';
+export { Orphaning } from './orphan.ts';
 export { ENTRY_KINDS, Entry, type EntryKind } from './tree.ts';
 export { type Context, ForgeError, KINDS, type Kind } from './error.ts';
 export {

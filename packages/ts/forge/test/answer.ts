@@ -177,6 +177,7 @@ const CALLS = [
     'comment_on_pull',
     'file',
     'commit_files',
+    'create_orphan_branch',
     'branch',
     'create_branch',
     'tree',
@@ -656,7 +657,9 @@ function flow(asked: Repository, call: unknown, known: Known): Flow<unknown> {
             return asked.file(text(branch), text(path));
         }
         case 'commit_files':
-            return commitFiles(asked, value);
+            return asked.commitFiles(...changing(value));
+        case 'create_orphan_branch':
+            return asked.createOrphanBranch(...changing(value));
         case 'branch':
             return asked.branch(text(value));
         case 'create_branch': {
@@ -705,8 +708,8 @@ function keepComment(asked: Repository, value: unknown): Flow<unknown> {
     return asked.keepComment(on, text(by), text(marker), text(body));
 }
 
-/** The flow that commits the change `value` names. */
-function commitFiles(asked: Repository, value: unknown): Flow<unknown> {
+/** The branch `value` names, and the change it names. */
+function changing(value: unknown): [string, Change] {
     const { branch, message, files } = fields(value, ['branch', 'message', 'files']);
     let change = Change.new(text(message));
     for (const file of list(files)) {
@@ -732,7 +735,7 @@ function commitFiles(asked: Repository, value: unknown): Flow<unknown> {
             throw new TypeError('a file is created, updated or deleted');
         }
     }
-    return asked.commitFiles(text(branch), change);
+    return [text(branch), change];
 }
 
 /** What a flow found, as a vector writes it, an item of the calls `known` as they write it. */

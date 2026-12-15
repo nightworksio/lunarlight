@@ -23,7 +23,7 @@ import { checked, checkedBody, written } from './answer.ts';
 import { type Sent, bodyOf } from './body.ts';
 import { ForgeError } from './error.ts';
 import type { Forge } from './forge.ts';
-import { escaped, queried } from './names.ts';
+import { MOST_NAME, blank, escaped, queried, segment } from './names.ts';
 import {
     lastIn,
     malformed,
@@ -61,8 +61,12 @@ export const GITHUB_RAW = 'application/vnd.github.raw+json';
  */
 export const HEAD = 'HEAD';
 
-/** The mode of a plain file, which a file GitHub's Git data API writes is. */
-const PLAIN = '100644';
+/**
+ * The mode of a plain file, which a file GitHub's Git data API writes is.
+ *
+ * @internal
+ */
+export const PLAIN = '100644';
 
 /**
  * What a write names to replace or remove a file, as its forge compares it: the file's blob sha on
@@ -263,6 +267,38 @@ export class Committed {
  */
 function bytesOf(content: Uint8Array | string): Uint8Array {
     return typeof content === 'string' ? utf8(content) : content.slice();
+}
+
+/**
+ * `change`, where a forge is asked to write it on `branch`.
+ *
+ * @throws {ForgeError} `bad_name` where `branch` names nothing or a revision is empty or longer
+ *   than is read; `bad_path` where a path is not a file's; `empty` where the message is blank or
+ *   the change writes no file; and `too_many` where it writes more than {@link MOST_CHANGED} files
+ *   or one twice
+ *
+ * @internal
+ */
+export function checkedChange(branch: string, change: Change): Change {
+    segment(branch);
+    if (change.isEmpty() || blank(change.message())) {
+        throw new ForgeError('empty');
+    }
+    if (change.len() > MOST_CHANGED) {
+        throw new ForgeError('too_many');
+    }
+    const paths = new Set<string>();
+    for (const { path, revision } of change.files()) {
+        if (paths.has(checkedPath(path))) {
+            throw new ForgeError('too_many');
+        }
+        paths.add(path);
+        const named = revision?.asStr();
+        if (named !== undefined && (named === '' || longerThan(named, MOST_NAME))) {
+            throw new ForgeError('bad_name');
+        }
+    }
+    return change;
 }
 
 /**
@@ -659,13 +695,21 @@ function says(node: Node | undefined, said: string): boolean {
     return node?.kind === 'string' && textIn(node) === said;
 }
 
-/** The sha of the object GitHub answered it made. */
-function shaOf(body: string): string {
+/**
+ * The sha of the object GitHub answered it made.
+ *
+ * @internal
+ */
+export function shaOf(body: string): string {
     return text(members(root(body)), 'sha');
 }
 
-/** The commit `forge` answered it made. */
-function committed(forge: Forge, body: string): Committed {
+/**
+ * The commit `forge` answered it made.
+ *
+ * @internal
+ */
+export function committed(forge: Forge, body: string): Committed {
     if (forge === 'gitlab') {
         return new Committed(text(members(root(body)), 'id'));
     }
@@ -677,8 +721,10 @@ function committed(forge: Forge, body: string): Committed {
  * The one request that writes `change` on `branch`, where the forge takes it whole: GitLab's, a
  * change of several files Forgejo's, and one of a single file GitHub's and Forgejo's. GitHub writes
  * several through its Git data API, and is never asked this of them.
+ *
+ * @internal
  */
-function whole(repository: Repository, branch: string, change: Change): HttpRequest {
+export function whole(repository: Repository, branch: string, change: Change): HttpRequest {
     const message = change.message();
     const files = change.files();
     const forge = repository.forge();
