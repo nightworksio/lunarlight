@@ -39,8 +39,9 @@ const WORDS: Readonly<Record<Exclude<Kind, Measured | 'unknown_form'>, string>> 
  */
 function measured(kind: Measured, length: number, most: number): string {
     const unit = length === 1 ? 'byte' : 'bytes';
+    const are = most === 1 ? 'is' : 'are';
     return kind === 'too_long'
-        ? `the glob is ${String(length)} ${unit} long, and at most ${String(most)} ${most === 1 ? 'is' : 'are'} read`
+        ? `the glob is ${String(length)} ${unit} long, and at most ${String(most)} ${are} read`
         : `a text given a slot is ${String(length)} ${unit} long, and a slot takes at most ${String(most)}`;
 }
 
