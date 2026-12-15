@@ -1,7 +1,10 @@
 //! The targets the tests of several flows post to and read from.
 
+use jiff::Timestamp;
+use lunarlight_gateway::discord::{Dispatch, Effect, Identify, Session, Settings};
 use lunarlight_http::{Method, Request};
 use lunarlight_secret::Secret;
+use lunarlight_testkit::FakeRandom;
 use serde_json::Value as Json;
 
 use crate::{Statuses, Target};
@@ -9,6 +12,25 @@ use crate::{Statuses, Target};
 /// `text`, held as a secret.
 pub(crate) fn secret(text: &str) -> Secret<String> {
     Secret::new(text.to_owned())
+}
+
+/// The dispatch a Gateway session hands over for the event `name` whose
+/// data Discord wrote as `data`: read by a session from a frame of its own
+/// connection, as a [`Dispatch`] can only be made.
+pub(crate) fn dispatched(name: &str, data: &str) -> Dispatch {
+    let mut session = Session::new(
+        secret("hidden"),
+        Identify::new(0),
+        Settings::new(),
+        FakeRandom::of([]),
+    );
+    drop(session.start(Timestamp::UNIX_EPOCH));
+    let frame = format!(r#"{{"op":0,"s":1,"t":"{name}","d":{data}}}"#);
+    let effects = session.received(Timestamp::UNIX_EPOCH, &frame).unwrap();
+    match effects.as_slice() {
+        [Effect::Dispatch(dispatch)] => dispatch.clone(),
+        other => panic!("{other:?} is no dispatch"),
+    }
 }
 
 /// A Slack channel, by a bot's token.

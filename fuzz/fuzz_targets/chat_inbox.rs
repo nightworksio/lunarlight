@@ -12,8 +12,9 @@
 //! or refused for a reason; the answer it is given at once is written for
 //! what was read, and each is shown, with no stop. A delivery vouched for
 //! as another service's is refused as `unvouched`, whatever it says; a
-//! Gateway's dispatch is read as a post is by Discord's inbox alone, and
-//! refused as `unsupported` by every other.
+//! Gateway's dispatch, read by a session from a frame that carries the body
+//! as its data, is read as a post is by Discord's inbox alone, and refused
+//! as `unsupported` by every other.
 //!
 //! A Matrix inbox reads the body as a sync's answer too, as the first
 //! sync's and as a later one's: the first gives no command, and both name
@@ -33,6 +34,7 @@ use libfuzzer_sys::fuzz_target;
 use lunarlight_chat::{Cloud, Cursor, Inbox, Kind, Seen, TEAMS_CHANNEL, Vendor, Vouched};
 use lunarlight_crypto::PrivateKey;
 use lunarlight_crypto_rustcrypto::RustCrypto;
+use lunarlight_gateway::discord::{Dispatch, Effect, Identify, Session, Settings};
 use lunarlight_http::Headers;
 use lunarlight_secret::Secret;
 use lunarlight_testkit::{FakeClock, FakeRandom, answered};
@@ -199,6 +201,7 @@ fuzz_target!(|body: &[u8]| {
         Vouched::Delivery(&made.matrix),
         Vouched::Bot(&made.teams),
     ];
+    let dispatch = dispatched(body);
     for (at, inbox) in inboxes(&made.app).iter().enumerate() {
         let own = vouched[at];
         match inbox.read(own, body) {
@@ -219,22 +222,49 @@ fuzz_target!(|body: &[u8]| {
             .map(|_| ())
             .map_err(|error| error.reason());
         assert_eq!(refused, Err(Kind::Unvouched), "{inbox:?}");
-        let gateway = inbox.read_dispatch("INTERACTION_CREATE", body);
-        if inbox.vendor() == Vendor::Discord {
-            let posted = inbox.read(own, body).map_err(|error| error.reason());
-            assert_eq!(
-                gateway
-                    .map(|read| read.len())
-                    .map_err(|error| error.reason()),
-                posted.map(|read| read.len()),
-                "a Gateway's interaction is read as one posted is"
-            );
-        } else {
-            let refused = gateway.map(|_| ()).map_err(|error| error.reason());
-            assert_eq!(refused, Err(Kind::Unsupported), "{inbox:?}");
+        if let Some(dispatch) = &dispatch {
+            let gateway = inbox.read_dispatch(dispatch);
+            if inbox.vendor() == Vendor::Discord {
+                let posted = inbox.read(own, body).map_err(|error| error.reason());
+                assert_eq!(
+                    gateway
+                        .map(|read| read.len())
+                        .map_err(|error| error.reason()),
+                    posted.map(|read| read.len()),
+                    "a Gateway's interaction is read as one posted is"
+                );
+            } else {
+                let refused = gateway.map(|_| ()).map_err(|error| error.reason());
+                assert_eq!(refused, Err(Kind::Unsupported), "{inbox:?}");
+            }
         }
         if inbox.vendor() == Vendor::Matrix {
             synced(inbox, body);
         }
     }
 });
+
+/// The `INTERACTION_CREATE` a Gateway session hands over for a frame that
+/// carries `body` as its data, where the session reads it as one and its
+/// data is the whole of `body`: a [`Dispatch`] is made by a session alone,
+/// and a body that closes the data early says more of the frame than its
+/// data.
+fn dispatched(body: &[u8]) -> Option<Dispatch> {
+    let data = std::str::from_utf8(body).ok()?;
+    let mut session = Session::new(
+        Secret::new(String::from("bot-token")),
+        Identify::new(0),
+        Settings::new(),
+        FakeRandom::of([]),
+    );
+    drop(session.start(Timestamp::UNIX_EPOCH));
+    let frame = format!(r#"{{"op":0,"s":1,"t":"INTERACTION_CREATE","d":{data}}}"#);
+    match session
+        .received(Timestamp::UNIX_EPOCH, &frame)
+        .ok()?
+        .as_slice()
+    {
+        [Effect::Dispatch(dispatch)] if dispatch.data() == data => Some(dispatch.clone()),
+        _ => None,
+    }
+}

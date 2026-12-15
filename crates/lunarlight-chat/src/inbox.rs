@@ -14,6 +14,7 @@
 use jiff::Timestamp;
 use lunarlight_clock::Clock;
 use lunarlight_crypto::{JwkSet, Verifier};
+use lunarlight_gateway::discord::Dispatch;
 use lunarlight_http::Headers;
 use lunarlight_http::base::origin_of;
 use lunarlight_json::{Document, Limits, New, Node, Options, Value, parse_object};
@@ -726,28 +727,30 @@ impl Inbox {
     }
 
     /// What a Discord `INTERACTION_CREATE` asks, which the bot's own
-    /// Gateway session received: `name`, the event's name, and `data`, the
-    /// JSON Discord wrote as its `d`, as `lunarlight-gateway`'s `Dispatch`
-    /// hands them over. The session its token opened vouches for it, so it
-    /// is read with no signature, and only by this call: a body posted to
-    /// an endpoint, which Discord signs, is read by [`read`](Self::read)
-    /// alone, so that no unsigned post is ever taken for a dispatch.
+    /// Gateway session received: `dispatch`, as `lunarlight-gateway`'s
+    /// session handed it over. The session its token opened vouches for
+    /// it, so it is read with no signature. A [`Dispatch`] is made by
+    /// nothing but a session reading a frame of its own connection, so no
+    /// name and data from elsewhere can be passed off as one; and a body
+    /// posted to an endpoint, which Discord signs, is read by
+    /// [`read`](Self::read) alone, so that no unsigned post is ever taken
+    /// for a dispatch.
     ///
     /// # Errors
     ///
     /// [`Kind::Unsupported`] for every service but Discord;
-    /// [`Kind::Unread`] where `name` is not `INTERACTION_CREATE`, or
-    /// `data` is not an interaction of the inbox's application, as
+    /// [`Kind::Unread`] where the dispatch is not an `INTERACTION_CREATE`,
+    /// or its data is not an interaction of the inbox's application, as
     /// [`read`](Self::read) refuses one posted.
-    pub fn read_dispatch(&self, name: &str, data: &[u8]) -> Result<Vec<Interaction>, Error> {
+    pub fn read_dispatch(&self, dispatch: &Dispatch) -> Result<Vec<Interaction>, Error> {
         let vendor = self.vendor();
         let Taking::Discord { application } = &self.taking else {
             return Err(Error::of(Kind::Unsupported, vendor));
         };
-        if name != INTERACTION_CREATE {
+        if dispatch.name() != INTERACTION_CREATE {
             return Err(Error::of(Kind::Unread, vendor));
         }
-        discord::read(application, data)
+        discord::read(application, dispatch.data().as_bytes())
             .map(|read| vec![read])
             .ok_or_else(|| Error::of(Kind::Unread, vendor))
     }

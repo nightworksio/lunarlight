@@ -186,22 +186,23 @@ fn a_callback_carries_the_interaction_s_token_in_its_url_alone() {
 fn an_interaction_a_gateway_session_received_is_read_from_its_dispatch_alone() {
     let body = typing().to_string();
     let discord = Inbox::discord(APPLICATION).unwrap();
-    let read = discord
-        .read_dispatch("INTERACTION_CREATE", body.as_bytes())
-        .unwrap();
+    let interaction = crate::testing::dispatched("INTERACTION_CREATE", &body);
+    let read = discord.read_dispatch(&interaction).unwrap();
     assert!(matches!(read.as_slice(), [Interaction::Completing(_)]));
-    let error = discord
-        .read_dispatch("MESSAGE_CREATE", body.as_bytes())
-        .unwrap_err();
+    let message = crate::testing::dispatched("MESSAGE_CREATE", &body);
+    let error = discord.read_dispatch(&message).unwrap_err();
     assert_eq!(error.reason(), Kind::Unread);
+    let other = crate::testing::dispatched("INTERACTION_CREATE", r#"["not", "an", "interaction"]"#);
+    assert_eq!(
+        discord.read_dispatch(&other).unwrap_err().reason(),
+        Kind::Unread
+    );
     for inbox in [
         Inbox::slack(),
         Inbox::matrix("!deploy", "@bot:example.org").unwrap(),
         Inbox::teams("b07f", crate::Cloud::Public).unwrap(),
     ] {
-        let error = inbox
-            .read_dispatch("INTERACTION_CREATE", body.as_bytes())
-            .unwrap_err();
+        let error = inbox.read_dispatch(&interaction).unwrap_err();
         assert_eq!(error.reason(), Kind::Unsupported, "{inbox:?}");
     }
 }

@@ -11,7 +11,9 @@
 //!
 //! A delivery may name `gateway`, `true` where the bot's own Discord
 //! Gateway session received it, and is then read with no signature, as
-//! the data of an `INTERACTION_CREATE` dispatch.
+//! the data of an `INTERACTION_CREATE` dispatch that a session read from a
+//! frame of its connection: the body as it is where it is JSON, and as a
+//! JSON string where it is not.
 //!
 //! A member typing into a Discord option that completes is read as `{
 //! "kind": "completing", "name", "focused", "typed", "place", "user",
@@ -45,9 +47,10 @@ use lunarlight_chat::{
     Callback, Cloud, Completing, Cursor, Error, Inbox, Interaction, Reply, Seen, Vouched,
 };
 use lunarlight_crypto_rustcrypto::RustCrypto;
+use lunarlight_gateway::discord::{Dispatch, Effect, Identify, Session, Settings};
 use lunarlight_http::Headers;
 use lunarlight_secret::Secret;
-use lunarlight_testkit::{FakeClock, answered};
+use lunarlight_testkit::{FakeClock, FakeRandom, answered};
 use lunarlight_webhook::{Key, Keys, openid, verify};
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
@@ -125,6 +128,33 @@ fn seen(name: Option<&str>) -> Seen {
     }
 }
 
+/// The `INTERACTION_CREATE` a Gateway session hands over for `body`, read
+/// from a frame of its own connection, as a [`Dispatch`] can only be made:
+/// `body` as its data where it is JSON, and as a JSON string where it is
+/// not.
+fn dispatched(body: &str) -> Dispatch {
+    let data = match serde_json::from_str::<Json>(body) {
+        Ok(_) => body.to_owned(),
+        Err(_) => Json::from(body).to_string(),
+    };
+    let mut session = Session::new(
+        Secret::new("bot-test-token".to_owned()),
+        Identify::new(0),
+        Settings::new(),
+        FakeRandom::of([]),
+    );
+    drop(session.start(Timestamp::UNIX_EPOCH));
+    let frame = format!(r#"{{"op":0,"s":1,"t":"INTERACTION_CREATE","d":{data}}}"#);
+    match session
+        .received(Timestamp::UNIX_EPOCH, &frame)
+        .unwrap()
+        .as_slice()
+    {
+        [Effect::Dispatch(dispatch)] => dispatch.clone(),
+        other => panic!("{other:?} is no dispatch"),
+    }
+}
+
 /// The delivery `delivered` carries, checked at its time as
 /// `lunarlight-webhook` checks one and read; or what is expected of it
 /// where it is refused.
@@ -135,7 +165,7 @@ fn received(delivered: &Delivered) -> Result<(Inbox, Vec<Interaction>), Json> {
     let body = delivered.body.as_bytes();
     let verifier = RustCrypto::verifying().taking_rsa_from(openid::FEWEST_RSA_BITS);
     let read = if delivered.gateway {
-        inbox.read_dispatch("INTERACTION_CREATE", body)
+        inbox.read_dispatch(&dispatched(&delivered.body))
     } else if let Some(scheme) = inbox.scheme() {
         let keys: Keys = delivered
             .keys

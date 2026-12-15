@@ -22,6 +22,9 @@ lunarlight-clock.workspace = true
 # The key each message of a thread is sent under, a digest of the post's
 # key and the message's place.
 lunarlight-crypto.workspace = true
+# A Discord interaction the bot's own Gateway session received is read
+# from the session's own `Dispatch`, which nothing else can make.
+lunarlight-gateway.workspace = true
 # Each message as a request, a webhook's URL shown by its origin alone, and
 # each answer; a Slack command's form read, as Slack posts it, and the
 # origin a Teams service is held to.
@@ -52,9 +55,10 @@ unicode-segmentation.workspace = true
 # checks them: Discord's Ed25519 and the Bot Framework's RS256.
 lunarlight-crypto-rustcrypto = { workspace = true, features = ["ed25519", "rsa"] }
 # Every vector answered, and every wrong answer named at once, the tables
-# the twins read, written, and an answer handed in and a header read of what
-# was asked.
-lunarlight-testkit = { workspace = true, features = ["http", "tables", "vectors"] }
+# the twins read, written, an answer handed in and a header read of what
+# was asked, and the draws a Gateway session that reads a dispatch is made
+# with.
+lunarlight-testkit = { workspace = true, features = ["http", "rand", "tables", "vectors"] }
 serde = { workspace = true, features = ["derive", "std"] }
 # The vectors' expectations, and the bodies the tests read back.
 serde_json.workspace = true

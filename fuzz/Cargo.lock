@@ -775,6 +775,7 @@ dependencies = [
  "jiff",
  "lunarlight-clock",
  "lunarlight-crypto",
+ "lunarlight-gateway",
  "lunarlight-http",
  "lunarlight-json",
  "lunarlight-markdown",
