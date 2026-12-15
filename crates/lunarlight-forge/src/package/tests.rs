@@ -1,6 +1,7 @@
 use super::*;
 use crate::api::Api;
-use crate::testing::{asked, first, shown};
+use crate::poll::sealed::Sealed as _;
+use crate::testing::{asked, first, only, shown, split};
 
 const GITHUB_PACKAGE: &str = r#"{
   "id": 197, "name": "app", "package_type": "container", "visibility": "public",
@@ -29,10 +30,7 @@ const FORGEJO_PACKAGE: &str = r#"{
 }"#;
 
 fn listed(forge: Forge, body: &str) -> Package {
-    page(forge, format!("[{body}]").as_bytes())
-        .unwrap()
-        .0
-        .remove(0)
+    only(page(forge, format!("[{body}]").as_bytes()))
 }
 
 #[test]
@@ -106,14 +104,20 @@ fn a_package_is_read_as_each_forge_lists_it() {
 
 #[test]
 fn a_github_package_s_versions_are_read_with_their_tags() {
-    let read = versions(
-        Forge::GitHub,
-        "container/app",
-        format!("[{GITHUB_VERSION}]").as_bytes(),
-    )
-    .unwrap();
-    assert_eq!((read.listed, read.end), (1, End::Paged));
-    let version = &read.items[0];
+    let (read, listed, stamps) = split(
+        versions(
+            Forge::GitHub,
+            "container/app",
+            format!("[{GITHUB_VERSION}]").as_bytes(),
+        )
+        .unwrap(),
+    );
+    assert_eq!(listed, 1);
+    assert_eq!(
+        stamps,
+        [("45".to_owned(), Some("2026-01-01T00:00:00Z".to_owned()))]
+    );
+    let version = &read[0];
     assert_eq!(
         (version.id(), version.name(), version.kind()),
         (45, "app", "container")
@@ -126,15 +130,14 @@ fn a_github_package_s_versions_are_read_with_their_tags() {
         Some("2026-01-02T00:00:00Z")
     );
     let bare = r#"[{"id": 46, "name": "1.0.0"}]"#;
-    let read = versions(Forge::GitHub, "npm/@acme/app", bare.as_bytes()).unwrap();
-    let version = &read.items[0];
+    let version = only(versions(Forge::GitHub, "npm/@acme/app", bare.as_bytes()));
     assert_eq!((version.name(), version.kind()), ("@acme/app", "npm"));
     assert_eq!(version.tags(), [] as [String; 0]);
     let untagged = r#"[{"id": 46, "name": "1.0.0", "metadata": {"package_type": "npm"}}]"#;
-    let read = versions(Forge::GitHub, "npm/app", untagged.as_bytes()).unwrap();
-    assert_eq!(read.items[0].tags(), [] as [String; 0]);
-    let read = versions(Forge::GitHub, "npm", bare.as_bytes()).unwrap();
-    assert_eq!((read.items[0].name(), read.items[0].kind()), ("", "npm"));
+    let version = only(versions(Forge::GitHub, "npm/app", untagged.as_bytes()));
+    assert_eq!(version.tags(), [] as [String; 0]);
+    let version = only(versions(Forge::GitHub, "npm", bare.as_bytes()));
+    assert_eq!((version.name(), version.kind()), ("", "npm"));
     for refused in [
         GITHUB_VERSION.replace("2026-01-01T00:00:00Z", "then"),
         GITHUB_VERSION.replace("2026-01-02T00:00:00Z", "then"),
@@ -259,4 +262,60 @@ fn a_gitlab_project_lists_its_own_packages() {
         gitlab.packages(Some("")).unwrap_err().reason(),
         Kind::BadName
     );
+}
+
+#[test]
+fn a_package_names_its_repository_s_id_and_who_may_see_it() {
+    let package = listed(Forge::GitHub, GITHUB_PACKAGE);
+    assert_eq!(package.repository_id(), Some(1));
+    assert_eq!(package.visibility(), Some(Visibility::Public));
+    let package = listed(
+        Forge::GitLab,
+        &GITLAB_PACKAGE.replace(r#""id": 3,"#, r#""id": 3, "project_id": 77,"#),
+    );
+    assert_eq!(
+        (package.repository_id(), package.visibility()),
+        (Some(77), None)
+    );
+    let package = listed(Forge::Forgejo, FORGEJO_PACKAGE);
+    assert_eq!(
+        (package.repository_id(), package.visibility()),
+        (None, None)
+    );
+    for (said, seen) in [
+        ("limited", Visibility::Internal),
+        ("public", Visibility::Public),
+        ("private", Visibility::Private),
+        ("secret", Visibility::Private),
+    ] {
+        let owned = FORGEJO_PACKAGE
+            .replace(
+                r#""owner": {"login": "acme"}"#,
+                &format!(r#""owner": {{"login": "acme", "visibility": "{said}"}}"#),
+            )
+            .replace(
+                r#""full_name": "acme/app""#,
+                r#""id": 5, "full_name": "acme/app""#,
+            );
+        let package = listed(Forge::Forgejo, &owned);
+        assert_eq!(
+            (package.repository_id(), package.visibility()),
+            (Some(5), Some(seen)),
+            "{said}"
+        );
+    }
+}
+
+#[test]
+fn a_package_is_weighed_by_its_id_and_when_it_was_published() {
+    let body = format!("[{GITLAB_PACKAGE}]");
+    let (packages, listed, stamps) = split(page(Forge::GitLab, body.as_bytes()).unwrap());
+    assert_eq!((packages.len(), listed), (1, 1));
+    assert_eq!(
+        stamps,
+        [("3".to_owned(), Some("2026-01-01T00:00:00Z".to_owned()))]
+    );
+    assert!(Package::by_made(Forge::GitHub));
+    assert!(!Package::by_made(Forge::GitLab));
+    assert!(!Package::by_made(Forge::Forgejo));
 }

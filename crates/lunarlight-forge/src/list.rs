@@ -271,12 +271,6 @@ impl<T> List<T> {
     }
 
     /// The listing whose first page is at `first`, below `api`, each page
-    /// read by `read`, which is handed `below`, what the listing is of.
-    pub(crate) fn of_below(api: &Api, first: String, read: ReadBelow<T>, below: &str) -> Self {
-        Self::at(api, first, Reader::Below(read, below.to_owned()))
-    }
-
-    /// The listing whose first page is at `first`, below `api`, each page
     /// read by `read`, which weighs every item it lists as a poll does and
     /// is handed `below`, what the listing is of.
     pub(crate) fn of_stamped_below(

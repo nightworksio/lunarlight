@@ -1,15 +1,18 @@
 //! The packages a forge's registry holds: an owner's on GitHub and
 //! Forgejo, which name the repository each is linked to, and a project's or
-//! a group's on GitLab.
+//! a group's on GitLab; listed, or read back by a poll.
 
 use jiff::Timestamp;
+use lunarlight_http::Stamped;
 use serde::Deserialize;
 
-use crate::answer::{at_any, json, number};
+use crate::answer::{Counted, at_any, json, number};
 use crate::api::Forge;
 use crate::error::{Error, Kind};
-use crate::list::{End, List, Page};
+use crate::list::{List, Weighed};
+use crate::owned::Visibility;
 use crate::owner::{Owner, OwnerKind};
+use crate::poll::{Pollable, sealed};
 use crate::repository::{Repository, queried, segment};
 
 /// A package, or one version of it, as any of the forges lists it.
@@ -25,6 +28,8 @@ pub struct Package {
     version: Option<String>,
     tags: Vec<String>,
     repository: Option<String>,
+    repository_id: Option<u64>,
+    visibility: Option<Visibility>,
     url: Option<String>,
     created: Option<Timestamp>,
     updated: Option<Timestamp>,
@@ -72,6 +77,23 @@ impl Package {
         self.repository.as_deref()
     }
 
+    /// The id of the repository it is linked to, where the forge names
+    /// one: GitHub's and Forgejo's, and on GitLab its project's, which
+    /// stays the same where the repository is renamed or moved.
+    #[must_use]
+    pub const fn repository_id(&self) -> Option<u64> {
+        self.repository_id
+    }
+
+    /// Who may see it, where the forge says: GitHub's package's own
+    /// visibility, and on Forgejo its owner's, which a package takes, a
+    /// `limited` owner's seen by anyone signed in, as internal. GitLab's is
+    /// its project's, which it does not name.
+    #[must_use]
+    pub const fn visibility(&self) -> Option<Visibility> {
+        self.visibility
+    }
+
     /// Its web page as the forge names it: a URL on GitHub and Forgejo, and
     /// on GitLab its path on the instance's web host, which is all GitLab
     /// names.
@@ -97,7 +119,24 @@ impl Package {
 #[derive(Deserialize)]
 struct Linked {
     full_name: String,
+    id: Option<Counted>,
 }
+
+/// The id of the repository `linked` names, where it names one.
+fn linked_id(linked: Option<&Linked>) -> Option<u64> {
+    linked
+        .and_then(|linked| linked.id.as_ref())
+        .map(|Counted(id)| *id)
+}
+
+/// The owner of a Forgejo package, as Forgejo names who may see it.
+#[derive(Deserialize)]
+struct JoOwner {
+    visibility: Option<String>,
+}
+
+/// What Forgejo calls an owner seen by anyone signed in.
+const LIMITED: &str = "limited";
 
 /// A package, as GitHub lists an owner's.
 #[derive(Deserialize)]
@@ -108,6 +147,7 @@ struct HubPackage {
     package_type: String,
     html_url: Option<String>,
     repository: Option<Linked>,
+    visibility: Option<String>,
     created_at: Option<String>,
     updated_at: Option<String>,
 }
@@ -152,6 +192,7 @@ struct LabPackage {
     name: String,
     version: Option<String>,
     package_type: String,
+    project_id: Option<Counted>,
     project_path: Option<String>,
     created_at: Option<String>,
     #[serde(rename = "_links")]
@@ -169,11 +210,21 @@ struct JoPackage {
     kind: String,
     html_url: Option<String>,
     repository: Option<Linked>,
+    owner: Option<JoOwner>,
     created_at: Option<String>,
 }
 
-/// The packages one page of `forge`'s lists, and how many.
-fn page(forge: Forge, body: &[u8]) -> Result<(Vec<Package>, usize), Error> {
+/// A package as a poll weighs it: by its id and when it was published,
+/// which never changes, so one the poll before read is known by its id.
+fn weighed(package: Package) -> Weighed<Package> {
+    (
+        Stamped::new(package.id.to_string(), package.created),
+        Some(package),
+    )
+}
+
+/// The packages one page of `forge`'s lists, each weighed as a poll does.
+fn page(forge: Forge, body: &[u8]) -> Result<Vec<Weighed<Package>>, Error> {
     let read: Vec<Package> = match forge {
         Forge::GitHub => json::<Vec<HubPackage>>(body)?
             .into_iter()
@@ -184,7 +235,9 @@ fn page(forge: Forge, body: &[u8]) -> Result<(Vec<Package>, usize), Error> {
                     kind: package.package_type,
                     version: None,
                     tags: Vec::new(),
+                    repository_id: linked_id(package.repository.as_ref()),
                     repository: package.repository.map(|linked| linked.full_name),
+                    visibility: package.visibility.as_deref().map(Visibility::named),
                     url: package.html_url,
                     created: at_any(package.created_at.as_deref())?,
                     updated: at_any(package.updated_at.as_deref())?,
@@ -201,6 +254,8 @@ fn page(forge: Forge, body: &[u8]) -> Result<(Vec<Package>, usize), Error> {
                     version: package.version,
                     tags: Vec::new(),
                     repository: package.project_path,
+                    repository_id: package.project_id.map(|Counted(id)| id),
+                    visibility: None,
                     url: package.links.and_then(|links| links.web_path),
                     created: at_any(package.created_at.as_deref())?,
                     updated: None,
@@ -210,13 +265,22 @@ fn page(forge: Forge, body: &[u8]) -> Result<(Vec<Package>, usize), Error> {
         Forge::Forgejo => json::<Vec<JoPackage>>(body)?
             .into_iter()
             .map(|package| {
+                let visibility = package
+                    .owner
+                    .and_then(|owner| owner.visibility)
+                    .map(|said| match said.as_str() {
+                        LIMITED => Visibility::Internal,
+                        said => Visibility::named(said),
+                    });
                 Ok(Package {
                     id: package.id,
                     name: package.name,
                     kind: package.kind,
                     version: package.version,
                     tags: Vec::new(),
+                    repository_id: linked_id(package.repository.as_ref()),
                     repository: package.repository.map(|linked| linked.full_name),
+                    visibility,
                     url: package.html_url,
                     created: at_any(package.created_at.as_deref())?,
                     updated: None,
@@ -224,13 +288,12 @@ fn page(forge: Forge, body: &[u8]) -> Result<(Vec<Package>, usize), Error> {
             })
             .collect::<Result<_, Error>>()?,
     };
-    let listed = read.len();
-    Ok((read, listed))
+    Ok(read.into_iter().map(weighed).collect())
 }
 
 /// The versions one page of GitHub's lists of the package `of` names, its
-/// type and its name parted by the first `/`.
-fn versions(_forge: Forge, of: &str, body: &[u8]) -> Result<Page<Package>, Error> {
+/// type and its name parted by the first `/`, each weighed as a poll does.
+fn versions(_forge: Forge, of: &str, body: &[u8]) -> Result<Vec<Weighed<Package>>, Error> {
     let (kind, name) = of.split_once('/').unwrap_or((of, ""));
     let items: Vec<Package> = json::<Vec<HubVersion>>(body)?
         .into_iter()
@@ -250,18 +313,15 @@ fn versions(_forge: Forge, of: &str, body: &[u8]) -> Result<Page<Package>, Error
                 version: Some(version.name),
                 tags,
                 repository: None,
+                repository_id: None,
+                visibility: None,
                 url: version.html_url,
                 created: at_any(version.created_at.as_deref())?,
                 updated: at_any(version.updated_at.as_deref())?,
             })
         })
         .collect::<Result<_, Error>>()?;
-    let listed = items.len();
-    Ok(Page {
-        items,
-        listed,
-        end: End::Paged,
-    })
+    Ok(items.into_iter().map(weighed).collect())
 }
 
 /// `kind`, a package's type, as a value of a query, where it names one.
@@ -312,7 +372,7 @@ impl Owner {
                 typed(kind, "type")?
             ),
         };
-        Ok(List::of(self.api(), first, page))
+        Ok(List::of_stamped(self.api(), first, page))
     }
 
     /// The flow that lists the versions of its GitHub package `name` of
@@ -339,7 +399,7 @@ impl Owner {
             self.page_size()
         );
         let of = format!("{kind}/{name}");
-        Ok(List::of_below(self.api(), first, versions, &of))
+        Ok(List::of_stamped_below(self.api(), first, versions, &of))
     }
 }
 
@@ -362,9 +422,22 @@ impl Repository {
             "/packages?order_by=created_at&sort=desc&per_page={size}{}",
             typed(kind, "package_type")?
         );
-        Ok(List::new(self, &tail, page))
+        Ok(List::stamped(self, &tail, page))
     }
 }
+
+impl sealed::Sealed for Package {
+    /// On GitHub, which says nothing of the order it lists an owner's
+    /// packages or a package's versions in, so a poll reads the listing
+    /// whole, and asks with no validators, as a first page that did not
+    /// change says nothing of those past it. GitLab, asked so, and Forgejo
+    /// list each version the newest first, so a poll reads them back to
+    /// one the poll before had read.
+    fn by_made(forge: Forge) -> bool {
+        forge == Forge::GitHub
+    }
+}
+impl Pollable for Package {}
 
 #[cfg(test)]
 mod tests;
