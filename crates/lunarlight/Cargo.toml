@@ -51,6 +51,7 @@ base = [
   "cbor",
   "clock",
   "glob",
+  "idna",
   "ip",
   "lines",
   "named",
@@ -186,6 +187,7 @@ hls = ["dep:lunarlight-hls"]
 # crate's, for a server built on it.
 http = ["dep:lunarlight-http", "lunarlight-http/http"]
 ident = ["dep:lunarlight-ident"]
+idna = ["dep:lunarlight-idna"]
 ical = ["dep:lunarlight-ical"]
 ip = ["dep:lunarlight-ip"]
 json = ["dep:lunarlight-json"]
@@ -224,6 +226,7 @@ problem = [
   "lunarlight-problem/cbor",
   "lunarlight-problem/clock",
   "lunarlight-problem/glob",
+  "lunarlight-problem/idna",
   "lunarlight-problem/ip",
   "lunarlight-problem/rand",
   "lunarlight-problem/units",
@@ -360,6 +363,7 @@ lunarlight-glob = { workspace = true, optional = true }
 lunarlight-hls = { workspace = true, optional = true }
 lunarlight-http = { workspace = true, optional = true }
 lunarlight-ident = { workspace = true, optional = true }
+lunarlight-idna = { workspace = true, optional = true }
 lunarlight-ical = { workspace = true, optional = true }
 lunarlight-ip = { workspace = true, optional = true }
 lunarlight-json = { workspace = true, optional = true }

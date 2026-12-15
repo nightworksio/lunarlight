@@ -74,6 +74,9 @@ pub use lunarlight_clock as clock;
 #[cfg(feature = "glob")]
 pub use lunarlight_glob as glob;
 
+#[cfg(feature = "idna")]
+pub use lunarlight_idna as idna;
+
 #[cfg(feature = "ip")]
 pub use lunarlight_ip as ip;
 

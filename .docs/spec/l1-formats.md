@@ -404,8 +404,8 @@ others are in [L1 values](l1.md).
   nothing. Each is read as its RFC writes it: dates and times as RFC 3339
   (a leap second where UTC is 23:59), a duration as its appendix A, a
   mailbox as RFC 5321 and 6531, a host name as RFC 1123 with each A-label
-  and U-label held to IDNA2008 (RFC 5891 to 5893, from
-  `data/idna.txt`), addresses as `ip` reads them, a reference as RFC 3986
+  and U-label held to IDNA2008 (RFC 5891 to 5893, by `idna`'s
+  tables), addresses as `ip` reads them, a reference as RFC 3986
   and 3987, a template as RFC 6570, a pointer as RFC 6901 and its relative
   draft, and a `regex` as a `pattern` is read. Each character read is a
   work.

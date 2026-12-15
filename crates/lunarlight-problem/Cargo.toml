@@ -25,6 +25,9 @@ rand = ["dep:lunarlight-rand"]
 # `lunarlight_ip::Error` converts into a `Problem`, for the same reason and
 # off by default the same way.
 ip = ["dep:lunarlight-ip"]
+# `lunarlight_idna::Error` converts into a `Problem`, for the same reason
+# and off by default the same way.
+idna = ["dep:lunarlight-idna"]
 # `lunarlight_cbor::Error` converts into a `Problem`, for the same reason
 # and off by default the same way.
 cbor = ["dep:lunarlight-cbor"]
@@ -50,6 +53,7 @@ lunarlight-bytes = { workspace = true, optional = true }
 lunarlight-cbor = { workspace = true, optional = true }
 lunarlight-clock = { workspace = true, optional = true }
 lunarlight-glob = { workspace = true, optional = true }
+lunarlight-idna = { workspace = true, optional = true }
 lunarlight-ip = { workspace = true, optional = true }
 # `lunarlight_lines::Error`, `DecodeError` and `Refusal` convert into a
 # `Problem`, always: every reader's error is a `Refusal`, so each reader's

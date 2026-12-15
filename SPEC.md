@@ -217,7 +217,7 @@ Every editor of a structured text names its edits and refusals as
 
 ```
 L0 base      secret · clock · rand · lines · glob · port · shown · backoff
-             named · ip · cbor · units · slack · bytes · calendar
+             named · ip · cbor · units · slack · bytes · calendar · idna
 L1 values    http · socket · problem · locale · xml · json · yaml · sse
              version · codegen · schedule · csv · ident · gitconfig
              schema · crypto (+ crypto-rustcrypto, crypto-native, crypto-webcrypto)
@@ -335,7 +335,7 @@ Each layer's components are described in a file of their own:
 
 - [L0 base](.docs/spec/l0.md): `secret`, `clock`, `rand`, `port`, `lines`,
   `glob`, `shown`, `backoff`, `named`, `ip`, `cbor`, `units`, `slack`,
-  `bytes`, `calendar`.
+  `bytes`, `calendar`, `idna`.
 - [L1 values](.docs/spec/l1.md), and [those that read and write a written
   form](.docs/spec/l1-formats.md): `http`, `socket`, `problem`, `locale`,
   `xml`, `json`, `yaml`, `sse`, `version`, `codegen`, `schedule`, `csv`,
@@ -680,7 +680,7 @@ lunarlight/
     lunarlight-backoff/ -mail/ -gateway/ -forge/ -activitypub/ -codegen/
     lunarlight-schedule/ -config/ -named/ -ip/ -csv/ -units/ -cbor/
     lunarlight-bytes/ -ident/ -calendar/ -gitconfig/ -crawl/ -jsonld/
-    lunarlight-slack/ -socket/ -schema/ -llm/ -token/ -webpush/ -ical/
+    lunarlight-slack/ -socket/ -schema/ -llm/ -token/ -webpush/ -ical/ -idna/
     lunarlight-webauthn/ -registry/ -native/ -egress-tokio/
     lunarlight-egress-workers/ -chat/
     lunarlight-check/     `check`, the quality baseline a project's CI runs

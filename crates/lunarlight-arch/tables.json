@@ -54,6 +54,7 @@
     "http": "Values",
     "ical": "Engines",
     "ident": "Values",
+    "idna": "Base",
     "ip": "Base",
     "json": "Values",
     "jsonld": "Engines",

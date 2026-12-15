@@ -5,56 +5,19 @@ fn chars(text: &str) -> Vec<char> {
 }
 
 #[test]
-fn a_label_in_nfc_is_one_nfc_writes_again() {
-    let tables = Tables::get();
-    assert!(normalized(tables, &chars("b\u{fc}cher")));
-    assert!(!normalized(tables, &chars("bu\u{308}cher")));
-    assert!(normalized(tables, &chars("\u{9ac}\u{9be}")));
-    assert!(!normalized(tables, &chars("\u{9c7}\u{9be}")));
-    // A dot below goes before the marks of a composite, and composes first.
-    assert!(!normalized(tables, &chars("\u{1d6}\u{323}")));
-    assert!(normalized(tables, &chars("\u{1ee5}\u{308}\u{304}")));
-    // Marks out of canonical order are not NFC.
-    assert!(!normalized(tables, &chars("a\u{301}\u{323}")));
-    assert!(normalized(tables, &chars("\u{1ea1}\u{301}")));
-    // A mark before any starter composes with nothing.
-    assert!(normalized(tables, &chars("\u{301}\u{301}a")));
-    assert!(normalized(tables, &[]));
-}
-
-#[test]
-fn a_u_label_holds_only_what_rfc_5892_takes() {
-    assert!(u_label(&chars("b\u{fc}cher")));
-    assert!(!u_label(&chars("B\u{fc}cher")));
-    assert!(!u_label(&chars("")));
-    assert!(!u_label(&chars("ab--\u{e9}")));
-    assert!(!u_label(&chars("\u{301}a")));
-    assert!(u_label(&chars("l\u{b7}l")) && !u_label(&chars("l\u{b7}")));
-    assert!(!u_label(&chars("a\u{200c}")));
+fn an_a_label_is_written_back_as_itself() {
+    assert_eq!(a_label("xn--bcher-kva"), Some(chars("b\u{fc}cher")));
+    assert!(hostname("xn--bcher-kva.example") && hostname("XN--BCHER-KVA.example"));
+    assert!(!hostname("xn--abc-.example") && !hostname("xn--.example"));
+    assert!(idn_domain("b\u{fc}cher.example") && !idn_domain("B\u{fc}cher.example"));
+    assert!(!idn_domain(&"\u{e9}".repeat(60)));
 }
 
 #[test]
 fn a_name_with_a_label_written_right_to_left_holds_every_label_to_the_bidi_rule() {
-    let labels =
-        |names: &[&str]| -> Vec<Vec<char>> { names.iter().map(|name| chars(name)).collect() };
-    assert!(bidi_domain(&labels(&["1abc", "example"])));
-    assert!(!bidi_domain(&labels(&["1abc", "\u{5d0}"])));
-    assert!(bidi_domain(&labels(&["abc1", "\u{5d0}1"])));
-    assert!(!bidi_domain(&labels(&["abc", "\u{5d0}a"])));
-    assert!(!bidi_domain(&labels(&["\u{5d0}-"])));
-    assert!(bidi_domain(&labels(&["\u{5d0}\u{5b0}"])));
-    assert!(!bidi_domain(&labels(&["\u{660}"])));
-    assert!(!bidi_domain(&labels(&["a\u{5d0}"])));
-}
-
-#[test]
-fn an_a_label_is_written_back_as_itself() {
-    assert_eq!(a_label("xn--bcher-kva"), Some(chars("b\u{fc}cher")));
-    assert_eq!(a_label("XN--BCHER-KVA"), Some(chars("b\u{fc}cher")));
-    assert_eq!(a_label("xn--abc-"), None);
-    assert_eq!(a_label("xn--"), None);
-    assert!(idn_domain("b\u{fc}cher.example") && !idn_domain("B\u{fc}cher.example"));
-    assert!(!idn_domain(&"\u{e9}".repeat(60)));
+    assert!(idn_hostname("abc1.\u{5d0}1"));
+    assert!(!idn_hostname("1abc.\u{5d0}"));
+    assert!(!idn_domain("abc.\u{5d0}a"));
 }
 
 #[test]

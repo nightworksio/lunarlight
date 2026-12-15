@@ -83,6 +83,10 @@ pub(super) const ROWS: &[Component] = &[
     // 1970 and the days of a month, which `ident` and `ical` count dates
     // with. It names nothing.
     core("lunarlight-calendar", Layer::Base),
+    // A domain name in any script, as IDNA2008 and UTS #46 read it, with
+    // Punycode and Normalization Form C, which `schema` and `url` both read
+    // names by. It names nothing.
+    core("lunarlight-idna", Layer::Base),
     Component {
         // `http` converts its error into a `Problem` behind its `problem`
         // feature, a sideways edge SPEC 2.2 lists.

@@ -1,13 +1,18 @@
-//! What IDNA2008 asks of each character a U-label may hold, read once from
-//! `data/idna.txt`, which `data/regenerate.py` writes and the TypeScript
-//! package reads too.
+//! What IDNA asks of each character a label may hold, read once from
+//! `data/idna.txt`, and what UTS #46's mapping does to each character, read
+//! once from `data/uts46.txt`. `data/regenerate.py` writes both, and the
+//! TypeScript package of `schema` reads the first too.
 
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
 /// The tables as they are written: a line for each, its name and then its
 /// runs of code points, in hexadecimal.
-const WRITTEN: &str = include_str!("../../data/idna.txt");
+const WRITTEN: &str = include_str!("../data/idna.txt");
+
+/// The mapping as it is written: a line for each status, its name and then
+/// its runs, or each run with what it is mapped to.
+const MAPPING: &str = include_str!("../data/uts46.txt");
 
 /// A set of code points, as runs in order that do not overlap.
 #[derive(Debug, Default)]
@@ -18,14 +23,7 @@ impl Set {
     /// file is this crate's own, and a word that is no run is left out,
     /// which the tests of the tables would show.
     fn read<'w>(words: impl Iterator<Item = &'w str>) -> Self {
-        Self(
-            words
-                .filter_map(|word| {
-                    let (first, last) = word.split_once('-').unwrap_or((word, word));
-                    Some((point(first)?, point(last)?))
-                })
-                .collect(),
-        )
+        Self(words.filter_map(run).collect())
     }
 
     /// Whether it holds `character`.
@@ -36,12 +34,19 @@ impl Set {
     }
 }
 
+/// A run written `first-last`, or one code point alone.
+fn run(word: &str) -> Option<(u32, u32)> {
+    let (first, last) = word.split_once('-').unwrap_or((word, word));
+    Some((point(first)?, point(last)?))
+}
+
 /// A code point written in hexadecimal.
 fn point(word: &str) -> Option<u32> {
     u32::from_str_radix(word, 16).ok()
 }
 
-/// The classes of RFC 5893's Bidi rule.
+/// The classes of RFC 5893's Bidi rule, and `Other` for every class the
+/// rule names none of, which it takes in no label.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Bidi {
     L,
@@ -55,11 +60,12 @@ pub(crate) enum Bidi {
     On,
     Bn,
     Nsm,
+    Other,
 }
 
 /// Every class but `L`, by its name in the file: `L` is every other
 /// character's.
-const BIDI: [(&str, Bidi); 10] = [
+const BIDI: [(&str, Bidi); 22] = [
     ("R", Bidi::R),
     ("AL", Bidi::Al),
     ("AN", Bidi::An),
@@ -70,6 +76,18 @@ const BIDI: [(&str, Bidi); 10] = [
     ("ON", Bidi::On),
     ("BN", Bidi::Bn),
     ("NSM", Bidi::Nsm),
+    ("B", Bidi::Other),
+    ("S", Bidi::Other),
+    ("WS", Bidi::Other),
+    ("LRE", Bidi::Other),
+    ("LRO", Bidi::Other),
+    ("RLE", Bidi::Other),
+    ("RLO", Bidi::Other),
+    ("PDF", Bidi::Other),
+    ("LRI", Bidi::Other),
+    ("RLI", Bidi::Other),
+    ("FSI", Bidi::Other),
+    ("PDI", Bidi::Other),
 ];
 
 /// The joining types the rule of ZERO WIDTH NON-JOINER reads; every other
@@ -95,7 +113,7 @@ const JOINING: [(&str, Joining); 4] = [
 pub(crate) struct Tables {
     /// The characters RFC 5892 derives as PVALID.
     pub(crate) pvalid: Set,
-    /// The combining marks a U-label may hold, which none begins with.
+    /// The combining marks a label may hold, which none begins with.
     pub(crate) marks: Set,
     bidi: Vec<(Bidi, Set)>,
     joining: Vec<(Joining, Set)>,
@@ -194,55 +212,110 @@ fn composition(word: &str) -> Option<(char, char, char)> {
     Some((character(first)?, character(second)?, character(composite)?))
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
+/// What UTS #46's mapping does to a character (section 5).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Status<'t> {
+    /// It is kept, and a label may hold it.
+    Valid,
+    /// It is taken out.
+    Ignored,
+    /// It is written as these characters instead.
+    Mapped(&'t [char]),
+    /// It is kept where the processing is nontransitional, and written as
+    /// these characters where it is transitional.
+    Deviation(&'t [char]),
+    /// It is kept, and no label may hold it.
+    Disallowed,
+}
 
-    #[test]
-    fn every_line_of_the_file_is_read() {
-        let tables = Tables::get();
-        assert!(tables.pvalid.contains('a') && tables.pvalid.contains('\u{e9}'));
-        assert!(!tables.pvalid.contains('A') && !tables.pvalid.contains('\u{b7}'));
-        assert!(tables.marks.contains('\u{301}') && !tables.marks.contains('a'));
-        assert_eq!(tables.bidi.len(), BIDI.len());
-        assert_eq!(tables.joining.len(), JOINING.len());
-        assert_eq!(tables.scripts.len(), 5);
-        assert_eq!(tables.bidi('a'), Bidi::L);
-        assert_eq!(tables.bidi('\u{5d0}'), Bidi::R);
-        assert_eq!(tables.bidi('\u{628}'), Bidi::Al);
-        assert_eq!(tables.bidi('\u{660}'), Bidi::An);
-        assert_eq!(tables.bidi('1'), Bidi::En);
-        assert_eq!(tables.bidi('-'), Bidi::Es);
-        assert_eq!(tables.bidi('\u{200c}'), Bidi::Bn);
-        assert_eq!(tables.bidi('\u{300}'), Bidi::Nsm);
-        assert_eq!(tables.bidi('\u{b7}'), Bidi::On);
-        assert_eq!(tables.joining('\u{628}'), Joining::Dual);
-        assert_eq!(tables.joining('\u{627}'), Joining::Right);
-        assert_eq!(tables.joining('\u{a872}'), Joining::Left);
-        assert_eq!(tables.joining('\u{64b}'), Joining::Transparent);
-        assert_eq!(tables.joining('a'), Joining::None);
-        // THIN YEH, which Unicode 14 added, and PEPET, a mark Unicode 16 added
-        // and ArabicShaping.txt leaves to its general category.
-        assert_eq!(tables.joining('\u{886}'), Joining::Dual);
-        assert_eq!(tables.joining('\u{897}'), Joining::Transparent);
-        assert!(tables.script('\u{3b1}', "Greek") && !tables.script('a', "Greek"));
-        assert!(tables.script('\u{4e08}', "Han") && !tables.script('\u{4e08}', "Hebrew"));
-        assert_eq!(tables.class('\u{94d}'), 9);
-        assert_eq!(tables.class('\u{301}'), 230);
-        assert_eq!(tables.class('a'), 0);
-        assert_eq!(tables.composed.get(&('a', '\u{301}')), Some(&'\u{e1}'));
-        assert_eq!(tables.decomposed.get(&'\u{e1}'), Some(&('a', '\u{301}')));
+/// Each run of characters mapped alike: its first and last code points,
+/// and where in the pool what they are mapped to is.
+type Runs = Vec<(u32, u32, usize, usize)>;
+
+/// What the mapping file says.
+#[derive(Debug, Default)]
+pub(crate) struct Mapping {
+    valid: Set,
+    ignored: Set,
+    deviation: Runs,
+    mapped: Runs,
+    /// Every text a run is mapped to, one after another.
+    pool: Vec<char>,
+}
+
+impl Mapping {
+    /// The mapping, read the first time it is asked for.
+    pub(crate) fn get() -> &'static Self {
+        static MAPPED: OnceLock<Mapping> = OnceLock::new();
+        MAPPED.get_or_init(|| Self::read(MAPPING))
     }
 
-    #[test]
-    fn a_word_that_is_no_run_is_left_out() {
-        let set = Set::read(["x", "10-y", "20", "30-31"].into_iter());
-        assert_eq!(set.0, [(0x20, 0x20), (0x30, 0x31)]);
-        assert!(set.contains('\u{31}') && !set.contains('\u{32}') && !set.contains('\u{1f}'));
-        let tables = Tables::read(
-            "bidi XX 1\njoining Q 1\nccc x 1\ncompose 61+300 x=1=2 61+301=e1\nother 1",
-        );
-        assert!(tables.bidi.is_empty() && tables.joining.is_empty() && tables.classes.is_empty());
-        assert_eq!(tables.composed.len(), 1);
+    fn read(written: &str) -> Self {
+        let mut mapping = Self::default();
+        for line in written.lines() {
+            let mut words = line.split(' ');
+            match words.next() {
+                Some("valid") => mapping.valid = Set::read(words),
+                Some("ignored") => mapping.ignored = Set::read(words),
+                Some("deviation") => mapping.deviation = mapping.runs(words),
+                Some("mapped") => mapping.mapped = mapping.runs(words),
+                _ => {}
+            }
+        }
+        mapping
+    }
+
+    /// The runs `words` write, each `first[-last]=target`, the target's
+    /// characters parted by `+` and none where it is empty, each target
+    /// put in the pool.
+    fn runs<'w>(&mut self, words: impl Iterator<Item = &'w str>) -> Runs {
+        let mut runs = Vec::new();
+        for word in words {
+            let Some((written, target)) = word.split_once('=') else {
+                continue;
+            };
+            let Some((first, last)) = run(written) else {
+                continue;
+            };
+            let start = self.pool.len();
+            self.pool.extend(
+                target
+                    .split('+')
+                    .filter_map(|part| point(part).and_then(char::from_u32)),
+            );
+            runs.push((first, last, start, self.pool.len()));
+        }
+        runs
+    }
+
+    /// What the mapping does to `character`.
+    pub(crate) fn status(&self, character: char) -> Status<'_> {
+        if self.valid.contains(character) {
+            return Status::Valid;
+        }
+        if let Some(target) = self.target(&self.mapped, character) {
+            return Status::Mapped(target);
+        }
+        if self.ignored.contains(character) {
+            return Status::Ignored;
+        }
+        match self.target(&self.deviation, character) {
+            Some(target) => Status::Deviation(target),
+            None => Status::Disallowed,
+        }
+    }
+
+    /// What the run of `runs` that holds `character` maps it to.
+    fn target(&self, runs: &Runs, character: char) -> Option<&[char]> {
+        let point = u32::from(character);
+        let after = runs.partition_point(|(_, last, _, _)| *last < point);
+        let (first, _, start, end) = runs.get(after)?;
+        if *first > point {
+            return None;
+        }
+        self.pool.get(*start..*end)
     }
 }
+
+#[cfg(test)]
+mod tests;

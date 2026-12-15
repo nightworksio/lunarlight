@@ -1,0 +1,13 @@
+[package]
+name = "lunarlight-idna"
+description = "A domain name in any script as IDNA reads it: UTS 46's mapping and checks, IDNA2008's labels and Bidi rule, Punycode and NFC, at Unicode 16.0.0"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

@@ -3,6 +3,12 @@
 //!
 //! Every sum is checked: a stranger's label can name a code point or a
 //! place past any integer, and such a label is refused rather than read.
+//!
+//! Each character read is put in its place among those before it, and each
+//! written is looked for among all of them, so either takes time that
+//! grows with the square of the label's length. A caller that reads a
+//! stranger's label holds it to a length first, as DNS holds a label to 63
+//! bytes and [`crate::to_ascii`] to [`crate::MOST_LABEL_CHARACTERS`].
 
 /// The parameters RFC 3492 (section 5) sets for IDNA.
 const BASE: u32 = 36;
@@ -15,8 +21,16 @@ const INITIAL_N: u32 = 128;
 
 /// The characters `text` writes, or `None` where it writes none: a digit
 /// that is no digit, a number past `u32`, a code point that is none or is
-/// ASCII, or a number cut short.
-pub(crate) fn decode(text: &str) -> Option<Vec<char>> {
+/// ASCII, or a number cut short. `text` is what follows `xn--`.
+///
+/// ```
+/// use lunarlight_idna::punycode::decode;
+///
+/// assert_eq!(decode("bcher-kva"), Some("bücher".chars().collect()));
+/// assert_eq!(decode("bcher-kva!"), None);
+/// ```
+#[must_use]
+pub fn decode(text: &str) -> Option<Vec<char>> {
     let (basic, encoded) = match text.rfind('-') {
         Some(at) => (text.get(..at)?, text.get(at.checked_add(1)?..)?),
         None => ("", text),
@@ -55,8 +69,16 @@ pub(crate) fn decode(text: &str) -> Option<Vec<char>> {
 }
 
 /// `characters` written in Punycode, its ASCII first as it is, or `None`
-/// where a count passes `u32`.
-pub(crate) fn encode(characters: &[char]) -> Option<String> {
+/// where a count passes `u32`. What is written goes after `xn--`.
+///
+/// ```
+/// use lunarlight_idna::punycode::encode;
+///
+/// let label: Vec<char> = "bücher".chars().collect();
+/// assert_eq!(encode(&label).as_deref(), Some("bcher-kva"));
+/// ```
+#[must_use]
+pub fn encode(characters: &[char]) -> Option<String> {
     let mut output: String = characters.iter().filter(|c| c.is_ascii()).collect();
     let basic = u32::try_from(output.len()).ok()?;
     let total = u32::try_from(characters.len()).ok()?;

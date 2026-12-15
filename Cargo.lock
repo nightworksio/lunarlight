@@ -1734,6 +1734,7 @@ dependencies = [
  "lunarlight-http",
  "lunarlight-ical",
  "lunarlight-ident",
+ "lunarlight-idna",
  "lunarlight-ip",
  "lunarlight-json",
  "lunarlight-jsonld",
@@ -2503,6 +2504,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-idna"
+version = "0.0.0"
+
+[[package]]
 name = "lunarlight-ip"
 version = "0.0.0"
 dependencies = [
@@ -3027,6 +3032,7 @@ dependencies = [
  "lunarlight-cbor",
  "lunarlight-clock",
  "lunarlight-glob",
+ "lunarlight-idna",
  "lunarlight-ip",
  "lunarlight-lines",
  "lunarlight-rand",
@@ -3103,6 +3109,7 @@ version = "0.0.0"
 dependencies = [
  "lunarlight-calendar",
  "lunarlight-http",
+ "lunarlight-idna",
  "lunarlight-ip",
  "lunarlight-json",
  "lunarlight-problem",

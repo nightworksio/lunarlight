@@ -1,24 +1,29 @@
 #!/usr/bin/env python3
-"""Writes idna.txt beside it: what IDNA2008 asks of each character of a label.
+"""Writes idna.txt and uts46.txt beside it: what IDNA asks of each character of a label.
 
-    python3 -I crates/lunarlight-schema/data/regenerate.py <ucd>
+    python3 -I crates/lunarlight-idna/data/regenerate.py <ucd>
 
 A host name in another script is valid where each of its labels is a U-label (RFC 5890, section
 2.3.2.1): every character PVALID, or CONTEXTJ or CONTEXTO with its rule met (RFC 5892), the label
 in Normalization Form C, and, in a name with a right-to-left label, each label held to the Bidi
-rule (RFC 5893). Each of those asks a property of Unicode's of a character, and this writes the
-ones the checks read, for the characters a U-label may hold, every one of them at Unicode 16.0.0:
+rule (RFC 5893). UTS #46 maps a name before it checks it, and takes a few more characters than
+IDNA2008 does. Each of those asks a property of Unicode's of a character, and this writes the
+ones the checks read, for the characters a label may hold under either, every one of them at
+Unicode 16.0.0:
 
 - Python's `unicodedata`, which Python 3.14 holds at 16.0.0: the general category, the
   bidirectional class, the canonical combining class, the decomposition, NFKC and case folding;
 - `ArabicShaping.txt` of the Unicode Character Database, in the directory `<ucd>`: the joining
   type, which Python does not have;
-- `Scripts.txt` of the same: the script, which Python does not have either.
+- `Scripts.txt` of the same: the script, which Python does not have either;
+- `IdnaMappingTable.txt` of UTS #46, in the same directory: what the mapping does to each
+  character, and which it takes.
 
-Both files are at https://www.unicode.org/Public/16.0.0/ucd/. This refuses a Python or a file of
-another version, so that the table is never of two. For a newer Unicode, change UNICODE, run this
-with a Python of that version and that version's two files, and run the vectors. README.md says
-what the lines hold.
+The first two are at https://www.unicode.org/Public/16.0.0/ucd/, the third at
+https://www.unicode.org/Public/idna/16.0.0/. This refuses a Python or a file of another version,
+so that the tables are never of two. For a newer Unicode, change UNICODE, run this with a Python
+of that version and that version's three files, and run the vectors. README.md says what the
+lines hold.
 """
 
 import sys
@@ -58,12 +63,17 @@ OLD_HANGUL_JAMO = [(0x1100, 0x11FF), (0xA960, 0xA97F), (0xD7B0, 0xD7FF)]
 # Section 2.1, LetterDigits.
 LETTER_DIGITS = {"Ll", "Lu", "Lo", "Nd", "Lm", "Mn", "Mc"}
 
-# The classes of RFC 5893's Bidi rule a U-label may hold besides L, which is every other one's.
-BIDI = ["R", "AL", "AN", "EN", "ES", "CS", "ET", "ON", "BN", "NSM"]
+# The bidirectional classes a label may hold besides L, which is every other one's: those RFC
+# 5893's Bidi rule names, then those it names none of, which it takes in no label.
+BIDI = ["R", "AL", "AN", "EN", "ES", "CS", "ET", "ON", "BN", "NSM",
+        "B", "S", "WS", "LRE", "LRO", "RLE", "RLO", "PDF", "LRI", "RLI", "FSI", "PDI"]
 # The joining types the rule of ZERO WIDTH NON-JOINER reads (RFC 5892, appendix A.1).
 JOINING = ["D", "L", "R", "T"]
 # The scripts the rules of appendix A.4, A.5, A.6 and A.7 read.
 SCRIPTS = ["Greek", "Hebrew", "Hiragana", "Katakana", "Han"]
+# What UTS #46's mapping does to a character, as IdnaMappingTable.txt names it. A character of
+# any other status is disallowed, which uts46.txt leaves unwritten.
+STATUSES = ["valid", "ignored", "mapped", "deviation", "disallowed"]
 
 
 def character(point):
@@ -128,13 +138,47 @@ def ranges(points):
     return " ".join(f"{first:x}" if first == last else f"{first:x}-{last:x}" for first, last in runs)
 
 
-def read(ucd, name):
-    """The lines of data of `name` in `ucd`, each as its fields, once its first line names UNICODE."""
+def lines_of(ucd, name):
+    """The lines of `name` in `ucd`, once its first line names UNICODE."""
     lines = Path(ucd, name).read_text("utf-8").splitlines()
     if not lines or lines[0] != f"# {name.removesuffix('.txt')}-{UNICODE}.txt":
         sys.exit(f"{name} is not of Unicode {UNICODE}")
+    return lines
+
+
+def fields_of(lines):
+    """Each line of data of `lines` as its fields, its comment left out."""
     data = (line.partition("#")[0].strip() for line in lines)
     return [[field.strip() for field in line.split(";")] for line in data if line]
+
+
+def read(ucd, name):
+    return fields_of(lines_of(ucd, name))
+
+
+def points_of(written):
+    """The code points of `first..last` or of one alone."""
+    first, _, last = written.partition("..")
+    return range(int(first, 16), int(last or first, 16) + 1)
+
+
+def mapping(ucd):
+    """What IdnaMappingTable.txt says of each character: its status and what it is mapped to.
+
+    The file names its version on a line of its own, `# Version: 16.0.0`, not on its first.
+    """
+    lines = Path(ucd, "IdnaMappingTable.txt").read_text("utf-8").splitlines()
+    if f"# Version: {UNICODE}" not in lines:
+        sys.exit(f"IdnaMappingTable.txt is not of Unicode {UNICODE}")
+    status = {}
+    for fields in fields_of(lines):
+        kind = fields[1]
+        if kind not in STATUSES:
+            sys.exit(f"IdnaMappingTable.txt has a status this does not know: {kind}")
+        target = tuple(int(part, 16) for part in fields[2].split()) if len(fields) > 2 else ()
+        for point in points_of(fields[0]):
+            status[point] = (kind, target)
+    return status
 
 
 def joining(ucd, points):
@@ -157,9 +201,93 @@ def scripts(ucd):
     found = {name: set() for name in SCRIPTS}
     for written, script in read(ucd, "Scripts.txt"):
         if script in found:
-            first, _, last = written.partition("..")
-            found[script].update(range(int(first, 16), int(last or first, 16) + 1))
+            found[script].update(points_of(written))
     return found
+
+
+def mapped_words(status, kind):
+    """Each character of `kind` with what it is mapped to, `first[-last]=target`, a run of
+    characters in a row mapped to the same text written once, and the text's characters parted by
+    `+`. A character mapped to nothing is written `first=`."""
+    runs = []
+    for point in sorted(point for point, (each, _) in status.items() if each == kind):
+        target = status[point][1]
+        if runs and runs[-1][1] == point - 1 and runs[-1][2] == target:
+            runs[-1][1] = point
+        else:
+            runs.append([point, point, target])
+    words = []
+    for first, last, target in runs:
+        written = f"{first:x}" if first == last else f"{first:x}-{last:x}"
+        words.append(f"{written}=" + "+".join(f"{part:x}" for part in target))
+    return " ".join(words)
+
+
+def compositions_of(points, held):
+    """Every canonical composition whose composite a label may hold, or whose two parts it may:
+    each composite of two characters that NFC writes again as itself, as `(first, second, composite)`."""
+    found = []
+    for point in points:
+        decomposition = unicodedata.decomposition(character(point))
+        if not decomposition or decomposition.startswith("<"):
+            continue
+        parts = [int(part, 16) for part in decomposition.split()]
+        if len(parts) != 2 or unicodedata.normalize("NFC", character(parts[0]) + character(parts[1])) != character(point):
+            continue
+        if point in held or (parts[0] in held and parts[1] in held):
+            found.append((parts[0], parts[1], point))
+    return found
+
+
+def bidi_lines(held):
+    """A line for each class of BIDI, but one no character a label may hold is of."""
+    others = {unicodedata.bidirectional(character(point)) for point in held} - set(BIDI) - {"L"}
+    if others:
+        sys.exit(f"a label may hold a character of the bidirectional class {sorted(others)}")
+    lines = []
+    for name in BIDI:
+        found = ranges(point for point in held if unicodedata.bidirectional(character(point)) == name)
+        if found:
+            lines.append(f"bidi {name} {found}")
+    return lines
+
+
+def class_lines(points):
+    """A line for each canonical combining class but 0, with the characters of `points` of it."""
+    classes = {}
+    for point in points:
+        combining = unicodedata.combining(character(point))
+        if combining:
+            classes.setdefault(combining, set()).add(point)
+    return [f"ccc {combining} {ranges(classes[combining])}" for combining in sorted(classes)]
+
+
+def idna_lines(ucd, points, pvalid, held):
+    """The lines of idna.txt."""
+    compositions = compositions_of(points, held)
+    composed = {point for triple in compositions for point in triple}
+    joinings = joining(ucd, held)
+    written = scripts(ucd)
+    lines = [f"idna unicode {UNICODE}", f"pvalid {ranges(pvalid)}"]
+    lines.append(f"mark {ranges(point for point in held if unicodedata.category(character(point)).startswith('M'))}")
+    lines += bidi_lines(held)
+    lines += [f"joining {name} {ranges(joinings[name])}" for name in JOINING]
+    lines += [f"script {name} {ranges(written[name] & held)}" for name in SCRIPTS]
+    lines += class_lines(held | composed)
+    ordered = sorted(compositions, key=lambda triple: triple[2])
+    lines.append("compose " + " ".join(f"{first:x}+{second:x}={composite:x}" for first, second, composite in ordered))
+    return lines
+
+
+def uts46_lines(status):
+    """The lines of uts46.txt."""
+    return [
+        f"uts46 unicode {UNICODE}",
+        f"valid {ranges(point for point, (kind, _) in status.items() if kind == 'valid')}",
+        f"ignored {ranges(point for point, (kind, _) in status.items() if kind == 'ignored')}",
+        f"deviation {mapped_words(status, 'deviation')}",
+        f"mapped {mapped_words(status, 'mapped')}",
+    ]
 
 
 def main():
@@ -170,45 +298,12 @@ def main():
     properties = {point: derived(point) for point in points}
     pvalid = {point for point, value in properties.items() if value == "PVALID"}
     context = {point for point, value in properties.items() if value in ("CONTEXTJ", "CONTEXTO")}
-    held = pvalid | context
-
-    # Every canonical composition whose composite a U-label may hold, or whose two parts it may:
-    # each composite of two characters that NFC writes again as itself.
-    compositions = []
-    for point in points:
-        decomposition = unicodedata.decomposition(character(point))
-        if not decomposition or decomposition.startswith("<"):
-            continue
-        parts = [int(part, 16) for part in decomposition.split()]
-        if len(parts) != 2 or unicodedata.normalize("NFC", character(parts[0]) + character(parts[1])) != character(point):
-            continue
-        if point in held or (parts[0] in held and parts[1] in held):
-            compositions.append((parts[0], parts[1], point))
-    composed = {point for triple in compositions for point in triple}
-
-    joinings = joining(ucd, held)
-    written = scripts(ucd)
-    lines = [f"idna unicode {UNICODE}"]
-    lines.append(f"pvalid {ranges(pvalid)}")
-    lines.append(f"mark {ranges(point for point in held if unicodedata.category(character(point)).startswith('M'))}")
-    for name in BIDI:
-        lines.append(f"bidi {name} {ranges(point for point in held if unicodedata.bidirectional(character(point)) == name)}")
-    others = {unicodedata.bidirectional(character(point)) for point in held} - set(BIDI) - {"L"}
-    if others:
-        sys.exit(f"a U-label may hold a character of the bidirectional class {sorted(others)}")
-    for name in JOINING:
-        lines.append(f"joining {name} {ranges(joinings[name])}")
-    for name in SCRIPTS:
-        lines.append(f"script {name} {ranges(written[name] & held)}")
-    classes = {}
-    for point in held | composed:
-        combining = unicodedata.combining(character(point))
-        if combining:
-            classes.setdefault(combining, set()).add(point)
-    for combining in sorted(classes):
-        lines.append(f"ccc {combining} {ranges(classes[combining])}")
-    lines.append("compose " + " ".join(f"{first:x}+{second:x}={composite:x}" for first, second, composite in sorted(compositions, key=lambda triple: triple[2])))
-    Path(__file__).with_name("idna.txt").write_text("\n".join(lines) + "\n", "utf-8")
+    status = mapping(ucd)
+    taken = {point for point, (kind, _) in status.items() if kind in ("valid", "deviation")}
+    # What a label may hold, under IDNA2008 or once UTS #46 has mapped it.
+    held = pvalid | context | taken
+    Path(__file__).with_name("idna.txt").write_text("\n".join(idna_lines(ucd, points, pvalid, held)) + "\n", "utf-8")
+    Path(__file__).with_name("uts46.txt").write_text("\n".join(uts46_lines(status)) + "\n", "utf-8")
 
 
 main()

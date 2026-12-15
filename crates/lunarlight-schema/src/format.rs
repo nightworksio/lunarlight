@@ -11,8 +11,6 @@
 
 mod email;
 mod idna;
-mod punycode;
-mod table;
 mod uri;
 
 use lunarlight_calendar::days_in;

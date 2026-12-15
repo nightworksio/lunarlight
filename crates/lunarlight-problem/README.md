@@ -30,6 +30,7 @@ What is here:
   itself, always, `lunarlight_glob::Error` with the `glob` feature,
   `lunarlight_rand::RandomError` with the `rand` feature,
   `lunarlight_ip::Error` with the `ip` feature,
+  `lunarlight_idna::Error` with the `idna` feature,
   `lunarlight_cbor::Error` with the `cbor` feature,
   `lunarlight_units::Error` and `lunarlight_units::time::Error` with the
   `units` feature, `lunarlight_bytes::Error` with the `bytes` feature
