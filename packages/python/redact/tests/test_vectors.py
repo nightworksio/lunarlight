@@ -152,6 +152,8 @@ def stepped(learned: Learned, now: list[datetime], step: dict[str, Any]) -> Any:
         now[0] = millis(one)
     elif what == "crowded":
         return learned.crowded()
+    elif what == "many":
+        return learned.many()
     elif what == "text":
         report = Report()
         text = learned.redactor().text(one, report)

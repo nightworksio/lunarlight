@@ -650,6 +650,12 @@ class Learned:
         expires = [_expires(segment) for segment in text.segments if isinstance(segment, Secret)]
         self._call(self._native.sent, json.dumps(pieces), lent.values, lent.names, expires)
 
+    def many(self) -> int:
+        """How many values are many: ``crowded_past``'s count, or 4096,
+        for a caller to warn as it nears it, before ``crowded`` says it is
+        past."""
+        return self._native.many()
+
     def crowded(self) -> int | None:
         """How many values are held, where more are held than are many, told
         once each time it becomes so."""

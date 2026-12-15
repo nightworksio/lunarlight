@@ -265,6 +265,11 @@ impl Learned {
         guarded(|| self.0.sent(text, &lent(&secrets)))
     }
 
+    /// How many values are many, for a caller to warn as it nears it.
+    fn many(&self) -> PyResult<usize> {
+        answered(|| self.0.many())
+    }
+
     /// How many values are held, where more are held than are many, told
     /// once each time it becomes so.
     fn crowded(&self) -> PyResult<Option<usize>> {
