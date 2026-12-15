@@ -45,6 +45,9 @@ export const admin: Family = {
         'selected_actions',
         'teams',
         'team_members',
+        'ordered_repositories',
+        'custom_properties',
+        'relisted_repositories',
     ],
     done: false,
 };

@@ -119,7 +119,7 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // Each family of the forge's calls, a package of its own: its calls, each a free function of the
     // core's repository, owner or API, and what each finds; the flows, the readers and the core's
     // items are `forge`'s.
-    'forge-admin': 3_200,
+    'forge-admin': 3_700,
     'forge-ci': 100,
     'forge-contents': 100,
     'forge-pulls': 4_200,
