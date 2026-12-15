@@ -48,9 +48,6 @@ serde_json.workspace = true
 [dev-dependencies]
 # The instants the vectors' spans begin and end at.
 jiff.workspace = true
-# The application's answer polled once, as a handler that does not wait
-# answers at once.
-lunarlight-port.workspace = true
 # The fakes: a clock, random bytes, and a collector that answers what a
 # test scripted; and every vector answered.
 lunarlight-testkit = { workspace = true, features = ["clock", "http", "rand", "vectors"] }
