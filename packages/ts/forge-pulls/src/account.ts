@@ -1,7 +1,7 @@
 // An account a pull request names, with the forge's number of it beside its login.
 
 import { Account, type Forge } from '@nightworksio/lunarlight-forge';
-import { maybeNumber, members } from '@nightworksio/lunarlight-forge/family';
+import { maybeNumber, members } from '@nightworksio/lunarlight-forge/family/read';
 
 import type { Node } from './node.ts';
 

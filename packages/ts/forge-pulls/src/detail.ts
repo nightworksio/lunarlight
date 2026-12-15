@@ -17,7 +17,7 @@ import {
     text,
     visibilityFlagged,
     visibilityNamed,
-} from '@nightworksio/lunarlight-forge/family';
+} from '@nightworksio/lunarlight-forge/family/read';
 
 import { Identified } from './account.ts';
 import type { Node } from './node.ts';
