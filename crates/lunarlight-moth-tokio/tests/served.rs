@@ -316,7 +316,12 @@ mod served {
             };
             let rebound = http1(address, get("attacker.example")).await;
             let first = http1(address, get("notes.example")).await;
-            let second = http2(address, get("notes.example")).await;
+            // A client of HTTP/2 names where it sent a request in its
+            // `:authority`, and in no `Host`.
+            let absolute = Request::get("http://notes.example/peer")
+                .body(String::new())
+                .unwrap();
+            let second = http2(address, absolute).await;
             let third = http1(address, get("notes.example")).await;
             [rebound, first, second, third]
         })
@@ -328,6 +333,7 @@ mod served {
         assert_eq!(first.status, StatusCode::OK);
         assert_eq!(first.body, b"127.0.0.1");
         assert_eq!(second.status, StatusCode::OK);
+        assert_eq!(second.version, Version::HTTP_2);
         assert_eq!(third.status, StatusCode::TOO_MANY_REQUESTS);
         assert_eq!(third.headers["retry-after"], "60");
     }

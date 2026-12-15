@@ -10,7 +10,8 @@ use std::pin::pin;
 use std::sync::Arc;
 use std::time::Duration;
 
-use http::Request;
+use http::header::HOST;
+use http::{HeaderValue, Request};
 use hyper::body::Incoming;
 use hyper::service::service_fn;
 use hyper_util::rt::{TokioExecutor, TokioIo};
@@ -73,8 +74,10 @@ pub(crate) struct Background {
 
 /// Serves `app` on each connection `listener` accepts until `stop` is
 /// done, each request with the [`Peer`] that connected beside it, for the
-/// application's rate limits and its handlers; then accepts no other, asks each connection and `background` to
-/// stop, and gives them `grace` to finish before they are cut.
+/// application's rate limits and its handlers, and with a `Host`, as
+/// [`hosted`] says; then accepts no other, asks each connection and
+/// `background` to stop, and gives them `grace` to finish before they are
+/// cut.
 ///
 /// A connection that is asked to stop answers the requests under way and
 /// no other: an idle one closes at once, one in HTTP/1.1 closes after its
@@ -118,6 +121,7 @@ pub(crate) async fn serve<C, L>(
                     if let Some(peer) = peer {
                         request.extensions_mut().insert(peer);
                     }
+                    hosted(&mut request);
                     async move { Ok::<_, Infallible>(respond(&app, request).await) }
                 });
                 let connection = builder
@@ -271,6 +275,28 @@ pub(crate) fn signalled() -> io::Result<impl Future<Output = ()> + Send> {
     Ok(async {
         tokio::signal::ctrl_c().await.ok();
     })
+}
+
+/// Gives `request` a `Host` of the host and the port it was sent to,
+/// where it has none. A request in HTTP/2 names them in its `:authority`,
+/// which `hyper` puts in its URI and in no `Host`, and the application's
+/// guard of where a request was sent and its routes read `Host`, as every
+/// request in HTTP/1.1 carries one. A login the authority names is left
+/// out, as no `Host` carries one.
+fn hosted<B>(request: &mut Request<B>) {
+    if request.headers().contains_key(HOST) {
+        return;
+    }
+    let Some(authority) = request.uri().authority() else {
+        return;
+    };
+    let host = match authority.port() {
+        Some(port) => format!("{}:{port}", authority.host()),
+        None => authority.host().to_owned(),
+    };
+    if let Ok(value) = HeaderValue::from_str(&host) {
+        request.headers_mut().insert(HOST, value);
+    }
 }
 
 #[cfg(test)]
