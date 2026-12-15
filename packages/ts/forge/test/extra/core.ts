@@ -2,7 +2,8 @@
 // `crates/lunarlight-forge/tests/vectors/core.rs` writes them: listings that stop at a link outside
 // the API, asked again by their validators, or counted; reads that keep their answer's date; queries
 // and connections a caller writes for a forge's GraphQL API, several repositories' releases and tags
-// in one query; tags read to their commits; and a forge's host read into its API.
+// in one query; tags read to their commits; and a forge's host read into its API. And the answer a
+// case names, read within the bytes it names, as every kind of case reads one.
 
 import { type Fields, fields, list, number, text } from '../../../tools/vectors.ts';
 import {
@@ -11,6 +12,7 @@ import {
     type Dating,
     type Flow,
     type Get,
+    type HttpResponse,
     type Issue,
     type Listed,
     type Listing,
@@ -212,3 +214,26 @@ export const core: Calls = {
  * where the input does not ask it.
  */
 export const host: (input: Fields) => unknown = () => ({ forge: null, api: null, server: null });
+
+/**
+ * The answer `status` with `headers` and `body`, read within `most` bytes where the case names them;
+ * one whose body is `null` was longer than a limit the case does not name.
+ */
+export function within(
+    status: number,
+    headers: readonly (readonly [string, string])[],
+    body: unknown,
+    most: unknown,
+): HttpResponse {
+    const answered = { status, headers };
+    if (body === null || body === undefined) {
+        return { ...answered, body: null };
+    }
+    const whole = text(body);
+    if (most === undefined) {
+        return { ...answered, body: whole };
+    }
+    const mostBytes = number(most);
+    const kept = new TextEncoder().encode(whole).length <= mostBytes ? whole : null;
+    return { ...answered, body: kept, mostBytes };
+}

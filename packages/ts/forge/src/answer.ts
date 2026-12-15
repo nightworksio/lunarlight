@@ -22,8 +22,8 @@ export const MOST_SAID = 512;
 /**
  * The body of `response`, as text, where it answered what was asked, a success read whole.
  *
- * @throws {ForgeError} the refusal it is, or `too_long` where the body was longer than the request
- *   reads
+ * @throws {ForgeError} the refusal it is, or `too_long` where the body was longer than was read,
+ *   naming the limit that held
  */
 export function checked(forge: Forge, response: HttpResponse): string {
     return bodyText(checkedBody(forge, response));
@@ -40,7 +40,7 @@ export function checkedBody(forge: Forge, response: HttpResponse): Uint8Array | 
         throw refused(forge, response);
     }
     if (response.body === null) {
-        throw new ForgeError('too_long');
+        throw new ForgeError('too_long', { mostBytes: response.mostBytes });
     }
     return response.body;
 }

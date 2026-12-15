@@ -11,8 +11,11 @@ import { driven } from '../../tools/flows.ts';
 import {
     type Answer,
     type Fields,
+    type Places,
     fields,
+    headerPlaces,
     list,
+    mostBytesPlaces,
     number,
     optional,
     text,
@@ -65,11 +68,14 @@ import {
 } from '../src/index.ts';
 import { account, person, time, whichOf } from './item.ts';
 import { type Calls, type Known, writtenBy } from './calls.ts';
-import { core, host } from './extra/core.ts';
+import { core, host, within } from './extra/core.ts';
 import { REST_CALLS, restFlow, restWritten } from './rest.ts';
 
-/** The places a refusal names beside its kind: http's, of a header. */
-export { headerPlaces as places } from '../../tools/vectors.ts';
+/**
+ * The places a refusal names beside its kind: http's, of a header, and the most bytes of an answer
+ * too long that were read, where the limit is named.
+ */
+export const places: Places = (error) => ({ ...headerPlaces(error), ...mostBytesPlaces(error) });
 
 /** What this package answers for `input`, by what it does. */
 export const answer: Answer = answerWith();
@@ -133,6 +139,7 @@ const INPUTS = [
     'status',
     'headers',
     'body',
+    'most_bytes',
     'answers',
     'cursor',
     'most_pages',
@@ -463,12 +470,13 @@ function headersOf(value: unknown): (readonly [string, string])[] {
 function flowed(input: Fields, known: Known): unknown {
     const asked = repository(input, 'repository');
     const responses = list(input['answers']).map((page): HttpResponse => {
-        const { status, headers, body } = fields(page, ['status', 'headers', 'body']);
-        return {
-            status: number(status),
-            headers: headersOf(headers),
-            body: body === null || body === undefined ? null : text(body),
-        };
+        const { status, headers, body, most_bytes } = fields(page, [
+            'status',
+            'headers',
+            'body',
+            'most_bytes',
+        ]);
+        return within(number(status), headersOf(headers), body, most_bytes);
     });
     const { found, requests } = writtenOver(flow(asked, input['call'], known), responses, known);
     const headed = list(input['headed'] ?? []);
@@ -488,11 +496,12 @@ function flowed(input: Fields, known: Known): unknown {
 /** What the call finds in the one answer the input holds. */
 function answered(input: Fields, known: Known): unknown {
     const asked = repository(input, 'repository');
-    const response: HttpResponse = {
-        status: number(input['status']),
-        headers: headersOf(input['headers']),
-        body: input['body'] === null ? null : text(input['body']),
-    };
+    const response = within(
+        number(input['status']),
+        headersOf(input['headers']),
+        input['body'],
+        input['most_bytes'],
+    );
     return writtenOver(flow(asked, input['call'], known), [response], known).found;
 }
 

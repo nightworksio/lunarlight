@@ -193,3 +193,29 @@ describe("the family packages' entry", () => {
         expect(family.pageSize(Api.codeberg())).toBe(50);
     });
 });
+
+test('an answer too long names the limit that held', () => {
+    const tooLong = (mostBytes?: number): ForgeError => {
+        const issue = Api.github().repository('a/b').issue(7);
+        issue.start();
+        try {
+            issue.answer({
+                status: 200,
+                headers: [],
+                body: null,
+                ...(mostBytes === undefined ? {} : { mostBytes }),
+            });
+        } catch (error) {
+            return error as ForgeError;
+        }
+        throw new Error('an answer with no body is refused');
+    };
+    const named = tooLong(4096);
+    expect([named.kind, named.mostBytes]).toEqual(['too_long', 4096]);
+    expect(named.message).toBe("the forge's answer is longer than is read, which is 4096 bytes");
+    expect(tooLong(1).message).toMatch(/, which is 1 byte$/u);
+    expect([tooLong().mostBytes, tooLong().message]).toEqual([
+        undefined,
+        "the forge's answer is longer than is read",
+    ]);
+});

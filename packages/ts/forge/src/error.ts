@@ -1,6 +1,11 @@
 // Why a request could not be written or a forge's answer was refused, by the same kinds as in Rust.
 
-import { Credential, type Unanswered, unansweredSays } from '@nightworksio/lunarlight-http';
+import {
+    Credential,
+    type Unanswered,
+    tooLongClause,
+    unansweredSays,
+} from '@nightworksio/lunarlight-http';
 import { type Code, type Explain, Problem } from '@nightworksio/lunarlight-problem';
 import { wholeSeconds } from '@nightworksio/lunarlight-units';
 
@@ -75,6 +80,8 @@ export interface Context {
     readonly wait?: bigint | undefined;
     /** What the forge said of a refusal. */
     readonly said?: string | undefined;
+    /** The most bytes of an answer that were read, where it was longer and a limit held. */
+    readonly mostBytes?: number | undefined;
     /** Why nothing answered, where nothing did. */
     readonly unanswered?: Unanswered | undefined;
     /** What the signer threw where it did not sign an app's JWT. */
@@ -213,6 +220,12 @@ export class ForgeError extends Error implements Explain {
      * a person can act on, such as that a pull request for the branch is open already.
      */
     readonly said: string | undefined;
+    /**
+     * The most bytes of an answer that were read, where it was longer: the limit that held as the
+     * client read it, which may be less than the request asked for where an egress policy reads
+     * less.
+     */
+    readonly mostBytes: number | undefined;
     /** The client's account of why nothing answered, where nothing did. */
     readonly unanswered: Unanswered | undefined;
     /** What the signer threw where it did not sign an app's JWT. */
@@ -230,6 +243,7 @@ export class ForgeError extends Error implements Explain {
         this.origin = context.origin;
         this.wait = context.wait;
         this.said = said;
+        this.mostBytes = context.mostBytes;
         this.unanswered = context.unanswered;
         this.crypto = context.crypto;
     }
@@ -248,8 +262,14 @@ export class ForgeError extends Error implements Explain {
     }
 }
 
-/** The kind's sentence, then the status, the origin, the wait and what the forge said, where there are any. */
-function sentence(kind: Kind, { status, origin, wait, said, unanswered, crypto }: Context): string {
+/**
+ * The kind's sentence, then the most bytes that were read, the status, the origin, the wait and what
+ * the forge said, where there are any.
+ */
+function sentence(
+    kind: Kind,
+    { status, origin, wait, said, mostBytes, unanswered, crypto }: Context,
+): string {
     let says = SAYS[kind];
     if (unanswered !== undefined) {
         return `${says}: the forge ${unansweredSays(unanswered)}`;
@@ -257,6 +277,7 @@ function sentence(kind: Kind, { status, origin, wait, said, unanswered, crypto }
     if (crypto instanceof Error) {
         return `${says}: ${crypto.message}`;
     }
+    says += tooLongClause(mostBytes);
     if (status !== undefined) {
         says += ` (${status})`;
     }
