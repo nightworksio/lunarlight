@@ -2,10 +2,13 @@
 
 use serde::Deserialize;
 
+use crate::answer::Counted;
+
 /// An account on a forge: who opened, merged or wrote something.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Account {
     login: String,
+    id: Option<u64>,
     bot: bool,
 }
 
@@ -15,6 +18,14 @@ impl Account {
     #[must_use]
     pub fn login(&self) -> &str {
         &self.login
+    }
+
+    /// The forge's number of it, where the answer names one: it stays the
+    /// same where the login is renamed, and GitLab asks a member's role by
+    /// it, not by the login.
+    #[must_use]
+    pub const fn id(&self) -> Option<u64> {
+        self.id
     }
 
     /// Whether it is a bot's or an app's, as each forge marks one: GitHub's
@@ -45,6 +56,7 @@ const GITLAB_BOT_ENDS: [&str; 2] = ["-bot", "[bot]"];
 #[derive(Deserialize)]
 pub(crate) struct HubUser {
     login: String,
+    id: Option<Counted>,
     #[serde(rename = "type")]
     kind: Option<String>,
 }
@@ -61,6 +73,7 @@ impl From<HubUser> for Account {
         let bot = user.kind.as_deref() == Some(BOT) || user.login.ends_with(BOT_SUFFIX);
         Self {
             login: user.login,
+            id: user.id.map(|id| id.0),
             bot,
         }
     }
@@ -70,6 +83,7 @@ impl From<HubUser> for Account {
 #[derive(Deserialize)]
 pub(crate) struct LabUser {
     username: String,
+    id: Option<Counted>,
 }
 
 impl From<LabUser> for Account {
@@ -80,6 +94,7 @@ impl From<LabUser> for Account {
                 .any(|end| user.username.ends_with(end));
         Self {
             login: user.username,
+            id: user.id.map(|id| id.0),
             bot,
         }
     }
@@ -98,6 +113,7 @@ mod tests {
     fn hub(login: &str, kind: Option<&str>) -> Account {
         HubUser {
             login: login.to_owned(),
+            id: None,
             kind: kind.map(str::to_owned),
         }
         .into()
@@ -106,6 +122,7 @@ mod tests {
     fn lab(username: &str) -> Account {
         LabUser {
             username: username.to_owned(),
+            id: None,
         }
         .into()
     }
@@ -123,5 +140,17 @@ mod tests {
         assert!(lab("ci[bot]").bot());
         assert!(!lab("bottom").bot());
         assert_eq!(lab("root").login(), "root");
+    }
+
+    #[test]
+    fn an_account_s_number_is_read_where_the_forge_names_it() {
+        let hub: HubUser = crate::answer::json(br#"{"login": "a", "id": 7}"#).unwrap();
+        assert_eq!(Account::from(hub).id(), Some(7));
+        let lab: LabUser = crate::answer::json(br#"{"username": "a", "id": 8}"#).unwrap();
+        assert_eq!(Account::from(lab).id(), Some(8));
+        let unnamed: HubUser = crate::answer::json(br#"{"login": "a"}"#).unwrap();
+        assert_eq!(Account::from(unnamed).id(), None);
+        let past = format!(r#"{{"login": "a", "id": {}}}"#, crate::MOST_NUMBER + 1);
+        assert!(crate::answer::json::<HubUser>(past.as_bytes()).is_err());
     }
 }

@@ -1,18 +1,21 @@
-//! A repository's pull requests, GitLab's merge requests: listed, read one
-//! at a time, and opened.
+//! A repository's pull requests, GitLab's merge requests: listed, those
+//! into one base too, read one at a time, and opened.
 
 use jiff::Timestamp;
 use lunarlight_http::Method;
-use serde::Deserialize;
+use serde::de::IgnoredAny;
+use serde::{Deserialize, Deserializer};
 use serde_json::{Map, Value};
 
 use crate::account::{Account, HubLabel, HubUser, LabUser};
-use crate::answer::{at, at_any, json, number};
+use crate::answer::{Counted, at, at_any, json, number};
 use crate::api::Forge;
+use crate::detail::{Detail, LOCKED, LabPipeline, Titled};
 use crate::error::{Error, Kind};
 use crate::issue::{blank, changed};
 use crate::list::{List, Weighed};
-use crate::repository::{Repository, numbered};
+use crate::owned::Visibility;
+use crate::repository::{Repository, numbered, queried};
 use crate::single::{Create, Get};
 use crate::state::{State, Which};
 
@@ -44,6 +47,9 @@ pub struct PullRequest {
     pub(crate) updated: Option<Timestamp>,
     pub(crate) merged: Option<Timestamp>,
     pub(crate) closed: Option<Timestamp>,
+    /// Boxed, as most of it is said only where a pull request is read
+    /// alone, and a webhook's event holds one beside its other kinds.
+    pub(crate) detail: Box<Detail>,
 }
 
 impl PullRequest {
@@ -195,6 +201,40 @@ struct Branch {
     #[serde(rename = "ref")]
     name: String,
     sha: Option<String>,
+    repo: Option<HubRepository>,
+}
+
+/// The repository a pull request's branch is in, as GitHub and Forgejo
+/// name it.
+#[derive(Deserialize)]
+struct HubRepository {
+    full_name: Option<String>,
+    id: Option<Counted>,
+    visibility: Option<String>,
+    private: Option<bool>,
+    internal: Option<bool>,
+}
+
+impl HubRepository {
+    /// Who may see it: as GitHub names it, or else as GitHub's older
+    /// servers and Forgejo flag it.
+    fn visibility(&self) -> Option<Visibility> {
+        match (&self.visibility, self.private) {
+            (Some(said), _) => Some(Visibility::named(said)),
+            (None, Some(private)) => Some(Visibility::flagged(
+                Some(private),
+                self.internal.unwrap_or_default(),
+            )),
+            (None, None) => None,
+        }
+    }
+}
+
+/// Whether a field the answer may leave out is there, `null` or not: so
+/// that a forge that names it and says `null` is told from one that does
+/// not name it.
+fn present<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<bool>, D::Error> {
+    Option::<IgnoredAny>::deserialize(deserializer).map(|value| Some(value.is_some()))
 }
 
 /// A pull request, as GitHub and Forgejo describe it.
@@ -220,6 +260,15 @@ pub(crate) struct HubPull {
     head: Option<Branch>,
     #[serde(default)]
     labels: Vec<HubLabel>,
+    node_id: Option<String>,
+    requested_reviewers: Option<Vec<HubUser>>,
+    milestone: Option<Titled>,
+    author_association: Option<String>,
+    mergeable: Option<bool>,
+    mergeable_state: Option<String>,
+    #[serde(default, deserialize_with = "present")]
+    auto_merge: Option<bool>,
+    merge_base: Option<String>,
 }
 
 impl HubPull {
@@ -235,6 +284,38 @@ impl HubPull {
         let marked = forge == Forge::Forgejo && {
             let title = self.title.to_ascii_uppercase();
             FORGEJO_DRAFTS.iter().any(|mark| title.starts_with(mark))
+        };
+        let base_repository = self.base.as_ref().and_then(|branch| branch.repo.as_ref());
+        let head_repository = self
+            .head
+            .as_ref()
+            .and_then(|branch| branch.repo.as_ref())
+            .and_then(|repository| repository.full_name.clone());
+        let base_path = base_repository.and_then(|repository| repository.full_name.as_deref());
+        let detail = Detail {
+            node_id: self.node_id,
+            fork: head_repository
+                .as_deref()
+                .zip(base_path)
+                .map(|(head, base)| !head.eq_ignore_ascii_case(base)),
+            head_repository,
+            reviewers: self
+                .requested_reviewers
+                .unwrap_or_default()
+                .into_iter()
+                .map(Account::from)
+                .collect(),
+            milestone: self.milestone.map(|milestone| milestone.title),
+            association: self.author_association,
+            mergeable: self.mergeable,
+            merge_state: self.mergeable_state,
+            auto_merge: self.auto_merge,
+            merge_base: self.merge_base,
+            repository_id: base_repository
+                .and_then(|repository| repository.id.as_ref())
+                .map(|id| id.0),
+            base_visibility: base_repository.and_then(HubRepository::visibility),
+            ..Detail::default()
         };
         Ok(PullRequest {
             number: self.number,
@@ -253,6 +334,7 @@ impl HubPull {
             updated: at_any(self.updated_at.as_deref())?,
             merged: at_any(self.merged_at.as_deref())?,
             closed: at_any(self.closed_at.as_deref())?,
+            detail: Box::new(detail),
         })
     }
 }
@@ -282,10 +364,42 @@ struct LabPull {
     sha: Option<String>,
     #[serde(default)]
     labels: Vec<String>,
+    reviewers: Option<Vec<LabUser>>,
+    milestone: Option<Titled>,
+    detailed_merge_status: Option<String>,
+    has_conflicts: Option<bool>,
+    merge_when_pipeline_succeeds: Option<bool>,
+    head_pipeline: Option<LabPipeline>,
+    diverged_commits_count: Option<Counted>,
+    project_id: Option<Counted>,
+    source_project_id: Option<Counted>,
+    target_project_id: Option<Counted>,
 }
 
 impl LabPull {
     fn read(self) -> Result<PullRequest, Error> {
+        let source = self.source_project_id.map(|id| id.0);
+        let target = self.target_project_id.map(|id| id.0);
+        let detail = Detail {
+            source_project: source,
+            target_project: target,
+            fork: source.zip(target).map(|(source, target)| source != target),
+            reviewers: self
+                .reviewers
+                .unwrap_or_default()
+                .into_iter()
+                .map(Account::from)
+                .collect(),
+            milestone: self.milestone.map(|milestone| milestone.title),
+            merge_state: self.detailed_merge_status,
+            conflicts: self.has_conflicts,
+            auto_merge: self.merge_when_pipeline_succeeds,
+            head_pipeline: self.head_pipeline.map(Into::into),
+            diverged: self.diverged_commits_count.map(|count| count.0),
+            repository_id: self.project_id.map(|id| id.0).or(target),
+            locked: self.state == LOCKED,
+            ..Detail::default()
+        };
         Ok(PullRequest {
             number: self.iid,
             title: self.title,
@@ -306,6 +420,7 @@ impl LabPull {
             updated: at_any(self.updated_at.as_deref())?,
             merged: at_any(self.merged_at.as_deref())?,
             closed: at_any(self.closed_at.as_deref())?,
+            detail: Box::new(detail),
         })
     }
 }
@@ -346,6 +461,17 @@ pub(crate) fn page(forge: Forge, body: &[u8]) -> Result<Vec<Weighed<PullRequest>
     }
 }
 
+/// Every pull request one page of `forge`'s lists, each weighed as a poll
+/// does, with the pull request where it is into the branch `base`:
+/// Forgejo names no base to ask for, so its pages list them all, and those
+/// into another base are weighed and passed over here.
+fn into_base(forge: Forge, base: &str, body: &[u8]) -> Result<Vec<Weighed<PullRequest>>, Error> {
+    Ok(page(forge, body)?
+        .into_iter()
+        .map(|(stamp, pull)| (stamp, pull.filter(|pull| pull.base() == Some(base))))
+        .collect())
+}
+
 /// The pull request `forge` answered with.
 pub(crate) fn one(forge: Forge, body: &[u8]) -> Result<Option<PullRequest>, Error> {
     match forge {
@@ -372,6 +498,50 @@ impl Repository {
             Forge::Forgejo => format!("/pulls?state={state}&sort=recentupdate&limit={size}"),
         };
         List::stamped(self, &tail, page)
+    }
+
+    /// The flow that lists the pull requests `which` names into the branch
+    /// `base`, the most recently changed first: asked of GitHub by its
+    /// `base` and of GitLab by its `target_branch`. Forgejo names no base
+    /// to ask for, so every page of its pull requests is read, and those
+    /// into another base are passed over: the most pages its limits read
+    /// count every page, not those that hold a pull request into the base
+    /// alone, and a poll weighs the pull requests passed over all the
+    /// same, as it weighs GitHub's pull requests among its issues.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadName`] where `base` is empty or longer than
+    /// [`MOST_NAME`](crate::MOST_NAME).
+    pub fn pulls_into(&self, which: Which, base: &str) -> Result<List<PullRequest>, Error> {
+        let named = queried(base)?;
+        let forge = self.forge();
+        let size = self.api().read_within().page_on(forge);
+        let state = which.state(forge == Forge::GitLab);
+        Ok(match forge {
+            Forge::GitHub => List::stamped(
+                self,
+                &format!(
+                    "/pulls?state={state}&base={named}&sort=updated&direction=desc&per_page={size}"
+                ),
+                page,
+            ),
+            Forge::GitLab => List::stamped(
+                self,
+                &format!(
+                    "/merge_requests?state={state}&target_branch={named}&order_by=updated_at&sort=desc&per_page={size}"
+                ),
+                page,
+            ),
+            Forge::Forgejo => List::of_stamped_below(
+                self.api(),
+                self.below(&format!(
+                    "/pulls?state={state}&sort=recentupdate&limit={size}"
+                )),
+                into_base,
+                base,
+            ),
+        })
     }
 
     /// The flow that reads the pull request `number`: it, or nothing where

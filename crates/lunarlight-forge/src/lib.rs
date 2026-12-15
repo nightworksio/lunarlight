@@ -256,6 +256,7 @@ pub use commit::{Commit, Person};
 pub use compare::{ChangedFile, CompareStatus, Compared, FileStatus};
 pub use dated::{Dated, Dating};
 pub use deployment::{Deployment, DeploymentState, DeploymentStatus};
+pub use detail::HeadPipeline;
 pub use details::{Details, MergeMethods, MergeTrains, SquashOption};
 pub use error::{Error, Kind};
 pub use event::{

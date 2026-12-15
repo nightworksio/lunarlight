@@ -7,6 +7,7 @@ use super::{Named, Project, either};
 use crate::account::{Account, LabUser};
 use crate::answer::{hook_at, hook_at_any, number};
 use crate::api::Forge;
+use crate::detail::Detail;
 use crate::error::Error;
 use crate::pull::{HubPull, PullRequest, lab_state};
 use crate::state::State;
@@ -215,6 +216,7 @@ impl LabEvent {
             updated: hook_at_any(attributes.updated_at.as_deref())?,
             merged: None,
             closed: None,
+            detail: Detail::lab(&attributes.state),
         };
         Ok(PullEvent {
             repository: self.project.path_with_namespace,

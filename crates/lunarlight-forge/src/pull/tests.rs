@@ -255,3 +255,57 @@ fn a_pull_request_is_opened_as_each_forge_takes_one() {
     );
     assert_eq!(error.said().map(Quoted::as_str), Some("Validation Failed"));
 }
+
+#[test]
+fn pull_requests_into_one_base_are_asked_of_each_forge_as_it_can() {
+    let url = |api: Api, which: Which| {
+        let repository = api.repository("a/b").unwrap();
+        shown(&repository.pulls_into(which, "release/1 x").unwrap().start()).0
+    };
+    assert_eq!(
+        url(Api::github(), Which::Open),
+        "https://api.github.com/repos/a/b/pulls?state=open&base=release%2F1+x&sort=updated&direction=desc&per_page=100"
+    );
+    assert_eq!(
+        url(Api::gitlab(), Which::All),
+        "https://gitlab.com/api/v4/projects/a%2Fb/merge_requests?state=all&target_branch=release%2F1+x&order_by=updated_at&sort=desc&per_page=100"
+    );
+    assert_eq!(
+        url(Api::codeberg(), Which::Open),
+        "https://codeberg.org/api/v1/repos/a/b/pulls?state=open&sort=recentupdate&limit=50"
+    );
+    let github = Api::github().repository("a/b").unwrap();
+    let long = "b".repeat(crate::MOST_NAME + 1);
+    for base in ["", long.as_str()] {
+        let refused = github.pulls_into(Which::Open, base).unwrap_err();
+        assert_eq!(refused.reason(), Kind::BadName);
+    }
+}
+
+#[test]
+fn forgejo_s_pull_requests_into_another_base_are_weighed_and_passed_over() {
+    let body = r#"[
+      {"number": 2, "title": "t", "html_url": "u", "state": "open", "created_at": "2026-01-01T00:00:00Z",
+       "updated_at": "2026-01-03T00:00:00Z", "base": {"ref": "main"}},
+      {"number": 1, "title": "t", "html_url": "u", "state": "open", "created_at": "2026-01-01T00:00:00Z",
+       "base": {"ref": "dev"}},
+      {"number": 3, "title": "t", "html_url": "u", "state": "open", "created_at": "2026-01-01T00:00:00Z"}
+    ]"#;
+    let (items, listed, stamps) =
+        split(into_base(Forge::Forgejo, "main", body.as_bytes()).unwrap());
+    let numbers: Vec<_> = items.iter().map(PullRequest::number).collect();
+    assert_eq!((numbers, listed), (vec![2], 3));
+    assert_eq!(
+        stamps[..2],
+        [
+            ("2".to_owned(), Some("2026-01-03T00:00:00Z".to_owned())),
+            ("1".to_owned(), Some("2026-01-01T00:00:00Z".to_owned()))
+        ]
+    );
+    assert_eq!(
+        into_base(Forge::Forgejo, "main", b"{}")
+            .unwrap_err()
+            .reason(),
+        Kind::Malformed
+    );
+}
