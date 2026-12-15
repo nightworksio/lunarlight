@@ -47,7 +47,10 @@ fn github_and_gitlab_ask_each_page_in_one_query() {
     assert_eq!(url, "https://api.github.com/graphql");
     assert_eq!(
         body,
-        json!({"query": GITHUB_QUERY, "variables": {"login": "acme", "first": 100, "after": null}})
+        json!({"query": GITHUB_QUERY, "variables": {
+            "login": "acme", "first": 100, "after": null,
+            "order": {"field": "NAME", "direction": "ASC"},
+        }})
     );
     let user = Api::github().user("octo").unwrap();
     assert_eq!(
@@ -60,7 +63,7 @@ fn github_and_gitlab_ask_each_page_in_one_query() {
     assert_eq!(
         body,
         json!({"query": GITLAB_QUERY, "variables": {
-            "login": "group/sub", "first": 100, "after": null, "subgroups": false,
+            "login": "group/sub", "first": 100, "after": null, "subgroups": false, "sort": null,
         }})
     );
     let deep = shown(&first(group.repositories().with_subgroups())).1;
@@ -285,4 +288,156 @@ fn a_page_is_asked_for_as_many_as_the_limits_say() {
     }
     assert_eq!(Visibility::flagged(None, false), Visibility::Private);
     assert_eq!(Visibility::flagged(Some(true), true), Visibility::Private);
+}
+
+#[test]
+fn each_forge_lists_in_the_orders_it_has() {
+    let github = Api::github().organization("acme").unwrap();
+    for (order, field, direction) in [
+        (RepositoryOrder::ByName, "NAME", "ASC"),
+        (RepositoryOrder::ByCreation, "CREATED_AT", "ASC"),
+        (RepositoryOrder::Pushed, "PUSHED_AT", "DESC"),
+    ] {
+        let listed = github.repositories().ordered(order).unwrap();
+        assert_eq!(
+            shown(&first(listed)).1["variables"]["order"],
+            json!({"field": field, "direction": direction})
+        );
+    }
+    let gitlab = Api::gitlab().organization("group").unwrap();
+    for (order, sort) in [
+        (RepositoryOrder::ByName, "FULL_PATH_ASC"),
+        (RepositoryOrder::Pushed, "ACTIVITY_DESC"),
+    ] {
+        let listed = gitlab.repositories().ordered(order).unwrap();
+        assert_eq!(shown(&first(listed)).1["variables"]["sort"], sort);
+    }
+    let unordered = gitlab.repositories().ordered(RepositoryOrder::ByCreation);
+    assert_eq!(unordered.unwrap_err().reason(), Kind::Unsupported);
+    let forgejo = Api::codeberg().organization("ana").unwrap();
+    let listed = forgejo
+        .repositories()
+        .ordered(RepositoryOrder::ByCreation)
+        .unwrap();
+    assert_eq!(
+        shown(&first(listed)).0,
+        "https://codeberg.org/api/v1/orgs/ana/repos?limit=50"
+    );
+    for order in [RepositoryOrder::ByName, RepositoryOrder::Pushed] {
+        let refused = forgejo.repositories().ordered(order).unwrap_err();
+        assert_eq!(refused.reason(), Kind::Unsupported);
+    }
+    let names: Vec<&str> = RepositoryOrder::ALL
+        .iter()
+        .map(|order| order.name())
+        .collect();
+    assert_eq!(names, ["by_name", "by_creation", "pushed"]);
+}
+
+#[test]
+fn a_repository_says_whether_it_is_a_template_its_language_and_its_last_push() {
+    let mut node = hub_node(1, "app");
+    node["isTemplate"] = json!(true);
+    node["primaryLanguage"] = json!({"name": "Rust"});
+    node["pushedAt"] = json!("2026-01-03T00:00:00Z");
+    let organization = Api::github().organization("acme").unwrap();
+    let (_, found) = asked(
+        organization.repositories(),
+        &[(200, &hub_page(&[node, hub_node(2, "plain")], None))],
+    );
+    let found = found.unwrap().unwrap();
+    let [app, plain] = found.items() else {
+        panic!("two repositories are found");
+    };
+    assert!(app.template() && !plain.template());
+    assert_eq!((app.language(), plain.language()), (Some("Rust"), None));
+    assert_eq!(
+        app.pushed().map(|at| at.to_string()).as_deref(),
+        Some("2026-01-03T00:00:00Z")
+    );
+    assert_eq!(plain.pushed(), None);
+    let mut project = lab_node("gid://gitlab/Project/9", "ops");
+    project["lastActivityAt"] = json!("2026-01-04T00:00:00Z");
+    let body = json!({"data": {"owner": {"repositories": {
+        "nodes": [project],
+        "pageInfo": {"hasNextPage": false, "endCursor": null},
+    }}}})
+    .to_string();
+    let group = Api::gitlab().organization("group").unwrap();
+    let (_, found) = asked(group.repositories(), &[(200, &body)]);
+    let found = found.unwrap().unwrap();
+    let ops = &found.items()[0];
+    assert!(!ops.template());
+    assert_eq!(ops.language(), None);
+    assert_eq!(
+        ops.pushed().map(|at| at.to_string()).as_deref(),
+        Some("2026-01-04T00:00:00Z")
+    );
+    let body = json!([
+        {"id": 5, "name": "app", "full_name": "ana/app", "html_url": "https://codeberg.org/ana/app",
+         "template": true, "language": "Go"},
+        {"id": 6, "name": "b", "full_name": "ana/b", "html_url": "https://codeberg.org/ana/b",
+         "template": false, "language": ""},
+    ])
+    .to_string();
+    let owner = Api::codeberg().organization("ana").unwrap();
+    let (_, found) = asked(owner.repositories(), &[(200, &body), (200, "[]")]);
+    let found = found.unwrap().unwrap();
+    let [app, b] = found.items() else {
+        panic!("two repositories are found");
+    };
+    assert!(app.template() && !b.template());
+    assert_eq!((app.language(), b.language()), (Some("Go"), None));
+    assert_eq!(app.pushed(), None);
+}
+
+#[test]
+fn a_github_organization_lists_its_repositories_custom_properties() {
+    let organization = Api::github().organization("acme").unwrap();
+    let body = json!([
+        {"repository_id": 1, "repository_name": "app", "repository_full_name": "acme/app",
+         "properties": [
+            {"property_name": "tier", "value": "gold"},
+            {"property_name": "teams", "value": ["core", "ops"]},
+            {"property_name": "unset", "value": null},
+         ]},
+    ])
+    .to_string();
+    let (urls, found) = asked(organization.custom_properties().unwrap(), &[(200, &body)]);
+    assert_eq!(
+        urls,
+        ["GET https://api.github.com/orgs/acme/properties/values?per_page=100"]
+    );
+    let found = found.unwrap().unwrap();
+    let app = &found.items()[0];
+    assert_eq!((app.id(), app.name(), app.path()), (1, "app", "acme/app"));
+    assert_eq!(
+        app.properties(),
+        [
+            ("tier".to_owned(), vec!["gold".to_owned()]),
+            (
+                "teams".to_owned(),
+                vec!["core".to_owned(), "ops".to_owned()]
+            ),
+            ("unset".to_owned(), Vec::new()),
+        ]
+    );
+    let refused = properties(Forge::GitHub, br#"[{"repository_id": 1}]"#);
+    assert_eq!(refused.unwrap_err().reason(), Kind::Malformed);
+    let refused = properties(
+        Forge::GitHub,
+        br#"[{"repository_id": 1, "repository_name": "a", "repository_full_name": "o/a",
+             "properties": [{"property_name": "n", "value": 3}]}]"#,
+    );
+    assert_eq!(refused.unwrap_err().reason(), Kind::Malformed);
+    for owner in [
+        Api::github().user("octo").unwrap(),
+        Api::gitlab().organization("g").unwrap(),
+        Api::codeberg().organization("a").unwrap(),
+    ] {
+        assert_eq!(
+            owner.custom_properties().unwrap_err().reason(),
+            Kind::Unsupported
+        );
+    }
 }

@@ -280,7 +280,7 @@ pub use lunarlight_http::{Cursor, Flow, Polled, Step, Validators, run};
 pub use merging::{Merge, MergeMethod, Merged, Merging, Update, Updating};
 pub use milestone::Milestone;
 pub use namespace::NamespaceKind;
-pub use owned::{OwnedRepository, Visibility};
+pub use owned::{OwnedRepository, RepositoryOrder, RepositoryProperties, Visibility};
 pub use owner::{Owner, OwnerKind};
 pub use package::Package;
 pub use permission::{AccessLevel, GITLAB_ACCESS_LEVELS, Permission, TokenInfo};

@@ -1,6 +1,8 @@
 //! The repositories an owner holds: an organization's, a GitLab group's or
 //! a user's, each page of them asked in one query of GitHub's and GitLab's
-//! GraphQL APIs, and listed by Forgejo's REST API, which has no GraphQL.
+//! GraphQL APIs, in the order a caller asks where the forge lists in it,
+//! and listed by Forgejo's REST API, which has no GraphQL; and the custom
+//! properties of a GitHub organization's repositories.
 
 use jiff::Timestamp;
 use lunarlight_http::{Response, Stamped};
@@ -9,11 +11,11 @@ use serde::de::{DeserializeOwned, IgnoredAny};
 use serde_json::{Value, json};
 
 use crate::answer::{at_any, filled, json, number};
-use crate::api::Forge;
+use crate::api::{Forge, sized};
 use crate::error::{Error, Kind};
 use crate::graphql::{self, Connection, global_number};
 use crate::list::{Graphed, List, Weighed};
-use crate::owner::Owner;
+use crate::owner::{Owner, OwnerKind};
 
 /// Who may see a repository.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -80,8 +82,11 @@ pub struct OwnedRepository {
     fork: bool,
     default_branch: Option<String>,
     topics: Vec<String>,
+    template: bool,
+    language: Option<String>,
     created: Option<Timestamp>,
     updated: Option<Timestamp>,
+    pushed: Option<Timestamp>,
 }
 
 impl OwnedRepository {
@@ -152,6 +157,20 @@ impl OwnedRepository {
         &self.topics
     }
 
+    /// Whether it is a template that others are made from: GitHub's and
+    /// Forgejo's mark, and never on GitLab, which marks no project one.
+    #[must_use]
+    pub const fn template(&self) -> bool {
+        self.template
+    }
+
+    /// The language most of its code is in, as GitHub and Forgejo name it,
+    /// where they name one; GitLab's listing names none.
+    #[must_use]
+    pub fn language(&self) -> Option<&str> {
+        self.language.as_deref()
+    }
+
     /// When it was made, where the forge says.
     #[must_use]
     pub const fn created(&self) -> Option<Timestamp> {
@@ -163,26 +182,74 @@ impl OwnedRepository {
     pub const fn updated(&self) -> Option<Timestamp> {
         self.updated
     }
+
+    /// When a commit was last pushed to it, where the forge says: GitHub's
+    /// last push, and GitLab's last activity, a push or any other change;
+    /// Forgejo says none.
+    #[must_use]
+    pub const fn pushed(&self) -> Option<Timestamp> {
+        self.pushed
+    }
+}
+
+/// The order an owner's repositories are listed in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum RepositoryOrder {
+    /// By name, as GitHub lists them unless asked otherwise, and GitLab by
+    /// full path.
+    ByName,
+    /// The oldest first, as Forgejo lists them.
+    ByCreation,
+    /// The most recently pushed to first: on GitLab the most recently
+    /// active first.
+    Pushed,
+}
+
+impl RepositoryOrder {
+    /// Every order, in this order.
+    pub const ALL: [Self; 3] = [Self::ByName, Self::ByCreation, Self::Pushed];
+
+    /// Its name, as each language writes it.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::ByName => "by_name",
+            Self::ByCreation => "by_creation",
+            Self::Pushed => "pushed",
+        }
+    }
+
+    /// GitHub's `orderBy` of it.
+    fn github(self) -> Value {
+        let (field, direction) = match self {
+            Self::ByName => ("NAME", "ASC"),
+            Self::ByCreation => ("CREATED_AT", "ASC"),
+            Self::Pushed => ("PUSHED_AT", "DESC"),
+        };
+        json!({ "field": field, "direction": direction })
+    }
 }
 
 /// The query of one page of a GitHub organization's or user's
-/// repositories, those it owns alone, by name, each with its topics: the
-/// 20 GitHub lets a repository have, all of them.
-pub(crate) const GITHUB_QUERY: &str = "query($login: String!, $first: Int!, $after: String) { \
-owner: repositoryOwner(login: $login) { repositories(first: $first, after: $after, \
-ownerAffiliations: [OWNER], orderBy: { field: NAME, direction: ASC }) { nodes { databaseId name \
-nameWithOwner description url visibility isArchived isFork defaultBranchRef { name } \
-repositoryTopics(first: 20) { nodes { topic { name } } } createdAt updatedAt } \
-pageInfo { hasNextPage endCursor } } } }";
+/// repositories, those it owns alone, in the order `$order` asks, each with
+/// its topics: the 20 GitHub lets a repository have, all of them.
+pub(crate) const GITHUB_QUERY: &str = "query($login: String!, $first: Int!, $after: String, \
+$order: RepositoryOrder!) { owner: repositoryOwner(login: $login) { repositories(first: $first, \
+after: $after, ownerAffiliations: [OWNER], orderBy: $order) { nodes { databaseId name \
+nameWithOwner description url visibility isArchived isFork isTemplate primaryLanguage { name } \
+defaultBranchRef { name } repositoryTopics(first: 20) { nodes { topic { name } } } createdAt \
+updatedAt pushedAt } pageInfo { hasNextPage endCursor } } } }";
 
 /// The query of one page of a GitLab group's or user's projects, in the
-/// order GitLab lists them, those of its subgroups too where `$subgroups`
-/// says.
+/// order `$sort` asks, or GitLab's own where it is `null`, those of its
+/// subgroups too where `$subgroups` says.
 pub(crate) const GITLAB_QUERY: &str = "query($login: ID!, $first: Int!, $after: String, \
-$subgroups: Boolean!) { owner: namespace(fullPath: $login) { repositories: projects(first: \
-$first, after: $after, includeSubgroups: $subgroups) { nodes { id path fullPath description \
-webUrl visibility archived forkedFrom { id } repository { rootRef } topics createdAt updatedAt \
-} pageInfo { hasNextPage endCursor } } } }";
+$subgroups: Boolean!, $sort: NamespaceProjectSort) { owner: namespace(fullPath: $login) { \
+repositories: projects(first: $first, after: $after, includeSubgroups: $subgroups, sort: \
+$sort) { nodes { id path fullPath description webUrl visibility archived forkedFrom { id } \
+repository { rootRef } topics createdAt updatedAt lastActivityAt } pageInfo { hasNextPage \
+endCursor } } } }";
 
 /// What a GitLab project's global id is written after.
 const GLOBAL_ID: &str = "gid://gitlab/Project/";
@@ -231,10 +298,14 @@ struct HubNode {
     visibility: String,
     is_archived: bool,
     is_fork: bool,
+    #[serde(default)]
+    is_template: bool,
+    primary_language: Option<Named>,
     default_branch_ref: Option<Named>,
     repository_topics: HubTopics,
     created_at: Option<String>,
     updated_at: Option<String>,
+    pushed_at: Option<String>,
 }
 
 /// What GitLab names of a project's repository.
@@ -261,6 +332,7 @@ struct LabNode {
     topics: Option<Vec<String>>,
     created_at: Option<String>,
     updated_at: Option<String>,
+    last_activity_at: Option<String>,
 }
 
 /// A repository, as Forgejo's REST API lists an owner's.
@@ -283,6 +355,9 @@ struct JoRepository {
     #[serde(default, deserialize_with = "filled")]
     default_branch: Option<String>,
     topics: Option<Vec<String>>,
+    template: Option<bool>,
+    #[serde(default, deserialize_with = "filled")]
+    language: Option<String>,
     created_at: Option<String>,
     updated_at: Option<String>,
 }
@@ -314,8 +389,11 @@ impl HubNode {
                 .into_iter()
                 .map(|node| node.topic.name)
                 .collect(),
+            template: self.is_template,
+            language: self.primary_language.map(|language| language.name),
             created: at_any(self.created_at.as_deref())?,
             updated: at_any(self.updated_at.as_deref())?,
+            pushed: at_any(self.pushed_at.as_deref())?,
         })
     }
 }
@@ -336,8 +414,11 @@ impl LabNode {
             fork: self.forked_from.is_some(),
             default_branch: self.repository.and_then(|repository| repository.root_ref),
             topics: self.topics.unwrap_or_default(),
+            template: false,
+            language: None,
             created: at_any(self.created_at.as_deref())?,
             updated: at_any(self.updated_at.as_deref())?,
+            pushed: at_any(self.last_activity_at.as_deref())?,
         })
     }
 }
@@ -355,8 +436,11 @@ impl JoRepository {
             fork: self.fork,
             default_branch: self.default_branch,
             topics: self.topics.unwrap_or_default(),
+            template: self.template.unwrap_or(false),
+            language: self.language,
             created: at_any(self.created_at.as_deref())?,
             updated: at_any(self.updated_at.as_deref())?,
+            pushed: None,
         })
     }
 }
@@ -403,6 +487,96 @@ fn listed(_forge: Forge, body: &[u8]) -> Result<(Vec<OwnedRepository>, usize), E
     Ok((read, count))
 }
 
+/// A repository's custom properties, as its organization lists them on
+/// GitHub: each property it has a value for, by name, with that value, a
+/// list of one where GitHub writes a text.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RepositoryProperties {
+    id: u64,
+    name: String,
+    path: String,
+    properties: Vec<(String, Vec<String>)>,
+}
+
+impl RepositoryProperties {
+    /// The repository's id.
+    #[must_use]
+    pub const fn id(&self) -> u64 {
+        self.id
+    }
+
+    /// The repository's own name.
+    #[must_use]
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// The repository's full path, `owner/name`.
+    #[must_use]
+    pub fn path(&self) -> &str {
+        &self.path
+    }
+
+    /// Each property with its value, in the order GitHub lists them: one
+    /// that may hold several values holds each, and one GitHub names with
+    /// no value holds none.
+    #[must_use]
+    pub fn properties(&self) -> &[(String, Vec<String>)] {
+        &self.properties
+    }
+}
+
+/// A property's value, as GitHub writes one: a text, or a list of texts.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum HubValue {
+    One(String),
+    Several(Vec<String>),
+}
+
+/// A property and its value, as GitHub writes them.
+#[derive(Deserialize)]
+struct HubProperty {
+    property_name: String,
+    value: Option<HubValue>,
+}
+
+/// A repository's properties, as GitHub writes them.
+#[derive(Deserialize)]
+struct HubProperties {
+    #[serde(deserialize_with = "number")]
+    repository_id: u64,
+    repository_name: String,
+    repository_full_name: String,
+    properties: Vec<HubProperty>,
+}
+
+/// The repositories' properties one page of GitHub's lists, and how many.
+fn properties(_: Forge, body: &[u8]) -> Result<(Vec<RepositoryProperties>, usize), Error> {
+    let read: Vec<RepositoryProperties> = json::<Vec<HubProperties>>(body)?
+        .into_iter()
+        .map(|repository| RepositoryProperties {
+            id: repository.repository_id,
+            name: repository.repository_name,
+            path: repository.repository_full_name,
+            properties: repository
+                .properties
+                .into_iter()
+                .map(|property| {
+                    let values = match property.value {
+                        None => Vec::new(),
+                        Some(HubValue::One(value)) => vec![value],
+                        Some(HubValue::Several(values)) => values,
+                    };
+                    (property.property_name, values)
+                })
+                .collect(),
+        })
+        .collect();
+    let listed = read.len();
+    Ok((read, listed))
+}
+
 impl Owner {
     /// The flow that lists the repositories it owns, whichever the token
     /// may see, page by page: GitHub's by name, each page asked in one
@@ -419,7 +593,12 @@ impl Owner {
             Forge::GitHub => List::graphed(
                 api,
                 GITHUB_QUERY,
-                json!({ "login": self.login(), "first": self.page_size(), "after": null }),
+                json!({
+                    "login": self.login(),
+                    "first": self.page_size(),
+                    "after": null,
+                    "order": RepositoryOrder::ByName.github(),
+                }),
                 page,
             ),
             Forge::GitLab => List::graphed(
@@ -430,6 +609,7 @@ impl Owner {
                     "first": self.page_size(),
                     "after": null,
                     "subgroups": false,
+                    "sort": null,
                 }),
                 page,
             ),
@@ -439,6 +619,27 @@ impl Owner {
                 listed,
             ),
         }
+    }
+
+    /// The flow that lists the custom properties of each of its
+    /// repositories, a GitHub organization's, each repository with the
+    /// properties it has a value for.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Unsupported`] on GitLab and Forgejo, which have none, and
+    /// for a GitHub user, whose repositories have none.
+    pub fn custom_properties(&self) -> Result<List<RepositoryProperties>, Error> {
+        if self.forge() != Forge::GitHub || self.kind() != OwnerKind::Organization {
+            return Err(Error::new(Kind::Unsupported));
+        }
+        let first = format!(
+            "{}/properties/values?{}={}",
+            self.url(),
+            sized(Forge::GitHub),
+            self.page_size()
+        );
+        Ok(List::of(self.api(), first, properties))
     }
 }
 
@@ -450,6 +651,24 @@ impl List<OwnedRepository> {
     #[must_use]
     pub fn with_subgroups(self) -> Self {
         self.varied("subgroups", Value::Bool(true))
+    }
+
+    /// The same listing, in the order `order` says: GitHub's by name
+    /// unless asked otherwise, GitLab's in its own order, and Forgejo's
+    /// the oldest first, which is the one order it lists them in.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Unsupported`] where the forge lists in no such order:
+    /// GitLab by creation, and Forgejo by name or by push.
+    pub fn ordered(self, order: RepositoryOrder) -> Result<Self, Error> {
+        Ok(match (self.forge(), order) {
+            (Forge::GitHub, _) => self.varied("order", order.github()),
+            (Forge::GitLab, RepositoryOrder::ByName) => self.varied("sort", json!("FULL_PATH_ASC")),
+            (Forge::GitLab, RepositoryOrder::Pushed) => self.varied("sort", json!("ACTIVITY_DESC")),
+            (Forge::Forgejo, RepositoryOrder::ByCreation) => self,
+            _ => return Err(Error::new(Kind::Unsupported)),
+        })
     }
 }
 
