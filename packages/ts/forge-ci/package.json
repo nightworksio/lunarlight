@@ -1,6 +1,6 @@
 {
   "name": "@nightworksio/lunarlight-forge-ci",
-  "description": "GitHub's, GitLab's and Forgejo's CI past what @nightworksio/lunarlight-forge reads: a repository's runs, pipelines and tasks, listed, read one at a time and polled, a run's jobs, a commit's check suites and statuses, and the checks of one GitLab pipeline",
+  "description": "GitHub's, GitLab's and Forgejo's CI and compares past what @nightworksio/lunarlight-forge reads: a repository's runs, pipelines and tasks, listed, read one at a time and polled, a run's jobs, a commit's check suites and statuses, and the checks of one GitLab pipeline, two references compared, and the files a pull request changes",
   "version": "0.0.0",
   "private": true,
   "license": "LicenseRef-Hippocratic-3.0",

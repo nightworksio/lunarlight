@@ -18,13 +18,17 @@ import {
     Validators,
 } from '@nightworksio/lunarlight-forge';
 import {
+    ChangedFile,
     CheckSuite,
     CommitStatus,
+    Compared,
     Job,
     JobQuery,
     Run,
     RunQuery,
+    changedFiles,
     checkSuites,
+    compare,
     job,
     jobs,
     pipelineChecks,
@@ -190,6 +194,12 @@ function flow(asked: Repository, name: string, value: unknown): Flow<unknown> {
             return writtenAs(asked.commit(text(value)), verified);
         case 'required':
             return writtenAs(asked.requiredChecks(text(value)), required);
+        case 'compare': {
+            const { base, head } = fields(value, ['base', 'head']);
+            return compare(asked, text(base), text(head));
+        }
+        case 'changed_files':
+            return changedFiles(asked, number(value));
         default:
             throw new TypeError(`no call of this family is named ${name}`);
     }
@@ -259,6 +269,21 @@ function written(found: unknown): unknown {
             allowed_to_fail: found.allowedToFail(),
             created: time(found.created()),
             updated: time(found.updated()),
+        };
+    }
+    if (found instanceof Compared) {
+        return {
+            ahead: found.ahead(),
+            behind: found.behind() ?? null,
+            status: found.status() ?? null,
+        };
+    }
+    if (found instanceof ChangedFile) {
+        return {
+            path: found.path(),
+            previous: found.previous() ?? null,
+            status: found.status(),
+            said: found.said(),
         };
     }
     return undefined;

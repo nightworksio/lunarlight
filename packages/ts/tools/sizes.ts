@@ -120,7 +120,7 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // core's repository, owner or API, and what each finds; the flows, the readers and the core's
     // items are `forge`'s.
     'forge-admin': 5_000,
-    'forge-ci': 2_900,
+    'forge-ci': 3_700,
     'forge-contents': 3_700,
     'forge-pulls': 5_300,
     // Discord's and Slack's sessions, the WebSocket addresses and Retry-After.

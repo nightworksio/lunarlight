@@ -36,6 +36,8 @@ export const ci: Family = {
         'checks_relisted',
         'verified',
         'required',
+        'compare',
+        'changed_files',
     ],
-    done: false,
+    done: true,
 };
