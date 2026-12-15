@@ -343,10 +343,76 @@ impl Target {
     /// [`Kind::BadId`] where `account` is another vendor's;
     /// [`Kind::Unsupported`] as [`whoami`](Self::whoami).
     pub fn read_history(&self, account: &Account, response: &Response) -> Result<Page, Error> {
+        self.reading_back(account)?;
+        self.listing(response, |root| match self.vendor {
+            Vendor::Slack => {
+                let found = self.listed(account, at(root, "messages")?);
+                Some(Page {
+                    found,
+                    next: slack_next(root),
+                })
+            }
+            Vendor::Matrix => {
+                let events = at(root, "chunk")?;
+                let next = text_at(root, "end")
+                    .filter(|_| events.children().next().is_some())
+                    .map(Cursor::new);
+                Some(Page {
+                    found: self.listed(account, events),
+                    next,
+                })
+            }
+            _ => {
+                if !matches!(root.value(), Value::Array(_)) {
+                    return None;
+                }
+                let full = if self.vendor == Vendor::Mastodon {
+                    PAGE_STATUSES
+                } else {
+                    PAGE_MESSAGES
+                };
+                Some(Page {
+                    found: self.listed(account, *root),
+                    next: oldest(root, full, self.vendor),
+                })
+            }
+        })
+    }
+
+    /// Whether the target reads its messages back, for `account`: Slack's
+    /// Web API, a Discord bot, a Matrix room and a Mastodon account do.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadId`] where `account` is another vendor's;
+    /// [`Kind::Unsupported`] where the target reads nothing back.
+    pub(crate) fn reading_back(&self, account: &Account) -> Result<(), Error> {
         let vendor = self.vendor;
         if account.vendor != vendor {
             return Err(Error::of(Kind::BadId, vendor));
         }
+        match (&self.way, vendor) {
+            (Way::Api { .. }, Vendor::Slack | Vendor::Discord | Vendor::Matrix)
+            | (Way::Server { .. }, Vendor::Mastodon) => Ok(()),
+            _ => Err(Error::of(Kind::Unsupported, vendor)),
+        }
+    }
+
+    /// What `response`, an answer this target asked to read back, holds,
+    /// as `read` reads it from its JSON.
+    ///
+    /// # Errors
+    ///
+    /// As [`read`](Self::read) for a refusal, Slack's `"ok": false` among
+    /// them; [`Kind::Refused`] with the status for an answer that is not
+    /// read: longer than [`MOST_PAGE_BYTES`], not JSON, with a member
+    /// named twice, or one `read` reads nothing of.
+    pub(crate) fn listing<T>(
+        &self,
+        response: &Response,
+        read: impl FnOnce(&Node<'_>) -> Option<T>,
+    ) -> Result<T, Error> {
+        let vendor = self.vendor;
         let unread =
             || Error::of(Kind::Refused, vendor).answered(response.status, None, None, None);
         if !response.succeeded() {
@@ -359,8 +425,8 @@ impl Target {
             .and_then(|body| std::str::from_utf8(body).ok())
             .ok_or_else(unread)?;
         // A member named twice is read as the first by some readers and the
-        // last by others, so such a page is not read.
-        let read = parse_unique(
+        // last by others, so such an answer is not read.
+        let document = parse_unique(
             text,
             &Options::new().limits(
                 Limits::default()
@@ -369,27 +435,20 @@ impl Target {
             ),
         )
         .map_err(|_| unread())?;
-        let root = read.root();
-        let page = match (&self.way, vendor) {
-            (Way::Api { .. }, Vendor::Slack) => {
-                if !matches!(
-                    at(&root, "ok").map(|ok| ok.value()),
-                    Some(Value::Bool(true))
-                ) {
-                    return Err(self.refusal(response).unwrap_or_else(unread));
-                }
-                self.slack_page(account, &root)
-            }
-            (Way::Api { .. }, Vendor::Discord) => self.discord_page(account, &root),
-            (Way::Api { place, .. }, Vendor::Matrix) => self.matrix_page(account, &root, place),
-            (Way::Server { .. }, Vendor::Mastodon) => self.mastodon_page(account, &root),
-            _ => return Err(Error::of(Kind::Unsupported, vendor)),
-        };
-        page.ok_or_else(unread)
+        let root = document.root();
+        if vendor == Vendor::Slack
+            && !matches!(
+                at(&root, "ok").map(|ok| ok.value()),
+                Some(Value::Bool(true))
+            )
+        {
+            return Err(self.refusal(response).unwrap_or_else(unread));
+        }
+        read(&root).ok_or_else(unread)
     }
 
     /// The refusal `response` is, as [`read`](Self::read) reads it.
-    fn refusal(&self, response: &Response) -> Option<Error> {
+    pub(crate) fn refusal(&self, response: &Response) -> Option<Error> {
         self.read(response).err()
     }
 
@@ -417,175 +476,159 @@ impl Target {
         read.then_some((marker, route))
     }
 
-    /// A page of Slack's history: the messages the bot `account` posted,
-    /// each with the marker its metadata carries, whether it is pinned to
-    /// a channel, and the thread it replies in.
-    fn slack_page(&self, account: &Account, root: &Node<'_>) -> Option<Page> {
+    /// The messages of the list `list` that `account` posted, in its
+    /// order, each read as [`found`](Self::found) reads one.
+    pub(crate) fn listed(&self, account: &Account, list: Node<'_>) -> Vec<Found> {
+        list.children()
+            .filter_map(|message| self.found(account, &message))
+            .collect()
+    }
+
+    /// The message `message`, as the target's vendor writes one, where
+    /// `account` posted it: a Slack message, a Discord message, a Matrix
+    /// event, a Mastodon status.
+    pub(crate) fn found(&self, account: &Account, message: &Node<'_>) -> Option<Found> {
+        match (&self.way, self.vendor) {
+            (Way::Api { .. }, Vendor::Slack) => self.slack_found(account, message),
+            (Way::Api { .. }, Vendor::Discord) => self.discord_found(account, message),
+            (Way::Api { place, .. }, Vendor::Matrix) => self.matrix_found(account, message, place),
+            (Way::Server { .. }, Vendor::Mastodon) => self.mastodon_found(account, message),
+            _ => None,
+        }
+    }
+
+    /// A Slack message the bot `account` posted, with the marker its
+    /// metadata carries, whether it is pinned to a channel, and the
+    /// thread it replies in.
+    fn slack_found(&self, account: &Account, message: &Node<'_>) -> Option<Found> {
+        if text_at(message, "bot_id") != Some(account.id()) {
+            return None;
+        }
+        let ts = text_at(message, "ts").filter(|ts| shaped(Vendor::Slack, ts))?;
         let event = self.marking.replace('.', "_");
-        let messages = at(root, "messages")?;
-        let found = messages
-            .children()
-            .filter(|message| text_at(message, "bot_id") == Some(account.id()))
-            .filter_map(|message| {
-                let ts = text_at(&message, "ts").filter(|ts| shaped(Vendor::Slack, ts))?;
-                let payload = at(&message, "metadata")
-                    .filter(|metadata| text_at(metadata, "event_type") == Some(event.as_str()))
-                    .and_then(|metadata| at(&metadata, "event_payload"));
-                let (marker, route) = carried(
-                    payload
-                        .as_ref()
-                        .and_then(|payload| text_at(payload, "marker")),
-                    payload
-                        .as_ref()
-                        .and_then(|payload| text_at(payload, "route")),
-                );
-                let pinned = at(&message, "pinned_to")
-                    .is_some_and(|channels| channels.children().next().is_some());
-                let replies_to = text_at(&message, "thread_ts")
-                    .filter(|root| *root != ts && shaped(Vendor::Slack, root))
-                    .map(ToOwned::to_owned);
-                Some(Found {
-                    posted: Posted::found(Vendor::Slack, ts.to_owned(), None),
-                    marker,
-                    route,
-                    pinned: Some(pinned),
-                    replies_to,
-                })
-            })
-            .collect();
-        let next = at(root, "response_metadata")
-            .and_then(|metadata| text_at(&metadata, "next_cursor"))
-            .filter(|cursor| !cursor.is_empty())
-            .map(Cursor::new);
-        Some(Page { found, next })
+        let payload = at(message, "metadata")
+            .filter(|metadata| text_at(metadata, "event_type") == Some(event.as_str()))
+            .and_then(|metadata| at(&metadata, "event_payload"));
+        let (marker, route) = carried(
+            payload
+                .as_ref()
+                .and_then(|payload| text_at(payload, "marker")),
+            payload
+                .as_ref()
+                .and_then(|payload| text_at(payload, "route")),
+        );
+        let pinned =
+            at(message, "pinned_to").is_some_and(|channels| channels.children().next().is_some());
+        let replies_to = text_at(message, "thread_ts")
+            .filter(|root| *root != ts && shaped(Vendor::Slack, root))
+            .map(ToOwned::to_owned);
+        Some(Found {
+            posted: Posted::found(Vendor::Slack, ts.to_owned(), None),
+            marker,
+            route,
+            pinned: Some(pinned),
+            replies_to,
+        })
     }
 
-    /// A page of a Discord channel's messages: those the bot `account`
-    /// posted, each with the marker its embed's link carries and whether
-    /// it is pinned.
-    fn discord_page(&self, account: &Account, root: &Node<'_>) -> Option<Page> {
-        if !matches!(root.value(), Value::Array(_)) {
+    /// A Discord message the bot `account` posted, with the marker its
+    /// embed's link carries and whether it is pinned.
+    fn discord_found(&self, account: &Account, message: &Node<'_>) -> Option<Found> {
+        if at(message, "author").and_then(|author| text_at(&author, "id")) != Some(account.id()) {
             return None;
         }
-        let messages: Vec<Node<'_>> = root.children().collect();
-        let found = messages
-            .iter()
-            .filter(|message| {
-                at(message, "author").and_then(|author| text_at(&author, "id"))
-                    == Some(account.id())
-            })
-            .filter_map(|message| {
-                let id = text_at(message, "id").filter(|id| shaped(Vendor::Discord, id))?;
-                let (marker, route) = owned_mark(
-                    at(message, "embeds")
-                        .and_then(|embeds| embeds.children().next())
-                        .and_then(|embed| text_at(&embed, "url"))
-                        .and_then(|url| self.marked_link(url)),
-                );
-                Some(Found {
-                    posted: Posted::found(Vendor::Discord, id.to_owned(), None),
-                    marker,
-                    route,
-                    pinned: flag(message, "pinned"),
-                    replies_to: None,
-                })
-            })
-            .collect();
-        let next = oldest(&messages, PAGE_MESSAGES, Vendor::Discord);
-        Some(Page { found, next })
+        let id = text_at(message, "id").filter(|id| shaped(Vendor::Discord, id))?;
+        let (marker, route) = owned_mark(
+            at(message, "embeds")
+                .and_then(|embeds| embeds.children().next())
+                .and_then(|embed| text_at(&embed, "url"))
+                .and_then(|url| self.marked_link(url)),
+        );
+        Some(Found {
+            posted: Posted::found(Vendor::Discord, id.to_owned(), None),
+            marker,
+            route,
+            pinned: flag(message, "pinned"),
+            replies_to: None,
+        })
     }
 
-    /// A page of a Matrix room's events, newest first: the messages the
-    /// user `account` sent, each with the marker its content carries, and
-    /// the thread it is in. An edit, which replaces another, and a
-    /// redacted event, whose content is gone, are passed over.
-    fn matrix_page(&self, account: &Account, root: &Node<'_>, place: &str) -> Option<Page> {
-        let member = format!("{}.marker", self.marking);
-        let routed = format!("{}.route", self.marking);
-        let events: Vec<Node<'_>> = at(root, "chunk")?.children().collect();
-        let found = events
-            .iter()
-            .filter(|event| {
-                text_at(event, "type") == Some(MATRIX_MESSAGE)
-                    && text_at(event, "sender") == Some(account.id())
-            })
-            .filter_map(|event| {
-                let id = text_at(event, "event_id").filter(|id| shaped(Vendor::Matrix, id))?;
-                let content = at(event, "content")?;
-                text_at(&content, "body")?;
-                let relation = at(&content, "m.relates_to");
-                let kind = relation
-                    .as_ref()
-                    .and_then(|relation| text_at(relation, "rel_type"));
-                if kind == Some(MATRIX_REPLACE) {
-                    return None;
-                }
-                let replies_to = relation
-                    .as_ref()
-                    .filter(|_| kind == Some(MATRIX_THREAD))
-                    .and_then(|relation| text_at(relation, "event_id"))
-                    .filter(|root| shaped(Vendor::Matrix, root))
-                    .map(ToOwned::to_owned);
-                let (marker, route) =
-                    carried(text_at(&content, &member), text_at(&content, &routed));
-                Some(Found {
-                    posted: Posted::found(
-                        Vendor::Matrix,
-                        id.to_owned(),
-                        Some(matrix_to(place, id)),
-                    ),
-                    marker,
-                    route,
-                    pinned: None,
-                    replies_to,
-                })
-            })
-            .collect();
-        let next = text_at(root, "end")
-            .filter(|_| !events.is_empty())
-            .map(Cursor::new);
-        Some(Page { found, next })
-    }
-
-    /// A page of the Mastodon account's statuses: each of `account`'s own,
-    /// with the marker a link in its content carries, whether it is pinned
-    /// to the profile, the status it replies to and its page.
-    fn mastodon_page(&self, account: &Account, root: &Node<'_>) -> Option<Page> {
-        if !matches!(root.value(), Value::Array(_)) {
+    /// A message of the Matrix room `place` the user `account` sent, with
+    /// the marker its content carries, and the thread it is in. An edit,
+    /// which replaces another, and a redacted event, whose content is
+    /// gone, are no message of their own.
+    fn matrix_found(&self, account: &Account, event: &Node<'_>, place: &str) -> Option<Found> {
+        if text_at(event, "type") != Some(MATRIX_MESSAGE)
+            || text_at(event, "sender") != Some(account.id())
+        {
             return None;
         }
-        let statuses: Vec<Node<'_>> = root.children().collect();
-        let found = statuses
-            .iter()
-            .filter(|status| {
-                at(status, "account").and_then(|owner| text_at(&owner, "id")) == Some(account.id())
-            })
-            .filter_map(|status| {
-                let id = text_at(status, "id").filter(|id| shaped(Vendor::Mastodon, id))?;
-                let (marker, route) = owned_mark(text_at(status, "content").and_then(|html| {
-                    html.split("href=\"")
-                        .skip(1)
-                        .filter_map(|rest| rest.split('"').next())
-                        .find_map(|url| self.marked_link(url))
-                }));
-                let replies_to = text_at(status, "in_reply_to_id")
-                    .filter(|before| shaped(Vendor::Mastodon, before))
-                    .map(ToOwned::to_owned);
-                let permalink = text_at(status, "url")
-                    .filter(|url| web(url))
-                    .map(ToOwned::to_owned);
-                Some(Found {
-                    posted: Posted::found(Vendor::Mastodon, id.to_owned(), permalink),
-                    marker,
-                    route,
-                    pinned: flag(status, "pinned"),
-                    replies_to,
-                })
-            })
-            .collect();
-        let next = oldest(&statuses, PAGE_STATUSES, Vendor::Mastodon);
-        Some(Page { found, next })
+        let id = text_at(event, "event_id").filter(|id| shaped(Vendor::Matrix, id))?;
+        let content = at(event, "content")?;
+        text_at(&content, "body")?;
+        let relation = at(&content, "m.relates_to");
+        let kind = relation
+            .as_ref()
+            .and_then(|relation| text_at(relation, "rel_type"));
+        if kind == Some(MATRIX_REPLACE) {
+            return None;
+        }
+        let replies_to = relation
+            .as_ref()
+            .filter(|_| kind == Some(MATRIX_THREAD))
+            .and_then(|relation| text_at(relation, "event_id"))
+            .filter(|root| shaped(Vendor::Matrix, root))
+            .map(ToOwned::to_owned);
+        let (marker, route) = carried(
+            text_at(&content, &format!("{}.marker", self.marking)),
+            text_at(&content, &format!("{}.route", self.marking)),
+        );
+        Some(Found {
+            posted: Posted::found(Vendor::Matrix, id.to_owned(), Some(matrix_to(place, id))),
+            marker,
+            route,
+            pinned: None,
+            replies_to,
+        })
     }
+
+    /// A status of the Mastodon account `account`, with the marker a link
+    /// in its content carries, whether it is pinned to the profile, the
+    /// status it replies to and its page.
+    fn mastodon_found(&self, account: &Account, status: &Node<'_>) -> Option<Found> {
+        if at(status, "account").and_then(|owner| text_at(&owner, "id")) != Some(account.id()) {
+            return None;
+        }
+        let id = text_at(status, "id").filter(|id| shaped(Vendor::Mastodon, id))?;
+        let (marker, route) = owned_mark(text_at(status, "content").and_then(|html| {
+            html.split("href=\"")
+                .skip(1)
+                .filter_map(|rest| rest.split('"').next())
+                .find_map(|url| self.marked_link(url))
+        }));
+        let replies_to = text_at(status, "in_reply_to_id")
+            .filter(|before| shaped(Vendor::Mastodon, before))
+            .map(ToOwned::to_owned);
+        let permalink = text_at(status, "url")
+            .filter(|url| web(url))
+            .map(ToOwned::to_owned);
+        Some(Found {
+            posted: Posted::found(Vendor::Mastodon, id.to_owned(), permalink),
+            marker,
+            route,
+            pinned: flag(status, "pinned"),
+            replies_to,
+        })
+    }
+}
+
+/// Where the page after the Slack page `root` begins, as its cursor names
+/// it, where there is one.
+pub(crate) fn slack_next(root: &Node<'_>) -> Option<Cursor> {
+    at(root, "response_metadata")
+        .and_then(|metadata| text_at(&metadata, "next_cursor"))
+        .filter(|cursor| !cursor.is_empty())
+        .map(Cursor::new)
 }
 
 /// The member `name` of the object `node`.
@@ -628,11 +671,16 @@ fn flag(node: &Node<'_>, name: &str) -> Option<bool> {
 
 /// Where the page after `page` begins, where `page` is full: before its
 /// last, oldest, message, whose id is written as `vendor` writes one.
-fn oldest(page: &[Node<'_>], full: usize, vendor: Vendor) -> Option<Cursor> {
-    if page.len() < full {
+fn oldest(page: &Node<'_>, full: usize, vendor: Vendor) -> Option<Cursor> {
+    let (count, last) = page
+        .children()
+        .fold((0_usize, None), |(count, _), message| {
+            (count.saturating_add(1), Some(message))
+        });
+    if count < full {
         return None;
     }
-    page.last()
+    last.as_ref()
         .and_then(|last| text_at(last, "id"))
         .filter(|id| shaped(vendor, id))
         .map(Cursor::new)
