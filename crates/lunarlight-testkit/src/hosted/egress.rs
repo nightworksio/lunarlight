@@ -9,7 +9,7 @@
 use std::net::{IpAddr, Ipv4Addr};
 use std::time::Duration;
 
-use lunarlight_egress::{Policy, Timeout, Unkept};
+use lunarlight_egress::{Outward, Policy, Timeout, Unkept};
 use lunarlight_http::{Credential, Http, HttpError, Method, Request, Response};
 use lunarlight_secret::{Secret, SecretText};
 
@@ -110,7 +110,7 @@ impl<H: Http, C: Fn(Policy) -> Result<H, Unkept>> Suite<'_, C> {
             Ok(total) => Some(Policy {
                 total,
                 body_most: Policy::MOST_BODY_BYTES,
-                ..Policy::STANDARD.internal_allowed()
+                ..Policy::STANDARD.outward(Outward::InternalAllowed)
             }),
             Err(refused) => {
                 self.failures.push(format!("{total:?}: {refused}"));
@@ -130,15 +130,17 @@ impl<H: Http, C: Fn(Policy) -> Result<H, Unkept>> Suite<'_, C> {
         let refused = (self.client)(Policy::STANDARD).err();
         let names = refused == Some(Unkept::Names);
         self.check("the standard policy", &names.to_string(), "true");
-        let looked_up = Policy::STANDARD.names_unchecked().special_use_looked_up();
+        let looked_up = Policy::STANDARD
+            .outward(Outward::NamesUnchecked)
+            .special_use_looked_up();
         let refused = (self.client)(looked_up).err() == Some(Unkept::SpecialUse);
         self.check("special-use names looked up", &refused.to_string(), "true");
-        let internal = (self.client)(Policy::STANDARD.internal_allowed())?;
+        let internal = (self.client)(Policy::STANDARD.outward(Outward::InternalAllowed))?;
         self.exchanged(&internal).await;
         self.redirected(&internal).await?;
         self.bounded(&internal).await?;
         self.unanswered(&internal).await;
-        let outward = (self.client)(Policy::STANDARD.names_unchecked())?;
+        let outward = (self.client)(Policy::STANDARD.outward(Outward::NamesUnchecked))?;
         self.sent(&outward, self.get("echo"), "refused").await;
         Ok(())
     }
@@ -184,7 +186,7 @@ impl<H: Http, C: Fn(Policy) -> Result<H, Unkept>> Suite<'_, C> {
         self.sent(client, request.clone(), "302 over there").await;
         let following = (self.client)(Policy {
             redirects: 1,
-            ..Policy::STANDARD.internal_allowed()
+            ..Policy::STANDARD.outward(Outward::InternalAllowed)
         })?;
         let said = "201 GET /echo undefined 0 ";
         self.sent(&following, request, said).await;
