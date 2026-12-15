@@ -261,3 +261,16 @@ fn a_request_held_to_no_address_is_not_sent_and_one_held_to_some_is() {
     };
     assert!(both.unsendable().unwrap().to_string().contains("header"));
 }
+
+#[test]
+fn a_stand_in_for_a_token_is_sent_as_the_token_would_be_and_shown_by_its_name() {
+    let token = Credential::new(Secret::stand_in("FORGE_TOKEN")).unwrap();
+    let request = get().bearer(&token);
+    assert_eq!(request.unsendable(), None);
+    let shown = format!("{request:?}");
+    assert!(
+        shown.contains(r#""Authorization": "Bearer [REDACTED:FORGE_TOKEN]""#),
+        "{shown}"
+    );
+    assert!(!shown.contains(lunarlight_secret::STAND_IN), "{shown}");
+}
