@@ -284,8 +284,8 @@ impl Error {
     /// the limit that held as the client read it, which may be less than
     /// the request asked for where an egress policy reads less.
     #[must_use]
-    pub fn most(&self) -> Option<usize> {
-        self.long.as_ref().and_then(TooLong::most)
+    pub const fn most(&self) -> Option<usize> {
+        TooLong::most_of(self.long)
     }
 
     /// What the forge said of a refusal, with anything that reads as a
