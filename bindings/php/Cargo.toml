@@ -25,6 +25,7 @@ lunarlight-bridge = { path = "../bridge", default-features = false }
 lunarlight-cbor = { path = "../../crates/lunarlight-cbor" }
 lunarlight-clock = { path = "../../crates/lunarlight-clock" }
 lunarlight-crawl = { path = "../../crates/lunarlight-crawl" }
+lunarlight-csv = { path = "../../crates/lunarlight-csv" }
 lunarlight-glob = { path = "../../crates/lunarlight-glob" }
 lunarlight-ip = { path = "../../crates/lunarlight-ip" }
 lunarlight-json = { path = "../../crates/lunarlight-json" }
@@ -80,7 +81,7 @@ doctest = false
 [features]
 default = ["base", "engines", "values", "webhook-sign"]
 base = ["backoff", "cbor", "clock", "glob", "ip", "named", "secret", "shown", "units"]
-values = ["json", "locale", "problem", "sse", "trace"]
+values = ["csv", "json", "locale", "problem", "sse", "trace"]
 engines = ["crawl", "jsonld", "messageformat", "redact", "statement", "webhook"]
 # A breaker and a bucket told the time as PHP's dates, and kept as the JSON
 # the crate writes.
@@ -91,6 +92,9 @@ clock = ["dep:lunarlight-clock", "dep:jiff"]
 # A robots.txt and its sitemaps, read and written as the crate reads and
 # writes them, within its bounds.
 crawl = ["dep:lunarlight-crawl"]
+# A file a person uploads or downloads, read and written as the crate
+# reads and writes it, within its bounds.
+csv = ["dep:lunarlight-csv"]
 # Globs, what their wildcards took of a path, and paths kept below their
 # root, matched and written as the crate matches and writes them.
 glob = ["dep:lunarlight-glob"]
@@ -167,6 +171,7 @@ lunarlight-backoff = { workspace = true, optional = true }
 lunarlight-cbor = { workspace = true, optional = true }
 lunarlight-clock = { workspace = true, optional = true }
 lunarlight-crawl = { workspace = true, optional = true }
+lunarlight-csv = { workspace = true, optional = true }
 lunarlight-glob = { workspace = true, optional = true }
 lunarlight-ip = { workspace = true, optional = true }
 lunarlight-json = { workspace = true, optional = true }

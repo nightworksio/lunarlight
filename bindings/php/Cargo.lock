@@ -1346,6 +1346,7 @@ dependencies = [
  "lunarlight-cbor",
  "lunarlight-clock",
  "lunarlight-crawl",
+ "lunarlight-csv",
  "lunarlight-glob",
  "lunarlight-ip",
  "lunarlight-json",

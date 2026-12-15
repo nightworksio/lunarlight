@@ -153,6 +153,7 @@ fn ours() -> bool {
     feature = "backoff",
     feature = "cbor",
     feature = "crawl",
+    feature = "csv",
     feature = "glob",
     feature = "ip",
     feature = "json",

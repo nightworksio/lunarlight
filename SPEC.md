@@ -415,7 +415,7 @@ there, so no credential is written into the JSON either way.
 | `pace` | package | no | no | no | no | no | A pace, a retry or a breaker wraps the caller's own sender and works out a few numbers for each request it sends, which crossing into a binding costs more than. |
 | `calendar` | package | no | no | no | no | no | A date is three numbers, counted once for each date read, checked or stepped through, which crossing into a binding costs more than. |
 | `units` | package | yes | no | no | no | no | A size, a length of time or a rate is a number and a unit, a few bytes read or written for each limit or each figure shown, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. |
-| `csv` | package | no | no | no | no | no | A file a person uploads or downloads, read once or written a row at a time, which crossing into a binding costs more than. |
+| `csv` | package | yes | no | no | no | no | A file a person uploads or downloads, read once or written a row at a time, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. |
 | `schema` | package | no | no | no | no | no | A contract read once and many values checked against it, each a few kilobytes, which crossing into a binding costs more than; a generator reads the types in its own language. |
 | `url` | package | no | no | no | no | no | A URL is read once for each request or link, a few hundred bytes, which crossing into a binding costs more than; and the platform's own `URL` reads by the same standard, so the package reads through it and carries no parser. |
 | `ident` | package | no | no | no | no | no | An identifier is a few dozen characters a form or a file hands over, read once for each field, which crossing into a binding costs more than. |
@@ -463,7 +463,8 @@ told of its panics as it would be without it.
 - `ext-lunarlight`, built with `ext-php-rs`. Cargo features pick the
   components compiled in (`secret`, `clock`, `cbor`, `named`, `shown`,
   `backoff`, `glob`, `ip`, `units`, `redact`, `webhook`, `statement`,
-  `locale`, `messageformat`, `json`, `problem`, `sse`, `crawl`, `jsonld`)
+  `locale`, `messageformat`, `csv`, `json`, `problem`, `sse`, `crawl`,
+  `jsonld`)
   and the parts of one (`webhook-sign`), with one per layer (`base`,
   `values`, `engines`) that turns on the components of that layer it
   carries; the default is all of them. PHP ^8.4.

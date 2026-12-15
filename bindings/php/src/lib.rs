@@ -8,6 +8,9 @@
 //!   bounds;
 //! - `clock`: the interface a component is told the time through, the
 //!   host's clock, and one that stands still for a test;
+//! - `csv`: a file a person uploads or downloads, read within bounds in
+//!   the encoding and with the delimiter found, and written with every
+//!   cell a spreadsheet would run as a formula guarded;
 //! - `crawl`: a robots.txt read as RFC 9309 reads it, within bounds, and
 //!   sitemaps read and written;
 //! - `glob`: globs over paths matched in bounded time, what each wildcard
@@ -52,7 +55,7 @@
 //! store a delivery is accepted once by, is asked through the bridge's
 //! question loop, and answered by the callable or the object PHP handed
 //! over. A component the extension alone carries, as `secret`, `backoff`,
-//! `cbor`, `clock`, `crawl`, `glob`, `ip`, `json`, `jsonld`, `named`,
+//! `cbor`, `clock`, `crawl`, `csv`, `glob`, `ip`, `json`, `jsonld`, `named`,
 //! `problem`, `shown`, `sse` or `units`, is glue over its crate, which calls what PHP handed
 //! over as it calls its own port.
 //!
@@ -110,10 +113,13 @@ mod cbor;
 mod clock;
 #[cfg(feature = "crawl")]
 mod crawl;
+#[cfg(feature = "csv")]
+mod csv;
 #[cfg(any(
     feature = "backoff",
     feature = "cbor",
     feature = "crawl",
+    feature = "csv",
     feature = "glob",
     feature = "ip",
     feature = "json",
@@ -133,6 +139,7 @@ mod enumeration;
     feature = "cbor",
     feature = "clock",
     feature = "crawl",
+    feature = "csv",
     feature = "glob",
     feature = "ip",
     feature = "json",
@@ -171,6 +178,7 @@ mod named;
     feature = "backoff",
     feature = "cbor",
     feature = "crawl",
+    feature = "csv",
     feature = "glob",
     feature = "json",
     feature = "jsonld",
@@ -209,6 +217,7 @@ mod statement;
     feature = "backoff",
     feature = "cbor",
     feature = "crawl",
+    feature = "csv",
     feature = "glob",
     feature = "ip",
     feature = "json",

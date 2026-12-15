@@ -37,6 +37,7 @@ use Lunarlight\Crawl\Sitemap;
 use Lunarlight\Crawl\SitemapError;
 use Lunarlight\Crawl\Verdict;
 use Lunarlight\Crawl\WriteError;
+use Lunarlight\Csv;
 use Lunarlight\Glob\Candidate;
 use Lunarlight\Glob\Capture;
 use Lunarlight\Glob\Captures;
@@ -235,6 +236,20 @@ final class NothingPrintsTest extends TestCase
                 ),
                 self::SHOWN,
             ],
+            // csv: what a file holds is behind a method
+            Csv\CsvError::class => [
+                static fn(): object => self::thrown(static fn(): mixed => new Csv\Reading()->text('"' . self::SECRET)),
+                self::SHOWN,
+            ],
+            Csv\Limits::class => [static fn(): object => new Csv\Limits(), self::SHOWN],
+            Csv\Reading::class => [static fn(): object => new Csv\Reading(), self::SHOWN],
+            Csv\Table::class => [static fn(): object => new Csv\Reading()->text(self::SECRET . "\n"), self::SHOWN],
+            Csv\Row::class => [
+                static fn(): object => new Csv\Reading()->text(self::SECRET . "\n")->rows()[0],
+                self::SHOWN,
+            ],
+            Csv\Writer::class => [static fn(): object => new Csv\Writer(), self::SHOWN],
+            Csv\Guard::class => [null, self::SHOWN],
             // glob: a glob may be written with any text, which it shows by `__toString()` alone; what
             // it took of a path names a file, never a secret
             GlobLimits::class => [static fn(): object => new GlobLimits(), self::SHOWN],
@@ -753,6 +768,11 @@ final class NothingPrintsTest extends TestCase
             'a count below zero' => [static fn(): mixed => Withholder::standard()->excerpt(self::SECRET, -1)],
             'a statement that cannot be read' => [
                 static fn(): mixed => Reader::read('<' . self::SECRET, new Options(2026), 'camt053'),
+            ],
+            'a file with an unclosed quote' => [static fn(): mixed => new Csv\Reading()->text('"' . self::SECRET)],
+            'a cell that is no string' => [
+                // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+                static fn(): mixed => new Csv\Writer()->row([self::SECRET, 1]),
             ],
             'a problem told to wait less than nothing' => [static fn(): mixed => self::problem()->withRetryAfter(-1)],
             'an event id that breaks its line' => [static fn(): mixed => new Sse\Frame()->id(self::SECRET . "\n")],

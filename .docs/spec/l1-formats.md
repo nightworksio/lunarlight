@@ -501,7 +501,7 @@ others are in [L1 values](l1.md).
   package makes it public with its wall clock, to the second, and its
   calendar's counts, so a component above uses them rather than its own.
 
-## L1 `lunarlight-csv`
+## L1 `lunarlight-csv` (Rust + TS, ext)
 
 - CSV read from the bytes a person or a tool exports. `Reading` reads
   bytes through `lines`: UTF-8 without its byte order mark, UTF-16 in the
@@ -536,6 +536,11 @@ others are in [L1 values](l1.md).
   put on and every cell reads back as it was written.
 - `statement` reads its CSV files through it. Vectors under `vectors/csv/`,
   which the TypeScript package answers too.
+- The extension's `Lunarlight\Csv\…` answers every kind of
+  `vectors/csv/` over the crate: `Reading` with its `Limits`, a `Table`
+  of `Row`s whose cells are behind methods, `Writer`, `Guard`, the enums
+  `Delimiter` and `Reason`, and `CsvError`, whose `fileLine`, `at` and
+  `most` say where and which limit.
 
 ## L1 `lunarlight-ident`
 

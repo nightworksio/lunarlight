@@ -5,6 +5,7 @@
 #[cfg(any(
     feature = "cbor",
     feature = "crawl",
+    feature = "csv",
     feature = "glob",
     feature = "json",
     feature = "jsonld",
@@ -20,6 +21,7 @@ use crate::failure;
     feature = "backoff",
     feature = "cbor",
     feature = "crawl",
+    feature = "csv",
     feature = "glob",
     feature = "json",
     feature = "jsonld",
@@ -37,6 +39,7 @@ pub(crate) fn whole(count: impl TryInto<i64>) -> i64 {
 #[cfg(any(
     feature = "cbor",
     feature = "crawl",
+    feature = "csv",
     feature = "glob",
     feature = "json",
     feature = "jsonld",
@@ -65,6 +68,7 @@ pub(crate) fn count<T: TryFrom<i64>>(
 #[cfg(any(
     feature = "cbor",
     feature = "crawl",
+    feature = "csv",
     feature = "glob",
     feature = "json",
     feature = "jsonld",
