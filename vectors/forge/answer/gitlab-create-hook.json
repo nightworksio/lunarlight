@@ -1,0 +1,33 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-create-hook",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "create_hook": {
+        "url": "https://ci.example/hook",
+        "secret": "s3cr3t",
+        "events": [
+          "push",
+          "merge_request",
+          "pipeline"
+        ]
+      }
+    },
+    "status": 201,
+    "headers": [],
+    "body": "{\"id\": 9, \"url\": \"https://ci.example/hook\", \"push_events\": true, \"pipeline_events\": true, \"merge_requests_events\": true, \"tag_push_events\": false}"
+  },
+  "expect": {
+    "ok": {
+      "id": 9,
+      "url": "https://ci.example/hook",
+      "events": [
+        "merge_requests_events",
+        "pipeline_events",
+        "push_events"
+      ],
+      "active": null
+    }
+  }
+}

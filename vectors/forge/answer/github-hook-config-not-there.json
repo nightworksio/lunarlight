@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/github-hook-config-not-there",
+  "input": {
+    "forge": "github",
+    "call": {
+      "hook_config": 12
+    },
+    "status": 404,
+    "headers": [],
+    "body": "{}"
+  },
+  "expect": {
+    "ok": null
+  }
+}

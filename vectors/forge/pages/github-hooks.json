@@ -1,0 +1,41 @@
+{
+  "component": "forge",
+  "case": "pages/github-hooks",
+  "input": {
+    "forge": "github",
+    "call": {
+      "hooks": {}
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"id\": 1, \"name\": \"web\", \"active\": true, \"events\": [\"push\", \"pull_request\"], \"config\": {\"url\": \"https://chat.example/hook/T0K3N\", \"content_type\": \"json\", \"secret\": \"********\"}}, {\"id\": 2, \"active\": false, \"events\": [], \"config\": {}}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": 1,
+          "url": "https://chat.example/hook/T0K3N",
+          "events": [
+            "push",
+            "pull_request"
+          ],
+          "active": true
+        },
+        {
+          "id": 2,
+          "url": null,
+          "events": [],
+          "active": false
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://api.github.com/repos/acme/app/hooks?per_page=100"
+      ]
+    }
+  }
+}

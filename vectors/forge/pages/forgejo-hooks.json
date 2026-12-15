@@ -1,0 +1,39 @@
+{
+  "component": "forge",
+  "case": "pages/forgejo-hooks",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "hooks": {}
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"id\": 4, \"type\": \"gitea\", \"active\": true, \"events\": [\"push\"], \"config\": {\"url\": \"https://ci.example/hook\", \"content_type\": \"json\"}}]"
+      },
+      {
+        "status": 200,
+        "body": "[]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": 4,
+          "url": "https://ci.example/hook",
+          "events": [
+            "push"
+          ],
+          "active": true
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://codeberg.org/api/v1/repos/acme/app/hooks?limit=50",
+        "https://codeberg.org/api/v1/repos/acme/app/hooks?limit=50&page=2"
+      ]
+    }
+  }
+}

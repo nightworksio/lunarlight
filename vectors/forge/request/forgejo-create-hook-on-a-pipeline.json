@@ -1,0 +1,21 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-create-hook-on-a-pipeline",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "create_hook": {
+        "url": "https://ci.example/hook",
+        "secret": "s3cr3t",
+        "events": [
+          "push",
+          "merge_request",
+          "pipeline"
+        ]
+      }
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

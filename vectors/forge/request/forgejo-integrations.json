@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-integrations",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "integrations": {}
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "request/github-token-self",
+  "input": {
+    "forge": "github",
+    "call": {
+      "token_self": {}
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-token-self-lasting",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "token_self": {}
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"name\": \"ci\", \"scopes\": [], \"expires_at\": null}"
+  },
+  "expect": {
+    "ok": {
+      "name": "ci",
+      "scopes": [],
+      "expires": null
+    }
+  }
+}

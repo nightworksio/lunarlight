@@ -1,0 +1,21 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-token-self",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "token_self": {}
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://gitlab.com/api/v4/personal_access_tokens/self",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

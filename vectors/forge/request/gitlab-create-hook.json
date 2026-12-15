@@ -1,0 +1,43 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-create-hook",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "create_hook": {
+        "url": "https://ci.example/hook",
+        "secret": "s3cr3t",
+        "events": [
+          "push",
+          "merge_request",
+          "pipeline"
+        ]
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/hooks",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge",
+        "Content-Type: application/json"
+      ],
+      "body": {
+        "url": "https://ci.example/hook",
+        "token": "s3cr3t",
+        "push_events": true,
+        "tag_push_events": false,
+        "releases_events": false,
+        "pipeline_events": true,
+        "vulnerability_events": false,
+        "merge_requests_events": true,
+        "issues_events": false,
+        "confidential_issues_events": false,
+        "milestone_events": false,
+        "deployment_events": false
+      }
+    }
+  }
+}

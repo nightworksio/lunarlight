@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-token-self",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "token_self": {}
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

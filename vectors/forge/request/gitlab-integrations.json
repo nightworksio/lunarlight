@@ -1,0 +1,21 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-integrations",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "integrations": {}
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/integrations?per_page=100",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

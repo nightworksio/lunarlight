@@ -1,0 +1,49 @@
+{
+  "component": "forge",
+  "case": "pages/gitlab-hooks",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "hooks": {}
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"id\": 1, \"url\": \"https://ci.example/hook\", \"push_events\": true, \"tag_push_events\": false, \"merge_requests_events\": true, \"note_events\": null, \"alert_status\": \"executable\"}, {\"id\": 2, \"url\": \"https://old.example/hook\", \"pipeline_events\": true, \"alert_status\": \"disabled\"}, {\"id\": 3, \"url\": \"https://new.example/hook\"}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": 1,
+          "url": "https://ci.example/hook",
+          "events": [
+            "merge_requests_events",
+            "push_events"
+          ],
+          "active": true
+        },
+        {
+          "id": 2,
+          "url": "https://old.example/hook",
+          "events": [
+            "pipeline_events"
+          ],
+          "active": false
+        },
+        {
+          "id": 3,
+          "url": "https://new.example/hook",
+          "events": [],
+          "active": null
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://gitlab.com/api/v4/projects/acme%2Fapp/hooks?per_page=100"
+      ]
+    }
+  }
+}

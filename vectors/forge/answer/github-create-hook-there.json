@@ -1,0 +1,24 @@
+{
+  "component": "forge",
+  "case": "answer/github-create-hook-there",
+  "input": {
+    "forge": "github",
+    "call": {
+      "create_hook": {
+        "url": "https://ci.example/hook",
+        "secret": "s3cr3t",
+        "events": [
+          "push",
+          "merge_request",
+          "pipeline"
+        ]
+      }
+    },
+    "status": 422,
+    "headers": [],
+    "body": "{\"message\": \"Validation Failed\", \"errors\": [{\"message\": \"Hook already exists on this repository\"}]}"
+  },
+  "expect": {
+    "error": "answered"
+  }
+}

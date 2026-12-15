@@ -1,0 +1,43 @@
+{
+  "component": "forge",
+  "case": "pages/gitlab-integrations",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "integrations": {}
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"id\": 75, \"slug\": \"slack\", \"title\": \"Slack notifications\", \"active\": true, \"push_events\": true, \"pipeline_events\": true, \"issues_events\": false}, {\"slug\": \"jira\", \"title\": \"Jira\", \"active\": false}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": 75,
+          "slug": "slack",
+          "title": "Slack notifications",
+          "active": true,
+          "events": [
+            "pipeline_events",
+            "push_events"
+          ]
+        },
+        {
+          "id": null,
+          "slug": "jira",
+          "title": "Jira",
+          "active": false,
+          "events": []
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://gitlab.com/api/v4/projects/acme%2Fapp/integrations?per_page=100"
+      ]
+    }
+  }
+}

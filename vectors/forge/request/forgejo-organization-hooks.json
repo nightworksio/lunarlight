@@ -1,0 +1,23 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-organization-hooks",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "hooks": {
+        "organization": "acme"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://codeberg.org/api/v1/orgs/acme/hooks?limit=50",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

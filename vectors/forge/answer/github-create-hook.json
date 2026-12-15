@@ -1,0 +1,33 @@
+{
+  "component": "forge",
+  "case": "answer/github-create-hook",
+  "input": {
+    "forge": "github",
+    "call": {
+      "create_hook": {
+        "url": "https://ci.example/hook",
+        "secret": "s3cr3t",
+        "events": [
+          "push",
+          "merge_request",
+          "pipeline"
+        ]
+      }
+    },
+    "status": 201,
+    "headers": [],
+    "body": "{\"id\": 9, \"active\": true, \"events\": [\"push\", \"workflow_run\", \"pull_request\"], \"config\": {\"url\": \"https://ci.example/hook\", \"content_type\": \"json\", \"secret\": \"********\"}}"
+  },
+  "expect": {
+    "ok": {
+      "id": 9,
+      "url": "https://ci.example/hook",
+      "events": [
+        "push",
+        "workflow_run",
+        "pull_request"
+      ],
+      "active": true
+    }
+  }
+}

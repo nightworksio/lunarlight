@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-hook-config",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "hook_config": 12
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

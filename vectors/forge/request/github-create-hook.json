@@ -1,0 +1,44 @@
+{
+  "component": "forge",
+  "case": "request/github-create-hook",
+  "input": {
+    "forge": "github",
+    "call": {
+      "create_hook": {
+        "url": "https://ci.example/hook",
+        "secret": "s3cr3t",
+        "events": [
+          "push",
+          "merge_request",
+          "pipeline"
+        ]
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://api.github.com/repos/acme/app/hooks",
+      "headers": [
+        "Accept: application/vnd.github+json",
+        "X-GitHub-Api-Version: 2022-11-28",
+        "User-Agent: lunarlight-forge",
+        "Content-Type: application/json"
+      ],
+      "body": {
+        "name": "web",
+        "active": true,
+        "events": [
+          "push",
+          "workflow_run",
+          "pull_request"
+        ],
+        "config": {
+          "url": "https://ci.example/hook",
+          "content_type": "json",
+          "secret": "s3cr3t"
+        }
+      }
+    }
+  }
+}

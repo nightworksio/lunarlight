@@ -1,0 +1,15 @@
+{
+  "component": "forge",
+  "case": "request/github-user-hooks",
+  "input": {
+    "forge": "github",
+    "call": {
+      "hooks": {
+        "user": "acme"
+      }
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

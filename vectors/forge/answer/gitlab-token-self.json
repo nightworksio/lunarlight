@@ -1,0 +1,23 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-token-self",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "token_self": {}
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"id\": 4, \"name\": \"ci\", \"revoked\": false, \"scopes\": [\"api\", \"read_repository\"], \"active\": true, \"expires_at\": \"2027-01-31\"}"
+  },
+  "expect": {
+    "ok": {
+      "name": "ci",
+      "scopes": [
+        "api",
+        "read_repository"
+      ],
+      "expires": "2027-01-31"
+    }
+  }
+}

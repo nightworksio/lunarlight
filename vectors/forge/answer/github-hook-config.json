@@ -1,0 +1,19 @@
+{
+  "component": "forge",
+  "case": "answer/github-hook-config",
+  "input": {
+    "forge": "github",
+    "call": {
+      "hook_config": 12
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"url\": \"https://chat.example/hook/T0K3N\", \"content_type\": \"json\", \"insecure_ssl\": \"0\", \"secret\": \"********\"}"
+  },
+  "expect": {
+    "ok": {
+      "url": "https://chat.example/hook/T0K3N",
+      "content_type": "json"
+    }
+  }
+}

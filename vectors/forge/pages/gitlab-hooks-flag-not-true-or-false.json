@@ -1,0 +1,19 @@
+{
+  "component": "forge",
+  "case": "pages/gitlab-hooks-flag-not-true-or-false",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "hooks": {}
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"id\": 1, \"url\": \"x\", \"push_events\": \"yes\"}]"
+      }
+    ]
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

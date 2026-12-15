@@ -1,0 +1,19 @@
+{
+  "component": "forge",
+  "case": "pages/gitlab-integrations-without-slug",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "integrations": {}
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"title\": \"Slack\"}]"
+      }
+    ]
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

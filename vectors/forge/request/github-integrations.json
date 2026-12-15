@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "request/github-integrations",
+  "input": {
+    "forge": "github",
+    "call": {
+      "integrations": {}
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

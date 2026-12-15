@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-hook-config",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "hook_config": 12
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

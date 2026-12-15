@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-token-self-not-a-personal-token",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "token_self": {}
+    },
+    "status": 404,
+    "headers": [],
+    "body": "{}"
+  },
+  "expect": {
+    "ok": null
+  }
+}

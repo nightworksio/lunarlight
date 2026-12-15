@@ -1,0 +1,21 @@
+{
+  "component": "forge",
+  "case": "request/github-create-hook-without-url",
+  "input": {
+    "forge": "github",
+    "call": {
+      "create_hook": {
+        "url": "",
+        "secret": "s3cr3t",
+        "events": [
+          "push",
+          "merge_request",
+          "pipeline"
+        ]
+      }
+    }
+  },
+  "expect": {
+    "error": "empty"
+  }
+}

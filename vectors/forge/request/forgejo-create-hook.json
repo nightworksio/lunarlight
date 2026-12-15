@@ -1,0 +1,42 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-create-hook",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "create_hook": {
+        "url": "https://ci.example/hook",
+        "secret": "s3cr3t",
+        "events": [
+          "tag",
+          "push",
+          "issue"
+        ]
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://codeberg.org/api/v1/repos/acme/app/hooks",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge",
+        "Content-Type: application/json"
+      ],
+      "body": {
+        "type": "gitea",
+        "active": true,
+        "events": [
+          "push",
+          "issues"
+        ],
+        "config": {
+          "url": "https://ci.example/hook",
+          "content_type": "json",
+          "secret": "s3cr3t"
+        }
+      }
+    }
+  }
+}

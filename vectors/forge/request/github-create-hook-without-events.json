@@ -1,0 +1,17 @@
+{
+  "component": "forge",
+  "case": "request/github-create-hook-without-events",
+  "input": {
+    "forge": "github",
+    "call": {
+      "create_hook": {
+        "url": "https://ci.example/hook",
+        "secret": "s3cr3t",
+        "events": []
+      }
+    }
+  },
+  "expect": {
+    "error": "empty"
+  }
+}
