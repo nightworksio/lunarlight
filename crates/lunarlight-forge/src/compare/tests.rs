@@ -147,6 +147,10 @@ fn a_pull_request_s_files_are_read_into_one_status() {
         .map(ChangedFile::status)
         .collect();
     assert_eq!(statuses, [FileStatus::Modified, FileStatus::Removed]);
+}
+
+#[test]
+fn a_merge_request_s_diffs_are_read_by_their_flags() {
     let lab = r#"[{"old_path":"a","new_path":"a","new_file":true},
         {"old_path":"x","new_path":"y","renamed_file":true},
         {"old_path":"z","new_path":"z","deleted_file":true},
@@ -178,6 +182,10 @@ fn a_pull_request_s_files_are_read_into_one_status() {
             ("m".to_owned(), None, "modified".to_owned()),
         ]
     );
+}
+
+#[test]
+fn a_pull_request_past_the_most_number_is_not_asked_and_each_file_status_is_named() {
     let past = github().changed_files(crate::MOST_NUMBER + 1).unwrap_err();
     assert_eq!(past.reason(), Kind::BadName);
     let names: Vec<_> = FileStatus::ALL.iter().map(|status| status.name()).collect();
