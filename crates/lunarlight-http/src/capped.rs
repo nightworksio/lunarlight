@@ -169,6 +169,19 @@ impl TooLong {
         self.most
     }
 
+    /// The most bytes of the body that were read, where `long` is a body
+    /// too long and a limit held. Every component's error holds a
+    /// `TooLong` only for an answer too long, and answers its `most` with
+    /// this, so each says alike that nothing was too long and that nothing
+    /// held.
+    #[must_use]
+    pub const fn most_of(long: Option<Self>) -> Option<usize> {
+        match long {
+            Some(long) => long.most,
+            None => None,
+        }
+    }
+
     /// The kind of the error, in `snake_case`: the name it has in every
     /// language, whatever its message is worded as. It has one.
     #[must_use]

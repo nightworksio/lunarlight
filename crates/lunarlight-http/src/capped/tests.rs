@@ -176,3 +176,11 @@ fn a_copy_is_the_same_body() {
     assert_eq!(body.push(b"ur"), Ok(()));
     assert_ne!(copy, body);
 }
+
+#[test]
+fn the_most_of_what_may_be_too_long_is_its_limit_where_one_held() {
+    assert_eq!(TooLong::most_of(Some(TooLong::new(4))), Some(4));
+    assert_eq!(TooLong::most_of(Some(TooLong::new(0))), Some(0));
+    assert_eq!(TooLong::most_of(Some(TooLong::new(usize::MAX))), None);
+    assert_eq!(TooLong::most_of(None), None);
+}

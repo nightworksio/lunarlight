@@ -162,10 +162,7 @@ impl CallError {
     /// for another kind, or where the answer was read within no limit.
     #[must_use]
     pub const fn most(&self) -> Option<usize> {
-        match self.long {
-            Some(long) => long.most(),
-            None => None,
-        }
+        TooLong::most_of(self.long)
     }
 
     /// The body too long, and the limit it names, for
