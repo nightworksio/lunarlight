@@ -52,13 +52,23 @@ pub enum Fields {
     Full,
 }
 
-/// A repository as a batch asks of it.
+/// The repositories a batch asks of, as its forge names them.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Asked {
-    /// On GitHub, by its owner and name.
-    Named { owner: String, name: String },
-    /// On GitLab, by its project id.
-    Project(u64),
+    /// On GitHub, each by its owner and name.
+    Named(Vec<(String, String)>),
+    /// On GitLab, each by its project id.
+    Projects(Vec<u64>),
+}
+
+impl Asked {
+    /// How many repositories it names.
+    fn count(&self) -> usize {
+        match self {
+            Self::Named(named) => named.len(),
+            Self::Projects(ids) => ids.len(),
+        }
+    }
 }
 
 /// The flow that asks several repositories for their newest releases and,
@@ -68,7 +78,7 @@ enum Asked {
 #[derive(Debug, Clone)]
 pub struct Batch {
     api: Api,
-    members: Vec<Asked>,
+    members: Asked,
     releases: u64,
     tags: u64,
     fields: Fields,
@@ -116,33 +126,15 @@ impl Api {
     /// connection, [`GRAPHQL_MOST_FIRST`], or more than GitHub answers
     /// nodes in one query, [`GRAPHQL_MOST_NODES`].
     pub fn batch(&self, members: &[Member<'_>]) -> Result<Batch, Error> {
-        let forge = self.forge();
-        let asked = members
-            .iter()
-            .map(|member| match (forge, *member) {
-                (Forge::GitHub, Member::Path(path)) => {
-                    self.repository(path)?;
-                    let (owner, name) = path.split_once('/').unwrap_or_default();
-                    Ok(Asked::Named {
-                        owner: owner.to_owned(),
-                        name: name.to_owned(),
-                    })
-                }
-                (Forge::GitLab, Member::Project(id)) if id == 0 || id > MOST_NUMBER => {
-                    Err(Error::new(Kind::BadName))
-                }
-                (Forge::GitLab, Member::Project(id)) => Ok(Asked::Project(id)),
-                _ => Err(Error::new(Kind::Unsupported)),
-            })
-            .collect::<Result<Vec<_>, _>>()?;
-        if asked.is_empty() {
+        let (asked, most) = match self.forge() {
+            Forge::GitHub => (Asked::Named(self.named(members)?), GRAPHQL_MOST_NODES),
+            Forge::GitLab => (Asked::Projects(projects(members)?), GRAPHQL_MOST_FIRST),
+            Forge::Forgejo => return Err(Error::new(Kind::Unsupported)),
+        };
+        if asked.count() == 0 {
             return Err(Error::new(Kind::Empty));
         }
-        let most = match forge {
-            Forge::GitLab => GRAPHQL_MOST_FIRST,
-            Forge::GitHub | Forge::Forgejo => GRAPHQL_MOST_NODES,
-        };
-        if u64::try_from(asked.len()).map_or(true, |count| count > most) {
+        if u64::try_from(asked.count()).map_or(true, |count| count > most) {
             return Err(Error::new(Kind::TooMany));
         }
         Ok(Batch {
@@ -153,6 +145,45 @@ impl Api {
             fields: Fields::Light,
         })
     }
+}
+
+impl Api {
+    /// Each of `members`' owner and name, as GitHub's batch names one.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Unsupported`] where one is a project id, and
+    /// [`Kind::BadRepository`] where a path is not a repository's.
+    fn named(&self, members: &[Member<'_>]) -> Result<Vec<(String, String)>, Error> {
+        members
+            .iter()
+            .map(|member| match *member {
+                Member::Path(path) => {
+                    self.repository(path)?;
+                    let (owner, name) = path.split_once('/').unwrap_or_default();
+                    Ok((owner.to_owned(), name.to_owned()))
+                }
+                Member::Project(_) => Err(Error::new(Kind::Unsupported)),
+            })
+            .collect()
+    }
+}
+
+/// Each of `members`' project id, as GitLab's batch names one.
+///
+/// # Errors
+///
+/// [`Kind::Unsupported`] where one is a path, and [`Kind::BadName`] where an
+/// id is none or larger than [`MOST_NUMBER`].
+fn projects(members: &[Member<'_>]) -> Result<Vec<u64>, Error> {
+    members
+        .iter()
+        .map(|member| match *member {
+            Member::Project(id) if id == 0 || id > MOST_NUMBER => Err(Error::new(Kind::BadName)),
+            Member::Project(id) => Ok(id),
+            Member::Path(_) => Err(Error::new(Kind::Unsupported)),
+        })
+        .collect()
 }
 
 impl Batch {
@@ -181,7 +212,7 @@ impl Batch {
     /// [`Kind::Unsupported`] on GitLab, whose GraphQL API lists no tags;
     /// [`Kind::TooMany`] as [`Batch::releases`] says.
     pub fn tags(self, count: usize) -> Result<Self, Error> {
-        if self.api.forge() != Forge::GitHub {
+        if !matches!(self.members, Asked::Named(_)) {
             return Err(Error::new(Kind::Unsupported));
         }
         let tags = within(count)?;
@@ -198,7 +229,7 @@ impl Batch {
     /// query: each member, and its releases and tags.
     fn weighed(self) -> Result<Self, Error> {
         let each = self.releases.saturating_add(self.tags).saturating_add(1);
-        let members = u64::try_from(self.members.len()).unwrap_or(u64::MAX);
+        let members = u64::try_from(self.members.count()).unwrap_or(u64::MAX);
         if members.saturating_mul(each) > GRAPHQL_MOST_NODES {
             return Err(Error::new(Kind::TooMany));
         }
@@ -207,7 +238,7 @@ impl Batch {
 
     /// The query GitHub is asked, and its variables: each member under
     /// its alias, its owner and name the variables `o{i}` and `n{i}`.
-    fn hub_query(&self) -> (String, Value) {
+    fn hub_query(&self, named: &[(String, String)]) -> (String, Value) {
         let (release, tag) = match self.fields {
             Fields::Light => (HUB_RELEASE_LIGHT, HUB_TAG_LIGHT),
             Fields::Full => (HUB_RELEASE_FULL, HUB_TAG_FULL),
@@ -231,15 +262,13 @@ impl Batch {
         let mut declared = Vec::new();
         let mut fields = Vec::new();
         let mut variables = Map::new();
-        for (index, member) in self.members.iter().enumerate() {
-            if let Asked::Named { owner, name } = member {
-                declared.push(format!("$o{index}: String!, $n{index}: String!"));
-                fields.push(format!(
-                    " m{index}: repository(owner: $o{index}, name: $n{index}) {{ databaseId url{releases}{tags} }}"
-                ));
-                variables.insert(format!("o{index}"), Value::from(owner.as_str()));
-                variables.insert(format!("n{index}"), Value::from(name.as_str()));
-            }
+        for (index, (owner, name)) in named.iter().enumerate() {
+            declared.push(format!("$o{index}: String!, $n{index}: String!"));
+            fields.push(format!(
+                " m{index}: repository(owner: $o{index}, name: $n{index}) {{ databaseId url{releases}{tags} }}"
+            ));
+            variables.insert(format!("o{index}"), Value::from(owner.as_str()));
+            variables.insert(format!("n{index}"), Value::from(name.as_str()));
         }
         let query = format!("query({}) {{{} }}", declared.join(", "), fields.concat());
         (query, Value::Object(variables))
@@ -247,7 +276,7 @@ impl Batch {
 
     /// The query GitLab is asked, and its variables: the members' global
     /// ids.
-    fn lab_query(&self) -> (String, Value) {
+    fn lab_query(&self, ids: &[u64]) -> (String, Value) {
         let release = match self.fields {
             Fields::Light => LAB_RELEASE_LIGHT,
             Fields::Full => LAB_RELEASE_FULL,
@@ -260,13 +289,9 @@ impl Batch {
                 self.releases
             )
         };
-        let ids: Vec<Value> = self
-            .members
+        let ids: Vec<Value> = ids
             .iter()
-            .filter_map(|member| match member {
-                Asked::Project(id) => Some(Value::from(format!("{GITLAB_PROJECT}{id}"))),
-                Asked::Named { .. } => None,
-            })
+            .map(|id| Value::from(format!("{GITLAB_PROJECT}{id}")))
             .collect();
         let query = format!(
             "query($ids: [ID!]) {{ projects(ids: $ids, first: {}) {{ nodes {{ id webUrl{releases} }} }} }}",
@@ -278,13 +303,13 @@ impl Batch {
     }
 
     /// What GitHub answered in `response`: each member at its alias.
-    fn hub_found(&self, response: &Response) -> Result<Vec<Option<Watched>>, Error> {
+    fn hub_found(count: usize, response: &Response) -> Result<Vec<Option<Watched>>, Error> {
         let Some(answered) =
             aliased::<BTreeMap<String, Option<HubRepository>>>(Forge::GitHub, response)?
         else {
             return Err(Error::new(Kind::Malformed));
         };
-        (0..self.members.len())
+        (0..count)
             .map(|index| match answered.get(&format!("m{index}")) {
                 None => Err(Error::new(Kind::Malformed)),
                 Some(None) => Ok(None),
@@ -295,7 +320,7 @@ impl Batch {
 
     /// What GitLab answered in `response`: each member by its id, where it
     /// names it.
-    fn lab_found(&self, response: &Response) -> Result<Vec<Option<Watched>>, Error> {
+    fn lab_found(ids: &[u64], response: &Response) -> Result<Vec<Option<Watched>>, Error> {
         let Some(answered) = data::<LabData>(Forge::GitLab, response)? else {
             return Err(Error::new(Kind::Malformed));
         };
@@ -304,14 +329,7 @@ impl Batch {
             let id = global_number(&project.id, GITLAB_PROJECT)?;
             projects.insert(id, project.read(id)?);
         }
-        Ok(self
-            .members
-            .iter()
-            .map(|member| match member {
-                Asked::Project(id) => projects.get(id).cloned(),
-                Asked::Named { .. } => None,
-            })
-            .collect())
+        Ok(ids.iter().map(|id| projects.get(id).cloned()).collect())
     }
 }
 
@@ -334,9 +352,9 @@ impl Flow for Batch {
     /// The query, which changes nothing, so its request may be sent again
     /// where it failed in a way that may pass.
     fn start(&mut self) -> Request {
-        let (query, variables) = match self.api.forge() {
-            Forge::GitLab => self.lab_query(),
-            Forge::GitHub | Forge::Forgejo => self.hub_query(),
+        let (query, variables) = match &self.members {
+            Asked::Named(named) => self.hub_query(named),
+            Asked::Projects(ids) => self.lab_query(ids),
         };
         request(&self.api, &query, &variables).repeatable()
     }
@@ -350,9 +368,9 @@ impl Flow for Batch {
     /// is not one.
     fn answer(&mut self, response: Response) -> Result<Step<Self::Output>, Error> {
         once(checked(self.api.forge(), &response)?)?;
-        let found = match self.api.forge() {
-            Forge::GitLab => self.lab_found(&response)?,
-            Forge::GitHub | Forge::Forgejo => self.hub_found(&response)?,
+        let found = match &self.members {
+            Asked::Named(named) => Self::hub_found(named.len(), &response)?,
+            Asked::Projects(ids) => Self::lab_found(ids, &response)?,
         };
         Ok(Step::Done(found))
     }
