@@ -400,7 +400,7 @@ there, so no credential is written into the JSON either way.
 | `codegen`, `schedule`, `crypto` (+ `crypto-rustcrypto`), `http` | package | no | no | no | no | no | Values, small in every language: crossing into a binding costs more than the work. |
 | `json` | package | yes | no | no | no | no | A document is read, edited or written once for each file or message, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. |
 | `problem` | package | no | no | yes | no | package | Values, small in every language: in TypeScript crossing into the module costs more than the work. The C ABI carries it so a host that calls C writes a problem's document, its exit code and a retry's wait as every language does, and Go's package is a layer over it. |
-| `trace` | package | yes | no | no | yes | no | Traces, metrics and logs, a few attributes told of each piece of work: in TypeScript crossing into the module costs more than the work, and a Worker is a target, so the package is the engine on its own. The extension and Python carry it over the bridge, each text through the bridge's redactor, the host telling the time and handing the random bytes of each span. |
+| `trace` | package | yes | no | yes | yes | package | Traces, metrics and logs, a few attributes told of each piece of work: in TypeScript crossing into the module costs more than the work, and a Worker is a target, so the package is the engine on its own. The extension, the C ABI and Python carry it over the bridge, each text through the bridge's redactor, the host telling the time and handing the random bytes of each span, and Go's package is a layer over the C ABI. A collector's address and headers cross the C ABI as secret handles, and come back as them. |
 | `activitypub`, `forge`, `gateway`, `mail`, `oauth` | package | no | no | no | no | no | Requests and answers, sessions and documents: a few kilobytes read or written for each message, which crossing into a binding costs more than. |
 | `cassette`, `doctor` | package | no | no | yes | no | package | Formats a test or a tool in any language writes and reads, a report rendered once for each run and a cassette read once for each test, which crossing into the module costs more than. The C ABI carries them for a host that calls C: a recorder asks the host's own client to send through the question loop, and every secret a report or a request holds is lent as a handle. |
 | `egress` | no | no | no | yes | no | package | Where a connection may be made, judged once for each connection, before it is dialled. A host that dials for itself asks the C ABI, its resolver answering through the question loop, as Go's package does; a TypeScript host's `fetch` dials and resolves for itself. A tunnel's proxy head is Rust's alone. |
@@ -580,7 +580,8 @@ told of its panics as it would be without it.
 
 - One module, `github.com/nightworksio/lunarlight-go`, with a package per
   component the C ABI carries (`redact`, `webhook`, `statement`,
-  `messageformat`, `locale`, `problem`, `doctor`, `cassette`, `egress`),
+  `messageformat`, `locale`, `problem`, `doctor`, `cassette`, `egress`,
+  `trace`),
   over `lunarlight-c` built for `wasm32-unknown-unknown`, which the module
   embeds and wazero runs. One module, because its packages share one
   engine, one version and one `go get`; a module per component would embed
