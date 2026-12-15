@@ -22,12 +22,9 @@
 //!   "created", "updated" }`; `put_sealed_secret` `{ "name", "key_id",
 //!   "sealed" }`, `sealed` in base64, and `put_secret` `{ "name", "value"
 //!   }`, which find `null`.
-//! - `create_variable_with` and `update_variable_with` `{ "name", "value",
-//!   "masked", "raw", "protected" }`, each flag `true` where it is asked,
-//!   which may be left out; they find `null`. `counted_variables` `{}`
-//!   lists the variables as `counted` writes a listing, each by its name;
-//!   `dated_variable`: a name, read as `dated` writes a read, the variable
-//!   by its name.
+//! - `counted_variables` `{}` lists the variables as `counted` writes a
+//!   listing, each by its name; `dated_variable`: a name, read as `dated`
+//!   writes a read, the variable by its name.
 //! - `hooks` `{ "organization", "user" }`, each hook written `{ "id",
 //!   "url", "events", "active" }`, `url` in full; `integrations` `{}`,
 //!   each written `{ "id", "slug", "title", "active", "events" }`;
@@ -66,7 +63,7 @@ use lunarlight_forge::{
     AccessLevel, ActionsPermissions, ActionsSecret, AllowedActions, AppInfo, Error, Hook,
     HookConfig, HookEvent, Integration, Membership, NamespaceKind, NewHook, OwnedRepository, Owner,
     Permission, Repository, RepositoryOrder, RepositoryProperties, SelectedActions, Team,
-    TokenInfo, Validators, Variable, VariableOptions, WorkflowPermissions,
+    TokenInfo, Validators, Variable, WorkflowPermissions,
 };
 use lunarlight_secret::Secret;
 use serde::Deserialize;
@@ -120,35 +117,6 @@ struct Sealing {
 struct Put {
     name: String,
     value: String,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Kept {
-    name: String,
-    value: String,
-    #[serde(default)]
-    masked: bool,
-    #[serde(default)]
-    raw: bool,
-    #[serde(default)]
-    protected: bool,
-}
-
-impl Kept {
-    fn options(&self) -> VariableOptions {
-        let mut options = VariableOptions::new();
-        if self.masked {
-            options = options.masked();
-        }
-        if self.raw {
-            options = options.raw();
-        }
-        if self.protected {
-            options = options.protected();
-        }
-        options
-    }
 }
 
 #[derive(Deserialize)]
@@ -246,14 +214,6 @@ fn apps_and_secrets(
             "put_secret" => {
                 let put: Put = input(name, value);
                 acted(repository.put_secret(&put.name, &Secret::new(put.value))?)
-            }
-            "create_variable_with" => {
-                let kept: Kept = input(name, value);
-                acted(repository.create_variable_with(&kept.name, &kept.value, kept.options())?)
-            }
-            "update_variable_with" => {
-                let kept: Kept = input(name, value);
-                acted(repository.update_variable_with(&kept.name, &kept.value, kept.options())?)
             }
             "counted_variables" => counted(repository.variables(), |found: &Variable| {
                 json!(found.name())

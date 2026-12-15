@@ -4,8 +4,8 @@
 
 use lunarlight_forge::{
     Activity, Alert, AlertTool, Deployment, DeploymentState, DeploymentStatus, Error, Milestone,
-    OwnedRepository, Owner, Package, QueueEntry, Repository, Severity, Tag, Variable, Visibility,
-    Which,
+    OwnedRepository, Owner, Package, QueueEntry, Repository, Severity, Tag, Variable,
+    VariableOptions, Visibility, Which,
 };
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
@@ -24,6 +24,29 @@ pub(crate) struct Deployed {
 pub(crate) struct Valued {
     name: String,
     value: String,
+    #[serde(default)]
+    masked: bool,
+    #[serde(default)]
+    raw: bool,
+    #[serde(default)]
+    protected: bool,
+}
+
+impl Valued {
+    /// How GitLab is asked to keep the variable.
+    fn options(&self) -> VariableOptions {
+        let mut options = VariableOptions::new();
+        if self.masked {
+            options = options.masked();
+        }
+        if self.raw {
+            options = options.raw();
+        }
+        if self.protected {
+            options = options.protected();
+        }
+        options
+    }
 }
 
 #[derive(Deserialize)]
@@ -120,10 +143,10 @@ pub(crate) fn rest_flow(repository: &Repository, call: Call) -> Result<Made, Err
         Call::Variables {} => listed(repository.variables(), variable),
         Call::Variable(name) => got(repository.variable(&name)?, variable),
         Call::CreateVariable(valued) => {
-            acted(repository.create_variable(&valued.name, &valued.value)?)
+            acted(repository.create_variable(&valued.name, &valued.value, valued.options())?)
         }
         Call::UpdateVariable(valued) => {
-            acted(repository.update_variable(&valued.name, &valued.value)?)
+            acted(repository.update_variable(&valued.name, &valued.value, valued.options())?)
         }
         Call::DeleteVariable(name) => acted(repository.delete_variable(&name)?),
         Call::Rerun(id) => acted(repository.rerun(id)?),

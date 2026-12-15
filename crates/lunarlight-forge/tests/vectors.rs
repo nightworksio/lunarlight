@@ -106,7 +106,9 @@
 //!   a number; `deployments` `{ "environment" }`; `deployment_statuses`: a
 //!   deployment's id.
 //! - `variables` `{}`; `variable` and `delete_variable`: a name;
-//!   `create_variable` and `update_variable` `{ "name", "value" }`.
+//!   `create_variable` and `update_variable` `{ "name", "value", "masked",
+//!   "raw", "protected" }`, each flag `true` where GitLab is asked to keep
+//!   the variable so, which may be left out.
 //! - `rerun`, `rerun_failed`: a run's id; `rerun_job`: a job's id;
 //!   `enqueue` `{ "number", "head" }`; `dequeue`: a number; `queue`: a
 //!   branch's name.

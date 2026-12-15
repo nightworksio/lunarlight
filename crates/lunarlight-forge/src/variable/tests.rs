@@ -133,19 +133,31 @@ fn each_forge_lists_and_reads_its_variables_where_it_keeps_them() {
             Kind::BadName
         );
         assert_eq!(
-            gitlab().create_variable(named, "v").unwrap_err().reason(),
+            gitlab()
+                .create_variable(named, "v", VariableOptions::new())
+                .unwrap_err()
+                .reason(),
             Kind::BadName
         );
         assert_eq!(
-            github().create_variable(named, "v").unwrap_err().reason(),
+            github()
+                .create_variable(named, "v", VariableOptions::new())
+                .unwrap_err()
+                .reason(),
             Kind::BadName
         );
         assert_eq!(
-            forgejo().create_variable(named, "v").unwrap_err().reason(),
+            forgejo()
+                .create_variable(named, "v", VariableOptions::new())
+                .unwrap_err()
+                .reason(),
             Kind::BadName
         );
         assert_eq!(
-            forgejo().update_variable(named, "v").unwrap_err().reason(),
+            forgejo()
+                .update_variable(named, "v", VariableOptions::new())
+                .unwrap_err()
+                .reason(),
             Kind::BadName
         );
         assert_eq!(
@@ -169,7 +181,7 @@ fn each_forge_writes_its_variables_its_own_way() {
     let jo = "https://codeberg.org/api/v1/repos/a/b/actions/variables";
     let made = [
         (
-            github().create_variable("REGION", "eu"),
+            github().create_variable("REGION", "eu", VariableOptions::new()),
             (
                 "POST",
                 hub.to_owned(),
@@ -177,7 +189,7 @@ fn each_forge_writes_its_variables_its_own_way() {
             ),
         ),
         (
-            gitlab().create_variable("REGION", "eu"),
+            gitlab().create_variable("REGION", "eu", VariableOptions::new()),
             (
                 "POST",
                 lab.to_owned(),
@@ -185,7 +197,7 @@ fn each_forge_writes_its_variables_its_own_way() {
             ),
         ),
         (
-            forgejo().create_variable("REGION", "eu"),
+            forgejo().create_variable("REGION", "eu", VariableOptions::new()),
             ("POST", format!("{jo}/REGION"), json!({ "value": "eu" })),
         ),
     ];
@@ -194,15 +206,15 @@ fn each_forge_writes_its_variables_its_own_way() {
     }
     let writes = [
         (
-            github().update_variable("REGION", "us"),
+            github().update_variable("REGION", "us", VariableOptions::new()),
             ("PATCH", format!("{hub}/REGION"), json!({ "value": "us" })),
         ),
         (
-            gitlab().update_variable("REGION", "us"),
+            gitlab().update_variable("REGION", "us", VariableOptions::new()),
             ("PUT", format!("{lab}/REGION"), json!({ "value": "us" })),
         ),
         (
-            forgejo().update_variable("REGION", "us"),
+            forgejo().update_variable("REGION", "us", VariableOptions::new()),
             ("PUT", format!("{jo}/REGION"), json!({ "value": "us" })),
         ),
         (
@@ -217,17 +229,36 @@ fn each_forge_writes_its_variables_its_own_way() {
     for (flow, (method, url, body)) in writes {
         assert_eq!(written(flow.unwrap()), (method.to_owned(), url, body));
     }
-    let request = first(github().create_variable("REGION", "eu").unwrap());
+    let request = first(
+        github()
+            .create_variable("REGION", "eu", VariableOptions::new())
+            .unwrap(),
+    );
     let shown = format!("{request:?}");
     assert!(!shown.contains("\"eu\""), "{shown}");
     assert_eq!(
-        answered(github().update_variable("REGION", "us").unwrap(), 204, "").unwrap(),
+        answered(
+            github()
+                .update_variable("REGION", "us", VariableOptions::new())
+                .unwrap(),
+            204,
+            ""
+        )
+        .unwrap(),
         ()
     );
     let missing = answered(github().delete_variable("REGION").unwrap(), 404, "{}").unwrap_err();
     assert_eq!(missing.reason(), Kind::Missing);
+}
+
+/// A variable that is there is refused as a conflict: GitHub's and
+/// Forgejo's by their `409`, GitLab's by what its `400` says.
+#[test]
+fn a_variable_made_again_is_a_conflict() {
     let there = answered(
-        github().create_variable("REGION", "eu").unwrap(),
+        github()
+            .create_variable("REGION", "eu", VariableOptions::new())
+            .unwrap(),
         409,
         r#"{"message": "Already exists - Variable already exists"}"#,
     )
@@ -237,12 +268,43 @@ fn each_forge_writes_its_variables_its_own_way() {
         there.said().map(Quoted::as_str),
         Some("Already exists - Variable already exists")
     );
-    let made = answered(gitlab().create_variable("REGION", "eu").unwrap(), 201, "{}");
+    let made = answered(
+        gitlab()
+            .create_variable("REGION", "eu", VariableOptions::new())
+            .unwrap(),
+        201,
+        "{}",
+    );
     assert_eq!(made.unwrap(), ());
-    let refused = answered(gitlab().create_variable("REGION", "eu").unwrap(), 400, "{}");
+    let refused = answered(
+        gitlab()
+            .create_variable("REGION", "eu", VariableOptions::new())
+            .unwrap(),
+        400,
+        "{}",
+    );
+    assert_eq!(refused.unwrap_err().reason(), Kind::Answered);
+    let taken = r#"{"message": {"key": ["REGION has already been taken"]}}"#;
+    let refused = answered(
+        gitlab()
+            .create_variable("REGION", "eu", VariableOptions::new())
+            .unwrap(),
+        400,
+        taken,
+    );
+    assert_eq!(refused.unwrap_err().reason(), Kind::Conflict);
+    let refused = answered(
+        forgejo()
+            .create_variable("REGION", "eu", VariableOptions::new())
+            .unwrap(),
+        400,
+        taken,
+    );
     assert_eq!(refused.unwrap_err().reason(), Kind::Answered);
     let missing = answered(
-        forgejo().create_variable("REGION", "eu").unwrap(),
+        forgejo()
+            .create_variable("REGION", "eu", VariableOptions::new())
+            .unwrap(),
         404,
         "{}",
     );
@@ -271,11 +333,7 @@ fn gitlab_keeps_a_variable_as_its_options_say() {
     assert!(VariableOptions::new().raw().is_raw());
     assert_eq!(VariableOptions::default(), VariableOptions::new());
     assert_eq!(
-        written(
-            gitlab()
-                .create_variable_with("TOKEN", "t", options)
-                .unwrap()
-        ),
+        written(gitlab().create_variable("TOKEN", "t", options).unwrap()),
         (
             "POST".to_owned(),
             lab.to_owned(),
@@ -285,7 +343,7 @@ fn gitlab_keeps_a_variable_as_its_options_say() {
     assert_eq!(
         written(
             gitlab()
-                .update_variable_with("TOKEN", "u", VariableOptions::new().raw())
+                .update_variable("TOKEN", "u", VariableOptions::new().raw())
                 .unwrap()
         ),
         (
@@ -297,7 +355,7 @@ fn gitlab_keeps_a_variable_as_its_options_say() {
     assert_eq!(
         written(
             github()
-                .create_variable_with("A", "b", VariableOptions::new())
+                .create_variable("A", "b", VariableOptions::new())
                 .unwrap()
         )
         .2,
@@ -306,14 +364,14 @@ fn gitlab_keeps_a_variable_as_its_options_say() {
     for repository in [github(), forgejo()] {
         assert_eq!(
             repository
-                .create_variable_with("A", "b", options)
+                .create_variable("A", "b", options)
                 .unwrap_err()
                 .reason(),
             Kind::Unsupported
         );
         assert_eq!(
             repository
-                .update_variable_with("A", "b", options)
+                .update_variable("A", "b", options)
                 .unwrap_err()
                 .reason(),
             Kind::Unsupported

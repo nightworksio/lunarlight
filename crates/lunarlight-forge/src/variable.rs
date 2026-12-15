@@ -10,7 +10,7 @@ use lunarlight_http::{Flow, Method, Request, Response, Step, status};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::answer::{Counted, at_any, json, written};
+use crate::answer::{Counted, at_any, json, said, written};
 use crate::api::{Forge, sized};
 use crate::error::{Error, Kind};
 use crate::list::List;
@@ -110,10 +110,16 @@ impl VariableOptions {
     }
 }
 
+/// What GitLab says of a variable whose key is there, beside a `400`, as
+/// its API documents for making a variable: `<key> has already been
+/// taken`.
+const TAKEN: &str = "has already been taken";
+
 /// The flow that makes something that must not be there yet, a variable,
 /// and reads only whether the forge did: refused as a
-/// [`Kind::Conflict`] where it is there, which each forge answers with
-/// `409`, and as an [`Acting`] is otherwise.
+/// [`Kind::Conflict`] where it is there, which GitHub and Forgejo answer
+/// with `409` and GitLab with a `400` that says its key [`TAKEN`]; and as
+/// an [`Acting`] is otherwise.
 ///
 /// Its request is not said to be repeatable: sent again after it was
 /// made, it is refused.
@@ -135,7 +141,10 @@ impl Flow for Making {
     ///
     /// [`Kind::Conflict`] where it is there, and as [`Acting`] says.
     fn answer(&mut self, response: Response) -> Result<Step<Self::Output>, Error> {
-        if response.status == status::CONFLICT {
+        let taken = self.forge == Forge::GitLab
+            && response.status == status::BAD_REQUEST
+            && said(&response).is_some_and(|said| said.as_str().contains(TAKEN));
+        if response.status == status::CONFLICT || taken {
             return written(self.forge, &response).map(|_| Step::Done(()));
         }
         self.acting.answer(response)
@@ -351,24 +360,14 @@ impl Repository {
     }
 
     /// The flow that makes the variable `name`, holding `value`, kept as
-    /// each forge keeps one by default. Each forge refuses one that is
-    /// there.
-    ///
-    /// # Errors
-    ///
-    /// As [`variable`](Self::variable) says.
-    pub fn create_variable(&self, name: &str, value: &str) -> Result<Making, Error> {
-        self.create_variable_with(name, value, VariableOptions::new())
-    }
-
-    /// The flow that makes the variable `name`, holding `value`, kept as
-    /// `options` says on GitLab. Each forge refuses one that is there.
+    /// `options` says on GitLab, and as each forge keeps one where they
+    /// are [`VariableOptions::new`]. Each forge refuses one that is there.
     ///
     /// # Errors
     ///
     /// As [`variable`](Self::variable) says, and [`Kind::Unsupported`]
     /// where an option is asked for of GitHub or Forgejo.
-    pub fn create_variable_with(
+    pub fn create_variable(
         &self,
         name: &str,
         value: &str,
@@ -394,23 +393,13 @@ impl Repository {
     }
 
     /// The flow that sets the variable `name`, which is there, to hold
-    /// `value`.
-    ///
-    /// # Errors
-    ///
-    /// As [`variable`](Self::variable) says.
-    pub fn update_variable(&self, name: &str, value: &str) -> Result<Acting, Error> {
-        self.update_variable_with(name, value, VariableOptions::new())
-    }
-
-    /// The flow that sets the variable `name`, which is there, to hold
     /// `value`, and on GitLab to be kept as `options` says.
     ///
     /// # Errors
     ///
     /// As [`variable`](Self::variable) says, and [`Kind::Unsupported`]
     /// where an option is asked for of GitHub or Forgejo.
-    pub fn update_variable_with(
+    pub fn update_variable(
         &self,
         name: &str,
         value: &str,
