@@ -3,6 +3,7 @@
 use std::future::Future;
 
 use serde::Serialize;
+use serde_json::value::RawValue;
 
 use crate::check::Check;
 use crate::finding::Finding;
@@ -103,8 +104,31 @@ impl ExitCodes {
 pub struct Report {
     name: String,
     checks: Vec<Checked>,
-    extension: Option<String>,
+    extension: Option<Extension>,
 }
+
+/// An application's own object, held as the text every renderer writes.
+///
+/// It is held as `serde_json`'s raw text, made once when the report takes
+/// it, so a renderer writes it as it is and has nothing to read again or
+/// refuse.
+#[derive(Debug, Clone)]
+pub(crate) struct Extension(Box<RawValue>);
+
+impl Extension {
+    /// The object, as every renderer writes it.
+    pub(crate) fn raw(&self) -> &RawValue {
+        &self.0
+    }
+}
+
+impl PartialEq for Extension {
+    fn eq(&self, other: &Self) -> bool {
+        self.0.get() == other.0.get()
+    }
+}
+
+impl Eq for Extension {}
 
 impl Report {
     /// A report with nothing in it yet, under the doctor's `name`, such as
@@ -171,6 +195,13 @@ impl Report {
     /// limits and with each key once, since a reader that meets a key twice
     /// may take either value.
     ///
+    /// A byte order mark before the object is passed over, as
+    /// `lunarlight-json` passes over one, and is not written: it marks the
+    /// text, and is no part of the object. The text the renderers write is
+    /// then taken by `serde_json` too, which writes it, so what one reader
+    /// takes and the other would not is refused here, never met by a
+    /// renderer.
+    ///
     /// The object is the application's to word, as the sentences of a
     /// finding are a check's: nothing in it is redacted, so an application
     /// writes no credential into it.
@@ -178,11 +209,17 @@ impl Report {
     /// # Errors
     ///
     /// The `lunarlight_json::Error` of the text, where it is not one JSON
-    /// object, has a key twice in an object, or is larger or deeper than the
-    /// default limits. The report is then as it was.
+    /// object, has a key twice in an object, or is larger or deeper than
+    /// the default limits; and `unexpected`, at its start, where
+    /// `serde_json` would not take what `lunarlight-json` took. The report
+    /// is then as it was.
     pub fn set_extension(&mut self, object: &str) -> Result<(), lunarlight_json::Error> {
         lunarlight_json::parse_object(object.as_bytes(), &lunarlight_json::Options::new())?;
-        self.extension = Some(compacted(object));
+        let unmarked = object.strip_prefix('\u{feff}').unwrap_or(object);
+        let raw = RawValue::from_string(compacted(unmarked)).map_err(|_| {
+            lunarlight_json::Error::new(lunarlight_json::Kind::Unexpected, object, 0)
+        })?;
+        self.extension = Some(Extension(raw));
         Ok(())
     }
 
@@ -190,7 +227,14 @@ impl Report {
     /// keeps one.
     #[must_use]
     pub fn extension(&self) -> Option<&str> {
-        self.extension.as_deref()
+        self.extension
+            .as_ref()
+            .map(|extension| extension.raw().get())
+    }
+
+    /// The application's own object, as a renderer writes it.
+    pub(crate) fn raw_extension(&self) -> Option<&RawValue> {
+        self.extension.as_ref().map(Extension::raw)
     }
 
     /// The doctor's name.
@@ -513,6 +557,22 @@ mod tests {
         );
         report.set_extension("{}").unwrap();
         assert_eq!(report.extension(), Some("{}"));
+        report
+            .set_extension("\u{feff} {\"a\": \"\u{feff}\"}")
+            .unwrap();
+        assert_eq!(report.extension(), Some("{\"a\":\"\u{feff}\"}"));
+        let line = report.json().to_string();
+        assert!(
+            line.ends_with(",\"extension\":{\"a\":\"\u{feff}\"}}"),
+            "{line}"
+        );
+        #[cfg(feature = "ci")]
+        assert!(
+            report
+                .sarif()
+                .to_string()
+                .contains("{\"extension\":{\"a\":\"\u{feff}\"}}")
+        );
         assert_eq!(report.checks().len(), 1);
     }
 

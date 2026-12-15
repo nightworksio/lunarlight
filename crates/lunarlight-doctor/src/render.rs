@@ -24,8 +24,6 @@ mod text;
 pub use code_quality::CodeQuality;
 #[cfg(feature = "ci")]
 pub use github::Github;
-#[cfg(feature = "ci")]
-use json::extension;
 pub use json::{Json, VERSION};
 #[cfg(feature = "ci")]
 pub use markdown::Markdown;

@@ -42,39 +42,19 @@ pub(crate) struct Document<'a> {
     /// without one has no `extension`.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, schemars(with = "serde_json::Map<String, serde_json::Value>"))]
-    extension: Option<Box<RawValue>>,
+    extension: Option<&'a RawValue>,
 }
 
 impl<'a> Document<'a> {
-    /// The document of `report`.
-    ///
-    /// # Errors
-    ///
-    /// Where the report's extension is not JSON, which it always is, as
-    /// [`Report::set_extension`] read it: the error is passed on rather
-    /// than given a variant no caller could ever see.
-    fn of(report: &'a Report) -> Result<Self, serde_json::Error> {
-        Ok(Self {
+    fn of(report: &'a Report) -> Self {
+        Self {
             version: VERSION,
             name: report.name(),
             status: report.status(),
             checks: report.checks(),
-            extension: extension(report)?,
-        })
+            extension: report.raw_extension(),
+        }
     }
-}
-
-/// The application's own object of `report`, as serde writes it: as the
-/// text it is, which no value is turned back into.
-///
-/// # Errors
-///
-/// As [`Document::of`].
-pub(crate) fn extension(report: &Report) -> Result<Option<Box<RawValue>>, serde_json::Error> {
-    report
-        .extension()
-        .map(|object| RawValue::from_string(object.to_owned()))
-        .transpose()
 }
 
 /// A report is written by serde as the document [`Json`] renders, so an
@@ -84,9 +64,7 @@ pub(crate) fn extension(report: &Report) -> Result<Option<Box<RawValue>>, serde_
 /// a JSON document.
 impl Serialize for Report {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        Document::of(self)
-            .map_err(serde::ser::Error::custom)?
-            .serialize(serializer)
+        Document::of(self).serialize(serializer)
     }
 }
 
@@ -122,11 +100,11 @@ impl<'a> Json<'a> {
 
 impl fmt::Display for Json<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let document = Document::of(self.report);
         // Writing a document made of strings, a number, lists and JSON
         // already read to a `String` has nothing in it that can fail, so
         // the error is mapped rather than given a variant no caller could
         // ever see.
-        let document = Document::of(self.report).map_err(|_| fmt::Error)?;
         let written = if f.alternate() {
             serde_json::to_string_pretty(&document)
         } else {

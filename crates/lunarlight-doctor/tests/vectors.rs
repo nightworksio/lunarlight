@@ -27,7 +27,8 @@
 //! `extension` is the JSON text of the application's own object, as the
 //! application hands it over, none where it is `null` or left out; the
 //! JSON report and the SARIF log write it with the space between its
-//! tokens taken out and nothing else changed. `extension`, `within`,
+//! tokens taken out and nothing else changed, and a byte order mark before
+//! it passed over. `extension`, `within`,
 //! `unplaced` and `root` may be left out. `within` is the most
 //! bytes the Markdown may take, 1048576 where it is left out; `unplaced` is
 //! the file the SARIF log and the Code Quality report put a finding that
@@ -318,6 +319,7 @@ fn the_directory_holds_vectors_and_each_is_read_by_its_case() {
         "ci/rooted",
         "extension",
         "extension-with-no-check",
+        "extension-after-a-byte-order-mark",
     ] {
         assert!(cases.iter().any(|read| read == case), "{case}");
     }
@@ -360,10 +362,11 @@ fn the_json_of_every_vector_is_a_document_that_names_what_the_text_counts() {
         assert_eq!(checks.len(), input.checks.len(), "{case}");
         assert_eq!(
             document.get("extension").map(Value::to_string),
-            input
-                .extension
-                .as_deref()
-                .map(|object| { serde_json::from_str::<Value>(object).unwrap().to_string() }),
+            input.extension.as_deref().map(|object| {
+                // A byte order mark before the object is no part of it.
+                let unmarked = object.trim_start_matches('\u{feff}');
+                serde_json::from_str::<Value>(unmarked).unwrap().to_string()
+            }),
             "{case}"
         );
         let last = expect["ok"]["text"]

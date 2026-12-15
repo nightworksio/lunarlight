@@ -8,7 +8,7 @@ use serde::Serialize;
 use serde_json::value::RawValue;
 
 use super::fingerprint::fingerprints;
-use super::{extension, message};
+use super::message;
 use crate::report::{Checked, Report};
 use crate::status::Status;
 
@@ -139,11 +139,7 @@ impl fmt::Display for Sarif<'_> {
         // Writing a log made of strings, numbers, lists and JSON already
         // read to a `String` has nothing in it that can fail, so the error
         // is mapped rather than given a variant no caller could ever see.
-        let mut log = Log::of(self.report, self.unplaced, self.root);
-        let [run] = &mut log.runs;
-        run.properties = extension(self.report)
-            .map_err(|_| fmt::Error)?
-            .map(|extension| Properties { extension });
+        let log = Log::of(self.report, self.unplaced, self.root);
         let written = if f.alternate() {
             serde_json::to_string_pretty(&log)
         } else {
@@ -170,13 +166,13 @@ struct Run<'a> {
     column_kind: &'static str,
     results: Vec<Outcome<'a>>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    properties: Option<Properties>,
+    properties: Option<Properties<'a>>,
 }
 
 /// The run's property bag, which holds the application's own object.
 #[derive(Serialize)]
-struct Properties {
-    extension: Box<RawValue>,
+struct Properties<'a> {
+    extension: &'a RawValue,
 }
 
 #[derive(Serialize)]
@@ -317,7 +313,9 @@ impl<'a> Log<'a> {
                 },
                 column_kind: "unicodeCodePoints",
                 results,
-                properties: None,
+                properties: report
+                    .raw_extension()
+                    .map(|extension| Properties { extension }),
             }],
         }
     }
