@@ -1,0 +1,37 @@
+{
+  "component": "forge",
+  "case": "flow/github-releases-relisted-of-no-repository",
+  "input": {
+    "forge": "github",
+    "call": {
+      "relisted": {
+        "of": "releases",
+        "validators": [
+          {
+            "etag": "\"1\"",
+            "last_modified": null
+          }
+        ]
+      }
+    },
+    "answers": [
+      {
+        "status": 404,
+        "headers": [],
+        "body": "{\"message\":\"Not Found\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": null,
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://api.github.com/repos/acme/app/releases?per_page=100",
+          "body": null
+        }
+      ]
+    }
+  }
+}

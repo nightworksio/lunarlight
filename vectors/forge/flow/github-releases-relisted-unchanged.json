@@ -1,0 +1,117 @@
+{
+  "component": "forge",
+  "case": "flow/github-releases-relisted-unchanged",
+  "input": {
+    "forge": "github",
+    "page": 2,
+    "call": {
+      "relisted": {
+        "of": "releases",
+        "validators": [
+          {
+            "etag": "\"1\"",
+            "last_modified": null
+          },
+          {
+            "etag": "\"2\"",
+            "last_modified": null
+          }
+        ]
+      }
+    },
+    "answers": [
+      {
+        "status": 304,
+        "headers": [],
+        "body": ""
+      },
+      {
+        "status": 304,
+        "headers": [],
+        "body": ""
+      },
+      {
+        "status": 200,
+        "headers": [
+          [
+            "ETag",
+            "\"3\""
+          ]
+        ],
+        "body": "[]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": "unchanged",
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://api.github.com/repos/acme/app/releases?per_page=2",
+          "body": null,
+          "headers": [
+            [
+              "Accept",
+              "application/vnd.github+json"
+            ],
+            [
+              "X-GitHub-Api-Version",
+              "2022-11-28"
+            ],
+            [
+              "User-Agent",
+              "lunarlight-forge"
+            ],
+            [
+              "If-None-Match",
+              "\"1\""
+            ]
+          ]
+        },
+        {
+          "method": "GET",
+          "url": "https://api.github.com/repos/acme/app/releases?per_page=2&page=2",
+          "body": null,
+          "headers": [
+            [
+              "Accept",
+              "application/vnd.github+json"
+            ],
+            [
+              "X-GitHub-Api-Version",
+              "2022-11-28"
+            ],
+            [
+              "User-Agent",
+              "lunarlight-forge"
+            ],
+            [
+              "If-None-Match",
+              "\"2\""
+            ]
+          ]
+        },
+        {
+          "method": "GET",
+          "url": "https://api.github.com/repos/acme/app/releases?per_page=2&page=3",
+          "body": null,
+          "headers": [
+            [
+              "Accept",
+              "application/vnd.github+json"
+            ],
+            [
+              "X-GitHub-Api-Version",
+              "2022-11-28"
+            ],
+            [
+              "User-Agent",
+              "lunarlight-forge"
+            ]
+          ]
+        }
+      ]
+    }
+  }
+}

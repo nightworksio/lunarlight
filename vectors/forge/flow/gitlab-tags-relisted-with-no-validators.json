@@ -1,0 +1,64 @@
+{
+  "component": "forge",
+  "case": "flow/gitlab-tags-relisted-with-no-validators",
+  "input": {
+    "forge": "gitlab",
+    "page": 2,
+    "call": {
+      "relisted": {
+        "of": "tags",
+        "validators": []
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [
+          [
+            "ETag",
+            "\"t1\""
+          ]
+        ],
+        "body": "[{\"name\": \"v2\", \"commit\": {\"id\": \"b\"}}, {\"name\": \"v1\", \"commit\": {\"id\": \"a\"}}]"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "[]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "found": [
+          "v2",
+          "v1"
+        ],
+        "whole": true,
+        "validators": [
+          {
+            "etag": "\"t1\"",
+            "last_modified": null
+          },
+          {
+            "etag": null,
+            "last_modified": null
+          }
+        ]
+      },
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/repository/tags?per_page=2",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/repository/tags?per_page=2&page=2",
+          "body": null
+        }
+      ]
+    }
+  }
+}
