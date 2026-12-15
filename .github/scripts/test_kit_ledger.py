@@ -465,16 +465,16 @@ class Fetch(Scratch):
     def test_the_branch_pushed_to_and_the_default_branch_are_read_as_one_history(self):
         self.listing("rust-mutants-ledger", [
             self.artifact(1, self.old, "2026-12-01T00:00:00Z", {"backlog.txt": "main\n"}),
-            self.artifact(2, self.new, "2026-12-02T00:00:00Z", {"backlog.txt": "next\n"}, branch="next"),
+            self.artifact(2, self.new, "2026-12-02T00:00:00Z", {"backlog.txt": "staging\n"}, branch="staging"),
             self.artifact(3, self.new, "2026-12-03T00:00:00Z", {"backlog.txt": "topic\n"}, branch="topic")])
         self.listing("rust-mutants-ledger-proven", [
             self.artifact(4, self.old, "2026-12-02T12:00:00Z", {"proven.txt": "nightly\n"})])
-        self.branches = "next main"
+        self.branches = "staging main"
         self.assertEqual(self.fetch().returncode, 0)
         self.assertEqual(self.base(), f"base={self.new}")
-        self.assertEqual((self.root / "ledger/backlog/backlog.txt").read_text(), "next\n")
+        self.assertEqual((self.root / "ledger/backlog/backlog.txt").read_text(), "staging\n")
         self.assertEqual([path.name for path in (self.root / "ledger").glob("proven-*")], ["proven-4"])
-        # Main alone, as where BRANCHES is unset, reads none of next's.
+        # Main alone, as where BRANCHES is unset, reads none of staging's.
         self.branches = "main"
         self.assertEqual(self.fetch().returncode, 0)
         self.assertEqual(self.base(), f"base={self.old}")

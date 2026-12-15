@@ -1,12 +1,12 @@
-"""A week of the workflows' runs on next and main, summed:
+"""A week of the workflows' runs on main, summed:
 python3 .github/scripts/trend.py
 
 trend.yml runs it weekly. For each workflow it writes how many runs ended in
 the last seven days, how many of them failed, and their time in all and at
 the median, as a table in the step summary, so a workflow that grows slower
-or redder week by week is seen. The gate's pushes run on next and the rest
-on main, so both are read. It needs GH_TOKEN with `actions: read` and
-GITHUB_REPOSITORY."""
+or redder week by week is seen. Every batch is pushed to main and every
+schedule runs there, so main alone is read. It needs GH_TOKEN with
+`actions: read` and GITHUB_REPOSITORY."""
 import datetime
 import json
 import os
@@ -14,10 +14,8 @@ import statistics
 import sys
 import urllib.request
 
-import promote
-
 DAYS = 7
-BRANCHES = [promote.NEXT, promote.MAIN]
+BRANCH = "main"
 
 
 def when(text: str) -> datetime.datetime:
@@ -49,18 +47,15 @@ def table(rows: list[dict]) -> str:
     lines = ["| workflow | runs | failed | minutes | median |", "| --- | --- | --- | --- | --- |"]
     lines += [f"| {row['workflow']} | {row['runs']} | {row['failed']} | {row['minutes']} | {row['median']} |"
               for row in rows]
-    return "\n".join([f"## The last {DAYS} days on {' and '.join(BRANCHES)}", "", *lines, ""])
+    return "\n".join([f"## The last {DAYS} days on {BRANCH}", "", *lines, ""])
 
 
 def runs(token: str, repository: str, since: datetime.datetime) -> list[dict]:
-    return [run for branch in BRANCHES for run in branch_runs(token, repository, since, branch)]
-
-
-def branch_runs(token: str, repository: str, since: datetime.datetime, branch: str) -> list[dict]:
+    """The runs on BRANCH made since `since`, page after page."""
     found, page = [], 1
     while True:
         request = urllib.request.Request(
-            f"https://api.github.com/repos/{repository}/actions/runs?branch={branch}&per_page=100&page={page}"
+            f"https://api.github.com/repos/{repository}/actions/runs?branch={BRANCH}&per_page=100&page={page}"
             f"&created=>={since.date().isoformat()}",
             headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json",
                      "User-Agent": "lunarlight-trend"})

@@ -20,13 +20,13 @@
 # job. gitleaks is in security.yml and `just ci` runs it too.
 name: ci
 
-# A batch is pushed to next, and promote.yml moves main to it once this,
-# php.yml, security.yml and, where it ran, kit.yml passed on it, so main
-# runs none of them again: its nightly run is the one ci runs on main.
+# A batch is pushed to main, and this runs on each push, as php.yml,
+# python.yml, security.yml and, where the push changes its paths, kit.yml
+# do. Its nightly run is on main too.
 on:
   pull_request:
   push:
-    branches: [next]
+    branches: [main]
   # The nightly run, and a run started by hand, hold the TypeScript mutants
   # and the benchmarks. Every mutant of the workspace and of the extension
   # is whole.yml's, a seventh of them each night.
@@ -38,7 +38,7 @@ permissions:
   contents: read
 
 # A pull request pushed again cancels the run on its old head, and a push to
-# next the run of the push before it: each push job is held against the
+# main the run of the push before it: each push job is held against the
 # last commit where it passed (the bases job, and the kit's own), so the
 # next run asks again what a cancelled one did not answer. A nightly run or
 # one started by hand is grouped by itself, so it is never cancelled and
@@ -53,11 +53,10 @@ env:
 
 jobs:
   # The commit each kind of job is held against, by green-base.sh on a push:
-  # the merge base with the newest commit pushed to next, or main, where
-  # that job passed, so
-  # what one push left missed is asked of the next until a run passes; on a
-  # pull request, its base. An empty one takes everything. The kit's tiers
-  # find their own (kit-base.sh).
+  # the merge base with the newest commit pushed to main where that job
+  # passed, so what one push left missed is asked of the next until a run
+  # passes; on a pull request, its base. An empty one takes everything. The
+  # kit's tiers find their own (kit-base.sh).
   bases:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -263,7 +262,7 @@ jobs:
       # `rust / vectors` passed or a pull request's base. A forced push with
       # no green run in reach leaves nothing to compare with, and fails
       # rather than pass unread. `just vectors-touched` runs
-      # the rule against origin/next.
+      # the rule against origin/main.
       vectors-directory: vectors
       vectors-setup: node-modules
       vectors-tools: cargo-nextest wasm-opt

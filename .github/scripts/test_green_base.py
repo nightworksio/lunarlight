@@ -45,14 +45,14 @@ class GreenBase(unittest.TestCase):
 
     def base(self, runs: list[tuple[int, str, dict[str, str]]], jobs: str = "mutants",
              fallback: str = "", **more) -> tuple[str, str]:
-        """The base, with `runs` pushes to main, and `more["next"]` pushes to next."""
+        """The base, with `runs` pushes to main, and `more["staging"]` pushes to staging."""
         def listing(branch: str, listed: list) -> dict:
             return {f"repos/{REPOSITORY}/actions/workflows/ci.yml/runs?branch={branch}&event=push&per_page=20": {
                 "workflow_runs": [{"id": number, "head_sha": sha,
                                    "head_repository": {"full_name": more.get(f"repository{number}", REPOSITORY)}}
                                   for number, sha, _ in listed]}}
-        answers = listing("main", runs) | listing("next", more.get("next", []))
-        runs = runs + more.get("next", [])
+        answers = listing("main", runs) | listing("staging", more.get("staging", []))
+        runs = runs + more.get("staging", [])
         for number, _, conclusions in runs:
             held = [{"name": name, "conclusion": conclusion} for name, conclusion in conclusions.items()]
             answers[f"repos/{REPOSITORY}/actions/runs/{number}/jobs?filter=latest&per_page=100"] = {
@@ -129,16 +129,16 @@ class GreenBase(unittest.TestCase):
         a, b, c, d = self.commits
         main = [(2, b, {"mutants": "success"}), (1, a, {"mutants": "success"})]
         # The newest run of either, by the order runs were made in, whatever its branch.
-        found, _ = self.base(main, next=[(4, d, {"mutants": "failure"}), (3, c, {"mutants": "success"})],
-                             BRANCHES="next main")
+        found, _ = self.base(main, staging=[(4, d, {"mutants": "failure"}), (3, c, {"mutants": "success"})],
+                             BRANCHES="staging main")
         self.assertEqual(found, c)
-        found, _ = self.base(main, next=[(4, d, {"mutants": "failure"})], BRANCHES="next main")
+        found, _ = self.base(main, staging=[(4, d, {"mutants": "failure"})], BRANCHES="staging main")
         self.assertEqual(found, b)
         # A branch named twice, as main is when it is pushed to, is read once.
         found, _ = self.base(main, BRANCHES="main main")
         self.assertEqual(found, b)
         # Unset, main alone is read.
-        found, _ = self.base(main, next=[(3, c, {"mutants": "success"})])
+        found, _ = self.base(main, staging=[(3, c, {"mutants": "success"})])
         self.assertEqual(found, b)
 
     def test_with_no_green_run_the_fallback_is_the_base_or_else_nothing(self):

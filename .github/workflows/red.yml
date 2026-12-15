@@ -1,7 +1,6 @@
-# One issue, labelled ci-red, open while anything on next's gate or on main
-# is red: each watched workflow's latest run, of a push to next for the gate
-# and on main for the rest, and each scheduled one's last run within its
-# window. It is written when a watched workflow ends on either,
+# One issue, labelled ci-red, open while anything on main is red: each
+# watched workflow's latest run there, and each scheduled one's last run
+# within its window. It is written when a watched workflow ends on main,
 # and hourly, which is what notices a schedule that stopped or a run that
 # never started, since neither ends anything. red.py holds the logic and
 # reads everything from the API, so this workflow runs no code of the run
@@ -13,7 +12,7 @@ on:
   workflow_run:
     workflows: [ci, php, security, kit, sonar, fuzz, whole, pins, codeql, release]
     types: [completed]
-    branches: [next, main]
+    branches: [main]
   schedule:
     - cron: "23 * * * *"
   workflow_dispatch:

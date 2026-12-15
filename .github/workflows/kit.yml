@@ -42,10 +42,10 @@ on:
       - .github/scripts/shards.py
       - .github/scripts/vector_runner.py
       - examples/ci/**
-  # A batch is pushed to next, and main takes it once the gate passed
-  # there, this among it where it ran (promote.yml).
+  # A batch is pushed to main, and this runs on each push that changes
+  # these paths.
   push:
-    branches: [next]
+    branches: [main]
     paths: *paths
   workflow_dispatch:
 
@@ -53,7 +53,7 @@ permissions:
   contents: read
 
 # As in ci.yml: a pull request pushed again cancels the run on its old head,
-# and a push to next the run of the push before it.
+# and a push to main the run of the push before it.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.event_name == 'push' && 'push' || github.run_id }}
   cancel-in-progress: true

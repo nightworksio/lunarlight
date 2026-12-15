@@ -2,16 +2,14 @@
 # revision pulled shortly after publication is one somebody else has already
 # run. Security updates are never held by a cooldown.
 #
-# Every update is made against next, where a batch is pushed and the gate
-# runs: main takes it from there once the gate passes (promote.yml), and
-# its ruleset lets nothing else update it.
+# Every update is made against main, the default branch, where a batch is
+# pushed and the gate runs.
 
 version: 2
 
 updates:
   - package-ecosystem: cargo
     directory: /
-    target-branch: next
     schedule:
       interval: weekly
       day: monday
@@ -41,7 +39,6 @@ updates:
       - /standalone/lunarlight-store-fastly-kv
       - /bindings/php
       - /bindings/python
-    target-branch: next
     schedule:
       interval: weekly
       day: monday
@@ -59,7 +56,6 @@ updates:
   # The tools the extension's PHP tests are run, analysed and formatted with.
   - package-ecosystem: composer
     directory: /bindings/php/tests
-    target-branch: next
     schedule:
       interval: weekly
       day: monday
@@ -78,7 +74,6 @@ updates:
   # their workspace's lockfile pins.
   - package-ecosystem: uv
     directory: /packages/python
-    target-branch: next
     schedule:
       interval: weekly
       day: monday
@@ -96,7 +91,6 @@ updates:
   # The Go module's runtime, wazero, which go.mod requires and go.sum pins.
   - package-ecosystem: gomod
     directory: /packages/go
-    target-branch: next
     schedule:
       interval: weekly
       day: monday
@@ -113,7 +107,6 @@ updates:
 
   - package-ecosystem: github-actions
     directory: /
-    target-branch: next
     schedule:
       interval: daily
       time: "05:00"
@@ -138,7 +131,6 @@ updates:
   # back a release for the same seven days (pnpm-workspace.yaml).
   - package-ecosystem: npm
     directory: /packages/ts
-    target-branch: next
     schedule:
       interval: weekly
       day: monday
@@ -156,7 +148,6 @@ updates:
   # Miniflare, which the workerd job installs from this directory's lockfile.
   - package-ecosystem: npm
     directory: /.github/workerd
-    target-branch: next
     schedule:
       interval: weekly
       day: monday

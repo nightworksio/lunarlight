@@ -29,9 +29,8 @@ class Fake:
     """The API, answered from `runs` (workflow to its runs, newest first),
     `jobs` (run id to its jobs) and `issues`; what is written is kept."""
 
-    def __init__(self, runs=None, jobs=None, issues=None, label=True, standing=None):
+    def __init__(self, runs=None, jobs=None, issues=None, label=True):
         self.repository = REPOSITORY
-        self.standing = standing or {"status": "identical", "ahead_by": 0, "behind_by": 0}
         self.runs, self.jobs, self.issues, self.label = runs or {}, jobs or {}, issues or [], label
         self.written: list[tuple[str, str, dict]] = []
 
@@ -45,10 +44,6 @@ class Fake:
             held = self.jobs.get(int(found.group(1)), [])
             first = (int(found.group(2)) - 1) * 100
             return {"total_count": len(held), "jobs": held[first:first + 100]}
-        if path == "compare/main...next":
-            if isinstance(self.standing, Exception):
-                raise self.standing
-            return self.standing
         if path == "issues?labels=ci-red&state=open&per_page=10":
             return self.issues
         raise AssertionError(f"red.py asked for {path}")
@@ -70,10 +65,10 @@ class Fake:
 def green() -> dict:
     """A run of each kind, each green and on time."""
     return {
-        "ci": [run(2, "push", "success", "2026-12-09T11:00:00Z", branch="next"),
+        "ci": [run(2, "push", "success", "2026-12-09T11:00:00Z"),
                run(1, "schedule", "success", "2026-12-09T02:17:00Z")],
-        "security": [run(3, "push", "success", "2026-12-09T11:00:00Z", branch="next")],
-        "kit": [run(19, "push", "success", "2026-12-09T11:00:00Z", branch="next")],
+        "security": [run(3, "push", "success", "2026-12-09T11:00:00Z")],
+        "kit": [run(19, "push", "success", "2026-12-09T11:00:00Z")],
         "sonar": [run(4, "push", "success", "2026-12-09T11:00:00Z")],
         "fuzz": [run(5, "schedule", "success", "2026-12-09T03:47:00Z")],
         "whole": [run(6, "schedule", "success", "2026-12-09T03:41:00Z")],
@@ -120,38 +115,16 @@ class Reading(unittest.TestCase):
     def test_a_cancelled_run_and_a_fork_s_main_say_nothing(self):
         runs = green()
         runs["sonar"].insert(0, run(14, "push", "cancelled", "2026-12-09T11:30:00Z"))
-        runs["ci"].insert(0, run(15, "push", "failure", "2026-12-09T11:30:00Z", repository="someone/fork",
-                                 branch="next"))
+        runs["ci"].insert(0, run(15, "push", "failure", "2026-12-09T11:30:00Z", repository="someone/fork"))
         self.assertEqual(reds(Fake(runs)), [])
 
-    def test_the_gate_s_pushes_are_read_on_next_and_the_rest_on_main(self):
+    def test_a_run_on_another_branch_says_nothing(self):
         runs = green()
-        # A push of the gate to main, of before the gate ran on next, answers for nothing.
-        runs["ci"].insert(0, run(20, "push", "failure", "2026-12-09T11:30:00Z"))
+        for workflow in ["ci", "kit", "sonar"]:
+            runs[workflow].insert(0, run(20, "push", "failure", "2026-12-09T11:30:00Z", branch="topic"))
         self.assertEqual(reds(Fake(runs)), [])
-        runs["kit"].insert(0, run(21, "push", "failure", "2026-12-09T11:30:00Z", branch="next"))
-        runs["sonar"].insert(0, run(22, "push", "failure", "2026-12-09T11:30:00Z", branch="next"))
+        runs["kit"].insert(0, run(21, "push", "failure", "2026-12-09T11:40:00Z"))
         self.assertEqual(reds(Fake(runs)), ["kit push"])
-        runs["codeql"].insert(0, run(23, "push", "failure", "2026-12-09T11:30:00Z"))
-        self.assertEqual(reds(Fake(runs)), ["codeql push", "kit push"])
-
-    def test_next_that_does_not_hold_main_is_red_and_says_what_to_do(self):
-        def line(standing) -> str:
-            return next(entry for entry in red.entries(Fake(green(), standing=standing), NOW)
-                        if entry.key == "next holds main").line
-        self.assertEqual(line({"status": "ahead", "ahead_by": 3, "behind_by": 0}),
-                         "- [x] **next holds main**: next is 3 commits past main")
-        self.assertEqual(reds(Fake(green(), standing={"status": "ahead", "ahead_by": 3, "behind_by": 0})), [])
-        behind = {"status": "behind", "ahead_by": 0, "behind_by": 2}
-        self.assertEqual(reds(Fake(green(), standing=behind)), ["next holds main"])
-        self.assertIn("next is 2 commits behind main, so main is not moved: main took commits", line(behind))
-        apart = line({"status": "diverged", "ahead_by": 4, "behind_by": 1})
-        self.assertIn("next and main are apart, 4 commits on next and 1 on main", apart)
-        self.assertIn("main is never forced", apart)
-        gone = urllib.error.HTTPError("u", 404, "Not Found", None, None)
-        self.assertEqual(line(gone), "- [ ] **next holds main**: there is no branch next")
-        with self.assertRaises(urllib.error.HTTPError):
-            line(urllib.error.HTTPError("u", 500, "Server Error", None, None))
 
     def test_a_schedule_that_did_not_run_in_its_window_is_red(self):
         runs = green()
@@ -161,7 +134,7 @@ class Reading(unittest.TestCase):
 
     def test_a_failed_job_is_named_with_its_link_and_first_errors(self):
         runs = green()
-        runs["security"].insert(0, run(16, "push", "failure", "2026-12-09T11:30:00Z", branch="next"))
+        runs["security"].insert(0, run(16, "push", "failure", "2026-12-09T11:30:00Z"))
         jobs = {160: [{"id": 1, "name": "gitleaks", "conclusion": "failure", "html_url": "https://j/1"},
                       {"id": 404, "name": "other", "conclusion": "timed_out", "html_url": "https://j/2"},
                       {"id": 3, "name": "fine", "conclusion": "success", "html_url": "https://j/3"},
@@ -176,7 +149,7 @@ class Reading(unittest.TestCase):
 
     def test_a_failed_job_past_the_first_page_of_the_run_s_jobs_is_named(self):
         runs = green()
-        runs["ci"].insert(0, run(18, "push", "failure", "2026-12-09T11:30:00Z", branch="next"))
+        runs["ci"].insert(0, run(18, "push", "failure", "2026-12-09T11:30:00Z"))
         fine = [{"id": 1000 + number, "name": f"shard {number}", "conclusion": "success",
                  "html_url": f"https://j/{1000 + number}"} for number in range(200)]
         jobs = {180: [*fine, {"id": 9, "name": "ts / mutants", "conclusion": "failure", "html_url": "https://j/9"}]}
@@ -186,7 +159,7 @@ class Reading(unittest.TestCase):
 
     def test_a_run_with_no_failed_job_says_why(self):
         runs = green()
-        runs["security"].insert(0, run(17, "push", "startup_failure", "2026-12-09T11:30:00Z", branch="next"))
+        runs["security"].insert(0, run(17, "push", "startup_failure", "2026-12-09T11:30:00Z"))
         line = next(entry.line for entry in red.entries(Fake(runs), NOW) if entry.red)
         self.assertIn("did not start", line)
 
@@ -267,9 +240,8 @@ class Workflow(unittest.TestCase):
             found = re.search(r"(?m)^  push:\n    branches: \[(.*)\]$", on)
             with self.subTest(workflow=workflow):
                 if found:
-                    self.assertEqual(found.group(1).split(", "), [red.branch(workflow, "push")])
-                for event in ["schedule", "workflow_dispatch"]:
-                    self.assertEqual(red.branch(workflow, event), "main")
+                    self.assertEqual(found.group(1).split(", "), [red.BRANCH])
+        self.assertIn(f"    branches: [{red.BRANCH}]\n", self.TEXT)
 
     def test_each_scheduled_workflow_has_a_window_longer_than_its_period(self):
         for workflow in red.WATCHED:

@@ -19,10 +19,12 @@
 # `php [0-9.]+` for every PHP job of a matrix. WORKFLOW is the workflow's
 # file (ci.yml by default), and the run asking (GITHUB_RUN_ID) is not read.
 # BRANCHES is the branch pushed to and the default branch, space separated
-# (main where it is unset): where the gate runs on a branch pushed to before
-# the default branch takes its commits, as Lunarlight's on `next`, a commit
-# that passed on either is green, and the first push to a new branch builds
-# on the default branch's last green run.
+# (main where it is unset), each read once. Where a project pushes to its
+# default branch, as Lunarlight's batches go to main, the two are one, and
+# the base is the last commit of it where the jobs passed. Where a project
+# runs its gate on a branch pushed to before the default branch takes its
+# commits, a commit that passed on either is green, and the first push to a
+# new branch builds on the default branch's last green run.
 # It asks the API through `gh api`, or the command GREEN_BASE_API names, which
 # takes `--paginate --slurp` before a path whose every page it reads, and
 # needs GH_TOKEN with `actions: read` and GITHUB_REPOSITORY.

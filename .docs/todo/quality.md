@@ -985,13 +985,15 @@ the items they decide.
       the width check, `vectors-touched` from a checked-in list of
       engines), run before every push and allowed to every agent.
 - [ ] **Q14.15 Work reaches `main` green.** (agent: `lunarlight-architect`,
-      M) Batches and Dependabot's updates go to `next`, where `ci`, `php`,
-      `security` and `kit` run; `promote` fast-forwards `main` to the newest
-      commit there they passed, over SSH with the deploy key `PROMOTE_KEY`,
-      and `red` reports a `next` behind or apart from `main`. Until P4.0 the
-      PHP packages' mutants and coverage hold no promotion (nightly in
-      `whole.yml`). Left: the ruleset's bypass set to deploy keys alone
-      (owner).
+      M) Batches and Dependabot's updates go to `main`, where `ci`, `php`,
+      `python`, `security` and `kit` run on each push, each job held
+      against the last commit of `main` it passed, and `red` keeps the
+      `ci-red` issue open while a watched workflow is red there. Until P4.0
+      the PHP packages' mutants and coverage hold no push (nightly in
+      `whole.yml`). Left: one full pass of every workflow on `main` before
+      the first version is tagged, and the repository's settings to match
+      (owner): the `next` branch, the `PROMOTE_KEY` secret and its deploy
+      key removed, and `main`'s ruleset fitted to direct pushes.
 - [x] **Q14.16 Data lives in one place each tool reads.** (agent:
       `lunarlight-architect`, S) Key material and published vectors live
       under `vectors/` or `**/fixtures/`, each with a README naming its

@@ -715,7 +715,7 @@ lunarlight/
   .docs/                  ADRs (adr/), each layer's components (spec/), the
                           parts of TODO.md (todo/), component guides
   .github/                workflows (ci, codeql, fuzz, kit, kit-php, kit-rust,
-                          kit-ts, php, pins, promote, python, red, release,
+                          kit-ts, php, pins, python, red, release,
                           scorecard, security, sonar, trend, whole), the
                           scripts they share with the justfile, and the
                           tools' pins (tools.json)
@@ -752,16 +752,14 @@ lunarlight/
   pinned by commit; `kit.yml` holds each to `examples/ci` and to twins
   that each break one tier at the step that checks it. The tools' pins,
   each a version and a SHA-256, are in `.github/tools.json`.
-- Work reaches `main` green. A batch is pushed to `next`, where the gate
-  runs: `ci`, `php`, `security`, and `kit` where the push changes its
-  paths. `promote` moves `main` to the newest commit on `next` that holds
-  it and that each of them passed, a fast-forward pushed with the deploy
-  key whose private half is `PROMOTE_KEY`, the one actor `main`'s ruleset
-  lets update it, and never forced; a `next` behind `main` or apart from
-  it moves nothing, and the `ci-red` issue says so until a person sets it
-  right. Dependabot's updates are made against `next` too. A push to `main` runs only what reads `main` itself (CodeQL,
-  SonarCloud, the Scorecard and the fuzz targets a change reaches), and
-  the nightly runs are on `main`.
+- A batch is pushed to `main`, and the gate runs on each push: `ci`,
+  `php`, `python`, `security`, and `kit` where the push changes its paths,
+  each job held against the last commit of `main` where it passed, so what
+  one push leaves red is asked again of the next until a run passes. CodeQL,
+  SonarCloud, the Scorecard and the fuzz targets a change reaches run on
+  the same pushes, the nightly runs are on `main`, and Dependabot's
+  updates are made against it. The `ci-red` issue lists each watched
+  workflow whose latest run on `main` is red, until it is green again.
 - Line coverage: 100% of lines, over every crate, the architecture tooling
   included. Nothing is excluded; a crate that cannot run where the suite
   runs is excluded by name in `.github/scripts/coverage.sh`, with the reason.

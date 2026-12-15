@@ -1,6 +1,7 @@
 """ci.yml's report of a run, the weekly trend of the workflows, and the
 report job reading every other job: python3 -m unittest discover .github/scripts"""
 import datetime
+import json
 import pathlib
 import re
 import unittest
@@ -55,19 +56,34 @@ class Trend(unittest.TestCase):
     def test_the_table_has_a_row_to_each_workflow(self):
         text = trend.table([{"workflow": "ci", "runs": 3, "failed": 1, "minutes": 60, "median": 20}])
         self.assertIn("| ci | 3 | 1 | 60 | 20 |", text)
-        self.assertIn("## The last 7 days on next and main", text)
+        self.assertIn("## The last 7 days on main", text)
 
-    def test_the_runs_of_next_and_main_are_read(self):
+    def test_the_runs_of_main_alone_are_read_page_after_page(self):
+        pages = [[{"id": number} for number in range(100)], [{"id": 100}]]
         asked = []
 
-        def branch_runs(token, repository, since, branch):
-            asked.append(branch)
-            return [run("ci", "success", "2026-12-09T10:00:00Z", "2026-12-09T10:30:00Z") | {"head_branch": branch}]
+        class Answer:
+            def __init__(self, listed: list[dict]):
+                self.listed = listed
 
-        with mock.patch.object(trend, "branch_runs", branch_runs):
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_):
+                return False
+
+            def read(self) -> bytes:
+                return json.dumps({"workflow_runs": self.listed}).encode()
+
+        def urlopen(request, timeout):
+            asked.append(request.full_url)
+            return Answer(pages[len(asked) - 1])
+
+        with mock.patch.object(trend.urllib.request, "urlopen", urlopen):
             found = trend.runs("t", "o/r", NOW)
-        self.assertEqual(asked, ["next", "main"])
-        self.assertEqual([item["head_branch"] for item in found], ["next", "main"])
+        self.assertEqual(len(found), 101)
+        self.assertEqual([url.split("?", 1)[1].split("&")[:3] for url in asked],
+                         [["branch=main", "per_page=100", "page=1"], ["branch=main", "per_page=100", "page=2"]])
 
 
 if __name__ == "__main__":
