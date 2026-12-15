@@ -25,15 +25,15 @@ fn unchanged() -> Response {
     response(304, &[], "")
 }
 
+/// What a relisting found, written as the tags of what it lists.
+type Found = Result<Option<Relisted<String>>, Error>;
+
+/// A request a relisting asked: its URL and its `If-None-Match`.
+type Asked = (String, Option<String>);
+
 /// What `relisting` finds over `answers`, written as the tags of what it
 /// lists, and each request it asked: its URL and its `If-None-Match`.
-fn read(
-    mut relisting: Relisting<Release>,
-    answers: Vec<Response>,
-) -> (
-    Result<Option<Relisted<String>>, Error>,
-    Vec<(String, Option<String>)>,
-) {
+fn read(mut relisting: Relisting<Release>, answers: Vec<Response>) -> (Found, Vec<Asked>) {
     let ran = driven(&mut relisting, &mut answers.into_iter());
     let asked = ran
         .sent
@@ -75,11 +75,11 @@ fn at(number: usize) -> String {
     format!("{FIRST}&page={number}")
 }
 
-fn listed(tags: &[&str], whole: bool, validators: &[&str]) -> Option<Relisted<String>> {
-    Some(Relisted::Listed {
+fn listed(tags: &[&str], whole: bool, validators: &[&str]) -> Relisted<String> {
+    Relisted::Listed {
         listed: Listed::new(tags.iter().map(|tag| (*tag).to_owned()).collect(), whole),
         validators: validators.iter().map(|tag| etag(tag)).collect(),
-    })
+    }
 }
 
 #[test]
@@ -120,11 +120,11 @@ fn the_pages_before_one_that_changed_are_asked_again_and_the_rest_whatever_they_
     );
     assert_eq!(
         found.unwrap(),
-        listed(
+        Some(listed(
             &["v5", "v4", "v3", "v2", "v1"],
             true,
             &["\"4\"", "\"5\"", "\"6\""]
-        )
+        ))
     );
     assert_eq!(
         asked,
@@ -151,7 +151,7 @@ fn a_page_added_past_those_named_reads_them_again() {
     );
     assert_eq!(
         found.unwrap(),
-        listed(&["v3", "v2", "v1"], true, &["\"1\"", "\"2\""])
+        Some(listed(&["v3", "v2", "v1"], true, &["\"1\"", "\"2\""]))
     );
     assert_eq!(
         asked,
@@ -175,7 +175,7 @@ fn given_no_validators_it_is_listed_whole() {
     );
     assert_eq!(
         found.unwrap(),
-        listed(&["v2", "v1"], true, &["\"1\"", "\"2\""])
+        Some(listed(&["v2", "v1"], true, &["\"1\"", "\"2\""]))
     );
     assert_eq!(asked, [(FIRST.to_owned(), None), (at(2), None)]);
 }
@@ -190,7 +190,10 @@ fn forgejo_reads_on_past_any_page_that_lists_something() {
             page("\"3\"", released(&[])),
         ],
     );
-    assert_eq!(found.unwrap(), listed(&["v1"], true, &["\"2\"", "\"3\""]));
+    assert_eq!(
+        found.unwrap(),
+        Some(listed(&["v1"], true, &["\"2\"", "\"3\""]))
+    );
     assert_eq!(asked.len(), 2);
 }
 
@@ -207,7 +210,10 @@ fn a_listing_not_there_finds_nothing_and_its_limits_stop_it() {
         releases.relisted(vec![etag("\"1\"")]).unwrap(),
         vec![page("\"2\"", released(&["v2", "v1"]))],
     );
-    assert_eq!(found.unwrap(), listed(&["v2", "v1"], false, &["\"2\""]));
+    assert_eq!(
+        found.unwrap(),
+        Some(listed(&["v2", "v1"], false, &["\"2\""]))
+    );
     assert_eq!(asked.len(), 1);
     // The pages the limits read did not change, and none past them is read.
     let releases = github(Limits::default().page(2).pages(1)).releases();
@@ -222,7 +228,7 @@ fn a_listing_not_there_finds_nothing_and_its_limits_stop_it() {
         releases.relisted(Vec::new()).unwrap(),
         vec![page("\"2\"", released(&["v2", "v1"]))],
     );
-    assert_eq!(found.unwrap(), listed(&["v2"], false, &["\"2\""]));
+    assert_eq!(found.unwrap(), Some(listed(&["v2"], false, &["\"2\""])));
 }
 
 #[test]
