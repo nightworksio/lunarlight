@@ -1,0 +1,21 @@
+{
+  "component": "http",
+  "case": "range/answer/overlapping-parts-are-answered-whole",
+  "input": {
+    "method": "GET",
+    "headers": [
+      [
+        "Range",
+        "bytes=0-99,50-149"
+      ]
+    ],
+    "length": "1000"
+  },
+  "expect": {
+    "ok": {
+      "status": 200,
+      "content_range": null,
+      "part": null
+    }
+  }
+}
