@@ -1,0 +1,71 @@
+{
+  "component": "forge",
+  "case": "flow/gitlab-group-milestones-relisted-unchanged",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "group_milestones_relisted": {
+        "organization": "acme",
+        "validators": [
+          {
+            "etag": "\"1\"",
+            "last_modified": null
+          }
+        ]
+      }
+    },
+    "answers": [
+      {
+        "status": 304,
+        "headers": [],
+        "body": ""
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "[]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": "unchanged",
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://gitlab.com/api/v4/groups/acme/milestones?per_page=100",
+          "body": null,
+          "headers": [
+            [
+              "Accept",
+              "application/json"
+            ],
+            [
+              "User-Agent",
+              "lunarlight-forge"
+            ],
+            [
+              "If-None-Match",
+              "\"1\""
+            ]
+          ]
+        },
+        {
+          "method": "GET",
+          "url": "https://gitlab.com/api/v4/groups/acme/milestones?per_page=100&page=2",
+          "body": null,
+          "headers": [
+            [
+              "Accept",
+              "application/json"
+            ],
+            [
+              "User-Agent",
+              "lunarlight-forge"
+            ]
+          ]
+        }
+      ]
+    }
+  }
+}

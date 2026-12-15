@@ -22,7 +22,10 @@
 //! - `milestone_by_id`: a milestone's id; `group_milestones` `{
 //!   "organization", "user", "which" }`; `group_milestone` `{
 //!   "organization", "user", "id" }`. A milestone is written as `rest.rs`
-//!   writes one.
+//!   writes one. `group_milestones_relisted` `{ "organization", "user",
+//!   "validators" }` lists a group's milestones again, as `relisted` lists
+//!   a repository's, and writes what it finds as `relisted` does, each
+//!   milestone by its number.
 //! - `issue_counts` `{ "title", "organization", "user" }`, a repository's
 //!   own where it names no owner; what it finds is written `{ "open",
 //!   "closed", "all" }`.
@@ -48,8 +51,8 @@
 use std::collections::BTreeMap;
 
 use lunarlight_forge::{
-    AlertTool, Details, Entry, Error, File, Flow, Image, ImageTag, Issue, IssueCounts, Owner,
-    RawRead, Repository, Step,
+    AlertTool, Details, Entry, Error, File, Flow, Image, ImageTag, Issue, IssueCounts, Milestone,
+    Owner, RawRead, Repository, Step, Validators, Which,
 };
 use lunarlight_testkit::exchange::response;
 use serde::Deserialize;
@@ -57,6 +60,7 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value as Json, json};
 
 use crate::call::{Made, got, listed, polled};
+use crate::core::relisted;
 use crate::item::{entry, file, issue, time};
 use crate::rest::{alert, milestone, which_named};
 
@@ -73,6 +77,21 @@ struct Grouped {
     id: Option<u64>,
     title: Option<String>,
     tool: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Given {
+    etag: Option<String>,
+    last_modified: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct GroupRelist {
+    organization: Option<String>,
+    user: Option<String>,
+    validators: Vec<Given>,
 }
 
 #[derive(Deserialize)]
@@ -114,12 +133,18 @@ pub(crate) fn flow(
             .milestone_by_id(read(value))
             .map(|flow| got(flow, milestone)),
         "group_milestones" => grouped(repository, value, |owner, asked| {
-            Ok(listed(owner.milestones(which_named(asked.which.as_deref()))?, milestone))
+            Ok(listed(
+                owner.milestones(which_named(asked.which.as_deref()))?,
+                milestone,
+            ))
         }),
         "group_milestone" => grouped(repository, value, |owner, asked| {
-            let id = asked.id.unwrap_or_else(|| panic!("the call names no milestone"));
+            let id = asked
+                .id
+                .unwrap_or_else(|| panic!("the call names no milestone"));
             Ok(got(owner.milestone(id)?, milestone))
         }),
+        "group_milestones_relisted" => group_relisted(repository, read(value)),
         "issue_counts" => {
             let asked: Grouped = read(value);
             let title = asked.title.clone().unwrap_or_default();
@@ -131,7 +156,10 @@ pub(crate) fn flow(
             .map(|flow| got(flow, counts))
         }
         "group_issues" => grouped(repository, value, |owner, asked| {
-            Ok(polled(owner.issues(which_named(asked.which.as_deref()))?, projected))
+            Ok(polled(
+                owner.issues(which_named(asked.which.as_deref()))?,
+                projected,
+            ))
         }),
         "in_milestone" => in_milestone(repository, read(value)),
         "owner_alerts" => grouped(repository, value, |owner, asked| {
@@ -214,6 +242,28 @@ fn tool_named(named: &str) -> AlertTool {
         .into_iter()
         .find(|tool| tool.name() == named)
         .unwrap_or_else(|| panic!("no such tool: {named}"))
+}
+
+/// A group's milestones, listed again by the validators `asked` gives.
+fn group_relisted(repository: &Repository, asked: GroupRelist) -> Result<Made, Error> {
+    let named = Grouped {
+        organization: asked.organization,
+        user: asked.user,
+        which: None,
+        id: None,
+        title: None,
+        tool: None,
+    };
+    let owner = owner(repository, &named)?.unwrap_or_else(|| panic!("the call names no owner"));
+    let validators = asked
+        .validators
+        .iter()
+        .map(|given| Validators::given(given.etag.as_deref(), given.last_modified.as_deref()))
+        .collect();
+    let relisting = owner.milestones(Which::All)?.relisted(validators)?;
+    Ok(relisted(relisting, |found: &Milestone| {
+        json!(found.number())
+    }))
 }
 
 /// The issues in the milestone `asked` gives the forge's answer of.
