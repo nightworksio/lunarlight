@@ -1,7 +1,7 @@
 //! The contract of a Moth application: an operation described for each
 //! route a client calls, kept in the application.
 
-use lunarlight_moth::App;
+use lunarlight_moth::{App, Hold};
 
 use crate::contract::Contract;
 use crate::error::{Error, Kind};
@@ -58,7 +58,7 @@ pub trait AppContract: Sized {
     fn contract(&self) -> Option<&Contract>;
 }
 
-impl<C: Send + Sync + 'static> AppContract for App<C> {
+impl<C: Send + Sync + 'static, K: Hold> AppContract for App<C, K> {
     fn describe(mut self, operation: Operation) -> Result<Self, Error> {
         let routed = self.routes().any(|(method, template)| {
             method.as_str() == operation.method.as_str() && template.as_str() == operation.template
