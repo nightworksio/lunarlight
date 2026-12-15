@@ -21,9 +21,8 @@ test('the unreserved characters are kept and every other byte escaped in capital
     expect(percentEncode('')).toBe('');
 });
 
-test('a set keeps what it is told to, but never a percent or a character past ASCII', () => {
+test('a set keeps what it is told to, but never a character past ASCII', () => {
     expect(percentEncode('a/b:c d', '/:')).toBe('a/b:c%20d');
-    expect(percentEncode('100%', '%')).toBe('100%25');
     expect(percentEncode('é', 'é')).toBe('%C3%A9');
     expect(percentEncode('$&', '$')).toBe('$%26');
     expect(percentEncode('aZ09*-._~ /', '', FORM_KEPT)).toBe('aZ09*-._%7E%20%2F');
@@ -34,6 +33,30 @@ test('a set keeps what it is told to, but never a percent or a character past AS
         '',
         '%C3%A9',
     ]);
+});
+
+test('a set that keeps a percent keeps an escape and escapes a percent that starts none', () => {
+    const cases: [string, string][] = [
+        ['a%20b', 'a%20b'],
+        ['a%2fb%2F', 'a%2fb%2F'],
+        ['100%', '100%25'],
+        ['%4', '%254'],
+        ['%zz', '%25zz'],
+        ['%4g', '%254g'],
+        ['%%41', '%25%41'],
+        ['%2541', '%2541'],
+        ['%', '%25'],
+        ['', ''],
+    ];
+    for (const [text, written] of cases) {
+        expect(percentEncode(text, '%/:?=&')).toBe(written);
+        expect(percentEncode(percentEncode(text, '%'), '%')).toBe(percentEncode(text, '%'));
+    }
+    expect(percentEncode('https://x.example/a b?q=%C3%A9&r=é', '%/:?=&')).toBe(
+        'https://x.example/a%20b?q=%C3%A9&r=%C3%A9',
+    );
+    expect(percentEncode('a%2Bb+c', '%', FORM_KEPT)).toBe('a%2Bb%2Bc');
+    expect(percentEncode('%41')).toBe('%2541');
 });
 
 test('the lenient decoder reads an escape in either case and anything else as itself', () => {

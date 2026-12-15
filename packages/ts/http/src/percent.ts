@@ -46,19 +46,39 @@ export class PercentError extends RefusedAt<PercentKind> {
 /**
  * `bytes`, or a text's UTF-8, with every byte but the characters of `base`, the unreserved ones or a
  * form's, and the ASCII characters of `kept` written as `%` and two upper-case hexadecimal digits.
- * A `%` in `kept` is not kept, as it would read as the start of an escape, and nor is a character
- * past ASCII.
+ * A character past ASCII is not kept.
+ *
+ * A `%` in `kept` is for a text that is escaped already, such as a link a service wrote: a `%`
+ * that starts an escape, two hexadecimal digits after it, is kept with them, its digits in the case
+ * they are in, so the escape is not escaped again, and a `%` that starts none is written `%25`.
  */
 export function percentEncode(
     bytes: Uint8Array | string,
     kept = '',
     base: string = UNRESERVED,
 ): string {
-    const held = new Set(`${base}${kept}`.replace(/[^\0-$&-\x7f]/gu, ''));
+    const held = new Set(`${base}${kept}`.replace(/[^\0-\x7f]/gu, ''));
+    const escapes = held.has('%');
+    const written = typeof bytes === 'string' ? utf8(bytes) : bytes;
     let encoded = '';
-    for (const byte of typeof bytes === 'string' ? utf8(bytes) : bytes) {
+    for (let at = 0; at < written.length; at += 1) {
+        const byte = written[at] ?? 0;
         const character = String.fromCodePoint(byte);
-        encoded += held.has(character) ? character : `%${upperHex(byte, 2)}`;
+        if (character === '%') {
+            if (
+                escapes &&
+                digit(written[at + 1]) !== undefined &&
+                digit(written[at + 2]) !== undefined
+            ) {
+                encoded += String.fromCodePoint(byte, written[at + 1] ?? 0, written[at + 2] ?? 0);
+                at += 2;
+                continue;
+            }
+        } else if (held.has(character)) {
+            encoded += character;
+            continue;
+        }
+        encoded += `%${upperHex(byte, 2)}`;
     }
     return encoded;
 }

@@ -323,7 +323,9 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // 1767222000500000000n
   `XML_TYPE`, `TEXT_TYPE` and `HTML_TYPE` name the common ones.
 - `percentEncode` writes bytes or a text's UTF-8 percent-encoded, keeping the
   unreserved characters, or a form's (`FORM_KEPT`, which keeps `*` and not
-  `~`), and any others it is told to; `percentForm` writes a value as a form
+  `~`), and any others it is told to: told to keep `%`, it keeps an escape
+  already in the text and writes a `%` that starts none as `%25`, so a text
+  escaped in part is not escaped twice; `percentForm` writes a value as a form
   does, a space as `+`; `percentDecode` reads a text, or bytes, a service
   wrote into its bytes, a `%` that starts no escape as itself, and
   `percentDecodeText` reads a value that has to mean one thing,
