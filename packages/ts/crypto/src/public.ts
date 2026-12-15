@@ -295,6 +295,29 @@ export class PublicKey {
         return PublicKey.mlDsa(kind, key);
     }
 
+    /**
+     * The key of the kind `kind` whose bytes are `raw`, in the form a key of the kind is carried in
+     * where nothing around it names its type, as a peer hands one over beside the kind it says, and
+     * as a JWK's or a COSE key's members hold it: an Ed25519 key's 32 bytes, an EC key's point with
+     * both of its coordinates, an RSA key's PKCS#1 `RSAPublicKey`, and an ML-DSA key as FIPS 204
+     * encodes it. Each is read as {@link PublicKey.ed25519}, {@link PublicKey.ec},
+     * {@link PublicKey.fromPkcs1} and {@link PublicKey.mlDsa} read it, and a shared secret, which is
+     * no public key, is refused as `unsupported`: a `SharedKey` holds one.
+     */
+    static raw(kind: KeyKind, raw: Bytes): PublicKey {
+        if (kind === 'shared') {
+            throw new KeyError('unsupported');
+        }
+        if (kind === 'rsa') {
+            return PublicKey.fromPkcs1(raw);
+        }
+        if (kind === 'ed25519') {
+            return PublicKey.ed25519(raw);
+        }
+        const curve = curveOf(kind);
+        return curve === undefined ? PublicKey.mlDsa(kind, raw) : PublicKey.ec(curve, raw);
+    }
+
     /** The RSA key a DER PKCS#1 `RSAPublicKey` holds (RFC 8017, appendix A.1.1). */
     static fromPkcs1(der: Bytes): PublicKey {
         if (der.length > MOST_KEY_BYTES) {

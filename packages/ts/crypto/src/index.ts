@@ -6,7 +6,10 @@
  *   PEM or a JWK and written back as each, and from a `COSE_Key` as a {@link CoseKey} with the
  *   algorithm it names; {@link PrivateKey}, read from PKCS#8, PKCS#1, SEC1, PEM
  *   or a JWK and held as PKCS#8; and {@link SharedKey}, the secret of an HMAC. A key that cannot be
- *   read is refused when it is made, with a {@link KeyError} that names why and never the key.
+ *   read is refused when it is made, with a {@link KeyError} that names why and never the key,
+ *   which {@link CryptoError.unread} makes a crypto error. {@link Key} owns either, read once from a
+ *   secret's text by the algorithm it signs under, and {@link PublicKey.raw} reads a public key
+ *   from the bytes a peer hands over beside its kind.
  * - {@link AgreementPublicKey} and {@link AgreementPrivateKey}, the halves of an ECDH key pair on
  *   P-256, {@link AuthSecret} and {@link Subscription}, what Web Push hands a sender, the bounds
  *   of RFC 8188's coding and of a push message in it, as the crate names them, {@link readCoded},
@@ -108,6 +111,7 @@ export { ed25519Weak } from './ed25519.ts';
 export { KeyError, type Reason } from './error.ts';
 export { DIGEST_HASHES, type DigestHash, digestBy, digestHashNamed } from './hash.ts';
 export { Jwk, JwkSet, Limits } from './jwk.ts';
+export { Key } from './key.ts';
 export {
     Compact,
     JwsError,

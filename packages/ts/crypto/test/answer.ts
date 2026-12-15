@@ -1,4 +1,4 @@
-// What this package answers for a vector of `vectors/crypto/algorithm/`, `der/`, `der-tag/`, `der-write/`, `pem/`, `cose-key/`, `key/`,
+// What this package answers for a vector of `vectors/crypto/algorithm/`, `der/`, `der-tag/`, `der-write/`, `pem/`, `cose-key/`, `key/` (a key read raw by its kind or from a secret's text by its algorithm among them),
 // `ecdsa/`, `jwk-set/`, `jws/`, `claims/`, `jwt/`, `x509/read/`, `vapid/key/`, `vapid/subject/`, `parts/`,
 // `digest/`, `hash/`, `bucket/`, `rollout/`, `base64/`, `hex/`, `jwk-write/`, `password/` and `coded-read/`, here
 // and inside workerd, as the Rust crate's `tests/vectors.rs` describes them. Where a private key is read, its public half is worked out by WebCrypto, as the
@@ -17,6 +17,8 @@ import {
     Jwk,
     JwkSet,
     JwtClaims,
+    Key,
+    type KeyKind,
     Limits,
     Parts,
     PrivateKey,
@@ -225,6 +227,16 @@ export async function answer(input: Fields): Promise<unknown> {
         fields(input, ['case', 'form', 'written']);
         return publicKey(text(input['form']), input['written']);
     }
+    if (path.startsWith('key/raw/')) {
+        fields(input, ['case', 'kind', 'raw']);
+        return publicAnswer(PublicKey.raw(text(input['kind']) as KeyKind, bytes(input['raw'])));
+    }
+    if (path.startsWith('key/read/')) {
+        fields(input, ['case', 'algorithm', 'written']);
+        const written = input['written'];
+        const armour = typeof written === 'string' ? written : armoured(written);
+        return { kind: Key.read(algorithm(text(input['algorithm'])), Secret.of(armour)).kind() };
+    }
     if (path.startsWith('key/takes/')) {
         fields(input, ['case', 'modulus', 'exponent']);
         return PublicKey.rsa(unhex(text(input['modulus'])), unhex(text(input['exponent']))).takes();
@@ -375,6 +387,14 @@ function publicKey(form: string, written: unknown): unknown {
               : form === 'pkcs1'
                 ? PublicKey.fromPkcs1(bytes(written))
                 : (Jwk.read(JSON.stringify(written)).public() ?? never());
+    return publicAnswer(key);
+}
+
+/**
+ * What a vector of `key/public/` or `key/raw/` answers of `key`, once it is the same key written
+ * and read again in every form.
+ */
+function publicAnswer(key: PublicKey): unknown {
     // A key that was read is the same key once it is written and read again, in every form.
     const again = [PublicKey.fromSpki(key.toSpki()), PublicKey.fromPem(key.toPem())];
     const jwk = key.toJwk();
@@ -485,15 +505,18 @@ function vapidKey(form: string, written: unknown): string {
     return key.applicationServerKey();
 }
 
+/** The PEM block of the `label` and `body` a vector writes. */
+function armoured(written: unknown): string {
+    const pem = fields(written, ['label', 'body']);
+    const label = text(pem['label']);
+    return `-----BEGIN ${label}-----\n${text(pem['body'])}\n-----END ${label}-----\n`;
+}
+
 /** The private key a vector writes in one of the forms a key is read from. */
 function readPrivate(form: string, written: unknown): PrivateKey {
     let key: PrivateKey;
     if (form === 'pem') {
-        const pem = fields(written, ['label', 'body']);
-        const label = text(pem['label']);
-        key = PrivateKey.fromPem(
-            Secret.of(`-----BEGIN ${label}-----\n${text(pem['body'])}\n-----END ${label}-----\n`),
-        );
+        key = PrivateKey.fromPem(Secret.of(armoured(written)));
     } else if (form === 'jwk') {
         key = Jwk.readSecret(Secret.of(JSON.stringify(written))).private() ?? never();
     } else {

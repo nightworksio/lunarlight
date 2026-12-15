@@ -45,6 +45,8 @@ test('the vectors of algorithm/, der/, der-tag/, der-write/, pem/, cose-key/, ke
         'pem/private/',
         'cose-key/',
         'key/private/',
+        'key/raw/',
+        'key/read/',
         'key/takes/',
         'ecdsa/to-der/',
         'jwk-set/',
