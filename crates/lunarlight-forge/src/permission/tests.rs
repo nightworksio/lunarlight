@@ -213,6 +213,8 @@ fn a_gitlab_token_reads_its_scopes_and_the_day_it_expires() {
     );
     for refused in [
         r#"{"name": "ci", "scopes": [], "expires_at": "soon"}"#,
+        r#"{"name": "ci", "scopes": [], "expires_at": "2027-01-31T00:00:00Z"}"#,
+        r#"{"name": "ci", "scopes": [], "expires_at": "2027-02-30"}"#,
         r#"{"name": "ci", "expires_at": null}"#,
     ] {
         let error = answered(api.token_self().unwrap(), 200, refused).unwrap_err();

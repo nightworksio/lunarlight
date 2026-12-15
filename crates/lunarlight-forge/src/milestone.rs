@@ -235,7 +235,7 @@ fn opened(said: &str, open: &str) -> Result<State, Error> {
 /// # Errors
 ///
 /// [`Kind::Malformed`] where it writes no day that way.
-fn day(text: &str) -> Result<Date, Error> {
+pub(crate) fn day(text: &str) -> Result<Date, Error> {
     let written = text.len() == 10
         && text.bytes().enumerate().all(|(at, byte)| match at {
             4 | 7 => byte == b'-',

@@ -16,6 +16,7 @@ use serde::Deserialize;
 use crate::answer::{json, number};
 use crate::api::{Api, Forge};
 use crate::error::{Error, Kind};
+use crate::milestone::day;
 use crate::owner::login_segment;
 use crate::repository::{Repository, numbered, queried};
 use crate::single::Get;
@@ -310,10 +311,7 @@ struct LabToken {
 /// one.
 fn token(_: Forge, body: &[u8]) -> Result<Option<TokenInfo>, Error> {
     let read: LabToken = json(body)?;
-    let expires = read
-        .expires_at
-        .map(|day| day.parse::<Date>().map_err(|_| Error::new(Kind::Malformed)))
-        .transpose()?;
+    let expires = read.expires_at.as_deref().map(day).transpose()?;
     Ok(Some(TokenInfo {
         name: read.name,
         scopes: read.scopes,
