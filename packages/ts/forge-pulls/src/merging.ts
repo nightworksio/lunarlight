@@ -271,18 +271,44 @@ export function merge(repository: Repository, number: number, asking: Merge): Me
     }
     const forge = repository.forge();
     if (forge === 'gitlab') {
-        if (asked.method !== 'merge' && asked.method !== 'squash') {
-            throw new ForgeError('unsupported');
-        }
-        const squash = asked.method === 'squash';
-        const body: Record<string, Sent> = { sha: asked.head, squash };
-        const message = wholeMessage(asked);
-        if (message !== undefined) {
-            body[squash ? 'squash_commit_message' : 'merge_commit_message'] = message;
-        }
-        return new Merging(forge, put(repository, `/merge_requests/${named}/merge`, body));
+        return new Merging(
+            forge,
+            put(repository, `/merge_requests/${named}/merge`, labMerge(asked)),
+        );
     }
     const github = forge === 'github';
+    const body = hubMerge(asked, github);
+    const tail = `/pulls/${named}/merge`;
+    return new Merging(forge, github ? put(repository, tail, body) : send(repository, tail, body));
+}
+
+/**
+ * The body of GitLab's merge of `asked`, which merges by the method its project is set to, squashed
+ * where it is asked to squash.
+ *
+ * @throws {ForgeError} `unsupported` where `asked` merges by another method than a merge or a
+ *   squash
+ */
+function labMerge(asked: MergeFields): Record<string, Sent> {
+    if (asked.method !== 'merge' && asked.method !== 'squash') {
+        throw new ForgeError('unsupported');
+    }
+    const squash = asked.method === 'squash';
+    const body: Record<string, Sent> = { sha: asked.head, squash };
+    const message = wholeMessage(asked);
+    if (message !== undefined) {
+        body[squash ? 'squash_commit_message' : 'merge_commit_message'] = message;
+    }
+    return body;
+}
+
+/**
+ * The body of GitHub's merge of `asked` where `github`, and of Forgejo's where not, each with its
+ * own names for the head, the method, the title and the message.
+ *
+ * @throws {ForgeError} `unsupported` where the forge has no merge by the method `asked` names
+ */
+function hubMerge(asked: MergeFields, github: boolean): Record<string, Sent> {
     const method = methodNamed(asked.method, !github);
     if (method === undefined) {
         throw new ForgeError('unsupported');
@@ -297,8 +323,7 @@ export function merge(repository: Repository, number: number, asking: Merge): Me
     if (asked.message !== undefined) {
         body[github ? 'commit_message' : 'MergeMessageField'] = asked.message;
     }
-    const tail = `/pulls/${named}/merge`;
-    return new Merging(forge, github ? put(repository, tail, body) : send(repository, tail, body));
+    return body;
 }
 
 /**
