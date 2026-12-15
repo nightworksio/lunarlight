@@ -46,7 +46,7 @@ impl Target {
     /// The Markdown is written in the service's markup, inert as a post's
     /// is, and cut into the fewest messages that fit, at most
     /// [`MOST_ANSWER_PARTS`]. Slack's go to the response URL, which needs
-    /// no token. Discord's first takes the place of the word that the app
+    /// no token, each a message of its own that replaces none. Discord's first takes the place of the word that the app
     /// is working, and each other follows it, through the interaction's
     /// webhook, which needs none either. A Matrix answer is a notice in
     /// reply to the command, in its thread where it was given in one, under
@@ -137,8 +137,12 @@ impl Target {
                     Seen::Asker => "ephemeral",
                     Seen::Everyone => "in_channel",
                 };
+                // Each says it replaces nothing, as Slack's page warns an
+                // answer to a press must, or it takes the pressed message's
+                // place (<https://docs.slack.dev/interactivity/handling-user-interaction#message_responses>).
                 let body = New::Object(vec![
                     ("response_type", New::String(shown)),
+                    ("replace_original", New::Bool(false)),
                     ("text", New::String(part.body())),
                 ])
                 .compact();

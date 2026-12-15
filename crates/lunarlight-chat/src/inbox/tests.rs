@@ -773,7 +773,7 @@ fn an_answer_to_slack_goes_to_the_response_url_with_no_token() {
     let body: Json = serde_json::from_slice(&request.body).unwrap();
     assert_eq!(
         body,
-        json!({ "response_type": "ephemeral", "text": "Latest release is ready" })
+        json!({ "response_type": "ephemeral", "replace_original": false, "text": "Latest release is ready" })
     );
     let shared = target
         .answer(asked.reply(), "Ready", Seen::Everyone)

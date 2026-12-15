@@ -37,6 +37,7 @@
         ],
         "body": {
           "response_type": "ephemeral",
+          "replace_original": false,
           "text": "Latest release is ready"
         },
         "repeatable": false
