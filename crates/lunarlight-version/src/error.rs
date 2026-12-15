@@ -54,6 +54,7 @@ impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Empty => f.write_str("the version is empty"),
+            Self::TooLong { limit: 1 } => f.write_str("the version is longer than 1 byte"),
             Self::TooLong { limit } => write!(f, "the version is longer than {limit} bytes"),
             Self::Syntax { at } => write!(f, "the text is not a version from byte {at}"),
             Self::LeadingZero { at } => write!(f, "the number at byte {at} starts with a zero"),
@@ -76,6 +77,11 @@ mod tests {
                 Error::TooLong { limit: 9 },
                 "too_long",
                 "the version is longer than 9 bytes",
+            ),
+            (
+                Error::TooLong { limit: 1 },
+                "too_long",
+                "the version is longer than 1 byte",
             ),
             (
                 Error::Syntax { at: 3 },
