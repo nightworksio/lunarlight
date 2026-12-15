@@ -28,6 +28,7 @@
         "environment_file": null,
         "event_file": null,
         "event_name": "Manual",
+        "job_id": null,
         "output_file": null,
         "pipeline": "app-ci",
         "pull_request": null,

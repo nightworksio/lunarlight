@@ -27,6 +27,7 @@
         "environment_file": null,
         "event_file": "/home/runner/work/_temp/_github_workflow/event.json",
         "event_name": "push",
+        "job_id": null,
         "output_file": null,
         "pipeline": null,
         "pull_request": null,

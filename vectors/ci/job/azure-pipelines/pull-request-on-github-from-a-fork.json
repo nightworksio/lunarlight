@@ -30,6 +30,7 @@
         "environment_file": null,
         "event_file": null,
         "event_name": "PullRequest",
+        "job_id": null,
         "output_file": null,
         "pipeline": "app-ci",
         "pull_request": {

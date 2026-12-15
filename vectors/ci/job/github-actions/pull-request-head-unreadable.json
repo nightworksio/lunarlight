@@ -33,6 +33,7 @@
         "environment_file": "/home/runner/work/_temp/_runner_file_commands/set_env_1",
         "event_file": null,
         "event_name": "pull_request",
+        "job_id": null,
         "output_file": "/home/runner/work/_temp/_runner_file_commands/set_output_1",
         "pipeline": "ci",
         "pull_request": {

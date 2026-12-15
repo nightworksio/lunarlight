@@ -1,0 +1,39 @@
+{
+  "component": "ci",
+  "case": "job/gitlab-ci/job-id-set-to-nothing",
+  "input": {
+    "variables": {
+      "GITLAB_CI": "true",
+      "CI": "true",
+      "CI_PIPELINE_ID": "77",
+      "CI_JOB_ID": ""
+    }
+  },
+  "expect": {
+    "ok": {
+      "in_ci": true,
+      "job": {
+        "api_url": null,
+        "branch": null,
+        "ci": "gitlab_ci",
+        "commit": null,
+        "default_branch": null,
+        "environment_file": null,
+        "event_file": null,
+        "event_name": null,
+        "job_id": null,
+        "output_file": null,
+        "pipeline": null,
+        "pull_request": null,
+        "ref": null,
+        "repository": null,
+        "run_attempt": null,
+        "run_id": "77",
+        "summary_file": null,
+        "tag": null,
+        "url": null,
+        "workflow": null
+      }
+    }
+  }
+}

@@ -31,6 +31,7 @@
         "environment_file": "/tmp/env",
         "event_file": null,
         "event_name": "push",
+        "job_id": null,
         "output_file": "/tmp/output",
         "pipeline": "ci.yml",
         "pull_request": null,

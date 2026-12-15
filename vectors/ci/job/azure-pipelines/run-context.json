@@ -21,6 +21,7 @@
         "environment_file": null,
         "event_file": null,
         "event_name": "IndividualCI",
+        "job_id": null,
         "output_file": null,
         "pipeline": null,
         "pull_request": null,

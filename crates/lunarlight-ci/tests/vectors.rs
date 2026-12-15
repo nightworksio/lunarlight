@@ -13,7 +13,8 @@
 //!   CI here is told, or else `{ "ci", "repository", "ref", "branch",
 //!   "tag", "commit", "default_branch", "pull_request", "url", "pipeline",
 //!   "output_file", "environment_file", "summary_file", "api_url",
-//!   "workflow", "run_id", "run_attempt", "event_name", "event_file" }`,
+//!   "workflow", "run_id", "run_attempt", "job_id", "event_name",
+//!   "event_file" }`,
 //!   each `null` where the CI says nothing of it. `pull_request` is
 //!   `{ "number", "target", "fork" }`, `fork` `true`, `false` or `null`;
 //!   `workflow` is `{ "repository", "path", "reference" }`. A
@@ -197,6 +198,7 @@ mod runner {
             })),
             "run_id": job.run_id(),
             "run_attempt": job.run_attempt(),
+            "job_id": job.job_id(),
             "event_name": job.event_name(),
             "event_file": job.event_file(),
         } })
