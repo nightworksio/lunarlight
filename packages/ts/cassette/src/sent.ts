@@ -62,7 +62,7 @@ inspectedAs(Sent, 'Sent', (request) => ({
     method: request.method,
     url: withoutCredentials(request.url),
     headers: request.headers.map(([name]) => name),
-    body: `${request.body.length} bytes`,
+    body: `${request.body.length} ${request.body.length === 1 ? 'byte' : 'bytes'}`,
 }));
 
 /** Each of `headers`, in order. */

@@ -106,6 +106,9 @@ test('a file is read within its limits, in bytes', () => {
     expect(() => Cassette.fromJson('not json', new Limits(7))).toThrow(
         'the cassette is longer than 7 bytes',
     );
+    expect(() => Cassette.fromJson('{}', new Limits(1))).toThrow(
+        'the cassette is longer than 1 byte',
+    );
     expect([
         new Limits().mostBytes(),
         new Limits(0).mostBytes(),

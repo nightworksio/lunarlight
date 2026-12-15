@@ -34,7 +34,7 @@ export class Held {
 }
 
 inspectedAs(Held, 'Held', (held) => ({
-    bytes: `${held.bytes.length} bytes`,
+    bytes: `${held.bytes.length} ${held.bytes.length === 1 ? 'byte' : 'bytes'}`,
     scrubbed: held.scrubbed,
 }));
 

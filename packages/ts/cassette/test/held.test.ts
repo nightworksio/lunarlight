@@ -104,6 +104,7 @@ test('no showing a program has shows a credential', async () => {
 test('a log shows the method, the URL without credentials, the names of headers and a length', () => {
     const body = new Held(utf8('password=abc'), true);
     expect(inspect(body)).toBe("Held { bytes: '12 bytes', scrubbed: true }");
+    expect(inspect(new Held(utf8('a'), false))).toBe("Held { bytes: '1 byte', scrubbed: false }");
     expect(inspect(new Asked('POST', URL, HEADERS, body))).toBe(
         "Asked {\n  method: 'POST',\n  url: 'https://[REDACTED]@api.example/notes?[REDACTED]',\n" +
             "  headers: [ 'Authorization', 'Set-Cookie' ],\n" +
@@ -116,6 +117,7 @@ test('a log shows the method, the URL without credentials, the names of headers 
         "Sent {\n  method: 'POST',\n  url: 'https://[REDACTED]@api.example/notes?[REDACTED]',\n" +
             "  headers: [ 'Authorization', 'Set-Cookie' ],\n  body: '2 bytes'\n}",
     );
+    expect(inspect(new Sent('post', URL, [], utf8('a')))).toContain("body: '1 byte'");
     expect(JSON.stringify(new Asked('GET', URL, HEADERS, body))).toBe('{"method":"GET"}');
     expect(JSON.stringify(body)).toBe('{"scrubbed":true}');
 });

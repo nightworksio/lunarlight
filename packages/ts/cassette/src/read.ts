@@ -105,7 +105,10 @@ export class ReadError extends Error {
 
     /** The file is longer than its limits let a file be: `limit` bytes. */
     static tooLong(limit: number): ReadError {
-        return new ReadError('too_long', `the cassette is longer than ${limit} bytes`);
+        return new ReadError(
+            'too_long',
+            `the cassette is longer than ${limit} ${limit === 1 ? 'byte' : 'bytes'}`,
+        );
     }
 
     /** The file is not JSON. */
