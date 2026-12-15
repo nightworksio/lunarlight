@@ -55,10 +55,13 @@ export const GRAPHQL_RATE_LIMITED_AT: readonly string[] = ['errors', 'type'];
  * would be: a GitHub Enterprise Server's `https://ghe.example/api/v3` answers GraphQL at
  * `https://ghe.example/api/graphql`, and api.github.com and a GHE.com tenant's
  * `https://api.acme.ghe.com` at `/graphql`; a GitLab's `https://git.example/api/v4` at
- * `https://git.example/api/graphql`.
+ * `https://git.example/api/graphql`. One the caller put elsewhere, through `Api.graphqlAt`, is where
+ * it put it.
  */
 export function endpoint(api: Api): string {
-    return graphqlEndpoint(api.base(), api.forge() === 'gitlab' ? 'v4' : 'v3');
+    return (
+        api.graphqlEndpoint() ?? graphqlEndpoint(api.base(), api.forge() === 'gitlab' ? 'v4' : 'v3')
+    );
 }
 
 /** The request asking `api`'s GraphQL endpoint `query` with `variables`. */
@@ -165,8 +168,10 @@ function notThere(error: Node): boolean {
  * `429`, which `checked` reads alike; but the fields say no request is left on any answer, and an
  * error that names its kind, as a field that is not there or a repository the token may not see
  * does, is that error and not the limit, which would wait for nothing.
+ *
+ * @internal
  */
-function limited(forge: Forge, response: HttpResponse, errors: readonly Node[]): boolean {
+export function limited(forge: Forge, response: HttpResponse, errors: readonly Node[]): boolean {
     const told = errors.some((error) => {
         const message = textOf(error, 'message');
         return (
@@ -186,8 +191,10 @@ function limited(forge: Forge, response: HttpResponse, errors: readonly Node[]):
  * The kind an error names itself by: its `type`, as GitHub writes one, or else the `code` of its
  * `extensions`, as GraphQL's convention has a server write one and GitHub writes a query it cannot
  * run.
+ *
+ * @internal
  */
-function kindOf(error: Node): string | undefined {
+export function kindOf(error: Node): string | undefined {
     const extensions = lastIn(error, 'extensions');
     const code = extensions === undefined ? undefined : textOf(extensions, 'code');
     return textOf(error, 'type') ?? code;

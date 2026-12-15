@@ -166,8 +166,10 @@ function wordsOf(value: Node): string {
 /**
  * At most {@link MOST_SAID} characters of `text`, withheld before they are cut, where it says
  * anything.
+ *
+ * @internal
  */
-function kept(text: string): string | undefined {
+export function kept(text: string): string | undefined {
     const cut = excerpt(text, MOST_SAID);
     return /^\p{White_Space}*$/u.test(cut) ? undefined : cut;
 }

@@ -1,4 +1,354 @@
 // A query a caller writes, asked of a forge's GraphQL API, and what it answers: its data, kept beside
 // the errors it lists, and the rate limit.
+//
+// A GraphQL API answers what it could of a query and lists what it could not beside it, a field the
+// token may not see among them, so an answer with data and errors is an answer: the caller reads
+// what came, and the errors say what did not. An answer with no data is refused by what its errors
+// say, and the rate limit refuses a query whatever came with it.
+//
+// GitHub counts a query by the nodes it may answer, not as one request: a query asks for at most
+// `GRAPHQL_MOST_FIRST` items of a connection and `GRAPHQL_MOST_NODES` nodes in all, and one that
+// asks `GRAPHQL_RATE_LIMIT` beside its fields is told what it cost and what is left.
 
-export {};
+import {
+    type Flow,
+    type HttpRequest,
+    type HttpResponse,
+    type Send,
+    type Step,
+    run,
+} from '@nightworksio/lunarlight-http';
+import {
+    type Document,
+    type Json,
+    type JsonObject,
+    Limits,
+    type Node,
+    parseUnique,
+} from '@nightworksio/lunarlight-json';
+
+import { checked, declined, kept, limitedInBody } from './answer.ts';
+import type { Api } from './api.ts';
+import type { Members } from './body.ts';
+import { compact } from './compact.ts';
+import type { Forge } from './forge.ts';
+import { GRAPHQL_RATE_LIMITED, graphqlRequest, kindOf, limited } from './graphql.ts';
+import type { Moment } from './moment.ts';
+import { at, listed, malformed, maybeNumber, members, number, text, textIn } from './read.ts';
+
+/**
+ * The variables of a query, by their names: each a text, a number, a bool, `null`, or a list or an
+ * object of them, written as JSON beside it.
+ */
+export type Variables = Members;
+
+/** The field a GitHub query asks beside its own to be told its rate limit. */
+export const GRAPHQL_RATE_LIMIT = 'rateLimit { limit remaining used resetAt cost }';
+
+/** The most items GitHub answers of one connection in one query: it refuses a `first` past it. */
+export const GRAPHQL_MOST_FIRST = 100;
+
+/**
+ * The most nodes one GitHub query may answer, counted as each connection's `first` times the nodes
+ * of the one it is in: GitHub refuses a query that may answer more before it runs it.
+ */
+export const GRAPHQL_MOST_NODES = 500_000;
+
+/**
+ * The `first` a GitHub query asks of a connection for `wanted` items: at least one, as GitHub
+ * refuses none, and at most {@link GRAPHQL_MOST_FIRST}.
+ *
+ * @throws {RangeError} where `wanted` is no whole number of none or more
+ */
+export function graphqlFirst(wanted: number): number {
+    if (!Number.isInteger(wanted) || wanted < 0) {
+        throw new RangeError('a number of items is a whole number of none or more');
+    }
+    return Math.min(Math.max(wanted, 1), GRAPHQL_MOST_FIRST);
+}
+
+/**
+ * The flow that asks `api`'s GraphQL API `query` with `variables`, sent again where it failed in a
+ * way that may pass where `repeatable` says it changes nothing.
+ *
+ * @internal
+ */
+export function querying(
+    api: Api,
+    query: string,
+    variables: Variables,
+    repeatable: boolean,
+): Querying {
+    const request = graphqlRequest(api, query, variables);
+    return new Querying(api.forge(), repeatable ? { ...request, repeatable } : request);
+}
+
+/**
+ * The flow of a query a caller wrote, as `Api.graphql` and `Api.graphqlMutation` make it: what the
+ * forge answered of it.
+ */
+export class Querying implements Flow<Answered> {
+    readonly #forge: Forge;
+    readonly #request: HttpRequest;
+
+    /** @internal */
+    constructor(forge: Forge, request: HttpRequest) {
+        this.#forge = forge;
+        this.#request = request;
+    }
+
+    start(): HttpRequest {
+        return this.#request;
+    }
+
+    /**
+     * @throws {ForgeError} as any answer is refused, and `malformed` where the body is no GraphQL
+     *   answer, an object of a key more than once among them; `rate_limited` where an error it
+     *   lists is of the type {@link GRAPHQL_RATE_LIMITED}, whatever data came with it, or where it
+     *   answers no data and its errors are the rate limit's, with how long until it resets where
+     *   the forge said; and `declined` where it answers no data and lists other errors. Each says
+     *   the message of every error, joined by `; `
+     */
+    answer(response: HttpResponse): Step<Answered> {
+        return { act: 'done', found: answered(this.#forge, response) };
+    }
+
+    /** What the flow finds, its request sent by `send`, as `run` of the http package finds it. */
+    run(send: Send): Promise<Answered> {
+        return run(this, send);
+    }
+}
+
+/** What a forge answered a query: its data, where it answered any, and the errors it listed. */
+export class Answered {
+    readonly #data: Json | undefined;
+    readonly #errors: readonly GraphError[];
+    readonly #rateLimit: RateLimit | undefined;
+
+    /** @internal */
+    constructor(
+        data: Json | undefined,
+        errors: readonly GraphError[],
+        rateLimit: RateLimit | undefined,
+    ) {
+        this.#data = data;
+        this.#errors = errors;
+        this.#rateLimit = rateLimit;
+    }
+
+    /**
+     * The data, as the query asked for it, each number as it is written. It is all of it where no
+     * error is listed, and else what the forge could answer: a field it could not is `null`, and an
+     * error says why.
+     */
+    data(): Json | undefined {
+        return this.#data;
+    }
+
+    /**
+     * The errors the forge listed beside the data, each of a part of the query it could not answer,
+     * in the order it listed them.
+     */
+    errors(): readonly GraphError[] {
+        return this.#errors;
+    }
+
+    /** The rate limit the query was counted against, where it asked {@link GRAPHQL_RATE_LIMIT}. */
+    rateLimit(): RateLimit | undefined {
+        return this.#rateLimit;
+    }
+}
+
+/** A step of the path to a field: a field by its name or alias, or an item of a list by its index. */
+export type PathPart = string | number;
+
+/** An error a GraphQL answer lists: what it says, the kind it names itself by, and its path. */
+export class GraphError {
+    readonly #message: string | undefined;
+    readonly #kind: string | undefined;
+    readonly #path: readonly PathPart[];
+
+    /** @internal */
+    constructor(message: string | undefined, kind: string | undefined, path: readonly PathPart[]) {
+        this.#message = message;
+        this.#kind = kind;
+        this.#path = path;
+    }
+
+    /**
+     * What it says, as its text, or as its JSON where it is not one, at most `MOST_SAID`
+     * characters of it, with anything that reads as a credential withheld.
+     */
+    message(): string | undefined {
+        return this.#message;
+    }
+
+    /**
+     * The kind it names itself by: its `type`, as GitHub writes one, such as `NOT_FOUND`, or else the
+     * `code` of its `extensions`, as GraphQL's convention has a server write one.
+     */
+    kind(): string | undefined {
+        return this.#kind;
+    }
+
+    /**
+     * The path to the field it is of, from the query's own: empty where it is of the query as a
+     * whole. An index is at most 2^53 − 1, as no list is longer.
+     */
+    path(): readonly PathPart[] {
+        return this.#path;
+    }
+}
+
+/**
+ * GitHub's GraphQL rate limit, as a query that asks {@link GRAPHQL_RATE_LIMIT} is told it: the
+ * points an hour allows, those left, those used, when they are given back, and what the query cost.
+ */
+export class RateLimit {
+    readonly #limit: number;
+    readonly #remaining: number;
+    readonly #used: number | undefined;
+    readonly #reset: Moment;
+    readonly #cost: number | undefined;
+
+    /** @internal */
+    constructor(
+        limit: number,
+        remaining: number,
+        used: number | undefined,
+        reset: Moment,
+        cost: number | undefined,
+    ) {
+        this.#limit = limit;
+        this.#remaining = remaining;
+        this.#used = used;
+        this.#reset = reset;
+        this.#cost = cost;
+    }
+
+    /** The points the hour allows. */
+    limit(): number {
+        return this.#limit;
+    }
+
+    /** The points left until {@link RateLimit.reset}. */
+    remaining(): number {
+        return this.#remaining;
+    }
+
+    /** The points used this hour, where the query asked. */
+    used(): number | undefined {
+        return this.#used;
+    }
+
+    /** When every point is given back. */
+    reset(): Moment {
+        return this.#reset;
+    }
+
+    /** The points the query cost, where it asked. */
+    cost(): number | undefined {
+        return this.#cost;
+    }
+}
+
+/** The arrays and objects open at once that the Rust crate's reader takes: it refuses the 128th. */
+const DEPTH = 127;
+
+/** What `forge` answered a query in `response`, as {@link Querying} reads it. */
+function answered(forge: Forge, response: HttpResponse): Answered {
+    const body = checked(forge, response);
+    let document: Document;
+    try {
+        document = parseUnique(body, new Limits().bytes(Number.MAX_SAFE_INTEGER).depth(DEPTH));
+    } catch {
+        // A `JsonError`, which is all `parseUnique` throws.
+        throw malformed();
+    }
+    const envelope = members(document.root());
+    const given = envelope.get('data');
+    const data = given === undefined || given.kind === 'null' ? undefined : given;
+    const listedErrors = listed(envelope, 'errors');
+    for (const node of [data, ...listedErrors]) {
+        if (node !== undefined) {
+            finite(node);
+        }
+    }
+    const errors = listedErrors.map(graphError);
+    const said = errors.flatMap((error) => error.message() ?? []).join('; ');
+    if (errors.some((error) => error.kind() === GRAPHQL_RATE_LIMITED)) {
+        throw limitedInBody(response, said);
+    }
+    if (data !== undefined) {
+        const value = (document.value() as JsonObject).member('data');
+        return new Answered(value, errors, rateLimitIn(data));
+    }
+    if (errors.length === 0) {
+        throw malformed();
+    }
+    if (limited(forge, response, listedErrors)) {
+        throw limitedInBody(response, said);
+    }
+    throw declined(response.status, said);
+}
+
+/**
+ * That each number `node` holds is one a double holds, as the Rust crate reads one whose kind it
+ * does not know: it refuses a number too large for a double.
+ */
+function finite(node: Node): void {
+    if (node.kind === 'number' && !Number.isFinite(Number(node.said))) {
+        throw malformed();
+    }
+    for (const child of node.children) {
+        finite(child);
+    }
+}
+
+/** `node`, an object as a GraphQL answer lists an error, read. */
+function graphError(node: Node): GraphError {
+    const found = members(node);
+    const message = found.get('message');
+    const said =
+        message === undefined || message.kind === 'null'
+            ? undefined
+            : kept(message.kind === 'string' ? text(found, 'message') : compact(message));
+    const path = found.get('path');
+    const steps = path === undefined || path.kind === 'null' ? [] : listed(found, 'path');
+    return new GraphError(said, kindOf(node), steps.map(step));
+}
+
+/** A step of an error's path: a name, or an index of no more than 2^53 − 1. */
+function step(node: Node): PathPart {
+    if (node.kind === 'string') {
+        return textIn(node);
+    }
+    const written = node.kind === 'number' ? String(node.said) : '';
+    if (!/^(?:0|[1-9]\d*)$/u.test(written) || Number(written) > Number.MAX_SAFE_INTEGER) {
+        throw malformed();
+    }
+    return Number(written);
+}
+
+/**
+ * The rate limit `data` names at its root, where it names one.
+ *
+ * @throws {ForgeError} `malformed` where it names one that is not GitHub's `rateLimit`
+ */
+function rateLimitIn(data: Node): RateLimit | undefined {
+    if (data.kind !== 'object') {
+        return undefined;
+    }
+    const node = members(data).get('rateLimit');
+    if (node === undefined || node.kind === 'null') {
+        return undefined;
+    }
+    const found = members(node);
+    return new RateLimit(
+        number(found, 'limit'),
+        number(found, 'remaining'),
+        maybeNumber(found, 'used'),
+        at(text(found, 'resetAt')),
+        maybeNumber(found, 'cost'),
+    );
+}

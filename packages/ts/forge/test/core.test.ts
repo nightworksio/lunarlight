@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 
 import * as family from '@nightworksio/lunarlight-forge/family';
 import { Stamped } from '@nightworksio/lunarlight-http';
+import { JsonObject } from '@nightworksio/lunarlight-json';
 
 import { driven } from '../../tools/flows.ts';
 import { connectionIn, graphedOf } from '../src/graphql.ts';
@@ -10,13 +11,16 @@ import {
     type ForgeError,
     type HttpRequest,
     type HttpResponse,
+    GRAPHQL_MOST_FIRST,
+    type Answered,
     Limits,
     type Relisted,
     type Release,
     Validators,
+    graphqlFirst,
 } from '../src/index.ts';
 import { root, textIn } from '../src/read.ts';
-import { kindOf } from './thrown.ts';
+import { kindOf, refused } from './thrown.ts';
 
 /** A page of releases tagged `tags`, answered with the ETag `etag`. */
 function released(etag: string, ...tags: string[]): HttpResponse {
@@ -218,4 +222,133 @@ test('an answer too long names the limit that held', () => {
         undefined,
         "the forge's answer is longer than is read",
     ]);
+});
+
+describe("a caller's GraphQL query", () => {
+    /** What GitHub's API answers the query `body`, with `headers`. */
+    const asked = (body: string, headers: [string, string][] = []): Answered => {
+        const query = Api.github().graphql('{ viewer { login } }', {});
+        query.start();
+        const step = query.answer({ status: 200, headers, body });
+        if (step.act !== 'done') {
+            throw new Error('a query is answered in one answer');
+        }
+        return step.found;
+    };
+
+    test('is a repeatable POST, and a mutation is not', () => {
+        const api = Api.github();
+        const query = api.graphql('query($n: Int) { a }', { n: 1 }).start();
+        expect([query.url.expose(), query.repeatable, query.body]).toEqual([
+            'https://api.github.com/graphql',
+            true,
+            '{"query":"query($n: Int) { a }","variables":{"n":1}}',
+        ]);
+        expect(api.graphqlMutation('mutation { a }', {}).start().repeatable).toBeUndefined();
+    });
+
+    test('keeps its data beside the errors it came with', () => {
+        const answered = asked(
+            JSON.stringify({
+                data: { a: 1, b: null, c: [1.5, 'x'] },
+                errors: [
+                    { message: 'no b', type: 'FORBIDDEN', path: ['b', 0, 'c'] },
+                    { message: { y: 1, x: [2] }, extensions: { code: 'E' } },
+                    { message: '  ', path: null },
+                    { message: null },
+                ],
+            }),
+        );
+        const shown = answered.errors().map((one) => [one.message(), one.kind(), one.path()]);
+        expect(shown).toEqual([
+            ['no b', 'FORBIDDEN', ['b', 0, 'c']],
+            ['{"x":[2],"y":1}', 'E', []],
+            [undefined, undefined, []],
+            [undefined, undefined, []],
+        ]);
+        const data = answered.data();
+        expect(data instanceof JsonObject ? data.members().map(([name]) => name) : data).toEqual([
+            'a',
+            'b',
+            'c',
+        ]);
+        expect(answered.rateLimit()).toBeUndefined();
+        expect(asked('{"data": [1]}').rateLimit()).toBeUndefined();
+        expect(asked('{"data": {"rateLimit": null}}').rateLimit()).toBeUndefined();
+    });
+
+    test('is refused by its errors where it answers no data', () => {
+        const declined = refused(() =>
+            asked('{"data": null, "errors": [{"message": "a"}, {"message": "b"}]}'),
+        );
+        expect([declined.kind, declined.said]).toEqual(['declined', 'a; b']);
+        expect(
+            kindOf(() => asked('{"errors": [{"message": "slow"}]}', [['Retry-After', '30']])),
+        ).toBe('rate_limited');
+        const typed = refused(() =>
+            asked('{"data": {"a": 1}, "errors": [{"type": "RATE_LIMITED", "message": "out"}]}'),
+        );
+        expect([typed.kind, typed.said]).toEqual(['rate_limited', 'out']);
+    });
+
+    test('is malformed where the answer is no GraphQL answer', () => {
+        for (const body of [
+            '{}',
+            '{"data": null}',
+            '{"data": {"a": 1, "a": 2}}',
+            '{"data": {"a": [1e400]}}',
+            '{"data": {}, "errors": [1]}',
+            '{"data": {}, "errors": null}',
+            '{"data": {}, "errors": [{"path": "a"}]}',
+            '{"data": {}, "errors": [{"path": [-1]}]}',
+            '{"data": {}, "errors": [{"path": [true]}]}',
+            '{"data": {}, "errors": [{"path": [9007199254740992]}]}',
+            '[]',
+            'not json',
+        ]) {
+            expect(kindOf(() => asked(body))).toBe('malformed');
+        }
+    });
+
+    test('reads the rate limit where it asked it', () => {
+        const limit = asked(
+            '{"data": {"rateLimit": {"limit": 5000, "remaining": 4990, "used": 10, "resetAt": "2026-12-15T10:00:00Z", "cost": 1}}}',
+        ).rateLimit();
+        expect([limit?.limit(), limit?.remaining(), limit?.used(), limit?.cost()]).toEqual([
+            5000, 4990, 10, 1,
+        ]);
+        expect(limit?.reset().toString()).toBe('2026-12-15T10:00:00Z');
+        const bare = asked(
+            '{"data": {"rateLimit": {"limit": 1, "remaining": 0, "resetAt": "2026-12-15T10:00:00Z"}}}',
+        ).rateLimit();
+        expect([bare?.used(), bare?.cost()]).toEqual([undefined, undefined]);
+        for (const node of [
+            '1',
+            '{"limit": 1, "remaining": 0}',
+            '{"limit": 1, "remaining": 0, "resetAt": "soon"}',
+        ]) {
+            expect(kindOf(() => asked(`{"data": {"rateLimit": ${node}}}`))).toBe('malformed');
+        }
+        expect([0, 1, 50, 100, 101].map(graphqlFirst)).toEqual([1, 1, 50, 100, GRAPHQL_MOST_FIRST]);
+        expect(() => graphqlFirst(-1)).toThrow(RangeError);
+        expect(() => graphqlFirst(1.5)).toThrow(RangeError);
+    });
+
+    test("is asked at an endpoint of the API's origin alone", async () => {
+        const api = Api.at('github', 'https://ghes.example/api/v3').graphqlAt(
+            'https://ghes.example/graphql-proxy?x=1',
+        );
+        const query = api.identified('me').graphql('{ a }', {});
+        expect(query.start().url.expose()).toBe('https://ghes.example/graphql-proxy?x=1');
+        const answered = await query.run(() =>
+            Promise.resolve({ status: 200, headers: [], body: '{"data": {"a": 1}}' }),
+        );
+        expect(answered.errors()).toEqual([]);
+        const elsewhere = refused(() => Api.github().graphqlAt('https://evil.example/graphql'));
+        expect([elsewhere.kind, elsewhere.origin]).toEqual(['bad_url', 'https://evil.example']);
+        expect(kindOf(() => Api.github().graphqlAt('not a url'))).toBe('bad_url');
+        expect(kindOf(() => Api.github().graphqlAt('http://api.github.com/graphql'))).toBe(
+            'bad_url',
+        );
+    });
 });

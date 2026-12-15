@@ -35,6 +35,7 @@ import {
 import type { Create } from './flow.ts';
 import { MOST_GITLAB_NAMES, MOST_NUMBER, MOST_PATH, escaped } from './names.ts';
 import { type Owner, organization, user } from './owner.ts';
+import { type Querying, type Variables, querying } from './query.ts';
 import { Repository } from './repository.ts';
 
 /** The JSON the forges other than GitHub answer in, and every body is sent as. */
@@ -59,6 +60,7 @@ export class Api {
     readonly #token: Access | undefined;
     readonly #agent: string;
     readonly #limits: Limits;
+    readonly #graphql: string | undefined;
 
     private constructor(
         forge: Forge,
@@ -66,12 +68,14 @@ export class Api {
         token?: Access,
         agent: string = AGENT,
         limits: Limits = new Limits(),
+        graphql?: string,
     ) {
         this.#forge = forge;
         this.#base = base;
         this.#token = token;
         this.#agent = agent;
         this.#limits = limits;
+        this.#graphql = graphql;
     }
 
     /** GitHub's own API. */
@@ -140,7 +144,7 @@ export class Api {
             throw new ForgeError('bad_token');
         }
         const access = { job: token.job, credential };
-        return new Api(this.#forge, this.#base, access, this.#agent, this.#limits);
+        return new Api(this.#forge, this.#base, access, this.#agent, this.#limits, this.#graphql);
     }
 
     /**
@@ -149,12 +153,12 @@ export class Api {
      * made.
      */
     identified(agent: string): Api {
-        return new Api(this.#forge, this.#base, this.#token, agent, this.#limits);
+        return new Api(this.#forge, this.#base, this.#token, agent, this.#limits, this.#graphql);
     }
 
     /** The same API, read within `limits`. */
     limits(limits: Limits): Api {
-        return new Api(this.#forge, this.#base, this.#token, this.#agent, limits);
+        return new Api(this.#forge, this.#base, this.#token, this.#agent, limits, this.#graphql);
     }
 
     /** The forge. */
@@ -165,6 +169,56 @@ export class Api {
     /** Where it answers, with no `/` at the end: every request goes below it. */
     base(): string {
         return this.#base;
+    }
+
+    /**
+     * The same API, its GraphQL API at `endpoint` rather than beside its REST API, where its
+     * operator put it elsewhere: every query, the package's own and a caller's, is asked there, with
+     * the same token.
+     *
+     * @throws {ForgeError} `bad_url` where `endpoint` is no URL a request is sent to, or is at
+     *   another origin than the API's, where its token would go to another server than the one it
+     *   was given for
+     */
+    graphqlAt(endpoint: string): Api {
+        let at: Base;
+        try {
+            at = Base.endpoint(endpoint, 'allowed');
+        } catch {
+            // A `BaseError`, which is all `Base.endpoint` throws.
+            throw new ForgeError('bad_url');
+        }
+        if (at.origin() !== Base.new(this.#base, 'allowed').origin()) {
+            throw new ForgeError('bad_url', { origin: at.origin() });
+        }
+        const graphql = at.asStr();
+        return new Api(this.#forge, this.#base, this.#token, this.#agent, this.#limits, graphql);
+    }
+
+    /**
+     * Where its GraphQL API is, where {@link Api.graphqlAt} put it elsewhere than beside its REST
+     * API.
+     *
+     * @internal
+     */
+    graphqlEndpoint(): string | undefined {
+        return this.#graphql;
+    }
+
+    /**
+     * The flow that asks its GraphQL API `query` with `variables`, a query that changes nothing, so
+     * its request may be sent again where it failed in a way that may pass.
+     */
+    graphql(query: string, variables: Variables): Querying {
+        return querying(this, query, variables, true);
+    }
+
+    /**
+     * The flow that asks its GraphQL API the mutation `query` with `variables`: one that changes
+     * what it names, so its request is not sent again on its own.
+     */
+    graphqlMutation(query: string, variables: Variables): Querying {
+        return querying(this, query, variables, false);
     }
 
     /** The limits it is read within. */

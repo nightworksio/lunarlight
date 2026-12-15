@@ -5,13 +5,17 @@
 // in one query; tags read to their commits; and a forge's host read into its API. And the answer a
 // case names, read within the bytes it names, as every kind of case reads one.
 
+import { type Json, JsonNumber, JsonObject } from '@nightworksio/lunarlight-json';
+
 import { type Fields, fields, list, number, text } from '../../../tools/vectors.ts';
 import {
+    type Answered,
     type Commit,
     type Dated,
     type Dating,
     type Flow,
     type Get,
+    type GraphError,
     type HttpResponse,
     type Issue,
     type Listed,
@@ -23,6 +27,7 @@ import {
     type Relisting,
     type Repository,
     type Tag,
+    type Variables,
     Validators,
     apiOf,
     forgeNamed,
@@ -87,8 +92,8 @@ class Writing {
     }
 }
 
-/** `flow`, what it finds written by `write`. */
-function writing<F>(flow: Flow<F>, write: (found: F) => unknown): Flow<unknown> {
+/** `flow`, what it finds written by `write`: for a family that writes what a call finds its own way. */
+export function writing<F>(flow: Flow<F>, write: (found: F) => unknown): Flow<unknown> {
     return {
         start: () => flow.start(),
         answer: (response) => {
@@ -190,9 +195,54 @@ function relist(asked: Repository, value: unknown): Flow<unknown> {
     }
 }
 
+/** `json` as the JSON it is, each number as the one it writes. */
+function plain(json: Json): unknown {
+    if (json instanceof JsonNumber) {
+        return Number(json.written);
+    }
+    if (json instanceof JsonObject) {
+        return Object.fromEntries(json.members().map(([name, member]) => [name, plain(member)]));
+    }
+    return Array.isArray(json) ? json.map(plain) : json;
+}
+
+/** An error a GraphQL answer lists, as a `graphql` call writes it. */
+function graphError(error: GraphError): unknown {
+    return { message: error.message() ?? null, kind: error.kind() ?? null, path: error.path() };
+}
+
+/** The query `value` names, asked of the repository's forge. */
+function query(asked: Repository, value: unknown): Flow<unknown> {
+    const read = fields(value, ['query', 'variables', 'mutation', 'at']);
+    const at = read['at'];
+    const api = at === undefined ? asked.api() : asked.api().graphqlAt(text(at));
+    const variables = read['variables'] as Variables;
+    const querying =
+        read['mutation'] === true
+            ? api.graphqlMutation(text(read['query']), variables)
+            : api.graphql(text(read['query']), variables);
+    return writing(querying, (found: Answered) => {
+        const limit = found.rateLimit();
+        return {
+            data: found.data() === undefined ? null : plain(found.data() ?? null),
+            errors: found.errors().map(graphError),
+            rate_limit:
+                limit === undefined
+                    ? null
+                    : {
+                          limit: limit.limit(),
+                          remaining: limit.remaining(),
+                          used: limit.used() ?? null,
+                          reset: time(limit.reset()),
+                          cost: limit.cost() ?? null,
+                      },
+        };
+    });
+}
+
 /** The calls of the core past those `answer.ts` names, the flow each makes, and what it finds. */
 export const core: Calls = {
-    calls: ['relisted', 'dated', 'counted'],
+    calls: ['relisted', 'dated', 'counted', 'graphql'],
     flow: (asked, name, value) => {
         switch (name) {
             case 'relisted':
@@ -201,6 +251,8 @@ export const core: Calls = {
                 return date(asked, value);
             case 'counted':
                 return count(asked, value);
+            case 'graphql':
+                return query(asked, value);
             default:
                 throw new TypeError('the core names no such call');
         }
