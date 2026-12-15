@@ -374,7 +374,8 @@ whose work is another service's requests and answers; the others are in
   over each envelope for the caller to acknowledge, opens the next
   connection before Slack ends the one it holds and switches once Slack
   greets it, waits as Slack's rate limit says, and stops where Slack
-  refuses the token or Socket Mode is off.
+  refuses the token or Socket Mode is off. Its request for a connection
+  may name its sender in a `User-Agent`.
 - `discord::Driven` and `slack::Driven` carry a session over the sockets
   a `socket::WebSockets` opens, and Slack's requests through an `Http`,
   waiting by the caller's `Clock` and `Timer`: they carry out each effect,
@@ -390,7 +391,8 @@ whose work is another service's requests and answers; the others are in
   minute, spread between half of it and all of it by a draw. A wait the
   platform names is waited in full. A connection not greeted within the
   session's bound, twenty seconds for Discord and ten for Slack, is closed
-  and made again after a wait.
+  and made again after a wait. Each wait comes with what led to it, a
+  `Lost`, and how long it is; a driver adds the socket's own failure.
 - Every token is a `Secret`, and a frame or a request that carries one,
   or Slack's ticket, is a `SecretText`. An event's `Debug` shows its
   length alone. A frame is one JSON object read within `Limits`, with a
