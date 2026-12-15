@@ -21,7 +21,7 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use lunarlight_forge::{Api, Error, Flow, Limits, Repository, Step, Which};
+use lunarlight_forge::{Api, Error, Flow, Limits, Repository, Step, VariableOptions, Which};
 use lunarlight_http::{Headers, Response};
 
 /// The statuses the second byte picks from.
@@ -297,7 +297,9 @@ fuzz_target!(|data: &[u8]| {
             None,
         ),
         30 => answered(
-            repository.create_variable("REGION", "eu").unwrap(),
+            repository
+                .create_variable("REGION", "eu", VariableOptions::new())
+                .unwrap(),
             response,
             &base,
             None,
