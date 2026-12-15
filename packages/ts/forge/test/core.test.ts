@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
+import * as family from '@nightworksio/lunarlight-forge/family';
 import { Stamped } from '@nightworksio/lunarlight-http';
 
 import { driven } from '../../tools/flows.ts';
@@ -7,6 +8,7 @@ import { connectionIn, graphedOf } from '../src/graphql.ts';
 import {
     Api,
     type ForgeError,
+    type HttpRequest,
     type HttpResponse,
     Limits,
     type Relisted,
@@ -151,4 +153,43 @@ test('an act on what is not there keeps what the forge said', () => {
     expect(said('{"message":"Not Found"}')).toEqual(['missing', 404, 'Not Found']);
     expect(said('{}')).toEqual(['missing', 404, undefined]);
     expect(said('not json')).toEqual(['missing', 404, undefined]);
+});
+
+describe("the family packages' entry", () => {
+    test('asks below a repository or an owner as the core does', () => {
+        const api = Api.github().limits(new Limits().page(30));
+        const repository = api.repository('a/b');
+        const owner = api.organization('acme');
+        const shown = (asked: HttpRequest): readonly [string, string, unknown] => [
+            asked.method,
+            asked.url.expose(),
+            asked.body,
+        ];
+        const at = 'https://api.github.com/repos/a/b';
+        expect(shown(family.get(repository, '/x'))).toEqual(['GET', `${at}/x`, undefined]);
+        expect(shown(family.send(repository, '/x', { b: 1, a: [true] }))).toEqual([
+            'POST',
+            `${at}/x`,
+            '{"a":[true],"b":1}',
+        ]);
+        expect(shown(family.put(owner, '/y', {}))).toEqual([
+            'PUT',
+            'https://api.github.com/orgs/acme/y',
+            '{}',
+        ]);
+        expect(shown(family.patch(repository, '/x', { a: null }))).toEqual([
+            'PATCH',
+            `${at}/x`,
+            '{"a":null}',
+        ]);
+        expect(shown(family.remove(repository, '/x'))).toEqual(['DELETE', `${at}/x`, undefined]);
+        const act = family.act(repository, '/z');
+        expect(shown(act.start())).toEqual(['POST', `${at}/z`, undefined]);
+        expect(act.answer({ status: 204, headers: [], body: '' })).toEqual({
+            act: 'done',
+            found: undefined,
+        });
+        expect(family.pageSize(api)).toBe(30);
+        expect(family.pageSize(Api.codeberg())).toBe(50);
+    });
 });

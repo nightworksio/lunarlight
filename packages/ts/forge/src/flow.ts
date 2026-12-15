@@ -16,7 +16,7 @@ import { ForgeError } from './error.ts';
 import type { Forge } from './forge.ts';
 
 /** What reads the item a forge answered with, nothing where the answer is not one asked for. */
-type Reader<T> = (forge: Forge, body: string) => T | undefined;
+export type Reader<T> = (forge: Forge, body: string) => T | undefined;
 
 /**
  * The flow that reads one item: it, or nothing where the forge has none, or shows none to the

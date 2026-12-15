@@ -1,0 +1,102 @@
+/**
+ * The building blocks of the forge's calls, for the packages of the forge's families of calls
+ * (`@nightworksio/lunarlight-forge-pulls`, `-ci`, `-contents` and `-admin`), each of which reads
+ * and asks as the core does, and answers the shared vectors alike. It is no entry for an
+ * application: what it holds may change with the core, and an application reaches the forge
+ * through `@nightworksio/lunarlight-forge` and the families' packages alone.
+ *
+ * - Reading an answer: `checked` and `checkedBody` refuse an answer as the forge's, `written` a
+ *   write's, and `saidIn` is what its body says; the readers of `read.ts` (`root`, `members`,
+ *   `text`, `maybeText`, `number`, `at`, `flag`, …) read its JSON as the Rust crate does, a member
+ *   written twice refused and whatever is not as it is read `malformed`.
+ * - Asking: `get`, `send`, `put`, `patch`, `remove` and `act` make a request below a repository or
+ *   an owner, as the core's own calls make them, and `pageSize` is how many items a page of a
+ *   listing asks for; `bodyOf` writes a body as the Rust crate does; `numbered`, `segment`,
+ *   `escaped` and `queried` put a number or a name into a path or a query as the core does.
+ * - Flows: `Get`, `Create` and `Acting` read one item, make one, or ask for one thing; a `Listing`
+ *   is made of a page reader, of a weigher a poll reads back (`Listing.weighing`), or of a GraphQL
+ *   connection (`Listing.graphed`, its pages read by `connectionIn` and `graphedOf`); `weighed` and
+ *   `changed` weigh an item as a poll does.
+ */
+
+import type { HttpRequest } from '@nightworksio/lunarlight-http';
+
+import type { Api } from './api.ts';
+import { type Members as SentMembers, bodyOf } from './body.ts';
+import { Acting } from './flow.ts';
+import type { Owner } from './owner.ts';
+import type { Repository } from './repository.ts';
+
+export { weighed, changed, type Page, type Weighed } from './account.ts';
+export {
+    checked,
+    checkedBody,
+    declined,
+    limitedInBody,
+    refused,
+    saidIn,
+    tellsLimit,
+    written,
+} from './answer.ts';
+export { bodyOf, type Members as SentMembers, type Sent } from './body.ts';
+export { type Reader } from './flow.ts';
+export { pageOf, sizedBy, stateOf } from './forge.ts';
+export {
+    type Connection,
+    connectionIn,
+    data,
+    endpoint,
+    found,
+    globalNumber,
+    graphedOf,
+    graphqlRequest,
+} from './graphql.ts';
+export {
+    type End,
+    type Graph,
+    type Graphed,
+    type PageReader,
+    type Polling,
+    type Read,
+    type Weigher,
+} from './listing.ts';
+export { blank, escaped, marked, numbered, queried, segment } from './names.ts';
+export * from './read.ts';
+
+/** Where a request is made below: a repository, or an owner. */
+type Below = Repository | Owner;
+
+/** A request reading `tail` below `below`, as the core's own reads are made. */
+export function get(below: Below, tail: string): HttpRequest {
+    return below.api().request('GET', below.url() + tail);
+}
+
+/** A request posting `sent` as JSON to `tail` below `below`. */
+export function send(below: Below, tail: string, sent: SentMembers): HttpRequest {
+    return below.api().request('POST', below.url() + tail, bodyOf(sent));
+}
+
+/** A request putting `sent` as JSON at `tail` below `below`. */
+export function put(below: Below, tail: string, sent: SentMembers): HttpRequest {
+    return below.api().request('PUT', below.url() + tail, bodyOf(sent));
+}
+
+/** A request patching `tail` below `below` with `sent` as JSON. */
+export function patch(below: Below, tail: string, sent: SentMembers): HttpRequest {
+    return below.api().request('PATCH', below.url() + tail, bodyOf(sent));
+}
+
+/** A request deleting `tail` below `below`. */
+export function remove(below: Below, tail: string): HttpRequest {
+    return below.api().request('DELETE', below.url() + tail);
+}
+
+/** The flow that posts to `tail` below `below`, with no body, as a rerun is asked for. */
+export function act(below: Below, tail: string): Acting {
+    return new Acting(below.forge(), below.api().request('POST', below.url() + tail));
+}
+
+/** How many items a page of a listing of `api`'s asks for, within its limits. */
+export function pageSize(api: Api): number {
+    return api.readWithin().pageOn(api.forge());
+}

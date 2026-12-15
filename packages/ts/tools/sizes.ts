@@ -109,6 +109,11 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // GraphQL mutations and GitLab's query of vulnerabilities written out whole, an owner's
     // packages and activity, and a webhook's issue event, each read as the Rust crate reads it.
     forge: 30_600,
+    // The building blocks the families' packages make their calls of: the readers of an answer,
+    // the requests below a repository or an owner, a body written as the Rust crate writes it, a
+    // listing's pages, a poll's weighing and a GraphQL connection's pages. Built alone it holds
+    // what it re-exports of the core, which the families share with `forge` in a bundle.
+    'forge/family': 6_000,
     // Each family of the forge's calls, a package of its own: its calls, each a free function of the
     // core's repository, owner or API, and what each finds; the flows, the readers and the core's
     // items are `forge`'s.

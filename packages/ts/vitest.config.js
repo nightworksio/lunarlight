@@ -11,6 +11,11 @@ export default defineConfig({
     // A package that depends on another is tested against its source, as tsconfig.json says.
     resolve: {
         alias: [
+            // The forge's `./family` entry, which its families' packages import.
+            {
+                find: /^@nightworksio\/lunarlight-forge\/family$/,
+                replacement: fileURLToPath(new URL('./forge/src/family.ts', import.meta.url)),
+            },
             {
                 find: /^@nightworksio\/lunarlight-(.*)$/,
                 replacement: fileURLToPath(new URL('./$1/src/index.ts', import.meta.url)),

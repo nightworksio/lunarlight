@@ -16,6 +16,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./family": {
+      "types": "./dist/family.d.ts",
+      "default": "./dist/family.js"
     }
   },
   "files": [

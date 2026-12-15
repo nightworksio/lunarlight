@@ -21,8 +21,12 @@
     "skipLibCheck": false,
     "noEmit": true,
     // A package that depends on another is checked and tested against its source, so that one
-    // change to both is seen at once. Its build reads the other's declarations instead.
-    "paths": { "@nightworksio/lunarlight-*": ["./*/src/index.ts"] }
+    // change to both is seen at once. Its build reads the other's declarations instead. The forge's
+    // `./family` entry, which its families' packages import, is its source's `family.ts`.
+    "paths": {
+      "@nightworksio/lunarlight-forge/family": ["./forge/src/family.ts"],
+      "@nightworksio/lunarlight-*": ["./*/src/index.ts"]
+    }
   },
   "include": ["*/src", "*/test", "tools", "*.ts"],
   "exclude": ["node_modules"]

@@ -89,13 +89,13 @@ export type End = 'paged' | 'last' | 'cut';
  * What reads one page of a listing, and where the listing stands after it, `paged` where it does not
  * say, and how many the whole listing holds, where the page says, as GitHub's `total_count` does.
  */
-type PageReader<T> = (
+export type PageReader<T> = (
     forge: Forge,
     body: string,
 ) => Page<T> | readonly [readonly T[], number, End] | readonly [readonly T[], number, End, number];
 
 /** What weighs each item one page of a listing lists, as a poll weighs it. */
-type Weigher<T> = (forge: Forge, body: string) => readonly Weighed<T>[];
+export type Weigher<T> = (forge: Forge, body: string) => readonly Weighed<T>[];
 
 /**
  * One page of a GraphQL connection: every item it lists, each as a poll weighs it, and the cursor
