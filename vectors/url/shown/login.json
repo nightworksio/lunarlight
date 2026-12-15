@@ -1,0 +1,26 @@
+{
+  "component": "url",
+  "case": "shown/login",
+  "input": {
+    "urls": [
+      "https://user:pass@example.com/a?b#c",
+      "https://token@example.com/",
+      "https://:secret@example.com/",
+      "ftp://user:@example.com/",
+      "sc://user:pass@host/x",
+      "https://user%40mail:p%3Ass@example.com/",
+      "https://a@b@example.com/"
+    ]
+  },
+  "expect": {
+    "ok": [
+      "https://[REDACTED]@example.com/a?b#c",
+      "https://[REDACTED]@example.com/",
+      "https://[REDACTED]@example.com/",
+      "ftp://[REDACTED]@example.com/",
+      "sc://[REDACTED]@host/x",
+      "https://[REDACTED]@example.com/",
+      "https://[REDACTED]@example.com/"
+    ]
+  }
+}

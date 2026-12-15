@@ -1,0 +1,22 @@
+{
+  "component": "url",
+  "case": "shown/plain",
+  "input": {
+    "urls": [
+      "https://example.com/a?b#c",
+      "HTTP://EXAMPLE.com:80/./a/../b",
+      "mailto:user@example.com",
+      "file:///C|/x",
+      "https://@example.com/"
+    ]
+  },
+  "expect": {
+    "ok": [
+      "https://example.com/a?b#c",
+      "http://example.com/b",
+      "mailto:user@example.com",
+      "file:///C:/x",
+      "https://example.com/"
+    ]
+  }
+}

@@ -239,6 +239,7 @@ validator, and is written from the row.
 | `statement` | [`statement/README.md`](statement/README.md) | `input.op`: `detect`, `read`, `check` or `options` |
 | `token` | [`token/README.md`](token/README.md) | the directories: `mint/`, `read/`, `once/`, `hash/of/`, `hash/read/` or `random/` |
 | `units` | the head of `crates/lunarlight-units/tests/vectors.rs` | the directories: `write/`, `read/`, `duration/read/`, `duration/write/`, `duration/decimal/`, `rate/read/` or `rate/exceeds/` |
+| `url` | the head of `crates/lunarlight-url/tests/vectors.rs` | the directories: `wpt/parse/`, `wpt/host/` or `shown/` |
 | `version` | the head of `crates/lunarlight-version/tests/vectors.rs` | the directory: `read/`, `compare/`, `mixed/`, `bump/`, `message/` or `pattern/` |
 | `webauthn` | the head of `crates/lunarlight-webauthn/tests/vectors.rs` | the directories: `configuration/`, `registration-options/`, `authentication-options/`, `registration/`, `authentication/`, `record/`, `ceremony/`, `app-attest/configuration/`, `app-attest/attestation/`, `app-attest/assertion/`, `app-attest/key/`, `android-attest/configuration/` or `android-attest/attestation/` |
 | `webhook` | [`webhook/README.md`](webhook/README.md) | the key of `input`: `vendor`, `scheme`, `openid`, `id_token`, `bot_framework`, `endorsement` or `sign` |

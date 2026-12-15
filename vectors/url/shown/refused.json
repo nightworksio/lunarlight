@@ -1,0 +1,16 @@
+{
+  "component": "url",
+  "case": "shown/refused",
+  "input": {
+    "urls": [
+      "https://user:pass@",
+      "no scheme"
+    ]
+  },
+  "expect": {
+    "ok": [
+      null,
+      null
+    ]
+  }
+}
