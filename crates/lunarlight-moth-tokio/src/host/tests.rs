@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use lunarlight_clock::{Clock as _, Timer as _};
-use lunarlight_egress::Policy;
+use lunarlight_egress::{Outward, Policy};
 use lunarlight_rand::Random as _;
 use lunarlight_secret::Secret;
 use lunarlight_store::{Dialect, Kv as _, Sql as _};
@@ -60,7 +60,7 @@ async fn a_process_shows_where_it_listens_and_its_database_and_no_configuration(
 #[tokio::test]
 async fn a_policy_that_cannot_be_built_is_refused_before_the_database_is_opened() {
     let mut config = Config::new(Backend::Memory);
-    config.egress = Policy::default().names_unchecked();
+    config.egress = Policy::default().outward(Outward::NamesUnchecked);
     let refused = Host::open(config).await.unwrap_err();
     assert_eq!(refused.kind(), "egress");
 }
