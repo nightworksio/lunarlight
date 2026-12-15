@@ -69,6 +69,15 @@ The application's lines are written where it names a sink with
 `App::log`: what a Compute program writes
 to its standard error is shown by Fastly's log tail.
 
+## No connection held
+
+A program ends once its answer is sent, and has no executor to wait
+for a stream's next event or a socket's next message, so it holds no
+connection. `serve` takes a function that builds an `App<C>`, which
+holds none, so an application with a route of `App::events` or
+`App::socket`, an `App<C, Held>`, fails to build for Compute, as it is
+compiled, and not at its first request.
+
 ## The body
 
 The application says the most of a body it reads,
