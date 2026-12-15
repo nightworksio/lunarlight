@@ -233,3 +233,11 @@ fn a_column_of_a_type_no_value_holds_is_refused_and_named() {
     assert_eq!((column.index, column.name.as_str()), (1, "price"));
     assert_eq!(column.held, Unreadable::Type("numeric".to_owned()));
 }
+
+#[test]
+fn the_longest_timeout_is_the_longest_statement_timeout_postgres_holds() {
+    assert_eq!(
+        MOST_TIMEOUT.as_millis(),
+        u128::from(i32::MAX.unsigned_abs())
+    );
+}

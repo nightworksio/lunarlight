@@ -28,11 +28,21 @@
 //! here too, which [`typed`] words alike for every backend.
 
 use std::fmt;
+use std::time::Duration;
 
 use lunarlight_secret::REDACTED;
 
 use crate::scan::{Lexeme, Tokens};
 use crate::{Column, Dialect, Said, Statement, StoreError, Unreadable};
+
+/// The longest timeout a backend over Postgres is given: 2³¹ − 1
+/// milliseconds, about 24.8 days, the most a statement timeout of Postgres
+/// holds, which keeps it in a signed 32-bit count of milliseconds. The
+/// server refuses the login of a connection whose statement timeout is
+/// past it, so a backend refuses one where it is given, and holds the
+/// others to it too, so that a timeout made for one wait can be given to
+/// any.
+pub const MOST_TIMEOUT: Duration = Duration::from_millis(2_147_483_647);
 
 /// The classes of SQLSTATE whose errors are about the moment and not about
 /// the statement: a connection, a conflict with another transaction,
