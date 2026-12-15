@@ -135,7 +135,7 @@ fn got(
                 TomlValue::Text(text) => Some(text),
                 TomlValue::Integer(number) => Some(number.to_string()),
                 TomlValue::Bool(flag) => Some(flag.to_string()),
-                TomlValue::List(_) => None,
+                TomlValue::List(_) | TomlValue::Table(_) => None,
             }))
         }
     }

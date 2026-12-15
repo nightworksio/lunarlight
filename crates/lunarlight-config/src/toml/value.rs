@@ -1,6 +1,7 @@
 //! A value of a TOML file: read from what the file writes, and written so
 //! that a TOML reader reads back exactly it.
 
+use std::collections::BTreeSet;
 use std::fmt;
 
 /// A value a TOML file holds, of a type every language reads the same way.
@@ -20,6 +21,13 @@ pub enum Value {
     Bool(bool),
     /// An array, each item a value of its own.
     List(Vec<Value>),
+    /// A table, each key with its value, in the order they are written.
+    ///
+    /// Where a header can open it, a table set into a file is written as a
+    /// section of its own, `[a.b]` and its keys' lines, and a list of
+    /// tables as an array of tables, `[[a.b]]` for each item; anywhere
+    /// else, in an inline table or an array, in braces.
+    Table(Vec<(String, Value)>),
 }
 
 impl fmt::Debug for Value {
@@ -31,14 +39,16 @@ impl fmt::Debug for Value {
             Self::Integer(_) => "Integer",
             Self::Bool(_) => "Bool",
             Self::List(_) => "List",
+            Self::Table(_) => "Table",
         })
     }
 }
 
 impl Value {
-    /// The value as TOML writes it: text in double quotes with its escapes,
-    /// or in single quotes where `literal` and nothing in it needs one, an
-    /// integer in decimal, and an array's items parted by `, `.
+    /// The value as TOML writes it in one line: text in double quotes with
+    /// its escapes, or in single quotes where `literal` and nothing in it
+    /// needs one, an integer in decimal, an array's items parted by `, `,
+    /// and a table in braces, `{ key = value }`, or `{}` where it is empty.
     ///
     /// A text written over one in single quotes keeps them where it can,
     /// as the author chose them, which is why `literal` is asked. An item
@@ -70,7 +80,113 @@ impl Value {
                 }
                 out.push(']');
             }
+            Self::Table(entries) if entries.is_empty() => out.push_str("{}"),
+            Self::Table(entries) => {
+                out.push_str("{ ");
+                for (index, (step, item)) in entries.iter().enumerate() {
+                    if index > 0 {
+                        out.push_str(", ");
+                    }
+                    out.push_str(&key(step));
+                    out.push_str(" = ");
+                    item.write(false, out);
+                }
+                out.push_str(" }");
+            }
         }
+    }
+
+    /// Whether the value is written as sections of its own where a header
+    /// can open it: a table, or a list that holds tables and nothing else,
+    /// which is an array of tables. An empty list is an array.
+    pub(crate) fn sectioned(&self) -> bool {
+        match self {
+            Self::Table(_) => true,
+            Self::List(items) => {
+                !items.is_empty() && items.iter().all(|item| matches!(item, Self::Table(_)))
+            }
+            _ => false,
+        }
+    }
+
+    /// The value at the key path `keys` written as sections, each line
+    /// ended by `end`: a table its header and the lines of its keys, an
+    /// array of tables a `[[…]]` header and its item's lines for each item.
+    /// A table's own tables and arrays of tables follow its lines, each
+    /// after a blank line, as TOML has every line of a section before the
+    /// next header. A value that is not [`sectioned`](Self::sectioned)
+    /// writes nothing.
+    pub(crate) fn sections(&self, keys: &mut Vec<String>, end: &str, out: &mut String) {
+        match self {
+            Self::Table(entries) => {
+                out.push('[');
+                out.push_str(&dotted(keys));
+                out.push(']');
+                out.push_str(end);
+                body(entries, keys, end, out);
+            }
+            Self::List(items) if self.sectioned() => {
+                for (index, item) in items.iter().enumerate() {
+                    if let Self::Table(entries) = item {
+                        if index > 0 {
+                            out.push_str(end);
+                        }
+                        out.push_str("[[");
+                        out.push_str(&dotted(keys));
+                        out.push_str("]]");
+                        out.push_str(end);
+                        body(entries, keys, end, out);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// The key path within the value of the first key a table of it holds
+    /// twice, which no TOML reader takes; an item of a list is the step of
+    /// its index. Nothing where every table holds each key once.
+    pub(crate) fn repeated(&self) -> Option<Vec<String>> {
+        let within: Vec<(String, &Self)> = match self {
+            Self::Table(entries) => {
+                let mut seen = BTreeSet::new();
+                if let Some((step, _)) = entries.iter().find(|(step, _)| !seen.insert(step)) {
+                    return Some(vec![step.clone()]);
+                }
+                entries
+                    .iter()
+                    .map(|(step, item)| (step.clone(), item))
+                    .collect()
+            }
+            Self::List(items) => items
+                .iter()
+                .enumerate()
+                .map(|(index, item)| (index.to_string(), item))
+                .collect(),
+            _ => return None,
+        };
+        within.into_iter().find_map(|(step, item)| {
+            let mut steps = item.repeated()?;
+            steps.insert(0, step);
+            Some(steps)
+        })
+    }
+}
+
+/// The lines of the keys of a table's `entries` at the key path `keys`,
+/// and after them the sections of its own tables and arrays of tables.
+fn body(entries: &[(String, Value)], keys: &mut Vec<String>, end: &str, out: &mut String) {
+    for (step, item) in entries.iter().filter(|(_, item)| !item.sectioned()) {
+        out.push_str(&key(step));
+        out.push_str(" = ");
+        item.write(false, out);
+        out.push_str(end);
+    }
+    for (step, item) in entries.iter().filter(|(_, item)| item.sectioned()) {
+        out.push_str(end);
+        keys.push(step.clone());
+        item.sections(keys, end, out);
+        keys.pop();
     }
 }
 

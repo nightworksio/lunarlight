@@ -126,9 +126,94 @@ fn debug_names_the_kind_and_not_the_value() {
         Value::Integer(7),
         Value::Bool(true),
         Value::List(vec![Value::Text("hunter2".to_owned())]),
+        Value::Table(vec![(
+            "token".to_owned(),
+            Value::Text("hunter2".to_owned()),
+        )]),
     ]
     .iter()
     .map(|value| format!("{value:?}"))
     .collect::<Vec<_>>();
-    assert_eq!(shown, ["Text", "Integer", "Bool", "List"]);
+    assert_eq!(shown, ["Text", "Integer", "Bool", "List", "Table"]);
+}
+
+fn table(entries: &[(&str, Value)]) -> Value {
+    Value::Table(
+        entries
+            .iter()
+            .map(|(key, value)| ((*key).to_owned(), value.clone()))
+            .collect(),
+    )
+}
+
+#[test]
+fn a_table_is_written_in_braces_in_one_line() {
+    assert_eq!(table(&[]).written(false), "{}");
+    let nested = table(&[
+        ("a b", Value::Integer(1)),
+        ("t", table(&[("x", Value::List(vec![table(&[])]))])),
+        ("s", Value::Text("it's".to_owned())),
+    ]);
+    assert_eq!(
+        nested.written(true),
+        "{ \"a b\" = 1, t = { x = [{}] }, s = \"it's\" }"
+    );
+}
+
+#[test]
+fn a_table_or_a_list_of_tables_is_written_as_sections() {
+    let sections = |value: &Value, keys: &[&str]| {
+        let mut keys: Vec<String> = keys.iter().map(|key| (*key).to_owned()).collect();
+        let mut out = String::new();
+        value.sections(&mut keys, "\r\n", &mut out);
+        out
+    };
+    let value = table(&[
+        ("sub", table(&[("k", Value::Bool(true))])),
+        ("x", Value::Integer(1)),
+        (
+            "items",
+            Value::List(vec![table(&[("i", Value::Integer(1))]), table(&[])]),
+        ),
+    ]);
+    assert_eq!(
+        sections(&value, &["a", "b c"]),
+        "[a.\"b c\"]\r\nx = 1\r\n\r\n[a.\"b c\".sub]\r\nk = true\r\n\r\n\
+         [[a.\"b c\".items]]\r\ni = 1\r\n\r\n[[a.\"b c\".items]]\r\n"
+    );
+    // Only a table, and a list of nothing but tables, is sectioned.
+    for (value, sectioned) in [
+        (table(&[]), true),
+        (Value::List(vec![table(&[])]), true),
+        (Value::List(Vec::new()), false),
+        (Value::List(vec![table(&[]), Value::Integer(1)]), false),
+        (Value::Integer(1), false),
+    ] {
+        assert_eq!(value.sectioned(), sectioned, "{value:?}");
+        if !sectioned {
+            assert_eq!(sections(&value, &["a"]), "");
+        }
+    }
+}
+
+#[test]
+fn a_key_held_twice_is_named_by_its_path_within_the_value() {
+    let one = Value::Integer(1);
+    assert_eq!(
+        table(&[("a", one.clone()), ("b", one.clone())]).repeated(),
+        None
+    );
+    assert_eq!(one.repeated(), None);
+    assert_eq!(
+        table(&[("a", one.clone()), ("b", one.clone()), ("a", one.clone())]).repeated(),
+        Some(vec!["a".to_owned()])
+    );
+    let deep = Value::List(vec![
+        table(&[]),
+        table(&[("t", table(&[("k", one.clone()), ("k", one)]))]),
+    ]);
+    assert_eq!(
+        deep.repeated(),
+        Some(vec!["1".to_owned(), "t".to_owned(), "k".to_owned()])
+    );
 }

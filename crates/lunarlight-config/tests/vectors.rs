@@ -48,12 +48,14 @@
 //!   item of an array of tables its index from `0`, and `value` a TOML
 //!   value or `null` for one of no type every language reads alike, a
 //!   float, a date, a time, or an array that holds one. A TOML value is
-//!   one of `{ "text" }`, `{ "integer" }`, `{ "bool" }` and `{ "list":
-//!   [<value>, …] }`; an integer is a JSON number from -(2^53 - 1) to
-//!   2^53 - 1, which every language's JSON reader holds exactly, and its
-//!   decimal text past them.
+//!   one of `{ "text" }`, `{ "integer" }`, `{ "bool" }`, `{ "list":
+//!   [<value>, …] }` and `{ "table": [{ "key", "value" }, …] }`, a
+//!   table's keys in their order; an integer is a JSON number from
+//!   -(2^53 - 1) to 2^53 - 1, which every language's JSON reader holds
+//!   exactly, and its decimal text past them.
 //! - `toml/get/…`: `{ "text", "path" }`, and the TOML value at the path,
-//!   or `null`.
+//!   or `null`: a table its keys in the order the file names them, an
+//!   array of tables a list of its tables.
 //! - `toml/set/…` and `toml/put/…`: `{ "text", "path", "typed" }`,
 //!   `typed` a TOML value, and the text the file is once it is set: by
 //!   `set` only where the file has a value at the path, by `put` with the
@@ -67,6 +69,11 @@
 //!   without what the path names.
 //! - `toml/rename/…`: `{ "text", "path", "key" }`, and the text the file
 //!   is once what the path names has the key.
+//! - `toml/push/…`: `{ "text", "path", "typed" }`, and the text the file
+//!   is once the array or the array of tables at the path has the value
+//!   as its last item.
+//! - `toml/clear/…`: `{ "text", "path" }`, and the text the file is once
+//!   the table at the path holds no key.
 //! - `toml/refused/…`: `{ "text", "span", "message" }`, what a TOML reader
 //!   refused `text` for: `span` is `{ "start", "end" }`, the bytes it
 //!   names, or `null` where it names none, and `message` its words. It is
@@ -80,7 +87,8 @@
 //!
 //! A refusal is answered as `{ "ok": { "error", "at", "line" } }`: its
 //! kind, the byte from 0 and the line from 1 it is at, in the text that was
-//! read or, for a change past the bounds, in the text it would make, and
+//! read or, for a change past the bounds or one the text it would make is
+//! refused for, in the text it would make, and
 //! `null` for both where what was asked is the reason or a TOML reader
 //! named no place. The kinds are `too_large`, `too_many_lines`,
 //! `line_break`, `key`, `path`, `no_path`, `mismatch`, `key_exists`,
@@ -294,6 +302,12 @@ mod runner {
             TomlValue::List(items) => {
                 json!({ "list": items.iter().map(toml_value).collect::<Vec<_>>() })
             }
+            TomlValue::Table(entries) => json!({
+                "table": entries
+                    .iter()
+                    .map(|(key, value)| json!({ "key": key, "value": toml_value(value) }))
+                    .collect::<Vec<_>>()
+            }),
         }
     }
 
@@ -316,6 +330,16 @@ mod runner {
                     .expect("a list")
                     .iter()
                     .map(toml_typed)
+                    .collect(),
+            ),
+            "table" => TomlValue::Table(
+                held.as_array()
+                    .expect("a table's entries")
+                    .iter()
+                    .map(|entry| {
+                        let key = entry["key"].as_str().expect("a key").to_owned();
+                        (key, toml_typed(&entry["value"]))
+                    })
                     .collect(),
             ),
             other => panic!("no TOML value {other}"),
@@ -505,11 +529,16 @@ mod runner {
                 file.rename(&path(), &Input::given(input.key.as_ref(), "key"))?;
                 Ok(json!(file.text()))
             }
+            "clear" => {
+                file.clear(&path())?;
+                Ok(json!(file.text()))
+            }
             _ => {
                 let typed = toml_typed(input.typed.as_ref().expect("the case has a value"));
                 match how {
                     "set" => file.set(&path(), &typed)?,
                     "put" => file.put(&path(), &typed)?,
+                    "push" => file.push(&path(), &typed)?,
                     "insert" => {
                         file.insert(&path(), &Input::given(input.key.as_ref(), "key"), &typed)?;
                     }

@@ -3,6 +3,7 @@
 use std::fmt;
 use std::ops::Range;
 
+use super::Reason;
 use super::document::{self, Document, How, Refusal, Scalar, Shape, Walk};
 use super::value::{Value, dotted};
 use crate::lined::{line_end, lines, taken};
@@ -17,8 +18,10 @@ use crate::{Error, Kind, Limits};
 /// one with the keys on the way added, [`insert`](Self::insert) a key a
 /// table lacks, or [`insert_at`](Self::insert_at) an index among its
 /// members, [`remove`](Self::remove) and [`rename`](Self::rename), and a
-/// path that names nothing is refused as there. A refused edit leaves
-/// the file as it was.
+/// path that names nothing is refused as there. Two are TOML's own:
+/// [`push`](Self::push) an item onto an array or an array of tables, and
+/// [`clear`](Self::clear) a table of every key it holds. A refused edit
+/// leaves the file as it was.
 ///
 /// A key path names a value as [`Error::path`] holds one: each step a key
 /// of a table, the empty key `""` among them, or the index of an item of
@@ -27,6 +30,12 @@ use crate::{Error, Kind, Limits};
 /// the spaces around its `=`, a comment after it, and every other line. A
 /// value that already says what the new one says, however it is written,
 /// is left as it is.
+///
+/// A [`Value::Table`] is a table, and a list of tables an array of tables:
+/// where a header can open it, set or added as a section of its own, and in
+/// braces anywhere else, as [`Value`] says. A table set over one the file
+/// has keeps its header and its place, and its keys are written into it
+/// one after another, as [`insert`](Self::insert) writes a key.
 ///
 /// A key the file does not have is added where a person would write it:
 ///
@@ -45,7 +54,8 @@ use crate::{Error, Kind, Limits};
 ///   one within the file's own table, and otherwise after the last of the
 ///   run of sections the table and the tables within it have, so that
 ///   the header opens a table within the same item of every array of
-///   tables on its way.
+///   tables on its way. A table, or an array of tables, added where a
+///   header can open it is a section of its own in the same place.
 ///
 /// A line added takes the line end of the file's first line.
 #[derive(Clone)]
@@ -114,9 +124,13 @@ impl Toml {
     }
 
     /// The value at `path`, where the file holds one this crate reads
-    /// there: text, a boolean, an integer within 64 bits, or an array of
-    /// them. Nothing for a table, a float, a date or a time, an array that
-    /// holds one, and a path that names nothing.
+    /// there: text, a boolean, an integer within 64 bits, an array of them,
+    /// or a table of them, its keys in the order the file names them, the
+    /// file's own for the empty path; an array of tables is a list of its
+    /// tables. Nothing for a float, a date or a time, an array or a table
+    /// that holds one, tables and arrays nested more than
+    /// [`MOST_DEPTH`](super::MOST_DEPTH) deep, and a path that names
+    /// nothing.
     #[must_use]
     pub fn get<S: AsRef<str>>(&self, path: &[S]) -> Option<Value> {
         let steps = steps(path);
@@ -137,20 +151,31 @@ impl Toml {
     /// and its comment kept. A text written over one in single quotes
     /// stays in them where it holds no `'` and no control character but
     /// the tab; any other text is written in double quotes, with TOML's
-    /// escapes. A table, which no value is written over, is taken out as
-    /// [`remove`](Self::remove) takes it, and the key added as
-    /// [`put`](Self::put) adds it.
+    /// escapes. A [`Value::Table`] set over a table a header, an item of
+    /// an array of tables or dotted keys write is written into it: the
+    /// table is [`clear`](Self::clear)ed, its header and its place kept,
+    /// and each key of the value [`insert`](Self::insert)ed in its order.
+    /// Any other value set over such a table, which no value is written
+    /// over, takes it out as [`remove`](Self::remove) does, and adds the
+    /// key as [`put`](Self::put) adds it. An inline table is a value like
+    /// any other, written over in braces.
     ///
     /// # Errors
     ///
     /// [`Kind::NoPath`] where the file has no value at `path`, and for the
     /// empty path, the file's own table; [`Kind::Mismatch`] where it steps
     /// into a value of another kind, or names an item of an array of
-    /// tables, which only a table can be. The bounds of the limits it was
-    /// read within over the file it would make.
+    /// tables with a value that is no table, which only a table can be.
+    /// [`Reason::DuplicateKey`](super::Reason::DuplicateKey) for a value
+    /// with a table that holds a key twice, about that key's path within
+    /// the value at `path`, at the first byte that names what the path
+    /// reaches in the file. The bounds of the limits it was read within
+    /// over the file it would make, and a refusal of what it would make
+    /// as [`read`](Self::read) refuses a file, at its byte in that text.
     pub fn set<S: AsRef<str>>(&mut self, path: &[S], value: &Value) -> Result<(), Error> {
         let steps = steps(path);
         let node = self.found(&steps)?;
+        self.unique(&steps, value)?;
         self.written(node, &steps, value)
     }
 
@@ -163,6 +188,7 @@ impl Toml {
     /// [`Kind::NoPath`]: no item is added to an array.
     pub fn put<S: AsRef<str>>(&mut self, path: &[S], value: &Value) -> Result<(), Error> {
         let steps = steps(path);
+        self.unique(&steps, value)?;
         if let Walk::Missing { table, depth } = self.document.walk(&steps) {
             let text = self
                 .added(table, steps.get(depth..).unwrap_or_default(), value)
@@ -235,6 +261,7 @@ impl Toml {
         };
         let within = steps.clone();
         steps.push(key);
+        self.unique(&steps, value)?;
         match self.document.table(table).map(|held| held.keys.get(key)) {
             Some(None) => {}
             Some(Some(&held)) => return Err(self.refusal(Kind::KeyExists, held, &steps)),
@@ -388,6 +415,152 @@ impl Toml {
         self.made(&text)
     }
 
+    /// Takes every key out of the table at `path`, the file's own for the
+    /// empty path, and leaves the table, empty, where it is: a header's
+    /// table and an item of an array of tables keep their header's line,
+    /// and an inline table its braces, `{}`. What is taken is what
+    /// [`remove`](Self::remove) takes for each key, and every other byte
+    /// stays, a comment between the lines among them.
+    ///
+    /// A table that only dotted keys or the headers of the tables within it
+    /// write has nothing to keep once its keys are gone: it is taken out
+    /// and written again empty, as [`put`](Self::put) writes an empty
+    /// [`Value::Table`], so that what is inserted next goes into it.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::NoPath`] and [`Kind::Mismatch`] as for [`set`](Self::set)
+    /// where the file has no value at `path`, and [`Kind::Mismatch`] where
+    /// what it names is no table.
+    pub fn clear<S: AsRef<str>>(&mut self, path: &[S]) -> Result<(), Error> {
+        let steps = steps(path);
+        let table = if steps.is_empty() {
+            0
+        } else {
+            self.found(&steps)?
+        };
+        let Some(held) = self.document.table(table) else {
+            return Err(self.refusal(Kind::Mismatch, table, &steps));
+        };
+        if matches!(held.how, How::Dotted | How::Implicit) {
+            let mut emptied = self.clone();
+            emptied.cut(table)?;
+            emptied.put(&steps, &Value::Table(Vec::new()))?;
+            *self = emptied;
+            return Ok(());
+        }
+        let members = self.document.members(table);
+        let text = taken(&self.text, self.document.removal(&members));
+        // What is left is shorter and has fewer lines, so it reads within
+        // the limits the file was read within.
+        self.made(&text)
+    }
+
+    /// Adds `value` as the last item of the array or the array of tables at
+    /// `path`, or, where the file has no value at `path`, puts a list of
+    /// that one item there as [`put`](Self::put) does.
+    ///
+    /// An item of an array of tables is a [`Value::Table`], written as a
+    /// section of its own, `[[a.b]]` and its keys' lines, after the last
+    /// of the run of sections the array's last item and the tables within
+    /// it have. An item of an array is written after its last item, on a
+    /// line of its own with that item's indentation where the array runs
+    /// over several lines, so that a `,` after the last item follows the
+    /// new one; into an empty array it is the only one, `[item]`.
+    ///
+    /// # Errors
+    ///
+    /// As [`set`](Self::set) where the path steps into a value of another
+    /// kind, and [`Kind::Mismatch`] where it names a value that is no array,
+    /// or an array of tables and `value` is no table.
+    pub fn push<S: AsRef<str>>(&mut self, path: &[S], value: &Value) -> Result<(), Error> {
+        let mut steps = steps(path);
+        if let Walk::Missing { .. } = self.document.walk(&steps) {
+            return self.put(&steps, &Value::List(vec![value.clone()]));
+        }
+        let node = self.found(&steps)?;
+        let items = match self.document.nodes.get(node).map(|held| &held.shape) {
+            Some(Shape::Array(items) | Shape::Tables(items)) => items.len(),
+            _ => 0,
+        };
+        let index = items.to_string();
+        steps.push(&index);
+        self.unique(&steps, value)?;
+        let text = match (self.document.nodes.get(node).map(|held| &held.shape), value) {
+            (Some(Shape::Tables(_)), Value::Table(_)) => {
+                let at = self.document.region_end(node);
+                let mut keys = self.document.header_path(node);
+                self.sections_added(at, &mut keys, &Value::List(vec![value.clone()]))
+            }
+            (Some(Shape::Array(_)), _) => self.item_added(node, &value.written(false)),
+            _ => return Err(self.refusal(Kind::Mismatch, node, &steps)),
+        };
+        self.made(&text)
+    }
+
+    /// The text with the item `written` after the last item of the array
+    /// `array`, as [`push`](Self::push) says.
+    fn item_added(&self, array: usize, written: &str) -> String {
+        let Some(held) = self.document.nodes.get(array) else {
+            return self.text.clone();
+        };
+        let Some(last) = held.members.last() else {
+            // An array is `[` and `]` at least, so what is between them is
+            // within its value.
+            let within = held.value.start.saturating_add(1)..held.value.end.saturating_sub(1);
+            let blank = self
+                .slice(within.clone())
+                .bytes()
+                .all(|byte| matches!(byte, b' ' | b'\t'));
+            let at = if blank {
+                within
+            } else {
+                within.start..within.start
+            };
+            return self.spliced(at, written);
+        };
+        if !self.slice(held.value.start..last.start).contains('\n') {
+            return self.spliced(last.end..last.end, &format!(", {written}"));
+        }
+        let start = self
+            .slice(..last.start)
+            .rfind('\n')
+            .map_or(0, |end| end.saturating_add(1));
+        let from = self.slice(start..);
+        let width = from
+            .len()
+            .saturating_sub(from.trim_start_matches([' ', '\t']).len());
+        let indent = self.slice(start..start.saturating_add(width));
+        let end = line_end(&self.text);
+        // Where the last item's line holds nothing after it but a `,` and a
+        // comment, the new item is a line of its own after that line, and
+        // the comment stays with the item it is about. A `,` after the last
+        // item follows the new one, as the author ends the array's items.
+        let after = self.slice(last.end..);
+        let rest = after.split('\n').next().unwrap_or_default();
+        let rest = rest.strip_suffix('\r').unwrap_or(rest);
+        let spaced = rest.trim_start_matches([' ', '\t']);
+        let (comma, tail) = match spaced.strip_prefix(',') {
+            Some(tail) => (true, tail.trim_start_matches([' ', '\t'])),
+            None => (false, spaced),
+        };
+        if after.contains('\n') && (tail.is_empty() || tail.starts_with('#')) {
+            let line = last.end.saturating_add(rest.len());
+            let next = self.slice(line..).find('\n').map_or(self.text.len(), |at| {
+                line.saturating_add(at).saturating_add(1)
+            });
+            let ended = if comma { "," } else { "" };
+            let parted = if comma { "" } else { "," };
+            return format!(
+                "{}{parted}{}{indent}{written}{ended}{end}{}",
+                self.slice(..last.end),
+                self.slice(last.end..next),
+                self.slice(next..)
+            );
+        }
+        self.spliced(last.end..last.end, &format!(",{end}{indent}{written}"))
+    }
+
     /// The node `steps` names, or why it names none.
     fn found(&self, steps: &[&str]) -> Result<usize, Error> {
         let (kind, node) = match self.document.walk(steps) {
@@ -433,27 +606,61 @@ impl Toml {
     }
 
     /// Writes `value` at the node `node`, which `steps` names: over its
-    /// value, or in place of a table, which is taken out and the key added
-    /// again. An item of an array of tables can be nothing but a table.
+    /// value, into a table where it is a table, or in place of a table,
+    /// which is taken out and the key added again. An item of an array of
+    /// tables can be nothing but a table.
     fn written(&mut self, node: usize, steps: &[&str], value: &Value) -> Result<(), Error> {
+        if self.document.value_of(&self.text, node).as_ref() == Some(value) {
+            return Ok(());
+        }
         let held = self
             .document
             .nodes
             .get(node)
             .ok_or_else(|| self.refusal(Kind::NoPath, node, steps))?;
-        match &held.shape {
-            Shape::Table(table) if table.how == How::Item => {
+        match (&held.shape, value) {
+            (Shape::Table(table), Value::Table(entries)) if table.how != How::Inline => {
+                self.refilled(steps, entries)
+            }
+            (Shape::Table(table), _) if table.how == How::Item => {
                 Err(self.refusal(Kind::Mismatch, node, steps))
             }
-            Shape::Table(table) if table.how != How::Inline => self.replaced(node, steps, value),
-            Shape::Tables(_) => self.replaced(node, steps, value),
-            _ if self.document.value_of(&self.text, node).as_ref() == Some(value) => Ok(()),
-            shape => {
+            (Shape::Table(table), _) if table.how != How::Inline => {
+                self.replaced(node, steps, value)
+            }
+            (Shape::Tables(_), _) => self.replaced(node, steps, value),
+            (shape, _) => {
                 let literal = matches!(shape, Shape::Scalar(Scalar::Literal));
                 let text = self.spliced(held.value.clone(), &value.written(literal));
                 self.made(&text)
             }
         }
+    }
+
+    /// Clears the table `steps` names and inserts each of `entries` into
+    /// it in their order, or leaves the file as it was where any of it is
+    /// refused.
+    fn refilled(&mut self, steps: &[&str], entries: &[(String, Value)]) -> Result<(), Error> {
+        let mut filled = self.clone();
+        filled.clear(steps)?;
+        for (key, value) in entries {
+            filled.insert(steps, key, value)?;
+        }
+        *self = filled;
+        Ok(())
+    }
+
+    /// Refuses `value`, to be written at `steps`, where a table of it holds
+    /// a key twice, as [`set`](Self::set) says.
+    fn unique(&self, steps: &[&str], value: &Value) -> Result<(), Error> {
+        let Some(within) = value.repeated() else {
+            return Ok(());
+        };
+        let (Walk::Found(node) | Walk::Missing { table: node, .. } | Walk::Blocked { node, .. }) =
+            self.document.walk(steps);
+        let mut named = steps.to_vec();
+        named.extend(within.iter().map(String::as_str));
+        Err(self.refusal(Kind::Toml(Reason::DuplicateKey), node, &named))
     }
 
     /// Takes out the table `node`, which `steps` names, and adds its key
@@ -469,7 +676,7 @@ impl Toml {
 
     /// Takes out the node `node`, as [`remove`](Self::remove) says.
     fn cut(&mut self, node: usize) -> Result<(), Error> {
-        let text = taken(&self.text, self.document.removal(node));
+        let text = taken(&self.text, self.document.removal(&[node]));
         // What is left is shorter and has fewer lines, so it reads within
         // the limits the file was read within.
         self.made(&text)
@@ -489,7 +696,8 @@ impl Toml {
     }
 
     /// The text with the keys `rest` set to `value` within the table
-    /// `table`, which holds none of the first.
+    /// `table`, which holds none of the first: a table or an array of
+    /// tables as sections of its own where a header can open it.
     fn added(&self, table: usize, rest: &[&str], value: &Value) -> Option<String> {
         let held = self.document.table(table)?;
         let written = value.written(false);
@@ -507,6 +715,14 @@ impl Toml {
                 } else {
                     self.line_added(table, &dotted(&keys), &written)
                 }
+            }
+            // Every other table is one a header can open, and so can one
+            // within it.
+            _ if value.sectioned() => {
+                let at = self.header_at(table);
+                let mut keys = self.document.header_path(table);
+                keys.extend(rest.iter().map(|step| (*step).to_owned()));
+                Some(self.sections_added(at, &mut keys, value))
             }
             How::Root | How::Header | How::Item if rest.len() == 1 => {
                 self.line_added(table, &dotted(rest), &written)
@@ -542,23 +758,46 @@ impl Toml {
         let (key, within) = rest.split_last()?;
         let mut keys = self.document.header_path(table);
         keys.extend(within.iter().map(|step| (*step).to_owned()));
-        let at = if table == 0 {
+        let end = line_end(&self.text);
+        let header = dotted(&keys);
+        let key = dotted(&[*key]);
+        Some(self.headed(
+            self.header_at(table),
+            &format!("[{header}]{end}{key} = {written}{end}"),
+        ))
+    }
+
+    /// Where a header written for a table within `table` goes: at the end
+    /// of the file for one within the file's own table, and otherwise
+    /// after the last of the run of sections `table` and the tables within
+    /// it have.
+    fn header_at(&self, table: usize) -> usize {
+        if table == 0 {
             self.text.len()
         } else {
             self.document.region_end(table)
-        };
+        }
+    }
+
+    /// The text with `value` written at byte `at` as the sections of the
+    /// key path `keys`, as [`Value::sections`] writes them.
+    fn sections_added(&self, at: usize, keys: &mut Vec<String>, value: &Value) -> String {
+        let mut written = String::new();
+        value.sections(keys, line_end(&self.text), &mut written);
+        self.headed(at, &written)
+    }
+
+    /// The text with `sections`, which start with a header, at byte `at`:
+    /// after a blank line, and after a line end where the line before has
+    /// none.
+    fn headed(&self, at: usize, sections: &str) -> String {
         let end = line_end(&self.text);
         let ended = self.ended(at);
         let before = self.slice(..at);
         let blank =
             at <= self.document.start || before.ends_with("\n\n") || before.ends_with("\n\r\n");
         let gap = if blank { "" } else { end };
-        let header = dotted(&keys);
-        let key = dotted(&[*key]);
-        Some(self.spliced(
-            at..at,
-            &format!("{ended}{gap}[{header}]{end}{key} = {written}{end}"),
-        ))
+        self.spliced(at..at, &format!("{ended}{gap}{sections}"))
     }
 
     /// The text with the entry `key = written` in the inline table

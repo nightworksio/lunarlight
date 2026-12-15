@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 
-use super::{Document, Node, Shape, Table, Walk, scalar};
+use super::{Document, MOST_DEPTH, Node, Shape, Table, Walk, scalar};
 use crate::toml::Value;
 
 impl Document {
@@ -69,21 +69,46 @@ impl Document {
     }
 
     /// The value the node `index` of `text` holds, where it is one this
-    /// crate reads: a string, a boolean, an integer within 64 bits, or an
-    /// array of them.
+    /// crate reads: a string, a boolean, an integer within 64 bits, an
+    /// array of them, or a table of them, its keys in the order the file
+    /// names them; an array of tables is a list of its items. Nothing where
+    /// it holds a value of another type anywhere within it, or where its
+    /// tables and arrays nest more than [`MOST_DEPTH`] deep: a value is
+    /// held, and dropped, as deep as it nests, and a header may name a
+    /// table as many keys deep as the file has bytes.
     pub(in crate::toml) fn value_of(&self, text: &str, index: usize) -> Option<Value> {
+        self.value_within(text, index, 0)
+    }
+
+    /// The value of the node `index`, as [`value_of`](Self::value_of)
+    /// reads it, within `depth` tables and arrays.
+    fn value_within(&self, text: &str, index: usize, depth: usize) -> Option<Value> {
         let node = self.node(index)?;
+        let deeper = depth.checked_add(1).filter(|&deeper| deeper <= MOST_DEPTH);
         match &node.shape {
             Shape::Scalar(kind) => {
                 let written = text.get(node.value.clone()).unwrap_or_default();
                 scalar(*kind, written)
             }
-            Shape::Array(items) => items
-                .iter()
-                .map(|&item| self.value_of(text, item))
-                .collect::<Option<Vec<Value>>>()
-                .map(Value::List),
-            Shape::Table(_) | Shape::Tables(_) => None,
+            Shape::Array(items) | Shape::Tables(items) => {
+                let deeper = deeper?;
+                items
+                    .iter()
+                    .map(|&item| self.value_within(text, item, deeper))
+                    .collect::<Option<Vec<Value>>>()
+                    .map(Value::List)
+            }
+            Shape::Table(_) => {
+                let deeper = deeper?;
+                self.members(index)
+                    .into_iter()
+                    .map(|member| {
+                        let key = self.node(member)?.key.clone();
+                        Some((key, self.value_within(text, member, deeper)?))
+                    })
+                    .collect::<Option<Vec<(String, Value)>>>()
+                    .map(Value::Table)
+            }
         }
     }
 
@@ -188,16 +213,20 @@ impl Document {
             .map(|(index, _)| (self.path_of(index), self.value_of(text, index)))
     }
 
-    /// The bytes taking out the node `index` takes out: a setting's lines,
+    /// The bytes taking out the nodes `indices` takes out: a setting's lines,
     /// a member of an array or an inline table with what parts it from the
     /// next, or from the one before where it is the last, and a table's
     /// section with every line and section of what it holds. In order, and
     /// none touching another.
-    pub(in crate::toml) fn removal(&self, index: usize) -> Vec<Range<usize>> {
+    ///
+    /// The nodes `indices` are taken out together, so that the members of
+    /// one array or inline table taken all at once leave its brackets with
+    /// what was between them gone.
+    pub(in crate::toml) fn removal(&self, indices: &[usize]) -> Vec<Range<usize>> {
         let mut ranges = Vec::new();
         let mut members: BTreeMap<usize, BTreeSet<usize>> = BTreeMap::new();
-        let mut stack: Vec<&Node> = self.node(index).into_iter().collect();
         let held = |at: &usize| self.node(*at);
+        let mut stack: Vec<&Node> = indices.iter().filter_map(held).collect();
         while let Some(node) = stack.pop() {
             if let Some(line) = &node.line {
                 ranges.push(line.clone());

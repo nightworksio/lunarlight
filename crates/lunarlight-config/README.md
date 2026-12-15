@@ -23,13 +23,16 @@ the same bytes.
   Qt writes it.
 - `Toml` reads a TOML file's structure as a TOML reader does, a table
   or a key defined twice refused among it, each value a `toml::Value`
-  of the types every language reads alike.
+  of the types every language reads alike, a whole table among them,
+  which is written as a section of its own where a header can open it.
 
 Each of the three is edited with the edits of `lunarlight-json`'s
 session, which mean what they mean there: `set` a value the file has,
 `put` one with what is missing on the way added, `insert` a key the
-file or its table lacks, `remove` and `rename`, and for a TOML table
-`insert_at` an index among its members. A key that is missing is
+file or its table lacks, `remove` and `rename`; and in TOML,
+`insert_at` an index among a table's members, `push` an item onto an
+array or an array of tables, `[[…]]`, and `clear` a table so that it
+is filled again in its place. A key that is missing is
 refused as `Kind::NoPath`, a step into a value of another kind as
 `Kind::Mismatch`, and a key added that is there as
 `Kind::KeyExists`. Every other byte stays as it was.

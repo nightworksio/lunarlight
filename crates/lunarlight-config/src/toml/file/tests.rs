@@ -5,6 +5,7 @@ use super::*;
 
 mod reader;
 mod removal;
+mod tables;
 
 fn read(text: &str) -> Toml {
     Toml::read(text, Limits::new()).unwrap_or_else(|error| panic!("{text:?}: {error:?}"))
@@ -23,6 +24,12 @@ fn held(value: &Value) -> Read {
         Value::Integer(number) => Read::Integer(*number),
         Value::Bool(flag) => Read::Boolean(*flag),
         Value::List(items) => Read::Array(items.iter().map(held).collect()),
+        Value::Table(entries) => Read::Table(
+            entries
+                .iter()
+                .map(|(key, value)| (key.clone(), held(value)))
+                .collect(),
+        ),
     }
 }
 
@@ -130,13 +137,26 @@ fn a_file_reads_as_the_text_it_is_and_each_value_as_it_says() {
     assert_eq!(get(&["t", "inline", "b", "c"]), Some(text_of("x")));
     assert_eq!(get(&["aot", "1", "k"]), Some(Value::Integer(2)));
     assert_eq!(get(&["aot", "0", "k"]), Some(Value::Integer(1000)));
-    // A table, and what names nothing, hold no value.
+    // A table is its keys, and an array of tables a list of its tables.
+    let inline = Value::Table(vec![
+        ("a".to_owned(), Value::Integer(-1)),
+        (
+            "b".to_owned(),
+            Value::Table(vec![("c".to_owned(), text_of("x"))]),
+        ),
+    ]);
+    assert_eq!(
+        get(&["t"]),
+        Some(Value::Table(vec![("inline".to_owned(), inline.clone())]))
+    );
+    assert_eq!(get(&["t", "inline"]), Some(inline));
+    let item = |k| Value::Table(vec![("k".to_owned(), Value::Integer(k))]);
+    assert_eq!(get(&["aot"]), Some(Value::List(vec![item(1000), item(2)])));
+    assert_eq!(get(&["aot", "0"]), Some(item(1000)));
+    // The file's own table holds a float, and what names nothing holds no
+    // value.
     for nothing in [
-        &["t"][..],
-        &["t", "inline"],
-        &["aot"],
-        &["aot", "0"],
-        &["aot", "2", "k"],
+        &["aot", "2", "k"][..],
         &["aot", "01", "k"],
         &["aot", "x"],
         &["name", "a"],
