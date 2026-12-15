@@ -104,13 +104,13 @@ fn a_statement_is_given_as_many_values_as_it_has_parameters() {
     assert_eq!(error.failed(), FailedKind::Refused);
     assert_eq!(
         error.reason(),
-        "statement 2: it has 2 parameters and was given 1 values"
+        "statement 2: it has 2 parameters and was given 1 value"
     );
     let long = [Statement::query("SELECT 1", vec![Value::Null])];
     let error = checked(&long).unwrap_err();
     assert_eq!(
         error.reason(),
-        "statement 1: it has 0 parameters and was given 1 values"
+        "statement 1: it has 0 parameters and was given 1 value"
     );
     // A statement that ends the transaction is refused, whatever it counts.
     let ends = [
@@ -130,7 +130,11 @@ fn a_statement_is_given_as_many_values_as_it_has_parameters() {
     assert_eq!(bound(3, 3), Ok(()));
     assert_eq!(
         bound(1, 0).map_err(|error| error.reason().to_owned()),
-        Err("it has 1 parameters and was given 0 values".to_owned())
+        Err("it has 1 parameter and was given 0 values".to_owned())
+    );
+    assert_eq!(
+        bound(2, 3).map_err(|error| error.reason().to_owned()),
+        Err("it has 2 parameters and was given 3 values".to_owned())
     );
 }
 

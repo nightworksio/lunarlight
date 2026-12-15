@@ -104,6 +104,10 @@ impl fmt::Display for MigrateError {
                 f,
                 "migration {number} is \"{name}\" here, and \"{ran}\" ran in its place"
             ),
+            Self::Newer { ran: 1, known } => write!(
+                f,
+                "1 migration ran and this program knows {known}; run the newer program"
+            ),
             Self::Newer { ran, known } => write!(
                 f,
                 "{ran} migrations ran and this program knows {known}; run the newer program"

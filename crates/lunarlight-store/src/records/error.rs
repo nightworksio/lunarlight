@@ -92,6 +92,9 @@ impl fmt::Display for RecordError {
             Self::Unwritable(unfit) => {
                 write!(f, "the record cannot be written as bytes: {unfit}")
             }
+            Self::Contended { attempts } if attempts.get() == 1 => {
+                f.write_str("the record kept changing: its 1 try lost to another writer")
+            }
             Self::Contended { attempts } => write!(
                 f,
                 "the record kept changing: each of {attempts} tries, made one after the other without waiting, lost to another writer"
@@ -152,6 +155,13 @@ mod tests {
             "the record kept changing: each of 3 tries, made one after the other without waiting, lost to another writer"
         );
         assert!(contended.source().is_none());
+        let once = RecordError::Contended {
+            attempts: Attempts::new(1).unwrap(),
+        };
+        assert_eq!(
+            once.to_string(),
+            "the record kept changing: its 1 try lost to another writer"
+        );
     }
 
     #[test]

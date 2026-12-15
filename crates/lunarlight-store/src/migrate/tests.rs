@@ -305,6 +305,12 @@ fn each_error_has_a_kind_and_reads_as_a_sentence() {
             false,
         ),
         (
+            MigrateError::Newer { ran: 1, known: 0 },
+            "newer",
+            "1 migration ran and this program knows 0; run the newer program",
+            false,
+        ),
+        (
             MigrateError::Failed {
                 number: 2,
                 name: name(),

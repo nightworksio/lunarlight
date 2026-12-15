@@ -156,7 +156,15 @@ pub fn bound(parameters: usize, given: usize) -> Result<(), StoreError> {
     if parameters == given {
         return Ok(());
     }
-    let why = format!("it has {parameters} parameters and was given {given} values");
+    let why = format!(
+        "it has {parameters} {} and was given {given} {}",
+        if parameters == 1 {
+            "parameter"
+        } else {
+            "parameters"
+        },
+        if given == 1 { "value" } else { "values" }
+    );
     Err(StoreError::refused(why))
 }
 
