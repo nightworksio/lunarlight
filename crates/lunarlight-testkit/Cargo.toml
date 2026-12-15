@@ -33,6 +33,7 @@ default = [
     "store",
     "store-spin",
     "tables",
+    "trace",
     "vectors",
     "webhook",
 ]
@@ -78,6 +79,9 @@ store = ["dep:lunarlight-secret", "dep:lunarlight-store"]
 store-spin = ["dep:lunarlight-store-spin", "rand", "store"]
 # The file of a crate's constants is JSON.
 tables = ["dep:serde_json"]
+# A redactor of a trace's attributes, taking a credential out as the rules
+# that ship do.
+trace = ["dep:lunarlight-secret", "dep:lunarlight-trace", "dep:serde_json"]
 # What was seen is remembered for a while, so it needs a clock.
 webhook = ["clock", "dep:lunarlight-webhook"]
 
@@ -105,6 +109,7 @@ lunarlight-secret = { workspace = true, optional = true }
 lunarlight-socket = { workspace = true, optional = true }
 lunarlight-store = { workspace = true, optional = true }
 lunarlight-store-spin = { workspace = true, optional = true }
+lunarlight-trace = { workspace = true, optional = true }
 lunarlight-webhook = { workspace = true, optional = true }
 serde = { workspace = true, features = ["derive", "std"], optional = true }
 serde_json = { workspace = true, optional = true }

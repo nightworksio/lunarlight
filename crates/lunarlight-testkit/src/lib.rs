@@ -18,6 +18,8 @@
 //!   and keep what they were handed. [`FakeCrypto`] signs, verifies, seals
 //!   and agrees keys with no cryptography in it, for the test of what
 //!   stands around a signature, a sealed value or a push message.
+//!   [`FakeScrub`] takes a credential out of a trace's attributes as the
+//!   rules a redactor ships with do.
 //!   [`ScriptedHttp`] and
 //!   [`ScriptedSql`] stand in for what cannot be done there: each is told what it
 //!   will be asked and what to answer, and its `finish` says where the two
@@ -166,6 +168,8 @@ pub mod schedule;
 mod scratch;
 #[cfg(any(feature = "http", feature = "store"))]
 mod script;
+#[cfg(feature = "trace")]
+mod scrub;
 #[cfg(feature = "secret")]
 mod secrets;
 #[cfg(feature = "webhook")]
@@ -220,6 +224,8 @@ pub use round_trip::{RoundTrip, round_trip};
 pub use scratch::Scratch;
 #[cfg(any(feature = "http", feature = "store"))]
 pub use script::Strayed;
+#[cfg(feature = "trace")]
+pub use scrub::FakeScrub;
 #[cfg(feature = "secret")]
 pub use secrets::{FakeSecrets, escaping_secret, exposed, kept_secrets, long_secret};
 #[cfg(feature = "webhook")]
