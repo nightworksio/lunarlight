@@ -1,15 +1,16 @@
 // Which package answers each vector of `vectors/forge/`: this one, the core, or the package of one
 // family of calls, `forge-pulls`, `forge-ci`, `forge-contents`, `forge-admin` or `forge-graphql`,
-// each through the core's runner. A family names in its package's `test/family.ts` the calls it answers, the words
-// the names of its vectors hold, and whether it is done.
+// each through the core's runner. A family names in its package's `test/family.ts` the calls it
+// answers, the words the names of its vectors hold, and whether it is done.
 //
-// A case that makes no call, or one of the core's, is the core's. One whose call a family names is
-// that family's. One whose call nobody names is the family's whose words its name holds, the first
-// of them where it holds several families' words, and the core's where it holds none: the core then
-// refuses it, as no package names its call. A family that is done answers each case that is its
-// own, and fails on one whose call it does not name; one that is not done passes over such a case,
-// and so does every other package, until it names that call. So no case is answered twice, and
-// none is passed over by every package once each family is done.
+// A case of a kind a family answers whole is that family's. Else a case that makes no call, or one
+// of the core's, is the core's. One whose call a family names is that family's. One whose call
+// nobody names is the family's whose words its name holds, the first of them where it holds several
+// families' words, and the core's where it holds none: the core then refuses it, as no package
+// names its call. A family that is done answers each case that is its own, and fails on one whose
+// call it does not name; one that is not done passes over such a case, and so does every other
+// package, until it names that call. So no case is answered twice, and none is passed over by every
+// package once each family is done.
 
 import { admin } from '../../forge-admin/test/family.ts';
 import { ci } from '../../forge-ci/test/family.ts';
@@ -30,6 +31,8 @@ export interface Family {
     readonly calls: readonly string[];
     /** Whether it is done, and answers every case that is its own. */
     readonly done: boolean;
+    /** The kinds of case it answers whole, each by its first directory: cases that make no call. */
+    readonly kinds?: readonly string[];
 }
 
 /** Every family, in the order a case's name is held to their words. */
@@ -43,6 +46,12 @@ function callOf(vector: Vector): string | undefined {
 
 /** The family `vector` is the case of, or nothing where it is the core's. */
 function familyOf(vector: Vector): Family | undefined {
+    const whole = FAMILIES.find((family) =>
+        family.kinds?.some((kind) => vector.path.startsWith(`${kind}/`)),
+    );
+    if (whole !== undefined) {
+        return whole;
+    }
     const call = callOf(vector);
     if (call === undefined || CORE_CALLS.includes(call)) {
         return undefined;

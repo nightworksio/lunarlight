@@ -92,7 +92,14 @@ export function answerWith(...families: readonly Calls[]): Answer {
 /** What is answered for `input`, by what it does, with the calls `known` beside this file's. */
 function answerOf(input: Fields, known: Known): unknown {
     const read = fields(input, INPUTS);
-    switch (read['kind']) {
+    const kind = text(read['kind']);
+    for (const one of known) {
+        const answered = one.kinds?.[kind];
+        if (answered !== undefined) {
+            return answered(read);
+        }
+    }
+    switch (kind) {
         case 'repository':
             return { url: repository(read, 'path').url() };
         case 'request':
@@ -116,7 +123,7 @@ function answerOf(input: Fields, known: Known): unknown {
         case 'app/flow':
             return flowed(read, known);
         default:
-            throw new TypeError(`no kind of case ${String(read['kind'])}`);
+            throw new TypeError(`no kind of case ${kind}`);
     }
 }
 
@@ -455,7 +462,7 @@ function writtenRequest(asked: HttpRequest): {
 }
 
 /** The headers `value` holds, each a pair of texts. */
-function headersOf(value: unknown): (readonly [string, string])[] {
+export function headersOf(value: unknown): (readonly [string, string])[] {
     return list(value).map((pair) => {
         const [name, held] = list(pair).map(text);
         return [name ?? '', held ?? ''] as const;
