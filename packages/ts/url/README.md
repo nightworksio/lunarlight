@@ -28,9 +28,10 @@ that is absent, a host that is empty and none, a path that is opaque.
 The platform says only that a text is no URL, so a `UrlError`'s `kind` is
 `invalid`, where the crate names why.
 
-The platform's `URL` reads a host of ASCII with a label that starts with
-`xn--` through UTS #46, as the URL Standard did before it read such a host
-by lowering its case alone, and refuses `https://xn--/` or `https://xn--a/`
-where the standard and the crate take them. The vectors that ask for such a
-host are passed over here, each by that reason, until the platform reads
-them as the standard does.
+Some releases of the platform's `URL`, Node 26's among them, read a host of
+ASCII with a label that starts with `xn--` through UTS #46, as the URL
+Standard did before it read such a host by lowering its case alone, and
+refuse `https://xn--/` or `https://xn--a/` where the standard and the crate
+take them. Others, Node 24's among them, take them. On a release that
+refuses them, the vectors that ask for such a host are passed over, each by
+that reason.

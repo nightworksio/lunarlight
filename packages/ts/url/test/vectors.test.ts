@@ -3,21 +3,31 @@ import { expect, test } from 'vitest';
 import { failures } from '../../tools/vectors.ts';
 import { answer } from './answer.ts';
 import { cases } from './cases.ts';
-import { ACE_HOST, aceHost, answerable, differs } from './skipped.ts';
+
+/** How many items of the vectors have an ASCII host with an `xn--` label. */
+const ACE_CASES = 990;
+import { ACE_HOST, aceCase, aceHost, differs, parted } from './skipped.ts';
 
 test('every vector of wpt/parse/, wpt/host/ and shown/ is answered', async () => {
     const all = cases();
     expect(all.length).toBeGreaterThanOrEqual(35);
-    const [kept, passed] = answerable(all);
-    // Each passed over is named by ACE_HOST: an ASCII host with an `xn--` label the platform refuses.
-    expect(passed).toBeLessThanOrEqual(776);
+    const [kept, ace, count] = parted(all, aceCase);
+    expect(count).toBe(ACE_CASES);
     expect(await failures(kept, answer)).toEqual([]);
+    // Of the items of ACE_HOST, each this release of the platform takes is answered as the
+    // standard answers it, and only those it refuses are passed over.
+    const [taken] = parted(ace, differs);
+    expect(await failures(taken, answer)).toEqual([]);
 });
 
 test(`a case is passed over only where ${ACE_HOST}`, () => {
-    // When the platform reads such a host as the standard does, nothing is passed over, and this
-    // test says the skip can go.
-    expect(URL.canParse('https://xn--/x')).toBe(false);
+    // Some releases of the platform read such a host as the standard does, and some refuse it: a
+    // case is passed over on those that refuse it alone.
+    const refused = !URL.canParse('https://xn--/x');
+    expect(differs('wpt/host', 'xn--', 'https://xn--/x')).toBe(refused);
+    expect(
+        differs('wpt/parse', { input: 'https://a.xn--/', base: null }, { hostname: 'a.xn--' }),
+    ).toBe(refused);
     expect(aceHost('a.XN--b') && aceHost('xn--') && !aceHost('a.b') && !aceHost('xn--é')).toBe(
         true,
     );
