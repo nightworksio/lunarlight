@@ -4,7 +4,7 @@
   "input": {
     "forge": "github",
     "call": {
-      "create_variable_with": {
+      "create_variable": {
         "name": "REGION",
         "value": "eu"
       }

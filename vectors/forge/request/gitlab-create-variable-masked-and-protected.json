@@ -4,7 +4,7 @@
   "input": {
     "forge": "gitlab",
     "call": {
-      "create_variable_with": {
+      "create_variable": {
         "name": "TOKEN",
         "value": "t",
         "masked": true,

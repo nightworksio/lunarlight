@@ -4,7 +4,7 @@
   "input": {
     "forge": "gitlab",
     "call": {
-      "update_variable_with": {
+      "update_variable": {
         "name": "TOKEN",
         "value": "u",
         "raw": true

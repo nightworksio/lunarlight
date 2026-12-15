@@ -4,7 +4,7 @@
   "input": {
     "forge": "github",
     "call": {
-      "update_variable_with": {
+      "update_variable": {
         "name": "A",
         "value": "b",
         "protected": true

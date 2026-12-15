@@ -4,7 +4,7 @@
   "input": {
     "forge": "forgejo",
     "call": {
-      "create_variable_with": {
+      "create_variable": {
         "name": "A",
         "value": "b",
         "masked": true
