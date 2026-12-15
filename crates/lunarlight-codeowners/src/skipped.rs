@@ -133,7 +133,11 @@ impl Reason {
 impl fmt::Display for Reason {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::TooLong { bytes: 1 } => f.write_str("it is 1 byte long, more than is read"),
             Self::TooLong { bytes } => write!(f, "it is {bytes} bytes long, more than is read"),
+            Self::TooManyOwners { owners: 1 } => {
+                f.write_str("it names 1 owner, more than are read")
+            }
             Self::TooManyOwners { owners } => {
                 write!(f, "it names {owners} owners, more than are read")
             }
@@ -160,6 +164,7 @@ impl fmt::Display for Reason {
                 "its pattern is no regular expression that is read: {}",
                 why.escape_debug()
             ),
+            Self::Compiled { most: 1 } => f.write_str("its pattern compiles to more than 1 byte"),
             Self::Compiled { most } => {
                 write!(f, "its pattern compiles to more than {most} bytes")
             }

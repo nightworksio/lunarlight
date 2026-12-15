@@ -57,26 +57,41 @@ impl Error {
     }
 }
 
+/// Each count with the words that agree with it: `1 byte`, `2 bytes`, and
+/// `at most 1 is read`.
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
+        let are = |most: usize| if most == 1 { "is" } else { "are" };
+        let unit = |count: usize| if count == 1 { "byte" } else { "bytes" };
+        match *self {
             Self::TooLong { bytes, most } => write!(
                 f,
-                "the file is {bytes} bytes long, and at most {most} are read"
+                "the file is {bytes} {} long, and at most {most} {} read",
+                unit(bytes),
+                are(most)
             ),
-            Self::TooManyLines { lines, most } => {
-                write!(f, "the file has {lines} lines, and at most {most} are read")
-            }
+            Self::TooManyLines { lines, most } => write!(
+                f,
+                "the file has {lines} {}, and at most {most} {} read",
+                if lines == 1 { "line" } else { "lines" },
+                are(most)
+            ),
             Self::Compiled { most } => write!(
                 f,
-                "the file's expressions compile to more than {most} bytes together"
+                "the file's expressions compile to more than {most} {} together",
+                unit(most)
             ),
             Self::PathTooLong { bytes, most } => write!(
                 f,
-                "the path is {bytes} bytes long, and at most {most} are read"
+                "the path is {bytes} {} long, and at most {most} {} read",
+                unit(bytes),
+                are(most)
             ),
         }
     }
 }
 
 impl std::error::Error for Error {}
+
+#[cfg(test)]
+mod tests;

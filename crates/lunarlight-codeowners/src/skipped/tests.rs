@@ -13,6 +13,18 @@ fn every_reason_says_why_in_a_sentence_and_quotes_no_pattern() {
             "it names 3 owners, more than are read",
         ),
         (
+            Reason::TooLong { bytes: 1 },
+            "it is 1 byte long, more than is read",
+        ),
+        (
+            Reason::TooManyOwners { owners: 1 },
+            "it names 1 owner, more than are read",
+        ),
+        (
+            Reason::Compiled { most: 1 },
+            "its pattern compiles to more than 1 byte",
+        ),
+        (
             Reason::Negated,
             "GitHub does not read a pattern starting with `!`",
         ),
