@@ -17,7 +17,9 @@
 //!   a key written twice, is refused as [`Kind::Yaml`].
 //! - [`chat`] writes Markdown in the markup a chat target reads, as the
 //!   caller's [`chat::Profile`] describes it, and cuts it into messages
-//!   that each fit the target.
+//!   that each fit the target. A profile may cut a piece no message holds
+//!   as a last resort, and the `_or_literal` forms never fail: Markdown
+//!   they refuse is written as its text, saying why.
 //! - With the `html` feature, which is off by default, `html` reads HTML
 //!   from anyone into Markdown or plain text.
 //! - [`escaped`] writes a text as Markdown that shows it as it is, for a

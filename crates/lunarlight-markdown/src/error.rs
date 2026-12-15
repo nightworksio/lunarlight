@@ -72,7 +72,8 @@ pub enum Kind {
     /// A piece of a text that is never cut is longer than one part of it
     /// may be: a grapheme, a link, or a code block's fences with one
     /// grapheme between them. Cutting it would split a character or a
-    /// link, or put a part past its limit, so the text is refused instead.
+    /// link, or put a part past its limit, so the text is refused instead,
+    /// unless the profile cuts as a last resort.
     TooNarrow {
         /// The most one part may be, as the profile measures it, or nothing
         /// where the caller's own test said what fits.
