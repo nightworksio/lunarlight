@@ -241,13 +241,19 @@ impl<H: Http, R: Random> BranchKv<H, R> {
     /// another store did not make it first: one refused as a conflict, as
     /// GitHub refuses a branch that is there and GitLab and Forgejo a file
     /// made where one is, is taken as made where the branch is read there.
+    /// So is one GitLab or Forgejo cannot make, as the repository holds a
+    /// commit: another store's first commit, made between this one's read
+    /// of the branch and of the repository, makes the repository hold one,
+    /// and the branch with it.
     ///
     /// # Errors
     ///
-    /// Where the forge refuses it otherwise, or does not answer; and where
-    /// it is refused as a conflict and the branch is not read there, which
-    /// is unavailable, as GitHub may answer a read of a branch just made
-    /// as though it were not there.
+    /// Where the forge refuses it otherwise, or does not answer; where it
+    /// is refused as a conflict and the branch is not read there, which is
+    /// unavailable, as GitHub may answer a read of a branch just made as
+    /// though it were not there; and where the forge cannot make it and the
+    /// branch is not read there either, which is refused, as GitLab and
+    /// Forgejo answer a read of a branch just made with it.
     async fn made(&self, change: &Change) -> Result<(), StoreError> {
         let flow = self
             .repository
@@ -262,6 +268,13 @@ impl<H: Http, R: Random> BranchKv<H, R> {
                     Err(StoreError::unavailable(format_args!(
                         "another made the store's branch, which is not read there yet: {error}"
                     )))
+                }
+            }
+            Err(error) if matches!(error.reason(), Kind::Unsupported) => {
+                if self.branched().await? {
+                    Ok(())
+                } else {
+                    Err(failed(error))
                 }
             }
             Err(error) => Err(failed(error)),

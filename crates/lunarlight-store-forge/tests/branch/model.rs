@@ -102,6 +102,10 @@ struct State {
     vanishing_before_write: Option<String>,
     /// The status the next write is refused with.
     failing_write: Option<u16>,
+    /// The files of another store's first commit, which makes the branch
+    /// in the repository that holds none once the repository is next read
+    /// and before it is answered.
+    first_on_read: Option<Changes>,
     /// The files another write changes on GitLab once the next commit's
     /// `last_commit_id`s are checked and before it is made.
     landing: Option<Changes>,
@@ -194,6 +198,14 @@ impl Model {
     /// Refuses the next write with `status`.
     pub fn failing_write(&self, status: u16) {
         self.state().failing_write = Some(status);
+    }
+
+    /// Makes the branch with another store's first commit of `files` once
+    /// the repository is next read, before it is answered, as GitLab and
+    /// Forgejo make it where another's commit lands between a store's read
+    /// of the branch and of the repository.
+    pub fn first_on_read(&self, files: Changes) {
+        self.state().first_on_read = Some(files);
     }
 
     /// Changes `files` on GitLab, each to what it holds or away where it
@@ -389,8 +401,14 @@ impl State {
         )
     }
 
-    /// The repository, as `forge` describes it: whether it holds no commit.
-    fn repository(&self, forge: Forge) -> Response {
+    /// The repository, as `forge` describes it: whether it holds no commit,
+    /// after the first commit another store makes as it is read, where one
+    /// is to be made.
+    fn repository(&mut self, forge: Forge) -> Response {
+        if let Some(files) = self.first_on_read.take() {
+            self.messages.push("Start another store".to_owned());
+            self.commit_files(files);
+        }
         let empty = if forge == Forge::GitLab {
             "empty_repo"
         } else {

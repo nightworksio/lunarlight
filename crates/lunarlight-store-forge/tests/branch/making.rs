@@ -131,6 +131,31 @@ async fn a_branch_another_made_that_is_not_read_yet_is_unavailable() {
 }
 
 #[tokio::test]
+async fn a_branch_another_made_while_the_repository_was_read_is_written_on() {
+    // On GitLab and Forgejo, another store's first commit lands between this
+    // store's read of the branch and of the repository, which then holds a
+    // commit, and the branch with it.
+    for forge in [Forge::GitLab, Forge::Forgejo] {
+        let repository = repository(forge, 100);
+        let model = Model::new(&repository).empty();
+        let kv = store(&model, repository, 7);
+        model.first_on_read(vec![(
+            "README.md".to_owned(),
+            Some(b"Another's.\n".to_vec()),
+        )]);
+        let made = kv.set_if(&at("a"), b"1".to_vec(), None).await.unwrap();
+        assert!(made.is_some(), "{forge:?}");
+        assert_eq!(kv.get(&at("a")).await.unwrap().unwrap().value, b"1");
+        assert_eq!(
+            model.messages(),
+            ["Start another store", "Write the stored values"],
+            "{forge:?}"
+        );
+        assert_eq!(model.strays(), Vec::<String>::new(), "{forge:?}");
+    }
+}
+
+#[tokio::test]
 async fn a_branch_the_forge_does_not_make_there_is_refused() {
     // GitLab and Forgejo make no branch with no history where a commit is,
     // and GitHub none where none is.
