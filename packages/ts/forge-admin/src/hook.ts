@@ -6,6 +6,7 @@
 // events by their own names; GitLab writes a flag for each kind of event, which is read as the
 // name of each flag that is on.
 
+import { utf8 } from '@nightworksio/lunarlight-bytes';
 import {
     Create,
     type Forge,
@@ -30,7 +31,7 @@ import {
     root,
     texts,
 } from '@nightworksio/lunarlight-forge/family/read';
-import { Secret } from '@nightworksio/lunarlight-secret';
+import { Secret, inspectedAs } from '@nightworksio/lunarlight-secret';
 
 /** A node of an answer's JSON, as the core's readers read it. */
 type Node = ReturnType<typeof root>;
@@ -272,7 +273,9 @@ function githubOnly(event: HookEvent): readonly string[] {
 
 /**
  * A webhook to make: where it delivers, the secret each delivery is signed with, and the events it
- * is sent. Nothing prints its secret.
+ * is sent. Its JSON and what Node's inspector prints show where it delivers by its length alone, as
+ * the URL may be a chat's credential, and its secret's redaction; its secret is exposed only in the
+ * body a forge is sent, itself a `Secret`.
  */
 export class NewHook {
     readonly #url: string;
@@ -336,7 +339,25 @@ export class NewHook {
         const kind = forge === 'forgejo' ? { type: FORGEJO_KIND } : { name: 'web' };
         return { ...kind, active: true, events: sent, config };
     }
+
+    /**
+     * Where it delivers by its length alone, its secret's redaction and its events: its JSON, and
+     * what Node's inspector prints.
+     */
+    toJSON(): {
+        readonly url: string;
+        readonly secret: string;
+        readonly events: readonly HookEvent[];
+    } {
+        return {
+            url: `${String(utf8(this.#url).length)} bytes`,
+            secret: this.#secret.redacted(),
+            events: this.#events,
+        };
+    }
 }
+
+inspectedAs(NewHook, 'NewHook', (one) => one.toJSON());
 
 /** A hook, as GitHub and Forgejo write one. */
 function hubHook(found: Members): Hook {

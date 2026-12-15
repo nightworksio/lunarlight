@@ -1,3 +1,5 @@
+import { inspect } from 'node:util';
+
 import { describe, expect, test } from 'vitest';
 
 import { Api, type Flow, ForgeError, run } from '../../forge/src/index.ts';
@@ -63,6 +65,9 @@ describe('a hook made', () => {
         ]);
         expect(JSON.stringify(made)).not.toContain('hush');
         expect(String(made.secret())).not.toContain('hush');
+        expect(made.toJSON()).toEqual({ url: '24 bytes', secret: '[REDACTED]', events: ['push'] });
+        expect(inspect(made, { depth: 9 })).toMatch(/^NewHook /);
+        expect(inspect(made, { depth: 9 })).not.toMatch(/hush|example/);
     });
 
     test("is sent as each forge's own events", () => {
