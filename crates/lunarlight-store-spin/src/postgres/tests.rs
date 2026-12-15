@@ -183,7 +183,7 @@ fn a_statement_given_too_few_or_too_many_values_is_refused_before_the_host_is_as
         assert!(
             error
                 .reason()
-                .starts_with("statement 2: it has 1 parameters")
+                .starts_with("statement 2: it has 1 parameter and")
         );
     }
     assert_eq!(sql.server.asked(), Vec::<String>::new());
