@@ -77,6 +77,36 @@ export function segment(name: string): string {
 }
 
 /**
+ * `name`, a branch to be made, where git names a branch so, as `git check-ref-format --branch`
+ * holds one: a forge refuses another, and GitHub refuses it as it refuses a branch that is there,
+ * so a caller that makes the branch where it is not there would take the refusal for another's
+ * having made it.
+ *
+ * @throws {ForgeError} `bad_name` where it is empty, `.` or `..`, or longer than
+ *   {@link MOST_NAME}; where it starts with `-`, is `@` or `HEAD`, or ends with `.`; where it holds
+ *   `..`, `@{`, a control character, a space or any of `~^:?*[\`; or where a name between its
+ *   `/`s is empty, starts with `.` or ends with `.lock`
+ */
+export function branchNamed(name: string): void {
+    segment(name);
+    const refused =
+        name.startsWith('-') ||
+        name === '@' ||
+        name === 'HEAD' ||
+        name.endsWith('.') ||
+        name.includes('..') ||
+        name.includes('@{') ||
+        /[ ~^:?*[\\]/u.test(name) ||
+        Array.from(name).some((char) => char < ' ' || char === '\u007f') ||
+        name
+            .split('/')
+            .some((part) => part === '' || part.startsWith('.') || part.endsWith('.lock'));
+    if (refused) {
+        throw new ForgeError('bad_name');
+    }
+}
+
+/**
  * `name`, a branch or a commit, as a value of a form's query: a space as `+`, and every byte but a
  * letter, a digit and `*-._` escaped.
  *

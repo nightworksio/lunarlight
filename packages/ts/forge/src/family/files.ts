@@ -8,13 +8,15 @@
  * `checkedChange` holds a change to what a forge takes, `whole` is the one request of a change a
  * forge takes whole, `blobRequest` makes a blob of a file through GitHub's Git data API, which a
  * tree names in the mode `PLAIN`, `shaOf` reads the sha of what GitHub made and `committed` the
- * commit a forge made, and `HEADS` is what a branch's reference starts with.
+ * commit a forge made, and `HEADS` is what a branch's reference starts with. `branchNamed` holds a
+ * branch to be made to the names git gives a branch.
  */
 
 export { utf8 } from '@nightworksio/lunarlight-bytes';
 export { percentForm } from '@nightworksio/lunarlight-http';
 
 export { HEADS } from '../branch.ts';
+export { branchNamed } from '../names.ts';
 export {
     GITHUB_RAW,
     HEAD,

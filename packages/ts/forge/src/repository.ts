@@ -38,7 +38,7 @@ import {
     variables,
 } from './variable.ts';
 import { vulnerabilities } from './vulnerabilities.ts';
-import { blank, escaped, marked, numbered, queried, segment } from './names.ts';
+import { blank, branchNamed, escaped, marked, numbered, queried, segment } from './names.ts';
 
 /** What a GitLab merge request's title of a draft starts with, which is how one is opened as a draft. */
 const GITLAB_DRAFT = 'Draft: ';
@@ -386,13 +386,14 @@ export class Repository {
      * A branch is made from a commit's full sha alone, as a branch or a tag named in its place
      * would be read as each forge reads it, which differs, and a short sha as GitHub reads none.
      *
-     * @throws {ForgeError} `bad_name` where `name` is empty, `.` or `..`, or longer than is read,
-     *   or `from` is not a full sha of 40 or 64 lower-case hexadecimal digits. The forge refuses a
+     * @throws {ForgeError} `bad_name` where `name` is no name git gives a branch, as
+     *   `git check-ref-format --branch` holds one, or is longer than is read, or `from` is not a
+     *   full sha of 40 or 64 lower-case hexadecimal digits. The forge refuses a
      *   branch that is there as `conflict`, and a commit that is not there as `missing` or
      *   `conflict`, as it tells them.
      */
     createBranch(name: string, from: string): Create<Branch> {
-        segment(name);
+        branchNamed(name);
         if (!fullSha(from)) {
             throw new ForgeError('bad_name');
         }

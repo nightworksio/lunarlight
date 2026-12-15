@@ -214,6 +214,45 @@ describe('files on a branch', () => {
         expect(Api.gitlab().repository('a/b').createBranch('b', SHA).start().body).toBe('{}');
     });
 
+    test('a branch is made with a name git gives a branch alone', () => {
+        const github = Api.github().repository('a/b');
+        for (const name of ['state', 'feature/x', 'a+b/c', 'v1.2', 'x@y', 'a-', 'a.lockx', 'Zoë']) {
+            expect(github.createBranch(name, SHA).start().body).toContain(`refs/heads/${name}`);
+        }
+        for (const name of [
+            'state.lock',
+            'a.lock/b',
+            'a..b',
+            'x~1',
+            'x^',
+            'a:b',
+            'a b',
+            'a?',
+            'a*',
+            'a[b',
+            'a\\b',
+            'a\tb',
+            'a\u007fb',
+            'a@{b',
+            '@',
+            'HEAD',
+            '-x',
+            'a.',
+            '.a',
+            'a/.b',
+            '/a',
+            'a/',
+            'a//b',
+        ]) {
+            expect(
+                kindOf(() => github.createBranch(name, SHA)),
+                name,
+            ).toBe('bad_name');
+        }
+        // A branch is read by any name, as one made elsewhere may be named so.
+        expect(github.branch('state.lock').start().url.expose()).toContain('state.lock');
+    });
+
     test('a write says what to do about it', () => {
         const { FORGE: code } = codes('https://acme.example/errors', {
             FORGE: { code: 'ACME-8', status: 502, title: 'Forge', docs: 'Look.' },
