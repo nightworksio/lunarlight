@@ -119,14 +119,15 @@ impl Kind {
         }
     }
 
-    /// What the limit counts, for a kind that is one.
-    const fn unit(self) -> &'static str {
+    /// What the limit counts, for a kind that is one, as one and as many,
+    /// so that a message says `1 level` and `2 levels`.
+    const fn units(self) -> [&'static str; 2] {
         match self {
-            Self::TooManyComponents { .. } => "components",
-            Self::TooManyProperties { .. } => "properties",
-            Self::TooManyParams { .. } => "values",
-            Self::TooDeep { .. } => "levels",
-            _ => "bytes",
+            Self::TooManyComponents { .. } => ["component", "components"],
+            Self::TooManyProperties { .. } => ["property", "properties"],
+            Self::TooManyParams { .. } => ["value", "values"],
+            Self::TooDeep { .. } => ["level", "levels"],
+            _ => ["byte", "bytes"],
         }
     }
 }
@@ -216,9 +217,10 @@ impl fmt::Display for Error {
             write!(f, "line {line}: ")?;
         }
         write!(f, "{}", self.kind)?;
-        match self.kind.most() {
-            Some(most) => write!(f, ", which is {most} {}", self.kind.unit()),
-            None => Ok(()),
+        match (self.kind.most(), self.kind.units()) {
+            (Some(1), [one, _]) => write!(f, ", which is 1 {one}"),
+            (Some(most), [_, many]) => write!(f, ", which is {most} {many}"),
+            (None, _) => Ok(()),
         }
     }
 }
@@ -264,14 +266,29 @@ mod tests {
     }
 
     #[test]
-    fn each_limit_is_counted_in_its_own_unit() {
+    fn each_limit_is_counted_in_its_own_unit_agreeing_with_it() {
         let counted = [
-            (Kind::TooLarge { most: 1 }, "1 bytes"),
-            (Kind::LineTooLong { most: 2 }, "2 bytes"),
-            (Kind::TooManyComponents { most: 3 }, "3 components"),
-            (Kind::TooManyProperties { most: 4 }, "4 properties"),
-            (Kind::TooManyParams { most: 5 }, "5 values"),
-            (Kind::TooDeep { most: 6 }, "6 levels"),
+            (Kind::TooLarge { most: 1 }, ", which is 1 byte"),
+            (Kind::TooLarge { most: 2 }, ", which is 2 bytes"),
+            (Kind::LineTooLong { most: 1 }, ", which is 1 byte"),
+            (Kind::LineTooLong { most: 2 }, ", which is 2 bytes"),
+            (
+                Kind::TooManyComponents { most: 1 },
+                ", which is 1 component",
+            ),
+            (
+                Kind::TooManyComponents { most: 3 },
+                ", which is 3 components",
+            ),
+            (Kind::TooManyProperties { most: 1 }, ", which is 1 property"),
+            (
+                Kind::TooManyProperties { most: 4 },
+                ", which is 4 properties",
+            ),
+            (Kind::TooManyParams { most: 1 }, ", which is 1 value"),
+            (Kind::TooManyParams { most: 5 }, ", which is 5 values"),
+            (Kind::TooDeep { most: 1 }, ", which is 1 level"),
+            (Kind::TooDeep { most: 6 }, ", which is 6 levels"),
         ];
         for (kind, unit) in counted {
             assert!(Error::whole(kind).to_string().ends_with(unit), "{kind}");
