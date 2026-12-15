@@ -43,6 +43,10 @@
 //! host that refuses it before a delivery comes. The keys are the
 //! framework's set as it publishes it, and the token is checked with those
 //! endorsed for `channel` alone; keys left out, or `null`, are none.
+//! [`bot_framework_endorsement`] names the keys of a set endorsed for a
+//! channel and those passed over, so a host tells a token signed by a key
+//! the framework does not publish from one signed by a key it publishes for
+//! other channels alone.
 
 use std::collections::BTreeMap;
 use std::time::Duration;
@@ -289,6 +293,29 @@ pub fn check_bot_framework(request: &str, secrets: &[&Secret]) -> Result<IdToken
     let clock = At(framed.now);
     let checked = cloud.verify(&verifier, &headers, &framed.app_id, &keys, &clock);
     at_once(checked, |refused| refusal(&refused)).map(IdToken)
+}
+
+/// The ids of the keys of the Bot Framework's key set `jwks`, as it
+/// publishes them, that are endorsed for `channel`, and of those it
+/// publishes for other channels alone, as JSON: `{ "endorsed",
+/// "passed_over" }`. `endorsed` names each key endorsed for the channel
+/// that was read, `null` for one that names none, and `passed_over` each
+/// other key's id once, none that an endorsed key names too: a token that
+/// names one, as [`screen_id_token`] reads its `key_id`, is `unknown_key`
+/// to [`check_bot_framework`], and is not the sign to fetch the set again.
+///
+/// # Errors
+///
+/// A [`Failure`] of kind `unusable_key` where the set is not one, as
+/// [`check_bot_framework`] refuses it.
+pub fn bot_framework_endorsement(jwks: &[u8], channel: &str) -> Result<String, Failure> {
+    let endorsement =
+        BotFramework::endorsement(jwks, channel).map_err(|refused| refusal(&refused))?;
+    let endorsed: Vec<Option<&str>> = endorsement.keys().iter().map(|key| key.id()).collect();
+    Ok(written(&json!({
+        "endorsed": endorsed,
+        "passed_over": endorsement.passed_over(),
+    })))
 }
 
 /// Whether the Bot Framework has a cloud named `name`, `public` or
@@ -596,7 +623,7 @@ mod profiles {
 mod bot_framework {
     use serde_json::{Value, json};
 
-    use super::{bot_framework_cloud, check_bot_framework};
+    use super::{bot_framework_cloud, bot_framework_endorsement, check_bot_framework};
     use crate::secret::Secret;
 
     /// The delivery of the vector `name` of `bot-framework/`, as the bridge
@@ -711,5 +738,36 @@ mod bot_framework {
             made.message,
             r#"no cloud of the Bot Framework is named "moon""#
         );
+    }
+
+    #[test]
+    fn the_keys_endorsed_for_a_channel_and_those_passed_over_are_named() {
+        let vector: Value = serde_json::from_str(include_str!(
+            "../../../../vectors/webhook/bot-framework/endorsement-names-the-keys-passed-over-once.json"
+        ))
+        .unwrap();
+        let given = &vector["input"]["endorsement"];
+        let set = given["jwks"].to_string();
+        let named =
+            bot_framework_endorsement(set.as_bytes(), given["channel"].as_str().unwrap()).unwrap();
+        let named: Value = serde_json::from_str(&named).unwrap();
+        assert_eq!(named, vector["expect"]["ok"]);
+        // The keys a delivery is checked with are those endorsed.
+        let mut request = accepted();
+        let jwks = accepted()["jwks"].to_string();
+        let endorsed = bot_framework_endorsement(jwks.as_bytes(), "msteams").unwrap();
+        assert_eq!(
+            endorsed,
+            r#"{"endorsed":["bf-teams"],"passed_over":["bf-web"]}"#
+        );
+        request["channel"] = json!("webchat");
+        assert_eq!(
+            check_bot_framework(&request.to_string(), &[])
+                .unwrap_err()
+                .kind,
+            "unknown_key"
+        );
+        let refused = bot_framework_endorsement(b"[]", "msteams").unwrap_err();
+        assert_eq!(refused.kind, "unusable_key");
     }
 }
