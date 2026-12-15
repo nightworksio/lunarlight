@@ -256,6 +256,46 @@ impl PrivateKey {
             .map(<[u8]>::to_vec)
     }
 
+    /// The public key the key carries beside its private value, as it is
+    /// written: an RSA key's modulus and public exponent, which PKCS#1
+    /// always writes; an elliptic curve key's point, where RFC 5915's
+    /// structure has it; and an Ed25519 key's public key, where RFC 5958's
+    /// version 1 carries it, tagged either way it may be. Nothing where the
+    /// key carries none.
+    ///
+    /// It is what the key says of itself, and is not held to the private
+    /// value here: an implementation that can work the public half out
+    /// without the private value leaving it, such as one whose key the host
+    /// keeps, reads it here, and checks a signature it makes against it.
+    #[must_use]
+    pub fn carried(&self) -> Option<PublicKey> {
+        match self.kind {
+            KeyKind::Rsa => {
+                let mut info = Reader::new(der::whole(self.der.expose(), SEQUENCE)?);
+                info.version()?;
+                info.element(SEQUENCE)?;
+                let key = info.element(OCTET_STRING)?;
+                let mut numbers = Reader::new(der::whole(key, SEQUENCE)?);
+                numbers.version()?;
+                PublicKey::rsa(numbers.unsigned()?, numbers.unsigned()?).ok()
+            }
+            KeyKind::Ec(curve) => PublicKey::ec(curve, &self.ec_point()?).ok(),
+            KeyKind::Ed25519 => {
+                let mut info = Reader::new(der::whole(self.der.expose(), SEQUENCE)?);
+                info.version()?;
+                info.element(SEQUENCE)?;
+                info.element(OCTET_STRING)?;
+                info.optional(CONTEXT_0);
+                let content = match info.optional(CONTEXT_1) {
+                    Some(wrapped) => der::whole(wrapped, BIT_STRING)?,
+                    None => info.optional(IMPLICIT_1)?,
+                };
+                PublicKey::ed25519(der::bits(content)?).ok()
+            }
+            _ => None,
+        }
+    }
+
     /// The key as a `PRIVATE KEY` PEM block, a secret named as the key is.
     #[must_use]
     pub fn to_pem(&self) -> Secret<String> {

@@ -1,7 +1,8 @@
 use super::*;
+use crate::public::Material;
 use crate::testing::{
-    EC_PKCS8, EC_SEC1, ED_PKCS8, RFC8410_PRIVATE, RFC8410_PRIVATE_V2, RSA_PKCS1, RSA_PKCS8,
-    armoured, armoured_secret, base64,
+    EC_PKCS8, EC_SEC1, EC_SPKI, ED_PKCS8, ED_SPKI, RFC8410_PRIVATE, RFC8410_PRIVATE_V2,
+    RFC8410_PUBLIC, RSA_PKCS1, RSA_PKCS8, RSA_SPKI, armoured, armoured_secret, base64,
 };
 
 fn reason<T: fmt::Debug>(answer: Result<T, KeyError>) -> Reason {
@@ -617,4 +618,43 @@ fn a_sec1_key_that_cannot_be_read_names_its_secret_and_is_bounded() {
     let filler = der::write_held(CONTEXT_1, &[&vec![0; MOST_KEY_BYTES]]);
     let huge = sec1_key(1, &[&private, &named, &filler]);
     assert_eq!(reason(sec1(&huge)), Reason::TooLarge);
+}
+
+#[test]
+fn a_key_carries_the_public_key_written_beside_its_private_value_and_only_that() {
+    let read = |body: &str| PrivateKey::from_pem(&armoured_secret("K", "PRIVATE KEY", body));
+    let public = |pem: &str| Some(PublicKey::from_pem(pem).unwrap());
+    assert_eq!(read(RSA_PKCS8).unwrap().carried(), public(RSA_SPKI));
+    assert_eq!(read(EC_PKCS8).unwrap().carried(), public(EC_SPKI));
+    assert_eq!(
+        read(RFC8410_PRIVATE_V2).unwrap().carried(),
+        public(RFC8410_PUBLIC)
+    );
+    assert_eq!(read(ED_PKCS8).unwrap().carried(), None);
+    assert_eq!(read(RFC8410_PRIVATE).unwrap().carried(), None);
+
+    let private = der::write_held(OCTET_STRING, &[&[7; 32]]);
+    assert_eq!(pkcs8(&ec_key(1, &[&private])).unwrap().carried(), None);
+
+    let (algorithm, seed) = ed25519();
+    let point = PublicKey::from_pem(ED_SPKI).unwrap();
+    let Material::Ed25519(bytes) = point.material() else {
+        panic!("{point:?}")
+    };
+    let bits = der::write_held(BIT_STRING, &[&[0], bytes.as_slice()]);
+    let mut implicit = bits.to_vec();
+    implicit[0] = 0x81;
+    let wrapped = der::write_held(CONTEXT_1, &[&bits]);
+    let attributes = der::write_held(CONTEXT_0, &[&der::write_held(SEQUENCE, &[])]);
+    for rest in [
+        vec![implicit.as_slice()],
+        vec![wrapped.as_slice()],
+        vec![attributes.as_slice(), implicit.as_slice()],
+        vec![attributes.as_slice(), wrapped.as_slice()],
+    ] {
+        let key = pkcs8(&info(1, &algorithm, &seed, &rest)).unwrap();
+        assert_eq!(key.carried(), Some(point.clone()), "{rest:02x?}");
+    }
+    let key = pkcs8(&info(1, &algorithm, &seed, &[&attributes])).unwrap();
+    assert_eq!(key.carried(), None);
 }
