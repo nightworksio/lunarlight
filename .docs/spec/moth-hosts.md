@@ -26,6 +26,17 @@ own request into an `http` crate `Request` and a `Response` back into its
 own, through `lunarlight-http`'s conversion (P9.94), and does nothing else
 to it.
 
+So every host admits a request alike: the application's admissions, a
+bearer token or a session of `moth-auth`'s among them, run inside
+`App::answer` once its guards let the request past and a route is found
+for it, and a host admits nothing of its own. Each host's conformance
+serves doctor's report behind a bearer token of `moth-auth`'s, signed in
+HMAC under a key the test holds, refused `401` with no token, with one
+under another key, of another purpose or past its time, and answered to
+the operator's; on Workers, a session kept in D1 is answered until its
+lifetime is up, and a Durable Object's socket opens to a bearer token
+alone.
+
 CI builds each host crate for the target it runs on, which the
 architecture table names beside it: a native process and Lambda on the
 machine's own, Workers on `wasm32-unknown-unknown`, Spin on
@@ -165,8 +176,12 @@ runtime and the kit's Workers adapters.
   messages and its close are handed to the connections with the object,
   which finds the sockets of a tag and the publishers of its streams.
   A socket is opened past the router, so it runs the application's
-  guards first, through `App::admit`, and is answered by the refusal
-  where one refuses it; a stream and an answer pass them in the router.
+  guards and its admissions first, through `App::admit`, and is answered
+  by the refusal where a guard refuses it; the connections' `admits`
+  then says whether the request, with who opened it beside it, may open
+  the socket, `Ok` unless the application says, and a refusal of theirs
+  is answered through the pipeline by `App::refuse`. A stream and an
+  answer pass the guards and the admissions in the router.
   The class answers the transactions
   of `store-durable-object`, so that a Worker reaches the object's
   database.

@@ -225,6 +225,20 @@ on for each part below):
 - **Guards.** Each is off until the application declares it, as each
   needs what only the application knows, and each holds a request before
   any route sees it, as the section below says.
+- **Admissions.** What a request's handler needs to know of who sent it,
+  and has to wait for a store or a verifier to find, such as a bearer
+  token or a session, is found by an admission the application takes
+  with `App::admitting` and put beside the request, in its extensions,
+  for the handler's extractors to read, as an extractor does not wait.
+  An application takes one admission of each type, run in the order it
+  first took each, a later one of a type in the earlier one's place.
+  Each runs once the guards, the body limit, a preflight and the rate
+  limits let a request past and a route is found for it, so a request
+  refused before then, or answered `404` or `405`, costs no store and no
+  verifier anything. An admission refuses nothing itself: the extractor
+  of its crate refuses, in the handler's place, a request that does not
+  carry what it needs. The core names no feature crate, so every host
+  admits alike, as each hands every request to `App::answer`.
 - **Streams and connections.** A response streamed as server-sent events
   through `sse`, and a connection upgraded to a WebSocket through
   `socket`, on a host that holds a connection, as the section below
@@ -330,8 +344,12 @@ on for each part below):
   browser sends the page's `Origin` with a WebSocket's handshake and no
   preflight. A host that hands a request past the router, to a Durable
   Object, runs the guards first with `App::admit`, which answers the
-  headers its answer carries or the refusal in its place. A `HEAD` of a
-  held route holds nothing open.
+  headers its answer carries or the refusal in its place; where the
+  guards let the request past, it runs the admissions too and puts the
+  request's id beside it, so whatever holds the connection reads who
+  opened it as a handler does, and `App::refuse` answers a refusal of its
+  own through the pipeline, with the request's id and its CORS. A `HEAD`
+  of a held route holds nothing open.
 - **Server-sent events.** The handler takes an `EventStream`, which reads
   the one `Last-Event-ID` the client sent back (`unreadable` where it
   sent two or one that is no text), and answers the `Events` of a
@@ -760,9 +778,19 @@ credential is a `Secret`, and nothing prints one.
   session or a flow whose time is up is removed when it is next
   presented.
 - **In an application.** An extractor does not wait, so the session and
-  the bearer token a request carries are found before it is answered and
-  put beside it; a handler takes them as arguments, and a request whose
-  session or token was refused is answered with the refusal in its place.
+  the bearer token a request carries are found by the admissions of
+  `AppAuth::bearers` and `AppAuth::sessions` before its handler runs and
+  put beside it, each application admitting each one way: a request with
+  no token or no cookie carries `no_bearer` or `no_session` beside it.
+  A handler takes a `Bearer`, a `Session`, a `MaybeSession` or
+  `SameOrigin` as an argument, and a request whose session or token was
+  refused is answered with the refusal in its place. A `Bearer` or a
+  `Session` of an application that admits none finds nothing beside its
+  request, and is answered `setting` (500), with a line in the log that
+  names the admission the application does not make: it is the
+  application's fault, and no request could ever pass it. A connection
+  a host holds past the router reads them from its request's extensions
+  with `Bearer::admitted` and `Session::admitted`.
 
 ## Observing
 
