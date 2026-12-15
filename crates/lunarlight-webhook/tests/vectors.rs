@@ -16,7 +16,7 @@
 
 #[cfg(test)]
 mod runner {
-    use jiff::Timestamp;
+    use jiff::{SignedDuration, Timestamp};
     use lunarlight_crypto::JwkSet;
     use lunarlight_crypto_rustcrypto::RustCrypto;
     use lunarlight_http::Headers;
@@ -52,7 +52,20 @@ mod runner {
         value.as_array().into_iter().flatten()
     }
 
+    /// The scheme an input names or describes, with the tolerance and the
+    /// bound on its signatures the input sets.
     fn scheme(input: &Value) -> Scheme<'_> {
+        let mut scheme = described_scheme(input);
+        if let Some(seconds) = input["tolerance"].as_i64() {
+            scheme = scheme.tolerance(SignedDuration::from_secs(seconds));
+        }
+        if let Some(most) = input["most_signatures"].as_u64() {
+            scheme = scheme.most_signatures(usize::try_from(most).unwrap());
+        }
+        scheme
+    }
+
+    fn described_scheme(input: &Value) -> Scheme<'_> {
         if let Some(vendor) = input["vendor"].as_str() {
             return vendors::named(vendor).unwrap_or_else(|| panic!("{vendor} is no vendor"));
         }
@@ -93,7 +106,7 @@ mod runner {
         use lunarlight_secret::Secret;
         use lunarlight_testkit::{FakeClock, answered};
         use lunarlight_webhook::{Refused, Verified, openid};
-        use serde_json::Value;
+        use serde_json::{Value, json};
 
         use super::{list, verifier};
 
@@ -194,6 +207,21 @@ mod runner {
             let checked = cloud.verify(&crypto, headers, text("app_id"), &keys, &clock);
             Ok(answered(checked).unwrap()?.verified().clone())
         }
+
+        /// The answer to an `endorsement` input: the ids of the keys of its
+        /// set endorsed for its channel, as they were read, and of those
+        /// passed over.
+        pub(super) fn endorsement(given: &Value) -> Value {
+            let set = given["jwks"].to_string();
+            let channel = given["channel"].as_str().unwrap();
+            match openid::BotFramework::endorsement(set.as_bytes(), channel) {
+                Ok(endorsement) => json!({ "ok": {
+                    "endorsed": endorsement.keys().iter().map(|key| key.id()).collect::<Vec<_>>(),
+                    "passed_over": endorsement.passed_over(),
+                } }),
+                Err(refused) => json!({ "error": refused.kind() }),
+            }
+        }
     }
 
     fn answer(input: &Value) -> Result<Verified, Refused> {
@@ -279,6 +307,10 @@ mod runner {
                 held.then(|| without_seams(&text))
             },
             |vector: Vector| {
+                #[cfg(feature = "id-token")]
+                if let Some(given) = vector.input.get("endorsement") {
+                    return (vector.expect, id_token::endorsement(given));
+                }
                 #[cfg(feature = "sign")]
                 if let Some(given) = vector.input.get("sign") {
                     let answer = match signed::signing(given) {

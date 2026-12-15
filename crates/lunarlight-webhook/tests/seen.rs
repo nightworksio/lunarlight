@@ -110,6 +110,49 @@ mod seen {
         );
     }
 
+    #[test]
+    fn a_delivery_released_is_accepted_again() {
+        let seen = FakeSeen::default();
+        let one = delivery("one");
+        let accepted = answered(one.clone().once(&seen, at(10))).unwrap().unwrap();
+        answered(accepted.release(&seen)).unwrap().unwrap();
+        assert_eq!(
+            answered(one.clone().once(&seen, at(10))).unwrap(),
+            Ok(one.clone())
+        );
+        assert_eq!(
+            answered(one.once(&seen, at(10))).unwrap(),
+            Err(Refused::Replayed)
+        );
+    }
+
+    #[test]
+    fn a_release_the_store_fails_says_so_and_one_of_no_id_asks_nothing() {
+        let seen = FakeSeen::default();
+        let one = delivery("one");
+        let accepted = answered(one.clone().once(&seen, at(10))).unwrap().unwrap();
+        seen.fail_next(SeenError::new("it is gone"));
+        assert_eq!(
+            answered(accepted.release(&seen)).unwrap(),
+            Err(SeenError::new("it is gone"))
+        );
+        assert_eq!(
+            answered(one.once(&seen, at(10))).unwrap(),
+            Err(Refused::Replayed)
+        );
+        // A store told to fail its next call fails no release of a
+        // delivery that names no id, which never asks it.
+        let unsigned = verified(&Scheme::token("Acme"), KEY.to_owned(), "one");
+        seen.fail_next(SeenError::new("it is gone"));
+        assert_eq!(answered(unsigned.release(&seen)).unwrap(), Ok(()));
+        assert_eq!(
+            answered(delivery("two").once(&seen, at(10))).unwrap(),
+            Err(Refused::Unkept {
+                reason: SeenError::new("it is gone")
+            })
+        );
+    }
+
     /// That `form` accepts a delivery `store` has not seen, and that `store`
     /// then has: a form that answered without asking would fail one of the two.
     fn remembers_as(form: impl Seen, store: &FakeSeen) {
@@ -119,6 +162,9 @@ mod seen {
             answered(one().once(store, at(10))).unwrap(),
             Err(Refused::Replayed)
         );
+        // Released through the form, it is forgotten by the store.
+        answered(one().release(&form)).unwrap().unwrap();
+        assert_eq!(answered(one().once(store, at(10))).unwrap(), Ok(one()));
     }
 
     #[test]

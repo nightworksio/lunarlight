@@ -13,7 +13,9 @@
   ],
   "BOT_FRAMEWORK_LEEWAY": 300,
   "FEWEST_RSA_BITS": 2041,
+  "MOST_SIGNATURES": 16,
   "MOST_TOKEN_BYTES": 16384,
+  "MOST_TOLERANCE": 1200,
   "REFUSALS": [
     [
       "missing",

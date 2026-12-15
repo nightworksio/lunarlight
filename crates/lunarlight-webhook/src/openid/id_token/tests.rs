@@ -1,13 +1,11 @@
-use std::future::{Future, ready};
-use std::sync::Mutex;
-
 use lunarlight_crypto::{PrivateKey, SigningKey};
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_testkit::{FakeClock, FakeRandom, answered};
 use serde_json::json;
 
 use super::*;
-use crate::seen::SeenError;
+
+mod once;
 
 const ISSUER: &str = "https://token.actions.example";
 const AUDIENCE: &str = "https://hooks.example";
@@ -849,42 +847,6 @@ fn what_the_token_says_is_held_to_the_rules_in_their_order() {
         }
         assert_eq!(refused(&all, &claims), Some(expected), "{fixed}");
     }
-}
-
-/// A store that remembers every id it is told, for as long as the test.
-#[derive(Default)]
-struct Remembered(Mutex<Vec<String>>);
-
-impl Seen for Remembered {
-    fn insert(
-        &self,
-        id: &str,
-        _until: Timestamp,
-    ) -> impl Future<Output = Result<bool, SeenError>> + Send {
-        let mut held = self.0.lock().unwrap();
-        let new = !held.iter().any(|known| known == id);
-        held.push(id.to_owned());
-        ready(Ok(new))
-    }
-}
-
-#[test]
-fn a_token_taken_once_is_refused_the_second_time() {
-    let seen = Remembered::default();
-    let now = Timestamp::from_second(NOW).unwrap();
-    let token = signed(&claims());
-    let accepted = checked(&rules(), &token).unwrap();
-    let once = answered(accepted.clone().once(&seen, now))
-        .unwrap()
-        .unwrap();
-    assert_eq!(once.subject(), accepted.subject());
-    assert!(once.subject().is_some());
-    assert_eq!(once.verified(), accepted.verified());
-    let again = checked(&rules(), &token).unwrap();
-    assert_eq!(
-        answered(again.once(&seen, now)).unwrap().err(),
-        Some(Refused::Replayed)
-    );
 }
 
 #[test]

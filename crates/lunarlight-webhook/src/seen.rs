@@ -55,6 +55,13 @@ lunarlight_port::port! {
         /// key refuses. With two steps, two copies that arrive together are both
         /// new.
         fn insert(&self, id: &str, until: Timestamp) -> impl Future<Output = Result<bool, SeenError>> + Send => insert_boxed;
+
+        /// Forgets `id`, so that the next delivery that carries it is new:
+        /// one whose handling failed, which its sender sends again.
+        ///
+        /// An id that is not remembered, or no longer, is forgotten already,
+        /// and that is no error.
+        fn release(&self, id: &str) -> impl Future<Output = Result<(), SeenError>> + Send => release_boxed;
     }
 
     /// [`Seen`] as a trait object: every `Seen` is one, and a `dyn DynSeen` is a

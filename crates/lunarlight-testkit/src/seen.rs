@@ -11,7 +11,7 @@ use crate::held::Held;
 use crate::time::FakeClock;
 
 /// A [`Seen`] in memory, which forgets a delivery once its clock is past the time
-/// it was to be remembered until.
+/// it was to be remembered until, or once it is released.
 ///
 /// A delivery that is new keeps the time it came with, as a row does that a unique
 /// key refuses to write again.
@@ -53,11 +53,24 @@ impl FakeSeen {
         held.until.entry(id.to_owned()).or_insert(until);
         Ok(new)
     }
+
+    fn forget(&self, id: &str) -> Result<(), SeenError> {
+        let mut held = self.held.lock();
+        if let Some(error) = held.fails.take() {
+            return Err(error);
+        }
+        held.until.remove(id);
+        Ok(())
+    }
 }
 
 impl Seen for FakeSeen {
     async fn insert(&self, id: &str, until: Timestamp) -> Result<bool, SeenError> {
         awaited(|| self.remember(id, until)).await
+    }
+
+    async fn release(&self, id: &str) -> Result<(), SeenError> {
+        awaited(|| self.forget(id)).await
     }
 }
 
@@ -86,6 +99,31 @@ mod tests {
         clock.advance(SECOND);
         assert_eq!(insert("one", 9), Ok(true));
         assert_eq!(insert("other", 9), Ok(false));
+    }
+
+    #[test]
+    fn a_delivery_released_is_new_again_and_the_others_are_not() {
+        let seen = FakeSeen::default();
+        let insert = |id: &str| finished(seen.insert(id, Timestamp::MAX));
+        assert_eq!(insert("one"), Ok(true));
+        assert_eq!(insert("other"), Ok(true));
+        assert_eq!(finished(seen.release("one")), Ok(()));
+        assert_eq!(finished(seen.release("never")), Ok(()));
+        assert_eq!(insert("one"), Ok(true));
+        assert_eq!(insert("one"), Ok(false));
+        assert_eq!(insert("other"), Ok(false));
+    }
+
+    #[test]
+    fn a_release_that_is_told_to_fail_forgets_nothing() {
+        let seen = FakeSeen::default();
+        assert_eq!(finished(seen.insert("one", Timestamp::MAX)), Ok(true));
+        seen.fail_next(SeenError::new("it is gone"));
+        assert_eq!(
+            finished(seen.release("one")),
+            Err(SeenError::new("it is gone"))
+        );
+        assert_eq!(finished(seen.insert("one", Timestamp::MAX)), Ok(false));
     }
 
     #[test]

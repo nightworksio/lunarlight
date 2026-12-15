@@ -1,5 +1,7 @@
 //! How a vendor proves that a delivery is its own, as data.
 
+use jiff::SignedDuration;
+
 /// How one vendor proves that a delivery is its own.
 ///
 /// It is a description and does nothing: which header, what was signed, with
@@ -20,7 +22,21 @@ pub struct Scheme<'a> {
     /// The header that names the key and the algorithm of a delivery, where
     /// the vendor lets its customer choose them.
     pub(crate) settings: Option<&'a str>,
+    /// The most signatures a delivery may carry, where the caller bounds
+    /// them; where it does not, the first [`MOST_SIGNATURES`] are tried.
+    pub(crate) most_signatures: Option<usize>,
 }
+
+/// The most signatures of one delivery that are tried, and the most a
+/// caller may let one carry. A vendor sends one for each key it is
+/// replacing, and everything past that only costs time.
+pub const MOST_SIGNATURES: usize = 16;
+
+/// The most a caller may let a signed time differ from now, to either
+/// side: twenty minutes. A captured delivery is good for as long as its
+/// time is accepted, and is refused only by being remembered for that
+/// long; no vendor documents a window wider than a few minutes.
+pub const MOST_TOLERANCE: SignedDuration = SignedDuration::from_mins(20);
 
 /// What the signatures of a stamped scheme are named, where nothing else is
 /// asked: the name most of the vendors that stamp a delivery use.
@@ -51,6 +67,7 @@ pub(crate) const SIGNED_BODY: Scheme<'static> = Scheme {
     time: None,
     id: None,
     settings: None,
+    most_signatures: None,
 };
 
 /// An HMAC-SHA256 in hex of the time, a full stop and the body. Where the
@@ -119,6 +136,61 @@ impl<'a> Scheme<'a> {
             encoding: Encoding::Text,
             algorithm: Algorithm::Token,
             ..SIGNED_BODY
+        }
+    }
+
+    /// The same scheme, with a signed time accepted as far as `tolerance`
+    /// from now to either side, in place of the vendor's own: a caller that
+    /// takes a delivery late, from a queue, or holds its senders to less.
+    ///
+    /// It is taken in whole seconds, from none to [`MOST_TOLERANCE`]: one
+    /// below none is none, and one past the bound is the bound, so no
+    /// caller lets a captured delivery be good for longer. A scheme that
+    /// signs no time is the same with any.
+    #[must_use]
+    pub const fn tolerance(self, tolerance: SignedDuration) -> Self {
+        let seconds = tolerance.as_secs();
+        let most = MOST_TOLERANCE.as_secs();
+        let seconds = if seconds < 0 {
+            0
+        } else if seconds > most {
+            most
+        } else {
+            seconds
+        };
+        let time = match self.time {
+            Some(time) => Some(Time {
+                tolerance: seconds,
+                ..time
+            }),
+            None => None,
+        };
+        Self { time, ..self }
+    }
+
+    /// The same scheme, refusing a delivery that carries more than `most`
+    /// signatures as malformed, before any is checked.
+    ///
+    /// A vendor sends a signature for each key it is replacing, so a
+    /// caller that knows how many keys its senders hold at once refuses
+    /// what no sender of its own would send. Without it, the first
+    /// [`MOST_SIGNATURES`] are tried and the rest passed over, as a
+    /// receiver that does not know is asked to. Only the signatures the
+    /// scheme reads are counted: those of another version are passed over
+    /// before. It is taken from one to [`MOST_SIGNATURES`]: none would
+    /// refuse every delivery, and more would try more than any is tried.
+    #[must_use]
+    pub const fn most_signatures(self, most: usize) -> Self {
+        let most = if most == 0 {
+            1
+        } else if most > MOST_SIGNATURES {
+            MOST_SIGNATURES
+        } else {
+            most
+        };
+        Self {
+            most_signatures: Some(most),
+            ..self
         }
     }
 
@@ -256,5 +328,44 @@ mod tests {
         ];
         let names: Vec<&str> = made.iter().map(Scheme::name).collect();
         assert_eq!(names, ["x-body", "x-stamped", "x-token"]);
+    }
+
+    /// The tolerance of `scheme`, in seconds, where it signs a time.
+    fn tolerance(scheme: Scheme<'_>) -> Option<i64> {
+        scheme.time.map(|time| time.tolerance)
+    }
+
+    #[test]
+    fn a_tolerance_the_caller_sets_is_taken_in_whole_seconds_within_its_bound() {
+        let stamped = Scheme::stamped("x-stamped");
+        assert_eq!(tolerance(stamped), Some(FIVE_MINUTES));
+        let set = |given: SignedDuration| tolerance(stamped.tolerance(given));
+        assert_eq!(set(SignedDuration::from_secs(600)), Some(600));
+        assert_eq!(set(SignedDuration::from_millis(1_999)), Some(1));
+        assert_eq!(set(SignedDuration::ZERO), Some(0));
+        assert_eq!(set(SignedDuration::from_secs(-1)), Some(0));
+        assert_eq!(set(MOST_TOLERANCE), Some(1_200));
+        assert_eq!(set(SignedDuration::from_secs(1_201)), Some(1_200));
+        assert_eq!(set(SignedDuration::MAX), Some(1_200));
+        assert_eq!(set(SignedDuration::MIN), Some(0));
+        let body = Scheme::body("x-body", "", Hash::Sha256, Encoding::Hex);
+        assert_eq!(body.tolerance(MOST_TOLERANCE), body);
+        // The rest of the scheme is as it was.
+        let mut back = stamped.tolerance(SignedDuration::from_secs(1));
+        back.time = stamped.time;
+        assert_eq!(back, stamped);
+    }
+
+    #[test]
+    fn a_bound_on_the_signatures_is_from_one_to_the_most_that_are_tried() {
+        let stamped = Scheme::stamped("x-stamped");
+        assert_eq!(stamped.most_signatures, None);
+        let bound = |most: usize| stamped.most_signatures(most).most_signatures;
+        assert_eq!(bound(4), Some(4));
+        assert_eq!(bound(0), Some(1));
+        assert_eq!(bound(1), Some(1));
+        assert_eq!(bound(MOST_SIGNATURES), Some(16));
+        assert_eq!(bound(17), Some(16));
+        assert_eq!(bound(usize::MAX), Some(16));
     }
 }

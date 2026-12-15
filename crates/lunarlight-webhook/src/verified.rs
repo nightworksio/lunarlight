@@ -3,7 +3,7 @@
 use jiff::Timestamp;
 
 use crate::refused::Refused;
-use crate::seen::Seen;
+use crate::seen::{Seen, SeenError};
 
 /// What a vendor proved with a delivery.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -87,9 +87,10 @@ impl Verified {
     /// signed time is accepted. For a vendor that signs no time, a captured
     /// delivery is refused for exactly as long as it is remembered.
     ///
-    /// A delivery is remembered before it is handled. A handler that fails
-    /// has to try again on its own: the vendor's next attempt is refused
-    /// where its signed id, or all it signs, is the same.
+    /// A delivery is remembered before it is handled. Where handling fails,
+    /// [`release`](Self::release) forgets it, so the vendor's next attempt
+    /// is accepted; until then, that attempt is refused where its signed id,
+    /// or all it signs, is the same.
     ///
     /// # Errors
     ///
@@ -103,6 +104,25 @@ impl Verified {
             Ok(true) => Ok(self),
             Ok(false) => Err(Refused::Replayed),
             Err(reason) => Err(Refused::Unkept { reason }),
+        }
+    }
+
+    /// Forgets the delivery in `seen`, which [`once`](Self::once)
+    /// remembered, so that the vendor's next attempt is accepted: for a
+    /// delivery whose handling failed before anything it did was kept. One
+    /// released after that is handled twice.
+    ///
+    /// A delivery that names no id was never remembered, and nothing is
+    /// asked of the store.
+    ///
+    /// # Errors
+    ///
+    /// Where the store does not answer. The delivery may still be
+    /// remembered, and the vendor's next attempt refused as a replay.
+    pub async fn release(&self, seen: &impl Seen) -> Result<(), SeenError> {
+        match self.id.as_deref() {
+            Some(id) => seen.release(id).await,
+            None => Ok(()),
         }
     }
 }

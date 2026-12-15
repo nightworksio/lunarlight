@@ -52,7 +52,7 @@ use lunarlight_secret::Secret;
 use serde_json::Value;
 
 #[cfg(feature = "id-token")]
-pub use bot_framework::{BOT_FRAMEWORK_LEEWAY, BotFramework, SERVICE_URL};
+pub use bot_framework::{BOT_FRAMEWORK_LEEWAY, BotFramework, Endorsement, SERVICE_URL};
 #[cfg(feature = "id-token")]
 pub use id_token::{ALGORITHMS, IdToken, Rules, Screened};
 

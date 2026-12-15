@@ -12,12 +12,10 @@ use lunarlight_secret::Secret;
 
 use crate::key::Key;
 use crate::refused::Refused;
-use crate::scheme::{Carried, Encoding, KeyForm, Part, Scheme, Unit, names_a_signature};
+use crate::scheme::{
+    Carried, Encoding, KeyForm, MOST_SIGNATURES, Part, Scheme, Unit, names_a_signature,
+};
 use crate::unique::Unread;
-
-/// The most signatures of one delivery that are tried. A vendor sends one for
-/// each key it is replacing, and everything past that only costs time.
-const MOST_SIGNATURES: usize = 16;
 
 /// The header credentials are in.
 pub(crate) const AUTHORIZATION: &str = "authorization";
@@ -101,6 +99,14 @@ impl Delivery<'_> {
             what: what.to_owned(),
         };
         let (stamp, signatures) = split(&scheme.carried, &text).ok_or_else(|| malformed(header))?;
+        // More than the caller's senders would send is refused before any
+        // is decoded or tried.
+        if scheme
+            .most_signatures
+            .is_some_and(|most| signatures.len() > most)
+        {
+            return Err(malformed(header));
+        }
         let signatures: Vec<Vec<u8>> = signatures
             .into_iter()
             .take(MOST_SIGNATURES)

@@ -216,6 +216,52 @@ fn the_keys_kept_are_those_endorsed_for_the_channel() {
 }
 
 #[test]
+fn the_keys_passed_over_are_named_once_and_never_beside_one_endorsed() {
+    let key = |id: Value, endorsements: Value| {
+        let input = vector("accepted");
+        let mut key = input["bot_framework"]["jwks"]["keys"][0].clone();
+        key["kid"] = id;
+        key["endorsements"] = endorsements;
+        key
+    };
+    let mut bare = key(json!("bare"), Value::Null);
+    bare.as_object_mut().unwrap().remove("endorsements");
+    let mut nameless = key(Value::Null, json!(["webchat"]));
+    nameless.as_object_mut().unwrap().remove("kid");
+    let set = json!({ "keys": [
+        key(json!("teams"), json!(["msteams"])),
+        key(json!("web"), json!(["webchat"])),
+        key(json!("shared"), json!(["webchat"])),
+        key(json!("shared"), json!(["msteams"])),
+        key(json!("web"), json!(["skype"])),
+        bare,
+        nameless,
+        key(json!(7), json!(["webchat"])),
+        key(json!("cased"), json!(["MSTeams"])),
+    ] })
+    .to_string();
+    let endorsement = BotFramework::endorsement(set.as_bytes(), "msteams").unwrap();
+    let ids: Vec<&str> = endorsement
+        .keys()
+        .iter()
+        .filter_map(|key| key.id())
+        .collect();
+    assert_eq!(ids, ["teams", "shared"]);
+    assert_eq!(endorsement.passed_over(), ["web", "bare", "cased"]);
+    assert!(endorsement.passes_over("web"));
+    assert!(!endorsement.passes_over("teams"));
+    assert!(!endorsement.passes_over("shared"));
+    assert!(!endorsement.passes_over("unknown"));
+    let kept = BotFramework::endorsed(set.as_bytes(), "msteams").unwrap();
+    let held: Vec<&str> = kept.iter().filter_map(|key| key.id()).collect();
+    assert_eq!(held, ids);
+    assert_eq!(
+        BotFramework::endorsement(b"[]", "msteams").unwrap_err(),
+        Refused::UnusableKey
+    );
+}
+
+#[test]
 fn a_key_set_is_read_within_crypto_s_limits() {
     for refused in [
         b"[]".as_slice(),

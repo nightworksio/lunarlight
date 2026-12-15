@@ -405,16 +405,36 @@ impl Seen for Asked {
             .0
             .call::<bool>(&question, "a store answers true or false");
         async move {
-            // A store's failure is never quoted: what its kind says of
-            // it can name what it connects with.
-            asking.await.map_err(|declined| {
-                declined.either(
-                    || SeenError::new("the store's answer cannot be read"),
-                    |_| SeenError::new("the store did not answer"),
-                )
-            })
+            asking
+                .await
+                .map_err(|declined| declined.either(unreadable, |_| unanswered()))
         }
     }
+
+    fn release(&self, id: &str) -> impl Future<Output = Result<(), SeenError>> + Send {
+        let question = json!({ "port": "seen", "call": "release", "id": id });
+        let asking = self
+            .0
+            .call::<()>(&question, "a store answers null once it forgets");
+        async move {
+            asking
+                .await
+                .map_err(|declined| declined.either(unreadable, |_| unanswered()))
+        }
+    }
+}
+
+/// That the host's store answered what cannot be read, as the engine is
+/// told it.
+fn unreadable() -> SeenError {
+    SeenError::new("the store's answer cannot be read")
+}
+
+/// That the host's store failed, as the engine is told it. A store's
+/// failure is never quoted: what its kind says of it can name what it
+/// connects with.
+fn unanswered() -> SeenError {
+    SeenError::new("the store did not answer")
 }
 
 /// A refusal, as the host is told it, with what it is about as `what`

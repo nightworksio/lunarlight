@@ -1,6 +1,5 @@
 //! The one verifier, which reads every row of the catalogue.
 
-use hmac::digest::CtOutput;
 use hmac::{Hmac, KeyInit as _, Mac as _};
 use jiff::SignedDuration;
 use lunarlight_clock::Clock;
@@ -239,9 +238,9 @@ async fn holds(
         Algorithm::Ed25519OfSha256 => {
             signed(verifier, bytes, &Sha256::digest(content), signature).await
         }
-        // The hashes are compared, so not even the length of the key shows.
-        Algorithm::Token => Ok(CtOutput::<Sha256>::new(Sha256::digest(bytes))
-            == CtOutput::new(Sha256::digest(signature))),
+        // Compared as `secret` compares a credential, in time that follows
+        // the length presented, so not even the length of the key shows.
+        Algorithm::Token => Ok(lunarlight_secret::same(bytes, signature)),
     }
 }
 

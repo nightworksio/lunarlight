@@ -6,8 +6,9 @@
 //! the bounds a token is read within, the algorithms an ID token is checked
 //! with by their JWS names, and each cloud of the Bot Framework with its
 //! issuer and its metadata, its leeway and the claim that names its
-//! service. They are written from a build with `id-token`, which holds
-//! them all.
+//! service; and the most signatures of a delivery that are tried, and the
+//! widest tolerance a caller may set, in seconds. They are written from a
+//! build with `id-token`, which holds them all.
 
 #![cfg(feature = "id-token")]
 
@@ -15,7 +16,7 @@ use lunarlight_testkit::tables::Tables;
 use serde_json::json;
 
 use crate::openid::{self, BOT_FRAMEWORK_LEEWAY, BotFramework, SERVICE_URL};
-use crate::{Refused, Scheme, SeenError, Timing, vendors};
+use crate::{MOST_SIGNATURES, MOST_TOLERANCE, Refused, Scheme, SeenError, Timing, vendors};
 
 /// Every refusal, in the order its variant is declared.
 fn refusals() -> Vec<Refused> {
@@ -106,6 +107,8 @@ fn the_tables_are_the_constants() {
             "BOT_FRAMEWORK_LEEWAY": BOT_FRAMEWORK_LEEWAY.as_secs(),
             "SERVICE_URL": SERVICE_URL,
             "FEWEST_RSA_BITS": openid::FEWEST_RSA_BITS,
+            "MOST_SIGNATURES": MOST_SIGNATURES,
+            "MOST_TOLERANCE": MOST_TOLERANCE.as_secs(),
             "MOST_TOKEN_BYTES": openid::MOST,
             "TOKEN_SKEW": openid::SKEW,
             "TOKEN_ALGORITHMS": openid::ALGORITHMS

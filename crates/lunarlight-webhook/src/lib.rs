@@ -11,9 +11,15 @@
 //! - [`verify`], with the rows of [`vendors`] or a [`Scheme`] made for a
 //!   vendor that has none, and the [`Keys`] that are active now.
 //!   [`verify_sent`] is for the vendors that sign the address as well.
+//!   How far a signed time may be from now, and how many signatures a
+//!   delivery may carry, are the caller's to narrow, with
+//!   [`Scheme::tolerance`] within [`MOST_TOLERANCE`] and
+//!   [`Scheme::most_signatures`] within [`MOST_SIGNATURES`].
 //! - [`Verified`], which says what was proven. Some vendors sign nothing and
 //!   send a token both sides know, and [`ProofKind`] tells the two apart.
-//! - [`Seen`], the port [`Verified::once`] refuses a replay through, with
+//! - [`Seen`], the port [`Verified::once`] refuses a replay through, and
+//!   [`Verified::release`] forgets a delivery whose handling failed
+//!   through, so that its sender's next attempt is accepted, with
 //!   [`DynSeen`] for the caller that needs it as a trait object.
 //! - [`openid`], for the vendors that send a signed token.
 //!
@@ -21,8 +27,10 @@
 //!   any `OpenID` Connect ID token, or a bearer token, held to the rules its
 //!   caller states, and `openid::BotFramework`: the token Microsoft's Bot
 //!   Framework sends with what a channel posts to a bot, held to the
-//!   framework's rules with the keys endorsed for the channel. A receiver of
-//!   vendors' deliveries never calls either, and leaves them out.
+//!   framework's rules with the keys endorsed for the channel, and
+//!   `openid::BotFramework::endorsement`, which names the keys the set
+//!   publishes for other channels alone too. A receiver of vendors'
+//!   deliveries never calls either, and leaves them out.
 //! - With the `sign` feature, which is off by default, [`sign`]: the
 //!   sending side, a delivery signed under a scheme as its vendor signs
 //!   one, which [`verify`] accepts with the same key.
@@ -74,7 +82,7 @@ pub use check::{verify, verify_sent};
 pub use delivery::Sent;
 pub use key::{Key, Keys};
 pub use refused::{Refused, Timing};
-pub use scheme::{Encoding, Hash, Scheme};
+pub use scheme::{Encoding, Hash, MOST_SIGNATURES, MOST_TOLERANCE, Scheme};
 pub use seen::{Boxed, DynSeen, Seen, SeenError};
 #[cfg(feature = "sign")]
 pub use sign::{Outgoing, SendingKey, SignedHeaders, Unsigned, sign};
