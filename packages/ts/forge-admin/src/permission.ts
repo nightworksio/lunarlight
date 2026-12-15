@@ -165,8 +165,8 @@ function flaggedLevel(allowed: Allowed | undefined): AccessLevel {
 
 /** The higher of the levels GitLab says `allowed`'s account holds, none where it says nothing. */
 function gitlabLevel(allowed: Allowed | undefined): AccessLevel {
-    const levels = (allowed?.gitlab ?? []).map(gitlabAccess);
-    return ACCESS_LEVELS.findLast((level) => levels.includes(level)) ?? 'none';
+    const levels = new Set((allowed?.gitlab ?? []).map(gitlabAccess));
+    return ACCESS_LEVELS.findLast((level) => levels.has(level)) ?? 'none';
 }
 
 /**

@@ -89,7 +89,7 @@ function teamIn(forge: Forge, found: Members): Team {
     const name = text(found, 'name');
     const slug = maybeText(found, 'slug');
     const path = maybeText(found, 'full_path');
-    const named = forge === 'github' ? slug : forge === 'gitlab' ? path : name;
+    const named = { github: slug, gitlab: path, forgejo: name }[forge];
     if (named === undefined) {
         throw malformed();
     }
