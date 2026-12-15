@@ -8,6 +8,7 @@ use lunarlight_http::base::{led, origin_of};
 use lunarlight_http::{Method, Request};
 use lunarlight_json::New;
 use lunarlight_markdown::chat::{Measure, Message, Part};
+use lunarlight_markdown::escaped;
 use lunarlight_secret::{Secret, SecretText};
 
 use super::discord::TOKEN;
@@ -16,11 +17,12 @@ use super::{DISCORD_EPHEMERAL, Reply, Seen, To, under};
 use crate::act::segment;
 use crate::answer::MOST_ANSWER_BYTES;
 use crate::bot::MOST_TEAMS_BOT_BYTES;
+use crate::button::{self, Button, MOST_BUTTONS};
 use crate::error::{Error, Kind};
 use crate::request::{JSON, MATRIX_MESSAGE, activities_url, room_url};
 use crate::target::{DISCORD_API, Target, Way};
 use crate::vendor::{
-    MOST_DISCORD_CONTENT_CHARS, MOST_MATRIX_CONTENT_BYTES, MOST_SLACK_SECTION_CHARS,
+    MOST_DISCORD_CONTENT_CHARS, MOST_MATRIX_CONTENT_BYTES, MOST_SLACK_SECTION_CHARS, Vendor,
 };
 use crate::write::{CARD_VERSION, MATRIX_HTML, MATRIX_THREAD, block, card};
 
@@ -71,10 +73,57 @@ impl Target {
     /// post's are; [`Kind::TooManyParts`] where it is cut into more than
     /// [`MOST_ANSWER_PARTS`].
     pub fn answer(&self, reply: &Reply, markdown: &str, seen: Seen) -> Result<Vec<Request>, Error> {
+        self.answer_with(reply, markdown, seen, &[])
+    }
+
+    /// The requests that answer `reply` as [`answer`](Self::answer) does,
+    /// `buttons` under its last message, as a post carries them: Slack's in
+    /// an `actions` block below a section of the text, Discord's as its
+    /// `components`, and Teams' as its card's actions.
+    ///
+    /// Matrix shows no buttons, so a Matrix answer carries a link as a line
+    /// of its own after the text, and an action's id on each of its
+    /// messages, as the member the target's marking names with `.button`
+    /// after it: a reader of a reply to one of them, which is how a member
+    /// presses it, finds there which action it presses. It carries one
+    /// action at most, which a reply then names alone.
+    ///
+    /// Each message is measured as though it carried the buttons, as which
+    /// one is last is known once it is cut.
+    ///
+    /// # Errors
+    ///
+    /// As [`answer`](Self::answer)'s, and as a post's buttons are refused:
+    /// [`Kind::Unsupported`], [`Kind::TooManyButtons`] and
+    /// [`Kind::BadButton`]. Matrix refuses an action that carries a value,
+    /// which it has no place for, as [`Kind::Unsupported`], and a second
+    /// action as [`Kind::TooManyButtons`].
+    pub fn answer_with(
+        &self,
+        reply: &Reply,
+        markdown: &str,
+        seen: Seen,
+        buttons: &[Button],
+    ) -> Result<Vec<Request>, Error> {
         let vendor = self.vendor;
         if reply.vendor() != vendor {
             return Err(Error::of(Kind::Unsupported, vendor));
         }
+        let (buttons, action, links) = if vendor == Vendor::Matrix {
+            let (action, links) = matrix_buttons(buttons)?;
+            (Vec::new(), action, links)
+        } else {
+            (self.held_buttons(buttons)?, None, String::new())
+        };
+        let lined;
+        let markdown = if links.is_empty() {
+            markdown
+        } else {
+            lined = format!("{markdown}\n\n{links}");
+            lined.as_str()
+        };
+        let member = format!("{}.button", self.marking);
+        let pressed = action.map(|id| (member.as_str(), id));
         let profile = vendor.profile().limits(self.limits.markdown_limits());
         let parts = match &reply.to {
             To::Slack { .. } => profile
@@ -89,7 +138,7 @@ impl Target {
                     .most_message()
                     .unwrap_or(MOST_MATRIX_CONTENT_BYTES);
                 profile.chunk_fitting(markdown, |message: &Message, _: Part| {
-                    matrix(message, event, thread.as_deref(), seen).len() <= most
+                    matrix(message, event, thread.as_deref(), seen, pressed).len() <= most
                 })
             }
             // The Bot Framework counts a message in bytes of UTF-16, two to
@@ -98,7 +147,7 @@ impl Target {
                 let most = self.limits.most_message().unwrap_or(MOST_TEAMS_BOT_BYTES);
                 profile.chunk_fitting(markdown, |message: &Message, _: Part| {
                     Measure::Utf16
-                        .count(&teams(message, activity))
+                        .count(&teams(message, activity, &buttons))
                         .saturating_mul(2)
                         <= most
                 })
@@ -108,20 +157,30 @@ impl Target {
         if parts.len() > MOST_ANSWER_PARTS {
             return Err(Error::of(Kind::TooManyParts, vendor).sized(parts.len(), MOST_ANSWER_PARTS));
         }
+        let last = parts.len().saturating_sub(1);
         parts
             .iter()
             .enumerate()
-            .map(|(index, part)| self.answered(&reply.to, index, part, seen))
+            .map(|(index, part)| {
+                let shown = if index == last { &buttons[..] } else { &[] };
+                let carried = Carried {
+                    buttons: shown,
+                    pressed,
+                };
+                self.answered(&reply.to, index, part, seen, &carried)
+            })
             .collect()
     }
 
-    /// The request for message `index` of an answer to `to`, `part`.
+    /// The request for message `index` of an answer to `to`, `part`,
+    /// carrying what `carried` says beside it.
     fn answered(
         &self,
         to: &To,
         index: usize,
         part: &Message,
         seen: Seen,
+        carried: &Carried<'_>,
     ) -> Result<Request, Error> {
         let vendor = self.vendor;
         // Where the target reaches its vendor's API: a Matrix or Teams
@@ -140,12 +199,27 @@ impl Target {
                 // Each says it replaces nothing, as Slack's page warns an
                 // answer to a press must, or it takes the pressed message's
                 // place (<https://docs.slack.dev/interactivity/handling-user-interaction#message_responses>).
-                let body = New::Object(vec![
+                let mut members = vec![
                     ("response_type", New::String(shown)),
                     ("replace_original", New::Bool(false)),
                     ("text", New::String(part.body())),
-                ])
-                .compact();
+                ];
+                // Blocks are shown in place of the text, which stays as
+                // what a notification shows.
+                if let Some(actions) = button::slack(carried.buttons) {
+                    let section = New::Object(vec![
+                        ("type", New::String("section")),
+                        (
+                            "text",
+                            New::Object(vec![
+                                ("type", New::String("mrkdwn")),
+                                ("text", New::String(part.body())),
+                            ]),
+                        ),
+                    ]);
+                    members.push(("blocks", New::Array(vec![section, actions])));
+                }
+                let body = New::Object(members).compact();
                 let request = Request::new(Method::Post, led(url.expose(), RESPONSE_URL));
                 Ok(self.tokenless(request, body))
             }
@@ -156,16 +230,21 @@ impl Target {
                 let hook = SecretText::plain(format!("{base}/webhooks/{}/", segment(application)))
                     .and_secret(Secret::named(TOKEN, segment(token.expose())));
                 let content = ("content", New::String(part.body()));
+                let components = button::discord(carried.buttons).map(|rows| ("components", rows));
                 let nobody = New::Object(vec![("parse", New::Array(Vec::new()))]);
                 let mentions = ("allowed_mentions", nobody);
                 // The first takes the place of the word that the app is
                 // working, and is seen as that word was.
                 let (request, body) = if index == 0 {
-                    let body = New::Object(vec![content, mentions]).compact();
+                    let mut members = vec![content];
+                    members.extend(components);
+                    members.push(mentions);
+                    let body = New::Object(members).compact();
                     let url = hook.and("/messages/@original");
                     (Request::new(Method::Patch, url), body)
                 } else {
                     let mut members = vec![content];
+                    members.extend(components);
                     if seen == Seen::Asker {
                         members.push(("flags", New::Number(DISCORD_EPHEMERAL)));
                     }
@@ -191,7 +270,8 @@ impl Target {
                     .half_hex();
                 let url = format!("{}/send/{MATRIX_MESSAGE}/{txn}", room_url(base, room));
                 let request = Request::new(Method::Put, SecretText::plain(url)).repeatable();
-                Ok(self.sent(request, Some(matrix(part, event, thread.as_deref(), seen))))
+                let body = matrix(part, event, thread.as_deref(), seen, carried.pressed);
+                Ok(self.sent(request, Some(body)))
             }
             To::Teams {
                 service,
@@ -211,7 +291,7 @@ impl Target {
                     segment(activity)
                 );
                 let request = Request::new(Method::Post, SecretText::plain(url));
-                Ok(self.sent(request, Some(teams(part, activity))))
+                Ok(self.sent(request, Some(teams(part, activity, carried.buttons))))
             }
         }
     }
@@ -227,13 +307,61 @@ impl Target {
     }
 }
 
+/// What a message of an answer carries beside its text: the buttons, on
+/// the last, and on each Matrix message the member that names its action,
+/// and the action's id.
+struct Carried<'a> {
+    buttons: &'a [Button],
+    pressed: Option<(&'a str, &'a str)>,
+}
+
+/// The buttons of a Matrix answer: the id of its one action, where it has
+/// one, and its links, each a line of Markdown of its own.
+///
+/// # Errors
+///
+/// [`Kind::TooManyButtons`] where there are more than [`MOST_BUTTONS`], or
+/// more than one action; [`Kind::Unsupported`] where the action carries a
+/// value.
+fn matrix_buttons(buttons: &[Button]) -> Result<(Option<&str>, String), Error> {
+    let too_many = |count, most| Error::of(Kind::TooManyButtons, Vendor::Matrix).sized(count, most);
+    if buttons.len() > MOST_BUTTONS {
+        return Err(too_many(buttons.len(), MOST_BUTTONS));
+    }
+    let actions: Vec<&Button> = buttons
+        .iter()
+        .filter(|button| button.id().is_some())
+        .collect();
+    if actions.len() > 1 {
+        return Err(too_many(actions.len(), 1));
+    }
+    if actions.iter().any(|action| action.carries().is_some()) {
+        return Err(Error::of(Kind::Unsupported, Vendor::Matrix));
+    }
+    let lines: Vec<String> = buttons
+        .iter()
+        .filter_map(|button| {
+            let url = button.url()?;
+            Some(format!("[{}](<{url}>)", escaped(button.label())))
+        })
+        .collect();
+    let action = actions.first().and_then(|action| action.id());
+    Ok((action, lines.join("\n\n")))
+}
+
 /// A Matrix answer, `part`, as a notice in reply to the command `event`, in
 /// the thread `thread` names where it was given in one, mentioning no one.
 /// One given outside a thread and seen as `seen` says by the asker alone
 /// opens a thread under it, replying to it as a client that shows no
 /// threads falls back to
 /// (<https://spec.matrix.org/latest/client-server-api/#fallback-for-unthreaded-clients>).
-fn matrix(part: &Message, event: &str, thread: Option<&str>, seen: Seen) -> String {
+fn matrix(
+    part: &Message,
+    event: &str,
+    thread: Option<&str>,
+    seen: Seen,
+    pressed: Option<(&str, &str)>,
+) -> String {
     let replied = New::Object(vec![("event_id", New::String(event))]);
     let threaded = |root, falling_back| {
         New::Object(vec![
@@ -258,13 +386,18 @@ fn matrix(part: &Message, event: &str, thread: Option<&str>, seen: Seen) -> Stri
     }
     members.push(("m.mentions", New::Object(Vec::new())));
     members.push(("m.relates_to", relation));
+    if let Some((member, id)) = pressed {
+        members.push((member, New::String(id)));
+    }
     New::Object(members).compact()
 }
 
 /// A Teams answer, `part`, as a message in reply to the activity
-/// `activity` that carries one Adaptive Card of its text.
-fn teams(part: &Message, activity: &str) -> String {
-    let card = card(vec![block(part.body())], None, Vec::new(), CARD_VERSION);
+/// `activity` that carries one Adaptive Card of its text, and `buttons` as
+/// its actions.
+fn teams(part: &Message, activity: &str, buttons: &[Button]) -> String {
+    let (actions, version) = button::teams(buttons, CARD_VERSION);
+    let card = card(vec![block(part.body())], actions, Vec::new(), version);
     New::Object(vec![
         ("type", New::String("message")),
         ("attachments", New::Array(vec![card])),

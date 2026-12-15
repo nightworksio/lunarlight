@@ -6,6 +6,9 @@
 //! `interaction`, and a command `replies_to`, `thread` and `at`, the time
 //! in RFC 3339, each `null` where the service names none.
 //!
+//! A `reply/` case may name `buttons`, as a `post` names them, which the
+//! answer carries.
+//!
 //! A delivery may name `gateway`, `true` where the bot's own Discord
 //! Gateway session received it, and is then read with no signature.
 //!
@@ -46,7 +49,7 @@ use serde::Deserialize;
 use serde_json::{Value as Json, json};
 
 use crate::acting::{outcome, refused};
-use crate::common::{Aimed, target, written};
+use crate::common::{Aimed, Pressed, button, target, written};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -77,6 +80,8 @@ struct Delivered {
     markdown: Option<String>,
     #[serde(default)]
     gateway: bool,
+    #[serde(default)]
+    buttons: Vec<Pressed>,
 }
 
 /// A name the vector gives.
@@ -244,7 +249,17 @@ pub(crate) fn replying(input: Json) -> Json {
         Err(error) => return refused(&error),
     };
     let markdown = delivered.markdown.as_deref().unwrap();
-    match target.answer(reply, markdown, seen(delivered.seen.as_deref())) {
+    let buttons = match delivered
+        .buttons
+        .iter()
+        .map(button)
+        .collect::<Result<Vec<_>, _>>()
+    {
+        Ok(buttons) => buttons,
+        Err(error) => return refused(&error),
+    };
+    let seen = seen(delivered.seen.as_deref());
+    match target.answer_with(reply, markdown, seen, &buttons) {
         Ok(requests) => json!({ "ok": requests.iter().map(written).collect::<Vec<_>>() }),
         Err(error) => refused(&error),
     }
