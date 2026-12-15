@@ -34,7 +34,18 @@ impl Identity {
 impl fmt::Debug for Identity {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Identity")
-            .field("chain", &format_args!("{} bytes", self.chain.len()))
+            .field(
+                "chain",
+                &format_args!(
+                    "{} {}",
+                    self.chain.len(),
+                    if self.chain.len() == 1 {
+                        "byte"
+                    } else {
+                        "bytes"
+                    }
+                ),
+            )
             .field("key", &self.key)
             .finish()
     }
@@ -56,6 +67,8 @@ mod tests {
             format!("Identity {{ chain: 28 bytes, key: {:?} }}", identity.key)
         );
         assert_eq!(identity.key.expose(), key);
+        let one = Identity::new("-", Secret::new(key));
+        assert!(format!("{one:?}").contains("chain: 1 byte,"), "{one:?}");
         assert_eq!(identity.clone(), identity);
     }
 }
