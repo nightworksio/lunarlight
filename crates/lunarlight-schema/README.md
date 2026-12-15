@@ -18,7 +18,9 @@ read in part:
   `unevaluatedProperties`, which are refused as any unknown keyword is;
 - `format`, `contentEncoding`, `contentMediaType` and `contentSchema`
   as the 2020-12 dialect reads them by default: as words about a value
-  that assert nothing;
+  that assert nothing; and `format` as an assertion where a caller asks
+  for the format-assertion vocabulary (`Schema::asserting_formats`),
+  each of the `FORMATS` read as its RFC writes it;
 - `pattern` and `patternProperties` in the part of ECMA-262's regular
   expressions that every language reads alike, searched for in linear
   time by one machine, written here and in the TypeScript package

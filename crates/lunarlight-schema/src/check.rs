@@ -233,7 +233,30 @@ impl Run<'_> {
         if found.is_some() {
             return Ok(found);
         }
-        self.combined(id, keywords, value, deeper)
+        if let Some(found) = self.combined(id, keywords, value, deeper)? {
+            return Ok(Some(found));
+        }
+        self.formatted(id, keywords, value)
+    }
+
+    /// `format`, where the schema asserts it: a string not of the format
+    /// it names, where that is one of the formats asserted. It is applied
+    /// last, as it comes last of the keywords, and each character of the
+    /// string is a work, as each is read once.
+    fn formatted(&mut self, id: usize, keywords: &Keywords, value: &Json) -> Outcome {
+        let (Some(format), Value::String(text)) = (&keywords.format, &value.value) else {
+            return Ok(None);
+        };
+        if !self.schema.formats {
+            return Ok(None);
+        }
+        let characters = u64::try_from(text.chars().count()).unwrap_or(u64::MAX);
+        self.spend(characters.saturating_add(1))?;
+        let pattern = self.schema.limits.most_pattern();
+        Ok(match crate::format::holds(format, text, pattern) {
+            Some(false) => Some(off(id, "format", value)),
+            _ => None,
+        })
     }
 
     /// `type`, `const` and `enum`.

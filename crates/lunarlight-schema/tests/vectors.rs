@@ -14,10 +14,13 @@
 //!   "valid": [bool] } | error ] }`, a case at a time.
 //! - `read/`: `input` is `{ "documents", "entry"?, "limits"? }`; `expect`
 //!   is `{ "ok": null }`, or the error reading them gives.
-//! - `check/`: `input` adds `"value"`, the text checked; `expect` is `{
-//!   "ok": null }` where it meets the schema, `{ "ok": { "keyword",
-//!   "document", "at", "span": [start, end] } }` where it is first off, or
-//!   an error.
+//! - `check/`: `input` adds `"value"`, the text checked, and `"formats"`,
+//!   `true` where `format` asserts; `expect` is `{ "ok": null }` where it
+//!   meets the schema, `{ "ok": { "keyword", "document", "at", "span":
+//!   [start, end] } }` where it is first off, or an error.
+//! - `format/`: `input` is `{ "format", "texts" }`, strings each held to
+//!   a schema of that `format` alone, which asserts; `expect` is `{ "ok":
+//!   [bool] }`, whether each is of it.
 //! - `model/`: `input` is as `read/`'s; `expect` is `{ "ok": model }` or an
 //!   error. A model is `{ "definitions": [{ "name", "doc", "shape" }],
 //!   "entry": type }`. A type is `"any"`, `"null"`, `"boolean"`, `{
@@ -65,6 +68,11 @@ mod runner {
             "suite" => suite(input),
             "read" => outcome(read(input).map(|_| Json::Null)),
             "check" => outcome(read(input).and_then(|schema| {
+                let schema = if input["formats"] == json!(true) {
+                    schema.asserting_formats()
+                } else {
+                    schema
+                };
                 let failure = schema.check(text(&input["value"]))?;
                 Ok(failure.map_or(Json::Null, |failure| {
                     let span = failure.span();
@@ -76,6 +84,7 @@ mod runner {
                     })
                 }))
             })),
+            "format" => format(input),
             "model" => outcome(
                 read(input)
                     .and_then(|schema| schema.model())
@@ -167,6 +176,22 @@ mod runner {
             }
         }
         Json::Object(written)
+    }
+
+    /// Whether each text is of the format, held to a schema of it alone.
+    fn format(input: &Json) -> Json {
+        let written = json!({ "format": input["format"] }).to_string();
+        let schema = Schema::read(&written).unwrap().asserting_formats();
+        let valid: Vec<bool> = input["texts"]
+            .as_array()
+            .expect("texts")
+            .iter()
+            .map(|each| {
+                let value = Json::String(text(each).to_owned()).to_string();
+                schema.check(&value).unwrap().is_none()
+            })
+            .collect();
+        json!({ "ok": valid })
     }
 
     /// Each case of a file of the suite, answered.

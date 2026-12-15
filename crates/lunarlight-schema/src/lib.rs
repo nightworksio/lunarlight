@@ -16,7 +16,9 @@
 //!   `unevaluatedProperties`, which are refused as any unknown keyword is;
 //! - `format`, `contentEncoding`, `contentMediaType` and `contentSchema`
 //!   as the 2020-12 dialect reads them by default: as words about a value
-//!   that assert nothing;
+//!   that assert nothing; and `format` as an assertion where a caller asks
+//!   for the format-assertion vocabulary ([`Schema::asserting_formats`]),
+//!   each of the [`FORMATS`] read as its RFC writes it;
 //! - `pattern` and `patternProperties` in the part of ECMA-262's regular
 //!   expressions that every language reads alike, searched for in linear
 //!   time by one machine, written here and in the TypeScript package
@@ -93,6 +95,7 @@ mod check;
 mod compare;
 mod compile;
 mod error;
+mod format;
 mod index;
 mod keyword;
 mod limits;
@@ -111,6 +114,7 @@ pub use check::Failure;
 pub use compare::{Change, What, compare};
 pub use compile::Schema;
 pub use error::{Error, Kind};
+pub use format::FORMATS;
 pub use keyword::{DIALECT, KEYWORDS};
 pub use limits::Limits;
 pub use model::{Constant, Definition, Field, Model, Rest, Shape, Struct, Tagged, Type, Variant};

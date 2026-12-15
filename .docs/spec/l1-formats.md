@@ -391,6 +391,20 @@ others are in [L1 values](l1.md).
   keyword and its place, never read in part: a misspelling checks nothing.
   `$schema` names 2020-12 or is refused as `dialect`. `format` and the
   `content` keywords assert nothing, as 2020-12 reads them by default.
+- A caller that asks for the format-assertion vocabulary gets it
+  (`Schema::asserting_formats`; in TypeScript `assertingFormats` of the
+  package's `./formats` entry, as its tables of IDNA2008 weigh more than
+  the rest of it): a string of one of the 19 formats of 2020-12's section
+  7.3 (`FORMATS`) that is not of it is off by `format`, which is applied
+  after every other keyword, and a format of any other name still asserts
+  nothing. Each is read as its RFC writes it: dates and times as RFC 3339
+  (a leap second where UTC is 23:59), a duration as its appendix A, a
+  mailbox as RFC 5321 and 6531, a host name as RFC 1123 with each A-label
+  and U-label held to IDNA2008 (RFC 5891 to 5893, from
+  `data/idna.txt`), addresses as `ip` reads them, a reference as RFC 3986
+  and 3987, a template as RFC 6570, a pointer as RFC 6901 and its relative
+  draft, and a `regex` as a `pattern` is read. Each character read is a
+  work.
 - A pattern is read as the part of ECMA-262's `u` mode that every
   language reads alike, and searched for by a machine of its own, in time
   linear in the text: lookaround, backreferences, Unicode properties and

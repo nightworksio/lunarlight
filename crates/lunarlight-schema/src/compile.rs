@@ -105,6 +105,8 @@ pub struct Schema {
     /// The document checked against.
     pub(crate) entry: usize,
     pub(crate) limits: Limits,
+    /// Whether `format` asserts, as [`Schema::asserting_formats`] has it.
+    pub(crate) formats: bool,
 }
 
 impl Schema {
@@ -184,6 +186,7 @@ impl Schema {
             entry: index.roots.get(first).copied().unwrap_or(0),
             roots: index.roots.clone(),
             limits: *limits,
+            formats: false,
         };
         schema.acyclic()?;
         Ok(schema)
@@ -193,6 +196,35 @@ impl Schema {
     #[must_use]
     pub const fn limits(&self) -> Limits {
         self.limits
+    }
+
+    /// The same schema, with `format` read as an assertion: a string of one
+    /// of the [`FORMATS`](crate::FORMATS) that is not of it is off, by the
+    /// keyword `format`, as the format-assertion vocabulary of 2020-12 has
+    /// it. A format of any other name still asserts nothing.
+    ///
+    /// ```
+    /// use lunarlight_schema::Schema;
+    ///
+    /// let schema = Schema::read(r#"{"format": "date-time"}"#)?;
+    /// assert!(schema.check(r#""yesterday""#)?.is_none());
+    ///
+    /// let asserting = schema.asserting_formats();
+    /// let failure = asserting.check(r#""yesterday""#)?.expect("not a date-time");
+    /// assert_eq!(failure.keyword(), "format");
+    /// assert!(asserting.check(r#""2026-12-15T09:30:00Z""#)?.is_none());
+    /// # Ok::<(), lunarlight_schema::Error>(())
+    /// ```
+    #[must_use]
+    pub const fn asserting_formats(mut self) -> Self {
+        self.formats = true;
+        self
+    }
+
+    /// Whether `format` asserts, as [`Schema::asserting_formats`] has it.
+    #[must_use]
+    pub const fn asserts_formats(&self) -> bool {
+        self.formats
     }
 
     /// An error of `kind` at the schema `id`, about `keyword`, at the

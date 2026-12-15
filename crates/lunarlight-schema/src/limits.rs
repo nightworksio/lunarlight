@@ -45,7 +45,8 @@ impl Limits {
     /// The most work one check does, counted as the schemas applied, the
     /// values compared, the members looked up and, for each pattern
     /// searched, its instructions, each class counted by its ranges, times
-    /// the characters of the text and one.
+    /// the characters of the text and one, and, where formats are
+    /// asserted, the characters of each string held to one and one.
     pub const WORK: u64 = 10_000_000;
 
     /// The default limits.

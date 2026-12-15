@@ -15,9 +15,16 @@ publish.workspace = true
 problem = ["dep:lunarlight-problem"]
 
 [dependencies]
+# A date of the `date` and `date-time` formats is held to the days of its
+# month, a leap year's February among them.
+lunarlight-calendar.workspace = true
 # A reference resolved against its base as RFC 3986 resolves one, and the
-# percent-escapes of its fragment read.
+# percent-escapes of its fragment read; and, for the formats asserted, a
+# reference split into its parts, a host name and a UUID read.
 lunarlight-http.workspace = true
+# The addresses of the `ipv4` and `ipv6` formats, and of a URI's host and
+# a mailbox's literal, read one way.
+lunarlight-ip.workspace = true
 # Every document and every value read, with the bytes of each value.
 lunarlight-json.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
