@@ -20,9 +20,17 @@
  *   is made of a page reader, of a weigher a poll reads back (`Listing.weighing`), or of a GraphQL
  *   connection (`Listing.graphed`, its pages read by `connectionIn` and `graphedOf`); `weighed` and
  *   `changed` weigh an item as a poll does.
+ * - A repository's contents: `checkedPath` and `pathSegments` take a file's path as the core does,
+ *   `fileAt` reads a file at any reference, and `entries` lists a tree however deep or one
+ *   directory; `percentForm` writes a value as a form does, and `utf8` a text as its bytes;
+ *   `accepting` asks for another media type, as `GITHUB_RAW` asks GitHub for a file's bytes alone,
+ *   and `HEAD` names GitLab's default branch; `githubAlertsBelow` and `groupVulnerabilities` list
+ *   the alerts below any URL of GitHub's or any group of GitLab's; `visibilityNamed` and
+ *   `visibilityFlagged` read who may see something as the core reads a repository's.
  */
 
-import type { HttpRequest } from '@nightworksio/lunarlight-http';
+import { type HttpRequest, replacing } from '@nightworksio/lunarlight-http';
+import { SecretText } from '@nightworksio/lunarlight-secret';
 
 import type { Api } from './api.ts';
 import { type Members as SentMembers, bodyOf } from './body.ts';
@@ -30,7 +38,11 @@ import { Acting } from './flow.ts';
 import type { Owner } from './owner.ts';
 import type { Repository } from './repository.ts';
 
+export { utf8 } from '@nightworksio/lunarlight-bytes';
+export { percentForm } from '@nightworksio/lunarlight-http';
+
 export { weighed, changed, type Page, type Weighed } from './account.ts';
+export { githubAlertsBelow } from './alert.ts';
 export {
     checked,
     checkedBody,
@@ -44,6 +56,7 @@ export {
 export { bodyOf, type Members as SentMembers, type Sent } from './body.ts';
 export { fullSha } from './branch.ts';
 export { permissions } from './app.ts';
+export { GITHUB_RAW, HEAD, checkedPath, fileAt, pathSegments } from './files.ts';
 export { type Reader } from './flow.ts';
 export { pageOf, sizedBy, stateOf } from './forge.ts';
 export {
@@ -67,7 +80,10 @@ export {
 } from './listing.ts';
 export { day } from './milestone.ts';
 export { blank, escaped, marked, numbered, queried, segment } from './names.ts';
+export { flagged as visibilityFlagged, named as visibilityNamed } from './owned.ts';
 export * from './read.ts';
+export { entries } from './tree.ts';
+export { groupVulnerabilities } from './vulnerabilities.ts';
 
 /** Where a request is made below: a repository, or an owner. */
 type Below = Repository | Owner;
@@ -105,4 +121,9 @@ export function act(below: Below, tail: string): Acting {
 /** How many items a page of a listing of `api`'s asks for, within its limits. */
 export function pageSize(api: Api): number {
     return api.readWithin().pageOn(api.forge());
+}
+
+/** `request`, asking for the media type `media` alone in place of the forge's JSON. */
+export function accepting(request: HttpRequest, media: string): HttpRequest {
+    return replacing(request, 'Accept', SecretText.of(media));
 }

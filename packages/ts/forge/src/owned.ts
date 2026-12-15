@@ -55,8 +55,10 @@ export function named(said: string): Visibility {
 /**
  * The visibility Forgejo's flags give: private unless it says it is not, and internal where it says
  * so.
+ *
+ * @internal
  */
-function flagged(isPrivate: boolean | undefined, internal: boolean): Visibility {
+export function flagged(isPrivate: boolean | undefined, internal: boolean): Visibility {
     if (isPrivate !== false) {
         return 'private';
     }
