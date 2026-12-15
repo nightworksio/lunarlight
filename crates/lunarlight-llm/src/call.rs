@@ -1,6 +1,6 @@
 //! One question to one model: the request written, and its answer read.
 
-use lunarlight_http::{Flow, Request, Response, Step};
+use lunarlight_http::{Flow, Request, Response, Step, TooLong};
 
 use crate::answer::{Answer, json};
 use crate::api::{Api, ChatFormat, Limits, Provider};
@@ -144,7 +144,7 @@ pub(crate) fn envelope(response: &Response, limits: &Limits) -> Result<serde_jso
     let body = response
         .body
         .as_deref()
-        .ok_or_else(|| Error::too_long(response.most))?;
+        .ok_or_else(|| Error::from(TooLong::new(response.most)))?;
     let text = std::str::from_utf8(body).map_err(|_| Error::new(Kind::Malformed))?;
     json(text, limits).map_err(|kind| Error::read(kind, limits))
 }

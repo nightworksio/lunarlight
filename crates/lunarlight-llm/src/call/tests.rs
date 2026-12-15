@@ -264,7 +264,18 @@ fn an_answer_longer_than_is_read_or_not_utf8_is_refused() {
     assert_eq!((refused.reason(), refused.most()), (Kind::TooLong, Some(1)));
     assert_eq!(
         refused.to_string(),
-        "the provider's answer is longer than is read, which is 1 bytes"
+        "the provider's answer is longer than is read, which is 1 byte"
+    );
+    // An answer read within no limit names none.
+    let unbound = Response {
+        body: None,
+        ..Response::new(200, Headers::new(), "{}")
+    };
+    let refused = call.read(&unbound).unwrap_err();
+    assert_eq!((refused.reason(), refused.most()), (Kind::TooLong, None));
+    assert_eq!(
+        refused.to_string(),
+        "the provider's answer is longer than is read"
     );
     // A body kept whole but longer than the limits read names theirs.
     let small = Api::gemini()

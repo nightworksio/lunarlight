@@ -3,7 +3,7 @@
 use std::fmt;
 use std::time::Duration;
 
-use lunarlight_http::{Credential, HttpError, UnansweredKind};
+use lunarlight_http::{Credential, HttpError, TooLong, UnansweredKind};
 use lunarlight_secret::withheld::Quoted;
 
 use crate::Limits;
@@ -198,7 +198,7 @@ pub struct Error {
     said: Option<Box<Quoted>>,
     place: Option<Box<Place>>,
     stopped: Option<Box<Stopped>>,
-    most: Option<usize>,
+    long: Option<TooLong>,
     unanswered: Option<Box<HttpError>>,
 }
 
@@ -228,19 +228,8 @@ impl Error {
             said: None,
             place: None,
             stopped: None,
-            most: None,
+            long: None,
             unanswered: None,
-        }
-    }
-
-    /// An answer longer than is read: [`Kind::TooLong`], naming `most`,
-    /// the most bytes of it that were read, the limit that held: a
-    /// response's own where its body was too long to be kept, and the
-    /// limits' where it was kept and is longer than they read.
-    pub(crate) fn too_long(most: usize) -> Self {
-        Self {
-            most: Some(most),
-            ..Self::new(Kind::TooLong)
         }
     }
 
@@ -248,7 +237,7 @@ impl Error {
     /// names the most bytes they read.
     pub(crate) fn read(kind: Kind, limits: &Limits) -> Self {
         match kind {
-            Kind::TooLong => Self::too_long(limits.most_answer()),
+            Kind::TooLong => TooLong::new(limits.most_answer()).into(),
             kind => Self::new(kind),
         }
     }
@@ -330,7 +319,10 @@ impl Error {
     /// where an egress policy reads less.
     #[must_use]
     pub const fn most(&self) -> Option<usize> {
-        self.most
+        match self.long {
+            Some(long) => long.most(),
+            None => None,
+        }
     }
 
     /// How long the provider asked to be left alone, by its `Retry-After`,
@@ -407,6 +399,16 @@ impl From<HttpError> for Error {
     }
 }
 
+/// An answer longer than is read, named by the limit that held.
+impl From<TooLong> for Error {
+    fn from(long: TooLong) -> Self {
+        Self {
+            long: Some(long),
+            ..Self::new(Kind::TooLong)
+        }
+    }
+}
+
 /// The reason, then the status, the place, the provider's word, the wait
 /// and what was said, where there are any.
 impl fmt::Display for Error {
@@ -415,8 +417,8 @@ impl fmt::Display for Error {
             return write!(f, "{}: {error}", self.kind);
         }
         fmt::Display::fmt(&self.kind, f)?;
-        if let Some(most) = self.most {
-            write!(f, ", which is {most} bytes")?;
+        if let Some(long) = self.long {
+            write!(f, "{}", long.clause())?;
         }
         if let Some(status) = self.status {
             write!(f, " ({status})")?;

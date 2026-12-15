@@ -11,6 +11,7 @@
 
 use std::fmt;
 
+use lunarlight_http::TooLong;
 use serde_json::Value;
 
 use crate::answer::{Answer, Said, Usage, json, quoted};
@@ -218,7 +219,7 @@ impl Inference {
     /// What `answered` says, read as its host writes it.
     fn said(&self, answered: &[u8]) -> Result<Said, Error> {
         if answered.len() > self.limits.most_answer() {
-            return Err(Error::too_long(self.limits.most_answer()));
+            return Err(TooLong::new(self.limits.most_answer()).into());
         }
         let text = std::str::from_utf8(answered).map_err(|_| Error::new(Kind::Malformed))?;
         match self.inputs {
