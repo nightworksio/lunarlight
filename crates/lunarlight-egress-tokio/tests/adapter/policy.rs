@@ -15,13 +15,13 @@ use tokio::net::TcpListener;
 use crate::peer::{HOST, listening, served};
 
 fn internal() -> Policy {
-    Policy::STANDARD.internal_allowed()
+    Policy::STANDARD.outward(Outward::InternalAllowed)
 }
 
 #[test]
 fn a_policy_that_cannot_be_kept_builds_no_client() {
     assert_eq!(
-        client(Policy::STANDARD.names_unchecked()).err(),
+        client(Policy::STANDARD.outward(Outward::NamesUnchecked)).err(),
         Some(BuildError::Unchecked)
     );
     let proxied = Policy {
@@ -31,7 +31,7 @@ fn a_policy_that_cannot_be_kept_builds_no_client() {
     // Its tunnel goes to the address the policy checked, so a proxy keeps
     // connections out of internal addresses as well as no proxy does.
     assert!(client(proxied.clone()).is_ok());
-    assert!(client(proxied.internal_allowed()).is_ok());
+    assert!(client(proxied.outward(Outward::InternalAllowed)).is_ok());
     let unreadable = Policy {
         proxy: Proxy::At(SecretText::plain("socks5://proxy.example")),
         ..internal()

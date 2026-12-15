@@ -3,7 +3,7 @@
 
 use std::time::Duration;
 
-use lunarlight_egress::{Policy, Timeout};
+use lunarlight_egress::{Outward, Policy, Timeout};
 use lunarlight_egress_tokio::Native;
 use lunarlight_http::UnansweredKind;
 use lunarlight_socket::{DynWebSocket, Handshake, Received, WebSocket as _, WebSockets as _};
@@ -339,7 +339,7 @@ async fn an_answer_that_is_neither_an_upgrade_nor_a_redirect_is_refused() {
 #[tokio::test]
 async fn a_url_whose_place_cannot_be_dialed_is_refused_before_anything_is_sent() {
     // A URL may name port 0, and nothing can be dialed there.
-    let native = Native::new(&Policy::STANDARD.internal_allowed()).unwrap();
+    let native = Native::new(&Policy::STANDARD.outward(Outward::InternalAllowed)).unwrap();
     let refused = native
         .open(Handshake::new("ws://localhost:0/"))
         .await
