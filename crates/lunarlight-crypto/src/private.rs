@@ -12,6 +12,7 @@ use crate::der::{
 };
 use crate::error::{CryptoError, KeyError, Reason};
 use crate::pem;
+use crate::pkcs8::Ed25519Pkcs8;
 use crate::public::{
     MOST_KEY_BYTES, MOST_RSA_BYTES, MOST_TEXT_BYTES, PublicKey, curve_of, curve_oid, oid,
 };
@@ -281,16 +282,8 @@ impl PrivateKey {
             }
             KeyKind::Ec(curve) => PublicKey::ec(curve, &self.ec_point()?).ok(),
             KeyKind::Ed25519 => {
-                let mut info = Reader::new(der::whole(self.der.expose(), SEQUENCE)?);
-                info.version()?;
-                info.element(SEQUENCE)?;
-                info.element(OCTET_STRING)?;
-                info.optional(CONTEXT_0);
-                let content = match info.optional(CONTEXT_1) {
-                    Some(wrapped) => der::whole(wrapped, BIT_STRING)?,
-                    None => info.optional(IMPLICIT_1)?,
-                };
-                PublicKey::ed25519(der::bits(content)?).ok()
+                let carried = Ed25519Pkcs8::read(self.der.expose()).ok()?.public()?;
+                PublicKey::ed25519(carried).ok()
             }
             _ => None,
         }

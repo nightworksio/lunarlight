@@ -6,8 +6,10 @@
 //! largest DER tag number read, so that every reader takes the same keys
 //! and the same tags; and the lengths, the defaults and the bounds of a
 //! password's hash, so that every implementation makes and reads the same
-//! hashes; and the dates and the common name a certificate is made with,
-//! so that every implementation makes the same certificates.
+//! hashes; the dates and the common name a certificate is made with, so
+//! that every implementation makes the same certificates; and the PKCS#8 a
+//! key's seed or scalar is written into for a host to import, in hex, so
+//! that every implementation hands a host the same bytes.
 
 use lunarlight_testkit::tables::Tables;
 use serde_json::json;
@@ -20,8 +22,9 @@ use crate::password::{
 use crate::vapid::{LIFETIME, MOST_AUDIENCE_BYTES, MOST_LIFETIME, MOST_SUBJECT_BYTES};
 use crate::x509::{FIRST_SECOND, LAST_SECOND, MOST_COMMON_NAME};
 use crate::{
-    AUTH_LENGTH, FEWEST_RECORD_BYTES, Limits, ML_DSA_44_LENGTH, ML_DSA_65_LENGTH, ML_DSA_87_LENGTH,
-    MOST_PUSH_BYTES, PUSH_RECORD_SIZE, SALT_LENGTH,
+    AUTH_LENGTH, ED25519_PKCS8_PREFIX, FEWEST_RECORD_BYTES, Limits, ML_DSA_44_LENGTH,
+    ML_DSA_65_LENGTH, ML_DSA_87_LENGTH, MOST_PUSH_BYTES, P256_UNPAIRED_PKCS8_PREFIX,
+    PUSH_RECORD_SIZE, SALT_LENGTH, encode_hex,
 };
 
 /// What a way of hashing is made of: Argon2id's memory, passes and lanes,
@@ -76,6 +79,10 @@ fn the_tables_are_the_constants() {
             "MOST_PUSH_BYTES": MOST_PUSH_BYTES,
             "MOST_TAG_NUMBER": MOST_TAG_NUMBER,
             "PASSWORD": password(),
+            "PKCS8_PREFIXES": {
+                "ed25519": encode_hex(&ED25519_PKCS8_PREFIX),
+                "p256_unpaired": encode_hex(&P256_UNPAIRED_PKCS8_PREFIX),
+            },
             "PUSH_RECORD_SIZE": PUSH_RECORD_SIZE,
             "SALT_LENGTH": SALT_LENGTH,
             "VAPID_LIFETIME_SECONDS": LIFETIME.as_secs(),

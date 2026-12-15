@@ -59,12 +59,7 @@ fn a_key_of_another_kind_signs_no_token() {
 #[test]
 fn a_key_written_without_its_point_is_unpaired() {
     let scalar = decode_base64url(&coordinate("d")).unwrap();
-    let mut key = vec![0x30, 0x25, 0x02, 0x01, 0x01, 0x04, 0x20];
-    key.extend(&scalar);
-    let mut der = vec![0x30, 0x41, 0x02, 0x01, 0x00, 0x30, 0x13, 0x06, 0x07];
-    der.extend([0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01, 0x06, 0x08]);
-    der.extend([0x2a, 0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07, 0x04, 0x27]);
-    der.extend(key);
+    let der = [crate::P256_UNPAIRED_PKCS8_PREFIX.as_slice(), &scalar].concat();
     let private = PrivateKey::from_pkcs8(Secret::new(der)).unwrap();
     assert_eq!(VapidKey::new(private).unwrap_err(), VapidError::Unpaired);
 }

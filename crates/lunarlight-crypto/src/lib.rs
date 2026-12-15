@@ -33,6 +33,12 @@
 //!   read once from a secret's text by the algorithm it signs under, and
 //!   [`PublicKey::raw`] reads a public key from the bytes a peer hands over
 //!   beside its kind.
+//! - [`Ed25519Pkcs8`], an Ed25519 key's seed and the public key it carries,
+//!   read out of whatever PKCS#8 it came in, and [`ED25519_PKCS8_PREFIX`]
+//!   and [`P256_UNPAIRED_PKCS8_PREFIX`], the PKCS#8 a seed or a P-256
+//!   scalar is written into for a host to import, so that every
+//!   implementation whose library takes the private value alone reads the
+//!   same key out of the same bytes.
 //! - [`Jwk`] and [`JwkSet`], the keys of RFC 7517, bounded by [`Limits`]. A
 //!   set passes over a member it cannot use, as RFC 7517 allows, so one
 //!   key of a kind not read here does not stop the others from being found.
@@ -161,6 +167,7 @@ mod key;
 mod parts;
 pub mod password;
 pub mod pem;
+mod pkcs8;
 mod port;
 mod private;
 #[cfg(feature = "problem")]
@@ -190,6 +197,7 @@ pub use hash::Hash;
 pub use jwk::{Jwk, JwkSet, Limits};
 pub use key::Key;
 pub use parts::{DIGEST_LENGTH, Digest, Framing, Parts};
+pub use pkcs8::{ED25519_PKCS8_PREFIX, Ed25519Pkcs8, P256_UNPAIRED_PKCS8_PREFIX};
 pub use port::{
     BoxSealer, Cipher, DynBoxSealer, DynKeyAgreement, DynPushSealer, DynSealer, DynSigner,
     DynVerifier, KeyAgreement, NONCE_LENGTH, PushSealer, Sealer, Sealing, Signer, TAG_LENGTH,
