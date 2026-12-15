@@ -46,7 +46,7 @@ import {
 } from '../src/index.ts';
 import { contents } from './family.ts';
 
-/** The places a refusal names beside its kind: http's, of a header. */
+/** The places a refusal names beside its kind, as the core's runner names them. */
 export { places } from '../../forge/test/answer.ts';
 
 /** `value` as a text, where it was not left out nor written `null`, as the Rust runner reads one. */
