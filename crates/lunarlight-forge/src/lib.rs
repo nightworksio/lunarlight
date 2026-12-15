@@ -249,6 +249,7 @@ pub use app::{
     APP_JWT_BACKDATED, APP_JWT_LASTS, App, Finding, Installation, InstallationToken, Installed,
     MOST_APP_JWT, MOST_TOKEN_REPOSITORIES, Narrowing, Reached, Revoking,
 };
+pub use apps::AppInfo;
 pub use branch::Branch;
 pub use check::{Check, CheckKind, CheckState, Checking, Required, Requiring};
 pub use comment::Comment;

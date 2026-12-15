@@ -192,6 +192,8 @@ pub enum Installed<'a> {
 pub struct Installation {
     id: u64,
     app: Option<u64>,
+    slug: Option<String>,
+    client_id: Option<String>,
     account: Option<Account>,
     target: Option<String>,
     selection: Option<String>,
@@ -210,6 +212,20 @@ impl Installation {
     #[must_use]
     pub const fn app(&self) -> Option<u64> {
         self.app
+    }
+
+    /// The slug of the app it is of, as GitHub names the app in its URLs,
+    /// where GitHub named it: what [`Api::app`] reads the app by.
+    #[must_use]
+    pub fn slug(&self) -> Option<&str> {
+        self.slug.as_deref()
+    }
+
+    /// The client ID of the app it is of, where GitHub named it: what the
+    /// app's JWT may name it by, as GitHub advises.
+    #[must_use]
+    pub fn client_id(&self) -> Option<&str> {
+        self.client_id.as_deref()
     }
 
     /// The account it is on, where GitHub named one: an enterprise's
@@ -254,6 +270,8 @@ struct HubInstallation {
     #[serde(deserialize_with = "number")]
     id: u64,
     app_id: Option<Counted>,
+    app_slug: Option<String>,
+    client_id: Option<String>,
     account: Option<HubUser>,
     target_type: Option<String>,
     repository_selection: Option<String>,
@@ -264,16 +282,41 @@ struct HubInstallation {
 
 /// The installation `body` holds.
 fn installation(_: Forge, body: &[u8]) -> Result<Option<Installation>, Error> {
-    let read: HubInstallation = json(body)?;
-    Ok(Some(Installation {
-        id: read.id,
-        app: read.app_id.map(|Counted(id)| id),
-        account: read.account.map(Account::from),
-        target: read.target_type,
-        selection: read.repository_selection,
-        permissions: permissions(read.permissions)?,
-        suspended: at_any(read.suspended_at.as_deref())?,
-    }))
+    json::<HubInstallation>(body)?.read().map(Some)
+}
+
+/// The installations one page of an owner's or a user's lists, which
+/// GitHub writes as its `installations`, and how many.
+pub(crate) fn installations(_: Forge, body: &[u8]) -> Result<(Vec<Installation>, usize), Error> {
+    let read = json::<HubInstallations>(body)?
+        .installations
+        .into_iter()
+        .map(HubInstallation::read)
+        .collect::<Result<Vec<_>, _>>()?;
+    let listed = read.len();
+    Ok((read, listed))
+}
+
+/// A page of installations, as GitHub writes one.
+#[derive(Deserialize)]
+struct HubInstallations {
+    installations: Vec<HubInstallation>,
+}
+
+impl HubInstallation {
+    fn read(self) -> Result<Installation, Error> {
+        Ok(Installation {
+            id: self.id,
+            app: self.app_id.map(|Counted(id)| id),
+            slug: self.app_slug,
+            client_id: self.client_id,
+            account: self.account.map(Account::from),
+            target: self.target_type,
+            selection: self.repository_selection,
+            permissions: permissions(self.permissions)?,
+            suspended: at_any(self.suspended_at.as_deref())?,
+        })
+    }
 }
 
 /// Each permission of `read`, by name, each level a text.
@@ -281,7 +324,7 @@ fn installation(_: Forge, body: &[u8]) -> Result<Option<Installation>, Error> {
 /// # Errors
 ///
 /// [`Kind::Malformed`] where a level is not one.
-fn permissions(read: Map<String, Value>) -> Result<Vec<(String, String)>, Error> {
+pub(crate) fn permissions(read: Map<String, Value>) -> Result<Vec<(String, String)>, Error> {
     let mut levels = read
         .into_iter()
         .map(|(name, level)| match level {
@@ -675,7 +718,7 @@ impl Api {
     /// # Errors
     ///
     /// [`Kind::Unsupported`] where it is not.
-    fn apps(&self) -> Result<(), Error> {
+    pub(crate) fn apps(&self) -> Result<(), Error> {
         if self.forge() == Forge::GitHub {
             Ok(())
         } else {
