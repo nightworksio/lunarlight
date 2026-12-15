@@ -1,0 +1,13 @@
+{
+  "component": "crypto",
+  "case": "hmac/sha-512-of-rfc-4231-case-5",
+  "input": {
+    "hash": "SHA-512",
+    "key": "0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c",
+    "text": "Test With Truncation",
+    "length": 16
+  },
+  "expect": {
+    "ok": "415fad6271580a531d4179bc891d87a6"
+  }
+}

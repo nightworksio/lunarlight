@@ -1,0 +1,13 @@
+{
+  "component": "crypto",
+  "case": "hmac-holds/sha-1-of-rfc-2202-case-2-holds",
+  "input": {
+    "hash": "SHA-1",
+    "key": "4a656665",
+    "text": "what do ya want for nothing?",
+    "tag": "effcdf6ae5eb2fa2d27416d5f184df9c259a7c79"
+  },
+  "expect": {
+    "ok": true
+  }
+}

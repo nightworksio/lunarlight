@@ -1,0 +1,12 @@
+{
+  "component": "crypto",
+  "case": "hmac/an-empty-message",
+  "input": {
+    "hash": "SHA-512",
+    "key": "4a656665",
+    "text": ""
+  },
+  "expect": {
+    "ok": "b9d14c51a6d4dd41604eb06c9c240f1f64f143b5cfdea37129b28bb75d1371d326fc219216171261a84e6c05707cd3be0f61e0a973a33f706d190db9acffc68f"
+  }
+}

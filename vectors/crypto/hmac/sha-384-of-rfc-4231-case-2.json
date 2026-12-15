@@ -1,0 +1,12 @@
+{
+  "component": "crypto",
+  "case": "hmac/sha-384-of-rfc-4231-case-2",
+  "input": {
+    "hash": "SHA-384",
+    "key": "4a656665",
+    "text": "what do ya want for nothing?"
+  },
+  "expect": {
+    "ok": "af45d2e376484031617f78d2b58a6b1b9c7ef464f5a01b47e42ec3736322445e8e2240ca5e69e2c78b3239ecfab21649"
+  }
+}

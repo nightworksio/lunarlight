@@ -1,0 +1,12 @@
+{
+  "component": "crypto",
+  "case": "hmac/a-key-of-no-bytes-is-refused",
+  "input": {
+    "hash": "SHA-256",
+    "key": "",
+    "text": "Hi There"
+  },
+  "expect": {
+    "error": "invalid"
+  }
+}

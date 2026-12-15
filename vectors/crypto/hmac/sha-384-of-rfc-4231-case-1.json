@@ -1,0 +1,12 @@
+{
+  "component": "crypto",
+  "case": "hmac/sha-384-of-rfc-4231-case-1",
+  "input": {
+    "hash": "SHA-384",
+    "key": "0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b",
+    "text": "Hi There"
+  },
+  "expect": {
+    "ok": "afd03944d84895626b0825f4ab46907f15f9dadbe4101ec682aa034c7cebc59cfaea9ea9076ede7f4af152e8b2fa9cb6"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "crypto",
+  "case": "hmac-holds/a-tag-cut-to-half-its-length",
+  "input": {
+    "hash": "SHA-256",
+    "key": "4a656665",
+    "text": "what do ya want for nothing?",
+    "tag": "5bdcc146bf60754e6a042426089575c7"
+  },
+  "expect": {
+    "ok": false
+  }
+}

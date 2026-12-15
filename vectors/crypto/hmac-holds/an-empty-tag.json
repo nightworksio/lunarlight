@@ -1,0 +1,13 @@
+{
+  "component": "crypto",
+  "case": "hmac-holds/an-empty-tag",
+  "input": {
+    "hash": "SHA-256",
+    "key": "4a656665",
+    "text": "what do ya want for nothing?",
+    "tag": ""
+  },
+  "expect": {
+    "ok": false
+  }
+}

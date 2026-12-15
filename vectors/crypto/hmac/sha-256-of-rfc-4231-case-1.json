@@ -1,0 +1,12 @@
+{
+  "component": "crypto",
+  "case": "hmac/sha-256-of-rfc-4231-case-1",
+  "input": {
+    "hash": "SHA-256",
+    "key": "0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b",
+    "text": "Hi There"
+  },
+  "expect": {
+    "ok": "b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff7"
+  }
+}

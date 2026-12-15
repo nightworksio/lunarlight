@@ -1,0 +1,12 @@
+{
+  "component": "crypto",
+  "case": "hmac/a-key-of-one-zero-byte",
+  "input": {
+    "hash": "SHA-256",
+    "key": "00",
+    "text": ""
+  },
+  "expect": {
+    "ok": "b613679a0814d9ec772f95d778c35fc5ff1697c493715653c6c712144292c5ad"
+  }
+}

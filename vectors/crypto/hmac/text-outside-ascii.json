@@ -1,0 +1,12 @@
+{
+  "component": "crypto",
+  "case": "hmac/text-outside-ascii",
+  "input": {
+    "hash": "SHA-256",
+    "key": "6b6579",
+    "text": "Grüße, 世界"
+  },
+  "expect": {
+    "ok": "b7b4483dd6d5a1f73e1600db716c8a60860c29cb1aabfb182a94a1b1f6b49ba7"
+  }
+}

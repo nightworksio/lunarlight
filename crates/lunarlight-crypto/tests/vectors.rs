@@ -328,6 +328,15 @@
 //!   bytes as `digest/` takes them. `expect` is `{ "ok": <their digest by
 //!   it, in lower-case hexadecimal> }`, or `{ "ok": null }` where no hash
 //!   has the name as it is written, in its case alone.
+//! - `hmac/…`: `input` is `{ "hash", "key", "text" }` or `{ "hash", "key",
+//!   "hex" }`: a hash by its name as `hash/` writes it, the key in hex, and
+//!   the message as `digest/` takes it; and `length` where the HMAC is cut
+//!   to that many bytes before it is compared, as RFC 4231's fifth case
+//!   is. `expect` is `{ "ok": <the HMAC in lower-case hexadecimal> }`, or
+//!   the error `invalid` for a key of no bytes.
+//! - `hmac-holds/…`: `input` is that of `hmac/` with `tag`, in hex.
+//!   `expect` is `{ "ok": <whether the tag is the whole HMAC> }`, or the
+//!   error `invalid` for a key of no bytes.
 //! - `bucket/…`: `input` is `{ "experiment", "subject", "count" }`, a count
 //!   from 1 to 2^32 - 1. The digest is that of `parts/` framed
 //!   `big_endian` under the tag `lunarlight-crypto/bucket/1`, with the
@@ -449,7 +458,10 @@
 //! first seed, RFC 6979's keys of appendices A.2.5 and A.2.6, and the
 //! least and the greatest scalar of each curve, each written, with its
 //! point and its public half, by `openssl pkey` from the scalar or the seed
-//! alone. The tokens of `x5c/` were signed
+//! alone. The HMACs of `hmac/` are RFC 4231's, over SHA-256, SHA-384 and
+//! SHA-512, and RFC 2202's over SHA-1, with the cases of no message, a
+//! key of one zero byte and text outside ASCII worked out by Python's
+//! `hmac`. The tokens of `x5c/` were signed
 //! by OpenSSL with ECDSA's nonces of RFC 6979. Every hash of `password/`
 //! was made outside this crate: bcrypt's by PHP's `crypt`, Argon2id's by
 //! OpenSSL's `ARGON2ID` and, where it takes the parameters (one lane and a
@@ -914,6 +926,8 @@ mod runner {
         ("parts/", |_, input, _| Ok(digest::parts(input))),
         ("digest/", |_, input, _| Ok(digest::of_bytes(input))),
         ("hash/", |_, input, _| Ok(digest::hashed(input))),
+        ("hmac/", |_, input, _| digest::hmac(input)),
+        ("hmac-holds/", |_, input, _| digest::hmac_holds(input)),
         ("bucket/", |_, input, _| Ok(in_bucket(input))),
         ("rollout/", |_, input, _| Ok(reached(input))),
         ("base64/encode/", |_, input, _| {
