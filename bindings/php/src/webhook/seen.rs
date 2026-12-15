@@ -16,10 +16,12 @@ const SEEN: &str = "Lunarlight\\Webhook\\Seen";
 /// remembered: an interface, because only the application knows what its
 /// processes share, as a replay is sent to whichever did not see the first.
 ///
-/// Its one method remembers `id` up to and including `until`, and answers
+/// `insert` remembers `id` up to and including `until`, and answers
 /// whether it was new. Looking and remembering are one step, such as an
 /// insert that a unique key refuses: with two, two copies that arrive
 /// together are both new. A store that throws refuses the delivery.
+/// `release` forgets `id`, one it does not hold included, so that a
+/// delivery whose handling failed is new to its sender's next attempt.
 ///
 /// # Errors
 ///
@@ -29,7 +31,10 @@ pub(crate) fn startup() -> ext_php_rs::error::Result<()> {
         .arg(Arg::new("id", DataType::String).sensitive())
         .arg(Arg::new("until", DataType::object("DateTimeImmutable")))
         .returns(DataType::Bool, false, false);
-    interface::declare(SEEN, &[], vec![insert])
+    let release = FunctionBuilder::new_abstract("release")
+        .arg(Arg::new("id", DataType::String).sensitive())
+        .returns(DataType::Void, false, false);
+    interface::declare(SEEN, &[], vec![insert, release])
 }
 
 /// An application's store, as a method that accepts a delivery once is

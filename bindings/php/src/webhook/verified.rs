@@ -118,36 +118,64 @@ impl Verified {
         let given = failure::call("DateTimeImmutable::createFromInterface", vec![until])?;
         let store = Store {
             seen: seen.0,
-            asked,
-            given,
+            asked: Some((asked, given)),
         };
-        let mut step = verified.once(&asked.to_string());
-        loop {
-            match step {
-                Step::Done(Ok(_)) => return Ok(self_),
-                Step::Done(Err(failure)) => return Err(refusal(&failure)),
-                Step::Asks(task) => {
-                    let answer = store.answer(task.question())?;
-                    step = task.answer(&answer);
-                }
-            }
-        }
+        store.through(verified.once(&asked.to_string()))?;
+        Ok(self_)
+    }
+
+    /// Forgets the delivery in `seen`, which `once` remembered, so that its
+    /// sender's next attempt is accepted: for a delivery whose handling
+    /// failed before anything it did was kept. A delivery that names no id
+    /// was never remembered, and `seen` is asked nothing.
+    ///
+    /// # Errors
+    ///
+    /// A `Refused` of the reason `unkept` where the store does not answer:
+    /// the delivery may still be remembered.
+    pub fn release(&self, seen: Seen<'_>) -> PhpResult<()> {
+        let store = Store {
+            seen: seen.0,
+            asked: None,
+        };
+        store.through(self.0.release())
     }
 }
 
 /// The application's store, as the bridge asks one.
 struct Store<'a> {
     seen: &'a ZendObject,
-    /// The instant the caller asked for, and the date it gave it as, which
-    /// the store is handed where that is the instant asked of it.
-    asked: Timestamp,
-    given: Zval,
+    /// The instant the caller asked a delivery to be remembered until, and
+    /// the date it gave it as, which the store is handed where that is the
+    /// instant asked of it. Nothing where the delivery is released.
+    asked: Option<(Timestamp, Zval)>,
 }
 
 impl Store<'_> {
+    /// What `step` is done with, once the store answered each question the
+    /// bridge asks it on the thread of the request.
+    ///
+    /// # Errors
+    ///
+    /// The `Refused` of the failure the step is done with, and of a store
+    /// that threw.
+    fn through<T>(&self, mut step: Step<T>) -> PhpResult<T> {
+        loop {
+            match step {
+                Step::Done(done) => return done.map_err(|failure| refusal(&failure)),
+                Step::Asks(task) => {
+                    let answer = self.answer(task.question())?;
+                    step = task.answer(&answer);
+                }
+            }
+        }
+    }
+
     /// The answer to `question`, `{ "port": "seen", "call": "insert", "id",
     /// "until" }`: whether the store was not told of the delivery before.
     /// A store that answers no boolean failed, and the bridge is told so.
+    /// Of `{ "port": "seen", "call": "release", "id" }`, nothing, once the
+    /// store forgot the delivery.
     ///
     /// # Errors
     ///
@@ -159,6 +187,14 @@ impl Store<'_> {
             .get("id")
             .and_then(Value::as_str)
             .unwrap_or_default();
+        if question.get("call").and_then(Value::as_str) == Some("release") {
+            let released = self.seen.try_call_method("release", vec![&id]);
+            if let Some(thrown) = ExecutorGlobals::take_exception() {
+                return Err(unkept(&thrown)?.thrown());
+            }
+            let answer = released.map_or(json!({ "error": "unkept" }), |_| json!({ "ok": null }));
+            return Ok(answer.to_string());
+        }
         // The date the caller gave where it is the instant asked, and one
         // made for a later instant otherwise. A store is asked nothing of
         // an instant it cannot be handed, and the bridge is told it failed.
@@ -166,12 +202,9 @@ impl Store<'_> {
             .get("until")
             .and_then(Value::as_str)
             .and_then(|until| until.parse::<Timestamp>().ok())
-            .and_then(|until| {
-                if until == self.asked {
-                    Some(self.given.shallow_clone())
-                } else {
-                    time::date(until).ok()
-                }
+            .and_then(|until| match &self.asked {
+                Some((asked, given)) if until == *asked => Some(given.shallow_clone()),
+                _ => time::date(until).ok(),
             });
         let answered =
             until.and_then(|until| self.seen.try_call_method("insert", vec![&id, &until]).ok());

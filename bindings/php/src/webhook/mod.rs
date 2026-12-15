@@ -7,8 +7,10 @@
 //! credential is written into a request's JSON.
 //!
 //! `Key`, `Sent`, `Scheme`, `Verifier`, `Verified`, `OpenId`, `Jwks`,
-//! `IdTokenRules`, `IdToken`, `BotFramework`, and in a build with
-//! `webhook-sign` `PrivateKey` and `Signer`, are its classes.
+//! `IdTokenRules`, `IdToken`, `BotFramework`, `Endorsement`, and in a
+//! build with `webhook-sign` `PrivateKey` and `Signer`, are its classes.
+//! A `Scheme` takes the tolerance of its signed time and a bound on the
+//! signatures a delivery carries from its caller, as the crate's does.
 //! `IdTokenRules` takes a token's profile and its floor of RSA bits beside,
 //! and screens a token with no key into a `Screened`. `BotFramework` checks
 //! the token the Bot Framework sends with an activity into an `IdToken`.
@@ -28,9 +30,11 @@
 //! when a delivery is accepted once.
 
 mod bot_framework;
+mod endorsement;
 mod enums;
 mod id_token;
 mod refused;
+mod scheme;
 mod seen;
 #[cfg(feature = "webhook-sign")]
 mod sign;
@@ -44,7 +48,6 @@ use std::convert::identity;
 use ext_php_rs::binary::Binary;
 use ext_php_rs::binary_slice::BinarySlice;
 use ext_php_rs::builders::ModuleBuilder;
-use ext_php_rs::class::RegisteredClass;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendHashTable, Zval};
@@ -57,11 +60,14 @@ use crate::bridged::Lent;
 use crate::{bridged, failure, php, time};
 
 pub(crate) use bot_framework::BotFramework;
+pub(crate) use endorsement::Endorsement;
 #[cfg(feature = "webhook-sign")]
 pub(crate) use enums::UnsignedReason;
 pub(crate) use enums::{Encoding, Hash, Proof, Reason, Timing, Vendor};
 pub(crate) use id_token::{IdToken, IdTokenRules, Screened};
 pub(crate) use refused::Refused;
+pub(crate) use scheme::Scheme;
+use scheme::{Bounds, Made, bounded_of};
 pub(crate) use seen::Seen;
 #[cfg(feature = "webhook-sign")]
 pub(crate) use unsigned::Unsigned;
@@ -89,7 +95,8 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .class::<IdTokenRules>()
         .class::<Screened>()
         .class::<IdToken>()
-        .class::<BotFramework>();
+        .class::<BotFramework>()
+        .class::<Endorsement>();
     #[cfg(feature = "webhook-sign")]
     let module = module
         .class::<Unsigned>()
@@ -228,188 +235,21 @@ impl Sent {
     }
 }
 
-/// What a scheme is made of, as the bridge's requests name it.
-#[derive(Clone)]
-enum Made {
-    Vendor(String),
-    Body {
-        header: String,
-        prefix: String,
-        hash: &'static str,
-        encoding: &'static str,
-    },
-    Stamped {
-        header: String,
-        label: String,
-    },
-    Token(String),
-}
-
-impl Made {
-    /// Writes the scheme into the bridge's `request`: the vendor by its
-    /// name, or a scheme of one's own.
-    fn written(&self, request: &mut Map<String, Value>) {
-        let (name, scheme) = match self {
-            Self::Vendor(name) => ("vendor", json!(name)),
-            Self::Body {
-                header,
-                prefix,
-                hash,
-                encoding,
-            } => (
-                "scheme",
-                json!({ "kind": "body", "header": header, "prefix": prefix, "hash": hash, "encoding": encoding }),
-            ),
-            Self::Stamped { header, label } => (
-                "scheme",
-                json!({ "kind": "stamped", "header": header, "label": label }),
-            ),
-            Self::Token(header) => ("scheme", json!({ "kind": "token", "header": header })),
-        };
-        request.insert(name.to_owned(), scheme);
-    }
-
-    /// The vendor's name, or the header of a scheme made here: the name
-    /// the engine gives the scheme.
-    fn name(&self) -> &str {
-        match self {
-            Self::Vendor(name)
-            | Self::Body { header: name, .. }
-            | Self::Stamped { header: name, .. }
-            | Self::Token(name) => name,
-        }
-    }
-}
-
-/// How one vendor proves that a delivery is its own.
-#[php_class]
-#[php(name = "Lunarlight\\Native\\Webhook\\Scheme")]
-#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
-pub struct Scheme(Made);
-
-/// The prefix of a signature that is written alone.
-const NO_PREFIX: &str = "";
-
-/// What the signatures of a stamped scheme are named, where nothing else is
-/// asked.
-const STAMP_LABEL: &str = "v1";
-
-/// The scheme of the vendor `vendor` names, a case of `Vendor` or the
-/// case's value.
-fn vendor_of(vendor: &Zval) -> PhpResult<Made> {
-    let name = php::backed(vendor, Vendor::CLASS_NAME)?;
-    let vendors: Vec<String> = bridged::typed(bridge::vendors())?;
-    if vendors.contains(&name) {
-        Ok(Made::Vendor(name))
-    } else {
-        Err(failure::value_error(format!(
-            "{name:?} is not a vendor of the catalogue"
-        )))
-    }
-}
-
-/// The scheme `vendor` names: a `Scheme`, or a vendor as `vendor_of` reads
-/// one.
-fn scheme_of(vendor: &Zval) -> PhpResult<Made> {
-    match vendor.extract::<ClassRef<Scheme>>() {
-        Some(scheme) => Ok(scheme.0.clone()),
-        None => vendor_of(vendor),
-    }
-}
-
-#[php_impl]
-impl Scheme {
-    /// The scheme of a vendor of the catalogue, by its case of `Vendor` or
-    /// the case's value.
-    ///
-    /// # Errors
-    ///
-    /// A `ValueError` where no vendor has that name.
-    pub fn vendor(vendor: &Zval) -> PhpResult<Self> {
-        vendor_of(vendor).map(Self)
-    }
-
-    /// An HMAC of the body, keyed by a shared secret and written in `header`
-    /// after `prefix`. A hash or an encoding that is null, or left out, is
-    /// SHA-256 or hexadecimal.
-    ///
-    /// # Errors
-    ///
-    /// A `TypeError` where a hash or an encoding is not a case of its
-    /// enum, or its value, and a `ValueError` where it names none.
-    #[php(defaults(prefix = NO_PREFIX))]
-    pub fn body(
-        header: String,
-        prefix: String,
-        hash: Option<&Zval>,
-        encoding: Option<&Zval>,
-    ) -> PhpResult<Self> {
-        // PHP hands a null it is given, or one a call leaves out by naming a
-        // later argument, as a value, which is no case.
-        let hash = match hash
-            .filter(|hash| !hash.is_null())
-            .map(|hash| php::backed(hash, Hash::CLASS_NAME))
-            .transpose()?
-            .as_deref()
-        {
-            None | Some("sha256") => "sha256",
-            Some("sha1") => "sha1",
-            Some(other) => return Err(unknown("hash", other)),
-        };
-        let encoding = match encoding
-            .filter(|encoding| !encoding.is_null())
-            .map(|encoding| php::backed(encoding, Encoding::CLASS_NAME))
-            .transpose()?
-            .as_deref()
-        {
-            None | Some("hex") => "hex",
-            Some("base64") => "base64",
-            Some(other) => return Err(unknown("encoding of a signature", other)),
-        };
-        Ok(Self(Made::Body {
-            header,
-            prefix,
-            hash,
-            encoding,
-        }))
-    }
-
-    /// An HMAC-SHA256 of the time and the body, written in `header` as
-    /// `t=<unix seconds>,<label>=<hex>`.
-    #[php(defaults(label = STAMP_LABEL))]
-    pub fn stamped(header: String, label: String) -> Self {
-        Self(Made::Stamped { header, label })
-    }
-
-    /// A token both sides know, sent in `header` as it is.
-    pub fn token(header: String) -> Self {
-        Self(Made::Token(header))
-    }
-
-    /// The vendor's name, or the header of a scheme made here.
-    #[php(getter)]
-    pub fn get_name(&self) -> String {
-        self.0.name().to_owned()
-    }
-}
-
-fn unknown(what: &str, value: &str) -> PhpException {
-    failure::value_error(format!("{value:?} is no {what}"))
-}
-
 /// Whether a delivery is from the vendor it says it is from.
 #[php_class]
 #[php(name = "Lunarlight\\Native\\Webhook\\Verifier")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
 pub struct Verifier {
     scheme: Made,
+    bounds: Bounds,
     keys: Vec<Key>,
 }
 
 #[php_impl]
 impl Verifier {
     /// A verifier of `vendor`, a case of `Vendor`, its value or a `Scheme`,
-    /// with the keys that are active now, each a `Key` or the text of one.
+    /// with the bounds the scheme was given, and the keys that are active
+    /// now, each a `Key` or the text of one.
     ///
     /// # Errors
     ///
@@ -417,7 +257,7 @@ impl Verifier {
     /// throws.
     #[php(sensitive(keys))]
     pub fn __construct(vendor: &Zval, keys: &[&Zval]) -> PhpResult<Self> {
-        let scheme = scheme_of(vendor)?;
+        let (scheme, bounds) = bounded_of(vendor)?;
         let mut held = Vec::new();
         for key in keys {
             if let Some(key) = key.extract::<ClassRef<Key>>() {
@@ -428,7 +268,11 @@ impl Verifier {
                 return Err(failure::type_error("a key is a Key or its text"));
             }
         }
-        Ok(Self { scheme, keys: held })
+        Ok(Self {
+            scheme,
+            bounds,
+            keys: held,
+        })
     }
 
     /// What was proven of a delivery, with each header's value, or its values,
@@ -455,6 +299,7 @@ impl Verifier {
         let now = time::told(clock)?;
         let mut request = Map::new();
         self.scheme.written(&mut request);
+        self.bounds.written(&mut request);
         request.insert("headers".to_owned(), Value::Array(headers));
         let keys: Vec<Value> = self.keys.iter().map(|key| key.given(&mut lent)).collect();
         request.insert("keys".to_owned(), Value::Array(keys));

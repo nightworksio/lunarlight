@@ -378,6 +378,11 @@ final class FailuresTest extends TestCase
             {
                 throw new RuntimeException('no route to redis://:hunter2@cache.internal');
             }
+
+            public function release(string $id): void
+            {
+                throw new RuntimeException('no route to redis://:hunter2@cache.internal');
+            }
         };
         try {
             $verified->once($store, new DateTimeImmutable());
@@ -388,6 +393,13 @@ final class FailuresTest extends TestCase
                 'RuntimeException: no route to redis://[REDACTED]@cache.internal',
                 $refused->getPrevious()?->getMessage(),
             );
+            self::assertStringNotContainsString('hunter2', (string) $refused);
+        }
+        try {
+            $verified->release($store);
+            self::fail('it was forgotten');
+        } catch (Refused $refused) {
+            self::assertSame('unkept', $refused->reason->value);
             self::assertStringNotContainsString('hunter2', (string) $refused);
         }
     }

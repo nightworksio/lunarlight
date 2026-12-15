@@ -15,7 +15,15 @@ use PHPUnit\Framework\Assert;
  */
 trait WebhookTables
 {
-    /** @return array{VENDORS: list<string>, REFUSALS: list<Said>, TIMINGS: list<Said>} */
+    /**
+     * @return array{
+     *     VENDORS: list<string>,
+     *     REFUSALS: list<Said>,
+     *     TIMINGS: list<Said>,
+     *     MOST_TOLERANCE: int,
+     *     MOST_SIGNATURES: int,
+     * }
+     */
     private static function tables(): array
     {
         $tables = json_decode(
@@ -25,7 +33,15 @@ trait WebhookTables
         );
         Assert::assertIsArray($tables);
 
-        /** @var array{VENDORS: list<string>, REFUSALS: list<Said>, TIMINGS: list<Said>} */
+        /**
+         * @var array{
+         *     VENDORS: list<string>,
+         *     REFUSALS: list<Said>,
+         *     TIMINGS: list<Said>,
+         *     MOST_TOLERANCE: int,
+         *     MOST_SIGNATURES: int,
+         * }
+         */
         return $tables;
     }
 

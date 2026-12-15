@@ -27,4 +27,9 @@ final class Remembered implements Seen
 
         return $new;
     }
+
+    public function release(#[SensitiveParameter] string $id): void
+    {
+        unset($this->until[$id]);
+    }
 }

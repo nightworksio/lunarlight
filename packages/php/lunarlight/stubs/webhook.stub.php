@@ -166,6 +166,9 @@ namespace Lunarlight\Webhook {
     {
         /** Remembers `$id` up to and including `$until`, and answers whether it was new, in one step. */
         public function insert(#[\SensitiveParameter] string $id, \DateTimeImmutable $until): bool;
+
+        /** Forgets `$id`, one it does not hold included, so the sender's next attempt is new. */
+        public function release(#[\SensitiveParameter] string $id): void;
     }
 }
 
@@ -190,6 +193,12 @@ namespace Lunarlight\Native\Webhook {
 
     final class Scheme
     {
+        /** The most seconds a caller may let a signed time be from now, to either side: twenty minutes. */
+        public const int MOST_TOLERANCE = 1200;
+
+        /** The most signatures of one delivery that are tried, and the most a caller may let one carry. */
+        public const int MOST_SIGNATURES = 16;
+
         public readonly string $name;
 
         public static function vendor(\Lunarlight\Webhook\Vendor|string $vendor): self {}
@@ -204,6 +213,19 @@ namespace Lunarlight\Native\Webhook {
         public static function stamped(string $header, string $label = 'v1'): self {}
 
         public static function token(string $header): self {}
+
+        /**
+         * The same scheme, with a signed time accepted as far as `$seconds` from now to either side, in
+         * place of the vendor's own: from none to `MOST_TOLERANCE`, one outside taken as the nearer end.
+         */
+        public function withTolerance(int $seconds): self {}
+
+        /**
+         * The same scheme, refusing a delivery that carries more than `$most` signatures of its version
+         * as `malformed`, before any is checked: from one to `MOST_SIGNATURES`, one outside taken as the
+         * nearer end. Without it, the first `MOST_SIGNATURES` are tried and the rest passed over.
+         */
+        public function withMostSignatures(int $most): self {}
     }
 
     final class Verifier
@@ -274,6 +296,14 @@ namespace Lunarlight\Native\Webhook {
 
         /** @throws \Lunarlight\Webhook\Refused */
         public function once(\Lunarlight\Webhook\Seen $seen, \DateTimeInterface $until): self {}
+
+        /**
+         * Forgets the delivery in `$seen`, which `once` remembered, so its sender's next attempt is
+         * accepted: for one whose handling failed. One that names no id asks `$seen` nothing.
+         *
+         * @throws \Lunarlight\Webhook\Refused of `unkept` where the store threw
+         */
+        public function release(\Lunarlight\Webhook\Seen $seen): void {}
     }
 
     final class OpenId
@@ -417,5 +447,26 @@ namespace Lunarlight\Native\Webhook {
             string $channel,
             \Lunarlight\Clock\Clock|\Psr\Clock\ClockInterface|null $clock = null,
         ): IdToken {}
+
+        /**
+         * The keys of `$keys` endorsed for `$channel`, and the ids of those published for other channels
+         * alone: a token naming one of them is refused as `unknown_key`, as one naming no published key is,
+         * and `passesOver` tells the two apart.
+         *
+         * @throws \Lunarlight\Webhook\Refused of `unusable_key` where the set is not one
+         */
+        public static function endorsement(Jwks $keys, string $channel): Endorsement {}
+    }
+
+    final class Endorsement
+    {
+        /** @var list<?string> each key endorsed for the channel, by its id, null for one that names none */
+        public readonly array $endorsed;
+
+        /** @var list<string> the id of each published key not endorsed for the channel, once each */
+        public readonly array $passedOver;
+
+        /** Whether `$id` names a key the set publishes for other channels alone. */
+        public function passesOver(string $id): bool {}
     }
 }

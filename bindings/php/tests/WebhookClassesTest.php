@@ -39,6 +39,8 @@ use ValueError;
  */
 final class WebhookClassesTest extends TestCase
 {
+    use WebhookTables;
+
     /** The public half of RFC 8032's first key, whose PKCS#8 `pem()` reads. */
     private const string PUBLIC = 'd75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a';
 
@@ -62,6 +64,59 @@ final class WebhookClassesTest extends TestCase
         self::assertSame('X-Sig', Scheme::body('X-Sig', 'sha1=', Hash::Sha1, Encoding::Base64)->name);
         self::assertSame('X-Stamp', Scheme::stamped('X-Stamp')->name);
         self::assertSame('X-Token', Scheme::token('X-Token')->name);
+    }
+
+    public function testASchemesBoundsAreTheCratesAndAreNewSchemes(): void
+    {
+        self::assertSame(self::tables()['MOST_TOLERANCE'], Scheme::MOST_TOLERANCE);
+        self::assertSame(self::tables()['MOST_SIGNATURES'], Scheme::MOST_SIGNATURES);
+        $at = new DateTimeImmutable(self::AT);
+        $headers = new Signer(Vendor::Stripe, 'key')->sign('a', $at);
+        $later = new Stopped($at->modify('+10 minutes'));
+        $stripe = Scheme::vendor(Vendor::Stripe);
+        $wider = $stripe->withTolerance(600);
+        self::assertNotSame($stripe, $wider);
+        self::assertSame('stripe', $wider->name);
+        self::assertSame(
+            Proof::Signed,
+            new Verifier($wider, 'key')->verify($headers, 'a', null, $later)->proof,
+        );
+        // The scheme it was made from keeps the vendor's own five minutes, and a tolerance past
+        // the most is the most.
+        foreach ([$stripe, $stripe->withTolerance(599), $stripe->withTolerance(-1)] as $narrower) {
+            try {
+                new Verifier($narrower, 'key')->verify($headers, 'a', null, $later);
+                self::fail('a time outside the tolerance was taken');
+            } catch (Refused $refused) {
+                self::assertSame(Reason::OutsideTolerance, $refused->reason);
+            }
+        }
+        $past = $stripe->withTolerance(PHP_INT_MAX)->withMostSignatures(PHP_INT_MAX);
+        $most = new Stopped($at->modify('+' . Scheme::MOST_TOLERANCE . ' seconds'));
+        self::assertSame(Proof::Signed, new Verifier($past, 'key')->verify($headers, 'a', null, $most)->proof);
+    }
+
+    public function testADeliveryCarryingMoreSignaturesThanItsBoundIsMalformed(): void
+    {
+        $at = new DateTimeImmutable(self::AT);
+        $signed = new Signer(Vendor::Stripe, 'key')->sign('a', $at);
+        $name = array_key_first($signed);
+        self::assertIsString($name);
+        $twice = [$name => "{$signed[$name]},v1=" . str_repeat('0', 64)];
+        $clock = new Stopped($at);
+        $stripe = Scheme::vendor(Vendor::Stripe);
+        foreach ([$stripe, $stripe->withMostSignatures(2)] as $taking) {
+            self::assertSame(Proof::Signed, new Verifier($taking, 'key')->verify($twice, 'a', null, $clock)->proof);
+        }
+        // A bound below one is one.
+        foreach ([1, 0, PHP_INT_MIN] as $most) {
+            try {
+                new Verifier($stripe->withMostSignatures($most), 'key')->verify($twice, 'a', null, $clock);
+                self::fail('a delivery carrying more signatures than its bound was taken');
+            } catch (Refused $refused) {
+                self::assertSame(Reason::Malformed, $refused->reason);
+            }
+        }
     }
 
     public function testAHashOrAnEncodingThatIsNullOrLeftOutIsTheDefault(): void
@@ -334,6 +389,21 @@ final class WebhookClassesTest extends TestCase
             } catch (Refused $refused) {
                 self::assertSame($reason, $refused->reason->value);
             }
+        }
+        // The key that signed it is endorsed for Teams, and passed over for Web Chat.
+        $teams = BotFramework::endorsement($keys, 'msteams');
+        self::assertSame(['bf-teams'], $teams->endorsed);
+        self::assertSame(['bf-web'], $teams->passedOver);
+        self::assertFalse($teams->passesOver('bf-teams'));
+        $web = BotFramework::endorsement($keys, 'webchat');
+        self::assertSame(['bf-web'], $web->endorsed);
+        self::assertTrue($web->passesOver('bf-teams'));
+        self::assertFalse($web->passesOver('a key no set publishes'));
+        try {
+            BotFramework::endorsement(Jwks::read('{}'), 'msteams');
+            self::fail('a set that is not one was sorted');
+        } catch (Refused $refused) {
+            self::assertSame(Reason::UnusableKey, $refused->reason);
         }
         // A cloud there is none of is refused in the engine's words, as a delivery naming it is.
         $this->expectException(ValueError::class);

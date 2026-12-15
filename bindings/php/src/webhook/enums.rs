@@ -17,7 +17,7 @@ use ext_php_rs::zend::ExecuteData;
 use lunarlight_bridge::webhook as bridge;
 use serde_json::json;
 
-use super::{Made, Scheme};
+use super::scheme::{Bounds, Made, Scheme};
 use crate::{cases, failure};
 
 /// The vendors of the catalogue, each by the name the engine gives it.
@@ -269,7 +269,10 @@ extern "C" fn scheme(call: &mut ExecuteData, answered: &mut Zval) {
         let vendor = cases::this::<Vendor>(call);
         cases::answer(
             answered,
-            vendor.map(|vendor| Scheme(Made::Vendor(<&str>::from(vendor).to_owned()))),
+            vendor.map(|vendor| {
+                let made = Made::Vendor(<&str>::from(vendor).to_owned());
+                Scheme(made, Bounds::default())
+            }),
         );
     });
 }

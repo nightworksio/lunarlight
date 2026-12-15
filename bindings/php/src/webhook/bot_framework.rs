@@ -7,9 +7,10 @@ use ext_php_rs::types::{ZendHashTable, Zval};
 use lunarlight_bridge::webhook as bridge;
 use serde_json::json;
 
-use super::{IdToken, Jwks, received, refusal};
+use super::endorsement::Named;
+use super::{Endorsement, IdToken, Jwks, received, refusal};
 use crate::bridged::Lent;
-use crate::{failure, time};
+use crate::{bridged, failure, time};
 
 /// A bot of the Bot Framework, by its app id, registered in one of its
 /// clouds.
@@ -80,6 +81,22 @@ impl BotFramework {
         bridge::check_bot_framework(&request.to_string(), &lent.all())
             .map(IdToken)
             .map_err(|failure| refusal(&failure))
+    }
+
+    /// The keys of `keys`, the framework's set as it publishes it, endorsed
+    /// for `channel`, such as `msteams`, and the ids of those it publishes
+    /// for other channels alone: a token that names one of them is refused
+    /// as one that names no key the set publishes is, and `passesOver`
+    /// tells the two apart.
+    ///
+    /// # Errors
+    ///
+    /// A `Refused` of the reason `unusable_key` where the set is not one,
+    /// as `verify` refuses it.
+    pub fn endorsement(keys: &Jwks, channel: &str) -> PhpResult<Endorsement> {
+        let named = bridge::bot_framework_endorsement(&keys.1, channel)
+            .map_err(|failure| refusal(&failure))?;
+        bridged::typed::<Named>(named.as_bytes()).map(Endorsement::from)
     }
 
     /// The bot's app id, which each of its tokens is issued for.

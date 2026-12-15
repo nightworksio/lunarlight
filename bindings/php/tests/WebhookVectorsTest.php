@@ -29,8 +29,10 @@ use RuntimeException;
  * runner answers it, the ID tokens of `id-token/` among them: the package's own code passes those
  * over, and the cases whose answer names which time is not accepted, a critical header or an unfit
  * key, which the extension alone tells apart. A vector of `sign/` is signed by the extension's
- * `Signer`, and answers its headers or the reason it is not signed. What an input holds is in
- * `vectors/webhook/README.md`.
+ * `Signer`, and answers its headers or the reason it is not signed. A vector of an `endorsement`
+ * answers the keys of the Bot Framework's set `BotFramework::endorsement` sorts, endorsed for the
+ * channel or passed over. A delivery's `tolerance` and `most_signatures` are given to its
+ * `Scheme`. What an input holds is in `vectors/webhook/README.md`.
  */
 final class WebhookVectorsTest extends VectorsTestCase
 {
@@ -43,6 +45,9 @@ final class WebhookVectorsTest extends VectorsTestCase
     {
         if ($input->has('sign')) {
             return self::signing($input->object('sign'));
+        }
+        if ($input->has('endorsement')) {
+            return self::endorsement($input->object('endorsement'));
         }
         $headers = [];
         foreach ($input->list('headers') as $header) {
@@ -113,6 +118,30 @@ final class WebhookVectorsTest extends VectorsTestCase
         return ['ok' => $written];
     }
 
+    /**
+     * The ids of the keys of the Bot Framework's set endorsed for the channel, and of those passed
+     * over, or why the set is refused.
+     *
+     * @return array<string, mixed>
+     */
+    private static function endorsement(Input $given): array
+    {
+        $channel = $given->text('channel');
+        try {
+            $endorsement = BotFramework::endorsement(Jwks::read(Vector::json($given->any('jwks'))), $channel);
+        } catch (Refused $refused) {
+            return ['error' => $refused->reason->value];
+        }
+        foreach ($endorsement->passedOver as $id) {
+            self::assertTrue($endorsement->passesOver($id));
+        }
+        foreach ($endorsement->endorsed as $id) {
+            self::assertFalse($id !== null && $endorsement->passesOver($id));
+        }
+
+        return ['ok' => ['endorsed' => $endorsement->endorsed, 'passed_over' => $endorsement->passedOver]];
+    }
+
     /** @param array<string, list<string>> $headers */
     private static function signed(Input $input, array $headers, string $body, Stopped $clock): Verified
     {
@@ -125,6 +154,12 @@ final class WebhookVectorsTest extends VectorsTestCase
         $sent = $method === null || $url === null ? null : new Sent($method, $url);
         $vendor = $input->maybe('vendor');
         $scheme = $vendor === null ? self::scheme($input->object('scheme')) : Scheme::vendor($vendor);
+        if ($input->has('tolerance')) {
+            $scheme = $scheme->withTolerance($input->number('tolerance'));
+        }
+        if ($input->has('most_signatures')) {
+            $scheme = $scheme->withMostSignatures($input->number('most_signatures'));
+        }
 
         return new Verifier($scheme, ...$keys)->verify($headers, $body, $sent, $clock);
     }

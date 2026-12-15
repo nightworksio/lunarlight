@@ -13,7 +13,8 @@ use lunarlight_bridge::secret::Secret;
 use lunarlight_bridge::webhook as bridge;
 use serde_json::{Map, Value, json};
 
-use super::{Key, Made, Sent, Unsigned, UnsignedReason, scheme_of};
+use super::scheme::{Made, scheme_of};
+use super::{Key, Sent, Unsigned, UnsignedReason};
 use crate::bridged::Lent;
 use crate::{bridged, failure, time};
 

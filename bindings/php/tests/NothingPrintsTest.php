@@ -514,6 +514,11 @@ final class NothingPrintsTest extends TestCase
                 static fn(): object => new BotFramework('00000000-0000-0000-0000-000000000001'),
                 self::SHOWN,
             ],
+            // The ids of the keys a set publishes, which every caller may read.
+            'Lunarlight\\Native\\Webhook\\Endorsement' => [
+                static fn(): object => BotFramework::endorsement(Jwks::read($token['jwks']), 'msteams'),
+                self::SHOWN,
+            ],
             'Lunarlight\\Native\\Webhook\\IdToken' => [
                 static fn(): object => $token['rules']
                     ->check($token['token'], Jwks::read($token['jwks']), $token['clock']),
