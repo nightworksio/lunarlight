@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/github-rerun-job-not-found-said",
+  "input": {
+    "forge": "github",
+    "call": {
+      "rerun_job": 5
+    },
+    "status": 404,
+    "headers": [],
+    "body": "{\"message\":\"Not Found\",\"documentation_url\":\"https://docs.github.com/rest/actions/workflow-jobs#re-run-a-job-from-a-workflow-run\",\"status\":\"404\"}"
+  },
+  "expect": {
+    "error": "missing"
+  }
+}
