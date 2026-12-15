@@ -234,6 +234,21 @@ func TestSecretsAreTheSameByTheirExpiryToo(t *testing.T) {
 	}
 }
 
+func TestASecretMatchesItsValueAndNothingElseWhateverItsNameOrExpiry(t *testing.T) {
+	minted := secret.NewNamed("TOKEN", "hunter2").WithExpires(time.Unix(0, 0))
+	if !minted.Matches([]byte("hunter2")) {
+		t.Fatal("a secret does not match its value")
+	}
+	for _, presented := range []string{"hunter", "hunter22", "hunter2hunter2", "Hunter2", ""} {
+		if minted.Matches([]byte(presented)) {
+			t.Fatalf("a secret matches %q", presented)
+		}
+	}
+	if !secret.New("").Matches(nil) || !secret.New("Zoë").Matches([]byte("Zoë")) {
+		t.Fatal("a secret does not match its value")
+	}
+}
+
 func TestAStandInHoldsAValueThatIsNoCredentialAndShowsItsName(t *testing.T) {
 	standIn := secret.NewStandIn("FORGE_TOKEN")
 	if !standIn.SameAs(secret.NewNamed("FORGE_TOKEN", secret.StandIn)) || standIn.Expose() != secret.StandIn {

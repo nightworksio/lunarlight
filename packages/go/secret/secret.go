@@ -1,6 +1,7 @@
 package secret
 
 import (
+	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
@@ -147,6 +148,19 @@ func (s Secret) SameAs(other Secret) bool {
 	same := subtle.ConstantTimeCompare([]byte(s.Expose()), []byte(other.Expose())) == 1
 	timed := s.timed == other.timed && s.expires.Equal(other.expires)
 	return same && timed && s.named == other.named && s.name == other.name
+}
+
+// Matches answers whether presented, such as a token that came with a
+// request, is the value. The SHA-256 of each is compared, every byte
+// whatever the first difference, so the time taken tells neither where the
+// two differ nor how long the value is.
+//
+// The name and the expiry are not asked, since what was presented has
+// neither: whether the secret is still good is [Secret.ExpiredAt]'s to say.
+func (s Secret) Matches(presented []byte) bool {
+	held := sha256.Sum256([]byte(s.Expose()))
+	given := sha256.Sum256(presented)
+	return subtle.ConstantTimeCompare(held[:], given[:]) == 1
 }
 
 // String is the redaction.

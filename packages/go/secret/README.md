@@ -41,7 +41,9 @@ is true from that instant on, and never for a secret issued for no time.
 `NewStandIn(name)` holds the place of a secret in a request that is written
 and never sent, a dry run's: its value, `StandIn`, is one every header takes
 and no credential, and it is shown by the name as the real secret would be.
-`SameAs` compares the expiry too.
+`SameAs` compares the expiry too. `Matches(presented)` answers whether
+what a request presented, such as a token, is the value, in time that
+tells neither where the two differ nor how long the value is.
 
 `IsSecret` is the one rule for a setting's name that holds a credential,
 and `Withheld`, `WithheldText`, `Excerpt`, `WithoutQuery` and
