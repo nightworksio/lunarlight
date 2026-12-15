@@ -15,8 +15,9 @@ import (
 // Every vector of vectors/egress/ the bridge answers, through this package
 // as the bridge's own runner answers it: the dials and the WebSocket
 // handshakes a policy judges, with every name it looks up answered from
-// the vector's names. A tunnel's vectors read a proxy's request head,
-// which the engine does not carry.
+// the vector's names. A tunnel's vectors read a proxy's request head, and
+// a proxy's vectors read a proxy's URL under the policy's proxy_basic,
+// neither of which the engine carries.
 
 // texts is the texts of value, nil where it is null.
 func texts(value any) []string {
@@ -114,7 +115,7 @@ func answer(name string, given map[string]any) (any, error) {
 func TestEveryDialAndHandshakeIsAnsweredAsItExpects(t *testing.T) {
 	var cases []vectors.Case
 	for _, one := range vectors.Read(t, "egress") {
-		if !strings.HasPrefix(one.Name, "tunnel/") {
+		if !strings.HasPrefix(one.Name, "tunnel/") && !strings.HasPrefix(one.Name, "proxy/") {
 			cases = append(cases, one)
 		}
 	}
