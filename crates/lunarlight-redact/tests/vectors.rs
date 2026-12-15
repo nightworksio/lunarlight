@@ -211,6 +211,7 @@ mod runner {
                     Value::Null
                 }
                 "crowded" => json!(learned.crowded()),
+                "many" => json!(learned.many().get()),
                 "text" => {
                     let redactor = learned.redactor().map_err(|error| error.kind())?;
                     let mut report = Report::default();
