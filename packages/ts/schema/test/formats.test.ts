@@ -233,6 +233,9 @@ test('the tables are read as the crate reads them', () => {
         'T',
         'U',
     ]);
+    // THIN YEH, which Unicode 14 added, and PEPET, a mark Unicode 16 added and ArabicShaping.txt
+    // leaves to its general category.
+    expect([0x886, 0x897].map((code) => read.joining(code))).toEqual(['D', 'T']);
     expect(read.script(0x3b1, 'Greek') && !read.script(0x61, 'Greek')).toBe(true);
     expect([0x94d, 0x301, 0x61].map((code) => read.class(code))).toEqual([9, 230, 0]);
     expect(read.composite(0x61, 0x301)).toBe(0xe1);
