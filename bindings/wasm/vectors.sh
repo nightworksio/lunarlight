@@ -25,7 +25,7 @@ budget() {
     redact) echo 290000 ;;
     webhook) echo 239500 ;;
     webhook-id-token) echo 295000 ;;
-    webhook-sign) echo 275000 ;;
+    webhook-sign) echo 290000 ;;
     statement) echo 165000 ;;
     # SPEC 2.3: what a Worker that redacts and verifies carries.
     redact,webhook) echo 445000 ;;

@@ -108,6 +108,22 @@ pub fn check_bot_framework(request: &str, secrets: Vec<String>) -> Result<IdToke
     Ok(IdToken(token.map_err(thrown)?))
 }
 
+/// The keys of the Bot Framework's key set `jwks`, as it publishes them,
+/// endorsed for the channel `channel`, and the ids of those it publishes
+/// for other channels alone: `{ "endorsed", "passed_over" }`, as JSON,
+/// with the id of each endorsed key, or `null` for one with none. A token
+/// signed with a key passed over is not one the framework has yet to
+/// publish, so fetching the set again changes nothing.
+///
+/// # Errors
+///
+/// An `Error` of kind `unusable_key` where the set is not one.
+#[cfg(feature = "webhook-id-token")]
+#[wasm_bindgen(js_name = botFrameworkEndorsement)]
+pub fn bot_framework_endorsement(jwks: &str, channel: &str) -> Result<String, JsValue> {
+    webhook::bot_framework_endorsement(jwks.as_bytes(), channel).map_err(thrown)
+}
+
 /// An ID token that was checked. What it says is asked for, and never
 /// shown.
 #[cfg(feature = "webhook-id-token")]
@@ -163,15 +179,35 @@ impl Verified {
 /// instant.
 #[wasm_bindgen]
 pub fn once(verified: &Verified, seen: JsValue, until: &str) -> Promise {
-    let mut step = verified.0.once(until);
+    settled(verified.0.once(until), seen, |kept| Verified(kept).into())
+}
+
+/// A promise that `seen` forgot the delivery `verified`, which `once`
+/// remembered, so that its sender's next attempt is accepted: for one
+/// whose handling failed. `seen` is an object with `release(id)`, whose
+/// promise settles once the id is forgotten. A delivery that names no id
+/// was never remembered, and nothing is asked of `seen`.
+///
+/// # Errors
+///
+/// The promise is rejected with an `Error` of kind `unkept` where `seen`
+/// failed.
+#[wasm_bindgen]
+pub fn release(verified: &Verified, seen: JsValue) -> Promise {
+    settled(verified.0.release(), seen, |()| JsValue::UNDEFINED)
+}
+
+/// A promise of what `step` is done with, turned by `done`, each question
+/// it asks put to `seen` on the way, where its promise is awaited.
+fn settled<T: 'static>(
+    mut step: Step<T>,
+    seen: JsValue,
+    done: impl FnOnce(T) -> JsValue + 'static,
+) -> Promise {
     wasm_bindgen_futures::future_to_promise(async move {
-        // The bridge asks the store through its question loop, and each
-        // question is put to `seen` here, where its promise is awaited.
         loop {
             match step {
-                Step::Done(done) => {
-                    return done.map(|kept| Verified(kept).into()).map_err(thrown);
-                }
+                Step::Done(answered) => return answered.map(done).map_err(thrown),
                 Step::Asks(task) => {
                     let answer = asked(&seen, task.question()).await;
                     step = task.answer(answer);
@@ -181,15 +217,16 @@ pub fn once(verified: &Verified, seen: JsValue, until: &str) -> Promise {
     })
 }
 
-/// What the host's store answers the question `{ "id", "until" }`, as
-/// the bridge reads an answer. Only a store that says that a delivery is
-/// new makes it one, and what the store threw is not kept: the bridge
+/// What the host's store answers the question `{ "call", "id", "until" }`,
+/// as the bridge reads an answer. Only a store that says that a delivery
+/// is new makes it one, and what the store threw is not kept: the bridge
 /// says nothing of it.
 async fn asked(seen: &JsValue, question: &str) -> &'static str {
-    let Ok(promise) = insert(seen, question) else {
+    let Ok((releasing, promise)) = called(seen, question) else {
         return UNANSWERED;
     };
     match JsFuture::from(promise).await {
+        Ok(_) if releasing => r#"{"ok":null}"#,
         Ok(answer) if answer == JsValue::TRUE => r#"{"ok":true}"#,
         Ok(_) => r#"{"ok":false}"#,
         Err(_) => UNANSWERED,
@@ -199,14 +236,21 @@ async fn asked(seen: &JsValue, question: &str) -> &'static str {
 /// The answer of a store that did not answer.
 const UNANSWERED: &str = r#"{"error":"unkept"}"#;
 
-/// `seen.insert(id, until)`, with `until` a `Date`, as a promise. A
+/// `seen.release(id)`, or `seen.insert(id, until)` with `until` a `Date`,
+/// as the question calls, as a promise, beside whether it releases. A
 /// Worker runs one thread, so the promise is awaited on the one it was
 /// made on.
-fn insert(seen: &JsValue, question: &str) -> Result<Promise, JsValue> {
+fn called(seen: &JsValue, question: &str) -> Result<(bool, Promise), JsValue> {
     let question = JSON::parse(question)?;
     let id = Reflect::get(&question, &"id".into())?;
-    let until = Date::new(&Reflect::get(&question, &"until".into())?);
-    let insert: Function = Reflect::get(seen, &"insert".into())?.dyn_into()?;
-    let answer = insert.call2(seen, &id, &until)?;
-    Ok(Promise::resolve(&answer))
+    let releasing = Reflect::get(&question, &"call".into())? == "release";
+    let answer = if releasing {
+        let release: Function = Reflect::get(seen, &"release".into())?.dyn_into()?;
+        release.call1(seen, &id)?
+    } else {
+        let until = Date::new(&Reflect::get(&question, &"until".into())?);
+        let insert: Function = Reflect::get(seen, &"insert".into())?.dyn_into()?;
+        insert.call2(seen, &id, &until)?
+    };
+    Ok((releasing, Promise::resolve(&answer)))
 }
