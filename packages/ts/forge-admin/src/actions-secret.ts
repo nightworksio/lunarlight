@@ -25,9 +25,9 @@ import {
     run,
 } from '@nightworksio/lunarlight-forge';
 import {
-    type SentMembers,
-    bodyOf,
     get,
+    githubAlone,
+    sealed,
     segment,
     variableAt,
     variablesAt,
@@ -208,27 +208,6 @@ function secretAt(name: string): string {
     return `${SECRETS}/${segment(name)}`;
 }
 
-/** The request that sends `sent`, which holds a value, to `tail` below `repository`, sealed. */
-function sealed(
-    repository: Repository,
-    method: 'POST' | 'PUT' | 'PATCH',
-    tail: string,
-    sent: SentMembers,
-): HttpRequest {
-    return repository.api().request(method, repository.url() + tail, Secret.of(bodyOf(sent)));
-}
-
-/**
- * Whether `repository` is on GitHub, the one forge whose secret's value is sealed by its caller.
- *
- * @throws {ForgeError} `unsupported` where it is not
- */
-function sealing(repository: Repository): void {
-    if (repository.forge() !== 'github') {
-        throw new ForgeError('unsupported');
-    }
-}
-
 /**
  * The flow that reads the public key `repository`'s GitHub secrets are sealed to: it, or nothing
  * where GitHub shows the token none.
@@ -236,7 +215,7 @@ function sealing(repository: Repository): void {
  * @throws {ForgeError} `unsupported` on GitLab and Forgejo, which take a value as it is
  */
 export function secretKey(repository: Repository): Get<SecretKey> {
-    sealing(repository);
+    githubAlone(repository.forge());
     return new Get('github', get(repository, `${SECRETS}/public-key`), key);
 }
 
@@ -248,7 +227,7 @@ export function secretKey(repository: Repository): Get<SecretKey> {
  *   `bad_name` where `name` is empty, `.` or `..`, or longer than is read
  */
 export function secret(repository: Repository, name: string): Get<ActionsSecret> {
-    sealing(repository);
+    githubAlone(repository.forge());
     return new Get('github', get(repository, secretAt(name)), one);
 }
 
@@ -287,7 +266,7 @@ export function putSealedSecret(
     keyId: string,
     sealedValue: Uint8Array,
 ): Acting {
-    sealing(repository);
+    githubAlone(repository.forge());
     const tail = secretAt(name);
     if (keyId === '' || sealedValue.length === 0) {
         throw new ForgeError('empty');

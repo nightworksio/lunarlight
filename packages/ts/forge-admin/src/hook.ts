@@ -16,7 +16,13 @@ import {
     Owner,
     type Repository,
 } from '@nightworksio/lunarlight-forge';
-import { type SentMembers, bodyOf, get, numbered } from '@nightworksio/lunarlight-forge/family/ask';
+import {
+    type SentMembers,
+    bodyOf,
+    get,
+    githubAlone,
+    numbered,
+} from '@nightworksio/lunarlight-forge/family/ask';
 import { type Page, pageSize, sizedBy } from '@nightworksio/lunarlight-forge/family/listing';
 import {
     type Members,
@@ -499,9 +505,7 @@ export function integrations(repository: Repository): Listing<Integration> {
  *   `bad_name` where `id` is no whole number of none or more, or larger than `MOST_NUMBER`
  */
 export function hookConfig(repository: Repository, id: number): Get<HookConfig> {
-    if (repository.forge() !== 'github') {
-        throw new ForgeError('unsupported');
-    }
+    githubAlone(repository.forge());
     return new Get('github', get(repository, `/hooks/${numbered(id)}/config`), config);
 }
 

@@ -14,7 +14,7 @@ import {
     Listing,
     type Owner,
 } from '@nightworksio/lunarlight-forge';
-import { segment } from '@nightworksio/lunarlight-forge/family/ask';
+import { githubAlone, segment } from '@nightworksio/lunarlight-forge/family/ask';
 import { type Page, pageSize, sizedBy } from '@nightworksio/lunarlight-forge/family/listing';
 import {
     items,
@@ -97,17 +97,6 @@ function page(_: Forge, body: string): Page<Installation> {
 }
 
 /**
- * Whether `api` is GitHub's, the one forge with apps.
- *
- * @throws {ForgeError} `unsupported` where it is not
- */
-function apps(api: Api): void {
-    if (api.forge() !== 'github') {
-        throw new ForgeError('unsupported');
-    }
-}
-
-/**
  * The flow that lists the installations of apps the user whose token `api` carries may reach, a
  * token GitHub made for that user: each app's installation on each account the user reaches it
  * through.
@@ -115,7 +104,7 @@ function apps(api: Api): void {
  * @throws {ForgeError} `unsupported` on GitLab and Forgejo, which have no apps
  */
 export function userInstallations(api: Api): Listing<Installation> {
-    apps(api);
+    githubAlone(api.forge());
     const first = `${api.base()}/user/installations?${sizedBy('github')}=${String(pageSize(api))}`;
     return new Listing(api, first, page);
 }
@@ -128,7 +117,7 @@ export function userInstallations(api: Api): Listing<Installation> {
  *   `.` or `..`, or longer than is read
  */
 export function app(api: Api, slug: string): Get<AppInfo> {
-    apps(api);
+    githubAlone(api.forge());
     const url = `${api.base()}/apps/${segment(slug)}`;
     return new Get('github', api.request('GET', url), read);
 }
@@ -142,7 +131,7 @@ export function app(api: Api, slug: string): Get<AppInfo> {
  */
 export function installations(owner: Owner): Listing<Installation> {
     const api = owner.api();
-    apps(api);
+    githubAlone(api.forge());
     if (owner.kind() !== 'organization') {
         throw new ForgeError('unsupported');
     }
