@@ -64,7 +64,7 @@ impl Explain for UsesError {
             code,
             "A uses: names nothing a runner runs.",
             "The runner refuses the workflow before any of its jobs starts.",
-            "Write it as owner/repository[/path]@ref, ./path or docker://image, with no expression.",
+            "Write it as owner/repository[/path]@ref, https://host/owner/repository[/path]@ref on Forgejo, ./path or docker://image, with no expression.",
         )
         .with_detail(&self.to_string())
     }

@@ -1,9 +1,22 @@
 //! What a step's or a job's `uses:` names, read by the grammar the runner
 //! reads it with.
+//!
+//! GitHub's runner reads `owner/repository[/path]@ref`, `./path` and
+//! `docker://image`
+//! (<https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#jobsjob_idstepsuses>).
+//! Forgejo's reads those and an action by its whole URL,
+//! `https://host/owner/repository[/path]@ref`, which it recommends over a
+//! name it resolves against the instance's own default
+//! (<https://forgejo.org/docs/latest/user/actions/reference/#jobsjob_idstepsuses>):
+//! its runner takes what follows `http://` or `https://` up to the first
+//! `/` as the host, and reads the rest as a name.
 
 use std::fmt;
 
 use lunarlight_crypto::is_lower_hex;
+
+/// The schemes Forgejo's runner reads an action's whole URL by.
+const SCHEMES: [&str; 2] = ["https://", "http://"];
 
 /// How many hexadecimal digits name a commit in full.
 const COMMIT_DIGITS: usize = 40;
@@ -30,7 +43,8 @@ const DIGEST_DIGITS: usize = 64;
 #[non_exhaustive]
 pub enum Uses {
     /// `owner/repository[/path]@ref`: an action, or at a job a reusable
-    /// workflow, in a repository at a ref.
+    /// workflow, in a repository at a ref; on Forgejo also by its whole
+    /// URL, `https://host/owner/repository[/path]@ref`.
     Action(Action),
     /// `./path`: one in the repository the workflow runs from, at the
     /// commit it runs at.
@@ -45,7 +59,11 @@ impl Uses {
     /// A runner reads `uses:` before any expression is evaluated, so an
     /// expression in it is refused, as it is by the runner. A name is read
     /// strictly: every part between its `/`s is there, and its ref follows
-    /// its one `@`.
+    /// its one `@`. A name after `https://` or `http://` and a host is an
+    /// action by its whole URL, as Forgejo reads one; GitHub's runner
+    /// refuses it, and a check that holds a workflow to GitHub's grammar
+    /// asks [`Action::host`]. A host that holds an `@`, which would carry a
+    /// user and a password, is refused.
     ///
     /// # Errors
     ///
@@ -53,7 +71,7 @@ impl Uses {
     /// where it holds `${{`; [`UsesKind::NoReference`] where a repository's
     /// action names no ref after an `@`; and [`UsesKind::Malformed`] where
     /// it holds white space or a control character, or is none of the
-    /// three forms.
+    /// forms.
     pub fn read(text: &str) -> Result<Self, UsesError> {
         let refused = |kind| Err(UsesError { kind });
         if text.is_empty() {
@@ -81,7 +99,22 @@ impl Uses {
                 path: text.to_owned(),
             }));
         }
-        let Some((named, reference)) = text.split_once('@') else {
+        let (origin, named) = match SCHEMES
+            .iter()
+            .find_map(|scheme| Some((*scheme, text.strip_prefix(scheme)?)))
+        {
+            Some((scheme, rest)) => {
+                let Some((host, rest)) = rest.split_once('/') else {
+                    return refused(UsesKind::Malformed);
+                };
+                if host.is_empty() || host.contains(['@', '\\']) {
+                    return refused(UsesKind::Malformed);
+                }
+                (Some((scheme, host)), rest)
+            }
+            None => (None, text),
+        };
+        let Some((named, reference)) = named.split_once('@') else {
             return refused(UsesKind::NoReference);
         };
         if reference.contains('@') {
@@ -103,6 +136,7 @@ impl Uses {
             return refused(UsesKind::Malformed);
         }
         Ok(Self::Action(Action {
+            origin: origin.map(|(scheme, host)| format!("{scheme}{host}")),
             owner: owner.to_owned(),
             repository: repository.to_owned(),
             path: (!path.is_empty()).then(|| path.join("/")),
@@ -137,6 +171,7 @@ impl Uses {
 /// An action or a reusable workflow in a repository, at a ref.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Action {
+    origin: Option<String>,
     owner: String,
     repository: String,
     path: Option<String>,
@@ -144,6 +179,24 @@ pub struct Action {
 }
 
 impl Action {
+    /// The scheme and the host it is named at, `https://code.forgejo.org`,
+    /// where it is named by its whole URL; else the runner's own forge, or
+    /// on Forgejo the default the instance names.
+    #[must_use]
+    pub fn origin(&self) -> Option<&str> {
+        self.origin.as_deref()
+    }
+
+    /// The host it is named at, `code.forgejo.org`, with its port where it
+    /// is written with one, where it is named by its whole URL.
+    #[must_use]
+    pub fn host(&self) -> Option<&str> {
+        let origin = self.origin.as_deref()?;
+        SCHEMES
+            .iter()
+            .find_map(|scheme| origin.strip_prefix(scheme))
+    }
+
     /// The owner of the repository.
     #[must_use]
     pub fn owner(&self) -> &str {
@@ -171,7 +224,9 @@ impl Action {
 
     /// Whether the ref is a commit id in full: forty hexadecimal digits in
     /// lower case, as `git` writes one. A shorter one names whichever
-    /// commit it comes to match, and a tag or a branch moves.
+    /// commit it comes to match, and a tag or a branch moves. An action
+    /// by its whole URL is pinned the same way: the host is the
+    /// workflow's to trust.
     #[must_use]
     pub fn pinned(&self) -> bool {
         lower_hex(&self.reference, COMMIT_DIGITS)
@@ -231,7 +286,8 @@ pub enum UsesKind {
     /// A repository's action names no ref.
     NoReference,
     /// It holds white space or a control character, a part of its name is
-    /// empty, it has more than one `@`, or it is in none of the forms.
+    /// empty, it has more than one `@`, its URL names no host or a host
+    /// with an `@`, or it is in none of the forms.
     Malformed,
 }
 
@@ -285,7 +341,7 @@ impl fmt::Display for UsesError {
             }
             UsesKind::NoReference => "uses names an action with no ref after an @",
             UsesKind::Malformed => {
-                "uses is not owner/repository[/path]@ref, ./path or docker://image"
+                "uses is not owner/repository[/path]@ref, https://host/owner/repository[/path]@ref, ./path or docker://image"
             }
         })
     }

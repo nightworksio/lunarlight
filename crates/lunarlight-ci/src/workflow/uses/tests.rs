@@ -28,6 +28,28 @@ fn an_action_is_its_owner_its_repository_its_path_and_its_ref() {
 }
 
 #[test]
+fn an_action_named_by_its_whole_url_keeps_its_host() {
+    let forgejo = action("https://code.forgejo.org/actions/checkout@v4");
+    assert_eq!(forgejo.origin(), Some("https://code.forgejo.org"));
+    assert_eq!(forgejo.host(), Some("code.forgejo.org"));
+    assert_eq!(
+        (forgejo.owner(), forgejo.repository(), forgejo.path()),
+        ("actions", "checkout", None)
+    );
+    assert_eq!(forgejo.reference(), "v4");
+    let plain = action("http://git.example:3000/acme/ci/.forgejo/workflows/build.yml@main");
+    assert_eq!(plain.origin(), Some("http://git.example:3000"));
+    assert_eq!(plain.host(), Some("git.example:3000"));
+    assert_eq!(plain.path(), Some(".forgejo/workflows/build.yml"));
+    assert_eq!(action("actions/checkout@v4").host(), None);
+    assert_eq!(action("actions/checkout@v4").origin(), None);
+    let pinned = Uses::read(&format!(
+        "https://code.forgejo.org/actions/checkout@{COMMIT}"
+    ));
+    assert!(pinned.unwrap().pinned());
+}
+
+#[test]
 fn an_action_is_pinned_only_to_a_full_commit_in_lower_case() {
     assert!(
         Uses::read(&format!("actions/checkout@{COMMIT}"))
@@ -91,6 +113,10 @@ fn what_names_nothing_a_runner_runs_is_refused_by_its_kind() {
     );
     assert_eq!(refused("actions/checkout"), UsesKind::NoReference);
     assert_eq!(refused("actions/checkout@"), UsesKind::NoReference);
+    assert_eq!(
+        refused("https://code.forgejo.org/actions/checkout"),
+        UsesKind::NoReference
+    );
     for malformed in [
         "actions@v4",
         "/checkout@v4",
@@ -102,6 +128,12 @@ fn what_names_nothing_a_runner_runs_is_refused_by_its_kind() {
         "actions/checkout @v4",
         "actions/checkout@v4\n",
         "docker://",
+        "https://code.forgejo.org",
+        "https:///actions/checkout@v4",
+        "https://user@code.forgejo.org/actions/checkout@v4",
+        "https://code\\forgejo.org/actions/checkout@v4",
+        "https://code.forgejo.org/actions@v4",
+        "ftp://code.forgejo.org/actions/checkout@v4",
     ] {
         assert_eq!(refused(malformed), UsesKind::Malformed, "{malformed:?}");
     }

@@ -80,7 +80,7 @@
     ],
     [
       "malformed",
-      "uses is not owner/repository[/path]@ref, ./path or docker://image"
+      "uses is not owner/repository[/path]@ref, https://host/owner/repository[/path]@ref, ./path or docker://image"
     ]
   ]
 }
