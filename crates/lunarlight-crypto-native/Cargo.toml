@@ -28,8 +28,9 @@ sha1 = []
 aws-lc-rs = { workspace = true, optional = true }
 lunarlight-crypto.workspace = true
 # What neither library carries out: ECDSA over the other curve's hash, and
-# ML-DSA, whose signatures are checked and never made.
-lunarlight-crypto-rustcrypto = { workspace = true, features = ["ecdsa", "ml-dsa"] }
+# ML-DSA, whose signatures are checked and never made; and a key drawn on a
+# curve or of Ed25519, the bytes drawn as they are drawn there.
+lunarlight-crypto-rustcrypto = { workspace = true, features = ["ecdsa", "ed25519", "ml-dsa"] }
 # Where a sealed value's nonce is drawn from.
 lunarlight-rand.workspace = true
 # What is opened is answered as a secret.
