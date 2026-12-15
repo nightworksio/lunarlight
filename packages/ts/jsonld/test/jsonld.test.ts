@@ -222,6 +222,7 @@ test('a page past its bytes is not read', () => {
     expect([page.stop?.kind, page.stop?.at]).toEqual(['too_large', 6]);
     expect(page.stop?.message).toBe('the page is larger than 6 bytes, at byte 6');
     expect(read(html, short(7)).stop).toBeUndefined();
+    expect(stopSays('too_large', 1)).toBe('the page is larger than 1 byte');
     // The bound is held before the page is read, so a block in it is not found.
     const block = `${OPEN}[1]</script>`;
     expect(read(block, short(block.length - 1)).blocks).toEqual([]);

@@ -15,7 +15,8 @@ export const STOP_KINDS: readonly StopKind[] = ['too_large', 'too_deep', 'syntax
 
 /** What each kind says of the limit it passed, as the Rust crate says it. */
 const SAYS: Readonly<Record<StopKind, (limit: number) => string>> = {
-    too_large: (limit) => `the page is larger than ${String(limit)} bytes`,
+    too_large: (limit) =>
+        `the page is larger than ${String(limit)} ${limit === 1 ? 'byte' : 'bytes'}`,
     too_deep: (limit) => `the page nests its elements deeper than ${String(limit)}`,
     syntax: () => 'the page ends inside a tag',
 };
