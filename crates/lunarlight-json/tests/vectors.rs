@@ -35,6 +35,11 @@
 //! - `canonical/…`: `input` is `{ "text", "limits", "integers" }`, and
 //!   `limits` and `integers` may be left out. `integers` is `"exact"`, the
 //!   default, or `"rounded"`. `expect` is `{ "ok": "<the canonical text>" }`.
+//! - `number/…`: `input` is `{ "bits" }`, a double's 64 bits of IEEE 754
+//!   as sixteen hexadecimal digits, so that a negative zero, a value that is
+//!   no number and the infinities are written exactly. `expect` is
+//!   `{ "ok": "<the double as ECMAScript writes it>" }`, as `number` writes
+//!   it, or `{ "ok": null }` for one that JSON writes no number for.
 //! - `quoted/…`: `input` is `{ "quote" }`, a string, and `expect` is
 //!   `{ "ok": "<the string written as JSON>" }`, as `quoted` writes it.
 //! - `compact/…`: `input` is `{ "value" }`, a new value, and `expect` is
@@ -152,6 +157,7 @@ mod runner {
         #[serde(default)]
         object: bool,
         base64: Option<String>,
+        bits: Option<String>,
     }
 
     /// One edit of a session, with the fields its method takes.
@@ -298,6 +304,10 @@ mod runner {
             edited(input)
         } else if case.starts_with("session/") {
             session(input)
+        } else if case.starts_with("number/") {
+            let bits = input.bits.as_deref().expect("the vector names a double's bits");
+            let bits = u64::from_str_radix(bits, 16).expect("the bits are hexadecimal");
+            Ok(json!(lunarlight_json::number(f64::from_bits(bits))))
         } else if case.starts_with("quoted/") {
             let text = input.quote.as_deref().expect("the vector names a string");
             Ok(Json::String(lunarlight_json::quoted(text)))
