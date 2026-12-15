@@ -1,0 +1,198 @@
+"""Every vector of ``vectors/trace/``, answered through this package as the
+crate's own runner answers it, each text through a redactor of the rules
+that ship."""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+from lunarlight.redact import Redactor
+from lunarlight.trace import (
+    DEFAULT_BOUNDS,
+    Endpoint,
+    Export,
+    Limits,
+    Logger,
+    Meter,
+    SpanContext,
+    Status,
+    TraceparentError,
+    Tracer,
+    TraceState,
+    TraceStateError,
+    read_traceparent,
+)
+from lunarlight_testing import answer_every, read, vector
+
+COLLECTOR = "https://collector.example/v1/"
+"""The collector every export of a vector is sent to."""
+
+
+class Clock:
+    """A clock that tells the time it is set to, in milliseconds."""
+
+    def __init__(self, at: float = 0.0) -> None:
+        self.at = at
+
+    def __call__(self) -> float:
+        return self.at
+
+
+def millis(nanos: str) -> float:
+    """The milliseconds since the Unix epoch that ``nanos``, its digits,
+    are: every instant of the vectors is a whole millisecond."""
+    return float(int(nanos) // 1_000_000)
+
+
+def endpoint(case: str) -> Endpoint:
+    return Endpoint.protobuf(COLLECTOR) if "/protobuf/" in case else Endpoint.json(COLLECTOR)
+
+
+def written(case: str, sent: Export | None) -> Any:
+    if sent is None:
+        return None
+    return sent.body.hex() if "/protobuf/" in case else json.loads(sent.body)
+
+
+def value(attribute: dict[str, Any]) -> Any:
+    for kind in ("text", "int", "bool"):
+        if kind in attribute:
+            return attribute[kind]
+    return float(attribute["double"])
+
+
+def attributes(given: list[dict[str, Any]] | None) -> list[tuple[str, Any]]:
+    return [(attribute["key"], value(attribute)) for attribute in given or []]
+
+
+def context(told: dict[str, Any]) -> SpanContext:
+    state = told.get("tracestate")
+    read = read_traceparent(told["traceparent"])
+    return SpanContext(
+        read.trace_id, read.span_id, read.sampled, True, TraceState.read([] if state is None else [state])
+    )
+
+
+def shown(context: SpanContext) -> Any:
+    return {
+        "trace_id": context.trace_id,
+        "parent_id": context.span_id,
+        "sampled": context.sampled,
+        "tracestate": [list(member) for member in context.state.members],
+    }
+
+
+def traces(case: str, input: dict[str, Any]) -> Any:
+    drawn: list[bytes] = []
+    for span in input["spans"]:
+        root = bytes.fromhex(span["trace_id"]) if span.get("parent") is None else b""
+        drawn.append(root + bytes.fromhex(span["span_id"]))
+    clock = Clock()
+    tracer = Tracer(
+        input["service"],
+        endpoint(case),
+        Redactor(),
+        resource=attributes(input.get("resource")),
+        clock=clock,
+        random=lambda _: drawn.pop(0),
+    )
+    begun: list[SpanContext] = []
+    for span in input["spans"]:
+        parent = span.get("parent")
+        above = None if parent is None else begun[parent["span"]] if "span" in parent else context(parent)
+        clock.at = millis(span["start"])
+        made = tracer.begin(span["name"], span["kind"], above)
+        assert made is not None
+        made.set_all(attributes(span.get("attributes")))
+        status = span.get("status")
+        if status == "ok":
+            made.status(Status.OK)
+        elif status is not None:
+            made.status(Status.error(status["error"]))
+        begun.append(made.context)
+        clock.at = millis(span["end"])
+        made.end()
+    return written(case, tracer.take())
+
+
+def metrics(case: str, input: dict[str, Any]) -> Any:
+    clock = Clock(millis(input["start"]))
+    series = input.get("series")
+    limits = None if series is None else Limits(series=series)
+    meter = Meter(input["service"], Redactor(), input["temporality"], limits=limits, clock=clock)
+    kinds = {}
+    for instrument in input["instruments"]:
+        name, description, unit = instrument["name"], instrument.get("description", ""), instrument.get("unit", "")
+        kinds[name] = instrument["kind"]
+        if instrument["kind"] == "counter":
+            meter.counter(name, description, unit)
+        else:
+            meter.histogram(name, description, unit, instrument.get("bounds", DEFAULT_BOUNDS))
+    sending = endpoint(case)
+    read = []
+    for step in input["steps"]:
+        for recorded in step["record"]:
+            name = recorded["instrument"]
+            told = attributes(recorded.get("attributes"))
+            if kinds[name] == "counter":
+                meter.counter(name).add(int(recorded["value"]), told)
+            else:
+                meter.histogram(name).record(recorded["value"], told)
+        clock.at = millis(step["time"])
+        read.append(meter.prometheus() if "/prometheus/" in case else written(case, meter.take(sending)))
+    return read
+
+
+def logs(case: str, input: dict[str, Any]) -> Any:
+    clock = Clock()
+    logger = Logger(input["service"], endpoint(case), Redactor(), clock=clock)
+    for record in input["records"]:
+        clock.at = millis(record["time"])
+        told = record.get("context")
+        logger.emit(
+            record["severity"],
+            record["body"],
+            attributes(record.get("attributes")),
+            None if told is None else context(told),
+        )
+    return written(case, logger.take())
+
+
+def answer(case: str, input: dict[str, Any]) -> Any:
+    kind = case.split("/")[0]
+    try:
+        if kind == "traceparent":
+            read = read_traceparent(input["traceparent"])
+            return {
+                "ok": {
+                    "trace_id": read.trace_id,
+                    "parent_id": read.span_id,
+                    "sampled": read.sampled,
+                    "written": read.traceparent,
+                }
+            }
+        if kind == "tracestate":
+            state = TraceState.read(input["tracestate"])
+            return {"ok": {"members": [list(member) for member in state.members], "written": str(state)}}
+    except (TraceparentError, TraceStateError) as refused:
+        return {"error": refused.kind}
+    if kind == "context":
+        received = SpanContext.received((name, value) for name, value in input["headers"])
+        return {"ok": None if received is None else shown(received)}
+    if kind == "traces":
+        return {"ok": traces(case, input)}
+    if kind == "metrics":
+        return {"ok": metrics(case, input)}
+    if kind == "logs":
+        return {"ok": logs(case, input)}
+    raise AssertionError(f"{case} is no kind of case trace answers")
+
+
+def test_every_vector_is_answered() -> None:
+    def answered(case: tuple[str, str]) -> tuple[Any, Any]:
+        name, text = case
+        input, expect = vector(text, "trace", name)
+        return expect, answer(name, input)
+
+    assert answer_every(((name, (name, text)) for name, text in read("trace")), answered) == 91
