@@ -1,0 +1,16 @@
+{
+  "component": "crypto",
+  "case": "key/read/es256-reads-a-sec1-block",
+  "input": {
+    "algorithm": "ES256",
+    "written": {
+      "label": "EC PRIVATE KEY",
+      "body": "MHcCAQEEII6bEJ5xkJi/mASH3x9dd+nLKWBuvtImO19XwhPfhPSyoAoGCCqGSM49AwEHoUQDQgAEf83OJ3D2xF1Bg8vub9tLe1gHMzV76e8Tus9uPHvRVEXH8UTNG72bfocs3+257rn0s2ldbqkLJK2KRiMohYjlrQ=="
+    }
+  },
+  "expect": {
+    "ok": {
+      "kind": "ec_p256"
+    }
+  }
+}

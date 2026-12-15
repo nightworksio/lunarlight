@@ -23,6 +23,19 @@
 //!   scanner of secrets. `expect` is `{ "ok": { "kind", "public" } }`, the
 //!   public half as `jwk` above, which the implementation of the ports
 //!   derives. The errors are those of a public key.
+//! - `key/raw/…`: `input` is `{ "kind", "raw" }`: a kind of key by its
+//!   name, `shared` and `ml_dsa_44`, `ml_dsa_65` and `ml_dsa_87` among
+//!   them, and the base64 of the bytes a peer hands a key of the kind over
+//!   in beside it: Ed25519's 32 bytes, an EC point with both of its
+//!   coordinates, RSA's PKCS#1 `RSAPublicKey` and ML-DSA's encoding.
+//!   `expect` is as for `key/public/`, and the errors are its own, a shared
+//!   secret, which is no public key, `unsupported`.
+//! - `key/read/…`: `input` is `{ "algorithm", "written" }`: the algorithm
+//!   as `sign/` names it, and the text of a secret, a string as it is or a
+//!   PEM block as `key/private/` writes one. `expect` is `{ "ok": { "kind"
+//!   } }`, the kind of the key read: an HMAC's key is the bytes of the
+//!   text, and any other algorithm's the private key of one PEM block,
+//!   whatever its kind. The errors are those of a private key.
 //! - `key/takes/…`: `input` is `{ "modulus", "exponent" }`, an RSA key's
 //!   numbers in hex. `expect` is `{ "ok": true }` where a signature is made
 //!   or checked with the key, and `{ "ok": false }` where it is not: a
@@ -443,8 +456,8 @@ mod runner {
     use lunarlight_crypto::jws::{Compact, JwsError};
     use lunarlight_crypto::vapid::{Subject, VapidError};
     use lunarlight_crypto::{
-        Algorithm, Curve, Jwk, JwkSet, KeyKind, PrivateKey, PublicKey, SigningKey, VerifyingKey,
-        bucket, rollout,
+        Algorithm, Curve, Jwk, JwkSet, Key, KeyKind, PrivateKey, PublicKey, SigningKey,
+        VerifyingKey, bucket, rollout,
     };
     use lunarlight_crypto_rustcrypto::RustCrypto;
     use lunarlight_secret::Secret;
@@ -539,23 +552,73 @@ mod runner {
             other => panic!("{other} is no form of a public key"),
         }
         .map_err(|error| error.kind())?;
-        // A key that was read is the same key once it is written and read
-        // again, in every form it is written in.
-        assert_eq!(PublicKey::from_spki(&key.to_spki()).as_ref(), Ok(&key));
-        assert_eq!(PublicKey::from_pem(&key.to_pem()).as_ref(), Ok(&key));
+        Ok(public_answer(&key))
+    }
+
+    /// What `key/raw/` answers.
+    fn key_raw(input: &Value) -> Result<Value, &'static str> {
+        let key = PublicKey::raw(kind_named(text(&input["kind"])), &bytes(&input["raw"]))
+            .map_err(|error| error.kind())?;
+        Ok(public_answer(&key))
+    }
+
+    /// What `key/read/` answers.
+    fn key_read(input: &Value) -> Result<Value, &'static str> {
+        let written = &input["written"];
+        let text = match written.as_str() {
+            Some(text) => text.to_owned(),
+            None => armoured(written),
+        };
+        let key = Key::read(algorithm(&input["algorithm"]), &Secret::named("KEY", text))
+            .map_err(|error| error.kind())?;
+        assert_eq!(key.name(), Some("KEY"));
+        Ok(json!({ "kind": key.kind().name() }))
+    }
+
+    /// The PEM block `{ "label", "body" }` writes.
+    fn armoured(written: &Value) -> String {
+        let label = text(&written["label"]);
+        format!(
+            "-----BEGIN {label}-----\n{}\n-----END {label}-----\n",
+            text(&written["body"])
+        )
+    }
+
+    /// The kind of key of the name `name`, as [`KeyKind::name`] writes it.
+    fn kind_named(name: &str) -> KeyKind {
+        [
+            KeyKind::Shared,
+            KeyKind::Rsa,
+            KeyKind::Ec(Curve::P256),
+            KeyKind::Ec(Curve::P384),
+            KeyKind::Ed25519,
+            KeyKind::MlDsa44,
+            KeyKind::MlDsa65,
+            KeyKind::MlDsa87,
+        ]
+        .into_iter()
+        .find(|kind| kind.name() == name)
+        .unwrap()
+    }
+
+    /// What `key/public/` and `key/raw/` answer of a key read, which is
+    /// the same key once it is written and read again in every form.
+    fn public_answer(key: &PublicKey) -> Value {
+        assert_eq!(PublicKey::from_spki(&key.to_spki()).as_ref(), Ok(key));
+        assert_eq!(PublicKey::from_pem(&key.to_pem()).as_ref(), Ok(key));
         if let Some(jwk) = key.to_jwk() {
             let again = Jwk::read(jwk.as_bytes()).unwrap();
-            assert_eq!(again.public(), Some(&key));
+            assert_eq!(again.public(), Some(key));
         }
         if let Some(pkcs1) = key.to_pkcs1() {
-            assert_eq!(PublicKey::from_pkcs1(&pkcs1).as_ref(), Ok(&key));
+            assert_eq!(PublicKey::from_pkcs1(&pkcs1).as_ref(), Ok(key));
         }
-        Ok(json!({
+        json!({
             "kind": key.kind().name(),
             "bits": key.bits(),
             "jwk": key.to_jwk(),
             "spki": STANDARD.encode(key.to_spki()),
-        }))
+        })
     }
 
     fn takes(input: &Value) -> Result<Value, &'static str> {
@@ -575,14 +638,7 @@ mod runner {
             "pkcs8" => PrivateKey::from_pkcs8(der(written)),
             "pkcs1" => PrivateKey::from_pkcs1(&der(written)),
             "sec1" => PrivateKey::from_sec1(&der(written)),
-            "pem" => {
-                let label = text(&written["label"]);
-                let armoured = format!(
-                    "-----BEGIN {label}-----\n{}\n-----END {label}-----\n",
-                    text(&written["body"])
-                );
-                PrivateKey::from_pem(&Secret::new(armoured))
-            }
+            "pem" => PrivateKey::from_pem(&Secret::new(armoured(written))),
             "jwk" => Jwk::read_secret(&Secret::new(written.to_string()))
                 .map(|jwk| jwk.private().unwrap().clone()),
             other => panic!("{other} is no form of a private key"),
@@ -691,18 +747,7 @@ mod runner {
     /// What `drawn/` answers: the key drawn and its public half, once the
     /// key has signed a message its public half checks, and no other.
     fn drawn(input: &Value) -> Result<Value, &'static str> {
-        let kinds = [
-            KeyKind::Shared,
-            KeyKind::Rsa,
-            KeyKind::Ec(Curve::P256),
-            KeyKind::Ec(Curve::P384),
-            KeyKind::Ed25519,
-            KeyKind::MlDsa44,
-            KeyKind::MlDsa65,
-            KeyKind::MlDsa87,
-        ];
-        let named = text(&input["kind"]);
-        let kind = kinds.into_iter().find(|kind| kind.name() == named).unwrap();
+        let kind = kind_named(text(&input["kind"]));
         let crypto = pure(unhex(&input["drawn"]));
         let key = crypto.drawn(kind).map_err(|error| error.kind())?;
         assert_eq!((key.kind(), key.name()), (kind, None));
@@ -750,6 +795,8 @@ mod runner {
         ("key/public/", |_, input, _| public(input)),
         ("key/private/", |_, input, _| private(input)),
         ("key/takes/", |_, input, _| takes(input)),
+        ("key/raw/", |_, input, _| key_raw(input)),
+        ("key/read/", |_, input, _| key_read(input)),
         ("algorithm/", |_, input, _| Ok(named(input))),
         ("der/", |_, input, _| Ok(der::read(input))),
         ("der-write/", |_, input, _| Ok(der::write(input))),

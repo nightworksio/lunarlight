@@ -1,0 +1,13 @@
+{
+  "component": "crypto",
+  "case": "key/read/an-hmac-reads-the-text-as-it-is",
+  "input": {
+    "algorithm": "HS256",
+    "written": "a webhook's signing secret"
+  },
+  "expect": {
+    "ok": {
+      "kind": "shared"
+    }
+  }
+}

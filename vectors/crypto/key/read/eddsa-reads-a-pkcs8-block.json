@@ -1,0 +1,16 @@
+{
+  "component": "crypto",
+  "case": "key/read/eddsa-reads-a-pkcs8-block",
+  "input": {
+    "algorithm": "EdDSA",
+    "written": {
+      "label": "PRIVATE KEY",
+      "body": "MC4CAQAwBQYDK2VwBCIEIJ1hsZ3v/VpguoRK9JLsLMREScVpezJpGXA7rAMcrn9g"
+    }
+  },
+  "expect": {
+    "ok": {
+      "kind": "ed25519"
+    }
+  }
+}

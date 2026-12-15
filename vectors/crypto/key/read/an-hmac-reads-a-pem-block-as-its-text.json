@@ -1,0 +1,16 @@
+{
+  "component": "crypto",
+  "case": "key/read/an-hmac-reads-a-pem-block-as-its-text",
+  "input": {
+    "algorithm": "HS384",
+    "written": {
+      "label": "PRIVATE KEY",
+      "body": "MC4CAQAwBQYDK2VwBCIEIJ1hsZ3v/VpguoRK9JLsLMREScVpezJpGXA7rAMcrn9g"
+    }
+  },
+  "expect": {
+    "ok": {
+      "kind": "shared"
+    }
+  }
+}

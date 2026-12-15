@@ -1,0 +1,11 @@
+{
+  "component": "crypto",
+  "case": "key/read/an-hmac-of-no-text",
+  "input": {
+    "algorithm": "HS512",
+    "written": ""
+  },
+  "expect": {
+    "error": "invalid"
+  }
+}

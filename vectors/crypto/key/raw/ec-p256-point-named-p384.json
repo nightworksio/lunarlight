@@ -1,0 +1,11 @@
+{
+  "component": "crypto",
+  "case": "key/raw/ec-p256-point-named-p384",
+  "input": {
+    "kind": "ec_p384",
+    "raw": "BH/Nzidw9sRdQYPL7m/bS3tYBzM1e+nvE7rPbjx70VRFx/FEzRu9m36HLN/tue659LNpXW6pCyStikYjKIWI5a0="
+  },
+  "expect": {
+    "error": "invalid"
+  }
+}

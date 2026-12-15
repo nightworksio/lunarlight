@@ -1,0 +1,11 @@
+{
+  "component": "crypto",
+  "case": "key/read/eddsa-of-text-that-is-no-pem-block",
+  "input": {
+    "algorithm": "EdDSA",
+    "written": "a webhook's signing secret"
+  },
+  "expect": {
+    "error": "armour"
+  }
+}

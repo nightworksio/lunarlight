@@ -1,0 +1,16 @@
+{
+  "component": "crypto",
+  "case": "key/raw/ec-p384",
+  "input": {
+    "kind": "ec_p384",
+    "raw": "BOw6TkFbThmkVoYYAp9Cf6XamovErpLgLgaq5ShrMAxk3vjw6pBVhmBkolRRVIC8E4AV2bctfVckTqjvmsDGIYlnCKWTZ/nfufVMqEs/HJ2xKIsjHDrg1P5zRP0lMyZHIA=="
+  },
+  "expect": {
+    "ok": {
+      "kind": "ec_p384",
+      "bits": 384,
+      "jwk": "{\"crv\":\"P-384\",\"kty\":\"EC\",\"x\":\"7DpOQVtOGaRWhhgCn0J_pdqai8SukuAuBqrlKGswDGTe-PDqkFWGYGSiVFFUgLwT\",\"y\":\"gBXZty19VyROqO-awMYhiWcIpZNn-d-59UyoSz8cnbEoiyMcOuDU_nNE_SUzJkcg\"}",
+      "spki": "MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAE7DpOQVtOGaRWhhgCn0J/pdqai8SukuAuBqrlKGswDGTe+PDqkFWGYGSiVFFUgLwTgBXZty19VyROqO+awMYhiWcIpZNn+d+59UyoSz8cnbEoiyMcOuDU/nNE/SUzJkcg"
+    }
+  }
+}

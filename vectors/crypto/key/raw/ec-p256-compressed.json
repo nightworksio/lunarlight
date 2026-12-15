@@ -1,0 +1,11 @@
+{
+  "component": "crypto",
+  "case": "key/raw/ec-p256-compressed",
+  "input": {
+    "kind": "ec_p256",
+    "raw": "A3/Nzidw9sRdQYPL7m/bS3tYBzM1e+nvE7rPbjx70VRF"
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

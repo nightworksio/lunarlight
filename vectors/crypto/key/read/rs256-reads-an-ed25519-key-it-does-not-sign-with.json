@@ -1,0 +1,16 @@
+{
+  "component": "crypto",
+  "case": "key/read/rs256-reads-an-ed25519-key-it-does-not-sign-with",
+  "input": {
+    "algorithm": "RS256",
+    "written": {
+      "label": "PRIVATE KEY",
+      "body": "MC4CAQAwBQYDK2VwBCIEIJ1hsZ3v/VpguoRK9JLsLMREScVpezJpGXA7rAMcrn9g"
+    }
+  },
+  "expect": {
+    "ok": {
+      "kind": "ed25519"
+    }
+  }
+}

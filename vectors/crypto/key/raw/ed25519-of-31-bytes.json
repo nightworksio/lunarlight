@@ -1,0 +1,11 @@
+{
+  "component": "crypto",
+  "case": "key/raw/ed25519-of-31-bytes",
+  "input": {
+    "kind": "ed25519",
+    "raw": "11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHUQ=="
+  },
+  "expect": {
+    "error": "invalid"
+  }
+}
