@@ -84,8 +84,9 @@ describe('an HMAC', () => {
         // A name the crate does not give, in another case or WebCrypto's own, is refused.
         for (const name of ['sha-256', 'SHA256']) {
             const hash = name as 'SHA-256';
-            await expect(hmac(key, hash, data)).rejects.toThrow(TypeError);
-            await expect(hmacHolds(key, hash, data, tag)).rejects.toThrow(TypeError);
+            const refused = new TypeError(`no hash is named ${JSON.stringify(name)}`);
+            await expect(hmac(key, hash, data)).rejects.toThrow(refused);
+            await expect(hmacHolds(key, hash, data, tag)).rejects.toThrow(refused);
         }
     });
 
