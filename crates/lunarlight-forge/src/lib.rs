@@ -237,6 +237,7 @@ mod tree;
 mod variable;
 
 pub use account::Account;
+pub use actions_secret::{ActionsSecret, Putting, SecretKey};
 pub use activity::Activity;
 pub use admin::{ActionsPermissions, AllowedActions, SelectedActions, WorkflowPermissions};
 pub use alert::{Alert, AlertState, AlertTool, Severity};
