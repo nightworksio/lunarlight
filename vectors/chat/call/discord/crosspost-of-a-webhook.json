@@ -1,0 +1,15 @@
+{
+  "component": "chat",
+  "case": "call/discord/crosspost-of-a-webhook",
+  "input": {
+    "call": "crosspost",
+    "target": {
+      "vendor": "discord",
+      "webhook": "https://discord.com/api/webhooks/1566184281406177531/abcdefghijklmnopqrstuvwxyz"
+    },
+    "message": "1566200000000000020"
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

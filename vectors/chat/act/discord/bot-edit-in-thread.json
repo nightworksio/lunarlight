@@ -1,0 +1,43 @@
+{
+  "component": "chat",
+  "case": "act/discord/bot-edit-in-thread",
+  "input": {
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177531",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)"
+    },
+    "act": "edit",
+    "message": "1566200000000000031",
+    "thread": "1566200000000000030",
+    "post": {
+      "title": "Release 2",
+      "markdown": "Now ready"
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "PATCH",
+      "url": "https://discord.com/api/v10/channels/1566200000000000030/messages/1566200000000000031",
+      "headers": [
+        "Authorization: Bot bot-test-token",
+        "Content-Type: application/json; charset=utf-8",
+        "User-Agent: DiscordBot (https://example.org/bot, 1.0)"
+      ],
+      "body": {
+        "content": "",
+        "embeds": [
+          {
+            "title": "Release 2",
+            "description": "Now ready"
+          }
+        ],
+        "allowed_mentions": {
+          "parse": []
+        }
+      },
+      "repeatable": false
+    }
+  }
+}

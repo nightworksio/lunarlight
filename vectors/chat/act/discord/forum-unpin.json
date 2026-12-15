@@ -1,0 +1,31 @@
+{
+  "component": "chat",
+  "case": "act/discord/forum-unpin",
+  "input": {
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177531",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)",
+      "forum": true
+    },
+    "act": "unpin",
+    "message": "1566200000000000020",
+    "thread": "1566200000000000020"
+  },
+  "expect": {
+    "ok": {
+      "method": "PATCH",
+      "url": "https://discord.com/api/v10/channels/1566200000000000020",
+      "headers": [
+        "Authorization: Bot bot-test-token",
+        "Content-Type: application/json; charset=utf-8",
+        "User-Agent: DiscordBot (https://example.org/bot, 1.0)"
+      ],
+      "body": {
+        "flags": 0
+      },
+      "repeatable": false
+    }
+  }
+}

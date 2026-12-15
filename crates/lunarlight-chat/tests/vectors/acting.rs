@@ -4,10 +4,23 @@
 //! `permalink`: the thread the message is in, apart from the channel it
 //! was posted to, `null` where there is none.
 //!
-//! No call is answered here yet: [`call`] answers none, and a call this
-//! module answers has its `input` and what it expects written here.
+//! An `act/` case's `input` may name `thread`, the thread the message is
+//! in or opened, as the vendor gave it.
+//!
+//! The calls that act on a message, each a case under `call/<vendor>/…`
+//! named by its file's first word:
+//!
+//! - `crosspost`: `input` is `{ "call", "target", "message" }`, and
+//!   `expect` the request that crossposts it.
+//! - `thread`: `input` is `{ "call", "target", "act", "message" }`, with
+//!   `thread` as an `act/` case has it, the act `open_thread`, `rename`,
+//!   `archive` or `lock`, and `name` for `open_thread` and `rename`;
+//!   `expect` is `{ "ok": [<request>…] }`, the requests in order, one but
+//!   for `lock`'s two. Or `{ "call", "target", "act": "open_thread",
+//!   "message", "status", "headers", "body" }`, the answer to the request
+//!   that opened it, and `expect` `{ "ok": { "id", "thread" } }`.
 
-use lunarlight_chat::{Act, Error, Posted};
+use lunarlight_chat::{Act, Error, Posted, Target};
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
 
@@ -28,9 +41,26 @@ struct Acting {
     target: Aimed,
     act: String,
     message: String,
+    thread: Option<String>,
     post: Option<Said>,
     #[serde(default)]
     index: usize,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Threading {
+    #[serde(rename = "call")]
+    _call: String,
+    target: Aimed,
+    act: Option<String>,
+    message: String,
+    thread: Option<String>,
+    name: Option<String>,
+    status: Option<u16>,
+    #[serde(default)]
+    headers: Vec<(String, String)>,
+    body: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -67,7 +97,7 @@ pub(crate) fn answering(input: Json) -> Result<Json, Error> {
 pub(crate) fn acting(input: Json) -> Result<Json, Error> {
     let input: Acting = serde_json::from_value(input).unwrap();
     let target = target(input.target)?;
-    let message = Posted::kept(target.vendor(), &input.message)?;
+    let message = message(&target, &input.message, input.thread.as_deref())?;
     let request = match act(&input.act) {
         Act::Edit => {
             let said = input.post.expect("an edit names the post");
@@ -80,6 +110,38 @@ pub(crate) fn acting(input: Json) -> Result<Json, Error> {
         other => panic!("no act {other:?}"),
     };
     Ok(written(&request))
+}
+
+/// The message `id` of `target`'s vendor, in `thread` where it names one.
+fn message(target: &Target, id: &str, thread: Option<&str>) -> Result<Posted, Error> {
+    match thread {
+        Some(thread) => Posted::kept_in_thread(target.vendor(), id, thread),
+        None => Posted::kept(target.vendor(), id),
+    }
+}
+
+/// A `crosspost` or a `thread` call's answer.
+fn threading(name: &str, input: &Json) -> Result<Json, Error> {
+    let input = Threading::deserialize(input).unwrap();
+    let target = target(input.target)?;
+    let message = message(&target, &input.message, input.thread.as_deref())?;
+    if name == "crosspost" {
+        return Ok(written(&target.crosspost(&message)?));
+    }
+    let act = act(&input.act.expect("a thread call names its act"));
+    if let Some(status) = input.status {
+        let opened = target.read_opened(&message, &response(status, input.headers, input.body))?;
+        return Ok(json!({ "id": opened.id(), "thread": opened.thread() }));
+    }
+    let named = || input.name.as_deref().expect("the act names the thread");
+    let requests = match act {
+        Act::OpenThread => vec![target.open_thread(&message, named())?],
+        Act::Rename => vec![target.rename_thread(&message, named())?],
+        Act::Archive => vec![target.archive_thread(&message)?],
+        Act::Lock => target.lock_thread(&message)?,
+        other => panic!("no act {other:?} on a thread"),
+    };
+    Ok(Json::Array(requests.iter().map(written).collect()))
 }
 
 /// A `done/` case's answer.
@@ -131,6 +193,9 @@ pub(crate) fn refused(error: &Error) -> Json {
 
 /// The answer to the call `name` asked with `input`, where it is one this
 /// module answers.
-pub(crate) fn call(_name: &str, _input: &Json) -> Option<Json> {
-    None
+pub(crate) fn call(name: &str, input: &Json) -> Option<Json> {
+    match name {
+        "crosspost" | "thread" => Some(outcome(threading(name, input))),
+        _ => None,
+    }
 }

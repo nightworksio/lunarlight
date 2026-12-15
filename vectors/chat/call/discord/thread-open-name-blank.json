@@ -1,0 +1,19 @@
+{
+  "component": "chat",
+  "case": "call/discord/thread-open-name-blank",
+  "input": {
+    "call": "thread",
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177531",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)"
+    },
+    "act": "open_thread",
+    "message": "1566200000000000020",
+    "name": " "
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

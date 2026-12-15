@@ -1,0 +1,47 @@
+{
+  "component": "chat",
+  "case": "call/discord/thread-lock-requests",
+  "input": {
+    "call": "thread",
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177531",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)"
+    },
+    "act": "lock",
+    "message": "1566200000000000031",
+    "thread": "1566200000000000030"
+  },
+  "expect": {
+    "ok": [
+      {
+        "method": "PATCH",
+        "url": "https://discord.com/api/v10/channels/1566200000000000030",
+        "headers": [
+          "Authorization: Bot bot-test-token",
+          "Content-Type: application/json; charset=utf-8",
+          "User-Agent: DiscordBot (https://example.org/bot, 1.0)"
+        ],
+        "body": {
+          "archived": false,
+          "locked": true
+        },
+        "repeatable": false
+      },
+      {
+        "method": "PATCH",
+        "url": "https://discord.com/api/v10/channels/1566200000000000030",
+        "headers": [
+          "Authorization: Bot bot-test-token",
+          "Content-Type: application/json; charset=utf-8",
+          "User-Agent: DiscordBot (https://example.org/bot, 1.0)"
+        ],
+        "body": {
+          "archived": true
+        },
+        "repeatable": false
+      }
+    ]
+  }
+}

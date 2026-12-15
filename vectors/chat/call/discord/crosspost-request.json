@@ -1,0 +1,26 @@
+{
+  "component": "chat",
+  "case": "call/discord/crosspost-request",
+  "input": {
+    "call": "crosspost",
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177531",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)"
+    },
+    "message": "1566200000000000020"
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://discord.com/api/v10/channels/1566184281406177531/messages/1566200000000000020/crosspost",
+      "headers": [
+        "Authorization: Bot bot-test-token",
+        "User-Agent: DiscordBot (https://example.org/bot, 1.0)"
+      ],
+      "body": null,
+      "repeatable": false
+    }
+  }
+}

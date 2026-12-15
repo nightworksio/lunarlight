@@ -1,0 +1,29 @@
+{
+  "component": "chat",
+  "case": "call/discord/thread-opened-already",
+  "input": {
+    "call": "thread",
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177531",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)"
+    },
+    "act": "open_thread",
+    "message": "1566200000000000020",
+    "status": 400,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"message\":\"A thread has already been created for this message\",\"code\":160004}"
+  },
+  "expect": {
+    "ok": {
+      "id": "1566200000000000020",
+      "thread": "1566200000000000020"
+    }
+  }
+}

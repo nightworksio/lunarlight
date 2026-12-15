@@ -1,0 +1,24 @@
+{
+  "component": "chat",
+  "case": "done/discord/lock-done",
+  "input": {
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177531",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)"
+    },
+    "act": "lock",
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"id\": \"1566200000000000030\", \"type\": 11, \"thread_metadata\": {\"archived\": true, \"locked\": true}}"
+  },
+  "expect": {
+    "ok": {}
+  }
+}

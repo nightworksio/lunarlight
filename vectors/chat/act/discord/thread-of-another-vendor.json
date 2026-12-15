@@ -1,0 +1,18 @@
+{
+  "component": "chat",
+  "case": "act/discord/thread-of-another-vendor",
+  "input": {
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177531",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)"
+    },
+    "act": "delete",
+    "message": "1566200000000000031",
+    "thread": "C1"
+  },
+  "expect": {
+    "error": "bad_id"
+  }
+}

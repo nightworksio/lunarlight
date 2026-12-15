@@ -1,0 +1,19 @@
+{
+  "component": "chat",
+  "case": "done/discord/crosspost-already-crossposted",
+  "input": {
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177531",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)"
+    },
+    "act": "crosspost",
+    "status": 400,
+    "headers": [],
+    "body": "{\"message\":\"This message has already been crossposted.\",\"code\":40033}"
+  },
+  "expect": {
+    "ok": {}
+  }
+}

@@ -45,7 +45,20 @@ fn sent(request: &Request) -> (Method, String, Json) {
 
 #[test]
 fn each_act_is_named_as_a_vector_names_it() {
-    assert_eq!(Act::ALL.map(Act::name), ["edit", "delete", "pin", "unpin"]);
+    assert_eq!(
+        Act::ALL.map(Act::name),
+        [
+            "edit",
+            "delete",
+            "pin",
+            "unpin",
+            "crosspost",
+            "open_thread",
+            "rename",
+            "archive",
+            "lock"
+        ]
+    );
 }
 
 #[test]

@@ -1,0 +1,23 @@
+{
+  "component": "chat",
+  "case": "act/discord/webhook-delete-in-a-forum-thread",
+  "input": {
+    "target": {
+      "vendor": "discord",
+      "webhook": "https://discord.com/api/webhooks/1566184281406177531/abcdefghijklmnopqrstuvwxyz",
+      "forum": true
+    },
+    "act": "delete",
+    "message": "1566200000000000031",
+    "thread": "1566200000000000020"
+  },
+  "expect": {
+    "ok": {
+      "method": "DELETE",
+      "url": "https://discord.com/api/webhooks/1566184281406177531/abcdefghijklmnopqrstuvwxyz/messages/1566200000000000031?thread_id=1566200000000000020",
+      "headers": [],
+      "body": null,
+      "repeatable": false
+    }
+  }
+}

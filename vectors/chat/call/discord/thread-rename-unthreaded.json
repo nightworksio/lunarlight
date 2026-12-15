@@ -1,0 +1,19 @@
+{
+  "component": "chat",
+  "case": "call/discord/thread-rename-unthreaded",
+  "input": {
+    "call": "thread",
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177531",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)"
+    },
+    "act": "rename",
+    "message": "1566200000000000020",
+    "name": "Release 3"
+  },
+  "expect": {
+    "error": "unthreaded"
+  }
+}

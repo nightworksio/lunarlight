@@ -1,0 +1,17 @@
+{
+  "component": "chat",
+  "case": "call/discord/thread-lock-of-a-webhook",
+  "input": {
+    "call": "thread",
+    "target": {
+      "vendor": "discord",
+      "webhook": "https://discord.com/api/webhooks/1566184281406177531/abcdefghijklmnopqrstuvwxyz"
+    },
+    "act": "lock",
+    "message": "1566200000000000031",
+    "thread": "1566200000000000030"
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

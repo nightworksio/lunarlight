@@ -1,5 +1,6 @@
 //! What is done to a message already posted: what it says edited, the
-//! message deleted, pinned or unpinned.
+//! message deleted, pinned or unpinned, and on Discord crossposted or a
+//! thread opened under it, renamed, archived or locked.
 //!
 //! Each is one request, written from the message as the vendor answered it
 //! when it was posted, and the answer is read as a post's is. What the
@@ -14,8 +15,9 @@ use lunarlight_http::{Method, Request, Response};
 use lunarlight_json::New;
 use lunarlight_secret::{Secret, SecretText};
 
-use crate::answer::{MOST_ANSWER_BYTES, Posted, member, object};
+use crate::answer::{MOST_ANSWER_BYTES, Posted, member, names_thread, object};
 use crate::error::{Error, Kind};
+use crate::forum::{DISCORD_CROSSPOSTED, DISCORD_OPENED};
 use crate::request::{JSON, MATRIX_MESSAGE, activities_url, room_url};
 use crate::target::{Target, Way};
 use crate::thread::Thread;
@@ -63,11 +65,32 @@ pub enum Act {
     Pin,
     /// It is unpinned.
     Unpin,
+    /// A Discord announcement is crossposted to the channels that follow
+    /// its channel.
+    Crosspost,
+    /// A Discord thread is opened under it.
+    OpenThread,
+    /// The Discord thread it is in or opened is renamed.
+    Rename,
+    /// The Discord thread it is in or opened is archived.
+    Archive,
+    /// The Discord thread it is in or opened is locked.
+    Lock,
 }
 
 impl Act {
     /// Every act, in the order they are declared.
-    pub const ALL: [Self; 4] = [Self::Edit, Self::Delete, Self::Pin, Self::Unpin];
+    pub const ALL: [Self; 9] = [
+        Self::Edit,
+        Self::Delete,
+        Self::Pin,
+        Self::Unpin,
+        Self::Crosspost,
+        Self::OpenThread,
+        Self::Rename,
+        Self::Archive,
+        Self::Lock,
+    ];
 
     /// The act's name, in `snake_case`: the word a vector names it by, the
     /// same in every language.
@@ -78,6 +101,11 @@ impl Act {
             Self::Delete => "delete",
             Self::Pin => "pin",
             Self::Unpin => "unpin",
+            Self::Crosspost => "crosspost",
+            Self::OpenThread => "open_thread",
+            Self::Rename => "rename",
+            Self::Archive => "archive",
+            Self::Lock => "lock",
         }
     }
 }
@@ -138,7 +166,8 @@ impl Target {
     /// it. A post that is cut into more messages, or fewer, than it was
     /// is the caller's to post on or delete the rest of. Slack's Web API
     /// edits through `chat.update`, a Discord bot or webhook a message it
-    /// posted, a Teams bot an activity, Mastodon a status. A Matrix edit is
+    /// posted, in the thread the message is in, a Teams bot an activity,
+    /// Mastodon a status. A Matrix edit is
     /// an `m.replace` event, sent under a transaction id drawn from the
     /// post's key, the message's place and the event, so that each version
     /// of a post is given a key of its own, and an edit sent again under
@@ -169,13 +198,13 @@ impl Target {
         let body = write::edit_body(self, &thread.head, part, index == 0, id);
         let request = match (&self.way, vendor) {
             (Way::Webhook { url }, Vendor::Discord) => {
-                Request::new(Method::Patch, message_url(url, id))
+                Request::new(Method::Patch, message_url(url, id, self.thread_of(message)))
             }
             (Way::Api { base, .. }, Vendor::Slack) => under(Method::Post, base, "chat.update"),
             (Way::Api { base, place, .. }, Vendor::Discord) => under(
                 Method::Patch,
                 base,
-                &format!("channels/{place}/messages/{}", segment(id)),
+                &discord_message(self.thread_of(message).unwrap_or(place), id),
             ),
             (Way::Api { base, place, .. }, Vendor::Teams) => Request::new(
                 Method::Put,
@@ -223,8 +252,8 @@ impl Target {
     /// The request that deletes `message`.
     ///
     /// Slack's Web API deletes through `chat.delete`, a Discord bot or
-    /// webhook the message it posted, a Teams bot its activity, Mastodon a
-    /// status. A Matrix message is redacted, under a transaction id drawn
+    /// webhook the message it posted, in the thread the message is in, a
+    /// Teams bot its activity, Mastodon a status. A Matrix message is redacted, under a transaction id drawn
     /// from its event, so that a homeserver that keeps transactions per
     /// endpoint never answers it with the redaction of another event.
     ///
@@ -237,9 +266,13 @@ impl Target {
         let vendor = self.vendor;
         let id = self.aimed(message)?;
         let (request, body) = match (&self.way, vendor) {
-            (Way::Webhook { url }, Vendor::Discord) => {
-                (Request::new(Method::Delete, message_url(url, id)), None)
-            }
+            (Way::Webhook { url }, Vendor::Discord) => (
+                Request::new(
+                    Method::Delete,
+                    message_url(url, id, self.thread_of(message)),
+                ),
+                None,
+            ),
             (Way::Api { base, place, .. }, Vendor::Slack) => (
                 under(Method::Post, base, "chat.delete"),
                 Some(slack_message((place, self.team.as_deref()), "ts", id)),
@@ -248,7 +281,7 @@ impl Target {
                 under(
                     Method::Delete,
                     base,
-                    &format!("channels/{place}/messages/{}", segment(id)),
+                    &discord_message(self.thread_of(message).unwrap_or(place), id),
                 ),
                 None,
             ),
@@ -292,8 +325,11 @@ impl Target {
 
     /// The request that pins `message`: to its channel on Slack's Web API
     /// (`pins.add`) and for a Discord bot, to the account's profile on
-    /// Mastodon. A Matrix room's pins are one list, read with
-    /// [`pins`](Self::pins) and written with [`repin`](Self::repin).
+    /// Mastodon. A Discord forum's post is pinned to the top of its forum,
+    /// by its thread's flags
+    /// (<https://discord.com/developers/docs/resources/channel#modify-channel>).
+    /// A Matrix room's pins are one list, read with [`pins`](Self::pins)
+    /// and written with [`repin`](Self::repin).
     ///
     /// # Errors
     ///
@@ -318,6 +354,9 @@ impl Target {
     /// [`Act::Unpin`].
     fn pinned(&self, message: &Posted, act: Act) -> Result<Request, Error> {
         let vendor = self.vendor;
+        if self.forum && matches!(self.way, Way::Api { .. }) {
+            return self.forum_pinned(message, act);
+        }
         let id = self.aimed(message)?;
         let pin = act == Act::Pin;
         let (request, body) = match (&self.way, vendor) {
@@ -365,8 +404,10 @@ impl Target {
     /// the message already is as asked, which is done: on Slack a message
     /// to delete or to unpin that is not found, one to pin that is pinned
     /// and one to unpin that is not; a Discord message to delete or unpin
-    /// that is not there (`10008`); a Teams activity, a Matrix event or a
-    /// Mastodon status to delete that is not found.
+    /// that is not there (`10008`), one to crosspost that is crossposted
+    /// (`40033`) and one to open a thread under that has one (`160004`);
+    /// a Teams activity, a Matrix event or a Mastodon status to delete
+    /// that is not found.
     ///
     /// # Errors
     ///
@@ -381,7 +422,7 @@ impl Target {
 
     /// Whether `error`, a refusal of `act`, says the message already is as
     /// asked.
-    fn already(&self, act: Act, error: &Error) -> bool {
+    pub(crate) fn already(&self, act: Act, error: &Error) -> bool {
         let code = error.code().unwrap_or_default();
         let missing = error.status() == Some(NOT_FOUND);
         match (self.vendor, act) {
@@ -389,6 +430,8 @@ impl Target {
             (Vendor::Slack, Act::Pin) => code == SLACK_PINNED,
             (Vendor::Slack, Act::Unpin) => code == SLACK_UNPINNED || code == SLACK_GONE,
             (Vendor::Discord, Act::Delete | Act::Unpin) => code == DISCORD_NO_MESSAGE,
+            (Vendor::Discord, Act::Crosspost) => code == DISCORD_CROSSPOSTED,
+            (Vendor::Discord, Act::OpenThread) => code == DISCORD_OPENED,
             (Vendor::Matrix, Act::Delete) => missing && code == MATRIX_NOT_FOUND,
             (Vendor::Teams | Vendor::Mastodon, Act::Delete) => {
                 missing && error.reason() != Kind::Gone
@@ -492,22 +535,34 @@ impl Target {
 /// The URL of the message `id` of the Discord webhook `url`: its path and
 /// `/messages/` and the id, then its query, which names the thread it posts
 /// in (<https://discord.com/developers/docs/resources/webhook#edit-webhook-message>),
-/// its origin shown and the rest held.
-fn message_url(url: &Secret<String>, id: &str) -> SecretText {
+/// or else `thread`, the thread the message is in, where it is in one; its
+/// origin shown and the rest held.
+fn message_url(url: &Secret<String>, id: &str, thread: Option<&str>) -> SecretText {
     let whole = url.expose();
     let (path, query) = whole
         .split_once('?')
         .map_or((whole.as_str(), None), |(path, query)| (path, Some(query)));
     let path = path.trim_end_matches('/');
-    let url = match query {
-        Some(query) => format!("{path}/messages/{}?{query}", segment(id)),
-        None => format!("{path}/messages/{}", segment(id)),
+    let named = thread
+        .filter(|_| !names_thread(whole))
+        .map(|thread| format!("thread_id={}", segment(thread)));
+    let query: Vec<&str> = query.into_iter().chain(named.as_deref()).collect();
+    let url = if query.is_empty() {
+        format!("{path}/messages/{}", segment(id))
+    } else {
+        format!("{path}/messages/{}?{}", segment(id), query.join("&"))
     };
     led(&url, LED)
 }
 
+/// The path of the Discord message `id` in the channel or thread
+/// `channel`.
+fn discord_message(channel: &str, id: &str) -> String {
+    format!("channels/{}/messages/{}", segment(channel), segment(id))
+}
+
 /// A request of `method` to `path` under the API at `base`.
-fn under(method: Method, base: &str, path: &str) -> Request {
+pub(crate) fn under(method: Method, base: &str, path: &str) -> Request {
     Request::new(method, SecretText::plain(format!("{base}/{path}")))
 }
 

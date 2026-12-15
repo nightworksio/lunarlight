@@ -1,0 +1,29 @@
+{
+  "component": "chat",
+  "case": "call/discord/thread-opened",
+  "input": {
+    "call": "thread",
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177531",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)"
+    },
+    "act": "open_thread",
+    "message": "1566200000000000020",
+    "status": 201,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"id\": \"1566200000000000020\", \"type\": 11, \"guild_id\": \"1566100000000000001\", \"parent_id\": \"1566184281406177531\", \"owner_id\": \"1566100000000000002\", \"name\": \"Release 2\", \"message_count\": 0, \"member_count\": 1, \"thread_metadata\": {\"archived\": false, \"auto_archive_duration\": 1440, \"archive_timestamp\": \"2026-12-15T12:00:00.000000+00:00\", \"locked\": false}, \"flags\": 0}"
+  },
+  "expect": {
+    "ok": {
+      "id": "1566200000000000020",
+      "thread": "1566200000000000020"
+    }
+  }
+}

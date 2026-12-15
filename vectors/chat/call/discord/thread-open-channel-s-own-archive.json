@@ -1,0 +1,33 @@
+{
+  "component": "chat",
+  "case": "call/discord/thread-open-channel-s-own-archive",
+  "input": {
+    "call": "thread",
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177531",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)"
+    },
+    "act": "open_thread",
+    "message": "1566200000000000020",
+    "name": "Release 2"
+  },
+  "expect": {
+    "ok": [
+      {
+        "method": "POST",
+        "url": "https://discord.com/api/v10/channels/1566184281406177531/messages/1566200000000000020/threads",
+        "headers": [
+          "Authorization: Bot bot-test-token",
+          "Content-Type: application/json; charset=utf-8",
+          "User-Agent: DiscordBot (https://example.org/bot, 1.0)"
+        ],
+        "body": {
+          "name": "Release 2"
+        },
+        "repeatable": false
+      }
+    ]
+  }
+}

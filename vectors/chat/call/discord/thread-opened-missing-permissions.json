@@ -1,0 +1,24 @@
+{
+  "component": "chat",
+  "case": "call/discord/thread-opened-missing-permissions",
+  "input": {
+    "call": "thread",
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177531",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)"
+    },
+    "act": "open_thread",
+    "message": "1566200000000000020",
+    "status": 403,
+    "headers": [],
+    "body": "{\"message\":\"Missing Permissions\",\"code\":50013}"
+  },
+  "expect": {
+    "error": "auth_failed",
+    "status": 403,
+    "code": "50013",
+    "message": "Missing Permissions"
+  }
+}

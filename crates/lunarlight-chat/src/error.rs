@@ -68,7 +68,8 @@ pub enum Kind {
     /// No message of the thread has the index asked for.
     NoPart,
     /// A message after the first is asked for, and the id of an earlier
-    /// message it is a reply to is not given.
+    /// message it is a reply to is not given; or a thread is acted on, and
+    /// the message names none.
     Unthreaded,
     /// A Matrix message is asked for and the post has no key, from which
     /// its transaction id is drawn.
@@ -179,7 +180,9 @@ impl fmt::Display for Kind {
             }
             Self::TooManyParts => "the post is cut into more messages than the limits allow",
             Self::NoPart => "the thread has no message of that index",
-            Self::Unthreaded => "the id of the message it replies to is not given",
+            Self::Unthreaded => {
+                "the id of the message it replies to, or of its thread, is not given"
+            }
             Self::NoKey => "a Matrix message needs the post's key, and the post has none",
             Self::RateLimited => "the vendor refused for its rate limit",
             Self::AuthFailed => "the vendor did not take the credential, or it may not post there",
